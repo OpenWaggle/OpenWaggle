@@ -20,6 +20,8 @@
     "scripts/measure-main-startup.ts",
     // Run through `conformance client --command "bun scripts/node-script-bundle.ts --run ..."` in test:mcp:conformance.
     "scripts/mcp-conformance-client.mts",
+    // scripts/packaged-app-smoke.ts runs it by path with Bun on the packaged copy of Pi.
+    "scripts/pi-package-assets-probe.ts",
     // scripts/pi-main-bundle-smoke.ts builds this config by path; its lib entry is the smoke entry.
     "scripts/support/pi-main-bundle-smoke.electron-vite.config.ts",
     "scripts/support/pi-main-bundle-smoke-entry.ts",
@@ -65,6 +67,9 @@
     "mammoth",
     "tesseract.js",
     "unpdf",
+    // The HEIC decode worker requires `heic-decode/lib.js` by the path it resolves on first use
+    // (src/main/utils/heic-image-conversion.ts), so nothing imports the package statically.
+    "heic-decode",
     // CLI binaries run by check scripts; nothing imports them.
     "oxfmt",
     "react-doctor",
@@ -83,13 +88,8 @@
     "@openwaggle/extension-react"
   ],
   "ignoreDependencyOverrides": [
-    // Nested `parent>child` overrides pin a transitive copy; bun.lock records each one
-    // under its parent, which Fallow's static override check does not read.
-    { "package": "@effect/sql-sqlite-node>better-sqlite3", "source": "package.json" },
-    { "package": "@huggingface/transformers>onnxruntime-node", "source": "package.json" },
-    { "package": "@pierre/diffs>shiki", "source": "package.json" },
-    { "package": "@pierre/theming>shiki", "source": "package.json" },
-    { "package": "electron-vite>vite", "source": "package.json" },
+    // bun.lock records an overridden transitive copy under its dependent, which
+    // Fallow's static override check does not read.
     { "package": "@tanstack/history", "source": "package.json" },
     { "package": "@tanstack/query-core", "source": "package.json" },
     { "package": "@tanstack/router-core", "source": "package.json" },
