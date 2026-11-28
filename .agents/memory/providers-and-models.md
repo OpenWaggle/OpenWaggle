@@ -28,8 +28,9 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   next request uses the new key. The pi-ai patch gives each new client `credentialDefaultProvider:
   defaultProvider({ ...init, ignoreCache: true })`: the files are read again whenever a client
   resolves credentials, so once per client for static keys and on each refresh (about hourly) for
-  SSO or assume-role, never per request; `packageExtensions` in package.json adds
-  `@aws-sdk/credential-provider-node` to pi-ai with the Bedrock client's range, and
+  SSO or assume-role, never per request; pi-ai 1.7.0 pins `@aws-sdk/credential-provider-node`
+  below the version its Bedrock client resolves, so the root `overrides` pin it to the client's version under
+  `@earendil-works/pi-ai` (until 1.6.0 a `packageExtensions` entry added it), and
   `pi-bedrock-rotated-credentials.unit.test.ts` checks both resolve to one copy. A retry that also
   fails on its credentials (expired or refused) drops the clients again, before the Run sees the
   failure; that saves the next request a failed attempt and the 2 s retry. Dropping is Host-wide
