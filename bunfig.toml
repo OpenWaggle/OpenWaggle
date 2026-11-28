@@ -20,9 +20,10 @@ auto = "disable"
 minimumReleaseAge = 604800
 
 # Each exception is one exact `name@version` with its reason, @diegogbrisa/ts-match included.
-# Remove an entry once that version is seven days old; it exempts nothing after that. Pi entries
-# are dated by a `pi-runtime-release-age-exclusions-expire` marker line, which check:pi-runtime
-# enforces (docs/pi-runtime-upgrades.md).
+# Remove an entry once that version is seven days old; it exempts nothing after that. A Pi release
+# younger than seven days gets entries for its matched packages plus a
+# `pi-runtime-release-age-exclusions-expire` marker line, which check:pi-runtime enforces
+# (docs/pi-runtime-upgrades.md).
 minimumReleaseAgeExcludes = []
 
 [run]

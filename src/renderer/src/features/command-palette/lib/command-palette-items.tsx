@@ -1,5 +1,6 @@
 import type { SkillDiscoveryItem } from '@shared/types/standards'
 import type { WagglePreset } from '@shared/types/waggle'
+import { skillCommandText } from '@shared/utils/skill-id'
 import {
   Archive,
   ChartNoAxesCombined,
@@ -79,6 +80,22 @@ export function createBuiltInCommandItems(
   }))
 }
 
+/**
+ * The lowercased names this project's enabled skills are offered under: the frontmatter name each
+ * SKILL.md declares, which is also what Pi matches after `/skill:`. The slash menu withholds a Pi
+ * extension command under one of these names, so a name never labels two rows. A skill's folder id
+ * is not one of them: Pi resolves a skill by name alone, so an extension command named after the
+ * folder still runs and keeps its row.
+ */
+export function skillOwnedCommandNames(skills: readonly SkillDiscoveryItem[]) {
+  const names = new Set<string>()
+  for (const skill of skills) {
+    if (!skill.enabled || skill.loadStatus !== 'ok') continue
+    names.add(skill.name.toLowerCase())
+  }
+  return names
+}
+
 export function createSkillItems(
   slashSkills: readonly SkillDiscoveryItem[],
   lowerQuery: string,
@@ -97,24 +114,24 @@ export function createSkillItems(
         : 'Create an interactive visualization in this conversation',
       icon: <ChartNoAxesCombined className="size-3.5" />,
       section: 'Skills',
-      trailing: '/visualize',
+      trailing: skillCommandText('visualize'),
       disabled: diagnostic !== undefined,
       action: diagnostic ? () => undefined : () => selectSkill('visualize', 'Visualize'),
     })
   }
 
-  for (const skill of slashSkills) {
-    if (skill.id === 'visualize') continue
-    if (!skill.enabled || skill.loadStatus !== 'ok') continue
-    if (!skillMatchesQuery(skill, lowerQuery)) continue
-
+  for (const skill of rankedSkillMatches(slashSkills, lowerQuery)) {
     items.push({
       id: `skill-${skill.id}`,
       label: skill.name,
       description: truncateCommandDescription(skill.description, COMMAND_PALETTE.DESCRIPTION_LIMIT),
       icon: <Shield className="size-3.5" />,
       section: 'Skills',
-      action: () => selectSkill(skill.id, skill.name),
+      // Pi resolves a skill command by the `name` in SKILL.md's frontmatter, not by the folder the
+      // skill lives in, so the invocation the chip carries must be that name (`skill.id` is the
+      // normalized folder). Pi passes an unknown name through silently, so the id would look
+      // handled while the body never loaded.
+      action: () => selectSkill(skill.name, skill.name),
     })
   }
 
@@ -127,6 +144,57 @@ function visualizeSkillMatchesQuery(lowerQuery: string) {
     'visualize'.includes(lowerQuery) ||
     'create an interactive visualization in this conversation'.includes(lowerQuery)
   )
+}
+
+/**
+ * Slash-menu match tiers, best first: a fully typed skill name, then a name prefix, a name
+ * substring, the folder id, and finally a description hit. Description matching stays so a user
+ * who does not remember a name can still find the skill, but a skill whose name is typed exactly
+ * must lead the list instead of hiding behind description matches discovered earlier.
+ */
+const SKILL_MATCH_TIERS = {
+  EXACT_NAME: 0,
+  NAME_PREFIX: 1,
+  NAME_SUBSTRING: 2,
+  FOLDER_ID: 3,
+  DESCRIPTION: 4,
+} as const
+
+/**
+ * Match tier for a skill against a non-empty lowercased query, best first; null when nothing
+ * matches. Callers decide the empty-query convention (an empty query matches every skill), so
+ * this must never be consulted with one.
+ */
+function skillMatchTier(skill: SkillDiscoveryItem, lowerQuery: string) {
+  const name = skill.name.toLowerCase()
+  if (name === lowerQuery) return SKILL_MATCH_TIERS.EXACT_NAME
+  if (name.startsWith(lowerQuery)) return SKILL_MATCH_TIERS.NAME_PREFIX
+  if (name.includes(lowerQuery)) return SKILL_MATCH_TIERS.NAME_SUBSTRING
+  if (skill.id.includes(lowerQuery)) return SKILL_MATCH_TIERS.FOLDER_ID
+  if (skill.description.toLowerCase().includes(lowerQuery)) {
+    return SKILL_MATCH_TIERS.DESCRIPTION
+  }
+  return null
+}
+
+/**
+ * Enabled, loadable skills matching the query, ordered best match first. An empty query keeps
+ * the discovery order (every skill matches with no tier); the sort is stable, so equal tiers
+ * preserve discovery order too.
+ */
+function rankedSkillMatches(slashSkills: readonly SkillDiscoveryItem[], lowerQuery: string) {
+  const eligible = slashSkills.filter(
+    (skill) => skill.id !== 'visualize' && skill.enabled && skill.loadStatus === 'ok',
+  )
+  if (!lowerQuery) return eligible
+  const matches: { skill: SkillDiscoveryItem; tier: number }[] = []
+  for (const skill of eligible) {
+    const tier = skillMatchTier(skill, lowerQuery)
+    if (tier === null) continue
+    matches.push({ skill, tier })
+  }
+  matches.sort((a, b) => a.tier - b.tier)
+  return matches.map((match) => match.skill)
 }
 
 export function createPresetItems(
@@ -168,15 +236,6 @@ export function createConfigureWaggleItem(lowerQuery: string, configureWaggle: (
       action: configureWaggle,
     },
   ]
-}
-
-function skillMatchesQuery(skill: SkillDiscoveryItem, lowerQuery: string) {
-  return (
-    !lowerQuery ||
-    skill.name.toLowerCase().includes(lowerQuery) ||
-    skill.id.includes(lowerQuery) ||
-    skill.description.toLowerCase().includes(lowerQuery)
-  )
 }
 
 function presetMatchesQuery(preset: WagglePreset, lowerQuery: string) {
