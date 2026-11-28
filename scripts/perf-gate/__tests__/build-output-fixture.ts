@@ -56,7 +56,7 @@ export function writeBuildOutput(sizes: BuildOutputSizes, mark = PERF_BUILD_MARK
   write(path.join(assets, 'session-a.js'), bytes(sizes.chat))
   write(path.join(assets, 'syntax.worker-a.js'), bytes(sizes.syntaxWorker))
   write(path.join(assets, 'FocusedSourceEditor-a.js'), bytes(20))
-  write(path.join(assets, 'worker-a.js'), bytes(30))
+  write(path.join(assets, 'pierre-diffs.worker-a.js'), bytes(30))
   write(
     path.join(renderer, '.vite', 'manifest.json'),
     JSON.stringify({

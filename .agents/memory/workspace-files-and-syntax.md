@@ -30,6 +30,7 @@ Load when touching `features/workspace-files`, `features/diff-panel`, `workspace
 
 ## Filed under "Renderer And Session Memory"
 
+- Start Pierre's diff worker through `shared/lib/syntax/pierre-diffs.worker.ts`, never from `@pierre/diffs/worker/worker.js` directly. From 1.6, its lazily loaded Shiki chunk imports `worker.js` back; started directly, Vite dev served the entry at `worker.js?worker_file` and the import at `worker.js?v=…`, so a second, never-initialized copy answered every diff again with `Theme "pierre-dark" has not been resolved` (jsdom tests cannot see it; hidden Electron QA did). The production build was fine, as both resolve to one chunk, now `pierre-diffs.worker-*.js` (`renderer.focused-editor-worker.bytes`). 1.6 also gives that worker its own lazy copy of every Shiki grammar (+4 MB of `renderer.assets.bytes`, none loaded at startup).
 - Workspace file UI is route-backed, but all indexing, root confinement, preview reads, optimistic-revision writes, and external-open resolution stay behind `WorkspaceFileService` in the main process.
 
 ## Filed under "Startup compatibility needs persisted-profile tests"
