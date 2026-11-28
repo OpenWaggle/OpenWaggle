@@ -63,11 +63,19 @@ export interface McpOAuthMigrationResult {
 
 const looseRecord = Schema.Record(Schema.String, Schema.Unknown)
 
+/**
+ * A token lifetime the old provider may have stored as text. Effect 4's `NumberFromString` turns
+ * `"abc"` into NaN and `""` into 0; like Effect 3's, this refuses text that is not a number.
+ */
+const lifetimeFromStringSchema = Schema.String.check(Schema.isPattern(/\S/u)).pipe(
+  Schema.decodeTo(Schema.FiniteFromString),
+)
+
 const legacyTokensSchema = Schema.StructWithRest(
   Schema.Struct({
     access_token: Schema.String,
     token_type: Schema.String,
-    expires_in: Schema.optionalKey(Schema.Union([Schema.Number, Schema.NumberFromString])),
+    expires_in: Schema.optionalKey(Schema.Union([Schema.Number, lifetimeFromStringSchema])),
   }),
   [looseRecord],
 )
