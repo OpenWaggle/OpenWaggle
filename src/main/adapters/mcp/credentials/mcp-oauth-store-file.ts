@@ -48,12 +48,22 @@ async function decryptStore(encrypted: string, encryption: McpOAuthEncryption) {
  */
 export const MCP_OAUTH_KEYCHAIN_TIMEOUT_MS = 20_000
 
+/** The keychain did not answer: nothing is known about the data, so a read is tried again. */
+export class KeychainTimeoutError extends Error {}
+
+function isKeychainTimeout(error: unknown): error is Error {
+  return (
+    error instanceof KeychainTimeoutError ||
+    (error instanceof Error && error.cause instanceof KeychainTimeoutError)
+  )
+}
+
 /** The keychain's answer, or a failure once `MCP_OAUTH_KEYCHAIN_TIMEOUT_MS` has passed. */
 export async function keychainAnswer<T>(operation: Promise<T>) {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(
-      () => reject(new Error('The system keychain did not answer in time.')),
+      () => reject(new KeychainTimeoutError('The system keychain did not answer in time.')),
       MCP_OAUTH_KEYCHAIN_TIMEOUT_MS,
     )
   })
@@ -178,6 +188,12 @@ async function readLegacyStore(
     }
     return read
   } catch (error) {
+    // A keychain that did not answer says nothing about whose store it is: a prompt answered
+    // later must still take it over.
+    if (isKeychainTimeout(error)) {
+      const read: LegacyStoreRead = { kind: 'retry', error: error.message }
+      return read
+    }
     warn('The shared MCP sign-in store is not this build’s; it was left in place', {
       error: error instanceof Error ? error.message : String(error),
     })

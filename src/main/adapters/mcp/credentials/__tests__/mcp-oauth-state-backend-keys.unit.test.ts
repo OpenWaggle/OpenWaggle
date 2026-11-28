@@ -9,8 +9,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMcpOAuthStateBackend, type McpOAuthEncryption } from '../mcp-oauth-state-backend'
+import {
+  KeychainTimeoutError,
+  keychainAnswer,
+  MCP_OAUTH_KEYCHAIN_TIMEOUT_MS,
+} from '../mcp-oauth-store-file'
 
 /** Each build seals with its own key; a value sealed by another key cannot be opened. */
 function keyedEncryption(key: string) {
@@ -133,5 +138,39 @@ describe('MCP sign-ins per build', () => {
 
     expect(await read(backend)).toEqual(SIGN_IN)
     expect(existsSync(storeIn('release'))).toBe(true)
+  })
+
+  it('takes the shared store over once a keychain that did not answer answers', async () => {
+    mkdirSync(path.dirname(legacyStorePath), { recursive: true })
+    writeFileSync(legacyStorePath, sealedStore('release', SIGN_IN))
+    let keychainAnswers = false
+    const backend = backendFor('release', {
+      ...RELEASE,
+      // What `keychainAnswer` rejects with when a prompt nobody answers holds the keychain.
+      decryptStringAsync: (value) =>
+        keychainAnswers
+          ? RELEASE.decryptStringAsync(value)
+          : Promise.reject(new KeychainTimeoutError('The system keychain did not answer in time.')),
+    })
+
+    expect(await read(backend)).toEqual({})
+    // Nothing about the store was learned, so no empty store of this build's hides it.
+    await expect(signIn(backend)).rejects.toThrow('cannot be decrypted')
+    expect(existsSync(storeIn('release'))).toBe(false)
+    keychainAnswers = true
+
+    expect(await read(backend)).toEqual(SIGN_IN)
+  })
+
+  it('gives up on a keychain call that does not answer in time', async () => {
+    vi.useFakeTimers()
+    try {
+      const answer = keychainAnswer(new Promise(() => {}))
+      const failure = expect(answer).rejects.toBeInstanceOf(KeychainTimeoutError)
+      await vi.advanceTimersByTimeAsync(MCP_OAUTH_KEYCHAIN_TIMEOUT_MS)
+      await failure
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -192,8 +192,10 @@ describe("OpenWaggle's MCP sign-in store for Pi", () => {
     })
 
     await expect(
-      unreadable.forServer('other', 'https://other.example.com/mcp').save({ serverUrl: 'x' }),
+      unreadable.forServer('other', 'https://other.example.com/mcp').save(SIGNED_IN),
     ).rejects.toThrow('cannot be decrypted')
+    // Pi's synchronous read does not report the sign-in that was never saved.
+    expect(unreadable.tokens('other', 'https://other.example.com/mcp')).toBeUndefined()
     await expect(store.forServer(NAME, URL_).load()).resolves.toEqual(SIGNED_IN)
   })
 })

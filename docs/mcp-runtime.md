@@ -261,7 +261,9 @@ lock and its takeover of state stored under the URL alone. Pi calls two methods 
 They answer from the states the store last read or wrote; a change to `oauth-states.json` or
 Pi's `mcp-auth.json` (watched by directory, debounced), and each `tokens()` call, reads them
 again in the background. `remove()` queues the removal ahead of any later read. OpenWaggle's own
-sign-out and `mcpSignedIn` await `removeSignIn()` and `readTokens()`.
+sign-out and `mcpSignedIn` await `removeSignIn()` and `readTokens()`; a read that fails leaves
+that one server's sign-in unknown in Settings > MCP instead of failing every server's status. A
+save that fails leaves `tokens()` answering with what the store held before it.
 
 - **Reads** merge two layers: Pi's `~/.pi/agent/mcp-auth.json` (read-only fallback) and
   OpenWaggle's encrypted store (`<userData>/mcp/oauth-states.json`, encrypted with `safeStorage`'s
@@ -273,7 +275,8 @@ sign-out and `mcpSignedIn` await `removeSignIn()` and `readTokens()`.
   unavailable to that process, and a change is refused rather than written over them.
 - The store every build shared before, `~/.openwaggle/mcp/oauth-states.json`, is copied into a
   build's user data the first time that build has no store and can decrypt it. It is never
-  changed. The encrypted secret vault (`vault.json`) moved the same way. Until a build
+  changed. A keychain that does not answer in 20 s says nothing about whose store it is, so the
+  copy is tried again on the next read, and writes are refused until then. The encrypted secret vault (`vault.json`) moved the same way. Until a build
   has its own vault, it reads the shared one: names without decrypting (`list`, `has`), and a value
   decrypted only when resolved (another build's entry is not found). Its first save copies the
   shared secrets it can decrypt, under the vault's lock; a save whose keychain is unavailable

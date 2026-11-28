@@ -167,17 +167,23 @@ export class OpenWaggleMcpCredentialStore extends McpOAuthCredentialStore {
   }
 
   private async change<T>(update: (states: States) => StoreChange<T>) {
-    let seen: States | undefined
+    let read: States | undefined
+    let changed: States | undefined
     try {
-      return await this.states.withLockAsync(async (current) => {
-        const states = parseStates(current)
-        const { result, next } = update(states)
-        seen = next ?? states
-        return next === undefined ? { result } : { result, next: serializeStates(next) }
+      const result = await this.states.withLockAsync(async (current) => {
+        read = parseStates(current)
+        const change = update(read)
+        changed = change.next
+        return change.next === undefined
+          ? { result: change.result }
+          : { result: change.result, next: serializeStates(change.next) }
       })
-    } finally {
-      // After a failed save, what was read before it is still what the store holds.
-      if (seen) this.known = seen
+      this.known = changed ?? read ?? this.known
+      return result
+    } catch (error) {
+      // A save that failed changed nothing: the store still holds what was read before it.
+      if (read) this.known = read
+      throw error
     }
   }
 
