@@ -4,7 +4,7 @@ export interface ProviderAuthServiceShape {
   readonly setApiKey: (providerId: string, apiKey: string) => Effect.Effect<void, Error>
 }
 
-export class ProviderAuthService extends Context.Tag('@openwaggle/ProviderAuthService')<
+export class ProviderAuthService extends Context.Service<
   ProviderAuthService,
   ProviderAuthServiceShape
->() {}
+>()('@openwaggle/ProviderAuthService') {}

@@ -1,5 +1,5 @@
 import { execFile, type ExecFileException } from 'node:child_process'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 
 const WINDOWS_PROCESS_COMMAND_TIMEOUT_MS = 3_000
 
@@ -14,9 +14,9 @@ export interface WindowsProcessRecord extends WindowsProcessIdentity {
 
 /** One process row of the PowerShell CIM query. */
 const windowsProcessRecordSchema = Schema.Struct({
-  processId: Schema.Number.pipe(Schema.int()),
-  parentProcessId: Schema.Number.pipe(Schema.int()),
-  creationDate: Schema.String.pipe(Schema.minLength(1)),
+  processId: Schema.Number.pipe(Schema.check(SchemaCheck.int())),
+  parentProcessId: Schema.Number.pipe(Schema.check(SchemaCheck.int())),
+  creationDate: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
 })
 
 function parseWindowsProcessRecord(value: unknown) {

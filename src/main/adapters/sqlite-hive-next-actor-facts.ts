@@ -1,5 +1,5 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
-import type { SqlError } from '@effect/sql/SqlError'
+import type * as SqlClient from 'effect/sql/SqlClient'
+import type { SqlError } from 'effect/sql/SqlError'
 import type { HiveNextActorFacts } from '@shared/domain/hive-next-actor'
 import { HIVE_ATTENTION_CAUSES, type HiveAttentionCause } from '@shared/types/hive-next-actor'
 import type { DelegationState } from '@shared/types/session-collaboration'

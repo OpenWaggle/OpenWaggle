@@ -104,23 +104,19 @@ export interface PackageManifest {
   readonly peerDependenciesMeta?: Readonly<Record<string, { readonly optional?: boolean }>>
 }
 
-const dependencyMap = Schema.optionalWith(
-  Schema.Record({ key: Schema.String, value: Schema.String }),
-  { exact: true },
-)
+const dependencyMap = Schema.optionalKey(Schema.Record(Schema.String, Schema.String))
 /** The dependency fields of a `package.json`; the rest is not read. */
 const packageManifestSchema = Schema.Struct({
   dependencies: dependencyMap,
   optionalDependencies: dependencyMap,
   peerDependencies: dependencyMap,
-  peerDependenciesMeta: Schema.optionalWith(
-    Schema.Record({
-      key: Schema.String,
-      value: Schema.Struct({
-        optional: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  peerDependenciesMeta: Schema.optionalKey(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        optional: Schema.optionalKey(Schema.Boolean),
       }),
-    }),
-    { exact: true },
+    ),
   ),
 })
 

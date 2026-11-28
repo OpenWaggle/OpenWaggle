@@ -36,7 +36,7 @@ export function connectLocalSessionTestClient(endpoint: string) {
   })
 }
 
-const testCursorSchema: Schema.Schema<SessionHostEventCursor> = Schema.Struct({
+const testCursorSchema: Schema.Codec<SessionHostEventCursor> = Schema.Struct({
   hostInstanceId: Schema.String,
   sequence: Schema.Number,
 })
@@ -44,14 +44,14 @@ const testCursorSchema: Schema.Schema<SessionHostEventCursor> = Schema.Struct({
 /** The members of a Local Session server frame the tests read; values decode where they are used. */
 const testServerFrameSchema = Schema.Struct({
   kind: Schema.String,
-  requestId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  subscriptionId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  code: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  message: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  reason: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  cursor: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  payload: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  event: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  requestId: Schema.optionalKey(Schema.Unknown),
+  subscriptionId: Schema.optionalKey(Schema.Unknown),
+  code: Schema.optionalKey(Schema.Unknown),
+  message: Schema.optionalKey(Schema.Unknown),
+  reason: Schema.optionalKey(Schema.Unknown),
+  cursor: Schema.optionalKey(Schema.Unknown),
+  payload: Schema.optionalKey(Schema.Unknown),
+  event: Schema.optionalKey(Schema.Unknown),
 })
 
 export function decodeTestServerFrame(value: unknown) {

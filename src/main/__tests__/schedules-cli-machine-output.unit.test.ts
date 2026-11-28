@@ -6,7 +6,7 @@ import type {
   ScheduledTask,
   ScheduledTasksOutcome,
 } from '@shared/types/scheduled-task'
-import { safeDecodeUnknown, Schema } from '@shared/schema'
+import { safeDecodeUnknown, Schema, unknownField } from '@shared/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -79,7 +79,7 @@ function answer(outcome: ScheduledTasksOutcome) {
 const createCallSchema = Schema.Struct({
   payload: Schema.Struct({
     request: Schema.Struct({
-      command: Schema.Struct({ operation: Schema.Literal('create'), input: Schema.Unknown }),
+      command: Schema.Struct({ operation: Schema.Literal('create'), input: unknownField }),
     }),
   }),
 })

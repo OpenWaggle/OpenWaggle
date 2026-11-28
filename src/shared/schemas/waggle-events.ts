@@ -16,12 +16,12 @@ export const waggleFileConflictWarningSchema = Schema.Struct({
 })
 
 export const waggleConsensusSignalSchema = Schema.Struct({
-  type: Schema.Literal(
+  type: Schema.Literals([
     'explicit-agreement',
     'no-new-information',
     'action-convergence',
     'turn-limit',
-  ),
+  ]),
   confidence: Schema.Number,
   reason: Schema.String,
 })
@@ -41,7 +41,7 @@ export const waggleStreamMetadataSchema = Schema.Struct({
   agentModel: supportedModelIdSchema,
   turnNumber: Schema.Number,
   collaborationMode: waggleCollaborationModeSchema,
-  sessionId: Schema.optionalWith(Schema.String, { exact: true }),
+  sessionId: Schema.optionalKey(Schema.String),
 })
 
 const turnFields = {
@@ -50,7 +50,7 @@ const turnFields = {
   agentLabel: Schema.String,
 }
 
-export const waggleTurnEventSchema = Schema.Union(
+export const waggleTurnEventSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal('collaboration-pending'),
     sessionId: sessionIdSchema,
@@ -77,4 +77,4 @@ export const waggleTurnEventSchema = Schema.Union(
     totalTurns: Schema.Number,
   }),
   Schema.Struct({ type: Schema.Literal('collaboration-stopped'), reason: Schema.String }),
-)
+])

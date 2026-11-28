@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import type { SessionFollowUpSource } from '@shared/types/session-control-queue'
@@ -9,7 +9,7 @@ import { authorizedSessionScope } from './sqlite-session-query-support'
 /** The Message provenance fields that name who queued a Follow-up. */
 const intentSourceSchema = Schema.Struct({
   callerId: Schema.String,
-  authorCallerId: Schema.optionalWith(Schema.String, { exact: true }),
+  authorCallerId: Schema.optionalKey(Schema.String),
 })
 
 /**

@@ -41,7 +41,7 @@ export interface SessionSettingsRepositoryShape {
   ) => Effect.Effect<SessionSettingChange, SessionControlRepositoryError>
 }
 
-export class SessionSettingsRepository extends Context.Tag('@openwaggle/SessionSettingsRepository')<
+export class SessionSettingsRepository extends Context.Service<
   SessionSettingsRepository,
   SessionSettingsRepositoryShape
->() {}
+>()('@openwaggle/SessionSettingsRepository') {}

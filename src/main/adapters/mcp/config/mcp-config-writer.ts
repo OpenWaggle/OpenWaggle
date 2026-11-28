@@ -46,7 +46,7 @@ function withSettings(server: JsonRecord, changes: SettingChanges) {
 }
 
 const ownToolExposureSchema = Schema.Struct({
-  toolExposure: lenientOptional(Schema.Record({ key: Schema.String, value: jsonValueSchema })),
+  toolExposure: lenientOptional(Schema.Record(Schema.String, jsonValueSchema)),
 })
 
 /**

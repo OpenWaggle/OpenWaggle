@@ -298,7 +298,7 @@ export function navigateAgentSessionTree(input: AgentSessionNavigateTreeInput) {
                 result,
               }) satisfies NavigateTreeOutcome,
           ),
-          Effect.catchAll((error) => {
+          Effect.catch((error) => {
             if (isAgentKernelMissingEntryError(error)) {
               logger.warn('Skipped Pi tree navigation because the target entry is absent', {
                 sessionId: String(input.sessionId),

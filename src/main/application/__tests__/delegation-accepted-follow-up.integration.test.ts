@@ -1,5 +1,5 @@
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionControlMutationRequest } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
 import type * as Layer from 'effect/Layer'
@@ -22,7 +22,7 @@ import {
 
 const MORE_WORK = 'Now check the error path too.'
 
-type HostContext = Layer.Layer.Success<ReturnType<typeof commandHostLayer>>
+type HostContext = Layer.Success<ReturnType<typeof commandHostLayer>>
 
 function followUpAs(callerId: string, key: string) {
   const command: SessionControlMutationRequest['command'] = {

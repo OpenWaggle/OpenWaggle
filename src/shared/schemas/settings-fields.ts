@@ -1,6 +1,6 @@
 import { PERCENT_BASE } from '@shared/constants/math'
 import { PI_SESSION_CONTINUATION_CHOICES } from '@shared/pi-session-continuation'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { appearancePreferencesSchema } from '@shared/schemas/appearance-preferences'
 import {
   browserPreviewAppearanceSchema,
@@ -29,13 +29,19 @@ import {
 import { sourceControlSettingsFields } from './settings-source-control'
 import { automaticWorktreeRemovalSettingsSchema } from './worktree-inventory'
 
-const positiveIntegerSchema = Schema.Number.pipe(Schema.int(), Schema.positive())
-const nonNegativeIntegerSchema = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
-const stringRecordSchema = Schema.Record({ key: Schema.String, value: Schema.String })
-const togglesByProjectSchema = Schema.Record({
-  key: Schema.String,
-  value: Schema.Record({ key: Schema.String, value: Schema.Boolean }),
-})
+const positiveIntegerSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.positive()),
+)
+const nonNegativeIntegerSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.nonNegative()),
+)
+const stringRecordSchema = Schema.Record(Schema.String, Schema.String)
+const togglesByProjectSchema = Schema.Record(
+  Schema.String,
+  Schema.Record(Schema.String, Schema.Boolean),
+)
 
 /** Syntax theme selection for every present and future app appearance variant. */
 export const syntaxThemeSelectionsSchema = Schema.Struct({
@@ -47,9 +53,11 @@ export const syntaxThemeSelectionsSchema = Schema.Struct({
 
 /** A Title model as a patch carries it: Automatic, Off, or a provider/model reference. */
 export const sessionTitleModelInputSchema = Schema.String.pipe(
-  Schema.filter((value) => parseSessionTitleModelSetting(value) !== null, {
-    message: () => 'Title model must be automatic, off, or a provider/model reference.',
-  }),
+  Schema.check(
+    Schema.makeFilter((value) => parseSessionTitleModelSetting(value) !== null, {
+      message: 'Title model must be automatic, off, or a provider/model reference.',
+    }),
+  ),
 )
 
 /**
@@ -64,7 +72,7 @@ export const settingsWireFields = {
   enabledModels: Schema.Array(Schema.String),
   projectPath: Schema.NullOr(Schema.String),
   /** Release channel followed by both desktop and CLI update checks. */
-  updateChannel: Schema.Literal(...UPDATE_CHANNELS),
+  updateChannel: Schema.Literals(UPDATE_CHANNELS),
   /** Whether this install sends anonymous Usage statistics and error reports (ADR 0046). */
   usageStatisticsEnabled: Schema.Boolean,
   /** Automatic worktree removal (ADR 0060): off by default, app-wide. */
@@ -74,9 +82,12 @@ export const settingsWireFields = {
   /** Whether every Session offers Pi's codemode tool, which runs scripts that call several tools. */
   codemodeEnabled: Schema.Boolean,
   /** When Pi keeps provider prompt caches warm (Pi's `cacheWarming`). */
-  cacheWarming: Schema.Literal(...PI_CACHE_WARMING_MODES),
+  cacheWarming: Schema.Literals(PI_CACHE_WARMING_MODES),
   /** Context-window usage percentage at which Pi automatically compacts. */
-  compactionThresholdPercent: Schema.Number.pipe(Schema.int(), Schema.between(1, PERCENT_BASE)),
+  compactionThresholdPercent: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.between(1, PERCENT_BASE)),
+  ),
   /** Title model: Automatic, Off, or the model that generates Session titles. */
   sessionTitleModel: sessionTitleModelInputSchema,
   recentProjects: Schema.Array(Schema.String),
@@ -93,22 +104,19 @@ export const settingsWireFields = {
    */
   providerRestrictions: providerRestrictionScopeSchema,
   /** Path scopes of provider restrictions by canonical absolute path, nearest containing wins. */
-  providerRestrictionsByPath: Schema.Record({
-    key: Schema.String,
-    value: providerRestrictionScopeSchema,
-  }),
+  providerRestrictionsByPath: Schema.Record(Schema.String, providerRestrictionScopeSchema),
   /** Aliased project paths recorded before canonicalization: alias -> canonical target. Lets removals resolve identities after the aliased path stops existing. */
   projectPathAliases: stringRecordSchema,
   /** Default authorization mode applied to new sessions unless a project default overrides it. */
-  defaultAuthorizationMode: Schema.Literal(...AGENT_AUTHORIZATION_MODES),
+  defaultAuthorizationMode: Schema.Literals(AGENT_AUTHORIZATION_MODES),
   /** Default Session environment mode applied to new sessions (ADR 0010). */
-  defaultSessionEnvironmentMode: Schema.Literal(...SESSION_ENVIRONMENT_MODES),
+  defaultSessionEnvironmentMode: Schema.Literals(SESSION_ENVIRONMENT_MODES),
   /** Syntax theme for diff code text (ADR 0016). */
-  diffSyntaxTheme: Schema.Literal(...DIFF_SYNTAX_THEMES),
+  diffSyntaxTheme: Schema.Literals(DIFF_SYNTAX_THEMES),
   /** Syntax theme selection for every present and future app appearance variant. */
   syntaxThemeSelections: syntaxThemeSelectionsSchema,
   /** Diff view layout: unified or split. */
-  diffView: Schema.Literal(...DIFF_VIEWS),
+  diffView: Schema.Literals(DIFF_VIEWS),
   /** Wrap long diff lines instead of scrolling horizontally. */
   diffWrapLines: Schema.Boolean,
   /** Keep the Panel rail on the window's right edge while the Right panel is closed (ADR 0043). */
@@ -116,10 +124,7 @@ export const settingsWireFields = {
   /** Default maximum number of active direct Worker Runs for one parent Session. */
   sessionHostParentConcurrencyLimit: positiveIntegerSchema,
   /** Optional project-specific parent concurrency limits keyed by canonical project path. */
-  sessionHostParentConcurrencyLimitsByProject: Schema.Record({
-    key: Schema.String,
-    value: positiveIntegerSchema,
-  }),
+  sessionHostParentConcurrencyLimitsByProject: Schema.Record(Schema.String, positiveIntegerSchema),
   /**
    * App-global maximum number of active Runs of agents' work: every Run of a Worker or of a root
    * agents created, launched or forked, and an agent's Run in a Session the person made. The
@@ -132,17 +137,17 @@ export const settingsWireFields = {
   /** Whether OpenWaggle-hosted agents receive launch and spawn operations by default. */
   multiAgentEnabled: Schema.Boolean,
   /** Optional project overrides for model-initiated launch and spawn capability. */
-  multiAgentEnabledByProject: Schema.Record({ key: Schema.String, value: Schema.Boolean }),
+  multiAgentEnabledByProject: Schema.Record(Schema.String, Schema.Boolean),
   /**
    * The Pi continuation choice this person remembered per project (ADR 0051); a project without
    * one asks. Kept in the app's own settings, never in a project's settings file.
    */
-  piSessionContinuationByProject: Schema.Record({
-    key: Schema.String,
-    value: Schema.Literal(...PI_SESSION_CONTINUATION_CHOICES),
-  }),
+  piSessionContinuationByProject: Schema.Record(
+    Schema.String,
+    Schema.Literals(PI_SESSION_CONTINUATION_CHOICES),
+  ),
   /** Default destination for http(s) links opened from Session surfaces. */
-  browserLinkTarget: Schema.Literal(...BROWSER_LINK_TARGETS),
+  browserLinkTarget: Schema.Literals(BROWSER_LINK_TARGETS),
   /** User-created persistent browser profiles; built-ins are resolved at runtime. */
   browserProfiles: browserProfilesSchema,
   /** Storage profile used when opening a new in-app browser tab. */

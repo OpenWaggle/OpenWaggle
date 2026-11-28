@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 /**
  * The files a desktop app release PR writes, and the Git trees that hold them
  * (docs/release-and-versioning.md, "Release Notes"). A release PR's head is always `main` plus two
@@ -10,7 +11,6 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { Schema } from 'effect'
 import {
   CHANGELOG_PATH,
   changelogEntryDate,
@@ -35,7 +35,7 @@ export interface GitContext {
 }
 
 export function expectedVersionOnlyManifest(baseManifestJson: string, version: string) {
-  const manifest = Schema.decodeUnknownSync(manifestJsonSchema)(baseManifestJson)
+  const manifest = SchemaParse.decodeUnknownSync(manifestJsonSchema)(baseManifestJson)
   return `${JSON.stringify({ ...manifest, version }, null, JSON_INDENT)}\n`
 }
 

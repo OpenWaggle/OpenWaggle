@@ -1,5 +1,6 @@
 import { SupportedModelId } from '@shared/types/brand'
-import { Effect, Fiber, TestClock, TestContext } from 'effect'
+import { Effect, Fiber } from 'effect'
+import { TestClock } from 'effect/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionTitleGenerationError } from '../../errors'
 import { generateInitialSessionTitle } from '../session-title-service'
@@ -149,12 +150,12 @@ describe('generateInitialSessionTitle', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        const fiber = yield* Effect.fork(
+        const fiber = yield* Effect.forkChild(
           generateInitialSessionTitle({ sessionId: SESSION_ID, text: 'Hello' }),
         )
         yield* TestClock.adjust('10 seconds')
         yield* Fiber.join(fiber)
-      }).pipe(Effect.provide(TestLayer), Effect.provide(TestContext.TestContext)),
+      }).pipe(Effect.provide(TestLayer), Effect.provide(TestClock.layer())),
     )
 
     expect(world().requests).toHaveLength(3)
@@ -169,23 +170,23 @@ describe('generateInitialSessionTitle', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        const creation = yield* Effect.fork(
+        const creation = yield* Effect.forkChild(
           generateInitialSessionTitle({
             sessionId: SESSION_ID,
             text: 'Audit the schema',
             settleOnFailure: false,
           }),
         )
-        yield* Effect.yieldNow()
+        yield* Effect.yieldNow
         // The first Run asks while the creation request is still backing off.
-        const firstRun = yield* Effect.fork(
+        const firstRun = yield* Effect.forkChild(
           generateInitialSessionTitle({ sessionId: SESSION_ID, text: 'Audit the schema' }),
         )
         yield* TestClock.adjust('20 seconds')
         yield* Fiber.join(firstRun)
         yield* TestClock.adjust('20 seconds')
         yield* Fiber.join(creation)
-      }).pipe(Effect.provide(TestLayer), Effect.provide(TestContext.TestContext)),
+      }).pipe(Effect.provide(TestLayer), Effect.provide(TestClock.layer())),
     )
 
     expect(world().requests).toHaveLength(4)
@@ -202,12 +203,12 @@ describe('generateInitialSessionTitle', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        const fiber = yield* Effect.fork(
+        const fiber = yield* Effect.forkChild(
           generateInitialSessionTitle({ sessionId: SESSION_ID, text: 'Hello' }),
         )
         yield* TestClock.adjust('10 seconds')
         yield* Fiber.join(fiber)
-      }).pipe(Effect.provide(TestLayer), Effect.provide(TestContext.TestContext)),
+      }).pipe(Effect.provide(TestLayer), Effect.provide(TestClock.layer())),
     )
 
     expect(world().requests).toHaveLength(1)

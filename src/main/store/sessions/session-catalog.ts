@@ -1,6 +1,6 @@
 import { decodeSqlRows } from '../../adapters/sqlite-row-schema'
 import { sessionSummaryRowSchema } from './types'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import type { HivePendingRequest } from '@shared/types/hive-next-actor'
 import type { SessionSummary } from '@shared/types/session'

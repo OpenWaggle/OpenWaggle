@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { preparedAttachmentSchema } from '@shared/schemas/validation'
 import * as Effect from 'effect/Effect'
 import { withArgumentRefusal } from '../application/host-ui-argument-schemas'
@@ -36,11 +36,11 @@ const logger = createLogger('ipc/attachments')
  * that names it. The channel map keeps the labelled argument tuples, which a schema cannot carry.
  */
 const projectPathArgumentSchema = withArgumentRefusal(
-  Schema.String.pipe(Schema.minLength(1)),
+  Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
   'Project path must be a non-empty string.',
 )
 const attachmentPathsArgumentSchema = withArgumentRefusal(
-  Schema.Array(Schema.String).pipe(Schema.maxItems(ATTACHMENT.MAX_COUNT)),
+  Schema.Array(Schema.String).pipe(Schema.check(SchemaCheck.maxItems(ATTACHMENT.MAX_COUNT))),
   `Attachment paths must be a list of at most ${String(ATTACHMENT.MAX_COUNT)} file paths.`,
 )
 /** The longest file name common file systems (ext4, APFS, NTFS in UTF-8) accept. */
@@ -52,24 +52,28 @@ const MAX_FILE_NAME_BYTES = 255
  */
 const promptAttachmentNameArgumentSchema = withArgumentRefusal(
   Schema.String.pipe(
-    Schema.pattern(/^[\p{L}\p{N}_·-][\p{L}\p{N}_. ·-]{0,124}\.md$/u),
-    Schema.filter((name) => Buffer.byteLength(name, 'utf8') <= MAX_FILE_NAME_BYTES),
+    Schema.check(SchemaCheck.pattern(/^[\p{L}\p{N}_·-][\p{L}\p{N}_. ·-]{0,124}\.md$/u)),
+    Schema.check(
+      Schema.makeFilter((name) => Buffer.byteLength(name, 'utf8') <= MAX_FILE_NAME_BYTES),
+    ),
   ),
   'Attachment name must be a Markdown file name of letters, digits, spaces and _ . · -.',
 )
 const attachmentTextArgumentSchema = withArgumentRefusal(
-  Schema.String.pipe(Schema.minLength(1)),
+  Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
   'Attachment text must be a non-empty string.',
 )
 /** The bytes a pasted image is made of; the image type itself is checked when it is prepared. */
 const attachmentImageBytesArgumentSchema = withArgumentRefusal(
-  Schema.Uint8ArrayFromSelf,
+  Schema.Uint8Array,
   'Attachment image bytes must be a byte array.',
 )
 const attachmentImageFileNameArgumentSchema = withArgumentRefusal(
   Schema.String.pipe(
-    Schema.minLength(1),
-    Schema.filter((name) => Buffer.byteLength(name, 'utf8') <= MAX_FILE_NAME_BYTES),
+    Schema.check(SchemaCheck.minLength(1)),
+    Schema.check(
+      Schema.makeFilter((name) => Buffer.byteLength(name, 'utf8') <= MAX_FILE_NAME_BYTES),
+    ),
   ),
   'Attachment image name must be a non-empty file name.',
 )
@@ -79,7 +83,7 @@ const attachmentImageMimeTypeArgumentSchema = withArgumentRefusal(
   'Attachment image type must be a media type string.',
 )
 const operationIdArgumentSchema = withArgumentRefusal(
-  Schema.String.pipe(Schema.minLength(1)),
+  Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
   'Operation ID must be a non-empty string.',
 )
 

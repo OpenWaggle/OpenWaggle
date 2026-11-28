@@ -50,6 +50,7 @@ export interface ExtensionStorageRepositoryShape {
   ) => EffectType<readonly string[], ExtensionStorageRepositoryError>
 }
 
-export class ExtensionStorageRepository extends Context.Tag(
-  '@openwaggle/ExtensionStorageRepository',
-)<ExtensionStorageRepository, ExtensionStorageRepositoryShape>() {}
+export class ExtensionStorageRepository extends Context.Service<
+  ExtensionStorageRepository,
+  ExtensionStorageRepositoryShape
+>()('@openwaggle/ExtensionStorageRepository') {}

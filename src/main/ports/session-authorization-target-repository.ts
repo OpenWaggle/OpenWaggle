@@ -56,6 +56,7 @@ export interface SessionAuthorizationTargetRepositoryShape {
   >
 }
 
-export class SessionAuthorizationTargetRepository extends Context.Tag(
-  '@openwaggle/SessionAuthorizationTargetRepository',
-)<SessionAuthorizationTargetRepository, SessionAuthorizationTargetRepositoryShape>() {}
+export class SessionAuthorizationTargetRepository extends Context.Service<
+  SessionAuthorizationTargetRepository,
+  SessionAuthorizationTargetRepositoryShape
+>()('@openwaggle/SessionAuthorizationTargetRepository') {}

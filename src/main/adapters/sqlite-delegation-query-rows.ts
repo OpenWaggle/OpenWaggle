@@ -5,8 +5,8 @@ import { sqliteIntegerSchema } from './sqlite-row-schema'
 
 /** The Delegation rows a Delegation query reads; each row type is inferred from its schema. */
 
-const delegationStateSchema = Schema.Literal(...DELEGATION_STATES)
-const requiredStateSchema = Schema.Literal('ready_for_review', 'accepted')
+const delegationStateSchema = Schema.Literals(DELEGATION_STATES)
+const requiredStateSchema = Schema.Literals(['ready_for_review', 'accepted'])
 const nullableStringSchema = Schema.NullOr(Schema.String)
 const nullableIntegerSchema = Schema.NullOr(sqliteIntegerSchema)
 
@@ -43,7 +43,7 @@ export const submissionRowSchema = Schema.Struct({
   summary: Schema.String,
   submitted_by: Schema.String,
   source_run_id: nullableStringSchema,
-  provenance: Schema.Literal('agent-submitted', 'host-captured'),
+  provenance: Schema.Literals(['agent-submitted', 'host-captured']),
   created_at: sqliteIntegerSchema,
 })
 export type SubmissionRow = SchemaType<typeof submissionRowSchema>
@@ -59,7 +59,7 @@ export type EvidenceRow = SchemaType<typeof evidenceRowSchema>
 
 export const reviewRowSchema = Schema.Struct({
   submission_revision: sqliteIntegerSchema,
-  decision: Schema.Literal('revision_requested', 'accepted'),
+  decision: Schema.Literals(['revision_requested', 'accepted']),
   feedback: nullableStringSchema,
   reviewer_session_id: Schema.String,
   reviewed_by: Schema.String,
@@ -96,11 +96,11 @@ export type ClaimRevisionRow = SchemaType<typeof claimRevisionRowSchema>
 
 export const claimRowSchema = Schema.Struct({
   revision: sqliteIntegerSchema,
-  access: Schema.Literal('read', 'write'),
-  target_kind: Schema.Literal('workspace-file', 'workspace-tree', 'named-resource'),
+  access: Schema.Literals(['read', 'write']),
+  target_kind: Schema.Literals(['workspace-file', 'workspace-tree', 'named-resource']),
   target_value: Schema.String,
   target_namespace: nullableStringSchema,
-  target_scope: Schema.NullOr(Schema.Literal('project', 'repository')),
+  target_scope: Schema.NullOr(Schema.Literals(['project', 'repository'])),
 })
 export type ClaimRow = SchemaType<typeof claimRowSchema>
 
@@ -119,7 +119,7 @@ export const conflictRowSchema = Schema.Struct({
   id: Schema.String,
   left_delegation_id: Schema.String,
   right_delegation_id: Schema.String,
-  kind: Schema.Literal('live-overlap', 'merge-overlap'),
+  kind: Schema.Literals(['live-overlap', 'merge-overlap']),
   evidence_json: Schema.String,
   acknowledged_by: nullableStringSchema,
   acknowledgement_reason: nullableStringSchema,
@@ -136,7 +136,7 @@ export const amendmentProposalRowSchema = Schema.Struct({
   reason: Schema.String,
   actor_session_id: Schema.String,
   proposed_by: Schema.String,
-  status: Schema.Literal('pending', 'applied'),
+  status: Schema.Literals(['pending', 'applied']),
   reviewed_by: nullableStringSchema,
   applied_specification_revision: nullableIntegerSchema,
   created_at: sqliteIntegerSchema,
@@ -165,7 +165,7 @@ export const verificationEvidenceRowSchema = Schema.Struct({
 })
 export type VerificationEvidenceRow = SchemaType<typeof verificationEvidenceRowSchema>
 
-export const delegationHistoryKindSchema = Schema.Literal(
+export const delegationHistoryKindSchema = Schema.Literals([
   'amendment',
   'claim',
   'conflict',
@@ -175,7 +175,7 @@ export const delegationHistoryKindSchema = Schema.Literal(
   'transition',
   'undeclared-write',
   'verification',
-)
+])
 
 /** One entry of a Delegation's merged history, before its row is read. */
 export const delegationHistoryDescriptorRowSchema = Schema.Struct({

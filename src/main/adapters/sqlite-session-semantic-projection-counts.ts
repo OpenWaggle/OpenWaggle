@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionEmbeddingModel } from './multilingual-e5-session-embedding-model'
 
 export function loadSemanticProjectionStorageCounts(

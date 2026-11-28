@@ -63,7 +63,7 @@ describe('launching without a model', () => {
     )
 
     expect(exit._tag).toBe('Failure')
-    const failure = Exit.isFailure(exit) ? Cause.failureOption(exit.cause) : Option.none()
+    const failure = Exit.isFailure(exit) ? Cause.findErrorOption(exit.cause) : Option.none()
     expect(Option.getOrUndefined(failure)).toMatchObject({
       operation: 'resolve-model',
       cause: new Error(

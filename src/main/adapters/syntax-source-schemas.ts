@@ -10,6 +10,7 @@ import type {
   SyntaxLanguageAutoClosingPair,
   SyntaxLanguagePair,
 } from '@shared/types/syntax-resources'
+import * as SchemaTransformation from 'effect/SchemaTransformation'
 
 /**
  * The parts of imported syntax sources (VS Code manifests, TextMate grammars and themes,
@@ -20,42 +21,40 @@ import type {
 
 const stringListSchema = lenientArray(Schema.String)
 
-const pairSchema: Schema.Schema<SyntaxLanguagePair> = Schema.Tuple(Schema.String, Schema.String)
+const pairSchema: Schema.Codec<SyntaxLanguagePair> = Schema.Tuple([Schema.String, Schema.String])
 
 const autoClosingObjectSchema = Schema.Struct({
   open: Schema.String,
   close: Schema.String,
-  notIn: lenientArray(Schema.Literal('string', 'comment', 'regex')),
+  notIn: lenientArray(Schema.Literals(['string', 'comment', 'regex'])),
 })
 
 /** A `[open, close]` pair or an `{ open, close, notIn }` object, as VS Code accepts both. */
-const autoClosingPairSchema = Schema.transform(
-  Schema.Union(pairSchema, autoClosingObjectSchema),
-  Schema.typeSchema(
-    Schema.Struct({
-      open: Schema.String,
-      close: Schema.String,
-      notIn: Schema.optionalWith(Schema.Array(Schema.Literal('string', 'comment', 'regex')), {
-        exact: true,
+const autoClosingPairSchema = Schema.Union([pairSchema, autoClosingObjectSchema]).pipe(
+  Schema.decodeTo(
+    Schema.toType(
+      Schema.Struct({
+        open: Schema.String,
+        close: Schema.String,
+        notIn: Schema.optionalKey(Schema.Array(Schema.Literals(['string', 'comment', 'regex']))),
       }),
+    ),
+    SchemaTransformation.transform({
+      decode: (pair) => {
+        if (!('open' in pair)) {
+          const result: SyntaxLanguageAutoClosingPair = { open: pair[0], close: pair[1] }
+          return result
+        }
+        const result: SyntaxLanguageAutoClosingPair = {
+          open: pair.open,
+          close: pair.close,
+          ...(pair.notIn.length > 0 ? { notIn: pair.notIn } : {}),
+        }
+        return result
+      },
+      encode: (pair) => ({ open: pair.open, close: pair.close, notIn: pair.notIn ?? [] }),
     }),
   ),
-  {
-    strict: true,
-    decode: (pair) => {
-      if (!('open' in pair)) {
-        const result: SyntaxLanguageAutoClosingPair = { open: pair[0], close: pair[1] }
-        return result
-      }
-      const result: SyntaxLanguageAutoClosingPair = {
-        open: pair.open,
-        close: pair.close,
-        ...(pair.notIn.length > 0 ? { notIn: pair.notIn } : {}),
-      }
-      return result
-    },
-    encode: (pair) => ({ open: pair.open, close: pair.close, notIn: pair.notIn ?? [] }),
-  },
 )
 
 export const languageConfigurationSourceSchema = Schema.Struct({
@@ -101,7 +100,7 @@ export const grammarSourceSchema = Schema.Struct({
 
 const tokenRuleSourceSchema = Schema.Struct({
   name: lenientOptional(Schema.String),
-  scope: lenientOptional(Schema.Union(Schema.String, Schema.Array(Schema.String))),
+  scope: lenientOptional(Schema.Union([Schema.String, Schema.Array(Schema.String)])),
   settings: Schema.Struct({
     foreground: lenientOptional(Schema.String),
     background: lenientOptional(Schema.String),
@@ -115,8 +114,8 @@ export const themeSourceSchema = Schema.Struct({
   type: lenientOptional(Schema.String),
   include: lenientOptional(Schema.String),
   colors: lenientStringRecordSchema,
-  tokenColors: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  settings: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  tokenColors: Schema.optionalKey(Schema.Unknown),
+  settings: Schema.optionalKey(Schema.Unknown),
 })
 
 export const themeTokenRulesSchema = lenientArray(tokenRuleSourceSchema)
@@ -151,22 +150,22 @@ export const hasResourcePath = Schema.is(resourcePathSchema)
 export const isSourceObject = Schema.is(anyObjectSchema)
 
 /** Decode a source the importer already knows is an object; every field is lenient. */
-export function decodeSource<A, I>(schema: Schema.Schema<A, I>, value: unknown) {
+export function decodeSource<A, I>(schema: Schema.Codec<A, I>, value: unknown) {
   if (!isSourceObject(value)) return undefined
   const result: A | undefined = Option.getOrUndefined(Schema.decodeUnknownOption(schema)(value))
   return result
 }
 
-const appearanceVariantSchema = Schema.Literal(
+const appearanceVariantSchema = Schema.Literals([
   'light',
   'dark',
   'high-contrast-light',
   'high-contrast-dark',
-)
+])
 
 /** An OpenWaggle native syntax package (`schemaVersion: 1`). */
 export const nativePackageSourceSchema = Schema.Struct({
-  schemaVersion: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  schemaVersion: Schema.optionalKey(Schema.Unknown),
   publisher: lenientOptional(Schema.String),
   name: lenientOptional(Schema.String),
   themes: lenientOptional(Schema.Array(Schema.Unknown)),
@@ -175,19 +174,19 @@ export const nativePackageSourceSchema = Schema.Struct({
 })
 
 export const nativeThemeEntrySchema = Schema.Struct({
-  theme: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  theme: Schema.optionalKey(Schema.Unknown),
   variant: lenientOptional(appearanceVariantSchema),
   label: lenientOptional(Schema.String),
 })
 
 export const nativeLanguageEntrySchema = Schema.Struct({
-  grammar: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  language: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  configuration: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  grammar: Schema.optionalKey(Schema.Unknown),
+  language: Schema.optionalKey(Schema.Unknown),
+  configuration: Schema.optionalKey(Schema.Unknown),
 })
 
 export const nativeAppearanceEntrySchema = Schema.Struct({
-  tokens: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  tokens: Schema.optionalKey(Schema.Unknown),
   variant: lenientOptional(appearanceVariantSchema),
   label: lenientOptional(Schema.String),
 })

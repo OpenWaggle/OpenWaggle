@@ -12,7 +12,7 @@ export interface DesktopOwnerRepositoryShape {
   ) => Effect.Effect<void, Error>
 }
 
-export class DesktopOwnerRepository extends Context.Tag('@openwaggle/DesktopOwnerRepository')<
+export class DesktopOwnerRepository extends Context.Service<
   DesktopOwnerRepository,
   DesktopOwnerRepositoryShape
->() {}
+>()('@openwaggle/DesktopOwnerRepository') {}

@@ -15,7 +15,7 @@ import { FOLLOW_UP_EDIT_HOLD_LEASE_MS } from '../domain/session-control/follow-u
 import { FollowUpEditHoldRepository } from '../ports/follow-up-edit-hold-repository'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
-import { SessionRepository } from '../ports/session-repository'
+import { SessionRepository, type SessionRepositoryShape } from '../ports/session-repository'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 import { dismissInterruptedAgentRun } from './agent-run-service'
 import { navigateAgentSessionTree } from './agent-session-service'
@@ -35,7 +35,7 @@ function requireLocalUser(caller: LocalSessionCallerIdentity, operation: string)
 }
 
 function updateTreeUiState(
-  sessionRepository: SessionRepository['Type'],
+  sessionRepository: SessionRepositoryShape,
   sessionId: SessionId,
   command: Extract<LocalUiPayload['request']['command'], { operation: 'update-tree-ui-state' }>,
 ) {
@@ -174,7 +174,7 @@ function executeLocalUiMutation(command: Exclude<LocalUiCommand, RenewFollowUpEd
       .with('delete', ({ removingProject, requireArchived }) => {
         const stillArchived = requireArchived ? requireStillArchived(sessionId) : Effect.void
         return stillArchived.pipe(
-          Effect.zipRight(
+          Effect.andThen(
             withSessionDesktopRemoval(
               sessionId,
               deleteSessionWithVisualizations(sessionId, {

@@ -1,7 +1,8 @@
 import * as Effect from 'effect/Effect'
+import * as Semaphore from 'effect/Semaphore'
 
 interface ProfileMutationSemaphoreEntry {
-  readonly semaphore: Effect.Semaphore
+  readonly semaphore: Semaphore.Semaphore
   users: number
 }
 
@@ -14,7 +15,7 @@ function acquireProfileMutationSemaphore(profileName: string) {
       existing.users += 1
       return existing
     }
-    const created = { semaphore: Effect.runSync(Effect.makeSemaphore(1)), users: 1 }
+    const created = { semaphore: Effect.runSync(Semaphore.make(1)), users: 1 }
     profileMutationSemaphores.set(profileName, created)
     return created
   })

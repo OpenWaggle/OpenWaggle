@@ -6,10 +6,7 @@ import { EAGER_MAIN_EXTERNALS } from './lazy-external-requires'
 export const ALWAYS_EXTERNAL = ['electron', 'bufferutil', 'utf-8-validate', 'node-pty']
 export const BUNDLED_DEPS = [
   'effect',
-  '@effect/platform',
   '@effect/platform-node',
-  '@effect/sql',
-  '@effect/sql-sqlite-node',
   '@diegogbrisa/ts-match',
   '@openwaggle/extension-sdk',
   '@openwaggle/pi-waggle',

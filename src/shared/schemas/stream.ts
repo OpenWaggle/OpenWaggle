@@ -22,8 +22,8 @@ import { jsonValueSchema } from './validation'
 
 export const transportEventBaseFields = {
   timestamp: Schema.Number,
-  model: Schema.optionalWith(Schema.String, { exact: true }),
-  rawEvent: Schema.optionalWith(jsonValueSchema, { exact: true }),
+  model: Schema.optionalKey(Schema.String),
+  rawEvent: Schema.optionalKey(jsonValueSchema),
 }
 
 function transportEvent<const Type extends string, Fields extends Schema.Struct.Fields>(
@@ -33,9 +33,9 @@ function transportEvent<const Type extends string, Fields extends Schema.Struct.
   return Schema.Struct({ ...transportEventBaseFields, type: Schema.Literal(type), ...fields })
 }
 
-const messageRoleSchema = Schema.Literal('user', 'assistant', 'system', 'tool')
-const compactionReasonSchema = Schema.Literal('manual', 'threshold', 'overflow')
-const optionalString = Schema.optionalWith(Schema.String, { exact: true })
+const messageRoleSchema = Schema.Literals(['user', 'assistant', 'system', 'tool'])
+const compactionReasonSchema = Schema.Literals(['manual', 'threshold', 'overflow'])
+const optionalString = Schema.optionalKey(Schema.String)
 
 /**
  * Set when another tool made this call through Pi `ctx.executeTool()`: the id of the calling tool
@@ -49,17 +49,16 @@ export const agentTransportAgentStartEventSchema = transportEvent('agent_start',
 
 export const agentTransportAgentEndEventSchema = transportEvent('agent_end', {
   runId: Schema.String,
-  reason: Schema.NullOr(Schema.Literal('stop', 'length', 'toolUse', 'error', 'aborted')),
-  willRetry: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  usage: Schema.optionalWith(
+  reason: Schema.NullOr(Schema.Literals(['stop', 'length', 'toolUse', 'error', 'aborted'])),
+  willRetry: Schema.optionalKey(Schema.Boolean),
+  usage: Schema.optionalKey(
     Schema.Struct({
       promptTokens: Schema.Number,
       completionTokens: Schema.Number,
       totalTokens: Schema.Number,
     }),
-    { exact: true },
   ),
-  error: Schema.optionalWith(agentTransportErrorInfoSchema, { exact: true }),
+  error: Schema.optionalKey(agentTransportErrorInfoSchema),
 })
 
 export const agentTransportTurnStartEventSchema = transportEvent('turn_start', {
@@ -74,7 +73,7 @@ export const agentTransportMessageStartEventSchema = transportEvent('message_sta
   messageId: Schema.String,
   role: messageRoleSchema,
   /** Present on a user message: its display content from the moment Pi reads it. */
-  userMessage: Schema.optionalWith(agentTransportUserMessageSchema, { exact: true }),
+  userMessage: Schema.optionalKey(agentTransportUserMessageSchema),
 })
 
 export const agentTransportMessageUpdateEventSchema = transportEvent('message_update', {
@@ -123,7 +122,7 @@ export const agentTransportToolExecutionUpdateEventSchema = transportEvent(
 export const agentTransportToolExecutionEndEventSchema = transportEvent('tool_execution_end', {
   toolCallId: Schema.String,
   toolName: Schema.String,
-  args: Schema.optionalWith(jsonValueSchema, { exact: true }),
+  args: Schema.optionalKey(jsonValueSchema),
   result: jsonValueSchema,
   isError: Schema.Boolean,
   parentToolCallId,
@@ -143,7 +142,7 @@ export const agentTransportCompactionEndEventSchema = transportEvent('compaction
   result: jsonValueSchema,
   aborted: Schema.Boolean,
   willRetry: Schema.Boolean,
-  errorMessage: Schema.optionalWith(Schema.String, { exact: true }),
+  errorMessage: Schema.optionalKey(Schema.String),
 })
 
 export const agentTransportAutoRetryStartEventSchema = transportEvent('auto_retry_start', {
@@ -157,12 +156,12 @@ export const agentTransportAutoRetryEndEventSchema = transportEvent('auto_retry_
   success: Schema.Boolean,
   attempt: Schema.Number,
   finalError: optionalString,
-  cancelled: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  cancelled: Schema.optionalKey(Schema.Boolean),
 })
 
 export const agentTransportCustomEventSchema = transportEvent('custom', {
   name: Schema.String,
-  value: Schema.optionalWith(jsonValueSchema, { exact: true }),
+  value: Schema.optionalKey(jsonValueSchema),
 })
 
 export const agentTransportInteractionRequestEventSchema = transportEvent(
@@ -177,15 +176,15 @@ export const agentTransportInteractionResolvedEventSchema = transportEvent(
     interactionId: Schema.String,
     kind: agentLoopInteractionKindSchema,
     status: agentLoopInteractionStatusSchema,
-    response: Schema.optionalWith(agentLoopResponseSchema, { exact: true }),
-    error: Schema.optionalWith(agentTransportErrorInfoSchema, { exact: true }),
+    response: Schema.optionalKey(agentLoopResponseSchema),
+    error: Schema.optionalKey(agentTransportErrorInfoSchema),
   },
 )
 
-export const agentExtensionStatusSlotSchema = Schema.Union(
+export const agentExtensionStatusSlotSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('status'), key: Schema.String }),
   Schema.Struct({ kind: Schema.Literal('working-message') }),
-)
+])
 
 /** Pi `ctx.ui.setStatus(key, text)` or `setWorkingMessage(text)`; no `text` clears it. Live only. */
 export const agentTransportExtensionStatusEventSchema = transportEvent('extension_status', {
@@ -203,7 +202,7 @@ export const agentTransportAgentSettledEventSchema = transportEvent('agent_settl
   aborted: Schema.Boolean,
 })
 
-export const agentTransportEventSchema = Schema.Union(
+export const agentTransportEventSchema = Schema.Union([
   agentTransportAgentStartEventSchema,
   agentTransportAgentEndEventSchema,
   agentTransportTurnStartEventSchema,
@@ -225,4 +224,4 @@ export const agentTransportEventSchema = Schema.Union(
   agentTransportInteractionResolvedEventSchema,
   agentTransportExtensionStatusEventSchema,
   agentTransportAgentSettledEventSchema,
-)
+])

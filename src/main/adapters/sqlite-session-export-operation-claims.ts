@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import {
   SESSION_EXPORT_GLOBAL_CONCURRENCY_LIMIT,
   SESSION_EXPORT_PROFILE_CONCURRENCY_LIMIT,

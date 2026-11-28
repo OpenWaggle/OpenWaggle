@@ -1,8 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
-import * as TestClock from 'effect/TestClock'
-import * as TestContext from 'effect/TestContext'
+import * as TestClock from 'effect/testing/TestClock'
 import { describe, expect, it, vi } from 'vitest'
 
 const started = vi.hoisted(() => {
@@ -82,12 +81,11 @@ function noServices<R>() {
 describe('Host background services', () => {
   it('runs only what clients depend on before the Host listens (A-F8)', async () => {
     started.length = 0
-    const services =
-      noServices<Effect.Effect.Context<ReturnType<typeof startHostBackgroundServices>>>()
+    const services = noServices<Effect.Services<ReturnType<typeof startHostBackgroundServices>>>()
     await Effect.runPromise(
       Effect.scoped(
         startHostBackgroundServices().pipe(
-          Effect.zipLeft(Effect.yieldNow()),
+          Effect.tap(() => Effect.yieldNow),
           Effect.provide(services),
         ),
       ),
@@ -124,14 +122,14 @@ describe('Host background services', () => {
   it('starts the deferrable Host services once the Host listens', async () => {
     started.length = 0
     const services =
-      noServices<Effect.Effect.Context<ReturnType<typeof startHostServicesOnceListening>>>()
+      noServices<Effect.Services<ReturnType<typeof startHostServicesOnceListening>>>()
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
           yield* startHostServicesOnceListening({
             createDiscoveredSession: () => Effect.succeed(null),
           })
-          yield* Effect.yieldNow()
+          yield* Effect.yieldNow
           // Removes scratch directories of Sessions deleted or archived while no Host ran (ADR 0042).
           expect(started).toContain('scratch sweep')
           expect(started).toContain('export recovery')
@@ -145,11 +143,11 @@ describe('Host background services', () => {
           expect(started).not.toContain('semantic discovery')
           expect(started).not.toContain('transcript term repair')
           yield* TestClock.adjust(BACKGROUND_INDEXING_START_DELAY)
-          yield* Effect.yieldNow()
+          yield* Effect.yieldNow
           expect(started).toContain('semantic discovery')
           expect(started).toContain('transcript term repair')
         }),
-      ).pipe(Effect.provide(services), Effect.provide(TestContext.TestContext)),
+      ).pipe(Effect.provide(services), Effect.provide(TestClock.layer())),
     )
   })
 

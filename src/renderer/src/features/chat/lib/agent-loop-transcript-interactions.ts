@@ -19,6 +19,7 @@ import type {
   AgentLoopInteraction,
 } from '@shared/types/agent-loop-interaction'
 import { Option } from 'effect'
+import * as SchemaGetter from 'effect/SchemaGetter'
 
 /**
  * How the renderer reads an Agent loop interaction back from persisted history: the strict
@@ -91,20 +92,18 @@ const decodeRendererOverlay = Schema.decodeUnknownOption(
 )
 
 /** A replayed custom interaction is never rendered: only whether it was an overlay is kept. */
-const persistedCustomRendererField = Schema.optionalToRequired(
-  Schema.Unknown,
-  Schema.typeSchema(agentLoopCustomInteractionRendererSchema),
-  {
-    decode: (value) => {
+const persistedCustomRendererField = Schema.optionalKey(Schema.Unknown).pipe(
+  Schema.decodeTo(Schema.toType(agentLoopCustomInteractionRendererSchema), {
+    decode: SchemaGetter.transformOptional((value) => {
       const renderer: AgentLoopCustomInteraction['renderer'] = {
         kind: 'pi-tui-custom',
         supported: false,
         ...Option.getOrElse(Option.flatMap(value, decodeRendererOverlay), () => ({})),
       }
-      return renderer
-    },
-    encode: (value) => Option.some(value),
-  },
+      return Option.some(renderer)
+    }),
+    encode: SchemaGetter.transformOptional((value) => value),
+  }),
 )
 
 const persistedCustomInteractionSchema = Schema.Struct({
@@ -118,14 +117,14 @@ const persistedCustomInteractionSchema = Schema.Struct({
   renderer: persistedCustomRendererField,
 })
 
-export const persistedAgentLoopInteractionSchema = Schema.Union(
+export const persistedAgentLoopInteractionSchema = Schema.Union([
   persistedConfirmInteractionSchema,
   persistedSelectInteractionSchema,
   persistedInputInteractionSchema,
   persistedEditorInteractionSchema,
   persistedNotifyInteractionSchema,
   persistedCustomInteractionSchema,
-)
+])
 
 const decodeInteraction = Schema.decodeUnknownOption(persistedAgentLoopInteractionSchema)
 

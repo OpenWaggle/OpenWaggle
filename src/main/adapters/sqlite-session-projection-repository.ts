@@ -238,4 +238,4 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
       } satisfies SessionProjectionRepositoryShape),
     )
   })
-}).pipe(Layer.unwrapEffect)
+}).pipe(Layer.unwrap)

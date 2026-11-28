@@ -94,6 +94,7 @@ export interface SessionOrganizationRepositoryShape {
   }) => Effect.Effect<void, SessionControlRepositoryError>
 }
 
-export class SessionOrganizationRepository extends Context.Tag(
-  '@openwaggle/SessionOrganizationRepository',
-)<SessionOrganizationRepository, SessionOrganizationRepositoryShape>() {}
+export class SessionOrganizationRepository extends Context.Service<
+  SessionOrganizationRepository,
+  SessionOrganizationRepositoryShape
+>()('@openwaggle/SessionOrganizationRepository') {}

@@ -1,10 +1,8 @@
 import type { Socket } from 'node:net'
 import type { LocalSessionProfileManagementResponse } from '@shared/types/local-session-profile-management'
 import { errorCode } from '@shared/utils/node-error'
-import * as Cause from 'effect/Cause'
-import * as Option from 'effect/Option'
-import * as Runtime from 'effect/Runtime'
 import { createLogger } from '../logger'
+import { isInterruptedRunRejection } from '../utils/describe-error'
 import { encodeLocalSessionFrameSegments } from './local-session-framing'
 import {
   type LocalSessionOutboundByteBudget,
@@ -114,16 +112,9 @@ export function describeLocalSessionServerError(error: unknown) {
 }
 
 function describeServerError(error: unknown) {
-  if (!Runtime.isFiberFailure(error)) {
-    return describeFailure(error) ?? (error instanceof Error ? error.message : UNDESCRIBED_FAILURE)
-  }
-  // A FiberFailure prints its whole cause, including any object it carries, so only the
-  // failure or defect inside it is described.
-  const cause = error[Runtime.FiberFailureCauseId]
-  const failure =
-    Option.getOrUndefined(Cause.failureOption(cause)) ??
-    Option.getOrUndefined(Cause.dieOption(cause))
-  return describeFailure(failure) ?? UNDESCRIBED_FAILURE
+  // A rejected run carries its first failure, else its first defect; an interrupted one, neither.
+  if (isInterruptedRunRejection(error)) return UNDESCRIBED_FAILURE
+  return describeFailure(error) ?? (error instanceof Error ? error.message : UNDESCRIBED_FAILURE)
 }
 
 function writeSocketSegment(socket: Socket, segment: Buffer) {

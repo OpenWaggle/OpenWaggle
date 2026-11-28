@@ -1,5 +1,11 @@
 import { matchBy } from '@diegogbrisa/ts-match'
-import { safeDecodeUnknown, Schema, type SchemaType } from '@shared/schema'
+import {
+  safeDecodeUnknown,
+  Schema,
+  type SchemaType,
+  SchemaCheck,
+  unknownField,
+} from '@shared/schema'
 import type { SessionId } from '@shared/types/brand'
 import type { JsonValue } from '@shared/types/json'
 import { decodeInlineVisualizationState } from '../state/inline-visualization-state'
@@ -57,17 +63,17 @@ function capabilityMessage<const TName extends string, TFields extends Schema.St
  * Messages from the sandboxed visualization frame, which runs model-written code. A message whose
  * fields do not decode is ignored, as the hand-written checks did before.
  */
-const frameMessageSchema = Schema.Union(
+const frameMessageSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal(`${MESSAGE_PREFIX}bootstrap`),
-    capability: Schema.String.pipe(Schema.minLength(MIN_CAPABILITY_LENGTH)),
+    capability: Schema.String.pipe(Schema.check(SchemaCheck.minLength(MIN_CAPABILITY_LENGTH))),
   }),
   capabilityMessage('ready', {}),
   capabilityMessage('open-link', { url: Schema.String }),
   capabilityMessage('follow-up', {
     prompt: Schema.String,
     requestId: Schema.String,
-    title: Schema.optionalWith(Schema.String, { exact: true }),
+    title: Schema.optionalKey(Schema.String),
   }),
   capabilityMessage('download', {
     suggestedName: Schema.String,
@@ -76,10 +82,10 @@ const frameMessageSchema = Schema.Union(
   }),
   capabilityMessage('error', { reason: Schema.String }),
   capabilityMessage('resource-limit', {}),
-  capabilityMessage('resize', { height: Schema.Unknown }),
-  capabilityMessage('state', { state: Schema.Unknown }),
+  capabilityMessage('resize', { height: unknownField }),
+  capabilityMessage('state', { state: unknownField }),
   capabilityMessage('dismiss', {}),
-)
+])
 
 type FrameMessage = SchemaType<typeof frameMessageSchema>
 type BrokeredMessage = Exclude<FrameMessage, { readonly type: `${typeof MESSAGE_PREFIX}bootstrap` }>

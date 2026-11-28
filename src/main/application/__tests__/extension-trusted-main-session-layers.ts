@@ -55,7 +55,7 @@ export function makeTrustedMainSessionLayers(projectPath: string) {
       markActiveRunInterrupted: () => Effect.void,
     }),
     Layer.succeed(SessionResourceRepository, {
-      upsert: () => Effect.dieMessage('resource upsert is not configured for this test'),
+      upsert: () => Effect.die(new Error('resource upsert is not configured for this test')),
       list: () => Effect.succeed([]),
       listPage: () =>
         Effect.succeed({ resources: [], total: 0, nextCursor: null, orderRevision: 'none' }),
@@ -64,7 +64,7 @@ export function makeTrustedMainSessionLayers(projectPath: string) {
       findByLocator: () => Effect.succeed(null),
       locateImage: () => Effect.succeed(null),
       findByCanonicalKey: () => Effect.succeed(null),
-      rekey: () => Effect.dieMessage('resource rekey is not configured for this test'),
+      rekey: () => Effect.die(new Error('resource rekey is not configured for this test')),
       hasOccurrence: () => Effect.succeed(false),
       hasOccurrences: () => Effect.succeed(new Set()),
       findByOccurrences: () => Effect.succeed([]),

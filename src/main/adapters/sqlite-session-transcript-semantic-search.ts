@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type * as SqlClient from '@effect/sql/SqlClient'
-import type { SqlError } from '@effect/sql/SqlError'
+import type * as SqlClient from 'effect/sql/SqlClient'
+import type { SqlError } from 'effect/sql/SqlError'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import type { SemanticDiscoveryReadiness, SessionQuerySummary } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
@@ -142,7 +142,7 @@ export class SqliteSessionTranscriptSemanticSearch {
     authority: LocalSessionProfileAuthority | undefined,
     request: DiscoverySearchRequest,
   ) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const operationId = randomUUID()
       const rows = yield* loadEligibleSessionIds(this.sql, authority, request)
       const truncated = rows.length > TRANSCRIPT_SEMANTIC_SESSION_SCOPE_LIMIT
@@ -155,7 +155,7 @@ export class SqliteSessionTranscriptSemanticSearch {
   }
 
   readiness(scope: TranscriptSemanticScope) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const staleSessionIds = yield* staleTranscriptScopeSessionIds(this.sql, scope.sessionIds)
       if (staleSessionIds.length > 0) {
         yield* this.projection.ensureSessions(staleSessionIds, scope.operationId)
@@ -192,7 +192,7 @@ export class SqliteSessionTranscriptSemanticSearch {
   }
 
   search(query: string, scope: TranscriptSemanticScope, limit: number) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       if (scope.operationId) {
         yield* touchTranscriptSemanticLease({
           sql: this.sql,
@@ -281,7 +281,7 @@ export class SqliteSessionTranscriptSemanticSearch {
     deadline: number,
     nextLeaseHeartbeatAt: number,
   ): Effect.Effect<SemanticDiscoveryReadiness, SqlError> {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const now = Date.now()
       let followingHeartbeatAt = nextLeaseHeartbeatAt
       if (scope.operationId && now >= nextLeaseHeartbeatAt) {

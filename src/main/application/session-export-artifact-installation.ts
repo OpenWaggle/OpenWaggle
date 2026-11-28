@@ -9,8 +9,8 @@ function cancellationAware<A, E>(
   operationId: string,
 ) {
   return effect.pipe(
-    Effect.catchAll((error) =>
-      checkExportCancellation(operations, operationId).pipe(Effect.zipRight(Effect.fail(error))),
+    Effect.catch((error) =>
+      checkExportCancellation(operations, operationId).pipe(Effect.andThen(Effect.fail(error))),
     ),
   )
 }

@@ -7,7 +7,7 @@ import { terminalKeyOf } from '@shared/types/terminal'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { appLifecycle } from '../desktop-shell/app-lifecycle'
-import { TerminalEventSink } from '../ports/terminal-event-sink'
+import { TerminalEventSink, type TerminalEventSinkShape } from '../ports/terminal-event-sink'
 import type { TerminalServiceShape } from '../ports/terminal-service'
 import { TerminalService } from '../ports/terminal-service'
 import { broadcastToWindows } from '../utils/broadcast'
@@ -77,7 +77,7 @@ function inspectorTargets(record: TerminalRecord) {
 }
 
 export function makeNodePtyTerminalService(
-  sink: TerminalEventSink['Type'],
+  sink: TerminalEventSinkShape,
   options: NodePtyTerminalServiceOptions,
 ) {
   const history = makeTerminalHistoryStore(options.logsDir)
@@ -197,7 +197,7 @@ export function makeNodePtyTerminalService(
   return service
 }
 
-export const NodePtyTerminalServiceLive = Layer.scoped(
+export const NodePtyTerminalServiceLive = Layer.effect(
   TerminalService,
   Effect.gen(function* () {
     const sink = yield* TerminalEventSink

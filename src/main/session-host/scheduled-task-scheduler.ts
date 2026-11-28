@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Cause from 'effect/Cause'
 import type * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
@@ -30,7 +30,7 @@ const DUE_BATCH_LIMIT = 8
 /** Ticks between checks that every enabled task's creator still holds its authority. */
 const AUTHORITY_SWEEP_TICKS = 10
 
-type FiringDependencies = Effect.Effect.Context<ReturnType<typeof fireScheduledTask>>
+type FiringDependencies = Effect.Services<ReturnType<typeof fireScheduledTask>>
 
 interface SchedulerState {
   ticks: number
@@ -77,7 +77,7 @@ function fireDue(sql: SqlClient.SqlClient, state: SchedulerState, now: number) {
             }),
           ),
           // A firing that failed waits like a busy one rather than retrying on every tick.
-          Effect.tapErrorCause(() =>
+          Effect.tapCause(() =>
             Effect.sync(() => state.recheckAfter.set(record.id, now + BUSY_RECHECK_MS)),
           ),
           Effect.ensuring(Effect.sync(() => state.inProgress.delete(record.id))),
@@ -105,9 +105,9 @@ function tick(sql: SqlClient.SqlClient, state: SchedulerState) {
     yield* fireDue(sql, state, now)
     yield* archiveFinishedLaunches(sql, enabled)
   }).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
-        if (Cause.isInterruptedOnly(cause)) return
+        if (Cause.hasInterruptsOnly(cause)) return
         logger.warn('Scheduled task tick failed', { cause: Cause.pretty(cause) })
       }),
     ),
@@ -115,7 +115,7 @@ function tick(sql: SqlClient.SqlClient, state: SchedulerState) {
 }
 
 function waitForWake(state: SchedulerState) {
-  return Effect.async<void>((resume) => {
+  return Effect.callback<void>((resume) => {
     state.wake = () => resume(Effect.void)
     return Effect.sync(() => {
       state.wake = null
@@ -145,7 +145,7 @@ function runNow(
         now: Date.now(),
       })
     }).pipe(
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.sync(() =>
           logger.warn('Scheduled task run-now failed', { cause: Cause.pretty(cause) }),
         ),
@@ -162,7 +162,7 @@ function runNow(
 function settleRunEnd(context: Context.Context<FiringDependencies>, end: HeartbeatRunEnd) {
   Effect.runFork(
     settleHeartbeatRunOutcome(end).pipe(
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.sync(() =>
           logger.warn('Could not settle a Heartbeat Run outcome', { cause: Cause.pretty(cause) }),
         ),
@@ -181,7 +181,7 @@ export const runScheduledTaskSchedulerBackground = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   const context = yield* Effect.context<FiringDependencies>()
   yield* settleInterruptedFirings.pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() =>
         logger.warn('Could not settle interrupted scheduled runs', { error: String(error) }),
       ),

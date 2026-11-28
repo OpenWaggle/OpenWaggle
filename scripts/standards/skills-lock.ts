@@ -34,20 +34,20 @@ const SkillUpstreamSchema = Schema.Struct({
   repository: Schema.String,
   path: Schema.String,
   ref: Schema.String,
-  files: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
+  files: Schema.optionalKey(Schema.Array(Schema.String)),
   hash: Schema.String,
 })
 
 const VendoredSkillSchema = Schema.Struct({
   upstream: Schema.NonEmptyArray(SkillUpstreamSchema),
   hash: Schema.String,
-  localEdits: Schema.optionalWith(Schema.String, { exact: true }),
+  localEdits: Schema.optionalKey(Schema.String),
 })
 
 const SkillsLockSchema = Schema.Struct({
   lockfileVersion: Schema.Literal(1),
   firstParty: Schema.Array(Schema.String),
-  skills: Schema.Record({ key: Schema.String, value: VendoredSkillSchema }),
+  skills: Schema.Record(Schema.String, VendoredSkillSchema),
 })
 
 export type SkillUpstream = Schema.Schema.Type<typeof SkillUpstreamSchema>

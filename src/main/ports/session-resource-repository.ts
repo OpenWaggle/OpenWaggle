@@ -144,7 +144,7 @@ export interface SessionResourceRepositoryShape {
   ) => Effect.Effect<void, SessionResourceRepositoryError>
 }
 
-export class SessionResourceRepository extends Context.Tag('@openwaggle/SessionResourceRepository')<
+export class SessionResourceRepository extends Context.Service<
   SessionResourceRepository,
   SessionResourceRepositoryShape
->() {}
+>()('@openwaggle/SessionResourceRepository') {}

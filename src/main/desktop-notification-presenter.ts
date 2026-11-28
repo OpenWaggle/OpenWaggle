@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { desktopNotificationListSchema } from '@shared/schemas/desktop-notification'
 import type {
   DesktopNotification,
@@ -6,7 +7,6 @@ import type {
 import { DEFAULT_DESKTOP_NOTIFICATION_SETTINGS } from '@shared/types/desktop-notification'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { sessionLink } from '@shared/utils/session-link'
-import * as Schema from 'effect/Schema'
 import { nativeNotificationBody } from './adapters/electron-desktop-notification-host-presenter'
 import { invokeConfiguredHostUi } from './application/gui-session-command-router'
 import { BADGE_OVERLAY_SIZE, badgeOverlayPixels } from './desktop-notification-badge-overlay'
@@ -135,7 +135,9 @@ export async function reconcileDesktopNotifications() {
   try {
     const remote = await invokeConfiguredHostUi('desktop-notifications:list', [])
     if (!remote.handled) return
-    const notifications = Schema.decodeUnknownSync(desktopNotificationListSchema)(remote.result)
+    const notifications = SchemaParse.decodeUnknownSync(desktopNotificationListSchema)(
+      remote.result,
+    )
     const current = new Set(notifications.map((notification) => notification.id))
     for (const id of state.outstanding.keys()) {
       if (!current.has(id)) closeShown(id)

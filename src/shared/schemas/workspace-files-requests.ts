@@ -6,15 +6,23 @@
  */
 import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
 import { WORKSPACE_EDITOR_PERFORMANCE } from '@shared/constants/workspace-editor-performance'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { WORKSPACE_EXTERNAL_EDITOR_DEFINITIONS } from '@shared/types/workspace-external-editor'
 import { WORKSPACE_TEXT_ENCODINGS } from '@shared/types/workspace-files'
 
-export const workspaceNonEmptyStringSchema = Schema.String.pipe(Schema.minLength(1))
-const nonNegativeIntegerSchema = Schema.Number.pipe(Schema.int(), Schema.greaterThanOrEqualTo(0))
-const filePositionSchema = Schema.Number.pipe(Schema.int(), Schema.greaterThan(0))
+export const workspaceNonEmptyStringSchema = Schema.String.pipe(
+  Schema.check(SchemaCheck.minLength(1)),
+)
+const nonNegativeIntegerSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.greaterThanOrEqualTo(0)),
+)
+const filePositionSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.greaterThan(0)),
+)
 const focusedEditTextSchema = Schema.String.pipe(
-  Schema.maxLength(WORKSPACE_EDITOR_PERFORMANCE.FOCUSED_EDIT_MAX_BYTES),
+  Schema.check(SchemaCheck.maxLength(WORKSPACE_EDITOR_PERFORMANCE.FOCUSED_EDIT_MAX_BYTES)),
 )
 
 export const workspaceFileWriteInputSchema = Schema.Struct({
@@ -33,7 +41,7 @@ export const workspaceDocumentChangeSchema = Schema.Struct({
 export const workspaceDocumentEditBatchSchema = Schema.Struct({
   version: nonNegativeIntegerSchema,
   changes: Schema.Array(workspaceDocumentChangeSchema).pipe(
-    Schema.maxItems(WORKSPACE_FILES.DOCUMENT_EDIT_CHANGES_PER_BATCH_LIMIT),
+    Schema.check(SchemaCheck.maxItems(WORKSPACE_FILES.DOCUMENT_EDIT_CHANGES_PER_BATCH_LIMIT)),
   ),
 })
 
@@ -43,34 +51,34 @@ export const workspaceDocumentApplyInputSchema = Schema.Struct({
   expectedRevision: workspaceNonEmptyStringSchema,
   baseVersion: nonNegativeIntegerSchema,
   batches: Schema.Array(workspaceDocumentEditBatchSchema).pipe(
-    Schema.maxItems(WORKSPACE_FILES.DOCUMENT_EDIT_BATCH_LIMIT),
+    Schema.check(SchemaCheck.maxItems(WORKSPACE_FILES.DOCUMENT_EDIT_BATCH_LIMIT)),
   ),
-  normalizeLineEnding: Schema.optionalWith(Schema.Literal('lf', 'crlf'), { exact: true }),
-  targetEncoding: Schema.optionalWith(Schema.Literal(...WORKSPACE_TEXT_ENCODINGS), { exact: true }),
+  normalizeLineEnding: Schema.optionalKey(Schema.Literals(['lf', 'crlf'])),
+  targetEncoding: Schema.optionalKey(Schema.Literals(WORKSPACE_TEXT_ENCODINGS)),
 })
 
 export const workspaceEntryCreateInputSchema = Schema.Struct({
   projectPath: workspaceNonEmptyStringSchema,
   path: workspaceNonEmptyStringSchema,
-  kind: Schema.Literal('file', 'directory'),
+  kind: Schema.Literals(['file', 'directory']),
 })
 
 export const workspaceEntryMutationInputSchema = Schema.Struct({
   projectPath: workspaceNonEmptyStringSchema,
   path: workspaceNonEmptyStringSchema,
-  targetPath: Schema.optionalWith(workspaceNonEmptyStringSchema, { exact: true }),
-  overwrite: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  targetPath: Schema.optionalKey(workspaceNonEmptyStringSchema),
+  overwrite: Schema.optionalKey(Schema.Boolean),
 })
 
-const externalEditorIdSchema = Schema.Literal(
-  ...WORKSPACE_EXTERNAL_EDITOR_DEFINITIONS.map((editor) => editor.id),
+const externalEditorIdSchema = Schema.Literals(
+  WORKSPACE_EXTERNAL_EDITOR_DEFINITIONS.map((editor) => editor.id),
 )
 
 export const workspaceAbsoluteFileExternalOpenInputSchema = Schema.Struct({
   path: workspaceNonEmptyStringSchema,
   editor: externalEditorIdSchema,
-  line: Schema.optionalWith(filePositionSchema, { exact: true }),
-  column: Schema.optionalWith(filePositionSchema, { exact: true }),
+  line: Schema.optionalKey(filePositionSchema),
+  column: Schema.optionalKey(filePositionSchema),
 })
 
 export const workspaceFileExternalOpenInputSchema = Schema.Struct({

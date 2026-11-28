@@ -21,7 +21,7 @@ import {
 function listPackagesSafely(manager: ExtensionManagerServiceShape, projectPath: string | null) {
   return manager.listPackages({ projectPath }).pipe(
     Effect.map((packages) => ({ packages, diagnostics: [] })),
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.succeed({
         packages: [],
         diagnostics: [
@@ -83,7 +83,7 @@ function loadLifecycle(extensionPackage: DiscoveredExtensionPackage) {
               diagnostics: [],
             }) satisfies ExtensionPackageWithLifecycle,
         ),
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.succeed({
             extensionPackage,
             lifecycle: null,

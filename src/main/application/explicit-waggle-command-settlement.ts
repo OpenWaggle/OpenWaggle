@@ -51,8 +51,8 @@ export function settlePreparedWaggleFailure(input: {
         lease: input.lease,
       }),
     }).pipe(
-      Effect.catchAllCause((cause) =>
-        Effect.sync(reservation.release).pipe(Effect.zipRight(Effect.failCause(cause))),
+      Effect.catchCause((cause) =>
+        Effect.sync(reservation.release).pipe(Effect.andThen(Effect.failCause(cause))),
       ),
     )
     leaseTransferred = true

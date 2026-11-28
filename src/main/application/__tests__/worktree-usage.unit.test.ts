@@ -93,7 +93,7 @@ function layer(
   return Layer.mergeAll(
     Layer.succeed(
       GitWorktreeService,
-      fromPartial<GitWorktreeService['Type']>({
+      fromPartial<GitWorktreeService['Service']>({
         list: () =>
           Effect.succeed({
             worktrees: Object.values(WORKTREES).map((worktreePath, index) => ({
@@ -111,14 +111,14 @@ function layer(
     ),
     Layer.succeed(
       SessionWorkspaceResourceRepository,
-      fromPartial<SessionWorkspaceResourceRepository['Type']>({
+      fromPartial<SessionWorkspaceResourceRepository['Service']>({
         listWorkspaceOccupants: () => Effect.succeed(OCCUPANTS),
         admitManagedWorktreeRemoval: options.admitManagedWorktreeRemoval,
       }),
     ),
     Layer.succeed(
       ActionRunService,
-      fromPartial<ActionRunService['Type']>({
+      fromPartial<ActionRunService['Service']>({
         list: (workspaceId: string) =>
           Effect.succeed(
             workspaceId === 'workspace-action'
@@ -129,7 +129,7 @@ function layer(
     ),
     Layer.succeed(
       TerminalService,
-      fromPartial<TerminalService['Type']>({
+      fromPartial<TerminalService['Service']>({
         getActivitySnapshot: () => Effect.succeed(snapshot),
       }),
     ),

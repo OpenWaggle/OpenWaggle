@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import { RunId, SessionId } from '@shared/types/brand'
 import type { SessionControlMutationCommand } from '@shared/types/session-control'

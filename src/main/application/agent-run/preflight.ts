@@ -39,7 +39,7 @@ export function loadAgentRunPreflight(input: AgentRunInput) {
       model: input.model,
       session,
       settings,
-    }).pipe(Effect.catchAll((error) => Effect.succeed(error.message)))
+    }).pipe(Effect.catch((error) => Effect.succeed(error.message)))
     if (providerRefusal !== null) return refusedModel(providerRefusal)
     // An extension command is not the user's request: the title waits for the first real prompt.
     // Neither is a Hive wake, whose prompt the Host wrote.

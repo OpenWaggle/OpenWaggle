@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import {
   mergeChangeRequestPayloadSchema,
   sessionGitOutputsPayloadSchema,
@@ -7,11 +7,16 @@ import {
 import { SessionId } from '@shared/types/brand'
 
 const projectPathSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.filter((value) => path.isAbsolute(value) || 'Working path must be absolute'),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(
+    Schema.makeFilter((value) => path.isAbsolute(value) || 'Working path must be absolute'),
+  ),
 )
-const sessionIdSchema = Schema.String.pipe(Schema.minLength(1), Schema.fromBrand(SessionId))
-const requestUrlSchema = Schema.String.pipe(Schema.minLength(1))
+const sessionIdSchema = Schema.String.pipe(
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.fromBrand('SessionId', SessionId),
+)
+const requestUrlSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 /** Decode the untrusted transport arguments shared by every Session-bound request channel. */
 export function decodeSessionRequestArguments(
   rawSessionId: unknown,

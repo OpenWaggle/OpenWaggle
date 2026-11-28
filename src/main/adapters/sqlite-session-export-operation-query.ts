@@ -1,5 +1,5 @@
 import { Schema } from '@shared/schema'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import type { SessionExportOperationStatus } from '@shared/types/session-export-operation'
 import {

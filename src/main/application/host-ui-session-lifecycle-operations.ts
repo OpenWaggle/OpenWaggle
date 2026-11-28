@@ -159,8 +159,8 @@ export function forkSession(args: readonly unknown[], position: 'before' | 'at')
     // The desktop app shows the reason in a toast and nothing else kept it, so a copy that kept
     // failing left no trace to diagnose it from. A busy Session's refusal is thrown, so it is a
     // defect of the cause, not its error. An interrupted copy (the Host stopping) did not fail.
-    Effect.tapErrorCause((cause) =>
-      Cause.isInterruptedOnly(cause)
+    Effect.tapCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
         ? Effect.void
         : Effect.sync(() =>
             logger.warn('Desktop Session copy failed', {

@@ -119,7 +119,7 @@ export function refreshFirstRunBranch(
         }
       }),
     ),
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.warn('Branch sync before the first run failed', {
           sessionId: input.session.id,

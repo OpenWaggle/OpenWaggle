@@ -41,7 +41,7 @@ export interface McpAppRuntimeServiceShape {
   ) => Effect.Effect<McpAppToolResultValue, Error>
 }
 
-export class McpAppRuntimeService extends Context.Tag('@openwaggle/McpAppRuntimeService')<
+export class McpAppRuntimeService extends Context.Service<
   McpAppRuntimeService,
   McpAppRuntimeServiceShape
->() {}
+>()('@openwaggle/McpAppRuntimeService') {}

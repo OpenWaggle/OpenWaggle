@@ -1,5 +1,4 @@
-import { parseJsonUnknown } from '@shared/schema'
-import { Schema } from 'effect'
+import { parseJsonUnknown, SchemaParse } from '@shared/schema'
 import { MCP_SCHEMA_PARSE_OPTIONS } from '../../effect-standard-schema'
 import {
   buildMcpSessionPayloadV2,
@@ -12,7 +11,7 @@ import {
  * must decode as the tool declares it.
  */
 export function mcpExportQuery(input: unknown) {
-  const decoded = Schema.decodeUnknownSync(
+  const decoded = SchemaParse.decodeUnknownSync(
     sessionInputSchemaV2,
     MCP_SCHEMA_PARSE_OPTIONS,
   )(parseJsonUnknown(JSON.stringify(input)))

@@ -1,5 +1,5 @@
 import { matchBy } from '@diegogbrisa/ts-match'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { SessionControlSessionState } from '../domain/session-control/message-aggregate'
 import { isAgentWorkRun } from '../domain/session-control/person-started-run'

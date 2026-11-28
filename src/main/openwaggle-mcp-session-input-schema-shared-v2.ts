@@ -60,7 +60,7 @@ export const newWorktreeFields = {
 
 const responseText = boundedString({ max: MCP_SESSION_INPUT_LIMITS_V2.textLength })
 
-export const interactionResponseSchema = Schema.Union(
+export const interactionResponseSchema = Schema.Union([
   Schema.Struct({
     kind: literal('confirm'),
     accepted: Schema.Boolean,
@@ -71,7 +71,7 @@ export const interactionResponseSchema = Schema.Union(
   Schema.Struct({ kind: literal('editor'), value: Schema.NullOr(responseText) }),
   Schema.Struct({ kind: literal('notify'), acknowledged: literal(true) }),
   Schema.Struct({ kind: literal('custom'), value: Schema.NullOr(mcpSessionJsonSchemaV2) }),
-)
+])
 
 export const evidenceSchema = Schema.Struct({
   kind: enumeration(
@@ -91,7 +91,12 @@ export const evidence = boundedArray(
 export const followUpIds = boundedArray(
   mcpSessionIdSchemaV2,
   MAX_FOLLOW_UP_QUEUE_LISTED_ITEMS,
-).pipe(check((items) => new Set(items).size === items.length, 'Follow-up IDs must be unique.'))
+).pipe(
+  check(
+    (items: readonly string[]) => new Set(items).size === items.length,
+    'Follow-up IDs must be unique.',
+  ),
+)
 export const targetSessionIds = boundedArray(
   mcpSessionIdSchemaV2,
   SESSION_COLLABORATION_COLLECTION_LIMIT,
@@ -107,7 +112,10 @@ export function finiteUniqueEnumArray<const TValues extends readonly [string, ..
   values: TValues,
 ) {
   return boundedArray(enumeration(...values), values.length).pipe(
-    check((items) => new Set(items).size === items.length, 'Filter values must be unique.'),
+    check(
+      (items: readonly string[]) => new Set(items).size === items.length,
+      'Filter values must be unique.',
+    ),
   )
 }
 

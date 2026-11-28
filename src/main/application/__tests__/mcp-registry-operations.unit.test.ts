@@ -105,7 +105,7 @@ function run<A, E>(effect: Effect.Effect<A, E, Services>) {
 async function failureMessage<A, E>(effect: Effect.Effect<A, E, Services>) {
   const exit = await Effect.runPromiseExit(Effect.provide(effect, layer()))
   if (Exit.isSuccess(exit)) throw new Error('Expected the operation to fail.')
-  const error = Option.getOrUndefined(Cause.failureOption(exit.cause))
+  const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause))
   return error instanceof Error ? error.message : String(error)
 }
 

@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { awaitHostBackgroundTurn } from '../application/host-background-turn'
 import { createLogger } from '../logger'
@@ -27,7 +27,7 @@ const MODEL_RETRY_FLOOR_MS = 1_000
 const logger = createLogger('semantic-session-discovery')
 
 function waitForSemanticDiscoverySourceChange(afterRevision: number) {
-  return Effect.async<void>((resume) => {
+  return Effect.callback<void>((resume) => {
     const release = subscribeSemanticDiscoverySourceChangesAfter(afterRevision, () => {
       resume(Effect.void)
     })
@@ -90,7 +90,7 @@ function projectionLoop(projection: SqliteSessionSemanticProjection): Effect.Eff
       )
     }
   }).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       hostIsDraining()
         ? Effect.never
         : (waitForModel(error) ??
@@ -100,7 +100,7 @@ function projectionLoop(projection: SqliteSessionSemanticProjection): Effect.Eff
               .recordFailure(error instanceof Error ? error.message : String(error))
               .pipe(Effect.match({ onFailure: () => false, onSuccess: () => true }))
             if (recorded) {
-              yield* publishReadiness(projection).pipe(Effect.catchAll(() => Effect.void))
+              yield* publishReadiness(projection).pipe(Effect.catch(() => Effect.void))
             }
             yield* Effect.sleep(FAILURE_RETRY_INTERVAL)
           })),
@@ -128,7 +128,7 @@ function transcriptProjectionLoop(
       )
     }
   }).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       hostIsDraining()
         ? Effect.never
         : (waitForModel(error) ??
@@ -136,7 +136,7 @@ function transcriptProjectionLoop(
             logger.warn('Semantic transcript preparation failed', { error: String(error) })
             yield* projection
               .recordFailure(error instanceof Error ? error.message : String(error))
-              .pipe(Effect.catchAll(() => Effect.void))
+              .pipe(Effect.catch(() => Effect.void))
             yield* Effect.sleep(FAILURE_RETRY_INTERVAL)
           })),
     ),
@@ -184,7 +184,7 @@ export const runSessionSemanticDiscoveryBackground = Effect.gen(function* () {
   yield* Effect.acquireRelease(
     Effect.sync(() =>
       defaultSessionEmbeddingModel.onAvailabilityChange(() => {
-        Effect.runFork(publishReadiness(projection).pipe(Effect.catchAll(() => Effect.void)))
+        Effect.runFork(publishReadiness(projection).pipe(Effect.catch(() => Effect.void)))
       }),
     ),
     (release) => Effect.sync(release),

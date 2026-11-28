@@ -37,12 +37,12 @@ describe('createSharpSessionResourceThumbnailer', () => {
     const thumbnailer = createSharpSessionResourceThumbnailer()
 
     const result = await Effect.runPromise(
-      thumbnailer.create(Buffer.from('not an image'), 'text/plain').pipe(Effect.either),
+      thumbnailer.create(Buffer.from('not an image'), 'text/plain').pipe(Effect.result),
     )
 
     expect(result).toMatchObject({
-      _tag: 'Left',
-      left: { _tag: 'SessionResourceThumbnailError' },
+      _tag: 'Failure',
+      failure: { _tag: 'SessionResourceThumbnailError' },
     })
   })
 })

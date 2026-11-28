@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { SessionLifecycleRepositoryError } from '../errors'
 import type { SessionLifecycleRepositoryShape } from '../ports/session-lifecycle-repository'

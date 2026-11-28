@@ -1,4 +1,4 @@
-import { decodeUnknownOrThrow, safeDecodeUnknown, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, safeDecodeUnknown, Schema, unknownField } from '@shared/schema'
 import type { Client } from '@modelcontextprotocol/client'
 import type {
   LocalSessionCallerIdentity,
@@ -16,7 +16,7 @@ import { LocalSessionCommandAuthorizationError } from '../errors'
 const listedSessionsContentSchema = Schema.Struct({
   response: Schema.Struct({
     outcome: Schema.Struct({
-      sessions: Schema.Array(Schema.Struct({ sessionId: Schema.Unknown })),
+      sessions: Schema.Array(Schema.Struct({ sessionId: unknownField })),
     }),
   }),
 })
@@ -24,10 +24,10 @@ const listedSessionsContentSchema = Schema.Struct({
 /** The query command the MCP server sends the fake Host. */
 const queryPayloadSchema = Schema.Struct({
   request: Schema.Struct({
-    requestId: Schema.Unknown,
+    requestId: unknownField,
     query: Schema.Struct({
-      operation: Schema.Unknown,
-      sessionId: Schema.optionalWith(Schema.Unknown, { exact: true }),
+      operation: unknownField,
+      sessionId: Schema.optionalKey(Schema.Unknown),
     }),
   }),
 })

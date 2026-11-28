@@ -12,7 +12,7 @@ import { McpServerRuntimeService } from '../ports/mcp-server-runtime-service'
  * switched off, and the switch is Session state, so it changes no file. A Run reads it at start.
  */
 
-function decode<A, I>(schema: Schema.Schema<A, I>, raw: unknown) {
+function decode<A, I>(schema: Schema.Codec<A, I>, raw: unknown) {
   const decoded = safeDecodeUnknown(schema, raw)
   return decoded.success
     ? Effect.succeed(decoded.data)

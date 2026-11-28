@@ -8,57 +8,65 @@ import { SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import { SupportedModelId } from '@shared/types/brand'
 import { PROVIDER_CATALOG_SCOPES, parseModelRef } from '@shared/types/llm'
 import { THINKING_LEVELS } from '@shared/types/settings'
+import * as Effect from 'effect/Effect'
+import * as SchemaIssue from 'effect/SchemaIssue'
 
 /** Replaces every issue the schema reports, its members' and refinements' included. */
-function refusal(message: string) {
-  return { message: () => ({ message, override: true }) }
+function refused<S extends Schema.Top>(schema: S, message: string) {
+  return schema.pipe(
+    Schema.catchDecoding<S>(() => Effect.fail(new SchemaIssue.InvalidValue({ message }))),
+  )
 }
 
 /** The schema with one refusal message, which names the argument it decodes. */
-export function withArgumentRefusal<A, I>(schema: Schema.Schema<A, I>, message: string) {
-  return schema.annotations(refusal(message))
+export function withArgumentRefusal<A, I>(schema: Schema.Codec<A, I>, message: string) {
+  return refused(schema, message)
 }
 
 /** A string with more than whitespace; anything else is refused with one message. */
 export function hostUiNonBlankStringSchema(label: string) {
-  return Schema.String.pipe(Schema.filter((value) => value.trim().length > 0)).annotations(
-    refusal(`${label} must be a non-empty string.`),
+  return refused(
+    Schema.String.pipe(Schema.check(Schema.makeFilter((value) => value.trim().length > 0))),
+    `${label} must be a non-empty string.`,
   )
 }
 
 export function hostUiStringSchema(label: string) {
-  return Schema.String.annotations(refusal(`${label} must be a string.`))
+  return refused(Schema.String, `${label} must be a string.`)
 }
 
 /** A non-blank Session operation string no longer than a path may be. */
 export function sessionOperationStringSchema(label: string) {
   return hostUiNonBlankStringSchema(label).pipe(
-    Schema.filter((value) => value.length <= SESSION_INPUT_LIMITS.pathLength, {
-      message: () => `${label} exceeds the input limit.`,
-    }),
+    Schema.check(
+      Schema.makeFilter((value) => value.length <= SESSION_INPUT_LIMITS.pathLength, {
+        message: `${label} exceeds the input limit.`,
+      }),
+    ),
   )
 }
 
 /** A canonical `provider/model` reference, branded once it decodes. */
 export const sessionModelArgumentSchema = sessionOperationStringSchema('Session model').pipe(
-  Schema.filter((model) => parseModelRef(model) !== null, {
-    message: () => 'Session model must be a canonical provider/model reference.',
-  }),
-  Schema.fromBrand(SupportedModelId),
+  Schema.check(
+    Schema.makeFilter((model) => parseModelRef(model) !== null, {
+      message: 'Session model must be a canonical provider/model reference.',
+    }),
+  ),
+  Schema.fromBrand('SupportedModelId', SupportedModelId),
 )
 
-export const thinkingLevelArgumentSchema = Schema.Literal(...THINKING_LEVELS).annotations(
-  refusal(`Thinking level must be one of ${THINKING_LEVELS.join(', ')}.`),
+export const thinkingLevelArgumentSchema = refused(
+  Schema.Literals(THINKING_LEVELS),
+  `Thinking level must be one of ${THINKING_LEVELS.join(', ')}.`,
 )
 
-export const optionalProjectPathArgumentSchema = Schema.Union(
-  Schema.Undefined,
-  Schema.Null,
-  Schema.String,
-).annotations(refusal('Project path must be a string, null, or omitted.'))
+export const optionalProjectPathArgumentSchema = refused(
+  Schema.Union([Schema.Undefined, Schema.Null, Schema.String]),
+  'Project path must be a string, null, or omitted.',
+)
 
-export const providerCatalogScopeArgumentSchema = Schema.Literal(
-  ...PROVIDER_CATALOG_SCOPES,
-).annotations(
-  refusal(`Provider catalog scope must be one of ${PROVIDER_CATALOG_SCOPES.join(', ')}.`),
+export const providerCatalogScopeArgumentSchema = refused(
+  Schema.Literals(PROVIDER_CATALOG_SCOPES),
+  `Provider catalog scope must be one of ${PROVIDER_CATALOG_SCOPES.join(', ')}.`,
 )

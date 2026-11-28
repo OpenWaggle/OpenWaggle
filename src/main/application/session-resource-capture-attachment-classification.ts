@@ -18,5 +18,5 @@ export function classifyStoredAttachment(
     return (yield* validator.validate(bytes, attachment.mimeType))
       ? ('image' as const)
       : ('file' as const)
-  }).pipe(Effect.catchAll(() => Effect.succeed('file' as const)))
+  }).pipe(Effect.catch(() => Effect.succeed('file' as const)))
 }

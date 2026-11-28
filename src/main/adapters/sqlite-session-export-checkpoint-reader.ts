@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { ensureCurrentExportPathCheckpoints } from './sqlite-session-export-checkpoint-repair'
 
@@ -205,7 +205,7 @@ export function readCheckpointedExportNodeSizes(
         }),
       )
       if (rows !== undefined) return rows
-      yield* Effect.yieldNow()
+      yield* Effect.yieldNow
     }
   })
 }

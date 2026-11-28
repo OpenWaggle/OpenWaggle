@@ -155,7 +155,7 @@ export function createExtensionPanelIconResolver(
           ? resolveLucide(request.icon)
           : resolveSvg(request, request.icon.svg),
       ).pipe(
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.succeed<ExtensionPanelIconResolution>({
             status: 'invalid',
             message: `The icon could not be resolved: ${formatErrorMessage(error.cause)}`,

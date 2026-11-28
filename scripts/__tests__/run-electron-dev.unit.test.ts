@@ -12,7 +12,7 @@ import {
 const ROOT = path.join('/work', 'OpenWaggle')
 
 const packageManifestScripts = Schema.Struct({
-  scripts: Schema.Record({ key: Schema.String, value: Schema.String }),
+  scripts: Schema.Record(Schema.String, Schema.String),
 })
 
 function packageScripts() {

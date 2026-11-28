@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionResourceRouteSelection } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'

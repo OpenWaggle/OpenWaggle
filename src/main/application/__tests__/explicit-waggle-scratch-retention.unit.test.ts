@@ -65,9 +65,7 @@ describe('Explicit Waggle scratch retention', () => {
       abortController: new AbortController(),
     })
     // The mocked Waggle runner needs none of the services the real one does.
-    const services = fromPartial<Context.Context<Effect.Effect.Context<typeof waggle>>>(
-      Context.empty(),
-    )
+    const services = fromPartial<Context.Context<Effect.Services<typeof waggle>>>(Context.empty())
     await Effect.runPromise(waggle.pipe(Effect.provide(services)))
 
     expect(survivedArchive).toBe(true)

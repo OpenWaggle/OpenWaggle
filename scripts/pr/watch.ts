@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Schema } from 'effect'
 import {
@@ -56,7 +57,7 @@ function resolvePrNumber(args: readonly string[]) {
     '--json',
     'number',
   ])
-  return Schema.decodeUnknownSync(Schema.Struct({ number: Schema.Number }))(parseJson(output))
+  return SchemaParse.decodeUnknownSync(Schema.Struct({ number: Schema.Number }))(parseJson(output))
     .number
 }
 

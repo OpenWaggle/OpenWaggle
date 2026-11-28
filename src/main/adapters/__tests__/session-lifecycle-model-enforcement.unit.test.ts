@@ -4,7 +4,7 @@ import type { SessionLifecycleCommand } from '@shared/types/session-lifecycle'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 import type { AgentKernelServiceShape } from '../../ports/agent-kernel-service'
@@ -126,7 +126,7 @@ describe('session models under provider restrictions', () => {
 
     expect(exit).toMatchObject({
       _tag: 'Failure',
-      cause: { error: { operation: 'enforce-provider-restriction' } },
+      cause: { reasons: [{ error: { operation: 'enforce-provider-restriction' } }] },
     })
   })
 })

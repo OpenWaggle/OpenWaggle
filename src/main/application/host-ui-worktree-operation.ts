@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import {
   gitWorktreeCreatePayloadSchema,
   gitWorktreeRemovePayloadSchema,
@@ -27,16 +27,18 @@ import { worktreeRemovalBlockers } from './worktree-usage'
 
 /** The shared remove payload, with the absolute path only Node can check here. */
 const worktreeRemovePayloadSchema = gitWorktreeRemovePayloadSchema.pipe(
-  Schema.filter(
-    (payload) =>
-      path.isAbsolute(payload.path) || {
-        path: ['path'],
-        message: 'Worktree path must be absolute.',
-      },
+  Schema.check(
+    Schema.makeFilter(
+      (payload) =>
+        path.isAbsolute(payload.path) || {
+          path: ['path'],
+          issue: 'Worktree path must be absolute.',
+        },
+    ),
   ),
 )
 
-const projectPathSchema = Schema.String.pipe(Schema.minLength(1))
+const projectPathSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 const logger = createLogger('host-ui-worktree-operation')
 
 function removeWorktreeWithTerminals(
@@ -53,7 +55,7 @@ function removeWorktreeWithTerminals(
         const result = yield* gitWorktrees.remove(projectPath, payload)
         if (result.ok || result.code === 'not-found') {
           yield* terminals.closeAllUnderPath(payload.path, true).pipe(
-            Effect.catchAll((error) =>
+            Effect.catch((error) =>
               Effect.sync(() => {
                 logger.warn('Deferred terminal history cleanup after worktree removal', {
                   path: payload.path,
@@ -245,7 +247,7 @@ export function recoverPendingManagedWorktreeRemovals(
           removed,
         })
       }).pipe(
-        Effect.either,
+        Effect.result,
         Effect.map((outcome) => ({ resourceId: removal.resourceId, outcome })),
       ),
     )

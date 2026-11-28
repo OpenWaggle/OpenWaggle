@@ -28,7 +28,7 @@ export function dispatchAcceptedLifecycleRun(
   const sessionId = SessionId(startingRun.sessionId)
   const runId = RunId(startingRun.runId)
   return beforeDispatch.pipe(
-    Effect.zipRight(
+    Effect.andThen(
       Effect.sync(() => reserveActiveSessionRun(sessionId, runId)).pipe(
         Effect.flatMap((initialReservation) =>
           forkSupervisedSessionRuns({
@@ -41,10 +41,8 @@ export function dispatchAcceptedLifecycleRun(
               ...(lease ? { lease } : {}),
             }),
           }).pipe(
-            Effect.catchAllCause((cause) =>
-              Effect.sync(initialReservation.release).pipe(
-                Effect.zipRight(Effect.failCause(cause)),
-              ),
+            Effect.catchCause((cause) =>
+              Effect.sync(initialReservation.release).pipe(Effect.andThen(Effect.failCause(cause))),
             ),
           ),
         ),

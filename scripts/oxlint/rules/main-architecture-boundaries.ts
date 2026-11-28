@@ -29,7 +29,7 @@ const SHARED_ALIAS_PREFIX = '@shared/'
 const SHARED_ALIAS_LENGTH = SHARED_ALIAS_PREFIX.length
 
 const DOMAIN_FORBIDDEN_IMPORTS = new Set(['electron', 'node:child_process'])
-const DOMAIN_FORBIDDEN_IMPORT_PREFIXES = ['node:fs', '@effect/sql']
+const DOMAIN_FORBIDDEN_IMPORT_PREFIXES = ['node:fs', 'effect/sql']
 const FILE_START_LOCATION = {
   line: 1,
   column: 0,

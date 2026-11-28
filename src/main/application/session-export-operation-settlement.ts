@@ -38,8 +38,8 @@ function discardFailedExport(
 ) {
   const discard = sink ? sink.discard() : artifacts.discard(operation)
   return discard.pipe(
-    Effect.zipRight(operations.completeCleanup(operation.exportOperationId, Date.now())),
-    Effect.catchAllCause((cause) =>
+    Effect.andThen(operations.completeCleanup(operation.exportOperationId, Date.now())),
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Export cleanup remains pending after terminal settlement.', {
           cause: String(cause),

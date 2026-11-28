@@ -5,26 +5,25 @@
 import path from 'node:path'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { mcpConfigServerMaps } from '../mcp-config-server-maps'
+import * as Effect from 'effect/Effect'
 
 const legacyServerStateSchema = Schema.Struct({
   instanceId: Schema.String,
   enabled: Schema.Boolean,
-  trustedConfigHash: Schema.optionalWith(Schema.String, { exact: true }),
+  trustedConfigHash: Schema.optionalKey(Schema.String),
 })
 
-const stringRecordSchema = Schema.Record({ key: Schema.String, value: Schema.String })
+const stringRecordSchema = Schema.Record(Schema.String, Schema.String)
 
 const legacyStateFileSchema = Schema.Struct({
-  globalState: Schema.optionalWith(Schema.String, { exact: true }),
-  projectStates: Schema.optionalWith(stringRecordSchema, { default: () => ({}) }),
-  sessionStates: Schema.optionalWith(stringRecordSchema, { default: () => ({}) }),
-  projectServerStates: Schema.optionalWith(
-    Schema.Record({ key: Schema.String, value: stringRecordSchema }),
-    { default: () => ({}) },
+  globalState: Schema.optionalKey(Schema.String),
+  projectStates: stringRecordSchema.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ({})))),
+  sessionStates: stringRecordSchema.pipe(Schema.withDecodingDefaultType(Effect.sync(() => ({})))),
+  projectServerStates: Schema.Record(Schema.String, stringRecordSchema).pipe(
+    Schema.withDecodingDefaultType(Effect.sync(() => ({}))),
   ),
-  servers: Schema.optionalWith(
-    Schema.Record({ key: Schema.String, value: legacyServerStateSchema }),
-    { default: () => ({}) },
+  servers: Schema.Record(Schema.String, legacyServerStateSchema).pipe(
+    Schema.withDecodingDefaultType(Effect.sync(() => ({}))),
   ),
 })
 

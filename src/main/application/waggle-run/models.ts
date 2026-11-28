@@ -83,12 +83,12 @@ export function resolveWaggleRunModels(input: {
     }
     const restriction = input.session.projectPath
       ? yield* loadProjectProviderRestriction(input.settings, input.session.projectPath).pipe(
-          Effect.either,
+          Effect.result,
         )
       : undefined
-    if (restriction?._tag === 'Left') return unavailable(restriction.left.message)
+    if (restriction?._tag === 'Failure') return unavailable(restriction.failure.message)
     const refusal = restriction
-      ? waggleProviderRefusal(input.config, inheritedModel, restriction.right)
+      ? waggleProviderRefusal(input.config, inheritedModel, restriction.success)
       : null
     if (refusal !== null) return unavailable(refusal)
     for (const agent of input.config.agents) {

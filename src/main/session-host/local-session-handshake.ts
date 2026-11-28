@@ -1,9 +1,6 @@
 import type { Socket } from 'node:net'
 import { decodeLocalSessionClientHello } from '@shared/schemas/local-session-protocol'
 import { errorCode } from '@shared/utils/node-error'
-import * as Cause from 'effect/Cause'
-import * as Option from 'effect/Option'
-import * as Runtime from 'effect/Runtime'
 import { negotiateLocalSessionProtocol } from './local-session-negotiation'
 import {
   type LocalSessionAuthenticationBudget,
@@ -16,10 +13,7 @@ import type {
 
 /** The failure code only; the error may carry the presented credential. */
 function authenticationFailureCode(error: unknown) {
-  const failure: unknown = Runtime.isFiberFailure(error)
-    ? Option.getOrUndefined(Cause.failureOption(error[Runtime.FiberFailureCauseId]))
-    : error
-  const code = errorCode(failure)
+  const code = errorCode(error)
   return typeof code === 'string' ? code : 'unknown'
 }
 

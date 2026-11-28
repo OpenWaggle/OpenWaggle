@@ -3,7 +3,7 @@ import { SESSION_HOST_BASELINE_MIGRATION_ID } from '../services/session-host-sch
 import type { HostSqliteDatabase } from './host-sqlite-database'
 
 /** A row decoded with its schema, or `undefined` when there is none or it does not match. */
-export function decodeCutoverRow<A, I>(schema: Schema.Schema<A, I>, value: unknown) {
+export function decodeCutoverRow<A, I>(schema: Schema.Codec<A, I>, value: unknown) {
   const decoded = safeDecodeUnknown(schema, value)
   const result: A | undefined = decoded.success ? decoded.data : undefined
   return result
@@ -11,7 +11,7 @@ export function decodeCutoverRow<A, I>(schema: Schema.Schema<A, I>, value: unkno
 
 export function queryCutoverRow<A, I>(
   database: HostSqliteDatabase,
-  schema: Schema.Schema<A, I>,
+  schema: Schema.Codec<A, I>,
   sql: string,
   ...parameters: string[]
 ) {

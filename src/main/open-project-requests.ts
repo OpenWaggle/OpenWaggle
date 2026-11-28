@@ -14,8 +14,8 @@ const logger = createLogger('open-project-requests')
  * Session a link names. A launch carries at most one of them.
  */
 const secondInstanceDataSchema = Schema.Struct({
-  openProjectPath: Schema.optionalWith(Schema.String, { exact: true }),
-  openSessionLink: Schema.optionalWith(Schema.String, { exact: true }),
+  openProjectPath: Schema.optionalKey(Schema.String),
+  openSessionLink: Schema.optionalKey(Schema.String),
 })
 
 /** Launches waiting for the renderer, oldest first; a few is plenty for quick repeats. */

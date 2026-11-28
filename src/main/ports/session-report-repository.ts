@@ -50,7 +50,7 @@ export interface SessionReportRepositoryShape {
   }) => Effect.Effect<SessionReportWaitObservation, SessionControlRepositoryError>
 }
 
-export class SessionReportRepository extends Context.Tag('@openwaggle/SessionReportRepository')<
+export class SessionReportRepository extends Context.Service<
   SessionReportRepository,
   SessionReportRepositoryShape
->() {}
+>()('@openwaggle/SessionReportRepository') {}

@@ -275,7 +275,7 @@ export function registerProfileAccessHandlers() {
         })
       })
       const response = yield* dispatch.pipe(
-        Effect.catchAllCause((cause) =>
+        Effect.catchCause((cause) =>
           staged && profileName
             ? Effect.fail(
                 new UnknownProfileCredentialOutcomeError(

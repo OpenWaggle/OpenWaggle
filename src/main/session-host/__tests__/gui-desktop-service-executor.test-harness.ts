@@ -62,7 +62,7 @@ export function executorHarness(
   const nativeActive = new Set<string>()
   const nativeEvents: string[] = []
   const runWithMutationFence: TerminalServiceShape['runWithMutationFence'] = (scope, operation) =>
-    Effect.zipRight(
+    Effect.andThen(
       options.acquireGate ?? Effect.void,
       Effect.acquireUseRelease(
         Effect.sync(() => {

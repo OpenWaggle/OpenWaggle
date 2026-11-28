@@ -14,6 +14,7 @@ export interface SessionTreePreferencesServiceShape {
   ) => Effect.Effect<boolean, Error>
 }
 
-export class SessionTreePreferencesService extends Context.Tag(
-  '@openwaggle/SessionTreePreferencesService',
-)<SessionTreePreferencesService, SessionTreePreferencesServiceShape>() {}
+export class SessionTreePreferencesService extends Context.Service<
+  SessionTreePreferencesService,
+  SessionTreePreferencesServiceShape
+>()('@openwaggle/SessionTreePreferencesService') {}

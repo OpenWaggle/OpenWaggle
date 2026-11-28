@@ -39,7 +39,7 @@ function isString(value: string | undefined) {
 function validateSettingsProjectPath(projectPath: string | null | undefined) {
   return validateProjectPath(projectPath).pipe(
     Effect.map((validated) => ({ ok: true as const, value: validated ?? null })),
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.succeed({
         ok: false as const,
         error: error instanceof Error ? error.message : String(error),
@@ -52,7 +52,7 @@ function validateRecentProjectPaths(projects: readonly string[] | undefined) {
   if (!projects) return Effect.succeed(undefined)
   return Effect.forEach(projects, (projectPath) =>
     validateProjectPath(projectPath).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.sync(() => {
           logger.warn('Dropping invalid recent project path', {
             projectPath,

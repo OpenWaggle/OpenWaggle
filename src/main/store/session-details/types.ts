@@ -18,7 +18,7 @@ export const sessionRowSchema = Schema.Struct({
   project_path: nullableStringSchema,
   title: Schema.String,
   /** Read where a caller needs the title's provenance, such as the Run preflight. */
-  title_source: Schema.optionalWith(nullableStringSchema, { exact: true }),
+  title_source: Schema.optionalKey(nullableStringSchema),
   archived: sqliteIntegerSchema,
   waggle_config_json: nullableStringSchema,
   created_at: sqliteIntegerSchema,
@@ -33,9 +33,9 @@ export const sessionRowSchema = Schema.Struct({
   execution_model_id: nullableStringSchema,
   execution_thinking_level: nullableStringSchema,
   /** 1 when the Session uses a discovered Pi session file (ADR 0051). */
-  pi_adopted: Schema.optionalWith(sqliteIntegerSchema, { exact: true }),
+  pi_adopted: Schema.optionalKey(sqliteIntegerSchema),
   /** The working directory a discovered Pi session ran in (ADR 0051). */
-  pi_cwd: Schema.optionalWith(nullableStringSchema, { exact: true }),
+  pi_cwd: Schema.optionalKey(nullableStringSchema),
 })
 export type SessionRow = SchemaType<typeof sessionRowSchema>
 
@@ -62,8 +62,8 @@ const sessionNodeShapeFields = {
   session_id: Schema.String,
   parent_id: nullableStringSchema,
   pi_entry_type: Schema.String,
-  kind: Schema.Literal(...SESSION_NODE_KINDS),
-  role: Schema.NullOr(Schema.Literal('user', 'assistant', 'system')),
+  kind: Schema.Literals(SESSION_NODE_KINDS),
+  role: Schema.NullOr(Schema.Literals(['user', 'assistant', 'system'])),
   timestamp_ms: Schema.Number,
   branch_hint_id: nullableStringSchema,
   path_depth: sqliteIntegerSchema,

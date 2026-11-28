@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
-import * as FiberId from 'effect/FiberId'
+import { classifySqliteError, SqlError } from 'effect/sql/SqlError'
 import { describe, expect, it } from 'vitest'
 import { deletionRefusalOf } from '../pi-session-deletion-refusal'
 
@@ -26,12 +26,23 @@ describe("A deletion check's refusal", () => {
     expect(await Effect.runPromise(deletionRefusalOf(exit))).toBe(STATE_REFUSAL)
   })
 
+  // Effect 4's SqlError keeps the SQLite error under its reason, one level deeper than Effect 3's.
+  it('is a foreign key under the SqlError the trial delete failed with', async () => {
+    const constraint = sqliteError('SQLITE_CONSTRAINT_FOREIGNKEY', 'FOREIGN KEY constraint failed')
+    const sqlError = new SqlError({
+      reason: classifySqliteError(constraint, { operation: 'execute' }),
+    })
+    const exit = Exit.die(new Error(STATE_REFUSAL, { cause: sqlError }))
+
+    expect(await Effect.runPromise(deletionRefusalOf(exit))).toBe(STATE_REFUSAL)
+  })
+
   it('is nothing when the Session can be deleted', async () => {
     expect(await Effect.runPromise(deletionRefusalOf(Exit.void))).toBeUndefined()
   })
 
   it.each<[string, Exit.Exit<unknown, unknown>]>([
-    ['an interruption', Exit.interrupt(FiberId.none)],
+    ['an interruption', Exit.interrupt()],
     ['a failed query', Exit.fail(sqliteError('SQLITE_BUSY', 'database is locked'))],
     [
       'a trial delete that failed for another reason',

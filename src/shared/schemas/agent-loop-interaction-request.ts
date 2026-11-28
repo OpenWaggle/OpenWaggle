@@ -3,25 +3,25 @@ import { sessionIdSchema } from '@shared/types/brand'
 import { authorizationScopeKeySchema, jsonValueSchema } from './validation'
 
 /** The single source of the Agent loop interaction types in `@shared/types/agent-loop-interaction`. */
-export const agentLoopInteractionKindSchema = Schema.Literal(
+export const agentLoopInteractionKindSchema = Schema.Literals([
   'confirm',
   'select',
   'input',
   'editor',
   'notify',
   'custom',
-)
+])
 
-export const agentLoopInteractionStatusSchema = Schema.Literal(
+export const agentLoopInteractionStatusSchema = Schema.Literals([
   'pending',
   'resolved',
   'cancelled',
   'errored',
-)
+])
 
 export const agentLoopInteractionSourceSchema = Schema.Literal('pi-ui')
 
-export const agentLoopNotifyLevelSchema = Schema.Literal('info', 'warning', 'error')
+export const agentLoopNotifyLevelSchema = Schema.Literals(['info', 'warning', 'error'])
 
 /**
  * Why a confirmation is being asked.
@@ -36,12 +36,12 @@ export const agentLoopNotifyLevelSchema = Schema.Literal('info', 'warning', 'err
  * - `external-navigation`: continues outside the application, at a destination the agent or a
  *   third party chose.
  */
-export const agentLoopConfirmPurposeSchema = Schema.Literal(
+export const agentLoopConfirmPurposeSchema = Schema.Literals([
   'authorization',
   'user-input',
   'disclosure',
   'external-navigation',
-)
+])
 
 /** The fields every interaction carries, without its `kind`. */
 export const agentLoopInteractionBaseFields = {
@@ -50,7 +50,7 @@ export const agentLoopInteractionBaseFields = {
   runId: Schema.String,
   source: agentLoopInteractionSourceSchema,
   createdAt: Schema.Number,
-  timeoutMs: Schema.optionalWith(Schema.Number, { exact: true }),
+  timeoutMs: Schema.optionalKey(Schema.Number),
 }
 
 export const agentLoopInteractionBaseSchema = Schema.Struct({
@@ -65,7 +65,7 @@ export const agentLoopConfirmInteractionSchema = Schema.Struct({
   message: Schema.String,
   purpose: agentLoopConfirmPurposeSchema,
   /** Present only for `authorization`, naming what a kept approval would cover. */
-  scopeKey: Schema.optionalWith(authorizationScopeKeySchema, { exact: true }),
+  scopeKey: Schema.optionalKey(authorizationScopeKeySchema),
 })
 
 export const agentLoopSelectInteractionSchema = Schema.Struct({
@@ -79,14 +79,14 @@ export const agentLoopInputInteractionSchema = Schema.Struct({
   ...agentLoopInteractionBaseFields,
   kind: Schema.Literal('input'),
   title: Schema.String,
-  placeholder: Schema.optionalWith(Schema.String, { exact: true }),
+  placeholder: Schema.optionalKey(Schema.String),
 })
 
 export const agentLoopEditorInteractionSchema = Schema.Struct({
   ...agentLoopInteractionBaseFields,
   kind: Schema.Literal('editor'),
   title: Schema.String,
-  prefill: Schema.optionalWith(Schema.String, { exact: true }),
+  prefill: Schema.optionalKey(Schema.String),
 })
 
 export const agentLoopNotifyInteractionSchema = Schema.Struct({
@@ -99,35 +99,35 @@ export const agentLoopNotifyInteractionSchema = Schema.Struct({
 export const agentLoopCustomInteractionRendererSchema = Schema.Struct({
   kind: Schema.Literal('pi-tui-custom'),
   supported: Schema.Literal(false),
-  overlay: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  overlay: Schema.optionalKey(Schema.Boolean),
 })
 
 export const agentLoopCustomInteractionSchema = Schema.Struct({
   ...agentLoopInteractionBaseFields,
   kind: Schema.Literal('custom'),
   customType: Schema.String,
-  payload: Schema.optionalWith(jsonValueSchema, { exact: true }),
+  payload: Schema.optionalKey(jsonValueSchema),
   renderer: agentLoopCustomInteractionRendererSchema,
 })
 
-export const agentLoopInteractionSchema = Schema.Union(
+export const agentLoopInteractionSchema = Schema.Union([
   agentLoopConfirmInteractionSchema,
   agentLoopSelectInteractionSchema,
   agentLoopInputInteractionSchema,
   agentLoopEditorInteractionSchema,
   agentLoopNotifyInteractionSchema,
   agentLoopCustomInteractionSchema,
-)
+])
 
-export const agentLoopInteractionErrorCodeSchema = Schema.Literal(
+export const agentLoopInteractionErrorCodeSchema = Schema.Literals([
   'interaction-not-found',
   'interaction-mismatch',
   'invalid-response-payload',
   'custom-renderer-unavailable',
   'interaction-timeout',
-)
+])
 
-export const agentLoopInteractionSubmitResultSchema = Schema.Union(
+export const agentLoopInteractionSubmitResultSchema = Schema.Union([
   Schema.Struct({
     ok: Schema.Literal(true),
     interactionId: Schema.String,
@@ -137,4 +137,4 @@ export const agentLoopInteractionSubmitResultSchema = Schema.Union(
     ok: Schema.Literal(false),
     error: Schema.Struct({ code: agentLoopInteractionErrorCodeSchema, message: Schema.String }),
   }),
-)
+])

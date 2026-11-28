@@ -51,7 +51,7 @@ export function readBrowserPreviewAutomationEnabled(settings: {
 }) {
   return settings.get().pipe(
     Effect.map((snapshot) => snapshot.enableAgentBrowserAccess),
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Failed to read browser preview agent access; disabling it', {
           cause: String(cause),
@@ -68,7 +68,7 @@ function loadEnabledOpenWaggleExtensionPackages(
 ) {
   return input.session.projectPath
     ? listRuntimeEnabledPackages(input.session.projectPath, extensionSelectionServices).pipe(
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.sync(() => {
             logger.warn('Failed to resolve OpenWaggle extension runtime packages', {
               projectPath: input.session.projectPath,

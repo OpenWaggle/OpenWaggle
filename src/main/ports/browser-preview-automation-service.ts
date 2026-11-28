@@ -85,6 +85,7 @@ export interface BrowserPreviewAutomationServiceShape {
   ) => EffectType<BrowserPreviewAutomationRecordingArtifact, Error>
 }
 
-export class BrowserPreviewAutomationService extends Context.Tag(
-  '@openwaggle/BrowserPreviewAutomationService',
-)<BrowserPreviewAutomationService, BrowserPreviewAutomationServiceShape>() {}
+export class BrowserPreviewAutomationService extends Context.Service<
+  BrowserPreviewAutomationService,
+  BrowserPreviewAutomationServiceShape
+>()('@openwaggle/BrowserPreviewAutomationService') {}

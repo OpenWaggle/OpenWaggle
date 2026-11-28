@@ -1,11 +1,11 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 
 const RunRow = Schema.Struct({ session_id: Schema.String, run_id: Schema.String })
 
 const OperationRow = Schema.Struct({
-  operation_id: Schema.Union(Schema.String, Schema.Number),
+  operation_id: Schema.Union([Schema.String, Schema.Number]),
   operation: Schema.String,
   target_scope: Schema.String,
 })

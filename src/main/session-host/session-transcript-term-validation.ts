@@ -1,8 +1,8 @@
-import { Schema } from '@shared/schema'
+import { Schema, unknownField } from '@shared/schema'
 import type { HostSqliteDatabase } from './host-sqlite-database'
 import { queryCutoverCount, queryCutoverRow } from './session-host-cutover-database'
 
-const nodeRowCountsSchema = Schema.Struct({ nodes: Schema.Unknown, indexed_nodes: Schema.Unknown })
+const nodeRowCountsSchema = Schema.Struct({ nodes: unknownField, indexed_nodes: unknownField })
 
 export function validateTranscriptTermCounts(database: HostSqliteDatabase) {
   const nodeRows = queryCutoverRow(

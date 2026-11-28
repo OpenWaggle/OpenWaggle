@@ -37,8 +37,8 @@ const HUMAN_FIELDS: Readonly<
 }
 
 const outcomeTitleFieldsSchema = Schema.Struct({
-  effect: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  operation: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  effect: Schema.optionalKey(Schema.Unknown),
+  operation: Schema.optionalKey(Schema.Unknown),
 })
 
 function humanOutcome(value: unknown) {

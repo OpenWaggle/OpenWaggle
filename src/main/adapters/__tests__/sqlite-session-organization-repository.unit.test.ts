@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
@@ -284,7 +284,7 @@ describe('SQLite Session organization repository', () => {
           sessionId: 'session-target',
           runId: 'run-old-tree',
           workingDirectory: oldWorkingPath,
-        }).pipe(Effect.either)
+        }).pipe(Effect.result)
         return { response, row: rows[0], block, caller, oldCaller }
       }).pipe(Effect.provide(layer)),
     )
@@ -306,6 +306,6 @@ describe('SQLite Session organization repository', () => {
       exportRoots: [projectPath],
       attachmentRoots: [projectPath],
     })
-    expect(result.oldCaller._tag).toBe('Left')
+    expect(result.oldCaller._tag).toBe('Failure')
   })
 })

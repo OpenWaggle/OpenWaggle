@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { AppMigration } from './database-migrations'
 import { HIVE_TOOL_NAME_MIGRATION_ID } from './session-host-schema-identity'

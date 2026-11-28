@@ -7,6 +7,7 @@ export interface LocalSessionCredentialVerifierShape {
   }) => Effect.Effect<boolean, Error>
 }
 
-export class LocalSessionCredentialVerifier extends Context.Tag(
-  '@openwaggle/LocalSessionCredentialVerifier',
-)<LocalSessionCredentialVerifier, LocalSessionCredentialVerifierShape>() {}
+export class LocalSessionCredentialVerifier extends Context.Service<
+  LocalSessionCredentialVerifier,
+  LocalSessionCredentialVerifierShape
+>()('@openwaggle/LocalSessionCredentialVerifier') {}
