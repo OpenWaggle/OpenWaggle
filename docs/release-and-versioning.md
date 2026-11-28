@@ -41,11 +41,11 @@ Platform trust for v1:
   before it opens a release PR or pushes a tag, and `build-macos` checks again before it builds. The
   electron-builder config (`scripts/mac-signing.ts`) only chooses how to sign and never fails,
   because every electron-builder command, including `postinstall`, loads it. When configured,
-  the release workflow verifies each app and each DMG with `codesign`, `stapler`, and `spctl` before upload. electron-builder signs the DMG (`dmg.sign`) but only notarizes the app, so `patches/dmg-builder@26.17.0.patch` also notarizes and staples every DMG it signed, before the blockmap and the update metadata record the DMG's size and checksum.
+  the release workflow verifies each app and each DMG with `codesign`, `stapler`, and `spctl` before upload. electron-builder signs the DMG (`dmg.sign`) but only notarizes the app, so `patches/dmg-builder@26.18.0.patch` also notarizes and staples every DMG it signed, before the blockmap and the update metadata record the DMG's size and checksum.
 - The macOS build depends on the GitHub runner. notarytool needs its network while it waits for
   Apple's verdict, stapler needs it to fetch the ticket afterwards, and `hdiutil` needs a working
   disk-image device to build the DMG.
-  `patches/dmg-builder@26.17.0.patch` handles the `hdiutil` case first. When a `dmgbuild` call
+  `patches/dmg-builder@26.18.0.patch` handles the `hdiutil` case first. When a `dmgbuild` call
   fails with `Device not configured`, `Resource busy`, or `Resource temporarily unavailable`, it
   retries that call alone, up to five attempts with 30 s to 4 min of backoff, and does not
   notarize again. Re-create the patch when `dmg-builder` changes version.
@@ -238,7 +238,7 @@ before.
 
 | Platform | Minimum from `1.0.0` | Guard threshold |
 |----------|----------------------|-----------------|
-| macOS | 13.4 (Ventura), Apple silicon and Intel | No Mach-O for the app's architecture needs a macOS newer than 13.4. The main executable and `LSMinimumSystemVersion` stay at 12.0. |
+| macOS | 13.4 (Ventura), Apple silicon and Intel | No Mach-O for the app's architecture needs a macOS newer than 13.4. The main executable and `LSMinimumSystemVersion` stay at 13.0, Electron's floor. |
 | Windows | Windows 10, x64 (NSIS installer) | No x64 PE declares an OS or subsystem version newer than 10.0. |
 | Linux | x64 with glibc 2.35, for example Ubuntu 22.04, Debian 12 and Fedora 36 or later. The AppImage is x64 only. | No x64 ELF needs a symbol version newer than `GLIBC_2.35`, `GLIBCXX_3.4.30` or `CXXABI_1.3.13`, which Ubuntu 22.04 provides. |
 
@@ -256,10 +256,16 @@ Linux release build runs on `ubuntu-22.04`, because native modules link against 
 glibc and libstdc++; `1.0.0-beta.25`, built on Ubuntu 24.04, shipped a `node-pty` that needed glibc
 2.38.
 
-macOS 12 through 13.3 can still launch the app. `LSMinimumSystemVersion` stays at 12.0 so that an
-existing macOS 12 install that updates itself is never left with an app that will not open. Those
-versions are unsupported: onnxruntime, which semantic Session search and voice input load on
-demand, needs macOS 13.4.
+macOS 13.0 through 13.3 can still launch the app. `LSMinimumSystemVersion` stays at 13.0, the
+oldest macOS Electron supports, so that an install there that updates itself is never left with an
+app that will not open. Those versions are unsupported: onnxruntime, which semantic Session search
+and voice input load on demand, needs macOS 13.4. The macOS update feeds carry the same launch
+floor as `minimumSystemVersion`, the Darwin version `22.0.0`
+(`scripts/prepare-update-channel-metadata.ts`). electron-updater compares it with `os.release()`
+and does not offer the update to an older Mac, which keeps the version it has.
+
+macOS 12 could launch the app until Electron 45, which needs macOS 13. That raise did not change a
+stated minimum, because macOS 12 was already below the supported 13.4, and its release notes name it.
 
 Raising a stated minimum is breaking, with one exception. A raise is not breaking when the OS
 vendor has ended support for that version (Apple no longer ships security updates for it,

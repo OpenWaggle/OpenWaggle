@@ -46,6 +46,9 @@ describe('Popover outside clipping ancestors', () => {
     unmount()
     anchor = new DOMRect(100, 100, 100, 32)
     fireEvent.resize(window)
-    expect(menu).toHaveStyle({ left: '712px', top: '46px' })
+    // The menu is detached now, and jsdom 31 computes no style for a detached element, so read
+    // the position it was last given.
+    expect(menu.style.left).toBe('712px')
+    expect(menu.style.top).toBe('46px')
   })
 })

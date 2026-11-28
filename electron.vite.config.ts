@@ -69,7 +69,7 @@ function disablePluginTimingWarningsPlugin() {
       const existingChecks = config.build.rolldownOptions.checks ?? {}
       config.build.rolldownOptions.checks = {
         ...existingChecks,
-        pluginTimings: false,
+        bundlerTimings: false,
       }
 
       const existingWorkerOptions = config.worker.rolldownOptions
@@ -78,7 +78,7 @@ function disablePluginTimingWarningsPlugin() {
         ...existingWorkerOptions,
         checks: {
           ...existingWorkerChecks,
-          pluginTimings: false,
+          bundlerTimings: false,
         },
       }
     },
@@ -113,7 +113,7 @@ export default defineConfig({
       rolldownOptions: {
         external: EAGER_MAIN_EXTERNALS.filter((dependency) => ALWAYS_EXTERNAL.includes(dependency)),
         checks: {
-          pluginTimings: false,
+          bundlerTimings: false,
         },
         output: {
           // One file on purpose (A-F6, measured October 2026). Split into chunks, the GUI's startup

@@ -117,11 +117,10 @@ export function registerSessionResourceImageHandlers() {
           return yield* Effect.fail(new Error('The requested Session image could not be read.'))
         }
         if (!request.isCurrent()) return yield* Effect.fail(inactiveSessionResourceError())
-        yield* Effect.sync(() => {
-          if (clipboard.writeImage(content.bytes) === 'undecodable') {
-            throw new Error('The requested Session image could not be decoded.')
-          }
-        })
+        const written = yield* Effect.promise(() => clipboard.writeImage(content.bytes))
+        if (written === 'undecodable') {
+          return yield* Effect.fail(new Error('The requested Session image could not be decoded.'))
+        }
       }),
   )
 

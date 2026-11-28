@@ -207,14 +207,14 @@ describe('SourceView virtualization', () => {
     const view = render(
       <SourceView source="const" language="typescript" theme="dark-plus" ariaLabel="Themed" />,
     )
-    await waitFor(() =>
-      expect(screen.getByText('const')).toHaveStyle({ color: 'var(--color-error)' }),
-    )
+    // The token's own color: jsdom 31 resolves `var()` in computed styles, and no theme is loaded.
+    const tokenColor = () => screen.getByText('const').style.color
+    await waitFor(() => expect(tokenColor()).toBe('var(--color-error)'))
 
     view.rerender(
       <SourceView source="const" language="typescript" theme="light-plus" ariaLabel="Themed" />,
     )
-    expect(screen.getByText('const')).toHaveStyle({ color: 'var(--color-error)' })
+    expect(tokenColor()).toBe('var(--color-error)')
 
     resolveReplacement({
       status: 'highlighted',
@@ -223,9 +223,7 @@ describe('SourceView virtualization', () => {
       lines: [[{ content: 'const', color: 'var(--color-accent)' }]],
       elapsedMs: 1,
     })
-    await waitFor(() =>
-      expect(screen.getByText('const')).toHaveStyle({ color: 'var(--color-accent)' }),
-    )
+    await waitFor(() => expect(tokenColor()).toBe('var(--color-accent)'))
   })
 
   it('shows a highlighting skeleton on the first paint and swaps only when tokens are ready', async () => {

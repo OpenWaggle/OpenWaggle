@@ -9,108 +9,74 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 
 ## Held by a check, a patch, an override or a migration
 
-- `@earendil-works/pi-agent-core@1.6.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
-- `@earendil-works/pi-ai@1.6.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md), re-porting `patches/@earendil-works__pi-ai@1.6.0.patch` first.
-- `@earendil-works/pi-codemode@1.6.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
-- `@earendil-works/pi-coding-agent@1.6.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md), re-porting `patches/@earendil-works__pi-coding-agent@1.6.0.patch` first.
-- `@earendil-works/pi-mcp@1.6.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
-- `@earendil-works/pi-telemetry@1.6.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
-- `@earendil-works/pi-tui@1.6.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
-- `@effect/platform-node@0.108.2`. Held: `latest` is Effect 4, a major migration; this is the Effect 3 line. Unblocked by: the Effect 4 migration, moving every `@effect/*` package with `effect`.
-- `@effect/sql-sqlite-node@0.53.0`. Held: `latest` is Effect 4, a major migration; this is the Effect 3 line. Its `better-sqlite3` is overridden to the root pin. Unblocked by: the Effect 4 migration, moving every `@effect/*` package with `effect`.
-- `@huggingface/transformers@4.3.0`. Held: nothing; the root override pins its `onnxruntime-node` to `1.23.2`. Unblocked by: the next monthly batch (docs/dependency-updates.md), checking the `onnxruntime-node` override.
-- `@img/sharp-darwin-arm64@0.35.4`. Held: the prebuilt binary for `sharp` `0.35.4`. Unblocked by: moving `sharp`.
-- `@img/sharp-darwin-x64@0.35.4`. Held: the prebuilt binary for `sharp` `0.35.4`. Unblocked by: moving `sharp`.
-- `@img/sharp-libvips-darwin-arm64@1.3.3`. Held: the libvips build for `sharp` `0.35.4`. Unblocked by: moving `sharp`.
-- `@img/sharp-libvips-darwin-x64@1.3.3`. Held: the libvips build for `sharp` `0.35.4`. Unblocked by: moving `sharp`.
-- `@img/sharp-libvips-linux-x64@1.3.3`. Held: the libvips build for `sharp` `0.35.4`. Unblocked by: moving `sharp`.
-- `@img/sharp-linux-x64@0.35.4`. Held: the prebuilt binary for `sharp` `0.35.4`. Unblocked by: moving `sharp`.
-- `@img/sharp-win32-x64@0.35.4`. Held: the prebuilt binary for `sharp` `0.35.4`. Unblocked by: moving `sharp`.
-- `@modelcontextprotocol/conformance@0.2.0-alpha.11`. Held: a prerelease newer than the `latest` tag (`0.1.16`); moving to `latest` would be a downgrade. Unblocked by: a stable release newer than this prerelease.
-- `@oven/bun-darwin-aarch64@1.4.4-canary.20261103.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
-- `@oven/bun-darwin-x64@1.4.4-canary.20261103.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
-- `@oven/bun-linux-aarch64@1.4.4-canary.20261103.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
-- `@oven/bun-linux-aarch64-musl@1.4.4-canary.20261103.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
-- `@oven/bun-linux-x64@1.4.4-canary.20261103.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
-- `@oven/bun-linux-x64-musl@1.4.4-canary.20261103.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
-- `@oven/bun-windows-aarch64@1.4.4-canary.20261103.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
-- `@oven/bun-windows-x64@1.4.4-canary.20261103.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
+- `@earendil-works/pi-agent-core@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
+- `@earendil-works/pi-ai@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md), re-porting `patches/@earendil-works__pi-ai@1.7.0.patch` first.
+- `@earendil-works/pi-codemode@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
+- `@earendil-works/pi-coding-agent@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md), re-porting `patches/@earendil-works__pi-coding-agent@1.7.0.patch` first.
+- `@earendil-works/pi-mcp@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
+- `@earendil-works/pi-telemetry@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
+- `@earendil-works/pi-tui@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
+- `@effect/platform-node@4.1.5`. Held: the seven-day release age (`bunfig.toml`); 4.1.6 and 4.1.7 are younger and fix no known vulnerability. Unblocked by: the next monthly batch, moving every `@effect/*` package with `effect`.
+- `@huggingface/transformers@4.3.2`. Held: the root override pins its `onnxruntime-node` to `1.23.2`, because `1.24` and later ship no darwin x64 binary and Intel Macs would lose semantic search and voice input. Unblocked by: an `onnxruntime-node` release with a darwin x64 binary, then dropping the override.
+- `@img/sharp-darwin-arm64@0.35.5`. Held: the prebuilt binary for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
+- `@img/sharp-darwin-x64@0.35.5`. Held: the prebuilt binary for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
+- `@img/sharp-libvips-darwin-arm64@1.3.4`. Held: the libvips build for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
+- `@img/sharp-libvips-darwin-x64@1.3.4`. Held: the libvips build for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
+- `@img/sharp-libvips-linux-x64@1.3.4`. Held: the libvips build for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
+- `@img/sharp-linux-x64@0.35.5`. Held: the prebuilt binary for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
+- `@img/sharp-win32-x64@0.35.5`. Held: the prebuilt binary for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
+- `@modelcontextprotocol/conformance@0.2.0-alpha.12`. Held: a prerelease newer than the `latest` tag (`0.1.16`); moving to `latest` would be a downgrade. Unblocked by: a stable release newer than this prerelease.
+- `@oven/bun-darwin-aarch64@1.4.5-canary.20261120.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
+- `@oven/bun-darwin-x64@1.4.5-canary.20261120.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
+- `@oven/bun-linux-aarch64@1.4.5-canary.20261120.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
+- `@oven/bun-linux-aarch64-musl@1.4.5-canary.20261120.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
+- `@oven/bun-linux-x64@1.4.5-canary.20261120.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
+- `@oven/bun-linux-x64-musl@1.4.5-canary.20261120.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
+- `@oven/bun-windows-aarch64@1.4.5-canary.20261120.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
+- `@oven/bun-windows-x64@1.4.5-canary.20261120.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
 - `@silvia-odwyer/photon-node@0.3.4`. Held: the version Pi depends on; Pi reads its wasm from the installed package, and `check:pi-runtime` fails on drift. Unblocked by: the Pi release that moves it (docs/pi-runtime-upgrades.md).
-- `@tanstack/react-hotkeys@0.10.0`. Held: the root `overrides` pin the same version. Unblocked by: the next monthly batch, changing the override with it.
-- `@tanstack/react-query@5.102.8`. Held: the root `overrides` pin it and `@tanstack/query-core` to this version. From 5.102 `queryClient.query()` applies `select` (.agents/memory/tooling.md). Unblocked by: the next monthly batch, moving all three together.
-- `@tanstack/react-router@1.170.36`. Held: the root `overrides` pin `router-core`, `history`, `router-generator` and `router-utils` to match; an older `router-core` fails at runtime (.agents/memory/tooling.md). Unblocked by: the next monthly batch, moving them in lockstep.
-- `@tanstack/router-plugin@1.168.38`. Held: the root `overrides` pin the same version. Unblocked by: moving `@tanstack/react-router`.
-- `@types/node@24.13.3`. Held: types for Node 24, the `engines` range; `latest` is Node 26. Unblocked by: moving the `engines` range to a newer Node.
-- `@xterm/xterm@6.1.0-beta.303`. Held: xterm 6.0 stable lacks Kitty keyboard-protocol negotiation (ADR 0030). Unblocked by: a stable release with the protocol, after the protocol tests and Electron performance and IME QA pass.
+- `@tanstack/react-hotkeys@0.27.1`. Held: the root `overrides` pin the same version, and `0.29.1` came out on 2026-11-28, so the seven-day `minimumReleaseAge` refuses it until 2026-12-05. `useStableHotkey` and `useEscapeHotkey` re-create the 0.10 focus and Escape rules on top of it (.agents/memory/renderer.md). Unblocked by: that date, changing the override with it and re-running the hotkey component tests.
+- `@tanstack/react-query@5.108.2`. Held: the root `overrides` pin it and `@tanstack/query-core` to this version, and `5.108.4` came out on 2026-11-23, so the seven-day `minimumReleaseAge` refuses it until 2026-11-30. From 5.102 `queryClient.query()` applies `select` (.agents/memory/tooling.md). Unblocked by: that date, moving all three together.
+- `@tanstack/react-router@1.170.46`. Held: the root `overrides` pin `router-core`, `history`, `router-generator` and `router-utils` to match; an older `router-core` fails at runtime (.agents/memory/tooling.md). Unblocked by: the next monthly batch, moving them in lockstep.
+- `@tanstack/router-plugin@1.169.0`. Held: the root `overrides` pin the same version. Unblocked by: moving `@tanstack/react-router`.
+- `@types/node@24.19.2`. Held: types for Node 24, the `engines` range; `latest` is Node 26. Unblocked by: moving the `engines` range to a newer Node.
+- `@xterm/xterm@6.1.0-beta.338`. Held: xterm 6.0 stable lacks Kitty keyboard-protocol negotiation (ADR 0030). Unblocked by: a stable release with the protocol, after the protocol tests and Electron performance and IME QA pass.
 - `babel-plugin-react-compiler@1.0.0`. Held: patched for Babel 8 `AssignmentPattern` bailouts (`patches/babel-plugin-react-compiler@1.0.0.patch`); `react-compiler-coverage.unit.test.ts` catches a regression. Unblocked by: re-porting the patch.
-- `better-sqlite3@13.0.3`. Held: a native module; the `@effect/sql-sqlite-node` → `better-sqlite3` override keeps one SQLite build in the Host process (docs/system-architecture.md#one-sqlite-library). Unblocked by: the next monthly batch, changing the override with it.
-- `effect@3.22.2`. Held: `latest` is Effect 4, a major migration; this is the Effect 3 line. Unblocked by: the Effect 4 migration, moving every `@effect/*` package with it.
-- `electron@43.2.0`. Held: it sets the ABI of the native modules: an update needs `prepare:native:node`, `prepare:native:electron` and a packaged smoke (docs/dependency-updates.md). Unblocked by: the next monthly batch, with those three runs.
-- `electron-builder@26.17.0`. Held: `dmg-builder` `26.17.0` is patched (`patches/dmg-builder@26.17.0.patch`). Unblocked by: re-creating the patch.
+- `better-sqlite3@13.2.0`. Held: a native module, and the one SQLite build in the Host process (docs/system-architecture.md#one-sqlite-library). Unblocked by: the next monthly batch.
+- `effect@4.1.5`. Held: the seven-day release age (`bunfig.toml`); 4.1.6 and 4.1.7 are younger and fix no known vulnerability. Unblocked by: the next monthly batch, moving every `@effect/*` package with `effect`.
+- `electron@45.4.1`. Held: it sets the ABI of the native modules: an update needs `prepare:native:node`, `prepare:native:electron` and a packaged smoke (docs/dependency-updates.md), and `45.5.0` came out on 2026-11-24, so the seven-day `minimumReleaseAge` refuses it until 2026-12-01. Electron 45 needs macOS 13, the `launchVersion` in `scripts/supported-platform-floor.ts`. Unblocked by: that date, with those three runs.
+- `electron-builder@26.18.0`. Held: `dmg-builder` `26.18.0` is patched (`patches/dmg-builder@26.18.0.patch`), and the lockfile resolves its `node-abi` to `4.43.0`, the first that knows Electron 45's ABI. Unblocked by: re-creating the patch.
 - `node-pty@1.1.0`. Held: a native module, patched (`patches/node-pty@1.1.0.patch`). Unblocked by: re-porting the patch.
-- `oxc-parser@0.148.0`. Held: the version `react-doctor` `0.9.22` already installs, so the lint rule tests add no package. Unblocked by: moving `react-doctor`.
+- `oxc-parser@0.148.0`. Held: the version `react-doctor` `0.9.23` already installs, so the lint rule tests add no package. Unblocked by: moving `react-doctor`.
 - `quickjs-wasi@3.6.2`. Held: the version Pi depends on; Pi reads its wasm from the installed package, and `check:pi-runtime` fails on drift. Unblocked by: the Pi release that moves it (docs/pi-runtime-upgrades.md).
-- `react-doctor@0.9.22`. Held: `0.9.23` came out on 2026-11-13, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-20. Unblocked by: that date, moving `oxc-parser` to the version the new release installs.
-- `sharp@0.35.4`. Held: a native module; the root `overrides` pin the same version. Unblocked by: the next monthly batch, with the `@img/sharp-*` binaries.
-- `shiki@4.4.3`. Held: the root `overrides` pin `shiki` under `@pierre/diffs` and `@pierre/theming` to this version. Unblocked by: the next monthly batch, moving all three together.
+- `sharp@0.35.5`. Held: a native module; the root `overrides` pin the same version. Unblocked by: the next monthly batch, with the `@img/sharp-*` binaries.
+- `shiki@4.6.0`. Held: the root `overrides` pin `shiki` under `@pierre/diffs` and `@pierre/theming` to this version. Unblocked by: the next monthly batch, moving all three together.
+- `release-please@17.6.1`. Held: the release-please runtime `googleapis/release-please-action` v5 (`0b6b3fc`) bundles; `package-release-validator` fails a root pin that differs (`scripts/release-please-contract.ts`), so the local preflight matches what CI runs. Unblocked by: an action release that bundles a newer release-please, moving the contract with it.
+- `jsdom@31.0.1`. Held: patched (`patches/jsdom@31.0.1.patch`) so its animation-frame and focus-fixup loop keeps Node's own timers; a fake `setInterval` or the reused-worker reset otherwise strands it and later frame callbacks never run (.agents/memory/testing.md, `reused-worker-isolation.integration.test.ts`). Unblocked by: re-porting the patch, or a jsdom release that schedules that loop on timers it captured.
 - `typebox@1.3.27`. Held: the `typebox` `pi-coding-agent` depends on, the copy Pi gives extensions; `check:pi-runtime` checks it. Unblocked by: the Pi release that moves it (docs/pi-runtime-upgrades.md).
-- `vite@8.3.0`. Held: the root override pins `vite` under `electron-vite` to this version. Unblocked by: the next monthly batch, changing the override with it.
+- `@vitest/coverage-v8@5.1.1`. Held: it matches `vitest`, and `5.1.2` came out on 2026-11-25, so the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-02. Unblocked by: moving `vitest`.
+- `vitest@5.1.1`. Held: patched (`patches/vitest@5.1.1.patch`) with the fix `5.1.2` ships: Bun's IPC channel has no `unref` (oven-sh/bun#33593), so the unpatched cleanup watchdog throws when a run starts. `5.1.2` came out on 2026-11-25, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-02. Unblocked by: that date, dropping the patch and moving `@vitest/coverage-v8` with it.
+- `vite@8.3.8`. Held: the root override pins `vite` under `electron-vite` to this version, and `8.4.0` came out on 2026-11-26, so the seven-day `minimumReleaseAge` refuses it until 2026-12-03. Unblocked by: that date, changing the override with it.
 
 ## Waiting for the monthly batch
 
-- `@astrojs/markdown-remark@7.3.1`. Held: nothing. Unblocked by: the next monthly batch.
-- `@astrojs/mdx@8.0.1`. Held: nothing. Unblocked by: the next monthly batch.
-- `@babel/core@8.0.5`. Held: nothing. Unblocked by: the next monthly batch.
-- `@headless-tree/core@1.7.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@headless-tree/react@1.7.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@lexical/react@0.50.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@lobehub/icons-static-svg@1.95.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@modelcontextprotocol/client@2.0.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@modelcontextprotocol/ext-apps@2.0.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@modelcontextprotocol/node@2.0.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@modelcontextprotocol/sdk@1.30.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@modelcontextprotocol/server@2.0.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@napi-rs/keyring@2.1.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@oxlint/plugins@1.91.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@pierre/diffs@1.4.2`. Held: nothing. Unblocked by: the next monthly batch.
-- `@playwright/test@1.63.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@rolldown/plugin-babel@0.2.4`. Held: nothing. Unblocked by: the next monthly batch.
-- `@sentry/core@10.75.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@sentry/electron@7.20.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `@tailwindcss/vite@4.3.3`. Held: nothing. Unblocked by: the next monthly batch.
-- `@tanstack/eslint-plugin-query@5.102.8`. Held: nothing. Unblocked by: the next monthly batch.
-- `@tanstack/react-router-ssr-query@1.167.2`. Held: nothing. Unblocked by: the next monthly batch.
-- `@testing-library/user-event@14.6.8`. Held: nothing. Unblocked by: the next monthly batch.
-- `@types/ws@8.18.1`. Held: nothing. Unblocked by: the next monthly batch.
-- `@vitejs/plugin-react@6.1.1`. Held: nothing. Unblocked by: the next monthly batch.
-- `@vitest/coverage-v8@4.1.11`. Held: nothing. Unblocked by: the next monthly batch.
-- `astro@7.3.2`. Held: nothing. Unblocked by: the next monthly batch.
-- `chokidar@5.0.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `editorconfig@3.0.2`. Held: nothing. Unblocked by: the next monthly batch.
-- `electron-updater@6.8.10`. Held: nothing. Unblocked by: the next monthly batch.
-- `electron-vite@5.0.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `fallow@3.33.1`. Held: nothing. Unblocked by: the next monthly batch.
-- `hast-util-to-jsx-runtime@2.3.6`. Held: nothing. Unblocked by: the next monthly batch.
-- `ignore@7.0.9`. Held: nothing. Unblocked by: the next monthly batch.
-- `jsdom@29.1.1`. Held: nothing. Unblocked by: the next monthly batch.
-- `lexical@0.50.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `lucide@1.46.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `lucide-react@1.46.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `mammoth@1.12.3`. Held: nothing. Unblocked by: the next monthly batch.
-- `node-gyp@12.4.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `oxfmt@0.76.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `oxlint@1.91.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `oxlint-tsgolint@7.0.2005`. Held: nothing. Unblocked by: the next monthly batch.
-- `playwright-core@1.63.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `plist@5.0.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `react@19.3.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `react-dom@19.3.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `release-please@17.6.1`. Held: nothing. Unblocked by: the next monthly batch.
-- `smol-toml@1.8.0`. Held: nothing. Unblocked by: the next monthly batch.
-- `tailwindcss@4.3.3`. Held: nothing. Unblocked by: the next monthly batch.
-- `tsx@4.23.13`. Held: nothing. Unblocked by: the next monthly batch.
-- `undici@8.12.4`. Held: Pi 1.6.0 pins it exactly for `pi-coding-agent`, and the root pin must match so `openai`'s optional `undici` peer resolves to one copy; at 8.10.2 the lockfile installed two `@earendil-works/pi-ai` copies and `tsc` failed with TS2883. Unblocked by: the next monthly batch, once `undici` 8.13 is seven days old and a Pi release moves with it.
-- `unpdf@1.8.1`. Held: nothing. Unblocked by: the next monthly batch.
-- `vitest@4.1.11`. Held: nothing. Unblocked by: the next monthly batch.
-- `ws@8.21.3`. Held: nothing. Unblocked by: the next monthly batch.
-- `zustand@5.0.15`. Held: nothing. Unblocked by: the next monthly batch.
+- `@babel/core@8.1.3`. Held: `8.1.4` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
+- `@headless-tree/core@1.8.0`. Held: `1.8.1` came out on 2026-11-24, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-01. Unblocked by: that date.
+- `@headless-tree/react@1.8.0`. Held: `1.8.1` came out on 2026-11-24, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-01. Unblocked by: that date.
+- `@lobehub/icons-static-svg@1.104.0`. Held: `1.106.0` came out on 2026-11-23, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-30. Unblocked by: that date.
+- `@oxlint/plugins@1.94.0`. Held: `1.95.0` came out on 2026-11-23, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-30. Unblocked by: that date.
+- `@pierre/diffs@1.6.4`. Held: `1.7.2` came out on 2026-11-26, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-03. Unblocked by: that date.
+- `@rolldown/plugin-babel@0.3.1`. Held: `0.3.2` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
+- `@sentry/core@11.10.0`. Held: `11.20.0` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
+- `@sentry/electron@8.4.0`. Held: `8.5.0` came out on 2026-11-26, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-03. Unblocked by: that date.
+- `@tanstack/eslint-plugin-query@5.108.2`. Held: `5.108.4` came out on 2026-11-23, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-30. Unblocked by: that date.
+- `fallow@3.45.0`. Held: `3.50.0` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
+- `ignore@7.0.16`. Held: `7.0.17` came out on 2026-11-25, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-02. Unblocked by: that date.
+- `lucide@1.77.0`. Held: `1.83.0` came out on 2026-11-28, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-05. Unblocked by: that date.
+- `lucide-react@1.77.0`. Held: `1.83.0` came out on 2026-11-28, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-05. Unblocked by: that date.
+- `oxfmt@0.79.0`. Held: `0.80.0` came out on 2026-11-23, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-30. Unblocked by: that date.
+- `oxlint@1.94.0`. Held: `1.95.0` came out on 2026-11-23, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-30. Unblocked by: that date.
+- `oxlint-tsgolint@7.0.2008`. Held: `7.0.2009` came out on 2026-11-26, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-03. Unblocked by: that date.
+- `undici@8.12.4`. Held: Pi 1.7.0 (as 1.6.0 did) pins it exactly for `pi-coding-agent`, and the root pin must match so `openai`'s optional `undici` peer resolves to one copy; at 8.10.2 the lockfile installed two `@earendil-works/pi-ai` copies and `tsc` failed with TS2883. Unblocked by: the next monthly batch, once `undici` 8.13 is seven days old and a Pi release moves with it.
+- `unpdf@2.2.1`. Held: `2.2.3` came out on 2026-11-26, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-03. Unblocked by: that date.
+- `ws@8.23.0`. Held: `8.23.1` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.

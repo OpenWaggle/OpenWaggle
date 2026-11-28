@@ -27,7 +27,8 @@ export interface StubCodeViewProps {
     fileDiff: { name: string }
     annotations?: readonly StubAnnotation[]
   }[]
-  renderAnnotation?: (annotation: StubAnnotation, item: unknown) => ReactNode
+  // @pierre/diffs 1.6 passes the file diff second and the item third.
+  renderAnnotation?: (annotation: StubAnnotation, fileDiff: unknown, item: unknown) => ReactNode
   onSelectedLinesChange?: (selection: {
     id: string
     range: { start: number; end: number; side: string }
@@ -73,7 +74,7 @@ export function StubCodeView({
             <div
               key={`${annotation.side}:${String(annotation.lineNumber)}:${annotation.metadata?.kind ?? ''}`}
             >
-              {renderAnnotation?.(annotation, item)}
+              {renderAnnotation?.(annotation, item.fileDiff, item)}
             </div>
           ))}
         </div>

@@ -1,6 +1,7 @@
 import type { CodeViewItem } from '@pierre/diffs'
 import {
   CodeView,
+  type CodeViewAnnotationArgs,
   type CodeViewHandle,
   useWorkerPool,
   WorkerPoolContextProvider,
@@ -205,10 +206,7 @@ function buildPatchByPath(files: readonly GitFileDiff[]) {
 
 function useDiffAnnotationRenderer(review: DiffCodeViewReview) {
   return useCallback(
-    (
-      annotation: { metadata?: ReviewAnnotationMetadata },
-      item: CodeViewItem<ReviewAnnotationMetadata>,
-    ) => {
+    (...[annotation, , item]: CodeViewAnnotationArgs<ReviewAnnotationMetadata>) => {
       const metadata = annotation.metadata
       if (metadata === undefined) return null
       if (metadata.kind === 'pending') {
