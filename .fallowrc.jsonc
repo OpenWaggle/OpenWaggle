@@ -14,6 +14,8 @@
     // Maintainer scripts run by path with bun (their doc comments, docs/, or the
     // electron-automation allowlist in scripts/standards/electron-automation.ts).
     "scripts/benchmark-terminal-output.ts",
+    // `benchmark:syntax` runs it through `scripts/node-script-bundle.ts --run`.
+    "scripts/benchmarks/syntax-highlighting.ts",
     "scripts/check-session-hive-api-compatibility.ts",
     "scripts/generate-channel-icons.ts",
     "scripts/generate-macos-icons.ts",
@@ -87,6 +89,9 @@
     // packed-package sandbox (scripts/package-smoke-scripts.ts), not the workspace.
     "@openwaggle/extension-react"
   ],
+  // Tools a maintainer's machine provides, outside node_modules: the AWS CLI for
+  // scripts/evaluate-agent-context-aws.ts and the sqlite3 shell for the perf warm template.
+  "ignoreBinaries": ["aws", "sqlite3"],
   "ignoreDependencyOverrides": [
     // bun.lock records an overridden transitive copy under its dependent, which
     // Fallow's static override check does not read.
@@ -118,7 +123,9 @@
       // Fallow tracks class members only through instances it sees constructed in
       // scope. These classes reach their callers through typed parameters, fields,
       // getters, interface-typed refs or a stubbed global (MockWorker replaces
-      // Worker), so every member it reports here is in use.
+      // Worker), or call them as `this.x` inside Effect 4's
+      // `Effect.gen({ self: this }, function* () {...})`, which Fallow does not
+      // bind, so every member it reports here is in use.
       "files": [
         "src/main/adapters/electron/browser-preview/browser-preview-artifacts.ts",
         "src/main/adapters/electron/browser-preview/browser-preview-automation-control.ts",
@@ -129,6 +136,7 @@
         "src/main/adapters/workspace-git-ignore-filter.ts",
         "src/main/application/active-run-manager.ts",
         "src/main/application/desktop-notifications/desktop-notification-ledger.ts",
+        "src/main/application/desktop-notifications/ready-to-read-after-workers.ts",
         "src/main/application/session-host-event-replay-views.ts",
         "src/main/application/session-host-event-subscription.ts",
         "src/renderer/src/features/browser-preview/lib/browser-preview-recording-controller.ts",
@@ -143,6 +151,12 @@
       // modules through vi.doMock (electron-shell.ts). The Electron adapters call their members
       // through those module names, which fallow cannot follow to the fakes.
       "files": ["src/main/adapters/electron/__tests__/contracts/fake-electron*.ts"],
+      "rules": { "unused-class-members": "off" }
+    },
+    {
+      // `ParseError.toString` is called by `String(error)` and template literals, which log lines
+      // use; it keeps Effect 3's ParseError text (the issue tree alone, without the class name).
+      "files": ["packages/extension-sdk/src/internal/schema-decode.ts"],
       "rules": { "unused-class-members": "off" }
     },
     {
