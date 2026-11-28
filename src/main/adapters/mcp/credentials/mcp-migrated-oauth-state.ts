@@ -18,17 +18,17 @@ export function withMigratedOAuthState(current: string | undefined, key: string,
  * the store can only keep it in memory (operating-system encryption unavailable), so the migration
  * reports a failure and tries again instead of recording a sign-in that is gone after a restart.
  */
-export function writeMigratedOAuthState(
-  backend: Pick<McpOAuthStorageBackend, 'withLock' | 'persistsWrites'>,
+export async function writeMigratedOAuthState(
+  backend: McpOAuthStorageBackend,
   key: string,
   state: unknown,
 ) {
-  if (!backend.persistsWrites()) {
+  if (!(await backend.persistsWrites())) {
     throw new Error(
       'Operating-system encryption is unavailable, so the old MCP sign-in cannot be saved yet.',
     )
   }
-  return backend.withLock((current) => {
+  return backend.withLockAsync(async (current) => {
     const next = withMigratedOAuthState(current, key, state)
     return next === undefined ? { result: false } : { result: true, next }
   })

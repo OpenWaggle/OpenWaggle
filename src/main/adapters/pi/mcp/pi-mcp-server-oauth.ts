@@ -40,9 +40,10 @@ export function mcpOAuthSettings(entry: McpServerEntry) {
 }
 
 /** Whether OpenWaggle holds a sign-in for an OAuth server; read from the store only. */
-export function mcpSignedIn(entry: McpServerEntry) {
+export async function mcpSignedIn(entry: McpServerEntry) {
   const url = mcpOAuthUrl(entry)
-  return url ? getOpenWaggleMcpCredentials().tokens(entry.name, url) !== undefined : undefined
+  if (!url) return undefined
+  return (await getOpenWaggleMcpCredentials().readTokens(entry.name, url)) !== undefined
 }
 
 /**

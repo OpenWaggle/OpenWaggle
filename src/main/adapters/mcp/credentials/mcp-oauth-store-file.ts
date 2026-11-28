@@ -3,15 +3,7 @@
  * writes, the decoded-layer cache, and taking over the store every build shared before.
  */
 import { randomUUID } from 'node:crypto'
-import {
-  linkSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
+import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { lenientStringRecordSchema } from '@shared/schemas/lenient'
@@ -41,11 +33,34 @@ export function isMissing(error: unknown) {
 /** The store is sealed by a key this process cannot use now: another build's, or a refused keychain. */
 class StoreDecryptError extends Error {}
 
-function decryptStore(encrypted: string, encryption: McpOAuthEncryption) {
+async function decryptStore(encrypted: string, encryption: McpOAuthEncryption) {
   try {
-    return encryption.decryptString(Buffer.from(encrypted, 'base64'))
+    return (await keychainAnswer(encryption.decryptStringAsync(Buffer.from(encrypted, 'base64'))))
+      .result
   } catch (error) {
     throw new StoreDecryptError('OpenWaggle MCP sign-ins cannot be decrypted.', { cause: error })
+  }
+}
+
+/**
+ * How long a keychain call may take. Without a login keychain, or with a prompt nobody answers,
+ * macOS never returns from it; the read or save fails instead of holding the store's queue.
+ */
+export const MCP_OAUTH_KEYCHAIN_TIMEOUT_MS = 20_000
+
+/** The keychain's answer, or a failure once `MCP_OAUTH_KEYCHAIN_TIMEOUT_MS` has passed. */
+export async function keychainAnswer<T>(operation: Promise<T>) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('The system keychain did not answer in time.')),
+      MCP_OAUTH_KEYCHAIN_TIMEOUT_MS,
+    )
+  })
+  try {
+    return await Promise.race([operation, timeout])
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -55,16 +70,16 @@ const storeFileSchema = Schema.Struct({
 })
 
 const ownLayerSchema = Schema.Struct({
-  states: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  states: Schema.optionalKey(Schema.Unknown),
   tombstones: lenientStringRecordSchema,
 })
 
-function decodeOwnLayer(text: string, encryption: McpOAuthEncryption) {
+async function decodeOwnLayer(text: string, encryption: McpOAuthEncryption) {
   const file: unknown = JSON.parse(text)
   if (!Schema.is(storeFileSchema)(file)) {
     throw new Error('OpenWaggle MCP sign-in storage has an unsupported format.')
   }
-  const decrypted: unknown = JSON.parse(decryptStore(file.encrypted, encryption))
+  const decrypted: unknown = JSON.parse(await decryptStore(file.encrypted, encryption))
   if (!isRecord(decrypted)) throw new Error('OpenWaggle MCP sign-in storage is invalid.')
   const layer = decodeUnknownOrThrow(ownLayerSchema, decrypted)
   const result: OwnLayer = {
@@ -79,10 +94,10 @@ function decodeOwnLayer(text: string, encryption: McpOAuthEncryption) {
  * aside, kept for recovery, and the store starts empty; Pi's own sign-ins still show. Logged once:
  * the next read finds no file. A store that does not decrypt is never moved: see `readOwnLayer`.
  */
-function setAsideUnreadableStore(storePath: string, error: unknown, warn: StoreWarning) {
+async function setAsideUnreadableStore(storePath: string, error: unknown, warn: StoreWarning) {
   const asidePath = `${storePath}.unreadable-${Date.now()}`
   try {
-    renameSync(storePath, asidePath)
+    await rename(storePath, asidePath)
   } catch (renameError) {
     throw new Error('OpenWaggle MCP sign-in storage could not be read or moved aside.', {
       cause: renameError,
@@ -97,14 +112,14 @@ function setAsideUnreadableStore(storePath: string, error: unknown, warn: StoreW
 }
 
 /** Writes the store file atomically, readable by this user only. */
-function writeStoreText(storePath: string, text: string) {
-  mkdirSync(path.dirname(storePath), { recursive: true, mode: DIRECTORY_MODE })
+async function writeStoreText(storePath: string, text: string) {
+  await mkdir(path.dirname(storePath), { recursive: true, mode: DIRECTORY_MODE })
   const temporaryPath = `${storePath}.${randomUUID()}.tmp`
   try {
-    writeFileSync(temporaryPath, text, { mode: FILE_MODE })
-    renameSync(temporaryPath, storePath)
+    await writeFile(temporaryPath, text, { mode: FILE_MODE })
+    await rename(temporaryPath, storePath)
   } catch (error) {
-    rmSync(temporaryPath, { force: true })
+    await rm(temporaryPath, { force: true })
     throw error
   }
 }
@@ -113,18 +128,18 @@ function writeStoreText(storePath: string, text: string) {
  * Creates the store only when it does not exist yet, atomically and without the store's lock (a
  * read may run under it): false when another process created it first, whose store is kept.
  */
-function createStoreTextIfMissing(storePath: string, text: string) {
-  mkdirSync(path.dirname(storePath), { recursive: true, mode: DIRECTORY_MODE })
+async function createStoreTextIfMissing(storePath: string, text: string) {
+  await mkdir(path.dirname(storePath), { recursive: true, mode: DIRECTORY_MODE })
   const temporaryPath = `${storePath}.${randomUUID()}.tmp`
   try {
-    writeFileSync(temporaryPath, text, { mode: FILE_MODE })
-    linkSync(temporaryPath, storePath)
+    await writeFile(temporaryPath, text, { mode: FILE_MODE })
+    await link(temporaryPath, storePath)
     return true
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return false
     throw error
   } finally {
-    rmSync(temporaryPath, { force: true })
+    await rm(temporaryPath, { force: true })
   }
 }
 
@@ -136,14 +151,14 @@ type LegacyStoreRead =
   | { readonly kind: 'retry'; readonly error: string }
 
 /** The shared pre-build store, with its decoded layer, when this build can open it. */
-function readLegacyStore(
+async function readLegacyStore(
   legacyStorePath: string,
   encryption: McpOAuthEncryption,
   warn: StoreWarning,
 ) {
   let text: string
   try {
-    text = readFileSync(legacyStorePath, 'utf8')
+    text = await readFile(legacyStorePath, 'utf8')
   } catch (error) {
     if (isMissing(error)) {
       const read: LegacyStoreRead = { kind: 'none' }
@@ -156,7 +171,11 @@ function readLegacyStore(
     return read
   }
   try {
-    const read: LegacyStoreRead = { kind: 'taken', text, layer: decodeOwnLayer(text, encryption) }
+    const read: LegacyStoreRead = {
+      kind: 'taken',
+      text,
+      layer: await decodeOwnLayer(text, encryption),
+    }
     return read
   } catch (error) {
     warn('The shared MCP sign-in store is not this build’s; it was left in place', {
@@ -167,9 +186,9 @@ function readLegacyStore(
   }
 }
 
-function fileVersion(filePath: string) {
-  const stat = statSync(filePath)
-  return `${stat.ino}:${stat.size}:${stat.mtimeMs}`
+async function fileVersion(filePath: string) {
+  const stats = await stat(filePath)
+  return `${stats.ino}:${stats.size}:${stats.mtimeMs}`
 }
 
 /**
@@ -192,18 +211,18 @@ export class OwnLayerFile {
   }
 
   /** The layer, or undefined while it cannot be decrypted (left untouched until then). */
-  read(): OwnLayer | undefined {
+  async read(): Promise<OwnLayer | undefined> {
     let version: string
     try {
-      version = fileVersion(this.options.storePath)
+      version = await fileVersion(this.options.storePath)
     } catch (error) {
       if (!isMissing(error)) throw error
       return this.takeLegacyStore()
     }
     if (this.cached?.version === version) return structuredClone(this.cached.layer)
-    const text = readFileSync(this.options.storePath, 'utf8')
+    const text = await readFile(this.options.storePath, 'utf8')
     try {
-      const layer = decodeOwnLayer(text, this.options.encryption)
+      const layer = await decodeOwnLayer(text, this.options.encryption)
       this.cached = { version, layer: structuredClone(layer) }
       return layer
     } catch (error) {
@@ -212,27 +231,30 @@ export class OwnLayerFile {
     }
   }
 
-  write(layer: OwnLayer) {
-    const encrypted = this.options.encryption
-      .encryptString(JSON.stringify(layer))
-      .toString('base64')
-    writeStoreText(
+  async write(layer: OwnLayer) {
+    const encrypted = (
+      await keychainAnswer(this.options.encryption.encryptStringAsync(JSON.stringify(layer)))
+    ).toString('base64')
+    await writeStoreText(
       this.options.storePath,
       `${JSON.stringify({ version: STORE_VERSION, encrypted }, null, JSON_INDENT)}\n`,
     )
-    this.cached = { version: fileVersion(this.options.storePath), layer: structuredClone(layer) }
+    this.cached = {
+      version: await fileVersion(this.options.storePath),
+      layer: structuredClone(layer),
+    }
   }
 
   /**
    * Done once per process when it finishes: a store this build cannot open stays the other
    * build's, but one that could not be read is tried again on the next read.
    */
-  private takeLegacyStore(): OwnLayer | undefined {
+  private async takeLegacyStore(): Promise<OwnLayer | undefined> {
     const { legacyStorePath } = this.options
     const legacy =
       this.legacyChecked || !legacyStorePath
         ? { kind: 'none' as const }
-        : readLegacyStore(legacyStorePath, this.options.encryption, this.warn)
+        : await readLegacyStore(legacyStorePath, this.options.encryption, this.warn)
     // Undefined, like a store that cannot be decrypted: nothing is read, and no write is saved.
     if (legacy.kind === 'retry') {
       if (this.legacyRetryWarning !== legacy.error) {
@@ -246,7 +268,7 @@ export class OwnLayerFile {
     this.legacyChecked = true
     if (legacy.kind !== 'taken') return { states: {}, tombstones: {} }
     // Another process of this build may have saved a sign-in since this one found no store.
-    if (!createStoreTextIfMissing(this.options.storePath, legacy.text)) return this.read()
+    if (!(await createStoreTextIfMissing(this.options.storePath, legacy.text))) return this.read()
     return legacy.layer
   }
 }

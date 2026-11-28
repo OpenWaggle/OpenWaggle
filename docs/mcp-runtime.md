@@ -116,8 +116,8 @@ errors with the other config errors. The configuration view and Settings' server
 without decrypting it; a server that is on but whose secret is missing is not checked and
 shows "Needs secret" (`needsSecret`), since Runs leave it out until the secret is saved. A
 secret this build cannot decrypt is reported when a Run or a check reads it. Server states, inspect and
-sign-in still read whether a server is signed in (`mcpSignedIn`) from the synchronous sign-in
-store, which decrypts on the main thread when the file changed (cached by mtime).
+sign-in still read whether a server is signed in (`mcpSignedIn`) from the sign-in store, which
+decrypts again, off the main thread, only when the file changed (cached by inode, size and mtime).
 
 Imports from other tools convert only the variable syntax that tool really expands (Claude's CLI
 `${VAR}`, Cursor/VS Code/Windsurf `${env:VAR}`, OpenCode `{env:VAR}`, VS Code `${input:id}`) to
@@ -250,12 +250,22 @@ tail.
 ## Credentials
 
 Pi stores OAuth state (client registration, tokens, PKCE verifier) keyed by
-`<mcpNamespace(name)>|<url>`. OpenWaggle passes Pi a `McpOAuthCredentialStore` built on its own
-`AuthStorageBackend`:
+`<mcpNamespace(name)>|<url>`. OpenWaggle passes Pi `OpenWaggleMcpCredentialStore`
+(`openwaggle-mcp-credential-store.ts`), a subclass of Pi's `McpOAuthCredentialStore` over its own
+asynchronous backend (`mcp-oauth-state-backend.ts`). Pi's own store reads and writes through a
+synchronous backend, which would reach the keychain with the `safeStorage` calls Electron 45
+deprecates, on the main thread. pi-mcp awaits a server's `load()` and `save()`, so the subclass's
+`forServer` returns asynchronous ones, run one at a time in call order, and keeps Pi's refresh
+lock and its takeover of state stored under the URL alone. Pi calls two methods synchronously:
+`tokens()`, to notice a sign-in made in another process, and `remove()`, in `/mcp` sign-out.
+They answer from the states the store last read or wrote; a change to `oauth-states.json` or
+Pi's `mcp-auth.json` (watched by directory, debounced), and each `tokens()` call, reads them
+again in the background. `remove()` queues the removal ahead of any later read. OpenWaggle's own
+sign-out and `mcpSignedIn` await `removeSignIn()` and `readTokens()`.
 
 - **Reads** merge two layers: Pi's `~/.pi/agent/mcp-auth.json` (read-only fallback) and
-  OpenWaggle's encrypted store (`<userData>/mcp/oauth-states.json`, OS encryption, synchronous
-  I/O because Pi's backend contract is synchronous). The encrypted layer wins per key. The store
+  OpenWaggle's encrypted store (`<userData>/mcp/oauth-states.json`, encrypted with `safeStorage`'s
+  asynchronous calls, each failing after 20 s). The encrypted layer wins per key. The store
   is per build (ADR 0032): dev and release builds encrypt with different keys, so a shared file
   would be unreadable to one of them. A store that decrypts but cannot be parsed is renamed to
   `oauth-states.json.unreadable-<time>`, logged once, and the store starts empty. A store that does
@@ -279,7 +289,7 @@ Pi stores OAuth state (client registration, tokens, PKCE verifier) keyed by
   build's user data): only the build whose key sealed an old sign-in can move it. A build that
   finds the sign-in in the shared vault but cannot decrypt it records nothing, so the other build
   still moves it.
-- **Writes** take the store's cross-process lock (`withProcessFileLockSync`, bounded wait), read
+- **Writes** take the store's cross-process lock (`withProcessFileLock`, 2 s wait), read
   the encrypted layer again, and apply only what the caller changed, so a sign-in the CLI or
   another Host saved meanwhile is kept. The decoded layer is cached while the file's inode, size,
   and mtime stay the same, so the token read on every MCP request does not decrypt each time.
@@ -603,10 +613,12 @@ reads the keychain through `safeStorage`; the Host starts it once it serves clie
 App connections and Settings' server states (which say whether a server is signed in) wait for
 it.
 
-The vault, the old sign-ins' source, uses `safeStorage`'s asynchronous API (Electron 43's
-`isAsyncEncryptionAvailable`, `encryptStringAsync`, `decryptStringAsync`), which reads the
-keychain off the main thread and opens values the synchronous `encryptString` sealed (same `v10`
-format; checked with `--use-mock-keychain`). `resolve` looks the entry up before it asks the
+The vault, the old sign-ins' source, uses only `safeStorage`'s asynchronous API
+(`isAsyncEncryptionAvailable`, `encryptStringAsync`, `decryptStringAsync`), as do the OAuth store
+and CLI profile credentials: the `SecureStorage` port has no synchronous calls since Electron 45
+deprecated them. The asynchronous calls read the keychain off the main thread and open values
+the synchronous `encryptString` sealed in older versions (same `v10` format; checked on Electron
+45.4.1 with `--use-mock-keychain`). `resolve` looks the entry up before it asks the
 keychain, so a missing secret never touches it. Each of these calls fails after
 `MCP_KEYCHAIN_TIMEOUT_MS` (20 s) with "The system keychain did not answer": without a login
 keychain, or with a prompt nobody answers, macOS never returns, which hung a Run at "Starting
@@ -621,11 +633,9 @@ needs (`SIGN_IN_NOT_READ_YET`, not recorded), the vault is read outside the queu
 the second pass moves them. Once every sign-in is recorded, the first pass asks for none and no
 keychain is read. So a slow or prompting keychain leaves the Host responsive, and a files-only
 migration (Settings, the catalog, a Run's switch and allowlist reads) never waits behind it.
-What reads the sign-in store stays synchronous, because Pi's sign-in store contract is: moving an
-old sign-in into `oauth-states.json`, which happens only when there is one to move, every OAuth
-server connection, and `mcpSignedIn` in Settings' server states, inspect and sign-in (decrypted
-again only when the file changed; cached by mtime). While those wait for the keychain, the Host
-is unresponsive. Host stop
+The sign-in store is asynchronous too: moving an old sign-in into `oauth-states.json`, every
+OAuth server connection, and `mcpSignedIn` in Settings' server states, inspect and sign-in wait
+for the keychain without blocking the Host (decrypted again only when the file changed). Host stop
 (`stopHostServicesAfterListening`) stops the sign-in migration: nothing is written afterwards, and
 what it is writing gets `MCP_MIGRATION_STOP_WAIT_MS` (5 s) to finish.
 

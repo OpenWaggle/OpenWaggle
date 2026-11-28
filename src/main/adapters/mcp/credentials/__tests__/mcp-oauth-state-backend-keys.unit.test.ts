@@ -15,16 +15,20 @@ import { createMcpOAuthStateBackend, type McpOAuthEncryption } from '../mcp-oaut
 /** Each build seals with its own key; a value sealed by another key cannot be opened. */
 function keyedEncryption(key: string) {
   return {
-    isEncryptionAvailable: () => true,
-    encryptString: (value) => Buffer.from(`${key}:${value}`),
-    decryptString: (value) => {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (value) => seal(key, value),
+    decryptStringAsync: async (value) => {
       const text = value.toString()
       if (!text.startsWith(`${key}:`)) {
         throw new Error('Error while decrypting the ciphertext provided to safeStorage.')
       }
-      return text.slice(key.length + 1)
+      return { result: text.slice(key.length + 1) }
     },
   } satisfies McpOAuthEncryption
+}
+
+function seal(key: string, value: string) {
+  return Buffer.from(`${key}:${value}`)
 }
 
 const RELEASE = keyedEncryption('release')
@@ -60,76 +64,74 @@ function backendFor(build: string, encryption: McpOAuthEncryption, warnings: str
 }
 
 function read(backend: ReturnType<typeof createMcpOAuthStateBackend>) {
-  return backend.withLock((current) => ({
+  return backend.withLockAsync(async (current) => ({
     result: current === undefined ? {} : JSON.parse(current),
   }))
 }
 
 function signIn(backend: ReturnType<typeof createMcpOAuthStateBackend>) {
-  backend.withLock(() => ({ result: undefined, next: JSON.stringify(SIGN_IN) }))
+  return backend.withLockAsync(async () => ({ result: undefined, next: JSON.stringify(SIGN_IN) }))
 }
 
-function sealedStore(encryption: McpOAuthEncryption, states: unknown) {
-  const encrypted = encryption
-    .encryptString(JSON.stringify({ states, tombstones: {} }))
-    .toString('base64')
+function sealedStore(key: string, states: unknown) {
+  const encrypted = seal(key, JSON.stringify({ states, tombstones: {} })).toString('base64')
   return JSON.stringify({ version: 1, encrypted })
 }
 
 describe('MCP sign-ins per build', () => {
-  it('keeps a dev and a release build from touching each other’s sign-ins', () => {
-    signIn(backendFor('release', RELEASE))
-    signIn(backendFor('dev', DEV))
+  it('keeps a dev and a release build from touching each other’s sign-ins', async () => {
+    await signIn(backendFor('release', RELEASE))
+    await signIn(backendFor('dev', DEV))
 
-    expect(read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
-    expect(read(backendFor('dev', DEV))).toEqual(SIGN_IN)
+    expect(await read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
+    expect(await read(backendFor('dev', DEV))).toEqual(SIGN_IN)
   })
 
-  it('leaves a store it cannot decrypt in place and refuses to overwrite it', () => {
+  it('leaves a store it cannot decrypt in place and refuses to overwrite it', async () => {
     mkdirSync(path.dirname(storeIn('release')), { recursive: true })
-    const sealed = sealedStore(RELEASE, SIGN_IN)
+    const sealed = sealedStore('release', SIGN_IN)
     writeFileSync(storeIn('release'), sealed)
     // A keychain that briefly refuses: this read sees no sign-ins of its own, and saves nothing.
     const backend = backendFor('release', DEV)
 
-    expect(read(backend)).toEqual({})
-    expect(() => signIn(backend)).toThrow('cannot be decrypted')
+    expect(await read(backend)).toEqual({})
+    await expect(signIn(backend)).rejects.toThrow('cannot be decrypted')
     expect(readFileSync(storeIn('release'), 'utf8')).toBe(sealed)
-    expect(read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
+    expect(await read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
   })
 
-  it('moves the shared pre-build store over once, for the build that can open it', () => {
+  it('moves the shared pre-build store over once, for the build that can open it', async () => {
     mkdirSync(path.dirname(legacyStorePath), { recursive: true })
-    const legacy = sealedStore(RELEASE, SIGN_IN)
+    const legacy = sealedStore('release', SIGN_IN)
     writeFileSync(legacyStorePath, legacy)
 
-    expect(read(backendFor('dev', DEV))).toEqual({})
+    expect(await read(backendFor('dev', DEV))).toEqual({})
     expect(existsSync(storeIn('dev'))).toBe(false)
-    expect(read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
+    expect(await read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
     expect(readFileSync(storeIn('release'), 'utf8')).toBe(legacy)
     // The old file stays for any other build, and is not read again once copied.
     expect(readFileSync(legacyStorePath, 'utf8')).toBe(legacy)
-    writeFileSync(legacyStorePath, sealedStore(RELEASE, {}))
-    expect(read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
+    writeFileSync(legacyStorePath, sealedStore('release', {}))
+    expect(await read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
   })
 
-  it('tries the shared store again after a read that could not finish', () => {
+  it('tries the shared store again after a read that could not finish', async () => {
     mkdirSync(path.dirname(legacyStorePath), { recursive: true })
-    writeFileSync(legacyStorePath, sealedStore(RELEASE, SIGN_IN))
+    writeFileSync(legacyStorePath, sealedStore('release', SIGN_IN))
     const warnings: string[] = []
     const backend = backendFor('release', RELEASE, warnings)
     // Unreadable for now, for example while a backup tool holds it.
     chmodSync(legacyStorePath, 0o000)
 
-    expect(read(backend)).toEqual({})
+    expect(await read(backend)).toEqual({})
     // Pi reads the token on every request: the warning is written once, not on every read.
-    read(backend)
+    await read(backend)
     expect(warnings.filter((message) => message.includes('could not be read'))).toHaveLength(1)
     // A sign-in saved now would create this build's store and hide the old ones for good.
-    expect(() => signIn(backend)).toThrow('cannot be decrypted')
+    await expect(signIn(backend)).rejects.toThrow('cannot be decrypted')
     chmodSync(legacyStorePath, 0o600)
 
-    expect(read(backend)).toEqual(SIGN_IN)
+    expect(await read(backend)).toEqual(SIGN_IN)
     expect(existsSync(storeIn('release'))).toBe(true)
   })
 })
