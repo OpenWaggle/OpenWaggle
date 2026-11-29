@@ -76,6 +76,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `@sentry/core@11.10.0`. Held: `11.20.0` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
 - `@sentry/electron@8.4.0`. Held: `8.5.0` came out on 2026-11-26, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-03. Unblocked by: that date.
 - `@tanstack/eslint-plugin-query@5.108.2`. Held: `5.108.4` came out on 2026-11-23, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-30. Unblocked by: that date.
+- `editorconfig@4.0.1`. Held: `4.0.2` came out on 2026-11-29, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-06. Unblocked by: that date.
 - `fallow@3.45.0`. Held: `3.50.0` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
 - `ignore@7.0.16`. Held: `7.0.17` came out on 2026-11-25, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-02. Unblocked by: that date.
 - `lucide@1.77.0`. Held: `1.83.0` came out on 2026-11-28, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-05. Unblocked by: that date.
