@@ -4,7 +4,6 @@ import { Children, cloneElement, isValidElement, type ReactNode, useEffect } fro
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
-import remarkGfm from 'remark-gfm'
 import { remarkSessionLinks } from '@/features/chat/lib/remark-session-links'
 import { ATTACHMENT_TEXT_PREFIX } from '@/features/chat/lib/useAgentChat.utils'
 import { SessionMessageImages, useSessionMessageImageResources } from '@/features/session-summary'
@@ -20,13 +19,14 @@ import { renderTextWithMentions } from './MentionText'
 import { OptimisticMessageImages } from './OptimisticMessageImages'
 import { ScheduledMessageFrame } from './ScheduledMessageProvenance'
 import { SteerDeliveryStatus } from './SteerDeliveryStatus'
+import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 
 /**
  * People write prompts as typed text, not strict CommonMark: a single newline they type or paste
  * is meant as a line break. `remark-breaks` keeps those lines instead of folding them into one
  * paragraph, while Markdown (lists, headings, fences, tables) still renders.
  */
-const USER_REMARK_PLUGINS = [remarkGfm, remarkBreaks, remarkSessionLinks]
+const USER_REMARK_PLUGINS = [remarkGfmParse, remarkBreaks, remarkSessionLinks]
 
 /**
  * Recursively walks ReactNode children, replacing string nodes with
