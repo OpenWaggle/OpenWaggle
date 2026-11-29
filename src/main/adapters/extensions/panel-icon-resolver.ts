@@ -13,7 +13,7 @@ import {
 import { readBoundedFile } from './bounded-file-read'
 import {
   type LucideIconCatalog,
-  loadLucideIcons as loadBundledLucideIcons,
+  loadLucideIcons as loadPackagedLucideIcons,
 } from '../../inline-visualization-assets/lucide-runtime'
 import { lucideIconSvg } from './lucide-panel-icon'
 import { resolveSafePackageFilePath } from './package-files'
@@ -88,7 +88,7 @@ export function createExtensionPanelIconResolver(
   dependencies: ExtensionPanelIconResolverDependencies = {},
 ) {
   const readIconFile = dependencies.readIconFile ?? readPackageIconFile
-  const loadLucideIcons = dependencies.loadLucideIcons ?? loadBundledLucideIcons
+  const loadLucideIcons = dependencies.loadLucideIcons ?? loadPackagedLucideIcons
   const lucideCache = new Map<string, ExtensionPanelIconResolution>()
   const svgCache = new Map<string, Promise<ExtensionPanelIconResolution>>()
 
