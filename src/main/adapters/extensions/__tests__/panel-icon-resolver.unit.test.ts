@@ -5,7 +5,8 @@ import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SVG_ICON_MAX_BYTES } from '../../../domain/extension-panel-icon/svg-icon-sanitizer'
 import type { ExtensionPanelIconRequest } from '../../../ports/extension-panel-icon-resolver'
-import { createLucideCatalogLoader, lucideExportName } from '../lucide-panel-icon'
+import { createRetryingLoader } from '../../../inline-visualization-assets/lucide-runtime'
+import { lucideExportName } from '../lucide-panel-icon'
 import {
   createExtensionPanelIconResolver,
   type PanelIconFileRead,
@@ -265,7 +266,7 @@ describe('extension panel icon resolver', () => {
       .fn<() => Promise<Record<string, never>>>()
       .mockRejectedValueOnce(new Error('import failed'))
       .mockResolvedValue({})
-    const loadCatalog = createLucideCatalogLoader(importCatalog)
+    const loadCatalog = createRetryingLoader(importCatalog)
 
     await expect(loadCatalog()).rejects.toThrow('import failed')
     await expect(loadCatalog()).resolves.toEqual({})

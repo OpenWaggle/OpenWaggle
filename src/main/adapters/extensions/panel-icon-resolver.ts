@@ -11,7 +11,11 @@ import {
   type ExtensionPanelIconResolverShape,
 } from '../../ports/extension-panel-icon-resolver'
 import { readBoundedFile } from './bounded-file-read'
-import { type LucideIconCatalog, loadBundledLucideIcons, lucideIconSvg } from './lucide-panel-icon'
+import {
+  type LucideIconCatalog,
+  loadLucideIcons as loadBundledLucideIcons,
+} from '../../inline-visualization-assets/lucide-runtime'
+import { lucideIconSvg } from './lucide-panel-icon'
 import { resolveSafePackageFilePath } from './package-files'
 
 /**
