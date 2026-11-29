@@ -68,6 +68,26 @@ describe('scripts/check-syntax-bundle.ts', () => {
     expect(output).toContain(`renderer.syntax-worker.bytes: ${String(321 * KIBIBYTE)}`)
   })
 
+  it('fails a Shiki grammar a worker bundled again', () => {
+    const root = fixture()
+    const assets = path.join(root, 'out/renderer/assets')
+    fs.writeFileSync(path.join(assets, 'typescript-AAAAAAAA.js'), '')
+    fs.writeFileSync(path.join(assets, 'typescript-BBBBBBBB.js'), '')
+
+    expect(() =>
+      execFileSync(process.execPath, [script], { cwd: root, encoding: 'utf8', stdio: 'pipe' }),
+    ).toThrow(/bundled more than once: typescript-AAAAAAAA\.js \+ typescript-BBBBBBBB\.js/u)
+  })
+
+  it('fails a build without the shared Shiki files', () => {
+    const root = fixture()
+    fs.rmSync(path.join(root, 'out/renderer/assets/shiki/langs/vue.js'))
+
+    expect(() =>
+      execFileSync(process.execPath, [script], { cwd: root, encoding: 'utf8', stdio: 'pipe' }),
+    ).toThrow(/Shared Shiki files missing from assets\/shiki\/: langs\/vue\.js/u)
+  })
+
   it('still fails a deferred asset in the initial graph', () => {
     const root = fixture()
     const html = path.join(root, 'out/renderer/index.html')

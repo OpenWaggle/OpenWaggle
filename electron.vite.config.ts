@@ -20,6 +20,8 @@ import {
 import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
 import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
 import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
+import { pierreShikiOnlyPlugin } from './scripts/vite/pierre-shiki-only'
+import { sharedShikiResources } from './scripts/vite/shared-shiki-resources'
 import { resolveBuildIdentity } from './scripts/build-identity'
 
 // Bake this build's Build identity (docs/adr/0032) into the bundles so the
@@ -36,6 +38,8 @@ const UNPDF_DIST_PATH = 'unpdf/dist/index.mjs'
 const UNPDF_IMPORT_META_RESOLVE_LINE = 'import.meta.resolve("pdfjs-dist/package.json")'
 const UNPDF_CJS_RESOLVE_LINE = 'require.resolve("pdfjs-dist/package.json")'
 const MCP_CONFIG_WATCH_IGNORES = ['**/.mcp.json', '**/.openwaggle/mcp.json']
+// One set of Shiki grammars, themes and WASM for the renderer and both syntax workers.
+const SHARED_SHIKI = sharedShikiResources()
 
 /**
  * `unpdf` is bundled into the Electron main CJS output. Its Node defaults use
@@ -176,6 +180,7 @@ export default defineConfig({
       // Module workers preserve Shiki's per-language dynamic imports. The IIFE
       // default inlines every bundled grammar into one 10+ MiB first-use asset.
       format: 'es',
+      plugins: () => [SHARED_SHIKI.workerPlugin(), pierreShikiOnlyPlugin({ requireStub: false })],
     },
     server: {
       cors: {
@@ -212,6 +217,8 @@ export default defineConfig({
     },
     plugins: [
       isolatedTailwindSourcePlugin(),
+      SHARED_SHIKI.plugin(),
+      pierreShikiOnlyPlugin({ requireStub: true }),
       tanstackRouter({
         routesDirectory: resolve('src/renderer/src/routes'),
         generatedRouteTree: resolve('src/renderer/src/routeTree.gen.ts'),
