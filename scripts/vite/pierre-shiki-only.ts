@@ -24,17 +24,19 @@ export function isPierreHighlightsImport(source: string, importer: string | unde
 }
 
 /**
- * `requireStub` fails the renderer build when Pierre no longer loads the backend this way, so a
- * Pierre upgrade that renames it cannot quietly bring it back. Worker builds pass false: the syntax
- * worker does not bundle Pierre at all.
+ * Every build that bundles Pierre (the renderer and Pierre's diff worker) must stub the backend:
+ * if a Pierre upgrade renames its import, the build fails instead of quietly bringing it back.
+ * Builds that never import from Pierre (the syntax worker) need no stub.
  */
-export function pierreShikiOnlyPlugin(input: { readonly requireStub: boolean }) {
+export function pierreShikiOnlyPlugin() {
+  let bundlesPierre = false
   let stubbed = false
   return {
     name: 'openwaggle:pierre-shiki-only',
     apply: 'build',
     enforce: 'pre',
     resolveId(source, importer, options) {
+      if (importer !== undefined && PIERRE_DIST.test(importer)) bundlesPierre = true
       if (options.kind !== 'dynamic-import' || !isPierreHighlightsImport(source, importer)) {
         return null
       }
@@ -45,7 +47,7 @@ export function pierreShikiOnlyPlugin(input: { readonly requireStub: boolean }) 
       return id === UNAVAILABLE_MODULE ? UNAVAILABLE_SOURCE : null
     },
     generateBundle() {
-      if (input.requireStub && !stubbed) {
+      if (bundlesPierre && !stubbed) {
         throw new Error(
           '@pierre/diffs no longer loads its highlights highlighter with import(); update scripts/vite/pierre-shiki-only.ts.',
         )

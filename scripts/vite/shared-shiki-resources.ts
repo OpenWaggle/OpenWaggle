@@ -89,7 +89,8 @@ async function shikiResourceSpecifiers() {
  * checks that each one has a chunk.
  */
 export function sharedShikiResources() {
-  const imported = new Map<string, SharedShikiResource>()
+  /** Each shared path's source files, from every build that imports it. */
+  const imported = new Map<string, Set<string>>()
 
   function externalizePlugin(name: string) {
     return {
@@ -100,7 +101,8 @@ export function sharedShikiResources() {
         if (options.kind !== 'dynamic-import' || !SHIKI_SPECIFIER.test(source)) return null
         const resource = await resolveShikiResource(this, source, importer)
         if (!resource) return null
-        imported.set(sharedShikiPath(resource), resource)
+        const path = sharedShikiPath(resource)
+        imported.set(path, (imported.get(path) ?? new Set()).add(resource.sourceFile))
         return { id: `./${sharedShikiPath(resource)}`, external: true }
       },
     } satisfies Plugin
@@ -108,7 +110,8 @@ export function sharedShikiResources() {
 
   return {
     plugin() {
-      const emitted = new Set<string>()
+      /** Each emitted path and the source file it was built from. */
+      const emitted = new Map<string, string>()
       return {
         ...externalizePlugin('openwaggle:shared-shiki-resources'),
         async buildStart() {
@@ -122,7 +125,7 @@ export function sharedShikiResources() {
             }
             const path = sharedShikiPath(resource)
             if (emitted.has(path)) continue
-            emitted.add(path)
+            emitted.set(path, resource.sourceFile)
             this.emitFile({
               type: 'chunk',
               id: resource.sourceFile,
@@ -136,6 +139,14 @@ export function sharedShikiResources() {
           if (missing.length > 0) {
             throw new Error(
               `The renderer imports Shiki files it did not build: ${missing.join(', ')}. Update scripts/vite/shared-shiki-resources.ts.`,
+            )
+          }
+          const otherVersions = [...imported].flatMap(([path, sources]) =>
+            [...sources].filter((source) => emitted.has(path) && source !== emitted.get(path)),
+          )
+          if (otherVersions.length > 0) {
+            throw new Error(
+              `A bundle imports a different copy of Shiki files than the renderer built: ${otherVersions.join(', ')}. Dedupe @shikijs/* so one version is installed.`,
             )
           }
           if (imported.size === 0) {

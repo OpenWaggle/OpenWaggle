@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { bundledLanguagesInfo, bundledThemesInfo } from 'shiki'
 import { afterEach, describe, expect, it } from 'vitest'
 import { measureBuild } from '../build-metrics'
 import { type BuildOutputSizes, writeBuildOutput } from './build-output-fixture'
@@ -44,6 +45,10 @@ describe('the build measurement', () => {
       'renderer.focused-editor.bytes': 20,
       'renderer.focused-editor-worker.bytes': 30,
     })
+    // assets/ holds 8 files and assets/shiki/ one per bundled grammar and theme, plus the engine.
+    expect(measured['renderer.assets.files']).toBe(
+      8 + bundledLanguagesInfo.length + bundledThemesInfo.length + 1,
+    )
   })
 
   it('refuses a build made without the one dev slug the budgets assume', () => {
