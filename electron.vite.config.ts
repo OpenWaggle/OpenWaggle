@@ -194,7 +194,7 @@ export default defineConfig({
       // Module workers preserve Shiki's per-language dynamic imports. The IIFE
       // default inlines every bundled grammar into one 10+ MiB first-use asset.
       format: 'es',
-      plugins: () => [SHARED_SHIKI.workerPlugin(), pierreShikiOnlyPlugin({ requireStub: false })],
+      plugins: () => [SHARED_SHIKI.workerPlugin(), pierreShikiOnlyPlugin()],
     },
     server: {
       cors: {
@@ -210,14 +210,29 @@ export default defineConfig({
       // starting. Without this warmup, opening the first syntax-eligible file
       // causes Vite to discover Shiki on demand and reload the renderer.
       warmup: {
-        clientFiles: ['./src/main.tsx', './src/shared/lib/syntax/syntax.worker.ts'],
+        clientFiles: [
+          './src/main.tsx',
+          './src/shared/lib/syntax/syntax.worker.ts',
+          './src/shared/lib/syntax/pierre-diffs.worker.ts',
+        ],
       },
     },
     optimizeDeps: {
-      // Shiki's WASM engine is imported only by the syntax worker. Include it
-      // up front so the first TypeScript file cannot trigger dependency
-      // optimization and a renderer reload in the middle of a user action.
-      include: ['react/compiler-runtime', 'shiki', 'shiki/wasm'],
+      // Shiki's entry points the syntax worker imports (its primitive, engines, grammar and
+      // theme catalogs), Pierre's `shiki`, and Pierre's diff worker. Include them up front so
+      // the first TypeScript file or diff cannot trigger dependency optimization and a renderer
+      // reload in the middle of a user action.
+      include: [
+        'react/compiler-runtime',
+        '@pierre/diffs/worker/worker.js',
+        'shiki',
+        'shiki/core',
+        'shiki/engine/javascript',
+        'shiki/engine/oniguruma',
+        'shiki/langs',
+        'shiki/themes',
+        'shiki/wasm',
+      ],
     },
     resolve: {
       alias: {
@@ -232,7 +247,7 @@ export default defineConfig({
     plugins: [
       isolatedTailwindSourcePlugin(),
       SHARED_SHIKI.plugin(),
-      pierreShikiOnlyPlugin({ requireStub: true }),
+      pierreShikiOnlyPlugin(),
       tanstackRouter({
         routesDirectory: resolve('src/renderer/src/routes'),
         generatedRouteTree: resolve('src/renderer/src/routeTree.gen.ts'),
