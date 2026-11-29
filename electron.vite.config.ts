@@ -34,6 +34,19 @@ const BUILD_DEFINE = {
   __OW_APP_ID__: JSON.stringify(BUILD_IDENTITY.appId),
 }
 
+// Sentry's bundle-size flags (its bundler plugin's `bundleSizeOptimizations`), set to match how the
+// main process and the renderer configure it: tracing and the SDK's debug logging are off, and the
+// main process opts out of runtime channel injection (`enableRuntimeChannelInjection: false`,
+// sentry-main-error-reporter.ts). The code behind each flag never runs, so it leaves the bundles.
+const SENTRY_BUNDLE_DEFINE = {
+  __SENTRY_DEBUG__: 'false',
+  __SENTRY_TRACING__: 'false',
+}
+const SENTRY_MAIN_BUNDLE_DEFINE = {
+  ...SENTRY_BUNDLE_DEFINE,
+  __SENTRY_CHANNEL_INJECTION__: 'false',
+}
+
 const UNPDF_DIST_PATH = 'unpdf/dist/index.mjs'
 const UNPDF_IMPORT_META_RESOLVE_LINE = 'import.meta.resolve("pdfjs-dist/package.json")'
 const UNPDF_CJS_RESOLVE_LINE = 'require.resolve("pdfjs-dist/package.json")'
@@ -93,6 +106,7 @@ export default defineConfig({
   main: {
     define: {
       ...BUILD_DEFINE,
+      ...SENTRY_MAIN_BUNDLE_DEFINE,
       PI_BUNDLED_NODE: 'true',
     },
     plugins: [
@@ -149,7 +163,7 @@ export default defineConfig({
     },
   },
   renderer: {
-    define: BUILD_DEFINE,
+    define: { ...BUILD_DEFINE, ...SENTRY_BUNDLE_DEFINE },
     build: {
       // electron-vite leaves the renderer unminified. Minified, the initial graph is less than
       // half the bytes to read, parse and compile on every launch (B4). Names in error reports
