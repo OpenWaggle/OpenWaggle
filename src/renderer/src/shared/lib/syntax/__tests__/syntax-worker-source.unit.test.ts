@@ -5,22 +5,23 @@ import { SyntaxSourceTokenization } from '../syntax-source-tokenization'
 import { syntaxTokens } from '../syntax-worker-tokens'
 
 const highlighterMocks = vi.hoisted(() => {
-  const sources: string[] = []
-  return { sources }
+  const state: { readonly sources: string[]; failNext: Error | null } = {
+    sources: [],
+    failNext: null,
+  }
+  return state
 })
 
-vi.mock('shiki', async (importOriginal) => {
-  const shiki = await importOriginal<typeof import('shiki')>()
+vi.mock('shiki/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('shiki/core')>()
   return {
-    ...shiki,
-    createHighlighterCore: async (...args: Parameters<typeof shiki.createHighlighterCore>) => {
-      const instance = await shiki.createHighlighterCore(...args)
-      const tokenize = instance.codeToTokens.bind(instance)
-      instance.codeToTokens = (source, options) => {
-        highlighterMocks.sources.push(source)
-        return tokenize(source, options)
-      }
-      return instance
+    ...core,
+    codeToTokens: (...args: Parameters<typeof core.codeToTokens>) => {
+      highlighterMocks.sources.push(args[1])
+      const failure = highlighterMocks.failNext
+      highlighterMocks.failNext = null
+      if (failure) throw failure
+      return core.codeToTokens(...args)
     },
   }
 })
@@ -50,6 +51,7 @@ describe('syntax worker source viewport tokenization', () => {
   beforeEach(async () => {
     vi.resetModules()
     highlighterMocks.sources.length = 0
+    highlighterMocks.failNext = null
     const shiki = await vi.importActual<typeof import('shiki')>('shiki')
     reference = await shiki.createHighlighterCore({
       langs: [await shiki.bundledLanguages.typescript()],
@@ -189,16 +191,13 @@ describe('syntax worker source viewport tokenization', () => {
   it('keeps an empty viewport resumable and does not advance after a failed extension', () => {
     const source = '/* comment\nstill comment\n*/ const value = 42'
     const tokenization = new SyntaxSourceTokenization(source)
-    const tokenize = vi.spyOn(reference, 'codeToTokens')
     tokenization.highlightThrough(reference, 'typescript', 'dark-plus', 0)
-    expect(tokenize).not.toHaveBeenCalled()
+    expect(highlighterMocks.sources).toHaveLength(0)
     expect(tokenization.estimatedBytes).toBe(source.length * 2)
 
     tokenization.highlightThrough(reference, 'typescript', 'dark-plus', 1)
     const estimatedBytes = tokenization.estimatedBytes
-    tokenize.mockImplementationOnce(() => {
-      throw new Error('Grammar failed')
-    })
+    highlighterMocks.failNext = new Error('Grammar failed')
     expect(() => tokenization.highlightThrough(reference, 'typescript', 'dark-plus')).toThrow(
       'Grammar failed',
     )
