@@ -209,18 +209,19 @@ describe('useEscapeHotkey', () => {
     expect(lower).not.toHaveBeenCalled()
   })
 
-  it('ignores Escape with a modifier, and handles a held key and an IME composition press', () => {
+  it('ignores Escape with a modifier or while an IME composes, and handles a held key', () => {
     const onEscape = vi.fn()
     render(<Overlay label="Panel" onEscape={onEscape} />)
 
     pressEscape(document.body, { shiftKey: true })
     pressEscape(document.body, { metaKey: true })
+    // This Escape cancels the composition; closing the overlay would lose the text.
+    const composing = pressEscape(document.body, { isComposing: true })
     expect(onEscape).not.toHaveBeenCalled()
+    expect(composing.defaultPrevented).toBe(false)
 
     pressEscape(document.body, { repeat: true })
-    // TanStack Hotkeys 0.22 skips every key while an IME composes; 0.10 closed on this Escape.
-    pressEscape(document.body, { isComposing: true })
-    expect(onEscape).toHaveBeenCalledTimes(2)
+    expect(onEscape).toHaveBeenCalledTimes(1)
   })
 
   it('uses the latest render, before it paints, and stops listening once every handler unmounts', () => {

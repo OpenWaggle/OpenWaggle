@@ -35,8 +35,13 @@ export function hasEnabledEscapeHandler() {
   return topmostEnabledEscapeId() !== null
 }
 
-/** Escape with no modifier, under any name a browser has used for it. */
+/**
+ * Escape with no modifier, under any name a browser has used for it. Not while an input method
+ * composes: Escape then cancels the composition, and closing the overlay would lose the text. Every
+ * other hotkey and text field in the app skips those presses too.
+ */
 function isPlainEscape(event: KeyboardEvent) {
+  if (event.isComposing) return false
   if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return false
   return (
     event.key === 'Escape' || event.key === 'Esc' || event.key === 'esc' || event.key === 'escape'
