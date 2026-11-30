@@ -4,7 +4,7 @@ Status: implemented; validated in Electron and independently reviewed
 
 Superseded in part by [ADR 0038](0038-guided-action-panel.md): the Add action form and the rule that saving a shared Workspace setup or cleanup leaves it disabled for its author.
 
-Superseded in part by [ADR 0073](0073-a-repositorys-main-checkout-owns-its-project-actions.md) (proposed): which folder owns a project's definitions, and which copy of the shared file an existing worktree reads.
+Superseded in part by [ADR 0073](0073-a-repositorys-main-checkout-owns-its-project-actions.md): which folder owns a project's definitions, and which copy of the shared file an existing worktree reads.
 
 Date: 2026-09-21
 

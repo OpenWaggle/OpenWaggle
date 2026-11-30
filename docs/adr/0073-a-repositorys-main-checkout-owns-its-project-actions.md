@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # A repository's main checkout owns its Project Actions
@@ -8,7 +8,7 @@ A Git repository's main checkout and every worktree of it are one project for Pr
 
 This replaces ADR 0035's reading, in which a workspace that already exists reads the shared file from its own checkout while private definitions and reviews are keyed to the opened folder. Under that reading the project's configuration depended on which copy was read. A setup saved and shared from Settings but not yet committed never reached an existing worktree, the panel inside a worktree could disagree with Settings, and an empty Preparation snapshot looked the same as a configured one. The maintainer reported this in November 2026 as "setup from another repository" showing in OpenWaggle: the box in Session Summary was this worktree's own empty snapshot, which named no command.
 
-Nothing above is implemented yet. `action-catalog.ts` and `host-workspace-preparation-service.ts` still read the shared file from the workspace once it exists, so this record stays `proposed` until the change that implements it lands.
+`resolveOwningProjectPath` (`src/main/adapters/git/owning-project-path.ts`) maps a folder to the project that owns its definitions, and `action-catalog.ts` reads and writes the private document, the reviews and the shared file there. The workspace's identity check and task-reference scripts stay on the session's workspace.
 
 ## Considered Options
 
@@ -18,5 +18,6 @@ Nothing above is implemented yet. `action-catalog.ts` and `host-workspace-prepar
 
 ## Consequences
 
-- Private definitions stored under a hand-made worktree's or nested folder's path that is not its own project need a migration to the main checkout's entry, or are dropped with a recovery copy.
+- Private definitions already stored under a hand-made worktree's path stay in the database, unused and undeleted. There is no migration: such rows are rare, and the only one on the maintainer's machine was empty.
+- A folder inside a linked worktree whose main checkout is gone, or whose repository is bare, falls back to being its own project. A worktree subfolder that does not exist in the main checkout maps to that missing folder, so it lists no shared definitions and refuses to save one.
 - Existing worktrees keep their Preparation snapshot (ADR 0035). One whose snapshot holds no setup says so and offers to adopt the project's setup; setup never starts in an existing workspace without the user choosing it.
