@@ -14,6 +14,7 @@ export type AgentErrorCode =
   | 'provider-down'
   | 'model-not-found'
   | 'provider-unavailable'
+  | 'connection-corrupted'
   | 'session-not-found'
   | 'no-project'
   | 'persist-failed'

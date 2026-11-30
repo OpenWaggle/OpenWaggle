@@ -5,6 +5,10 @@ thinking levels, expired provider credentials (AWS SSO and shared AWS files), an
 installation identifiers.
 Load when touching provider auth, `features/providers`, model or thinking-level selection.
 
+## Damaged TLS records from the provider (#442, #504, November 2026)
+
+- A run that ends with raw `<digits>:error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT:../../third_party/boringssl/.../e_aes.cc.inc:86x:` (#442, #504, Bedrock after the Mac slept) is a TLS record from the provider that failed its AEAD check: Node's TLS wrap prints the BoringSSL error queue with a thread-id prefix (`code: ERR_SSL_BAD_DECRYPT`). Reproduce it on Electron's BoringSSL with `ELECTRON_RUN_AS_NODE=1 node_modules/.bin/electron` running an https client behind a TCP proxy that flips one byte of a server record after the handshake; Node's OpenSSL 3 says `decryption failed or bad record mac`. A local `node:crypto` wrong-key decrypt reads `error:1e000065:...` without the prefix. It is classified `connection-corrupted` (retryable) and the pi-ai patch makes Pi retry it. Sentry reports from that machine were renderer unhandled rejections scrubbed to `Error: unknown` with no stack, so the GitHub report's logs were the only evidence.
+
 ## Expired provider credentials, refused Title models, empty legacy files (#357, October 2026)
 
 - AWS SSO expiry ("Token is expired. To refresh this SSO session run 'aws sso login'...") ended Runs

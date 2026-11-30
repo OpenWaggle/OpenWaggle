@@ -34,7 +34,7 @@ describe('feedback:generate-markdown', () => {
           '```\nToo many requests\n```\n\n</details>',
         '## Last User Message\n\n<details><summary>Message content</summary>\n\n' +
           '```\nfix the build\n```\n\n</details>',
-        '## Recent Logs\n\n<details><summary>Last 100 lines (redacted)</summary>\n\n' +
+        '## Recent Logs\n\n<details><summary>Last 100 distinct lines of each log (secrets and home folder removed)</summary>\n\n' +
           '```\nlog line\n```\n\n</details>',
       ].join('\n\n'),
     )
