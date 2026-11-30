@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { BASE_TEN } from '@shared/constants/math'
 import { BYTES_PER_KIBIBYTE, FEEDBACK } from '@shared/constants/resource-limits'
+import { createErrorReportPathScrubber } from '@shared/error-reporting/error-report-rules'
 import type { FeedbackPayload, FeedbackSubmitResult } from '@shared/types/feedback'
 import * as Effect from 'effect/Effect'
 import { appLifecycle } from '../desktop-shell/app-lifecycle'
@@ -55,13 +56,73 @@ function collectDiagnostics() {
   }
 }
 
+/** How many of a log's last lines are read to find its most recent distinct lines. */
+const LOG_SCAN_LINE_COUNT = 5000
+const LOG_LINE_TIME = /^\d{2}:\d{2}:\d{2}\.\d{3}Z /u
+
+interface DistinctLogLine {
+  readonly line: string
+  readonly position: number
+  repeats: number
+  earliestTime?: string
+}
+
+/** A line without its time and with every number as `#`, so repeats of one event compare equal. */
+function logLineShape(line: string) {
+  return line.replace(LOG_LINE_TIME, '').replace(/\d+/gu, '#')
+}
+
+function describeDistinctLine(entry: DistinctLogLine) {
+  if (entry.repeats === 0) return entry.line
+  const since = entry.earliestTime ? ` since ${entry.earliestTime}` : ''
+  return `${entry.line} (seen ${entry.repeats} more times${since})`
+}
+
+/**
+ * The `lineCount` most recent distinct lines, oldest first. A line that repeats (a sleeping Mac
+ * logs the same stall every 15 minutes, #442 and #504) is kept once, where it last appeared, with
+ * how often and since when it appeared before, so it cannot push every other line out.
+ */
+function recentDistinctLines(lines: readonly string[], lineCount: number) {
+  const distinct = new Map<string, DistinctLogLine>()
+  for (let position = lines.length - 1; position >= 0; position -= 1) {
+    const line = lines[position] ?? ''
+    if (line.trim() === '') continue
+    const shape = logLineShape(line)
+    const seen = distinct.get(shape)
+    if (!seen) {
+      if (distinct.size < lineCount) distinct.set(shape, { line, position, repeats: 0 })
+      continue
+    }
+    seen.repeats += 1
+    const time = LOG_LINE_TIME.exec(line)?.[0].trim()
+    if (time) seen.earliestTime = time
+  }
+  return [...distinct.values()]
+    .sort((left, right) => left.position - right.position)
+    .map(describeDistinctLine)
+}
+
 async function readLogTail(filePath: string, lineCount: number) {
   try {
     const content = await readFile(filePath, 'utf8')
-    return content.split('\n').slice(-lineCount).join('\n')
+    const lines = content.split('\n').slice(-LOG_SCAN_LINE_COUNT)
+    return recentDistinctLines(lines, lineCount).join('\n')
   } catch {
     return ''
   }
+}
+
+/**
+ * Removes what a public issue must not carry from text the app wrote: secrets, the home directory
+ * (it names the account), and temporary and scratch folders.
+ */
+function redactForReport(text: string) {
+  const scrubPaths = createErrorReportPathScrubber({
+    homeDirectory: os.homedir(),
+    temporaryDirectory: os.tmpdir(),
+  })
+  return scrubPaths(redactSensitiveText(text))
 }
 
 /** Recent GUI and Session Host log lines; run failures are recorded by the Host (ADR 0037). */
@@ -77,7 +138,7 @@ async function readRecentLogs(lineCount: number) {
   const combined = hostLines
     ? `${guiLines}\n--- Session Host (${path.basename(hostLogPath)}) ---\n${hostLines}`
     : guiLines
-  return redactSensitiveText(combined)
+  return redactForReport(combined)
 }
 
 function buildDescriptionSection(payload: FeedbackPayload) {
@@ -128,8 +189,8 @@ function buildErrorContextSection(payload: FeedbackPayload) {
     '<details><summary>Raw error</summary>',
     '',
     '```',
-    // The detail can carry provider output or paths; it is redacted again at the submission boundary.
-    userFacingErrorDetail(ctx.message),
+    // The detail can carry provider output or paths, so it gets the same redaction as the logs.
+    redactForReport(userFacingErrorDetail(ctx.message)),
     '```',
     '',
     '</details>',
@@ -162,7 +223,7 @@ async function buildLogsSection(payload: FeedbackPayload) {
   return [
     '## Recent Logs',
     '',
-    '<details><summary>Last 100 lines (redacted)</summary>',
+    `<details><summary>Last ${FEEDBACK.DEFAULT_LOG_LINE_COUNT} distinct lines of each log (secrets and home folder removed)</summary>`,
     '',
     '```',
     logs,

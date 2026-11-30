@@ -57,7 +57,7 @@ describe('FeedbackModal', () => {
 
     expect(screen.getByText('Report Issue')).toBeDefined()
     expect(screen.getByPlaceholderText('Brief summary of the issue')).toBeDefined()
-    expect(screen.getByPlaceholderText(/Steps to reproduce/)).toBeDefined()
+    expect(screen.getByPlaceholderText(/What were you doing/)).toBeDefined()
   })
 
   it('renders category buttons', () => {
@@ -72,7 +72,7 @@ describe('FeedbackModal', () => {
     render(<FeedbackModal />)
 
     expect(screen.getByText('System info (OS, versions)')).toBeDefined()
-    expect(screen.getByText('Recent logs (last 100 lines)')).toBeDefined()
+    expect(screen.getByText('Recent app and Session Host logs')).toBeDefined()
     expect(screen.getByText('Last error context')).toBeDefined()
     expect(screen.getByText('Last user message')).toBeDefined()
     expect(screen.getByText('Model & provider info')).toBeDefined()
@@ -130,5 +130,27 @@ describe('FeedbackModal', () => {
       throw new Error('Expected feedback title input')
     }
     expect(titleInput.value).toBe('Rate limited by provider')
+    // The raw error goes in the report's Error Context section, so the description is left for
+    // what only the person knows (#442 and #504 arrived with the raw error as their description).
+    const description = screen.getByPlaceholderText(/What were you doing/)
+    expect(description).toBeInstanceOf(HTMLTextAreaElement)
+    if (!(description instanceof HTMLTextAreaElement)) {
+      throw new Error('Expected feedback description textarea')
+    }
+    expect(description.value).toBe('')
+  })
+
+  it('shows the exact report before it is sent, and follows the included sections', async () => {
+    mockGenerateFeedbackMarkdown.mockImplementation((payload: { includeLogs: boolean }) =>
+      Promise.resolve(payload.includeLogs ? '## Recent Logs\n\nline' : '## Description'),
+    )
+    render(<FeedbackModal />)
+
+    fireEvent.click(screen.getByText('Preview report'))
+    expect(await screen.findByText(/## Recent Logs/)).toBeDefined()
+
+    fireEvent.click(screen.getByText('Recent app and Session Host logs'))
+    expect(await screen.findByText('## Description')).toBeDefined()
+    expect(screen.queryByText(/## Recent Logs/)).toBeNull()
   })
 })
