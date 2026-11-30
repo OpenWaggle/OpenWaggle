@@ -8,6 +8,7 @@ import path from 'node:path'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { lenientStringRecordSchema } from '@shared/schemas/lenient'
 import { isRecord } from '@shared/utils/validation'
+import { isKeychainTimeout, KeychainTimeoutError, keychainAnswer } from './mcp-oauth-keychain'
 import type { McpOAuthEncryption, McpOAuthStateBackendOptions } from './mcp-oauth-state-backend'
 
 type States = Record<string, unknown>
@@ -33,49 +34,17 @@ export function isMissing(error: unknown) {
 /** The store is sealed by a key this process cannot use now: another build's, or a refused keychain. */
 export class StoreDecryptError extends Error {}
 
-async function decryptStore(encrypted: string, encryption: McpOAuthEncryption) {
-  try {
-    return (await keychainAnswer(encryption.decryptStringAsync(Buffer.from(encrypted, 'base64'))))
-      .result
-  } catch (error) {
-    throw new StoreDecryptError('OpenWaggle MCP sign-ins cannot be decrypted.', { cause: error })
-  }
-}
-
-/**
- * How long a keychain call may take. Without a login keychain, or with a prompt nobody answers,
- * macOS never returns from it; the read or save fails instead of holding the store's queue.
- */
-export const MCP_OAUTH_KEYCHAIN_TIMEOUT_MS = 20_000
-
-/** The keychain did not answer: nothing is known about the data, so a read is tried again. */
-export class KeychainTimeoutError extends Error {}
-
-export function isKeychainTimeout(error: unknown): error is Error {
-  return (
-    error instanceof KeychainTimeoutError ||
-    (error instanceof Error && error.cause instanceof KeychainTimeoutError)
-  )
-}
-
 /** The timeout itself, unwrapped from the decryption failure that carries it. */
 function keychainTimeout(error: Error) {
   return error.cause instanceof KeychainTimeoutError ? error.cause : error
 }
 
-/** The keychain's answer, or a failure once `MCP_OAUTH_KEYCHAIN_TIMEOUT_MS` has passed. */
-export async function keychainAnswer<T>(operation: Promise<T>) {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new KeychainTimeoutError('The system keychain did not answer in time.')),
-      MCP_OAUTH_KEYCHAIN_TIMEOUT_MS,
-    )
-  })
+async function decryptStore(encrypted: string, encryption: McpOAuthEncryption) {
   try {
-    return await Promise.race([operation, timeout])
-  } finally {
-    clearTimeout(timer)
+    const sealed = Buffer.from(encrypted, 'base64')
+    return (await keychainAnswer(encryption, () => encryption.decryptStringAsync(sealed))).result
+  } catch (error) {
+    throw new StoreDecryptError('OpenWaggle MCP sign-ins cannot be decrypted.', { cause: error })
   }
 }
 
@@ -258,7 +227,9 @@ export class OwnLayerFile {
 
   async write(layer: OwnLayer) {
     const encrypted = (
-      await keychainAnswer(this.options.encryption.encryptStringAsync(JSON.stringify(layer)))
+      await keychainAnswer(this.options.encryption, (encryption) =>
+        encryption.encryptStringAsync(JSON.stringify(layer)),
+      )
     ).toString('base64')
     await writeStoreText(
       this.options.storePath,

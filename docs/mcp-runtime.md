@@ -267,7 +267,9 @@ save that fails leaves `tokens()` answering with what the store held before it.
 
 - **Reads** merge two layers: Pi's `~/.pi/agent/mcp-auth.json` (read-only fallback) and
   OpenWaggle's encrypted store (`<userData>/mcp/oauth-states.json`, encrypted with `safeStorage`'s
-  asynchronous calls, each failing after 20 s). The encrypted layer wins per key. The store
+  asynchronous calls, each failing after 20 s; once one has failed that way, later calls fail at
+  once until it answers, so a prompt nobody answers does not make every MCP request wait 20 s in
+  turn: `mcp-oauth-keychain.ts`). The encrypted layer wins per key. The store
   is per build (ADR 0032): dev and release builds encrypt with different keys, so a shared file
   would be unreadable to one of them. A store that decrypts but cannot be parsed is renamed to
   `oauth-states.json.unreadable-<time>`, logged once, and the store starts empty. A store that does

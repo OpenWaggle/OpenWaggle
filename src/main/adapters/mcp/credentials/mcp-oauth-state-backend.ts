@@ -4,7 +4,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { isRecord } from '@shared/utils/validation'
 import { withProcessFileLock } from '../process-file-lock'
 import { setAsideStoreOfLostKey } from './mcp-oauth-lost-key'
-import { isMissing, keychainAnswer, type OwnLayer, OwnLayerFile } from './mcp-oauth-store-file'
+import { keychainAnswer } from './mcp-oauth-keychain'
+import { isMissing, type OwnLayer, OwnLayerFile } from './mcp-oauth-store-file'
 
 /**
  * Storage for Pi's MCP OAuth state (`McpOAuthCredentialStore`), keyed as Pi keys it
@@ -121,7 +122,9 @@ export function createMcpOAuthStateBackend(options: McpOAuthStateBackendOptions)
 
   /** A keychain that does not answer fails the call: keeping sign-ins in memory would lose them. */
   function encryptionAvailable() {
-    return keychainAnswer(options.encryption.isAsyncEncryptionAvailable())
+    return keychainAnswer(options.encryption, (encryption) =>
+      encryption.isAsyncEncryptionAvailable(),
+    )
   }
 
   async function readOwnLayer(encrypted: boolean) {

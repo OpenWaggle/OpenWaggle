@@ -10,13 +10,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createMcpOAuthStateBackend, type McpOAuthEncryption } from '../mcp-oauth-state-backend'
-import {
-  KeychainTimeoutError,
-  keychainAnswer,
-  MCP_OAUTH_KEYCHAIN_TIMEOUT_MS,
-} from '../mcp-oauth-store-file'
+import { KeychainTimeoutError } from '../mcp-oauth-keychain'
 
 /** Each build seals with its own key; a value sealed by another key cannot be opened. */
 function keyedEncryption(key: string) {
@@ -215,17 +211,5 @@ describe('MCP sign-ins per build', () => {
     keychain.answer()
 
     expect(await read(backend)).toEqual(SIGN_IN)
-  })
-
-  it('gives up on a keychain call that does not answer in time', async () => {
-    vi.useFakeTimers()
-    try {
-      const answer = keychainAnswer(new Promise(() => {}))
-      const failure = expect(answer).rejects.toBeInstanceOf(KeychainTimeoutError)
-      await vi.advanceTimersByTimeAsync(MCP_OAUTH_KEYCHAIN_TIMEOUT_MS)
-      await failure
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })

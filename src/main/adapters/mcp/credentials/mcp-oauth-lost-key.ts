@@ -1,20 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, rename } from 'node:fs/promises'
 import type { McpOAuthEncryption } from './mcp-oauth-state-backend'
-import {
-  decodeOwnLayer,
-  isKeychainTimeout,
-  isMissing,
-  keychainAnswer,
-  StoreDecryptError,
-} from './mcp-oauth-store-file'
+import { isKeychainTimeout, keychainAnswer } from './mcp-oauth-keychain'
+import { decodeOwnLayer, isMissing, StoreDecryptError } from './mcp-oauth-store-file'
 
 /** Whether the keychain seals and opens a new value right now: it answers, and it has a key. */
 async function keychainWorks(encryption: McpOAuthEncryption) {
   const probe = randomUUID()
   try {
-    const sealed = await keychainAnswer(encryption.encryptStringAsync(probe))
-    return (await keychainAnswer(encryption.decryptStringAsync(sealed))).result === probe
+    const sealed = await keychainAnswer(encryption, (keychain) =>
+      keychain.encryptStringAsync(probe),
+    )
+    const opened = await keychainAnswer(encryption, (keychain) =>
+      keychain.decryptStringAsync(sealed),
+    )
+    return opened.result === probe
   } catch {
     return false
   }

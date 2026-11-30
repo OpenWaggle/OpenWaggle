@@ -6,7 +6,7 @@ import {
   createMcpOAuthStateBackend,
   type McpOAuthEncryption,
 } from '../../../mcp/credentials/mcp-oauth-state-backend'
-import { KeychainTimeoutError } from '../../../mcp/credentials/mcp-oauth-store-file'
+import { KeychainTimeoutError } from '../../../mcp/credentials/mcp-oauth-keychain'
 import { OpenWaggleMcpCredentialStore } from '../openwaggle-mcp-credential-store'
 
 const NAME = 'docs'
