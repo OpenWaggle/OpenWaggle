@@ -1,8 +1,14 @@
 import { realpath } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
-import { runGit } from './run-git'
+import { type GitExecResult, runGit } from './run-git'
 
 const COMMON_AND_GIT_DIR = ['rev-parse', '--path-format=absolute', '--git-common-dir', '--git-dir']
+
+function assertGitRan(result: GitExecResult) {
+  if (result.executionFailed || result.timedOut || result.aborted) {
+    throw new Error('Git could not run to find which project owns these Project Actions.')
+  }
+}
 
 /** The first `git worktree list` record is the main checkout, or the bare repository itself. */
 function parseMainWorktree(stdout: string) {
@@ -31,6 +37,9 @@ function parseMainWorktree(stdout: string) {
 export async function resolveOwningProjectPath(projectPath: string) {
   const folder = await realpath(projectPath)
   const dirs = await runGit(folder, COMMON_AND_GIT_DIR)
+  // Git that did not run (spawn failure, timeout) says nothing about ownership; falling back to
+  // the folder would read and save a worktree's own copy, so fail the read instead.
+  assertGitRan(dirs)
   if (dirs.code !== 0) return folder
   const [commonDir = '', gitDir = ''] = dirs.stdout
     .trim()
@@ -42,6 +51,8 @@ export async function resolveOwningProjectPath(projectPath: string) {
     runGit(folder, ['rev-parse', '--show-toplevel']),
     runGit(folder, ['worktree', 'list', '--porcelain', '-z']),
   ])
+  assertGitRan(topLevel)
+  assertGitRan(list)
   if (topLevel.code !== 0 || list.code !== 0) return folder
   const main = parseMainWorktree(list.stdout)
   if (!main.path || main.bare) return folder

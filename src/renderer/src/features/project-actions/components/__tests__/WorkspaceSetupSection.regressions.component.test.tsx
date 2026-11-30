@@ -11,7 +11,8 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
-import { catalogWith, COMMAND_SETUP, snapshot } from './workspace-setup-fixtures'
+import { useActionPanelStore } from '../../state/action-panel-store'
+import { catalogWith, COMMAND_SETUP, execution, snapshot } from './workspace-setup-fixtures'
 
 /*
  * Regressions found in review of the Workspace setup section (ADR 0073): a Session switch must
@@ -59,6 +60,7 @@ function openSession(id: SessionId) {
 const currentSection = () => within(screen.getByRole('region', { name: 'Workspace setup' }))
 
 const initialChat = useChatStore.getInitialState()
+const initialActionPanel = useActionPanelStore.getInitialState()
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -70,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   useChatStore.setState(initialChat, true)
+  useActionPanelStore.setState(initialActionPanel, true)
   localStorage.clear()
 })
 
@@ -121,5 +124,22 @@ describe('Workspace setup review regressions', () => {
     expect(
       currentSection().queryByRole('button', { name: /Run setup|Retry setup/ }),
     ).not.toBeInTheDocument()
+  })
+  // Opening the review takes the right side and unmounts the panel; closing it remounts the
+  // panel. The review opens by itself once per revision, not again on every remount.
+  it('opens a required review by itself only once when the panel remounts', async () => {
+    preparation = snapshot(COMMAND_SETUP, {
+      review: 'required',
+      setup: execution('review-required'),
+    })
+    const panel = <ProjectActionsSurface projectPath="/repo" onShowRunOutput={vi.fn()} />
+    const first = renderWithQueryClient(panel)
+    await waitFor(() => expect(useActionPanelStore.getState().request?.kind).toBe('review'))
+    first.unmount()
+
+    useActionPanelStore.getState().closePanel()
+    renderWithQueryClient(panel)
+    expect(await screen.findByRole('button', { name: 'Check the setup' })).toBeEnabled()
+    expect(useActionPanelStore.getState().request).toBeNull()
   })
 })

@@ -3,7 +3,7 @@ import type {
   PreparationOperation,
   WorkspacePreparation,
 } from '@shared/types/workspace-preparation'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
 import type { useWorkspacePreparation } from '../hooks/useWorkspacePreparation'
@@ -36,7 +36,6 @@ export function PreparationSnapshotDetails({
   readonly command: string
   readonly mutation: Mutation
 }) {
-  const openedReviewRevision = useRef<number | null>(null)
   const reviewable = state.snapshot.definitions.find(
     (entry) => entry.definition.phase === 'setup' && entry.review !== 'enabled',
   )
@@ -74,10 +73,11 @@ export function PreparationSnapshotDetails({
   // A blocked worktree opens the review by itself, once per revision (ADR 0038).
   const openAutomaticReview = useEffectEvent(() => openReview(true))
   useEffect(() => {
-    if (!automaticReview || openedReviewRevision.current === state.revision) return
-    openedReviewRevision.current = state.revision
+    const panel = useActionPanelStore.getState()
+    if (!automaticReview || panel.automaticReviews[state.workspaceId] === state.revision) return
+    panel.markAutomaticReview(state.workspaceId, state.revision)
     openAutomaticReview()
-  }, [automaticReview, state.revision])
+  }, [automaticReview, state.workspaceId, state.revision])
   return (
     <>
       <SetupCommand command={command} />
