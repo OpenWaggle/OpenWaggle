@@ -1,11 +1,11 @@
-import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { describe, expect, it, vi } from 'vitest'
 import { remarkStreamingListTail, splitListTail } from '../streaming-list-tail'
+import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 
-const whole = unified().use(remarkParse).use(remarkGfm)
-const bounded = unified().use(remarkParse).use(remarkGfm).use(remarkStreamingListTail)
+const whole = unified().use(remarkParse).use(remarkGfmParse)
+const bounded = unified().use(remarkParse).use(remarkGfmParse).use(remarkStreamingListTail)
 
 const LISTS = [
   Array.from(
@@ -38,7 +38,7 @@ describe('remarkStreamingListTail', () => {
     const parse = vi.fn(whole.parser ?? (() => ({ type: 'root' })))
     const processor = unified()
       .use(remarkParse)
-      .use(remarkGfm)
+      .use(remarkGfmParse)
       .use(function spy() {
         const parser = this.parser
         if (parser) {
@@ -66,7 +66,7 @@ describe('remarkStreamingListTail', () => {
     const rehypeSanitize = (await import('rehype-sanitize')).default
     const pipeline = unified()
       .use(remarkParse)
-      .use(remarkGfm)
+      .use(remarkGfmParse)
       .use(remarkStreamingListTail)
       .use(remarkRehype, { allowDangerousHtml: true })
       .use(rehypeSanitize)

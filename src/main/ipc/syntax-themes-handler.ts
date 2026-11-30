@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import type { SyntaxThemeImportPreview } from '@shared/types/syntax-resources'
 import * as Effect from 'effect/Effect'
 import {
@@ -16,7 +16,7 @@ import { typedHandle } from './typed-ipc'
 
 const IMPORT_PREVIEW_TTL_MS = 10 * 60 * 1_000
 const IMPORT_PREVIEW_LIMIT = 2
-const nonEmptyStringSchema = Schema.String.pipe(Schema.minLength(1))
+const nonEmptyStringSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
 interface PendingPreview {
   readonly preview: SyntaxThemeImportPreview

@@ -20,6 +20,8 @@ import {
 import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
 import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
 import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
+import { pierreShikiOnlyPlugin } from './scripts/vite/pierre-shiki-only'
+import { sharedShikiResources } from './scripts/vite/shared-shiki-resources'
 import { resolveBuildIdentity } from './scripts/build-identity'
 
 // Bake this build's Build identity (docs/adr/0032) into the bundles so the
@@ -32,10 +34,25 @@ const BUILD_DEFINE = {
   __OW_APP_ID__: JSON.stringify(BUILD_IDENTITY.appId),
 }
 
+// Sentry's bundle-size flags (its bundler plugin's `bundleSizeOptimizations`), set to match how the
+// main process and the renderer configure it: tracing and the SDK's debug logging are off, and the
+// main process opts out of runtime channel injection (`enableRuntimeChannelInjection: false`,
+// sentry-main-error-reporter.ts). The code behind each flag never runs, so it leaves the bundles.
+const SENTRY_BUNDLE_DEFINE = {
+  __SENTRY_DEBUG__: 'false',
+  __SENTRY_TRACING__: 'false',
+}
+const SENTRY_MAIN_BUNDLE_DEFINE = {
+  ...SENTRY_BUNDLE_DEFINE,
+  __SENTRY_CHANNEL_INJECTION__: 'false',
+}
+
 const UNPDF_DIST_PATH = 'unpdf/dist/index.mjs'
 const UNPDF_IMPORT_META_RESOLVE_LINE = 'import.meta.resolve("pdfjs-dist/package.json")'
 const UNPDF_CJS_RESOLVE_LINE = 'require.resolve("pdfjs-dist/package.json")'
 const MCP_CONFIG_WATCH_IGNORES = ['**/.mcp.json', '**/.openwaggle/mcp.json']
+// One set of Shiki grammars, themes and WASM for the renderer and both syntax workers.
+const SHARED_SHIKI = sharedShikiResources()
 
 /**
  * `unpdf` is bundled into the Electron main CJS output. Its Node defaults use
@@ -69,7 +86,7 @@ function disablePluginTimingWarningsPlugin() {
       const existingChecks = config.build.rolldownOptions.checks ?? {}
       config.build.rolldownOptions.checks = {
         ...existingChecks,
-        pluginTimings: false,
+        bundlerTimings: false,
       }
 
       const existingWorkerOptions = config.worker.rolldownOptions
@@ -78,7 +95,7 @@ function disablePluginTimingWarningsPlugin() {
         ...existingWorkerOptions,
         checks: {
           ...existingWorkerChecks,
-          pluginTimings: false,
+          bundlerTimings: false,
         },
       }
     },
@@ -89,6 +106,7 @@ export default defineConfig({
   main: {
     define: {
       ...BUILD_DEFINE,
+      ...SENTRY_MAIN_BUNDLE_DEFINE,
       PI_BUNDLED_NODE: 'true',
     },
     plugins: [
@@ -113,7 +131,7 @@ export default defineConfig({
       rolldownOptions: {
         external: EAGER_MAIN_EXTERNALS.filter((dependency) => ALWAYS_EXTERNAL.includes(dependency)),
         checks: {
-          pluginTimings: false,
+          bundlerTimings: false,
         },
         output: {
           // One file on purpose (A-F6, measured October 2026). Split into chunks, the GUI's startup
@@ -145,7 +163,7 @@ export default defineConfig({
     },
   },
   renderer: {
-    define: BUILD_DEFINE,
+    define: { ...BUILD_DEFINE, ...SENTRY_BUNDLE_DEFINE },
     build: {
       // electron-vite leaves the renderer unminified. Minified, the initial graph is less than
       // half the bytes to read, parse and compile on every launch (B4). Names in error reports
@@ -176,6 +194,7 @@ export default defineConfig({
       // Module workers preserve Shiki's per-language dynamic imports. The IIFE
       // default inlines every bundled grammar into one 10+ MiB first-use asset.
       format: 'es',
+      plugins: () => [SHARED_SHIKI.workerPlugin(), pierreShikiOnlyPlugin()],
     },
     server: {
       cors: {
@@ -191,14 +210,29 @@ export default defineConfig({
       // starting. Without this warmup, opening the first syntax-eligible file
       // causes Vite to discover Shiki on demand and reload the renderer.
       warmup: {
-        clientFiles: ['./src/main.tsx', './src/shared/lib/syntax/syntax.worker.ts'],
+        clientFiles: [
+          './src/main.tsx',
+          './src/shared/lib/syntax/syntax.worker.ts',
+          './src/shared/lib/syntax/pierre-diffs.worker.ts',
+        ],
       },
     },
     optimizeDeps: {
-      // Shiki's WASM engine is imported only by the syntax worker. Include it
-      // up front so the first TypeScript file cannot trigger dependency
-      // optimization and a renderer reload in the middle of a user action.
-      include: ['react/compiler-runtime', 'shiki', 'shiki/wasm'],
+      // Shiki's entry points the syntax worker imports (its primitive, engines, grammar and
+      // theme catalogs), Pierre's `shiki`, and Pierre's diff worker. Include them up front so
+      // the first TypeScript file or diff cannot trigger dependency optimization and a renderer
+      // reload in the middle of a user action.
+      include: [
+        'react/compiler-runtime',
+        '@pierre/diffs/worker/worker.js',
+        'shiki',
+        'shiki/core',
+        'shiki/engine/javascript',
+        'shiki/engine/oniguruma',
+        'shiki/langs',
+        'shiki/themes',
+        'shiki/wasm',
+      ],
     },
     resolve: {
       alias: {
@@ -212,6 +246,8 @@ export default defineConfig({
     },
     plugins: [
       isolatedTailwindSourcePlugin(),
+      SHARED_SHIKI.plugin(),
+      pierreShikiOnlyPlugin(),
       tanstackRouter({
         routesDirectory: resolve('src/renderer/src/routes'),
         generatedRouteTree: resolve('src/renderer/src/routeTree.gen.ts'),

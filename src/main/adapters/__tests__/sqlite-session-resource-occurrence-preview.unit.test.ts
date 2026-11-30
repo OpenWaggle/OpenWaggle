@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import Database from 'better-sqlite3'
 import * as Effect from 'effect/Effect'

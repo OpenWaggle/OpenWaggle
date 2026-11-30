@@ -43,7 +43,6 @@ export interface ProviderServiceShape {
   readonly isKnownModel: (modelId: string, projectPath?: string | null) => Effect.Effect<boolean>
 }
 
-export class ProviderService extends Context.Tag('@openwaggle/ProviderService')<
-  ProviderService,
-  ProviderServiceShape
->() {}
+export class ProviderService extends Context.Service<ProviderService, ProviderServiceShape>()(
+  '@openwaggle/ProviderService',
+) {}

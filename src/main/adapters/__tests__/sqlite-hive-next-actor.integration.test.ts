@@ -28,7 +28,7 @@ describe('Hive next actor: a failed Run (#380)', () => {
 
     const withActiveQueen = await withHost((sql) =>
       setParentQueue(sql, { activeRun: true, queue: 'running', items: 0 }).pipe(
-        Effect.zipRight(readDelegation(sql)),
+        Effect.andThen(readDelegation(sql)),
       ),
     )
     expect(withActiveQueen.next).toEqual({ nextActor: 'parent', reason: 'run-failed' })
@@ -39,7 +39,7 @@ describe('Hive next actor: a failed Run (#380)', () => {
     const nextFor = (input: Parameters<typeof setParentQueue>[1]) =>
       withHost((sql) =>
         setParentQueue(sql, input).pipe(
-          Effect.zipRight(readDelegation(sql)),
+          Effect.andThen(readDelegation(sql)),
           Effect.map((read) => read.next?.nextActor),
         ),
       )

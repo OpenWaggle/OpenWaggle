@@ -154,9 +154,9 @@ describe('Local Session attachment transition dispatch', () => {
       const otherWork = vi.fn()
       await Effect.runPromise(
         withSessionAttachmentTransition({ sessionId, effect: Effect.sync(otherWork) }).pipe(
-          Effect.timeoutFail({
+          Effect.timeoutOrElse({
             duration: '1 second',
-            onTimeout: () => new Error('Session work waited behind the promotion.'),
+            orElse: () => Effect.fail(new Error('Session work waited behind the promotion.')),
           }),
         ),
       )

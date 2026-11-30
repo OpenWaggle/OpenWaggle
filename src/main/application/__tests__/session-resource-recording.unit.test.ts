@@ -39,7 +39,7 @@ function recordingLayer(
         findByLocator: () => Effect.succeed(null),
         locateImage: () => Effect.succeed(null),
         findByCanonicalKey: () => Effect.succeed(null),
-        rekey: () => Effect.dieMessage('rekey is not used'),
+        rekey: () => Effect.die(new Error('rekey is not used')),
         hasOccurrence: () => Effect.succeed(false),
         hasOccurrences: () => Effect.succeed(new Set()),
         findByOccurrences: () => Effect.succeed([]),

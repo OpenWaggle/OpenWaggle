@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { appLifecycle } from '../../desktop-shell/app-lifecycle'
@@ -22,7 +22,7 @@ function attempt<T>(operation: () => Promise<T>) {
     catch: (error) => (error instanceof Error ? error : new Error(String(error))),
   })
 }
-export const HostWorkspacePreparationServiceLive = Layer.scoped(
+export const HostWorkspacePreparationServiceLive = Layer.effect(
   WorkspacePreparationService,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
@@ -90,7 +90,7 @@ export const HostWorkspacePreparationServiceLive = Layer.scoped(
                 admission
                   .requireActive(workspace)
                   .pipe(
-                    Effect.zipRight(
+                    Effect.andThen(
                       attempt(() => engine.run(workspace, 'setup', revision, onStarted)),
                     ),
                   ),
@@ -105,7 +105,7 @@ export const HostWorkspacePreparationServiceLive = Layer.scoped(
           : admission.withWorkspaceMutation(
               workspace.workspaceId,
               (phase === 'setup' ? admission.requireActive(workspace) : Effect.void).pipe(
-                Effect.zipRight(attempt(() => engine.run(workspace, phase, revision))),
+                Effect.andThen(attempt(() => engine.run(workspace, phase, revision))),
               ),
             ),
       skip: (workspace, phase, revision) => attempt(() => engine.skip(workspace, phase, revision)),
@@ -116,7 +116,7 @@ export const HostWorkspacePreparationServiceLive = Layer.scoped(
           workspace.workspaceId,
           admission
             .requireActive(workspace)
-            .pipe(Effect.zipRight(attempt(() => engine.requireSetup(workspace)))),
+            .pipe(Effect.andThen(attempt(() => engine.requireSetup(workspace)))),
         ),
       environment: (workspaceId) => attempt(() => engine.environment(workspaceId)),
       recoverAfterHostLoss: attempt(() => {

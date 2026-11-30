@@ -2,7 +2,6 @@ import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import type { AgentTransportEvent } from '@shared/types/stream'
-import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
@@ -11,6 +10,7 @@ import {
   hasAnyActiveRun,
   reserveCompactionSessionWriter,
 } from './active-session-runs'
+import { prettyCause } from '../utils/describe-error'
 import { compactAgentSession } from './agent-session-service'
 
 type LocalCompactionPayload = Extract<
@@ -38,7 +38,7 @@ export function executeManualSessionCompaction(input: {
   readonly signal?: AbortSignal
 }) {
   return authorizeManualSessionCompactionCaller(input.caller).pipe(
-    Effect.zipRight(runManualSessionCompaction(input)),
+    Effect.andThen(runManualSessionCompaction(input)),
   )
 }
 
@@ -114,7 +114,7 @@ function runManualSessionCompaction(input: {
             result: null,
             ...terminalEvent,
             ...(Exit.isFailure(exit)
-              ? { aborted: true, willRetry: false, errorMessage: Cause.pretty(exit.cause) }
+              ? { aborted: true, willRetry: false, errorMessage: prettyCause(exit.cause) }
               : {}),
             timestamp: Date.now(),
           })

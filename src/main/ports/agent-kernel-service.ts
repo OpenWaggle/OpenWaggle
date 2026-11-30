@@ -216,7 +216,7 @@ export interface AgentKernelServiceShape {
   ) => Effect.Effect<AgentKernelSessionSnapshotResult, Error>
 }
 
-export class AgentKernelService extends Context.Tag('@openwaggle/AgentKernelService')<
+export class AgentKernelService extends Context.Service<
   AgentKernelService,
   AgentKernelServiceShape
->() {}
+>()('@openwaggle/AgentKernelService') {}

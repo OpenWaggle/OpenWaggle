@@ -28,7 +28,7 @@
   },
   "sideEffects": false,
   "dependencies": {
-    "effect": "3.22.2"
+    "effect": "4.1.5"
   },
   "files": [
     "dist",

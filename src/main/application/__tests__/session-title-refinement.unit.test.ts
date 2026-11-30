@@ -1,4 +1,5 @@
-import { Effect, Fiber, TestClock, TestContext } from 'effect'
+import { Effect, Fiber } from 'effect'
+import { TestClock } from 'effect/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionTitleGenerationError } from '../../errors'
 import { recoverSessionTitleWork } from '../session-title-recovery'
@@ -252,10 +253,10 @@ describe('regenerateSessionTitle', () => {
 
     const result = await Effect.runPromise(
       Effect.gen(function* () {
-        const fiber = yield* Effect.fork(regenerateSessionTitle(SESSION_ID))
+        const fiber = yield* Effect.forkChild(regenerateSessionTitle(SESSION_ID))
         yield* TestClock.adjust('61 seconds')
         return yield* Fiber.join(fiber)
-      }).pipe(Effect.provide(TestLayer), Effect.provide(TestContext.TestContext)),
+      }).pipe(Effect.provide(TestLayer), Effect.provide(TestClock.layer())),
     )
 
     expect(result).toEqual({

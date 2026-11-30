@@ -49,7 +49,7 @@ describe('GUI desktop executor failures', () => {
     const started = Promise.withResolvers<void>()
     const instance = executorHarness({
       browser: {
-        status: () => Effect.sync(() => started.resolve()).pipe(Effect.zipRight(Effect.never)),
+        status: () => Effect.sync(() => started.resolve()).pipe(Effect.andThen(Effect.never)),
       },
     })
     const running = instance.executor.execute(envelope(), 'lease-one')

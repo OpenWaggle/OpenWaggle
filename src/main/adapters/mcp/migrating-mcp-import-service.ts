@@ -39,7 +39,7 @@ export function migrateBeforeImports(
         options.skipReadsWhile?.()
           ? service.preview(input)
           : migrated(input.projectPath).pipe(
-              Effect.zipRight(Effect.suspend(() => service.preview(input))),
+              Effect.andThen(Effect.suspend(() => service.preview(input))),
             ),
       ),
     apply: (input, write) => {

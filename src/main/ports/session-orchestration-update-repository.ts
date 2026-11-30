@@ -82,6 +82,7 @@ export interface SessionOrchestrationUpdateRepositoryShape {
   }) => Effect.Effect<void, SessionControlRepositoryError>
 }
 
-export class SessionOrchestrationUpdateRepository extends Context.Tag(
-  '@openwaggle/SessionOrchestrationUpdateRepository',
-)<SessionOrchestrationUpdateRepository, SessionOrchestrationUpdateRepositoryShape>() {}
+export class SessionOrchestrationUpdateRepository extends Context.Service<
+  SessionOrchestrationUpdateRepository,
+  SessionOrchestrationUpdateRepositoryShape
+>()('@openwaggle/SessionOrchestrationUpdateRepository') {}

@@ -312,11 +312,11 @@ export function executeWaggleRun(input: WaggleRunInput) {
      * tell a refusal it should report from a turn that ran and then failed. The two need opposite handling for
      * work submitted alongside the message, which is why the classic path has reported this since round twelve.
      */
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       recoverWaggleRunFailure({ error, input, reachedAgent: () => reachedAgent }),
     ),
     Effect.ensuring(clearDurableWaggleActiveRun(() => activeRunIdentity)),
   )
 }
 
-export type WaggleRunResult = Effect.Effect.Success<ReturnType<typeof executeWaggleRun>>
+export type WaggleRunResult = Effect.Success<ReturnType<typeof executeWaggleRun>>

@@ -18,6 +18,7 @@ import { SessionTitleGenerator } from '../ports/session-title-generator'
 import type { SessionTitleState } from '../ports/session-title-repository'
 import { SettingsService } from '../services/settings-service'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
+import * as Semaphore from 'effect/Semaphore'
 
 export const GENERATABLE_SOURCES: readonly SessionTitleSource[] = ['default', 'provisional']
 
@@ -38,7 +39,7 @@ const TITLE_REQUEST_TIMEOUT = '90 seconds'
  * Queen spawning many Workers at once would otherwise send that many title requests together.
  */
 const TITLE_REQUEST_CONCURRENCY = 2
-const titleRequestPermits = Effect.unsafeMakeSemaphore(TITLE_REQUEST_CONCURRENCY)
+const titleRequestPermits = Semaphore.makeUnsafe(TITLE_REQUEST_CONCURRENCY)
 
 export type TitleWorkKind = 'initial' | 'refine' | 'regenerate'
 
@@ -188,13 +189,15 @@ export function generateTitle(input: {
         ...(input.priority === 'user' ? { retryRefusedModels: true } : {}),
       })
     }).pipe(
-      Effect.timeoutFail({
+      Effect.timeoutOrElse({
         duration: TITLE_REQUEST_TIMEOUT,
-        onTimeout: () =>
-          new SessionTitleGenerationError({
-            reason: 'request-failed',
-            message: 'The Title model did not answer in time.',
-          }),
+        orElse: () =>
+          Effect.fail(
+            new SessionTitleGenerationError({
+              reason: 'request-failed',
+              message: 'The Title model did not answer in time.',
+            }),
+          ),
       }),
     )
     const response = yield* input.priority === 'user'

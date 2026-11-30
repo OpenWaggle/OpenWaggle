@@ -38,15 +38,16 @@ function isValidVisualizationTitle(value: string) {
 }
 
 /** A reference names exactly these keys; any other key makes it ordinary text. */
-const referenceJsonSchema: Schema.Schema<InlineVisualizationReference, string> = Schema.parseJson(
-  Schema.Struct({
-    path: Schema.String.pipe(Schema.filter(isValidVisualizationPath)),
-    title: Schema.optionalWith(Schema.String.pipe(Schema.filter(isValidVisualizationTitle)), {
-      exact: true,
+const referenceJsonSchema: Schema.Codec<InlineVisualizationReference, string> =
+  Schema.fromJsonString(
+    Schema.Struct({
+      path: Schema.String.pipe(Schema.check(Schema.makeFilter(isValidVisualizationPath))),
+      title: Schema.optionalKey(
+        Schema.String.pipe(Schema.check(Schema.makeFilter(isValidVisualizationTitle))),
+      ),
+      mode: Schema.optionalKey(Schema.Literal('wide')),
     }),
-    mode: Schema.optionalWith(Schema.Literal('wide'), { exact: true }),
-  }),
-)
+  )
 const decodeReferenceJson = Schema.decodeUnknownOption(referenceJsonSchema, {
   onExcessProperty: 'error',
 })
@@ -153,7 +154,7 @@ export function containsInlineVisualizationReference(text: string) {
  * own-line rule must apply to the decoded message text, not the escaped serialization.
  */
 const decodeContentParts = Schema.decodeUnknownOption(
-  Schema.parseJson(Schema.Struct({ parts: Schema.Array(Schema.Unknown) })),
+  Schema.fromJsonString(Schema.Struct({ parts: Schema.Array(Schema.Unknown) })),
 )
 const isTextPart = Schema.is(Schema.Struct({ type: Schema.Literal('text'), text: Schema.String }))
 

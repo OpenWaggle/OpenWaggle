@@ -89,6 +89,45 @@ it('starts from what a fresh worker gives', async () => {
 `,
 }
 
+/**
+ * Two jsdom files for one reused worker. The first removes a focused element under fake timers and
+ * again under real ones with a frame callback pending: each makes jsdom 31 schedule its focus fixup
+ * on the interval that also runs frame callbacks, and the reset then clears the timers that are
+ * left. The second needs a frame callback to fire (`patches/jsdom@31.0.1.patch`).
+ */
+const JSDOM_FIXTURES = {
+  'a-frames.test.ts': `import { appendFileSync } from 'node:fs'
+// Vitest runs larger files first when it has no timings: this one must run before the other.
+// ................................................................................................
+function removeFocusedButton() {
+  const button = document.createElement('button')
+  document.body.append(button)
+  button.focus()
+  button.remove()
+}
+it('leaves a focus fixup to fake timers', () => {
+  vi.useFakeTimers()
+  removeFocusedButton()
+  vi.useRealTimers()
+})
+it('leaves a frame callback and a focus fixup pending', () => {
+  appendFileSync(process.env.PID_LOG!, process.pid + '\\n')
+  requestAnimationFrame(() => undefined)
+  removeFocusedButton()
+})
+`,
+  'b-frames.test.ts': `import { appendFileSync } from 'node:fs'
+it('still gets frame callbacks', async () => {
+  appendFileSync(process.env.PID_LOG!, process.pid + '\\n')
+  const fired = await Promise.race([
+    new Promise((resolve) => requestAnimationFrame(() => resolve('frame'))),
+    new Promise((resolve) => setTimeout(() => resolve('stalled'), 1_000)),
+  ])
+  expect(fired).toBe('frame')
+})
+`,
+}
+
 let directory = ''
 
 afterEach(async () => {
@@ -96,12 +135,21 @@ afterEach(async () => {
   directory = ''
 })
 
-async function runFixtures(setupFiles: readonly string[], runtime: 'bun' | 'node' = 'bun') {
+async function runFixtures(
+  setupFiles: readonly string[],
+  runtime: 'bun' | 'node' = 'bun',
+  fixtures: Readonly<Record<string, string>> = FIXTURES,
+  environment: 'node' | 'jsdom' = 'node',
+) {
   directory = await mkdtemp(path.join(os.tmpdir(), 'reused-worker-'))
-  for (const [name, source] of Object.entries(FIXTURES)) {
+  for (const [name, source] of Object.entries(fixtures)) {
     await writeFile(path.join(directory, name), source)
   }
-  const config = { test: { globals: true, isolate: false, maxWorkers: 1, setupFiles } }
+  const config = {
+    // jsdom files load modules through the Vite server, which serves only allowed directories.
+    server: { fs: { allow: [directory, path.resolve('.')] } },
+    test: { globals: true, isolate: false, maxWorkers: 1, setupFiles, environment },
+  }
   await writeFile(
     path.join(directory, 'vitest.config.mjs'),
     `export default ${JSON.stringify(config)}\n`,
@@ -168,6 +216,22 @@ describe('the reused-worker reset', () => {
       const result = await runFixtures([path.resolve(REUSED_WORKER_SETUP)], 'node')
 
       expect(result.output).toContain('2 passed')
+      expect(result).toMatchObject({ passed: true, workers: 1 })
+    },
+  )
+
+  it(
+    'keeps jsdom frame callbacks running after a file left one pending during a focus fixup',
+    { timeout: RUN_TIMEOUT_MS },
+    async () => {
+      const result = await runFixtures(
+        [path.resolve(REUSED_WORKER_SETUP)],
+        'bun',
+        JSDOM_FIXTURES,
+        'jsdom',
+      )
+
+      expect(result.output).toContain('3 passed')
       expect(result).toMatchObject({ passed: true, workers: 1 })
     },
   )

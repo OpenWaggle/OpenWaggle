@@ -150,7 +150,7 @@ export function dispatchConfiguredGuiSessionCommand(
   return Effect.tryPromise({
     try: () => executeConfiguredGuiSessionCommand(input, dependencies, expectedEpoch),
     // Surface the Host's reason (for example "Nothing to compact (session too small)") instead of
-    // Effect's generic UnknownException message. The text reaches the renderer, so it is redacted
+    // Effect's generic UnknownError message. The text reaches the renderer, so it is redacted
     // and bounded; the original error stays available as the cause for logs and classification.
     catch: (error) =>
       new Error(userFacingErrorDetail(error instanceof Error ? error.message : String(error)), {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SemanticDiscoveryReadiness } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
 import {
@@ -74,7 +74,7 @@ export class SqliteSessionSemanticProjection {
   }
 
   #storedReadiness() {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       yield* this.#ensureProjectionStorage()
       const rows = yield* this.sql<SemanticStateRow>`
         SELECT status, model_id, model_revision, snapshot_revision,
@@ -130,7 +130,7 @@ export class SqliteSessionSemanticProjection {
     })
   }
   prepareNextBatch(limit = DEFAULT_PROJECTION_BATCH_SIZE) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       yield* this.#prepareProjectionStorage()
       const rows = yield* loadSessionSemanticProjectionRows(
         this.sql,
@@ -161,7 +161,7 @@ export class SqliteSessionSemanticProjection {
     })
   }
   recordFailure(message: string) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       yield* this.#reconcileProjectionStorage()
       const counts = yield* loadSemanticProjectionCounts(
         this.sql,
@@ -190,7 +190,7 @@ export class SqliteSessionSemanticProjection {
   }
 
   #markPreparing() {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const counts = yield* loadSemanticProjectionCounts(
         this.sql,
         this.model,
@@ -218,7 +218,7 @@ export class SqliteSessionSemanticProjection {
   }
 
   #ensureModelRevision() {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       if (this.#modelRevisionReconciled) return
       yield* reconcileSemanticProjectionModel(
         this.sql,
@@ -231,7 +231,7 @@ export class SqliteSessionSemanticProjection {
   }
 
   #ensureProjectionStorage() {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       yield* this.#ensureModelRevision()
       if (this.#storageReconciled) return
       yield* this.#reconcileProjectionStorage()
@@ -239,7 +239,7 @@ export class SqliteSessionSemanticProjection {
   }
 
   #prepareProjectionStorage() {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       yield* this.#ensureProjectionStorage()
       const rows = yield* loadSemanticProjectionStorageCounts(
         this.sql,
@@ -260,7 +260,7 @@ export class SqliteSessionSemanticProjection {
   }
 
   #reconcileProjectionStorage() {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       yield* this.#ensureModelRevision()
       yield* reconcileSemanticProjectionStorage(
         this.sql,

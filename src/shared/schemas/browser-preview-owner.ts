@@ -1,3 +1,4 @@
+import { SchemaCheck } from '@shared/schema'
 import { Schema } from 'effect'
 import { browserPreviewIdSchema, browserPreviewOwnerKeySchema } from './browser-preview'
 
@@ -7,17 +8,17 @@ const DELETE_CODE_POINT = 0x7f
 const ACKNOWLEDGMENT_ERROR_MAX_LENGTH = 1_024
 
 const requestIdSchema = Schema.String.pipe(
-  Schema.trimmed(),
-  Schema.minLength(1),
-  Schema.maxLength(REQUEST_ID_MAX_LENGTH),
-  Schema.pattern(/^[A-Za-z0-9._:-]+$/),
+  Schema.check(SchemaCheck.trimmed()),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(REQUEST_ID_MAX_LENGTH)),
+  Schema.check(SchemaCheck.pattern(/^[A-Za-z0-9._:-]+$/)),
 )
 
 const requestGenerationSchema = Schema.Number.pipe(
-  Schema.int(),
-  Schema.positive(),
-  Schema.finite(),
-  Schema.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.positive()),
+  Schema.check(SchemaCheck.finite()),
+  Schema.check(SchemaCheck.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER)),
 )
 
 function containsNoControlCharacters(value: string) {
@@ -34,12 +35,14 @@ function containsNoControlCharacters(value: string) {
 }
 
 const acknowledgmentErrorSchema = Schema.String.pipe(
-  Schema.trimmed(),
-  Schema.minLength(1),
-  Schema.maxLength(ACKNOWLEDGMENT_ERROR_MAX_LENGTH),
-  Schema.filter(containsNoControlCharacters, {
-    message: () => 'Browser preview errors must contain no control characters.',
-  }),
+  Schema.check(SchemaCheck.trimmed()),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(ACKNOWLEDGMENT_ERROR_MAX_LENGTH)),
+  Schema.check(
+    Schema.makeFilter(containsNoControlCharacters, {
+      message: 'Browser preview errors must contain no control characters.',
+    }),
+  ),
 )
 
 export const browserPreviewOpenRequestAckSchema = Schema.Struct({
@@ -48,10 +51,10 @@ export const browserPreviewOpenRequestAckSchema = Schema.Struct({
   ownerKey: browserPreviewOwnerKeySchema,
   previewId: browserPreviewIdSchema,
   success: Schema.Boolean,
-  error: Schema.optionalWith(acknowledgmentErrorSchema, { exact: true }),
+  error: Schema.optionalKey(acknowledgmentErrorSchema),
 })
 
-export const browserPreviewOwnerSelectionSchema = Schema.Tuple(
+export const browserPreviewOwnerSelectionSchema = Schema.Tuple([
   browserPreviewOwnerKeySchema,
   Schema.NullOr(browserPreviewIdSchema),
-)
+])

@@ -17,4 +17,4 @@ export interface OsShellShape {
   readonly beep: () => void
 }
 
-export class OsShell extends Context.Tag('@openwaggle/OsShell')<OsShell, OsShellShape>() {}
+export class OsShell extends Context.Service<OsShell, OsShellShape>()('@openwaggle/OsShell') {}

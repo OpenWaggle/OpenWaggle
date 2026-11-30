@@ -41,7 +41,7 @@ function listPackagesSafely(projectPath: string | null) {
     const logger = yield* AppLogger
     const manager = yield* ExtensionManagerService
     return yield* manager.listPackages({ projectPath }).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         logger
           .warn('extension-trusted-main', 'Failed to discover trusted main extension packages', {
             projectPath,
@@ -63,7 +63,7 @@ function loadLifecycleSafely(extensionPackage: DiscoveredExtensionPackage) {
         scope: extensionPackage.scope,
       })
       .pipe(
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           logger
             .warn('extension-trusted-main', 'Failed to read trusted main lifecycle state', {
               extensionId: extensionPackage.id,
@@ -93,7 +93,7 @@ function loadProjectOverrideSafely(
         projectPath,
       })
       .pipe(
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           logger
             .warn('extension-trusted-main', 'Failed to read trusted main project override', {
               extensionId: extensionPackage.id,

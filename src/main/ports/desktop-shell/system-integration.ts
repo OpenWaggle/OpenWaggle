@@ -63,7 +63,6 @@ export interface SystemIntegrationShape {
   readonly onProcessGone: (listener: (exit: ShellProcessExit) => void) => Unsubscribe
 }
 
-export class SystemIntegration extends Context.Tag('@openwaggle/SystemIntegration')<
-  SystemIntegration,
-  SystemIntegrationShape
->() {}
+export class SystemIntegration extends Context.Service<SystemIntegration, SystemIntegrationShape>()(
+  '@openwaggle/SystemIntegration',
+) {}

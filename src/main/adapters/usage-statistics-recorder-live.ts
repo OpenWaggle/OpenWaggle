@@ -6,7 +6,7 @@
  * joins later, from the project config (`noteUsageStatisticsRunProjectDefault`: the Run executor
  * for classic Runs, the Pi adapter for explicit Waggles).
  */
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { isAgentAuthorizationMode } from '@shared/types/agent-authorization'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -68,13 +68,13 @@ export function makeUsageStatisticsRecorder(sql: SqlClient.SqlClient) {
         markUsageStatisticsRunStart(start.runId)
         return loadUsageStatisticsSessionFacts(start.sessionId).pipe(
           Effect.provideService(SqlClient.SqlClient, sql),
-          Effect.catchAllCause(() => Effect.succeed(null)),
+          Effect.catchCause(() => Effect.succeed(null)),
           Effect.map((facts) => recordStart(start, facts)),
         )
-      }).pipe(Effect.catchAllCause(() => Effect.void)),
+      }).pipe(Effect.catchCause(() => Effect.void)),
     runFinished: (finish) =>
       Effect.sync(() => recordUsageStatisticsRunFinished(finish)).pipe(
-        Effect.catchAllCause(() => Effect.void),
+        Effect.catchCause(() => Effect.void),
       ),
   } satisfies UsageStatisticsRecorderShape
 }

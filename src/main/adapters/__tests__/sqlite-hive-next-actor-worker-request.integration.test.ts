@@ -38,7 +38,7 @@ describe("Hive next actor: a Worker's request for help (#380)", () => {
     expect(stranger.outcome.effect).toBe('started-run')
     const read = await withHost((sql) =>
       setParentQueue(sql, { activeRun: true, queue: 'running', items: 0 }).pipe(
-        Effect.zipRight(readDelegation(sql)),
+        Effect.andThen(readDelegation(sql)),
       ),
     )
     expect(read).toMatchObject({ state: 'needs_attention', cause: 'worker_request' })

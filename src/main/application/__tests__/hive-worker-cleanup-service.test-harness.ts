@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { ActionRun } from '@shared/types/action-runs'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'

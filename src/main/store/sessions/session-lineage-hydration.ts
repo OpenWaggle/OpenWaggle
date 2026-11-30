@@ -43,9 +43,9 @@ function isThinkingLevel(value: unknown): value is ThinkingLevel {
 
 /** The execution profile members these facts read, each still unchecked. */
 const profileAgentFieldsSchema = Schema.Struct({
-  agentDefinitionName: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  modelId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  thinkingLevel: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  agentDefinitionName: Schema.optionalKey(Schema.Unknown),
+  modelId: Schema.optionalKey(Schema.Unknown),
+  thinkingLevel: Schema.optionalKey(Schema.Unknown),
 })
 
 function profileAgentFacts(profileJson: string | null) {

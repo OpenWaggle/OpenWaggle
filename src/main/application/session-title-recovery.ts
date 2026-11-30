@@ -55,7 +55,7 @@ export const recoverSessionTitleWork = Effect.gen(function* () {
     limit: RECOVERY_LIMIT,
   })) {
     // One Session that was deleted or cannot be read must not stop the others.
-    yield* resumeProvisional(sessionId).pipe(Effect.catchAllCause(logItemFailure(sessionId)))
+    yield* resumeProvisional(sessionId).pipe(Effect.catchCause(logItemFailure(sessionId)))
   }
   for (const sessionId of yield* repository.listPendingRefinements({
     activeAfter,
@@ -64,7 +64,7 @@ export const recoverSessionTitleWork = Effect.gen(function* () {
     yield* refineSessionTitle(sessionId)
   }
 }).pipe(
-  Effect.catchAllCause((cause) =>
+  Effect.catchCause((cause) =>
     Effect.sync(() => {
       logger.warn('Could not resume interrupted title work', { cause: String(cause) })
     }),

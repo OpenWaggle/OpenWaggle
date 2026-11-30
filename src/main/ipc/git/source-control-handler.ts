@@ -1,4 +1,4 @@
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
 import * as Effect from 'effect/Effect'
 import { forgetRemoteRefProbes } from '../../services/source-control/live-resolution-deps'
@@ -12,7 +12,10 @@ import { typedHandle } from '../typed-ipc'
 import { invalidateVcsStatus } from './vcs-status-cache'
 
 const MAX_PATH_LENGTH = 4096
-const pathSchema = Schema.String.pipe(Schema.minLength(1), Schema.maxLength(MAX_PATH_LENGTH))
+const pathSchema = Schema.String.pipe(
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(MAX_PATH_LENGTH)),
+)
 const projectPathArgumentSchema = Schema.NullOr(pathSchema)
 
 /** Settings, the Session Summary, and the inspector read and change source control here. */

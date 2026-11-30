@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import type { DesktopServiceCommand } from '@shared/types/desktop-service'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -19,7 +19,7 @@ const SETTLE_TIMEOUT_MS = 2_000
 /** A desktop whose renderer holds the Worker's browser owner until `close` is called. */
 function openInApp() {
   const state = { registered: true, inspections: 0 }
-  const broker = fromPartial<DesktopServiceBroker['Type']>({
+  const broker = fromPartial<DesktopServiceBroker['Service']>({
     execute: (command: DesktopServiceCommand) => {
       if (command.service === 'browser' && command.operation === 'inspectOwner') {
         state.inspections += 1
@@ -35,7 +35,7 @@ function openInApp() {
       if (command.service === 'fence') {
         return Effect.succeed({ service: 'fence', operation: 'acquire', value: null })
       }
-      return Effect.dieMessage('Unexpected desktop command in Hive cleanup retry test')
+      return Effect.die(new Error('Unexpected desktop command in Hive cleanup retry test'))
     },
   })
   return { state, broker }

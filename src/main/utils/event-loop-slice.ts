@@ -13,7 +13,7 @@ export const EVENT_LOOP_SLICE_BUDGET_MS = 20
  * the global, which test fake timers replace. Inside a SQL transaction this is safe: other
  * fibers' statements wait for the connection until the transaction ends.
  */
-export const yieldToEventLoop = Effect.async<void>((resume) => {
+export const yieldToEventLoop = Effect.callback<void>((resume) => {
   const handle = setImmediate(() => resume(Effect.void))
   return Effect.sync(() => clearImmediate(handle))
 })

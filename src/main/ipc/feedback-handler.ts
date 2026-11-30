@@ -262,7 +262,7 @@ export function registerFeedbackHandlers() {
         ...(issueUrl ? { issueUrl } : {}),
       } satisfies FeedbackSubmitResult
     }).pipe(
-      Effect.catchAll((errorMessage) =>
+      Effect.catch((errorMessage) =>
         Effect.sync(() => {
           logger.error('failed to create feedback issue', { error: errorMessage })
           return { success: false, error: errorMessage } satisfies FeedbackSubmitResult

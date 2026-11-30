@@ -5,7 +5,6 @@ import { Fragment, jsx, jsxs } from 'react/jsx-runtime'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
-import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
@@ -26,21 +25,22 @@ import {
 import { fencedCodeLanguage } from '@/shared/lib/syntax/markdown-components'
 import { useChatDisplayMarkdown, useChatDisplayMarkdownFormatter } from './ChatDisplayPathContext'
 import { CodeBlock } from './CodeBlock'
+import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 
 /** Markdown → sanitized HAST for completed blocks, with the same plugins as settled text. */
 const blockProcessor = unified()
   .use(remarkParse)
-  .use(remarkGfm)
+  .use(remarkGfmParse)
   .use(remarkSessionLinks)
   .use(remarkRehype)
   .use(rehypeSanitize, safeMarkdownSanitizeSchema)
 
-const REMARK_PLUGINS = [remarkGfm, remarkSessionLinks]
+const REMARK_PLUGINS = [remarkGfmParse, remarkSessionLinks]
 /**
  * A streaming block may hold half a Session link; it is linked once the block completes. The
  * live tail parses a streaming list's finished items once (`remarkStreamingListTail`).
  */
-const LIVE_TAIL_REMARK_PLUGINS = [remarkGfm, remarkStreamingListTail]
+const LIVE_TAIL_REMARK_PLUGINS = [remarkGfmParse, remarkStreamingListTail]
 
 interface IncrementalMarkdownProps {
   text: string

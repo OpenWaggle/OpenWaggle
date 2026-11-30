@@ -4,7 +4,7 @@
  * in `@shared/types/scheduled-task`; the window decodes the Host's answer with it.
  */
 import { SESSION_HOST_ERROR_KINDS } from '@shared/domain/session-host-refusals'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import {
   SCHEDULED_TASK_ATTENTION_REASONS,
   SCHEDULED_TASK_KINDS,
@@ -25,23 +25,29 @@ import {
   taskScheduleSchema,
 } from './scheduled-task-schedule'
 
-const timestampSchema = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
-const countSchema = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
+const timestampSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.nonNegative()),
+)
+const countSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.nonNegative()),
+)
 
 export const scheduledTaskAttentionSchema = Schema.Struct({
-  reason: Schema.Literal(...SCHEDULED_TASK_ATTENTION_REASONS),
+  reason: Schema.Literals(SCHEDULED_TASK_ATTENTION_REASONS),
   message: Schema.String,
   since: timestampSchema,
 })
 
 /** Who created a Scheduled task, for display; its authority is revalidated at every run. */
 export const scheduledTaskCreatorSchema = Schema.Struct({
-  kind: Schema.Literal('local-user', 'profile', 'session-agent'),
+  kind: Schema.Literals(['local-user', 'profile', 'session-agent']),
   label: Schema.String,
-  sessionId: Schema.optionalWith(Schema.String, { exact: true }),
+  sessionId: Schema.optionalKey(Schema.String),
 })
 
-export const scheduledTaskRunTriggerSchema = Schema.Literal('schedule', 'catch-up', 'run-now')
+export const scheduledTaskRunTriggerSchema = Schema.Literals(['schedule', 'catch-up', 'run-now'])
 
 /** One firing of a Scheduled task (CONTEXT.md: Scheduled task run). */
 export const scheduledTaskRunSchema = Schema.Struct({
@@ -53,23 +59,23 @@ export const scheduledTaskRunSchema = Schema.Struct({
   firedAt: timestampSchema,
   /** Firings missed while the Host was down or the machine slept, covered by this one run. */
   missedCount: countSchema,
-  status: Schema.Literal(...SCHEDULED_TASK_RUN_STATUSES),
-  reason: Schema.optionalWith(Schema.Literal(...SCHEDULED_TASK_RUN_REASONS), { exact: true }),
-  message: Schema.optionalWith(Schema.String, { exact: true }),
+  status: Schema.Literals(SCHEDULED_TASK_RUN_STATUSES),
+  reason: Schema.optionalKey(Schema.Literals(SCHEDULED_TASK_RUN_REASONS)),
+  message: Schema.optionalKey(Schema.String),
   /** The Session the run delivered into (Heartbeat) or launched (Launch schedule). */
-  sessionId: Schema.optionalWith(Schema.String, { exact: true }),
-  runId: Schema.optionalWith(Schema.String, { exact: true }),
+  sessionId: Schema.optionalKey(Schema.String),
+  runId: Schema.optionalKey(Schema.String),
   /** What a Heartbeat's Wake check decided for this firing. */
-  wakeCheck: Schema.optionalWith(scheduledTaskRunWakeCheckSchema, { exact: true }),
+  wakeCheck: Schema.optionalKey(scheduledTaskRunWakeCheckSchema),
   /** A Heartbeat Run's Run outcome, once reported or inferred. */
-  outcome: Schema.optionalWith(scheduledTaskRunOutcomeSchema, { exact: true }),
+  outcome: Schema.optionalKey(scheduledTaskRunOutcomeSchema),
 })
 
 export const scheduledTaskSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   prompt: Schema.String,
-  kind: Schema.Literal(...SCHEDULED_TASK_KINDS),
+  kind: Schema.Literals(SCHEDULED_TASK_KINDS),
   enabled: Schema.Boolean,
   schedule: taskScheduleSchema,
   /** IANA time zone the schedule is read in, stored when the task was created. */
@@ -100,13 +106,13 @@ export const scheduledTaskSchema = Schema.Struct({
 /** A Scheduled task operation the Session Host refused. */
 export const scheduledTasksRejectedOutcomeSchema = Schema.Struct({
   effect: Schema.Literal('rejected'),
-  code: Schema.Literal(...SCHEDULED_TASK_REJECTION_CODES),
+  code: Schema.Literals(SCHEDULED_TASK_REJECTION_CODES),
   /** The kind of refusal, from the Session Host's refusal table (ADR 0063). */
-  kind: Schema.Literal(...SESSION_HOST_ERROR_KINDS),
+  kind: Schema.Literals(SESSION_HOST_ERROR_KINDS),
   message: Schema.String,
 })
 
-export const scheduledTasksOutcomeSchema = Schema.Union(
+export const scheduledTasksOutcomeSchema = Schema.Union([
   Schema.Struct({ effect: Schema.Literal('listed'), tasks: Schema.Array(scheduledTaskSchema) }),
   Schema.Struct({
     effect: Schema.Literal('read'),
@@ -127,9 +133,9 @@ export const scheduledTasksOutcomeSchema = Schema.Union(
     run: scheduledTaskRunSchema,
   }),
   scheduledTasksRejectedOutcomeSchema,
-)
+])
 
-export const scheduledTasksOperationSchema = Schema.Literal(...SCHEDULED_TASKS_OPERATIONS)
+export const scheduledTasksOperationSchema = Schema.Literals(SCHEDULED_TASKS_OPERATIONS)
 
 export const scheduledTasksResponseSchema = Schema.Struct({
   contractVersion: Schema.Literal(SCHEDULED_TASKS_CONTRACT_VERSION),

@@ -31,7 +31,7 @@ export function assertProjectDestination(destination: McpWriteDestination) {
 }
 
 const entryAuthSchema = Schema.Struct({
-  auth: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  auth: Schema.optionalKey(Schema.Unknown),
 })
 
 /** Pi refuses provider `auth` outside a global `mcp.json`, so it is never written to a project file. */

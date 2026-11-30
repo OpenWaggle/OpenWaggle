@@ -1,4 +1,4 @@
-import type { SqlClient } from '@effect/sql'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { safeDecodeUnknown } from '@shared/schema'
 import { SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
 import type {

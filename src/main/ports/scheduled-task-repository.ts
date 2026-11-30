@@ -297,7 +297,7 @@ export interface InterruptedScheduledTaskRun {
   readonly started: boolean
 }
 
-export class ScheduledTaskRepository extends Context.Tag('@openwaggle/ScheduledTaskRepository')<
+export class ScheduledTaskRepository extends Context.Service<
   ScheduledTaskRepository,
   ScheduledTaskRepositoryShape
->() {}
+>()('@openwaggle/ScheduledTaskRepository') {}

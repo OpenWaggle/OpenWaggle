@@ -26,7 +26,7 @@ function rehydrateAfterUsageStatisticsChange(result: unknown, raw: unknown) {
   if (isMatching({ desktopNotifications: P.any }, raw)) {
     // The badge and the focus rule read Settings → Notifications from this process too.
     return getSettingsOperation().pipe(
-      Effect.tap(() => refreshDesktopNotificationBadge()),
+      Effect.tap(() => Effect.sync(refreshDesktopNotificationBadge)),
       Effect.asVoid,
     )
   }

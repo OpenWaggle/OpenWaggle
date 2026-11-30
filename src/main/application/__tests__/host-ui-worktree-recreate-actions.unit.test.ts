@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
+import * as Semaphore from 'effect/Semaphore'
 import * as Layer from 'effect/Layer'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ActionRunService } from '../../ports/action-run-service'
@@ -29,7 +30,7 @@ it('stops stale action runs and fences missing-checkout recreation before anothe
   const workingPath = path.join(temporaryRoot, 'missing-worktree')
   await mkdir(projectPath)
   const events: string[] = []
-  const lock = Effect.unsafeMakeSemaphore(1)
+  const lock = Semaphore.makeUnsafe(1)
   const workspace = fromPartial<SessionWorkspaceResource>({
     id: 'bound-workspace',
     kind: 'managed-worktree',
@@ -50,25 +51,25 @@ it('stops stale action runs and fences missing-checkout recreation before anothe
     NoopWorkspacePreparationLayer,
     Layer.succeed(
       SessionWorkspaceResourceRepository,
-      fromPartial<SessionWorkspaceResourceRepository['Type']>({
+      fromPartial<SessionWorkspaceResourceRepository['Service']>({
         getBound: () => Effect.succeed(workspace),
       }),
     ),
     Layer.succeed(
       SessionProjectionRepository,
-      fromPartial<SessionProjectionRepository['Type']>({
+      fromPartial<SessionProjectionRepository['Service']>({
         resetWorktreeSetup: () => Effect.void,
       }),
     ),
     Layer.succeed(
       GitWorktreeService,
-      fromPartial<GitWorktreeService['Type']>({
+      fromPartial<GitWorktreeService['Service']>({
         create: () => Effect.promise(gitCreate),
       }),
     ),
     Layer.succeed(
       ActionRunService,
-      fromPartial<ActionRunService['Type']>({
+      fromPartial<ActionRunService['Service']>({
         stopWorkspaceRuns: (workspaceId: string) =>
           Effect.sync(() => {
             events.push(`stop:${workspaceId}`)

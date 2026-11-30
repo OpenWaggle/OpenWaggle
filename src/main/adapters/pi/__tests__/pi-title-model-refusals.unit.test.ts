@@ -71,7 +71,7 @@ describe('a Title model the provider refuses', () => {
     })
     const generate = (options: { readonly retryRefusedModels?: boolean } = {}) =>
       Effect.runPromise(
-        Effect.either(
+        Effect.result(
           generator.generate({
             projectPath: '/repo',
             sessionModel: SupportedModelId('amazon-bedrock/eu.anthropic.claude-opus'),
@@ -109,12 +109,12 @@ describe('a Title model the provider refuses', () => {
     const second = await titles.generate()
 
     expect(first).toMatchObject({
-      _tag: 'Right',
-      right: { modelRef: 'amazon-bedrock/eu.anthropic.claude-opus' },
+      _tag: 'Success',
+      success: { modelRef: 'amazon-bedrock/eu.anthropic.claude-opus' },
     })
     expect(second).toMatchObject({
-      _tag: 'Right',
-      right: { modelRef: 'amazon-bedrock/eu.anthropic.claude-opus' },
+      _tag: 'Success',
+      success: { modelRef: 'amazon-bedrock/eu.anthropic.claude-opus' },
     })
     expect(titles.requestedModels()).toEqual([HAIKU.id, OPUS.id, OPUS.id])
   })

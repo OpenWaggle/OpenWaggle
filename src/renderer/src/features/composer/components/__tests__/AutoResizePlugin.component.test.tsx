@@ -1,11 +1,17 @@
-import { LexicalComposer } from '@lexical/react/LexicalComposer'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
+import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionComposer'
 import { PlainTextPlugin } from '@lexical/react/LexicalPlainTextPlugin'
 import { act, render, screen } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { $createParagraphNode, $createTextNode, $getRoot, type LexicalEditor } from 'lexical'
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  defineExtension,
+  type LexicalEditor,
+} from 'lexical'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AutoResizePlugin } from '../plugins/AutoResizePlugin'
@@ -21,6 +27,12 @@ function resize(width: number) {
   }
 }
 
+/** Lexical's default `onError` for an extension rethrows, which fails the test on an editor error. */
+const AUTO_RESIZE_TEST_EXTENSION = defineExtension({
+  name: '@openwaggle/test/auto-resize',
+  namespace: 'auto-resize-test',
+})
+
 function EditorProbe({ onEditor }: { readonly onEditor: (editor: LexicalEditor) => void }) {
   const [editor] = useLexicalComposerContext()
   useEffect(() => onEditor(editor), [editor, onEditor])
@@ -30,14 +42,7 @@ function EditorProbe({ onEditor }: { readonly onEditor: (editor: LexicalEditor) 
 function renderEditor() {
   const mounted: { editor: LexicalEditor | null } = { editor: null }
   render(
-    <LexicalComposer
-      initialConfig={{
-        namespace: 'auto-resize-test',
-        onError: (error) => {
-          throw error
-        },
-      }}
-    >
+    <LexicalExtensionComposer extension={AUTO_RESIZE_TEST_EXTENSION} contentEditable={null}>
       <PlainTextPlugin
         contentEditable={<ContentEditable aria-label="Message input" />}
         placeholder={null}
@@ -49,7 +54,7 @@ function renderEditor() {
         }}
       />
       <AutoResizePlugin />
-    </LexicalComposer>,
+    </LexicalExtensionComposer>,
   )
   const root = screen.getByLabelText('Message input')
   const measure = vi.fn(() => 40)

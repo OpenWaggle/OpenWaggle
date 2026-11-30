@@ -56,6 +56,7 @@ export interface SessionControlOperationJournalShape {
   ) => Effect.Effect<SessionControlMutationOutcome, SessionControlRepositoryError>
 }
 
-export class SessionControlOperationJournal extends Context.Tag(
-  '@openwaggle/SessionControlOperationJournal',
-)<SessionControlOperationJournal, SessionControlOperationJournalShape>() {}
+export class SessionControlOperationJournal extends Context.Service<
+  SessionControlOperationJournal,
+  SessionControlOperationJournalShape
+>()('@openwaggle/SessionControlOperationJournal') {}

@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { normalizeSessionReportReference } from '@shared/session-report-reference'
 import { assertSessionTitle } from '@shared/session-title'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'

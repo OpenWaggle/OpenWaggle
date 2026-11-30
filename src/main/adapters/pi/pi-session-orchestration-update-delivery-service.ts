@@ -22,7 +22,7 @@ export const PiSessionOrchestrationUpdateDeliveryServiceLive = Layer.effect(
           return yield* Effect.try(() =>
             deliverOrchestrationUpdates(active.metadata.runId, updates),
           )
-        }).pipe(Effect.catchAll(() => Effect.succeed(false))),
+        }).pipe(Effect.catch(() => Effect.succeed(false))),
       deliverPendingSpecificationsToActiveRun: ({ workerSessionId }) =>
         Effect.gen(function* () {
           const active = activeRuns.get(SessionId(workerSessionId))
@@ -31,7 +31,7 @@ export const PiSessionOrchestrationUpdateDeliveryServiceLive = Layer.effect(
           return yield* Effect.try(() =>
             deliverDelegationSpecificationUpdates(active.metadata.runId, updates),
           )
-        }).pipe(Effect.catchAll(() => Effect.succeed(false))),
+        }).pipe(Effect.catch(() => Effect.succeed(false))),
     })
   }),
 )

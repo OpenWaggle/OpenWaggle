@@ -43,7 +43,7 @@ import { sessionOrganizationCommandSchemas } from './session-organization'
 
 export { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 
-export const sessionControlMutationCommandSchema = Schema.Union(
+export const sessionControlMutationCommandSchema = Schema.Union([
   delegationAcceptCommandSchema,
   delegationCancelCommandSchema,
   delegationClaimCommandSchema,
@@ -78,7 +78,7 @@ export const sessionControlMutationCommandSchema = Schema.Union(
   replaceCommandSchema,
   startCommandSchema,
   steerCommandSchema,
-)
+])
 
 export const sessionControlMutationRequestSchema = Schema.Struct({
   contractVersion: Schema.Literal(SESSION_CONTROL_CONTRACT_VERSION),

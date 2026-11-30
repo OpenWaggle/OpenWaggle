@@ -75,7 +75,7 @@ const TestSettingsLayer = Layer.succeed(SettingsService, {
 const TestProviderServiceLayer = Layer.succeed(ProviderService, {
   get: (providerId) => Effect.sync(() => providerServiceGetMock(providerId)),
   getAll: () => Effect.succeed([]),
-  getProviderForModel: () => Effect.dieMessage('not used by settings handler tests'),
+  getProviderForModel: () => Effect.die(new Error('not used by settings handler tests')),
   isKnownModel: () => Effect.succeed(true),
 })
 

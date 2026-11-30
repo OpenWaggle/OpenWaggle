@@ -1,23 +1,22 @@
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import {
   isSameDurableDirectoryIdentity,
   type WorkspaceDirectoryIdentity,
 } from '../domain/workspace-generation'
 
-const decimal = Schema.String.pipe(Schema.pattern(/^\d+$/))
+const decimal = Schema.String.pipe(Schema.check(SchemaCheck.pattern(/^\d+$/)))
 
 const credentialReceiptSchema = Schema.Struct({
   targetPath: Schema.String,
   fingerprint: Schema.String,
   /** Written since #330: survives a reboot, which renumbers macOS volumes (`st_dev`). */
-  directory: Schema.optionalWith(
+  directory: Schema.optionalKey(
     Schema.Struct({ device: decimal, inode: decimal, birthtime: decimal }),
-    { exact: true },
   ),
   /** Written before #330 as `${st_dev}:${st_ino}` of `fs.Stats` numbers. Read-only now. */
-  directoryIdentity: Schema.optionalWith(Schema.String.pipe(Schema.pattern(/^\d+:\d+$/)), {
-    exact: true,
-  }),
+  directoryIdentity: Schema.optionalKey(
+    Schema.String.pipe(Schema.check(SchemaCheck.pattern(/^\d+:\d+$/))),
+  ),
 })
 
 /** The destination directory a receipt was written for. */

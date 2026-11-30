@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { Schema } from 'effect'
 import { commandOutput, parseJson, writeScratchFile } from './cli'
 
@@ -29,7 +30,7 @@ export function viewPullRequest(selector: string | undefined) {
     '--json',
     'baseRefName,body,headRefOid,isDraft,number,state,url',
   ])
-  return Schema.decodeUnknownSync(PullRequestSchema)(parseJson(output))
+  return SchemaParse.decodeUnknownSync(PullRequestSchema)(parseJson(output))
 }
 
 export function viewerLogin() {
@@ -47,7 +48,7 @@ export function listIssueComments(prNumber: number) {
   return output
     .split('\n')
     .filter((line) => line.trim().length > 0)
-    .map((line) => Schema.decodeUnknownSync(CommentLineSchema)(parseJson(line)))
+    .map((line) => SchemaParse.decodeUnknownSync(CommentLineSchema)(parseJson(line)))
 }
 
 /** Creates the comment, or edits `existingId` in place; returns the comment URL. */
@@ -73,7 +74,7 @@ export function saveIssueComment(input: {
           `repos/{owner}/{repo}/issues/comments/${String(input.existingId)}`,
         ]
   const output = commandOutput('gh', [...args, '-F', `body=@${file}`])
-  return Schema.decodeUnknownSync(SavedCommentSchema)(parseJson(output)).html_url
+  return SchemaParse.decodeUnknownSync(SavedCommentSchema)(parseJson(output)).html_url
 }
 
 export function updatePullRequestBody(prNumber: number, body: string) {

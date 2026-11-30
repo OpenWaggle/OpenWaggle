@@ -26,7 +26,10 @@ describe('ExtensionPanelIcon', () => {
     expect(style).toContain(
       `mask-image: url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG)}")`,
     )
-    expect(style).toContain('-webkit-mask-image')
+    // jsdom 31 serializes `-webkit-mask-image` as its standard alias, so read the prefixed one.
+    expect(icon.style.getPropertyValue('-webkit-mask-image')).toBe(
+      `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG)}")`,
+    )
     expect(container.querySelector('svg')).toBeNull()
     expect(icon.textContent).toBe('')
   })

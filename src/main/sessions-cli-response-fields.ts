@@ -5,7 +5,7 @@ import { Schema } from '@shared/schema'
  * each reader checks where it uses them.
  */
 const commandOutcomeSchema = Schema.Struct({
-  response: Schema.Struct({ outcome: Schema.Object }),
+  response: Schema.Struct({ outcome: Schema.ObjectKeyword }),
 })
 
 /** The result's `response.outcome` object, or `undefined` when the result carries none. */

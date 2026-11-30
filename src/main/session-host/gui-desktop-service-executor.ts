@@ -41,7 +41,7 @@ function failedCompletion(
   command: DesktopServiceCommand,
   cause: Cause.Cause<Error>,
 ) {
-  const interrupted = Cause.isInterruptedOnly(cause)
+  const interrupted = Cause.hasInterruptsOnly(cause)
   const reason = interrupted ? 'interrupted' : causeMessage(cause)
   logger.warn('A desktop operation failed', {
     service: command.service,

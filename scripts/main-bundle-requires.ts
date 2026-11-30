@@ -1,6 +1,6 @@
 import { builtinModules } from 'node:module'
 import { parseSync } from 'vite'
-import { Schema } from '@shared/schema'
+import { Schema, unknownField } from '@shared/schema'
 
 /**
  * Packages the Electron main bundle may `require()` at its top level, before any OpenWaggle code
@@ -32,7 +32,7 @@ const requireCallSchema = Schema.Struct({
   type: Schema.Literal('CallExpression'),
   callee: Schema.Struct({ type: Schema.Literal('Identifier'), name: Schema.Literal('require') }),
   arguments: Schema.NonEmptyArray(
-    Schema.Struct({ type: Schema.Literal('Literal'), value: Schema.Unknown }),
+    Schema.Struct({ type: Schema.Literal('Literal'), value: unknownField }),
   ),
 })
 

@@ -191,7 +191,7 @@ describe('Host UI request dispatcher', () => {
   })
 
   it('returns only runnable models for the available provider catalog scope', async () => {
-    const providerService = fromPartial<ProviderService['Type']>({
+    const providerService = fromPartial<ProviderService['Service']>({
       getAll: () =>
         Effect.succeed([
           fromPartial({

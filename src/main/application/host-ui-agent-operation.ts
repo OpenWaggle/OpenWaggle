@@ -1,4 +1,4 @@
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { listStreamBuffers } from '../utils/stream-buffer'
@@ -9,7 +9,7 @@ import {
 } from './agent-extension-commands'
 import { getAgentContextUsage } from './agent-session-service'
 
-const requiredString = Schema.String.pipe(Schema.minLength(1))
+const requiredString = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
 export function listHostUiActiveActivities() {
   return Effect.sync(() => [...listStreamBuffers(), ...listActiveCompactions()])

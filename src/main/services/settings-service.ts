@@ -90,10 +90,9 @@ function toError(cause: unknown) {
   return cause instanceof Error ? cause : new Error(String(cause))
 }
 
-export class SettingsService extends Context.Tag('@openwaggle/SettingsService')<
-  SettingsService,
-  SettingsServiceShape
->() {
+export class SettingsService extends Context.Service<SettingsService, SettingsServiceShape>()(
+  '@openwaggle/SettingsService',
+) {
   // Dynamic import defers settings.ts module-level side effects (electron.safeStorage)
   // until runtime initialization, preventing test breakage in unrelated suites.
   static readonly Live = Effect.promise(async () => {
@@ -194,5 +193,5 @@ export class SettingsService extends Context.Tag('@openwaggle/SettingsService')<
       flushForTests: () =>
         Effect.tryPromise({ try: () => flushSettingsStoreForTests(), catch: toError }),
     } satisfies SettingsServiceShape)
-  }).pipe(Layer.unwrapEffect)
+  }).pipe(Layer.unwrap)
 }

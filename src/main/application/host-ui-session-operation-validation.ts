@@ -50,7 +50,7 @@ function readableIssues(issues: readonly string[]) {
 }
 
 /** Decodes one Session operation argument with its schema, or fails naming the refused field. */
-export function decodeSessionOperationArgument<A, I>(schema: Schema.Schema<A, I>, value: unknown) {
+export function decodeSessionOperationArgument<A, I>(schema: Schema.Codec<A, I>, value: unknown) {
   const decoded = safeDecodeUnknown(schema, value)
   const effect: Effect.Effect<A, Error> = decoded.success
     ? Effect.succeed(decoded.data)

@@ -186,7 +186,7 @@ export function executeExplicitWaggleCommand(input: {
   readonly hostRunCeiling?: number
 }) {
   return authorizeExplicitWaggleCaller(input.caller).pipe(
-    Effect.zipRight(runExplicitWaggleCommand(input)),
+    Effect.andThen(runExplicitWaggleCommand(input)),
   )
 }
 
@@ -262,7 +262,7 @@ function runExplicitWaggleCommand(input: {
                     code: 'waggle_outcome_unresolved',
                   },
             })
-            .pipe(Effect.catchAllCause(() => Effect.sync(requestHostDrain))),
+            .pipe(Effect.catchCause(() => Effect.sync(requestHostDrain))),
         ),
         Effect.ensuring(
           Effect.sync(() => {

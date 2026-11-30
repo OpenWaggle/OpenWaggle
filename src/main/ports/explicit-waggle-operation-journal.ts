@@ -29,6 +29,7 @@ export interface ExplicitWaggleOperationJournalShape {
   ) => Effect.Effect<void, SessionControlRepositoryError>
 }
 
-export class ExplicitWaggleOperationJournal extends Context.Tag(
-  '@openwaggle/ExplicitWaggleOperationJournal',
-)<ExplicitWaggleOperationJournal, ExplicitWaggleOperationJournalShape>() {}
+export class ExplicitWaggleOperationJournal extends Context.Service<
+  ExplicitWaggleOperationJournal,
+  ExplicitWaggleOperationJournalShape
+>()('@openwaggle/ExplicitWaggleOperationJournal') {}

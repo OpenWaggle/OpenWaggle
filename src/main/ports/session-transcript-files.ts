@@ -32,7 +32,7 @@ export interface SessionTranscriptFilesShape {
   ) => Effect.Effect<readonly string[], SessionTranscriptFilesError>
 }
 
-export class SessionTranscriptFiles extends Context.Tag('@openwaggle/SessionTranscriptFiles')<
+export class SessionTranscriptFiles extends Context.Service<
   SessionTranscriptFiles,
   SessionTranscriptFilesShape
->() {}
+>()('@openwaggle/SessionTranscriptFiles') {}

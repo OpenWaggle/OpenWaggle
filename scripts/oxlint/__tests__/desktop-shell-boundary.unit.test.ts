@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { openwagglePlugin } from '../openwaggle-plugin.ts'
+import openwagglePlugin from '../openwaggle-plugin.ts'
 import { lintWithRule } from './lint-rule.ts'
 
 const RULE = 'openwaggle/desktop-shell-boundary'

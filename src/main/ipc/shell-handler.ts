@@ -53,8 +53,8 @@ const MISSING_PATH_CODES: ReadonlySet<unknown> = new Set(['ENOENT', 'ENOTDIR'])
 function requireExistingPath(targetPath: string) {
   return Effect.tryPromise(() => stat(targetPath)).pipe(
     Effect.asVoid,
-    Effect.catchAll((failure) => {
-      const code = errorCode(failure.error)
+    Effect.catch((failure) => {
+      const code = errorCode(failure.cause)
       return MISSING_PATH_CODES.has(code)
         ? Effect.fail(new Error(missingPathMessage(targetPath)))
         : Effect.void
@@ -103,11 +103,11 @@ export function registerShellHandlers() {
     Effect.promise(() => recoverDesktopNativeAdmission()),
   )
 
-  typedOn('clipboard:write-text', (_event, text) => Effect.sync(() => clipboard.writeText(text)))
+  typedOn('clipboard:write-text', (_event, text) => Effect.promise(() => clipboard.writeText(text)))
 
-  typedHandle('clipboard:read-text', () => Effect.sync(() => clipboard.readText()))
+  typedHandle('clipboard:read-text', () => Effect.promise(() => clipboard.readText()))
 
-  typedHandle('clipboard:read-image', () => Effect.sync(() => clipboard.readImage()))
+  typedHandle('clipboard:read-image', () => Effect.promise(() => clipboard.readImage()))
 
   typedHandle('shell:open-path', (_event, targetPath) =>
     Effect.gen(function* () {

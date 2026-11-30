@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { HIVE_WAKE_NOT_NEEDED } from '../domain/session-control/hive-wake'
 import type { SessionControlSessionState } from '../domain/session-control/message-aggregate'

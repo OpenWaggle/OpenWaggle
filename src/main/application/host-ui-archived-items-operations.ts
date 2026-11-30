@@ -18,7 +18,7 @@ import {
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
-import * as Either from 'effect/Either'
+import * as Result from 'effect/Result'
 import { SessionRepository } from '../ports/session-repository'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 import { describeError, errorCauseChain, userFacingErrorDetail } from '../utils/describe-error'
@@ -29,7 +29,7 @@ import {
 } from './host-ui-session-lifecycle-operations'
 import { invalid, requireArgCount } from './host-ui-session-operation-validation'
 
-function decodeArgument<A, I>(schema: Schema.Schema<A, I>, value: unknown, label: string) {
+function decodeArgument<A, I>(schema: Schema.Codec<A, I>, value: unknown, label: string) {
   const decoded = safeDecodeUnknown(schema, value)
   return decoded.success
     ? Effect.succeed(decoded.data)
@@ -106,9 +106,9 @@ export function setArchivedItems(args: readonly unknown[]) {
         skipped.push(item.ref)
         continue
       }
-      const outcome = yield* Effect.either(changeArchivedItem(item.ref, change.archived))
-      if (Either.isLeft(outcome)) {
-        failed.push({ ref: item.ref, message: failureReason(outcome.left) })
+      const outcome = yield* Effect.result(changeArchivedItem(item.ref, change.archived))
+      if (Result.isFailure(outcome)) {
+        failed.push({ ref: item.ref, message: failureReason(outcome.failure) })
         continue
       }
       changed.push({ ref: item.ref, archivedAt: state ?? null })
@@ -172,17 +172,17 @@ function uniqueTargets(targets: readonly ArchivedItemChangeTarget[]) {
 
 /** One attempt per pass: deleted, kept because it left the archive, or failed for another reason. */
 function deleteIfStillArchived(sessionId: SessionId) {
-  return Effect.either(deleteSessionWithOptions(sessionId, { requireArchived: true })).pipe(
+  return Effect.result(deleteSessionWithOptions(sessionId, { requireArchived: true })).pipe(
     Effect.map((outcome) => {
-      if (Either.isRight(outcome)) return { kind: 'deleted' } as const
-      const messages = causeMessages(outcome.left)
+      if (Result.isSuccess(outcome)) return { kind: 'deleted' } as const
+      const messages = causeMessages(outcome.failure)
       if (messages.some((message) => message.includes(SESSION_NOT_ARCHIVED_MESSAGE))) {
         return { kind: 'kept' } as const
       }
       if (messages.some((message) => message.includes(SESSION_ALREADY_DELETED_MESSAGE))) {
         return { kind: 'missing' } as const
       }
-      return { kind: 'failed', message: failureReason(outcome.left) } as const
+      return { kind: 'failed', message: failureReason(outcome.failure) } as const
     }),
   )
 }

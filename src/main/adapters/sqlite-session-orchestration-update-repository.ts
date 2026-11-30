@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { delegationSpecificationSchema } from '@shared/schemas/session-lifecycle'
 import * as Effect from 'effect/Effect'

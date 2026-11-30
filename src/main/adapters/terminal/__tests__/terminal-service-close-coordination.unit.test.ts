@@ -36,7 +36,7 @@ describe('makeNodePtyTerminalService close coordination', () => {
         { kind: 'owner', ownerKey: OWNER },
         service.closeAllForOwner(OWNER, false).pipe(
           Effect.tap(() => Effect.sync(() => mutationReached.resolve())),
-          Effect.zipRight(Effect.promise(() => finishMutation.promise)),
+          Effect.andThen(Effect.promise(() => finishMutation.promise)),
         ),
       ),
     )
@@ -62,7 +62,7 @@ describe('makeNodePtyTerminalService close coordination', () => {
         { kind: 'path', directoryPath: workDirA },
         service.closeAllUnderPath(workDirA, false).pipe(
           Effect.tap(() => Effect.sync(() => mutationReached.resolve())),
-          Effect.zipRight(Effect.promise(() => finishMutation.promise)),
+          Effect.andThen(Effect.promise(() => finishMutation.promise)),
         ),
       ),
     )

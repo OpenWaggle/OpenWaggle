@@ -77,7 +77,7 @@ export function announceCreatedSessionsWithMissingPiFiles() {
     }
     forgetUnlistedSessions(new Set(listed.map(({ sessionId }) => String(sessionId))))
   }).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Could not look for created Sessions whose Pi session files are missing', {
           cause: Cause.pretty(cause),

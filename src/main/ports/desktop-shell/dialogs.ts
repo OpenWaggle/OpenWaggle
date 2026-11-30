@@ -70,7 +70,6 @@ export interface DesktopDialogsShape {
   readonly showErrorBox: (title: string, content: string) => void
 }
 
-export class DesktopDialogs extends Context.Tag('@openwaggle/DesktopDialogs')<
-  DesktopDialogs,
-  DesktopDialogsShape
->() {}
+export class DesktopDialogs extends Context.Service<DesktopDialogs, DesktopDialogsShape>()(
+  '@openwaggle/DesktopDialogs',
+) {}

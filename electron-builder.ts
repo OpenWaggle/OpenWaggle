@@ -160,8 +160,9 @@ const config = {
     // APPLE_* credentials; dev builds stay unsigned. RC and Stable fail closed without both.
     ...resolveMacSigning(identity.channel),
     icon: icons.mac,
-    // LSMinimumSystemVersion: the oldest macOS that can launch the app, below the supported 13.4
-    // floor so an auto-updated macOS 12 install still opens (scripts/supported-platform-floor.ts).
+    // LSMinimumSystemVersion: the oldest macOS that can launch the app (Electron's floor), below the
+    // supported 13.4 so an auto-updated install between the two still opens. The update metadata
+    // carries the same floor (scripts/supported-platform-floor.ts, prepare-update-channel-metadata.ts).
     minimumSystemVersion: SUPPORTED_PLATFORM_FLOOR.macos.launchVersion,
     // Keep artifact filenames keyed to the lowercase package name (not the
     // channel-specific productName) so install.sh and release verification match.

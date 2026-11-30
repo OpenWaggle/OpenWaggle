@@ -93,18 +93,18 @@ export const SCHEDULED_TASK_COLUMNS = `id, owner_key, creator_caller_id, creator
 export const SCHEDULED_TASK_RUN_COLUMNS = `id, task_id, trigger, nominal_at, fired_at, missed_count,
   status, reason, message, session_id, run_id, wake_check, outcome, outcome_source, outcome_note`
 
-const creatorKindSchema = Schema.Literal('local-user', 'profile', 'session-agent')
-const kindSchema = Schema.Literal('heartbeat', 'launch')
-const policySchema = Schema.Literal('every-run', 'failures-only')
-const attentionReasonSchema = Schema.Literal(...SCHEDULED_TASK_ATTENTION_REASONS)
-const runTriggerSchema = Schema.Literal('schedule', 'catch-up', 'run-now')
-const runStatusSchema = Schema.Literal('started', 'skipped', 'failed', 'dispatching')
-const runReasonSchema = Schema.Literal(...SCHEDULED_TASK_RUN_REASONS)
-const failurePolicySchema = Schema.Literal(...HEARTBEAT_WAKE_CHECK_FAILURE_POLICIES)
-const autoPauseReasonSchema = Schema.Literal(...HEARTBEAT_AUTO_PAUSE_REASONS)
-const outcomeSchema = Schema.Literal(...HEARTBEAT_RUN_OUTCOMES)
-const outcomeSourceSchema = Schema.Literal('reported', 'inferred')
-const runWakeCheckSchema = Schema.Literal('idle', 'woke', 'failed')
+const creatorKindSchema = Schema.Literals(['local-user', 'profile', 'session-agent'])
+const kindSchema = Schema.Literals(['heartbeat', 'launch'])
+const policySchema = Schema.Literals(['every-run', 'failures-only'])
+const attentionReasonSchema = Schema.Literals(SCHEDULED_TASK_ATTENTION_REASONS)
+const runTriggerSchema = Schema.Literals(['schedule', 'catch-up', 'run-now'])
+const runStatusSchema = Schema.Literals(['started', 'skipped', 'failed', 'dispatching'])
+const runReasonSchema = Schema.Literals(SCHEDULED_TASK_RUN_REASONS)
+const failurePolicySchema = Schema.Literals(HEARTBEAT_WAKE_CHECK_FAILURE_POLICIES)
+const autoPauseReasonSchema = Schema.Literals(HEARTBEAT_AUTO_PAUSE_REASONS)
+const outcomeSchema = Schema.Literals(HEARTBEAT_RUN_OUTCOMES)
+const outcomeSourceSchema = Schema.Literals(['reported', 'inferred'])
+const runWakeCheckSchema = Schema.Literals(['idle', 'woke', 'failed'])
 
 function creatorOf(row: ScheduledTaskRow) {
   return {

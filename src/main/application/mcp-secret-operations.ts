@@ -8,7 +8,7 @@ const logger = createLogger('mcp-secret-operation')
 const mcpSetSecretSchema = Schema.Struct({ name: Schema.String, value: Schema.String })
 const mcpRemoveSecretSchema = Schema.Struct({ name: Schema.String })
 
-function decodeSecretInput<A, I>(schema: Schema.Schema<A, I>, raw: unknown, action: string) {
+function decodeSecretInput<A, I>(schema: Schema.Codec<A, I>, raw: unknown, action: string) {
   const decoded = safeDecodeUnknown(schema, raw)
   if (decoded.success) return Effect.succeed(decoded.data)
   const error = decoded.issues.join('; ')

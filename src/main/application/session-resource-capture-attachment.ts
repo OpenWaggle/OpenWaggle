@@ -85,7 +85,7 @@ function storeAttachment(
     })
     .pipe(
       Effect.map((stored) => ({ _tag: 'Stored' as const, stored })),
-      Effect.catchAll(() =>
+      Effect.catch(() =>
         repository
           .upsert({
             id: resourceId,
@@ -156,7 +156,7 @@ function restoreUnavailableAttachment(
     // A canonical-key conflict may retain another resource id while adopting this managed path.
     // The copied file therefore belongs to the returned row regardless of which id won.
     yield* removeReplacedCopy(store, existingCopy?.managedPath, stored.path)
-  }).pipe(Effect.tapError(() => store.remove(stored.path).pipe(Effect.catchAll(() => Effect.void))))
+  }).pipe(Effect.tapError(() => store.remove(stored.path).pipe(Effect.catch(() => Effect.void))))
 }
 
 function reuseExistingAttachment(
@@ -230,9 +230,7 @@ function captureStoredAttachment(
         createdAt: input.createdAt,
         updatedAt: input.createdAt,
       })
-      .pipe(
-        Effect.tapError(() => store.remove(stored.path).pipe(Effect.catchAll(() => Effect.void))),
-      )
+      .pipe(Effect.tapError(() => store.remove(stored.path).pipe(Effect.catch(() => Effect.void))))
     // SQLite retains the canonical row id but updates it to this replacement managed path.
     // Deleting by id mismatch would leave an available resource pointing at a missing file.
     yield* removeReplacedCopy(store, existingCopy?.managedPath, stored.path)

@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import type {
   BrowserPreviewBounds,
   BrowserPreviewOpenInput,
@@ -45,132 +45,141 @@ export function normalizeBrowserPreviewUrl(value: string) {
 }
 
 export const browserPreviewIdSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(BROWSER_PREVIEW_LIMITS.ID_LENGTH),
-  Schema.filter(isBrowserPreviewId),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(BROWSER_PREVIEW_LIMITS.ID_LENGTH)),
+  Schema.check(Schema.makeFilter(isBrowserPreviewId)),
 )
 
 export const browserPreviewOwnerKeySchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(BROWSER_PREVIEW_LIMITS.OWNER_KEY_LENGTH),
-  Schema.filter(
-    (value) =>
-      (value === value.trim() && !/[\p{Cc}]/u.test(value)) ||
-      'Browser preview owner keys must be trimmed and contain no control characters.',
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(BROWSER_PREVIEW_LIMITS.OWNER_KEY_LENGTH)),
+  Schema.check(
+    Schema.makeFilter(
+      (value) =>
+        (value === value.trim() && !/[\p{Cc}]/u.test(value)) ||
+        'Browser preview owner keys must be trimmed and contain no control characters.',
+    ),
   ),
 )
 
 export const browserPreviewUrlSchema = Schema.String.pipe(
-  Schema.maxLength(BROWSER_PREVIEW_LIMITS.URL_LENGTH),
-  Schema.filter(
-    (value) =>
-      isBrowserPreviewUrl(value) ||
-      'Must be a valid HTTP or HTTPS URL without embedded credentials.',
+  Schema.check(SchemaCheck.maxLength(BROWSER_PREVIEW_LIMITS.URL_LENGTH)),
+  Schema.check(
+    Schema.makeFilter(
+      (value) =>
+        isBrowserPreviewUrl(value) ||
+        'Must be a valid HTTP or HTTPS URL without embedded credentials.',
+    ),
   ),
 )
 
 const dipPositionSchema = Schema.Number.pipe(
-  Schema.int(),
-  Schema.greaterThanOrEqualTo(0),
-  Schema.lessThanOrEqualTo(BROWSER_PREVIEW_LIMITS.MAX_DIP),
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.greaterThanOrEqualTo(0)),
+  Schema.check(SchemaCheck.lessThanOrEqualTo(BROWSER_PREVIEW_LIMITS.MAX_DIP)),
 )
 
 const dipSizeSchema = Schema.Number.pipe(
-  Schema.int(),
-  Schema.greaterThanOrEqualTo(1),
-  Schema.lessThanOrEqualTo(BROWSER_PREVIEW_LIMITS.MAX_DIP),
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.greaterThanOrEqualTo(1)),
+  Schema.check(SchemaCheck.lessThanOrEqualTo(BROWSER_PREVIEW_LIMITS.MAX_DIP)),
 )
 
-export const browserPreviewBoundsSchema: Schema.Schema<BrowserPreviewBounds> = Schema.Struct({
+export const browserPreviewBoundsSchema: Schema.Codec<BrowserPreviewBounds> = Schema.Struct({
   x: dipPositionSchema,
   y: dipPositionSchema,
   width: dipSizeSchema,
   height: dipSizeSchema,
-  sourceViewport: Schema.optionalWith(
+  sourceViewport: Schema.optionalKey(
     Schema.Struct({ width: dipSizeSchema, height: dipSizeSchema }),
-    { exact: true },
   ),
 }).pipe(
-  Schema.filter(
-    (bounds) =>
-      (bounds.x + bounds.width <= BROWSER_PREVIEW_LIMITS.MAX_DIP &&
-        bounds.y + bounds.height <= BROWSER_PREVIEW_LIMITS.MAX_DIP) ||
-      `Bounds must fit within ${String(BROWSER_PREVIEW_LIMITS.MAX_DIP)} DIPs.`,
+  Schema.check(
+    Schema.makeFilter(
+      (bounds) =>
+        (bounds.x + bounds.width <= BROWSER_PREVIEW_LIMITS.MAX_DIP &&
+          bounds.y + bounds.height <= BROWSER_PREVIEW_LIMITS.MAX_DIP) ||
+        `Bounds must fit within ${String(BROWSER_PREVIEW_LIMITS.MAX_DIP)} DIPs.`,
+    ),
   ),
 )
 
-export const browserPreviewOpenInputSchema: Schema.Schema<BrowserPreviewOpenInput> = Schema.Struct({
+export const browserPreviewOpenInputSchema: Schema.Codec<BrowserPreviewOpenInput> = Schema.Struct({
   previewId: browserPreviewIdSchema,
   ownerKey: browserPreviewOwnerKeySchema,
   profileId: browserProfileIdSchema,
   url: browserPreviewUrlSchema,
   bounds: browserPreviewBoundsSchema,
   visible: Schema.Boolean,
-  audioMuted: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  initialControls: Schema.optionalWith(browserPreviewInitialControlsSchema, { exact: true }),
+  audioMuted: Schema.optionalKey(Schema.Boolean),
+  initialControls: Schema.optionalKey(browserPreviewInitialControlsSchema),
 })
 
-export const browserPreviewIdAndAudioMutedSchema = Schema.Tuple(
+export const browserPreviewIdAndAudioMutedSchema = Schema.Tuple([
   browserPreviewIdSchema,
   Schema.Boolean,
-)
+])
 
-export const browserPreviewIdAndBoundsSchema = Schema.Tuple(
+export const browserPreviewIdAndBoundsSchema = Schema.Tuple([
   browserPreviewIdSchema,
   Schema.NullOr(browserPreviewBoundsSchema),
-)
+])
 
-export const browserPreviewReplacementInputSchema = Schema.Tuple(
+export const browserPreviewReplacementInputSchema = Schema.Tuple([
   browserPreviewOpenInputSchema,
   browserPreviewIdSchema,
-)
+])
 
-export const browserPreviewIdAndUrlSchema = Schema.Tuple(
+export const browserPreviewIdAndUrlSchema = Schema.Tuple([
   browserPreviewIdSchema,
   browserPreviewUrlSchema,
-)
+])
 
-export const browserPreviewIdAndZoomActionSchema = Schema.Tuple(
+export const browserPreviewIdAndZoomActionSchema = Schema.Tuple([
   browserPreviewIdSchema,
-  Schema.Literal(...BROWSER_PREVIEW_ZOOM_ACTIONS),
-)
+  Schema.Literals(BROWSER_PREVIEW_ZOOM_ACTIONS),
+])
 
-export const browserPreviewIdAndViewportSchema = Schema.Tuple(
+export const browserPreviewIdAndViewportSchema = Schema.Tuple([
   browserPreviewIdSchema,
   browserPreviewViewportSchema,
-)
+])
 
-export const browserPreviewIdAndAppearanceSchema = Schema.Tuple(
+export const browserPreviewIdAndAppearanceSchema = Schema.Tuple([
   browserPreviewIdSchema,
   browserPreviewAppearanceSchema,
-)
+])
 
 export const browserPreviewRecordingInputSchema = browserPreviewRecordingSaveInputSchema
 
 export const browserPreviewArtifactPathSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(BROWSER_PREVIEW_LIMITS.MAX_DIP),
-  Schema.filter(
-    (value) =>
-      (value === value.trim() && !/[\p{Cc}]/u.test(value)) ||
-      'Browser preview artifact paths must be trimmed and contain no control characters.',
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(BROWSER_PREVIEW_LIMITS.MAX_DIP)),
+  Schema.check(
+    Schema.makeFilter(
+      (value) =>
+        (value === value.trim() && !/[\p{Cc}]/u.test(value)) ||
+        'Browser preview artifact paths must be trimmed and contain no control characters.',
+    ),
   ),
 )
 
 const browserPreviewShortcutBindingSchema = Schema.Struct({
   key: Schema.String.pipe(
-    Schema.minLength(1),
-    Schema.maxLength(SHORTCUT_RULE_LIMITS.KEY_LENGTH),
-    Schema.filter((key) => key.trim().length > 0 || 'Shortcut key cannot be blank.'),
+    Schema.check(SchemaCheck.minLength(1)),
+    Schema.check(SchemaCheck.maxLength(SHORTCUT_RULE_LIMITS.KEY_LENGTH)),
+    Schema.check(
+      Schema.makeFilter((key) => key.trim().length > 0 || 'Shortcut key cannot be blank.'),
+    ),
   ),
-  mod: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  ctrl: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  shift: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  alt: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  meta: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  mod: Schema.optionalKey(Schema.Boolean),
+  ctrl: Schema.optionalKey(Schema.Boolean),
+  shift: Schema.optionalKey(Schema.Boolean),
+  alt: Schema.optionalKey(Schema.Boolean),
+  meta: Schema.optionalKey(Schema.Boolean),
 })
 
-export const browserPreviewShortcutBindingsSchema: Schema.Schema<BrowserPreviewShortcutBindings> =
+export const browserPreviewShortcutBindingsSchema: Schema.Codec<BrowserPreviewShortcutBindings> =
   Schema.Array(browserPreviewShortcutBindingSchema).pipe(
-    Schema.maxItems(BROWSER_PREVIEW_LIMITS.SHORTCUT_BINDINGS),
+    Schema.check(SchemaCheck.maxItems(BROWSER_PREVIEW_LIMITS.SHORTCUT_BINDINGS)),
   )

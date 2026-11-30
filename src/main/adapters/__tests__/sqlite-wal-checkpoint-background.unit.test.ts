@@ -2,8 +2,8 @@ import { EventEmitter } from 'node:events'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
@@ -66,11 +66,11 @@ function autocheckpoint() {
 /** Runs the background start in a scope the test closes, and reports the setting meanwhile. */
 function withBackground<A>(
   worker: FakeWorker,
-  during: (scope: Scope.CloseableScope) => Effect.Effect<A, unknown, SqlClient.SqlClient>,
+  during: (scope: Scope.Closeable) => Effect.Effect<A, unknown, SqlClient.SqlClient>,
 ) {
   return Effect.gen(function* () {
     const scope = yield* Scope.make()
-    yield* runWalCheckpointBackground({ factory: () => worker.start() }).pipe(Scope.extend(scope))
+    yield* runWalCheckpointBackground({ factory: () => worker.start() }).pipe(Scope.provide(scope))
     return yield* during(scope)
   })
 }
@@ -137,7 +137,7 @@ describe('WAL checkpoint background', () => {
           factory: () => {
             throw new Error("Cannot find module 'better-sqlite3'")
           },
-        }).pipe(Scope.extend(scope))
+        }).pipe(Scope.provide(scope))
         return yield* autocheckpoint()
       }).pipe(Effect.provide(layer)),
     )

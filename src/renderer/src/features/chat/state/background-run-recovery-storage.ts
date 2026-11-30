@@ -30,12 +30,12 @@ const persistedFirstSendSchema = Schema.Struct({
 
 /** Entries decode one by one, so one entry this renderer cannot read never costs the others. */
 const persistedRecoverySchema = Schema.Struct({
-  version: Schema.Literal(LEGACY_RECOVERY_STORAGE_VERSION, RECOVERY_STORAGE_VERSION),
+  version: Schema.Literals([LEGACY_RECOVERY_STORAGE_VERSION, RECOVERY_STORAGE_VERSION]),
   launches: Schema.Array(Schema.Unknown),
   recoveries: Schema.Array(Schema.Unknown),
 })
 
-function decodeEach<A, I>(entries: readonly unknown[], schema: Schema.Schema<A, I>) {
+function decodeEach<A, I>(entries: readonly unknown[], schema: Schema.Codec<A, I>) {
   return entries.flatMap((entry) => {
     const decoded = safeDecodeUnknown(schema, entry)
     return decoded.success ? [decoded.data] : []

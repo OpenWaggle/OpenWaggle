@@ -31,7 +31,7 @@ function testLayer() {
     UnboundWorkspaceTestLayer,
     Layer.succeed(
       TerminalService,
-      fromPartial<TerminalService['Type']>({
+      fromPartial<TerminalService['Service']>({
         closeAllForOwner: () => Effect.sync(() => order.push('terminals')),
         runWithMutationFence: <A, E, R>(
           _scope: TerminalMutationScope,
@@ -41,26 +41,26 @@ function testLayer() {
     ),
     Layer.succeed(
       DesktopServiceBroker,
-      fromPartial<DesktopServiceBroker['Type']>({
+      fromPartial<DesktopServiceBroker['Service']>({
         execute: () =>
           Effect.succeed({ service: 'browser', operation: 'deleteOwner', value: null } as const),
       }),
     ),
     Layer.succeed(
       InlineVisualizationService,
-      fromPartial<InlineVisualizationService['Type']>({
+      fromPartial<InlineVisualizationService['Service']>({
         stageSessionDeletion: () => Effect.succeed({ commit: Effect.void, rollback: Effect.void }),
       }),
     ),
     Layer.succeed(
       SessionProjectionRepository,
-      fromPartial<SessionProjectionRepository['Type']>({
+      fromPartial<SessionProjectionRepository['Service']>({
         delete: () => Effect.sync(() => order.push('delete')),
       }),
     ),
     Layer.succeed(
       SessionRepository,
-      fromPartial<SessionRepository['Type']>({
+      fromPartial<SessionRepository['Service']>({
         listByIds: (ids: readonly SessionId[]) =>
           Effect.succeed(
             ids.map((id) => ({

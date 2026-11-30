@@ -62,7 +62,7 @@ function prepareMcpExtensions(
       ...(input.mcpServerAllowlist ? { serverAllowlist: input.mcpServerAllowlist } : {}),
     })
   }).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.error('MCP could not be prepared for the Run', {
           sessionId: input.session.id,

@@ -83,7 +83,7 @@ const decodeStoredRunIdentity = Schema.decodeUnknownOption(
     prompt: Schema.Struct({
       timestamp: Schema.Number,
       digest: Schema.String,
-      customType: Schema.optionalWith(Schema.String, { exact: true }),
+      customType: Schema.optionalKey(Schema.String),
     }),
   }),
 )

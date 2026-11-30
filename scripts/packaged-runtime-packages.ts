@@ -53,8 +53,10 @@ export const UNLOADED_PACKAGES: ReadonlySet<string> = new Set(['onnxruntime-web'
  * Each package's entry points are what Node resolves from a CommonJS `require` or a dynamic
  * `import()` of the bare name; the rest are builds for browsers, bundlers or other module systems.
  *
- * - lucide: `main` is the CommonJS build. The UMD build is inlined into the main bundle at build
- *   time (src/main/inline-visualization-protocol.ts) and Node ignores the ESM `module` field.
+ * - lucide: the app loads only the minified UMD build, from `node_modules` on first use
+ *   (src/main/inline-visualization-assets/lucide-runtime.ts): as a script for inline
+ *   visualizations and the visualize skill, and with `require` for extension panel icons. Nothing
+ *   requires the bare name, so the CommonJS `main`, the ESM build and the unminified UMD never load.
  * - transformers.js: the embedding process loads the file `require.resolve` returns
  *   (`transformers.node.cjs`, src/main/adapters/session-embedding-process.ts) and the voice
  *   handler the file `import()` resolves (`transformers.node.mjs`, src/main/ipc/voice-handler.ts);
@@ -75,7 +77,7 @@ export const UNLOADED_PACKAGES: ReadonlySet<string> = new Set(['onnxruntime-web'
  *   pruned; what ships is what the worker loads, plus each package's license and manifest.
  */
 export const PACKAGE_UNLOADED_FILES: Readonly<Record<string, readonly string[]>> = {
-  lucide: ['dist/esm', 'dist/umd'],
+  lucide: ['dist/cjs', 'dist/esm', 'dist/umd/!(lucide.min.js)'],
   '@huggingface/transformers': [
     'src',
     'types',
@@ -104,23 +106,19 @@ export interface PackageManifest {
   readonly peerDependenciesMeta?: Readonly<Record<string, { readonly optional?: boolean }>>
 }
 
-const dependencyMap = Schema.optionalWith(
-  Schema.Record({ key: Schema.String, value: Schema.String }),
-  { exact: true },
-)
+const dependencyMap = Schema.optionalKey(Schema.Record(Schema.String, Schema.String))
 /** The dependency fields of a `package.json`; the rest is not read. */
 const packageManifestSchema = Schema.Struct({
   dependencies: dependencyMap,
   optionalDependencies: dependencyMap,
   peerDependencies: dependencyMap,
-  peerDependenciesMeta: Schema.optionalWith(
-    Schema.Record({
-      key: Schema.String,
-      value: Schema.Struct({
-        optional: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  peerDependenciesMeta: Schema.optionalKey(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        optional: Schema.optionalKey(Schema.Boolean),
       }),
-    }),
-    { exact: true },
+    ),
   ),
 })
 

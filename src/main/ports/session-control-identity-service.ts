@@ -9,6 +9,7 @@ export interface SessionControlIdentityServiceShape {
   readonly now: Effect.Effect<number>
 }
 
-export class SessionControlIdentityService extends Context.Tag(
-  '@openwaggle/SessionControlIdentityService',
-)<SessionControlIdentityService, SessionControlIdentityServiceShape>() {}
+export class SessionControlIdentityService extends Context.Service<
+  SessionControlIdentityService,
+  SessionControlIdentityServiceShape
+>()('@openwaggle/SessionControlIdentityService') {}

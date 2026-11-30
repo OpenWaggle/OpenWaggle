@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { Worker } from 'node:worker_threads'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
@@ -50,10 +50,10 @@ parentPort.on('message', (message) => {
 })
 `
 
-const CheckpointWorkerMessage = Schema.Union(
+const CheckpointWorkerMessage = Schema.Union([
   Schema.Struct({ type: Schema.Literal('ready'), pages: Schema.Number }),
   Schema.Struct({ type: Schema.Literal('failed'), error: Schema.String }),
-)
+])
 type CheckpointWorkerMessage = typeof CheckpointWorkerMessage.Type
 
 export interface WalCheckpointWorkerPort {
@@ -101,7 +101,7 @@ function startWorker(input: {
   readonly intervalMs: number
   readonly onFailure: (reason: string) => void
 }) {
-  return Effect.async<WalCheckpointWorkerPort, Error>((resume) => {
+  return Effect.callback<WalCheckpointWorkerPort, Error>((resume) => {
     let worker: WalCheckpointWorkerPort
     try {
       worker = input.factory({ databasePath: input.databasePath, intervalMs: input.intervalMs })
@@ -180,7 +180,7 @@ export function runWalCheckpointBackground(
         setAutocheckpoint(sql, SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES).pipe(Effect.ignore),
       )
     }
-    const started = yield* Effect.either(
+    const started = yield* Effect.result(
       Effect.acquireRelease(
         startWorker({
           factory: options.factory ?? createCheckpointWorker,
@@ -199,15 +199,15 @@ export function runWalCheckpointBackground(
           }),
       ),
     )
-    if (started._tag === 'Left') {
-      logger.warn('WAL checkpoints stay on the Host thread', { reason: started.left.message })
+    if (started._tag === 'Failure') {
+      logger.warn('WAL checkpoints stay on the Host thread', { reason: started.failure.message })
       return
     }
     yield* setAutocheckpoint(sql, 0)
     logger.info('WAL checkpoints run on a worker thread')
   }).pipe(
     // The first Host service: nothing here may keep the Host from starting.
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('WAL checkpoints stay on the Host thread', { cause: Cause.pretty(cause) })
       }),

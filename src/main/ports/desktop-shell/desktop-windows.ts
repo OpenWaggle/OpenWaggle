@@ -75,7 +75,6 @@ export interface DesktopWindowsShape {
   ) => void
 }
 
-export class DesktopWindows extends Context.Tag('@openwaggle/DesktopWindows')<
-  DesktopWindows,
-  DesktopWindowsShape
->() {}
+export class DesktopWindows extends Context.Service<DesktopWindows, DesktopWindowsShape>()(
+  '@openwaggle/DesktopWindows',
+) {}

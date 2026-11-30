@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { acquireLocalSessionProfileBackgroundWork } from '../application/local-session-profile-background-work'
 import { resolveSessionToolAgentCaller } from './session-tool-agent-caller'

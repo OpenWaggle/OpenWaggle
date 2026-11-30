@@ -15,23 +15,21 @@ export const localActionStateSchema = Schema.Struct({
   pending: Schema.NullOr(
     Schema.Struct({
       workspacePath: Schema.String,
-      publication: Schema.optionalWith(
+      publication: Schema.optionalKey(
         Schema.Struct({
-          id: Schema.UUID,
+          id: Schema.String.check(Schema.isUUID()),
           device: Schema.String,
           inode: Schema.String,
           birthtime: Schema.String,
         }),
-        { exact: true },
       ),
-      workspaceIdentity: Schema.optionalWith(
+      workspaceIdentity: Schema.optionalKey(
         Schema.Struct({
           device: Schema.String,
           inode: Schema.String,
           birthtime: Schema.String,
           resourceId: Schema.NullOr(Schema.String),
         }),
-        { exact: true },
       ),
       previousSharedRevision: Schema.String,
       nextShared: actionManifestSchema,

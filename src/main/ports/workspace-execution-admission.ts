@@ -8,6 +8,7 @@ export interface WorkspaceExecutionAdmissionShape {
   ) => Effect.Effect<A, E, R>
   readonly requireActive: (workspace: ActionRunWorkspace) => Effect.Effect<void, Error>
 }
-export class WorkspaceExecutionAdmission extends Context.Tag(
-  '@openwaggle/WorkspaceExecutionAdmission',
-)<WorkspaceExecutionAdmission, WorkspaceExecutionAdmissionShape>() {}
+export class WorkspaceExecutionAdmission extends Context.Service<
+  WorkspaceExecutionAdmission,
+  WorkspaceExecutionAdmissionShape
+>()('@openwaggle/WorkspaceExecutionAdmission') {}

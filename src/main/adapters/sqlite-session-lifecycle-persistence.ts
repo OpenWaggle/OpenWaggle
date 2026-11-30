@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { assertSessionTitle, SESSION_TITLE_MAX_LENGTH } from '@shared/session-title'
 import { DEFAULT_SESSION_TITLE, type SessionTitleSource } from '@shared/session-title-source'
 import { SessionId } from '@shared/types/brand'

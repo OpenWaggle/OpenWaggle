@@ -35,7 +35,7 @@ interface RegisteredRunInput {
   readonly allowModelMultiAgent: boolean
 }
 
-type RegisteredRunContext = Effect.Effect.Success<ReturnType<typeof loadRegisteredRunContext>>
+type RegisteredRunContext = Effect.Success<ReturnType<typeof loadRegisteredRunContext>>
 
 function loadRegisteredRunContext(input: RegisteredRunInput) {
   return Effect.gen(function* () {

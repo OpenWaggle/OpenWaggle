@@ -192,7 +192,7 @@ export function removeProjectModelOperation(rawProjectPath: unknown, rawRemainin
           if (recordedCanonical !== undefined && settings.recordProjectPathAlias) {
             yield* settings.recordProjectPathAlias(projectPath, recordedCanonical)
           }
-        }).pipe(Effect.catchAll(() => Effect.void)),
+        }).pipe(Effect.catch(() => Effect.void)),
       ),
     )
     return canonicalPath

@@ -29,7 +29,7 @@ import {
   removeScratchDirectories,
   scratchDirectory,
 } from './published-json-schemas.test-harness'
-import { Schema } from '@shared/schema'
+import { Schema, unknownField, SchemaParse } from '@shared/schema'
 
 /** The exported Heartbeat of a task created from `input`: omitted settings stay omitted. */
 function exportedHeartbeat(input: HeartbeatSettingsInput) {
@@ -84,14 +84,12 @@ const vscodeSchemaAssociation: ExampleKind = {
 
 /** Pi's `models.json`: the models each provider lists, by provider name. */
 const modelsFileSchema = Schema.Struct({
-  providers: Schema.Record({
-    key: Schema.String,
-    value: Schema.Struct({
-      models: Schema.optionalWith(Schema.Array(Schema.Struct({ id: Schema.Unknown })), {
-        exact: true,
-      }),
+  providers: Schema.Record(
+    Schema.String,
+    Schema.Struct({
+      models: Schema.optionalKey(Schema.Array(Schema.Struct({ id: unknownField }))),
     }),
-  }),
+  ),
 })
 const readArgumentsSchema = Schema.Struct({ path: Schema.String })
 const scheduledTasksExportSchema = Schema.Struct({ type: Schema.Literal('scheduled-tasks') })
@@ -113,7 +111,7 @@ const actionsFile: ExampleKind = {
 }
 
 /** The top-level keys OpenWaggle reads from `.openwaggle/settings.json`, and `$schema`. */
-const SETTINGS_KEYS = new Set(['$schema', ...Object.keys(projectSettingsFileSchema.fields)])
+const SETTINGS_KEYS = new Set(['$schema', ...Object.keys(projectSettingsFileSchema.schema.fields)])
 
 const settingsFile: ExampleKind = {
   name: '.openwaggle/settings.json',
@@ -177,7 +175,7 @@ const piModelsFile: ExampleKind = {
       refreshOnCreate: false,
     })
     expect(runtime.getError()).toBeUndefined()
-    const { providers } = Schema.decodeUnknownSync(modelsFileSchema)(value)
+    const { providers } = SchemaParse.decodeUnknownSync(modelsFileSchema)(value)
     for (const [provider, config] of Object.entries(providers)) {
       for (const { id } of config.models ?? []) {
         expect(

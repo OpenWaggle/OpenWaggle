@@ -61,9 +61,9 @@ const cacheFileSchema = Schema.Struct({
   shell: Schema.String,
   home: Schema.String,
   resolvedAt: Schema.Number,
-  environment: Schema.Record({ key: Schema.String, value: Schema.String }),
-  launchctlPath: Schema.optionalWith(Schema.String, { exact: true }),
-  refreshFailedAt: Schema.optionalWith(Schema.Number, { exact: true }),
+  environment: Schema.Record(Schema.String, Schema.String),
+  launchctlPath: Schema.optionalKey(Schema.String),
+  refreshFailedAt: Schema.optionalKey(Schema.Number),
 })
 
 type CacheFileEntry = typeof cacheFileSchema.Type

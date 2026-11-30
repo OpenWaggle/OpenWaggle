@@ -22,19 +22,19 @@ function commitVisualizationDeletion(
   stage: InlineVisualizationDeletionStage,
 ) {
   return stage.commit.pipe(
-    Effect.catchAll((error) => {
+    Effect.catch((error) => {
       logger.warn('Deferred visualization tombstone cleanup after session deletion', {
         sessionId: String(sessionId),
         error: String(error),
       })
       return Effect.void
     }),
-    Effect.zipRight(
+    Effect.andThen(
       Effect.gen(function* () {
         const terminals = yield* TerminalService
         yield* terminals.closeAllForOwner(sessionId, true)
       }).pipe(
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.sync(() => {
             logger.warn('Deferred terminal history cleanup after session deletion', {
               sessionId: String(sessionId),

@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../sqlite-client'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../database-constants'
@@ -165,9 +165,9 @@ describe('upgrading beta.27 Scheduled tasks through migration 75', () => {
           sql`UPDATE scheduled_task_runs SET outcome = 'maybe' WHERE id = 'run-1'`,
           sql`UPDATE scheduled_task_runs SET wake_check = 'asleep' WHERE id = 'run-1'`,
         ]
-        return yield* Effect.all(attempts.map((attempt) => Effect.either(attempt)))
+        return yield* Effect.all(attempts.map((attempt) => Effect.result(attempt)))
       }),
     )
-    expect(results.map((result) => result._tag)).toEqual(Array.from({ length: 5 }, () => 'Left'))
+    expect(results.map((result) => result._tag)).toEqual(Array.from({ length: 5 }, () => 'Failure'))
   })
 })

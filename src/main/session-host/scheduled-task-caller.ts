@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type {
   LocalSessionAuthorityLimits,
   LocalSessionCallerIdentity,
@@ -76,7 +76,7 @@ function profileCaller(callerId: string, limits: LocalSessionAuthorityLimits | n
       const check: CallerCheck = { live: true, caller }
       return check
     }),
-    Effect.catchAll(() =>
+    Effect.catch(() =>
       Effect.succeed(revoked('The CLI client profile that created this task was revoked.')),
     ),
   )
@@ -107,8 +107,8 @@ function legacyAgentCaller(
       const check: CallerCheck = { live: true, caller }
       return check
     }),
-    Effect.catchAllCause((cause) => {
-      if (Cause.isInterruptedOnly(cause)) return Effect.failCause(cause)
+    Effect.catchCause((cause) => {
+      if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause)
       const message = messageOf(cause)
       return Effect.succeed(
         revoked(

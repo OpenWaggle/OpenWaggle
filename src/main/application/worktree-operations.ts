@@ -114,10 +114,11 @@ export function archiveAndRemoveWorktreeOperation(rawProjectPath: unknown, rawPa
     let archived = 0
     for (const session of usage.sessions) {
       if (session.archived) continue
-      const outcome = yield* Effect.either(archiveSession(session.sessionId))
-      if (outcome._tag === 'Left') {
-        if (archived === 0) return yield* Effect.fail(outcome.left)
-        const reason = outcome.left instanceof Error ? outcome.left.message : String(outcome.left)
+      const outcome = yield* Effect.result(archiveSession(session.sessionId))
+      if (outcome._tag === 'Failure') {
+        if (archived === 0) return yield* Effect.fail(outcome.failure)
+        const reason =
+          outcome.failure instanceof Error ? outcome.failure.message : String(outcome.failure)
         return refused(
           `${archivedCount(archived)}, but “${session.title}” could not be archived: ${reason} The worktree was kept.`,
         )

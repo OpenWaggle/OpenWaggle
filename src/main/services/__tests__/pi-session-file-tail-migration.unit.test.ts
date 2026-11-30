@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../sqlite-client'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../database-constants'
@@ -78,14 +78,14 @@ describe('upgrading a database through migration 81', () => {
     )
 
     const upgraded = await withDatabase((sql) =>
-      Effect.zipRight(runAppDatabaseMigrations, readState(sql)),
+      Effect.andThen(runAppDatabaseMigrations, readState(sql)),
     )
     expect(upgraded).toEqual({
       rows: [{ revision: 3, file_size: 120, tail_offset: null, tail_entry_count: null }],
       ledger: [[81, 'pi-session-file-tail']],
     })
     const again = await withDatabase((sql) =>
-      Effect.zipRight(runAppDatabaseMigrations, readState(sql)),
+      Effect.andThen(runAppDatabaseMigrations, readState(sql)),
     )
     expect(again).toEqual(upgraded)
   })

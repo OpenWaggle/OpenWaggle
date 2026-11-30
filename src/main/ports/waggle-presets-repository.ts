@@ -11,7 +11,7 @@ export interface WagglePresetsRepositoryShape {
   readonly delete: (id: WagglePresetId, projectPath?: string | null) => Effect.Effect<void>
 }
 
-export class WagglePresetsRepository extends Context.Tag('@openwaggle/WagglePresetsRepository')<
+export class WagglePresetsRepository extends Context.Service<
   WagglePresetsRepository,
   WagglePresetsRepositoryShape
->() {}
+>()('@openwaggle/WagglePresetsRepository') {}

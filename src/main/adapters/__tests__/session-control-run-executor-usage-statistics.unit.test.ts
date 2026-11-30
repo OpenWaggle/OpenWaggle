@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { RunId, SessionId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -90,7 +90,7 @@ describe('Session Control Run executor project default for Usage statistics', ()
       Layer.succeed(SessionControlAttachmentService, fromPartial({ release: () => Effect.void })),
     )
     const context = fromPartial<
-      Context.Context<Layer.Layer.Context<typeof SessionControlRunExecutorLive>>
+      Context.Context<Layer.Services<typeof SessionControlRunExecutorLive>>
     >(Context.empty())
 
     await Effect.runPromise(

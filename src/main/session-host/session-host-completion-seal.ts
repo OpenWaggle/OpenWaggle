@@ -1,4 +1,10 @@
-import { decodeUnknownExactOrThrow, decodeUnknownOrThrow, Schema } from '@shared/schema'
+import {
+  type DecodingSchema,
+  decodeUnknownExactOrThrow,
+  decodeUnknownOrThrow,
+  Schema,
+  SchemaCheck,
+} from '@shared/schema'
 import { migrationIdentitySchema } from '@shared/schemas/migration-ledger'
 import {
   planSessionHostLedgerUpgrade,
@@ -16,7 +22,10 @@ import {
 import type { HostSqliteDatabase } from './host-sqlite-database'
 import { queryCutoverRow } from './session-host-cutover-database'
 
-const nonNegativeIntegerSchema = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
+const nonNegativeIntegerSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.nonNegative()),
+)
 
 /** A cutover's source counts, with exactly these keys. */
 const cutoverHighWatermarkSchema = Schema.Struct({
@@ -35,7 +44,7 @@ function isEmptyObject(value: unknown) {
   )
 }
 
-function decodesExactly(schema: Schema.Schema.AnyNoContext, value: unknown) {
+function decodesExactly(schema: DecodingSchema<unknown>, value: unknown) {
   try {
     decodeUnknownExactOrThrow(schema, value)
     return true
@@ -57,13 +66,16 @@ function validHighWatermark(revision: string, value: string) {
 
 const completionSealRowSchema = Schema.Struct({
   schema_revision: Schema.Literal(SESSION_HOST_SCHEMA_REVISION),
-  migration_revision: Schema.Literal(SESSION_HOST_FRESH_REVISION, SESSION_HOST_CUTOVER_REVISION),
+  migration_revision: Schema.Literals([SESSION_HOST_FRESH_REVISION, SESSION_HOST_CUTOVER_REVISION]),
   source_high_watermark_json: Schema.String,
-  completed_at: Schema.Number.pipe(Schema.int(), Schema.positive()),
+  completed_at: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
   ledger_name: Schema.Literal(SESSION_HOST_BASELINE_MIGRATION_NAME),
-  ledger_applied_at: Schema.String.pipe(Schema.minLength(1)),
+  ledger_applied_at: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
   max_migration_id: nonNegativeIntegerSchema.pipe(
-    Schema.lessThanOrEqualTo(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID),
+    Schema.check(SchemaCheck.lessThanOrEqualTo(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID)),
   ),
 })
 

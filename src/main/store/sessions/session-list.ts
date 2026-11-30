@@ -6,7 +6,7 @@ import {
   sessionSummaryRowSchema,
   sessionTreeUiStateRowSchema,
 } from './types'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import * as Effect from 'effect/Effect'
 import { attentionCauseSql, parentWillActSql } from '../../adapters/sqlite-hive-next-actor-facts'

@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../../../services/sqlite-client'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { decodeLocalSessionCommandPayloadForRevision } from '@shared/schemas/local-session-protocol'
 import { agentSendPayloadSchema } from '@shared/schemas/validation'
@@ -110,12 +110,12 @@ it('sends a browser annotation with a real Host capability and immutable provena
         }
         const result = yield* service.resolve(input)
         expect(
-          (yield* Effect.either(service.resolve({ ...input, sessionId: 'session-b' })))._tag,
-        ).toBe('Left')
+          (yield* Effect.result(service.resolve({ ...input, sessionId: 'session-b' })))._tag,
+        ).toBe('Failure')
         expect(
-          (yield* Effect.either(service.resolve({ ...input, ownerCallerId: 'profile:other' })))
+          (yield* Effect.result(service.resolve({ ...input, ownerCallerId: 'profile:other' })))
             ._tag,
-        ).toBe('Left')
+        ).toBe('Failure')
         return result[0]
       }),
     )

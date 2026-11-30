@@ -1,6 +1,5 @@
 import os from 'node:os'
 import * as Cause from 'effect/Cause'
-import * as Runtime from 'effect/Runtime'
 import { redactSensitiveText } from './redact'
 
 const MAX_CAUSE_DEPTH = 6
@@ -10,10 +9,31 @@ function readString(value: object, key: string) {
   return typeof field === 'string' && field.length > 0 ? field : null
 }
 
-/** The error an Effect `FiberFailure` wraps, which it does not expose as `cause`. */
-export function unwrapFiberFailure(error: unknown) {
-  if (!Runtime.isFiberFailure(error)) return error
-  return Cause.squash(error[Runtime.FiberFailureCauseId])
+/**
+ * The text of the `Error` that `Effect.runPromise` rejects with when its fiber was only
+ * interrupted. A failed run rejects with its squashed cause: the first failure, else the first
+ * defect, else this error, since an interruption has no error of its own.
+ */
+const INTERRUPTED_RUN_MESSAGE = 'All fibers interrupted without error'
+
+/** Whether a rejected `Effect.runPromise` was interrupted rather than failed. */
+export function isInterruptedRunRejection(error: unknown) {
+  return (
+    error instanceof Error &&
+    Object.getPrototypeOf(error) === Error.prototype &&
+    error.message === INTERRUPTED_RUN_MESSAGE
+  )
+}
+
+/**
+ * `Cause.pretty`, except that a cause holding only interruptions reads as one line, as it did in
+ * Effect 3. Effect 4 prints an `InterruptError` with the interrupting fibers' trace, which is noise
+ * in a message a person reads.
+ */
+export function prettyCause(cause: Cause.Cause<unknown>) {
+  return Cause.hasInterruptsOnly(cause)
+    ? 'All fibers interrupted without errors.'
+    : Cause.pretty(cause)
 }
 
 /** An object with nothing that identifies it is named by its class; its fields may hold secrets. */
@@ -38,15 +58,14 @@ function describeOne(error: unknown) {
  *
  * Tagged errors such as `SessionProjectionRepositoryError` carry an empty `message`, so reading
  * `error.message` alone produced empty log fields and a generic error card for a failed turn save
- * (ADR 0037). This keeps the tag, the repository operation, and every cause, including the one an
- * Effect `FiberFailure` hides behind a symbol.
+ * (ADR 0037). This keeps the tag, the repository operation, and every cause.
  */
 export function describeError(error: unknown) {
   if (error === undefined || error === null) return String(error)
   return errorCauseChain(error).map(describeOne).join(' <- ')
 }
 
-/** The error and each of its causes, outermost first, unwrapping Effect `FiberFailure`s. */
+/** The error and each of its causes, outermost first. */
 export function errorCauseChain(error: unknown) {
   const chain: unknown[] = []
   const seen = new Set<unknown>()
@@ -56,13 +75,12 @@ export function errorCauseChain(error: unknown) {
     depth < MAX_CAUSE_DEPTH && current !== undefined && current !== null;
     depth += 1
   ) {
-    const unwrapped = unwrapFiberFailure(current)
-    if (seen.has(unwrapped)) break
-    seen.add(unwrapped)
-    chain.push(unwrapped)
+    if (seen.has(current)) break
+    seen.add(current)
+    chain.push(current)
     current =
-      typeof unwrapped === 'object' && unwrapped !== null && 'cause' in unwrapped
-        ? unwrapped.cause
+      typeof current === 'object' && current !== null && 'cause' in current
+        ? current.cause
         : undefined
   }
   return chain

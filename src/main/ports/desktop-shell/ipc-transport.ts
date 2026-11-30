@@ -33,7 +33,6 @@ export interface IpcMainTransportShape {
   ) => void
 }
 
-export class IpcMainTransport extends Context.Tag('@openwaggle/IpcMainTransport')<
-  IpcMainTransport,
-  IpcMainTransportShape
->() {}
+export class IpcMainTransport extends Context.Service<IpcMainTransport, IpcMainTransportShape>()(
+  '@openwaggle/IpcMainTransport',
+) {}

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import {
   agentLoopResponseInputSchema,
   toAgentLoopResponseInput,
@@ -29,9 +29,9 @@ import { hostHandle, typedHandle } from './typed-ipc'
 
 /** At most this many: a window shows a handful of Sessions at once. */
 const MAX_SHOWN_SESSIONS = 64
-const shownSessionIdsSchema = Schema.Array(Schema.String.pipe(Schema.fromBrand(SessionId))).pipe(
-  Schema.maxItems(MAX_SHOWN_SESSIONS),
-)
+const shownSessionIdsSchema = Schema.Array(
+  Schema.String.pipe(Schema.fromBrand('SessionId', SessionId)),
+).pipe(Schema.check(SchemaCheck.maxItems(MAX_SHOWN_SESSIONS)))
 
 function clearSessionTransportState(sessionId: SessionId) {
   clearAgentPhase(sessionId)

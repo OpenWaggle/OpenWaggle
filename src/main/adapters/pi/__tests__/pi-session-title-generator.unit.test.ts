@@ -208,7 +208,7 @@ describe('the Title model registry of a request', () => {
       completeSimple: vi.fn(reply),
     })
     const outcome = await Effect.runPromise(
-      Effect.either(
+      Effect.result(
         createPiSessionTitleGenerator({
           modelRuntime: async () => ({ modelRuntime: runtime, release }),
         }).generate({
@@ -228,7 +228,7 @@ describe('the Title model registry of a request', () => {
       throw new Error('503 Service Unavailable')
     })
 
-    expect(outcome._tag).toBe('Left')
+    expect(outcome._tag).toBe('Failure')
     expect(release).toHaveBeenCalledOnce()
   })
 
@@ -237,7 +237,7 @@ describe('the Title model registry of a request', () => {
       fromPartial<AssistantMessage>({ stopReason: 'stop', content: [] }),
     )
 
-    expect(outcome._tag).toBe('Left')
+    expect(outcome._tag).toBe('Failure')
     expect(release).toHaveBeenCalledOnce()
   })
 })

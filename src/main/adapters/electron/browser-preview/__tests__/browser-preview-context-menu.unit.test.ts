@@ -16,7 +16,7 @@ const native = vi.hoisted(() => ({
   build: vi.fn<(template: MenuItemConstructorOptions[]) => void>(),
   popup: vi.fn<(options: PopupOptions) => void>(),
   closePopup: vi.fn(),
-  writeText: vi.fn(),
+  writeText: vi.fn(async () => undefined),
 }))
 vi.mock('electron', () => ({
   clipboard: { writeText: native.writeText },

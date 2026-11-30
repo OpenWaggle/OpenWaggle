@@ -1,10 +1,9 @@
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import * as Runtime from 'effect/Runtime'
 import * as Schedule from 'effect/Schedule'
 import { describe, expect, it } from 'vitest'
 import {
@@ -31,6 +30,7 @@ import {
   waitForSessionIdle,
 } from './hive-worker-cleanup-host.test-harness'
 import { authorizationLayer, controlPayload } from './local-session-command-dispatcher.test-support'
+import type * as Context from 'effect/Context'
 
 const FINAL_RESPONSE = 'No actionable issues today.'
 
@@ -43,8 +43,8 @@ function archiveCommand(input: { readonly sessionId: string; readonly runId: str
 }
 
 type HostContext =
-  | Effect.Effect.Context<ReturnType<typeof archiveCommand>>
-  | Layer.Layer.Success<ReturnType<typeof commandHostLayer>>
+  | Effect.Services<ReturnType<typeof archiveCommand>>
+  | Layer.Success<ReturnType<typeof commandHostLayer>>
 
 interface ObservedRun {
   toolResults: unknown[]
@@ -56,7 +56,7 @@ interface Scenario {
   /** How many times the agent calls archive on its own Session. */
   readonly archiveCalls?: number
   /** What happens after the archive call returns, while the Run is still live. */
-  readonly afterArchive?: (runtime: Runtime.Runtime<HostContext>) => Promise<unknown>
+  readonly afterArchive?: (runtime: Context.Context<HostContext>) => Promise<unknown>
   /** How the Run that asked ends. */
   readonly terminalStatus?: SessionControlTerminalRunStatus
   /**
@@ -73,10 +73,10 @@ interface Scenario {
  * Run's abort signal interrupts, with a failure turned into the text the tool returns.
  */
 function hiveToolArchive(
-  runtime: Runtime.Runtime<HostContext>,
+  runtime: Context.Context<HostContext>,
   input: { readonly sessionId: string; readonly runId: string; readonly signal: AbortSignal },
 ) {
-  return Runtime.runPromise(runtime)(archiveCommand(input), { signal: input.signal }).then(
+  return Effect.runPromiseWith(runtime)(archiveCommand(input), { signal: input.signal }).then(
     (result) => result.response.outcome,
     (error: unknown) => sessionCommandFailureMessage(error),
   )
@@ -88,7 +88,7 @@ function hiveToolArchive(
  * Runs, such as a queued Follow-up, just complete.
  */
 function selfArchivingExecutor(
-  runtime: () => Runtime.Runtime<HostContext>,
+  runtime: () => Context.Context<HostContext>,
   observed: ObservedRun,
   scenario: Scenario,
 ) {
@@ -105,7 +105,7 @@ function selfArchivingExecutor(
         }
         await scenario.afterArchive?.(runtime())
         observed.abortedDuringRun = controller.signal.aborted
-        observed.archivedDuringRun = await Runtime.runPromise(runtime())(
+        observed.archivedDuringRun = await Effect.runPromiseWith(runtime())(
           Effect.flatMap(SqlClient.SqlClient, (sql) => archived(sql, sessionId)),
         )
         if (controller.signal.aborted) return { terminalStatus: 'interrupted' } as const
@@ -119,13 +119,13 @@ function selfArchivingExecutor(
 
 function waitUntil(check: () => boolean, label: string, timeout: '5 seconds' | '40 seconds') {
   return Effect.suspend(() => (check() ? Effect.void : Effect.fail(label))).pipe(
-    Effect.retry(Schedule.spaced('10 millis').pipe(Schedule.upTo(timeout))),
+    Effect.retry(Schedule.spaced('10 millis').pipe(Schedule.upTo({ duration: timeout }))),
   )
 }
 
 function runScenario(databasePath: string, scenario: Scenario) {
   const observed: ObservedRun = { toolResults: [] }
-  let hostRuntime: Runtime.Runtime<HostContext> | undefined
+  let hostRuntime: Context.Context<HostContext> | undefined
   const runtime = () => {
     if (!hostRuntime) throw new Error('The Host runtime is not ready.')
     return hostRuntime
@@ -145,7 +145,7 @@ function runScenario(databasePath: string, scenario: Scenario) {
   )
   return Effect.runPromise(
     Effect.gen(function* () {
-      hostRuntime = yield* Effect.runtime<HostContext>()
+      hostRuntime = yield* Effect.context<HostContext>()
       const sql = yield* SqlClient.SqlClient
       yield* seedHiveWorker(sql, {
         state: scenario.acceptedWorker
@@ -172,7 +172,7 @@ function runScenario(databasePath: string, scenario: Scenario) {
       yield* waitForSessionIdle(target)
       const archivedAfterRun = yield* archived(sql, target).pipe(
         Effect.flatMap((isArchived) => (isArchived ? Effect.void : Effect.fail('not-archived'))),
-        Effect.retry(Schedule.spaced('10 millis').pipe(Schedule.upTo('2 seconds'))),
+        Effect.retry(Schedule.spaced('10 millis').pipe(Schedule.upTo({ duration: '2 seconds' }))),
         Effect.as(true),
         Effect.orElseSucceed(() => false),
       )
@@ -241,7 +241,7 @@ describe('a Session agent archiving its own Session', () => {
       acceptedWorker: true,
       terminalStatus: 'failed',
       // The Queen's work reopened the Delegation, and it accepts again before the Run fails.
-      afterArchive: (runtime) => Runtime.runPromise(runtime)(reacceptWorker('run-generated-1')),
+      afterArchive: (runtime) => Effect.runPromiseWith(runtime)(reacceptWorker('run-generated-1')),
     })
 
     expect(result.observed.toolResults).toEqual([deferredOutcome(result.runId, 'worker')])
@@ -271,7 +271,7 @@ describe('a Session agent archiving its own Session', () => {
   it('leaves the Session and its next Run alone when a Follow-up is queued meanwhile', async () => {
     const result = await runScenario(database('follow-up'), {
       afterArchive: (runtime) =>
-        Runtime.runPromise(runtime)(
+        Effect.runPromiseWith(runtime)(
           controlCommandAs('gui:local-user', 'user-follow-up', {
             operation: 'follow-up',
             sessionId: 'queen',
@@ -292,7 +292,7 @@ describe('a Session agent archiving its own Session', () => {
   it('withdraws the archive when the Session is unarchived before its Run ends', async () => {
     const result = await runScenario(database('withdrawn'), {
       afterArchive: (runtime) =>
-        Runtime.runPromise(runtime)(
+        Effect.runPromiseWith(runtime)(
           controlCommandAs('session-agent:queen:run-generated-1', 'keep-it', {
             operation: 'unarchive',
             sessionId: 'queen',

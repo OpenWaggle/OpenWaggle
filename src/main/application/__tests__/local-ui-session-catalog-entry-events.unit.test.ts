@@ -22,11 +22,11 @@ function testLayer() {
   return Layer.mergeAll(
     Layer.succeed(
       SessionRepository,
-      fromPartial<SessionRepository['Type']>({ updateTreeUiState: () => Effect.void }),
+      fromPartial<SessionRepository['Service']>({ updateTreeUiState: () => Effect.void }),
     ),
     Layer.succeed(
       SessionProjectionRepository,
-      fromPartial<SessionProjectionRepository['Type']>({ pinSession: () => Effect.void }),
+      fromPartial<SessionProjectionRepository['Service']>({ pinSession: () => Effect.void }),
     ),
   )
 }

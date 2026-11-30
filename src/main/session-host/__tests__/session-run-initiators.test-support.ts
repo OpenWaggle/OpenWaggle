@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 
 /** `[runId, sessionId, callerId]`: who started each Run, as `session_runs.intent_json` records it. */

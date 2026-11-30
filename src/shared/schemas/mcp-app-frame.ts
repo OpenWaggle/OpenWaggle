@@ -2,7 +2,7 @@ import {
   MAX_MCP_APP_DECLARED_ORIGINS,
   MAX_MCP_APP_DOCUMENT_BYTES,
 } from '@shared/constants/mcp-app-frame'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import type {
   McpAppFrameRegisterInput,
   McpAppFrameUnregisterInput,
@@ -14,15 +14,19 @@ function utf8Bytes(value: string) {
   return new TextEncoder().encode(value).byteLength
 }
 
-const origins = Schema.Array(Schema.String).pipe(Schema.maxItems(MAX_MCP_APP_DECLARED_ORIGINS))
+const origins = Schema.Array(Schema.String).pipe(
+  Schema.check(SchemaCheck.maxItems(MAX_MCP_APP_DECLARED_ORIGINS)),
+)
 
-export const mcpAppFrameRegisterInputSchema: Schema.Schema<McpAppFrameRegisterInput> =
-  Schema.Struct({
+export const mcpAppFrameRegisterInputSchema: Schema.Codec<McpAppFrameRegisterInput> = Schema.Struct(
+  {
     frameId: Schema.String,
     html: Schema.String.pipe(
-      Schema.filter((html) => utf8Bytes(html) <= MAX_MCP_APP_DOCUMENT_BYTES, {
-        message: () => 'MCP App document is too large',
-      }),
+      Schema.check(
+        Schema.makeFilter((html) => utf8Bytes(html) <= MAX_MCP_APP_DOCUMENT_BYTES, {
+          message: 'MCP App document is too large',
+        }),
+      ),
     ),
     csp: Schema.Struct({
       connectDomains: origins,
@@ -30,9 +34,10 @@ export const mcpAppFrameRegisterInputSchema: Schema.Schema<McpAppFrameRegisterIn
       frameDomains: origins,
       baseUriDomains: origins,
     }),
-  })
+  },
+)
 
-export const mcpAppFrameUnregisterInputSchema: Schema.Schema<McpAppFrameUnregisterInput> =
+export const mcpAppFrameUnregisterInputSchema: Schema.Codec<McpAppFrameUnregisterInput> =
   Schema.Struct({
     frameId: Schema.String,
     registrationId: Schema.String,

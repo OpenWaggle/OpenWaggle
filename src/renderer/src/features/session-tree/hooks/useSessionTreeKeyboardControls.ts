@@ -1,6 +1,6 @@
 import type { SessionTreeNode } from '@shared/types/session'
-import { useHotkey } from '@tanstack/react-hotkeys'
 import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
+import { type StableHotkeyOptions, useStableHotkey } from '@/shared/hooks/useStableHotkey'
 import {
   findFirstVisibleChildIndex,
   findVisibleParentIndex,
@@ -69,14 +69,23 @@ export function useSessionTreeKeyboardControls(input: SessionTreeKeyboardControl
     input.onFocusIndex(findVisibleParentIndex(input.visibleRows, input.clampedFocusIndex))
   }
 
-  useEscapeHotkey(input.onClose)
-  useHotkey('ArrowDown', () => moveFocus('next'), { enabled, preventDefault: true })
-  useHotkey('ArrowUp', () => moveFocus('previous'), { enabled, preventDefault: true })
-  useHotkey('Enter', selectFocusedNode, {
+  /*
+   * Arrows and Enter skip only text fields (the filter field): a focused row is a button, and the
+   * library default would leave it Enter and leave the arrows to any ARIA widget around the tree.
+   */
+  const rowKeyOptions = {
     enabled,
     preventDefault: true,
-    conflictBehavior: 'allow',
-  })
-  useHotkey('ArrowRight', expandFocusedNode, { enabled, preventDefault: true })
-  useHotkey('ArrowLeft', collapseFocusedNode, { enabled, preventDefault: true })
+    stopPropagation: true,
+    ignoreInputs: true,
+    conflictBehavior: 'warn',
+  } satisfies StableHotkeyOptions
+
+  useEscapeHotkey(input.onClose)
+  useStableHotkey('ArrowDown', () => moveFocus('next'), rowKeyOptions)
+  useStableHotkey('ArrowUp', () => moveFocus('previous'), rowKeyOptions)
+  // The composer's voice Enter shares the key.
+  useStableHotkey('Enter', selectFocusedNode, { ...rowKeyOptions, conflictBehavior: 'allow' })
+  useStableHotkey('ArrowRight', expandFocusedNode, rowKeyOptions)
+  useStableHotkey('ArrowLeft', collapseFocusedNode, rowKeyOptions)
 }

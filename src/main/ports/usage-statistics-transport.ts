@@ -28,7 +28,7 @@ export interface UsageStatisticsTransportShape {
   readonly send: (request: UsageStatisticsRequest) => EffectType<UsageStatisticsDelivery>
 }
 
-export class UsageStatisticsTransport extends Context.Tag('@openwaggle/UsageStatisticsTransport')<
+export class UsageStatisticsTransport extends Context.Service<
   UsageStatisticsTransport,
   UsageStatisticsTransportShape
->() {}
+>()('@openwaggle/UsageStatisticsTransport') {}

@@ -151,7 +151,7 @@ In **Ask for Approval** mode, every MCP tool call asks for your approval, includ
 
 Remote servers that use OAuth, such as Sentry or Figma, need no credentials in the file. When one needs you to sign in, its row in **Settings > MCP** says **Needs sign-in**. Choose **Sign in** and finish in your browser.
 
-OpenWaggle keeps sign-ins in its encrypted store. If you already signed in to a server with the `pi` command, you are signed in in OpenWaggle too. Signing out in OpenWaggle does not change Pi's sign-in file.
+OpenWaggle keeps sign-ins in its encrypted store. If you already signed in to a server with the `pi` command, you are signed in in OpenWaggle too. A sign-in you make in a terminal while **Settings > MCP** is open shows when you switch back to OpenWaggle. Signing out in OpenWaggle does not change Pi's sign-in file.
 
 A server that a Pi extension adds is not in **Settings > MCP**, so you cannot sign in to it there. It signs in when a run first uses it, by opening the sign-in page in your browser.
 

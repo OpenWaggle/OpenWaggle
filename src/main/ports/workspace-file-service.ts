@@ -82,7 +82,7 @@ export interface WorkspaceFileServiceShape {
   }) => EffectType<WorkspaceFilePage, WorkspaceFileError>
 }
 
-export class WorkspaceFileService extends Context.Tag('@openwaggle/WorkspaceFileService')<
+export class WorkspaceFileService extends Context.Service<
   WorkspaceFileService,
   WorkspaceFileServiceShape
->() {}
+>()('@openwaggle/WorkspaceFileService') {}

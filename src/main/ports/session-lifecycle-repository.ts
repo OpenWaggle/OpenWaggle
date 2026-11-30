@@ -67,6 +67,7 @@ export interface SessionLifecycleRepositoryShape {
   ) => Effect.Effect<SessionLifecycleResponse, SessionLifecycleRepositoryError>
 }
 
-export class SessionLifecycleRepository extends Context.Tag(
-  '@openwaggle/SessionLifecycleRepository',
-)<SessionLifecycleRepository, SessionLifecycleRepositoryShape>() {}
+export class SessionLifecycleRepository extends Context.Service<
+  SessionLifecycleRepository,
+  SessionLifecycleRepositoryShape
+>()('@openwaggle/SessionLifecycleRepository') {}

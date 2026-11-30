@@ -1,9 +1,10 @@
 import * as Effect from 'effect/Effect'
 import { SESSION_SEMANTIC_DISCOVERY_STORAGE_POLICY } from '../domain/session-semantic-discovery-storage-policy'
 import { SessionFlatVectorIndex, type SessionVectorRecord } from './session-flat-vector-index'
+import * as Semaphore from 'effect/Semaphore'
 
 function cancellableCooperativeScan<A>(scan: (signal: AbortSignal) => Promise<A>) {
-  return Effect.async<A>((resume) => {
+  return Effect.callback<A>((resume) => {
     const controller = new AbortController()
     const promise = scan(controller.signal)
     void promise.then(
@@ -25,7 +26,7 @@ export interface SemanticIndexRefresh {
 }
 
 export class SessionSemanticIndexSnapshotCache {
-  readonly #refreshLock = Effect.runSync(Effect.makeSemaphore(1))
+  readonly #refreshLock = Effect.runSync(Semaphore.make(1))
   readonly #index: SessionFlatVectorIndex
   #loadedRevision = -1
 
@@ -45,7 +46,7 @@ export class SessionSemanticIndexSnapshotCache {
     readonly excludedSessionIds?: ReadonlySet<string>
   }) {
     return this.#refreshLock.withPermits(1)(
-      Effect.gen(this, function* () {
+      Effect.gen({ self: this }, function* () {
         if (input.minimumRevision > this.#loadedRevision) {
           const refresh = yield* input.refresh(this.#loadedRevision)
           if (refresh.revision > this.#loadedRevision) {

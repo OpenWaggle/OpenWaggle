@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
 import {
