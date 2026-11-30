@@ -314,7 +314,7 @@ command), native `sample`, and a SQL-timing wrapper patched into the built bundl
 
 ## Filed under "Tooling Memory"
 
-- The detached Session Host (ADR 0030) runs agents with its console on `/dev/null`; it writes `openwaggle-host-YYYY-MM-DD.log` beside the GUI log (ADR 0037). Look there for run and persistence failures, not in the GUI log. Tagged Effect errors such as `SessionProjectionRepositoryError` have an empty `message`; format them with `describeError`, which follows `cause` through `FiberFailure`.
+- The detached Session Host (ADR 0030) runs agents with its console on `/dev/null`; it writes `openwaggle-host-YYYY-MM-DD.log` beside the GUI log (ADR 0037). The GUI launches it with `OPENWAGGLE_USER_DATA_DIR` set to its own profile even when that is the default one; `configureAppStoragePaths` treats a value equal to the default `userData` as no override. Before that fix (from beta.14), the macOS Host logged to `~/Library/Application Support/openwaggle/logs/` while the GUI used `~/Library/Logs/openwaggle/`, so bug reports never carried the Host log (#442, #504). Look there for run and persistence failures, not in the GUI log. Tagged Effect errors such as `SessionProjectionRepositoryError` have an empty `message`; format them with `describeError`, which follows `cause` through `FiberFailure`.
 
 ## Filed under "Expired provider credentials, refused Title models, empty legacy files (#357, October 2026)"
 

@@ -60,7 +60,7 @@ The session database is not a full backup. Provider credentials live in Pi's `au
 | Windows | `logs\` in the app data folder | `logs\` in the app data folder |
 | Linux | `logs/` in the app data folder | `logs/` in the app data folder |
 
-The desktop app writes `openwaggle-YYYY-MM-DD.log` and the Session Host writes `openwaggle-host-YYYY-MM-DD.log`. Each line starts with its time in UTC, such as `16:54:22.855Z`, and the date in the file name is the UTC date too. With `OPENWAGGLE_USER_DATA_DIR` set, both logs go to `logs/` in that folder.
+The desktop app writes `openwaggle-YYYY-MM-DD.log` and the Session Host writes `openwaggle-host-YYYY-MM-DD.log`. Each line starts with its time in UTC, such as `16:54:22.855Z`, and the date in the file name is the UTC date too. With `OPENWAGGLE_USER_DATA_DIR` set, both logs go to `logs/` in that folder. On macOS, earlier 1.0.0 betas from 1.0.0-beta.14 on wrote the Session Host log to `~/Library/Application Support/openwaggle/logs/` instead, so look there for older Session Host logs.
 
 When agent work fails, the error display can open the desktop app's log folder. Review logs for secrets and private project details before you share them.
 
