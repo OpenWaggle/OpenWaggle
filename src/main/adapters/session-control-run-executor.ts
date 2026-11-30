@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { Settings } from '@shared/types/settings'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'

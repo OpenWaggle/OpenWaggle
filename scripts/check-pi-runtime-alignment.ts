@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Schema } from 'effect'
@@ -63,15 +64,15 @@ function packageRef(packageName: string) {
   return `@earendil-works/${packageName}`
 }
 
-const dependencyMapSchema = Schema.Record({ key: Schema.String, value: Schema.String })
+const dependencyMapSchema = Schema.Record(Schema.String, Schema.String)
 const packageManifestSchema = Schema.Struct({
-  dependencies: Schema.optionalWith(dependencyMapSchema, { exact: true }),
-  devDependencies: Schema.optionalWith(dependencyMapSchema, { exact: true }),
+  dependencies: Schema.optionalKey(dependencyMapSchema),
+  devDependencies: Schema.optionalKey(dependencyMapSchema),
 })
 
 function manifestDependencies(manifestText: string, field: 'dependencies' | 'devDependencies') {
   const manifest: unknown = JSON.parse(manifestText)
-  const dependencies = Schema.decodeUnknownSync(packageManifestSchema)(manifest)[field]
+  const dependencies = SchemaParse.decodeUnknownSync(packageManifestSchema)(manifest)[field]
   if (!dependencies) throw new Error(`Package manifest is missing ${field}.`)
   return dependencies
 }

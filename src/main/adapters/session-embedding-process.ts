@@ -87,7 +87,7 @@ process.on('message', (message) => {
 process.on('disconnect', () => process.kill(process.pid, 'SIGKILL'))
 `
 
-const EmbeddingProcessMessage = Schema.Union(
+const EmbeddingProcessMessage = Schema.Union([
   Schema.Struct({
     type: Schema.Literal('result'),
     id: Schema.Number,
@@ -95,7 +95,7 @@ const EmbeddingProcessMessage = Schema.Union(
     data: Schema.instanceOf(Float32Array),
   }),
   Schema.Struct({ type: Schema.Literal('error'), id: Schema.Number, error: Schema.String }),
-)
+])
 
 export interface EmbeddingTensor {
   readonly dims: readonly number[]

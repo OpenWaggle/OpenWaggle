@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import {
   CHANGE_REQUEST_OPEN_DESTINATIONS,
   isSourceControlHostName,
@@ -10,8 +10,8 @@ const SOURCE_CONTROL_SETTINGS_LIMITS = {
   KEY_LENGTH: 512,
 } as const
 
-const sourceControlProviderIdSchema = Schema.Literal('github', 'gitlab')
-const changeRequestOpenDestinationSchema = Schema.Literal(...CHANGE_REQUEST_OPEN_DESTINATIONS)
+const sourceControlProviderIdSchema = Schema.Literals(['github', 'gitlab'])
+const changeRequestOpenDestinationSchema = Schema.Literals(CHANGE_REQUEST_OPEN_DESTINATIONS)
 
 /** A lowercase hostname, optionally with a port, as every per-host setting is keyed. */
 function isSourceControlHostKey(key: string) {
@@ -23,18 +23,22 @@ function isSourceControlHostKey(key: string) {
   )
 }
 
-function boundedRecordSchema<V extends Schema.Schema.Any>(
+function boundedRecordSchema<V extends Schema.Top>(
   value: V,
   isValidKey: (key: string) => boolean,
   label: string,
 ) {
-  return Schema.Record({ key: Schema.String, value }).pipe(
-    Schema.filter((record) => Object.keys(record).every(isValidKey), {
-      message: () => `${label} has an invalid key.`,
-    }),
-    Schema.filter(
-      (record) => Object.keys(record).length <= SOURCE_CONTROL_SETTINGS_LIMITS.ENTRIES,
-      { message: () => `${label} has too many entries.` },
+  return Schema.Record(Schema.String, value).pipe(
+    Schema.check(
+      Schema.makeFilter((record) => Object.keys(record).every(isValidKey), {
+        message: `${label} has an invalid key.`,
+      }),
+    ),
+    Schema.check(
+      Schema.makeFilter(
+        (record) => Object.keys(record).length <= SOURCE_CONTROL_SETTINGS_LIMITS.ENTRIES,
+        { message: `${label} has too many entries.` },
+      ),
     ),
   )
 }
@@ -55,8 +59,8 @@ const sourceControlProjectDeclarationSchema = Schema.Struct({
 })
 
 const repositoryValueSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(SOURCE_CONTROL_SETTINGS_LIMITS.KEY_LENGTH),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(SOURCE_CONTROL_SETTINGS_LIMITS.KEY_LENGTH)),
 )
 
 /** The Source control settings (ADR 0048), as `settingsWireFields` holds them. */
@@ -71,7 +75,7 @@ export const sourceControlSettingsFields = {
   ),
   /** The user's own provider choice per Source control host (lowercase hostname). */
   sourceControlHostProviders: boundedRecordSchema(
-    Schema.Literal('github', 'gitlab', 'unsupported'),
+    Schema.Literals(['github', 'gitlab', 'unsupported']),
     isSourceControlHostKey,
     'Source control host choices',
   ),

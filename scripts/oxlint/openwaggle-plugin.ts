@@ -21,7 +21,7 @@ import { rendererImportBoundariesRule } from './rules/renderer-import-boundaries
 import { rendererDesignTokenGuardrailsRule } from './rules/renderer-design-token-guardrails.ts'
 import { testColocationRule } from './rules/test-colocation.ts'
 
-export const openwagglePlugin: Plugin = {
+const openwagglePlugin: Plugin = {
   meta: {
     name: 'openwaggle',
   },

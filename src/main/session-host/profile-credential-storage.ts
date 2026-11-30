@@ -70,10 +70,10 @@ export async function readStoredProfileCredential(input: {
       { cause },
     )
   })
-  if (!secureStorage.isEncryptionAvailable()) {
+  if (!(await secureStorage.isAsyncEncryptionAvailable())) {
     throw new Error('The platform credential store is unavailable on this machine.')
   }
-  const credential = secureStorage.decryptString(encrypted)
+  const credential = (await secureStorage.decryptStringAsync(encrypted)).result
   validateProfileCredential(credential)
   return credential
 }

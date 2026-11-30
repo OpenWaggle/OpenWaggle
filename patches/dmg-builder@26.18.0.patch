@@ -1,5 +1,5 @@
 diff --git a/out/dmg.js b/out/dmg.js
-index 3b16e02c0377cb327461283cf6a4e90e0cc3c6ff..0a6ac6298c375a9a6e66ee118809a6c26db103b2 100644
+index 3b16e02c0377cb327461283cf6a4e90e0cc3c6ff..e79c22c0fd168bda5aa6782addf1527bd85bc9fc 100644
 --- a/out/dmg.js
 +++ b/out/dmg.js
 @@ -42,7 +42,13 @@ class DmgTarget extends app_builder_lib_1.Target {

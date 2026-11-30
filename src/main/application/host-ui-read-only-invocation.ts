@@ -59,7 +59,7 @@ export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
   ])
 
 const replaySafeAgentDefinitionInvocationSchema = Schema.Struct({
-  command: Schema.Struct({ operation: Schema.Literal('list', 'import-plan', 'refresh-plan') }),
+  command: Schema.Struct({ operation: Schema.Literals(['list', 'import-plan', 'refresh-plan']) }),
 })
 
 function isReplaySafeAgentDefinitionInvocation(args: readonly unknown[]) {

@@ -150,7 +150,7 @@ function runClaimedExport(operation: SessionExportOperationRecord) {
       }
     })
     yield* runActiveSessionExport(operation.exportOperationId, exportEffect).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         settleFailedSessionExport({
           operations,
           artifacts,

@@ -10,22 +10,19 @@ import {
 } from './published-json-schemas-effect'
 
 /** Fields the runtime keeps as open JSON objects; JSON Schema needs no recursive definition. */
-const openJsonObject = Schema.Record({ key: Schema.String, value: Schema.Unknown })
+const openJsonObject = Schema.Record(Schema.String, Schema.Unknown)
 /** Top-level keys whose runtime schema is a recursive JSON object. */
 export const SETTINGS_OPEN_OBJECT_KEYS = ['pi', 'sourceControl'] as const
 
 function projectSettingsForJsonSchema() {
-  return Schema.Struct(
-    {
-      ...projectSettingsFileSchema.fields,
+  return Schema.StructWithRest(
+    Schema.Struct({
+      ...projectSettingsFileSchema.schema.fields,
       ...Object.fromEntries(
-        SETTINGS_OPEN_OBJECT_KEYS.map((key) => [
-          key,
-          Schema.optionalWith(openJsonObject, { exact: true }),
-        ]),
+        SETTINGS_OPEN_OBJECT_KEYS.map((key) => [key, Schema.optionalKey(openJsonObject)]),
       ),
-    },
-    ...projectSettingsFileSchema.records,
+    }),
+    [...projectSettingsFileSchema.records],
   )
 }
 

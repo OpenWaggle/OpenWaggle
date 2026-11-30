@@ -123,7 +123,6 @@ export interface TerminalServiceShape {
   readonly closeAll: () => EffectType<void, TerminalServiceError>
 }
 
-export class TerminalService extends Context.Tag('@openwaggle/TerminalService')<
-  TerminalService,
-  TerminalServiceShape
->() {}
+export class TerminalService extends Context.Service<TerminalService, TerminalServiceShape>()(
+  '@openwaggle/TerminalService',
+) {}

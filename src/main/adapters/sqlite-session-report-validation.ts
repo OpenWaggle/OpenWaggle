@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { durableSessionRunId } from '../domain/session-control/root-session-project-reach'
 import type { ExecuteSessionReportInput } from '../ports/session-report-repository'

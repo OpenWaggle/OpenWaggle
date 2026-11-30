@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { agentDefinitionTogglesForProject } from '../agents/agent-definition-toggle-settings'
@@ -65,14 +65,14 @@ function cleanupFailedPreparation(
   if (!piSessionFile) return deletePreparationAttempt(sql, attemptId)
   return Effect.promise(() => rm(piSessionFile, { force: true })).pipe(
     Effect.flatMap(() => deletePreparationAttempt(sql, attemptId)),
-    Effect.catchAll(() =>
+    Effect.catch(() =>
       sql`
         UPDATE session_lifecycle_preparation_attempts
         SET pi_session_file = ${piSessionFile}, updated_at = ${Date.now()}
         WHERE attempt_id = ${attemptId}
       `.pipe(
         Effect.asVoid,
-        Effect.catchAll(() => Effect.void),
+        Effect.catch(() => Effect.void),
       ),
     ),
   )
@@ -262,7 +262,7 @@ export const SessionLifecyclePreparationServiceLive = Layer.effect(
               exit._tag === 'Success'
                 ? Effect.void
                 : cleanupFailedPreparation(sql, attemptId, piSessionFile).pipe(
-                    Effect.catchAll(() => Effect.void),
+                    Effect.catch(() => Effect.void),
                   ),
             ),
           )

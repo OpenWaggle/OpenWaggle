@@ -1,5 +1,5 @@
 import { ATTACHMENT } from '@shared/constants/resource-limits'
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, Schema, SchemaCheck, unknownField } from '@shared/schema'
 
 import {
   isLocalSessionProfileCredential,
@@ -35,43 +35,52 @@ import { agentSendPayloadSchema, browserPreviewAttachmentSchema } from './valida
 import { waggleConfigSchema } from './waggle'
 
 const localSessionCredentialSchema = Schema.String.pipe(
-  Schema.filter((value) => isLocalSessionProfileCredential(value) || 'Invalid credential format.'),
+  Schema.check(
+    Schema.makeFilter(
+      (value) => isLocalSessionProfileCredential(value) || 'Invalid credential format.',
+    ),
+  ),
 )
 const localSessionProfileNameSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(LOCAL_SESSION_PROFILE_NAME_MAX_LENGTH),
-  Schema.filter((value) => value.trim() === value || 'Profile names must be trimmed.'),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(LOCAL_SESSION_PROFILE_NAME_MAX_LENGTH)),
+  Schema.check(
+    Schema.makeFilter((value) => value.trim() === value || 'Profile names must be trimmed.'),
+  ),
 )
 
 export const localSessionClientHelloSchema = Schema.Struct({
   protocol: Schema.Literal(LOCAL_SESSION_PROTOCOL_NAME),
-  supportedRevisions: Schema.Array(Schema.Number.pipe(Schema.int(), Schema.positive())).pipe(
-    Schema.minItems(1),
-    Schema.maxItems(LOCAL_SESSION_MAX_SUPPORTED_REVISIONS),
+  supportedRevisions: Schema.Array(
+    Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.positive())),
+  ).pipe(
+    Schema.check(SchemaCheck.minItems(1)),
+    Schema.check(SchemaCheck.maxItems(LOCAL_SESSION_MAX_SUPPORTED_REVISIONS)),
   ),
-  clientKind: Schema.Literal('gui', 'cli', 'mcp', 'internal'),
-  clientVersion: Schema.String.pipe(Schema.maxLength(LOCAL_SESSION_MAX_CLIENT_VERSION_LENGTH)),
-  workingDirectory: Schema.optionalWith(sessionInputPathSchema, { exact: true }),
-  profile: Schema.optionalWith(localSessionProfileNameSchema, { exact: true }),
-  transientAuthority: Schema.optionalWith(localSessionProfileAuthoritySchema, { exact: true }),
-  credential: Schema.optionalWith(localSessionCredentialSchema, { exact: true }),
+  clientKind: Schema.Literals(['gui', 'cli', 'mcp', 'internal']),
+  clientVersion: Schema.String.pipe(
+    Schema.check(SchemaCheck.maxLength(LOCAL_SESSION_MAX_CLIENT_VERSION_LENGTH)),
+  ),
+  workingDirectory: Schema.optionalKey(sessionInputPathSchema),
+  profile: Schema.optionalKey(localSessionProfileNameSchema),
+  transientAuthority: Schema.optionalKey(localSessionProfileAuthoritySchema),
+  credential: Schema.optionalKey(localSessionCredentialSchema),
 })
 
-export const localSessionClientFrameSchema = Schema.Union(
+export const localSessionClientFrameSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('command'),
     requestId: sessionInputIdSchema,
-    payload: Schema.Unknown,
+    payload: unknownField,
   }),
   Schema.Struct({
     kind: Schema.Literal('subscribe'),
     requestId: sessionInputIdSchema,
-    after: Schema.optionalWith(sessionHostEventCursorSchema, { exact: true }),
-    sessionIds: Schema.optionalWith(
+    after: Schema.optionalKey(sessionHostEventCursorSchema),
+    sessionIds: Schema.optionalKey(
       Schema.Array(sessionInputIdSchema).pipe(
-        Schema.maxItems(LOCAL_SESSION_SUBSCRIPTION_SESSION_LIMIT),
+        Schema.check(SchemaCheck.maxItems(LOCAL_SESSION_SUBSCRIPTION_SESSION_LIMIT)),
       ),
-      { exact: true },
     ),
   }),
   Schema.Struct({
@@ -79,7 +88,7 @@ export const localSessionClientFrameSchema = Schema.Union(
     requestId: sessionInputIdSchema,
     subscriptionId: sessionInputIdSchema,
   }),
-)
+])
 
 /** A Scheduled tasks command, as the window, the CLI and the Hive tool send it to the Host. */
 export const localScheduledTasksCommandPayloadSchema = Schema.Struct({
@@ -87,7 +96,7 @@ export const localScheduledTasksCommandPayloadSchema = Schema.Struct({
   request: scheduledTasksRequestSchema,
 })
 
-export const localSessionCommandPayloadSchema = Schema.Union(
+export const localSessionCommandPayloadSchema = Schema.Union([
   Schema.Struct({
     contract: Schema.Literal('desktop-service-v1'),
     request: desktopServiceRequestSchema,
@@ -99,17 +108,22 @@ export const localSessionCommandPayloadSchema = Schema.Union(
       entries: Schema.Array(
         Schema.Struct({
           path: sessionInputPathSchema,
-          origin: Schema.optionalWith(
-            Schema.Literal('user-file', 'auto-paste-text', 'browser-preview', 'session-resource'),
-            { exact: true },
+          origin: Schema.optionalKey(
+            Schema.Literals([
+              'user-file',
+              'auto-paste-text',
+              'browser-preview',
+              'session-resource',
+            ]),
           ),
-          browserPreview: Schema.optionalWith(browserPreviewAttachmentSchema, { exact: true }),
-          browserAnnotationText: Schema.optionalWith(
-            Schema.String.pipe(Schema.maxLength(ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS)),
-            { exact: true },
+          browserPreview: Schema.optionalKey(browserPreviewAttachmentSchema),
+          browserAnnotationText: Schema.optionalKey(
+            Schema.String.pipe(
+              Schema.check(SchemaCheck.maxLength(ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS)),
+            ),
           ),
         }),
-      ).pipe(Schema.maxItems(ATTACHMENT.MAX_COUNT)),
+      ).pipe(Schema.check(SchemaCheck.maxItems(ATTACHMENT.MAX_COUNT))),
     }),
   }),
   Schema.Struct({
@@ -126,25 +140,23 @@ export const localSessionCommandPayloadSchema = Schema.Union(
   Schema.Struct({
     contract: Schema.Literal('session-control-v2'),
     request: sessionControlMutationRequestSchema,
-    transport: Schema.optionalWith(
+    transport: Schema.optionalKey(
       Schema.Struct({
         attachmentPaths: Schema.Array(sessionInputPathSchema).pipe(
-          Schema.maxItems(ATTACHMENT.MAX_COUNT),
+          Schema.check(SchemaCheck.maxItems(ATTACHMENT.MAX_COUNT)),
         ),
       }),
-      { exact: true },
     ),
   }),
   Schema.Struct({
     contract: Schema.Literal('session-lifecycle-v2'),
     request: sessionLifecycleRequestSchema,
-    transport: Schema.optionalWith(
+    transport: Schema.optionalKey(
       Schema.Struct({
         attachmentPaths: Schema.Array(sessionInputPathSchema).pipe(
-          Schema.maxItems(ATTACHMENT.MAX_COUNT),
+          Schema.check(SchemaCheck.maxItems(ATTACHMENT.MAX_COUNT)),
         ),
       }),
-      { exact: true },
     ),
   }),
   Schema.Struct({
@@ -169,7 +181,7 @@ export const localSessionCommandPayloadSchema = Schema.Union(
       requestId: sessionInputIdSchema,
       sessionId: sessionInputIdSchema,
       model: sessionInputIdSchema,
-      customInstructions: Schema.optionalWith(sessionInputTextSchema, { exact: true }),
+      customInstructions: Schema.optionalKey(sessionInputTextSchema),
     }),
   }),
   Schema.Struct({
@@ -200,7 +212,7 @@ export const localSessionCommandPayloadSchema = Schema.Union(
     }),
   }),
   localScheduledTasksCommandPayloadSchema,
-)
+])
 
 export function decodeLocalSessionClientHello(value: unknown) {
   return decodeUnknownExactOrThrow(localSessionClientHelloSchema, value)

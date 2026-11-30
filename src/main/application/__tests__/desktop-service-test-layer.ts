@@ -10,7 +10,7 @@ export const NoopSessionDesktopLayer = Layer.mergeAll(
   NoopTerminalServiceLayer,
   Layer.succeed(
     DesktopServiceBroker,
-    fromPartial<DesktopServiceBroker['Type']>({
+    fromPartial<DesktopServiceBroker['Service']>({
       execute: (command: DesktopServiceCommand) => {
         if (command.service === 'browser' && command.operation === 'deleteOwner') {
           return Effect.succeed({ service: 'browser', operation: 'deleteOwner', value: null })
@@ -22,7 +22,7 @@ export const NoopSessionDesktopLayer = Layer.mergeAll(
             value: { registered: false, previews: 0 },
           })
         }
-        return Effect.dieMessage('Unexpected desktop command in Session lifecycle test')
+        return Effect.die(new Error('Unexpected desktop command in Session lifecycle test'))
       },
     }),
   ),

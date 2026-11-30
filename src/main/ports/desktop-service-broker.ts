@@ -20,7 +20,7 @@ export interface DesktopServiceBrokerShape {
   readonly close: () => void
 }
 
-export class DesktopServiceBroker extends Context.Tag('@openwaggle/DesktopServiceBroker')<
+export class DesktopServiceBroker extends Context.Service<
   DesktopServiceBroker,
   DesktopServiceBrokerShape
->() {}
+>()('@openwaggle/DesktopServiceBroker') {}

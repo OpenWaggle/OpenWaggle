@@ -6,6 +6,7 @@ import {
   assertNativeModulesLoad,
   packageImportEntry,
   TESSERACT_CORE_LOADER,
+  TRIMMED_RUNTIME_FILES,
   TRIMMED_RUNTIME_MODULES,
 } from '../native-load-probe'
 import { PACKAGE_UNLOADED_FILES } from '../packaged-runtime-packages'
@@ -127,6 +128,7 @@ function fakeNativeModules(platform: NodeJS.Platform) {
     if (moduleName === 'node-pty') return nodePty
     if (moduleName === 'sharp') return { versions: {} }
     if (TRIMMED_RUNTIME_MODULES.some((name) => name === moduleName)) return {}
+    if (TRIMMED_RUNTIME_FILES.some((file) => file === moduleName)) return {}
     if (moduleName === TESSERACT_CORE_LOADER) return async () => () => undefined
     throw new Error(`Unexpected module ${moduleName}.`)
   })
@@ -220,6 +222,8 @@ describe('native load probe', () => {
     expect(fixture.importModule.mock.calls.map(([name]) => name)).toEqual([
       ...TRIMMED_RUNTIME_MODULES,
     ])
+    const required = fixture.loadModule.mock.calls.map(([name]) => name)
+    expect(required).toEqual(expect.arrayContaining([...TRIMMED_RUNTIME_FILES]))
   })
 
   it('fails when a trimmed package cannot be imported', async () => {
@@ -260,12 +264,24 @@ describe('native load probe', () => {
         .join('/')}`
     }
     const trimmed = TRIMMED_RUNTIME_MODULES.filter((name) => name in PACKAGE_UNLOADED_FILES)
-    const entries = trimmed.flatMap((name) => [
-      asarEntry(name, checkout.resolve(name)),
-      asarEntry(name, packageImportEntry(checkout, name)),
-    ])
+    const packageOf = (file: string) =>
+      file
+        .split('/')
+        .slice(0, file.startsWith('@') ? 2 : 1)
+        .join('/')
+    const entries = [
+      ...trimmed.flatMap((name) => [
+        asarEntry(name, checkout.resolve(name)),
+        asarEntry(name, packageImportEntry(checkout, name)),
+      ]),
+      ...TRIMMED_RUNTIME_FILES.map((file) => asarEntry(packageOf(file), checkout.resolve(file))),
+    ]
 
     expect(trimmed).toContain('@huggingface/transformers')
+    expect(entries).toContain('/node_modules/lucide/dist/umd/lucide.min.js')
+    expect(TRIMMED_RUNTIME_FILES.every((file) => packageOf(file) in PACKAGE_UNLOADED_FILES)).toBe(
+      true,
+    )
     const required: readonly string[] = REQUIRED_RUNTIME_ASAR_ENTRIES
     expect(entries.filter((entry) => !required.includes(entry))).toEqual([])
   })

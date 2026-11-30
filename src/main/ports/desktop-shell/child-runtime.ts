@@ -17,7 +17,7 @@ export interface ChildScriptRuntimeShape {
   readonly environment: (environment: ChildEnvironment) => Record<string, string | undefined>
 }
 
-export class ChildScriptRuntime extends Context.Tag('@openwaggle/ChildScriptRuntime')<
+export class ChildScriptRuntime extends Context.Service<
   ChildScriptRuntime,
   ChildScriptRuntimeShape
->() {}
+>()('@openwaggle/ChildScriptRuntime') {}

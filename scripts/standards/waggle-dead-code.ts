@@ -23,7 +23,7 @@ const TEST_PATH = /(?:^|\/)__tests__\/|\.test\.[cm]?tsx?$|(?:^|\/)test-(?:utils|
  * The fallow report keys this check reads, and the report version they are read from. A fallow
  * upgrade that changes either fails the check instead of silently finding nothing.
  */
-const FALLOW_REPORT_SCHEMA_VERSION = 10
+const FALLOW_REPORT_SCHEMA_VERSION = 11
 const DEAD_CODE_KINDS = [
   'unused_files',
   'unused_exports',
@@ -33,6 +33,7 @@ const DEAD_CODE_KINDS = [
   'unused_dependencies',
   'type_only_dependencies',
   'test_only_dependencies',
+  'unused_tagged_errors',
 ] as const
 
 export interface WaggleDeadCodeFinding {
@@ -55,7 +56,8 @@ export function isWaggleScopeFile(filePath: string, contents: string) {
 }
 
 function findingName(issue: Readonly<Record<string, unknown>>) {
-  for (const key of ['export_name', 'member_name', 'package_name']) {
+  // `name` is an unused tagged error's class.
+  for (const key of ['export_name', 'member_name', 'package_name', 'name']) {
     const value = issue[key]
     if (typeof value === 'string') return value
   }

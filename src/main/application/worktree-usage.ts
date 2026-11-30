@@ -146,7 +146,7 @@ function readTerminalOwnerKeys() {
     return snapshot.truncated
       ? null
       : new Set(snapshot.summaries.map((summary) => summary.ownerKey))
-  }).pipe(Effect.catchAll(() => Effect.succeed(null)))
+  }).pipe(Effect.catch(() => Effect.succeed(null)))
 }
 
 function readActiveActionPaths(
@@ -180,7 +180,7 @@ export function gatherWorktreeUsageFacts(
     // The opened project blocks too; a caller without settings (a test) only has its scope.
     const settings = yield* Effect.serviceOption(SettingsService)
     const openedProject = Option.isSome(settings)
-      ? (yield* settings.value.get().pipe(Effect.catchAll(() => Effect.succeed(null))))?.projectPath
+      ? (yield* settings.value.get().pipe(Effect.catch(() => Effect.succeed(null))))?.projectPath
       : null
     const openProjectPaths = [...scopeProjectPaths, ...(openedProject ? [openedProject] : [])]
     const repository = yield* SessionWorkspaceResourceRepository

@@ -16,40 +16,39 @@ import type {
   EffectiveDefinition,
   PreparationDefinition,
 } from '@shared/types/action-definitions'
+import * as Effect from 'effect/Effect'
 
 /**
  * A Project action draft: the user's unsaved composition, kept privately on this device across
  * leaving the panel and restarting, until saved or explicitly discarded (ADR 0038). Its fields
  * may be incomplete, so persistence uses a lenient schema rather than the save schema.
  */
-const storageSchema = Schema.Literal('local', 'project')
-const sourceSchema = Schema.Literal('script', 'command')
-const draftInvocationSchema = Schema.Union(
+const storageSchema = Schema.Literals(['local', 'project'])
+const sourceSchema = Schema.Literals(['script', 'command'])
+const draftInvocationSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal('command'),
     command: Schema.String,
     directory: Schema.String,
   }),
   Schema.Struct({ type: Schema.Literal('task'), task: projectTaskReferenceSchema }),
-)
+])
 const draftActionDefinitionSchema = Schema.Struct({
   id: actionDefinitionIdSchema,
   name: Schema.String,
   icon: projectActionIconSchema,
   invocation: draftInvocationSchema,
-  kind: Schema.Literal('task', 'service'),
+  kind: Schema.Literals(['task', 'service']),
   allowConcurrent: Schema.Boolean,
   autoOpenPreview: Schema.Boolean,
   // explicit undefined: an edit clears previewUrl by patching it to undefined (ActionOptionalRows)
   previewUrl: Schema.optional(Schema.String),
-  shortcutRules: Schema.optionalWith(Schema.Array(projectActionShortcutRuleSchema), {
-    exact: true,
-  }),
+  shortcutRules: Schema.optionalKey(Schema.Array(projectActionShortcutRuleSchema)),
 })
 const draftPreparationDefinitionSchema = Schema.Struct({
   id: actionDefinitionIdSchema,
   profileId: actionDefinitionIdSchema,
-  phase: Schema.Literal('setup', 'cleanup'),
+  phase: Schema.Literals(['setup', 'cleanup']),
   invocation: draftInvocationSchema,
 })
 
@@ -68,7 +67,9 @@ export const actionDraftSchema = Schema.Struct({
   /** Why an agent proposed this change, when the draft came from a Command repair proposal. */
   proposalReason: Schema.NullOr(Schema.String),
   /** Identifies the exact proposal (command, folder and reason) this draft was made from. */
-  proposalKey: Schema.optionalWith(Schema.NullOr(Schema.String), { default: () => null }),
+  proposalKey: Schema.NullOr(Schema.String).pipe(
+    Schema.withDecodingDefaultType(Effect.succeed(null)),
+  ),
 })
 export const preparationDraftSchema = Schema.Struct({
   kind: Schema.Literal('preparation'),
@@ -78,7 +79,7 @@ export const preparationDraftSchema = Schema.Struct({
   storage: storageSchema,
   source: sourceSchema,
 })
-export const actionPanelDraftSchema = Schema.Union(actionDraftSchema, preparationDraftSchema)
+export const actionPanelDraftSchema = Schema.Union([actionDraftSchema, preparationDraftSchema])
 
 export type ActionDraft = Schema.Schema.Type<typeof actionDraftSchema>
 export type PreparationDraft = Schema.Schema.Type<typeof preparationDraftSchema>

@@ -143,7 +143,7 @@ export interface BrowserPreviewViewsShape {
   readonly profileCookieJar: (profileId: string) => BrowserProfileCookieJar
 }
 
-export class BrowserPreviewViews extends Context.Tag('@openwaggle/BrowserPreviewViews')<
+export class BrowserPreviewViews extends Context.Service<
   BrowserPreviewViews,
   BrowserPreviewViewsShape
->() {}
+>()('@openwaggle/BrowserPreviewViews') {}

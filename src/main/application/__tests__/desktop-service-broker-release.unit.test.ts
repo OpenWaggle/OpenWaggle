@@ -42,7 +42,7 @@ async function releasedMutation(signal?: AbortSignal) {
 function expectIndeterminate(outcome: Exit.Exit<unknown, unknown>) {
   if (Exit.isSuccess(outcome)) throw new Error('Expected an indeterminate mutation result.')
   expect(
-    isIndeterminateDesktopOperation(Option.getOrUndefined(Cause.failureOption(outcome.cause))),
+    isIndeterminateDesktopOperation(Option.getOrUndefined(Cause.findErrorOption(outcome.cause))),
   ).toBe(true)
 }
 
@@ -127,7 +127,7 @@ describe('desktop mutation release acknowledgement', () => {
     expect(instance.records.get(record.token)).toEqual(record)
     await acknowledgeReleasedFence(instance, lease, record)
     const outcome = await pending
-    expect(Exit.isInterrupted(outcome)).toBe(true)
+    expect(Exit.hasInterrupts(outcome)).toBe(true)
     expect(instance.records.size).toBe(0)
   })
 

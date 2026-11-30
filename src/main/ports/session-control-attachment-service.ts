@@ -31,6 +31,7 @@ export interface SessionControlAttachmentServiceShape {
   }) => Effect.Effect<void, Error>
 }
 
-export class SessionControlAttachmentService extends Context.Tag(
-  '@openwaggle/SessionControlAttachmentService',
-)<SessionControlAttachmentService, SessionControlAttachmentServiceShape>() {}
+export class SessionControlAttachmentService extends Context.Service<
+  SessionControlAttachmentService,
+  SessionControlAttachmentServiceShape
+>()('@openwaggle/SessionControlAttachmentService') {}

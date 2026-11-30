@@ -1,9 +1,8 @@
-import * as NodeContext from '@effect/platform-node/NodeContext'
+import * as NodeServices from '@effect/platform-node/NodeServices'
 import * as Deferred from 'effect/Deferred'
 import type { Effect as EffectType } from 'effect/Effect'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
-import * as FiberId from 'effect/FiberId'
 import * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
 import { AgentRequestedWaggleServiceLive } from './adapters/agent-requested-waggle-adapter'
@@ -210,7 +209,7 @@ registerPiBundledOAuthFlows()
 
 const AppLayer = Layer.mergeAll(
   ActionServicesLive,
-  NodeContext.layer,
+  NodeServices.layer,
   AppLogger.Live,
   AppDatabaseLive,
   SettingsService.Live,
@@ -300,7 +299,7 @@ export async function startSessionHostOwnedServices(options: HostServiceOptions<
   promptCacheWarming().start()
   const started = Promise.withResolvers<void>()
   let didStart = false
-  const listening = Deferred.unsafeMake<void>(FiberId.none)
+  const listening = Deferred.makeUnsafe<void>()
   hostListening = listening
   const fiber = getAppRuntime().runFork(
     Effect.scoped(

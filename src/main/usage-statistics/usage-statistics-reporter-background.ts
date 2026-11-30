@@ -1,5 +1,5 @@
 /** Starts the Session Host's Usage statistics reporter as an owned background service. */
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { BUILD_CHANNEL } from '@shared/build-identity-runtime'
 import type { UpdateChannel } from '@shared/types/update-channel'
 import { validateUsageStatisticsContext } from '@shared/usage-statistics/validation'
@@ -69,5 +69,5 @@ export const runUsageStatisticsReporterBackground = Effect.gen(function* () {
     now: host.now,
     sleep: (milliseconds) => Effect.sleep(Duration.millis(milliseconds)),
   })
-  yield* Effect.forkScoped(Effect.sleep(STARTUP_DELAY).pipe(Effect.zipRight(reporter)))
+  yield* Effect.forkScoped(Effect.sleep(STARTUP_DELAY).pipe(Effect.andThen(reporter)))
 })

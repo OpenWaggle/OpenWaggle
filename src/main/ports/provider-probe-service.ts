@@ -11,7 +11,7 @@ export interface ProviderProbeServiceShape {
   readonly probeCredentials: (input: ProviderProbeInput) => Effect.Effect<void, Error>
 }
 
-export class ProviderProbeService extends Context.Tag('@openwaggle/ProviderProbeService')<
+export class ProviderProbeService extends Context.Service<
   ProviderProbeService,
   ProviderProbeServiceShape
->() {}
+>()('@openwaggle/ProviderProbeService') {}

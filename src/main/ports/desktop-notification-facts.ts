@@ -96,7 +96,7 @@ export interface DesktopNotificationFactsShape {
   ) => Effect.Effect<readonly DesktopNotificationInterruptedRun[], Error>
 }
 
-export class DesktopNotificationFacts extends Context.Tag('@openwaggle/DesktopNotificationFacts')<
+export class DesktopNotificationFacts extends Context.Service<
   DesktopNotificationFacts,
   DesktopNotificationFactsShape
->() {}
+>()('@openwaggle/DesktopNotificationFacts') {}

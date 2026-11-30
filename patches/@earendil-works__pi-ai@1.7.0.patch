@@ -1,8 +1,8 @@
 diff --git a/dist/api/anthropic-messages.js b/dist/api/anthropic-messages.js
-index 5b9ef8eb316345a5af018d6d65d69a97b814b23c..f0ae3a1dc844419059788f843d61e9cf0aa0cd2e 100644
+index e54a4db070ccad890d530adf8fcda5e8acc31cd9..bdbeb94bedc9c0b3a2d400c79b24ee6f3a320b45 100644
 --- a/dist/api/anthropic-messages.js
 +++ b/dist/api/anthropic-messages.js
-@@ -572,6 +572,18 @@ export const stream = (model, context, options) => {
+@@ -482,6 +482,18 @@ export const stream = (model, context, options) => {
              stopReason: "pending",
              timestamp: Date.now(),
          };
@@ -21,7 +21,7 @@ index 5b9ef8eb316345a5af018d6d65d69a97b814b23c..f0ae3a1dc844419059788f843d61e9cf
          try {
              let client;
              let isOAuth;
-@@ -666,8 +678,6 @@ export const stream = (model, context, options) => {
+@@ -577,8 +589,6 @@ export const stream = (model, context, options) => {
              }
              await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
              stream.push({ type: "start", partial: output });
@@ -30,7 +30,7 @@ index 5b9ef8eb316345a5af018d6d65d69a97b814b23c..f0ae3a1dc844419059788f843d61e9cf
              const openBlock = (anthropicIndex) => {
                  const open = openBlocks.get(anthropicIndex);
                  return open === undefined ? undefined : { ...open, block: output.content[open.contentIndex] };
-@@ -892,10 +902,13 @@ export const stream = (model, context, options) => {
+@@ -803,10 +813,13 @@ export const stream = (model, context, options) => {
                      },
                  });
              }
@@ -62,19 +62,19 @@ index 5d44bf071e84329250385366c0e6f623c7d910dd..29f9d3c47e3dea5f126af1686440187a
  //# sourceMappingURL=bedrock-converse-stream.d.ts.map
 \ No newline at end of file
 diff --git a/dist/api/bedrock-converse-stream.js b/dist/api/bedrock-converse-stream.js
-index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed01651ec27fe 100644
+index 127be2f783b1ef1c0e7e655e451bb9809f3c1fe9..35acb1ec150da6740098b795a624b8383873eb4f 100644
 --- a/dist/api/bedrock-converse-stream.js
 +++ b/dist/api/bedrock-converse-stream.js
-@@ -1,5 +1,7 @@
+@@ -1,6 +1,7 @@
  import { BedrockRuntimeClient, BedrockRuntimeServiceException, StopReason as BedrockStopReason, CachePointType, CacheTTL, ConversationRole, ConverseStreamCommand, ImageFormat, ToolResultStatus, } from "@aws-sdk/client-bedrock-runtime";
+ import { defaultProvider } from "@aws-sdk/credential-provider-node";
 -import { NodeHttpHandler } from "@smithy/node-http-handler";
-+import { defaultProvider } from "@aws-sdk/credential-provider-node";
 +import { NodeHttp2Handler, NodeHttpHandler } from "@smithy/node-http-handler";
 +import { createHash } from "node:crypto";
  import { HttpProxyAgent } from "http-proxy-agent";
  import { HttpsProxyAgent } from "https-proxy-agent";
  import { calculateCost } from "../models.js";
-@@ -10,9 +12,10 @@ import { providerHeadersToRecord } from "../utils/headers.js";
+@@ -11,9 +12,10 @@ import { providerHeadersToRecord } from "../utils/headers.js";
  import { getClientVersion } from "../utils/identity.js";
  import { resolveHttpProxyUrlForTarget } from "../utils/node-http-proxy.js";
  import { getProviderEnvValue } from "../utils/provider-env.js";
@@ -86,7 +86,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
  import { collapseSystemMessages, getCurrentTools, getInitialSystemMessage, withoutInitialSystemMessage, } from "../utils/transcript.js";
  import { getJsonSchemaToolParameters, prefersJsonSchemaStrictSampling, resolveJsonSchemaStrictSampling, } from "./constrained-sampling.js";
  import { adjustMaxTokensForThinking, buildBaseOptions, clampMaxTokensToContext, clampReasoning, } from "./simple-options.js";
-@@ -51,6 +54,9 @@ export const stream = (model, context, options = {}) => {
+@@ -52,6 +54,9 @@ export const stream = (model, context, options = {}) => {
          // chain already prefers a configured profile over env keys, but only when
          // `credentials` is not set on the client config. See #6957.
          const optionsProfile = options.profile || options.env?.AWS_PROFILE;
@@ -96,16 +96,29 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
          const config = {
              profile: optionsProfile || getProviderEnvValue("AWS_PROFILE", options.env),
              customUserAgent: bedrockUserAgent(options.identity),
-@@ -106,14 +112,31 @@ export const stream = (model, context, options = {}) => {
+@@ -107,21 +112,37 @@ export const stream = (model, context, options = {}) => {
                  // Bedrock runtime uses NodeHttp2Handler by default since v3.798.0, which is based
                  // on `http2` module and has no support for http agent.
                  // Use NodeHttpHandler to support HTTP(S) proxy agents.
--                config.requestHandler = new NodeHttpHandler({
+-                const requestHandler = new NodeHttpHandler({
 -                    httpAgent: new HttpProxyAgent(proxyUrl),
 -                    httpsAgent: new HttpsProxyAgent(proxyUrl),
 -                });
+-                config.requestHandler = requestHandler;
+-                // The default credential chain builds its own SSO and SSO OIDC clients, which do
+-                // not inherit the Bedrock client's request handler (#12353). The SDK uses this
+-                // chain only when `credentials` is unset, so explicit keys keep their precedence.
+-                // Those are static (env keys, skip-auth dummies) and make no requests, so they
+-                // need no proxy.
+-                config.credentialDefaultProvider = (init) => defaultProvider({ ...init, clientConfig: { ...init.clientConfig, requestHandler } });
 +                requestHandlerSpec = {
 +                    key: `proxy:${proxyUrl}`,
++                    // The default credential chain builds its own SSO and SSO OIDC clients, which do
++                    // not inherit the Bedrock client's request handler (#12353). The SDK uses this
++                    // chain only when `credentials` is unset, so explicit keys keep their precedence.
++                    // Those are static (env keys, skip-auth dummies) and make no requests, so they
++                    // need no proxy.
++                    credentialChainUsesHandler: true,
 +                    create: () => new NodeHttpHandler({
 +                        httpAgent: new HttpProxyAgent(proxyUrl),
 +                        httpsAgent: new HttpsProxyAgent(proxyUrl),
@@ -133,7 +146,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
              }
          }
          else {
-@@ -129,31 +152,24 @@ export const stream = (model, context, options = {}) => {
+@@ -137,31 +158,24 @@ export const stream = (model, context, options = {}) => {
          // Kept outside the try so the catch can still correlate a mid-stream failure:
          // exceptions delivered as stream events carry no HTTP metadata of their own.
          let responseRequestId;
@@ -171,7 +184,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
                      inferenceConfig: {
                          ...(inferenceMaxTokens !== undefined && { maxTokens: inferenceMaxTokens }),
                          ...(options.temperature !== undefined && { temperature: options.temperature }),
-@@ -167,7 +183,18 @@ export const stream = (model, context, options = {}) => {
+@@ -175,7 +189,20 @@ export const stream = (model, context, options = {}) => {
                      commandInput = nextCommandInput;
                  }
                  try {
@@ -187,11 +200,13 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
 +                    if (customHeaders) {
 +                        addCustomHeadersMiddleware(command, customHeaders);
 +                    }
-+                    response = await client.send(command, { abortSignal: options.signal });
++                    // The SDK isolates every event-stream response on its own HTTP/2 session (smithy #2320).
++                    // A converse stream is one request stream, so it keeps sharing the cached client's session.
++                    response = await client.send(command, { abortSignal: options.signal, isEventStream: false });
                      break;
                  }
                  catch (error) {
-@@ -266,9 +293,144 @@ export const stream = (model, context, options = {}) => {
+@@ -274,9 +301,153 @@ export const stream = (model, context, options = {}) => {
              stream.push({ type: "error", reason: output.stopReason, error: output });
              stream.end();
          }
@@ -275,6 +290,8 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
 +        }
 +    }
 +    else {
++        const requestHandler = requestHandlerSpec?.create();
++        const credentialChainHandler = requestHandlerSpec?.credentialChainUsesHandler ? requestHandler : undefined;
 +        entry = {
 +            client: new BedrockRuntimeClient({
 +                ...config,
@@ -282,9 +299,16 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
 +                // would sign with keys a login tool or script (saml2aws, a key rotation) already
 +                // replaced in ~/.aws/credentials. Each new client reads them again; a cached client
 +                // keeps its credentials until it is dropped after AWS rejects them as expired or
-+                // invalid (#11221).
-+                credentialDefaultProvider: (init) => defaultProvider({ ...init, ignoreCache: true }),
-+                ...(requestHandlerSpec ? { requestHandler: requestHandlerSpec.create() } : {}),
++                // invalid (#11221). Behind a proxy the chain's SSO clients send through the same
++                // handler as the Bedrock client (#12353).
++                credentialDefaultProvider: (init) => defaultProvider({
++                    ...init,
++                    ignoreCache: true,
++                    ...(credentialChainHandler
++                        ? { clientConfig: { ...init?.clientConfig, requestHandler: credentialChainHandler } }
++                        : {}),
++                }),
++                ...(requestHandler ? { requestHandler } : {}),
 +            }),
 +            inFlight: 0,
 +            lastUsedAt: Date.now(),
@@ -336,7 +360,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
  /**
   * Human-readable prefixes for Bedrock SDK exception names.
   * The downstream retry logic in agent-session matches patterns like
-@@ -380,7 +542,7 @@ function bedrockUserAgent(identity) {
+@@ -388,7 +559,7 @@ function bedrockUserAgent(identity) {
   * SigV4 / auth headers (`x-amz-*`, `authorization`, `host`) are silently skipped;
   * all other caller headers override any existing same-named header on the request.
   */
@@ -345,7 +369,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
      const middleware = (next) => async (args) => {
          const request = args.request;
          if (request && typeof request === "object" && "headers" in request) {
-@@ -393,7 +555,7 @@ function addCustomHeadersMiddleware(client, headers) {
+@@ -401,7 +572,7 @@ function addCustomHeadersMiddleware(client, headers) {
          }
          return next(args);
      };
@@ -354,7 +378,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
  }
  function isSmithyHttpResponse(response) {
      if (!response || typeof response !== "object")
-@@ -412,7 +574,7 @@ function toProviderResponse(response) {
+@@ -420,7 +591,7 @@ function toProviderResponse(response) {
   * `onResponse`. Capture the raw Smithy HTTP response at the deserialize step,
   * after the SDK receives the response but before the event stream is consumed.
   */
@@ -363,7 +387,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
      const middleware = (next) => async (args) => {
          const result = await next(args);
          const providerResponse = toProviderResponse(result.response);
-@@ -422,7 +584,7 @@ function addResponseHeadersMiddleware(client, onResponse, model, onObserved) {
+@@ -430,7 +601,7 @@ function addResponseHeadersMiddleware(client, onResponse, model, onObserved) {
          }
          return result;
      };
@@ -372,7 +396,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
  }
  export const streamSimple = (model, context, options) => {
      const base = {
-@@ -561,8 +723,14 @@ function flushRedactedContent(open, output) {
+@@ -569,8 +740,14 @@ function flushRedactedContent(open, output) {
  }
  /** Ends the stream state of blocks a stream settled without stopping. */
  function flushOpenBlocks(openBlocks, output) {
@@ -388,7 +412,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
      openBlocks.clear();
  }
  function handleMetadata(event, model, output) {
-@@ -611,15 +779,7 @@ function getModelMatchCandidates(modelId, modelName) {
+@@ -619,15 +796,7 @@ function getModelMatchCandidates(modelId, modelName) {
      });
  }
  function supportsAdaptiveThinking(modelId, modelName) {
@@ -405,7 +429,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
  }
  function supportsNativeXhighEffort(model) {
      const candidates = getModelMatchCandidates(model.id, model.name);
-@@ -735,17 +895,50 @@ function supportsPromptCaching(model, env) {
+@@ -743,17 +912,50 @@ function supportsPromptCaching(model, env) {
  function supportsThinkingSignature(model) {
      return isAnthropicClaudeModel(model);
  }
@@ -464,7 +488,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
  }
  function normalizeToolCallId(id) {
      const sanitized = id.replace(/[^a-zA-Z0-9_-]/g, "_");
-@@ -944,7 +1137,7 @@ function convertMessages(context, model, cacheRetention, env) {
+@@ -954,7 +1156,7 @@ function convertMessages(context, model, cacheRetention, env) {
      }
      return result;
  }
@@ -473,7 +497,7 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
      if (!tools?.length || toolChoice === "none")
          return { toolConfig: undefined, hasPreferredStrictTools: false };
      let hasPreferredStrictTools = false;
-@@ -964,6 +1157,9 @@ function convertToolConfig(tools, toolChoice, supportsStrictMode, disablePreferr
+@@ -974,6 +1176,9 @@ function convertToolConfig(tools, toolChoice, supportsStrictMode, disablePreferr
              },
          };
      });
@@ -484,10 +508,10 @@ index 2f4d57c12f029a46a731e6c26a1212300ae00019..dbab42d0e5517f5b40c720b7c14ed016
      switch (toolChoice) {
          case "auto":
 diff --git a/dist/api/openai-responses-shared.js b/dist/api/openai-responses-shared.js
-index b7016e398acac3560ce58cc6cbb46e2cdfcae2a6..8ff886bdb7ff1df30eb2b2c42f8190b2a101f9e2 100644
+index 7b58756cfedf129d62d479dc894492b45824ca10..f99df8af5e9885044936801c746306b46dd8e04e 100644
 --- a/dist/api/openai-responses-shared.js
 +++ b/dist/api/openai-responses-shared.js
-@@ -233,7 +233,9 @@ export function convertResponsesMessages(model, context, allowedToolCallProvider
+@@ -253,7 +253,9 @@ function renderResponsesTranscript(model, context, allowedToolCallProviders, opt
                  if (block.type === "thinking") {
                      if (block.thinkingSignature) {
                          const reasoningItem = JSON.parse(block.thinkingSignature);
@@ -498,7 +522,7 @@ index b7016e398acac3560ce58cc6cbb46e2cdfcae2a6..8ff886bdb7ff1df30eb2b2c42f8190b2
                      }
                  }
                  else if (block.type === "text") {
-@@ -381,6 +383,18 @@ export async function processResponsesStream(openaiStream, output, stream, model
+@@ -409,6 +411,18 @@ export async function processResponsesStream(openaiStream, output, stream, model
          const slot = outputSlots.get(outputIndex);
          return slot?.type === type ? slot : undefined;
      };
@@ -517,7 +541,7 @@ index b7016e398acac3560ce58cc6cbb46e2cdfcae2a6..8ff886bdb7ff1df30eb2b2c42f8190b2
      const pushToolCallDelta = (slot, delta) => {
          if (delta === undefined)
              return;
-@@ -684,6 +698,7 @@ export async function processResponsesStream(openaiStream, output, stream, model
+@@ -712,6 +726,7 @@ export async function processResponsesStream(openaiStream, output, stream, model
              finalizeResponse(event.response);
          }
          else if (event.type === "error") {
@@ -525,7 +549,7 @@ index b7016e398acac3560ce58cc6cbb46e2cdfcae2a6..8ff886bdb7ff1df30eb2b2c42f8190b2
              throw new Error(`Error Code ${event.code}: ${event.message}` || "Unknown error");
          }
          else if (event.type === "response.failed") {
-@@ -696,10 +711,12 @@ export async function processResponsesStream(openaiStream, output, stream, model
+@@ -724,10 +739,12 @@ export async function processResponsesStream(openaiStream, output, stream, model
                  : details?.reason
                      ? `incomplete: ${details.reason}`
                      : "Unknown error (no error details in response)";
@@ -538,7 +562,7 @@ index b7016e398acac3560ce58cc6cbb46e2cdfcae2a6..8ff886bdb7ff1df30eb2b2c42f8190b2
          throw new Error("OpenAI Responses stream ended before a terminal response event");
      }
      // The agent runs every tool call in the final message. Refuse to hand over calls whose
-@@ -710,6 +727,9 @@ export async function processResponsesStream(openaiStream, output, stream, model
+@@ -738,6 +755,9 @@ export async function processResponsesStream(openaiStream, output, stream, model
              throw new Error(`OpenAI Responses stream completed with an unfinished tool call: ${toolCall.name} (${toolCall.id})`);
          }
      }
@@ -575,19 +599,20 @@ index 41267bd50904069aa0879cc8634ea94bc1045236..704ac20ba0429b4408caaf7de149f2c5
  //# sourceMappingURL=openai-responses.d.ts.map
 \ No newline at end of file
 diff --git a/dist/api/openai-responses.js b/dist/api/openai-responses.js
-index 0977a46594d2caa8c92b90e267158ee5efb74938..3bdd08842bff815c4b94d9a5374e63aa5d3070ae 100644
+index 78abc6efa0de12a6d7beb304cd32d4e48ff09f69..5df0ec43cc1567a63345ecacb2d772282b01f776 100644
 --- a/dist/api/openai-responses.js
 +++ b/dist/api/openai-responses.js
 @@ -6,13 +6,15 @@ import { headersToRecord } from "../utils/headers.js";
  import { getIdentityHeaders } from "../utils/identity.js";
  import { getProviderEnvValue } from "../utils/provider-env.js";
  import { retryProviderRequest } from "../utils/provider-retry.js";
--import { getDeclaredTools, resolveTranscript, resolveTranscriptTools } from "../utils/transcript.js";
-+import { getDeclaredTools, normalizeContext, resolveTranscript, resolveTranscriptTools, } from "../utils/transcript.js";
+-import { getDeclaredTools, resolveTranscript } from "../utils/transcript.js";
++import { getDeclaredTools, normalizeContext, resolveTranscript } from "../utils/transcript.js";
  import { createGrammarToolInputProperties } from "./constrained-sampling.js";
  import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "./github-copilot-headers.js";
  import { clampOpenAIPromptCacheKey } from "./openai-prompt-cache.js";
- import { convertResponsesMessages, convertResponsesTools, getResponsesToolSupport, processResponsesStream, } from "./openai-responses-shared.js";
+-import { prepareResponsesPrompt, processResponsesStream } from "./openai-responses-shared.js";
++import { convertResponsesMessages, prepareResponsesPrompt, processResponsesStream } from "./openai-responses-shared.js";
  import { buildBaseOptions, resolveSamplingParams } from "./simple-options.js";
  const OPENAI_TOOL_CALL_PROVIDERS = new Set(["openai", "openai-codex", "opencode"]);
 +const COMPACTION_ENDPOINT_UNAVAILABLE_STATUSES = [404, 405, 501];
@@ -639,7 +664,7 @@ index 0977a46594d2caa8c92b90e267158ee5efb74938..3bdd08842bff815c4b94d9a5374e63aa
          supportsDeveloperRole: model.compat?.supportsDeveloperRole ?? true,
          supportsMidConvoSystemMessages: model.compat?.supportsMidConvoSystemMessages ?? false,
          sessionAffinityFormat: model.compat?.sessionAffinityFormat ?? detectSessionAffinityFormat(model),
-@@ -205,7 +230,53 @@ export const streamSimple = (model, context, options) => {
+@@ -206,7 +231,53 @@ export const streamSimple = (model, context, options) => {
          reasoningEffort,
      });
  };
@@ -694,7 +719,7 @@ index 0977a46594d2caa8c92b90e267158ee5efb74938..3bdd08842bff815c4b94d9a5374e63aa
      const compat = getCompat(model);
      const headers = { ...getIdentityHeaders(model, identity), ...model.headers };
      if (model.provider === "github-copilot") {
-@@ -231,9 +302,19 @@ function createClient(model, context, apiKey, optionsHeaders, identity, fetch, s
+@@ -232,9 +303,19 @@ function createClient(model, context, apiKey, optionsHeaders, identity, fetch, s
      if (optionsHeaders) {
          Object.assign(headers, optionsHeaders);
      }
@@ -716,10 +741,10 @@ index 0977a46594d2caa8c92b90e267158ee5efb74938..3bdd08842bff815c4b94d9a5374e63aa
          fetch,
          defaultHeaders: headers,
 diff --git a/dist/api/pi-messages.js b/dist/api/pi-messages.js
-index d6638a8d7a79a6f262b6a5da9cd6e15a51077fb6..4a384b3000205f60e254cfff40af74e4a72c7098 100644
+index c1e2a100fdd4705364e8a9aa985b4d9e99c06277..60902d18582ec5c2c6bd9fe6f8f723e9a495b0b5 100644
 --- a/dist/api/pi-messages.js
 +++ b/dist/api/pi-messages.js
-@@ -93,7 +93,16 @@ function createEventConverter(model) {
+@@ -94,7 +94,16 @@ function createEventConverter(model) {
          timestamp: Date.now(),
      };
      const toolArguments = new Map();
@@ -834,10 +859,10 @@ index a8d20590fee1d1adc82dae66230c92bc9d03620c..11241279aa39e4666e73bccc806149ed
  /**
   * The options of a refresh: the request's own, capped at one output token, without retries, and without replacing the
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 9c19bb0fd38cc51e814d3680e8e06519908874b5..9807e61fb05504a06dcd9478bb1cc38c1e4ac0e1 100644
+index 5d104efce5eb68baac6b2ad7d7dcfac331fa9be5..019d1fad0747626b8bac93dc0bb4d93bb46c11c9 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -21,6 +21,7 @@ export * from "./models-store.ts";
+@@ -23,6 +23,7 @@ export * from "./models-store.ts";
  export * from "./providers/faux.ts";
  export * from "./session-resources.ts";
  export * from "./types.ts";
@@ -883,10 +908,10 @@ index e05d25a8d3862d5aea5a1805a039d35620a9689e..ef31fc9d4b63b9e0b36f4f519fa70eb4
  //# sourceMappingURL=amazon-bedrock.models.js.map
 \ No newline at end of file
 diff --git a/dist/providers/compat-schema.d.ts b/dist/providers/compat-schema.d.ts
-index 1cfa6b8c642e57e6f46eb17c1219ca9737bb02bb..5ee1d3a51652f64e0985391141ac5e191f95a19e 100644
+index f02f19adfeabb3da3362031164849a1d4e1e80c1..343f4dd95856cb4d987df99eab4454fa600ab5f8 100644
 --- a/dist/providers/compat-schema.d.ts
 +++ b/dist/providers/compat-schema.d.ts
-@@ -483,6 +483,10 @@ export interface OpenAICompletionsCompat extends Static<typeof OpenAICompletions
+@@ -499,6 +499,10 @@ export interface OpenAICompletionsCompat extends Static<typeof OpenAICompletions
  }
  /** Compatibility settings for OpenAI Responses APIs. */
  export interface OpenAIResponsesCompat extends Static<typeof OpenAIResponsesCompatSchema> {
@@ -948,10 +973,10 @@ index 3dcbfb83dd8e52068d18f9416f96ad06327ae16a..758888b263705d20f70be1061598a385
  //# sourceMappingURL=openai.models.js.map
 \ No newline at end of file
 diff --git a/dist/types.d.ts b/dist/types.d.ts
-index b410a7bab16c395090ab63e362288306950dec64..6de4f3478a5819b8873087c15a4b6ae1290b1c1a 100644
+index da7e14bf77d52c42fd422299df42070bf3909684..4f788f252076108d2b569a2bbadce2f3f923a921 100644
 --- a/dist/types.d.ts
 +++ b/dist/types.d.ts
-@@ -136,6 +136,13 @@ export interface StreamOptions extends ProviderRequestOptions<Model<Api>> {
+@@ -139,6 +139,13 @@ export interface StreamOptions extends ProviderRequestOptions<Model<Api>> {
       * Default: "short".
       */
      cacheRetention?: CacheRetention;
@@ -1040,10 +1065,11 @@ index 0000000000000000000000000000000000000000..85821b6ab60544e7ffbb3a978867bc63
 +}
 +//# sourceMappingURL=claude-capabilities.js.map
 diff --git a/dist/utils/provider-retry.d.ts b/dist/utils/provider-retry.d.ts
-index 5c9cfa3f773b48c32db3a78d69b280a80f48ae99..d779066ff55ab72a2304e9d6d87653a3074a46d2 100644
+index 03afbea02d9e467fd9d618656522d345a5ecd405..0159eb3e7a99b583aa3612bb0d3693db9b12c300 100644
 --- a/dist/utils/provider-retry.d.ts
 +++ b/dist/utils/provider-retry.d.ts
-@@ -1,7 +1,10 @@
+@@ -1,8 +1,11 @@
+ import type { ProviderResponse } from "../types.ts";
 +import type { RetryCallbacks, RetryPolicy } from "./retry.ts";
  interface ProviderRetryOptions {
      maxRetries?: number;
@@ -1053,17 +1079,18 @@ index 5c9cfa3f773b48c32db3a78d69b280a80f48ae99..d779066ff55ab72a2304e9d6d87653a3
 +    retryCallbacks?: RetryCallbacks;
      /** HTTP statuses that fail at once although the default policy would retry them. */
      noRetryStatuses?: readonly number[];
- }
+     /**
 diff --git a/dist/utils/provider-retry.js b/dist/utils/provider-retry.js
-index 5960cf7f5e992eef7d1b96530cea66c6f616a6d2..8f3bd72294994cd1bf2a48fb069ec0c7c13da9b9 100644
+index 649a6a9858ab9fb20b23cc84324f28d2cf808151..076d60d03ef090dd660e5bf4b7372b1092f373bd 100644
 --- a/dist/utils/provider-retry.js
 +++ b/dist/utils/provider-retry.js
-@@ -1,3 +1,4 @@
+@@ -1,4 +1,5 @@
+ import { headersToRecord } from "./headers.js";
 +import { isTerminalProviderErrorMessage } from "./retry.js";
  const DEFAULT_MAX_RETRY_DELAY_MS = 60_000;
  function isProviderError(error) {
      if (!(error instanceof Error) || !("status" in error) || !("headers" in error))
-@@ -74,23 +75,50 @@ function abortableSleep(ms, signal) {
+@@ -75,27 +76,54 @@ function abortableSleep(ms, signal) {
   * disable the limit.
   */
  export async function retryProviderRequest(request, options = {}) {
@@ -1088,10 +1115,14 @@ index 5960cf7f5e992eef7d1b96530cea66c6f616a6d2..8f3bd72294994cd1bf2a48fb069ec0c7
 +                if (retryAttempt > 0)
 +                    await options.retryCallbacks?.onRetryFinished?.(false, retryAttempt, errorMessage);
                  throw createAbortError();
++            }
+             if (isProviderError(error) && error.status !== undefined) {
+                 const headers = error.headers ? headersToRecord(error.headers) : {};
+                 await options.onErrorResponse?.({ status: error.status, headers });
+             }
 -            if (retriesRemaining <= 0 || !isProviderError(error) || !isRetryableProviderError(error))
 -                throw error;
 -            if (error.status !== undefined && options.noRetryStatuses?.includes(error.status))
-+            }
 +            const retryableByProvider = isProviderError(error) && isRetryableProviderError(error);
 +            const retryableByPolicy = !policy || !isTerminalProviderErrorMessage(errorMessage);
 +            const statusIsTerminal = isProviderError(error) &&
@@ -1136,10 +1167,10 @@ index f59c2eca472e81072afe7eddf87c5823cffe50eb..35d05a8678dfffc4a2c0b8df366070cd
  //# sourceMappingURL=retry.d.ts.map
 \ No newline at end of file
 diff --git a/dist/utils/retry.js b/dist/utils/retry.js
-index a5ade342625bef6c0c871a752f218b9cb0e5818f..91736d2262711d6478193b286e3f4dfeb9b00d3e 100644
+index a2b1fd3a5375e77cb49ecbcfc44f326233fabfcc..3184bec7fd0e6d22174b751fda37591afba9d6d7 100644
 --- a/dist/utils/retry.js
 +++ b/dist/utils/retry.js
-@@ -219,8 +219,13 @@ export async function retryAssistantCall(produce, policy, signal, callbacks) {
+@@ -254,8 +254,13 @@ export async function retryAssistantCall(produce, policy, signal, callbacks) {
  export function isRetryableAssistantError(message) {
      if (message.stopReason !== "error" || !message.errorMessage)
          return false;

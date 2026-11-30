@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { ScheduledTaskRunTrigger } from '@shared/types/scheduled-task'
 import * as Effect from 'effect/Effect'
 import { encodeHeartbeatRunContext } from '../domain/scheduled-tasks/heartbeat-run-context'

@@ -124,7 +124,7 @@ export function authorizedSessionScope(authority: LocalSessionProfileAuthority |
 /** A page cursor as the query that issued it wrote it; `invalid` when it is not that shape. */
 export function decodeSessionQueryCursor<A, I>(
   cursor: string | undefined,
-  schema: Schema.Schema<A, I>,
+  schema: Schema.Codec<A, I>,
 ) {
   if (!cursor) return null
   let parsed: unknown

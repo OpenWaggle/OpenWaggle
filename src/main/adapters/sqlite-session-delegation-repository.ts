@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import type { DelegationState } from '@shared/types/session-collaboration'
 import type { SessionControlMutationOutcome } from '@shared/types/session-control'

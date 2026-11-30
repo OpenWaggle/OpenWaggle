@@ -3,8 +3,8 @@ import { constants as FS_CONSTANTS } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -110,7 +110,7 @@ describe('Filesystem Session export resource resolver', () => {
     )
 
     const outcome = await Effect.runPromise(
-      Effect.either(
+      Effect.result(
         Effect.gen(function* () {
           const resolver = yield* SessionExportResourceResolver
           return yield* resolver.resolve({
@@ -123,8 +123,8 @@ describe('Filesystem Session export resource resolver', () => {
     )
 
     expect(outcome).toMatchObject({
-      _tag: 'Left',
-      left: {
+      _tag: 'Failure',
+      failure: {
         message: expect.stringContaining('workspace changed after export resource authorization'),
       },
     })

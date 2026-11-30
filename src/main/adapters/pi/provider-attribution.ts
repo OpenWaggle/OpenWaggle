@@ -6,7 +6,7 @@ import { isUsageStatisticsEnabled } from '../../usage-statistics/usage-statistic
  * OpenWaggle's provider attribution (ADR 0046, docs/specs/usage-statistics-fields.md).
  *
  * Pi labels the requests it can attribute (OpenRouter, NVIDIA NIM, opencode) from the client
- * identity of each request, gated by Pi's own install telemetry setting. OpenWaggle replaces that
+ * identity of each request, and since Pi 1.7.0 labels every one as pi. OpenWaggle replaces that
  * attribution with its own on every Pi request: OpenWaggle's labels while Usage statistics are on,
  * none while they are off. Pi applies identity headers below model, provider, and request
  * headers, so headers a user or provider configured still win, and the `User-Agent` stays Pi's.

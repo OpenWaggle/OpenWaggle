@@ -21,5 +21,5 @@ export function captureRunResultResources(
     nodeIdByMessageId: result.resourceNodeIds ?? {},
     branchIdByMessageId: result.resourceBranchIds ?? {},
     ...(acceptedSteers.length > 0 ? { acceptedSteers: [...acceptedSteers] } : {}),
-  }).pipe(Effect.catchAll(() => Effect.void))
+  }).pipe(Effect.catch(() => Effect.void))
 }

@@ -168,12 +168,14 @@ describe('Electron browser preview automation service', () => {
     )
 
     const result = await Effect.runPromise(
-      Effect.either(service.open(scope, { url: 'localhost:5173', open: false })),
+      Effect.result(service.open(scope, { url: 'localhost:5173', open: false })),
     )
 
-    expect(result._tag).toBe('Left')
-    if (result._tag === 'Left') {
-      expect(result.left).toEqual(new Error('Browser preview preferences could not be verified.'))
+    expect(result._tag).toBe('Failure')
+    if (result._tag === 'Failure') {
+      expect(result.failure).toEqual(
+        new Error('Browser preview preferences could not be verified.'),
+      )
     }
     expect(requestOpen).not.toHaveBeenCalled()
   })
@@ -181,10 +183,10 @@ describe('Electron browser preview automation service', () => {
   it.each(invalidRequests)(
     'reports invalid %s requests through the typed error channel',
     async (_name, run) => {
-      const result = await Effect.runPromise(Effect.either(run()))
+      const result = await Effect.runPromise(Effect.result(run()))
 
-      expect(result._tag).toBe('Left')
-      if (result._tag === 'Left') expect(result.left).toBeInstanceOf(Error)
+      expect(result._tag).toBe('Failure')
+      if (result._tag === 'Failure') expect(result.failure).toBeInstanceOf(Error)
     },
   )
 
@@ -201,10 +203,10 @@ describe('Electron browser preview automation service', () => {
     accessEnabled = false
 
     for (const [name, run] of automationOperations(service)) {
-      const result = await Effect.runPromise(Effect.either(run()))
-      expect(result._tag, name).toBe('Left')
-      if (result._tag === 'Left') {
-        expect(result.left.message, name).toBe('Agent browser access is disabled.')
+      const result = await Effect.runPromise(Effect.result(run()))
+      expect(result._tag, name).toBe('Failure')
+      if (result._tag === 'Failure') {
+        expect(result.failure.message, name).toBe('Agent browser access is disabled.')
       }
     }
   })
@@ -216,11 +218,11 @@ describe('Electron browser preview automation service', () => {
       }),
     )
 
-    const result = await Effect.runPromise(Effect.either(service.status(scope, {})))
+    const result = await Effect.runPromise(Effect.result(service.status(scope, {})))
 
-    expect(result._tag).toBe('Left')
-    if (result._tag === 'Left') {
-      expect(result.left.message).toBe('Agent browser access could not be verified.')
+    expect(result._tag).toBe('Failure')
+    if (result._tag === 'Failure') {
+      expect(result.failure.message).toBe('Agent browser access could not be verified.')
     }
   })
 })

@@ -40,21 +40,19 @@ const SIDE_OWNER = terminalSidePanelLayoutKey(OWNER)
 const terminals = () => useTerminalStore.getState().groups
 
 /** The part of the persisted Workspace panel layout these cases read. */
-const persistedWorkspacePanelSchema = Schema.parseJson(
+const persistedWorkspacePanelSchema = Schema.fromJsonString(
   Schema.Struct({
-    state: Schema.optionalWith(
+    state: Schema.optionalKey(
       Schema.Struct({
-        groups: Schema.optionalWith(
-          Schema.Record({
-            key: Schema.String,
-            value: Schema.Struct({
-              maximized: Schema.optionalWith(Schema.Boolean, { exact: true }),
+        groups: Schema.optionalKey(
+          Schema.Record(
+            Schema.String,
+            Schema.Struct({
+              maximized: Schema.optionalKey(Schema.Boolean),
             }),
-          }),
-          { exact: true },
+          ),
         ),
       }),
-      { exact: true },
     ),
   }),
 )

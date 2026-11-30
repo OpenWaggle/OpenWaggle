@@ -25,7 +25,7 @@ function listWith(
   workspace: ActionRunWorkspace,
 ) {
   return Effect.runPromise(
-    Effect.either(
+    Effect.result(
       listRetainedPreparation(root).pipe(
         Effect.provideService(
           WorkspacePreparationService,
@@ -80,8 +80,8 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
       // The Settings list names the worktree and the reason too, and logs it.
       const listed = await listWith(engine, root, workspace)
       expect(listed).toMatchObject({
-        _tag: 'Left',
-        left: { message: expect.stringContaining(`Could not inspect ${workspacePath}: EACCES`) },
+        _tag: 'Failure',
+        failure: { message: expect.stringContaining(`Could not inspect ${workspacePath}: EACCES`) },
       })
       expect(warn).toHaveBeenCalledWith('Could not inspect a retained worktree', {
         workspaceId: workspace.workspaceId,
@@ -117,7 +117,7 @@ it.skipIf(process.platform === 'win32')(
       })
       // Git cannot remove a looping link, so Settings leaves it out instead of failing the list.
       const listed = await listWith(engine, root, workspace)
-      expect(listed).toMatchObject({ _tag: 'Right', right: { workspaces: [] } })
+      expect(listed).toMatchObject({ _tag: 'Success', success: { workspaces: [] } })
     } finally {
       await fs.rm(root, { recursive: true, force: true })
     }
@@ -141,8 +141,8 @@ it('reports a worktree whose parent became a file as not a folder, and leaves it
       reason: 'not-a-folder',
     })
     expect(await listWith(engine, root, workspace)).toMatchObject({
-      _tag: 'Right',
-      right: { workspaces: [] },
+      _tag: 'Success',
+      success: { workspaces: [] },
     })
   } finally {
     await fs.rm(root, { recursive: true, force: true })

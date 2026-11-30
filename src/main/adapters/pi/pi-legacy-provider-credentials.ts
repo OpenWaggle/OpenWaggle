@@ -112,7 +112,7 @@ export const migrateLegacyProviderCredentialsOnHostStart = Effect.tryPromise(() 
   migrateLegacyProviderCredentials(),
 ).pipe(
   Effect.asVoid,
-  Effect.catchAll((error) =>
+  Effect.catch((error) =>
     Effect.sync(() => {
       logger.warn(
         'Legacy provider credential migration failed; it will retry at the next Host start',

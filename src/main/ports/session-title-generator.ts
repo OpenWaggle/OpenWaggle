@@ -33,7 +33,7 @@ export interface SessionTitleGeneratorShape {
   ) => Effect.Effect<SessionTitleGenerationResponse, SessionTitleGenerationError>
 }
 
-export class SessionTitleGenerator extends Context.Tag('@openwaggle/SessionTitleGenerator')<
+export class SessionTitleGenerator extends Context.Service<
   SessionTitleGenerator,
   SessionTitleGeneratorShape
->() {}
+>()('@openwaggle/SessionTitleGenerator') {}

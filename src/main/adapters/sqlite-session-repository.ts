@@ -11,7 +11,6 @@ import {
   SessionTranscriptRepair,
   type SessionTranscriptRepairShape,
 } from '../ports/session-transcript-repair'
-import { unwrapFiberFailure } from '../utils/describe-error'
 
 const logger = createLogger('session-repository')
 
@@ -145,32 +144,31 @@ async function persistSnapshotRepairingEntryIds(
     await deps.sessionDetailStore.persistSessionSnapshot(input)
     return
   } catch (error) {
-    const failure = unwrapFiberFailure(error)
-    if (!(failure instanceof deps.sessionDetailStore.SessionNodeIdConflictError)) throw error
+    if (!(error instanceof deps.sessionDetailStore.SessionNodeIdConflictError)) throw error
     const repair = await Effect.runPromise(
-      Effect.either(
+      Effect.result(
         deps.transcriptRepair.renameForeignEntryIds(
           input,
-          new Set(failure.conflicts.map((conflict) => conflict.nodeId)),
+          new Set(error.conflicts.map((conflict) => conflict.nodeId)),
         ),
       ),
     )
-    if (repair._tag === 'Left' || !repair.right) {
+    if (repair._tag === 'Failure' || !repair.success) {
       logger.error('Could not rename transcript entries whose ids belong to other Sessions', {
         sessionId: input.sessionId,
         piSessionFile: input.piSessionFile,
-        conflictCount: failure.conflicts.length,
-        conflicts: failure.conflicts.slice(0, deps.sessionDetailStore.MAX_NAMED_CONFLICTS),
-        ...(repair._tag === 'Left' ? { error: formatErrorMessage(repair.left.cause) } : {}),
+        conflictCount: error.conflicts.length,
+        conflicts: error.conflicts.slice(0, deps.sessionDetailStore.MAX_NAMED_CONFLICTS),
+        ...(repair._tag === 'Failure' ? { error: formatErrorMessage(repair.failure.cause) } : {}),
       })
-      throw failure
+      throw error
     }
-    const repaired = repair.right
+    const repaired = repair.success
     logger.warn('Renamed transcript entries whose ids belong to other Sessions', {
       sessionId: input.sessionId,
       piSessionFile: input.piSessionFile,
-      conflictCount: failure.conflicts.length,
-      conflicts: failure.conflicts.slice(0, deps.sessionDetailStore.MAX_NAMED_CONFLICTS),
+      conflictCount: error.conflicts.length,
+      conflicts: error.conflicts.slice(0, deps.sessionDetailStore.MAX_NAMED_CONFLICTS),
     })
     await deps.sessionDetailStore.persistSessionSnapshot(repaired)
   }
@@ -246,4 +244,4 @@ export const SqliteSessionRepositoryLive = Effect.gen(function* () {
   const stores = yield* Effect.promise(loadSessionRepositoryStores)
   const deps = { ...stores, transcriptRepair }
   return Layer.succeed(SessionRepository, SessionRepository.of(createSessionRepositoryShape(deps)))
-}).pipe(Layer.unwrapEffect)
+}).pipe(Layer.unwrap)

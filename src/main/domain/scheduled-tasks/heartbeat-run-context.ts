@@ -1,4 +1,4 @@
-import { decodeUnknownExactOrThrow, parseJsonUnknown, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, parseJsonUnknown, Schema, SchemaCheck } from '@shared/schema'
 import { THINKING_LEVELS, type ThinkingLevel } from '@shared/types/settings'
 
 /** What a Wake check printed and how it ended, as the Run that it woke reads it. */
@@ -36,31 +36,41 @@ export interface HeartbeatRunContext {
   readonly wakeCheck?: HeartbeatWakeCheckReport
 }
 
-const nullableCount = Schema.NullOr(Schema.Number.pipe(Schema.int(), Schema.nonNegative()))
+const nullableCount = Schema.NullOr(
+  Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.nonNegative())),
+)
 
-const heartbeatRunContextSchema: Schema.Schema<HeartbeatRunContext> = Schema.Struct({
-  runNumber: Schema.Number.pipe(Schema.int(), Schema.positive()),
-  consecutiveIdleRuns: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-  idlePauseAfter: Schema.Number.pipe(Schema.int(), Schema.positive()),
+const heartbeatRunContextSchema: Schema.Codec<HeartbeatRunContext> = Schema.Struct({
+  runNumber: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
+  consecutiveIdleRuns: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.nonNegative()),
+  ),
+  idlePauseAfter: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
   stopWhen: Schema.NullOr(Schema.String),
   indefinite: Schema.Boolean,
   endsAt: nullableCount,
   maxRuns: nullableCount,
   remainingRuns: nullableCount,
-  modelId: Schema.optionalWith(Schema.String.pipe(Schema.minLength(1)), { exact: true }),
-  thinkingLevel: Schema.optionalWith(Schema.Literal(...THINKING_LEVELS), { exact: true }),
-  wakeCheck: Schema.optionalWith(
+  modelId: Schema.optionalKey(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
+  thinkingLevel: Schema.optionalKey(Schema.Literals(THINKING_LEVELS)),
+  wakeCheck: Schema.optionalKey(
     Schema.Struct({
       command: Schema.String,
-      result: Schema.Literal('woke', 'failed'),
-      exitCode: Schema.NullOr(Schema.Number.pipe(Schema.int())),
+      result: Schema.Literals(['woke', 'failed']),
+      exitCode: Schema.NullOr(Schema.Number.pipe(Schema.check(SchemaCheck.int()))),
       timedOut: Schema.Boolean,
       stdout: Schema.String,
       stderr: Schema.String,
       truncated: Schema.Boolean,
-      failure: Schema.optionalWith(Schema.String, { exact: true }),
+      failure: Schema.optionalKey(Schema.String),
     }),
-    { exact: true },
   ),
 })
 

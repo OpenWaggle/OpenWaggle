@@ -18,15 +18,15 @@ export const sessionUnarchiveCommandSchema = Schema.Struct({
   sessionId: sessionInputIdSchema,
 })
 
-export const sessionHandoffWorkspaceSchema = Schema.Union(
+export const sessionHandoffWorkspaceSchema = Schema.Union([
   Schema.Struct({ mode: Schema.Literal('local') }),
   Schema.Struct({ mode: Schema.Literal('existing'), workspaceId: sessionInputIdSchema }),
   Schema.Struct({
     mode: Schema.Literal('new-worktree'),
-    baseRef: Schema.optionalWith(sessionInputItemTextSchema, { exact: true }),
-    startFromOrigin: Schema.optionalWith(Schema.Boolean, { exact: true }),
+    baseRef: Schema.optionalKey(sessionInputItemTextSchema),
+    startFromOrigin: Schema.optionalKey(Schema.Boolean),
   }),
-)
+])
 
 export const sessionHandoffCommandSchema = Schema.Struct({
   operation: Schema.Literal('handoff'),
@@ -71,7 +71,7 @@ export const sessionHandedOffOutcomeSchema = Schema.Struct({
   sessionId: Schema.String,
   previousWorkspaceId: Schema.String,
   workspaceId: Schema.String,
-  workspaceState: Schema.Literal('ready', 'pending'),
+  workspaceState: Schema.Literals(['ready', 'pending']),
 })
 
 export const sessionOrganizationCommandSchemas = [

@@ -95,12 +95,19 @@ describe('parseDependencyLines', () => {
 })
 
 describe('manifestPins', () => {
-  it('reads pinned sections and catalogs, not peers', () => {
+  it('reads pinned sections, overrides and catalogs, not peers', () => {
     const manifest = JSON.stringify({
       dependencies: { zod: '4.6.5', '@openwaggle/waggle-core': 'workspace:*' },
       devDependencies: { vitest: '4.1.11' },
       optionalDependencies: { '@img/sharp-linux-x64': '0.35.4' },
       peerDependencies: { react: '^19.0.0' },
+      overrides: {
+        sharp: '0.35.5',
+        '@sentry/bundler-plugins': { glob: '14.0.6' },
+        // Vulnerability floors accept later patches on purpose: not pins.
+        'js-yaml@^4': '^4.3.2',
+        qs: '^6.16.0',
+      },
       workspaces: {
         packages: ['packages/*'],
         catalog: { tsx: '4.23.13' },
@@ -112,6 +119,8 @@ describe('manifestPins', () => {
       pin('@openwaggle/waggle-core', 'workspace:*'),
       pin('vitest', '4.1.11', { section: 'devDependencies' }),
       pin('@img/sharp-linux-x64', '0.35.4', { section: 'optionalDependencies' }),
+      pin('sharp', '0.35.5', { section: 'overrides' }),
+      pin('glob', '14.0.6', { section: 'overrides:@sentry/bundler-plugins' }),
       pin('tsx', '4.23.13', { section: 'catalog:default' }),
       pin('@earendil-works/pi-ai', '1.4.0', { section: 'catalog:pi-runtime' }),
     ])

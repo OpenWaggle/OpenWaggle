@@ -24,7 +24,7 @@ const legacySessionRowSchema = Schema.Struct({
   worktree_path: Schema.NullOr(Schema.String),
   worktree_base_ref: Schema.NullOr(Schema.String),
   worktree_start_from_origin: Schema.Number,
-  authorization_mode_override: Schema.NullOr(Schema.Literal(...AGENT_AUTHORIZATION_MODES)),
+  authorization_mode_override: Schema.NullOr(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
   created_at: Schema.Number,
   updated_at: Schema.Number,
 })
@@ -147,7 +147,7 @@ function workspaceForSession(session: LegacySessionRow) {
 }
 
 /** A legacy row decoded with its schema; the error names each column that did not match. */
-function decodeLegacyRow<A, I>(schema: Schema.Schema<A, I>, value: unknown, what: string) {
+function decodeLegacyRow<A, I>(schema: Schema.Codec<A, I>, value: unknown, what: string) {
   const decoded = safeDecodeUnknown(schema, value)
   if (!decoded.success) throw new Error(`${what} is invalid: ${decoded.issues.join('; ')}`)
   return decoded.data

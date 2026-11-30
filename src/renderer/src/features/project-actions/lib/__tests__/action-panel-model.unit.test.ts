@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { SchemaParse } from '@shared/schema'
 import type {
   ActionCatalog,
   ActionDefinition,
@@ -168,9 +168,9 @@ describe('action panel drafts', () => {
   })
 
   it('persists incomplete drafts but rejects unreadable ones', () => {
-    const decode = Schema.decodeUnknownEither(actionPanelDraftSchema)
-    expect(decode(newActionDraft(false))._tag).toBe('Right')
-    expect(decode({ kind: 'action', definition: { id: '../bad' } })._tag).toBe('Left')
+    const decode = SchemaParse.decodeUnknownResult(actionPanelDraftSchema)
+    expect(decode(newActionDraft(false))._tag).toBe('Success')
+    expect(decode({ kind: 'action', definition: { id: '../bad' } })._tag).toBe('Failure')
   })
 })
 

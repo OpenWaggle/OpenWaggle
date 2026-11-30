@@ -1,9 +1,9 @@
-import { LexicalComposer } from '@lexical/react/LexicalComposer'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
+import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionComposer'
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin'
 import { PlainTextPlugin } from '@lexical/react/LexicalPlainTextPlugin'
-import type { LexicalEditor } from 'lexical'
+import { defineExtension, type LexicalEditor } from 'lexical'
 import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -38,14 +38,21 @@ const EDITOR_THEME = {
   paragraph: 'composer-lexical-paragraph m-0',
 }
 
-const EDITOR_CONFIG = {
+/**
+ * The composer editor's configuration. It lives at module scope because
+ * `LexicalExtensionComposer` builds a new editor whenever its extension changes identity.
+ * The namespace stays `composer`: Lexical copies and pastes its own JSON between editors that
+ * share one, which keeps mention chips intact when they move between composers.
+ */
+const COMPOSER_EDITOR_EXTENSION = defineExtension({
+  name: '@openwaggle/composer',
   namespace: 'composer',
   theme: EDITOR_THEME,
   nodes: [FileMentionNode, SkillMentionNode, SymbolMentionNode, WaggleMentionNode],
   onError: (error: Error) => {
     logger.error('Lexical editor error', { message: error.message })
   },
-}
+})
 
 export function LexicalComposerEditor({
   onSubmit,
@@ -57,7 +64,9 @@ export function LexicalComposerEditor({
   onPaste,
 }: LexicalComposerEditorProps) {
   return (
-    <LexicalComposer initialConfig={EDITOR_CONFIG}>
+    // `contentEditable={null}`: PlainTextPlugin renders the editable root below, with its
+    // placeholder, so the extension must not add a second, default one.
+    <LexicalExtensionComposer extension={COMPOSER_EDITOR_EXTENSION} contentEditable={null}>
       <PlainTextPlugin
         contentEditable={
           <ContentEditable
@@ -90,6 +99,6 @@ export function LexicalComposerEditor({
       />
       <MentionTypeaheadPlugin />
       <EditorRefPlugin editorRef={editorRef} />
-    </LexicalComposer>
+    </LexicalExtensionComposer>
   )
 }

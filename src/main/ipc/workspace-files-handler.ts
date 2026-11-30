@@ -1,6 +1,6 @@
 import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
 import { WORKSPACE_EDITOR_PERFORMANCE } from '@shared/constants/workspace-editor-performance'
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import {
   workspaceAbsoluteFileExternalOpenInputSchema,
   workspaceDocumentApplyInputSchema,
@@ -18,19 +18,24 @@ import { invalidateGitStatusCache } from './git/status-cache'
 import { typedHandle } from './typed-ipc'
 
 const MAX_WORKSPACE_QUERY_CODE_UNITS = 1_024
-const workspaceQuerySchema = Schema.String.pipe(Schema.maxLength(MAX_WORKSPACE_QUERY_CODE_UNITS))
+const workspaceQuerySchema = Schema.String.pipe(
+  Schema.check(SchemaCheck.maxLength(MAX_WORKSPACE_QUERY_CODE_UNITS)),
+)
 const explorerResultLimitSchema = Schema.Number.pipe(
-  Schema.int(),
-  Schema.between(1, WORKSPACE_FILES.EXPLORER_RESULT_LIMIT + 1),
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.between(1, WORKSPACE_FILES.EXPLORER_RESULT_LIMIT + 1)),
 )
 const contentResultLimitSchema = Schema.Number.pipe(
-  Schema.int(),
-  Schema.between(1, WORKSPACE_FILES.CONTENT_RESULT_LIMIT),
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.between(1, WORKSPACE_FILES.CONTENT_RESULT_LIMIT)),
 )
-const nonNegativeIntegerSchema = Schema.Number.pipe(Schema.int(), Schema.greaterThanOrEqualTo(0))
+const nonNegativeIntegerSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.greaterThanOrEqualTo(0)),
+)
 const pageLimitSchema = Schema.Number.pipe(
-  Schema.int(),
-  Schema.between(1, WORKSPACE_EDITOR_PERFORMANCE.SOURCE_PAGE_MAX_BYTES),
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.between(1, WORKSPACE_EDITOR_PERFORMANCE.SOURCE_PAGE_MAX_BYTES)),
 )
 
 function assertBoundedDocumentEditWorkload(input: {
@@ -114,7 +119,7 @@ function registerWorkspaceFileReadHandlers() {
         const projectPath = yield* validatedProjectPath(rawProjectPath)
         const relativePath = decodeUnknownOrThrow(workspaceNonEmptyStringSchema, rawPath)
         const encoding = decodeUnknownOrThrow(
-          Schema.Literal('utf-8', 'utf-8-bom', 'utf-16le', 'utf-16be'),
+          Schema.Literals(['utf-8', 'utf-8-bom', 'utf-16le', 'utf-16be']),
           rawEncoding,
         )
         const workspaceFiles = yield* WorkspaceFileService

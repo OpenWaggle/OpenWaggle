@@ -35,7 +35,7 @@ const FORBIDDEN_MODULES: readonly { readonly label: string; readonly pattern: Re
   { label: 'the agent kernel', pattern: /^src\/main\/adapters\/pi\/agent-kernel\//u },
   { label: 'the Pi SDK', pattern: /^package:@earendil-works\//u },
   { label: 'the MCP SDK', pattern: /^package:@modelcontextprotocol\//u },
-  { label: 'SQLite', pattern: /^package:(?:better-sqlite3|@effect\/sql-sqlite-node)/u },
+  { label: 'SQLite', pattern: /^package:better-sqlite3/u },
   { label: 'the embedding model', pattern: /^package:(?:@huggingface\/transformers|onnxruntime)/u },
 ]
 

@@ -125,7 +125,7 @@ function removeSessionWithDeletedFile(sessionId: SessionId, piSessionFile: strin
     logger.info('Removed a Session whose Pi session file was deleted', { sessionId, piSessionFile })
   }).pipe(
     // One Session that cannot be removed never stops the others.
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Could not remove a Session whose Pi session file was deleted', {
           sessionId,
@@ -154,7 +154,7 @@ export function removeSessionsWithDeletedPiFiles() {
       yield* removeSessionWithDeletedFile(sessionId, piSessionFile)
     }
   }).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Could not look for Sessions whose Pi session files were deleted', {
           cause: Cause.pretty(cause),

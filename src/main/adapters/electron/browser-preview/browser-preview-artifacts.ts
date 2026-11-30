@@ -9,12 +9,13 @@ import type {
 } from '@shared/types/browser-preview-controls'
 import { BROWSER_PREVIEW_CAPTURE_LIMITS } from '@shared/types/browser-preview-controls'
 import type { NativeImage, Rectangle, WebContents } from 'electron'
-import { app, clipboard, nativeImage } from 'electron'
+import { app, nativeImage } from 'electron'
 import {
   type BrowserPreviewAnnotationAttachmentInput,
   prepareBrowserPreviewAnnotationAttachment,
 } from './browser-preview-annotation-attachment'
 import { BrowserPreviewArtifactStorage } from './browser-preview-artifact-storage'
+import { electronClipboard } from '../electron-clipboard'
 import { captureBrowserPreviewPage } from './browser-preview-capture'
 import { assertBrowserPreviewContentsAvailable } from './browser-preview-quarantine'
 import { showItemInFolder } from '../../../desktop-ui'
@@ -249,7 +250,9 @@ export class BrowserPreviewArtifactStore {
     const resolvedPath = await this.storage.resolveOwnedArtifact(artifactPath)
     const image = nativeImage.createFromPath(resolvedPath)
     if (image.isEmpty()) throw new Error('Browser preview screenshot could not be decoded.')
-    clipboard.writeImage(image)
+    if ((await electronClipboard.writeImage(image.toPNG())) === 'undecodable') {
+      throw new Error('Browser preview screenshot could not be decoded.')
+    }
   }
 }
 

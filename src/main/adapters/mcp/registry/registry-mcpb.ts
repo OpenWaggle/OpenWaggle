@@ -29,8 +29,8 @@ export interface InstalledMcpbLauncher extends McpbCachedLauncher {
 
 const nodeErrorSchema = Schema.Struct({ code: Schema.String })
 const integrityMarkerSchema = Schema.Struct({
-  sha256: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  schemaVersion: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  sha256: Schema.optionalKey(Schema.Unknown),
+  schemaVersion: Schema.optionalKey(Schema.Unknown),
 })
 
 function nodeErrorCode(value: unknown) {

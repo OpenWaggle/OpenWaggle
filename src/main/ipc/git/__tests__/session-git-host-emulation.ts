@@ -16,8 +16,8 @@ import type {
 } from '../../../application/session-git-outputs'
 
 type SessionGitHostServices =
-  | Effect.Effect.Context<ReturnType<typeof recordSessionGitOutputsOperation>>
-  | Effect.Effect.Context<ReturnType<typeof verifySessionGitWorkingPath>>
+  | Effect.Services<ReturnType<typeof recordSessionGitOutputsOperation>>
+  | Effect.Services<ReturnType<typeof verifySessionGitWorkingPath>>
 
 const host = vi.hoisted(() => {
   const state: { run: (channel: string, args: readonly unknown[]) => Promise<unknown> } = {

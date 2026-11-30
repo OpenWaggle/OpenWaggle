@@ -44,7 +44,6 @@ export interface DesktopMenusShape {
   readonly popupContextMenu: (window: DesktopWindow, items: readonly ShellMenuItem[]) => void
 }
 
-export class DesktopMenus extends Context.Tag('@openwaggle/DesktopMenus')<
-  DesktopMenus,
-  DesktopMenusShape
->() {}
+export class DesktopMenus extends Context.Service<DesktopMenus, DesktopMenusShape>()(
+  '@openwaggle/DesktopMenus',
+) {}

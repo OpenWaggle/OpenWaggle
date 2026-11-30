@@ -1,6 +1,5 @@
 import type { ExtensionBrokerTransport } from '@shared/extension-sdk-core'
 import * as Effect from 'effect/Effect'
-import * as Runtime from 'effect/Runtime'
 import {
   activateTrustedMainExtension,
   hasTrustedMainRuntime,
@@ -35,6 +34,7 @@ import {
   trustedMainActivationKey,
 } from './extension-trusted-main-activation-state'
 import { loadRuntimeEnabledTrustedMainPackages } from './extension-trusted-main-selection-service'
+import type * as Context from 'effect/Context'
 
 export {
   clearTrustedMainExtensionActivationsForTests,
@@ -77,8 +77,8 @@ function currentTimestamp(dependencies: TrustedMainActivationDependencies) {
   return dependencies.now?.() ?? Date.now()
 }
 
-function makeBrokerTransport(runtime: Runtime.Runtime<TrustedMainActivationServices>) {
-  const runBroker = Runtime.runPromise(runtime)
+function makeBrokerTransport(services: Context.Context<TrustedMainActivationServices>) {
+  const runBroker = Effect.runPromiseWith(services)
   return ((invocation) =>
     runBroker(invokeExtensionCapability(invocation))) satisfies ExtensionBrokerTransport
 }
@@ -142,8 +142,8 @@ export function activateTrustedMainExtensionPackage(
 
     yield* deactivateTrustedMainExtensionPackage(extensionPackage)
 
-    const runtime = yield* Effect.runtime<TrustedMainActivationServices>()
-    const transport = makeBrokerTransport(runtime)
+    const services = yield* Effect.context<TrustedMainActivationServices>()
+    const transport = makeBrokerTransport(services)
     const activation = yield* Effect.tryPromise({
       try: () =>
         activateTrustedMainExtension({
@@ -154,7 +154,7 @@ export function activateTrustedMainExtensionPackage(
         }),
       catch: (error) => error,
     }).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.gen(function* () {
           yield* clearTrustedMainContributionRegistrations([extensionPackage])
           return yield* recordTrustedMainActivationFailureResult({
@@ -194,7 +194,7 @@ function activateTrustedMainExtensionPackageSafely(
   dependencies: TrustedMainActivationDependencies,
 ) {
   return activateTrustedMainExtensionPackage(input, dependencies).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       recordTrustedMainActivationCauseFailureResult({
         extensionPackage: input.extensionPackage,
         lifecycle: input.lifecycle,
@@ -255,7 +255,7 @@ export function activateTrustedMainExtensionsForActiveProjectSafely(
   dependencies: TrustedMainActivationDependencies = {},
 ) {
   return activateTrustedMainExtensionsForActiveProject(dependencies).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.gen(function* () {
         const logger = yield* AppLogger
         yield* logger.warn(

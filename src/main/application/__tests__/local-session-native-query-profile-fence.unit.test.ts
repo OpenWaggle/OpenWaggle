@@ -132,7 +132,7 @@ function queryLayer(input: {
   readonly blockTarget: boolean
   readonly blocked: () => void
 }) {
-  const block = () => Effect.sync(input.blocked).pipe(Effect.zipRight(Effect.never))
+  const block = () => Effect.sync(input.blocked).pipe(Effect.andThen(Effect.never))
   return Layer.mergeAll(
     Layer.succeed(SessionAuthorizationTargetRepository, {
       resolve: (sessionId) =>

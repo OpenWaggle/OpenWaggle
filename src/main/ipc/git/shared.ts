@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 
 export {
   execFileAsync,
@@ -9,8 +9,12 @@ export {
 } from '../../adapters/git/run-git'
 
 export const projectPathSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.filter((projectPath) => path.isAbsolute(projectPath) || 'Project path must be absolute'),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(
+    Schema.makeFilter(
+      (projectPath) => path.isAbsolute(projectPath) || 'Project path must be absolute',
+    ),
+  ),
 )
 
 /** Empty string means "resolve the base automatically"; any string is otherwise valid. */

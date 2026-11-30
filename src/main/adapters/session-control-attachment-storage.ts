@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { AttachmentKind, AttachmentOrigin } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
 import type { SessionControlAttachmentServiceShape } from '../ports/session-control-attachment-service'

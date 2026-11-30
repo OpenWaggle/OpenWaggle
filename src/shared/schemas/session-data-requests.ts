@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { SessionNodeId } from '@shared/types/brand'
 import { sessionInputIdSchema } from './session-input'
 
@@ -7,8 +7,11 @@ export const SESSION_WORKSPACE_MAX_ENTRIES = 100_000
 /** Longest tree filter query the Host accepts. */
 export const SESSION_TREE_SEARCH_MAX_QUERY_LENGTH = 1_024
 
-const nodeIdSchema = sessionInputIdSchema.pipe(Schema.fromBrand(SessionNodeId))
-const revisionSchema = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
+const nodeIdSchema = sessionInputIdSchema.pipe(Schema.fromBrand('SessionNodeId', SessionNodeId))
+const revisionSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.nonNegative()),
+)
 
 /**
  * Which part of the selected path a workspace read returns (ADR 0036 bounds the transferred
@@ -18,25 +21,26 @@ const revisionSchema = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
  */
 export const sessionTranscriptWindowRequestSchema = Schema.Struct({
   minEntries: Schema.Number.pipe(
-    Schema.int(),
-    Schema.positive(),
-    Schema.lessThanOrEqualTo(SESSION_WORKSPACE_MAX_ENTRIES),
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+    Schema.check(SchemaCheck.lessThanOrEqualTo(SESSION_WORKSPACE_MAX_ENTRIES)),
   ),
-  includeNodeId: Schema.optionalWith(Schema.NullOr(nodeIdSchema), { exact: true }),
+  includeNodeId: Schema.optionalKey(Schema.NullOr(nodeIdSchema)),
 })
 
 export const sessionWorkspaceRequestSchema = Schema.Struct({
-  window: Schema.optionalWith(sessionTranscriptWindowRequestSchema, { exact: true }),
+  window: Schema.optionalKey(sessionTranscriptWindowRequestSchema),
   /**
    * Nodes the caller already holds, read at `nodeMutationRevision`. While the Session's nodes
    * were only appended since, their entries come back without content (`contentOmitted`).
    */
-  cached: Schema.optionalWith(
+  cached: Schema.optionalKey(
     Schema.Struct({
       nodeMutationRevision: revisionSchema,
-      nodeIds: Schema.Array(nodeIdSchema).pipe(Schema.maxItems(SESSION_WORKSPACE_MAX_ENTRIES)),
+      nodeIds: Schema.Array(nodeIdSchema).pipe(
+        Schema.check(SchemaCheck.maxItems(SESSION_WORKSPACE_MAX_ENTRIES)),
+      ),
     }),
-    { exact: true },
   ),
 })
 
@@ -54,13 +58,12 @@ export const sessionDetailCursorSchema = Schema.Struct({
   nodeMutationRevision: revisionSchema,
   messageCount: revisionSchema,
   lastMessageId: Schema.NullOr(sessionInputIdSchema),
-  maxMessages: Schema.optionalWith(
+  maxMessages: Schema.optionalKey(
     Schema.Number.pipe(
-      Schema.int(),
-      Schema.positive(),
-      Schema.lessThanOrEqualTo(SESSION_WORKSPACE_MAX_ENTRIES),
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.positive()),
+      Schema.check(SchemaCheck.lessThanOrEqualTo(SESSION_WORKSPACE_MAX_ENTRIES)),
     ),
-    { exact: true },
   ),
 })
 
@@ -70,10 +73,10 @@ export const sessionDetailCursorSchema = Schema.Struct({
  * query reads only the nodes appended after it (review V2 P3-1).
  */
 export const sessionTreeSearchCursorSchema = Schema.Struct({
-  throughCreatedOrder: Schema.Number.pipe(Schema.int()),
+  throughCreatedOrder: Schema.Number.pipe(Schema.check(SchemaCheck.int())),
   nodeMutationRevision: revisionSchema,
 })
 
 export const sessionTreeSearchQuerySchema = Schema.String.pipe(
-  Schema.maxLength(SESSION_TREE_SEARCH_MAX_QUERY_LENGTH),
+  Schema.check(SchemaCheck.maxLength(SESSION_TREE_SEARCH_MAX_QUERY_LENGTH)),
 )

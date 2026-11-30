@@ -21,7 +21,7 @@ export const mcpDelegationSpecificationSchemaV2 = Schema.Struct({
     MCP_SESSION_INPUT_LIMITS_V2.arrayItems,
   ).pipe(
     check(
-      (dependencies) =>
+      (dependencies: readonly { readonly delegationId: string }[]) =>
         hasUniqueCollaborationItemsBy(dependencies, (dependency) => dependency.delegationId),
       'Delegation dependency IDs must be unique.',
     ),

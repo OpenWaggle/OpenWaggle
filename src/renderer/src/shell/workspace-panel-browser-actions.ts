@@ -22,6 +22,27 @@ import {
   type WorkspacePanelSet,
 } from './workspace-panel-store-types'
 
+/** Adds `tab` as the group's shown surface, closing the oldest tab when the group is full. */
+function showNewBrowserTab(
+  set: WorkspacePanelSet,
+  get: WorkspacePanelGet,
+  ownerKey: string,
+  existing: WorkspacePanelGroupState,
+  tab: BrowserPreviewTabState,
+) {
+  const evicted =
+    existing.browserTabs.length >= MAX_BROWSER_TABS ? existing.browserTabs[0] : undefined
+  const browserTabs = [...(evicted ? existing.browserTabs.slice(1) : existing.browserTabs), tab]
+  setWorkspacePanelGroup(set, get, ownerKey, {
+    ...existing,
+    browserTabs,
+    activeSurface: { kind: 'browser', previewId: tab.id },
+    panelOpen: true,
+  })
+  useRightSidebarCoordinator.getState().claimWorkspace(ownerKey)
+  return { previewId: tab.id, evictedPreviewId: evicted?.id ?? null }
+}
+
 function visibleBrowserPreviewIds(group: WorkspacePanelGroupState, ownerKey: string) {
   const previewIds = new Set<string>()
   if (group.activeSurface?.kind === 'browser') previewIds.add(group.activeSurface.previewId)
@@ -55,17 +76,7 @@ export function openBrowser(
   }
 
   const tab = createBrowserPreviewTab(ownerKey, normalizedUrl, profileId)
-  const evicted =
-    existing.browserTabs.length >= MAX_BROWSER_TABS ? existing.browserTabs[0] : undefined
-  const browserTabs = [...(evicted ? existing.browserTabs.slice(1) : existing.browserTabs), tab]
-  setWorkspacePanelGroup(set, get, ownerKey, {
-    ...existing,
-    browserTabs,
-    activeSurface: { kind: 'browser', previewId: tab.id },
-    panelOpen: true,
-  })
-  useRightSidebarCoordinator.getState().claimWorkspace(ownerKey)
-  return { previewId: tab.id, evictedPreviewId: evicted?.id ?? null }
+  return showNewBrowserTab(set, get, ownerKey, existing, tab)
 }
 
 export function newBrowser(
@@ -78,17 +89,7 @@ export function newBrowser(
   if (ownerKey.length === 0) throw new Error('Open a project before creating a browser tab.')
   const existing = get().groups[ownerKey] ?? EMPTY_WORKSPACE_PANEL_GROUP
   const tab = createBrowserPreviewLauncherTab(ownerKey, profileId)
-  const evicted =
-    existing.browserTabs.length >= MAX_BROWSER_TABS ? existing.browserTabs[0] : undefined
-  const browserTabs = [...(evicted ? existing.browserTabs.slice(1) : existing.browserTabs), tab]
-  setWorkspacePanelGroup(set, get, ownerKey, {
-    ...existing,
-    browserTabs,
-    activeSurface: { kind: 'browser', previewId: tab.id },
-    panelOpen: true,
-  })
-  useRightSidebarCoordinator.getState().claimWorkspace(ownerKey)
-  return { previewId: tab.id, evictedPreviewId: evicted?.id ?? null }
+  return showNewBrowserTab(set, get, ownerKey, existing, tab)
 }
 
 export function updateBrowser(

@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionCommandResult } from '@shared/types/local-session-protocol'
 import * as Effect from 'effect/Effect'
 import { dispatchNonHostUiLocalSessionCommand } from '../application/local-session-command-dispatcher'

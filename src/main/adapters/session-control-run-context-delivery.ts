@@ -2,7 +2,7 @@ import * as Effect from 'effect/Effect'
 import * as Schedule from 'effect/Schedule'
 import { createLogger } from '../logger'
 import type { SessionControlRunExecutionInput } from '../ports/session-control-run-executor'
-import type { SessionOrchestrationUpdateRepository } from '../ports/session-orchestration-update-repository'
+import type { SessionOrchestrationUpdateRepositoryShape } from '../ports/session-orchestration-update-repository'
 import type { SessionReportRepositoryShape } from '../ports/session-report-repository'
 import {
   publishSessionHostEvent,
@@ -45,7 +45,7 @@ function superviseDeliveryAcknowledgement(
     acknowledgement.pipe(
       Effect.retry(Schedule.recurs(DELIVERY_ACKNOWLEDGEMENT_RETRY_COUNT)),
       Effect.tap(() => Effect.sync(() => publishDelivered(input))),
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.sync(() => {
           logger.error('Durable context delivery acknowledgement exhausted retries.', {
             cause: String(cause),
@@ -80,7 +80,7 @@ export function markReportsDelivered(
 }
 
 export function markOrchestrationUpdatesDelivered(
-  updates: SessionOrchestrationUpdateRepository['Type'],
+  updates: SessionOrchestrationUpdateRepositoryShape,
   input: RunIdentity,
   updateIds: readonly string[],
 ) {
@@ -98,7 +98,7 @@ export function markOrchestrationUpdatesDelivered(
 }
 
 export function markSpecificationUpdatesDelivered(
-  updates: SessionOrchestrationUpdateRepository['Type'],
+  updates: SessionOrchestrationUpdateRepositoryShape,
   input: RunIdentity,
   updateIds: readonly string[],
 ) {
@@ -121,7 +121,7 @@ export function markSpecificationUpdatesDelivered(
  * parent once it settles.
  */
 export function pendingUpdatesForRequestedWaggle(
-  updates: SessionOrchestrationUpdateRepository['Type'],
+  updates: SessionOrchestrationUpdateRepositoryShape,
   input: RunIdentity,
 ) {
   return updates.listPending({ parentSessionId: input.sessionId }).pipe(

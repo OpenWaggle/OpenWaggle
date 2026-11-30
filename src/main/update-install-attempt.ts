@@ -2,7 +2,7 @@ import { errorCode } from '@shared/utils/node-error'
 import { type FileHandle, open, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
+import { parseJsonUnknown, Schema, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
 import { describeError } from './error-description'
 import { createLogger } from './logger'
 
@@ -15,7 +15,7 @@ const updateInstallAttemptSchema = Schema.Struct({
   fromVersion: Schema.String,
   toVersion: Schema.String,
   /** Epoch milliseconds. */
-  attemptedAt: Schema.Number.pipe(Schema.finite()),
+  attemptedAt: Schema.Number.pipe(Schema.check(SchemaCheck.finite())),
 })
 
 export type UpdateInstallAttempt = Schema.Schema.Type<typeof updateInstallAttemptSchema>

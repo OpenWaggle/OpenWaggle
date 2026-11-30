@@ -33,7 +33,7 @@ export const runHiveAncestorRefreshBackground = Effect.gen(function* () {
         }
         if (delivery.status !== 'event') continue
         yield* refreshHiveAncestors(delivery.event.payload, publishSessionHostEvent).pipe(
-          Effect.catchAllCause((cause) =>
+          Effect.catchCause((cause) =>
             Effect.sync(() =>
               logger.warn('Could not refresh the Hive ancestors of a Session', {
                 cause: String(cause),

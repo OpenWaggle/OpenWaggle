@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { yieldToEventLoop } from '../utils/event-loop-slice'
 import { sessionTranscriptSearchContentSql } from './session-transcript-search-content-sql'

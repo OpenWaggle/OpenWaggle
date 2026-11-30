@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import type { SessionExportManifest } from '@shared/types/session-export'
 import type { SessionExportProgress } from '@shared/types/session-export-operation'

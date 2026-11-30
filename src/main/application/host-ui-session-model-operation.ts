@@ -78,7 +78,7 @@ export function setSessionThinkingLevel(args: readonly unknown[]) {
     forgetRefusedContinuation(sessionId)
     publishSessionHostEvent({ kind: 'session-list-changed', sessionId, change: 'updated' })
     yield* setGlobalDefaultThinkingLevel(level).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.sync(() => {
           logger.warn("Set the Session thinking level but could not make it Pi's default", {
             sessionId,

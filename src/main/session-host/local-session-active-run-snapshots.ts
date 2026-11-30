@@ -17,8 +17,8 @@ import {
 const degradedSnapshotSchema = Schema.Struct({
   reason: Schema.Literal('content-limit'),
   omittedBytes: Schema.Number,
-  toolCallIds: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
-  messageCutShort: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  toolCallIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  messageCutShort: Schema.optionalKey(Schema.Unknown),
 })
 
 function decodeDegradedSnapshot(value: unknown) {
@@ -87,17 +87,17 @@ const activeRunSnapshotCandidateSchema = Schema.Struct({
   activity: Schema.Literal('agent-run'),
   sessionId: Schema.String,
   model: Schema.String,
-  mode: Schema.Literal('classic', 'waggle'),
+  mode: Schema.Literals(['classic', 'waggle']),
   startedAt: Schema.Number,
   parts: Schema.Array(Schema.Unknown),
-  messageId: Schema.optionalWith(Schema.String, { exact: true }),
-  runId: Schema.optionalWith(Schema.String, { exact: true }),
-  messageStartedAt: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  degraded: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  worktreeLaunch: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  activityEvents: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  userMessages: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  assistantMessages: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  messageId: Schema.optionalKey(Schema.String),
+  runId: Schema.optionalKey(Schema.String),
+  messageStartedAt: Schema.optionalKey(Schema.Unknown),
+  degraded: Schema.optionalKey(Schema.Unknown),
+  worktreeLaunch: Schema.optionalKey(Schema.Unknown),
+  activityEvents: Schema.optionalKey(Schema.Unknown),
+  userMessages: Schema.optionalKey(Schema.Unknown),
+  assistantMessages: Schema.optionalKey(Schema.Unknown),
 })
 
 const snapshotSessionIdSchema = Schema.Struct({ sessionId: Schema.String })

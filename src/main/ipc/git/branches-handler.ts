@@ -20,7 +20,7 @@ import { invalidateVcsStatus } from './vcs-status-cache'
 type BranchMutationPayload = GitBranchCheckoutPayload | GitBranchCreatePayload
 
 function branchMutationHandler<TPayload extends BranchMutationPayload>(input: {
-  readonly schema: Schema.Schema<TPayload>
+  readonly schema: Schema.Codec<TPayload>
   readonly run: (projectPath: string, payload: TPayload) => Promise<GitBranchMutationResult>
 }) {
   return (_event: unknown, rawPath: unknown, rawPayload: unknown) =>

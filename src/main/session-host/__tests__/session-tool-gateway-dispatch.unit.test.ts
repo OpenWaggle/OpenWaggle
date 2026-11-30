@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Context from 'effect/Context'
@@ -52,9 +52,7 @@ describe('App Hive tool gateway', () => {
     const services = Context.make(SqlClient.SqlClient, fromPartial<SqlClient.SqlClient>({}))
     // The mocked dispatcher uses none of the services the real one needs.
     const dependencies =
-      fromPartial<Context.Context<Effect.Effect.Context<typeof installAppSessionToolGateway>>>(
-        services,
-      )
+      fromPartial<Context.Context<Effect.Services<typeof installAppSessionToolGateway>>>(services)
 
     await Effect.runPromise(
       Effect.scoped(

@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import {
   refreshSessionLexicalDiscoveryStatements,
@@ -53,7 +53,7 @@ export function withDeferredLexicalDiscoveryRefresh<A, E, R>(
     ),
     () =>
       Effect.tap(write, () =>
-        Effect.zipRight(releaseDeferral(sql, sessionId), refreshLexicalDiscovery(sql, sessionId)),
+        Effect.andThen(releaseDeferral(sql, sessionId), refreshLexicalDiscovery(sql, sessionId)),
       ),
     () => releaseDeferral(sql, sessionId).pipe(Effect.ignore),
   )

@@ -14,27 +14,22 @@ import {
 } from './task-discovery-types'
 import { readTaskSource } from './task-source-files'
 
-const scriptsSchema = Schema.Record({
-  key: Schema.String,
-  value: Schema.Union(Schema.String, Schema.Array(Schema.String)),
-})
+const scriptsSchema = Schema.Record(
+  Schema.String,
+  Schema.Union([Schema.String, Schema.Array(Schema.String)]),
+)
 const envSchema = Schema.Struct({
-  template: Schema.optionalWith(Schema.String, { exact: true }),
-  detached: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  scripts: Schema.optionalWith(scriptsSchema, { exact: true }),
-  'extra-scripts': Schema.optionalWith(scriptsSchema, { exact: true }),
-  matrix: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  template: Schema.optionalKey(Schema.String),
+  detached: Schema.optionalKey(Schema.Boolean),
+  scripts: Schema.optionalKey(scriptsSchema),
+  'extra-scripts': Schema.optionalKey(scriptsSchema),
+  matrix: Schema.optionalKey(Schema.Unknown),
 })
 const hatchSchema = Schema.Struct({
-  envs: Schema.optionalWith(Schema.Record({ key: Schema.String, value: envSchema }), {
-    exact: true,
-  }),
+  envs: Schema.optionalKey(Schema.Record(Schema.String, envSchema)),
 })
 const projectSchema = Schema.Struct({
-  tool: Schema.optionalWith(
-    Schema.Struct({ hatch: Schema.optionalWith(hatchSchema, { exact: true }) }),
-    { exact: true },
-  ),
+  tool: Schema.optionalKey(Schema.Struct({ hatch: Schema.optionalKey(hatchSchema) })),
 })
 type Environments = Readonly<Record<string, SchemaType<typeof envSchema>>>
 type Scripts = SchemaType<typeof scriptsSchema>

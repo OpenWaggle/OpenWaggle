@@ -23,27 +23,27 @@ const pageSnapshotSchema = Schema.Struct({
   interactiveElements: Schema.Array(interactiveElementSchema),
 })
 
-const actionOutcomeSchema = Schema.Union(
+const actionOutcomeSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('ok') }),
   Schema.Struct({ kind: Schema.Literal('not-found') }),
   Schema.Struct({ kind: Schema.Literal('not-editable') }),
   Schema.Struct({ kind: Schema.Literal('invalid-selector'), message: Schema.String }),
-)
+])
 
-const pointOutcomeSchema = Schema.Union(
+const pointOutcomeSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('point'), x: Schema.Number, y: Schema.Number }),
   Schema.Struct({ kind: Schema.Literal('not-found') }),
   Schema.Struct({ kind: Schema.Literal('invalid-selector'), message: Schema.String }),
-)
+])
 
-const waitOutcomeSchema = Schema.Union(
+const waitOutcomeSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('match'), matched: Schema.Boolean }),
   Schema.Struct({ kind: Schema.Literal('invalid-selector'), message: Schema.String }),
-)
+])
 
 const viewportSchema = Schema.Struct({ width: Schema.Number, height: Schema.Number })
 
-function decodeOrThrow<A, I>(schema: Schema.Schema<A, I>, value: unknown, description: string) {
+function decodeOrThrow<A, I>(schema: Schema.Codec<A, I>, value: unknown, description: string) {
   const decoded = safeDecodeUnknown(schema, value)
   if (!decoded.success) throw new Error(`Browser preview returned malformed ${description}.`)
   return decoded.data

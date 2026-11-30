@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { normalizeSessionReportReference } from '@shared/session-report-reference'
 import { SessionId } from '@shared/types/brand'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'

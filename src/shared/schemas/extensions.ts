@@ -5,7 +5,7 @@ import type {
 import { openWaggleExtensionManifestSchema as publicOpenWaggleExtensionManifestSchema } from '@openwaggle/extension-sdk/internal/manifest-schemas'
 import { extensionIdSchema } from '@openwaggle/extension-sdk/internal/manifest-primitives'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { extensionRelativePathSchema } from './extension-contributions'
 import { isNonEmptyTrimmed } from './extension-schema-primitives'
 
@@ -23,7 +23,7 @@ export {
   extensionContributionUnregistrationSchema,
 } from './extension-contributions'
 
-const nonEmptyStringSchema = Schema.String.pipe(Schema.filter(isNonEmptyTrimmed))
+const nonEmptyStringSchema = Schema.String.pipe(Schema.check(Schema.makeFilter(isNonEmptyTrimmed)))
 
 /*
  * The extension lifecycle and package-workflow requests the window and agents send (ADR 0040).
@@ -33,10 +33,10 @@ const nonEmptyStringSchema = Schema.String.pipe(Schema.filter(isNonEmptyTrimmed)
  */
 
 const extensionProposalHashSchema = Schema.String.pipe(
-  Schema.length(OPENWAGGLE_EXTENSION.HASH.HEX_LENGTH),
+  Schema.check(SchemaCheck.length(OPENWAGGLE_EXTENSION.HASH.HEX_LENGTH)),
 )
-export const extensionPackageWriteModeSchema = Schema.Literal('create', 'update')
-export const extensionLifecycleScopeSchema = Schema.Union(
+export const extensionPackageWriteModeSchema = Schema.Literals(['create', 'update'])
+export const extensionLifecycleScopeSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal(OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND),
   }),
@@ -44,42 +44,42 @@ export const extensionLifecycleScopeSchema = Schema.Union(
     kind: Schema.Literal(OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND),
     projectPath: nonEmptyStringSchema,
   }),
-)
+])
 
 const extensionViewProjectPathsSchema = Schema.Array(nonEmptyStringSchema)
 
 export const extensionListPackagesInputSchema = Schema.Struct({
-  projectPaths: Schema.optionalWith(extensionViewProjectPathsSchema, { exact: true }),
+  projectPaths: Schema.optionalKey(extensionViewProjectPathsSchema),
 })
 
 export const extensionListContributionsInputSchema = Schema.Struct({
-  projectPaths: Schema.optionalWith(extensionViewProjectPathsSchema, { exact: true }),
-  sessionId: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
+  projectPaths: Schema.optionalKey(extensionViewProjectPathsSchema),
+  sessionId: Schema.optionalKey(nonEmptyStringSchema),
 })
 
 /** What a runtime module request must prove before the Host serves an extension's module. */
 export const extensionRuntimeModuleAccessInputSchema = Schema.Struct({
-  packagePath: Schema.String.pipe(Schema.minLength(1)),
-  contentHash: Schema.String.pipe(Schema.minLength(1)),
-  projectPaths: Schema.Array(Schema.String.pipe(Schema.minLength(1))),
-  sessionId: Schema.optionalWith(Schema.String.pipe(Schema.minLength(1)), { exact: true }),
+  packagePath: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
+  contentHash: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
+  projectPaths: Schema.Array(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
+  sessionId: Schema.optionalKey(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
 })
 
-export const extensionPackageWorkflowActorSchema = Schema.Union(
+export const extensionPackageWorkflowActorSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('agent'),
     agentId: nonEmptyStringSchema,
-    sessionId: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
+    sessionId: Schema.optionalKey(nonEmptyStringSchema),
   }),
   Schema.Struct({
     kind: Schema.Literal('user'),
-    userId: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
+    userId: Schema.optionalKey(nonEmptyStringSchema),
   }),
   Schema.Struct({
     kind: Schema.Literal('extension'),
     extensionId: extensionIdSchema,
   }),
-)
+])
 
 export const extensionPackageFileWriteSchema = Schema.Struct({
   relativePath: extensionRelativePathSchema,
@@ -104,7 +104,7 @@ export const extensionPackageWorkflowGlobalConfirmationSchema = Schema.Struct({
 const lifecycleTargetFields = {
   extensionId: extensionIdSchema,
   scope: extensionLifecycleScopeSchema,
-  viewProjectPaths: Schema.optionalWith(extensionViewProjectPathsSchema, { exact: true }),
+  viewProjectPaths: Schema.optionalKey(extensionViewProjectPathsSchema),
 }
 
 export const extensionLifecycleMutationTargetSchema = Schema.Struct(lifecycleTargetFields)
@@ -118,9 +118,7 @@ const packageWriteFields = {
 
 const approvalFields = {
   userApproval: extensionPackageWorkflowUserApprovalSchema,
-  globalConfirmation: Schema.optionalWith(extensionPackageWorkflowGlobalConfirmationSchema, {
-    exact: true,
-  }),
+  globalConfirmation: Schema.optionalKey(extensionPackageWorkflowGlobalConfirmationSchema),
 }
 
 export const extensionProposePackageWriteInputSchema = Schema.Struct(packageWriteFields)

@@ -80,7 +80,7 @@ export class DesktopNotificationLedger {
   }
 
   show(input: DesktopNotificationShowInput) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const settings = yield* this.dependencies.readSettings()
       const preferences = settings.desktopNotifications
       const { category, reason } = input.candidate
@@ -140,7 +140,7 @@ export class DesktopNotificationLedger {
     const target = sessionNotificationTarget(sessionId)
     const standing = this.get(target)
     if (!standing || !desktopNotificationReadByVisit(standing.category)) return Effect.void
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const visitedAt = yield* this.dependencies.facts.lastVisitedAt(sessionId)
       const current = this.get(target)
       if (visitedAt !== null && current && visitedAt >= current.createdAt) {

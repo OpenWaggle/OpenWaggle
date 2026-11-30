@@ -50,8 +50,8 @@ function parseVaultEntry(name: string, value: unknown) {
 }
 
 const vaultFileSchema = Schema.Struct({
-  version: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  secrets: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  version: Schema.optionalKey(Schema.Unknown),
+  secrets: Schema.optionalKey(Schema.Unknown),
 })
 
 function parseVault(raw: string) {

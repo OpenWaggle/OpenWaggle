@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId, SupportedModelId, WorkspaceId } from '@shared/types/brand'
 import type {
   SessionLifecycleCommand,
@@ -56,7 +56,7 @@ function prepare(
 }
 
 function refusalOf(exit: Exit.Exit<unknown, unknown>) {
-  const failure = Exit.isFailure(exit) ? Cause.failureOption(exit.cause) : Option.none()
+  const failure = Exit.isFailure(exit) ? Cause.findErrorOption(exit.cause) : Option.none()
   const error = Option.getOrUndefined(failure)
   expect(error).toBeInstanceOf(SessionLifecyclePreparationError)
   return error instanceof SessionLifecyclePreparationError ? error : undefined

@@ -1,5 +1,5 @@
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -117,7 +117,7 @@ describe('Usage statistics recorder adapter', () => {
   it('records the worktree and Worker flags of the Run’s Session in one lookup', async () => {
     await runInDatabase((sql) =>
       insertSession(sql, { id: 'worker', kind: 'managed-worktree', parent: 'queen' }).pipe(
-        Effect.zipRight(startAndFinish(sql, 'worker')),
+        Effect.andThen(startAndFinish(sql, 'worker')),
       ),
     )
 
@@ -132,7 +132,7 @@ describe('Usage statistics recorder adapter', () => {
   it('starts a Run under its Session mode, and an Ask for Approval ceiling over any override', async () => {
     await runInDatabase((sql) =>
       insertSession(sql, { id: 'asking', mode: 'ask-for-approval' }).pipe(
-        Effect.zipRight(startAndFinish(sql, 'asking')),
+        Effect.andThen(startAndFinish(sql, 'asking')),
       ),
     )
     expect(finishedAccessMode()).toBe('ask-for-approval')
@@ -140,7 +140,7 @@ describe('Usage statistics recorder adapter', () => {
     harness.observations.length = 0
     await runInDatabase((sql) =>
       insertSession(sql, { id: 'capped', ceiling: 'ask-for-approval' }).pipe(
-        Effect.zipRight(startAndFinish(sql, 'capped', 'yolo')),
+        Effect.andThen(startAndFinish(sql, 'capped', 'yolo')),
       ),
     )
     expect(finishedAccessMode()).toBe('ask-for-approval')
@@ -158,7 +158,7 @@ describe('Usage statistics recorder adapter', () => {
 
     await runInDatabase((sql) =>
       insertSession(sql, { id: 'worker', kind: 'managed-worktree', parent: 'queen' }).pipe(
-        Effect.zipRight(startAndFinish(sql, 'worker')),
+        Effect.andThen(startAndFinish(sql, 'worker')),
       ),
     )
 

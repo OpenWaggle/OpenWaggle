@@ -1,5 +1,5 @@
 import { matchBy } from '@diegogbrisa/ts-match'
-import * as Either from 'effect/Either'
+import * as Result from 'effect/Result'
 import * as Option from 'effect/Option'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type {
@@ -41,8 +41,8 @@ export function normalizeInput(input: ExtensionInvokeInput) {
   const { payload: rawPayload, ...rest } = input
   const invocation = { ...rest, scope: normalizeScope(input.scope) } satisfies ExtensionInvokeInput
   const payload = withoutUndefinedProperties(rawPayload)
-  if (Option.isNone(payload)) return Either.left(invocation)
-  return Either.right({
+  if (Option.isNone(payload)) return Result.fail(invocation)
+  return Result.succeed({
     ...invocation,
     ...(payload.value === undefined ? {} : { payload: payload.value }),
   } satisfies ExtensionInvokeInput)

@@ -76,9 +76,9 @@ export function settleDeferredWorkerDelegationAfterQueueChange(
     }
     return true
   }).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
-        if (!Cause.isInterruptedOnly(cause)) {
+        if (!Cause.hasInterruptsOnly(cause)) {
           logger.warn('A Worker Delegation deferred by a Follow-up edit could not settle', {
             sessionId,
             operation: request.command.operation,
@@ -95,9 +95,9 @@ export function settleDeferredWorkerDelegationAfterQueueChange(
 /** Requests the Hive cleanup pass a deferred settlement made due; never fails the command. */
 export function requestCleanupAfterDeferredWorkerSettlement(sessionId: string) {
   return requestHiveWorkerCleanup(SessionId(sessionId)).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
-        if (Cause.isInterruptedOnly(cause)) return
+        if (Cause.hasInterruptsOnly(cause)) return
         logger.warn('Hive cleanup after a deferred Worker settlement failed', {
           sessionId,
           cause: Cause.pretty(cause),

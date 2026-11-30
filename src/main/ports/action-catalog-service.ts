@@ -33,7 +33,7 @@ export interface ActionCatalogServiceShape {
   readonly discover: (workspacePath: string) => Effect<ProjectTaskDiscovery, Error>
 }
 
-export class ActionCatalogService extends Context.Tag('@openwaggle/ActionCatalogService')<
+export class ActionCatalogService extends Context.Service<
   ActionCatalogService,
   ActionCatalogServiceShape
->() {}
+>()('@openwaggle/ActionCatalogService') {}

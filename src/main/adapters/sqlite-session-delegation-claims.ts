@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import type {
   DelegationClaimTarget,

@@ -22,7 +22,7 @@ export interface SessionTranscriptRepairShape {
   ) => Effect.Effect<PersistSessionSnapshotInput | null, SessionTranscriptRepairError>
 }
 
-export class SessionTranscriptRepair extends Context.Tag('@openwaggle/SessionTranscriptRepair')<
+export class SessionTranscriptRepair extends Context.Service<
   SessionTranscriptRepair,
   SessionTranscriptRepairShape
->() {}
+>()('@openwaggle/SessionTranscriptRepair') {}

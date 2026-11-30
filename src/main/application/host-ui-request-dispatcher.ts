@@ -148,7 +148,7 @@ function dispatchHostUiChannel(
   if (isHostUiWorktreesChannel(channel)) return dispatchHostUiWorktreesOperation(channel, args)
   if (channel === 'desktop-notifications:list') {
     return requireHostUiArgCount(args, 0).pipe(
-      Effect.zipRight(Effect.sync(() => listOutstandingDesktopNotifications())),
+      Effect.andThen(Effect.sync(() => listOutstandingDesktopNotifications())),
     )
   }
   if (isHostUiAgentDefinitionChannel(channel)) {

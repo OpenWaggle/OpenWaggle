@@ -19,7 +19,7 @@ import {
   stringArray,
 } from './import-values'
 
-const unknownField = Schema.optionalWith(Schema.Unknown, { exact: true })
+const unknownField = Schema.optionalKey(Schema.Unknown)
 
 /**
  * The fields of a source entry the importer converts. Their values stay unknown here: each

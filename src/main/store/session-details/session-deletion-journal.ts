@@ -1,5 +1,5 @@
 import { isMatching, P } from '@diegogbrisa/ts-match'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SESSION_NOT_ARCHIVED_MESSAGE } from '@shared/types/archived-items'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDeleteOptions } from '@shared/types/session'

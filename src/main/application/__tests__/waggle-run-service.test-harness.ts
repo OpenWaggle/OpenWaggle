@@ -9,7 +9,11 @@ import * as Effect from 'effect/Effect'
 import { type Mock, vi } from 'vitest'
 import { SessionProjectionRepositoryError } from '../../errors'
 import { PINNED_SESSION_REPOSITORY_STUB } from '../../ports/__tests__/session-projection-pin-stub'
-import { type AgentKernelRunInput, AgentKernelService } from '../../ports/agent-kernel-service'
+import {
+  type AgentKernelRunInput,
+  type AgentKernelRunResult,
+  AgentKernelService,
+} from '../../ports/agent-kernel-service'
 import { ProviderService } from '../../ports/provider-service'
 import { SessionProjectionRepository } from '../../ports/session-projection-repository'
 import { type PersistSessionSnapshotInput, SessionRepository } from '../../ports/session-repository'
@@ -254,7 +258,7 @@ const TestAgentKernelLayer = Layer.succeed(AgentKernelService, {
               },
             ],
           },
-        }
+        } satisfies AgentKernelRunResult
       },
       catch: (error) => (error instanceof Error ? error : new Error(String(error))),
     }),

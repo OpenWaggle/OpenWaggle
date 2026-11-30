@@ -1,7 +1,7 @@
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
-import * as FiberRef from 'effect/FiberRef'
 import { createLogger } from '../logger'
+import { makeFiberLocal } from '../utils/fiber-local'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
 
 const logger = createLogger('session-control/attachment-cleanup')
@@ -37,14 +37,9 @@ interface HeldSessionAttachmentTransition {
 
 const emptySessionAttachmentTransitions: ReadonlyMap<string, HeldSessionAttachmentTransition> =
   new Map()
-const heldSessionAttachmentTransitions = FiberRef.unsafeMake<
-  ReadonlyMap<string, HeldSessionAttachmentTransition>
->(emptySessionAttachmentTransitions, {
-  // A child fiber may outlive the protected transition. It must acquire its own lock rather than
-  // inheriting a re-entrancy grant that stops being valid when the parent releases the lock.
-  fork: () => emptySessionAttachmentTransitions,
-  join: (parent) => parent,
-})
+// Not inherited: a child fiber may outlive the protected transition. It must acquire its own lock
+// rather than inheriting a re-entrancy grant that stops being valid when the parent releases it.
+const heldSessionAttachmentTransitions = makeFiberLocal(emptySessionAttachmentTransitions)
 
 function transitionCancellationError() {
   return new Error('Pending explicit Waggle run was cancelled.')
@@ -127,7 +122,7 @@ function acquireSessionAttachmentTransition(
   signal?: AbortSignal,
   settlingRunId?: string,
 ) {
-  return Effect.async<() => void, Error>((resume) => {
+  return Effect.callback<() => void, Error>((resume) => {
     if (signal?.aborted) {
       resume(Effect.fail(transitionCancellationError()))
       return
@@ -177,7 +172,7 @@ export function withSessionAttachmentTransition<A, E, R>(input: {
   readonly signal?: AbortSignal
   readonly settlingRunId?: string
 }) {
-  return FiberRef.get(heldSessionAttachmentTransitions).pipe(
+  return heldSessionAttachmentTransitions.get.pipe(
     Effect.flatMap((heldTransitions) => {
       if (heldTransitions.has(input.sessionId)) return input.effect
       return Effect.uninterruptibleMask((restore) =>
@@ -188,7 +183,7 @@ export function withSessionAttachmentTransition<A, E, R>(input: {
             const held: HeldSessionAttachmentTransition = { release }
             const nextHeldTransitions = new Map(heldTransitions).set(input.sessionId, held)
             return restore(
-              Effect.locally(input.effect, heldSessionAttachmentTransitions, nextHeldTransitions),
+              heldSessionAttachmentTransitions.locally(input.effect, nextHeldTransitions),
             ).pipe(Effect.ensuring(Effect.sync(() => held.release())))
           }),
         ),
@@ -208,7 +203,7 @@ export function lendSessionAttachmentTransitionToSettlingRun<A, E, R>(input: {
   readonly runId: string
   readonly effect: Effect.Effect<A, E, R>
 }) {
-  return FiberRef.get(heldSessionAttachmentTransitions).pipe(
+  return heldSessionAttachmentTransitions.get.pipe(
     Effect.flatMap((heldTransitions) =>
       heldTransitions.has(input.sessionId)
         ? Effect.acquireUseRelease(
@@ -234,7 +229,7 @@ export function releaseSessionAttachmentTransitionWhile<A, E, R>(input: {
   readonly sessionId: string
   readonly effect: Effect.Effect<A, E, R>
 }) {
-  return FiberRef.get(heldSessionAttachmentTransitions).pipe(
+  return heldSessionAttachmentTransitions.get.pipe(
     Effect.flatMap((heldTransitions) => {
       const held = heldTransitions.get(input.sessionId)
       // A borrowed grant belongs to its lender; stepping aside would not free the Session.
@@ -247,7 +242,7 @@ export function releaseSessionAttachmentTransitionWhile<A, E, R>(input: {
           held.release = releaseBorrowedSessionAttachmentTransition
           release()
           const exit = yield* Effect.exit(
-            restore(Effect.locally(input.effect, heldSessionAttachmentTransitions, withoutSession)),
+            restore(heldSessionAttachmentTransitions.locally(input.effect, withoutSession)),
           )
           held.release = yield* acquireSessionAttachmentTransition(input.sessionId).pipe(
             Effect.orDie,
@@ -279,7 +274,7 @@ export function preserveOutcomeAfterAttachmentCleanup<A, E, R, E2, R2>(input: {
   readonly sessionId: string
 }) {
   const cleanup = input.cleanup.pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.error('Attachment cleanup failed after the authoritative outcome was decided.', {
           cause: Cause.pretty(cause),

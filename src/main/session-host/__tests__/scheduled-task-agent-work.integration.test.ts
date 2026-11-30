@@ -113,8 +113,8 @@ describe('a Scheduled task whose work an agent wrote', () => {
     const task = await createLaunch(LOCAL_USER)
     // Held open until interrupted: the scheduler runs in its scope's background.
     const scheduler = await run(
-      Effect.forkDaemon(
-        Effect.scoped(Effect.zipRight(runScheduledTaskSchedulerBackground, Effect.never)),
+      Effect.forkDetach(
+        Effect.scoped(Effect.andThen(runScheduledTaskSchedulerBackground, Effect.never)),
       ),
     )
     try {

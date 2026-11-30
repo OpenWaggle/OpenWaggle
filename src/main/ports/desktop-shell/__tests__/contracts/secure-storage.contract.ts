@@ -4,6 +4,8 @@ import type { SecureStorageShape } from '../../secure-storage'
 
 export interface SecureStorageContractHarness {
   readonly subject: SecureStorageShape
+  /** A secret sealed as versions before Electron 45 sealed it, with the synchronous call. */
+  readonly sealedByOlderVersion: (plainText: string) => Buffer
   /** Makes the operating system's key store unavailable, as on a Linux box without one. */
   readonly makeUnavailable: () => void
 }
@@ -12,36 +14,34 @@ export const secureStorageContract = definePortContract<SecureStorageContractHar
   'SecureStorage',
   {
     'round-trips a secret without storing it in the clear': async ({ subject }) => {
-      expect(subject.isEncryptionAvailable()).toBe(true)
+      await expect(subject.isAsyncEncryptionAvailable()).resolves.toBe(true)
       const secret = 'sk-contract-secret-ü'
-      const encrypted = subject.encryptString(secret)
+      const encrypted = await subject.encryptStringAsync(secret)
       expect(encrypted.toString('utf8')).not.toContain(secret)
-      expect(subject.decryptString(encrypted)).toBe(secret)
+      await expect(subject.decryptStringAsync(encrypted)).resolves.toEqual(
+        expect.objectContaining({ result: secret }),
+      )
     },
 
-    'opens off the calling thread what it sealed on it, and the reverse': async ({ subject }) => {
-      await expect(subject.isAsyncEncryptionAvailable()).resolves.toBe(true)
-      const secret = 'sk-contract-async-ü'
-      const sealedAsync = await subject.encryptStringAsync(secret)
-      expect(sealedAsync.toString('utf8')).not.toContain(secret)
-      expect(subject.decryptString(sealedAsync)).toBe(secret)
-      await expect(subject.decryptStringAsync(subject.encryptString(secret))).resolves.toEqual(
+    'opens what older versions sealed with the synchronous call': async ({
+      subject,
+      sealedByOlderVersion,
+    }) => {
+      const secret = 'sk-contract-older-ü'
+      await expect(subject.decryptStringAsync(sealedByOlderVersion(secret))).resolves.toEqual(
         expect.objectContaining({ result: secret }),
       )
     },
 
     'refuses bytes it did not write': async ({ subject }) => {
-      expect(() => subject.decryptString(Buffer.from('not a stored secret'))).toThrow()
       await expect(subject.decryptStringAsync(Buffer.from('not a stored secret'))).rejects.toThrow()
     },
 
-    'throws instead of storing in the clear when no key store is available': async ({
+    'refuses instead of storing in the clear when no key store is available': async ({
       subject,
       makeUnavailable,
     }) => {
       makeUnavailable()
-      expect(subject.isEncryptionAvailable()).toBe(false)
-      expect(() => subject.encryptString('secret')).toThrow()
       await expect(subject.isAsyncEncryptionAvailable()).resolves.toBe(false)
       await expect(subject.encryptStringAsync('secret')).rejects.toThrow()
     },

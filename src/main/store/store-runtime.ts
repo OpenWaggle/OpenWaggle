@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { Effect as EffectType } from 'effect/Effect'
 
 type StoreEffectRunner = <A, E>(effect: EffectType<A, E, SqlClient.SqlClient>) => Promise<A>

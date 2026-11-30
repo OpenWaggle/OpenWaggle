@@ -21,14 +21,12 @@ import {
 } from '../../../../utils/attachment-registry'
 
 const electronMocks = vi.hoisted(() => ({
-  writeImage: vi.fn(),
   createFromPath: vi.fn(),
   showItemInFolder: vi.fn(),
 }))
 
 vi.mock('electron', () => ({
   app: { getPath: () => '/unused' },
-  clipboard: { writeImage: electronMocks.writeImage },
   nativeImage: { createFromPath: electronMocks.createFromPath },
 }))
 

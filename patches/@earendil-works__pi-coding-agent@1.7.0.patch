@@ -167,7 +167,7 @@ index f61225f2da158f995127d6df58161937aa47afb3..679c33328ed25e5231940ee1a0e21ab8
       * Queue a follow-up message to be processed after the agent finishes.
       * Delivered only when agent has no more tool calls or steering messages.
 diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
-index 009632bb5679380e48ec2473c6128163d9cde7eb..c2246194b1f70fe01c52e32681a5a6bc19025fba 100644
+index fc41fb4139ac8177a5d27704e057830ebdb55764..5685bf85c9141b08da619fdc5376439ea4de0fa6 100644
 --- a/dist/core/agent-session.js
 +++ b/dist/core/agent-session.js
 @@ -15,7 +15,7 @@
@@ -1421,7 +1421,7 @@ index 009632bb5679380e48ec2473c6128163d9cde7eb..c2246194b1f70fe01c52e32681a5a6bc
              abort: () => {
                  if (this._extensionAbortHandler) {
                      this._extensionAbortHandler();
-@@ -3442,7 +3943,7 @@ export class AgentSession {
+@@ -3443,7 +3944,7 @@ export class AgentSession {
                  const signal = abortController.signal;
                  const branchSummarySettings = this.settingsManager.getBranchSummarySettings();
                  const result = await generateBranchSummary(entriesToSummarize, {
@@ -1430,7 +1430,7 @@ index 009632bb5679380e48ec2473c6128163d9cde7eb..c2246194b1f70fe01c52e32681a5a6bc
                      signal,
                      customInstructions,
                      replaceInstructions,
-@@ -3621,7 +4122,7 @@ export class AgentSession {
+@@ -3622,7 +4123,7 @@ export class AgentSession {
          // After compaction, the last assistant usage reflects pre-compaction context size.
          // We can only trust usage from an assistant that responded after the latest compaction.
          // If no such assistant exists, context token count is unknown until the next LLM response.
@@ -1493,12 +1493,11 @@ index 9312abf8fd01fb48b00f1481077da0955819323e..854fdd5a09fb33a343bb88a8ef2a322e
          if (mode === "off") {
              this.stop("cache warming disabled");
 diff --git a/dist/core/client-identity.d.ts b/dist/core/client-identity.d.ts
-index 7fcd8111839dfe1dcae88e10449bb5e6b703303e..987684cef4f02a23a7a29ab5b8ec3b3f9159bf35 100644
+index 510e0e22d00dc5cc0c499214823c223ed7e34158..e8edd726b9d0a6d9b29d236e334e7fd0fdc2d1d5 100644
 --- a/dist/core/client-identity.d.ts
 +++ b/dist/core/client-identity.d.ts
-@@ -1,5 +1,13 @@
+@@ -1,4 +1,12 @@
  import { type ClientIdentity } from "@earendil-works/pi-ai";
- import type { SettingsManager } from "./settings-manager.ts";
 +/** Receives pi's identity for a request and returns the identity to send. */
 +export type ClientIdentityTransform = (identity: ClientIdentity) => ClientIdentity;
 +/**
@@ -1509,15 +1508,14 @@ index 7fcd8111839dfe1dcae88e10449bb5e6b703303e..987684cef4f02a23a7a29ab5b8ec3b3f
 +export declare function setClientIdentityTransform(transform: ClientIdentityTransform | undefined): void;
  /**
   * How pi's requests identify it to providers: a detailed `User-Agent` with pi's version, and attribution to pi as a
-  * CLI agent while install telemetry is enabled.
+  * CLI agent.
 diff --git a/dist/core/client-identity.js b/dist/core/client-identity.js
-index bb263af7e5acf406be56edbdd1aafb32828af835..09a7d3a9675e05ad08fdafa936d113838c2712db 100644
+index 850c61f398f1018a5a21d9d1f4c7c08c6d033731..7b6d314e3285a802a618f2f647e652f2dfb0057e 100644
 --- a/dist/core/client-identity.js
 +++ b/dist/core/client-identity.js
-@@ -1,15 +1,25 @@
+@@ -1,14 +1,24 @@
  import { PI_ATTRIBUTION } from "@earendil-works/pi-ai";
  import { VERSION } from "../config.js";
- import { isInstallTelemetryEnabled } from "./telemetry.js";
 +let clientIdentityTransform;
 +/**
 + * OpenWaggle patch: lets the embedding app decide how its requests identify themselves, such as its own attribution
@@ -1529,14 +1527,14 @@ index bb263af7e5acf406be56edbdd1aafb32828af835..09a7d3a9675e05ad08fdafa936d11383
 +}
  /**
   * How pi's requests identify it to providers: a detailed `User-Agent` with pi's version, and attribution to pi as a
-  * CLI agent while install telemetry is enabled.
+  * CLI agent.
   */
- export function getClientIdentity(settingsManager) {
+ export function getClientIdentity() {
 -    return {
 +    const identity = {
          userAgent: "detailed",
          version: VERSION,
-         attribution: isInstallTelemetryEnabled(settingsManager) ? PI_ATTRIBUTION : null,
+         attribution: PI_ATTRIBUTION,
      };
 +    return clientIdentityTransform ? clientIdentityTransform(identity) : identity;
  }
@@ -1626,7 +1624,7 @@ index 4c2a2703b8573db5ea1975276fef5bdea5a4990a..493c5f50011fbbf3e18e4d637f6fd227
  //# sourceMappingURL=compaction.d.ts.map
 \ No newline at end of file
 diff --git a/dist/core/compaction/compaction.js b/dist/core/compaction/compaction.js
-index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade744ac25571 100644
+index 495f1adb782e9e428af28019852f18d63568082f..3b83ae44eb87b25c4990cbd37aa5e2d90c027459 100644
 --- a/dist/core/compaction/compaction.js
 +++ b/dist/core/compaction/compaction.js
 @@ -4,10 +4,11 @@
@@ -1720,7 +1718,7 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
  }
  // ============================================================================
  // Cut point detection
-@@ -376,76 +432,21 @@ export function findCutPoint(entries, startIndex, endIndex, keepRecentTokens) {
+@@ -379,76 +435,21 @@ export function findCutPoint(entries, startIndex, endIndex, keepRecentTokens) {
  // ============================================================================
  // Summarization
  // ============================================================================
@@ -1811,7 +1809,7 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
  ${UPDATE_SUMMARIZATION_INSTRUCTIONS}`;
  /**
   * Returns an error message when a summarization response cannot safely be persisted.
-@@ -509,25 +510,23 @@ function buildSummarizationContext(promptText) {
+@@ -512,25 +513,23 @@ function buildSummarizationContext(promptText) {
          ],
      });
  }
@@ -1846,7 +1844,7 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
      const completionOptions = createSummarizationOptions(model, apiKey, headers, env, signal, thinkingLevel, sessionId);
      const response = await completeSummarization(model, buildSummarizationContext(promptText), completionOptions, streamFn, retry, callbacks);
      const failure = getSummarizationFailure(response, "Summarization");
-@@ -559,9 +558,8 @@ function findProjectedCutPoint(entries, startIndex, endIndex, keepRecentTokens)
+@@ -562,9 +561,8 @@ function findProjectedCutPoint(entries, startIndex, endIndex, keepRecentTokens)
          if (entry.sourceEntry.type !== "compaction" && entry.messages.some(isCutPointMessage))
              cutPoints.push(i);
      }
@@ -1857,7 +1855,7 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
      let accumulatedTokens = 0;
      let exceededBudget = false;
      let cutIndex = cutPoints[0];
-@@ -576,9 +574,6 @@ function findProjectedCutPoint(entries, startIndex, endIndex, keepRecentTokens)
+@@ -579,9 +577,6 @@ function findProjectedCutPoint(entries, startIndex, endIndex, keepRecentTokens)
              break;
          }
      }
@@ -1867,7 +1865,7 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
      const suffix = entries.slice(cutIndex + 1, endIndex);
      const isIntrinsicallyVisible = (entry) => entry.sourceEntry.type !== "context_edit" && sessionEntryToContextMessages(entry.sourceEntry).length > 0;
      const isOmitted = (entry) => isIntrinsicallyVisible(entry) && entry.messages.length === 0;
-@@ -600,58 +595,62 @@ function findProjectedCutPoint(entries, startIndex, endIndex, keepRecentTokens)
+@@ -603,58 +598,62 @@ function findProjectedCutPoint(entries, startIndex, endIndex, keepRecentTokens)
      }
      const startsTurn = isProjectedTurnStart(entries[cutIndex]);
      const turnStartIndex = startsTurn ? -1 : findProjectedTurnStartIndex(entries, cutIndex, startIndex);
@@ -1959,7 +1957,7 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
          turnPrefixMessages,
          isSplitTurn: cutPoint.isSplitTurn,
          tokensBefore,
-@@ -660,6 +659,26 @@ export function prepareCompaction(pathEntries, settings) {
+@@ -663,6 +662,26 @@ export function prepareCompaction(pathEntries, settings) {
          settings,
      };
  }
@@ -1986,7 +1984,7 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
  // ============================================================================
  // Main compaction function
  // ============================================================================
-@@ -676,7 +695,118 @@ Create a concise checkpoint of the user's request and the progress shown above.
+@@ -679,7 +698,118 @@ Create a concise checkpoint of the user's request and the progress shown above.
  ## Context Needed to Continue
  - [Information from these messages needed to understand the later work]
  
@@ -2106,7 +2104,7 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
  /**
   * Generate summaries for compaction using prepared data.
   * Returns CompactionResult - SessionManager adds uuid/parentUuid when saving.
-@@ -685,8 +815,72 @@ Only summarize information explicitly present above. Do not infer or recreate la
+@@ -688,8 +818,72 @@ Only summarize information explicitly present above. Do not infer or recreate la
   * @param customInstructions - Optional custom focus for the summary
   * @param sessionId - Optional routing session ID forwarded without enabling prompt caching
   */
@@ -2181,7 +2179,7 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
      // Generate summaries and merge into one
      let summary;
      let summaryUsage;
-@@ -720,7 +914,13 @@ export async function compact(preparation, model, apiKey, headers, customInstruc
+@@ -723,7 +917,13 @@ export async function compact(preparation, model, apiKey, headers, customInstruc
          firstKeptEntryId,
          tokensBefore,
          usage: summaryUsage,
@@ -2197,10 +2195,10 @@ index 9b1a409d96b39413d8598c79f14fee72f4cd533c..55927a0819d56d4fd0f5a076323ade74
  }
  /**
 diff --git a/dist/core/messages.d.ts b/dist/core/messages.d.ts
-index 9cdda75154578d3460d6507715ae59b2c7704873..2f06a8ba569081ca949dd695cd3ba6b0b051c312 100644
+index dd6d42c4b2050c75ceaa0ce07531a56dc968614f..ea2d33481b33a5e81a7bf674903363f402d3e98b 100644
 --- a/dist/core/messages.d.ts
 +++ b/dist/core/messages.d.ts
-@@ -47,6 +47,8 @@ export interface CompactionSummaryMessage {
+@@ -49,6 +49,8 @@ export interface CompactionSummaryMessage {
      role: "compactionSummary";
      summary: string;
      tokensBefore: number;
@@ -2209,9 +2207,9 @@ index 9cdda75154578d3460d6507715ae59b2c7704873..2f06a8ba569081ca949dd695cd3ba6b0
      timestamp: number;
  }
  declare module "@earendil-works/pi-agent-core" {
-@@ -62,7 +64,7 @@ declare module "@earendil-works/pi-agent-core" {
-  */
- export declare function bashExecutionToText(msg: BashExecutionMessage): string;
+@@ -66,7 +68,7 @@ export declare function bashExecutionToText(msg: BashExecutionMessage): string;
+ /** What a truncated bash execution says about its full output: where it is, or why it could not be saved. */
+ export declare function bashTruncationNote(msg: Pick<BashExecutionMessage, "fullOutputPath" | "fullOutputError">): string;
  export declare function createBranchSummaryMessage(summary: string, fromId: string, timestamp: string): BranchSummaryMessage;
 -export declare function createCompactionSummaryMessage(summary: string, tokensBefore: number, timestamp: string): CompactionSummaryMessage;
 +export declare function createCompactionSummaryMessage(summary: string, tokensBefore: number, timestamp: string, details?: unknown, reason?: "manual" | "threshold" | "overflow"): CompactionSummaryMessage;
@@ -2219,10 +2217,10 @@ index 9cdda75154578d3460d6507715ae59b2c7704873..2f06a8ba569081ca949dd695cd3ba6b0
  export declare function createCustomMessage(customType: string, content: string | (TextContent | ImageContent)[], display: boolean, details: unknown | undefined, timestamp: string): CustomMessage;
  /**
 diff --git a/dist/core/messages.js b/dist/core/messages.js
-index bcaeaae631aa9992e07cfc43baca2edbe4d6ab30..c136d2007445beb13113807b903c7682f1b04fb6 100644
+index 5842cd4a08a59aec619b489f49f09a6651eaa9d2..f629aab254af9732ec0757852c242798b507272f 100644
 --- a/dist/core/messages.js
 +++ b/dist/core/messages.js
-@@ -45,11 +45,13 @@ export function createBranchSummaryMessage(summary, fromId, timestamp) {
+@@ -53,11 +53,13 @@ export function createBranchSummaryMessage(summary, fromId, timestamp) {
          timestamp: new Date(timestamp).getTime(),
      };
  }
@@ -2237,7 +2235,7 @@ index bcaeaae631aa9992e07cfc43baca2edbe4d6ab30..c136d2007445beb13113807b903c7682
          timestamp: new Date(timestamp).getTime(),
      };
  }
-@@ -101,6 +103,31 @@ export function convertToLlm(messages) {
+@@ -109,6 +111,31 @@ export function convertToLlm(messages) {
                      timestamp: m.timestamp,
                  };
              case "compactionSummary":
@@ -2293,7 +2291,7 @@ index f0c364a70852ec25a5c44538e1c13d1dd67e4788..d5e2da5f122da94471f2ad5ecde0e1b9
      stream<TApi extends Api>(model: Model<TApi>, context: Context, options?: ModelsApiStreamOptions<TApi>): AssistantMessageEventStream;
      complete<TApi extends Api>(model: Model<TApi>, context: Context, options?: ModelsApiStreamOptions<TApi>): Promise<AssistantMessage>;
 diff --git a/dist/core/model-runtime.js b/dist/core/model-runtime.js
-index 112c95eea6c4717abf916176aba535c3644ec1ff..a129eae2afaf6d0c7a76ab266f8e4ac48ec642ef 100644
+index f2793422fa4d37c217c730470a8aa2631e111f81..b2979319d9b8959b3d42bd8da7759e34a93da046 100644
 --- a/dist/core/model-runtime.js
 +++ b/dist/core/model-runtime.js
 @@ -65,6 +65,7 @@ export class ModelRuntime {
@@ -2304,7 +2302,7 @@ index 112c95eea6c4717abf916176aba535c3644ec1ff..a129eae2afaf6d0c7a76ab266f8e4ac4
      constructor(credentials, config, modelsPath, modelsStore, providers, modelNetworkEnabled) {
          this.credentials = credentials;
          this.config = config;
-@@ -456,15 +457,30 @@ export class ModelRuntime {
+@@ -460,15 +461,30 @@ export class ModelRuntime {
          const check = this.snapshot.auth.get(providerId);
          return check ? { configured: true, source: "environment", label: check.source } : { configured: false };
      }
@@ -2341,7 +2339,7 @@ index 112c95eea6c4717abf916176aba535c3644ec1ff..a129eae2afaf6d0c7a76ab266f8e4ac4
              throw new ModelsError("auth", `Provider is not configured: ${model.provider}`);
          const { transformHeaders, ...rawProviderOptions } = options ?? {};
 diff --git a/dist/core/sdk.js b/dist/core/sdk.js
-index d616902a486cec4539bddb715e1cc788f8d38498..0e5d355b354c1a6888ea2527847a40da4ef3f8f3 100644
+index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca64500970 100644
 --- a/dist/core/sdk.js
 +++ b/dist/core/sdk.js
 @@ -13,7 +13,7 @@ import { convertToLlm } from "./messages.js";
@@ -2425,8 +2423,8 @@ index d616902a486cec4539bddb715e1cc788f8d38498..0e5d355b354c1a6888ea2527847a40da
 +            // Everything before `cwd` (preamble, tools, rules, docs, project context, skills) is the same
 +            // for every session of a project; `cwd` and the custom sections after it are per session.
 +            systemCacheBoundary: options.systemCacheBoundary ?? "cwd",
-             // Replaces the agent loop's default identity; read per request so telemetry changes apply at once.
-             identity: getClientIdentity(settingsManager),
+             // Replaces the agent loop's default identity.
+             identity: getClientIdentity(),
 -            transformHeaders: async (headers) => headerRunner?.hasHandlers("before_provider_headers")
 -                ? headerRunner.emitBeforeProviderHeaders(headers)
 -                : headers,
@@ -2624,7 +2622,7 @@ index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..538fef0d2f450e07fe0045cf0ac10d02
       * Continue the most recent session, or create new if none.
       * @param cwd Working directory
 diff --git a/dist/core/session-manager.js b/dist/core/session-manager.js
-index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc9572e645 100644
+index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2ebeba9b8 100644
 --- a/dist/core/session-manager.js
 +++ b/dist/core/session-manager.js
 @@ -1,6 +1,6 @@
@@ -2780,8 +2778,8 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
      const compactionIdx = path.findIndex((entry) => entry.id === compaction.id);
      if (compactionIdx < 0) {
          return path;
-@@ -227,6 +320,110 @@ export function buildContextEntries(entries, leafId, byId) {
-     contextEntries.push(...path.slice(compactionIdx + 1));
+@@ -229,6 +322,110 @@ export function buildContextEntries(entries, leafId, byId) {
+     }
      return contextEntries;
  }
 +export function estimateReconstructionMessageTokens(message) {
@@ -2891,7 +2889,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
  /**
   * Build the session context from entries using tree traversal.
   * If leafId is provided, walks from that entry to root.
-@@ -254,16 +451,20 @@ export function projectContextEntry(entry, edit) {
+@@ -256,16 +453,20 @@ export function projectContextEntry(entry, edit) {
      });
  }
  /** Build provenance-preserving, compaction-aware model context. */
@@ -2915,7 +2913,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
          sourceEntry,
          // buildContextEntries() may retain an older compaction entry because its
          // raw ID lies inside the newest retained range. Only the newest compaction
-@@ -272,6 +473,18 @@ export function buildSessionProjection(entries, leafId, byId) {
+@@ -274,6 +475,18 @@ export function buildSessionProjection(entries, leafId, byId) {
              ? []
              : projectContextEntry(sourceEntry, edits.get(sourceEntry.id)),
      }));
@@ -2934,7 +2932,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
      return {
          entries: projectedEntries,
          messages: projectedEntries.flatMap((entry) => entry.messages),
-@@ -280,9 +493,9 @@ export function buildSessionProjection(entries, leafId, byId) {
+@@ -282,9 +495,9 @@ export function buildSessionProjection(entries, leafId, byId) {
      };
  }
  /** Build the finalized model context from the canonical session projection. */
@@ -2947,7 +2945,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
  }
  /**
   * Compute the default session directory for a cwd.
-@@ -368,6 +581,170 @@ export function loadEntriesFromFile(filePath) {
+@@ -372,6 +585,170 @@ export function loadEntriesFromFile(filePath) {
          appendFileSync(resolvedFilePath, "\n");
      return entries;
  }
@@ -3118,7 +3116,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
  /**
   * Inspect a physical line while searching for the first parsed session entry.
   * Blank and malformed lines are skipped to match loadEntriesFromFile().
-@@ -669,8 +1046,10 @@ export class SessionManager {
+@@ -673,8 +1050,10 @@ export class SessionManager {
          }
      }
      /** Switch to a different session file (used for resume and branching) */
@@ -3131,7 +3129,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
      }
      _setSessionFile(sessionFile, preloadedFileEntries) {
          this.sessionFile = resolvePath(sessionFile);
-@@ -898,7 +1277,7 @@ export class SessionManager {
+@@ -902,7 +1281,7 @@ export class SessionManager {
          return entry;
      }
      /** Append a compaction summary as child of current leaf, then advance leaf. Returns entry id. */
@@ -3140,7 +3138,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
          const timestamp = new Date().toISOString();
          const systemMessage = getCurrentSystemMessage(this.buildSessionProjection().messages);
          const id = generateId(this.byId);
-@@ -913,6 +1292,7 @@ export class SessionManager {
+@@ -917,6 +1296,7 @@ export class SessionManager {
              details,
              usage,
              fromHook,
@@ -3148,7 +3146,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
              ...(systemMessage ? { systemMessage: { ...systemMessage, timestamp: new Date(timestamp).getTime() } } : {}),
          };
          this._appendEntry(entry);
-@@ -1095,19 +1475,37 @@ export class SessionManager {
+@@ -1099,19 +1479,37 @@ export class SessionManager {
       * Build the active, compaction-aware entry list for context/rendering.
       * Uses tree traversal from current leaf.
       */
@@ -3194,7 +3192,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
      }
      /**
       * Get session header.
-@@ -1344,11 +1742,16 @@ export class SessionManager {
+@@ -1348,11 +1746,16 @@ export class SessionManager {
       * @param sessionDir Optional session directory for /new or /branch. If omitted, derives from file's parent.
       * @param cwdOverride Optional cwd override instead of the session header cwd.
       */
@@ -3215,7 +3213,7 @@ index 92cc26e10130f0b1f61344dd95d8ae4841438bcb..dd34bc42065b8864639262da89ca83cc
                  header = readSessionHeader(resolvedPath);
              }
 diff --git a/dist/core/settings-manager.d.ts b/dist/core/settings-manager.d.ts
-index 5d05602cf8171b49ed72a8ac579445c261475fac..6233a17528bf136fb17e5dd172cea309aac6bc61 100644
+index e923b629995ce9c1d5eed78a7b4a92c1b1bd4544..af7393d3f5fc057e2316122919711a59d8d43793 100644
 --- a/dist/core/settings-manager.d.ts
 +++ b/dist/core/settings-manager.d.ts
 @@ -128,11 +128,16 @@ export declare class SettingsManager {
@@ -3236,10 +3234,10 @@ index 5d05602cf8171b49ed72a8ac579445c261475fac..6233a17528bf136fb17e5dd172cea309
      getBranchSummarySettings(): {
          reserveTokens: number;
 diff --git a/dist/core/settings-manager.js b/dist/core/settings-manager.js
-index 1a0234704ebc861e4ed437c721d0821d45b4b4de..b428bafabf85606f76d67ef5056b7b3213b5b8eb 100644
+index f5da15c6cfb064049c08a1fbeb482dcc8fe9da15..766207cfab1af89fbbdc96c488d90779649e2ada 100644
 --- a/dist/core/settings-manager.js
 +++ b/dist/core/settings-manager.js
-@@ -674,12 +674,22 @@ export class SettingsManager {
+@@ -687,12 +687,22 @@ export class SettingsManager {
      getCompactionKeepRecentTokens(model) {
          return this.getCompactionTokenSetting("keepRecentTokens", model);
      }
@@ -3263,7 +3261,7 @@ index 1a0234704ebc861e4ed437c721d0821d45b4b4de..b428bafabf85606f76d67ef5056b7b32
      }
      getBranchSummarySettings() {
 diff --git a/dist/core/settings-schema.d.ts b/dist/core/settings-schema.d.ts
-index 99113ea6a1921728cd265f3a860e89aef76ffdd6..dcf873a9450636e587af5326a7736ca2ca296703 100644
+index d8685a1e942444d350585ca15391efe865c81e48..a1f693e714d0475b0d3eaf34f885d1ff4474567f 100644
 --- a/dist/core/settings-schema.d.ts
 +++ b/dist/core/settings-schema.d.ts
 @@ -7,6 +7,8 @@ declare const CompactionSettingsSchema: Type.TObject<{
@@ -3275,7 +3273,7 @@ index 99113ea6a1921728cd265f3a860e89aef76ffdd6..dcf873a9450636e587af5326a7736ca2
      modelOverrides: Type.TOptional<Type.TRecord<"^.*$", Type.TObject<{
          reserveTokens: Type.TOptional<Type.TInteger>;
          keepRecentTokens: Type.TOptional<Type.TInteger>;
-@@ -89,6 +91,8 @@ export declare const SettingsSchema: Type.TObject<{
+@@ -95,6 +97,8 @@ export declare const SettingsSchema: Type.TObject<{
          enabled: Type.TOptional<Type.TBoolean>;
          reserveTokens: Type.TOptional<Type.TInteger>;
          keepRecentTokens: Type.TOptional<Type.TInteger>;
@@ -3285,7 +3283,7 @@ index 99113ea6a1921728cd265f3a860e89aef76ffdd6..dcf873a9450636e587af5326a7736ca2
              reserveTokens: Type.TOptional<Type.TInteger>;
              keepRecentTokens: Type.TOptional<Type.TInteger>;
 diff --git a/dist/core/settings-schema.js b/dist/core/settings-schema.js
-index 45c3ce8c5659c7f3373b4ff365659f7b3ef0b83b..2bc719ce2fc39c63f713c577b623711ed62edf22 100644
+index bd7990f418ffef5234dc002e7e2b49e89de36a7a..f377e3e1195e68ef176c1760d38ed13f69dcb1c5 100644
 --- a/dist/core/settings-schema.js
 +++ b/dist/core/settings-schema.js
 @@ -15,6 +15,10 @@ const CompactionSettingsSchema = Type.Object({
@@ -3300,7 +3298,7 @@ index 45c3ce8c5659c7f3373b4ff365659f7b3ef0b83b..2bc719ce2fc39c63f713c577b623711e
          description: 'Per-model overrides keyed by exact "provider/modelId" strings.',
      })),
 diff --git a/dist/core/tools/bash.js b/dist/core/tools/bash.js
-index 60e7b06fee585cad635d91e924ad7c8b2766fa3e..e9b994c29f94335de5f742e0852b2a95f82c89ae 100644
+index f680f11f0a77bed53b4202d498f78988e778e69a..82c814521861c332dfcddc3daaca6064aaf466ec 100644
 --- a/dist/core/tools/bash.js
 +++ b/dist/core/tools/bash.js
 @@ -12,6 +12,13 @@ import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize } from "./truncate.js"
@@ -3317,7 +3315,7 @@ index 60e7b06fee585cad635d91e924ad7c8b2766fa3e..e9b994c29f94335de5f742e0852b2a95
  const MAX_TIMEOUT_SECONDS = MAX_TIMEOUT_MS / 1000;
  function resolveTimeoutMs(timeout) {
      if (timeout === undefined)
-@@ -187,7 +194,7 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -188,7 +195,7 @@ export function createShellToolDefinition(cwd, config, options) {
      return {
          name: config.name,
          label: config.label,
@@ -3326,7 +3324,7 @@ index 60e7b06fee585cad635d91e924ad7c8b2766fa3e..e9b994c29f94335de5f742e0852b2a95
          promptSnippet: config.promptSnippet,
          promptGuidelines: exposeSessionEnvironment && config.promptGuidelines ? [...config.promptGuidelines] : undefined,
          parameters: bashSchema,
-@@ -196,7 +203,7 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -197,7 +204,7 @@ export function createShellToolDefinition(cwd, config, options) {
          async execute(_toolCallId, { command, timeout }, signal, onUpdate, ctx) {
              const resolvedCommand = commandPrefix ? `${commandPrefix}\n${command}` : command;
              const spawnContext = resolveSpawnContext(resolvedCommand, ctx?.cwd || cwd, spawnHook, exposeSessionEnvironment, ctx);
@@ -3335,9 +3333,9 @@ index 60e7b06fee585cad635d91e924ad7c8b2766fa3e..e9b994c29f94335de5f742e0852b2a95
              let acceptingOutput = true;
              let updateTimer;
              let updateDirty = false;
-@@ -254,11 +261,17 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -255,11 +262,18 @@ export function createShellToolDefinition(cwd, config, options) {
                  await output.closeTempFile();
-                 return snapshot;
+                 return output.snapshot({ persistIfTruncated: true });
              };
 -            const formatOutput = (snapshot, emptyText = "(no output)") => {
 +            const formatOutput = async (snapshot, emptyText = "(no output)") => {
@@ -3345,26 +3343,27 @@ index 60e7b06fee585cad635d91e924ad7c8b2766fa3e..e9b994c29f94335de5f742e0852b2a95
                  let text = snapshot.content || emptyText;
                  let details;
 -                if (truncation.truncated) {
-+                if (truncation.truncated && truncation.totalBytes > MODEL_OUTPUT_MAX_BYTES && snapshot.fullOutputPath) {
++                const savedFile = snapshot.fullOutputFile?.kind === "saved" ? snapshot.fullOutputFile : undefined;
++                if (truncation.truncated && truncation.totalBytes > MODEL_OUTPUT_MAX_BYTES && savedFile) {
 +                    // Errors and stack traces are often at the start, summaries at the end: keep both.
-+                    details = { truncation, fullOutputPath: snapshot.fullOutputPath };
++                    details = { truncation, ...outputFileDetails(snapshot) };
 +                    const visible = await output.readFullOutput(MODEL_OUTPUT_MAX_BYTES);
-+                    text = `${visible.content}\n\n[Output is ${formatSize(truncation.totalBytes)} in ${truncation.totalLines} lines; showing its first and last ${formatSize(MODEL_OUTPUT_MAX_BYTES / 2)}. Full output: ${snapshot.fullOutputPath}]`;
++                    text = `${visible.content}\n\n[Output is ${formatSize(truncation.totalBytes)} in ${truncation.totalLines} lines; showing its first and last ${formatSize(MODEL_OUTPUT_MAX_BYTES / 2)}. Full output: ${savedFile.path}]`;
 +                }
 +                else if (truncation.truncated) {
-                     details = { truncation, fullOutputPath: snapshot.fullOutputPath };
-                     const startLine = truncation.totalLines - truncation.outputLines + 1;
-                     const endLine = truncation.totalLines;
-@@ -270,7 +283,7 @@ export function createShellToolDefinition(cwd, config, options) {
-                         text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines}. Full output: ${snapshot.fullOutputPath}]`;
+                     details = { truncation, ...outputFileDetails(snapshot) };
+                     const file = snapshot.fullOutputFile;
+                     const fullOutput = file?.kind === "failed"
+@@ -275,7 +289,7 @@ export function createShellToolDefinition(cwd, config, options) {
+                         text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines}. ${fullOutput}]`;
                      }
                      else {
--                        text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines} (${formatSize(DEFAULT_MAX_BYTES)} limit). Full output: ${snapshot.fullOutputPath}]`;
-+                        text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines} (${formatSize(MODEL_OUTPUT_MAX_BYTES)} limit). Full output: ${snapshot.fullOutputPath}]`;
+-                        text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines} (${formatSize(DEFAULT_MAX_BYTES)} limit). ${fullOutput}]`;
++                        text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines} (${formatSize(MODEL_OUTPUT_MAX_BYTES)} limit). ${fullOutput}]`;
                      }
                  }
                  return { text, details };
-@@ -290,7 +303,7 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -295,7 +309,7 @@ export function createShellToolDefinition(cwd, config, options) {
                  }
                  catch (err) {
                      const snapshot = await finishOutput();
@@ -3373,7 +3372,7 @@ index 60e7b06fee585cad635d91e924ad7c8b2766fa3e..e9b994c29f94335de5f742e0852b2a95
                      if (err instanceof Error && err.message === "aborted") {
                          throw new Error(appendStatus(text, "Command aborted"));
                      }
-@@ -307,7 +320,7 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -312,7 +326,7 @@ export function createShellToolDefinition(cwd, config, options) {
                      throw err;
                  }
                  const snapshot = await finishOutput();

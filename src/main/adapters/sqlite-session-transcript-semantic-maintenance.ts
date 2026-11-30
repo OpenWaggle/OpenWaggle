@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { SESSION_TRANSCRIPT_SEMANTIC_STORAGE_POLICY as POLICY } from '../domain/session-transcript-semantic-storage-policy'
 
@@ -152,7 +152,7 @@ export function pruneTranscriptSemanticSessionOverflow(
         WHERE candidate.session_id = ${scope.session_id}
           ${outsideHotTier}
       `
-      yield* Effect.yieldNow()
+      yield* Effect.yieldNow
     }
   })
 }

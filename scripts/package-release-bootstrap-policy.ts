@@ -18,7 +18,7 @@ const REQUIRED_RULE_TYPES = [
 /** A GitHub ruleset rule: its `type` and, for the rules this policy reads, its `parameters`. */
 const rulesetRuleSchema = Schema.Struct({
   type: Schema.String,
-  parameters: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  parameters: Schema.optionalKey(Schema.Unknown),
 })
 
 /** The managed ruleset fields both ruleset predicates require, before the status checks. */
@@ -30,17 +30,17 @@ const managedRulesetSchema = Schema.Struct({
   source: Schema.Literal(REPOSITORY),
   conditions: Schema.Struct({
     ref_name: Schema.Struct({
-      include: Schema.Tuple(Schema.Literal('refs/heads/main')),
-      exclude: Schema.Tuple(),
+      include: Schema.Tuple([Schema.Literal('refs/heads/main')]),
+      exclude: Schema.Tuple([]),
     }),
   }),
-  bypass_actors: Schema.Tuple(
+  bypass_actors: Schema.Tuple([
     Schema.Struct({
       actor_id: Schema.Literal(ADMIN_REPOSITORY_ROLE_ID),
       actor_type: Schema.Literal('RepositoryRole'),
       bypass_mode: Schema.Literal('always'),
     }),
-  ),
+  ]),
   rules: Schema.Array(rulesetRuleSchema),
 })
 type ManagedRuleset = Schema.Schema.Type<typeof managedRulesetSchema>
@@ -64,7 +64,7 @@ const statusCheckParametersSchema = Schema.Struct({
 /** A required status check that names a context and no integration. */
 const contextOnlyStatusCheckSchema = Schema.Struct({
   context: Schema.String,
-  integration_id: Schema.optionalWith(Schema.Null, { exact: true }),
+  integration_id: Schema.optionalKey(Schema.Null),
 })
 
 const repositoryMergePolicySchema = Schema.Struct({
@@ -89,7 +89,7 @@ const mainBranchPolicySchema = Schema.Struct({
   type: Schema.Literal('branch'),
 })
 const noSecretsSchema = Schema.Struct({
-  secrets: Schema.Tuple(),
+  secrets: Schema.Tuple([]),
   total_count: Schema.Literal(0),
 })
 

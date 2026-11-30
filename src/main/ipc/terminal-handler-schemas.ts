@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import path from 'node:path'
 import { TERMINAL } from '@shared/constants/resource-limits'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { terminalInputIncarnationSchema } from '@shared/schemas/terminal'
 import {
   terminalOpenInputSchema as sharedTerminalOpenInputSchema,
@@ -12,12 +12,14 @@ import {
 
 /** The shared open input, with the absolute Working path only Node can check here. */
 export const terminalOpenInputSchema = sharedTerminalOpenInputSchema.pipe(
-  Schema.filter(
-    (input) =>
-      path.isAbsolute(input.cwd) || {
-        path: ['cwd'],
-        message: 'Terminal Working path must be absolute.',
-      },
+  Schema.check(
+    Schema.makeFilter(
+      (input) =>
+        path.isAbsolute(input.cwd) || {
+          path: ['cwd'],
+          issue: 'Terminal Working path must be absolute.',
+        },
+    ),
   ),
 )
 
@@ -41,7 +43,7 @@ export const terminalCloseSchema = Schema.Struct({
 export const terminalInputReleaseSchema = Schema.Struct({
   ownerKey: terminalOwnerKeySchema,
   terminalId: terminalIdSchema,
-  incarnation: Schema.optionalWith(terminalInputIncarnationSchema, { exact: true }),
+  incarnation: Schema.optionalKey(terminalInputIncarnationSchema),
 })
 
 export const terminalOwnerMigrationSchema = Schema.Struct({
@@ -52,16 +54,22 @@ export const terminalOwnerMigrationSchema = Schema.Struct({
 export const terminalOutputAckSchema = Schema.Struct({
   ownerKey: terminalOwnerKeySchema,
   terminalId: terminalIdSchema,
-  outputGeneration: Schema.Number.pipe(Schema.int(), Schema.greaterThanOrEqualTo(0)),
-  endOffset: Schema.Number.pipe(Schema.int(), Schema.greaterThanOrEqualTo(0)),
+  outputGeneration: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.greaterThanOrEqualTo(0)),
+  ),
+  endOffset: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.greaterThanOrEqualTo(0)),
+  ),
 })
 
 export const terminalWriteSchema = Schema.String.pipe(
-  Schema.maxLength(TERMINAL.MAX_PROJECT_ACTION_INPUT_BYTES),
-  Schema.filter(
-    (data) => Buffer.byteLength(data, 'utf8') <= TERMINAL.MAX_PROJECT_ACTION_INPUT_BYTES,
-    {
-      message: () => 'Terminal input exceeds the byte limit.',
-    },
+  Schema.check(SchemaCheck.maxLength(TERMINAL.MAX_PROJECT_ACTION_INPUT_BYTES)),
+  Schema.check(
+    Schema.makeFilter(
+      (data) => Buffer.byteLength(data, 'utf8') <= TERMINAL.MAX_PROJECT_ACTION_INPUT_BYTES,
+      { message: 'Terminal input exceeds the byte limit.' },
+    ),
   ),
 )

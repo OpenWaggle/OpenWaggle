@@ -213,11 +213,11 @@ describe('durable Session export recovery', () => {
     const result = await Effect.runPromise(
       continueSessionExportRecovery().pipe(
         Effect.provide(recoveryLayer(repository, artifacts)),
-        Effect.either,
+        Effect.result,
       ),
     )
 
-    expect(result._tag).toBe('Left')
+    expect(result._tag).toBe('Failure')
     expect(completeRecoveryPage).not.toHaveBeenCalled()
     expect(claimNextExecution).not.toHaveBeenCalled()
   })
@@ -236,7 +236,7 @@ describe('durable Session export recovery', () => {
       claimNextExecution,
     })
     const artifacts = fromPartial<SessionExportArtifactWriterShape>({
-      discard: () => Deferred.succeed(started, undefined).pipe(Effect.zipRight(Effect.never)),
+      discard: () => Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
     })
 
     await Effect.runPromise(
@@ -293,7 +293,7 @@ describe('durable Session export recovery', () => {
     const releaseRuntime = installSessionHostEventRuntime({ eventHub, liveness })
     const recover = vi.fn(() =>
       Effect.sync(() => liveness.requestDrain()).pipe(
-        Effect.zipRight(
+        Effect.andThen(
           Effect.fail(new SessionExportOperationRepositoryError({ operation: 'read-page' })),
         ),
       ),

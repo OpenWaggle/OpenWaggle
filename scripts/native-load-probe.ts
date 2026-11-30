@@ -142,13 +142,19 @@ function assertUnixNativeContract(native: unknown) {
  * `PACKAGE_UNLOADED_FILES`): each loads from what is left, transformers.js through onnxruntime-node.
  */
 export const TRIMMED_RUNTIME_MODULES = [
-  'lucide',
   'mammoth',
   'jszip',
   'playwright-core',
   '@huggingface/transformers',
   'tesseract.js',
 ] as const
+
+/**
+ * Files the app requires by path from a package it ships only part of: Lucide's UMD build, which
+ * inline visualizations load as a script and extension panel icons require
+ * (src/main/inline-visualization-assets/lucide-runtime.ts). The package's own entries are trimmed.
+ */
+export const TRIMMED_RUNTIME_FILES = ['lucide/dist/umd/lucide.min.js'] as const
 
 /** tesseract.js's Node core loader: it picks the `-lstm` core this runtime's WASM features allow. */
 export const TESSERACT_CORE_LOADER = 'tesseract.js/src/worker-script/node/getCore.js'
@@ -197,6 +203,7 @@ export async function assertNativeModulesLoad(
     void loadModule(moduleName)
     await importModule(moduleName)
   }
+  for (const file of TRIMMED_RUNTIME_FILES) void loadModule(file)
   await assertTesseractCoreLoads(loadModule)
 }
 

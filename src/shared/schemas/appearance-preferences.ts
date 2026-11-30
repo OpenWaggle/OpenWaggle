@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import {
   APPEARANCE_MOTION_PREFERENCES,
   CODE_FONT_SIZE_MAX,
@@ -23,30 +23,36 @@ const CODE_LINE_HEIGHT_FONT_SIZE_GAP = 2
 
 const boundedNumber = (minimum: number, maximum: number) =>
   Schema.Number.pipe(
-    Schema.finite(),
-    Schema.greaterThanOrEqualTo(minimum),
-    Schema.lessThanOrEqualTo(maximum),
+    Schema.check(SchemaCheck.finite()),
+    Schema.check(SchemaCheck.greaterThanOrEqualTo(minimum)),
+    Schema.check(SchemaCheck.lessThanOrEqualTo(maximum)),
   )
 
 const fontFamilySchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(FONT_FAMILY_MAX_LENGTH),
-  Schema.filter(
-    (family) =>
-      (family === family.trim() &&
-        !Array.from(family).some((character) => {
-          const codePoint = character.codePointAt(0) ?? 0
-          return codePoint < FIRST_CONTROL_CHARACTER_LIMIT || codePoint === DELETE_CONTROL_CHARACTER
-        })) ||
-      'Font families must be trimmed and contain no control characters.',
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(FONT_FAMILY_MAX_LENGTH)),
+  Schema.check(
+    Schema.makeFilter(
+      (family) =>
+        (family === family.trim() &&
+          !Array.from(family).some((character) => {
+            const codePoint = character.codePointAt(0) ?? 0
+            return (
+              codePoint < FIRST_CONTROL_CHARACTER_LIMIT || codePoint === DELETE_CONTROL_CHARACTER
+            )
+          })) ||
+        'Font families must be trimmed and contain no control characters.',
+    ),
   ),
 )
 
 const terminalPaletteColorSchema = Schema.NullOr(
   Schema.String.pipe(
-    Schema.filter(isTerminalPaletteColor, {
-      message: () => 'Expected a hex colour (#RGB, #RGBA, #RRGGBB, or #RRGGBBAA).',
-    }),
+    Schema.check(
+      Schema.makeFilter(isTerminalPaletteColor, {
+        message: 'Expected a hex colour (#RGB, #RGBA, #RRGGBB, or #RRGGBBAA).',
+      }),
+    ),
   ),
 )
 
@@ -65,10 +71,12 @@ export const appearanceTypographyPreferencesSchema = Schema.Struct({
   terminalFontSize: boundedNumber(TERMINAL_FONT_SIZE_MIN, TERMINAL_FONT_SIZE_MAX),
   codeLigatures: Schema.Boolean,
 }).pipe(
-  Schema.filter(
-    ({ codeFontSize, codeLineHeight }) =>
-      codeLineHeight >= codeFontSize + CODE_LINE_HEIGHT_FONT_SIZE_GAP ||
-      'Code line height must remain at least 2px larger than the code font size.',
+  Schema.check(
+    Schema.makeFilter(
+      ({ codeFontSize, codeLineHeight }) =>
+        codeLineHeight >= codeFontSize + CODE_LINE_HEIGHT_FONT_SIZE_GAP ||
+        'Code line height must remain at least 2px larger than the code font size.',
+    ),
   ),
 )
 
@@ -81,7 +89,7 @@ export const appearanceTerminalPalettePreferencesSchema = Schema.Struct({
   scrollbar: terminalPaletteColorSchema,
 })
 
-export const appearanceMotionPreferenceSchema = Schema.Literal(...APPEARANCE_MOTION_PREFERENCES)
+export const appearanceMotionPreferenceSchema = Schema.Literals(APPEARANCE_MOTION_PREFERENCES)
 
 /** The persisted Appearance section: the single source of the types in `@shared/types/appearance-preferences`. */
 export const appearancePreferencesSchema = Schema.Struct({

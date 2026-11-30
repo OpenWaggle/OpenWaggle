@@ -18,7 +18,7 @@ export const PiSessionReportDeliveryServiceLive = Layer.effect(
           const reports = yield* repository.listPending({ targetSessionId })
           // A throw from Pi is a failed delivery: the report stays pending for the next Run.
           return yield* Effect.try(() => deliverPeerAgentReports(active.metadata.runId, reports))
-        }).pipe(Effect.catchAll(() => Effect.succeed(false))),
+        }).pipe(Effect.catch(() => Effect.succeed(false))),
     })
   }),
 )

@@ -4,7 +4,7 @@
  * and the main handlers decode with these schemas.
  */
 import { BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { SessionId } from '@shared/types/brand'
 import { GIT_STACKED_ACTIONS } from '@shared/types/vcs'
 
@@ -26,47 +26,53 @@ export function selectedGitPathsByteLength(paths: readonly string[]) {
 }
 
 const selectedGitPathSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.filter((gitPath) => !gitPath.includes('\0') || 'Git paths cannot contain NUL bytes.'),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(
+    Schema.makeFilter(
+      (gitPath) => !gitPath.includes('\0') || 'Git paths cannot contain NUL bytes.',
+    ),
+  ),
 )
 
 /** Shared by both renderer-accessible commit entry points. */
 export const selectedGitPathsSchema = Schema.Array(selectedGitPathSchema).pipe(
-  Schema.maxItems(GIT_SELECTED_PATH_COUNT_LIMIT),
-  Schema.filter(
-    (paths) =>
-      selectedGitPathsByteLength(paths) <= GIT_SELECTED_PATH_BYTE_LIMIT ||
-      `Selected Git paths exceed the ${String(GIT_SELECTED_PATH_BYTE_LIMIT)} byte limit.`,
+  Schema.check(SchemaCheck.maxItems(GIT_SELECTED_PATH_COUNT_LIMIT)),
+  Schema.check(
+    Schema.makeFilter(
+      (paths) =>
+        selectedGitPathsByteLength(paths) <= GIT_SELECTED_PATH_BYTE_LIMIT ||
+        `Selected Git paths exceed the ${String(GIT_SELECTED_PATH_BYTE_LIMIT)} byte limit.`,
+    ),
   ),
 )
 
-const gitSessionIdSchema = Schema.String.pipe(Schema.fromBrand(SessionId))
+const gitSessionIdSchema = Schema.String.pipe(Schema.fromBrand('SessionId', SessionId))
 
 export const gitCommitPayloadSchema = Schema.Struct({
   /** Originating Session, used by main to verify ownership and project the commit into Outputs. */
-  sessionId: Schema.optionalWith(gitSessionIdSchema, { exact: true }),
+  sessionId: Schema.optionalKey(gitSessionIdSchema),
   message: Schema.String,
   amend: Schema.Boolean,
   paths: selectedGitPathsSchema,
   /** False commits the existing index without staging working-tree changes. Defaults to true. */
-  includeUnstaged: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  includeUnstaged: Schema.optionalKey(Schema.Boolean),
 })
 
 export const gitRunStackedActionOptionsSchema = Schema.Struct({
-  action: Schema.Literal(...GIT_STACKED_ACTIONS),
+  action: Schema.Literals(GIT_STACKED_ACTIONS),
   /** Renderer-generated id used to scope progress and cancellation to this invocation. */
-  operationId: Schema.optionalWith(Schema.String, { exact: true }),
+  operationId: Schema.optionalKey(Schema.String),
   /** Session that initiated the action, used only to project created outputs. */
-  sessionId: Schema.optionalWith(gitSessionIdSchema, { exact: true }),
-  commitMessage: Schema.optionalWith(Schema.String, { exact: true }),
-  createFeatureBranch: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  featureBranchName: Schema.optionalWith(Schema.String, { exact: true }),
+  sessionId: Schema.optionalKey(gitSessionIdSchema),
+  commitMessage: Schema.optionalKey(Schema.String),
+  createFeatureBranch: Schema.optionalKey(Schema.Boolean),
+  featureBranchName: Schema.optionalKey(Schema.String),
   /** Preserve a validated user-entered ref verbatim instead of auto-sanitizing or suffixing it. */
-  exactFeatureBranchName: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  baseRef: Schema.optionalWith(Schema.String, { exact: true }),
-  changeRequestTitle: Schema.optionalWith(Schema.String, { exact: true }),
-  changeRequestBody: Schema.optionalWith(Schema.String, { exact: true }),
-  draft: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  exactFeatureBranchName: Schema.optionalKey(Schema.Boolean),
+  baseRef: Schema.optionalKey(Schema.String),
+  changeRequestTitle: Schema.optionalKey(Schema.String),
+  changeRequestBody: Schema.optionalKey(Schema.String),
+  draft: Schema.optionalKey(Schema.Boolean),
   /**
    * Repo-relative paths to stage for the commit phase.
    *
@@ -74,17 +80,17 @@ export const gitRunStackedActionOptionsSchema = Schema.Struct({
    * staging the whole repository. `git add --all` has no pathspec, so the old fallback reached
    * past the opened directory and swept the user's unrelated in-flight work into the commit.
    */
-  paths: Schema.optionalWith(selectedGitPathsSchema, { exact: true }),
+  paths: Schema.optionalKey(selectedGitPathsSchema),
   /** False commits only the existing index and leaves unstaged changes untouched. */
-  includeUnstaged: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  includeUnstaged: Schema.optionalKey(Schema.Boolean),
 })
 
 export const gitBranchCheckoutPayloadSchema = Schema.Struct({ name: Schema.String })
 
 export const gitBranchCreatePayloadSchema = Schema.Struct({
   name: Schema.String,
-  startPoint: Schema.optionalWith(Schema.String, { exact: true }),
-  checkout: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  startPoint: Schema.optionalKey(Schema.String),
+  checkout: Schema.optionalKey(Schema.Boolean),
 })
 
 export const gitWorktreeCreatePayloadSchema = Schema.Struct({
@@ -102,21 +108,21 @@ export const gitWorktreeCreatePayloadSchema = Schema.Struct({
    * itself missed it: recreating an older session's tree created a fresh branch at the base ref and
    * left the agent's commits stranded on the old one.
    */
-  sessionId: Schema.optionalWith(Schema.String, { exact: true }),
+  sessionId: Schema.optionalKey(Schema.String),
 })
 
 /** The main handler also requires `path` to be absolute, which only Node checks. */
 export const gitWorktreeRemovePayloadSchema = Schema.Struct({
   /** Explicitly bypass a failed or review-blocked cleanup. */
-  skipCleanup: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  path: Schema.String.pipe(Schema.minLength(1)),
+  skipCleanup: Schema.optionalKey(Schema.Boolean),
+  path: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
   /** Only pass true on explicit user request; this can discard dirty or locked worktrees. */
-  force: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  force: Schema.optionalKey(Schema.Boolean),
   /**
    * With `force`, override only Git's lock: a worktree with uncommitted changes, or whose
    * changes Git cannot report, is still refused. Git itself has no such flag.
    */
-  lockOnly: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  lockOnly: Schema.optionalKey(Schema.Boolean),
 })
 
 /**
@@ -127,9 +133,9 @@ export const gitWorktreeRemovePayloadSchema = Schema.Struct({
 export const changeRequestPreflightPayloadSchema = Schema.Struct({
   headRef: Schema.String,
   /** Omitted when the provider should use its configured default branch. */
-  baseRef: Schema.optionalWith(Schema.String, { exact: true }),
+  baseRef: Schema.optionalKey(Schema.String),
   title: Schema.String,
-  body: Schema.optionalWith(Schema.String, { exact: true }),
-  draft: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  createFeatureBranch: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  body: Schema.optionalKey(Schema.String),
+  draft: Schema.optionalKey(Schema.Boolean),
+  createFeatureBranch: Schema.optionalKey(Schema.Boolean),
 })

@@ -36,11 +36,13 @@ changed pins without a line.
 The `overrides` in the root `package.json` keep their version policy: several are vulnerability
 floors, such as `"js-yaml@^4": ^4.3.2`, which force a transitive dependency up to a fixed release
 and on purpose still accept its later patches. Other overrides pin a transitive version exactly
-because two packages must agree on it, as with `better-sqlite3` and the TanStack Router packages.
-The `better-sqlite3` override also keeps a single SQLite build in the Session Host process; see
-[One SQLite library](system-architecture.md#one-sqlite-library). `bun run check:repository-standards`
-checks their *form*: every override must be written the way npm reads it, so a transitive pin is
-the parent's object (`{"@effect/sql-sqlite-node": {"better-sqlite3": "13.0.3"}}`) and never a
+because two packages must agree on it, as with the TanStack Router packages.
+When the fix is only in a new major, the override pins it under the one parent that needs it:
+`{"@sentry/bundler-plugins": {"glob": "14.0.6"}}` replaces the `glob@^13` that
+`@sentry/bundler-plugins` 11.10 takes (GHSA-3g3m-2fjr-6pw4, fixed in 14.0.2), until a Sentry
+release that depends on `glob@^14` (11.20) is seven days old.
+`bun run check:repository-standards` checks their *form*: every override must be written the way npm reads it, so a transitive pin is
+the parent's object (`{"@huggingface/transformers": {"onnxruntime-node": "1.23.2"}}`) and never a
 `pkg>dep` key. npm 11 rejects a `pkg>dep` key with `Override without name`, and `npx`/`npm exec`
 and `npm install` then die before they start, while Bun resolves the same key, so the form matters
 for `npx`-launched MCP servers. A readable manifest is not an installable one: `npm install` still

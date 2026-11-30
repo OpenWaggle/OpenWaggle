@@ -148,7 +148,7 @@ export function executeAgentRun(input: AgentRunInput) {
     announceReplacedPiTranscript(preflight.session, agentResult.piSessionFile)
 
     const persistedTree = yield* sessionRepo.getTree(input.sessionId).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.sync(() => {
           logger.warn('Failed to reload persisted run tree for resource provenance', {
             sessionId: input.sessionId,
@@ -182,7 +182,7 @@ export function executeAgentRun(input: AgentRunInput) {
       ...persistedResources,
     })
   }).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       recoverAgentRunFailure({
         reachedAgent,
         error,
@@ -251,7 +251,7 @@ export function reconcileInterruptedAgentRuns() {
               })
             }),
           ),
-          Effect.catchAll((error) =>
+          Effect.catch((error) =>
             Effect.sync(() => {
               logger.warn('Failed to reconcile interrupted active run snapshot', {
                 sessionId: activeRun.sessionId,

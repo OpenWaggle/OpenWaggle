@@ -20,7 +20,7 @@ const DesktopJournalLive = Layer.mergeAll(
   SqliteDesktopOwnerRepositoryLive,
 ).pipe(Layer.provide(AppDatabaseLive))
 
-const DesktopServiceBrokerLive = Layer.scoped(
+const DesktopServiceBrokerLive = Layer.effect(
   DesktopServiceBroker,
   Effect.gen(function* () {
     const broker = makeDesktopServiceBroker({
@@ -34,7 +34,7 @@ const DesktopServiceBrokerLive = Layer.scoped(
   }),
 ).pipe(Layer.provide(DesktopJournalLive))
 
-const DesktopNativeOrProxyLive = Layer.unwrapEffect(
+const DesktopNativeOrProxyLive = Layer.unwrap(
   Effect.sync(() =>
     isAppDatabaseClientIsolated()
       ? Layer.mergeAll(

@@ -61,7 +61,7 @@ export function validateAuthorizedProjectPath(
     if (exactMatch) return validatedProjectPath
     const authorizedRealPaths = yield* Effect.all(
       authorizedProjectPaths.map((candidate) =>
-        validateProjectPath(candidate).pipe(Effect.catchAll(() => Effect.succeed(undefined))),
+        validateProjectPath(candidate).pipe(Effect.catch(() => Effect.succeed(undefined))),
       ),
       { concurrency: 'unbounded' },
     )

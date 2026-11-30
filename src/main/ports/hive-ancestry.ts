@@ -9,7 +9,6 @@ export interface HiveAncestryShape {
   readonly ancestorsOf: (sessionId: string) => Effect.Effect<readonly string[], Error>
 }
 
-export class HiveAncestry extends Context.Tag('@openwaggle/HiveAncestry')<
-  HiveAncestry,
-  HiveAncestryShape
->() {}
+export class HiveAncestry extends Context.Service<HiveAncestry, HiveAncestryShape>()(
+  '@openwaggle/HiveAncestry',
+) {}

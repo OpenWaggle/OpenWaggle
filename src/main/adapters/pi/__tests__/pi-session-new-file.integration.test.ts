@@ -155,9 +155,9 @@ describe("A new Session's first Run", () => {
       await import('../../../application/host-ui-session-lifecycle-operations')
     const lastNode = (await sessionDetail(sessionId))?.messages.at(-1)?.id
     const fork = await run(
-      forkSession([sessionId, FAKE_PROVIDER_MODEL, String(lastNode)], 'before').pipe(Effect.either),
+      forkSession([sessionId, FAKE_PROVIDER_MODEL, String(lastNode)], 'before').pipe(Effect.result),
     )
-    expect(fork._tag === 'Left' ? fork.left : undefined).toMatchObject({
+    expect(fork._tag === 'Failure' ? fork.failure : undefined).toMatchObject({
       code: 'session_worktree_missing',
       message:
         "This session's worktree no longer exists. Recreate it, or switch this session to the current checkout.",

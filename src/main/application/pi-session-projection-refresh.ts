@@ -5,7 +5,6 @@ import { formatErrorMessage } from '@shared/utils/node-error'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
-import * as Runtime from 'effect/Runtime'
 import { createLogger } from '../logger'
 import {
   PiSessionDiscoveryRepository,
@@ -91,7 +90,7 @@ function followPiSessionName(
       needsRefinement: false,
     })
   }).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Could not follow a Pi session name', {
           sessionId,
@@ -227,10 +226,10 @@ export function refreshPiSessionProjection(
     // Session: otherwise the Run could find the file projected and start with its old settings.
     const reading = owner === 'run' ? refreshesInFlight.get(`reader:${sessionId}`) : undefined
     if (reading) yield* Effect.promise(() => reading.catch(() => undefined))
-    const runtime = yield* Effect.runtime<
+    const services = yield* Effect.context<
       PiSessionDiscoveryRepository | PiSessionFiles | SessionRepository
     >()
-    const refresh = Runtime.runPromise(runtime)(
+    const refresh = Effect.runPromiseWith(services)(
       refreshProjection(sessionId, owner, runId, start).pipe(
         Effect.tap(() => applyRefusedContinuation(sessionId, runId, start)),
       ),
@@ -259,7 +258,7 @@ export function refreshPiSessionProjectionSafely(
       Effect.provideService(PiSessionDiscoveryRepository, repository.value),
       Effect.provideService(PiSessionFiles, files.value),
       Effect.provideService(SessionRepository, sessions.value),
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.sync(() => {
           logger.warn('Could not project a Pi session file that changed outside OpenWaggle', {
             sessionId,
@@ -280,7 +279,7 @@ export function prepareSessionForRun(
   runId?: RunId,
   start: RunStartChoice = {},
 ) {
-  return Effect.zipRight(
+  return Effect.andThen(
     refuseRunWithDeletedPiFile(sessionId),
     refreshPiSessionProjectionSafely(sessionId, 'run', runId, start),
   )
@@ -298,7 +297,7 @@ export function openedSessionId(value: unknown) {
  * discovered Session whose Pi file was deleted is refused.
  */
 export function loadSessionForRun(sessionId: SessionId, runId?: RunId) {
-  return Effect.zipRight(
+  return Effect.andThen(
     prepareSessionForRun(sessionId, runId),
     Effect.flatMap(SessionProjectionRepository, (repository) => repository.getOptional(sessionId)),
   )

@@ -154,9 +154,11 @@ describe('A Pi session discovery pass', () => {
     const created: string[] = []
     const createSession: typeof lifecycle = (input) =>
       lifecycle(input).pipe(
-        Effect.tap((result) => {
-          if (result) created.push(result.sessionId)
-        }),
+        Effect.tap((result) =>
+          Effect.sync(() => {
+            if (result) created.push(result.sessionId)
+          }),
+        ),
       )
     const changes = await recordSessionListChanges()
 

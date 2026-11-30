@@ -67,7 +67,7 @@ export function recordSessionGitOutputsWhereOwned(
     })
     if (!remote.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
     return remote.recording
-  }).pipe(Effect.catchAll((error) => Effect.succeed(unrecordedOutputs(payload, error))))
+  }).pipe(Effect.catch((error) => Effect.succeed(unrecordedOutputs(payload, error))))
 }
 
 const MISSING_COMMIT_HASH_OUTPUT = {

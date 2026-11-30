@@ -44,6 +44,25 @@ describe('prunedRuntimeIssues', () => {
     ])
   })
 
+  it("keeps Lucide's minified UMD build, the one Lucide file the app loads", () => {
+    expect(REQUIRED_RUNTIME_ASAR_ENTRIES).toContain('/node_modules/lucide/dist/umd/lucide.min.js')
+    expect(
+      prunedRuntimeIssues([
+        ...REQUIRED_RUNTIME_ASAR_ENTRIES,
+        '/node_modules/lucide/dist/umd',
+        '/node_modules/lucide/package.json',
+      ]),
+    ).toEqual([])
+    for (const unused of [
+      '/node_modules/lucide/dist/cjs/lucide.js',
+      '/node_modules/lucide/dist/umd/lucide.js',
+    ]) {
+      expect(prunedRuntimeIssues([...REQUIRED_RUNTIME_ASAR_ENTRIES, unused])).toEqual([
+        `ships builds for other runtimes (${unused})`,
+      ])
+    }
+  })
+
   it('refuses the bundle source maps in the app, but not maps a dependency ships', () => {
     expect(
       prunedRuntimeIssues([

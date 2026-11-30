@@ -46,7 +46,7 @@ const packumentVersionsSchema = Schema.Struct({ versions: unknownField })
 const packumentTimeSchema = Schema.Struct({ time: unknownField })
 /** A packument version whose `dist.attestations.provenance` is an object. */
 const attestedManifestSchema = Schema.Struct({
-  dist: Schema.Struct({ attestations: Schema.Struct({ provenance: Schema.Object }) }),
+  dist: Schema.Struct({ attestations: Schema.Struct({ provenance: Schema.ObjectKeyword }) }),
 })
 
 /**

@@ -85,7 +85,7 @@ export const BACKGROUND_INDEXING_START_DELAY = Duration.seconds(5)
 
 function afterQuietStart<A, E, R>(indexer: Effect.Effect<A, E, R>) {
   return Effect.forkScoped(
-    Effect.sleep(BACKGROUND_INDEXING_START_DELAY).pipe(Effect.zipRight(indexer)),
+    Effect.sleep(BACKGROUND_INDEXING_START_DELAY).pipe(Effect.andThen(indexer)),
   )
 }
 

@@ -60,7 +60,7 @@ export const DEFERRED_RENDERER_ASSETS = [
   {
     metric: 'renderer.focused-editor-worker.bytes',
     label: 'focused editor worker',
-    pattern: /^worker-[^.]+\.js$/u,
+    pattern: /^pierre-diffs\.worker-[^.]+\.js$/u,
   },
 ] as const
 
@@ -80,8 +80,8 @@ export function deferredRendererAsset(
 /** A Vite manifest chunk: its file and, when it has any, the chunks and stylesheets it imports. */
 const manifestChunkSchema = Schema.Struct({
   file: Schema.String,
-  imports: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
-  css: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
+  imports: Schema.optionalKey(Schema.Array(Schema.String)),
+  css: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 
 function isManifestChunk(value: unknown): value is RendererManifestChunk {

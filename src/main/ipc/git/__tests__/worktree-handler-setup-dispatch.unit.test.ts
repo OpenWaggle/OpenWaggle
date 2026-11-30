@@ -73,11 +73,11 @@ vi.mock('../../../services/git/session-branch-resolution', () => ({
 const SessionProjectionLayer = Layer.succeed(
   SessionProjectionRepository,
   SessionProjectionRepository.of({
-    get: () => Effect.dieMessage('not used'),
+    get: () => Effect.die(new Error('not used')),
     getOptional: () => Effect.succeed(null),
     list: () => Effect.succeed([]),
     listDetails: () => Effect.succeed([]),
-    create: () => Effect.dieMessage('not used'),
+    create: () => Effect.die(new Error('not used')),
     delete: () => Effect.void,
     archive: () => Effect.void,
     unarchive: () => Effect.void,
@@ -109,7 +109,7 @@ async function invokeCreate(payload: unknown) {
           SessionProjectionLayer,
           Layer.succeed(
             ActionRunService,
-            fromPartial<ActionRunService['Type']>({
+            fromPartial<ActionRunService['Service']>({
               stopWorkspaceRuns: () =>
                 Effect.sync(() => {
                   operationOrder.push('stop-actions')
@@ -136,13 +136,13 @@ async function invokeCreate(payload: unknown) {
           Layer.succeed(GitWorktreeService, {
             create: (projectPath, input) =>
               Effect.promise(() => mocks.createGitWorktree(projectPath, input)),
-            remove: () => Effect.dieMessage('not used'),
-            validateRemoval: () => Effect.dieMessage('not used'),
-            inspectLinkedWorktree: () => Effect.dieMessage('not used'),
-            list: () => Effect.dieMessage('not used'),
-            countUnpublishedCommits: () => Effect.dieMessage('not used'),
-            countUncommittedChanges: () => Effect.dieMessage('not used'),
-            applicationCheckout: () => Effect.dieMessage('not used'),
+            remove: () => Effect.die(new Error('not used')),
+            validateRemoval: () => Effect.die(new Error('not used')),
+            inspectLinkedWorktree: () => Effect.die(new Error('not used')),
+            list: () => Effect.die(new Error('not used')),
+            countUnpublishedCommits: () => Effect.die(new Error('not used')),
+            countUncommittedChanges: () => Effect.die(new Error('not used')),
+            applicationCheckout: () => Effect.die(new Error('not used')),
           }),
         ),
       ),

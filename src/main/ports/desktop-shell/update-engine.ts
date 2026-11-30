@@ -62,7 +62,6 @@ export interface UpdateEngineShape {
   readonly onError: (listener: (error: Error) => void) => Unsubscribe
 }
 
-export class UpdateEngine extends Context.Tag('@openwaggle/UpdateEngine')<
-  UpdateEngine,
-  UpdateEngineShape
->() {}
+export class UpdateEngine extends Context.Service<UpdateEngine, UpdateEngineShape>()(
+  '@openwaggle/UpdateEngine',
+) {}

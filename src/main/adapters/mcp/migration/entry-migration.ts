@@ -68,15 +68,13 @@ const legacyEntryFieldsSchema = Schema.Struct({
   /** Only the values that are `{ secret }` vault references. */
   env: lenientOptional(lenientRecord(Schema.Struct({ secret: Schema.String }))),
   headers: lenientOptional(lenientRecord(Schema.Struct({ secret: Schema.String }))),
-  directTools: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  directTools: Schema.optionalKey(Schema.Unknown),
 })
 
 const piConfigFieldsSchema = Schema.Struct({
   openwaggle: lenientOptional(
     Schema.Struct({
-      disabledMcpServers: lenientOptional(
-        Schema.Record({ key: Schema.String, value: jsonValueSchema }),
-      ),
+      disabledMcpServers: lenientOptional(Schema.Record(Schema.String, jsonValueSchema)),
     }),
   ),
 })

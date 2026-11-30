@@ -7,7 +7,7 @@ import { applicationCliStdout } from './electron-cli-stdout'
 import { stopProcessTree } from './qa/child-process-lifecycle'
 import { prepareQaProfileRemoval, shutdownSessionHostForQa } from './qa/session-host-shutdown'
 import { buildSafeElectronEnvironment } from './safe-electron-environment'
-import { Schema } from '@shared/schema'
+import { Schema, unknownField } from '@shared/schema'
 
 const FIRST_USER_ARGUMENT_INDEX = 2
 const CLI_TIMEOUT_MS = 30_000
@@ -153,7 +153,7 @@ const sessionsListResponseSchema = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   type: Schema.Literal('response'),
   command: Schema.Literal('hive list'),
-  result: Schema.Unknown,
+  result: unknownField,
 })
 
 export function assertInstalledCliResponse(stdout: string, platform: NodeJS.Platform) {

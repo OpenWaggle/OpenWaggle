@@ -46,9 +46,10 @@ vi.mock('electron', () => ({
     showItemInFolder: (p: string) => mockShellShowItemInFolder(p),
   },
   app: { getPath: (name: string) => mockAppGetPath(name) },
+  // Electron 44's W3C-shaped clipboard answers asynchronously.
   clipboard: {
-    readText: () => mockClipboardReadText(),
-    writeText: vi.fn(),
+    readText: async () => mockClipboardReadText(),
+    writeText: vi.fn(async () => undefined),
   },
   ipcMain: {
     handle: (channel: string, handler: (...args: unknown[]) => unknown) => {

@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import type { DesktopServiceCommand } from '@shared/types/desktop-service'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -92,7 +92,7 @@ describe('Hive Worker cleanup and live desktop state', () => {
                 return snapshots.shift() ?? { revision: 3, truncated: false, summaries: [] }
               }),
             runWithMutationFence: (_scope, operation) =>
-              Effect.sync(() => calls.push('fence')).pipe(Effect.zipRight(operation)),
+              Effect.sync(() => calls.push('fence')).pipe(Effect.andThen(operation)),
             closeAllForOwner: () => Effect.sync(() => calls.push('close')),
           }),
           reconcileHiveWorkerCleanup(SessionId('worker')),
@@ -133,7 +133,7 @@ describe('Hive Worker cleanup and live desktop state', () => {
         yield* reconcileHiveWorkerCleanup(SessionId('worker')).pipe(
           Effect.provideService(
             DesktopServiceBroker,
-            fromPartial<DesktopServiceBroker['Type']>({
+            fromPartial<DesktopServiceBroker['Service']>({
               execute: (command: DesktopServiceCommand) => {
                 if (command.service === 'browser' && command.operation === 'inspectOwner') {
                   inspectedOwners.push(command.ownerKey)
@@ -151,7 +151,7 @@ describe('Hive Worker cleanup and live desktop state', () => {
                     value: null,
                   })
                 }
-                return Effect.dieMessage('Unexpected desktop command in Hive cleanup test')
+                return Effect.die(new Error('Unexpected desktop command in Hive cleanup test'))
               },
             }),
           ),

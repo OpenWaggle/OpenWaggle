@@ -25,26 +25,26 @@ export function dispatchHostUiWorktreesOperation(
 ) {
   return match(channel)
     .with('worktrees:inventory', () =>
-      requireHostUiArgCount(args, 0).pipe(Effect.zipRight(listWorktreeInventory())),
+      requireHostUiArgCount(args, 0).pipe(Effect.andThen(listWorktreeInventory())),
     )
     .with('worktrees:measure', () =>
       requireHostUiArgCount(args, TWO_ARGUMENTS).pipe(
-        Effect.zipRight(measureWorktreeOperation(args[0], args[1])),
+        Effect.andThen(measureWorktreeOperation(args[0], args[1])),
       ),
     )
     .with('worktrees:archive-and-remove', () =>
       requireHostUiArgCount(args, TWO_ARGUMENTS).pipe(
-        Effect.zipRight(archiveAndRemoveWorktreeOperation(args[0], args[1])),
+        Effect.andThen(archiveAndRemoveWorktreeOperation(args[0], args[1])),
       ),
     )
     .with('worktrees:automatic-removal-log', () =>
       requireHostUiArgCount(args, 0).pipe(
-        Effect.zipRight(readAutomaticWorktreeRemovalLogOperation()),
+        Effect.andThen(readAutomaticWorktreeRemovalLogOperation()),
       ),
     )
     .with('worktrees:acknowledge-automatic-removal', () =>
       requireHostUiArgCount(args, 1).pipe(
-        Effect.zipRight(acknowledgeAutomaticWorktreeRemovalOperation(args[0])),
+        Effect.andThen(acknowledgeAutomaticWorktreeRemovalOperation(args[0])),
       ),
     )
     .exhaustive()

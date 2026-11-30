@@ -72,11 +72,13 @@ describe('A Session OpenWaggle created', () => {
     const { compactAgentSession } = await import('../../../application/agent-session-service')
 
     const compacted = await run(
-      Effect.either(compactAgentSession({ sessionId, model: FAKE_PROVIDER_MODEL })),
+      Effect.result(compactAgentSession({ sessionId, model: FAKE_PROVIDER_MODEL })),
     )
 
     const message =
-      compacted._tag === 'Left' && compacted.left instanceof Error ? compacted.left.message : ''
+      compacted._tag === 'Failure' && compacted.failure instanceof Error
+        ? compacted.failure.message
+        : ''
     expect(message).toMatch(/^Nothing to compact/)
     expect(existsSync(file)).toBe(false)
     expect(existsSync(path.dirname(file))).toBe(folderBefore)
@@ -98,22 +100,25 @@ describe('A Session OpenWaggle created', () => {
 
       const fork = await run(
         forkSession([sessionId, FAKE_PROVIDER_MODEL, String(lastNode)], position).pipe(
-          Effect.either,
+          Effect.result,
         ),
       )
 
       // It says what the notice says: a message starts a new transcript, which can then be forked.
-      const cause = fork._tag === 'Left' && fork.left instanceof Error ? fork.left.cause : undefined
+      const cause =
+        fork._tag === 'Failure' && fork.failure instanceof Error ? fork.failure.cause : undefined
       const message = cause instanceof Error ? cause.message : ''
       expect(message).toMatch(CREATED_FILE_DELETED)
       expect(message).toMatch(new RegExp(`before ${action} it\\.$`))
       // A client is told that sentence alone, as a refusal it can act on, not an internal error.
       const { sessionCommandFailureMessage } =
         await import('../../../session-host/session-command-failure-message')
-      expect(fork._tag === 'Left' ? fork.left : undefined).toMatchObject({
+      expect(fork._tag === 'Failure' ? fork.failure : undefined).toMatchObject({
         code: 'pi_session_file_unusable',
       })
-      expect(fork._tag === 'Left' ? sessionCommandFailureMessage(fork.left) : '').toBe(message)
+      expect(fork._tag === 'Failure' ? sessionCommandFailureMessage(fork.failure) : '').toBe(
+        message,
+      )
       expect(existsSync(file)).toBe(false)
     },
   )
@@ -126,11 +131,13 @@ describe('A Session OpenWaggle created', () => {
     const { compactAgentSession } = await import('../../../application/agent-session-service')
 
     const compacted = await run(
-      Effect.either(compactAgentSession({ sessionId, model: FAKE_PROVIDER_MODEL })),
+      Effect.result(compactAgentSession({ sessionId, model: FAKE_PROVIDER_MODEL })),
     )
 
     const message =
-      compacted._tag === 'Left' && compacted.left instanceof Error ? compacted.left.message : ''
+      compacted._tag === 'Failure' && compacted.failure instanceof Error
+        ? compacted.failure.message
+        : ''
     expect(message).toMatch(CREATED_FILE_DELETED)
     expect(message).toMatch(/before compacting it\.$/)
     expect(existsSync(file)).toBe(false)
@@ -145,7 +152,7 @@ describe('A Session OpenWaggle created', () => {
     const { navigateAgentSessionTree } = await import('../../../application/agent-session-service')
 
     const navigated = await run(
-      Effect.either(
+      Effect.result(
         navigateAgentSessionTree({
           sessionId,
           model: FAKE_PROVIDER_MODEL,
@@ -155,7 +162,9 @@ describe('A Session OpenWaggle created', () => {
     )
 
     const message =
-      navigated._tag === 'Left' && navigated.left instanceof Error ? navigated.left.message : ''
+      navigated._tag === 'Failure' && navigated.failure instanceof Error
+        ? navigated.failure.message
+        : ''
     expect(message).toMatch(CREATED_FILE_DELETED)
     expect(message).toMatch(/before going to another branch in it\.$/)
     expect(existsSync(file)).toBe(false)
