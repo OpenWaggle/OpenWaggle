@@ -11,7 +11,6 @@ import { useTerminalActivityMonitor } from '@/features/terminal'
 import { Header } from '@/shell/Header'
 import { ToastOverlay } from '@/shell/ToastOverlay'
 import { useUIStore } from '@/shell/ui-store'
-import { useAutoUpdater } from '@/shell/useAutoUpdater'
 import { useShellNotices } from '@/shell/useShellNotices'
 import { useDesktopNativeAdmissionStore } from './desktop-native-admission-store'
 import { RightPanelCommandPalette } from './right-panel/RightPanelCommandPalette'
@@ -68,7 +67,6 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   useBackgroundRunMonitor()
   useTerminalActivityMonitor()
   useSetupActionTerminalReconciliation()
-  useAutoUpdater()
   useScheduledTasksMonitor()
   useShellNotices()
   const loadDesktopNativeAdmission = useDesktopNativeAdmissionStore((state) => state.load)

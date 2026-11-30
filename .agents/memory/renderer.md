@@ -91,6 +91,10 @@ The three nested right sidebars (`ActionPanelLayout` > `WorkspaceRightPanel` > t
 
 `role="menu"` with `role="menuitemradio"` children tells a screen reader to use arrow keys. Declaring it on a panel of plain buttons produces a menu that is operable by Tab and Enter but announces a model that does not exist, which is worse than announcing nothing. `useMenuKeyboard` in `src/renderer/src/shared/hooks/` holds the model and `Popover` switches it on with the role, so the two cannot be declared separately. Items are found in the DOM rather than registered by each call site, because a menu's items are arbitrary children.
 
+## Update status lives in the sidebar footer, not a toast
+
+The updater used to raise a persistent toast. The toast store has one slot, so any later `showToast()` replaced it, and the hook skipped re-showing a message it had already shown, so the update notice vanished until its text changed. The toast tints were also 8% alpha with no blur, so the right panel header read through. `SidebarUpdateButton` (sidebar footer, after Usage & Cost) now renders `updateIndicator(status)` from `features/sidebar/lib/update-indicator.ts`: an icon per state, the words in `aria-label`/`title` and a `role="dialog"` popover. `useUpdateStatus` (shared hook) subscribes before its first read and ignores a read that resolves after a broadcast. Floating surfaces mix tints into an opaque ground with `color-mix`, never `bg-<role>/8`. The button is hidden with the sidebar; Settings > About & Updates still shows the status.
+
 ## Filed under "Electron Runtime Memory"
 
 - Renderer project labels receive native filesystem paths. Derive their final segment through the shared `projectName` formatter, which handles both `/` and `\\`; splitting only on `/` exposes full Windows paths and breaks project-scoped controls.
