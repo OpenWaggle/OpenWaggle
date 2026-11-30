@@ -20,4 +20,6 @@ This replaces ADR 0035's reading, in which a workspace that already exists reads
 
 - Private definitions already stored under a hand-made worktree's path stay in the database, unused and undeleted. There is no migration: such rows are rare, and the only one on the maintainer's machine was empty.
 - A folder inside a linked worktree whose main checkout is gone, or whose repository is bare, falls back to being its own project. A worktree subfolder that does not exist in the main checkout maps to that missing folder, so it lists no shared definitions and refuses to save one.
+- A shared save that was journaled before this change but not finished pins the worktree folder, so finishing it after the upgrade writes that worktree's file, which is no longer read. It needs a save interrupted across the upgrade, so it is accepted rather than migrated.
+- Every catalog read resolves the owning path with one to three `git` calls, including the preparation poll while setup runs. It is not cached yet.
 - Existing worktrees keep their Preparation snapshot (ADR 0035). One whose snapshot holds no setup says so and offers to adopt the project's setup; setup never starts in an existing workspace without the user choosing it.
