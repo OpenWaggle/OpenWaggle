@@ -78,6 +78,8 @@ describe('SidebarUpdateButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restart to update to v1.0.0' }))
     const dialog = screen.getByRole('dialog', { name: 'v1.0.0 is ready' })
     expect(dialog).toHaveClass('bg-bg-secondary')
+    // Restart to update quits the app, so focus starts on the harmless Later.
+    expect(screen.getByRole('button', { name: 'Later' })).toHaveFocus()
 
     fireEvent.click(screen.getByRole('button', { name: 'Restart to update' }))
     expect(mocks.installUpdate).toHaveBeenCalledOnce()
@@ -121,6 +123,35 @@ describe('SidebarUpdateButton', () => {
     expect(screen.getByRole('button', { name: 'v1.0.0 installs when 1 agent run finishes' })).toBe(
       trigger,
     )
+  })
+
+  it('keeps a downloaded update and its open popover through a re-check', () => {
+    render(<SidebarUpdateButton />)
+    broadcast({ type: 'downloaded', version: '1.0.0', waitingForRuns: 1 })
+    const trigger = screen.getByRole('button', {
+      name: 'v1.0.0 installs when 1 agent run finishes',
+    })
+    fireEvent.click(trigger)
+
+    broadcast({ type: 'checking' })
+    broadcast({ type: 'available', version: '1.0.0' })
+    broadcast({ type: 'downloaded', version: '1.0.0', waitingForRuns: 1 })
+
+    expect(screen.getByRole('button', { name: /installs when 1 agent run finishes/ })).toBe(trigger)
+    expect(screen.getByRole('dialog', { name: 'Restarting when idle' })).toBeInTheDocument()
+  })
+
+  it('does not reopen a popover when the state it was opened for comes back', () => {
+    render(<SidebarUpdateButton />)
+    broadcast({ type: 'downloaded', version: '1.0.0', waitingForRuns: 1 })
+    fireEvent.click(screen.getByRole('button', { name: /installs when 1 agent run finishes/ }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    broadcast({ type: 'downloaded', version: '1.0.0', installFailure: 'failed' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    broadcast({ type: 'downloaded', version: '1.0.0', waitingForRuns: 1 })
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('reports download progress and disappears when the update is withdrawn', () => {

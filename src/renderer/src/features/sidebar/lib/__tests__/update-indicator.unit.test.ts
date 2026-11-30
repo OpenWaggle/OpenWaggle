@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { updateIndicator } from '../update-indicator'
+import { nextUpdateIndicator, updateIndicator } from '../update-indicator'
 
 describe('updateIndicator', () => {
   it('shows nothing for states that ask nothing of the person', () => {
@@ -27,7 +27,7 @@ describe('updateIndicator', () => {
     expect(updateIndicator({ type: 'downloaded', version: '1.0.0' })).toMatchObject({
       kind: 'ready',
       label: 'Restart to update to v1.0.0',
-      action: { label: 'Restart to update', install: 'install' },
+      action: { label: 'Restart to update', install: 'install', dismissLabel: 'Later' },
     })
   })
 
@@ -80,5 +80,37 @@ describe('updateIndicator', () => {
       kind: 'installing',
       label: 'Installing v1.0.0…',
     })
+  })
+})
+
+describe('nextUpdateIndicator', () => {
+  const ready = updateIndicator({ type: 'downloaded', version: '1.0.0' })
+  const waiting = updateIndicator({ type: 'downloaded', version: '1.0.0', waitingForRuns: 2 })
+
+  it('holds a downloaded update through a re-check of the same version', () => {
+    for (const shown of [ready, waiting]) {
+      expect(nextUpdateIndicator(shown, { type: 'checking' })).toBe(shown)
+      expect(nextUpdateIndicator(shown, { type: 'available', version: '1.0.0' })).toBe(shown)
+      expect(
+        nextUpdateIndicator(shown, { type: 'downloading', version: '1.0.0', percent: 10 }),
+      ).toBe(shown)
+    }
+  })
+
+  it('moves on to a newer version, a withdrawn update or the next state', () => {
+    expect(nextUpdateIndicator(ready, { type: 'available', version: '1.1.0' })).toMatchObject({
+      kind: 'downloading',
+      version: '1.1.0',
+    })
+    expect(nextUpdateIndicator(ready, { type: 'not-available' })).toBeNull()
+    expect(nextUpdateIndicator(ready, { type: 'installing', version: '1.0.0' })).toMatchObject({
+      kind: 'installing',
+    })
+  })
+
+  it('keeps a download on screen while checking, and shows nothing new for a check', () => {
+    const downloading = updateIndicator({ type: 'downloading', version: '1.0.0', percent: 5 })
+    expect(nextUpdateIndicator(downloading, { type: 'checking' })).toBe(downloading)
+    expect(nextUpdateIndicator(null, { type: 'checking' })).toBeNull()
   })
 })

@@ -108,8 +108,9 @@ export function SidebarProjectsHeader({
  * glyph and the maintainer asked to keep this.
  *
  * Usage & Cost (the cross-session view) sits at the row's right edge as its own hit target:
- * the full-width row keeps opening Settings. The update button follows it while an update is
- * downloading, waiting or ready, the same size so it never pushes the Settings label.
+ * the full-width row keeps opening Settings. The update button follows it whenever there is an
+ * update to show (downloading, ready, waiting, failed or installing), the same size so it never
+ * pushes the Settings label.
  */
 export function SidebarSettingsButton({
   onOpenSettings,

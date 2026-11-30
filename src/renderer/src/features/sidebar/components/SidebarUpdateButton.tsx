@@ -163,6 +163,8 @@ function UpdateChip({ indicator }: { readonly indicator: UpdateIndicator }) {
    * mounted across states, so closing returns focus to it instead of to the page body.
    */
   const [openKind, setOpenKind] = useState<UpdateIndicatorKind | null>(null)
+  // Forget a popover the update moved past, so it cannot reopen itself if that state returns.
+  if (openKind !== null && openKind !== indicator.kind) setOpenKind(null)
   const open = openKind === indicator.kind
   const setOpen = (next: boolean) => setOpenKind(next ? indicator.kind : null)
   const runs = indicator.kind === 'waiting' ? indicator.runs : null
