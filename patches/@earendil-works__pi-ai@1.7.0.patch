@@ -62,7 +62,7 @@ index 5d44bf071e84329250385366c0e6f623c7d910dd..29f9d3c47e3dea5f126af1686440187a
  //# sourceMappingURL=bedrock-converse-stream.d.ts.map
 \ No newline at end of file
 diff --git a/dist/api/bedrock-converse-stream.js b/dist/api/bedrock-converse-stream.js
-index 127be2f783b1ef1c0e7e655e451bb9809f3c1fe9..35acb1ec150da6740098b795a624b8383873eb4f 100644
+index 127be2f783b1ef1c0e7e655e451bb9809f3c1fe9..6ba4fec26e825b3c08c790dc2f79333c6b651e1e 100644
 --- a/dist/api/bedrock-converse-stream.js
 +++ b/dist/api/bedrock-converse-stream.js
 @@ -1,6 +1,7 @@
@@ -1167,10 +1167,22 @@ index f59c2eca472e81072afe7eddf87c5823cffe50eb..35d05a8678dfffc4a2c0b8df366070cd
  //# sourceMappingURL=retry.d.ts.map
 \ No newline at end of file
 diff --git a/dist/utils/retry.js b/dist/utils/retry.js
-index a2b1fd3a5375e77cb49ecbcfc44f326233fabfcc..3184bec7fd0e6d22174b751fda37591afba9d6d7 100644
+index a2b1fd3a5375e77cb49ecbcfc44f326233fabfcc..8067c8c3678894d2eda77b542654a818a0606a2d 100644
 --- a/dist/utils/retry.js
 +++ b/dist/utils/retry.js
-@@ -254,8 +254,13 @@ export async function retryAssistantCall(produce, policy, signal, callbacks) {
+@@ -89,6 +89,11 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
+     // The codes must not be part of a longer identifier.
+     "(?<![a-z0-9_])(?:ECONNRESET|ECONNABORTED|ECONNREFUSED|ETIMEDOUT|EPIPE)(?![a-z0-9_])",
+     "connection reset by peer",
++    // A TLS record that failed its integrity check, which Node reports as the TLS layer's error
++    // queue: "<thread id>:error:<code>:...:BAD_DECRYPT:<file>:<line>:" from BoringSSL (Electron),
++    // "...:decryption failed or bad record mac:..." from OpenSSL. The connection is gone and a new
++    // request succeeds. A local decryption with the wrong key has no thread-id prefix.
++    "(?:^|\\s)[0-9a-f]+:error:[0-9a-f]{8}:[^\\n]*?(?:bad_decrypt|bad[_ ]record[_ ]mac)",
+     "ENOTFOUND",
+     "EAI_AGAIN",
+     "upstream.?connect",
+@@ -254,8 +259,13 @@ export async function retryAssistantCall(produce, policy, signal, callbacks) {
  export function isRetryableAssistantError(message) {
      if (message.stopReason !== "error" || !message.errorMessage)
          return false;
