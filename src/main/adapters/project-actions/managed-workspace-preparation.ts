@@ -277,7 +277,7 @@ export class ManagedWorkspacePreparation {
     }
     if (state.setup.status !== 'succeeded' && state.setup.status !== 'skipped') {
       throw new Error(
-        `Workspace setup is ${state.setup.status}. Open Workspace preparation to retry, review, or Continue anyway.`,
+        `Workspace setup is ${state.setup.status}. Open Workspace setup in Project Actions or Session Summary to retry, review, or Continue anyway.`,
       )
     }
   }
