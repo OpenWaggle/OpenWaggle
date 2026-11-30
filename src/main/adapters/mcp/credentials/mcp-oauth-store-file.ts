@@ -31,7 +31,7 @@ export function isMissing(error: unknown) {
 }
 
 /** The store is sealed by a key this process cannot use now: another build's, or a refused keychain. */
-class StoreDecryptError extends Error {}
+export class StoreDecryptError extends Error {}
 
 async function decryptStore(encrypted: string, encryption: McpOAuthEncryption) {
   try {
@@ -51,7 +51,7 @@ export const MCP_OAUTH_KEYCHAIN_TIMEOUT_MS = 20_000
 /** The keychain did not answer: nothing is known about the data, so a read is tried again. */
 export class KeychainTimeoutError extends Error {}
 
-function isKeychainTimeout(error: unknown): error is Error {
+export function isKeychainTimeout(error: unknown): error is Error {
   return (
     error instanceof KeychainTimeoutError ||
     (error instanceof Error && error.cause instanceof KeychainTimeoutError)
@@ -89,7 +89,7 @@ const ownLayerSchema = Schema.Struct({
   tombstones: lenientStringRecordSchema,
 })
 
-async function decodeOwnLayer(text: string, encryption: McpOAuthEncryption) {
+export async function decodeOwnLayer(text: string, encryption: McpOAuthEncryption) {
   const file: unknown = JSON.parse(text)
   if (!Schema.is(storeFileSchema)(file)) {
     throw new Error('OpenWaggle MCP sign-in storage has an unsupported format.')
@@ -107,7 +107,8 @@ async function decodeOwnLayer(text: string, encryption: McpOAuthEncryption) {
 /**
  * A store that decrypts but cannot be parsed would make every sign-in read fail. It is moved
  * aside, kept for recovery, and the store starts empty; Pi's own sign-ins still show. Logged once:
- * the next read finds no file. A store that does not decrypt is never moved: see `readOwnLayer`.
+ * the next read finds no file. A store that does not decrypt is moved only by a save, and only
+ * when its key is gone: see `mcp-oauth-lost-key.ts`.
  */
 async function setAsideUnreadableStore(storePath: string, error: unknown, warn: StoreWarning) {
   const asidePath = `${storePath}.unreadable-${Date.now()}`

@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -111,17 +112,44 @@ describe('MCP sign-ins per build', () => {
     expect(await read(backendFor('dev', DEV))).toEqual(SIGN_IN)
   })
 
-  it('leaves a store it cannot decrypt in place and refuses to overwrite it', async () => {
+  it('leaves a store in place, and refuses to overwrite it, while the keychain refuses', async () => {
     mkdirSync(path.dirname(storeIn('release')), { recursive: true })
     const sealed = sealedStore('release', SIGN_IN)
     writeFileSync(storeIn('release'), sealed)
     // A keychain that briefly refuses: this read sees no sign-ins of its own, and saves nothing.
-    const backend = backendFor('release', DEV)
+    const backend = backendFor('release', {
+      ...RELEASE,
+      decryptStringAsync: async () => {
+        throw new Error('Error while decrypting the ciphertext provided to safeStorage.')
+      },
+    })
 
     expect(await read(backend)).toEqual({})
     await expect(signIn(backend)).rejects.toThrow('cannot be decrypted')
     expect(readFileSync(storeIn('release'), 'utf8')).toBe(sealed)
     expect(await read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
+  })
+
+  it('sets aside a store whose key is gone when a sign-in is saved', async () => {
+    mkdirSync(path.dirname(storeIn('release')), { recursive: true })
+    const sealed = sealedStore('reset', SIGN_IN)
+    writeFileSync(storeIn('release'), sealed)
+    const warnings: string[] = []
+    // The keychain works, with a new key: the old store can never be opened again.
+    const backend = backendFor('release', RELEASE, warnings)
+
+    expect(await read(backend)).toEqual({})
+    await signIn(backend)
+
+    expect(await read(backendFor('release', RELEASE))).toEqual(SIGN_IN)
+    const aside = readdirSync(path.dirname(storeIn('release'))).filter((name) =>
+      name.startsWith('oauth-states.json.undecryptable-'),
+    )
+    expect(aside).toHaveLength(1)
+    expect(readFileSync(path.join(path.dirname(storeIn('release')), aside[0] ?? ''), 'utf8')).toBe(
+      sealed,
+    )
+    expect(warnings.some((message) => message.includes('no longer has'))).toBe(true)
   })
 
   it('moves the shared pre-build store over once, for the build that can open it', async () => {

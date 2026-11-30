@@ -272,7 +272,13 @@ save that fails leaves `tokens()` answering with what the store held before it.
   would be unreadable to one of them. A store that decrypts but cannot be parsed is renamed to
   `oauth-states.json.unreadable-<time>`, logged once, and the store starts empty. A store that does
   not decrypt (another build's key, a keychain that refused) is left untouched: its sign-ins are
-  unavailable to that process, and a change is refused rather than written over them. A keychain
+  unavailable to that process, and a change is refused rather than written over them. The one
+  exception is a store whose key is gone (a reset login keychain, user data moved to another
+  computer): when a save finds that the keychain seals and opens a new value but the store still
+  does not decrypt, it renames the store to `oauth-states.json.undecryptable-<time>`, logs it, and
+  saves into an empty store, so the user can sign in again (`mcp-oauth-lost-key.ts`). Two builds
+  pointed at one user data folder (`OPENWAGGLE_USER_DATA_DIR`) would set each other's store aside
+  this way. A keychain
   that does not answer in 20 s fails the read instead of reading as no sign-ins, so Pi marks the
   connection failed ("The system keychain did not answer in time.") and tries again on its next
   call, rather than marking the server as needing a new sign-in.

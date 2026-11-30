@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { isRecord } from '@shared/utils/validation'
 import { withProcessFileLock } from '../process-file-lock'
+import { setAsideStoreOfLostKey } from './mcp-oauth-lost-key'
 import { isMissing, keychainAnswer, type OwnLayer, OwnLayerFile } from './mcp-oauth-store-file'
 
 /**
@@ -143,7 +144,11 @@ export function createMcpOAuthStateBackend(options: McpOAuthStateBackendOptions)
     await withProcessFileLock(
       options.storePath,
       async () => {
-        const layer = await file.read()
+        let layer = await file.read()
+        // A store whose key is gone can never be read again; anything else may be read later.
+        if (!layer && (await setAsideStoreOfLostKey(options.storePath, options.encryption, warn))) {
+          layer = await file.read()
+        }
         // Writing now would replace sign-ins this process cannot read.
         if (!layer) {
           throw new Error(
