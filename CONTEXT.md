@@ -2084,6 +2084,12 @@ _Avoid_: search (it narrows in place rather than producing results), sidebar vie
 - A **Session worktree** retains its **Preparation snapshot** until the user explicitly adopts a profile update; later profile edits are shown as available updates.
 - **Workspace automation enablement** applies to the execution definition that will run, including a retained **Preparation snapshot**; an upstream edit does not by itself change that snapshot.
 - **Project configuration storage** defaults to private local storage for the selected project's **Project actions**, **Workspace setup**, and **Workspace cleanup**; those definitions do not apply to unrelated projects.
+- **Project actions**, **Workspace setup**, **Workspace cleanup**, their **Preparation snapshots** and their runs belong to exactly one project. No surface shows, offers or runs another project's definitions.
+- For this ownership a Git repository's main checkout and every worktree of it are one project; a subfolder opened as its own project, and a folder outside Git, are each their own project.
+- **Workspace setup** is not a **Project action**. The Project Actions panel shows the open session's **Workspace setup** in its own section above its **Project actions**, naming the command it runs, and offers to configure it when the project has none.
+- A project's shared **Workspace setup** and **Workspace cleanup** are the ones in its main checkout's files, uncommitted changes included. Every worktree of the project is offered those, never a copy carried by its own branch.
+- The same holds for which **Project actions** exist: every workspace of a project lists the main checkout's definitions. A **Project task reference** still runs the script as it is in the session's workspace, so a branch's script changes take effect, and a script missing there makes the action unavailable.
+- A workspace whose **Preparation snapshot** holds no **Workspace setup** says so and offers no Run setup; when its project now has one, it offers to adopt it explicitly. Setup never starts in an existing workspace without the user choosing it.
 - Storing a definition in the project's files is an explicit sharing choice and does not change which project owns it.
 - Each **Project action**, **Workspace setup**, and **Workspace cleanup** independently chooses its **Project configuration storage**.
 - **Project actions**, **Workspace setup**, and **Workspace cleanup** rely on OpenWaggle to handle the execution platform; users do not configure operating-system variants.
