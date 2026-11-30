@@ -5,6 +5,7 @@ import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
 import type { SidebarSessionSortMode } from '../lib/sidebar-sort'
 import { SidebarProjectSortMenu } from './SidebarProjectSortMenu'
 import { SidebarIconButton, SidebarSectionHead } from './SidebarSectionHead'
+import { SidebarUpdateButton } from './SidebarUpdateButton'
 
 export function SidebarBrandArea({ isFullscreen }: { readonly isFullscreen: boolean }) {
   return (
@@ -107,7 +108,9 @@ export function SidebarProjectsHeader({
  * glyph and the maintainer asked to keep this.
  *
  * Usage & Cost (the cross-session view) sits at the row's right edge as its own hit target:
- * the full-width row keeps opening Settings.
+ * the full-width row keeps opening Settings. The update button follows it whenever there is an
+ * update to show (downloading, ready, waiting, failed or installing), the same size so it never
+ * pushes the Settings label.
  */
 export function SidebarSettingsButton({
   onOpenSettings,
@@ -143,6 +146,7 @@ export function SidebarSettingsButton({
       >
         <ChartColumn className="size-3.5 shrink-0" />
       </Button>
+      <SidebarUpdateButton />
     </div>
   )
 }
