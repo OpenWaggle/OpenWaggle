@@ -67,15 +67,21 @@ interface DistinctLogLine {
   earliestTime?: string
 }
 
-/** A line without its time and with every number as `#`, so repeats of one event compare equal. */
+/** A measured JSON field (`"stalledMs":995838`, `"suppressedStalls":2`), whose value varies per repeat. */
+const MEASURED_LOG_FIELD = /("[A-Za-z]*(?:Ms|Count|Bytes|Stalls)"\s*:\s*)\d+(?:\.\d+)?/gu
+
+/**
+ * A line without its time and its measured fields, so repeats of one event compare equal. Other
+ * numbers stay: lines that differ by a status code, exit code or version are different evidence.
+ */
 function logLineShape(line: string) {
-  return line.replace(LOG_LINE_TIME, '').replace(/\d+/gu, '#')
+  return line.replace(LOG_LINE_TIME, '').replace(MEASURED_LOG_FIELD, '$1#')
 }
 
 function describeDistinctLine(entry: DistinctLogLine) {
   if (entry.repeats === 0) return entry.line
   const since = entry.earliestTime ? ` since ${entry.earliestTime}` : ''
-  return `${entry.line} (seen ${entry.repeats} more times${since})`
+  return `${entry.line} (and ${entry.repeats} more like it${since})`
 }
 
 /**

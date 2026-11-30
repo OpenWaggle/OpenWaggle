@@ -83,10 +83,30 @@ describe('feedback:get-recent-logs', () => {
     expect(logs).toBe(
       [
         '04:59:00.000Z [updater] Update downloaded {"version":"1.0.0-beta.43"}',
-        '05:39:56.404Z [session-host/renderer-bridge] Desktop main process event loop stalled; Session Host requests may have timed out. {"stalledMs":995877} (seen 39 more times since 05:00:56.404Z)',
-        '05:39:56.408Z [session-host/desktop-bridge] Desktop lease heartbeat failed; native fences remain held. (seen 39 more times since 05:00:56.408Z)',
+        '05:39:56.404Z [session-host/renderer-bridge] Desktop main process event loop stalled; Session Host requests may have timed out. {"stalledMs":995877} (and 39 more like it since 05:00:56.404Z)',
+        '05:39:56.408Z [session-host/desktop-bridge] Desktop lease heartbeat failed; native fences remain held. (and 39 more like it since 05:00:56.408Z)',
         '--- Session Host (openwaggle-host-2026-11-11.log) ---',
         '05:39:00.000Z [agent-run] Agent run ended with terminal error {"code":"connection-corrupted"}',
+      ].join('\n'),
+    )
+  })
+
+  it('keeps lines that differ by a status code or version apart', async () => {
+    await writeLogs(
+      [
+        '10:00:00.000Z [provider] Request failed {"status":429}',
+        '10:01:00.000Z [updater] Update downloaded {"version":"1.0.0-beta.42"}',
+        '10:02:00.000Z [provider] Request failed {"status":500}',
+        '10:03:00.000Z [updater] Update downloaded {"version":"1.0.0-beta.43"}',
+      ].join('\n'),
+    )
+
+    await expect(invoke('feedback:get-recent-logs', 10)).resolves.toBe(
+      [
+        '10:00:00.000Z [provider] Request failed {"status":429}',
+        '10:01:00.000Z [updater] Update downloaded {"version":"1.0.0-beta.42"}',
+        '10:02:00.000Z [provider] Request failed {"status":500}',
+        '10:03:00.000Z [updater] Update downloaded {"version":"1.0.0-beta.43"}',
       ].join('\n'),
     )
   })
