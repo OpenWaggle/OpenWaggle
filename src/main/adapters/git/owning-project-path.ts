@@ -1,13 +1,46 @@
-import { realpath } from 'node:fs/promises'
-import { relative, resolve } from 'node:path'
+import { lstat, realpath } from 'node:fs/promises'
+import { dirname, join, relative, resolve } from 'node:path'
+import { isEnoent } from '@shared/utils/node-error'
 import { type GitExecResult, runGit } from './run-git'
 
 const COMMON_AND_GIT_DIR = ['rev-parse', '--path-format=absolute', '--git-common-dir', '--git-dir']
 
-function assertGitRan(result: GitExecResult) {
+/** Local plumbing only; a wedged Git (an index lock, fsmonitor) must not hang every read. */
+const GIT_TIMEOUT_MS = 10_000
+const GIT_OPTIONS = { timeoutMs: GIT_TIMEOUT_MS }
+
+/** Whether `folder` or a parent has a `.git` entry, which Git needs to call it a checkout. */
+async function insideGitCheckout(folder: string): Promise<boolean> {
+  try {
+    await lstat(join(folder, '.git'))
+    return true
+  } catch (error) {
+    if (!isEnoent(error)) throw error
+  }
+  const parent = dirname(folder)
+  return parent === folder ? false : insideGitCheckout(parent)
+}
+
+/**
+ * Git that did not run says nothing about ownership. Inside a checkout that could be a linked
+ * worktree, falling back to the folder would read and save its own branch copy, so the read
+ * fails instead. Outside any checkout (Git not installed, a plain folder) the folder is its own.
+ */
+function assertRan(result: GitExecResult) {
   if (result.executionFailed || result.timedOut || result.aborted) {
     throw new Error('Git could not run to find which project owns these Project Actions.')
   }
+}
+
+async function gitRan(result: GitExecResult, folder: string) {
+  if (
+    result.timedOut ||
+    result.aborted ||
+    (result.executionFailed && (await insideGitCheckout(folder)))
+  ) {
+    throw new Error('Git could not run to find which project owns these Project Actions.')
+  }
+  return !result.executionFailed
 }
 
 /** The first `git worktree list` record is the main checkout, or the bare repository itself. */
@@ -36,11 +69,8 @@ function parseMainWorktree(stdout: string) {
  */
 export async function resolveOwningProjectPath(projectPath: string) {
   const folder = await realpath(projectPath)
-  const dirs = await runGit(folder, COMMON_AND_GIT_DIR)
-  // Git that did not run (spawn failure, timeout) says nothing about ownership; falling back to
-  // the folder would read and save a worktree's own copy, so fail the read instead.
-  assertGitRan(dirs)
-  if (dirs.code !== 0) return folder
+  const dirs = await runGit(folder, COMMON_AND_GIT_DIR, GIT_OPTIONS)
+  if (!(await gitRan(dirs, folder)) || dirs.code !== 0) return folder
   const [commonDir = '', gitDir = ''] = dirs.stdout
     .trim()
     .split(/\r?\n/)
@@ -48,18 +78,24 @@ export async function resolveOwningProjectPath(projectPath: string) {
   // A linked worktree has a git dir of its own under the common one; a main checkout does not.
   if (!commonDir || !gitDir || commonDir === gitDir) return folder
   const [topLevel, list] = await Promise.all([
-    runGit(folder, ['rev-parse', '--show-toplevel']),
-    runGit(folder, ['worktree', 'list', '--porcelain', '-z']),
+    runGit(folder, ['rev-parse', '--show-toplevel'], GIT_OPTIONS),
+    runGit(folder, ['worktree', 'list', '--porcelain', '-z'], GIT_OPTIONS),
   ])
-  assertGitRan(topLevel)
-  assertGitRan(list)
+  // Git already ran in this folder, so a failure now is never "Git is missing".
+  assertRan(topLevel)
+  assertRan(list)
   if (topLevel.code !== 0 || list.code !== 0) return folder
   const main = parseMainWorktree(list.stdout)
   if (!main.path || main.bare) return folder
+  return mapIntoMainCheckout(folder, main.path, topLevel.stdout.replace(/\r?\n$/, ''))
+}
+
+/** The same subpath of the main checkout, or the folder when the main checkout is gone. */
+async function mapIntoMainCheckout(folder: string, mainPath: string, worktreeTop: string) {
   try {
     const [mainCheckout, worktreeRoot] = await Promise.all([
-      realpath(main.path),
-      realpath(topLevel.stdout.replace(/\r?\n$/, '')),
+      realpath(mainPath),
+      realpath(worktreeTop),
     ])
     const mapped = resolve(mainCheckout, relative(worktreeRoot, folder))
     // A symlinked subfolder must key the same project as the folder opened directly.
