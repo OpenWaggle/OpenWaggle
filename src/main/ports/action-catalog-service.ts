@@ -7,7 +7,11 @@ import type {
 import { Context } from 'effect'
 import type { Effect } from 'effect/Effect'
 
-/** Project identity is its registered root; workspace selects branch-specific shared definitions. */
+/**
+ * Project identity is its registered root; a linked worktree of a repository resolves to the main
+ * checkout's (ADR 0073), which holds the private and shared definitions. The workspace is where
+ * task references resolve and where the Session runs, never a source of definitions.
+ */
 export interface ActionCatalogScope {
   readonly projectPath: string
   readonly workspacePath: string
