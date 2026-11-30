@@ -1,4 +1,4 @@
-import { mkdir, readFile, realpath } from 'node:fs/promises'
+import { mkdir, readFile, realpath, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ActionDefinition, PreparationDefinition } from '@shared/types/action-definitions'
 import { describe, expect, it, vi } from 'vitest'
@@ -208,6 +208,17 @@ describe('a repository owns its Project actions across worktrees (ADR 0073)', ()
     })
     expect(names(bareRead.actions)).toEqual(['Main action'])
     expect(rows.has(realBareWorktree)).toBe(true)
+  })
+
+  it('maps a worktree subfolder that is a symlink in the main checkout to its real folder', async () => {
+    const { main, worktree } = await repositoryWithWorktree('linked')
+    const target = join(root, 'linked-packages', 'app')
+    await mkdir(target, { recursive: true })
+    await symlink(target, join(main, 'app'))
+    await mkdir(join(worktree, 'app'), { recursive: true })
+
+    // The same key as opening the real folder directly, so one project has one document.
+    expect(await resolveOwningProjectPath(join(worktree, 'app'))).toBe(await realpath(target))
   })
 
   it('saves a shared definition from a worktree session into the main checkout file only', async () => {

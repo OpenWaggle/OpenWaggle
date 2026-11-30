@@ -44,8 +44,8 @@ export function WorkspacePreparationStatus(props: WorkspacePreparationStatusProp
   })
   const error = preparation.mutation.error ?? preparation.error
   const showsSection = view.kind !== 'loading' && (view.kind !== 'none' || surface === 'panel')
-  if (!showsSection && !error) return null
   const state = preparation.data
+  if (!showsSection && !error && !state?.catalogError) return null
   return (
     <section aria-label="Workspace setup" className="space-y-3 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">

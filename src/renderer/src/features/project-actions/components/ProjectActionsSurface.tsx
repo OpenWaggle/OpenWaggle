@@ -152,7 +152,14 @@ export function ProjectActionsSurface(props: ProjectActionsSurfaceProps) {
   return (
     <section aria-label="Project actions" className="flex min-h-0 flex-col">
       <div className="px-3 pt-3 empty:hidden">
-        <WorkspacePreparationStatus scope={scope} surface="panel" worktree={worktree} />
+        <WorkspacePreparationStatus
+          // A pending setup mutation or a remembered review belongs to one Session; remount on
+          // a switch, as Session Summary does, so it can never land in the next Session.
+          key={scope.sessionId ?? scope.projectPath}
+          scope={scope}
+          surface="panel"
+          worktree={worktree}
+        />
       </div>
       <p className="px-3 pt-3 pb-1.5 text-xs font-normal text-text-tertiary">
         Run in this session’s workspace

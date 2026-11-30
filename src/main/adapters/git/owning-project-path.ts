@@ -50,7 +50,9 @@ export async function resolveOwningProjectPath(projectPath: string) {
       realpath(main.path),
       realpath(topLevel.stdout.replace(/\r?\n$/, '')),
     ])
-    return resolve(mainCheckout, relative(worktreeRoot, folder))
+    const mapped = resolve(mainCheckout, relative(worktreeRoot, folder))
+    // A symlinked subfolder must key the same project as the folder opened directly.
+    return await realpath(mapped).catch(() => mapped)
   } catch {
     // A main checkout that is gone leaves nothing to map to.
     return folder

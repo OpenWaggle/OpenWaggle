@@ -68,8 +68,10 @@ export function workspaceSetupView(input: {
   if ((inSession && preparation === undefined) || !catalog) {
     return { kind: 'loading' } satisfies WorkspaceSetupView
   }
-  const profileId = preparation?.snapshot.profile.id ?? DEFAULT_PREPARATION_PROFILE_ID
-  const configured = projectSetup(catalog, profileId)
+  // A workspace can only adopt its own profile's setup, so it never names another profile's.
+  const configured = preparation
+    ? setupOf(catalog.preparation, preparation.snapshot.profile.id)
+    : projectSetup(catalog, DEFAULT_PREPARATION_PROFILE_ID)
   if (!configured) {
     return preparation?.updateAvailable
       ? ({ kind: 'update-only', revision: preparation.revision } satisfies WorkspaceSetupView)
