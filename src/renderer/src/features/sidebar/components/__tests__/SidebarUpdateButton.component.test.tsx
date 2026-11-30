@@ -94,19 +94,48 @@ describe('SidebarUpdateButton', () => {
 
     fireEvent.click(button)
     expect(screen.getByText('Stops 2 agent runs')).toBeInTheDocument()
+    // The popover focuses its first button, so the harmless choice comes before Restart now.
+    const keepWaiting = screen.getByRole('button', { name: 'Keep waiting' })
+    expect(keepWaiting).toHaveFocus()
+    fireEvent.click(keepWaiting)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mocks.installUpdateNow).not.toHaveBeenCalled()
+
+    fireEvent.click(button)
     fireEvent.click(screen.getByRole('button', { name: 'Restart now' }))
     expect(mocks.installUpdateNow).toHaveBeenCalledOnce()
     expect(mocks.installUpdate).not.toHaveBeenCalled()
+  })
+
+  it('closes the popover when the update moves on, keeping the same trigger', () => {
+    render(<SidebarUpdateButton />)
+    broadcast({ type: 'downloaded', version: '1.0.0' })
+    const trigger = screen.getByRole('button', { name: 'Restart to update to v1.0.0' })
+    fireEvent.click(trigger)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    broadcast({ type: 'downloaded', version: '1.0.0', waitingForRuns: 1 })
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // Same element, so focus restored on close lands on a button that still exists.
+    expect(screen.getByRole('button', { name: 'v1.0.0 installs when 1 agent run finishes' })).toBe(
+      trigger,
+    )
   })
 
   it('reports download progress and disappears when the update is withdrawn', () => {
     render(<SidebarUpdateButton />)
     broadcast({ type: 'downloading', version: '1.0.0', percent: 42 })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Downloading v1.0.0 · 42%' }))
+    const button = screen.getByRole('button', { name: 'Downloading v1.0.0' })
+    // The name stays put while it downloads; the tooltip carries the percentage.
+    expect(button).toHaveAttribute('title', 'Downloading v1.0.0 · 42%')
+    broadcast({ type: 'downloading', version: '1.0.0', percent: 43 })
+    expect(button).toHaveAccessibleName('Downloading v1.0.0')
+    fireEvent.click(button)
     expect(screen.getByRole('progressbar', { name: 'Update download' })).toHaveAttribute(
       'aria-valuenow',
-      '42',
+      '43',
     )
 
     broadcast({ type: 'not-available' })

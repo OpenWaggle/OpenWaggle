@@ -1,17 +1,13 @@
 import { match } from '@diegogbrisa/ts-match'
 import { ArrowDown, CircleArrowUp, Clock, Loader2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
-import { useUpdateStatus } from '@/shared/hooks/useUpdateStatus'
 import { api } from '@/shared/lib/ipc'
 import { cn } from '@/shared/lib/cn'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
-import {
-  type UpdateIndicator,
-  type UpdateIndicatorKind,
-  updateIndicator,
-} from '../lib/update-indicator'
+import { useUpdateIndicator } from '../hooks/useUpdateIndicator'
+import type { UpdateIndicator, UpdateIndicatorKind } from '../lib/update-indicator'
 
 const logger = createRendererLogger('updater')
 
@@ -97,10 +93,10 @@ function runInstall(install: 'install' | 'install-now') {
 
 function UpdateDetails({
   indicator,
-  onActed,
+  onClose,
 }: {
   readonly indicator: UpdateIndicator
-  readonly onActed: () => void
+  readonly onClose: () => void
 }) {
   const action = 'action' in indicator ? indicator.action : null
   return (
@@ -133,12 +129,17 @@ function UpdateDetails({
       ) : null}
       {action ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
+          {action.dismissLabel ? (
+            <Button variant="secondary" size="xs" onClick={onClose}>
+              {action.dismissLabel}
+            </Button>
+          ) : null}
           <Button
             variant={action.install === 'install-now' ? 'danger' : 'primary'}
             size="xs"
             onClick={() => {
               runInstall(action.install)
-              onActed()
+              onClose()
             }}
           >
             {action.label}
@@ -150,8 +151,20 @@ function UpdateDetails({
   )
 }
 
+function chipTooltip(indicator: UpdateIndicator) {
+  return indicator.kind === 'downloading' && indicator.percent !== null
+    ? `${indicator.label} · ${String(indicator.percent)}%`
+    : indicator.label
+}
+
 function UpdateChip({ indicator }: { readonly indicator: UpdateIndicator }) {
-  const [open, setOpen] = useState(false)
+  /*
+   * Open for one state only, so the popover closes when the update moves on. The trigger stays
+   * mounted across states, so closing returns focus to it instead of to the page body.
+   */
+  const [openKind, setOpenKind] = useState<UpdateIndicatorKind | null>(null)
+  const open = openKind === indicator.kind
+  const setOpen = (next: boolean) => setOpenKind(next ? indicator.kind : null)
   const runs = indicator.kind === 'waiting' ? indicator.runs : null
   return (
     <Popover
@@ -167,7 +180,7 @@ function UpdateChip({ indicator }: { readonly indicator: UpdateIndicator }) {
           variant="unstyled"
           type="button"
           aria-label={indicator.label}
-          title={indicator.label}
+          title={chipTooltip(indicator)}
           data-qa="sidebar-update"
           data-update-state={indicator.kind}
           onClick={() => setOpen(!open)}
@@ -188,7 +201,7 @@ function UpdateChip({ indicator }: { readonly indicator: UpdateIndicator }) {
         </Button>
       }
     >
-      <UpdateDetails indicator={indicator} onActed={() => setOpen(false)} />
+      <UpdateDetails indicator={indicator} onClose={() => setOpen(false)} />
     </Popover>
   )
 }
@@ -198,7 +211,6 @@ function UpdateChip({ indicator }: { readonly indicator: UpdateIndicator }) {
  * and in the popover it opens. It replaces the update toast, which floated over the right panel.
  */
 export function SidebarUpdateButton() {
-  const indicator = updateIndicator(useUpdateStatus())
-  // Keyed by state, so a popover left open closes when the update moves on.
-  return indicator ? <UpdateChip key={indicator.kind} indicator={indicator} /> : null
+  const indicator = useUpdateIndicator()
+  return indicator ? <UpdateChip indicator={indicator} /> : null
 }

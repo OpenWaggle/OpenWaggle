@@ -57,7 +57,7 @@ Until you change these two here, they follow `defaultTools` and `cacheWarming` i
 
 Changing the channel saves it and checks for an update straight away. It never installs an older version. Until the first Stable release is out, Stable has nothing to install and says you are up to date. The app and `openwaggle update` share the channel setting.
 
-Click **Check now** to check again. While an update downloads or waits to install, a button appears at the right of the sidebar footer, next to **Usage & Cost**. Its icon shows the state: a ring that fills as the update downloads, an amber arrow when it is ready, a clock with the number of runs it is waiting for, a warning when the install failed, and a spinner while it installs. Hover it to read the state, or click it for details and the button that installs the update.
+Click **Check now** to check again. While an update downloads or waits to install, a button appears at the right of the sidebar footer, next to **Usage & Cost**. Its icon shows the state: a ring that fills as the update downloads, an amber button with an up arrow when it is ready, a clock with the number of runs it is waiting for, a warning when the install failed, and a spinner while it installs. Hover it to read the state, or click it for details and the button that installs the update. While the sidebar is hidden, a dot on the **Show sidebar** button at the top left says an update is waiting there. The dot is red when an install failed.
 
 A downloaded update installs only when you click **Restart to update**, in the sidebar or in Settings. Quitting the app the normal way does not install it. Before restarting, OpenWaggle checks again that the update fits your channel.
 
@@ -65,7 +65,7 @@ The [changelog](https://openwaggle.ai/changelog/) lists what changed in each rel
 
 If agent runs are still working when you click **Restart to update**, OpenWaggle asks what to do. **Restart when idle** waits and installs as soon as no run is active, and the status line and the sidebar button say how many runs it is waiting for. **Restart now** stops the runs and installs. **Cancel** leaves the runs going and installs nothing.
 
-While the update installs, OpenWaggle stops its background Session Host and quits. It reopens on its own once the update is in place, usually within a few seconds. If you open it yourself before then, the install fails. On macOS an update cannot install while another OpenWaggle process is running, such as `openwaggle mcp serve` used by another agent or `openwaggle hive wait` in a terminal. When an update did not install, the sidebar button shows a warning shortly after OpenWaggle next opens, once the update is ready again. Click it to see why. Close the other process and click **Restart to update** again.
+While the update installs, OpenWaggle stops its background Session Host and quits. It reopens on its own once the update is in place, usually within a few seconds. If you open it yourself before then, the install fails. On macOS an update cannot install while another OpenWaggle process is running, such as `openwaggle mcp serve` used by another agent or `openwaggle hive wait` in a terminal. When an update did not install, the sidebar button shows a warning shortly after OpenWaggle next opens, once the update is ready again. Click it to see why, or read the **Latest version** line in **General > About & Updates**. Close the other process and click **Restart to update** again.
 
 See [Installation](/docs/getting-started/installation) for installing and updating from the command line.
 

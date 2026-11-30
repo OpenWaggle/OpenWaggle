@@ -5,18 +5,23 @@ import type { UpdateStatus } from '@shared/types/updater'
 /** Which call an update action makes: Restart to update asks first, Restart now does not. */
 type UpdateInstall = 'install' | 'install-now'
 
-interface UpdateAction {
+export interface UpdateAction {
   readonly label: string
   readonly install: UpdateInstall
   /** What the action costs, shown beside the button. */
   readonly note?: string
+  /**
+   * A harmless choice placed before the action. The popover focuses its first button, so a
+   * destructive action must not be first: a held Enter would repeat onto it.
+   */
+  readonly dismissLabel?: string
 }
 
 /**
  * What the sidebar's update button shows for one updater status.
  *
  * The button is an icon, so `label` carries the words: it is the button's accessible name and its
- * tooltip. `title` and `body` fill the popover the button opens.
+ * tooltip (which adds the download percentage). `title` and `body` fill the popover it opens.
  */
 export type UpdateIndicator =
   | {
@@ -65,10 +70,8 @@ function downloading(version: string, percent: number | null) {
   const rounded = percent === null ? null : Math.max(0, Math.min(PERCENT_MAX, Math.round(percent)))
   const indicator: UpdateIndicator = {
     kind: 'downloading',
-    label:
-      rounded === null
-        ? `Downloading v${version}`
-        : `Downloading v${version} · ${String(rounded)}%`,
+    // Stable while it downloads: a focused button whose name changed every broadcast was re-read.
+    label: `Downloading v${version}`,
     title: `Downloading v${version}`,
     body:
       rounded === null
@@ -92,6 +95,7 @@ function downloaded(status: Extract<UpdateStatus, { readonly type: 'downloaded' 
         label: 'Restart now',
         install: 'install-now',
         note: `Stops ${agentRuns(waitingForRuns)}`,
+        dismissLabel: 'Keep waiting',
       },
     }
     return indicator

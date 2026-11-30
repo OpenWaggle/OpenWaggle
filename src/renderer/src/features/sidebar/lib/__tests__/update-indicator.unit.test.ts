@@ -16,7 +16,7 @@ describe('updateIndicator', () => {
       percent: null,
     })
     expect(updateIndicator({ type: 'downloading', version: '1.0.0', percent: 41.6 })).toMatchObject(
-      { kind: 'downloading', label: 'Downloading v1.0.0 · 42%', percent: 42 },
+      { kind: 'downloading', label: 'Downloading v1.0.0', percent: 42 },
     )
     expect(updateIndicator({ type: 'downloading', version: '1.0.0', percent: 104 })).toMatchObject({
       percent: 100,
@@ -38,7 +38,12 @@ describe('updateIndicator', () => {
       kind: 'waiting',
       runs: 1,
       label: 'v1.0.0 installs when 1 agent run finishes',
-      action: { label: 'Restart now', install: 'install-now', note: 'Stops 1 agent run' },
+      action: {
+        label: 'Restart now',
+        install: 'install-now',
+        note: 'Stops 1 agent run',
+        dismissLabel: 'Keep waiting',
+      },
     })
     expect(
       updateIndicator({ type: 'downloaded', version: '1.0.0', waitingForRuns: 3 }),
