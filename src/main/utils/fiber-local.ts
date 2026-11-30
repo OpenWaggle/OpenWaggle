@@ -24,12 +24,18 @@ export function makeFiberLocal<A>(initial: A) {
   }
   return {
     get: Effect.withFiber((fiber) => Effect.succeed(read(fiber))),
+    // The value is set inside `ensuring`, once the restore is registered. Set before it, an
+    // interrupt that arrived while the fiber yielded in between would skip the restore and leave
+    // the value set for the fiber's finalizers. Interrupted before the set, the restore puts back
+    // the value that is already there.
     locally: (effect, value) =>
       Effect.withFiber((fiber) => {
         const previous = values.get(fiber)
-        values.set(fiber, { value })
         return Effect.ensuring(
-          effect,
+          Effect.suspend(() => {
+            values.set(fiber, { value })
+            return effect
+          }),
           Effect.sync(() => {
             if (previous) values.set(fiber, previous)
             else values.delete(fiber)
