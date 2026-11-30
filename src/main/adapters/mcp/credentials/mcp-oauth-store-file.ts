@@ -58,6 +58,11 @@ function isKeychainTimeout(error: unknown): error is Error {
   )
 }
 
+/** The timeout itself, unwrapped from the decryption failure that carries it. */
+function keychainTimeout(error: Error) {
+  return error.cause instanceof KeychainTimeoutError ? error.cause : error
+}
+
 /** The keychain's answer, or a failure once `MCP_OAUTH_KEYCHAIN_TIMEOUT_MS` has passed. */
 export async function keychainAnswer<T>(operation: Promise<T>) {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -188,12 +193,9 @@ async function readLegacyStore(
     }
     return read
   } catch (error) {
-    // A keychain that did not answer says nothing about whose store it is: a prompt answered
-    // later must still take it over.
-    if (isKeychainTimeout(error)) {
-      const read: LegacyStoreRead = { kind: 'retry', error: error.message }
-      return read
-    }
+    // A keychain that did not answer says nothing about whose store it is: the read fails, and a
+    // prompt answered later still takes it over.
+    if (isKeychainTimeout(error)) throw keychainTimeout(error)
     warn('The shared MCP sign-in store is not this build’s; it was left in place', {
       error: error instanceof Error ? error.message : String(error),
     })
@@ -226,7 +228,12 @@ export class OwnLayerFile {
     this.warn = warn
   }
 
-  /** The layer, or undefined while it cannot be decrypted (left untouched until then). */
+  /**
+   * The layer, or undefined while it cannot be decrypted (left untouched until then). A keychain
+   * that did not answer fails the read instead: read as no sign-ins, it would send Pi to ask for a
+   * new sign-in although the stored one is fine. Pi tries a failed connection again on its next
+   * call.
+   */
   async read(): Promise<OwnLayer | undefined> {
     let version: string
     try {
@@ -242,6 +249,7 @@ export class OwnLayerFile {
       this.cached = { version, layer: structuredClone(layer) }
       return layer
     } catch (error) {
+      if (isKeychainTimeout(error)) throw keychainTimeout(error)
       if (error instanceof StoreDecryptError) return undefined
       return setAsideUnreadableStore(this.options.storePath, error, this.warn)
     }

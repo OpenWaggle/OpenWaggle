@@ -272,11 +272,14 @@ save that fails leaves `tokens()` answering with what the store held before it.
   would be unreadable to one of them. A store that decrypts but cannot be parsed is renamed to
   `oauth-states.json.unreadable-<time>`, logged once, and the store starts empty. A store that does
   not decrypt (another build's key, a keychain that refused) is left untouched: its sign-ins are
-  unavailable to that process, and a change is refused rather than written over them.
+  unavailable to that process, and a change is refused rather than written over them. A keychain
+  that does not answer in 20 s fails the read instead of reading as no sign-ins, so Pi marks the
+  connection failed ("The system keychain did not answer in time.") and tries again on its next
+  call, rather than marking the server as needing a new sign-in.
 - The store every build shared before, `~/.openwaggle/mcp/oauth-states.json`, is copied into a
   build's user data the first time that build has no store and can decrypt it. It is never
-  changed. A keychain that does not answer in 20 s says nothing about whose store it is, so the
-  copy is tried again on the next read, and writes are refused until then. The encrypted secret vault (`vault.json`) moved the same way. Until a build
+  changed. A keychain that does not answer in 20 s says nothing about whose store it is, so that
+  read fails, the copy is tried again on the next read, and writes are refused until then. The encrypted secret vault (`vault.json`) moved the same way. Until a build
   has its own vault, it reads the shared one: names without decrypting (`list`, `has`), and a value
   decrypted only when resolved (another build's entry is not found). Its first save copies the
   shared secrets it can decrypt, under the vault's lock; a save whose keychain is unavailable

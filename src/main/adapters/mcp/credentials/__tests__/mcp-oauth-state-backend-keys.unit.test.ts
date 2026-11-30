@@ -78,6 +78,25 @@ function signIn(backend: ReturnType<typeof createMcpOAuthStateBackend>) {
   return backend.withLockAsync(async () => ({ result: undefined, next: JSON.stringify(SIGN_IN) }))
 }
 
+/** The release key behind a keychain that does not answer until `answer()`. */
+function slowKeychain() {
+  let answers = false
+  const encryption: McpOAuthEncryption = {
+    ...RELEASE,
+    // What `keychainAnswer` rejects with when a prompt nobody answers holds the keychain.
+    decryptStringAsync: (value) =>
+      answers
+        ? RELEASE.decryptStringAsync(value)
+        : Promise.reject(new KeychainTimeoutError('The system keychain did not answer in time.')),
+  }
+  return {
+    encryption,
+    answer: () => {
+      answers = true
+    },
+  }
+}
+
 function sealedStore(key: string, states: unknown) {
   const encrypted = seal(key, JSON.stringify({ states, tombstones: {} })).toString('base64')
   return JSON.stringify({ version: 1, encrypted })
@@ -143,21 +162,29 @@ describe('MCP sign-ins per build', () => {
   it('takes the shared store over once a keychain that did not answer answers', async () => {
     mkdirSync(path.dirname(legacyStorePath), { recursive: true })
     writeFileSync(legacyStorePath, sealedStore('release', SIGN_IN))
-    let keychainAnswers = false
-    const backend = backendFor('release', {
-      ...RELEASE,
-      // What `keychainAnswer` rejects with when a prompt nobody answers holds the keychain.
-      decryptStringAsync: (value) =>
-        keychainAnswers
-          ? RELEASE.decryptStringAsync(value)
-          : Promise.reject(new KeychainTimeoutError('The system keychain did not answer in time.')),
-    })
+    const keychain = slowKeychain()
+    const backend = backendFor('release', keychain.encryption)
 
-    expect(await read(backend)).toEqual({})
+    // Read as no sign-ins, it would send Pi to ask for a new sign-in.
+    await expect(read(backend)).rejects.toBeInstanceOf(KeychainTimeoutError)
     // Nothing about the store was learned, so no empty store of this build's hides it.
-    await expect(signIn(backend)).rejects.toThrow('cannot be decrypted')
+    await expect(signIn(backend)).rejects.toBeInstanceOf(KeychainTimeoutError)
     expect(existsSync(storeIn('release'))).toBe(false)
-    keychainAnswers = true
+    keychain.answer()
+
+    expect(await read(backend)).toEqual(SIGN_IN)
+  })
+
+  it('fails a read of its own store while the keychain does not answer', async () => {
+    await signIn(backendFor('release', RELEASE))
+    const sealed = readFileSync(storeIn('release'), 'utf8')
+    const keychain = slowKeychain()
+    const backend = backendFor('release', keychain.encryption)
+
+    await expect(read(backend)).rejects.toBeInstanceOf(KeychainTimeoutError)
+    await expect(signIn(backend)).rejects.toBeInstanceOf(KeychainTimeoutError)
+    expect(readFileSync(storeIn('release'), 'utf8')).toBe(sealed)
+    keychain.answer()
 
     expect(await read(backend)).toEqual(SIGN_IN)
   })

@@ -6,6 +6,7 @@ import {
   createMcpOAuthStateBackend,
   type McpOAuthEncryption,
 } from '../../../mcp/credentials/mcp-oauth-state-backend'
+import { KeychainTimeoutError } from '../../../mcp/credentials/mcp-oauth-store-file'
 import { OpenWaggleMcpCredentialStore } from '../openwaggle-mcp-credential-store'
 
 const NAME = 'docs'
@@ -197,5 +198,26 @@ describe("OpenWaggle's MCP sign-in store for Pi", () => {
     // Pi's synchronous read does not report the sign-in that was never saved.
     expect(unreadable.tokens('other', 'https://other.example.com/mcp')).toBeUndefined()
     await expect(store.forServer(NAME, URL_).load()).resolves.toEqual(SIGNED_IN)
+  })
+
+  it('fails a load, never reads as signed out, while the keychain does not answer', async () => {
+    const sealing = sealingEncryption().encryption
+    await storeFor(sealing).forServer(NAME, URL_).save(SIGNED_IN)
+    let answers = false
+    const store = storeFor({
+      ...sealing,
+      decryptStringAsync: (value) =>
+        answers
+          ? sealing.decryptStringAsync(value)
+          : Promise.reject(new KeychainTimeoutError('The system keychain did not answer in time.')),
+    })
+    const server = store.forServer(NAME, URL_)
+
+    // Pi's connection then fails with this error and tries again on its next call. An empty
+    // load would have marked the server as needing a new sign-in.
+    await expect(server.load()).rejects.toBeInstanceOf(KeychainTimeoutError)
+    answers = true
+
+    await expect(server.load()).resolves.toEqual(SIGNED_IN)
   })
 })
