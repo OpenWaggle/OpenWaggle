@@ -1,3 +1,6 @@
+// Relative paths, not the `@openwaggle/extension-sdk/internal/*` alias the rest of the host uses:
+// electron-builder.ts reaches this file through jiti, which resolves as Node does and ignores
+// tsconfig paths (scripts/__tests__/electron-builder-config-imports.unit.test.ts).
 import * as SchemaCheck from '../../packages/extension-sdk/src/internal/schema-checks'
 import * as SchemaParse from '../../packages/extension-sdk/src/internal/schema-decode'
 import { ParseError } from '../../packages/extension-sdk/src/internal/schema-decode'
