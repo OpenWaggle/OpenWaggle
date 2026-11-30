@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { PencilLine, Plus, Settings2 } from 'lucide-react'
 import { useState } from 'react'
+import { useChatStore } from '@/features/chat/state'
 import { Button } from '@/shared/ui/Button'
 import { Spinner } from '@/shared/ui/Spinner'
 import { useUIStore } from '@/shell/ui-store'
@@ -24,6 +25,7 @@ import { openActionRunInTerminal } from '../lib/open-action-run-in-terminal'
 import { useActionPanelStore } from '../state/action-panel-store'
 import { requestForDraft } from './action-panel/panel-requests'
 import { ProjectActionRow } from './ProjectActionRow'
+import { WorkspacePreparationStatus } from './WorkspacePreparationStatus'
 
 const PROJECT_QUERY_PREFIX_LENGTH = 2
 
@@ -130,6 +132,7 @@ export function ProjectActionsSurface(props: ProjectActionsSurfaceProps) {
   const draft = useActionPanelStore((state) =>
     projectPath ? state.drafts[projectPath] : undefined,
   )
+  const worktree = useChatStore((state) => Boolean(state.activeSession?.worktreePath))
   const navigate = useNavigate()
   const operations = useSurfaceOperations(scope)
   if (!scope) {
@@ -148,6 +151,16 @@ export function ProjectActionsSurface(props: ProjectActionsSurfaceProps) {
     void operations.perform(definition.id, () => runProjectAction(definition))
   return (
     <section aria-label="Project actions" className="flex min-h-0 flex-col">
+      <div className="px-3 pt-3 empty:hidden">
+        <WorkspacePreparationStatus
+          // A pending setup mutation or a remembered review belongs to one Session; remount on
+          // a switch, as Session Summary does, so it can never land in the next Session.
+          key={scope.sessionId ?? scope.projectPath}
+          scope={scope}
+          surface="panel"
+          worktree={worktree}
+        />
+      </div>
       <p className="px-3 pt-3 pb-1.5 text-xs font-normal text-text-tertiary">
         Run in this session’s workspace
       </p>

@@ -72,6 +72,9 @@ beforeEach(() => {
       readonly operation: { readonly type: string }
     }) => {
       if (request.operation.type === 'runs') return { type: 'runs', runs: [] }
+      if (request.operation.type === 'preparation') {
+        return { type: 'preparation', preparation: null }
+      }
       const catalog = CATALOGS[request.scope.projectPath]
       if (!catalog) throw new Error(`Unknown project ${request.scope.projectPath}`)
       return { type: 'catalog', catalog }

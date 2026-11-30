@@ -38,7 +38,7 @@ Sections appear only when they have something to show, in this order. **Sources*
 | **Environment** | The working directory, branch and changes, **Commit or push**, and the pull or merge request for the current branch. |
 | **Actions** | Running and recent [project actions](/docs/configuration/project-actions), such as a development server. |
 | **Scheduled** | The Heartbeats that run in this session, or the Launch schedule that started it. |
-| **Workspace preparation** | Setup progress and output for the session's workspace, with retry and review controls. |
+| **Workspace setup** | The setup command for the session's workspace, its progress and output, with retry and review controls. |
 | **Pull requests** or **Merge requests** | Other requests this session created. The title starts with **Other** when the current branch's request is already in **Environment**. |
 | Extension sections | Sections that [OpenWaggle extensions](/docs/extending/openwaggle-extensions) add, before and after **Hive** and at the end. |
 | **Hive** | The session's place in its Hive, and how many of its direct workers need you. |
@@ -84,7 +84,7 @@ OpenWaggle creates requests through the `gh` or `glab` command-line tool, signed
 
 **Actions** lists the project actions running or recently run in this session's workspace. Select a row to see its output and controls in the right sidebar. Starting an action that is already running opens its current run instead of starting a second copy, so use **Restart** when you want a fresh one. These runs are separate from the tabs in your [built-in terminal](/docs/developer-workflow/built-in-terminal).
 
-**Workspace preparation** shows the setup for the session's workspace: its progress, the output it kept, and any change waiting for your review. A new managed worktree must finish its configured setup before the agent's first turn. If setup fails, read **Setup output**, then choose **Retry setup** or **Continue anyway**. **Stop setup** stops an attempt that is still running. A session in your existing checkout runs setup only when you choose **Run setup**. When the project's setup has changed since the worktree was made, the section offers the newer version. See [setting up new worktrees](/docs/configuration/project-actions#set-up-new-worktrees).
+**Workspace setup** shows the setup for the session's workspace: the command it runs, its progress, the output it kept, and any change waiting for your review. A new managed worktree must finish its configured setup before the agent's first turn. If setup fails, read **Setup output**, then choose **Retry setup** or **Continue anyway**. **Stop setup** stops an attempt that is still running. A session in your existing checkout runs setup only when you choose **Run setup**. When the project's setup has changed since the worktree was made, the section offers the newer version. The section is hidden when neither the project nor the workspace has a setup. The Project Actions panel shows the same section. See [setting up new worktrees](/docs/configuration/project-actions#set-up-new-worktrees).
 
 ## Check scheduled tasks
 

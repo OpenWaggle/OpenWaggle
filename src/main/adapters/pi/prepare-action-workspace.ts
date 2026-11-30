@@ -81,7 +81,7 @@ export function prepareActionWorkspace(
                 if (resumingClaim && !existing) {
                   return yield* Effect.fail(
                     new Error(
-                      'A previous setup dispatch has no confirmed result. Review Workspace preparation and explicitly run setup or continue.',
+                      'A previous setup dispatch has no confirmed result. Review Workspace setup in Project Actions or Session Summary and explicitly run setup or continue.',
                     ),
                   )
                 }
