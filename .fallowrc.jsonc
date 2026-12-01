@@ -7,6 +7,7 @@
     // (scripts/vite/main-worker-entries.ts), and the app starts it by file name.
     "src/main/utils/ocr-tesseract-worker-entry.ts",
     "src/main/utils/attachment-parser-worker-entry.ts",
+    "src/main/adapters/sqlite-wal-checkpoint-worker-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

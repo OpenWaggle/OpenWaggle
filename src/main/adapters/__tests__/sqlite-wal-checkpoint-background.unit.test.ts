@@ -8,8 +8,9 @@ import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import * as Scope from 'effect/Scope'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppDatabase } from '../../services/database-service'
+import { isWalCheckpointJob } from '../sqlite-wal-checkpoint-job'
 import {
   runWalCheckpointBackground,
   SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES,
@@ -143,5 +144,58 @@ describe('WAL checkpoint background', () => {
     )
 
     expect(setting).toBe(SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES)
+  })
+
+  it('keeps checkpointing on commit when the worker sends a message it does not know', async () => {
+    const worker = new FakeWorker({ type: 'ready' })
+    const layer = await databaseLayer()
+
+    const setting = await Effect.runPromise(
+      withBackground(worker, () => autocheckpoint()).pipe(Effect.provide(layer)),
+    )
+
+    expect(setting).toBe(SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES)
+    expect(worker.terminated).toBe(true)
+  })
+
+  // The real entry, built, checkpoints a real database in
+  // scripts/__tests__/sqlite-wal-checkpoint-worker-entry.integration.test.ts.
+  it("starts the checkpoint entry by path with a job naming the Host's better-sqlite3", async () => {
+    vi.resetModules()
+    const started: { entryPath: string; workerData: unknown }[] = []
+    vi.doMock('node:worker_threads', () => ({
+      Worker: class extends FakeWorker {
+        constructor(entryPath: string, options: { readonly workerData: unknown }) {
+          super({ type: 'failed', error: 'stopped' })
+          started.push({ entryPath, workerData: options.workerData })
+          this.start()
+        }
+      },
+    }))
+    try {
+      const background = await import('../sqlite-wal-checkpoint-background')
+      const entryPath = path.join('/app', 'out', 'main', 'sqlite-wal-checkpoint-worker-entry.js')
+      const layer = await databaseLayer()
+
+      await Effect.runPromise(
+        Effect.scoped(
+          background.runWalCheckpointBackground({
+            factory: background.walCheckpointWorkerFactory(entryPath),
+            intervalMs: 250,
+          }),
+        ).pipe(Effect.provide(layer)),
+      )
+
+      expect(started).toHaveLength(1)
+      expect(started[0]?.entryPath).toBe(entryPath)
+      expect(isWalCheckpointJob(started[0]?.workerData)).toBe(true)
+      expect(started[0]?.workerData).toMatchObject({
+        databasePath: path.join(temporaryRoot, 'host.sqlite'),
+        intervalMs: 250,
+      })
+    } finally {
+      vi.doUnmock('node:worker_threads')
+      vi.resetModules()
+    }
   })
 })

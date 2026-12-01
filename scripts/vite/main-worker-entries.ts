@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { build, type Plugin, type UserConfig } from 'vite'
+import { SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME } from '../../src/main/adapters/sqlite-wal-checkpoint-job'
 import { ATTACHMENT_PARSER_WORKER_FILE_NAME } from '../../src/main/utils/attachment-parser-job'
 import { OCR_TESSERACT_WORKER_FILE_NAME } from '../../src/main/utils/ocr-tesseract-worker'
 
@@ -32,9 +33,18 @@ export const ATTACHMENT_PARSER_WORKER_ENTRY: MainWorkerEntry = {
   startedFrom: 'main-directory',
 }
 
+export const SQLITE_WAL_CHECKPOINT_WORKER_ENTRY: MainWorkerEntry = {
+  entry: path.resolve('src/main/adapters/sqlite-wal-checkpoint-worker-entry.ts'),
+  fileName: SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME,
+  // Loaded by the path the Host resolved, so both connections share one SQLite library.
+  external: ['better-sqlite3'],
+  startedFrom: 'main-directory',
+}
+
 export const MAIN_WORKER_ENTRIES: readonly MainWorkerEntry[] = [
   OCR_TESSERACT_WORKER_ENTRY,
   ATTACHMENT_PARSER_WORKER_ENTRY,
+  SQLITE_WAL_CHECKPOINT_WORKER_ENTRY,
 ]
 
 interface MainWorkerBuildOptions {

@@ -244,7 +244,8 @@ capture another 0.2 to 0.6 s, each as one synchronous stretch. Causes, in order 
   database, usually the snapshot commit. `runWalCheckpointBackground` (Host only) sets
   `wal_autocheckpoint = 0` once a worker thread with its own better-sqlite3 connection (same addon,
   so one SQLite library and its POSIX locks; never `node:sqlite` for the same file) runs PASSIVE
-  checkpoints every second. If the worker cannot start or stops, autocheckpoint goes back to 1,000.
+  checkpoints every second. The worker is the typed entry `sqlite-wal-checkpoint-worker-entry.ts`,
+  emitted beside the main bundle and handed the Host's resolved better-sqlite3 path in `workerData`. If the worker cannot start or stops, autocheckpoint goes back to 1,000.
 - better-sqlite3 is synchronous and Effect resumes fibers through microtasks, so a chain of
   statements never lets sockets or timers run. `makeEventLoopSlicer`/`yieldToEventLoop`
   (`src/main/utils/event-loop-slice.ts`) return to the event loop via `node:timers` `setImmediate`
