@@ -11,6 +11,7 @@ import {
 } from '../../src/main/adapters/sqlite-wal-checkpoint-background'
 import { AppDatabase } from '../../src/main/services/database-service'
 import * as SqliteClient from '../../src/main/services/sqlite-client'
+import { walCheckpointProgress } from '../test-support/sqlite-wal-index'
 import {
   buildMainWorkerEntry,
   SQLITE_WAL_CHECKPOINT_WORKER_ENTRY,
@@ -71,12 +72,13 @@ it('checkpoints the WAL on a worker thread instead of in the committing call', a
         const [setting] = yield* sql<{ readonly wal_autocheckpoint: number }>`
           PRAGMA wal_autocheckpoint
         `
-        // Only a checkpoint copies the pages into the database file, and the Host no longer does.
+        // Until a checkpoint has copied every frame, and the Host no longer checkpoints.
         yield* Effect.promise(() =>
           vi.waitFor(
             async () => {
-              const { size } = await fs.stat(filename)
-              expect(size).toBeGreaterThanOrEqual(PAGES_WRITTEN * PAGE_SIZED_BLOB)
+              const { frames, backfilled } = await walCheckpointProgress(filename)
+              expect(frames).toBeGreaterThanOrEqual(PAGES_WRITTEN)
+              expect(backfilled).toBe(frames)
             },
             { timeout: WORKER_CHECKPOINT_DEADLINE_MS, interval: CHECKPOINT_INTERVAL_MS },
           ),
