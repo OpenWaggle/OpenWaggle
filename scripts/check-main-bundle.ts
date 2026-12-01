@@ -5,6 +5,7 @@
  * performance/perf-budgets.json, which the `perf-budgets` step checks; this prints them for
  * reference and fails on none.
  */
+import { readFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { MAIN_WORKER_FILES, mainWorkerEntryFailures } from './main-bundle-worker-entries'
@@ -60,12 +61,13 @@ async function main() {
   )
   const chunkFiles = manifest.map((entry) => entry.file)
   const emittedFiles = new Set(await fs.readdir(MAIN_OUT_DIRECTORY))
-  const failures = mainWorkerEntryFailures(emittedFiles, chunkFiles)
+  const failures = mainWorkerEntryFailures({
+    emitted: emittedFiles,
+    chunks: chunkFiles,
+    read: (file) => readFileSync(path.join(MAIN_OUT_DIRECTORY, file), 'utf8'),
+  })
   const presentWorkerFiles = MAIN_WORKER_FILES.filter((file) => emittedFiles.has(file))
-  // The worker entries load their packages on use too: a hoisted require would load every parser.
-  failures.push(
-    ...(await topLevelRequireFailures([MAIN_BOOT_FILE, ...chunkFiles, ...presentWorkerFiles])),
-  )
+  failures.push(...(await topLevelRequireFailures([MAIN_BOOT_FILE, ...chunkFiles])))
   failures.push(
     ...(await missingSourceMaps([MAIN_BOOT_FILE, ...chunkFiles, ...presentWorkerFiles])),
   )

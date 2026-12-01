@@ -9,12 +9,19 @@ interface MainWorkerEntry {
   readonly fileName: string
   /** Installed packages the worker loads at runtime rather than bundles (native code, WASM). */
   readonly external: readonly string[]
+  /**
+   * `main-directory`: the main bundle starts it at `path.join(__dirname, fileName)`. `other-worker`:
+   * another worker starts it, at a path the main bundle derives and hands over.
+   */
+  readonly startedFrom: 'main-directory' | 'other-worker'
 }
 
 export const OCR_TESSERACT_WORKER_ENTRY: MainWorkerEntry = {
   entry: path.resolve('src/main/utils/ocr-tesseract-worker-entry.ts'),
   fileName: OCR_TESSERACT_WORKER_FILE_NAME,
   external: [],
+  // tesseract.js starts it from the parser worker, as `ocrWorkerPath` beside the parser entry.
+  startedFrom: 'other-worker',
 }
 
 export const ATTACHMENT_PARSER_WORKER_ENTRY: MainWorkerEntry = {
@@ -22,6 +29,7 @@ export const ATTACHMENT_PARSER_WORKER_ENTRY: MainWorkerEntry = {
   fileName: ATTACHMENT_PARSER_WORKER_FILE_NAME,
   // The parsers load on first use from the installed packages (scripts/packaged-runtime-packages.ts).
   external: ['jszip', 'mammoth', 'sharp', 'tesseract.js', 'unpdf'],
+  startedFrom: 'main-directory',
 }
 
 export const MAIN_WORKER_ENTRIES: readonly MainWorkerEntry[] = [

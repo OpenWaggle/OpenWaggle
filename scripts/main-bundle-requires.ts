@@ -1,6 +1,7 @@
 import { builtinModules } from 'node:module'
 import { parseSync } from 'vite'
 import { Schema, unknownField } from '@shared/schema'
+import { type AstNode, constantString, isAstNode } from './main-bundle-ast'
 
 /**
  * Packages the Electron main bundle may `require()` at its top level, before any OpenWaggle code
@@ -17,29 +18,18 @@ const DEFERRED_NODE_TYPES = new Set([
   'FunctionExpression',
 ])
 
-interface AstNode {
-  readonly type: string
-}
-
-function isAstNode(value: unknown): value is AstNode {
-  return (
-    typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string'
-  )
-}
-
-/** `require('<specifier>')`: a call of the `require` identifier with a string literal first. */
+/** A call of the `require` identifier with at least one argument. */
 const requireCallSchema = Schema.Struct({
   type: Schema.Literal('CallExpression'),
   callee: Schema.Struct({ type: Schema.Literal('Identifier'), name: Schema.Literal('require') }),
-  arguments: Schema.NonEmptyArray(
-    Schema.Struct({ type: Schema.Literal('Literal'), value: unknownField }),
-  ),
+  arguments: Schema.NonEmptyArray(unknownField),
 })
 
+/** `require('<specifier>')`, the specifier also written as a template literal with no substitutions. */
 function requiredSpecifier(node: AstNode) {
   if (!Schema.is(requireCallSchema)(node)) return null
-  const [{ value }] = node.arguments
-  return typeof value === 'string' ? value : null
+  const [specifier] = node.arguments
+  return (isAstNode(specifier) ? constantString(specifier) : undefined) ?? null
 }
 
 /**

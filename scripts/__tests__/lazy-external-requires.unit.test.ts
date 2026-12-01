@@ -117,4 +117,10 @@ describe('topLevelRequires', () => {
     expect(topLevelRequires(source)).toEqual(['electron', 'node:path', 'ws'])
     expect(disallowedTopLevelRequires(source)).toEqual(['ws'])
   })
+
+  it('reads a specifier written as a template literal, and skips one built at runtime', () => {
+    const source = 'let t=require(`sharp`),n=require(`node:path`),r=require(`${name}`);'
+
+    expect(topLevelRequires(source)).toEqual(['node:path', 'sharp'])
+  })
 })
