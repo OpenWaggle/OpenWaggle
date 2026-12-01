@@ -1,6 +1,5 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import {
   type LockedVersion,
   type PackageProvenance,
@@ -18,6 +17,7 @@ import {
 import { BUN_LOCKFILE, parseBunLockfile } from './support/bun-workspace'
 import { Schema } from '@shared/schema'
 import { objectEntries, objectFields, unknownField } from './support/object-fields'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 /**
  * Fails when a locked package version lost the npm provenance its earlier versions had, the check
@@ -309,7 +309,7 @@ async function main() {
   )
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (isInvokedDirectly(import.meta.url)) {
   main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1

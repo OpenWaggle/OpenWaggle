@@ -3,11 +3,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** The file at `file` with every symlink and, on Windows, every 8.3 short name resolved. */
-function canonicalPath(file: string) {
+function realPath(file: string) {
   try {
     return fs.realpathSync.native(file)
   } catch {
-    return path.resolve(file)
+    return undefined
   }
 }
 
@@ -21,8 +21,12 @@ function canonicalPath(file: string) {
  */
 export function isInvokedDirectly(moduleUrl: string, argv: readonly string[] = process.argv) {
   const script = argv[1]
-  if (script === undefined) return false
-  return canonicalPath(fileURLToPath(moduleUrl)) === canonicalPath(script)
+  if (script === undefined || !moduleUrl.startsWith('file:')) return false
+  const modulePath = fileURLToPath(moduleUrl)
+  if (path.resolve(modulePath) === path.resolve(script)) return true
+  // Only when both resolve: a path that no longer exists compares as typed, above.
+  const [realModule, realScript] = [realPath(modulePath), realPath(script)]
+  return realModule !== undefined && realModule === realScript
 }
 
 /**

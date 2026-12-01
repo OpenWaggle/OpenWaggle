@@ -34,14 +34,28 @@ describe('no code run from strings', () => {
     ).toEqual([])
   })
 
-  it('rejects a hand-written invocation check that a symlink defeats, outside the helper', () => {
-    const guard = `if (process.argv[1] !== undefined && import.meta.url === ${ARGV_URL}.href) {`
+  it.each([
+    `if (process.argv[1] !== undefined && import.meta.url === ${ARGV_URL}.href) {`,
+    'const entryPath = process.argv[1]\nif (entryPath && import.meta.url === pathToFileURL(entryPath).href) {',
+    "if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {",
+    'if (process.argv[1] === currentModulePath) {',
+    'if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {',
+    "if (process.argv?.[1]?.endsWith('check.ts')) {",
+  ])('rejects a hand-written invocation check a symlink defeats: %s', (guard) => {
     expect(collectCodeFromStringsViolations('scripts/qa/smoke.ts', guard)).toEqual([
       expect.objectContaining({ message: expect.stringContaining('isInvokedDirectly') }),
     ])
-    expect(collectCodeFromStringsViolations('scripts/support/direct-invocation.ts', guard)).toEqual(
+  })
+
+  it('lets the helper and the Pi bundle smoke entry read the script path, and app code its arguments', () => {
+    const read = 'const script = process.argv[1]'
+    expect(collectCodeFromStringsViolations('scripts/support/direct-invocation.ts', read)).toEqual(
       [],
     )
+    expect(
+      collectCodeFromStringsViolations('scripts/support/pi-main-bundle-smoke-entry.ts', read),
+    ).toEqual([])
+    expect(collectCodeFromStringsViolations('src/main/agents/reader.ts', read)).toEqual([])
   })
 
   it('checks code under src, scripts and packages only', () => {

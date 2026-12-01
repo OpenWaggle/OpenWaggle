@@ -38,5 +38,13 @@ describe('isInvokedDirectly', () => {
     const other = path.join(path.dirname(script), 'other.mjs')
     expect(isInvokedDirectly(pathToFileURL(script).href, ['node', other])).toBe(false)
     expect(isInvokedDirectly(pathToFileURL(script).href, ['node'])).toBe(false)
+    expect(isInvokedDirectly('data:text/javascript,1', ['node', script])).toBe(false)
+  })
+
+  it('matches by the path as typed when the file is gone, so a deleted script still compares', () => {
+    const { script } = scriptBehindSymlink()
+    fs.rmSync(script)
+
+    expect(isInvokedDirectly(pathToFileURL(script).href, ['node', script])).toBe(true)
   })
 })
