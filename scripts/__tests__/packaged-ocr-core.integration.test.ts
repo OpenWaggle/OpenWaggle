@@ -5,7 +5,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { OCR_ENGINE_MODE, ocrTesseractWorkerUrl } from '../../src/main/utils/ocr-tesseract-worker'
+import {
+  OCR_ENGINE_MODE,
+  OCR_FULL_CORE_ERROR,
+  ocrTesseractWorkerUrl,
+} from '../../src/main/utils/ocr-tesseract-worker'
 import { isPrunedRuntimeEntry } from '../electron-builder-runtime-trim'
 
 /**
@@ -89,11 +93,11 @@ async function prunedCoreFiles() {
   return files.filter((file) => isPrunedRuntimeEntry(`/node_modules/tesseract.js-core/${file}`))
 }
 
-async function loadPackagedCore(noRelaxedSimd: boolean) {
+async function loadPackagedCore(noRelaxedSimd: boolean, engineMode: number = OCR_ENGINE_MODE) {
   const pruned = await prunedCoreFiles()
   const requestedLog = path.join(
     scratch,
-    `requested-${noRelaxedSimd ? 'plain' : 'relaxed-simd'}.log`,
+    `requested-${noRelaxedSimd ? 'plain' : 'relaxed-simd'}-${engineMode}.log`,
   )
   await writeFile(requestedLog, '')
   const environment = {
@@ -106,7 +110,7 @@ async function loadPackagedCore(noRelaxedSimd: boolean) {
     OCR_TEST_TESSERACT_ENTRY: tesseractEntry,
     OCR_TEST_WORKER_URL: ocrTesseractWorkerUrl(pathToFileURL(tesseractEntry).href),
     OCR_TEST_EMPTY: scratch,
-    OCR_TEST_OEM: String(OCR_ENGINE_MODE),
+    OCR_TEST_OEM: String(engineMode),
     OCR_TEST_NO_RELAXED_SIMD: noRelaxedSimd ? '1' : '0',
   }
   const stdout = await new Promise<string>((resolve, reject) => {
@@ -140,5 +144,13 @@ describe('the packaged tesseract.js-core build', () => {
     expect(result.coreLoaded).toBe(true)
     expect(result.requested).toEqual(['tesseract-core-lstm.js'])
     expect(result.pruned).toContain('tesseract-core.js')
+  })
+
+  it('refuses an engine mode that needs a full core, before it loads one', async () => {
+    const legacyTesseractOnly = 0
+    const result = await loadPackagedCore(false, legacyTesseractOnly)
+
+    expect(result.error).toContain(OCR_FULL_CORE_ERROR)
+    expect(result.requested).toEqual([])
   })
 })

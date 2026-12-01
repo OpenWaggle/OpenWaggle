@@ -12,6 +12,18 @@
  * against the packaged file set.
  */
 
+/**
+ * The tesseract.js and tesseract.js-core releases this entry was checked against: it copies
+ * tesseract.js's `src/worker-script/node/index.js`, relies on how `createWorker` computes
+ * `lstmOnly` and how `src/worker-script/index.js` calls the adapter, and names the core files.
+ * Moving either package fails `ocr-tesseract-worker.unit.test.ts` until the entry is checked
+ * against the new release, or dropped if its own loader loads the LSTM-only cores (DEPENDENCIES.md).
+ */
+export const OCR_CHECKED_TESSERACT_RELEASES = {
+  'tesseract.js': '7.0.0',
+  'tesseract.js-core': '7.0.0',
+} as const
+
 /** `OEM.LSTM_ONLY`: recognize with the LSTM engine and load its LSTM-only language data. */
 export const OCR_ENGINE_MODE = 1
 
@@ -24,6 +36,10 @@ export const OCR_CORE_MODULES = {
   relaxedSimd: 'tesseract.js-core/tesseract-core-relaxedsimd-lstm',
   plain: 'tesseract.js-core/tesseract-core-lstm',
 } as const
+
+/** Why the worker entry refuses an engine mode that needs a full core, which packaging drops. */
+export const OCR_FULL_CORE_ERROR =
+  'The OCR worker entry loads only the LSTM-only Tesseract cores; start tesseract.js with OEM.LSTM_ONLY.'
 
 /** The tesseract.js modules the worker entry loads, relative to tesseract.js's main module. */
 export const OCR_WORKER_MODULES = {
@@ -50,7 +66,9 @@ const cache = require(${JSON.stringify(OCR_WORKER_MODULES.cache)})
 const { relaxedSimd } = require(${JSON.stringify(OCR_WORKER_MODULES.featureDetect)})
 
 let core
-async function getCore(_lstmOnly, _corePath, res) {
+async function getCore(lstmOnly, _corePath, res) {
+  // createWorker asks for the LSTM-only core for OCR_ENGINE_MODE; any other mode needs a full one.
+  if (lstmOnly !== true) throw new Error(${JSON.stringify(OCR_FULL_CORE_ERROR)})
   if (core === undefined) {
     res.progress({ status: 'loading tesseract core', progress: 0 })
     core = require((await relaxedSimd())
