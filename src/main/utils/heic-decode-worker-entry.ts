@@ -60,11 +60,15 @@ function isHeicDecoder(value: unknown): value is HeicDecoder {
   return typeof value === 'object' && value !== null && isFunction(Reflect.get(value, 'all'))
 }
 
+function isSide(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+
 function isHeicImage(value: unknown): value is HeicImage {
   if (typeof value !== 'object' || value === null) return false
   return (
-    typeof Reflect.get(value, 'width') === 'number' &&
-    typeof Reflect.get(value, 'height') === 'number' &&
+    isSide(Reflect.get(value, 'width')) &&
+    isSide(Reflect.get(value, 'height')) &&
     isFunction(Reflect.get(value, 'decode'))
   )
 }
@@ -93,10 +97,10 @@ async function decodeFirstImage(decoder: HeicDecoder, bytes: Uint8Array, maxPixe
   }
   try {
     const [image] = decoded.images
-    if (!isHeicImage(image)) throw new Error('The HEIC file holds no image.')
+    if (!isHeicImage(image)) throw new Error('The HEIC file holds no image with usable dimensions.')
     if (image.width * image.height > maxPixels) {
       throw new Error(
-        `The HEIC image is ${String(image.width)}x${String(image.height)}, more than the ${String(maxPixels)} pixels an attachment may have.`,
+        `The HEIC image is ${String(image.width)}x${String(image.height)}, more than the ${String(maxPixels)} pixels a HEIC attachment may have.`,
       )
     }
     return await image.decode()

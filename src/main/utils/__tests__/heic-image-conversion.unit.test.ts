@@ -2,6 +2,7 @@ import { randomFillSync } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import path from 'node:path'
 import { PI_PROMPT_IMAGE_DEFAULTS } from '@shared/constants/prompt-image'
+import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isHeicDecodeJob, type HeicDecodeJob } from '../heic-decode-job'
 import {
@@ -169,6 +170,8 @@ describe('convertHeicToAttachmentImage', () => {
       expect(started).toHaveLength(1)
       expect(started[0]?.entryPath).toBe(entryPath)
       expect(isHeicDecodeJob(started[0]?.workerData)).toBe(true)
+      // sharp's own input limit: a HEIC that converted before, a 48 MP phone photo included, still does.
+      expect(started[0]?.workerData).toMatchObject({ maxPixels: ATTACHMENT.MAX_HEIC_IMAGE_PIXELS })
     } finally {
       vi.doUnmock('node:worker_threads')
       vi.resetModules()

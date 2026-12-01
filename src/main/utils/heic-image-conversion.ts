@@ -87,7 +87,7 @@ function decodeHeicInWorker(bytes: Uint8Array, createWorker: HeicDecodeWorkerFac
   const job = {
     bytes,
     files: heicDecoderFilesOnFirstUse(),
-    maxPixels: ATTACHMENT.MAX_IMAGE_PIXELS,
+    maxPixels: ATTACHMENT.MAX_HEIC_IMAGE_PIXELS,
   } satisfies HeicDecodeJob
   return new Promise<HeicDecodedPixels>((resolve, reject) => {
     const worker = createWorker(job)

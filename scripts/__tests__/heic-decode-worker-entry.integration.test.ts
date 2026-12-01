@@ -93,7 +93,7 @@ describe('the HEIC decode worker entry', () => {
 
     expect(reply).toEqual({
       ok: false,
-      error: `The HEIC image is 8x8, more than the ${String(HEIC_PROBE_PIXELS - 1)} pixels an attachment may have.`,
+      error: `The HEIC image is 8x8, more than the ${String(HEIC_PROBE_PIXELS - 1)} pixels a HEIC attachment may have.`,
     })
   })
 
