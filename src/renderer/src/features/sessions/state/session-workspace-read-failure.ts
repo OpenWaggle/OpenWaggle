@@ -1,6 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { SessionWorkspace } from '@shared/types/session'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
+import { restoreTranscriptWindow } from '../lib/session-workspace-window'
 
 /** A Session's failed workspace read, which a view of that Session shows (#547). */
 export interface WorkspaceReadFailure {
@@ -13,30 +14,35 @@ export function landedReadFailure(sessionId: SessionId, workspace: SessionWorksp
   return workspace ? null : { sessionId, message: 'Session not found' }
 }
 
-/** A rejected read's failure: the reason alone, without Electron's "Error invoking remote method". */
-export function rejectedReadFailure(sessionId: SessionId, error: unknown) {
+/**
+ * A read whose transcript window could not be restored even from an uncached reply. It still
+ * clears the shown workspace, as before, but says why rather than reading as a missing Session.
+ */
+export class TranscriptWindowUnrestorable extends Error {
+  constructor() {
+    super('Could not restore the transcript window')
+    this.name = 'TranscriptWindowUnrestorable'
+  }
+}
+
+/** An uncached reply, restored; one that still cannot be is `TranscriptWindowUnrestorable`. */
+export function restoredFreshRead(sessionId: SessionId, fresh: SessionWorkspace | null) {
+  if (!fresh) return null
+  const restored = restoreTranscriptWindow(sessionId, fresh)
+  if (!restored) throw new TranscriptWindowUnrestorable()
+  return restored
+}
+
+/**
+ * The store change a rejected read makes: its failure, the reason alone without Electron's
+ * "Error invoking remote method" prefix. An unrestorable window also clears the shown workspace.
+ */
+export function rejectedReadState(sessionId: SessionId, error: unknown) {
   const failure: WorkspaceReadFailure = {
     sessionId,
     message: ipcErrorMessage(error).trim() || 'The Host gave no reason',
   }
-  return failure
-}
-
-/**
- * Whether the last workspace read was this Session's and left nothing shown: it failed, or found
- * no Session. A tree refresh then reads the workspace again, since a tree-only read would fill
- * `activeSessionTree` alone and leave a view of that Session on its failure for the whole visit.
- */
-export function workspaceReadMissed(
-  sessionId: SessionId,
-  state: {
-    readonly workspaceReadFailure: WorkspaceReadFailure | null
-    readonly activeWorkspace: SessionWorkspace | null
-  },
-  lastReadSessionId: SessionId | undefined,
-) {
-  return (
-    state.workspaceReadFailure?.sessionId === sessionId ||
-    (lastReadSessionId === sessionId && state.activeWorkspace === null)
-  )
+  return error instanceof TranscriptWindowUnrestorable
+    ? { activeWorkspace: null, activeSessionTree: null, workspaceReadFailure: failure }
+    : { workspaceReadFailure: failure }
 }

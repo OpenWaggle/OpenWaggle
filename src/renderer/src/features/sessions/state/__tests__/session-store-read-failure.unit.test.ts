@@ -1,5 +1,6 @@
-import { SessionBranchId, SessionId } from '@shared/types/brand'
-import type { SessionWorkspace } from '@shared/types/session'
+import { SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
+import type { SessionTranscriptEntry, SessionWorkspace } from '@shared/types/session'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '../session-store'
 
@@ -151,5 +152,59 @@ describe('workspaceReadFailure', () => {
 
     expect(useSessionStore.getState().workspaceReadFailure).toBeNull()
     expect(useSessionStore.getState().activeWorkspace?.tree.session.id).toBe(sessionId)
+  })
+
+  it('retries a failed read with the selection it asked for', async () => {
+    const sessionId = SessionId('selected-node')
+    const selection = { nodeId: SessionNodeId('node-x') }
+    mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
+    await useSessionStore.getState().refreshSessionWorkspace(sessionId, selection)
+
+    // Retry, like a Host event, refreshes the tree: after a failure that reads the workspace again.
+    mockApi.getSessionWorkspace.mockResolvedValueOnce(workspace(String(sessionId)))
+    await useSessionStore.getState().refreshSessionTree(sessionId)
+
+    expect(mockApi.getSessionWorkspace).toHaveBeenCalledTimes(2)
+    expect(mockApi.getSessionWorkspace.mock.calls[1]?.slice(0, 2)).toEqual([sessionId, selection])
+    expect(useSessionStore.getState().workspaceReadFailure).toBeNull()
+  })
+
+  it('reads only the tree of a Session left for a new chat, never its workspace', async () => {
+    const sessionId = SessionId('left-for-new-chat')
+    mockApi.getSessionWorkspace.mockResolvedValueOnce(workspace(String(sessionId)))
+    await useSessionStore.getState().refreshSessionWorkspace(sessionId)
+    await useSessionStore.getState().refreshSessionWorkspace(null)
+
+    // A rename or pin of the closed Session refreshes its tree while the new chat is shown.
+    mockApi.getSessionTree.mockResolvedValue(workspace(String(sessionId)).tree)
+    await useSessionStore.getState().refreshSessionTree(sessionId)
+
+    expect(mockApi.getSessionWorkspace).toHaveBeenCalledTimes(1)
+    expect(useSessionStore.getState().activeWorkspace).toBeNull()
+  })
+
+  it('says a transcript window it could not restore, not a missing Session', async () => {
+    const sessionId = SessionId('unrestorable')
+    const omitted: SessionWorkspace = {
+      ...workspace(String(sessionId)),
+      transcriptPath: [
+        {
+          node: fromPartial<SessionTranscriptEntry['node']>({
+            id: SessionNodeId('held-elsewhere'),
+          }),
+          isActive: true,
+          contentOmitted: true,
+        },
+      ],
+    }
+    mockApi.getSessionWorkspace.mockResolvedValue(omitted)
+
+    await useSessionStore.getState().refreshSessionWorkspace(sessionId)
+
+    expect(useSessionStore.getState().activeWorkspace).toBeNull()
+    expect(useSessionStore.getState().workspaceReadFailure).toEqual({
+      sessionId,
+      message: 'Could not restore the transcript window',
+    })
   })
 })

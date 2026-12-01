@@ -49,11 +49,13 @@ function useRoutedReadFailure(sessionId: string | null) {
     state.workspaceReadFailure?.sessionId === sessionId ? state.workspaceReadFailure : null,
   )
   const projectPath = useSessionProjectPath()
-  const refreshSessionWorkspace = useSessionStore((state) => state.refreshSessionWorkspace)
+  // A tree refresh after a failure reads the workspace again with the selection the route asked
+  // for; a workspace refresh without one would read the default selection instead.
+  const refreshSessionTree = useSessionStore((state) => state.refreshSessionTree)
   return {
     message: failure ? formatDisplayPathsInText(failure.message, [projectPath]) : null,
     retry: () => {
-      if (failure) void refreshSessionWorkspace(failure.sessionId)
+      if (failure) void refreshSessionTree(failure.sessionId)
     },
   }
 }

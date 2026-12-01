@@ -1,4 +1,4 @@
-import { SessionBranchId, SessionId } from '@shared/types/brand'
+import { SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
 import type { SessionWorkspace } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -112,6 +112,25 @@ describe('SessionTreePanel with the Session store (issue 547)', () => {
 
     await waitFor(() => expect(treeRows()).not.toBeNull())
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('retries a failed read with the node the route selected', async () => {
+    const selection = { nodeId: SessionNodeId('child') }
+    ipc.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
+    render(<SessionTreePanel sessionId={SESSION_B} onClose={vi.fn()} />)
+    await act(() =>
+      useSessionStore.getState().refreshSessionWorkspace(SessionId(SESSION_B), selection),
+    )
+
+    ipc.getSessionWorkspace.mockResolvedValue(workspace(SESSION_B))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Session Tree' }))
+
+    await waitFor(() => expect(treeRows()).not.toBeNull())
+    expect(ipc.getSessionWorkspace).toHaveBeenLastCalledWith(
+      SessionId(SESSION_B),
+      selection,
+      expect.anything(),
+    )
   })
 
   it('recovers from a failed read when a Host event refreshes the tree', async () => {

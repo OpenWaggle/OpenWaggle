@@ -20,8 +20,8 @@ import {
 } from './session-workspace-prefetch'
 import {
   landedReadFailure,
-  rejectedReadFailure,
-  workspaceReadMissed,
+  rejectedReadState,
+  restoredFreshRead,
 } from './session-workspace-read-failure'
 
 const logger = createRendererLogger('session-store')
@@ -58,8 +58,7 @@ async function readWorkspace(
   if (restored) return restored
   forgetTranscriptNodeCache(sessionId)
   const { cached: _cached, ...uncached } = request
-  const fresh = await api.getSessionWorkspace(sessionId, selection, uncached)
-  return fresh ? restoreTranscriptWindow(sessionId, fresh) : null
+  return restoredFreshRead(sessionId, await api.getSessionWorkspace(sessionId, selection, uncached))
 }
 
 /**
@@ -200,7 +199,7 @@ function startWorkspaceRead(
     (err: unknown) => {
       handleStoreError(err, 'refresh session workspace', (error) => set({ error }))
       if (requestId !== latestWorkspaceRequestId) return
-      set({ workspaceReadFailure: rejectedReadFailure(sessionId, err) })
+      set(rejectedReadState(sessionId, err))
     },
   )
   const flight = startedFlight(key, sessionId, promise)
@@ -222,7 +221,8 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
         return Promise.resolve()
       }
       const shown = get().activeWorkspace
-      const missed = workspaceReadMissed(sessionId, get(), lastWorkspaceRead?.sessionId)
+      // After a failed read, Retry or a Host event reads the workspace again (#547).
+      const missed = get().workspaceReadFailure?.sessionId === sessionId
       if (
         shown?.tree.session.id === sessionId ||
         workspaceFlight?.sessionId === sessionId ||
