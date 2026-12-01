@@ -73,7 +73,7 @@ function withoutParsedComments(contents: string, file: string) {
   let next = 0
   for (const comment of parsed.comments) {
     stripped += contents.slice(next, comment.start)
-    stripped += contents.slice(comment.start, comment.end).replace(/[^\n]/gu, ' ')
+    stripped += contents.slice(comment.start, comment.end).replace(/[^\n]/g, ' ')
     next = comment.end
   }
   return stripped + contents.slice(next)

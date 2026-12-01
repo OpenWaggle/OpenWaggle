@@ -15,6 +15,8 @@ describe('no code run from strings', () => {
       'new threads.Worker(`data:text/javascript,1`)',
       'new Worker(SOURCE, { eval: !0 })',
       'new Worker(SOURCE, { eval: fromString })',
+      "new Worker(SOURCE, { 'eval': true })",
+      "const module = new URL('data:text/javascript,postMessage(1)')",
       // A glob string's `/*` once read as a comment opener, hiding the code up to the next `*/`.
       `const GLOB = 'src/**'\nnew Worker(SOURCE, { ${EVAL_OPTION} })\n/** doc */\nexport {}`,
     ]) {
@@ -28,6 +30,9 @@ describe('no code run from strings', () => {
     for (const source of [
       'new Worker(file, { eval: false })',
       "const icon = new URL('data:image/png;base64,AAAA')",
+      'interface Options { readonly eval: boolean }',
+      'const { eval: evaluate } = options',
+      "const note = 'pass eval: true to run a string'",
     ]) {
       expect(collectCodeFromStringsViolations('src/renderer/src/icon.ts', source), source).toEqual(
         [],
@@ -58,12 +63,25 @@ describe('no code run from strings', () => {
     'if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {',
     "if (process.argv?.[1]?.endsWith('check.ts')) {",
     'if (process.argv.at(1) === here) {',
+    'if (process.argv?.at(1) === here) {',
     'const [, script] = process.argv',
+    'const { 1: script } = process.argv',
     `const GLOB = 'scripts/**'\nif (process.argv[1] === here) main()\n/** doc */\nexport {}`,
   ])('rejects a hand-written invocation check a symlink defeats: %s', (guard) => {
     expect(collectCodeFromStringsViolations('scripts/qa/smoke.ts', guard)).toEqual([
       expect.objectContaining({ message: expect.stringContaining('isInvokedDirectly') }),
     ])
+  })
+
+  it('lets a script read its other arguments', () => {
+    for (const source of [
+      'const [, command] = process.argv.slice(2)',
+      'const [first] = process.argv.slice(2)',
+      'const args = process.argv.slice(2)',
+      'const node = process.argv[0]',
+    ]) {
+      expect(collectCodeFromStringsViolations('scripts/tool.ts', source), source).toEqual([])
+    }
   })
 
   it('lets the helper and the Pi bundle smoke entry read the script path, and app code its arguments', () => {
@@ -75,6 +93,12 @@ describe('no code run from strings', () => {
       collectCodeFromStringsViolations('scripts/support/pi-main-bundle-smoke-entry.ts', read),
     ).toEqual([])
     expect(collectCodeFromStringsViolations('src/main/agents/reader.ts', read)).toEqual([])
+  })
+
+  it('falls back to the text match for a file that does not parse', () => {
+    const broken = `const half = (\nnew Worker(SOURCE, { ${EVAL_OPTION} })`
+
+    expect(collectCodeFromStringsViolations('src/main/broken.ts', broken)).toHaveLength(1)
   })
 
   it('checks code under src, scripts and packages only', () => {

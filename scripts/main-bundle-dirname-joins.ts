@@ -7,7 +7,7 @@ import {
   identifierName,
   isAstNode,
   nodeField,
-} from './main-bundle-ast'
+} from './support/estree'
 
 /*
  * The file names a CommonJS bundle joins onto a directory, its own above all: `path.join(__dirname, name)`,

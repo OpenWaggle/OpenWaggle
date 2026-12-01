@@ -1,4 +1,4 @@
-/** Reading the ESTree nodes `parseSync` (oxc) returns for a built bundle, without a schema per node. */
+/** Reading the ESTree nodes `parseSync` (oxc) returns, without a schema per node. */
 
 export interface AstNode {
   readonly type: string

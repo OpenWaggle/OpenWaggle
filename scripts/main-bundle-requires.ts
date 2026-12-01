@@ -1,7 +1,7 @@
 import { builtinModules } from 'node:module'
 import { parseSync } from 'vite'
 import { Schema, unknownField } from '@shared/schema'
-import { type AstNode, constantString, isAstNode } from './main-bundle-ast'
+import { type AstNode, constantString, isAstNode } from './support/estree'
 
 /**
  * Packages the Electron main bundle may `require()` at its top level, before any OpenWaggle code
