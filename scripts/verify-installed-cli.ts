@@ -2,12 +2,12 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { applicationCliStdout } from './electron-cli-stdout'
 import { stopProcessTree } from './qa/child-process-lifecycle'
 import { prepareQaProfileRemoval, shutdownSessionHostForQa } from './qa/session-host-shutdown'
 import { buildSafeElectronEnvironment } from './safe-electron-environment'
 import { Schema, unknownField } from '@shared/schema'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const FIRST_USER_ARGUMENT_INDEX = 2
 const CLI_TIMEOUT_MS = 30_000
@@ -274,7 +274,7 @@ async function main() {
   console.log(`installed CLI verification passed: ${command}`)
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

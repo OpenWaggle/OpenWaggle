@@ -2,7 +2,6 @@ import { execFile as execFileCallback } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import {
   assertPackedWorkspaceDependencyRanges,
@@ -39,6 +38,7 @@ import { readWorkspaceCatalogs, smokeDependencyVersion } from './package-smoke-d
 import { bunExecutable, nodeRuntime } from './support/node-runtime'
 import { Schema } from '@shared/schema'
 import { objectFields } from './support/object-fields'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const execFile = promisify(execFileCallback)
 const JSON_INDENT_SPACES = 2
@@ -314,7 +314,7 @@ async function main(args: readonly string[]) {
     await fs.rm(smokeRoot, { recursive: true, force: true })
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   main(process.argv.slice(CLI_ARGUMENT_START_INDEX)).catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

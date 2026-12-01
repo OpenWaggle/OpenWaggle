@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const OFFICIAL_NPM_REGISTRY = 'https://registry.npmjs.org/'
 const INSTALL_MODE = 'install'
@@ -248,7 +248,7 @@ async function main() {
   )
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { lstat } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const EXPECTED_ARGUMENT_COUNT = 1
 const CLI_ARGUMENT_START_INDEX = 2
@@ -70,7 +70,7 @@ export async function runPackageReleasePublishCli(
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void runPackageReleasePublishCli(process.argv.slice(CLI_ARGUMENT_START_INDEX)).then(
     (exitCode) => {
       process.exitCode = exitCode

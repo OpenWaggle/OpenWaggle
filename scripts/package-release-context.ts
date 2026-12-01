@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { appendFile } from 'node:fs/promises'
-import { pathToFileURL } from 'node:url'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const CLI_ARGUMENT_START_INDEX = 2
 const EXPECTED_CLI_ARGUMENT_COUNT = 5
@@ -130,7 +130,7 @@ export async function runPackageReleaseContextCli(args: readonly string[]) {
   return context
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void runPackageReleaseContextCli(process.argv.slice(CLI_ARGUMENT_START_INDEX)).catch(
     (error: unknown) => {
       console.error(error instanceof Error ? error.message : String(error))

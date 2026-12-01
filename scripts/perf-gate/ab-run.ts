@@ -14,10 +14,10 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import type { InstalledElectronApp } from '../bench/electron-installed-app'
 import { type AbSample, measureSample } from './ab-sample'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const DEFAULT_PAIRS = 6
 const DEFAULT_IDLE_MS = 5_000
@@ -154,7 +154,7 @@ async function main(argv: readonly string[]) {
   fs.writeFileSync(values.out, `${JSON.stringify(results, null, JSON_INDENT)}\n`)
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   main(process.argv.slice(FIRST_ARGUMENT)).then(
     () => process.exit(0),
     (error: unknown) => {

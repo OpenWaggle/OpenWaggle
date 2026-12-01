@@ -17,7 +17,6 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { match } from '@diegogbrisa/ts-match'
 import {
   claimSkillFiles,
@@ -33,6 +32,7 @@ import {
   type SkillUpstream,
   type VendoredSkill,
 } from './standards/skills-lock'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const REPOSITORY_ROOT = path.join(import.meta.dirname, '..')
 const CACHE_DIRECTORY = path.join(
@@ -292,7 +292,7 @@ function main(args: readonly string[]) {
     })
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   try {
     main(process.argv.slice(SCRIPT_ARGUMENTS_START))
   } catch (error) {

@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import type { BuildChannel } from '../src/shared/types/build-identity'
 import { updaterFeedChannel, type UpdateChannel } from '../src/shared/types/update-channel'
 import { SUPPORTED_PLATFORM_FLOOR } from './supported-platform-floor'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 type ReleasePlatform = 'mac' | 'linux' | 'windows'
 type ReleaseFeedChannel = UpdateChannel | 'rc'
@@ -89,7 +89,7 @@ async function main() {
   })
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1
