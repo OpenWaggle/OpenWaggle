@@ -17,7 +17,7 @@ import { isPrunedRuntimeEntry } from '../electron-builder-runtime-trim'
  * in every packaged app, which ships only the LSTM-only cores, while dev, which prunes nothing,
  * worked. The attachment parser now starts tesseract.js with its own worker entry
  * (src/main/utils/ocr-tesseract-worker.ts). This runs that entry through the real `createWorker` on
- * Electron's V8, with every file packaging prunes unloadable, as it is in `app.asar`.
+ * Electron's V8, with every file packaging prunes unloadable and unreadable, as it is in `app.asar`.
  */
 const requireFromHere = createRequire(import.meta.url)
 const electronBinary = String(requireFromHere('electron'))
@@ -45,6 +45,28 @@ Module._resolveFilename = function (request, ...rest) {
     throw error
   }
   return resolved
+}
+// The cores read their .wasm beside them through fs, so pruned ones must be unreadable too.
+const isPrunedFile = (file) =>
+  typeof file === 'string' &&
+  path.dirname(file) === process.env.OCR_TEST_CORE_ROOT &&
+  pruned.has(path.basename(file))
+const missingFile = (file) =>
+  Object.assign(new Error("ENOENT: no such file or directory, open '" + file + "'"), { code: 'ENOENT' })
+const { readFileSync, readFile } = fs
+fs.readFileSync = function (file, ...rest) {
+  if (isPrunedFile(file)) throw missingFile(file)
+  return readFileSync.call(this, file, ...rest)
+}
+fs.readFile = function (file, ...rest) {
+  if (!isPrunedFile(file)) return readFile.call(this, file, ...rest)
+  const callback = rest.at(-1)
+  process.nextTick(() => callback(missingFile(file)))
+}
+const readFilePromise = fs.promises.readFile
+fs.promises.readFile = function (file, ...rest) {
+  if (isPrunedFile(file)) return Promise.reject(missingFile(file))
+  return readFilePromise.call(this, file, ...rest)
 }
 if (process.env.OCR_TEST_NO_RELAXED_SIMD === '1') {
   const id = require.resolve('wasm-feature-detect', { paths: [process.env.OCR_TEST_TESSERACT_ROOT] })

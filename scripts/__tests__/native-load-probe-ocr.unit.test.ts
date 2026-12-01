@@ -1,5 +1,10 @@
+import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertTesseractWorkerLoads, type NativeModuleLoader } from '../native-load-probe'
+import {
+  assertOcrWorkerEntryStarts,
+  assertTesseractWorkerLoads,
+  type NativeModuleLoader,
+} from '../native-load-probe'
 import {
   removeTesseractFixtures,
   tesseractFixture,
@@ -39,11 +44,39 @@ describe("the packaged-app probe's OCR worker check", () => {
     ).toThrow(error)
   })
 
+  it.each([
+    'tesseract.js/src/worker-script/index.js',
+    'tesseract.js/src/worker-script/node/gunzip.js',
+    'tesseract.js/src/worker-script/node/cache.js',
+    'wasm-feature-detect/index.js',
+  ])("fails when the OCR worker's module %s does not load", (missingFile) => {
+    expect(() =>
+      assertTesseractWorkerLoads(loaderResolvingTesseractTo(tesseractFixture({ missingFile }))),
+    ).toThrow(/Cannot find module/u)
+  })
+
   it("fails when an OCR worker's core is not a Tesseract core", () => {
     const tesseractEntry = tesseractFixture({ notACore: 'tesseract-core-lstm.js' })
 
     expect(() => assertTesseractWorkerLoads(loaderResolvingTesseractTo(tesseractEntry))).toThrow(
       'tesseract.js-core/tesseract-core-lstm is not a Tesseract core.',
     )
+  })
+
+  it('starts the OCR worker entry and its core, as the packaged app runs them', async () => {
+    const tesseractEntry = createRequire(import.meta.url).resolve('tesseract.js')
+
+    await expect(
+      assertOcrWorkerEntryStarts(loaderResolvingTesseractTo(tesseractEntry)),
+    ).resolves.toBeUndefined()
+  })
+
+  it.each([
+    [{ missingCore: 'tesseract-core-relaxedsimd-lstm.js' }, /Cannot find module/u],
+    [{ notACore: 'tesseract-core-relaxedsimd-lstm.js' }, /not a core/u],
+  ])('fails when the OCR worker entry cannot start its core (%o)', async (fixture, error) => {
+    const loader = loaderResolvingTesseractTo(tesseractFixture(fixture))
+
+    await expect(assertOcrWorkerEntryStarts(loader)).rejects.toThrow(error)
   })
 })
