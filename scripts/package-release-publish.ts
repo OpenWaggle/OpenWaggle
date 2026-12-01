@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { lstat } from 'node:fs/promises'
 import path from 'node:path'
-import { isInvokedDirectly } from './support/direct-invocation'
+import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 const EXPECTED_ARGUMENT_COUNT = 1
 const CLI_ARGUMENT_START_INDEX = 2

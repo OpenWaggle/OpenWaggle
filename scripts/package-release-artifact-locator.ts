@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { appendFile } from 'node:fs/promises'
-import { isInvokedDirectly } from './support/direct-invocation'
+import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 const CLI_ARGUMENT_START_INDEX = 2
 const EXPECTED_ARGUMENT_COUNT = 1

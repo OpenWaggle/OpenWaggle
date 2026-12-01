@@ -13,7 +13,7 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { isInvokedDirectly } from './support/direct-invocation'
+import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 export interface LocalReleaseAsset {
   readonly name: string

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { isInvokedDirectly } from './support/direct-invocation'
+import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 const OFFICIAL_NPM_REGISTRY = 'https://registry.npmjs.org/'
 const INSTALL_MODE = 'install'
