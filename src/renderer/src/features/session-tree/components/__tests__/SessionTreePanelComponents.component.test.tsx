@@ -111,12 +111,15 @@ describe('Session Tree panel components', () => {
   })
 
   it('renders empty tree states without row actions', () => {
-    const { rerender } = render(<SessionTreePanelContent content={makeContent({})} />)
+    const { rerender } = render(
+      <SessionTreePanelContent content={makeContent({})} sessionOpen={false} />,
+    )
 
-    expect(screen.getByText('No session tree yet.')).toBeInTheDocument()
+    expect(screen.getByText('Available after the first message')).toBeInTheDocument()
 
     rerender(
       <SessionTreePanelContent
+        sessionOpen
         content={makeContent({
           tree: makeTree(),
           searchActive: true,

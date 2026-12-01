@@ -100,7 +100,10 @@ function renderSidebarPanel(input: ChatRouteSidebarInput) {
       />
     ))
     .with('session-tree', () => (
-      <LazySessionTreePanel onClose={() => handlers.handleSessionTreeOpenChange(false)} />
+      <LazySessionTreePanel
+        sessionId={workspace.sessionId}
+        onClose={() => handlers.handleSessionTreeOpenChange(false)}
+      />
     ))
     .with('hive', () => (
       <LazyHivePanel

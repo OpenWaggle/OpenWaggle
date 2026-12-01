@@ -35,12 +35,22 @@ vi.mock('../../hooks/useSessionTreePanelController', () => ({
 }))
 
 describe('SessionTreePanel', () => {
-  it('composes the header, filters, and empty content under a labelled panel', () => {
-    render(<SessionTreePanel onClose={panelControllerMock.onClose} />)
+  it('composes the header, filters, and its loading state under a labelled panel', () => {
+    render(<SessionTreePanel sessionId="session-1" onClose={panelControllerMock.onClose} />)
 
     expect(screen.getByRole('region', { name: 'Session Tree' })).toBeInTheDocument()
     expect(screen.getByText('Session Tree')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Search nodes')).toBeInTheDocument()
-    expect(screen.getByText('No session tree yet.')).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Loading Session Tree' })).toHaveTextContent(
+      'Loading Session Tree…',
+    )
+  })
+
+  // #547: a Session switch opens a remembered Session Tree at once, even where it cannot apply.
+  it('says it is available after the first message when no Session is open', () => {
+    render(<SessionTreePanel sessionId={null} onClose={panelControllerMock.onClose} />)
+
+    expect(screen.getByText('Available after the first message')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

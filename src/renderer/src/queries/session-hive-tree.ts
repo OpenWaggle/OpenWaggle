@@ -113,6 +113,21 @@ export function hiveTreeNeedsYou(pages: readonly HiveTreePage[] | undefined) {
   return (pages?.at(-1)?.needsYouCount ?? 0) > 0
 }
 
+/**
+ * True for a live Queen or Worker Session; legacy task-runner ancestry is not a Hive. The Panel
+ * rail and the Hive panel both read it, so they agree on where the Hive panel applies.
+ */
+export function lineageInHive(
+  lineage: { readonly role: string; readonly historical?: boolean } | null | undefined,
+) {
+  return (
+    lineage !== undefined &&
+    lineage !== null &&
+    lineage.role !== 'independent' &&
+    lineage.historical !== true
+  )
+}
+
 export function hiveTreeRoot(pages: readonly HiveTreePage[] | undefined) {
   return pages?.[0]?.root ?? null
 }

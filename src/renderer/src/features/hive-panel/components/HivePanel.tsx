@@ -7,9 +7,11 @@ import {
   type HiveTreePage,
   hiveTreeMembers,
   hiveTreeRoot,
+  lineageInHive,
   useSessionHiveTreeQuery,
 } from '@/queries/session-hive-tree'
 import { cn } from '@/shared/lib/cn'
+import { RIGHT_PANEL_NEEDS_A_HIVE } from '@/shared/lib/right-panel-catalog'
 import { navigateKeepingRequestedPanel } from '@/shared/lib/session-switch-panel'
 import { Button } from '@/shared/ui/Button'
 import { type HiveAgentCount, hiveAgentCounts } from '../lib/hive-agent-presentation'
@@ -58,6 +60,29 @@ export function HivePanel({ sessionId, onClose }: HivePanelProps) {
     })
   }
 
+  // A Session switch opens a remembered Hive panel at once (#547); where it cannot apply, it says so.
+  const outsideHive =
+    sessionId === null || (query.data !== undefined && !holdsHive(root, members, partial))
+  if (outsideHive || query.isPending) {
+    return (
+      <section className="flex h-full min-w-0 flex-col bg-diff-bg" aria-label="Hive">
+        <HivePanelHeader memberCount={0} partial={false} onClose={onClose} />
+        {outsideHive ? (
+          <p className="px-4 py-6 text-center text-xs text-text-tertiary">
+            {RIGHT_PANEL_NEEDS_A_HIVE}
+          </p>
+        ) : (
+          <output
+            aria-label="Loading Hive"
+            className="px-4 py-6 text-center text-xs text-text-tertiary"
+          >
+            Loading Hive…
+          </output>
+        )}
+      </section>
+    )
+  }
+
   return (
     <section className="flex h-full min-w-0 flex-col bg-diff-bg" aria-label="Hive">
       <HivePanelHeader memberCount={model.memberCount} partial={partial} onClose={onClose} />
@@ -90,6 +115,18 @@ export function HivePanel({ sessionId, onClose }: HivePanelProps) {
       </div>
     </section>
   )
+}
+
+/**
+ * Whether the tree read is a Hive: a root with Workers (on any page), or one whose lineage is a
+ * live Hive's. A top-level Queen has no lineage row of its own, so its Workers say it (ADR 0030).
+ */
+function holdsHive(
+  root: ReturnType<typeof hiveTreeRoot>,
+  members: readonly unknown[],
+  morePages: boolean,
+) {
+  return root !== null && (members.length > 0 || morePages || lineageInHive(root.lineage))
 }
 
 /** The tree view with the panel's remembered collapsed rows and archived toggle. */

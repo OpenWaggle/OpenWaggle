@@ -10,8 +10,16 @@ import { useProject, useSessionProjectPath, useSessions } from '@/features/sessi
 import { rightPanelSurfaceShortcut } from '@/features/settings'
 import { usePreferencesStore } from '@/features/settings/state'
 import { terminalOwnerContext } from '@/features/terminal'
-import { hiveTreeNeedsYou, useSessionHiveTreeQuery } from '@/queries/session-hive-tree'
-import { BUILT_IN_RIGHT_PANEL_SURFACES } from '@/shared/lib/right-panel-catalog'
+import {
+  hiveTreeNeedsYou,
+  lineageInHive,
+  useSessionHiveTreeQuery,
+} from '@/queries/session-hive-tree'
+import {
+  BUILT_IN_RIGHT_PANEL_SURFACES,
+  RIGHT_PANEL_NEEDS_A_HIVE,
+  RIGHT_PANEL_NEEDS_FIRST_MESSAGE,
+} from '@/shared/lib/right-panel-catalog'
 import type { RightPanelSurfaceId } from '@/shared/lib/right-panel-surfaces'
 import { useActiveSessionRunningWorkerCount } from '../active-session-running-workers'
 import { useRightSidebarClaim } from '../RightSidebarClaim'
@@ -26,8 +34,6 @@ import { useRightPanelRailStore } from './right-panel-rail-store'
 import { type RightPanelShownSurface, resolveShownSurface } from './right-panel-shown-surface'
 
 const NEEDS_PROJECT = 'Open a project first'
-const NEEDS_FIRST_MESSAGE = 'Available after the first message'
-const NEEDS_A_HIVE = 'Only for Sessions in a Hive'
 
 /** The active Session's lineage, read from the chat store's summary list. */
 function activeSessionLineage(
@@ -35,18 +41,6 @@ function activeSessionLineage(
   activeSessionId: unknown,
 ) {
   return sessions.find((session) => String(session.id) === String(activeSessionId))?.lineage
-}
-
-/** True for a live Queen or Worker Session; legacy task-runner ancestry is not a Hive. */
-function lineageInHive(
-  lineage: { readonly role: string; readonly historical?: boolean } | null | undefined,
-) {
-  return (
-    lineage !== undefined &&
-    lineage !== null &&
-    lineage.role !== 'independent' &&
-    lineage.historical !== true
-  )
 }
 
 /**
@@ -120,9 +114,9 @@ function builtInDisabledReason(
     return context.sessionProjectPath ? null : NEEDS_PROJECT
   }
   if (id === 'all-panels') return context.ownerKey.length > 0 ? null : NEEDS_PROJECT
-  if (id === 'session-tree') return context.hasSessionTree ? null : NEEDS_FIRST_MESSAGE
-  if (id === 'resources') return context.sessionId ? null : NEEDS_FIRST_MESSAGE
-  if (id === 'hive') return context.sessionInHive ? null : NEEDS_A_HIVE
+  if (id === 'session-tree') return context.hasSessionTree ? null : RIGHT_PANEL_NEEDS_FIRST_MESSAGE
+  if (id === 'resources') return context.sessionId ? null : RIGHT_PANEL_NEEDS_FIRST_MESSAGE
+  if (id === 'hive') return context.sessionInHive ? null : RIGHT_PANEL_NEEDS_A_HIVE
   if (id === 'browser') return context.ownerKey.length > 0 ? null : NEEDS_PROJECT
   return context.projectPath ? null : NEEDS_PROJECT
 }
