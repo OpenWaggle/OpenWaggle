@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it } from 'vitest'
 import { executeSessionQuery, makeSessionQueryRuntime } from './sqlite-session-query-test-layer'

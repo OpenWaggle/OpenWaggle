@@ -66,7 +66,7 @@ function run(payload: LocalSessionCommandPayload) {
     authorizeLocalSessionCommand({ caller: scopedCaller, payload }).pipe(
       Effect.as('authorized' as const),
       answerMissingTarget(payload),
-      Effect.catchAll((error) => Effect.succeed(error)),
+      Effect.catch((error) => Effect.succeed(error)),
       Effect.provide(layer),
     ),
   )
@@ -101,7 +101,7 @@ describe('one not-found answer and scoped Delegation filters (#351)', () => {
       Effect.runPromise(
         authorizeLocalSessionCommand({ caller: discoverCaller, payload: list(query) }).pipe(
           Effect.as('authorized' as const),
-          Effect.catchAll((error) => Effect.succeed(error)),
+          Effect.catch((error) => Effect.succeed(error)),
           Effect.provide(layer),
         ),
       )

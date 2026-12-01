@@ -188,7 +188,7 @@ describe('Pi session projection refresh', () => {
     const firstNodeId = tree?.nodes.find((node) => node.parentId === null)?.id
     expect(firstNodeId).toBeDefined()
     const { runStoreEffect } = await import('../../../store/store-runtime')
-    const SqlClient = await import('@effect/sql/SqlClient')
+    const SqlClient = await import('effect/sql/SqlClient')
     await runStoreEffect(
       Effect.flatMap(
         SqlClient.SqlClient,

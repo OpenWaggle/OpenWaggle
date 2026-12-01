@@ -42,7 +42,7 @@ export function ComposerModelPicker() {
       return
     }
     // A pick is the upcoming Session's alone: it never writes the app-wide or a project default,
-    // which only Settings > Connections > Default model sets (ADR 0073).
+    // which only Settings > Connections > Default model sets (ADR 0074).
     setDraftSelectedModel(model, settings.projectPath)
   }
 

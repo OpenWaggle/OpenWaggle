@@ -57,7 +57,7 @@ const PRUNED_ASAR_ENTRY_RULES: readonly AsarEntryRule[] = [
   {
     label: 'builds for other runtimes',
     matches: (entry) =>
-      /\/node_modules\/(?:lucide\/dist\/(?:esm|umd)|@huggingface\/transformers\/(?:src|dist\/transformers\.web\.js)|underscore\/modules|playwright-core\/lib\/vite)(?:\/|$)/u.test(
+      /\/node_modules\/(?:lucide\/dist\/(?:cjs|esm|umd\/(?!lucide\.min\.js$)[^/]+)|@huggingface\/transformers\/(?:src|dist\/transformers\.web\.js)|underscore\/modules|playwright-core\/lib\/vite)(?:\/|$)/u.test(
         entry,
       ),
   },
@@ -83,7 +83,7 @@ export const REQUIRED_RUNTIME_ASAR_ENTRIES = [
   '/node_modules/tesseract.js-core/tesseract-core-lstm.wasm',
   '/node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.js',
   '/node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm',
-  '/node_modules/lucide/dist/cjs/lucide.js',
+  '/node_modules/lucide/dist/umd/lucide.min.js',
   '/node_modules/@huggingface/transformers/dist/transformers.node.cjs',
   '/node_modules/@huggingface/transformers/dist/transformers.node.mjs',
   '/node_modules/underscore/underscore-node.cjs',

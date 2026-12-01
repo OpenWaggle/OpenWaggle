@@ -81,7 +81,7 @@ describe('default models in the provider store', () => {
     })
   })
 
-  // ADR 0073: a catalog load used to store a replacement over the deliberate default.
+  // ADR 0074: a catalog load used to store a replacement over the deliberate default.
   it('loads the catalog without rewriting the Default model its project refuses', async () => {
     apiMock.getProviderModels.mockResolvedValue([
       ...openAiProviderModels(),

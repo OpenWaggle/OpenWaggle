@@ -9,7 +9,6 @@ import {
   GitCompareArrows,
   Hash,
   LayoutList,
-  PanelLeft,
   Pickaxe,
   SquareTerminal,
 } from 'lucide-react'
@@ -24,6 +23,7 @@ import {
 } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
 import { HeaderSessionTitle } from './HeaderSessionTitle'
+import { ShowSidebarButton } from './ShowSidebarButton'
 
 export { DiffToggleButton } from './HeaderDiffToggleButton'
 
@@ -152,19 +152,7 @@ export function HeaderLeft({
       data-qa="header-identity"
       className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap"
     >
-      {!sidebarOpen && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Show sidebar"
-          aria-expanded={sidebarOpen}
-          onClick={onToggleSidebar}
-          className="no-drag shrink-0"
-          title="Show sidebar"
-        >
-          <PanelLeft className="size-4" />
-        </Button>
-      )}
+      {!sidebarOpen && <ShowSidebarButton onToggleSidebar={onToggleSidebar} />}
 
       <div className="min-w-0 flex-1 overflow-hidden">
         <div className="flex min-w-0 items-center gap-2" data-qa="header-session-main">

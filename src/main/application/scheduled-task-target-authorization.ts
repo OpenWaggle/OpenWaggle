@@ -113,6 +113,6 @@ export function authorizeScheduledTaskTarget(
   })
   return authorizeLocalSessionCommand({ caller, payload }).pipe(
     Effect.as<ScheduledTaskTargetAuthorization>({ authorized: true }),
-    Effect.catchAll((error) => Effect.succeed(refusal(error))),
+    Effect.catch((error) => Effect.succeed(refusal(error))),
   )
 }

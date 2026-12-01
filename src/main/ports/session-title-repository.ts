@@ -60,7 +60,7 @@ export interface SessionTitleRepositoryShape {
   }) => Effect.Effect<readonly SessionId[], SessionTitleRepositoryError>
 }
 
-export class SessionTitleRepository extends Context.Tag('@openwaggle/SessionTitleRepository')<
+export class SessionTitleRepository extends Context.Service<
   SessionTitleRepository,
   SessionTitleRepositoryShape
->() {}
+>()('@openwaggle/SessionTitleRepository') {}

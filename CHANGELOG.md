@@ -67,6 +67,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - If an update did not install, OpenWaggle tells you the next time it opens. On macOS, when OpenWaggle was still running during the install, the message says so and names the usual causes: reopening the app too soon, or an `openwaggle` command such as `openwaggle mcp serve`.
 - Updates download only the parts of the app that changed, after the first update following a manual install.
 - On Intel Macs, image processing, the clipboard and browser cookie import work. The 1.0.0 betas shipped only the Apple silicon builds of those components.
+- OpenWaggle no longer opens on macOS 12, because Electron 45 needs macOS 13. macOS 12 was already below the supported 13.4. A Mac on macOS 12 is not offered the update and keeps the version it has.
 - macOS builds are signed and notarized. The Dock icon now fits macOS's rounded-square shape instead of sitting on a grey tile.
 - The install script now runs from a short address, `curl -fsSL https://openwaggle.ai/install | bash`, instead of its `raw.githubusercontent.com` address, which still works. Running it again keeps your update channel; set `OPENWAGGLE_CHANNEL` to switch. Versions up to 1.0.0-beta.37 can't report their channel, so a re-run over one of them saves the default channel instead; set `OPENWAGGLE_CHANNEL` that one time to stay on another. The script no longer installs a version older than the one you have, and stops with status 2 before it downloads anything, as `openwaggle update --version` does.
 - The install script opens OpenWaggle when it finishes, unless you are on SSH, in CI, without a display, or pass `--no-launch`. Before it replaces an installed app, it asks about running agent work the same way Restart to update does.
@@ -140,7 +141,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 
 ### Pi, MCP and providers
 
-- OpenWaggle runs on Pi 1.6.0.
+- OpenWaggle runs on Pi 1.7.0.
 - Sessions you started with the `pi` command line in a project's folder are listed with that project's sessions and get titles the same way. Before you continue one that `pi` used last, OpenWaggle asks whether to continue in OpenWaggle or keep running in `pi`. Pi extension commands show in the slash menu.
 - MCP servers run through Pi's built-in MCP support. OpenWaggle reads `~/.pi/agent/mcp.json`, `~/.openwaggle/mcp.json`, and the project's `.mcp.json`, `.pi/mcp.json` and `.openwaggle/mcp.json`. Existing OpenWaggle MCP settings are migrated once, with a backup.
 - MCP now works as it does in `pi`. Adding a project trusts the MCP servers its files configure. The Global MCP switch, the per-server trust step and the MCP sandbox are gone, so local servers run with your user's permissions. In Ask for Approval mode every MCP tool call still asks first. In YOLO mode, the default, they run without asking.
@@ -184,6 +185,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - Deleting a large session takes seconds instead of minutes, and sessions with very long transcripts can now be deleted. The "could not load durable Follow-ups" banner retries on its own.
 - Opening a large session no longer closes the app's other connections to the Session Host.
 - Retrying an `openwaggle access profiles create` or `rotate` command after restarting your Mac no longer fails with "The credential destination directory changed after installation".
+- A slow or locked system keychain no longer freezes OpenWaggle while an MCP server connects, an MCP sign-in is saved, or an access profile's stored credential is read. The keychain is now read in the background.
 
 ### Privacy
 
@@ -196,6 +198,38 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - Linux AppImages are not signed.
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
+
+## [1.0.0-beta.50] - 2026-11-30
+
+### Fixes
+
+- retry provider responses damaged in transit and include the Session Host log in bug reports ([#534](https://github.com/OpenWaggle/OpenWaggle/pull/534))
+
+## [1.0.0-beta.49] - 2026-11-30
+
+### Features
+
+- **sidebar:** show update status as a sidebar footer button and make toasts opaque ([#531](https://github.com/OpenWaggle/OpenWaggle/pull/531))
+
+## [1.0.0-beta.48] - 2026-11-30
+
+### Fixes
+
+- **deps:** upgrade to Electron 45, Effect 4, Pi 1.7 and every dependency's latest release ([#520](https://github.com/OpenWaggle/OpenWaggle/pull/520))
+- **project-actions:** show Workspace setup in the panel and read worktree actions from the main checkout ([#524](https://github.com/OpenWaggle/OpenWaggle/pull/524))
+
+## [1.0.0-beta.47] - 2026-11-28
+
+### Features
+
+- **sidebar:** choose the sort order for projects and sessions ([#518](https://github.com/OpenWaggle/OpenWaggle/pull/518))
+
+### Fixes
+
+- **providers:** hold existing sessions to provider restrictions and stop the only switch blocking everything ([#517](https://github.com/OpenWaggle/OpenWaggle/pull/517))
+- **sidebar:** sort projects A->Z when the name sort is selected ([#516](https://github.com/OpenWaggle/OpenWaggle/pull/516))
+- **composer:** keep long queued messages from taking over the chat ([#514](https://github.com/OpenWaggle/OpenWaggle/pull/514))
+- **session-host:** stop the nightly canaries failing on Windows file locks, model downloads and macOS capacity ([#513](https://github.com/OpenWaggle/OpenWaggle/pull/513))
 
 ## [1.0.0-beta.46] - 2026-11-21
 

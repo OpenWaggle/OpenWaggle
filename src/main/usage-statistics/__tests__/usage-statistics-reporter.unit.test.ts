@@ -136,7 +136,7 @@ describe('Usage statistics reporter', () => {
       }),
     )
 
-    expect(Exit.isInterrupted(exit)).toBe(true)
+    expect(Exit.hasInterrupts(exit)).toBe(true)
     expect(delays).toEqual([
       USAGE_STATISTICS_INITIAL_RETRY_DELAY_MS,
       USAGE_STATISTICS_INITIAL_RETRY_DELAY_MS * 2,

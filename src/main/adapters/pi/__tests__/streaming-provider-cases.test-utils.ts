@@ -148,7 +148,7 @@ const mistralCase: ProviderCase = {
       'text/event-stream',
       (baseUrl) =>
         finalMessage(
-          streamMistral({ ...MISTRAL_MODELS['devstral-latest'], baseUrl }, CONTEXT, {
+          streamMistral({ ...MISTRAL_MODELS['mistral-medium-latest'], baseUrl }, CONTEXT, {
             apiKey: 'test-key',
             maxRetries: 0,
           }),

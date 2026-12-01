@@ -147,7 +147,7 @@ interface ProviderState {
   /** The opened project's own settings-file restriction scope, refreshed on project open. */
   projectProviderOverride: ProviderRestrictionScope | undefined
   setProjectProviderOverride: (override: ProviderRestrictionScope | undefined) => void
-  /** The opened project's shared default model (ADR 0073), refreshed on project open. */
+  /** The opened project's shared default model (ADR 0074), refreshed on project open. */
   projectSharedDefaultModel: string | undefined
   setProjectSharedDefaultModel: (model: string | undefined) => void
 
@@ -188,7 +188,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
       // A newer load (another project, or Settings asking for the full catalog) replaces this one.
       if (load !== latestCatalogLoad) return
       // The composer shows the default this catalog lets run (useNewSessionDefaultModel); the
-      // load itself never rewrites a deliberate default (ADR 0073).
+      // load itself never rewrites a deliberate default (ADR 0074).
       set({
         baseProviderModels,
         providerModels: baseProviderModels,

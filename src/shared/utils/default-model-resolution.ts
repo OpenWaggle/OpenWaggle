@@ -2,7 +2,7 @@ import { parseModelRef } from '../types/llm'
 import type { ResolvedProviderRestriction } from './provider-restriction'
 
 /**
- * Which deliberate default a new Session starts on (ADR 0073; CONTEXT.md, "Default model" and
+ * Which deliberate default a new Session starts on (ADR 0074; CONTEXT.md, "Default model" and
  * "Project default model"). The main process applies it at Session lifecycle preparation and the
  * renderer shows the same answer, so both call this one resolver with their own inputs.
  */
@@ -76,7 +76,7 @@ export function resolveDefaultModel(input: DefaultModelCandidates) {
 }
 
 /**
- * The model to start on when no default can run (ADR 0073 → ADR 0071's derived fallback): the
+ * The model to start on when no default can run (ADR 0074 → ADR 0071's derived fallback): the
  * first enabled model of an allowed provider, preferring one Pi reports available. Without any,
  * the app-wide Default model, which ADR 0071 enforcement then re-derives or refuses.
  */

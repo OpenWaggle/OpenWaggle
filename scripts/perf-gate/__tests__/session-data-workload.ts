@@ -6,7 +6,7 @@
  * functions write, in one transaction. Ids, titles, text and every timestamp are fixed, so the
  * store holds the same rows on every run and machine.
  */
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { normalizeSessionReportReference } from '@shared/session-report-reference'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'

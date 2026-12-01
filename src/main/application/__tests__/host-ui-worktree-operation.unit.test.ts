@@ -75,7 +75,7 @@ function operationLayer(
     preparation,
     Layer.succeed(
       SessionProjectionRepository,
-      fromPartial<SessionProjectionRepository['Type']>({
+      fromPartial<SessionProjectionRepository['Service']>({
         resetWorktreeSetup: () => Effect.void,
       }),
     ),
@@ -215,7 +215,7 @@ describe('Host-backed worktree operations', () => {
     })
     const preparation = Layer.succeed(
       WorkspacePreparationService,
-      fromPartial<WorkspacePreparationService['Type']>({
+      fromPartial<WorkspacePreparationService['Service']>({
         read: () => Effect.sync(() => mocks.preparationRead()),
       }),
     )

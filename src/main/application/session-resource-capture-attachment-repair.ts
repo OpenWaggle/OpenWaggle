@@ -74,7 +74,7 @@ export function repairManagedAttachment(
       (yield* store.read(stored.value.path).pipe(
         Effect.flatMap((bytes) => imageValidator.validate(bytes, input.attachment.mimeType)),
         Effect.map((validated) => validated !== null),
-        Effect.catchAll(() => Effect.succeed(false)),
+        Effect.catch(() => Effect.succeed(false)),
       ))
         ? 'image'
         : 'file'
@@ -95,7 +95,7 @@ export function repairManagedAttachment(
       })
       .pipe(
         Effect.tapError(() =>
-          store.remove(stored.value.path).pipe(Effect.catchAll(() => Effect.void)),
+          store.remove(stored.value.path).pipe(Effect.catch(() => Effect.void)),
         ),
       )
     if (repaired.id !== resource.id) yield* store.remove(stored.value.path)

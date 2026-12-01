@@ -40,7 +40,7 @@ async function matchesInstalledCredential(
   if (!target.content) {
     throw new CliError('conflict', 'Credential destination changed during preparation.')
   }
-  const targetCredential = decodeCredentialContent(input.destination, target.content)
+  const targetCredential = await decodeCredentialContent(input.destination, target.content)
   if (credentialFingerprint(targetCredential) === credentialFingerprint(input.selectedCredential)) {
     return true
   }

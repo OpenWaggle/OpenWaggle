@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { desktopNotificationSessionIdSchema } from '@shared/schemas/desktop-notification'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
@@ -12,7 +13,9 @@ import { openSystemNotificationSettings } from '../desktop-ui'
 import { SettingsService } from '../services/settings-service'
 import { hostHandle, typedHandle, typedOn } from './typed-ipc'
 
-const decodeViewingSession = Schema.decodeUnknown(Schema.NullOr(desktopNotificationSessionIdSchema))
+const decodeViewingSession = SchemaParse.decodeUnknownEffect(
+  Schema.NullOr(desktopNotificationSessionIdSchema),
+)
 
 /** Settings → Notifications and the desktop app's side of Desktop notifications (ADR 0062). */
 export function registerDesktopNotificationsHandlers() {
@@ -46,7 +49,7 @@ export function registerDesktopNotificationsHandlers() {
   typedOn('desktop-notifications:set-viewing-session', (_event, rawSessionId: unknown) =>
     decodeViewingSession(rawSessionId).pipe(
       Effect.map(setDesktopNotificationViewingSession),
-      Effect.orElse(() => Effect.void),
+      Effect.catch(() => Effect.void),
     ),
   )
 }

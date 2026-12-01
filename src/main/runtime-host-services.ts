@@ -60,7 +60,7 @@ export function startHostBackgroundServices() {
     // Before anything resolves a stored model reference or provider credential (Pi 1.0.3 renamed
     // `azure-openai-responses` to `azure` without migrating them).
     yield* migrateLegacyProviderReferences
-    // Before anything resolves a new Session's default model (ADR 0073's clean slate).
+    // Before anything resolves a new Session's default model (ADR 0074's clean slate).
     yield* clearImplicitProjectDefaultModels
     yield* migrateLegacyProviderCredentialsOnHostStart
     // Before Settings, the CLI, or a Run reads MCP configuration (ADR 0051 migration). Files only:
@@ -88,7 +88,7 @@ export const BACKGROUND_INDEXING_START_DELAY = Duration.seconds(5)
 
 function afterQuietStart<A, E, R>(indexer: Effect.Effect<A, E, R>) {
   return Effect.forkScoped(
-    Effect.sleep(BACKGROUND_INDEXING_START_DELAY).pipe(Effect.zipRight(indexer)),
+    Effect.sleep(BACKGROUND_INDEXING_START_DELAY).pipe(Effect.andThen(indexer)),
   )
 }
 

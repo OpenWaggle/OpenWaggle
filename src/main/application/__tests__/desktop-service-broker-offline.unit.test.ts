@@ -215,7 +215,7 @@ describe('desktop broker native-free cleanup proof', () => {
         inserting.resolve()
         return allowInsert.promise
       }).pipe(
-        Effect.zipRight(insert(record)),
+        Effect.andThen(insert(record)),
         Effect.tap(() => Effect.sync(() => inserted.resolve())),
       ),
     )

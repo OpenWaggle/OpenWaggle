@@ -189,7 +189,7 @@ const TestSessionRepoLayer = Layer.succeed(SessionRepository, {
 const TestProviderLayer = Layer.succeed(ProviderService, {
   get: () => Effect.succeed(undefined),
   getAll: () => Effect.succeed([]),
-  getProviderForModel: () => Effect.dieMessage('getProviderForModel is not used'),
+  getProviderForModel: () => Effect.die(new Error('getProviderForModel is not used')),
   isKnownModel: () => Effect.succeed(true),
 })
 

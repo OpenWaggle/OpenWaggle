@@ -26,6 +26,10 @@ If a run ends with **Provider credentials expired**, renew the credentials and s
 
 When an Amazon Bedrock request fails on expired credentials, OpenWaggle tries it once more after 2 seconds before it ends the run. That way a token another request refreshed in the meantime still works. The retry reads your AWS credentials and config files again, so temporary keys that a login tool such as saml2aws replaced while OpenWaggle was running work without a restart. If AWS refuses an access key you have already replaced, for example after a key rotation, that request fails and your next message uses the new key.
 
+### The provider's response was damaged on the way
+
+A run that ends with **The provider's response was damaged on the way** lost part of the provider's reply in transit. The reply failed its encryption check, so OpenWaggle discarded it. This usually follows a network change, such as your computer waking from sleep or a VPN reconnecting, or software that inspects HTTPS traffic. OpenWaggle retries the request on a new connection first, with the same automatic retries it uses for other network errors, and shows the error only when every retry failed. Send your message again. If it keeps happening on one network, check your VPN, proxy or security software.
+
 ## Answer a session that is waiting
 
 Open the session and look above the message box for **Waiting for you** or an approval request. The agent may need an answer, a choice or your permission before it can go on.

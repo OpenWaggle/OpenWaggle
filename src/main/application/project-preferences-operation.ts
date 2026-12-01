@@ -60,7 +60,7 @@ function validateProjectPreferences(preferences: unknown) {
 /**
  * Reads one project's overrides as the wire payload: the file's preferences and provider scope,
  * the shared default from its `defaultModel`, and this person's default from the app's settings
- * store, keyed by the project's canonical path (ADR 0073).
+ * store, keyed by the project's canonical path (ADR 0074).
  */
 export function getProjectPreferencesOperation(rawProjectPath: unknown) {
   return Effect.gen(function* () {

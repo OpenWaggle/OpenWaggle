@@ -22,6 +22,7 @@ export interface AutomaticWorktreeRemovalLogStoreShape {
   readonly acknowledge: (runId: string) => Effect.Effect<boolean, Error>
 }
 
-export class AutomaticWorktreeRemovalLogStore extends Context.Tag(
-  '@openwaggle/AutomaticWorktreeRemovalLogStore',
-)<AutomaticWorktreeRemovalLogStore, AutomaticWorktreeRemovalLogStoreShape>() {}
+export class AutomaticWorktreeRemovalLogStore extends Context.Service<
+  AutomaticWorktreeRemovalLogStore,
+  AutomaticWorktreeRemovalLogStoreShape
+>()('@openwaggle/AutomaticWorktreeRemovalLogStore') {}

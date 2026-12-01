@@ -1,16 +1,17 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
 import { WorkspaceExecutionAdmission } from '../../ports/workspace-execution-admission'
+import * as Semaphore from 'effect/Semaphore'
 
 export function createActionWorkspaceAdmission(sql: SqlClient.SqlClient) {
-  const locks = new Map<string, Effect.Semaphore>()
+  const locks = new Map<string, Semaphore.Semaphore>()
   const withWorkspaceMutation = <A, E, R>(id: string, operation: Effect.Effect<A, E, R>) =>
     Effect.suspend(() => {
       let lock = locks.get(id)
       if (!lock) {
-        lock = Effect.unsafeMakeSemaphore(1)
+        lock = Semaphore.makeUnsafe(1)
         locks.set(id, lock)
       }
       // Native promises cannot be interrupted. Once admitted, retain the fence until they settle,

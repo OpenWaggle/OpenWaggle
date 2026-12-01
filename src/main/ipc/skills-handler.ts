@@ -1,10 +1,10 @@
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import { loadProjectAgentsInstruction } from '../standards/agents-loader'
 import { resolveAgentsChainForPath, resolveProjectRootAgents } from '../standards/agents-resolver'
 import { hostHandle, typedHandle } from './typed-ipc'
 
-const projectPathSchema = Schema.String.pipe(Schema.minLength(1))
+const projectPathSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
 export function registerSkillsHandlers() {
   typedHandle('standards:get-status', (_event, rawProjectPath: string) =>

@@ -161,10 +161,10 @@ describe('buildContentSecurityPolicy', () => {
     expect(buildContentSecurityPolicy()).toBe(CONTENT_SECURITY_POLICY)
     expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'")
     expect(CONTENT_SECURITY_POLICY).toContain(
-      `script-src 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' ${STARTUP_APPEARANCE_SCRIPT_HASH} openwaggle-extension:`,
+      `script-src 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' ${STARTUP_APPEARANCE_SCRIPT_HASH} openwaggle-extension: 'wasm-unsafe-eval';`,
     )
     expect(CONTENT_SECURITY_POLICY).toContain(
-      `script-src-elem 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' ${STARTUP_APPEARANCE_SCRIPT_HASH} openwaggle-extension:`,
+      `script-src-elem 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' ${STARTUP_APPEARANCE_SCRIPT_HASH} openwaggle-extension:;`,
     )
     expect(CONTENT_SECURITY_POLICY).toContain("style-src 'self' 'unsafe-inline'")
     expect(CONTENT_SECURITY_POLICY).toContain("img-src 'self' data:")
@@ -173,6 +173,11 @@ describe('buildContentSecurityPolicy', () => {
     expect(CONTENT_SECURITY_POLICY).toContain(
       "connect-src 'self' ws://localhost:* http://localhost:* https://localhost:* wss://localhost:* https://api.github.com",
     )
+  })
+
+  it('allows WebAssembly compilation but never JavaScript eval', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain("'wasm-unsafe-eval'")
+    expect(CONTENT_SECURITY_POLICY).not.toMatch(/'unsafe-eval'/u)
   })
 
   it('does not allow generic inline scripts in the app-level CSP', () => {

@@ -12,7 +12,7 @@ import type { IpcEventMethod, IpcInvokeMethod } from './ipc-api-methods'
 /** Wire shape of the per-project agent overrides carried over IPC. */
 export interface ProjectPreferencesPayload {
   authorizationMode?: AgentAuthorizationMode
-  /** This person's Project default model, from the app's settings store (ADR 0073). */
+  /** This person's Project default model, from the app's settings store (ADR 0074). */
   personalDefaultModel?: string
   /** The project's shared default model, the top-level `defaultModel` in its settings file. */
   sharedDefaultModel?: string

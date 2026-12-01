@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { desktopFenceRecordSchema } from '@shared/schemas/desktop-fence'
 import { DESKTOP_SERVICE_LIMITS, type DesktopFenceRecord } from '@shared/types/desktop-service'

@@ -4,7 +4,7 @@
  * kernel, SQLite or a model runtime runs in the Host and is reached through the Host UI contract.
  * The Host's composition root is `runtime.ts`, which this process never loads.
  */
-import * as NodeContext from '@effect/platform-node/NodeContext'
+import * as NodeServices from '@effect/platform-node/NodeServices'
 import type { Effect as EffectType } from 'effect/Effect'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -28,7 +28,7 @@ import { SettingsService } from './services/settings-service'
 import { configureSourceControlSettingsAccess } from './services/source-control/source-control-runtime'
 
 const GuiLayer = Layer.mergeAll(
-  NodeContext.layer,
+  NodeServices.layer,
   AppLogger.Live,
   SettingsService.Live,
   NodePtyTerminalServiceLive,

@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { waitsOnHeldNextFollowUp } from '../domain/session-control/follow-up-delivery'
@@ -49,7 +49,7 @@ function repositoryError(operation: string, cause: unknown) {
 
 function settledRunResponse(
   result: Extract<ReturnType<typeof planRunSettlement>, { readonly accepted: true }>,
-  workerUpdate: Effect.Effect.Success<ReturnType<typeof settleWorkerDelegation>>,
+  workerUpdate: Effect.Success<ReturnType<typeof settleWorkerDelegation>>,
 ) {
   const { scheduled } = result
   return {
@@ -250,7 +250,7 @@ function settle(
                 }),
               )
             : Effect.sleep(PROMOTION_SETTLEMENT_RETRY_DELAY_MS).pipe(
-                Effect.zipRight(settle(sql, input, promotionRetriesRemaining - 1)),
+                Effect.andThen(settle(sql, input, promotionRetriesRemaining - 1)),
               ),
       ),
       Effect.mapError((cause) =>

@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '@shared/schema'
 import type { AttachmentKind, AttachmentOrigin } from '@shared/types/agent'
 import {
@@ -14,7 +14,7 @@ import { listSessionFollowUpEditHolds } from './sqlite-follow-up-edit-holds'
 /** The provenance fields that decide who may edit a queued Follow-up. */
 const intentProvenanceSchema = Schema.Struct({
   callerId: Schema.String,
-  authorCallerId: Schema.optionalWith(Schema.String, { exact: true }),
+  authorCallerId: Schema.optionalKey(Schema.String),
   attachmentIds: Schema.Array(Schema.String),
 })
 

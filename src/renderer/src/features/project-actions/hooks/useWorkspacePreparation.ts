@@ -41,7 +41,7 @@ export function useWorkspacePreparation(scope: ActionManagementScope | null) {
   )
   const mutation = useMutation({
     mutationFn: async (operation: Exclude<PreparationOperation, { type: 'preparation' }>) => {
-      if (!scope) throw new Error('Select a Session to manage its Workspace preparation.')
+      if (!scope) throw new Error('Select a Session to manage its Workspace setup.')
       const result = await api.manageProjectActions({ scope, operation })
       if (result.type !== 'preparation') throw new Error('Unexpected preparation response.')
       return result.preparation

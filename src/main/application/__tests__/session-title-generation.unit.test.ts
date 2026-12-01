@@ -51,11 +51,16 @@ describe('generateTitle', () => {
             message: 'Hello',
             priority,
           }).pipe(Effect.provide(layer))
-        const background = yield* Effect.forkAll(
-          ['background', 'background', 'background', 'background'].map(() => request('background')),
+        const background = yield* Effect.forkChild(
+          Effect.all(
+            ['background', 'background', 'background', 'background'].map(() =>
+              request('background'),
+            ),
+            { concurrency: 'unbounded' },
+          ),
         )
-        const user = yield* Effect.fork(request('user'))
-        yield* Effect.yieldNow()
+        const user = yield* Effect.forkChild(request('user'))
+        yield* Effect.yieldNow
         yield* Effect.sleep('10 millis')
         const runningBeforeRelease = running
         yield* Deferred.succeed(release, undefined)
@@ -92,8 +97,10 @@ describe('generateTitle', () => {
           state: STATE,
           sessionModel: null,
           message: 'Hello',
-        }).pipe(Effect.either, Effect.provide(layer))
-        const fibers = yield* Effect.forkAll([request, request, request, request])
+        }).pipe(Effect.result, Effect.provide(layer))
+        const fibers = yield* Effect.forkChild(
+          Effect.all([request, request, request, request], { concurrency: 'unbounded' }),
+        )
         yield* Effect.sleep('10 millis')
         settings = { ...DEFAULT_SETTINGS, sessionTitleModel: 'off' }
         yield* Deferred.succeed(release, undefined)
@@ -104,7 +111,7 @@ describe('generateTitle', () => {
 
     // The two holding a permit were already sent; the two still queued never were.
     expect(result.sent).toBe(2)
-    expect(result.outcomes).toEqual(['Right', 'Right', 'Left', 'Left'])
+    expect(result.outcomes).toEqual(['Success', 'Success', 'Failure', 'Failure'])
   })
 
   it('never frees a later claim when an earlier one is released twice', () => {

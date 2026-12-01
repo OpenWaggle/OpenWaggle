@@ -46,8 +46,8 @@ export function makeKeptWorkerRetries(
           const attempt = attempts.get(workerSessionId) ?? 0
           attempts.set(workerSessionId, attempt + 1)
           yield* Effect.sleep(delayFor(attempt)).pipe(
-            Effect.zipRight(reconcile(workerSessionId)),
-            Effect.forkDaemon,
+            Effect.andThen(reconcile(workerSessionId)),
+            Effect.forkDetach,
           )
         }
       }),

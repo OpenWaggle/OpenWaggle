@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { parseJsonUnknown } from '@shared/schema'
 import type { Settings } from '@shared/types/settings'
 import { isRecord } from '@shared/utils/validation'
@@ -247,7 +247,7 @@ export function updateAgentDefinitionToggleDurably(
 }
 
 /**
- * Sets one project's personal default model (ADR 0073) inside the write queue. It lives only in
+ * Sets one project's personal default model (ADR 0074) inside the write queue. It lives only in
  * the app DB, never in the repo-local settings file.
  */
 export function updateSelectedModelDurably(projectPath: string, model: string) {

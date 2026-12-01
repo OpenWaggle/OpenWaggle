@@ -78,7 +78,7 @@ async function setProjectPath(path: string | null, set: PreferencesSet, get: Pre
   }
 }
 
-/** Enabled models curate the picker; they never rewrite a deliberate default (ADR 0073). */
+/** Enabled models curate the picker; they never rewrite a deliberate default (ADR 0074). */
 async function setEnabledModels(models: string[], set: PreferencesSet) {
   const enabledModels = models.map(SupportedModelId)
   await api.setEnabledModels(enabledModels)
@@ -103,7 +103,7 @@ async function readProjectPreferences(projectPath: string) {
 
 /**
  * Reads the opened project's file-side settings the composer needs: its provider scope and its
- * shared default model. Opening a project never changes the app-wide Default model (ADR 0073).
+ * shared default model. Opening a project never changes the app-wide Default model (ADR 0074).
  */
 async function loadProjectPreferences(projectPath: string) {
   const prefs = await readProjectPreferences(projectPath)
@@ -113,7 +113,7 @@ async function loadProjectPreferences(projectPath: string) {
 }
 
 /**
- * Sets or clears (`null`) one project's personal or shared default model (ADR 0073), then mirrors
+ * Sets or clears (`null`) one project's personal or shared default model (ADR 0074), then mirrors
  * the personal defaults the backend stored under the project's canonical path.
  */
 async function setProjectDefaultModel(
@@ -216,7 +216,7 @@ export function createPreferencesActions(set: PreferencesSet, get: PreferencesGe
     ...createPiSessionContinuationPreferencesActions(set, get),
     ...createAppearancePreferencesActions(set, get),
     loadSettings: (prefetched) => loadSettings(set, get, prefetched),
-    // The app-wide Default model, set only in Settings > Connections > Default model (ADR 0073).
+    // The app-wide Default model, set only in Settings > Connections > Default model (ADR 0074).
     setSelectedModel: async (model) => {
       assertSettingsUpdateSucceeded(await api.updateSettings({ selectedModel: model }))
       mergeSettings(set, { selectedModel: model })

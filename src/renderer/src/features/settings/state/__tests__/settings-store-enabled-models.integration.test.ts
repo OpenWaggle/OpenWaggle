@@ -69,7 +69,7 @@ describe('enabling models', () => {
     })
   })
 
-  // ADR 0073: enabling models never moves the Default model; a new Session skips one it cannot
+  // ADR 0074: enabling models never moves the Default model; a new Session skips one it cannot
   // run and starts on the first enabled model this project can run, not the first one listed.
   it('keeps the Default model and starts new Sessions on the first enabled model it can run', async () => {
     await usePreferencesStore.getState().setEnabledModels([SIGNED_OUT, AVAILABLE])

@@ -36,7 +36,10 @@ export interface ManifestPin {
   readonly spec: string
   /** The repository-relative manifest path, such as `packages/extension-sdk/package.json`. */
   readonly manifest: string
-  /** `dependencies`, `devDependencies`, `optionalDependencies` or `catalog:<name>`. */
+  /**
+   * `dependencies`, `devDependencies`, `optionalDependencies`, `catalog:<name>`, `overrides`, or
+   * `overrides:<parent>` for an override scoped to one package's dependencies.
+   */
   readonly section: string
 }
 
@@ -144,6 +147,9 @@ const pinnedManifestSchema = Schema.Struct({
   dependencies: lenientOptional(lenientStringRecordSchema),
   devDependencies: lenientOptional(lenientStringRecordSchema),
   optionalDependencies: lenientOptional(lenientStringRecordSchema),
+  overrides: lenientOptional(
+    lenientRecord(Schema.Union([Schema.String, lenientStringRecordSchema])),
+  ),
   workspaces: lenientOptional(
     Schema.Struct({
       catalog: lenientOptional(lenientStringRecordSchema),
@@ -166,9 +172,27 @@ function sectionPins(
 }
 
 /**
- * The dependency, devDependency and optionalDependency specs of one manifest, plus the catalog
- * entries under `workspaces` (section `catalog:<name>`, `catalog:default` for `workspaces.catalog`).
- * Peer dependencies state what a published package accepts, so they are not pins.
+ * Root overrides that pin an exact version: for every copy (`overrides`), or for one parent's
+ * (`overrides:<parent>`). A range override such as `"js-yaml@^4": "^4.3.2"` is a vulnerability
+ * floor that accepts later patches on purpose (docs/dependency-updates.md), so it pins nothing.
+ */
+function overridePins(
+  manifest: string,
+  overrides: Readonly<Record<string, string | Readonly<Record<string, string>>>> | undefined,
+) {
+  const pins = Object.entries(overrides ?? {}).flatMap(([name, value]) =>
+    typeof value === 'string'
+      ? [{ package: name, spec: value, manifest, section: 'overrides' }]
+      : sectionPins(manifest, `overrides:${name}`, value),
+  )
+  return pins.filter((pin) => EXACT_VERSION.test(pin.spec) && !pin.package.includes('@', 1))
+}
+
+/**
+ * The dependency, devDependency and optionalDependency specs of one manifest, its overrides, and
+ * the catalog entries under `workspaces` (section `catalog:<name>`, `catalog:default` for
+ * `workspaces.catalog`). Peer dependencies state what a published package accepts, so they are
+ * not pins.
  */
 export function manifestPins(manifestPath: string, manifestText: string) {
   const decoded = safeDecodeUnknown(pinnedManifestSchema, JSON.parse(manifestText))
@@ -177,9 +201,10 @@ export function manifestPins(manifestPath: string, manifestText: string) {
     return pin
   }
   const manifest = decoded.data
-  const pins = PINNED_SECTIONS.flatMap((section) =>
-    sectionPins(manifestPath, section, manifest[section]),
-  )
+  const pins = [
+    ...PINNED_SECTIONS.flatMap((section) => sectionPins(manifestPath, section, manifest[section])),
+    ...overridePins(manifestPath, manifest.overrides),
+  ]
   const { workspaces } = manifest
   if (workspaces === undefined) {
     const pin: readonly ManifestPin[] = pins

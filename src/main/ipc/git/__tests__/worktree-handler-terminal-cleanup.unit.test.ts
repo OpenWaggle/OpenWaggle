@@ -139,12 +139,12 @@ async function invokeRemove(payload: unknown) {
         NoopWorkspacePreparationLayer,
         RecordingTerminalServiceLayer,
         Layer.succeed(GitWorktreeService, {
-          create: () => EffectModule.dieMessage('not used'),
+          create: () => EffectModule.die(new Error('not used')),
           remove: (projectPath, input) =>
             EffectModule.promise(() => mocks.removeGitWorktree(projectPath, input)),
           validateRemoval: () =>
             EffectModule.succeed({ ok: true, message: 'safe', path: WORKTREE_PATH }),
-          inspectLinkedWorktree: () => EffectModule.dieMessage('not used'),
+          inspectLinkedWorktree: () => EffectModule.die(new Error('not used')),
           list: () => EffectModule.succeed({ worktrees: [] }),
           countUnpublishedCommits: () => EffectModule.succeed(null),
           countUncommittedChanges: () => EffectModule.succeed(null),
@@ -152,7 +152,7 @@ async function invokeRemove(payload: unknown) {
         }),
         Layer.succeed(
           SessionWorkspaceResourceRepository,
-          fromPartial<SessionWorkspaceResourceRepository['Type']>({
+          fromPartial<SessionWorkspaceResourceRepository['Service']>({
             listManagedWorktreeRemovalCandidates: () => EffectModule.succeed([]),
             admitManagedWorktreeRemoval: () =>
               EffectModule.succeed({

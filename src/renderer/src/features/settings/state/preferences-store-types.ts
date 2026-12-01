@@ -38,9 +38,9 @@ export interface PreferencesState {
 
   /** `prefetched` is a `getSettings` request started earlier, as startup does (B11). */
   loadSettings: (prefetched?: Promise<Settings>) => Promise<void>
-  /** Sets the app-wide Default model (ADR 0073). */
+  /** Sets the app-wide Default model (ADR 0074). */
   setSelectedModel: (model: SupportedModelId) => Promise<void>
-  /** Sets or clears (`null`) one project's personal or shared default model (ADR 0073). */
+  /** Sets or clears (`null`) one project's personal or shared default model (ADR 0074). */
   setProjectDefaultModel: (
     projectPath: string,
     update: Pick<ProjectPreferencesUpdatePayload, 'personalDefaultModel' | 'sharedDefaultModel'>,

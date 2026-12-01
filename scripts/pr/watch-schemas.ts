@@ -1,9 +1,9 @@
+import { unknownField } from '@shared/schema'
 import { Schema } from 'effect'
 
 /** Shapes of the `gh api graphql` responses `pr:watch` reads; extra fields are ignored. */
 
-const Nullish = <A, I>(schema: Schema.Schema<A, I>) =>
-  Schema.optionalWith(Schema.NullOr(schema), { exact: true })
+const Nullish = <A, I>(schema: Schema.Codec<A, I>) => Schema.optionalKey(Schema.NullOr(schema))
 
 const ActorSchema = Schema.Struct({ __typename: Schema.String, login: Schema.String })
 export const PageInfoSchema = Schema.Struct({
@@ -13,9 +13,7 @@ export const PageInfoSchema = Schema.Struct({
 const ReactionGroupSchema = Schema.Struct({
   content: Schema.String,
   reactors: Schema.Struct({
-    nodes: Schema.Array(
-      Schema.NullOr(Schema.Struct({ login: Schema.optionalWith(Schema.String, { exact: true }) })),
-    ),
+    nodes: Schema.Array(Schema.NullOr(Schema.Struct({ login: Schema.optionalKey(Schema.String) }))),
   }),
 })
 export const ThreadSchema = Schema.Struct({
@@ -76,7 +74,7 @@ const StatusContextSchema = Schema.Struct({
   targetUrl: Nullish(Schema.String),
 })
 
-export function connectionSchema<A, I>(node: Schema.Schema<A, I>) {
+export function connectionSchema<A, I>(node: Schema.Codec<A, I>) {
   return Schema.Struct({ nodes: Schema.Array(node), pageInfo: PageInfoSchema })
 }
 
@@ -102,7 +100,7 @@ export const SnapshotSchema = Schema.Struct({
             requestedReviewer: Nullish(
               Schema.Struct({
                 __typename: Schema.String,
-                login: Schema.optionalWith(Schema.String, { exact: true }),
+                login: Schema.optionalKey(Schema.String),
               }),
             ),
           }),
@@ -117,4 +115,4 @@ export const SnapshotSchema = Schema.Struct({
   viewer: Schema.Struct({ login: Schema.String }),
 })
 
-export const GraphqlResponseSchema = Schema.Struct({ data: Schema.Unknown })
+export const GraphqlResponseSchema = Schema.Struct({ data: unknownField })

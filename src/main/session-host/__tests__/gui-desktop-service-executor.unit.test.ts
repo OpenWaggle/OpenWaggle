@@ -211,7 +211,7 @@ describe('GUI desktop executor ownership and durable fences', () => {
       browser: {
         click: () =>
           Effect.sync(() => started.resolve()).pipe(
-            Effect.zipRight(Effect.never),
+            Effect.andThen(Effect.never),
             Effect.onInterrupt(() => Effect.sync(interrupted)),
           ),
       },

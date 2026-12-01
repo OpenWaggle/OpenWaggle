@@ -65,6 +65,7 @@ export interface SessionWorkspaceHandoffServiceShape {
   readonly complete: (prepared: PreparedWorkspaceHandoff, committed: boolean) => Effect.Effect<void>
 }
 
-export class SessionWorkspaceHandoffService extends Context.Tag(
-  '@openwaggle/SessionWorkspaceHandoffService',
-)<SessionWorkspaceHandoffService, SessionWorkspaceHandoffServiceShape>() {}
+export class SessionWorkspaceHandoffService extends Context.Service<
+  SessionWorkspaceHandoffService,
+  SessionWorkspaceHandoffServiceShape
+>()('@openwaggle/SessionWorkspaceHandoffService') {}

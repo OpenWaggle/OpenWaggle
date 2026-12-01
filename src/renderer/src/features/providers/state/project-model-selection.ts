@@ -65,7 +65,7 @@ export function resolveProjectProviderRestriction(
 
 /**
  * The deliberate default a new Session in `projectPath` starts on, with every default skipped on
- * the way (ADR 0073). The same resolver the Session Host applies at lifecycle preparation, fed
+ * the way (ADR 0074). The same resolver the Session Host applies at lifecycle preparation, fed
  * the renderer's catalog and settings; with none usable, ADR 0071's derived fallback.
  */
 export function projectDefaultModel(input: {

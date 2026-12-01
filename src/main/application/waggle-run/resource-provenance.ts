@@ -11,7 +11,7 @@ export function loadPersistedWaggleResourceProvenanceTree(
   run: { readonly sessionId: SessionId; readonly runId: string },
 ) {
   return sessionRepository.getTree(run.sessionId).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.warn('Failed to reload persisted Waggle tree for resource provenance', {
           sessionId: run.sessionId,

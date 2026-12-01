@@ -1,5 +1,5 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
-import type { SqlError } from '@effect/sql/SqlError'
+import type * as SqlClient from 'effect/sql/SqlClient'
+import type { SqlError } from 'effect/sql/SqlError'
 import type { SessionReportWaitObservation, SessionWaitTarget } from '@shared/types/session-wait'
 import * as Effect from 'effect/Effect'
 import { SessionControlRepositoryError } from '../errors'

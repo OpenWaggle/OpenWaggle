@@ -108,6 +108,9 @@ describe('inline visualization protocol', () => {
       url: lucideAssetUrl,
     })
     await expect(iconRuntimeResponse.text()).resolves.toContain('createIcons')
+    for (const variant of [`${lucideAssetUrl}?v=1`, `${lucideAssetUrl}#icons`]) {
+      await expect(handler({ url: variant })).resolves.toHaveProperty('status', 404)
+    }
     await expect(handler({ url: `${frameOrigin}/lucide.js` })).resolves.toHaveProperty(
       'status',
       404,

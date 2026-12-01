@@ -1,5 +1,5 @@
 import { SESSION_HOST_ERROR_KINDS } from '@shared/domain/session-host-refusals'
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
 import {
   isLocalSessionProfileCredential,
@@ -13,17 +13,21 @@ import {
 } from './local-session-profile'
 import { sessionInputIdSchema } from './session-input'
 
-const authorizationCeilingSchema = Schema.Literal(...AGENT_AUTHORIZATION_MODES)
+const authorizationCeilingSchema = Schema.Literals(AGENT_AUTHORIZATION_MODES)
 const profileNameSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(LOCAL_SESSION_PROFILE_NAME_MAX_LENGTH),
-  Schema.filter((value) => value.trim() === value || 'Profile names must be trimmed.'),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(LOCAL_SESSION_PROFILE_NAME_MAX_LENGTH)),
+  Schema.check(
+    Schema.makeFilter((value) => value.trim() === value || 'Profile names must be trimmed.'),
+  ),
 )
 const profileCredentialSchema = Schema.String.pipe(
-  Schema.filter(
-    (value) =>
-      isLocalSessionProfileCredential(value) ||
-      'Profile credentials must be 43-character base64url values.',
+  Schema.check(
+    Schema.makeFilter(
+      (value) =>
+        isLocalSessionProfileCredential(value) ||
+        'Profile credentials must be 43-character base64url values.',
+    ),
   ),
 )
 
@@ -31,12 +35,10 @@ const profilePolicyFields = {
   capabilities: localSessionProfileCapabilitiesSchema,
   scope: localSessionProfileScopeSchema,
   authorizationCeiling: authorizationCeilingSchema,
-  managementEnvelope: Schema.optionalWith(localSessionProfileManagementEnvelopeSchema, {
-    exact: true,
-  }),
+  managementEnvelope: Schema.optionalKey(localSessionProfileManagementEnvelopeSchema),
 }
 
-export const localSessionProfileManagementCommandSchema = Schema.Union(
+export const localSessionProfileManagementCommandSchema = Schema.Union([
   Schema.Struct({ operation: Schema.Literal('list') }),
   Schema.Struct({
     operation: Schema.Literal('create'),
@@ -58,10 +60,10 @@ export const localSessionProfileManagementCommandSchema = Schema.Union(
     operation: Schema.Literal('revoke'),
     profileName: profileNameSchema,
   }),
-)
+])
 
 /** A profile command from the GUI; the Host mints the credential a create or rotate needs. */
-export const localSessionProfileUiCommandSchema = Schema.Union(
+export const localSessionProfileUiCommandSchema = Schema.Union([
   Schema.Struct({ operation: Schema.Literal('list') }),
   Schema.Struct({
     operation: Schema.Literal('create'),
@@ -81,19 +83,29 @@ export const localSessionProfileUiCommandSchema = Schema.Union(
     operation: Schema.Literal('revoke'),
     profileName: profileNameSchema,
   }),
-)
+])
 
 export const localSessionProfileSummarySchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   ...profilePolicyFields,
-  revokedAt: Schema.NullOr(Schema.Number.pipe(Schema.int(), Schema.nonNegative())),
-  lastAuthenticatedAt: Schema.NullOr(Schema.Number.pipe(Schema.int(), Schema.nonNegative())),
-  createdAt: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-  updatedAt: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  revokedAt: Schema.NullOr(
+    Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.nonNegative())),
+  ),
+  lastAuthenticatedAt: Schema.NullOr(
+    Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.nonNegative())),
+  ),
+  createdAt: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.nonNegative()),
+  ),
+  updatedAt: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.nonNegative()),
+  ),
 })
 
-export const localSessionProfileManagementOutcomeSchema = Schema.Union(
+export const localSessionProfileManagementOutcomeSchema = Schema.Union([
   Schema.Struct({
     operation: Schema.Literal('list'),
     effect: Schema.Literal('profiles-listed'),
@@ -123,14 +135,14 @@ export const localSessionProfileManagementOutcomeSchema = Schema.Union(
     ),
   }),
   Schema.Struct({
-    operation: Schema.Literal('list', 'create', 'update', 'rotate', 'revoke'),
+    operation: Schema.Literals(['list', 'create', 'update', 'rotate', 'revoke']),
     effect: Schema.Literal('rejected'),
     code: Schema.String,
     /** The kind of refusal, from the Session Host's refusal table (ADR 0063). */
-    kind: Schema.Literal(...SESSION_HOST_ERROR_KINDS),
-    profileName: Schema.optionalWith(Schema.String, { exact: true }),
+    kind: Schema.Literals(SESSION_HOST_ERROR_KINDS),
+    profileName: Schema.optionalKey(Schema.String),
   }),
-)
+])
 
 export const localSessionProfileManagementRequestSchema = Schema.Struct({
   contractVersion: Schema.Literal(LOCAL_SESSION_PROFILE_MANAGEMENT_CONTRACT_VERSION),

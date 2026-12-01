@@ -7,7 +7,7 @@ import {
 
 export const sessionClaimSchemaV2 = Schema.Struct({
   access: enumeration('read', 'write'),
-  target: Schema.Union(
+  target: Schema.Union([
     Schema.Struct({ type: literal('workspace-file'), path: mcpSessionPathSchemaV2 }),
     Schema.Struct({ type: literal('workspace-tree'), path: mcpSessionPathSchemaV2 }),
     Schema.Struct({
@@ -16,5 +16,5 @@ export const sessionClaimSchemaV2 = Schema.Struct({
       namespace: mcpSessionIdSchemaV2,
       name: mcpSessionIdSchemaV2,
     }),
-  ),
+  ]),
 })

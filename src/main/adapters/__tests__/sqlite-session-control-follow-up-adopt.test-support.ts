@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import { FOLLOW_UP_EDIT_CALLER_ID } from '@shared/types/session-control-queue'
 import * as Effect from 'effect/Effect'

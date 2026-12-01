@@ -1,6 +1,6 @@
 import { decodeSqlRows } from '../../adapters/sqlite-row-schema'
 import { sessionActiveRunRowSchema } from './types'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type {
   PersistSessionActiveRunInput,

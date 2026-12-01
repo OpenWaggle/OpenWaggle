@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { SessionEmbeddingModel } from '../src/main/adapters/multilingual-e5-session-embedding-model'
 import { SqliteSessionSemanticProjection } from '../src/main/adapters/sqlite-session-semantic-projection'

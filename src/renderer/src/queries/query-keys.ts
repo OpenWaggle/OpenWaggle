@@ -26,7 +26,7 @@ export const queryKeys = {
     model: string | null,
     projectPath: string | null = null,
   ) => ['extensionCommands', sessionId, model, projectPath] as const,
-  /** One project's file-side defaults: its shared default model and provider scope (ADR 0073). */
+  /** One project's file-side defaults: its shared default model and provider scope (ADR 0074). */
   projectFileDefaults: (projectPath: string) => ['projectFileDefaults', projectPath] as const,
   agentDefinitions: (projectPath: string | null) => ['agentDefinitions', projectPath] as const,
   agentDefinitionPreview: (projectPath: string | null, name: string | null) =>

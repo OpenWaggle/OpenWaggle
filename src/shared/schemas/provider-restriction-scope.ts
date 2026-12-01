@@ -10,7 +10,7 @@ import { Schema } from '@shared/schema'
  * put that module's whole schema graph into the renderer's initial chunk and into the extension
  * frame bootstrap (`performance/perf-budgets.json`).
  */
-export const providerRestrictionScopeSchema = Schema.Record({
-  key: Schema.String,
-  value: Schema.Union(Schema.Boolean, Schema.Array(Schema.String)),
-})
+export const providerRestrictionScopeSchema = Schema.Record(
+  Schema.String,
+  Schema.Union([Schema.Boolean, Schema.Array(Schema.String)]),
+)

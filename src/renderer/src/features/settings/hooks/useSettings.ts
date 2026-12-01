@@ -15,7 +15,7 @@ interface ProviderCatalogLoaders {
 /**
  * Loads the Pi provider catalog for the loaded settings, then the accounts of its sign-in
  * providers. Startup and the provider catalog retry share it. The catalog never changes a default
- * model (ADR 0073).
+ * model (ADR 0074).
  */
 async function hydrateProviderCatalog(loaders: ProviderCatalogLoaders) {
   await loaders.loadProviderModels(usePreferencesStore.getState().settings)

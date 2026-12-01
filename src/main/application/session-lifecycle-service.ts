@@ -122,7 +122,7 @@ export function executeSessionLifecycle(input: ExecuteSessionLifecycleCommandInp
         yield* recordUsageStatisticsObservation({ kind: 'feature', flag: 'fork_or_handoff' })
       }
       yield* preparation.commit({ attempt }).pipe(
-        Effect.catchAllCause((cause) =>
+        Effect.catchCause((cause) =>
           Effect.sync(() => {
             logger.warn('Lifecycle preparation cleanup failed after durable commit.', {
               attemptId: attempt.attemptId,

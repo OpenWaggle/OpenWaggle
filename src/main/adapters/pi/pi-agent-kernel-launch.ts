@@ -58,7 +58,7 @@ export function prepareVisualizationDirectory(
   sessionId: AgentKernelRunInput['session']['id'],
 ) {
   return service.prepareSession(sessionId).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.warn('Failed to prepare the session visualization directory', {
           sessionId,
@@ -86,11 +86,11 @@ export function prepareScratchDirectory(sessionId: AgentKernelRunInput['session'
     })
     return directory
   }).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.warn('Failed to prepare the session scratch directory', {
           sessionId,
-          error: String(error.error),
+          error: String(error.cause),
         })
         return undefined
       }),

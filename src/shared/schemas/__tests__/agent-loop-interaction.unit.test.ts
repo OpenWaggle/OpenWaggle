@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { SchemaParse } from '@shared/schema'
 import { agentLoopResponseInputSchema } from '@shared/schemas/agent-loop-interaction'
 import { SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import { AGENT_AUTHORIZATION_DECISION_SCOPES } from '@shared/types/agent-authorization-grants'
@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
  * stayed green: the unit tests submitted responses to the broker without crossing this boundary.
  */
 describe('agentLoopResponseInputSchema', () => {
-  const decode = Schema.decodeUnknownSync(agentLoopResponseInputSchema)
+  const decode = SchemaParse.decodeUnknownSync(agentLoopResponseInputSchema)
 
   const envelope = {
     interactionId: 'interaction-1',

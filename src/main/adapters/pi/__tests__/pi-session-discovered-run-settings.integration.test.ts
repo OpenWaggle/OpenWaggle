@@ -236,7 +236,7 @@ describe('A Session Control Run in a discovered Pi session nobody opened', () =>
               Effect.promise(async () => {
                 projected()
                 await readerHolds
-              }).pipe(Effect.zipRight(settings.setModel(...args))),
+              }).pipe(Effect.andThen(settings.setModel(...args))),
           }),
         )
       }),

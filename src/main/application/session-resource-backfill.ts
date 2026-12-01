@@ -182,7 +182,7 @@ export function captureProjectedSessionResources(input: CaptureProjectedSessionR
         const sessions = yield* SessionRepository
         const workspace = yield* sessions
           .getWorkspace(input.sessionId)
-          .pipe(Effect.catchAll(() => Effect.succeed(null)))
+          .pipe(Effect.catch(() => Effect.succeed(null)))
         const session = workspace?.tree.session ?? null
         const workingPath = resolveSessionWorkingDir(session, session?.projectPath ?? null)
         const projectedMessages = projectResourceMessages(input)

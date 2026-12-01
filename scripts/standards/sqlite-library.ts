@@ -22,7 +22,7 @@ const OTHER_SQLITE_LIBRARIES = [
   'better-sqlite3-multiple-ciphers',
 ] as const
 
-const HOST_SQLITE_LIBRARIES = ['better-sqlite3', '@effect/sql-sqlite-node'] as const
+const HOST_SQLITE_LIBRARIES = ['better-sqlite3'] as const
 
 /**
  * The only code that may load another SQLite library: browser import reads the browsers' own

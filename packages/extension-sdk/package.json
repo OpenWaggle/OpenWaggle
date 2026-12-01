@@ -1,6 +1,6 @@
 {
   "name": "@openwaggle/extension-sdk",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Browser-safe OpenWaggle extension SDK schemas, types, broker helpers, theme tokens, and federated-module context helpers.",
   "type": "module",
   "license": "MIT",
@@ -28,7 +28,7 @@
   },
   "sideEffects": false,
   "dependencies": {
-    "effect": "3.22.2"
+    "effect": "4.1.5"
   },
   "files": [
     "dist",

@@ -26,6 +26,7 @@ export interface SessionExportResourceResolverShape {
   }) => Effect.Effect<ResolvedSessionExportResource, SessionExportArtifactError>
 }
 
-export class SessionExportResourceResolver extends Context.Tag(
-  '@openwaggle/SessionExportResourceResolver',
-)<SessionExportResourceResolver, SessionExportResourceResolverShape>() {}
+export class SessionExportResourceResolver extends Context.Service<
+  SessionExportResourceResolver,
+  SessionExportResourceResolverShape
+>()('@openwaggle/SessionExportResourceResolver') {}

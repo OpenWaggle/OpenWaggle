@@ -6,7 +6,13 @@ import {
   extensionRelativePathSchema,
 } from '@openwaggle/extension-sdk/internal/manifest-primitives'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
-import { ParseResult, parseJsonUnknown, type Schema, safeDecodeUnknown } from '@shared/schema'
+import { formatIssues } from '@openwaggle/extension-sdk/internal/schema-issues'
+import {
+  decodeUnknownResult,
+  parseJsonUnknown,
+  type Schema,
+  safeDecodeUnknown,
+} from '@shared/schema'
 import { openWaggleExtensionManifestSchema } from '@shared/schemas/extensions'
 import { isEnoent } from '@shared/utils/node-error'
 import type { ExtensionPackageScope } from '../../extensions/types'
@@ -42,10 +48,10 @@ interface NormalizedPackageFileWrite extends ExtensionPackageFileWrite {
 }
 
 /** Why `value` fails the manifest's own rule for it, or null when it passes. */
-function manifestRuleFailure(schema: Schema.Schema<string>, value: string) {
-  const result = ParseResult.decodeUnknownEither(schema)(value)
-  if (result._tag === 'Right') return null
-  return ParseResult.ArrayFormatter.formatIssueSync(result.left)
+function manifestRuleFailure(schema: Schema.Codec<string>, value: string) {
+  const result = decodeUnknownResult(schema, value)
+  if (result._tag === 'Success') return null
+  return formatIssues(result.failure.issue)
     .map((issue) => issue.message)
     .join(' ')
 }

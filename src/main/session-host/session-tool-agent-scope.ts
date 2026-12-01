@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
 
 interface ScopedOrigin {

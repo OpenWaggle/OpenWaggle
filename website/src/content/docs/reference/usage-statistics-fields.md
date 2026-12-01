@@ -182,7 +182,7 @@ Pi labels requests to a few model providers with extra headers. The labels go to
 | NVIDIA NIM | `X-BILLING-INVOKE-ORIGIN: OpenWaggle` | None |
 | opencode | `x-opencode-client: OpenWaggle` | None |
 
-The OpenRouter labels let OpenRouter's public app rankings credit OpenWaggle. OpenWaggle removes the `X-OpenRouter-Categories` header that Pi would otherwise add. It leaves headers you configured yourself alone, and it never writes its switch into Pi's `~/.pi/agent/settings.json`. Setting `PI_TELEMETRY` to anything other than `1`, `true` or `yes` turns statistics off, and Pi then adds none of these labels.
+The OpenRouter labels let OpenRouter's public app rankings credit OpenWaggle. OpenWaggle removes the `X-OpenRouter-Categories` header that Pi would otherwise add. It leaves headers you configured yourself alone, and it never writes its switch into Pi's `~/.pi/agent/settings.json`. Setting `PI_TELEMETRY` to anything other than `1`, `true` or `yes` turns statistics off, and the requests then carry none of these labels.
 
 Session titles, MCP sampling requests made for an MCP server, native compaction requests, and model calls from codemode scripts carry no labels. Conversation summaries made for compaction, and branch summaries, carry the same labels as the conversation's own requests.
 
@@ -190,8 +190,8 @@ These headers do not depend on the switch:
 
 | Requests | Header |
 | --- | --- |
-| Most providers | `User-Agent` naming Pi, with the Pi version, operating system, runtime and processor architecture, such as `pi/1.6.0 (darwin; node/v24.0.0; arm64)` |
-| Amazon Bedrock | `pi/1.6.0` added to the AWS SDK's own `User-Agent` |
+| Most providers | `User-Agent` naming Pi, with the Pi version, operating system, runtime and processor architecture, such as `pi/1.7.0 (darwin; node/v24.0.0; arm64)` |
+| Amazon Bedrock | `pi/1.7.0` added to the AWS SDK's own `User-Agent` |
 | GitHub Copilot | Copilot's own `User-Agent` |
 | Claude subscription | Anthropic's command-line client `User-Agent`, `claude-cli` |
 | ChatGPT subscription | Pi's `User-Agent` and `originator: pi` |

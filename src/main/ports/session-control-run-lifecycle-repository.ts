@@ -141,6 +141,7 @@ export interface SessionControlRunLifecycleRepositoryShape {
   >
 }
 
-export class SessionControlRunLifecycleRepository extends Context.Tag(
-  '@openwaggle/SessionControlRunLifecycleRepository',
-)<SessionControlRunLifecycleRepository, SessionControlRunLifecycleRepositoryShape>() {}
+export class SessionControlRunLifecycleRepository extends Context.Service<
+  SessionControlRunLifecycleRepository,
+  SessionControlRunLifecycleRepositoryShape
+>()('@openwaggle/SessionControlRunLifecycleRepository') {}

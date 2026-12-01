@@ -19,7 +19,7 @@ const SESSION_SUMMARY_SECTION_IDENTITIES = [
   { id: 'environment', label: 'Environment' },
   { id: 'actions', label: 'Actions' },
   { id: 'scheduled', label: 'Scheduled' },
-  { id: 'preparation', label: 'Workspace preparation' },
+  { id: 'preparation', label: 'Workspace setup' },
   { id: 'change-requests', label: 'Change requests' },
   { id: 'extensions-context', label: 'Extension context' },
   { id: 'hive', label: 'Hive' },
@@ -80,6 +80,8 @@ export function createSessionSummaryPanelSections(context: SessionSummarySection
       <WorkspacePreparationStatus
         key={session.id}
         scope={{ projectPath: session.projectPath, sessionId: session.id }}
+        surface="summary"
+        worktree={Boolean(session.worktreePath)}
       />
     ) : null,
     actions: <ActionRunsSummarySection sessionId={session.id} projectPath={session.projectPath} />,

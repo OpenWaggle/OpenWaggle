@@ -1,25 +1,31 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { DELEGATION_STATES } from '@shared/types/session-collaboration'
 import { delegationVerificationOutcomeSchema } from './session-collaboration-control'
 
 export const delegationUpdatedOutcomeSchema = Schema.Struct({
-  operation: Schema.Literal(
+  operation: Schema.Literals([
     'delegation-submit',
     'delegation-request-revision',
     'delegation-accept',
     'delegation-cancel',
     'delegation-reopen',
     'delegation-state',
-  ),
+  ]),
   effect: Schema.Literal('delegation-updated'),
   sessionId: Schema.String,
   delegationId: Schema.String,
   parentSessionId: Schema.String,
   workerSessionId: Schema.String,
-  delegationState: Schema.Literal(...DELEGATION_STATES),
-  specificationRevision: Schema.Number.pipe(Schema.int(), Schema.positive()),
-  submissionRevision: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-  specificationChanged: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  delegationState: Schema.Literals(DELEGATION_STATES),
+  specificationRevision: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
+  submissionRevision: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.nonNegative()),
+  ),
+  specificationChanged: Schema.optionalKey(Schema.Boolean),
 })
 
 export const delegationClaimsUpdatedOutcomeSchema = Schema.Struct({
@@ -27,7 +33,10 @@ export const delegationClaimsUpdatedOutcomeSchema = Schema.Struct({
   effect: Schema.Literal('delegation-claims-updated'),
   sessionId: Schema.String,
   delegationId: Schema.String,
-  claimRevision: Schema.Number.pipe(Schema.int(), Schema.positive()),
+  claimRevision: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
   conflictIds: Schema.Array(Schema.String),
 })
 
@@ -37,12 +46,18 @@ export const delegationConflictAcknowledgedOutcomeSchema = Schema.Struct({
   sessionId: Schema.String,
   delegationId: Schema.String,
   conflictId: Schema.String,
-  acknowledgedAt: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  acknowledgedAt: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.nonNegative()),
+  ),
 })
 
 const delegationRevisionRequestSchema = Schema.Struct({
   parentSessionId: Schema.String,
-  submissionRevision: Schema.Number.pipe(Schema.int(), Schema.positive()),
+  submissionRevision: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
 })
 
 export const delegationDependenciesUpdatedOutcomeSchema = Schema.Struct({
@@ -50,9 +65,15 @@ export const delegationDependenciesUpdatedOutcomeSchema = Schema.Struct({
   effect: Schema.Literal('delegation-dependencies-updated'),
   sessionId: Schema.String,
   delegationId: Schema.String,
-  delegationState: Schema.Literal(...DELEGATION_STATES),
-  specificationRevision: Schema.Number.pipe(Schema.int(), Schema.positive()),
-  dependencyCount: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  delegationState: Schema.Literals(DELEGATION_STATES),
+  specificationRevision: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
+  dependencyCount: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.nonNegative()),
+  ),
   workerSessionId: Schema.String,
   revisionRequest: Schema.optional(delegationRevisionRequestSchema),
 })
@@ -63,7 +84,10 @@ export const delegationAmendmentProposedOutcomeSchema = Schema.Struct({
   sessionId: Schema.String,
   delegationId: Schema.String,
   proposalId: Schema.String,
-  baseSpecificationRevision: Schema.Number.pipe(Schema.int(), Schema.positive()),
+  baseSpecificationRevision: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
 })
 
 export const delegationSpecificationAmendedOutcomeSchema = Schema.Struct({
@@ -71,9 +95,12 @@ export const delegationSpecificationAmendedOutcomeSchema = Schema.Struct({
   effect: Schema.Literal('delegation-specification-amended'),
   sessionId: Schema.String,
   delegationId: Schema.String,
-  delegationState: Schema.Literal(...DELEGATION_STATES),
-  specificationRevision: Schema.Number.pipe(Schema.int(), Schema.positive()),
-  appliedProposalId: Schema.optionalWith(Schema.String, { exact: true }),
+  delegationState: Schema.Literals(DELEGATION_STATES),
+  specificationRevision: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
+  appliedProposalId: Schema.optionalKey(Schema.String),
   workerSessionId: Schema.String,
   revisionRequest: Schema.optional(delegationRevisionRequestSchema),
 })
@@ -84,7 +111,13 @@ export const delegationVerificationRecordedOutcomeSchema = Schema.Struct({
   sessionId: Schema.String,
   delegationId: Schema.String,
   verificationId: Schema.String,
-  submissionRevision: Schema.Number.pipe(Schema.int(), Schema.positive()),
+  submissionRevision: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
   verificationOutcome: delegationVerificationOutcomeSchema,
-  createdAt: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  createdAt: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.nonNegative()),
+  ),
 })

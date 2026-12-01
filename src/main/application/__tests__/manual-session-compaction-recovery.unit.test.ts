@@ -93,7 +93,7 @@ describe('owner manual compaction recovery', () => {
   it('lists a manual compaction as active until it settles', async () => {
     let finishCompaction: (() => void) | undefined
     mocks.compactAgentSession.mockImplementation((input) =>
-      Effect.async<void>((resume) => {
+      Effect.callback<void>((resume) => {
         input.onEvent({ type: 'compaction_start', reason: 'manual', timestamp: 7 })
         finishCompaction = () => resume(Effect.void)
       }),
@@ -155,7 +155,7 @@ describe('owner manual compaction recovery', () => {
   it('cancels the owner-side manual compaction for the GUI only, and reports when none is running', async () => {
     let compactionSignal: AbortSignal | undefined
     mocks.compactAgentSession.mockImplementation((input) =>
-      Effect.async<void>((resume) => {
+      Effect.callback<void>((resume) => {
         compactionSignal = input.signal
         input.signal.addEventListener('abort', () => resume(Effect.void), { once: true })
       }),

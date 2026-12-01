@@ -33,6 +33,6 @@ function refusalOf(error: unknown) {
  */
 export function deletionRefusalOf(exit: Exit.Exit<unknown, unknown>) {
   if (Exit.isSuccess(exit)) return Effect.succeed(undefined)
-  const refusal = Cause.isInterrupted(exit.cause) ? undefined : refusalOf(Cause.squash(exit.cause))
+  const refusal = Cause.hasInterrupts(exit.cause) ? undefined : refusalOf(Cause.squash(exit.cause))
   return refusal === undefined ? Effect.failCause(exit.cause) : Effect.succeed(refusal)
 }

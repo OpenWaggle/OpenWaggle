@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { LOCAL_SESSION_PROFILE_NAME_MAX_LENGTH } from '@shared/types/local-session-profile'
 import {
   deriveProfileCredentialServerKey,
@@ -42,18 +42,17 @@ export type LocalSessionServerAuthenticator = (
   value: unknown,
 ) => Promise<LocalSessionServerAuthenticationResponse>
 
-const proofSchema = Schema.String.pipe(Schema.pattern(BASE64URL_32_BYTE_PATTERN))
+const proofSchema = Schema.String.pipe(Schema.check(SchemaCheck.pattern(BASE64URL_32_BYTE_PATTERN)))
 
 /** Exact keys: an undeclared member, or an explicitly undefined `profile`, is refused. */
 const authenticationRequestSchema = Schema.Struct({
   kind: Schema.Literal('server-authentication-request'),
   nonce: proofSchema,
-  profile: Schema.optionalWith(
+  profile: Schema.optionalKey(
     Schema.String.pipe(
-      Schema.minLength(1),
-      Schema.maxLength(LOCAL_SESSION_PROFILE_NAME_MAX_LENGTH),
+      Schema.check(SchemaCheck.minLength(1)),
+      Schema.check(SchemaCheck.maxLength(LOCAL_SESSION_PROFILE_NAME_MAX_LENGTH)),
     ),
-    { exact: true },
   ),
 })
 
@@ -74,7 +73,7 @@ const localUserAuthenticationResponseSchema = Schema.Struct({
 })
 
 /** The value decoded with exactly the schema's members, or `null`. */
-function decodeExactly<A, I>(schema: Schema.Schema<A, I>, value: unknown) {
+function decodeExactly<A, I>(schema: Schema.Codec<A, I>, value: unknown) {
   try {
     const result: A | null = decodeUnknownExactOrThrow(schema, value)
     return result

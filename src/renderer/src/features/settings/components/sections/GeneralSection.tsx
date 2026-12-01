@@ -1,8 +1,8 @@
 import { PRODUCT_NAME } from '@shared/build-identity-runtime'
-import type { UpdateStatus } from '@shared/types/updater'
 import { Loader2, RefreshCw, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
+import { useUpdateStatus } from '@/shared/hooks/useUpdateStatus'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
@@ -32,23 +32,6 @@ function useAppVersion() {
       })
   }, [])
   return version
-}
-
-function useUpdateStatus() {
-  const [status, setStatus] = useState<UpdateStatus>({ type: 'idle' })
-
-  useEffect(() => {
-    api
-      .getUpdateStatus()
-      .then(setStatus)
-      .catch((err: unknown) => {
-        logger.warn('Failed to load update status', { error: String(err) })
-      })
-  }, [])
-
-  useEffect(() => api.onUpdateStatus(setStatus), [])
-
-  return status
 }
 
 const BROWSER_LINK_TARGET_OPTIONS = [

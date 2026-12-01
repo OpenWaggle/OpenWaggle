@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { RunId, SessionId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -79,7 +79,7 @@ describe('Session Control Run scratch retention', () => {
     )
     // The mocked Run touches none of the executor's other services.
     const context = fromPartial<
-      Context.Context<Layer.Layer.Context<typeof SessionControlRunExecutorLive>>
+      Context.Context<Layer.Services<typeof SessionControlRunExecutorLive>>
     >(Context.empty())
 
     await Effect.runPromise(

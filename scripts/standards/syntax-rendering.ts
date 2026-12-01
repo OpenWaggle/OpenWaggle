@@ -57,7 +57,9 @@ export function collectSyntaxRenderingViolations(file: string, contents: string)
   if (
     normalized.startsWith('src/renderer/src/') &&
     !SHIKI_INFRASTRUCTURE_PREFIXES.some((prefix) => normalized.startsWith(prefix)) &&
-    /\b(?:createHighlighter|createHighlighterCore|getSingletonHighlighter)\b/u.test(source)
+    /\b(?:createHighlighter|createHighlighterCore|getSingletonHighlighter|createShikiPrimitive(?:Async)?)\b/u.test(
+      source,
+    )
   ) {
     violations.push({
       file: normalized,

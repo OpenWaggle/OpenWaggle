@@ -90,7 +90,7 @@ function coordinateLiveSessionRuns(input: CoordinateSessionRunsInput) {
                 intent: activation.intent,
                 controller: reservation.controller,
               })
-              .pipe(Effect.catchAll(() => Effect.succeed({ terminalStatus: 'failed' as const })))
+              .pipe(Effect.catch(() => Effect.succeed({ terminalStatus: 'failed' as const })))
           : { terminalStatus: 'interrupted' as const }
         results.push({ runId, terminalStatus: execution.terminalStatus })
         settledExecution = execution

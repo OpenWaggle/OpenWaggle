@@ -4,7 +4,7 @@ import { queryKeys } from './query-keys'
 
 /**
  * What a project's settings file says about a new Session's model: its shared default and its
- * provider scope (ADR 0073). The personal default is app state, read from Settings instead.
+ * provider scope (ADR 0074). The personal default is app state, read from Settings instead.
  */
 export function projectFileDefaultsQueryOptions(projectPath: string) {
   return queryOptions({

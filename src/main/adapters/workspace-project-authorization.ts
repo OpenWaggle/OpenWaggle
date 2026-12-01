@@ -84,7 +84,7 @@ function authorizeLegacyRootAlias(
         return yield* Effect.fail(new Error('Project path is not authorized for workspace access.'))
       }
       const authorized = yield* validateAuthorizedProjectPath(projectPath, roots).pipe(
-        Effect.catchAll(() => Effect.succeed(null)),
+        Effect.catch(() => Effect.succeed(null)),
       )
       if (authorized) return authorized
       afterRoot = roots.at(-1)
@@ -109,7 +109,7 @@ export const WorkspaceProjectAuthorizationLive = Layer.succeed(
           settings.projectPath,
           ...settings.recentProjects,
           ...Object.keys(settings.projectDisplayNames),
-        ]).pipe(Effect.catchAll(() => Effect.succeed(null)))
+        ]).pipe(Effect.catch(() => Effect.succeed(null)))
         if (settingsAuthorization) return settingsAuthorization
         const canonicalPath = yield* validateRequiredProjectPath(projectPath)
         const root = yield* Effect.tryPromise({

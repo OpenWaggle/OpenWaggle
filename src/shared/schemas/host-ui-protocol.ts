@@ -1,13 +1,12 @@
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, Schema, unknownField } from '@shared/schema'
 import { HOST_BACKED_GUI_CHANNELS, HOST_UI_CONTRACT_VERSION } from '@shared/types/host-ui-protocol'
 
-export const hostBackedGuiChannelSchema = Schema.Literal(...HOST_BACKED_GUI_CHANNELS)
+export const hostBackedGuiChannelSchema = Schema.Literals(HOST_BACKED_GUI_CHANNELS)
 
-export const hostUiWireValueSchema = Schema.Union(
+export const hostUiWireValueSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('undefined') }),
-  /** Value is validated as JSON-compatible before crossing the framed transport. */
-  Schema.Struct({ kind: Schema.Literal('value'), value: Schema.Unknown }),
-)
+  Schema.Struct({ kind: Schema.Literal('value'), value: unknownField }),
+])
 
 export const hostUiV1RequestSchema = Schema.Struct({
   contractVersion: Schema.Literal(HOST_UI_CONTRACT_VERSION),

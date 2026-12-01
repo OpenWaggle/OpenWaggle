@@ -1,4 +1,4 @@
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
 import {
   LOCAL_SESSION_PROFILE_SCOPE_ENTRY_LIMIT,
@@ -7,39 +7,39 @@ import {
 import { SESSION_CAPABILITIES } from '@shared/types/session-capability'
 
 const scopeValueSchema = Schema.String.pipe(
-  Schema.maxLength(LOCAL_SESSION_PROFILE_SCOPE_VALUE_MAX_LENGTH),
+  Schema.check(SchemaCheck.maxLength(LOCAL_SESSION_PROFILE_SCOPE_VALUE_MAX_LENGTH)),
 )
 const scopeValuesSchema = Schema.Array(scopeValueSchema).pipe(
-  Schema.maxItems(LOCAL_SESSION_PROFILE_SCOPE_ENTRY_LIMIT),
+  Schema.check(SchemaCheck.maxItems(LOCAL_SESSION_PROFILE_SCOPE_ENTRY_LIMIT)),
 )
 
 /** A named profile's scope. `workspaceRoots` belongs to transient authorities only. */
 export const localSessionProfileScopeSchema = Schema.Struct({
-  all: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  all: Schema.optionalKey(Schema.Boolean),
   /** Explicit roots from which Session commands may snapshot attachment files. */
-  attachmentRoots: Schema.optionalWith(scopeValuesSchema, { exact: true }),
+  attachmentRoots: Schema.optionalKey(scopeValuesSchema),
   /** Explicit roots within which Session exports may read resources and create artifacts. */
-  exportRoots: Schema.optionalWith(scopeValuesSchema, { exact: true }),
-  projectPaths: Schema.optionalWith(scopeValuesSchema, { exact: true }),
-  sessionIds: Schema.optionalWith(scopeValuesSchema, { exact: true }),
-  hiveRootSessionIds: Schema.optionalWith(scopeValuesSchema, { exact: true }),
+  exportRoots: Schema.optionalKey(scopeValuesSchema),
+  projectPaths: Schema.optionalKey(scopeValuesSchema),
+  sessionIds: Schema.optionalKey(scopeValuesSchema),
+  hiveRootSessionIds: Schema.optionalKey(scopeValuesSchema),
 })
 
 /** An authority's scope: a profile's, plus the canonical directory roots of a transient one. */
 export const localSessionAuthorityScopeSchema = Schema.Struct({
   ...localSessionProfileScopeSchema.fields,
   /** Canonical directory roots used only by machine-authenticated transient authorities. */
-  workspaceRoots: Schema.optionalWith(scopeValuesSchema, { exact: true }),
+  workspaceRoots: Schema.optionalKey(scopeValuesSchema),
 })
 
 export const localSessionProfileCapabilitiesSchema = Schema.Array(
-  Schema.Literal(...SESSION_CAPABILITIES),
-).pipe(Schema.maxItems(SESSION_CAPABILITIES.length))
+  Schema.Literals(SESSION_CAPABILITIES),
+).pipe(Schema.check(SchemaCheck.maxItems(SESSION_CAPABILITIES.length)))
 
 export const localSessionProfileManagementEnvelopeSchema = Schema.Struct({
   capabilities: localSessionProfileCapabilitiesSchema,
   scope: localSessionProfileScopeSchema,
-  authorizationCeiling: Schema.Literal(...AGENT_AUTHORIZATION_MODES),
+  authorizationCeiling: Schema.Literals(AGENT_AUTHORIZATION_MODES),
 })
 
 export const localSessionProfileAuthoritySchema = Schema.Struct({
@@ -47,10 +47,8 @@ export const localSessionProfileAuthoritySchema = Schema.Struct({
   profileName: Schema.String,
   capabilities: localSessionProfileCapabilitiesSchema,
   scope: localSessionAuthorityScopeSchema,
-  authorizationCeiling: Schema.Literal(...AGENT_AUTHORIZATION_MODES),
-  managementEnvelope: Schema.optionalWith(localSessionProfileManagementEnvelopeSchema, {
-    exact: true,
-  }),
+  authorizationCeiling: Schema.Literals(AGENT_AUTHORIZATION_MODES),
+  managementEnvelope: Schema.optionalKey(localSessionProfileManagementEnvelopeSchema),
 })
 
 export function decodeLocalSessionProfileScope(value: unknown) {

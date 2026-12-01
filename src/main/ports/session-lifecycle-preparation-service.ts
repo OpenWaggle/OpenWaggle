@@ -71,6 +71,7 @@ export interface SessionLifecyclePreparationServiceShape {
   readonly recoverPending: Effect.Effect<void, SessionLifecyclePreparationError>
 }
 
-export class SessionLifecyclePreparationService extends Context.Tag(
-  '@openwaggle/SessionLifecyclePreparationService',
-)<SessionLifecyclePreparationService, SessionLifecyclePreparationServiceShape>() {}
+export class SessionLifecyclePreparationService extends Context.Service<
+  SessionLifecyclePreparationService,
+  SessionLifecyclePreparationServiceShape
+>()('@openwaggle/SessionLifecyclePreparationService') {}

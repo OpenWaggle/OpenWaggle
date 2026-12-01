@@ -16,7 +16,7 @@ export interface SettingsServiceShape {
     agentName: string,
     enabled: boolean,
   ) => Effect.Effect<void, Error>
-  /** Writes one project's personal default model to the app DB (ADR 0073). Never touches the repo-local project settings file. */
+  /** Writes one project's personal default model to the app DB (ADR 0074). Never touches the repo-local project settings file. */
   readonly setProjectModel?: (projectPath: string, model: string) => Effect.Effect<void, Error>
   /** Deletes a project's personal default model entry. */
   readonly removeProjectModel?: (projectPath: string) => Effect.Effect<void, Error>
@@ -82,10 +82,9 @@ function toError(cause: unknown) {
   return cause instanceof Error ? cause : new Error(String(cause))
 }
 
-export class SettingsService extends Context.Tag('@openwaggle/SettingsService')<
-  SettingsService,
-  SettingsServiceShape
->() {
+export class SettingsService extends Context.Service<SettingsService, SettingsServiceShape>()(
+  '@openwaggle/SettingsService',
+) {
   // Dynamic import defers settings.ts module-level side effects (electron.safeStorage)
   // until runtime initialization, preventing test breakage in unrelated suites.
   static readonly Live = Effect.promise(async () => {
@@ -169,5 +168,5 @@ export class SettingsService extends Context.Tag('@openwaggle/SettingsService')<
       flushForTests: () =>
         Effect.tryPromise({ try: () => flushSettingsStoreForTests(), catch: toError }),
     } satisfies SettingsServiceShape)
-  }).pipe(Layer.unwrapEffect)
+  }).pipe(Layer.unwrap)
 }

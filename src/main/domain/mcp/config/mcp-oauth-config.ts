@@ -3,14 +3,14 @@ import { isJsonRecord, MCP_LOOPBACK_HOSTS, type McpOAuthConfig } from './mcp-ser
 
 /** The `oauth` members the rules check, each still unchecked so a rule names the one it refuses. */
 const oauthFieldsSchema = Schema.Struct({
-  clientId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  clientSecret: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  callbackPort: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  callbackUrl: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  scope: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  clientName: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  clientRegistration: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  authServerMetadataUrl: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  clientId: Schema.optionalKey(Schema.Unknown),
+  clientSecret: Schema.optionalKey(Schema.Unknown),
+  callbackPort: Schema.optionalKey(Schema.Unknown),
+  callbackUrl: Schema.optionalKey(Schema.Unknown),
+  scope: Schema.optionalKey(Schema.Unknown),
+  clientName: Schema.optionalKey(Schema.Unknown),
+  clientRegistration: Schema.optionalKey(Schema.Unknown),
+  authServerMetadataUrl: Schema.optionalKey(Schema.Unknown),
 })
 
 type OAuthFields = SchemaType<typeof oauthFieldsSchema>

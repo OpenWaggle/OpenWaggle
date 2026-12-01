@@ -22,7 +22,6 @@ export interface TerminalEventSinkShape {
   readonly detachSurface: (surfaceId: number) => EffectType<readonly TerminalKey[]>
 }
 
-export class TerminalEventSink extends Context.Tag('@openwaggle/TerminalEventSink')<
-  TerminalEventSink,
-  TerminalEventSinkShape
->() {}
+export class TerminalEventSink extends Context.Service<TerminalEventSink, TerminalEventSinkShape>()(
+  '@openwaggle/TerminalEventSink',
+) {}

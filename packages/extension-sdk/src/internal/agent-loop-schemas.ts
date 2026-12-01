@@ -1,22 +1,22 @@
+import * as SchemaCheck from './schema-checks.js'
 import * as Schema from 'effect/Schema'
 import { jsonValueSchema } from './json-schemas.js'
 
-const nonEmptyStringSchema = Schema.String.pipe(Schema.minLength(1))
+const nonEmptyStringSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
 export const openWaggleToolCallSurfaceInputSchema = Schema.Struct({
   surface: Schema.Literal('tool'),
   toolCall: Schema.Struct({
     id: nonEmptyStringSchema,
     name: nonEmptyStringSchema,
-    input: Schema.optionalWith(jsonValueSchema, { exact: true }),
+    input: Schema.optionalKey(jsonValueSchema),
   }),
-  toolResult: Schema.optionalWith(
+  toolResult: Schema.optionalKey(
     Schema.Struct({
       ok: Schema.Boolean,
-      output: Schema.optionalWith(jsonValueSchema, { exact: true }),
-      error: Schema.optionalWith(Schema.String, { exact: true }),
+      output: Schema.optionalKey(jsonValueSchema),
+      error: Schema.optionalKey(Schema.String),
     }),
-    { exact: true },
   ),
 })
 
@@ -24,7 +24,7 @@ export const openWaggleCustomMessageSurfaceInputSchema = Schema.Struct({
   surface: Schema.Literal('custom-message'),
   message: Schema.Struct({
     name: nonEmptyStringSchema,
-    payload: Schema.optionalWith(jsonValueSchema, { exact: true }),
+    payload: Schema.optionalKey(jsonValueSchema),
   }),
 })
 
@@ -33,16 +33,16 @@ export const openWaggleInteractionSurfaceInputSchema = Schema.Struct({
   interaction: Schema.Struct({
     id: nonEmptyStringSchema,
     customType: nonEmptyStringSchema,
-    payload: Schema.optionalWith(jsonValueSchema, { exact: true }),
+    payload: Schema.optionalKey(jsonValueSchema),
   }),
 })
 
 export const openWaggleTranscriptSurfaceInputSchema = Schema.Struct({
   surface: Schema.Literal('transcript'),
   transcript: Schema.Struct({
-    sessionId: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
+    sessionId: Schema.optionalKey(nonEmptyStringSchema),
     messageCount: Schema.Number,
-    payload: Schema.optionalWith(jsonValueSchema, { exact: true }),
+    payload: Schema.optionalKey(jsonValueSchema),
   }),
 })
 
@@ -50,14 +50,14 @@ export const openWaggleStatusSurfaceInputSchema = Schema.Struct({
   surface: Schema.Literal('status'),
   status: Schema.Struct({
     label: nonEmptyStringSchema,
-    payload: Schema.optionalWith(jsonValueSchema, { exact: true }),
+    payload: Schema.optionalKey(jsonValueSchema),
   }),
 })
 
-export const openWaggleAgentLoopSurfaceInputSchema = Schema.Union(
+export const openWaggleAgentLoopSurfaceInputSchema = Schema.Union([
   openWaggleToolCallSurfaceInputSchema,
   openWaggleCustomMessageSurfaceInputSchema,
   openWaggleInteractionSurfaceInputSchema,
   openWaggleTranscriptSurfaceInputSchema,
   openWaggleStatusSurfaceInputSchema,
-)
+])

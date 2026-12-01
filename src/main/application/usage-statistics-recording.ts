@@ -18,7 +18,7 @@ import {
 function withRecorder(use: (recorder: UsageStatisticsRecorderShape) => Effect.Effect<void>) {
   return Effect.serviceOption(UsageStatisticsRecorder).pipe(
     Effect.flatMap((recorder) => (Option.isSome(recorder) ? use(recorder.value) : Effect.void)),
-    Effect.catchAllCause(() => Effect.void),
+    Effect.catchCause(() => Effect.void),
   )
 }
 

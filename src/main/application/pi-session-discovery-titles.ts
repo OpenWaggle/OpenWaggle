@@ -168,7 +168,7 @@ export function titleDiscoveredSessions(now: number) {
       if (!source) continue
       yield* titleFromFile(session, source, now).pipe(
         Effect.provideService(SessionTitleRepository, titles.value),
-        Effect.catchAllCause((cause) =>
+        Effect.catchCause((cause) =>
           Effect.sync(() => {
             logger.warn('Could not title a discovered Pi session', {
               sessionId: session.sessionId,
@@ -179,7 +179,7 @@ export function titleDiscoveredSessions(now: number) {
       )
     }
   }).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Could not title discovered Pi sessions', {
           error: formatErrorMessage(Cause.squash(cause)),

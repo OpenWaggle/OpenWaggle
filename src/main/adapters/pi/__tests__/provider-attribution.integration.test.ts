@@ -67,8 +67,6 @@ beforeEach(async () => {
   vi.stubEnv('HOME', home)
   vi.stubEnv('PI_CODING_AGENT_DIR', agentDir)
   vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test')
-  // Pi's own install telemetry on, so Pi would add its labels without OpenWaggle's attribution.
-  vi.stubEnv('PI_TELEMETRY', '1')
   await fs.mkdir(agentDir, { recursive: true })
   await fs.writeFile(
     path.join(agentDir, 'settings.json'),

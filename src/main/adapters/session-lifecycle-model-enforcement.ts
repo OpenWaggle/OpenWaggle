@@ -132,7 +132,7 @@ function lifecycleDefaultModel(
 
 /**
  * The deliberate default a new Session in the project starts on when nothing names a model
- * (ADR 0073): this person's project default, the project's shared one, the app-wide Default model,
+ * (ADR 0074): this person's project default, the project's shared one, the app-wide Default model,
  * then OpenWaggle's built-in model.
  */
 function defaultModelForProject(input: {
@@ -190,7 +190,7 @@ function enforceForkModel(
 
 /**
  * Whether Pi reports a model available in the project, which a deliberate default must be
- * (ADR 0073). A catalog that cannot be read proves nothing unavailable, so every default stands.
+ * (ADR 0074). A catalog that cannot be read proves nothing unavailable, so every default stands.
  */
 export function projectModelAvailability(providers: ProviderServiceShape, projectPath: string) {
   return providers.getAll(projectPath).pipe(
@@ -202,7 +202,7 @@ export function projectModelAvailability(providers: ProviderServiceShape, projec
       )
       return (modelId: string) => available.has(modelId)
     }),
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Could not read the provider catalog to check default models', {
           projectPath,

@@ -43,7 +43,7 @@ function discardRecoveryArtifact(operation: SessionExportOperationRecord) {
 
 function retryPendingCleanup(operation: SessionExportOperationRecord) {
   return discardRecoveryArtifact(operation).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.error('Export cleanup remains pending after recovery retry.', {
           error: String(error),
@@ -66,7 +66,7 @@ function recoverOperation(operation: SessionExportOperationRecord) {
     if (operation.artifactReceipt && artifacts.verifyInstalled) {
       const verification = yield* artifacts
         .verifyInstalled(operation, operation.artifactReceipt)
-        .pipe(Effect.either)
+        .pipe(Effect.result)
       // Cancellation remains available while background recovery checks the filesystem.
       const current = yield* repository.read(operation.sessionId, operation.exportOperationId)
       if (!current) return
@@ -74,7 +74,7 @@ function recoverOperation(operation: SessionExportOperationRecord) {
         if (current.cleanupPending) yield* retryPendingCleanup(current)
         return
       }
-      if (verification._tag === 'Left') {
+      if (verification._tag === 'Failure') {
         yield* repository.fail(
           operation.exportOperationId,
           {
@@ -86,7 +86,7 @@ function recoverOperation(operation: SessionExportOperationRecord) {
         yield* publishRecoveryStatus(operation)
         return
       }
-      if (verification.right) {
+      if (verification.success) {
         yield* repository.complete(operation.exportOperationId, operation.progress, Date.now(), {
           cleanupPending: true,
         })
@@ -99,7 +99,7 @@ function recoverOperation(operation: SessionExportOperationRecord) {
       }
     }
     yield* discardRecoveryArtifact(operation).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.gen(function* () {
           // A failed settlement must leave the page fenced so the worker can retry it.
           yield* repository.fail(
@@ -138,7 +138,7 @@ export function continueSessionExportRecovery() {
       const page = yield* repository.recoverAfterHostLoss(Date.now())
       for (const operation of page) yield* recoverOperation(operation)
       yield* repository.completeRecoveryPage
-      yield* Effect.yieldNow()
+      yield* Effect.yieldNow
     }
     if (tryGetSessionHostEventRuntime()?.liveness.isDraining()) return
     yield* drainSessionExportQueue()
@@ -161,9 +161,9 @@ export const runSessionExportRecoveryBackground = Effect.forkScoped(
       ),
     (lease) => Effect.sync(lease.release),
   ).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
-        if (Cause.isInterruptedOnly(cause)) return
+        if (Cause.hasInterruptsOnly(cause)) return
         logger.error('Export recovery stopped; draining Session Host for recovery.', {
           cause: Cause.pretty(cause),
         })

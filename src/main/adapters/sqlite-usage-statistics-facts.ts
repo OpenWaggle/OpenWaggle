@@ -2,7 +2,7 @@
  * SQLite reads for Usage statistics. Both return only reduced facts: a time, a workspace kind,
  * whether a Session is a Worker, and authorization modes. No identifier, title or path leaves.
  */
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import {
   type AgentAuthorizationMode,
   isAgentAuthorizationMode,

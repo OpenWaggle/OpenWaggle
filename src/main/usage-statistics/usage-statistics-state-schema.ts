@@ -17,38 +17,40 @@ import { USAGE_STATISTICS_STATE_SCHEMA_VERSION } from '../domain/usage-statistic
 import type { UsageStatisticsDay } from '../domain/usage-statistics/usage-statistics-observations'
 
 const daySchema = Schema.String.pipe(
-  Schema.filter(
-    (value) => usageStatisticsEpochDay(value) !== undefined || 'expected a YYYY-MM-DD day',
+  Schema.check(
+    Schema.makeFilter(
+      (value) => usageStatisticsEpochDay(value) !== undefined || 'expected a YYYY-MM-DD day',
+    ),
   ),
 )
 
 const runFinishedPropertiesSchema = Schema.Struct({
-  entry_point: Schema.Literal(...USAGE_STATISTICS_ENTRY_POINTS),
+  entry_point: Schema.Literals(USAGE_STATISTICS_ENTRY_POINTS),
   provider: Schema.String,
   model: Schema.String,
-  thinking_level: Schema.Literal(...USAGE_STATISTICS_THINKING_LEVELS),
-  access_mode: Schema.Literal(...USAGE_STATISTICS_ACCESS_MODES),
+  thinking_level: Schema.Literals(USAGE_STATISTICS_THINKING_LEVELS),
+  access_mode: Schema.Literals(USAGE_STATISTICS_ACCESS_MODES),
   waggle: Schema.Boolean,
-  result: Schema.Literal(...USAGE_STATISTICS_RUN_RESULTS),
+  result: Schema.Literals(USAGE_STATISTICS_RUN_RESULTS),
   duration_s: Schema.Number,
   input_tokens: Schema.Number,
   output_tokens: Schema.Number,
 })
 
-const queuedEventSchema = Schema.Union(
+const queuedEventSchema = Schema.Union([
   Schema.Struct({ name: Schema.Literal('run.finished'), properties: runFinishedPropertiesSchema }),
   Schema.Struct({
     name: Schema.Literal('run.compacted'),
     properties: Schema.Struct({
-      mechanism: Schema.Literal(...USAGE_STATISTICS_COMPACTION_MECHANISMS),
+      mechanism: Schema.Literals(USAGE_STATISTICS_COMPACTION_MECHANISMS),
     }),
   }),
-)
+])
 
 const dayObservationsSchema = Schema.Struct({
   ranRun: Schema.Boolean,
-  entryPoints: Schema.Array(Schema.Literal(...USAGE_STATISTICS_ENTRY_POINTS)),
-  features: Schema.Array(Schema.Literal(...USAGE_STATISTICS_FEATURE_FLAGS)),
+  entryPoints: Schema.Array(Schema.Literals(USAGE_STATISTICS_ENTRY_POINTS)),
+  features: Schema.Array(Schema.Literals(USAGE_STATISTICS_FEATURE_FLAGS)),
   mcpServers: Schema.Array(Schema.String),
   skills: Schema.Array(Schema.String),
   extensionsEnabled: Schema.NullOr(Schema.Number),
@@ -59,7 +61,7 @@ const dayObservationsSchema = Schema.Struct({
   projectOpened: Schema.Boolean,
 })
 
-const daysSchema = Schema.Record({ key: daySchema, value: dayObservationsSchema })
+const daysSchema = Schema.Record(daySchema, dayObservationsSchema)
 
 const hostStateSchema = Schema.Struct({
   schemaVersion: Schema.Literal(USAGE_STATISTICS_STATE_SCHEMA_VERSION),

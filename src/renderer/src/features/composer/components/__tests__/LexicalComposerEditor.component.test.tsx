@@ -11,6 +11,10 @@ import {
 } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state'
 import { LexicalComposerEditor } from '../LexicalComposerEditor'
+import { FileMentionNode } from '../nodes/FileMentionNode'
+import { SkillMentionNode } from '../nodes/SkillMentionNode'
+import { SymbolMentionNode } from '../nodes/SymbolMentionNode'
+import { WaggleMentionNode } from '../nodes/WaggleMentionNode'
 
 vi.mock('@/features/sessions/hooks', () => ({
   useProject: () => ({ projectPath: null }),
@@ -102,6 +106,49 @@ describe('LexicalComposerEditor', () => {
     rerender(<LexicalComposerEditor {...props} disabled />)
 
     await waitFor(() => expect(editorRef.current?.isEditable()).toBe(false))
+    // Lexical 0.53 drops the textbox role from a read-only editor with no accessible name; the
+    // label keeps the disabled composer a named, read-only textbox.
+    const input = screen.getByRole('textbox', { name: 'Message input' })
+    expect(input).toHaveAttribute('aria-readonly', 'true')
+    expect(input).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  // The editor is built from an extension since Lexical 0.53 deprecated LexicalComposer. An
+  // extension rethrows editor errors by default, which would take the renderer down.
+  it('builds the editor from the composer config and logs editor errors', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const editorRef = createRef<LexicalEditor>()
+    render(
+      <LexicalComposerEditor
+        onSubmit={vi.fn()}
+        placeholder="Ask"
+        editorRef={editorRef}
+        checkAndConvertPaste={vi.fn(() => false)}
+      />,
+    )
+    await waitFor(() => expect(editorRef.current).not.toBeNull())
+    const editor = requireEditor(editorRef)
+
+    expect(editor._config.namespace).toBe('composer')
+    expect(
+      editor.hasNodes([FileMentionNode, SkillMentionNode, SymbolMentionNode, WaggleMentionNode]),
+    ).toBe(true)
+    const input = screen.getByRole('textbox', { name: 'Message input' })
+    expect(input).toHaveClass('composer-lexical-root')
+    expect(input.querySelector('p')).toHaveClass('composer-lexical-paragraph')
+
+    expect(() =>
+      act(() =>
+        editor.update(
+          () => {
+            throw new Error('broken update')
+          },
+          { discrete: true },
+        ),
+      ),
+    ).not.toThrow()
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('Lexical editor error'))
+    consoleError.mockRestore()
   })
 
   it('preserves the prompt and renders a one-shot Waggle preset as a chip', async () => {

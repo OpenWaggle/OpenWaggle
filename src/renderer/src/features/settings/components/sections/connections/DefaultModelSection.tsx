@@ -147,7 +147,7 @@ function ProjectDefaultRow({
 }
 
 /**
- * The deliberate defaults new Sessions start on (ADR 0073): the app-wide Default model, and per
+ * The deliberate defaults new Sessions start on (ADR 0074): the app-wide Default model, and per
  * project a personal default (this person only) or a shared one (committed in the project's
  * settings file). In use names what a new Session there starts on and any default it skipped.
  */

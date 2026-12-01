@@ -207,7 +207,7 @@ describe('Host-backed project preferences', () => {
       setProjectPreferencesOperation(projectPath, { authorizationMode: 'ask-for-approval' }),
     )
 
-    // ADR 0073: the upgrade is a clean slate, so the retired value never becomes a default.
+    // ADR 0074: the upgrade is a clean slate, so the retired value never becomes a default.
     expect(storedModels).toEqual({})
     expect(updates).toEqual([])
     expect(mocks.setPreferences).toHaveBeenCalledWith(projectPath, {
@@ -267,7 +267,7 @@ describe('getProjectPreferencesOperation', () => {
       'utf-8',
     )
 
-    // The retired preferences.model is not a default (ADR 0073).
+    // The retired preferences.model is not a default (ADR 0074).
     await expect(run(projectPath)).resolves.toEqual({
       authorizationMode: 'yolo',
       personalDefaultModel: 'openai/personal',

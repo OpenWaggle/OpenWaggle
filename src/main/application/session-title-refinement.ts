@@ -95,7 +95,7 @@ export function refineSessionTitle(sessionId: SessionId) {
       while (again) {
         refineAgain.delete(sessionId)
         yield* refine(sessionId).pipe(
-          Effect.catchAllCause((cause) =>
+          Effect.catchCause((cause) =>
             Effect.sync(() => {
               logger.warn('Title refinement failed', { sessionId, cause: String(cause) })
             }),

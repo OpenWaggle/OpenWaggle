@@ -81,7 +81,7 @@ describe('ComposerModelPicker with no Session open', () => {
     vi.mocked(api.updateSettings).mockClear().mockResolvedValue({ ok: true })
   })
 
-  // ADR 0073: a composer pick used to overwrite the app-wide and project defaults.
+  // ADR 0074: a composer pick used to overwrite the app-wide and project defaults.
   it('picks the model for the upcoming Session only, never a default', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

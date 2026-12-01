@@ -1,5 +1,5 @@
 import { matchBy } from '@diegogbrisa/ts-match'
-import { Schema, type SchemaType, safeDecodeUnknown } from '@shared/schema'
+import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
 import { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'
 import { toolCallRequestSchema, toolCallResultSchema } from '@shared/schemas/message'
 import { waggleInvocationMetadataSchema, waggleMetadataSchema } from '@shared/schemas/waggle'
@@ -15,7 +15,7 @@ import type { SessionNodeRow, SessionRow } from './types'
 
 const logger = createLogger('session-details')
 
-const messagePartSchema = Schema.Union(
+const messagePartSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal('text'), text: Schema.String }),
   Schema.Struct({ type: Schema.Literal('reasoning'), text: Schema.String }),
   Schema.Struct({ type: Schema.Literal('thinking'), text: Schema.String }),
@@ -23,41 +23,40 @@ const messagePartSchema = Schema.Union(
     type: Schema.Literal('attachment'),
     attachment: Schema.Struct({
       id: Schema.String,
-      kind: Schema.Literal('text', 'image', 'pdf'),
-      origin: Schema.optionalWith(
-        Schema.Literal('user-file', 'auto-paste-text', 'browser-preview', 'session-resource'),
-        { exact: true },
+      kind: Schema.Literals(['text', 'image', 'pdf']),
+      origin: Schema.optionalKey(
+        Schema.Literals(['user-file', 'auto-paste-text', 'browser-preview', 'session-resource']),
       ),
       name: Schema.String,
       path: Schema.String,
       mimeType: Schema.String,
       sizeBytes: Schema.Number,
-      contentSha256: Schema.optionalWith(Schema.String, { exact: true }),
+      contentSha256: Schema.optionalKey(Schema.String),
       extractedText: Schema.String,
     }),
   }),
   Schema.Struct({ type: Schema.Literal('tool-call'), toolCall: toolCallRequestSchema }),
   Schema.Struct({ type: Schema.Literal('tool-result'), toolResult: toolCallResultSchema }),
-)
+])
 
 const messageMetadataSchema = Schema.Struct({
-  durableTextSha256: Schema.optionalWith(Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/)), {
-    exact: true,
-  }),
-  scheduledTask: Schema.optionalWith(messageScheduledTaskOriginSchema, { exact: true }),
-  hiveWake: Schema.optionalWith(Schema.Literal(true), { exact: true }),
-  visualizationSessionId: Schema.optionalWith(Schema.String, { exact: true }),
-  waggle: Schema.optionalWith(waggleMetadataSchema, { exact: true }),
-  waggleInvocation: Schema.optionalWith(waggleInvocationMetadataSchema, { exact: true }),
-  selectedModel: Schema.optionalWith(Schema.String, { exact: true }),
-  stopReason: Schema.optionalWith(Schema.String, { exact: true }),
-  errorMessage: Schema.optionalWith(Schema.NullOr(Schema.String), { exact: true }),
-  omittedFromContext: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  durableTextSha256: Schema.optionalKey(
+    Schema.String.pipe(Schema.check(SchemaCheck.pattern(/^[a-f0-9]{64}$/))),
+  ),
+  scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
+  hiveWake: Schema.optionalKey(Schema.Literal(true)),
+  visualizationSessionId: Schema.optionalKey(Schema.String),
+  waggle: Schema.optionalKey(waggleMetadataSchema),
+  waggleInvocation: Schema.optionalKey(waggleInvocationMetadataSchema),
+  selectedModel: Schema.optionalKey(Schema.String),
+  stopReason: Schema.optionalKey(Schema.String),
+  errorMessage: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  omittedFromContext: Schema.optionalKey(Schema.Boolean),
 })
 
 const messageNodeContentSchema = Schema.Struct({
   parts: Schema.mutable(Schema.Array(messagePartSchema)),
-  model: Schema.optionalWith(Schema.NullOr(Schema.String), { exact: true }),
+  model: Schema.optionalKey(Schema.NullOr(Schema.String)),
 })
 
 type ParsedPart = SchemaType<typeof messagePartSchema>

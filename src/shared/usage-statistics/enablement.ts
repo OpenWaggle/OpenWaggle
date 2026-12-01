@@ -49,7 +49,8 @@ function piTelemetryAllows(value: string | undefined) {
 
 /**
  * `DO_NOT_TRACK` follows the Console Do Not Track convention: any value other than empty or a
- * false word opts out. `PI_TELEMETRY` follows Pi: once set, anything other than 1, true or yes opts out.
+ * false word opts out. `PI_TELEMETRY` keeps the rule of Pi's own switch, which Pi 1.7.0 removed: once
+ * set, anything other than 1, true or yes opts out.
  * `CI` is set by every common CI provider.
  */
 export function resolveUsageStatisticsEnablement(input: UsageStatisticsEnablementInput) {

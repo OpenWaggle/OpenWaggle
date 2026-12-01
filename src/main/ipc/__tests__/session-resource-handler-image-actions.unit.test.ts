@@ -14,11 +14,18 @@ const actionMocks = vi.hoisted(() => ({
   discardRegisteredImageAttachment: vi.fn(),
   isEmpty: vi.fn(),
   prepareRegisteredImageAttachmentFromBytes: vi.fn(),
-  writeImage: vi.fn(),
+  writeClipboard: vi.fn(),
 }))
 
 vi.mock('electron', () => ({
-  clipboard: { writeImage: actionMocks.writeImage },
+  // Electron 44's W3C-shaped clipboard writes images as MIME-typed items.
+  ClipboardItem: class {
+    readonly entries: unknown
+    constructor(entries: unknown) {
+      this.entries = entries
+    }
+  },
+  clipboard: { write: actionMocks.writeClipboard },
   nativeImage: { createFromBuffer: actionMocks.createFromBuffer },
 }))
 
@@ -60,8 +67,10 @@ describe('session resource image actions', () => {
   beforeEach(() => {
     resetSessionResourceHandlerHarness()
     actionMocks.isEmpty.mockReset().mockReturnValue(false)
-    actionMocks.createFromBuffer.mockReset().mockReturnValue({ isEmpty: actionMocks.isEmpty })
-    actionMocks.writeImage.mockReset()
+    actionMocks.createFromBuffer
+      .mockReset()
+      .mockReturnValue({ isEmpty: actionMocks.isEmpty, toPNG: () => Buffer.from('png-bytes') })
+    actionMocks.writeClipboard.mockReset().mockResolvedValue(undefined)
     actionMocks.discardRegisteredImageAttachment.mockReset().mockResolvedValue(undefined)
     actionMocks.prepareRegisteredImageAttachmentFromBytes.mockReset().mockResolvedValue(PREPARED)
     handlerMocks.findById.mockImplementation((sessionId: SessionId, resourceId: string) =>
@@ -84,7 +93,7 @@ describe('session resource image actions', () => {
 
     expect(handlerMocks.findById).toHaveBeenCalledWith(SessionId('session-one'), IMAGE.id, 'images')
     expect(actionMocks.createFromBuffer).toHaveBeenCalledOnce()
-    expect(actionMocks.writeImage).toHaveBeenCalledOnce()
+    expect(actionMocks.writeClipboard).toHaveBeenCalledOnce()
   })
 
   it.each(['sessions:resources:copy-image', 'sessions:resources:prepare-attachment'])(
@@ -96,7 +105,7 @@ describe('session resource image actions', () => {
       )
 
       expect(handlerMocks.read).not.toHaveBeenCalled()
-      expect(actionMocks.writeImage).not.toHaveBeenCalled()
+      expect(actionMocks.writeClipboard).not.toHaveBeenCalled()
       expect(actionMocks.prepareRegisteredImageAttachmentFromBytes).not.toHaveBeenCalled()
     },
   )
@@ -112,7 +121,7 @@ describe('session resource image actions', () => {
 
       expect(handlerMocks.findById).not.toHaveBeenCalled()
       expect(handlerMocks.read).not.toHaveBeenCalled()
-      expect(actionMocks.writeImage).not.toHaveBeenCalled()
+      expect(actionMocks.writeClipboard).not.toHaveBeenCalled()
       expect(actionMocks.prepareRegisteredImageAttachmentFromBytes).not.toHaveBeenCalled()
     },
   )
@@ -131,7 +140,7 @@ describe('session resource image actions', () => {
     ).rejects.toThrow('could not be read')
 
     expect(handlerMocks.read).not.toHaveBeenCalled()
-    expect(actionMocks.writeImage).not.toHaveBeenCalled()
+    expect(actionMocks.writeClipboard).not.toHaveBeenCalled()
   })
 
   it('prepares an isolated attachment from bytes read through the managed store', async () => {

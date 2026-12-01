@@ -1,11 +1,11 @@
 import type { Root } from 'hast'
-import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
 import { describe, expect, it } from 'vitest'
 import { completedMarkdownBlocks, splitStreamingMarkdown } from '../streaming-markdown-blocks'
 import { withReferenceDefinitions } from '../streaming-markdown-definitions'
+import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 
 function blockTexts(text: string) {
   return splitStreamingMarkdown(text).blocks.map((block) => block.text)
@@ -160,7 +160,7 @@ describe('splitStreamingMarkdown', () => {
  * that prefix does (PR #391 review R2 P2-1: loose lists, item paragraphs and code in items rendered
  * differently while streaming).
  */
-const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype)
+const processor = unified().use(remarkParse).use(remarkGfmParse).use(remarkRehype)
 
 /** A document's top-level nodes without source positions or the line breaks between them. */
 function parse(markdown: string) {

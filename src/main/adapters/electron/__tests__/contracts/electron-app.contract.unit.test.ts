@@ -47,6 +47,7 @@ runContract(secureStorageContract, async () => {
   const { electronSecureStorage } = await import('../../electron-secure-storage')
   return {
     subject: electronSecureStorage,
+    sealedByOlderVersion: electron.sealedByOlderVersion,
     makeUnavailable: () => void (electron.safeStorageState.available = false),
   }
 })

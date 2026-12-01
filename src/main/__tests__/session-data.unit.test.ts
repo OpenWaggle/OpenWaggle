@@ -96,4 +96,20 @@ describe('configureAppStoragePaths', () => {
 
     expect(getRecordedPath('logs')).toBeUndefined()
   })
+
+  // The GUI launches the Session Host with OPENWAGGLE_USER_DATA_DIR set to its own profile even
+  // when that is the default one. Treating that as an override sent the Host's log on macOS to
+  // ~/Library/Application Support/<app>/logs while the GUI's stayed in ~/Library/Logs/<app>, so
+  // bug reports, which read the Host log beside the GUI's, never carried it (#442, #504).
+  it('logs a Host launched with the default profile beside the GUI', () => {
+    const userDataPath = createTempDirectory()
+    const gui = createAppPathManager(userDataPath)
+    const host = createAppPathManager(userDataPath)
+
+    configureAppStoragePaths(undefined, gui.appPathManager)
+    configureAppStoragePaths(`${userDataPath}/`, host.appPathManager)
+
+    expect(host.getRecordedPath('logs')).toBe(gui.getRecordedPath('logs'))
+    expect(host.getRecordedPath('userData')).toBe(gui.getRecordedPath('userData'))
+  })
 })

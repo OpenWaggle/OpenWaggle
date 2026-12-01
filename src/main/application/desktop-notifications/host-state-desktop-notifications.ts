@@ -34,7 +34,7 @@ export class HostStateDesktopNotifications {
    * first scan only records who is Stuck, so a Host restart does not announce them again.
    */
   scanStuckWorkers() {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const current = new Set(yield* this.dependencies.facts.stuckWorkerIds())
       const previous = this.stuckWorkers
       this.stuckWorkers = current
@@ -50,14 +50,14 @@ export class HostStateDesktopNotifications {
         }
       }
     }).pipe(
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.logWarning('Stuck Workers could not be checked for Desktop notifications', cause),
       ),
     ) satisfies Effect.Effect<void>
   }
 
   private notifyStuck(sessionId: string) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const session = yield* this.dependencies.facts.session(sessionId)
       if (!session || session.archived) return
       yield* this.dependencies.ledger.show({
@@ -73,7 +73,7 @@ export class HostStateDesktopNotifications {
   /** Runs that recovery found interrupted because the Host was lost, announced after start. */
   notifyRunsInterruptedByHostLoss(since: number) {
     const candidate = runSettlementCandidate('interrupted-by-host-loss')
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       if (!candidate) return
       const { observer, facts, ledger } = this.dependencies
       const runs = yield* facts.runsInterruptedByHostLossSince(since)
@@ -90,7 +90,7 @@ export class HostStateDesktopNotifications {
         )
       }
     }).pipe(
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.logWarning('Interrupted Runs could not be announced', cause),
       ),
     ) satisfies Effect.Effect<void>
@@ -106,7 +106,7 @@ export class HostStateDesktopNotifications {
       category: 'failed-or-interrupted',
       reason: 'scheduled-task-attention',
     } as const
-    const effect: Effect.Effect<void> = Effect.gen(this, function* () {
+    const effect: Effect.Effect<void> = Effect.gen({ self: this }, function* () {
       const found = signal.targetSessionId
         ? yield* this.dependencies.facts.session(signal.targetSessionId)
         : null
@@ -126,7 +126,7 @@ export class HostStateDesktopNotifications {
         occurredAt: signal.attention.since,
       })
     }).pipe(
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.logWarning('A Scheduled task notification failed', cause),
       ),
     )

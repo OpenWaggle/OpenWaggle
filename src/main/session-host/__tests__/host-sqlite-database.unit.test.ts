@@ -25,10 +25,16 @@ describe('Host SQLite library', () => {
   })
 
   it('is the better-sqlite3 build the Host runtime connection loads', () => {
-    // A second better-sqlite3 version would bring its own SQLite copy into the Host (#371); the
-    // The better-sqlite3 override in the root package.json keeps @effect/sql-sqlite-node on the app's build.
-    const effectClient = require.resolve('@effect/sql-sqlite-node')
-    expect(realPath(createRequire(effectClient).resolve('better-sqlite3'))).toBe(
+    // A second better-sqlite3 version would bring its own SQLite copy into the Host (#371). The
+    // Host's `effect/sql` client (services/sqlite-client.ts) and this library both import it.
+    const resolveFrom = (modulePath: string) =>
+      realPath(
+        createRequire(path.resolve(import.meta.dirname, modulePath)).resolve('better-sqlite3'),
+      )
+    expect(resolveFrom('../../services/sqlite-client.ts')).toBe(
+      resolveFrom('../host-sqlite-database.ts'),
+    )
+    expect(resolveFrom('../host-sqlite-database.ts')).toBe(
       realPath(require.resolve('better-sqlite3')),
     )
   })

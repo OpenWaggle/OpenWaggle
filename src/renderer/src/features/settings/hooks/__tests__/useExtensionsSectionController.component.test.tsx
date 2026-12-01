@@ -183,7 +183,7 @@ describe('useExtensionsSectionController', () => {
     expect(apiMock.getSettings).not.toHaveBeenCalled()
     expect(useProviderStore.getState().providerModels).toEqual(EXTENSION_PROVIDER_MODELS)
     // The project's catalog no longer lists the old model: it stays enabled and hidden, and the
-    // deliberate Default model stays as chosen (ADR 0073); a new Session skips it instead.
+    // deliberate Default model stays as chosen (ADR 0074); a new Session skips it instead.
     expect(apiMock.updateSettings).not.toHaveBeenCalled()
     expect(usePreferencesStore.getState().settings.enabledModels).toEqual([OLD_MODEL])
     expect(usePreferencesStore.getState().settings.selectedModel).toBe(OLD_MODEL)

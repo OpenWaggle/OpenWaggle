@@ -17,9 +17,9 @@ let piAuthPath: string
 let storePath: string
 
 const encryption: McpOAuthEncryption = {
-  isEncryptionAvailable: () => true,
-  encryptString: (value) => Buffer.from(`sealed:${value}`),
-  decryptString: (value) => value.toString().replace(/^sealed:/, ''),
+  isAsyncEncryptionAvailable: async () => true,
+  encryptStringAsync: async (value) => Buffer.from(`sealed:${value}`),
+  decryptStringAsync: async (value) => ({ result: value.toString().replace(/^sealed:/, '') }),
 }
 
 beforeEach(() => {
@@ -42,7 +42,7 @@ function piText() {
 }
 
 function read(backend: ReturnType<typeof createMcpOAuthStateBackend>) {
-  return backend.withLock((current) => ({
+  return backend.withLockAsync(async (current) => ({
     result: current === undefined ? {} : JSON.parse(current),
   }))
 }
@@ -51,7 +51,7 @@ function update(
   backend: ReturnType<typeof createMcpOAuthStateBackend>,
   change: (states: Record<string, unknown>) => void,
 ) {
-  backend.withLock((current) => {
+  return backend.withLockAsync(async (current) => {
     const states: Record<string, unknown> = current === undefined ? {} : JSON.parse(current)
     change(states)
     return { result: undefined, next: JSON.stringify(states) }
@@ -59,29 +59,29 @@ function update(
 }
 
 describe('MCP OAuth state backend', () => {
-  it("falls back to Pi's sign-ins and keeps OpenWaggle's own first", () => {
+  it("falls back to Pi's sign-ins and keeps OpenWaggle's own first", async () => {
     writePi({
       'mcp__sentry|https://s': { tokens: { access_token: 'pi' } },
       'mcp__other|https://o': { tokens: { access_token: 'o' } },
     })
     const backend = createMcpOAuthStateBackend({ piAuthPath, storePath, encryption })
 
-    update(backend, (states) => {
+    await update(backend, (states) => {
       states['mcp__sentry|https://s'] = { tokens: { access_token: 'refreshed' } }
     })
 
-    expect(read(backend)).toEqual({
+    expect(await read(backend)).toEqual({
       'mcp__sentry|https://s': { tokens: { access_token: 'refreshed' } },
       'mcp__other|https://o': { tokens: { access_token: 'o' } },
     })
   })
 
-  it("never writes Pi's file, and stores OpenWaggle's states encrypted", () => {
+  it("never writes Pi's file, and stores OpenWaggle's states encrypted", async () => {
     writePi({ 'mcp__a|https://a': { tokens: { access_token: 'pi' } } })
     const before = piText()
     const backend = createMcpOAuthStateBackend({ piAuthPath, storePath, encryption })
 
-    update(backend, (states) => {
+    await update(backend, (states) => {
       states['mcp__b|https://b'] = { tokens: { access_token: 'secret-token' } }
     })
 
@@ -91,48 +91,48 @@ describe('MCP OAuth state backend', () => {
     expect(JSON.parse(stored)).toEqual({ version: 1, encrypted: expect.any(String) })
   })
 
-  it("hides a signed-out Pi sign-in until Pi's file changes it", () => {
+  it("hides a signed-out Pi sign-in until Pi's file changes it", async () => {
     writePi({ 'mcp__a|https://a': { tokens: { access_token: 'old' } } })
     const backend = createMcpOAuthStateBackend({ piAuthPath, storePath, encryption })
 
-    update(backend, (states) => {
+    await update(backend, (states) => {
       delete states['mcp__a|https://a']
     })
-    expect(read(backend)).toEqual({})
+    expect(await read(backend)).toEqual({})
 
     writePi({ 'mcp__a|https://a': { tokens: { access_token: 'signed in again with pi' } } })
-    expect(read(backend)).toEqual({
+    expect(await read(backend)).toEqual({
       'mcp__a|https://a': { tokens: { access_token: 'signed in again with pi' } },
     })
   })
 
-  it('removes a key OpenWaggle stored itself', () => {
+  it('removes a key OpenWaggle stored itself', async () => {
     const backend = createMcpOAuthStateBackend({ piAuthPath, storePath, encryption })
-    update(backend, (states) => {
+    await update(backend, (states) => {
       states['mcp__a|https://a'] = { tokens: { access_token: 'x' } }
     })
 
-    update(backend, (states) => {
+    await update(backend, (states) => {
       delete states['mcp__a|https://a']
     })
 
-    expect(read(backend)).toEqual({})
+    expect(await read(backend)).toEqual({})
   })
 
-  it('keeps sign-ins in memory only when OS encryption is unavailable', () => {
+  it('keeps sign-ins in memory only when OS encryption is unavailable', async () => {
     const warnings: string[] = []
     const backend = createMcpOAuthStateBackend({
       piAuthPath,
       storePath,
-      encryption: { ...encryption, isEncryptionAvailable: () => false },
+      encryption: { ...encryption, isAsyncEncryptionAvailable: async () => false },
       onWarning: (message) => warnings.push(message),
     })
 
-    update(backend, (states) => {
+    await update(backend, (states) => {
       Object.assign(states, { k: { tokens: { access_token: 'memory' } } })
     })
 
-    expect(read(backend)).toEqual({ k: { tokens: { access_token: 'memory' } } })
+    expect(await read(backend)).toEqual({ k: { tokens: { access_token: 'memory' } } })
     expect(() => readFileSync(storePath)).toThrow()
     expect(warnings).toHaveLength(1)
   })
@@ -149,10 +149,10 @@ describe('MCP OAuth state backend', () => {
 
     await Promise.all([add('a'), add('b')])
 
-    expect(read(backend)).toEqual({ a: true, b: true })
+    expect(await read(backend)).toEqual({ a: true, b: true })
   })
 
-  it('moves a store it cannot parse aside, starts fresh, and says so once', () => {
+  it('moves a store it cannot parse aside, starts fresh, and says so once', async () => {
     writePi({ 'mcp__docs|https://docs.example/mcp': { serverUrl: 'https://docs.example/mcp' } })
     mkdirSync(path.dirname(storePath), { recursive: true })
     writeFileSync(storePath, '{"version": 1, "encr')
@@ -164,10 +164,10 @@ describe('MCP OAuth state backend', () => {
       onWarning: (message) => warnings.push(message),
     })
 
-    expect(read(backend)).toEqual({
+    expect(await read(backend)).toEqual({
       'mcp__docs|https://docs.example/mcp': { serverUrl: 'https://docs.example/mcp' },
     })
-    expect(read(backend)).toEqual({
+    expect(await read(backend)).toEqual({
       'mcp__docs|https://docs.example/mcp': { serverUrl: 'https://docs.example/mcp' },
     })
 

@@ -1,14 +1,13 @@
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 
 const evaluationResponseSchema = Schema.Struct({
-  result: Schema.optionalWith(
+  result: Schema.optionalKey(
     Schema.Struct({
-      value: Schema.optionalWith(Schema.Unknown, { exact: true }),
-      description: Schema.optionalWith(Schema.String, { exact: true }),
+      value: Schema.optionalKey(Schema.Unknown),
+      description: Schema.optionalKey(Schema.String),
     }),
-    { exact: true },
   ),
-  exceptionDetails: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  exceptionDetails: Schema.optionalKey(Schema.Unknown),
 })
 
 export function browserPreviewCdpEvaluationValue(response: unknown) {

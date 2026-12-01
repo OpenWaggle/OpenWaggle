@@ -75,7 +75,7 @@ describe('ChatPanel session summary', () => {
     }
     useSessionStore.setState({
       activeSessionTree: {
-        session: Struct.omit(worker, 'lineage'),
+        session: Struct.omit(worker, ['lineage']),
         nodes: [],
         branches: [],
         branchStates: [],

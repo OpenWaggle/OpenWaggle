@@ -5,6 +5,10 @@ thinking levels, expired provider credentials (AWS SSO and shared AWS files), an
 installation identifiers.
 Load when touching provider auth, `features/providers`, model or thinking-level selection.
 
+## Damaged TLS records from the provider (#442, #504, November 2026)
+
+- A run that ends with raw `<digits>:error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT:../../third_party/boringssl/.../e_aes.cc.inc:86x:` (#442, #504, Bedrock after the Mac slept) is a TLS record from the provider that failed its AEAD check: Node's TLS wrap prints the BoringSSL error queue with a thread-id prefix (`code: ERR_SSL_BAD_DECRYPT`). Reproduce it on Electron's BoringSSL with `ELECTRON_RUN_AS_NODE=1 node_modules/.bin/electron` running an https client behind a TCP proxy that flips one byte of a server record after the handshake; Node's OpenSSL 3 says `decryption failed or bad record mac`. A local `node:crypto` wrong-key decrypt reads `error:1e000065:...` without the prefix. It is classified `connection-corrupted` (retryable) and the pi-ai patch makes Pi retry it. Sentry reports from that machine were renderer unhandled rejections scrubbed to `Error: unknown` with no stack, so the GitHub report's logs were the only evidence.
+
 ## Expired provider credentials, refused Title models, empty legacy files (#357, October 2026)
 
 - AWS SSO expiry ("Token is expired. To refresh this SSO session run 'aws sso login'...") ended Runs
@@ -28,8 +32,9 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   next request uses the new key. The pi-ai patch gives each new client `credentialDefaultProvider:
   defaultProvider({ ...init, ignoreCache: true })`: the files are read again whenever a client
   resolves credentials, so once per client for static keys and on each refresh (about hourly) for
-  SSO or assume-role, never per request; `packageExtensions` in package.json adds
-  `@aws-sdk/credential-provider-node` to pi-ai with the Bedrock client's range, and
+  SSO or assume-role, never per request; pi-ai 1.7.0 pins `@aws-sdk/credential-provider-node`
+  below the version its Bedrock client resolves, so the root `overrides` pin it to the client's version under
+  `@earendil-works/pi-ai` (until 1.6.0 a `packageExtensions` entry added it), and
   `pi-bedrock-rotated-credentials.unit.test.ts` checks both resolve to one copy. A retry that also
   fails on its credentials (expired or refused) drops the clients again, before the Run sees the
   failure; that saves the next request a failed attempt and the 2 s retry. Dropping is Host-wide
@@ -46,7 +51,7 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
 
 ## Filed under "Access Modes And Authorization Memory"
 
-- Default models are deliberate (ADR 0073). `Settings.selectedModel` is the app-wide **Default
+- Default models are deliberate (ADR 0074). `Settings.selectedModel` is the app-wide **Default
   model**; `selectedModelsByProject` (SQLite `settings_store`, keyed by `canonicalProjectPath`)
   holds only personal **Project default models**, set in Settings > Connections > Default model;
   the shared one is the top-level `defaultModel` in `.openwaggle/settings.json`, parsed leniently
@@ -146,3 +151,19 @@ keep working. The Title model falls back to Automatic. The renderer resolves the
 restriction (`project-model-selection.ts` `projectDefaultModel`), because the GUI's pick is named
 and would otherwise be refused; it never persists that result.
 Never write a restriction into `enabledModels`: the picker is the intersection only.
+
+Existing Sessions are held to the restriction too (ADR 0071, amended November 2026): a Session's
+stored model counts as named. `sessionModelProviderRefusal` (`project-provider-restriction.ts`)
+checks it, and the last-answering-model fallback a gone model would continue on, in the classic
+Run preflight (`agent-run/preflight.ts`, outcome `invalid-model`, code `provider-restricted`),
+in `compactAgentSession` and a summarizing `navigateAgentSessionTree` (never fork, clone or a
+plain navigation: no model call, and a fork's model is derived) and, for agents inheriting the
+Session model, in `resolveWaggleRunModels`. `sessions:set-model` refuses through
+`sessionModelSwitchRefusal`. Titles go through `titleRequestWithinProviderRestrictions`: Automatic
+follows the Session model, so a refused Session model gets an allowed explicit Title model standing
+in for it, or no title. The lifecycle choke point alone missed every existing Session, so an
+unarchived or long-lived Session kept billing a provider its project had since refused. A folder
+`only` list closes that folder alone: keeping providers to one folder needs an app-wide block too
+(the diagnosis found a user with only the folder scope). In Settings, turning `only` on seeds the
+list from `effect.restriction` (what the scope resolves to now); seeding from explicit `true`
+entries alone closed an untouched scope to `only: []`, refusing every provider.

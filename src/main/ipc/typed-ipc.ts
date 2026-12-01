@@ -19,6 +19,7 @@ import { type GuiServices, runGuiEffect, runGuiEffectExit } from '../gui-runtime
 import { createLogger } from '../logger'
 import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
 import { GatedSenderGoneError, rememberGatedSender } from './gated-ipc-sender'
+import * as Result from 'effect/Result'
 
 const logger = createLogger('ipc')
 
@@ -188,12 +189,12 @@ export function relayingHandle<C extends IpcInvokeChannel>(
       return exit.value instanceof RelayedHostResult ? exit.value.value : exit.value
     }
 
-    const failure = Cause.failureOption(exit.cause)
+    const failure = Cause.findErrorOption(exit.cause)
     if (Option.isSome(failure)) {
       throw toIpcError(channel, failure.value)
     }
 
-    const defect = Cause.dieOption(exit.cause)
+    const defect = Result.getSuccess(Cause.findDefect(exit.cause))
     if (Option.isSome(defect)) {
       throw toIpcError(channel, defect.value)
     }

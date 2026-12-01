@@ -60,6 +60,7 @@ export interface LocalSessionProfileRepositoryShape {
   }) => Effect.Effect<LocalSessionProfileManagementResponse, LocalSessionProfileRepositoryError>
 }
 
-export class LocalSessionProfileRepository extends Context.Tag(
-  '@openwaggle/LocalSessionProfileRepository',
-)<LocalSessionProfileRepository, LocalSessionProfileRepositoryShape>() {}
+export class LocalSessionProfileRepository extends Context.Service<
+  LocalSessionProfileRepository,
+  LocalSessionProfileRepositoryShape
+>()('@openwaggle/LocalSessionProfileRepository') {}

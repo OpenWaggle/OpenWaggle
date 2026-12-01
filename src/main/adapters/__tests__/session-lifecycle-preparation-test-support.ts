@@ -1,5 +1,5 @@
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import { SupportedModelId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS, type Settings, type ThinkingLevel } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -29,7 +29,7 @@ export function makeLifecyclePreparationLayer(
   settingsOverrides: Partial<Settings> = {},
   /** Pi's default thinking level, where a new Session starts. */
   defaultThinkingLevel: ThinkingLevel = 'medium',
-  /** The models Pi reports available; a default outside them is skipped (ADR 0073). */
+  /** The models Pi reports available; a default outside them is skipped (ADR 0074). */
   availableModels: readonly string[] = [],
 ) {
   const sqlite = SqliteClient.layer({ filename, prepareCacheSize: SQLITE_PREPARE_CACHE_SIZE })

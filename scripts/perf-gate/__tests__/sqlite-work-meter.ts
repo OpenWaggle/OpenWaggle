@@ -1,7 +1,7 @@
 /**
  * Counts what the Session Host's SQLite connection does while a workload runs: statements executed
  * and rows they return. It wraps better-sqlite3's statement methods, which every OpenWaggle
- * connection uses (`@effect/sql-sqlite-node` and `host-sqlite-database.ts`), so nothing about the
+ * connection uses (`services/sqlite-client.ts` and `host-sqlite-database.ts`), so nothing about the
  * store or its queries is replaced.
  */
 import Database from 'better-sqlite3'

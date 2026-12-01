@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, unknownField } from '@shared/schema'
 import { desktopServiceResponseSchema } from './desktop-service'
 import { hostUiV1ResultSchema } from './host-ui-protocol'
 import { localHostResponseSchema } from './local-host'
@@ -43,17 +43,16 @@ export const localAttachmentsResponseSchema = Schema.Struct({
 
 export const localUiResponseSchema = Schema.Struct({
   requestId: Schema.String,
-  effect: Schema.Literal(...LOCAL_UI_EFFECTS),
+  effect: Schema.Literals(LOCAL_UI_EFFECTS),
   sessionId: Schema.String,
-  navigation: Schema.optionalWith(
+  navigation: Schema.optionalKey(
     Schema.Struct({
-      editorText: Schema.optionalWith(Schema.String, { exact: true }),
+      editorText: Schema.optionalKey(Schema.String),
       cancelled: Schema.Boolean,
     }),
-    { exact: true },
   ),
   /** For a renewed Follow-up edit hold: its new expiry (Host clock). */
-  leaseExpiresAt: Schema.optionalWith(Schema.Number, { exact: true }),
+  leaseExpiresAt: Schema.optionalKey(Schema.Number),
 })
 
 const sessionQueryOutcomeHeaderSchema = Schema.Struct({ operation: Schema.String })
@@ -71,17 +70,17 @@ const sessionQueryOutcomeSchema = Schema.declare(
 export const sessionQueryResponseSchema = Schema.Struct({
   contractVersion: Schema.Literal(SESSION_QUERY_CONTRACT_VERSION),
   requestId: Schema.String,
-  eventCursor: Schema.optionalWith(sessionHostEventCursorSchema, { exact: true }),
+  eventCursor: Schema.optionalKey(sessionHostEventCursorSchema),
   outcome: sessionQueryOutcomeSchema,
 })
 
 /** A Waggle send's report; a Waggle send is never `queued`. */
 export const waggleSendReportSchema = Schema.Struct({
-  outcome: Schema.Literal('delivered', 'refused', 'cancelled'),
-  message: Schema.optionalWith(Schema.String, { exact: true }),
-  code: Schema.optionalWith(Schema.String, { exact: true }),
+  outcome: Schema.Literals(['delivered', 'refused', 'cancelled']),
+  message: Schema.optionalKey(Schema.String),
+  code: Schema.optionalKey(Schema.String),
   /** The Run a `delivered` send started, when the Host reported it. */
-  runId: Schema.optionalWith(Schema.String, { exact: true }),
+  runId: Schema.optionalKey(Schema.String),
 })
 
 export const sessionWaggleResponseSchema = Schema.Struct({
@@ -99,7 +98,7 @@ export const sessionWaggleCancellationResponseSchema = Schema.Struct({
   cancelled: Schema.Boolean,
 })
 
-const contextCompactionResultSchema: Schema.Schema<ContextCompactionResult> = Schema.Struct({
+const contextCompactionResultSchema: Schema.Codec<ContextCompactionResult> = Schema.Struct({
   summary: Schema.String,
   firstKeptEntryId: Schema.String,
   tokensBefore: Schema.Number,
@@ -120,10 +119,10 @@ export const localCompactionCancellationResponseSchema = Schema.Struct({
 /** A command frame's payload: which contract answered, and its still-undecoded response. */
 export const localSessionCommandResponsePayloadSchema = Schema.Struct({
   contract: Schema.String,
-  response: Schema.Unknown,
+  response: unknownField,
 })
 
-function commandResult<const Contract extends string, Response extends Schema.Schema.AnyNoContext>(
+function commandResult<const Contract extends string, Response extends Schema.Top>(
   contract: Contract,
   response: Response,
 ) {
@@ -137,7 +136,7 @@ export const localScheduledTasksCommandResultSchema = commandResult(
 )
 
 /** Every contract's result: which contract answered, and its decoded response. */
-export const localSessionCommandResultSchema = Schema.Union(
+export const localSessionCommandResultSchema = Schema.Union([
   commandResult('desktop-service-v1', desktopServiceResponseSchema),
   commandResult('local-attachments-v1', localAttachmentsResponseSchema),
   commandResult('local-ui-v1', localUiResponseSchema),
@@ -153,4 +152,4 @@ export const localSessionCommandResultSchema = Schema.Union(
   commandResult('session-waggle-v1', sessionWaggleResponseSchema),
   commandResult('session-waggle-cancel-v1', sessionWaggleCancellationResponseSchema),
   localScheduledTasksCommandResultSchema,
-)
+])

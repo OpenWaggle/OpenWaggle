@@ -238,7 +238,6 @@ export interface SessionRepositoryShape {
   ) => Effect.Effect<void, SessionProjectionRepositoryError>
 }
 
-export class SessionRepository extends Context.Tag('@openwaggle/SessionRepository')<
-  SessionRepository,
-  SessionRepositoryShape
->() {}
+export class SessionRepository extends Context.Service<SessionRepository, SessionRepositoryShape>()(
+  '@openwaggle/SessionRepository',
+) {}

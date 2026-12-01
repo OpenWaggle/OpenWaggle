@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { APP_MIGRATIONS, type AppMigration } from './database-migrations'
 import { normalizeSessionSummaryMigrationLedger } from './database-summary-migration-compatibility'

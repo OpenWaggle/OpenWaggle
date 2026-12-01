@@ -36,6 +36,7 @@ export function useSidebarSearchShortcut() {
       if (!sidebarOpen) toggleSidebar()
       requestFocus()
     },
-    { preventDefault: true },
+    // Every option spelled out so a library default cannot move: it fires from text fields too.
+    { preventDefault: true, stopPropagation: true, ignoreInputs: false },
   )
 }

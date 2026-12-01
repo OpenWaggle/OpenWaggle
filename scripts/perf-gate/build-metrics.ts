@@ -62,6 +62,18 @@ function files(directory: string) {
     .map((entry) => entry.name)
 }
 
+/**
+ * Every file under `directory`, as a relative path: the renderer's assets include subdirectories
+ * (`assets/shiki/`, scripts/vite/shared-shiki-resources.ts) that the budgets must count too.
+ */
+function filesUnder(directory: string) {
+  return fs
+    .readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.name.endsWith('.map'))
+    .map((entry) => path.relative(directory, path.join(entry.parentPath, entry.name)))
+    .sort()
+}
+
 function bytesOf(directory: string, names: readonly string[]) {
   return names.reduce((total, name) => total + fs.statSync(path.join(directory, name)).size, 0)
 }
@@ -127,7 +139,7 @@ function chatSurfaceFiles(manifest: RendererManifest, initial: ReadonlySet<strin
 
 function rendererMetrics(out: string) {
   const renderer = path.join(out, 'renderer')
-  const assets = files(path.join(renderer, 'assets'))
+  const assets = filesUnder(path.join(renderer, 'assets'))
   const html = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8')
   const initial = new Set(
     [...html.matchAll(PAGE_REFERENCE)].flatMap((match) =>

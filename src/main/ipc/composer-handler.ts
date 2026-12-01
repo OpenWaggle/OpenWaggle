@@ -1,11 +1,11 @@
 import { COMPOSER } from '@shared/constants/resource-limits'
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import { WorkspaceFileService } from '../ports/workspace-file-service'
 import { validateRequiredProjectPath } from './project-path-validation'
 import { typedHandle } from './typed-ipc'
 
-const projectPathSchema = Schema.String.pipe(Schema.minLength(1))
+const projectPathSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
 export function registerComposerHandlers() {
   typedHandle('composer:file-suggest', (_event, rawProjectPath: string, query: string) =>

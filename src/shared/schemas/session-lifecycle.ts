@@ -1,6 +1,6 @@
 import { MAX_NODE_TIMER_DELAY_MS } from '@shared/constants/time'
 import { SESSION_HOST_ERROR_KINDS } from '@shared/domain/session-host-refusals'
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import {
   hasUniqueCollaborationItemsBy,
   hasUniqueCollaborationStrings,
@@ -24,81 +24,85 @@ import { sessionTitleSchema } from './session-title'
 const projectPathSchema = sessionInputPathSchema
 
 export const specializationSchema = Schema.Struct({
-  modelId: Schema.optionalWith(sessionInputIdSchema, { exact: true }),
-  thinkingLevel: Schema.optionalWith(Schema.Literal(...THINKING_LEVELS), { exact: true }),
-  agentDefinitionName: Schema.optionalWith(sessionInputIdSchema, { exact: true }),
+  modelId: Schema.optionalKey(sessionInputIdSchema),
+  thinkingLevel: Schema.optionalKey(Schema.Literals(THINKING_LEVELS)),
+  agentDefinitionName: Schema.optionalKey(sessionInputIdSchema),
 })
 
 const newWorktreeSchema = Schema.Struct({
   mode: Schema.Literal('new-worktree'),
-  baseRef: Schema.optionalWith(sessionInputItemTextSchema, { exact: true }),
-  startFromOrigin: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  baseRef: Schema.optionalKey(sessionInputItemTextSchema),
+  startFromOrigin: Schema.optionalKey(Schema.Boolean),
 })
 
-export const launchWorkspaceSchema = Schema.Union(
+export const launchWorkspaceSchema = Schema.Union([
   Schema.Struct({ mode: Schema.Literal('current') }),
   Schema.Struct({ mode: Schema.Literal('local') }),
   newWorktreeSchema,
   Schema.Struct({ mode: Schema.Literal('existing'), workspaceId: sessionInputIdSchema }),
-)
+])
 
-export const spawnWorkspaceSchema = Schema.Union(
+export const spawnWorkspaceSchema = Schema.Union([
   Schema.Struct({ mode: Schema.Literal('share-parent') }),
   Schema.Struct({ mode: Schema.Literal('local') }),
   newWorktreeSchema,
-)
+])
 
-export const forkWorkspaceSchema = Schema.Union(
+export const forkWorkspaceSchema = Schema.Union([
   Schema.Struct({ mode: Schema.Literal('share-source') }),
   Schema.Struct({ mode: Schema.Literal('local') }),
   newWorktreeSchema,
   Schema.Struct({ mode: Schema.Literal('existing'), workspaceId: sessionInputIdSchema }),
-)
+])
 
 export const createCommandSchema = Schema.Struct({
   operation: Schema.Literal('create'),
   projectPath: projectPathSchema,
-  title: Schema.optionalWith(sessionTitleSchema, { exact: true }),
-  workspace: Schema.optionalWith(launchWorkspaceSchema, { exact: true }),
-  specialization: Schema.optionalWith(specializationSchema, { exact: true }),
+  title: Schema.optionalKey(sessionTitleSchema),
+  workspace: Schema.optionalKey(launchWorkspaceSchema),
+  specialization: Schema.optionalKey(specializationSchema),
 })
 
 export const launchCommandSchema = Schema.Struct({
   operation: Schema.Literal('launch'),
   projectPath: projectPathSchema,
-  title: Schema.optionalWith(sessionTitleSchema, { exact: true }),
-  workspace: Schema.optionalWith(launchWorkspaceSchema, { exact: true }),
-  specialization: Schema.optionalWith(specializationSchema, { exact: true }),
-  runAuthorizationOverride: Schema.optionalWith(Schema.Literal(...AGENT_AUTHORIZATION_MODES), {
-    exact: true,
-  }),
+  title: Schema.optionalKey(sessionTitleSchema),
+  workspace: Schema.optionalKey(launchWorkspaceSchema),
+  specialization: Schema.optionalKey(specializationSchema),
+  runAuthorizationOverride: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
   objective: sessionInputTextSchema,
   attachmentIds: sessionAttachmentIdsSchema,
-  interactionTimeoutMs: Schema.optionalWith(
-    Schema.Number.pipe(Schema.int(), Schema.between(0, MAX_NODE_TIMER_DELAY_MS)),
-    { exact: true },
+  interactionTimeoutMs: Schema.optionalKey(
+    Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.between(0, MAX_NODE_TIMER_DELAY_MS)),
+    ),
   ),
 })
 
 const uniqueSpecificationStringsSchema = Schema.Array(sessionInputItemTextSchema).pipe(
-  Schema.maxItems(SESSION_COLLABORATION_COLLECTION_LIMIT),
-  Schema.filter(
-    (items) =>
-      hasUniqueCollaborationStrings(items) || 'Delegation specification items must be unique.',
+  Schema.check(SchemaCheck.maxItems(SESSION_COLLABORATION_COLLECTION_LIMIT)),
+  Schema.check(
+    Schema.makeFilter(
+      (items) =>
+        hasUniqueCollaborationStrings(items) || 'Delegation specification items must be unique.',
+    ),
   ),
 )
 
 const delegationDependenciesSchema = Schema.Array(
   Schema.Struct({
     delegationId: sessionInputIdSchema,
-    requiredState: Schema.Literal('ready_for_review', 'accepted'),
+    requiredState: Schema.Literals(['ready_for_review', 'accepted']),
   }),
 ).pipe(
-  Schema.maxItems(SESSION_COLLABORATION_COLLECTION_LIMIT),
-  Schema.filter(
-    (dependencies) =>
-      hasUniqueCollaborationItemsBy(dependencies, (dependency) => dependency.delegationId) ||
-      'Delegation dependency IDs must be unique.',
+  Schema.check(SchemaCheck.maxItems(SESSION_COLLABORATION_COLLECTION_LIMIT)),
+  Schema.check(
+    Schema.makeFilter(
+      (dependencies) =>
+        hasUniqueCollaborationItemsBy(dependencies, (dependency) => dependency.delegationId) ||
+        'Delegation dependency IDs must be unique.',
+    ),
   ),
 )
 
@@ -107,7 +111,7 @@ export const delegationSpecificationSchema = Schema.Struct({
   deliverables: uniqueSpecificationStringsSchema,
   acceptanceCriteria: uniqueSpecificationStringsSchema,
   dependencies: delegationDependenciesSchema,
-  handoffContext: Schema.optionalWith(sessionInputTextSchema, { exact: true }),
+  handoffContext: Schema.optionalKey(sessionInputTextSchema),
   resourceReferences: uniqueSpecificationStringsSchema,
 })
 
@@ -116,35 +120,35 @@ export const spawnCommandSchema = Schema.Struct({
   parentSessionId: sessionInputIdSchema,
   expectedParentRunId: sessionInputIdSchema,
   /** A manual title; without one the Worker is titled from its objective. */
-  title: Schema.optionalWith(sessionTitleSchema, { exact: true }),
-  workspace: Schema.optionalWith(spawnWorkspaceSchema, { exact: true }),
-  specialization: Schema.optionalWith(specializationSchema, { exact: true }),
-  runAuthorizationOverride: Schema.optionalWith(Schema.Literal(...AGENT_AUTHORIZATION_MODES), {
-    exact: true,
-  }),
-  interactionTimeoutMs: Schema.optionalWith(
-    Schema.Number.pipe(Schema.int(), Schema.between(0, MAX_NODE_TIMER_DELAY_MS)),
-    { exact: true },
+  title: Schema.optionalKey(sessionTitleSchema),
+  workspace: Schema.optionalKey(spawnWorkspaceSchema),
+  specialization: Schema.optionalKey(specializationSchema),
+  runAuthorizationOverride: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
+  interactionTimeoutMs: Schema.optionalKey(
+    Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.between(0, MAX_NODE_TIMER_DELAY_MS)),
+    ),
   ),
-  attachmentIds: Schema.optionalWith(sessionAttachmentIdsSchema, { exact: true }),
+  attachmentIds: Schema.optionalKey(sessionAttachmentIdsSchema),
   delegation: delegationSpecificationSchema,
 })
 
 export const forkCommandSchema = Schema.Struct({
   operation: Schema.Literal('fork'),
   sourceSessionId: sessionInputIdSchema,
-  targetNodeId: Schema.optionalWith(sessionInputIdSchema, { exact: true }),
-  position: Schema.optionalWith(Schema.Literal('before', 'at'), { exact: true }),
-  title: Schema.optionalWith(sessionTitleSchema, { exact: true }),
-  workspace: Schema.optionalWith(forkWorkspaceSchema, { exact: true }),
+  targetNodeId: Schema.optionalKey(sessionInputIdSchema),
+  position: Schema.optionalKey(Schema.Literals(['before', 'at'])),
+  title: Schema.optionalKey(sessionTitleSchema),
+  workspace: Schema.optionalKey(forkWorkspaceSchema),
 })
 
-export const sessionLifecycleCommandSchema = Schema.Union(
+export const sessionLifecycleCommandSchema = Schema.Union([
   createCommandSchema,
   forkCommandSchema,
   launchCommandSchema,
   spawnCommandSchema,
-)
+])
 
 export const sessionLifecycleRequestSchema = Schema.Struct({
   contractVersion: Schema.Literal(SESSION_LIFECYCLE_CONTRACT_VERSION),
@@ -174,9 +178,9 @@ const forkedSessionSchema = Schema.Struct({
   sessionId: Schema.String,
   sourceSessionId: Schema.String,
   sourceNodeId: Schema.String,
-  position: Schema.Literal('before', 'at'),
+  position: Schema.Literals(['before', 'at']),
   workspaceId: Schema.String,
-  editorText: Schema.optionalWith(Schema.String, { exact: true }),
+  editorText: Schema.optionalKey(Schema.String),
 })
 
 const spawnedWorkerSchema = Schema.Struct({
@@ -188,42 +192,44 @@ const spawnedWorkerSchema = Schema.Struct({
   parentSessionId: Schema.String,
   parentRunId: Schema.String,
   hiveRootSessionId: Schema.String,
-  depth: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  depth: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.nonNegative()),
+  ),
   delegationId: Schema.String,
   derivedGrantId: Schema.String,
 })
 
 const rejectedSchema = Schema.Struct({
-  operation: Schema.Literal(...SESSION_LIFECYCLE_OPERATIONS),
+  operation: Schema.Literals(SESSION_LIFECYCLE_OPERATIONS),
   effect: Schema.Literal('rejected'),
   code: Schema.String,
   /** The kind of refusal, from the Session Host's refusal table (ADR 0063). */
-  kind: Schema.Literal(...SESSION_HOST_ERROR_KINDS),
+  kind: Schema.Literals(SESSION_HOST_ERROR_KINDS),
   retryable: Schema.Boolean,
-  parentConcurrencyLimit: Schema.optionalWith(Schema.Number.pipe(Schema.int(), Schema.positive()), {
-    exact: true,
-  }),
-  parentRunningChildren: Schema.optionalWith(
-    Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-    { exact: true },
+  parentConcurrencyLimit: Schema.optionalKey(
+    Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.positive())),
+  ),
+  parentRunningChildren: Schema.optionalKey(
+    Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.nonNegative())),
   ),
   /** The Host's ceiling on Runs of agents' work; it never refuses a Run the person starts. */
-  hostRunCeiling: Schema.optionalWith(Schema.Number.pipe(Schema.int(), Schema.positive()), {
-    exact: true,
-  }),
+  hostRunCeiling: Schema.optionalKey(
+    Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.positive())),
+  ),
   /** Active Runs of agents' work across the Host when the request was refused. */
-  hostActiveRuns: Schema.optionalWith(Schema.Number.pipe(Schema.int(), Schema.nonNegative()), {
-    exact: true,
-  }),
+  hostActiveRuns: Schema.optionalKey(
+    Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.nonNegative())),
+  ),
 })
 
-export const sessionLifecycleOutcomeSchema = Schema.Union(
+export const sessionLifecycleOutcomeSchema = Schema.Union([
   createdRootSchema,
   forkedSessionSchema,
   launchedRootSchema,
   spawnedWorkerSchema,
   rejectedSchema,
-)
+])
 
 export const sessionLifecycleResponseSchema = Schema.Struct({
   contractVersion: Schema.Literal(SESSION_LIFECYCLE_CONTRACT_VERSION),

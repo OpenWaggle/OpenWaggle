@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -35,7 +36,7 @@ const pullRequestSchema = Schema.Struct({
   title: Schema.String,
   url: Schema.String,
 })
-const pullRequestListJsonSchema = Schema.parseJson(Schema.Array(pullRequestSchema))
+const pullRequestListJsonSchema = Schema.fromJsonString(Schema.Array(pullRequestSchema))
 
 export type AppReleasePullRequest = typeof pullRequestSchema.Type
 
@@ -175,7 +176,7 @@ async function readStandardInput() {
 async function runCli() {
   const command = process.argv[CLI_COMMAND_INDEX]
   if (command === 'filter-prs') {
-    const pullRequests = Schema.decodeUnknownSync(pullRequestListJsonSchema)(
+    const pullRequests = SchemaParse.decodeUnknownSync(pullRequestListJsonSchema)(
       await readStandardInput(),
     )
     const selected = selectOwnedReleasePullRequests(pullRequests, {

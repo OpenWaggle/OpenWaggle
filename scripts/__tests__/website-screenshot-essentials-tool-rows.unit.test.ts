@@ -1,6 +1,6 @@
 import nodePath from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, unknownField } from '@shared/schema'
 import { isRecord } from '../../src/shared/utils/validation'
 import { RETRY_SOURCE } from '../website-screenshot-essentials-project'
 import { toolRowsAssistantParts } from '../website-screenshot-essentials-tool-rows'
@@ -26,11 +26,11 @@ const editStepSchema = Schema.Struct({
     edits: Schema.Array(Schema.Struct({ oldText: Schema.String, newText: Schema.String })),
   }),
   result: Schema.Struct({
-    content: Schema.Unknown,
+    content: unknownField,
     details: Schema.Struct({
-      patch: Schema.Unknown,
-      diff: Schema.Unknown,
-      firstChangedLine: Schema.Unknown,
+      patch: unknownField,
+      diff: unknownField,
+      firstChangedLine: unknownField,
     }),
   }),
 })

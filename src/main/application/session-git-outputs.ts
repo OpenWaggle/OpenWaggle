@@ -15,9 +15,7 @@ export function verifySessionGitWorkingPath(sessionId: SessionId, workingPath: s
       return { owned: false } satisfies SessionGitWorkingPathVerification
     }
     const context = yield* resolveSessionOutputOccurrenceContext(sessionId).pipe(
-      Effect.catchAll(() =>
-        Effect.succeed({ nodeId: null, branchId: null, createdAt: Date.now() }),
-      ),
+      Effect.catch(() => Effect.succeed({ nodeId: null, branchId: null, createdAt: Date.now() })),
     )
     return {
       owned: true,

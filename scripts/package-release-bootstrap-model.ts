@@ -156,10 +156,10 @@ export function createRulesetPayload() {
 /** A ruleset rule this module reads: its `type` and, when it has them, its `parameters`. */
 const rulesetRuleSchema = Schema.Struct({
   type: Schema.String,
-  parameters: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  parameters: Schema.optionalKey(Schema.Unknown),
 })
 const rulesetRulesSchema = Schema.Struct({
-  rules: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  rules: Schema.optionalKey(Schema.Unknown),
 })
 const isRulesetRule = Schema.is(rulesetRuleSchema)
 
@@ -204,7 +204,7 @@ const trustConfigurationSchema = Schema.Struct({
   repository: Schema.Literal(REPOSITORY),
   file: Schema.Literal(PACKAGE_RELEASE_WORKFLOW),
   environment: Schema.Literal(NPM_ENVIRONMENT),
-  permissions: Schema.Tuple(Schema.Literal('createPackage')),
+  permissions: Schema.Tuple([Schema.Literal('createPackage')]),
 })
 
 export const isCompatibleTrustConfiguration = Schema.is(trustConfigurationSchema)
@@ -214,13 +214,13 @@ const bootstrapRecordSchema = Schema.Struct({
   name: Schema.String,
   version: Schema.Literal(BOOTSTRAP_VERSION),
   openwaggleNamespaceBootstrap: Schema.Literal(true),
-  dist: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  files: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  directories: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  deprecated: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  dist: Schema.optionalKey(Schema.Unknown),
+  files: Schema.optionalKey(Schema.Unknown),
+  directories: Schema.optionalKey(Schema.Unknown),
+  deprecated: Schema.optionalKey(Schema.Unknown),
 })
 const distMetadataSchema = Schema.Struct({
-  fileCount: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  fileCount: Schema.optionalKey(Schema.Unknown),
 })
 
 function distFileCountOf(dist: unknown) {
@@ -250,7 +250,7 @@ export function isCompatibleBootstrapRecord(value: unknown, packageName: string)
 }
 
 const deprecationSchema = Schema.Struct({
-  deprecated: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  deprecated: Schema.optionalKey(Schema.Unknown),
 })
 
 export function isCompatibleBootstrapMetadata(value: unknown, packageName: string) {
@@ -270,7 +270,7 @@ export function needsBootstrapDeprecation(value: unknown) {
 /** The npm dist-tags the bootstrap owns: `bootstrap`, and `latest` when npm added it. */
 const bootstrapTagsSchema = Schema.Struct({
   bootstrap: Schema.Literal(BOOTSTRAP_VERSION),
-  latest: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  latest: Schema.optionalKey(Schema.Unknown),
 })
 
 export function hasCompatibleTags(value: unknown) {

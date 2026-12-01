@@ -25,10 +25,7 @@ import { refineSessionTitle } from './session-title-refinement'
 const logger = createLogger('session-title-service')
 
 /** T3 Code retries a first title twice with exponential backoff before keeping the seed. */
-const INITIAL_TITLE_RETRY = Schedule.intersect(
-  Schedule.exponential('2 seconds'),
-  Schedule.recurs(2),
-)
+const INITIAL_TITLE_RETRY = Schedule.max([Schedule.exponential('2 seconds'), Schedule.recurs(2)])
 const FAILURE_MESSAGE_MAX_LENGTH = 200
 /** A Regenerate a person is waiting for ends with a message instead of spinning forever. */
 const REGENERATION_TIMEOUT = '60 seconds'
@@ -126,7 +123,7 @@ function runInitial(input: InitialTitleRequest) {
     model: input.model ?? null,
     settleOnFailure: input.settleOnFailure ?? true,
   }).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Title generation failed; keeping the current title', {
           sessionId: input.sessionId,
@@ -193,23 +190,25 @@ function regenerate(sessionId: SessionId) {
       attachments: context.attachments,
       priority: 'user',
     }).pipe(
-      Effect.timeoutFail({
+      Effect.timeoutOrElse({
         duration: REGENERATION_TIMEOUT,
-        onTimeout: () =>
-          new SessionTitleGenerationError({
-            reason: 'request-failed',
-            message: 'The Title model did not answer in time.',
-          }),
+        orElse: () =>
+          Effect.fail(
+            new SessionTitleGenerationError({
+              reason: 'request-failed',
+              message: 'The Title model did not answer in time.',
+            }),
+          ),
       }),
-      Effect.either,
+      Effect.result,
     )
-    if (generated._tag === 'Left') {
-      const { reason } = generated.left
+    if (generated._tag === 'Failure') {
+      const { reason } = generated.failure
       return reason === 'no-model' || reason === 'off'
         ? ({ outcome: 'unavailable', reason } as const)
-        : ({ outcome: 'failed', message: failureMessage(generated.left) } as const)
+        : ({ outcome: 'failed', message: failureMessage(generated.failure) } as const)
     }
-    const title = generated.right?.title
+    const title = generated.success?.title
     if (!title) return { outcome: 'failed', message: 'The Title model returned no title.' } as const
     if (title === state.title) return { outcome: 'unchanged', title } as const
     const applied = yield* repository.applyGenerated({

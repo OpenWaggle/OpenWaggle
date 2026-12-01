@@ -114,7 +114,7 @@ describe('preferences-store selection integration', () => {
     ])
   })
 
-  // ADR 0073: the app-wide pick used to be copied into the open project's stored model.
+  // ADR 0074: the app-wide pick used to be copied into the open project's stored model.
   it('sets the app-wide Default model without writing any project default', async () => {
     usePreferencesStore.setState((state) => ({
       settings: { ...state.settings, projectPath: '/repo/b' },
@@ -128,7 +128,7 @@ describe('preferences-store selection integration', () => {
     expect(usePreferencesStore.getState().settings.selectedModel).toBe('openai/gpt-4.1-mini')
   })
 
-  // ADR 0073: opening a project used to copy its remembered model over the app-wide one.
+  // ADR 0074: opening a project used to copy its remembered model over the app-wide one.
   it("opens a project without changing the app-wide Default model, keeping its file's defaults", async () => {
     usePreferencesStore.setState((state) => ({
       settings: { ...state.settings, selectedModel: SupportedModelId('openai/app-wide') },

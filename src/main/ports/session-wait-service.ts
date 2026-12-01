@@ -21,7 +21,7 @@ export interface SessionWaitServiceShape {
   }) => Effect.Effect<SessionQueryResponse, Error>
 }
 
-export class SessionWaitService extends Context.Tag('@openwaggle/SessionWaitService')<
+export class SessionWaitService extends Context.Service<
   SessionWaitService,
   SessionWaitServiceShape
->() {}
+>()('@openwaggle/SessionWaitService') {}

@@ -1,5 +1,5 @@
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { runAppDatabaseMigrations } from '../../services/database-service'
@@ -64,7 +64,7 @@ const seedEveryBlockerKind = Effect.gen(function* () {
 describe('Session Host upgrade blockers', () => {
   it('reads every blocker through the Host connection', async () => {
     const blockers = await runOnHostConnection(
-      Effect.zipRight(seedEveryBlockerKind, readSessionHostUpgradeBlockers),
+      Effect.andThen(seedEveryBlockerKind, readSessionHostUpgradeBlockers),
     )
 
     expect(blockers).toEqual({

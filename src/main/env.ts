@@ -20,23 +20,24 @@ import {
   sessionHostSafeEnvironment,
 } from './session-host/session-host-launch-command'
 
-const optionalUrlSchema = Schema.optionalWith(
+const optionalUrlSchema = Schema.optionalKey(
   Schema.String.pipe(
-    Schema.filter((value) => {
-      try {
-        new URL(value) // Throws unless the value is a valid URL.
-        return true
-      } catch {
-        return 'Must be a valid URL.'
-      }
-    }),
+    Schema.check(
+      Schema.makeFilter((value) => {
+        try {
+          new URL(value) // Throws unless the value is a valid URL.
+          return true
+        } catch {
+          return 'Must be a valid URL.'
+        }
+      }),
+    ),
   ),
-  { exact: true },
 )
 
-const optionalString = Schema.optionalWith(Schema.String, { exact: true })
-const optionalFlag = Schema.optionalWith(Schema.Literal('1'), { exact: true })
-const LOG_LEVEL = Schema.Literal('debug', 'info', 'warn', 'error')
+const optionalString = Schema.optionalKey(Schema.String)
+const optionalFlag = Schema.optionalKey(Schema.Literal('1'))
+const LOG_LEVEL = Schema.Literals(['debug', 'info', 'warn', 'error'])
 
 const envSchema = Schema.Struct({
   PATH: optionalString,
@@ -49,7 +50,7 @@ const envSchema = Schema.Struct({
   OPENWAGGLE_AUTOMATION_PROJECT_PATH: optionalString,
   OPENWAGGLE_USER_DATA_DIR: optionalString,
   OPENWAGGLE_DISABLE_SINGLE_INSTANCE: optionalString,
-  OPENWAGGLE_LOG_LEVEL: Schema.optionalWith(LOG_LEVEL, { exact: true }),
+  OPENWAGGLE_LOG_LEVEL: Schema.optionalKey(LOG_LEVEL),
   OPENWAGGLE_CLI_OUTPUT_FD: optionalString,
   OPENWAGGLE_PROFILE: optionalString,
   OPENWAGGLE_PROFILE_CREDENTIAL_FILE: optionalString,

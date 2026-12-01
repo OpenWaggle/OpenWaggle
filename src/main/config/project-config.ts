@@ -139,7 +139,7 @@ export async function ensureProjectSettingsFile(projectPath: string) {
 }
 
 /**
- * Removes the retired `preferences.model` (ADR 0073): a project's shared default is the top-level
+ * Removes the retired `preferences.model` (ADR 0074): a project's shared default is the top-level
  * `defaultModel`, and older builds turned this key into a personal value, so it is dropped unread.
  */
 function stripRetiredPreferences(next: ParsedProjectSettingsFile) {
@@ -237,7 +237,7 @@ export async function setProjectPreferences(
 }
 
 /**
- * Sets the project's shared default model (ADR 0073), the top-level `defaultModel`, or removes it
+ * Sets the project's shared default model (ADR 0074), the top-level `defaultModel`, or removes it
  * with `null`. The caller passes the main checkout: the value is committed with the project.
  */
 export async function setProjectDefaultModel(projectPath: string, model: string | null) {

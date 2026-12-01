@@ -39,7 +39,7 @@ export interface SystemNotificationsShape {
   readonly removeDelivered: (id: string) => void
 }
 
-export class SystemNotifications extends Context.Tag('@openwaggle/SystemNotifications')<
+export class SystemNotifications extends Context.Service<
   SystemNotifications,
   SystemNotificationsShape
->() {}
+>()('@openwaggle/SystemNotifications') {}

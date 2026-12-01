@@ -42,7 +42,7 @@ To turn off both usage statistics and error reports, do any one of these:
 
 - Turn off **Share anonymous usage statistics and error reports** in **Settings > General**. It stays off until you turn it back on.
 - Set `DO_NOT_TRACK=1`. Any value other than empty, `0`, `false`, `no` or `off` counts.
-- Set `PI_TELEMETRY=0`, Pi's own switch. Once `PI_TELEMETRY` is set, only `1`, `true` or `yes`, in upper or lower case, leaves them on. Any other value, even an empty one, turns them off.
+- Set `PI_TELEMETRY=0`. Pi used this variable for its own telemetry until Pi 1.7.0, and OpenWaggle still reads it. Once `PI_TELEMETRY` is set, only `1`, `true` or `yes`, in upper or lower case, leaves them on. Any other value, even an empty one, turns them off.
 
 OpenWaggle also sends nothing while `CI` is set to any value other than empty, `0`, `false`, `no` or `off`, in upper or lower case, as CI services set it. The same goes for an automated test launch, which `OPENWAGGLE_AUTOMATION=1` marks. There is no command-line switch.
 

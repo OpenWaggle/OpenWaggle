@@ -80,7 +80,7 @@ function reconcileTrustedMainExtensionsSafely(projectPath: string) {
   return Effect.gen(function* () {
     const projectChanges = yield* ActiveProjectChangeService
     yield* projectChanges.reconcileTrustedMainExtensions(projectPath).pipe(
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.gen(function* () {
           const logger = yield* AppLogger
           yield* logger.warn(

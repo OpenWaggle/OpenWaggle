@@ -4,9 +4,7 @@ import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
-import * as Option from 'effect/Option'
-import * as TestClock from 'effect/TestClock'
-import * as TestContext from 'effect/TestContext'
+import * as TestClock from 'effect/testing/TestClock'
 import { describe, expect, it, vi } from 'vitest'
 import { withRunAttachmentCleanup } from '../../adapters/session-control-run-executor'
 import { SessionControlRunLifecycleRepository } from '../../ports/session-control-run-lifecycle-repository'
@@ -80,7 +78,7 @@ describe('Local Session command control of a live Run', () => {
     // attachments under the Session attachment transition, and only then settles.
     const liveRun = Effect.runPromise(
       withRunAttachmentCleanup({
-        effect: Effect.async<void>((resume) => {
+        effect: Effect.callback<void>((resume) => {
           if (run.controller.signal.aborted) return resume(Effect.void)
           run.controller.signal.addEventListener('abort', () => resume(Effect.void), {
             once: true,
@@ -143,7 +141,7 @@ describe('Local Session command control of a live Run', () => {
     try {
       const stop = await Effect.runPromise(
         Effect.gen(function* () {
-          const fiber = yield* Effect.fork(
+          const fiber = yield* Effect.forkChild(
             dispatchAdmittedSessionControlCommand({
               caller: localUser,
               payload: controlPayload({ operation: 'interrupt', sessionId, expectedRunId: runId }),
@@ -151,14 +149,14 @@ describe('Local Session command control of a live Run', () => {
           )
           // Let the command reach the Run's abort and arm its settlement bound.
           for (let turn = 0; turn < 100 && !run.controller.signal.aborted; turn += 1) {
-            yield* Effect.yieldNow()
+            yield* Effect.yieldNow
           }
           expect(run.controller.signal.aborted).toBe(true)
           yield* TestClock.adjust(Duration.millis(RUN_INTERRUPTION_SETTLEMENT_WAIT_MS - 1))
-          expect(Option.isNone(yield* Fiber.poll(fiber))).toBe(true)
+          expect(fiber.pollUnsafe()).toBeUndefined()
           yield* TestClock.adjust(Duration.millis(1))
           return yield* Fiber.join(fiber)
-        }).pipe(Effect.provide(layer), Effect.provide(TestContext.TestContext)),
+        }).pipe(Effect.provide(layer), Effect.provide(TestClock.layer())),
       )
 
       expect(stop).toMatchObject({

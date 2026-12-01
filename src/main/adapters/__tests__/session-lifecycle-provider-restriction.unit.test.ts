@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId, SupportedModelId, WorkspaceId } from '@shared/types/brand'
 import type {
   SessionLifecycleCommand,
@@ -56,7 +56,7 @@ function prepare(
 }
 
 function refusalOf(exit: Exit.Exit<unknown, unknown>) {
-  const failure = Exit.isFailure(exit) ? Cause.failureOption(exit.cause) : Option.none()
+  const failure = Exit.isFailure(exit) ? Cause.findErrorOption(exit.cause) : Option.none()
   const error = Option.getOrUndefined(failure)
   expect(error).toBeInstanceOf(SessionLifecyclePreparationError)
   return error instanceof SessionLifecyclePreparationError ? error : undefined
@@ -236,7 +236,7 @@ describe('default models in session lifecycle preparation', () => {
     await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
 
-  // ADR 0073: the CLI, MCP, the Hive tool and Scheduled tasks reach a new Session only through
+  // ADR 0074: the CLI, MCP, the Hive tool and Scheduled tasks reach a new Session only through
   // this preparation, so a launch naming no model must start on the project's shared default.
   it("starts a launch that names no model on the project file's shared default", async () => {
     const projectPath = path.join(temporaryRoot, 'project')

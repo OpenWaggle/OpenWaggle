@@ -121,7 +121,7 @@ export function continueWithPiSessionSettings(
     }
     return outcome
   }).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.warn('Could not continue a Pi session with its own model settings', {
           sessionId,

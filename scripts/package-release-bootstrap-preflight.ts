@@ -72,13 +72,13 @@ function isVersionAtLeast(version: string, minimum: string) {
 
 /** The npm profile fields the preflight reads; `npm profile get --json` spells 2FA either way. */
 const npmProfileSchema = Schema.Struct({
-  name: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  tfa: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  'two-factor auth': Schema.optionalWith(Schema.Unknown, { exact: true }),
+  name: Schema.optionalKey(Schema.Unknown),
+  tfa: Schema.optionalKey(Schema.Unknown),
+  'two-factor auth': Schema.optionalKey(Schema.Unknown),
 })
 const npmTwoFactorSchema = Schema.Struct({
   mode: Schema.Literal('auth-and-writes'),
-  pending: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  pending: Schema.optionalKey(Schema.Unknown),
 })
 type NpmProfile = Schema.Schema.Type<typeof npmProfileSchema>
 

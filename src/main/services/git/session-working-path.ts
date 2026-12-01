@@ -23,5 +23,5 @@ export function verifySessionWorkingPath(sessionId: SessionId, requestedWorkingP
       Promise.all([fs.realpath(requestedRoot), fs.realpath(expectedRoot)]),
     )
     return realRequestedRoot === realExpectedRoot
-  }).pipe(Effect.catchAll(() => Effect.succeed(false)))
+  }).pipe(Effect.catch(() => Effect.succeed(false)))
 }

@@ -20,7 +20,7 @@ export function browserPreviewAutomationSyncEffect<A>(run: () => A) {
 export function createBrowserPreviewAutomationAccessGuard(settings: SettingsServiceShape) {
   return function withAgentAccess<A>(operation: Effect.Effect<A, Error>) {
     return settings.get().pipe(
-      Effect.catchAllCause(() =>
+      Effect.catchCause(() =>
         Effect.fail(new Error('Agent browser access could not be verified.')),
       ),
       Effect.flatMap((snapshot) =>
@@ -38,7 +38,7 @@ export function browserPreviewAutomationDefaults(settings: SettingsServiceShape)
       profileId: snapshot.browserDefaultProfileId,
       autoShow: snapshot.browserAutoShowFloatingPreview,
     })),
-    Effect.catchAllCause(() =>
+    Effect.catchCause(() =>
       Effect.fail(new Error('Browser preview preferences could not be verified.')),
     ),
   )

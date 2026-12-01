@@ -20,7 +20,7 @@ export function executeExplicitWaggleCancellation(input: {
   readonly payload: SessionWaggleCancelPayload
 }) {
   return authorizeExplicitWaggleCaller(input.caller).pipe(
-    Effect.zipRight(
+    Effect.andThen(
       Effect.sync(() => {
         const request = input.payload.request
         return {

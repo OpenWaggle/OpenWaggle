@@ -47,7 +47,7 @@ function setSessionModel(id: SessionId, model: SupportedModelId, set: ChatSet, g
   })
 }
 
-/** The upcoming Session's model; with nothing open it starts the draft (ADR 0073). */
+/** The upcoming Session's model; with nothing open it starts the draft (ADR 0074). */
 function draftWithModel(state: ChatState, model: SupportedModelId, projectPath: string | null) {
   if (state.draftSession) {
     return state.draftSession.isMaterializing

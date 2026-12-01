@@ -5,7 +5,7 @@ import { usePreferencesStore } from '@/features/settings/state'
 
 /**
  * The model a new Session in the open project starts on when its draft names none: the same
- * deliberate default the Session Host resolves (ADR 0073). Shown only; never written back.
+ * deliberate default the Session Host resolves (ADR 0074). Shown only; never written back.
  */
 export function useNewSessionDefaultModel() {
   const projectPath = usePreferencesStore((state) => state.settings.projectPath)

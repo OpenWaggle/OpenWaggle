@@ -188,7 +188,7 @@ describe('settings store updates', () => {
     expect(getSettings().selectedModel).toBe('')
   })
 
-  // ADR 0073: Enabled models curate the picker; they never undo a deliberate Default model.
+  // ADR 0074: Enabled models curate the picker; they never undo a deliberate Default model.
   it('keeps a stored Default model that is not an enabled model', async () => {
     await writeRawSetting('enabledModels', ['anthropic/claude-sonnet-4-5'])
     await writeRawSetting('selectedModel', 'openai-codex/gpt-5.4')

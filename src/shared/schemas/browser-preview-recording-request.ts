@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import {
   BROWSER_PREVIEW_CAPTURE_LIMITS,
   BROWSER_PREVIEW_RECORDING_MIME_TYPES,
@@ -12,29 +12,37 @@ const MAX_TIMESTAMP_LENGTH = 64
 const MAX_ERROR_LENGTH = 1_000
 
 const requestIdSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(MAX_REQUEST_ID_LENGTH),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(MAX_REQUEST_ID_LENGTH)),
 )
 const recordingArtifactSchema = Schema.Struct({
-  id: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(MAX_ARTIFACT_ID_LENGTH)),
+  id: Schema.String.pipe(
+    Schema.check(SchemaCheck.minLength(1)),
+    Schema.check(SchemaCheck.maxLength(MAX_ARTIFACT_ID_LENGTH)),
+  ),
   previewId: browserPreviewIdSchema,
   path: browserPreviewArtifactPathSchema,
-  mimeType: Schema.Literal(...BROWSER_PREVIEW_RECORDING_MIME_TYPES),
+  mimeType: Schema.Literals(BROWSER_PREVIEW_RECORDING_MIME_TYPES),
   sizeBytes: Schema.Number.pipe(
-    Schema.int(),
-    Schema.greaterThan(0),
-    Schema.lessThanOrEqualTo(BROWSER_PREVIEW_CAPTURE_LIMITS.RECORDING_BYTES),
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.greaterThan(0)),
+    Schema.check(SchemaCheck.lessThanOrEqualTo(BROWSER_PREVIEW_CAPTURE_LIMITS.RECORDING_BYTES)),
   ),
   durationMs: Schema.Number.pipe(
-    Schema.int(),
-    Schema.greaterThan(0),
-    Schema.lessThanOrEqualTo(BROWSER_PREVIEW_CAPTURE_LIMITS.RECORDING_DURATION_MS),
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.greaterThan(0)),
+    Schema.check(
+      SchemaCheck.lessThanOrEqualTo(BROWSER_PREVIEW_CAPTURE_LIMITS.RECORDING_DURATION_MS),
+    ),
   ),
-  createdAt: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(MAX_TIMESTAMP_LENGTH)),
+  createdAt: Schema.String.pipe(
+    Schema.check(SchemaCheck.minLength(1)),
+    Schema.check(SchemaCheck.maxLength(MAX_TIMESTAMP_LENGTH)),
+  ),
 })
 
-export const browserPreviewRecordingRequestResponseSchema: Schema.Schema<BrowserPreviewRecordingRequestResponse> =
-  Schema.Union(
+export const browserPreviewRecordingRequestResponseSchema: Schema.Codec<BrowserPreviewRecordingRequestResponse> =
+  Schema.Union([
     Schema.Struct({
       requestId: requestIdSchema,
       previewId: browserPreviewIdSchema,
@@ -55,6 +63,9 @@ export const browserPreviewRecordingRequestResponseSchema: Schema.Schema<Browser
       requestId: requestIdSchema,
       previewId: browserPreviewIdSchema,
       status: Schema.Literal('failed'),
-      error: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(MAX_ERROR_LENGTH)),
+      error: Schema.String.pipe(
+        Schema.check(SchemaCheck.minLength(1)),
+        Schema.check(SchemaCheck.maxLength(MAX_ERROR_LENGTH)),
+      ),
     }),
-  )
+  ])

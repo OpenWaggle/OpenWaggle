@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { hiveNextActor } from '@shared/domain/hive-next-actor'
 import { RunId, SessionId } from '@shared/types/brand'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
@@ -57,7 +57,7 @@ export async function closeHiveNextActorHost() {
   await fs.rm(temporaryRoot, { recursive: true, force: true })
 }
 
-type HostServices = Layer.Layer.Success<ReturnType<typeof makeSessionControlRunLifecycleTestLayer>>
+type HostServices = Layer.Success<ReturnType<typeof makeSessionControlRunLifecycleTestLayer>>
 
 /** One Host process over the shared database file; a second call is a Host restart. */
 export function withHost<A>(

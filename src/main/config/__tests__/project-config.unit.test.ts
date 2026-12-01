@@ -46,7 +46,7 @@ describe('loadProjectConfig', () => {
     )
 
     const config = await loadProjectConfig(tmpDir)
-    // The retired preferences.model is not read (ADR 0073); a shared default is defaultModel.
+    // The retired preferences.model is not read (ADR 0074); a shared default is defaultModel.
     expect(config.preferences).toBeUndefined()
     expect(config.pi).toEqual({ compaction: { enabled: false } })
   })

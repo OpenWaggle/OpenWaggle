@@ -3,14 +3,14 @@ import type {
   BluetoothDevice,
   Certificate,
   Event,
-  LoginAuthenticationResponseDetails,
+  AuthenticationResponseDetails,
   WebContents,
 } from 'electron'
 
 export function monitorBrowserPreviewSecurityPrompts(contents: WebContents) {
   const cancelBasicAuth = (
     event: Event,
-    _details: LoginAuthenticationResponseDetails,
+    _details: AuthenticationResponseDetails,
     _authInfo: AuthInfo,
     callback: (username?: string, password?: string) => void,
   ) => {

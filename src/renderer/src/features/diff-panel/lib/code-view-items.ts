@@ -55,7 +55,7 @@ export function codeViewItemId(filePath: string) {
  * hunks) so callers can skip the item rather than render an empty section.
  */
 function parseFileDiff(file: GitFileDiff, patchHash: string) {
-  const patches = parsePatchFiles(file.diff, `${file.path}-${patchHash}`)
+  const patches = parsePatchFiles(file.diff, { cacheKeyPrefix: `${file.path}-${patchHash}` })
   for (const patch of patches) {
     const [first] = patch.files
     if (first !== undefined) return first

@@ -45,7 +45,7 @@ function testLayer() {
     UnboundWorkspaceTestLayer,
     Layer.succeed(
       TerminalService,
-      fromPartial<TerminalService['Type']>({
+      fromPartial<TerminalService['Service']>({
         closeAllForOwner: (ownerKey: string, deleteHistory: boolean) =>
           Effect.gen(function* () {
             closed.push([ownerKey, deleteHistory])
@@ -67,7 +67,7 @@ function testLayer() {
     ),
     Layer.succeed(
       DesktopServiceBroker,
-      fromPartial<DesktopServiceBroker['Type']>({
+      fromPartial<DesktopServiceBroker['Service']>({
         execute: () =>
           Effect.gen(function* () {
             order.push('browser:stop')
@@ -78,7 +78,7 @@ function testLayer() {
     ),
     Layer.succeed(
       InlineVisualizationService,
-      fromPartial<InlineVisualizationService['Type']>({
+      fromPartial<InlineVisualizationService['Service']>({
         stageSessionDeletion: () =>
           Effect.succeed({
             commit: Effect.sync(commitVisualization),
@@ -88,7 +88,7 @@ function testLayer() {
     ),
     Layer.succeed(
       SessionProjectionRepository,
-      fromPartial<SessionProjectionRepository['Type']>({
+      fromPartial<SessionProjectionRepository['Service']>({
         delete: () =>
           Effect.gen(function* () {
             order.push('delete')
@@ -103,7 +103,7 @@ function testLayer() {
     ),
     Layer.succeed(
       SessionRepository,
-      fromPartial<SessionRepository['Type']>({
+      fromPartial<SessionRepository['Service']>({
         listByIds: (ids: readonly SessionId[]) =>
           Effect.succeed(
             ownerDeleted
@@ -120,7 +120,7 @@ function testLayer() {
     ),
     Layer.succeed(
       SessionOrganizationRepository,
-      fromPartial<SessionOrganizationRepository['Type']>({
+      fromPartial<SessionOrganizationRepository['Service']>({
         prepareArchive: () => Effect.succeed({ status: 'ready' }),
         execute: (input: { readonly request: SessionOrganizationRequest }) =>
           Effect.sync(() => {

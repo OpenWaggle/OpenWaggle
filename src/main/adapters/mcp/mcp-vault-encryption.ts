@@ -30,35 +30,21 @@ async function answered<T>(operation: Promise<T>) {
   }
 }
 
-/**
- * Electron's `safeStorage`. Its synchronous calls read the keychain on the main thread, where a
- * slow or prompting keychain freezes the whole Host; the asynchronous ones (Electron 43) do it off
- * the main thread and use the same format, so `decryptStringAsync` opens what `encryptString`
- * sealed. The vault uses them when present; test doubles may offer only the synchronous ones.
- */
+/** Electron's asynchronous `safeStorage` calls (the `SecureStorage` port, ADR 0064). */
 export interface McpVaultEncryption {
-  readonly isEncryptionAvailable: () => boolean
-  readonly encryptString: (value: string) => Buffer
-  readonly decryptString: (value: Buffer) => string
-  readonly isAsyncEncryptionAvailable?: () => Promise<boolean>
-  readonly encryptStringAsync?: (value: string) => Promise<Buffer>
-  readonly decryptStringAsync?: (value: Buffer) => Promise<{ readonly result: string }>
+  readonly isAsyncEncryptionAvailable: () => Promise<boolean>
+  readonly encryptStringAsync: (value: string) => Promise<Buffer>
+  readonly decryptStringAsync: (value: Buffer) => Promise<{ readonly result: string }>
 }
 
 export async function encryptionAvailable(encryption: McpVaultEncryption) {
-  return encryption.isAsyncEncryptionAvailable
-    ? answered(encryption.isAsyncEncryptionAvailable())
-    : encryption.isEncryptionAvailable()
+  return answered(encryption.isAsyncEncryptionAvailable())
 }
 
 export async function encrypt(encryption: McpVaultEncryption, value: string) {
-  return encryption.encryptStringAsync
-    ? answered(encryption.encryptStringAsync(value))
-    : encryption.encryptString(value)
+  return answered(encryption.encryptStringAsync(value))
 }
 
 export async function decrypt(encryption: McpVaultEncryption, value: Buffer) {
-  return encryption.decryptStringAsync
-    ? (await answered(encryption.decryptStringAsync(value))).result
-    : encryption.decryptString(value)
+  return (await answered(encryption.decryptStringAsync(value))).result
 }

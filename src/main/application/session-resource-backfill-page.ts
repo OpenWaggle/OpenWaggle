@@ -23,7 +23,7 @@ function recheckCompletedManagedResources(
     const nodes = yield* sessions.getResourceProjectionNodes(sessionId, [...nodeIds])
     if (nodes.length === 0) return
     yield* captureProjectedSessionResources({ sessionId, nodes }).pipe(
-      Effect.catchAll(() => Effect.void),
+      Effect.catch(() => Effect.void),
     )
   })
 }

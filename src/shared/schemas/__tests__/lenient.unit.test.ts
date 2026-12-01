@@ -34,6 +34,16 @@ describe('lenient schemas', () => {
     expect(decodeUnknownOrThrow(lenientRecord(Schema.Number), ['x'])).toEqual({})
   })
 
+  // Effect 3 passed a missing key to the field's schema as undefined; Effect 4 skips it.
+  it('reads a missing array or map key as empty', () => {
+    const settings = Schema.Struct({
+      names: lenientArray(Schema.String),
+      counts: lenientRecord(Schema.Number),
+      labels: lenientStringRecordSchema,
+    })
+    expect(decodeUnknownOrThrow(settings, {})).toEqual({ names: [], counts: {}, labels: {} })
+  })
+
   // Regression: an empty Struct took a string, a number or a boolean for an object.
   it.each([
     { value: [], kind: 'an array' },

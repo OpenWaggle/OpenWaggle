@@ -121,9 +121,7 @@ export function captureGeneratedImage(input: {
         createdAt: input.createdAt,
         updatedAt: input.createdAt,
       })
-      .pipe(
-        Effect.tapError(() => store.remove(stored.path).pipe(Effect.catchAll(() => Effect.void))),
-      )
+      .pipe(Effect.tapError(() => store.remove(stored.path).pipe(Effect.catch(() => Effect.void))))
     if (resource.locator !== locator) yield* store.remove(stored.path)
     else yield* removeReplacedCopy(store, existingCopy?.managedPath, stored.path)
   })

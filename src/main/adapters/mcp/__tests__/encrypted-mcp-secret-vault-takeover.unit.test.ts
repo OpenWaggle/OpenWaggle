@@ -18,9 +18,6 @@ function releaseKey() {
     state,
     decryptStringAsync,
     encryption: {
-      isEncryptionAvailable: () => state.available,
-      encryptString: (value: string) => Buffer.from(`release:${value}`),
-      decryptString: (value: Buffer) => value.toString().replace(/^release:/, ''),
       isAsyncEncryptionAvailable: async () => state.available,
       encryptStringAsync: async (value: string) => Buffer.from(`release:${value}`),
       decryptStringAsync,

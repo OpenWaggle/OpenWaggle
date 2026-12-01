@@ -69,6 +69,7 @@ export interface WorkspacePreparationServiceShape {
   readonly environment: (workspaceId: string) => Effect.Effect<PreparedEnvironment, Error>
   readonly recoverAfterHostLoss: Effect.Effect<void, Error>
 }
-export class WorkspacePreparationService extends Context.Tag(
-  '@openwaggle/WorkspacePreparationService',
-)<WorkspacePreparationService, WorkspacePreparationServiceShape>() {}
+export class WorkspacePreparationService extends Context.Service<
+  WorkspacePreparationService,
+  WorkspacePreparationServiceShape
+>()('@openwaggle/WorkspacePreparationService') {}

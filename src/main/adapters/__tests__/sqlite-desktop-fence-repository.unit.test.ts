@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import { DESKTOP_SERVICE_LIMITS, type DesktopFenceRecord } from '@shared/types/desktop-service'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -88,21 +88,21 @@ describe('durable desktop mutation fences', () => {
       Effect.gen(function* () {
         const repository = yield* DesktopFenceRepository
         yield* repository.insert(record())
-        expect((yield* Effect.either(repository.removeReleased('fence-1', 'host-1')))._tag).toBe(
-          'Left',
+        expect((yield* Effect.result(repository.removeReleased('fence-1', 'host-1')))._tag).toBe(
+          'Failure',
         )
-        expect((yield* Effect.either(repository.markReleased('fence-1', 'other-host')))._tag).toBe(
-          'Left',
+        expect((yield* Effect.result(repository.markReleased('fence-1', 'other-host')))._tag).toBe(
+          'Failure',
         )
-        expect((yield* Effect.either(repository.markReleased('missing', 'host-1')))._tag).toBe(
-          'Left',
+        expect((yield* Effect.result(repository.markReleased('missing', 'host-1')))._tag).toBe(
+          'Failure',
         )
         expect(yield* repository.getAll()).toEqual([record()])
         yield* repository.markReleased('fence-1', 'host-1')
         yield* repository.markReleased('fence-1', 'host-1')
         expect(
-          (yield* Effect.either(repository.removeReleased('fence-1', 'other-host')))._tag,
-        ).toBe('Left')
+          (yield* Effect.result(repository.removeReleased('fence-1', 'other-host')))._tag,
+        ).toBe('Failure')
         yield* repository.removeReleased('fence-1', 'host-1')
         yield* repository.removeReleased('fence-1', 'host-1')
         expect(yield* repository.getAll()).toEqual([])
@@ -115,10 +115,10 @@ describe('durable desktop mutation fences', () => {
       Effect.gen(function* () {
         const repository = yield* DesktopFenceRepository
         yield* repository.insert(record())
-        expect((yield* Effect.either(repository.insert(record())))._tag).toBe('Left')
+        expect((yield* Effect.result(repository.insert(record())))._tag).toBe('Failure')
         expect(
-          yield* Effect.either(repository.insert({ ...record(), hostInstanceId: 'other' })),
-        ).toMatchObject({ _tag: 'Left' })
+          yield* Effect.result(repository.insert({ ...record(), hostInstanceId: 'other' })),
+        ).toMatchObject({ _tag: 'Failure' })
         expect(yield* repository.getAll()).toEqual([record()])
       }),
     )
@@ -132,7 +132,7 @@ describe('durable desktop mutation fences', () => {
           yield* repository.insert(record(`fence-${index}`))
         }
         yield* repository.markReleased('fence-0', 'host-1')
-        expect((yield* Effect.either(repository.insert(record('overflow'))))._tag).toBe('Left')
+        expect((yield* Effect.result(repository.insert(record('overflow'))))._tag).toBe('Failure')
         expect(yield* repository.getAll()).toHaveLength(DESKTOP_SERVICE_LIMITS.fenceRecords)
         yield* repository.removeReleased('fence-0', 'host-1')
         yield* repository.insert(record('replacement'))

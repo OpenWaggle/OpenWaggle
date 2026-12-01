@@ -171,7 +171,7 @@ describe('provider-store integration', () => {
     },
   )
 
-  // ADR 0073: the catalog load never stores a model. A new Session skips a default the project
+  // ADR 0074: the catalog load never stores a model. A new Session skips a default the project
   // cannot run and starts on the first enabled model it can, without changing the default.
   it.each([
     [

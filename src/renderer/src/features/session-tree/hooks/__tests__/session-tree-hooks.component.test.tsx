@@ -1,6 +1,6 @@
 import { SessionNodeId } from '@shared/types/brand'
 import type { SessionNode } from '@shared/types/session'
-import { act, render, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import { type RefObject, useRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
@@ -10,37 +10,15 @@ import { useSessionTreeFocusSync } from '../useSessionTreeFocusSync'
 import { useSessionTreeKeyboardControls } from '../useSessionTreeKeyboardControls'
 import { useSessionTreeScrollControls } from '../useSessionTreeScrollControls'
 
-type HotkeyCallback = () => void
-interface HotkeyState {
-  readonly handlers: Map<string, HotkeyCallback>
-  readonly escapeCallbacks: HotkeyCallback[]
-}
-
-const hookMocks = vi.hoisted(() => {
-  const hotkeyState: HotkeyState = { handlers: new Map(), escapeCallbacks: [] }
-  return {
-    getPiTreeFilterMode: vi.fn(),
-    setPiTreeFilterMode: vi.fn(),
-    hotkeyState,
-  }
-})
+const hookMocks = vi.hoisted(() => ({
+  getPiTreeFilterMode: vi.fn(),
+  setPiTreeFilterMode: vi.fn(),
+}))
 
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
     getPiTreeFilterMode: hookMocks.getPiTreeFilterMode,
     setPiTreeFilterMode: hookMocks.setPiTreeFilterMode,
-  },
-}))
-
-vi.mock('@tanstack/react-hotkeys', () => ({
-  useHotkey: (hotkey: string, callback: HotkeyCallback) => {
-    hookMocks.hotkeyState.handlers.set(hotkey, callback)
-  },
-}))
-
-vi.mock('@/shared/hooks/useEscapeHotkey', () => ({
-  useEscapeHotkey: (callback: HotkeyCallback) => {
-    hookMocks.hotkeyState.escapeCallbacks.push(callback)
   },
 }))
 
@@ -104,8 +82,6 @@ describe('Session Tree hooks', () => {
   beforeEach(() => {
     hookMocks.getPiTreeFilterMode.mockReset()
     hookMocks.setPiTreeFilterMode.mockReset()
-    hookMocks.hotkeyState.handlers.clear()
-    hookMocks.hotkeyState.escapeCallbacks.length = 0
   })
 
   it('loads, validates, and persists the Pi Session Tree filter mode', async () => {
@@ -168,16 +144,82 @@ describe('Session Tree hooks', () => {
       }),
     )
 
-    hookMocks.hotkeyState.handlers.get('ArrowDown')?.()
-    hookMocks.hotkeyState.handlers.get('Enter')?.()
-    hookMocks.hotkeyState.handlers.get('ArrowRight')?.()
-    hookMocks.hotkeyState.handlers.get('ArrowLeft')?.()
-    hookMocks.hotkeyState.escapeCallbacks[0]?.()
+    fireEvent.keyDown(document, { key: 'ArrowDown' })
+    fireEvent.keyDown(document, { key: 'Enter' })
+    fireEvent.keyDown(document, { key: 'ArrowRight' })
+    fireEvent.keyDown(document, { key: 'ArrowLeft' })
+    fireEvent.keyDown(document, { key: 'Escape' })
 
     expect(onFocusIndex).toHaveBeenCalledWith(1)
     expect(onSelectNode).toHaveBeenCalledWith(rows[0]?.node)
     expect(onToggleNodeExpanded).toHaveBeenCalledWith(rows[0])
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  /*
+   * A focused row is a button inside the panel. TanStack Hotkeys 0.13 leaves Enter to a focused
+   * button and the arrows to an ARIA tree, menu or grid around it, and 0.31 leaves Escape to a
+   * focused dialog or menu: the panel's keys must still reach the tree.
+   */
+  it('drives the tree from a focused row button and skips only the filter field', () => {
+    const rows = visibleRows({
+      nodes: [
+        node({ id: 'root', depth: 0, order: 1 }),
+        node({ id: 'child', parentId: 'root', depth: 1, order: 2 }),
+      ],
+      expandedNodeIds: ['root'],
+    })
+    const onClose = vi.fn()
+    const onFocusIndex = vi.fn()
+    const onSelectNode = vi.fn()
+    function Panel() {
+      useSessionTreeKeyboardControls({
+        clampedFocusIndex: 0,
+        focusIndex: 0,
+        rowExpandedNodeIds: [SessionNodeId('root')],
+        visibleRows: rows,
+        onClose,
+        onFocusIndex,
+        onSelectNode,
+        onToggleNodeExpanded: vi.fn(),
+      })
+      return (
+        <div role="dialog" aria-label="Session Tree">
+          <input aria-label="Search Session Tree nodes" />
+          <div role="tree" aria-label="Nodes">
+            <Button variant="unstyled" type="button" role="treeitem" aria-selected="false">
+              Root row
+            </Button>
+          </div>
+        </div>
+      )
+    }
+    const view = render(<Panel />)
+    const press = (target: HTMLElement, key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      act(() => {
+        target.focus()
+        target.dispatchEvent(event)
+      })
+      return event
+    }
+    const row = view.getByRole('treeitem', { name: 'Root row' })
+    const filter = view.getByRole('textbox', { name: 'Search Session Tree nodes' })
+
+    const enter = press(row, 'Enter')
+    press(row, 'ArrowDown')
+    expect(onSelectNode).toHaveBeenCalledWith(rows[0]?.node)
+    expect(enter.defaultPrevented).toBe(true)
+    expect(onFocusIndex).toHaveBeenCalledWith(1)
+
+    press(filter, 'ArrowDown')
+    press(filter, 'Enter')
+    expect(onFocusIndex).toHaveBeenCalledOnce()
+    expect(onSelectNode).toHaveBeenCalledOnce()
+
+    press(filter, 'Escape')
+    press(row, 'Escape')
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 
   it('shows and hides the scroll-to-bottom affordance based on tree scroll position', () => {

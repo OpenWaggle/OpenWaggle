@@ -16,6 +16,7 @@ import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
+import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
 import { Textarea } from '@/shared/ui/Textarea'
 import { TextInput } from '@/shared/ui/TextInput'
 
@@ -82,7 +83,7 @@ export function FeedbackModalBody({
           rows={DESCRIPTION_ROWS}
           value={fb.description}
           onChange={(e) => fb.setDescription(e.target.value)}
-          placeholder="Steps to reproduce, expected vs. actual behavior..."
+          placeholder="What were you doing when it happened? What did you expect? Does it happen again if you retry?"
           resize="none"
           className="rounded-md border-border text-sm text-text-primary placeholder:text-text-tertiary focus:border-accent/50"
         />
@@ -93,6 +94,7 @@ export function FeedbackModalBody({
         errorContext={errorContext}
         lastUserMessage={lastUserMessage}
       />
+      <FeedbackReportPreview fb={fb} />
       {fb.ghStatus !== null && <GhCliStatusBanner fb={fb} ghReady={ghReady} />}
       {fb.error && <p className="text-sm text-error">{fb.error}</p>}
     </div>
@@ -118,7 +120,7 @@ function FeedbackAttachmentOptions({
           onChange={fb.setIncludeSystemInfo}
         />
         <ToggleRow
-          label="Recent logs (last 100 lines)"
+          label="Recent app and Session Host logs"
           checked={fb.includeLogs}
           onChange={fb.setIncludeLogs}
         />
@@ -140,6 +142,35 @@ function FeedbackAttachmentOptions({
           onChange={fb.setIncludeModelInfo}
         />
       </div>
+    </div>
+  )
+}
+
+/** The report exactly as it would be sent, so nothing leaves the machine unseen. */
+function FeedbackReportPreview({ fb }: { readonly fb: UseFeedbackReturn }) {
+  return (
+    <div>
+      <Button variant="ghost" size="xs" onClick={fb.togglePreview} aria-expanded={fb.previewOpen}>
+        Preview report
+      </Button>
+      {fb.previewOpen && (
+        <div className="mt-1.5">
+          <p className="mb-1.5 text-xs text-text-tertiary">
+            Exactly what will be posted publicly on GitHub. Secrets and your home folder are removed
+            from logs and errors; uncheck anything you do not want to share.
+          </p>
+          {fb.preview === null ? (
+            <Loader2 className="size-3.5 animate-spin text-text-tertiary" />
+          ) : (
+            <PlainTextBlock
+              reason="log"
+              className="max-h-60 rounded-md border border-border bg-bg/50 p-2 text-xs break-all text-text-tertiary"
+            >
+              {fb.preview}
+            </PlainTextBlock>
+          )}
+        </div>
+      )}
     </div>
   )
 }

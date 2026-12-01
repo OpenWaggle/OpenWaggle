@@ -32,6 +32,13 @@ const SCRIPT_SRC_VALUES = [
   STARTUP_APPEARANCE_SCRIPT_HASH,
   EXTENSION_RUNTIME_SCRIPT_SOURCE,
 ] as const
+/**
+ * WebAssembly compilation only; `eval` and inline scripts stay blocked. Since Electron 45 the page's
+ * policy also governs its dedicated workers, and the syntax worker compiles Shiki's Oniguruma
+ * engine for imported grammars that need it. `script-src-elem` governs script elements only, so it
+ * does not take this keyword.
+ */
+const WASM_UNSAFE_EVAL = "'wasm-unsafe-eval'" as const
 const STYLE_SRC_VALUES = ["'self'", "'unsafe-inline'"] as const
 const SESSION_RESOURCE_IMAGE_SOURCE = `${SESSION_RESOURCE_PROTOCOL.SCHEME}:` as const
 const IMG_SRC_VALUES = ["'self'", 'data:', 'blob:', SESSION_RESOURCE_IMAGE_SOURCE] as const
@@ -56,7 +63,7 @@ const CONNECT_SRC_VALUES = [
 
 const CSP_DIRECTIVES = [
   ['default-src', ["'self'"]],
-  ['script-src', SCRIPT_SRC_VALUES],
+  ['script-src', [...SCRIPT_SRC_VALUES, WASM_UNSAFE_EVAL]],
   ['script-src-elem', SCRIPT_SRC_VALUES],
   ['style-src', STYLE_SRC_VALUES],
   ['img-src', IMG_SRC_VALUES],

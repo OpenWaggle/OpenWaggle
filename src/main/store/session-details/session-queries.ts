@@ -1,6 +1,6 @@
 import { decodeSqlRows } from '../../adapters/sqlite-row-schema'
 import { sessionNodeRowSchema, sessionRowSchema, sessionSummaryRowSchema } from './types'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SESSION_TITLE_SOURCES } from '@shared/session-title-source'
 import { isAgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { SessionId, SessionNodeId, SupportedModelId } from '@shared/types/brand'

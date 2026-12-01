@@ -120,7 +120,9 @@ const NO_DATA_COLLECTION = {
   urlQueryParams: false,
   graphQL: { document: false, variables: false },
   genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
   databaseQueryData: false,
+  queues: false,
   stackFrameVariables: false,
   frameContextLines: 0,
 }
@@ -171,10 +173,12 @@ describe('Sentry main-process options', () => {
       attachScreenshot: false,
       enableRendererProfiling: false,
       includeLocalVariables: false,
-      enableLogs: false,
-      skipOpenTelemetrySetup: true,
+      enableOpenTelemetrySetup: false,
+      enableRuntimeChannelInjection: false,
       ipcMode: sentry.IPCMode.Classic,
     })
+    // SDK 11 removed `enableLogs`; logs leave only through logging integrations, none listed.
+    expect(options).not.toHaveProperty('enableLogs')
     expect(options.tracesSampleRate).toBeUndefined()
     expect(options.tracesSampler).toBeUndefined()
     expect(options.beforeBreadcrumb?.({ message: 'clicked' })).toBeNull()
@@ -189,9 +193,6 @@ describe('Sentry main-process options', () => {
     const options = createSentryMainOptions(reporterInput(() => enabled))
 
     expect(await options.beforeSend?.(handledErrorEvent(), APPLICATION_HINT)).toBeNull()
-    expect(
-      await options.beforeSendTransaction?.({ type: 'transaction', transaction: 'x' }, NO_HINT),
-    ).toBeNull()
 
     enabled = true
     expect(await options.beforeSend?.(handledErrorEvent(), APPLICATION_HINT)).toEqual({

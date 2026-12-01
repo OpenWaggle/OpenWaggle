@@ -50,9 +50,9 @@ const SessionLayer = Layer.succeed(SessionRepository, {
 })
 
 const VisualizationLayer = Layer.succeed(InlineVisualizationService, {
-  prepareSession: () => Effect.dieMessage('prepareSession is not used'),
-  deleteSession: () => Effect.dieMessage('deleteSession is not used'),
-  stageSessionDeletion: () => Effect.dieMessage('stageSessionDeletion is not used'),
+  prepareSession: () => Effect.die(new Error('prepareSession is not used')),
+  deleteSession: () => Effect.die(new Error('deleteSession is not used')),
+  stageSessionDeletion: () => Effect.die(new Error('stageSessionDeletion is not used')),
   readSource,
 })
 

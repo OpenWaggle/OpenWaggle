@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
@@ -6,11 +6,11 @@ import { SETTINGS_KEY_SELECTED_MODELS_BY_PROJECT } from '../store/settings/keys'
 
 const logger = createLogger('project-default-model-clean-slate')
 
-/** Recorded once the per-project picks remembered before ADR 0073 have been dropped. */
+/** Recorded once the per-project picks remembered before ADR 0074 have been dropped. */
 export const PROJECT_DEFAULT_MODELS_CLEARED_KEY = 'projectDefaultModelsCleared'
 
 /**
- * The clean-slate upgrade of ADR 0073. Before it, every composer pick with no Session open wrote
+ * The clean-slate upgrade of ADR 0074. Before it, every composer pick with no Session open wrote
  * the open project's `selectedModelsByProject` entry, so those entries were never chosen as
  * defaults; they are dropped, not migrated, and the map from then on holds only personal Project
  * default models set in Settings. `selectedModel` stays as the app-wide Default model.
@@ -40,11 +40,11 @@ export const clearImplicitProjectDefaultModels = Effect.gen(function* () {
       return true
     }),
   )
-  if (cleared) logger.info('Dropped the per-project model picks remembered before ADR 0073')
+  if (cleared) logger.info('Dropped the per-project model picks remembered before ADR 0074')
 }).pipe(
-  Effect.catchAllCause((cause) =>
+  Effect.catchCause((cause) =>
     Effect.sync(() => {
-      if (Cause.isInterruptedOnly(cause)) return
+      if (Cause.hasInterruptsOnly(cause)) return
       logger.warn(
         'Project default model clean slate failed; it will retry at the next Host start',
         {

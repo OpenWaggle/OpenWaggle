@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { selectedDelegationRowIds } from './sqlite-delegation-page'
 import type { DelegationHistoryDescriptor } from './sqlite-delegation-query-model'

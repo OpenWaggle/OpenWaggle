@@ -264,7 +264,7 @@ describe('useProviderCatalogRetry', () => {
     expect(ipc.getSettings).not.toHaveBeenCalled()
   })
 
-  // ADR 0073: the catalog load used to store a replacement over the deliberate Default model.
+  // ADR 0074: the catalog load used to store a replacement over the deliberate Default model.
   it('keeps the Default model the catalog no longer lists, and settings edited meanwhile', async () => {
     usePreferencesStore.setState({
       settings: { ...SAVED_SETTINGS, selectedModel: RETIRED_MODEL },

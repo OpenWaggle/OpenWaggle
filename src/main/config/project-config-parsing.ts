@@ -26,7 +26,7 @@ export interface ProjectConfig {
   }
   /** The project's own provider restriction scope, outranking every app-side scope. */
   readonly providers?: Readonly<Record<string, boolean | readonly string[]>>
-  /** The project's shared default model (ADR 0073), a valid `provider/model` reference. */
+  /** The project's shared default model (ADR 0074), a valid `provider/model` reference. */
   readonly defaultModel?: string
   readonly authorizationGrants?: readonly ScopedAuthorizationGrant[]
   readonly pi?: JsonObject
@@ -57,7 +57,7 @@ function parseSessionHostPolicy(policy: NonNullable<ParsedProjectSettingsFile['s
   }
 }
 
-/** The retired `preferences.model` is not read: the writer drops it (ADR 0073). */
+/** The retired `preferences.model` is not read: the writer drops it (ADR 0074). */
 function parseProjectPreferences(settings: ParsedProjectSettingsFile | null) {
   const authorizationMode = settings?.preferences?.authorizationMode
   return authorizationMode ? { authorizationMode } : undefined

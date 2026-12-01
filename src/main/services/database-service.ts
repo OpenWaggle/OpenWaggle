@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from './sqlite-client'
 import { Context, Effect, Layer } from 'effect'
 import { appPaths } from '../desktop-shell/app-paths'
 import { DatabaseBootstrapError } from '../errors'
@@ -19,10 +19,9 @@ export interface AppDatabaseService {
   readonly path: string
 }
 
-export class AppDatabase extends Context.Tag('@openwaggle/AppDatabase')<
-  AppDatabase,
-  AppDatabaseService
->() {}
+export class AppDatabase extends Context.Service<AppDatabase, AppDatabaseService>()(
+  '@openwaggle/AppDatabase',
+) {}
 
 function getDatabasePath() {
   return join(appPaths.userData(), 'session-host', 'session-host.sqlite')
@@ -72,19 +71,11 @@ const makeDatabaseLayer = Effect.gen(function* () {
       }),
   })
 
+  // Opening the database throws, so a failure is a defect, not a DatabaseBootstrapError.
   const sqliteLayer = SqliteClient.layer({
     filename: databasePath,
     prepareCacheSize: SQLITE_PREPARE_CACHE_SIZE,
-  }).pipe(
-    Layer.mapError(
-      (cause) =>
-        new DatabaseBootstrapError({
-          stage: 'connect',
-          message: `Failed to open database at ${databasePath}`,
-          cause,
-        }),
-    ),
-  )
+  })
 
   const setupLayer = Layer.effectDiscard(
     Effect.gen(function* () {
@@ -111,6 +102,6 @@ const makeDatabaseLayer = Effect.gen(function* () {
     Layer.succeed(AppDatabase, { path: databasePath } satisfies AppDatabaseService),
     setupLayer.pipe(Layer.provide(sqliteLayer)),
   )
-}).pipe(Layer.unwrapEffect)
+}).pipe(Layer.unwrap)
 
 export const AppDatabaseLive = makeDatabaseLayer
