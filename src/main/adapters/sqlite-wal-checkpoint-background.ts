@@ -20,6 +20,24 @@ const logger = createLogger('sqlite-wal-checkpoint')
 export const SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES = 1_000
 export const WAL_CHECKPOINT_INTERVAL_MS = 1_000
 const WAL_CHECKPOINT_READY_TIMEOUT_MS = 10_000
+/** How long the worker gets to close its connection on request before it is stopped anyway. */
+const WAL_CHECKPOINT_CLOSE_TIMEOUT_MS = 1_000
+
+/**
+ * Asks the worker to close its connection, waits for it to exit (at most `timeoutMs`), then stops
+ * it. Terminating at once would drop the request unread and leave closing the connection to
+ * better-sqlite3's thread cleanup.
+ */
+function closeWorker(worker: WalCheckpointWorkerPort, timeoutMs: number) {
+  return new Promise<void>((resolve) => {
+    const deadline = setTimeout(resolve, timeoutMs)
+    worker.on('exit', () => {
+      clearTimeout(deadline)
+      resolve()
+    })
+    worker.postMessage(WAL_CHECKPOINT_CLOSE_MESSAGE)
+  }).then(() => worker.terminate())
+}
 
 export interface WalCheckpointWorkerPort {
   on(event: 'message', listener: (message: unknown) => void): this
@@ -140,7 +158,11 @@ function startWorker(input: {
  * cannot start, or stops later, the connection checkpoints itself again, as before. It never fails.
  */
 export function runWalCheckpointBackground(
-  options: { readonly factory?: WalCheckpointWorkerFactory; readonly intervalMs?: number } = {},
+  options: {
+    readonly factory?: WalCheckpointWorkerFactory
+    readonly intervalMs?: number
+    readonly closeTimeoutMs?: number
+  } = {},
 ) {
   return Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
@@ -170,8 +192,9 @@ export function runWalCheckpointBackground(
             yield* setAutocheckpoint(sql, SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES).pipe(
               Effect.ignore,
             )
-            worker.postMessage(WAL_CHECKPOINT_CLOSE_MESSAGE)
-            yield* Effect.promise(() => worker.terminate())
+            yield* Effect.promise(() =>
+              closeWorker(worker, options.closeTimeoutMs ?? WAL_CHECKPOINT_CLOSE_TIMEOUT_MS),
+            )
           }),
       ),
     )

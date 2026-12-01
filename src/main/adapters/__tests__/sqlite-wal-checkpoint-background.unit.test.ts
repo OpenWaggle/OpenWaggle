@@ -14,6 +14,7 @@ import { isWalCheckpointJob } from '../sqlite-wal-checkpoint-job'
 import {
   runWalCheckpointBackground,
   SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES,
+  walCheckpointWorkerFactory,
   type WalCheckpointWorkerPort,
 } from '../sqlite-wal-checkpoint-background'
 
@@ -22,9 +23,13 @@ class FakeWorker extends EventEmitter implements WalCheckpointWorkerPort {
   /** What the worker sends once it is created. */
   private readonly firstMessage: unknown
 
-  constructor(firstMessage: unknown) {
+  /** Whether the worker exits when asked to close, as the real one does. */
+  private readonly exitsOnClose: boolean
+
+  constructor(firstMessage: unknown, exitsOnClose = true) {
     super()
     this.firstMessage = firstMessage
+    this.exitsOnClose = exitsOnClose
   }
   start() {
     setTimeout(() => this.emit('message', this.firstMessage), 0)
@@ -33,6 +38,7 @@ class FakeWorker extends EventEmitter implements WalCheckpointWorkerPort {
   terminated = false
   postMessage(message: 'close') {
     this.posted.push(message)
+    if (this.exitsOnClose) setTimeout(() => this.emit('exit', 0), 0)
   }
   terminate() {
     this.terminated = true
@@ -68,10 +74,14 @@ function autocheckpoint() {
 function withBackground<A>(
   worker: FakeWorker,
   during: (scope: Scope.Closeable) => Effect.Effect<A, unknown, SqlClient.SqlClient>,
+  closeTimeoutMs?: number,
 ) {
   return Effect.gen(function* () {
     const scope = yield* Scope.make()
-    yield* runWalCheckpointBackground({ factory: () => worker.start() }).pipe(Scope.provide(scope))
+    yield* runWalCheckpointBackground({
+      factory: () => worker.start(),
+      ...(closeTimeoutMs === undefined ? {} : { closeTimeoutMs }),
+    }).pipe(Scope.provide(scope))
     return yield* during(scope)
   })
 }
@@ -97,6 +107,55 @@ describe('WAL checkpoint background', () => {
     })
     expect(worker.posted).toEqual(['close'])
     expect(worker.terminated).toBe(true)
+  })
+
+  it('lets the worker close its connection before stopping it', async () => {
+    const order: string[] = []
+    const closing = new FakeWorker({ type: 'ready', pages: 0 })
+    closing.on('exit', () => order.push('exit'))
+    const terminate = closing.terminate.bind(closing)
+    closing.terminate = () => {
+      order.push('terminate')
+      return terminate()
+    }
+    const layer = await databaseLayer()
+
+    await Effect.runPromise(
+      withBackground(closing, (scope) => Scope.close(scope, Exit.void)).pipe(Effect.provide(layer)),
+    )
+
+    expect(order).toEqual(['exit', 'terminate'])
+  })
+
+  it('stops a worker that does not exit when asked to close', async () => {
+    const stuck = new FakeWorker({ type: 'ready', pages: 0 }, false)
+    const layer = await databaseLayer()
+
+    await Effect.runPromise(
+      withBackground(stuck, (scope) => Scope.close(scope, Exit.void), 10).pipe(
+        Effect.provide(layer),
+      ),
+    )
+
+    expect(stuck.posted).toEqual(['close'])
+    expect(stuck.terminated).toBe(true)
+  })
+
+  it('stops the Host with the checkpoint entry missing, checkpointing on commit as before', async () => {
+    const layer = await databaseLayer()
+
+    const setting = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* runWalCheckpointBackground({
+            factory: walCheckpointWorkerFactory(path.join(temporaryRoot, 'missing-entry.js')),
+          })
+          return yield* autocheckpoint()
+        }),
+      ).pipe(Effect.provide(layer)),
+    )
+
+    expect(setting).toBe(SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES)
   })
 
   it('keeps checkpointing on commit when the worker cannot start', async () => {
