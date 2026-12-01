@@ -33,14 +33,27 @@ function SessionFileNavigator(
   return <WorkspaceFileNavigatorPanel {...panel} revealPath={revealPath} />
 }
 
-function SidebarFallback() {
+/** What the panel being loaded is called, so its loading state never names another panel. */
+function loadingPanelName(panel: RightSidebarPanel) {
+  return match(panel)
+    .with('session-tree', () => 'Session Tree')
+    .with('hive', () => 'Hive')
+    .with('resources', () => 'resources')
+    .with('change-request', () => 'change request')
+    .with('file', () => 'file')
+    .with('diff', () => 'diff')
+    .with({ kind: 'extension-side-panel' }, () => 'panel')
+    .exhaustive()
+}
+
+function SidebarFallback({ panel }: { readonly panel: RightSidebarPanel }) {
   return (
     <output
       aria-label="Loading"
       className="flex size-full items-center justify-center bg-diff-bg text-sm text-text-tertiary"
       aria-live="polite"
     >
-      Loading diff…
+      Loading {loadingPanelName(panel)}…
     </output>
   )
 }
@@ -57,7 +70,11 @@ interface ChatRouteSidebarInput {
 }
 
 export function ChatRouteSidebar({ input }: { readonly input: ChatRouteSidebarInput }) {
-  return <Suspense fallback={<SidebarFallback />}>{renderSidebarPanel(input)}</Suspense>
+  return (
+    <Suspense fallback={<SidebarFallback panel={input.panel} />}>
+      {renderSidebarPanel(input)}
+    </Suspense>
+  )
 }
 
 function renderSidebarPanel(input: ChatRouteSidebarInput) {

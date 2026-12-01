@@ -10,6 +10,7 @@ import {
   useSessionHiveTreeQuery,
 } from '@/queries/session-hive-tree'
 import { cn } from '@/shared/lib/cn'
+import { navigateKeepingRequestedPanel } from '@/shared/lib/session-switch-panel'
 import { Button } from '@/shared/ui/Button'
 import { type HiveAgentCount, hiveAgentCounts } from '../lib/hive-agent-presentation'
 import { buildHiveTreeModel, type HiveStatusOf } from '../lib/hive-tree-model'
@@ -47,10 +48,13 @@ export function HivePanel({ sessionId, onClose }: HivePanelProps) {
   const partial = query.hasNextPage
 
   function openSession(target: string) {
-    void navigate({
-      to: '/sessions/$sessionId',
-      params: { sessionId: target },
-      search: (previous) => ({ ...previous, panel: 'hive' as const }),
+    // Moving across the Hive keeps this panel open rather than the member's remembered one.
+    navigateKeepingRequestedPanel(() => {
+      void navigate({
+        to: '/sessions/$sessionId',
+        params: { sessionId: target },
+        search: (previous) => ({ ...previous, panel: 'hive' as const }),
+      })
     })
   }
 

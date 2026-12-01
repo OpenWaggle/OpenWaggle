@@ -9,12 +9,12 @@ import { isSessionSummaryPanelVisible, useSessionSummaryUIStore } from '@/featur
 import { useProject } from '@/features/sessions/hooks'
 import { terminalOwnerContext } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
-import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
 import { useUIStore } from './ui-store'
 import { confirmBrowserTabsClose } from './workspace-browser-close'
 import type { WorkspacePanelSurface } from './workspace-panel-model'
 import type { BrowserPreviewTabState } from './workspace-panel-store'
 import { useWorkspacePanelStore } from './workspace-panel-store'
+import { useRightSidebarClaim } from './RightSidebarClaim'
 
 interface WorkspaceFloatingVisibilityInput {
   readonly activeClaim: { readonly kind: string; readonly ownerKey?: string } | null
@@ -66,7 +66,7 @@ export function WorkspaceBrowserFloatingPreview() {
     selectBrowserPreviewFloating(state.byOwnerKey, ownerKey),
   )
   const group = useWorkspacePanelStore((state) => state.groups[ownerKey])
-  const activeClaim = useRightSidebarCoordinator((state) => state.activeClaim)
+  const activeClaim = useRightSidebarClaim().claim
   const summaryVisible = useSessionSummaryUIStore((state) =>
     isSessionSummaryPanelVisible(state.panels[ownerKey]),
   )

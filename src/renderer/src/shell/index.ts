@@ -1,5 +1,6 @@
 export { useSessionLastFilePath } from './right-panel/right-panel-rail-store'
 export { CHAT_MIN_WIDTH, type RightSidebarPanel, useUIStore } from './ui-store'
+export { useRightSidebarClaim } from './RightSidebarClaim'
 export { useOpenProjectRequests } from './useOpenProjectRequests'
 export { useOpenSessionLinkRequests } from './useOpenSessionLinkRequests'
 export { useSessionFloatingPreviewStatus } from './useSessionFloatingPreviewStatus'

@@ -13,8 +13,8 @@ import { terminalOwnerContext } from '@/features/terminal'
 import { hiveTreeNeedsYou, useSessionHiveTreeQuery } from '@/queries/session-hive-tree'
 import { BUILT_IN_RIGHT_PANEL_SURFACES } from '@/shared/lib/right-panel-catalog'
 import type { RightPanelSurfaceId } from '@/shared/lib/right-panel-surfaces'
-import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
 import { useActiveSessionRunningWorkerCount } from '../active-session-running-workers'
+import { useRightSidebarClaim } from '../RightSidebarClaim'
 import { useWorkspacePanelStore } from '../workspace-panel-store'
 import {
   installedExtensionPanelIds,
@@ -136,7 +136,7 @@ export function useRightPanelModel(enabled = true) {
   const workingPath = git.workingPath ?? projectPath ?? null
   const sessionId = activeSession ? String(activeSession.id) : null
   const owner = terminalOwnerContext(activeSession ?? null, projectPath ?? null)
-  const claim = useRightSidebarCoordinator((state) => state.activeClaim)
+  const { claim } = useRightSidebarClaim()
   const group = useWorkspacePanelStore((state) => state.groups[owner.ownerKey])
   const shortcutBindings = usePreferencesStore((state) => state.settings.shortcutBindings)
   const extensionPanelShortcutBindings = usePreferencesStore(
