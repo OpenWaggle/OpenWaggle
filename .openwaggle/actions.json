@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "actions": [],
+  "profiles": [],
+  "preparation": [
+    {
+      "id": "83939e46-dc0a-47e3-a96d-3f207c06c9b6",
+      "profileId": "default",
+      "phase": "setup",
+      "invocation": {
+        "type": "command",
+        "command": "bun install --frozen-lockfile",
+        "directory": "."
+      }
+    }
+  ]
+}
