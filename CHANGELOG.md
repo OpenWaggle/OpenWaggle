@@ -201,6 +201,10 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ## [1.0.0-beta.51] - 2026-12-01
 
+### Features
+
+- **models:** deliberate default model per project, personal or shared ([#548](https://github.com/OpenWaggle/OpenWaggle/pull/548))
+
 ### Fixes
 
 - stop flashing on Session switch and panel refresh, and keep each Session's panel and focus ([#538](https://github.com/OpenWaggle/OpenWaggle/pull/538))
