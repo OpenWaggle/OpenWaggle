@@ -2,11 +2,9 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  findPackagedApps,
-  packagedAppMatchesHostArchitecture,
-  packagedPtyProbeInvocation,
-} from '../packaged-app-smoke'
+import { findPackagedApps, packagedAppMatchesHostArchitecture } from '../packaged-app-smoke'
+import { WORKER_ENTRY_PROBE_STAGES } from '../native-parser-probe'
+import { packagedPtyProbeInvocation } from '../packaged-native-probe'
 import { copyPiPackageOutOfAsar } from '../packaged-pi-package-probe'
 
 describe('packaged app smoke', () => {
@@ -47,6 +45,7 @@ describe('packaged app smoke', () => {
         '/release/OpenWaggle.app/Contents/Resources/app.asar/out/main',
         '/workspace/tests/fixtures/attachments/parser-probe',
       ],
+      timeoutMs: expect.any(Number),
     })
     const windows = packagedPtyProbeInvocation(
       'C:\\release\\win-unpacked',
@@ -60,6 +59,15 @@ describe('packaged app smoke', () => {
       'C:\\release\\resources\\app.asar\\out\\main',
       'C:\\workspace\\tests\\fixtures\\attachments\\parser-probe',
     ])
+  })
+
+  it('gives the probe longer than every worker entry stage\u2019s own deadline', () => {
+    const stageDeadlines = WORKER_ENTRY_PROBE_STAGES.map((stage) => stage.timeoutMs)
+    const { timeoutMs } = packagedPtyProbeInvocation('/release/OpenWaggle.app', '/asar')
+
+    expect(stageDeadlines.length).toBeGreaterThan(0)
+    expect(stageDeadlines.every((deadline) => deadline > 0)).toBe(true)
+    expect(timeoutMs).toBeGreaterThan(stageDeadlines.reduce((total, ms) => total + ms, 0))
   })
 
   it('executes only the macOS package matching the runner architecture', () => {

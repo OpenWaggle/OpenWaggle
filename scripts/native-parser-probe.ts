@@ -130,24 +130,56 @@ export async function assertParserWorkerEntryParses(
   }
 }
 
-/**
- * The longest the worker entries' checks can take: each stage's own deadline. A caller's outer limit
- * must exceed it, so a slow stage fails with the probe's message naming it, not a bare kill.
- */
-export const WORKER_ENTRIES_PROBE_TIMEOUT_MS =
-  OCR_WORKER_START_TIMEOUT_MS + PARSER_PROBE_CASES.length * PARSER_PROBE_TIMEOUT_MS
-
 /** The worker entries in `mainDirectory` the packaged probe starts, and the documents it parses. */
 export interface MainWorkerEntriesProbe {
   readonly mainDirectory: string
   readonly parserFixtures: string
 }
 
-/** Starts the OCR worker entry, then parses a document per parser package with the parser entry. */
+/** One worker entry check of the packaged probe, and the longest its own deadlines let it take. */
+interface WorkerEntryProbeStage {
+  readonly name: string
+  readonly timeoutMs: number
+  readonly run: (probe: MainWorkerEntriesProbe) => Promise<void>
+}
+
+/**
+ * The packaged probe's worker entry checks, run in order. Each declares its deadline here, so the
+ * total below grows with every stage added.
+ */
+export const WORKER_ENTRY_PROBE_STAGES: readonly WorkerEntryProbeStage[] = [
+  {
+    name: 'OCR worker entry start',
+    timeoutMs: OCR_WORKER_START_TIMEOUT_MS,
+    run: (probe) =>
+      assertOcrWorkerEntryStarts(
+        path.join(probe.mainDirectory, OCR_TESSERACT_WORKER_FILE_NAME),
+        OCR_WORKER_START_TIMEOUT_MS,
+      ),
+  },
+  {
+    name: 'attachment parser worker entry, a document per parser package',
+    timeoutMs: PARSER_PROBE_CASES.length * PARSER_PROBE_TIMEOUT_MS,
+    run: (probe) =>
+      assertParserWorkerEntryParses(
+        path.join(probe.mainDirectory, ATTACHMENT_PARSER_WORKER_FILE_NAME),
+        probe.parserFixtures,
+        PARSER_PROBE_TIMEOUT_MS,
+      ),
+  },
+]
+
+/**
+ * The longest the worker entries' checks can take: the sum of the stages' deadlines. A caller's
+ * outer limit must exceed it, so a slow stage fails with the probe's message naming it, not a bare
+ * kill.
+ */
+export const WORKER_ENTRIES_PROBE_TIMEOUT_MS = WORKER_ENTRY_PROBE_STAGES.reduce(
+  (total, stage) => total + stage.timeoutMs,
+  0,
+)
+
+/** Runs every worker entry check (`WORKER_ENTRY_PROBE_STAGES`) on the entries in `probe`. */
 export async function assertMainWorkerEntriesStart(probe: MainWorkerEntriesProbe) {
-  await assertOcrWorkerEntryStarts(path.join(probe.mainDirectory, OCR_TESSERACT_WORKER_FILE_NAME))
-  await assertParserWorkerEntryParses(
-    path.join(probe.mainDirectory, ATTACHMENT_PARSER_WORKER_FILE_NAME),
-    probe.parserFixtures,
-  )
+  for (const stage of WORKER_ENTRY_PROBE_STAGES) await stage.run(probe)
 }
