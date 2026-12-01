@@ -209,9 +209,14 @@ export const projectPreferencesSchema = Schema.Struct({
   authorizationMode: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
 })
 
-/** A preference write where `null` clears the key. Distinct from the read schema, which has no nulls. */
+/**
+ * A preference write where `null` clears the key. Distinct from the read schema, which has no nulls.
+ * The two defaults are a Project default model (ADR 0074): the personal one is kept in the app's
+ * settings store, the shared one in the project file's top-level `defaultModel`.
+ */
 export const projectPreferencesUpdateSchema = Schema.Struct({
-  model: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  personalDefaultModel: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  sharedDefaultModel: Schema.optionalKey(Schema.NullOr(Schema.String)),
   authorizationMode: Schema.optionalKey(Schema.NullOr(Schema.Literals(AGENT_AUTHORIZATION_MODES))),
 })
 
@@ -253,6 +258,11 @@ export const projectSettingsFileSchema = Schema.StructWithRest(
      * choice; the reserved `only` key names exactly the permitted providers.
      */
     providers: Schema.optionalKey(providerRestrictionScopeSchema),
+    /**
+     * The project's shared default model, a `provider/model` reference (ADR 0074). Kept loose here
+     * and read by its own parser, so a bad value is ignored instead of invalidating the file.
+     */
+    defaultModel: Schema.optionalKey(jsonValueSchema),
     authorizationGrants: Schema.optionalKey(
       Schema.mutable(Schema.Array(scopedAuthorizationGrantSchema)),
     ),

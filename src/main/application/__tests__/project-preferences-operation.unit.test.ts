@@ -53,7 +53,6 @@ describe('Host-backed project preferences', () => {
   let storedModels: Record<string, string>
   let updates: { selectedModelsByProject?: Record<string, string> }[]
   let projectModelWrites: [string, string | null][] | undefined
-  let projectModelMigrations: [string, string][] | undefined
   let projectPath: string
 
   function makeService() {
@@ -73,20 +72,6 @@ describe('Host-backed project preferences', () => {
               }),
           }
         : {}),
-      ...(projectModelMigrations
-        ? {
-            migrateProjectModel: (migrationPath: string, model: string) =>
-              Effect.sync(() => {
-                projectModelMigrations?.push([migrationPath, model])
-                // Mirrors the queue-safe store writer: insert only while no entry exists.
-                if (!Object.hasOwn(storedModels, migrationPath)) {
-                  storedModels = { ...storedModels, [migrationPath]: model }
-                  return true
-                }
-                return false
-              }),
-          }
-        : {}),
       initialize: () => Effect.succeed(undefined),
       flushForTests: () => Effect.succeed(undefined),
     }
@@ -102,7 +87,6 @@ describe('Host-backed project preferences', () => {
     storedModels = {}
     updates = []
     projectModelWrites = undefined
-    projectModelMigrations = undefined
     projectPath = '/project'
   })
 
@@ -145,26 +129,28 @@ describe('Host-backed project preferences', () => {
     expect(listPendingAgentLoopInteractions()).toMatchObject([{ sessionId: asking }])
   })
 
-  it('stores the model in the app settings DB, never in the project settings file', async () => {
+  it('stores the personal default in the app settings DB, never in the project file', async () => {
     storedModels = { '/other': 'other/provider' }
 
-    await run(setProjectPreferencesOperation('/project', { model: 'openai/gpt-4.1' }))
+    await run(
+      setProjectPreferencesOperation('/project', { personalDefaultModel: 'openai/gpt-4.1' }),
+    )
 
     expect(updates).toEqual([
       { selectedModelsByProject: { '/other': 'other/provider', '/project': 'openai/gpt-4.1' } },
     ])
-    // A model-only write must not create or rewrite the repo-local settings file.
     expect(mocks.setPreferences).not.toHaveBeenCalled()
   })
 
   it('uses the dedicated queue-safe project model writer when the service provides one', async () => {
     projectModelWrites = []
 
-    await run(setProjectPreferencesOperation('/project', { model: 'openai/gpt-4.1' }))
+    await run(
+      setProjectPreferencesOperation('/project', { personalDefaultModel: 'openai/gpt-4.1' }),
+    )
 
     expect(projectModelWrites).toEqual([['/project', 'openai/gpt-4.1']])
     expect(updates).toEqual([])
-    expect(mocks.setPreferences).not.toHaveBeenCalled()
   })
 
   it('never stores a thinking level as a project preference', async () => {
@@ -176,65 +162,54 @@ describe('Host-backed project preferences', () => {
     expect(mocks.setPreferences).not.toHaveBeenCalled()
   })
 
-  it('clears the DB model entry without touching the file when no legacy model exists', async () => {
-    storedModels = { '/project': 'openai/gpt-4.1' }
+  it('clears the personal default by removing its entry', async () => {
+    storedModels = { '/project': 'openai/gpt-4.1', '/other': 'other/provider' }
 
-    await run(setProjectPreferencesOperation('/project', { model: null }))
+    await run(setProjectPreferencesOperation('/project', { personalDefaultModel: null }))
 
-    // The clear writes an empty-string tombstone so a stale legacy migration cannot resurrect it.
-    expect(updates).toEqual([{ selectedModelsByProject: { '/project': '' } }])
-    // The file holds no legacy model, so the selected model is DB-only and no rewrite is needed.
-    expect(mocks.setPreferences).not.toHaveBeenCalled()
+    expect(updates).toEqual([{ selectedModelsByProject: { '/other': 'other/provider' } }])
   })
 
-  it.each(['openai/gpt-4.1', null])(
-    'rewrites the file to shed a legacy model when the model is set to %s',
-    async (model) => {
-      projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-legacy-model-'))
-      await writeLegacyModelFile(projectPath)
+  it('refuses a personal default that is not a provider/model reference', async () => {
+    await expect(
+      run(setProjectPreferencesOperation('/project', { personalDefaultModel: 'gpt-4.1' })),
+    ).rejects.toThrow('provider/model')
+    expect(updates).toEqual([])
+  })
 
-      await run(setProjectPreferencesOperation(projectPath, { model }))
-
-      // A model-only set must still rewrite the file so the repo sheds the stale legacy value.
-      expect(mocks.setPreferences).toHaveBeenCalledWith(projectPath, {})
-    },
-  )
-
-  it('migrates a legacy file model to the DB before an unrelated write strips it', async () => {
-    projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-legacy-model-'))
-    await writeLegacyModelFile(projectPath)
-    projectModelMigrations = []
+  it('writes the shared default into the project file and clears it again', async () => {
+    projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-shared-default-'))
+    await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
+    const settingsFile = path.join(projectPath, '.openwaggle', 'settings.json')
+    await fs.writeFile(settingsFile, JSON.stringify({ providers: { openai: false } }), 'utf-8')
 
     await run(
-      setProjectPreferencesOperation(projectPath, { authorizationMode: 'ask-for-approval' }),
+      setProjectPreferencesOperation(projectPath, { sharedDefaultModel: 'anthropic/claude' }),
     )
-
-    // The legacy override must survive the strip: it moves into the DB via the atomic
-    // insert-if-absent writer, which never overwrites an existing entry.
-    expect(projectModelMigrations).toEqual([[projectPath, 'legacy/file']])
-    expect(storedModels).toEqual({ [projectPath]: 'legacy/file' })
-    expect(mocks.setPreferences).toHaveBeenCalledWith(projectPath, {
-      authorizationMode: 'ask-for-approval',
+    expect(JSON.parse(await fs.readFile(settingsFile, 'utf-8'))).toEqual({
+      providers: { openai: false },
+      defaultModel: 'anthropic/claude',
     })
+
+    await run(setProjectPreferencesOperation(projectPath, { sharedDefaultModel: null }))
+    expect(JSON.parse(await fs.readFile(settingsFile, 'utf-8'))).toEqual({
+      providers: { openai: false },
+    })
+    // A shared default never lands in the personal store.
+    expect(updates).toEqual([])
   })
 
-  it.each([
-    { stored: '', reason: 'a cleared override' },
-    { stored: 'db/newer', reason: 'a newer DB value' },
-  ])('does not overwrite $reason when a stale legacy file read migrates', async ({ stored }) => {
+  it('neither migrates nor keeps a legacy preferences.model on an unrelated write', async () => {
     projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-legacy-model-'))
     await writeLegacyModelFile(projectPath)
-    projectModelMigrations = []
-    // A queued explicit clear or model write landed when this write's legacy read started.
-    storedModels = { [projectPath]: stored }
 
     await run(
       setProjectPreferencesOperation(projectPath, { authorizationMode: 'ask-for-approval' }),
     )
 
-    // The insert-if-absent writer sees the existing entry and leaves it as it is.
-    expect(projectModelMigrations).toEqual([[projectPath, 'legacy/file']])
-    expect(storedModels).toEqual({ [projectPath]: stored })
+    // ADR 0074: the upgrade is a clean slate, so the retired value never becomes a default.
+    expect(storedModels).toEqual({})
+    expect(updates).toEqual([])
     expect(mocks.setPreferences).toHaveBeenCalledWith(projectPath, {
       authorizationMode: 'ask-for-approval',
     })
@@ -279,50 +254,29 @@ describe('getProjectPreferencesOperation', () => {
     await fs.rm(projectPath, { recursive: true, force: true })
   })
 
-  it('returns the DB model, which wins over a legacy file value', async () => {
-    storedModels = { [projectPath]: 'db/provider' }
-    await writeSettingsFile({ model: 'legacy/file', authorizationMode: 'yolo' })
-
-    await expect(run(projectPath)).resolves.toEqual({
-      model: 'db/provider',
-      authorizationMode: 'yolo',
-    })
-  })
-
-  it('falls back to the legacy file model when the DB has no entry', async () => {
-    await writeSettingsFile({ model: 'legacy/file' })
-
-    await expect(run(projectPath)).resolves.toEqual({ model: 'legacy/file' })
-  })
-
-  it('returns the project file provider restriction scope beside the model', async () => {
+  it('returns the personal and shared defaults beside the provider scope', async () => {
+    storedModels = { [projectPath]: 'openai/personal' }
     await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
     await fs.writeFile(
       path.join(projectPath, '.openwaggle', 'settings.json'),
       JSON.stringify({
-        preferences: { model: 'legacy/file' },
-        providers: { only: ['amazon-bedrock'] },
+        preferences: { model: 'legacy/file', authorizationMode: 'yolo' },
+        defaultModel: 'anthropic/shared',
+        providers: { only: ['anthropic'] },
       }),
       'utf-8',
     )
 
+    // The retired preferences.model is not a default (ADR 0074).
     await expect(run(projectPath)).resolves.toEqual({
-      model: 'legacy/file',
-      providers: { only: ['amazon-bedrock'] },
+      authorizationMode: 'yolo',
+      personalDefaultModel: 'openai/personal',
+      sharedDefaultModel: 'anthropic/shared',
+      providers: { only: ['anthropic'] },
     })
   })
 
-  it('suppresses the legacy file model when a clear tombstone exists', async () => {
-    storedModels = { [projectPath]: '' }
-    await writeSettingsFile({ model: 'legacy/file', authorizationMode: 'yolo' })
-
-    // The tombstone is presence-checked, not truthiness-checked: the cleared override must not
-    // fall back to the legacy file value.
-    await expect(run(projectPath)).resolves.toEqual({ authorizationMode: 'yolo' })
-  })
-
-  it('returns null when a tombstone exists and the file carries only a legacy model', async () => {
-    storedModels = { [projectPath]: '' }
+  it('returns null when the file carries only a legacy model', async () => {
     await writeSettingsFile({ model: 'legacy/file' })
 
     await expect(run(projectPath)).resolves.toBeNull()

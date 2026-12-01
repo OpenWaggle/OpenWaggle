@@ -16,17 +16,9 @@ export interface SettingsServiceShape {
     agentName: string,
     enabled: boolean,
   ) => Effect.Effect<void, Error>
-  /** Writes one project's selected model to the app DB; `null` clears it. Never touches the repo-local project settings file. */
-  readonly setProjectModel?: (
-    projectPath: string,
-    model: string | null,
-  ) => Effect.Effect<void, Error>
-  /** Inserts a project's legacy model into the DB only while no entry exists; returns whether it inserted. */
-  readonly migrateProjectModel?: (
-    projectPath: string,
-    model: string,
-  ) => Effect.Effect<boolean, Error>
-  /** Deletes a project's selected model entry entirely (project references removed). */
+  /** Writes one project's personal default model to the app DB (ADR 0074). Never touches the repo-local project settings file. */
+  readonly setProjectModel?: (projectPath: string, model: string) => Effect.Effect<void, Error>
+  /** Deletes a project's personal default model entry. */
   readonly removeProjectModel?: (projectPath: string) => Effect.Effect<void, Error>
   /** Records an aliased project path's canonical identity so removals can resolve it later. */
   readonly recordProjectPathAlias?: (
@@ -96,28 +88,19 @@ export class SettingsService extends Context.Service<SettingsService, SettingsSe
   // Dynamic import defers settings.ts module-level side effects (electron.safeStorage)
   // until runtime initialization, preventing test breakage in unrelated suites.
   static readonly Live = Effect.promise(async () => {
-    const [settingsStore, { installLegacyPreferenceMigrator }] = await Promise.all([
-      import('../store/settings'),
-      import('../config/project-config'),
-    ])
+    const settingsStore = await import('../store/settings')
     const {
       getSettings,
       updateSettingsDurably,
       updateSkillToggleDurably,
       updateAgentDefinitionToggleDurably,
       updateSelectedModelDurably,
-      migrateSelectedModelDurably,
       deleteSelectedModelDurably,
       initializeSettingsStore,
       refreshSettingsStore,
       hydrateSettingsStoreFromHost,
       flushSettingsStoreForTests,
     } = settingsStore
-    // The project settings file strips its retired `model` key on every write; route that strip
-    // through the queue-safe insert-if-absent DB writer so the value is never lost.
-    installLegacyPreferenceMigrator((projectPath, model) =>
-      migrateSelectedModelDurably(projectPath, model).then(() => undefined),
-    )
     const readSettings = async () => {
       if (isAppDatabaseClientIsolated()) {
         // Native browser access must observe revocations made by any Host client.
@@ -162,14 +145,6 @@ export class SettingsService extends Context.Service<SettingsService, SettingsSe
           try: async () => {
             await readSettings()
             await updateSelectedModelDurably(projectPath, model)
-          },
-          catch: toError,
-        }),
-      migrateProjectModel: (projectPath, model) =>
-        Effect.tryPromise({
-          try: async () => {
-            await readSettings()
-            return await migrateSelectedModelDurably(projectPath, model)
           },
           catch: toError,
         }),
