@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
 import { stopFeedingDiffMemory } from '../../hooks/diff-memory-feed'
-import { forgetLoadedDiffs } from '../../hooks/diff-panel-diffs-state'
 import { useDiffScopeStore } from '../../state/diff-scope-store'
 import { useReviewStore } from '../../state/review-store'
 import { DiffPanel } from '../DiffPanel'
@@ -90,7 +89,6 @@ async function openWithRememberedDiff() {
 describe('remembered diffs across changes made in the app', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    forgetLoadedDiffs()
     vi.mocked(api.onGitWorkingTreeChanged).mockImplementation(subscribeTreeChanges)
     useGitStore.setState({
       statusByWorkingPath: {

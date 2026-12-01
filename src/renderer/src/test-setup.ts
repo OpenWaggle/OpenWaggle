@@ -37,8 +37,9 @@ if (typeof URL.revokeObjectURL === 'undefined') {
 
 afterEach(async () => {
   cleanup()
-  // The diff panel remembers each scope's last diff for the renderer's life; a test that mounts
-  // the same working path must not inherit the previous test's files.
+  // The diff panel remembers each scope's last diff for the renderer's life, and its feed keeps
+  // the preload listener of the test that started it; workers are reused, so every test and file
+  // starts with an empty memory and no feed.
   forgetLoadedDiffs()
   stopFeedingDiffMemory()
   // Unmounting notifies TanStack Query observers on a timer of its own; let it run while the

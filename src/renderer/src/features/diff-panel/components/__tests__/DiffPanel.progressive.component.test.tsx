@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
-import { forgetLoadedDiffs } from '../../hooks/diff-panel-diffs-state'
 import { useDiffScopeStore } from '../../state/diff-scope-store'
 import { reviewKeyFor, selectReviewThread, useReviewStore } from '../../state/review-store'
 import { DiffPanel } from '../DiffPanel'
@@ -86,7 +85,6 @@ async function nextTask() {
 describe('progressive diff preparation in the panel', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    forgetLoadedDiffs()
     codeViewRenders.length = 0
     useGitStore.setState({
       statusByWorkingPath: {

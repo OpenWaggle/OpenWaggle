@@ -1,3 +1,4 @@
+import { hotModuleLifetime } from '@/shared/lib/hot-module-lifetime'
 import { forgetDiffsOfTree } from './diff-panel-diffs-state'
 
 type TreeChangeSubscription = (
@@ -21,5 +22,8 @@ export function stopFeedingDiffMemory() {
   stopFeeding = null
 }
 
-// A hot reload replaces this module and the memory, so the listener goes with them.
-import.meta.hot?.dispose(stopFeedingDiffMemory)
+/*
+ * A hot update runs this module and the store again without disposing them, and the old listener
+ * would keep the old memory alive (up to about 32 MiB) and keep forgetting into it.
+ */
+hotModuleLifetime(import.meta.hot?.data).addEventListener('abort', stopFeedingDiffMemory)
