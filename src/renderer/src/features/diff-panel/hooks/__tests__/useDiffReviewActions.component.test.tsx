@@ -1,4 +1,3 @@
-import type { GitFileDiff } from '@shared/types/git'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -16,14 +15,8 @@ import { useDiffReviewActions } from '../useDiffReviewActions'
 /** The panel keys pending reviews by tree and scope; these tests use the default scope. */
 const REVIEW_KEY = reviewKeyFor('/repo', { kind: 'unstaged' })
 
-const FILES: readonly GitFileDiff[] = [
-  {
-    path: 'src/app.ts',
-    diff: '@@ -1,2 +1,2 @@\n-const a = 1\n+const a = 2\n',
-    additions: 1,
-    deletions: 1,
-  },
-]
+/** The patch on screen for `src/app.ts`, which a comment quotes. */
+const PATCH = '@@ -1,2 +1,2 @@\n-const a = 1\n+const a = 2\n'
 
 describe('useDiffReviewActions', () => {
   beforeEach(() => {
@@ -40,13 +33,14 @@ describe('useDiffReviewActions', () => {
   it('submits once when the same handler instance is invoked twice without a re-render', () => {
     const onSendMessage = vi.fn()
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, REVIEW_KEY, () => REVIEW_KEY),
+      useDiffReviewActions(onSendMessage, REVIEW_KEY, () => REVIEW_KEY),
     )
 
     act(() => {
       result.current.onAddToReview(
         { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
         'Guard this.',
+        PATCH,
       )
     })
     expect(result.current.comments).toHaveLength(1)
@@ -72,13 +66,14 @@ describe('useDiffReviewActions', () => {
       throw new Error('worktree is gone')
     })
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, REVIEW_KEY, () => REVIEW_KEY),
+      useDiffReviewActions(onSendMessage, REVIEW_KEY, () => REVIEW_KEY),
     )
 
     act(() => {
       result.current.onAddToReview(
         { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
         'Guard this.',
+        PATCH,
       )
     })
     await act(async () => {
@@ -92,13 +87,14 @@ describe('useDiffReviewActions', () => {
   it('clears the pending review once the send succeeds', async () => {
     const onSendMessage = vi.fn(async () => {})
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, REVIEW_KEY, () => REVIEW_KEY),
+      useDiffReviewActions(onSendMessage, REVIEW_KEY, () => REVIEW_KEY),
     )
 
     act(() => {
       result.current.onAddToReview(
         { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
         'Guard this.',
+        PATCH,
       )
     })
     await act(async () => {
@@ -125,13 +121,14 @@ describe('useDiffReviewActions', () => {
     )
 
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, draftKey, (sessionId) => `${sessionId}::branch`),
+      useDiffReviewActions(onSendMessage, draftKey, (sessionId) => `${sessionId}::branch`),
     )
 
     act(() => {
       result.current.onAddToReview(
         { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
         'look here',
+        PATCH,
       )
     })
     act(() => {
@@ -150,13 +147,14 @@ describe('useDiffReviewActions', () => {
   it('leaves the review where it was when the send failed without creating a session', async () => {
     const onSendMessage = vi.fn(() => Promise.reject(new Error('send failed')))
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, REVIEW_KEY, () => 'session-x::unstaged'),
+      useDiffReviewActions(onSendMessage, REVIEW_KEY, () => 'session-x::unstaged'),
     )
 
     act(() => {
       result.current.onAddToReview(
         { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
         'stay here',
+        PATCH,
       )
     })
     await result.current.onSubmitReview()
@@ -181,13 +179,14 @@ describe('useDiffReviewActions', () => {
     )
     const onReviewSendFailed = vi.fn()
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, REVIEW_KEY, () => REVIEW_KEY, onReviewSendFailed),
+      useDiffReviewActions(onSendMessage, REVIEW_KEY, () => REVIEW_KEY, onReviewSendFailed),
     )
 
     act(() => {
       result.current.onAddToReview(
         { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
         'delivered comment',
+        PATCH,
       )
     })
     await result.current.onSubmitReview()
@@ -206,13 +205,14 @@ describe('useDiffReviewActions', () => {
     const onSendMessage = vi.fn(() => Promise.reject(new MessageNotDelivered('cancelled')))
     const onReviewSendFailed = vi.fn()
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, REVIEW_KEY, () => REVIEW_KEY, onReviewSendFailed),
+      useDiffReviewActions(onSendMessage, REVIEW_KEY, () => REVIEW_KEY, onReviewSendFailed),
     )
 
     act(() => {
       result.current.onAddToReview(
         { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
         'keep me',
+        PATCH,
       )
     })
     act(() => {
@@ -238,12 +238,13 @@ describe('useDiffReviewActions', () => {
     )
     const onReviewSendFailed = vi.fn()
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, REVIEW_KEY, () => REVIEW_KEY, onReviewSendFailed),
+      useDiffReviewActions(onSendMessage, REVIEW_KEY, () => REVIEW_KEY, onReviewSendFailed),
     )
 
     await result.current.onAddSingleComment(
       { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
       'this one matters',
+      PATCH,
     )
 
     expect(
@@ -263,12 +264,13 @@ describe('useDiffReviewActions', () => {
     )
     const onReviewSendFailed = vi.fn()
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, REVIEW_KEY, () => REVIEW_KEY, onReviewSendFailed),
+      useDiffReviewActions(onSendMessage, REVIEW_KEY, () => REVIEW_KEY, onReviewSendFailed),
     )
 
     await result.current.onAddSingleComment(
       { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
       'already delivered',
+      PATCH,
     )
 
     expect(selectReviewThread(useReviewStore.getState(), REVIEW_KEY).comments).toEqual([])
@@ -282,12 +284,13 @@ describe('useDiffReviewActions', () => {
       Promise.reject(new FirstSendFailed(new Error('no session worktree'), 'session-created')),
     )
     const { result } = renderHook(() =>
-      useDiffReviewActions(onSendMessage, FILES, draftKey, (sessionId) => `${sessionId}::unstaged`),
+      useDiffReviewActions(onSendMessage, draftKey, (sessionId) => `${sessionId}::unstaged`),
     )
 
     await result.current.onAddSingleComment(
       { filePath: 'src/app.ts', line: 1, endLine: 1, lineType: 'add' },
       'follow me',
+      PATCH,
     )
 
     expect(

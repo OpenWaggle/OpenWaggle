@@ -258,7 +258,7 @@ export function DiffPanel({
         />
       ) : null}
       <DiffReviewBody
-        diff={reviewBodyDiff(displayed, reviewKey, workingPath)}
+        diff={reviewBodyDiff(displayed, selection, workingPath)}
         onSendMessage={onSendMessage}
         onFileClick={(path) =>
           setFileNavigation((current) => ({ path, requestId: (current?.requestId ?? 0) + 1 }))
