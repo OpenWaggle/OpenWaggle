@@ -109,6 +109,9 @@ describe('attachment parser worker', () => {
     ['a buffer that is not bytes', { buffer: 'text' }],
     ['a missing OCR entry path', { ocrWorkerPath: undefined }],
     ['a limit that is not a number', { maxImagePixels: '1' }],
+    ['a limit that is not a count', { maxOcrImagePixels: Number.NaN }],
+    ['a limit of zero', { maxExtractedTextChars: 0 }],
+    ['an empty cache path', { ocrCachePath: '' }],
   ])('refuses a parse job with %s', (_case, change) => {
     const valid = {
       kind: 'pdf',

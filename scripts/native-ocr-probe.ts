@@ -2,11 +2,7 @@ import { createRequire } from 'node:module'
 import { Worker } from 'node:worker_threads'
 import { Schema } from '@shared/schema'
 import path from 'node:path'
-import {
-  OCR_CORE_MODULES,
-  OCR_TESSERACT_WORKER_FILE_NAME,
-  OCR_WORKER_MODULES,
-} from '../src/main/utils/ocr-tesseract-worker'
+import { OCR_CORE_MODULES, OCR_WORKER_MODULES } from '../src/main/utils/ocr-tesseract-worker'
 import { objectFields, unknownField } from './support/object-fields'
 
 /** Resolves a module from the app's module root, as the app does (native-load-probe.ts). */
@@ -18,11 +14,6 @@ type ModuleResolver = (moduleName: string) => string
  * start), and the packaged smoke runs unattended.
  */
 export const OCR_WORKER_START_TIMEOUT_MS = 15_000
-
-/** The OCR worker entry inside a packaged app's `app.asar`, where the main build emits it. */
-export function packagedOcrWorkerEntry(asarPath: string) {
-  return path.join(asarPath, 'out', 'main', OCR_TESSERACT_WORKER_FILE_NAME)
-}
 
 /**
  * The attachment parser's tesseract.js worker entry (src/main/utils/ocr-tesseract-worker.ts):

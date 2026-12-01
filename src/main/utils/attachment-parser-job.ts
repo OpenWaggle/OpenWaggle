@@ -31,27 +31,38 @@ function isAttachmentParserKind(value: unknown): value is AttachmentParserKind {
   return ATTACHMENT_PARSER_KINDS.some((kind) => kind === value)
 }
 
+function isLimit(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+
+function isPath(value: unknown) {
+  return typeof value === 'string' && value.length > 0
+}
+
 function hasParseLimits(value: object) {
   return (
     'maxExtractedTextChars' in value &&
-    typeof value.maxExtractedTextChars === 'number' &&
+    isLimit(value.maxExtractedTextChars) &&
     'maxImagePixels' in value &&
-    typeof value.maxImagePixels === 'number' &&
+    isLimit(value.maxImagePixels) &&
     'maxOcrImagePixels' in value &&
-    typeof value.maxOcrImagePixels === 'number'
+    isLimit(value.maxOcrImagePixels)
   )
 }
 
 function hasOcrPaths(value: object) {
   return (
     'ocrCachePath' in value &&
-    typeof value.ocrCachePath === 'string' &&
+    isPath(value.ocrCachePath) &&
     'ocrWorkerPath' in value &&
-    typeof value.ocrWorkerPath === 'string'
+    isPath(value.ocrWorkerPath)
   )
 }
 
-/** Checks the `workerData` the parser worker receives: it crosses a thread boundary untyped. */
+/**
+ * Checks the `workerData` the parser worker receives: it crosses a thread boundary untyped. Plain
+ * checks rather than Effect Schema, so the parser worker bundles no schema library.
+ */
 export function isAttachmentParseJob(value: unknown): value is AttachmentParseJob {
   if (typeof value !== 'object' || value === null) return false
   return (

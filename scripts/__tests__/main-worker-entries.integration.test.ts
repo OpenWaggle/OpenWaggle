@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -8,6 +8,11 @@ import {
   runAttachmentParserWorker,
 } from '../../src/main/utils/attachment-parser-worker'
 import { assertOcrWorkerEntryStarts } from '../native-ocr-probe'
+import {
+  assertMainWorkerEntriesStart,
+  assertParserWorkerEntryParses,
+  PARSER_PROBE_FIXTURES,
+} from '../native-parser-probe'
 import {
   removeTesseractFixtures,
   tesseractFixture,
@@ -66,6 +71,27 @@ describe('the attachment parser worker entry', () => {
       process.chdir(workingDirectory)
     }
   })
+
+  // What packaged-app:smoke runs from app.asar: a document per parser package, OCR's entry started.
+  it("passes the packaged probe: every parser package loads and parses from the entry's directory", async () => {
+    await assertMainWorkerEntriesStart({
+      mainDirectory: outDir,
+      parserFixtures: path.resolve(...PARSER_PROBE_FIXTURES),
+    })
+  }, 60_000)
+
+  it('fails the packaged probe when a parser cannot read its document', async () => {
+    const fixtures = path.join(outDir, 'broken-fixtures')
+    await cp(path.resolve(...PARSER_PROBE_FIXTURES), fixtures, { recursive: true })
+    await writeFile(path.join(fixtures, 'sample.pdf'), 'not a PDF')
+
+    await expect(
+      assertParserWorkerEntryParses(
+        path.join(outDir, ATTACHMENT_PARSER_WORKER_ENTRY.fileName),
+        fixtures,
+      ),
+    ).rejects.toThrow('the pdf probe expected')
+  }, 60_000)
 
   it('answers a job it cannot trust with an error, not a parse', async () => {
     const worker = new Worker(path.join(outDir, ATTACHMENT_PARSER_WORKER_ENTRY.fileName), {

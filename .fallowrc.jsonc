@@ -73,11 +73,6 @@
     // root package (scripts/vite/pi-worker-bundles.ts); check:pi-runtime pins them.
     "@silvia-odwyer/photon-node",
     "quickjs-wasi",
-    // The attachment parser worker resolves these by package name at run time
-    // (src/main/utils/attachment-parser-worker.ts), so only tests import them statically.
-    "mammoth",
-    "tesseract.js",
-    "unpdf",
     // The HEIC decode worker requires `heic-decode/lib.js` by the path it resolves on first use
     // (src/main/utils/heic-image-conversion.ts), so nothing imports the package statically.
     "heic-decode",

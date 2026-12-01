@@ -4,7 +4,8 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { parseJsonUnknown, Schema } from '@shared/schema'
-import { assertOcrWorkerEntryStarts, assertTesseractWorkerLoads } from './native-ocr-probe'
+import { assertTesseractWorkerLoads } from './native-ocr-probe'
+import { assertMainWorkerEntriesStart, type MainWorkerEntriesProbe } from './native-parser-probe'
 import { probeNodePtyLifecycle } from './native-pty-contract-probe'
 import { parsePtyProbeProfile, type PtyProbeProfile } from './native-pty-probe-support'
 import { probeWindowsTerminalTelemetry } from './native-windows-telemetry-probe'
@@ -15,7 +16,8 @@ const MODE_ARG_INDEX = 2
 const MODULE_ROOT_ARG_INDEX = 3
 const CONSOLE_EXECUTABLE_ARG_INDEX = 4
 const PTY_PROFILE_ARG_INDEX = 5
-const OCR_WORKER_ENTRY_ARG_INDEX = 6
+const MAIN_DIRECTORY_ARG_INDEX = 6
+const PARSER_FIXTURES_ARG_INDEX = 7
 const localRequire = createRequire(import.meta.url)
 
 type DatabaseConstructor = new (filename: string) => unknown
@@ -206,25 +208,40 @@ export async function assertNativeModulesLoad(
 }
 
 /**
- * The probe: the native modules for `mode`, then, on Electron when given the packaged app's OCR
- * worker entry file, that entry started (native-ocr-probe.ts). `packaged-app:smoke` passes the file;
- * the native rebuild's probe runs before the main build emits it, so it starts none.
+ * The probe: the native modules for `mode`, then, on Electron when given the packaged app's main
+ * build directory, its worker entries started from there: the OCR entry starts its core and the
+ * attachment parser entry parses a document per parser package (native-parser-probe.ts).
+ * `packaged-app:smoke` passes the directory; the native rebuild's probe runs before the main build
+ * emits the entries, so it starts none.
  */
 export async function runNativeLoadProbe(
   mode: RebuildMode,
   assertModules: (mode: RebuildMode) => Promise<void>,
-  ocrWorkerEntry: string | undefined,
-  startOcrWorkerEntry: (entryPath: string) => Promise<void> = assertOcrWorkerEntryStarts,
+  workerEntries: MainWorkerEntriesProbe | undefined,
+  startWorkerEntries: (
+    probe: MainWorkerEntriesProbe,
+  ) => Promise<void> = assertMainWorkerEntriesStart,
 ) {
   await assertModules(mode)
-  if (mode === 'electron' && ocrWorkerEntry !== undefined) await startOcrWorkerEntry(ocrWorkerEntry)
+  if (mode === 'electron' && workerEntries !== undefined) await startWorkerEntries(workerEntries)
+}
+
+/** The worker entries to start, when the invocation names the main directory and the documents. */
+function workerEntriesArgument() {
+  const mainDirectory = process.argv[MAIN_DIRECTORY_ARG_INDEX]
+  const parserFixtures = process.argv[PARSER_FIXTURES_ARG_INDEX]
+  if (mainDirectory === undefined) return undefined
+  if (parserFixtures === undefined) {
+    throw new Error('native-load-probe.ts: a main directory needs the parser probe documents too.')
+  }
+  return { mainDirectory, parserFixtures } satisfies MainWorkerEntriesProbe
 }
 
 async function main() {
   const mode = process.argv[MODE_ARG_INDEX]
   if (!isRebuildMode(mode)) {
     throw new Error(
-      'Usage: native-load-probe.ts <node|electron> [module-root] [console-executable] [runtime|all-backends] [ocr-worker-entry]',
+      'Usage: native-load-probe.ts <node|electron> [module-root] [console-executable] [runtime|all-backends] [main-directory parser-fixtures]',
     )
   }
   const loadModule = moduleLoader(process.argv[MODULE_ROOT_ARG_INDEX])
@@ -239,7 +256,7 @@ async function main() {
         parsePtyProbeProfile(process.argv[PTY_PROFILE_ARG_INDEX]),
         moduleImporter(process.argv[MODULE_ROOT_ARG_INDEX]),
       ),
-    process.argv[OCR_WORKER_ENTRY_ARG_INDEX],
+    workerEntriesArgument(),
   )
 }
 

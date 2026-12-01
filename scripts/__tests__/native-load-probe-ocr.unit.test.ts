@@ -89,27 +89,32 @@ describe('starting the OCR worker entry in the packaged-app probe', () => {
     ).rejects.toThrow(`did not start its core within ${timeoutMs} ms`)
   })
 
+  const workerEntries = {
+    mainDirectory: '/app.asar/out/main',
+    parserFixtures: '/workspace/tests/fixtures/attachments/parser-probe',
+  }
+
   it.each([
-    ['electron', '/app.asar/out/main/ocr-tesseract-worker-entry.js', 1],
+    ['electron', workerEntries, 1],
     ['electron', undefined, 0],
-    ['node', '/app.asar/out/main/ocr-tesseract-worker-entry.js', 0],
+    ['node', workerEntries, 0],
   ] as const)(
-    'runs it after the native modules in %s mode for entry %s, %i times',
-    async (mode, entry, starts) => {
+    'starts the worker entries after the native modules in %s mode for %o, %i times',
+    async (mode, entries, starts) => {
       const order: string[] = []
       const assertModules = vi.fn(async () => {
         order.push('modules')
       })
-      const startOcrWorkerEntry = vi.fn(async (_entryPath: string) => {
-        order.push('ocr')
+      const startWorkerEntries = vi.fn(async (_probe: typeof workerEntries) => {
+        order.push('workers')
       })
 
-      await runNativeLoadProbe(mode, assertModules, entry, startOcrWorkerEntry)
+      await runNativeLoadProbe(mode, assertModules, entries, startWorkerEntries)
 
       expect(assertModules).toHaveBeenCalledWith(mode)
-      expect(startOcrWorkerEntry).toHaveBeenCalledTimes(starts)
-      if (starts === 1) expect(startOcrWorkerEntry).toHaveBeenCalledWith(entry)
-      expect(order).toEqual(starts === 1 ? ['modules', 'ocr'] : ['modules'])
+      expect(startWorkerEntries).toHaveBeenCalledTimes(starts)
+      if (starts === 1) expect(startWorkerEntries).toHaveBeenCalledWith(entries)
+      expect(order).toEqual(starts === 1 ? ['modules', 'workers'] : ['modules'])
     },
   )
 })

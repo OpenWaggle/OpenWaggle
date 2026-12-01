@@ -1,7 +1,11 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AttachmentParseJob } from '../attachment-parser-job'
 import { normalizeOdt, normalizeRtf, parseAttachment } from '../attachment-parser'
+import { OCR_ENGINE_MODE } from '../ocr-tesseract-worker'
 
 function job(kind: AttachmentParseJob['kind'], buffer: Uint8Array) {
   return {
@@ -41,4 +45,122 @@ describe('attachment parsers', () => {
     }
     expect(odt).toContain('expanded & content')
   })
+})
+
+const PARSER_PACKAGES = ['jszip', 'mammoth', 'sharp', 'tesseract.js', 'unpdf'] as const
+
+/** Records each parser package the parsers import, standing in for tesseract.js. */
+async function parserWithRecordedImports() {
+  vi.resetModules()
+  const imported: string[] = []
+  const recognized: Buffer[] = []
+  const createWorker = vi.fn(async (_language: string, _mode: number, _options: object) => ({
+    recognize: async (image: Buffer) => {
+      recognized.push(image)
+      return { data: { text: '  recognized text \n' } }
+    },
+    terminate: vi.fn(async () => undefined),
+  }))
+  for (const name of PARSER_PACKAGES) {
+    vi.doMock(name, async (importOriginal) => {
+      imported.push(name)
+      return name === 'tesseract.js' ? { createWorker } : importOriginal()
+    })
+  }
+  const parser = await import('../attachment-parser')
+  return { parser, imported, recognized, createWorker }
+}
+
+async function png(width: number, height: number) {
+  const sharp = (await import('sharp')).default
+  return sharp({ create: { width, height, channels: 3, background: '#ffffff' } })
+    .png()
+    .toBuffer()
+}
+
+describe('the parsers in the worker', () => {
+  let cacheRoot = ''
+
+  beforeEach(async () => {
+    cacheRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'attachment-parser-cache-'))
+  })
+
+  afterEach(async () => {
+    for (const name of PARSER_PACKAGES) vi.doUnmock(name)
+    vi.resetModules()
+    vi.restoreAllMocks()
+    await fs.rm(cacheRoot, { recursive: true, force: true })
+  })
+
+  function imageJob(buffer: Buffer, change: Partial<AttachmentParseJob> = {}) {
+    return { ...job('image', buffer), ocrCachePath: path.join(cacheRoot, 'ocr'), ...change }
+  }
+
+  it('loads a parser package only when a job needs it', async () => {
+    const { parser, imported } = await parserWithRecordedImports()
+
+    await parser.parseAttachment(job('rtf', Buffer.from('{\\rtf1 Plain}')))
+
+    expect(imported).toEqual([])
+  })
+
+  it('scales an image above the OCR pixel limit down, then reads it with the OCR worker entry', async () => {
+    const { parser, imported, recognized, createWorker } = await parserWithRecordedImports()
+    const ocrCachePath = path.join(cacheRoot, 'ocr')
+
+    await expect(
+      parser.parseAttachment(imageJob(await png(40, 20), { maxOcrImagePixels: 200 })),
+    ).resolves.toBe('recognized text')
+
+    expect(imported).toEqual(['sharp', 'tesseract.js'])
+    expect(createWorker).toHaveBeenCalledWith('eng', OCR_ENGINE_MODE, {
+      workerPath: '/unused/ocr-tesseract-worker-entry.js',
+      cachePath: ocrCachePath,
+    })
+    const sharp = (await import('sharp')).default
+    const { width, height } = await sharp(recognized[0]).metadata()
+    expect({ width, height }).toEqual({ width: 20, height: 10 })
+  })
+
+  it('reads an image within the OCR pixel limit as it is', async () => {
+    const { parser, recognized } = await parserWithRecordedImports()
+    const image = await png(4, 2)
+
+    await parser.parseAttachment(imageJob(image))
+
+    expect(recognized).toEqual([image])
+  })
+
+  it('refuses an image above the pixel limit before reading it', async () => {
+    const { parser, createWorker } = await parserWithRecordedImports()
+
+    await expect(
+      parser.parseAttachment(imageJob(await png(40, 20), { maxImagePixels: 100 })),
+    ).rejects.toThrow('pixel limit')
+    expect(createWorker).not.toHaveBeenCalled()
+  })
+
+  // POSIX only: Windows has no file mode bits or uid, and its symlinks need a privilege.
+  it.skipIf(process.platform === 'win32')(
+    'keeps the OCR cache a private directory of its own',
+    async () => {
+      const { parser, createWorker } = await parserWithRecordedImports()
+      const ocrCachePath = path.join(cacheRoot, 'ocr')
+
+      await parser.parseAttachment(imageJob(await png(4, 2)))
+      expect((await fs.stat(ocrCachePath)).mode & 0o777).toBe(0o700)
+
+      const linked = path.join(cacheRoot, 'linked')
+      await fs.symlink(ocrCachePath, linked)
+      await expect(
+        parser.parseAttachment(imageJob(await png(4, 2), { ocrCachePath: linked })),
+      ).rejects.toThrow('OCR cache path is not a secure directory.')
+
+      vi.spyOn(process, 'getuid').mockReturnValue(process.getuid?.() === 0 ? 1 : 0)
+      await expect(parser.parseAttachment(imageJob(await png(4, 2)))).rejects.toThrow(
+        'OCR cache directory is not owned by the current user.',
+      )
+      expect(createWorker).toHaveBeenCalledTimes(1)
+    },
+  )
 })

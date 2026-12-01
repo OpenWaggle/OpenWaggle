@@ -44,7 +44,8 @@ describe('packaged app smoke', () => {
         '/release/OpenWaggle.app/Contents/Resources/app.asar',
         '/usr/local/bin/node',
         'runtime',
-        '/release/OpenWaggle.app/Contents/Resources/app.asar/out/main/ocr-tesseract-worker-entry.js',
+        '/release/OpenWaggle.app/Contents/Resources/app.asar/out/main',
+        '/workspace/tests/fixtures/attachments/parser-probe',
       ],
     })
     expect(

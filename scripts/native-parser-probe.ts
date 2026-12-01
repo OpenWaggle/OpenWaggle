@@ -1,0 +1,144 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { Worker } from 'node:worker_threads'
+import { Schema } from '@shared/schema'
+import {
+  ATTACHMENT_PARSER_WORKER_FILE_NAME,
+  type AttachmentParseJob,
+  type AttachmentParserKind,
+} from '../src/main/utils/attachment-parser-job'
+import { OCR_TESSERACT_WORKER_FILE_NAME } from '../src/main/utils/ocr-tesseract-worker'
+import { assertOcrWorkerEntryStarts } from './native-ocr-probe'
+import { objectFields } from './support/object-fields'
+
+/** The checked-in documents the probe parses, one per parser package, under the project root. */
+export const PARSER_PROBE_FIXTURES = ['tests', 'fixtures', 'attachments', 'parser-probe'] as const
+
+/** How long one parse gets: well under a second each on a recent Mac. */
+export const PARSER_PROBE_TIMEOUT_MS = 30_000
+
+const PROBE_TEXT = 'OpenWaggle parser probe'
+const PROBE_TEXT_LIMIT = 10_000
+
+/** The main build's output inside a packaged app's `app.asar`, where it emits the worker entries. */
+export function packagedMainDirectory(asarPath: string) {
+  return path.join(asarPath, 'out', 'main')
+}
+
+interface ParserProbeCase {
+  readonly kind: AttachmentParserKind
+  readonly file: string
+  /** The text the parse returns, or the start of the error it reports. */
+  readonly expected: { readonly text: string } | { readonly error: string }
+  readonly maxImagePixels?: number
+}
+
+/**
+ * One job per package the parser loads from `node_modules`: jszip (odt), mammoth (docx), unpdf
+ * (pdf, ESM-only) and sharp (its native binary refuses an image above its pixel limit). OCR needs
+ * language data from the network, so the OCR worker entry gets its own start check instead.
+ */
+const PARSER_PROBE_CASES: readonly ParserProbeCase[] = [
+  { kind: 'rtf', file: 'sample.rtf', expected: { text: PROBE_TEXT } },
+  { kind: 'odt', file: 'sample.odt', expected: { text: PROBE_TEXT } },
+  { kind: 'docx', file: 'sample.docx', expected: { text: PROBE_TEXT } },
+  { kind: 'pdf', file: 'sample.pdf', expected: { text: PROBE_TEXT } },
+  {
+    kind: 'image',
+    file: 'sample.png',
+    expected: { error: 'Input image exceeds pixel limit' },
+    maxImagePixels: 1,
+  },
+]
+
+const parserReplySchema = Schema.Struct({
+  ok: Schema.Boolean,
+  text: Schema.optional(Schema.String),
+  error: Schema.optional(Schema.String),
+})
+
+type ParserReply = typeof parserReplySchema.Type
+
+async function parseWithEntry(entryPath: string, job: AttachmentParseJob, timeoutMs: number) {
+  const worker = new Worker(path.resolve(entryPath), { workerData: job })
+  let deadline: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await new Promise<ParserReply>((resolve, reject) => {
+      deadline = setTimeout(() => {
+        reject(
+          new Error(`Parser worker entry did not answer a ${job.kind} job in ${timeoutMs} ms.`),
+        )
+      }, timeoutMs)
+      worker.once('error', reject)
+      worker.once('exit', (code) => {
+        reject(new Error(`Parser worker entry exited with code ${code} on a ${job.kind} job.`))
+      })
+      worker.once('message', (message: unknown) => {
+        const reply = objectFields(parserReplySchema, message)
+        if (reply === undefined) reject(new Error('Parser worker entry sent an invalid reply.'))
+        else resolve(reply)
+      })
+    })
+  } finally {
+    clearTimeout(deadline)
+    await worker.terminate()
+  }
+}
+
+function assertParseReply(probe: ParserProbeCase, reply: ParserReply) {
+  const passed =
+    'text' in probe.expected
+      ? reply.ok && reply.text === probe.expected.text
+      : !reply.ok && reply.error?.startsWith(probe.expected.error) === true
+  if (!passed) {
+    throw new Error(
+      `Parser worker entry: the ${probe.kind} probe expected ${JSON.stringify(probe.expected)}, ` +
+        `got ${JSON.stringify(reply)}.`,
+    )
+  }
+}
+
+/**
+ * Starts the attachment parser worker entry (src/main/utils/attachment-parser-worker-entry.ts, as
+ * the main build emits it) on each probe document, so every parser package it loads by `import()`
+ * is loaded from where the entry is, as in the app.
+ */
+export async function assertParserWorkerEntryParses(
+  entryPath: string,
+  fixturesDirectory: string,
+  timeoutMs: number = PARSER_PROBE_TIMEOUT_MS,
+) {
+  const ocrCachePath = await mkdtemp(path.join(os.tmpdir(), 'openwaggle-parser-probe-'))
+  try {
+    for (const probe of PARSER_PROBE_CASES) {
+      const job = {
+        kind: probe.kind,
+        buffer: await readFile(path.join(fixturesDirectory, probe.file)),
+        maxExtractedTextChars: PROBE_TEXT_LIMIT,
+        maxImagePixels: probe.maxImagePixels ?? PROBE_TEXT_LIMIT,
+        maxOcrImagePixels: PROBE_TEXT_LIMIT,
+        ocrCachePath,
+        ocrWorkerPath: path.join(path.dirname(entryPath), OCR_TESSERACT_WORKER_FILE_NAME),
+      } satisfies AttachmentParseJob
+      assertParseReply(probe, await parseWithEntry(entryPath, job, timeoutMs))
+    }
+  } finally {
+    await rm(ocrCachePath, { recursive: true, force: true })
+  }
+}
+
+/** The worker entries in `mainDirectory` the packaged probe starts, and the documents it parses. */
+export interface MainWorkerEntriesProbe {
+  readonly mainDirectory: string
+  readonly parserFixtures: string
+}
+
+/** Starts the OCR worker entry, then parses a document per parser package with the parser entry. */
+export async function assertMainWorkerEntriesStart(probe: MainWorkerEntriesProbe) {
+  await assertOcrWorkerEntryStarts(path.join(probe.mainDirectory, OCR_TESSERACT_WORKER_FILE_NAME))
+  await assertParserWorkerEntryParses(
+    path.join(probe.mainDirectory, ATTACHMENT_PARSER_WORKER_FILE_NAME),
+    probe.parserFixtures,
+  )
+}
