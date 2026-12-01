@@ -41,6 +41,18 @@ describe('attachment parsers', () => {
     )
   })
 
+  it('drops a reference to a code point XML does not allow in text', () => {
+    // NUL, a C0 control, both surrogate ends, and the two noncharacters XML excludes.
+    expect(
+      normalizeOdt('<text:p>a&#0;b&#x1;c&#xD800;d&#xDFFF;e&#xFFFE;f&#65535;g&#9;h</text:p>', 64),
+    ).toBe('abcdefg h')
+  })
+
+  it('leaves a malformed character reference as text instead of reading part of it', () => {
+    // A decimal reference has decimal digits only, and XML writes hexadecimal with a lowercase x.
+    expect(normalizeOdt('<text:p>a&#12ab;b&#X41;c&#x41;</text:p>', 64)).toBe('a&#12ab;b&#X41;cA')
+  })
+
   it("drops a named entity XML does not define, even one an object's prototype has", () => {
     expect(normalizeOdt('<text:p>a&constructor;b&toString;c&nbsp;d</text:p>', 64)).toBe('abcd')
   })

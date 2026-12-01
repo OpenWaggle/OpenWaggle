@@ -4,15 +4,10 @@
  * bundle carries none of the parsers.
  */
 
-export type AttachmentParserKind = 'docx' | 'image' | 'odt' | 'pdf' | 'rtf'
+/** The documents the parser worker reads; `AttachmentParserKind` is derived from this list. */
+const ATTACHMENT_PARSER_KINDS = ['docx', 'image', 'odt', 'pdf', 'rtf'] as const
 
-const ATTACHMENT_PARSER_KINDS: readonly AttachmentParserKind[] = [
-  'docx',
-  'image',
-  'odt',
-  'pdf',
-  'rtf',
-]
+export type AttachmentParserKind = (typeof ATTACHMENT_PARSER_KINDS)[number]
 
 /** The file the main build emits the parser worker entry to, beside the main bundle. */
 export const ATTACHMENT_PARSER_WORKER_FILE_NAME = 'attachment-parser-worker-entry.js'

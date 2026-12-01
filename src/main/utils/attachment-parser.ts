@@ -18,7 +18,7 @@ const NAMED_XML_ENTITIES: ReadonlyMap<string, string> = new Map([
 ])
 const HEXADECIMAL = 16
 const DECIMAL = 10
-/** `&#x` or `&#X`: the digits of a hexadecimal character reference start after it. */
+/** `&#x`: XML writes a hexadecimal character reference with a lowercase `x` only. */
 const HEXADECIMAL_PREFIX_LENGTH = 2
 const OCR_CACHE_DIRECTORY_MODE = 0o700
 
@@ -28,26 +28,39 @@ function normalizeText(value: string, maxChars: number) {
   return trimmed.slice(0, Math.max(0, maxChars - TRUNCATION_MARKER.length)) + TRUNCATION_MARKER
 }
 
-/** Unicode's last code point: `String.fromCodePoint` throws above it. */
-const MAX_CODE_POINT = 0x10_ffff
+/**
+ * XML's `Char` production: tab, line feed, carriage return, and the code points from U+0020 up
+ * that are not surrogates, U+FFFE or U+FFFF. A reference to anything else is not well-formed.
+ */
+const XML_CHAR_RANGES: readonly (readonly [number, number])[] = [
+  [0x9, 0xa],
+  [0xd, 0xd],
+  [0x20, 0xd7_ff],
+  [0xe0_00, 0xff_fd],
+  [0x1_00_00, 0x10_ff_ff],
+]
 
+function isXmlChar(codePoint: number) {
+  return XML_CHAR_RANGES.some(([first, last]) => codePoint >= first && codePoint <= last)
+}
+
+/** The character a reference names, or nothing when it names no XML character. */
 function codePointText(digits: string, radix: number) {
   const codePoint = Number.parseInt(digits, radix)
-  return Number.isFinite(codePoint) && codePoint <= MAX_CODE_POINT
-    ? String.fromCodePoint(codePoint)
-    : ''
+  return isXmlChar(codePoint) ? String.fromCodePoint(codePoint) : ''
 }
 
 function decodeXmlEntity(entity: string) {
-  if (entity.startsWith('#x') || entity.startsWith('#X')) {
+  if (entity.startsWith('#x')) {
     return codePointText(entity.slice(HEXADECIMAL_PREFIX_LENGTH), HEXADECIMAL)
   }
   if (entity.startsWith('#')) return codePointText(entity.slice(1), DECIMAL)
   return NAMED_XML_ENTITIES.get(entity) ?? ''
 }
 
+/** Decimal references take decimal digits only, so `&#12ab;` is left as text, not read as `&#12;`. */
 function decodeXmlEntities(value: string) {
-  return value.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (_raw, entity: string) =>
+  return value.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (_raw, entity: string) =>
     decodeXmlEntity(entity),
   )
 }
