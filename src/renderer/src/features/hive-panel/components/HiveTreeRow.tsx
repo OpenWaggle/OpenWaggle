@@ -83,6 +83,7 @@ export function HiveTreeListItem({
           onPointerEnter={prefetch.onPointerEnter}
           onPointerLeave={prefetch.onPointerLeave}
           onFocus={prefetch.onFocus}
+          onBlur={prefetch.onBlur}
         >
           {/* Glyphs on the title's first line, as in the tree, when the title wraps or the agent line adds a second. */}
           <span className="flex min-w-0 items-start gap-1.5">

@@ -222,6 +222,7 @@ export function SessionListItem({
       onPointerEnter={prefetch.onPointerEnter}
       onPointerLeave={prefetch.onPointerLeave}
       onFocus={prefetch.onFocus}
+      onBlur={prefetch.onBlur}
     >
       <SessionBranchDisclosureButton disclosure={branchDisclosure} />
       {pinned.isPinnedRow ? <SessionDragGripSlot draggable={pinned.draggable} /> : null}

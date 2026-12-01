@@ -146,7 +146,7 @@ describe('SessionListItem prefetch', () => {
     expect(mockApi.getSessionDetail).not.toHaveBeenCalled()
   })
 
-  it('reads the Session ahead at once when the row takes keyboard focus', async () => {
+  it('reads the Session ahead once keyboard focus rests on the row', async () => {
     const target = SessionId('row-focused')
     renderRow(target)
 
@@ -154,5 +154,18 @@ describe('SessionListItem prefetch', () => {
 
     await waitFor(() => expect(mockApi.getSessionDetail).toHaveBeenCalledWith(target))
     expect(useChatStore.getState().activeSessionId).toBe(SHOWN)
+  })
+
+  /* Arrowing or tabbing through a list moves focus row by row; each row must not read ahead. */
+  it('reads nothing when keyboard focus only passes through the row', async () => {
+    const target = SessionId('row-tabbed-past')
+    renderRow(target)
+    const button = screen.getByRole('button', { name: `Row ${String(target)}` })
+
+    act(() => button.focus())
+    act(() => button.blur())
+    await new Promise((resolve) => setTimeout(resolve, 150))
+
+    expect(mockApi.getSessionDetail).not.toHaveBeenCalled()
   })
 })

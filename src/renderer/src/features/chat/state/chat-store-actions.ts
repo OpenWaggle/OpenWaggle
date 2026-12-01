@@ -168,7 +168,9 @@ async function refreshSession(
   const prefetched = options.opening ? joinSessionDetailPrefetch(id) : null
   const read = beginSessionRead(id)
   try {
-    const session = await (prefetched ?? api.getSessionDetail(id))
+    // A failed prefetch is the hover's, not the open's: the open reads again and reports its own.
+    const session = await (prefetched?.catch(() => api.getSessionDetail(id)) ??
+      api.getSessionDetail(id))
     if (!read.isLatest()) return
     const wasActiveSession = isSameSessionId(get().activeSessionId, id)
     if (!session) {

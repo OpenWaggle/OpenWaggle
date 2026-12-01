@@ -86,8 +86,11 @@ export function takeWorkspacePrefetch(
   if (!prefetch) return null
   workspacePrefetches.delete(sessionId)
   if (!isUsable(prefetch)) return null
-  const read = prefetch.promise.then((workspace) =>
-    workspace ? (restoreTranscriptWindow(sessionId, workspace) ?? readAgain()) : null,
+  // A failed prefetch is the hover's, not the open's: the open reads again and reports its own.
+  const read = prefetch.promise.then(
+    (workspace) =>
+      workspace ? (restoreTranscriptWindow(sessionId, workspace) ?? readAgain()) : null,
+    readAgain,
   )
   return { landed: prefetch.landedAt !== undefined, read }
 }

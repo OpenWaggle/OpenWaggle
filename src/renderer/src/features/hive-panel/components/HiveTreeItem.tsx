@@ -126,10 +126,11 @@ export function HiveTreeItemRow({
       onFocus={(event) => {
         if (event.target !== event.currentTarget) return
         onFocusItem()
-        prefetch.onFocus()
+        prefetch.onFocus(event)
       }}
       onPointerEnter={prefetch.onPointerEnter}
       onPointerLeave={prefetch.onPointerLeave}
+      onBlur={prefetch.onBlur}
       // The ⋯ menu renders in a portal, and React bubbles its events here: act only on events
       // from the row's own DOM.
       onClick={(event) => {

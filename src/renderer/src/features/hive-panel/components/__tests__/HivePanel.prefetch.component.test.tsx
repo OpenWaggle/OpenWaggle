@@ -52,7 +52,7 @@ describe('HivePanel prefetch', () => {
     })
   })
 
-  it('reads a tree row ahead once the pointer rests on it, and at once on focus', async () => {
+  it('reads a tree row ahead once the pointer or keyboard focus rests on it', async () => {
     useHivePanelViewStore.setState({ view: 'tree', showArchived: false, collapsed: {} })
     await renderHive()
     const row = screen.getByRole('treeitem', { name: /Session: worker-a\b/u })
