@@ -8,14 +8,13 @@ import {
   selectThreadDiffScopeSelection,
   useDiffScopeStore,
 } from '@/features/diff-panel/state/diff-scope-store'
-import { useCombinedVcsStatus, useStackedGitActions } from '@/features/git'
 import { CommitMessageDialog } from '@/features/git/components'
-import { useGit } from '@/features/git/hooks'
 import { ChangeRequestComposer } from '@/features/session-summary/components'
 import { useUIStore } from '@/shell/ui-store'
 import { useBaseRefChoices } from '../hooks/useBaseRefChoices'
 import { type CommitPaths, useCommitPaths } from '../hooks/useCommitPaths'
 import { reviewBodyDiff, useDisplayedDiff } from '../hooks/useDisplayedDiff'
+import { useDiffGitWorkflow } from '../hooks/useDiffGitWorkflow'
 import { useReconcileTurnSelection } from '../hooks/useReconcileTurnSelection'
 import { useReviewKey } from '../hooks/useReviewKey'
 import { useSessionTurns } from '../hooks/useSessionTurns'
@@ -142,50 +141,6 @@ function DiffPanelDialogs({ input }: { readonly input: DiffPanelDialogsInput }) 
   )
 }
 
-function useDiffGitWorkflow(input: {
-  readonly session: SessionDetail | null
-  readonly sessionId: SessionId | null
-  readonly workingPath: WorkingPath | null
-  readonly refreshToken: number
-  readonly refreshDiff: (workingPath: WorkingPath) => Promise<void>
-  readonly showToast: (message: string, variant: 'error') => void
-}) {
-  const { status: vcsStatus, refresh: refreshVcsStatus } = useCombinedVcsStatus(
-    input.workingPath,
-    input.refreshToken,
-  )
-  const refreshAfterAction = () => {
-    if (input.workingPath) void input.refreshDiff(input.workingPath)
-    void refreshVcsStatus()
-  }
-  const stackedActions = useStackedGitActions({
-    workingPath: input.workingPath,
-    ...(input.sessionId ? { sessionId: input.sessionId } : {}),
-    onCompleted: refreshAfterAction,
-  })
-  const git = useGit()
-  const [pendingCommitAction, setPendingCommitAction] = useState<GitStackedAction | null>(null)
-  const [changeRequestOpen, setChangeRequestOpen] = useState(false)
-  const openChangeRequest = () => {
-    if (!input.session || input.session.id !== input.sessionId || !input.workingPath) {
-      input.showToast('Open this session before creating its change request.', 'error')
-      return
-    }
-    setChangeRequestOpen(true)
-  }
-  return {
-    vcsStatus,
-    stackedActions,
-    git,
-    pendingCommitAction,
-    setPendingCommitAction,
-    changeRequestOpen,
-    setChangeRequestOpen,
-    openChangeRequest,
-    refreshAfterAction,
-  }
-}
-
 export function DiffPanel({
   session = null,
   workingPath,
@@ -302,7 +257,7 @@ export function DiffPanel({
           setPendingCommitAction: workflow.setPendingCommitAction,
           setChangeRequestOpen: workflow.setChangeRequestOpen,
           run: workflow.stackedActions.start,
-          onCompleted: workflow.refreshAfterAction,
+          onCompleted: workflow.refreshAfterTreeChange,
         }}
       />
     </div>

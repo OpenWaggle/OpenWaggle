@@ -2,6 +2,7 @@ import type { SessionId, WorkingPath } from '@shared/types/brand'
 import type {
   GitActionProgressEvent,
   GitRunStackedActionOptions,
+  GitRunStackedActionResult,
   GitStackedAction,
 } from '@shared/types/git'
 import { useEffect, useRef, useState } from 'react'
@@ -14,7 +15,8 @@ const logger = createRendererLogger('git')
 interface UseStackedGitActionsOptions {
   readonly workingPath: WorkingPath | null
   readonly sessionId?: SessionId
-  readonly onCompleted?: () => void
+  /** Runs once main answered, whatever the outcome: a failed action may still have committed. */
+  readonly onCompleted?: (result: GitRunStackedActionResult) => void
 }
 
 function stackedActionToast(result: Awaited<ReturnType<typeof api.runStackedGitAction>>) {
@@ -84,7 +86,7 @@ export function useStackedGitActions({
       })
       const toast = stackedActionToast(result)
       showToast(toast.message, toast.variant)
-      onCompleted?.()
+      onCompleted?.(result)
       return result
     } catch (error) {
       logger.warn('Stacked git action failed', { error: String(error) })

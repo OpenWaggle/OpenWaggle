@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { selectWorkingTreeStatus, useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
 import { useUIStore } from '@/shell/ui-store'
+import { forgetDiffsOfWorkingPath } from './diff-panel-diffs-state'
 
 interface UseDiffPanelGitActionsOptions {
   readonly workingPath: WorkingPath | null
@@ -44,6 +45,8 @@ export function useDiffPanelGitActions({
   ) {
     try {
       const result = await action(workingPathToMutate)
+      // The tree changed, so no remembered diff of it may paint on a revisit (#547).
+      if (result.ok) forgetDiffsOfWorkingPath(workingPathToMutate)
       if (currentWorkingPath.current !== workingPathToMutate) return
       if (!result.ok && result.code === 'cancelled') return
       await Promise.all([refreshGitStatus(workingPathToMutate), refreshDiff(workingPathToMutate)])
