@@ -182,6 +182,40 @@ describe('Settings > Connections > Default model', () => {
     )
   })
 
+  it('shows an invalid shared default and clears it with Remove', async () => {
+    projectFiles.set('/repos/team', { sharedDefaultModelInvalid: true })
+    renderSection({ recentProjects: ['/repos/team'] })
+
+    expect(
+      await within(await waitFor(() => row('/repos/team'))).findByText(
+        'Invalid value in .openwaggle/settings.json',
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove default models for /repos/team' }))
+
+    await waitFor(() =>
+      expect(apiMock.setProjectPreferences).toHaveBeenCalledWith('/repos/team', {
+        sharedDefaultModel: null,
+      }),
+    )
+  })
+
+  it('clears an invalid shared default by choosing None', async () => {
+    projectFiles.set('/repos/team', { sharedDefaultModelInvalid: true })
+    renderSection({ recentProjects: ['/repos/team'] })
+
+    fireEvent.change(
+      await screen.findByRole('combobox', { name: 'Shared default for /repos/team' }),
+      { target: { value: '' } },
+    )
+
+    await waitFor(() =>
+      expect(apiMock.setProjectPreferences).toHaveBeenCalledWith('/repos/team', {
+        sharedDefaultModel: null,
+      }),
+    )
+  })
+
   it('keys an added project by the canonical path its saved default is stored under', async () => {
     apiMock.selectProjectFolder.mockResolvedValue('/links/app')
     apiMock.setProjectPreferences.mockResolvedValue('/repos/app')
@@ -205,6 +239,37 @@ describe('Settings > Connections > Default model', () => {
     )
     expect(screen.queryByRole('combobox', { name: 'Personal default for /links/app' })).toBeNull()
     expect(screen.getAllByRole('button', { name: /^Remove default models for / })).toHaveLength(1)
+  })
+
+  it('shows an alias and its canonical path as one row, under the canonical path', async () => {
+    projectFiles.set('/links/app', { sharedDefaultModel: OPUS })
+    projectFiles.set('/repos/app', { sharedDefaultModel: OPUS })
+    renderSection({
+      recentProjects: ['/links/app'],
+      selectedModelsByProject: { '/repos/app': MINI },
+      projectPathAliases: { '/links/app': '/repos/app' },
+    })
+
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Shared default for /repos/app' })).toHaveValue(
+        OPUS,
+      ),
+    )
+    expect(screen.getByRole('combobox', { name: 'Personal default for /repos/app' })).toHaveValue(
+      MINI,
+    )
+    expect(screen.getAllByRole('button', { name: /^Remove default models for / })).toHaveLength(1)
+  })
+
+  it('adds a picked alias under the canonical path it stands for', async () => {
+    apiMock.selectProjectFolder.mockResolvedValue('/links/app')
+    renderSection({ projectPathAliases: { '/links/app': '/repos/app' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add project' }))
+
+    expect(
+      await screen.findByRole('combobox', { name: 'Personal default for /repos/app' }),
+    ).toBeInTheDocument()
   })
 
   it('removes both of a project’s defaults', async () => {

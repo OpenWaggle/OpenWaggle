@@ -4,7 +4,7 @@ import { SupportedModelId } from '@shared/types/brand'
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { FolderPlus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { projectDefaultModel } from '@/features/providers/state'
+import { canonicalProjectPath, projectDefaultModel } from '@/features/providers/state'
 import { useProviders } from '@/features/settings/hooks/useSettings'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
@@ -28,6 +28,8 @@ import { ModelOptgroups } from './ModelOptgroups'
 
 const logger = createRendererLogger('settings')
 const NO_DEFAULT = ''
+/** The Shared control's value while the file holds a `defaultModel` that is no model reference. */
+const INVALID_DEFAULT = 'invalid'
 
 type DefaultModelKey = 'personalDefaultModel' | 'sharedDefaultModel'
 type DefaultModelUpdate = Partial<Record<DefaultModelKey, string | null>>
@@ -53,19 +55,27 @@ interface ModelSelectProps {
   readonly providerModels: readonly ProviderInfo[]
   /** Offers "None", which clears the default. */
   readonly clearable?: boolean
+  /** The stored value is no model reference: shown as such until a choice replaces it. */
+  readonly invalid?: boolean
   readonly onChange: (model: string | null) => void
 }
 
 /** The enabled models plus the current value, so the control always shows the real setting. */
-function ModelSelect({ label, value, providerModels, clearable, onChange }: ModelSelectProps) {
+function ModelSelect(props: ModelSelectProps) {
+  const { label, value, providerModels, clearable, invalid, onChange } = props
   return (
     <Select
       aria-label={label}
-      value={value}
+      value={invalid ? INVALID_DEFAULT : value}
       selectSize="xs"
       className="w-full max-w-56"
       onChange={(event) => onChange(event.target.value || null)}
     >
+      {invalid ? (
+        <option value={INVALID_DEFAULT} disabled>
+          Invalid value
+        </option>
+      ) : null}
       {clearable ? <option value={NO_DEFAULT}>None</option> : null}
       <ModelOptgroups providerModels={providerModels} current={[value]} />
     </Select>
@@ -92,6 +102,8 @@ function ProjectDefaultRow({ projectPath, file, providerModels, onSave }: Projec
     personalDefaultModel: settings.selectedModelsByProject[projectPath] || undefined,
     sharedDefaultModel: file?.sharedDefaultModel,
   }
+  // A `defaultModel` that is no model reference is never applied, but stays visible to be cleared.
+  const sharedInvalid = file?.sharedDefaultModelInvalid === true
   const resolution = projectDefaultModel({
     providerModels,
     settings,
@@ -105,17 +117,26 @@ function ProjectDefaultRow({ projectPath, file, providerModels, onSave }: Projec
         <span className="block truncate text-text-primary">{projectName(projectPath)}</span>
         <span className="block truncate text-text-tertiary">{projectPath}</span>
       </th>
-      {DEFAULT_COLUMNS.map(([key, name]) => (
-        <td key={key} className="px-2 py-2">
-          <ModelSelect
-            label={`${name} default for ${projectPath}`}
-            value={values[key] ?? NO_DEFAULT}
-            providerModels={providerModels}
-            clearable
-            onChange={(model) => onSave({ [key]: model })}
-          />
-        </td>
-      ))}
+      {DEFAULT_COLUMNS.map(([key, name]) => {
+        const invalid = key === 'sharedDefaultModel' && sharedInvalid
+        return (
+          <td key={key} className="px-2 py-2">
+            <ModelSelect
+              label={`${name} default for ${projectPath}`}
+              value={values[key] ?? NO_DEFAULT}
+              providerModels={providerModels}
+              clearable
+              invalid={invalid}
+              onChange={(model) => onSave({ [key]: model })}
+            />
+            {invalid ? (
+              <span className="mt-1 block text-warning-text">
+                Invalid value in .openwaggle/settings.json
+              </span>
+            ) : null}
+          </td>
+        )
+      })}
       <td className="px-2 py-2 text-text-secondary">
         <span className="block">
           {catalogModelName(providerModels, resolution.modelId)} ·{' '}
@@ -140,6 +161,7 @@ function ProjectDefaultRow({ projectPath, file, providerModels, onSave }: Projec
             // Only the columns that are set: clearing a personal default never touches the repository.
             const update: DefaultModelUpdate = {}
             for (const [key] of DEFAULT_COLUMNS) if (values[key] !== undefined) update[key] = null
+            if (sharedInvalid) update.sharedDefaultModel = null
             onSave(update, true)
           }}
         >
@@ -162,7 +184,10 @@ function useProjectDefaultWrites() {
 
   async function addProject() {
     const picked = await api.selectProjectFolder()
-    if (picked) setAdded((current) => [...new Set([...current, picked])])
+    if (!picked) return
+    // A known alias is added under the canonical path its row is listed by.
+    const path = canonicalProjectPath(usePreferencesStore.getState().settings, picked)
+    setAdded((current) => [...new Set([...current, path])])
   }
 
   function save(projectPath: string, update: DefaultModelUpdate, removeRow?: boolean) {
@@ -209,7 +234,8 @@ export function DefaultModelSection() {
     const listed =
       addedPaths.has(projectPath) ||
       settings.selectedModelsByProject[projectPath] !== undefined ||
-      file?.sharedDefaultModel !== undefined
+      file?.sharedDefaultModel !== undefined ||
+      file?.sharedDefaultModelInvalid === true
     return listed ? [{ projectPath, file }] : []
   })
 

@@ -1,4 +1,5 @@
 import type { Settings } from '@shared/types/settings'
+import { canonicalProjectPath } from '@/features/providers/state'
 import type {
   DefaultModelLayer,
   DefaultModelSkipReason,
@@ -23,17 +24,13 @@ export const DERIVED_DEFAULT_MODEL_LABEL = 'First allowed enabled model'
 
 /**
  * The projects whose settings file may hold a shared default: every project the app lists, every
- * project with a personal default, and the ones added in the section.
+ * project with a personal default, and the ones added in the section. Each is listed once, under
+ * the canonical path the Host keys it by, so an alias and the path it stands for share one row.
  */
 export function defaultModelCandidateProjects(
-  settings: Pick<Settings, 'recentProjects' | 'selectedModelsByProject'>,
+  settings: Pick<Settings, 'recentProjects' | 'selectedModelsByProject' | 'projectPathAliases'>,
   added: readonly string[],
 ) {
-  return [
-    ...new Set([
-      ...settings.recentProjects,
-      ...Object.keys(settings.selectedModelsByProject),
-      ...added,
-    ]),
-  ]
+  const paths = [...settings.recentProjects, ...Object.keys(settings.selectedModelsByProject)]
+  return [...new Set([...paths, ...added].map((path) => canonicalProjectPath(settings, path)))]
 }

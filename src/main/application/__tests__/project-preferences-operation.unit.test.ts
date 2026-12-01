@@ -16,7 +16,11 @@ vi.mock('../../config/project-config', async (importOriginal) => {
 vi.mock('../../utils/project-path-validation', async () => {
   const EffectModule = await import('effect/Effect')
   return {
-    validateProjectPath: (projectPath: string | null) => EffectModule.succeed(projectPath),
+    // A folder deleted since it was added fails validation, as the real check's realpath does.
+    validateProjectPath: (projectPath: string | null) =>
+      projectPath?.startsWith('/gone/')
+        ? EffectModule.fail(new Error(`ENOENT: no such file or directory '${projectPath}'`))
+        : EffectModule.succeed(projectPath),
     validateRequiredProjectPath: (projectPath: string | null) =>
       EffectModule.succeed(projectPath ?? ''),
   }
@@ -40,13 +44,13 @@ import {
   setProjectPreferencesOperation,
 } from '../project-preferences-operation'
 
-async function writeLegacyModelFile(projectPath: string) {
-  await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
-  await fs.writeFile(
-    path.join(projectPath, '.openwaggle', 'settings.json'),
-    JSON.stringify({ preferences: { model: 'legacy/file' } }),
-    'utf-8',
-  )
+/** Writes the project's `.openwaggle/settings.json`: an object as JSON, a string as it is. */
+async function writeProjectSettings(projectPath: string, contents: unknown) {
+  const settingsFile = path.join(projectPath, '.openwaggle', 'settings.json')
+  await fs.mkdir(path.dirname(settingsFile), { recursive: true })
+  const text = typeof contents === 'string' ? contents : JSON.stringify(contents)
+  await fs.writeFile(settingsFile, text, 'utf-8')
+  return settingsFile
 }
 
 describe('Host-backed project preferences', () => {
@@ -170,6 +174,30 @@ describe('Host-backed project preferences', () => {
     expect(updates).toEqual([{ selectedModelsByProject: { '/other': 'other/provider' } }])
   })
 
+  it('clears the personal default of a folder that no longer exists', async () => {
+    storedModels = { '/gone/repo': 'openai/gpt-4.1', '/other': 'other/provider' }
+
+    await expect(
+      run(setProjectPreferencesOperation('/gone/repo', { personalDefaultModel: null })),
+    ).resolves.toBe('/gone/repo')
+
+    expect(updates).toEqual([{ selectedModelsByProject: { '/other': 'other/provider' } }])
+  })
+
+  it('still refuses a write to the shared file of a folder that no longer exists', async () => {
+    storedModels = { '/gone/repo': 'openai/gpt-4.1' }
+
+    await expect(
+      run(
+        setProjectPreferencesOperation('/gone/repo', {
+          personalDefaultModel: null,
+          sharedDefaultModel: null,
+        }),
+      ),
+    ).rejects.toThrow('ENOENT')
+    expect(updates).toEqual([])
+  })
+
   it('refuses a personal default that is not a provider/model reference', async () => {
     await expect(
       run(setProjectPreferencesOperation('/project', { personalDefaultModel: 'gpt-4.1' })),
@@ -179,9 +207,7 @@ describe('Host-backed project preferences', () => {
 
   it('writes the shared default into the project file and clears it again', async () => {
     projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-shared-default-'))
-    await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
-    const settingsFile = path.join(projectPath, '.openwaggle', 'settings.json')
-    await fs.writeFile(settingsFile, JSON.stringify({ providers: { openai: false } }), 'utf-8')
+    const settingsFile = await writeProjectSettings(projectPath, { providers: { openai: false } })
 
     await run(
       setProjectPreferencesOperation(projectPath, { sharedDefaultModel: 'anthropic/claude' }),
@@ -199,9 +225,37 @@ describe('Host-backed project preferences', () => {
     expect(updates).toEqual([])
   })
 
+  it('clears a shared default that is not a provider/model reference', async () => {
+    projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-invalid-default-'))
+    const settingsFile = await writeProjectSettings(projectPath, {
+      defaultModel: 42,
+      providers: {},
+    })
+
+    await run(setProjectPreferencesOperation(projectPath, { sharedDefaultModel: null }))
+
+    expect(JSON.parse(await fs.readFile(settingsFile, 'utf-8'))).toEqual({ providers: {} })
+  })
+
+  it('leaves the personal default alone when the shared write fails', async () => {
+    projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-malformed-file-'))
+    await writeProjectSettings(projectPath, '{ invalid')
+
+    await expect(
+      run(
+        setProjectPreferencesOperation(projectPath, {
+          personalDefaultModel: 'openai/personal',
+          sharedDefaultModel: 'anthropic/shared',
+        }),
+      ),
+    ).rejects.toThrow()
+
+    expect(updates).toEqual([])
+  })
+
   it('neither migrates nor keeps a legacy preferences.model on an unrelated write', async () => {
     projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-legacy-model-'))
-    await writeLegacyModelFile(projectPath)
+    await writeProjectSettings(projectPath, { preferences: { model: 'legacy/file' } })
 
     await run(
       setProjectPreferencesOperation(projectPath, { authorizationMode: 'ask-for-approval' }),
@@ -236,15 +290,6 @@ describe('getProjectPreferencesOperation', () => {
       ),
     )
 
-  const writeSettingsFile = async (preferences: unknown) => {
-    await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
-    await fs.writeFile(
-      path.join(projectPath, '.openwaggle', 'settings.json'),
-      JSON.stringify({ preferences }),
-      'utf-8',
-    )
-  }
-
   beforeEach(async () => {
     storedModels = {}
     projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-project-prefs-'))
@@ -256,16 +301,11 @@ describe('getProjectPreferencesOperation', () => {
 
   it('returns the personal and shared defaults beside the provider scope', async () => {
     storedModels = { [projectPath]: 'openai/personal' }
-    await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
-    await fs.writeFile(
-      path.join(projectPath, '.openwaggle', 'settings.json'),
-      JSON.stringify({
-        preferences: { model: 'legacy/file', authorizationMode: 'yolo' },
-        defaultModel: 'anthropic/shared',
-        providers: { only: ['anthropic'] },
-      }),
-      'utf-8',
-    )
+    await writeProjectSettings(projectPath, {
+      preferences: { model: 'legacy/file', authorizationMode: 'yolo' },
+      defaultModel: 'anthropic/shared',
+      providers: { only: ['anthropic'] },
+    })
 
     // The retired preferences.model is not a default (ADR 0074).
     await expect(run(projectPath)).resolves.toEqual({
@@ -276,8 +316,14 @@ describe('getProjectPreferencesOperation', () => {
     })
   })
 
+  it('flags a shared default that is not a provider/model reference, without returning it', async () => {
+    await writeProjectSettings(projectPath, { defaultModel: 'not a model' })
+
+    await expect(run(projectPath)).resolves.toEqual({ sharedDefaultModelInvalid: true })
+  })
+
   it('returns null when the file carries only a legacy model', async () => {
-    await writeSettingsFile({ model: 'legacy/file' })
+    await writeProjectSettings(projectPath, { preferences: { model: 'legacy/file' } })
 
     await expect(run(projectPath)).resolves.toBeNull()
   })
@@ -287,12 +333,7 @@ describe('getProjectPreferencesOperation', () => {
   })
 
   it('surfaces a corrupt project settings file', async () => {
-    await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
-    await fs.writeFile(
-      path.join(projectPath, '.openwaggle', 'settings.json'),
-      '{ invalid json',
-      'utf-8',
-    )
+    await writeProjectSettings(projectPath, '{ invalid json')
 
     await expect(run(projectPath)).rejects.toThrow()
   })

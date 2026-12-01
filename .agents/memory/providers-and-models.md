@@ -55,19 +55,27 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   model**; `selectedModelsByProject` (SQLite `settings_store`, keyed by `canonicalProjectPath`)
   holds only personal **Project default models**, set in Settings > Connections > Default model;
   the shared one is the top-level `defaultModel` in `.openwaggle/settings.json`, parsed leniently
-  (`parseProjectDefaultModel`: an invalid value is logged and dropped, the file still loads),
-  read and written at the project path as given, like `providers` (not `projectSettingsKey`, which
-  sends a monorepo package to the repository root, nor `resolveOwningProjectPath`, which would
-  split it from the `providers` it is checked against), via `setProjectDefaultModel` through
-  `project-config:set-preferences` `sharedDefaultModel`. Clearing it when absent writes nothing. Never nest it in `providers` or reuse `preferences.model`: older builds
-  reject the former and migrate-then-strip the latter. Composer picks never write a default (no
+  (`parseProjectDefaultModel`: an invalid value is logged and dropped, the file still loads;
+  `getProjectPreferences` flags it `sharedDefaultModelInvalid` so Settings shows it to clear, and
+  Session start never applies it), in the project folder's own file, like `providers` (not
+  `projectSettingsKey`, which sends a monorepo package to the repository root, nor
+  `resolveOwningProjectPath`, which would split it from the `providers` it is checked against).
+  The write (`setProjectDefaultModel` through `project-config:set-preferences`
+  `sharedDefaultModel`) and the Settings read use the validated real path; Session start reads the
+  lifecycle project path; both name the same file. Clearing it when absent writes nothing. A write
+  touching both stores writes the file first, so a malformed file fails before the personal
+  change; a personal-only clear skips the folder check, so a deleted folder's row can be cleared.
+  The renderer resolves `projectPathAliases` before reading `selectedModelsByProject`. Never nest
+  it in `providers` or reuse `preferences.model`: older builds reject the former and
+  migrate-then-strip the latter. Composer picks never write a default (no
   Session open: `setDraftSelectedModel(model, projectPath)` starts the draft); the provider-store
   catalog load and `loadProjectPreferences` never persist a model. One resolver,
   `resolveDefaultModel` (`@shared/utils/default-model-resolution`): personal, shared, app-wide,
   built-in, skipping a model whose provider the restriction refuses or that Pi does not report
   available (`projectModelAvailability`, a ProviderService `getAll(projectPath)` read; a failed
-  read treats all as available); Enabled models never disqualify a default. Used only when no
-  specialization, Agent definition or parent model exists, in `resolveSessionModels`, and by the
+  or empty read treats all as available, like the renderer's `catalogAvailability`); Enabled
+  models never disqualify a default. Used only when no specialization, Agent definition or parent
+  model exists, in `resolveSessionModels`, and by the
   renderer (`projectDefaultModel`) for the composer and the Settings **In use** column. The
   upgrade clears `selectedModelsByProject` once (`clearImplicitProjectDefaultModels`, marker
   `projectDefaultModelsCleared`, not a ledger migration); `preferences.model` is no longer read and
