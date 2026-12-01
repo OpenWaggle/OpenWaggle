@@ -18,8 +18,8 @@ import path from 'node:path'
 import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '../src/shared/schema'
 
 /**
- * Bundled packages the attachment parser worker resolves from `node_modules` when it loads
- * (src/main/utils/attachment-parser-worker.ts), so a package without them fails to parse.
+ * Bundled packages the attachment parser worker loads from `node_modules` on first use
+ * (src/main/utils/attachment-parser.ts), so a package without them fails to parse.
  */
 export const RUNTIME_RESOLVED_PACKAGES = ['jszip', 'mammoth', 'unpdf'] as const
 

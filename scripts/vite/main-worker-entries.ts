@@ -1,19 +1,33 @@
 import path from 'node:path'
 import { build, type Plugin, type UserConfig } from 'vite'
+import { ATTACHMENT_PARSER_WORKER_FILE_NAME } from '../../src/main/utils/attachment-parser-job'
 import { OCR_TESSERACT_WORKER_FILE_NAME } from '../../src/main/utils/ocr-tesseract-worker'
 
 /** A worker thread the main bundle starts from its own file beside the bundle. */
 interface MainWorkerEntry {
   readonly entry: string
   readonly fileName: string
+  /** Installed packages the worker loads at runtime rather than bundles (native code, WASM). */
+  readonly external: readonly string[]
 }
 
 export const OCR_TESSERACT_WORKER_ENTRY: MainWorkerEntry = {
   entry: path.resolve('src/main/utils/ocr-tesseract-worker-entry.ts'),
   fileName: OCR_TESSERACT_WORKER_FILE_NAME,
+  external: [],
 }
 
-export const MAIN_WORKER_ENTRIES: readonly MainWorkerEntry[] = [OCR_TESSERACT_WORKER_ENTRY]
+export const ATTACHMENT_PARSER_WORKER_ENTRY: MainWorkerEntry = {
+  entry: path.resolve('src/main/utils/attachment-parser-worker-entry.ts'),
+  fileName: ATTACHMENT_PARSER_WORKER_FILE_NAME,
+  // The parsers load on first use from the installed packages (scripts/packaged-runtime-packages.ts).
+  external: ['jszip', 'mammoth', 'sharp', 'tesseract.js', 'unpdf'],
+}
+
+export const MAIN_WORKER_ENTRIES: readonly MainWorkerEntry[] = [
+  OCR_TESSERACT_WORKER_ENTRY,
+  ATTACHMENT_PARSER_WORKER_ENTRY,
+]
 
 interface MainWorkerBuildOptions {
   readonly define?: NonNullable<UserConfig['define']>
@@ -44,6 +58,7 @@ export async function buildMainWorkerEntry(
       minify: true,
       sourcemap: 'hidden',
       rolldownOptions: {
+        external: [...worker.external],
         output: {
           format: 'cjs',
           entryFileNames: worker.fileName,

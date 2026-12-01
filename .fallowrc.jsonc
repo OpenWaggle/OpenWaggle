@@ -3,9 +3,10 @@
   "entry": [
     // The renderer entry: index.html loads it, so nothing imports it.
     "src/renderer/src/main.tsx",
-    // The OCR worker entry: the main build emits it beside the bundle by path
-    // (scripts/vite/main-worker-entries.ts), and the parser starts it by file name.
+    // Main worker entries: the main build emits each beside the bundle by path
+    // (scripts/vite/main-worker-entries.ts), and the app starts it by file name.
     "src/main/utils/ocr-tesseract-worker-entry.ts",
+    "src/main/utils/attachment-parser-worker-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

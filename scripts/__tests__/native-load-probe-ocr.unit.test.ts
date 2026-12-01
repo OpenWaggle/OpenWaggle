@@ -90,9 +90,9 @@ describe('starting the OCR worker entry in the packaged-app probe', () => {
   })
 
   it.each([
-    ['electron', '/app.asar/out/main/ocr-tesseract-worker.js', 1],
+    ['electron', '/app.asar/out/main/ocr-tesseract-worker-entry.js', 1],
     ['electron', undefined, 0],
-    ['node', '/app.asar/out/main/ocr-tesseract-worker.js', 0],
+    ['node', '/app.asar/out/main/ocr-tesseract-worker-entry.js', 0],
   ] as const)(
     'runs it after the native modules in %s mode for entry %s, %i times',
     async (mode, entry, starts) => {

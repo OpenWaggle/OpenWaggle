@@ -13,6 +13,8 @@ const FIXTURE_FILES = path.resolve(
 )
 /** Stands in for each of tesseract.js's worker modules. */
 const MODULE_FILE = path.join(FIXTURE_FILES, 'module.cjs')
+/** tesseract.js's manifest, so the package resolves by name. */
+const PACKAGE_FILE = path.join(FIXTURE_FILES, 'tesseract.js-package.json')
 /** A tesseract.js-core build: a factory that starts the core. */
 const CORE_FILE = path.join(FIXTURE_FILES, 'core.cjs')
 
@@ -56,6 +58,7 @@ export function tesseractFixture(options: {
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(source, target)
   }
+  install(PACKAGE_FILE, 'tesseract.js/package.json')
   for (const file of WORKER_MODULE_FILES) {
     if (file !== options.missingFile) install(MODULE_FILE, file)
   }
@@ -64,4 +67,9 @@ export function tesseractFixture(options: {
     install(core === options.notACore ? MODULE_FILE : CORE_FILE, `tesseract.js-core/${core}`)
   }
   return path.join(root, 'node_modules', 'tesseract.js', 'src', 'index.js')
+}
+
+/** The root of the install `tesseractEntry` (from `tesseractFixture`) belongs to. */
+export function tesseractFixtureRoot(tesseractEntry: string) {
+  return path.resolve(tesseractEntry, '..', '..', '..', '..')
 }

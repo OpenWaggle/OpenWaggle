@@ -1,12 +1,24 @@
+import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { describe, expect, it, vi } from 'vitest'
+import { isAttachmentParseJob } from '../attachment-parser-job'
 import { runAttachmentParserWorker } from '../attachment-parser-worker'
+import { OCR_TESSERACT_WORKER_FILE_NAME } from '../ocr-tesseract-worker'
+
+/** A parser worker that answers with `reply`, or never when it is undefined. */
+class FakeParserWorker extends EventEmitter {
+  readonly terminate = vi.fn(async () => 0)
+
+  constructor(reply?: unknown) {
+    super()
+    if (reply !== undefined) queueMicrotask(() => this.emit('message', reply))
+  }
+}
 
 describe('attachment parser worker', () => {
-  it('ships every dynamically resolved parser as a production dependency', () => {
+  it('ships every dynamically loaded parser as a production dependency', () => {
     const packageSource = fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')
     const dependenciesStart = packageSource.indexOf('"dependencies"')
     const developmentDependenciesStart = packageSource.indexOf('"devDependencies"')
@@ -18,48 +30,38 @@ describe('attachment parser worker', () => {
     }
   })
 
-  // #497: packaging ships only the tesseract.js-core builds ocr-tesseract-worker-entry.ts loads, and
-  // scripts/__tests__/packaged-ocr-core.integration.test.ts runs that entry, built, against them.
-  it('starts tesseract.js with the OCR worker entry packaging is checked against', async () => {
+  // #497: the parser worker starts tesseract.js with the OCR worker entry the main build emits
+  // beside it; packaged-ocr-core.integration.test.ts runs that entry, built, against the package.
+  it('starts the parser entry by path with a valid job naming the OCR entry beside it', async () => {
     vi.resetModules()
-    const sources: string[] = []
-    const workerData: unknown[] = []
+    const started: { entryPath: string; workerData: unknown }[] = []
     vi.doMock('node:worker_threads', () => ({
-      Worker: class {
-        constructor(source: string, options: { readonly workerData: unknown }) {
-          sources.push(source)
-          workerData.push(options.workerData)
-        }
-        once() {
-          return this
-        }
-        off() {
-          return this
-        }
-        terminate() {
-          return Promise.resolve(0)
+      Worker: class extends FakeParserWorker {
+        constructor(entryPath: string, options: { readonly workerData: unknown }) {
+          super({ ok: true, text: 'parsed' })
+          started.push({ entryPath, workerData: options.workerData })
         }
       },
     }))
     try {
       const parser = await import('../attachment-parser-worker')
-      const { OCR_ENGINE_MODE, OCR_TESSERACT_WORKER_FILE_NAME } =
-        await import('../ocr-tesseract-worker')
-      const controller = new AbortController()
-      const parsing = parser.runAttachmentParserWorker(
-        { kind: 'image', buffer: Buffer.from('png') },
-        controller.signal,
-      )
-      controller.abort()
-      await parsing.catch(() => undefined)
+      const entryPath = path.join('/app', 'out', 'main', 'attachment-parser-worker-entry.js')
 
-      expect(sources[0]).toContain(
-        "createWorker('eng', workerData.ocrEngineMode, {\n      workerPath: workerData.ocrWorkerPath,",
-      )
-      // Beside the module, as the main bundle's `__dirname` is where the main build emits the entry.
-      expect(workerData[0]).toMatchObject({
-        ocrEngineMode: OCR_ENGINE_MODE,
-        ocrWorkerPath: path.join(path.dirname(import.meta.dirname), OCR_TESSERACT_WORKER_FILE_NAME),
+      await expect(
+        parser.runAttachmentParserWorker(
+          { kind: 'image', buffer: Buffer.from('png') },
+          new AbortController().signal,
+          parser.attachmentParserWorkerFactory(entryPath),
+        ),
+      ).resolves.toBe('parsed')
+
+      expect(started).toHaveLength(1)
+      expect(started[0]?.entryPath).toBe(entryPath)
+      expect(isAttachmentParseJob(started[0]?.workerData)).toBe(true)
+      expect(started[0]?.workerData).toMatchObject({
+        kind: 'image',
+        maxExtractedTextChars: ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS,
+        ocrWorkerPath: path.join('/app', 'out', 'main', OCR_TESSERACT_WORKER_FILE_NAME),
       })
     } finally {
       vi.doUnmock('node:worker_threads')
@@ -67,88 +69,58 @@ describe('attachment parser worker', () => {
     }
   })
 
-  it('resolves the parser modules on the first parse, not when the module loads', async () => {
-    vi.resetModules()
-    const createRequire = vi.fn()
-    vi.doMock('node:module', async (importOriginal) => {
-      const original = await importOriginal<typeof import('node:module')>()
-      createRequire.mockImplementation(original.createRequire)
-      // The parser module imports only createRequire from node:module.
-      return { createRequire }
-    })
-    try {
-      const parser = await import('../attachment-parser-worker')
-      expect(createRequire).not.toHaveBeenCalled()
-      for (let parse = 0; parse < 2; parse += 1) {
-        const controller = new AbortController()
-        const parsing = parser.runAttachmentParserWorker(
-          { kind: 'pdf', buffer: Buffer.from('not-a-pdf') },
-          controller.signal,
-        )
-        controller.abort()
-        await expect(parsing).rejects.toThrow('exceeded')
-      }
-      expect(createRequire).toHaveBeenCalledTimes(1)
-    } finally {
-      vi.doUnmock('node:module')
-      vi.resetModules()
-    }
+  it('rejects with the error the worker reports', async () => {
+    await expect(
+      runAttachmentParserWorker(
+        { kind: 'pdf', buffer: Buffer.from('not-a-pdf') },
+        new AbortController().signal,
+        () => new FakeParserWorker({ ok: false, error: 'Invalid PDF structure.' }),
+      ),
+    ).rejects.toThrow('Invalid PDF structure.')
+  })
+
+  it('rejects a reply that is not a parser result', async () => {
+    await expect(
+      runAttachmentParserWorker(
+        { kind: 'rtf', buffer: Buffer.from('{\\rtf1}') },
+        new AbortController().signal,
+        () => new FakeParserWorker({ text: 'no ok field' }),
+      ),
+    ).rejects.toThrow('invalid response')
   })
 
   it('terminates through the abort boundary before parser work can outlive its slot', async () => {
+    const worker = new FakeParserWorker()
     const controller = new AbortController()
     const parsing = runAttachmentParserWorker(
       { kind: 'pdf', buffer: Buffer.from('not-a-pdf') },
       controller.signal,
+      () => worker,
     )
 
     controller.abort()
 
     await expect(parsing).rejects.toThrow('exceeded')
+    expect(worker.terminate).toHaveBeenCalledTimes(1)
   })
 
-  it('resolves parser dependencies independently of the process working directory', async () => {
-    const JSZip = (await import('jszip')).default
-    const archive = new JSZip()
-    archive.file('content.xml', '<text:p>Worker parser</text:p>')
-    const buffer = await archive.generateAsync({ type: 'nodebuffer' })
-    const previousWorkingDirectory = process.cwd()
-
-    try {
-      process.chdir(os.tmpdir())
-      await expect(
-        runAttachmentParserWorker({ kind: 'odt', buffer }, new AbortController().signal),
-      ).resolves.toBe('Worker parser')
-    } finally {
-      process.chdir(previousWorkingDirectory)
+  it.each([
+    ['an unknown kind', { kind: 'exe' }],
+    ['a buffer that is not bytes', { buffer: 'text' }],
+    ['a missing OCR entry path', { ocrWorkerPath: undefined }],
+    ['a limit that is not a number', { maxImagePixels: '1' }],
+  ])('refuses a parse job with %s', (_case, change) => {
+    const valid = {
+      kind: 'pdf',
+      buffer: new Uint8Array([1]),
+      maxExtractedTextChars: 1,
+      maxImagePixels: 1,
+      maxOcrImagePixels: 1,
+      ocrCachePath: '/cache',
+      ocrWorkerPath: '/ocr.js',
     }
-  })
 
-  it('normalizes and bounds expanded parser output before crossing the worker boundary', async () => {
-    const JSZip = (await import('jszip')).default
-    const archive = new JSZip()
-    archive.file(
-      'content.xml',
-      `<text:p>${'expanded &amp; content '.repeat(ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS)}</text:p>`,
-    )
-    const buffer = await archive.generateAsync({ type: 'nodebuffer' })
-
-    const result = await runAttachmentParserWorker(
-      { kind: 'odt', buffer },
-      new AbortController().signal,
-    )
-
-    expect(result.length).toBeLessThanOrEqual(ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS)
-    expect(result).toContain('expanded & content')
-    expect(result.endsWith('...[truncated]')).toBe(true)
-  })
-
-  it('extracts RTF inside the parser worker', async () => {
-    await expect(
-      runAttachmentParserWorker(
-        { kind: 'rtf', buffer: Buffer.from('{\\rtf1\\ansi Hello\\par world}') },
-        new AbortController().signal,
-      ),
-    ).resolves.toBe('Hello\nworld')
+    expect(isAttachmentParseJob(valid)).toBe(true)
+    expect(isAttachmentParseJob({ ...valid, ...change })).toBe(false)
   })
 })

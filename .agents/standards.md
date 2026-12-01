@@ -75,7 +75,7 @@ OpenWaggle is a UI and product shell over Pi, not a parallel runtime (ADR 0002, 
 Load `.agents/skills/electron-runtime/SKILL.md` for child-process env, native ABI, packaging, CDP or startup issues.
 
 - Main-process environment access goes through `src/main/env.ts` (`4bd0325e2`, `node/no-process-env`), and child processes get their environment from the env helpers, never a spread of `process.env` (`4bd0325e2`).
-- Code a worker thread runs is a typed TypeScript module that the main build emits as its own file (`scripts/vite/main-worker-entries.ts`) and that is started by path, with its values passed in `workerData`. Never write JavaScript in a string for a worker: no `new Worker(source, { eval: true })`, no `data:` URL module, no values spliced into code (maintainer decision on #537). #546 tracks the three older string-source workers.
+- Code a worker thread runs is a typed TypeScript module that the main build emits as its own file (`scripts/vite/main-worker-entries.ts`) and that is started by path, with its values passed in `workerData`. Never write JavaScript in a string for a worker: no `new Worker(source, { eval: true })`, no `data:` URL module, no values spliced into code (maintainer decision on #537). #546 tracks the two older string-source workers (SQLite checkpoint, HEIC decode).
 - Native modules keep separate Node and Electron rebuild paths, and a bug that only appears after packaging is verified in a packaged build (`4bd0325e2`).
 - Main-process code logs through the structured loggers (`4bd0325e2`, `no-console`).
 - Automated runs route window show and focus, native dialogs and external applications through the automation policy (`4bd0325e2`, `check:repository-standards`: `scripts/standards/electron-automation.ts`).

@@ -53,4 +53,4 @@ export const OCR_WORKER_MODULES = {
  * The file the main build emits the worker entry (ocr-tesseract-worker-entry.ts) to, beside the
  * main bundle (scripts/vite/main-worker-entries.ts). The parser passes it to `workerPath`.
  */
-export const OCR_TESSERACT_WORKER_FILE_NAME = 'ocr-tesseract-worker.js'
+export const OCR_TESSERACT_WORKER_FILE_NAME = 'ocr-tesseract-worker-entry.js'

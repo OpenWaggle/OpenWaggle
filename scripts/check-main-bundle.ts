@@ -1,6 +1,6 @@
 /**
- * The main build's shape: no top-level require of a lazy external, a hidden source map for every
- * file, and a startup that loads only the externals it may. Its sizes (the boot shim, what each
+ * The main build's shape: no top-level require of a lazy external, every worker entry emitted, a
+ * hidden source map for every file, and a startup that loads only the externals it may. Its sizes (the boot shim, what each
  * process loads) are budgets in performance/perf-budgets.json, which the `perf-budgets` step checks;
  * this prints them for reference and fails on none.
  */
@@ -10,6 +10,7 @@ import { MAIN_PROCESSES, parseMainChunkManifest, processStartupChunks } from './
 import { disallowedTopLevelRequires } from './main-bundle-requires'
 import { probeStartupExternals, startupExternalFailures } from './main-bundle-startup-externals'
 import { MAIN_CHUNK_MANIFEST_PATH } from './vite/main-chunk-manifest'
+import { MAIN_WORKER_ENTRIES } from './vite/main-worker-entries'
 
 const MAIN_OUT_DIRECTORY = path.resolve('out/main')
 const MAIN_BOOT_FILE = 'boot.js'
@@ -32,6 +33,26 @@ async function missingSourceMaps(files: readonly string[]) {
     )
     if (!exists) {
       missing.push(`out/main/${file}.map is missing; the main build must emit hidden source maps.`)
+    }
+  }
+  return missing
+}
+
+/**
+ * The main process's worker entries (scripts/vite/main-worker-entries.ts): the app starts each from
+ * its file beside the bundle, so a build that stops emitting one breaks that worker in every package.
+ */
+async function missingWorkerEntries() {
+  const missing: string[] = []
+  for (const worker of MAIN_WORKER_ENTRIES) {
+    const exists = await fs.stat(path.join(MAIN_OUT_DIRECTORY, worker.fileName)).then(
+      () => true,
+      () => false,
+    )
+    if (!exists) {
+      missing.push(
+        `out/main/${worker.fileName} is missing; the main build must emit ${path.relative(process.cwd(), worker.entry)}.`,
+      )
     }
   }
   return missing
@@ -60,8 +81,14 @@ async function main() {
     MAIN_BOOT_FILE,
     ...manifest.map((entry) => entry.file),
   ])
+  const workerFiles = MAIN_WORKER_ENTRIES.map((worker) => worker.fileName)
+  failures.push(...(await missingWorkerEntries()))
   failures.push(
-    ...(await missingSourceMaps([MAIN_BOOT_FILE, ...manifest.map((entry) => entry.file)])),
+    ...(await missingSourceMaps([
+      MAIN_BOOT_FILE,
+      ...manifest.map((entry) => entry.file),
+      ...workerFiles,
+    ])),
   )
   const bootBytes = await fileBytes(MAIN_BOOT_FILE)
   const lines = [
