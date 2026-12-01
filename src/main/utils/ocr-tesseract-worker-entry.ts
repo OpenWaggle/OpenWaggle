@@ -42,9 +42,10 @@ interface TesseractCache {
   readonly checkCache: CacheFunction
 }
 
-// tesseract.js's modules are untyped JavaScript. These guards check that each export the worker
-// calls is a function; its signature is the one tesseract.js 7.0.0 has (OCR_CHECKED_TESSERACT_RELEASES).
-// Plain checks rather than ts-match keep the worker file small.
+// tesseract.js's modules are untyped JavaScript. These guards check only that each export the
+// worker calls is a function. Its signature is not checked: the types above are tesseract.js 7.0.0's,
+// and ocr-tesseract-worker.unit.test.ts fails when either package leaves the release they were read
+// from (OCR_CHECKED_TESSERACT_RELEASES). The checks are plain so the worker bundles no library.
 function hasFunctions(value: unknown, keys: readonly string[]) {
   return (
     typeof value === 'object' &&
