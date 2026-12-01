@@ -73,6 +73,11 @@ export function prefetchWorkspace(sessionId: SessionId) {
   )
 }
 
+/** Drops a Session's prefetch, so a read after its failure reads anew (#547). */
+export function forgetWorkspacePrefetch(sessionId: SessionId) {
+  workspacePrefetches.delete(sessionId)
+}
+
 /**
  * The prefetched workspace an open uses instead of reading: the read in flight, which the open
  * shares, or one that landed recently. Taken once; null when there is none or it is too old.
@@ -88,8 +93,9 @@ export function takeWorkspacePrefetch(
   if (!isUsable(prefetch)) return null
   // A failed prefetch is the hover's, not the open's: the open reads again and reports its own.
   const read = prefetch.promise.then(
+    // One that found no Session is never served: the open reads for itself (#547).
     (workspace) =>
-      workspace ? (restoreTranscriptWindow(sessionId, workspace) ?? readAgain()) : null,
+      workspace ? (restoreTranscriptWindow(sessionId, workspace) ?? readAgain()) : readAgain(),
     readAgain,
   )
   return { landed: prefetch.landedAt !== undefined, read }

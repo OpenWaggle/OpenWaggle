@@ -4,6 +4,7 @@ import type {
   SessionLineageSummary,
   SessionSummary,
   SessionTree,
+  SessionWorkspace,
 } from '@shared/types/session'
 import { act, renderHook } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -113,7 +114,7 @@ describe('sessionHiveMembership', () => {
       sessionHiveMembership({
         sessionId,
         catalogs: [[], catalog],
-        treeSession: tree,
+        treeSessions: [tree],
         readFailed: failed,
       }),
     ).toBe(is)
@@ -137,6 +138,25 @@ describe('useSessionHiveMembership', () => {
     act(() => useSessionStore.setState({ sessions: [summary('q', 'independent')] }))
     expect(result.current).toBe('outside-hive')
     expect(renders).toBe(2)
+  })
+
+  // A sidebar rename or pin refreshes another Session's tree into `activeSessionTree`; the routed
+  // Session, in no catalog, still answers from the workspace it shows.
+  it("keeps a shown Session's answer when another Session's tree is read", () => {
+    useSessionStore.setState({
+      activeWorkspace: fromPartial<SessionWorkspace>({ tree: { session: summary('a', 'worker') } }),
+      activeSessionTree: fromPartial<SessionTree>({ session: summary('a', 'worker') }),
+    })
+    const { result } = renderHook(() => useSessionHiveMembership('a'))
+    expect(result.current).toBe('in-hive')
+
+    act(() =>
+      useSessionStore.setState({
+        activeSessionTree: fromPartial<SessionTree>({ session: summary('x', 'independent') }),
+      }),
+    )
+
+    expect(result.current).toBe('in-hive')
   })
 })
 
