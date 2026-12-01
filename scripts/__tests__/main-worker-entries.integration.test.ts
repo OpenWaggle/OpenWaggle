@@ -72,8 +72,9 @@ describe('the attachment parser worker entry', () => {
     }
   })
 
-  // What packaged-app:smoke runs from app.asar: a document per parser package, OCR's entry started.
-  it("passes the packaged probe: every parser package loads and parses from the entry's directory", async () => {
+  // What packaged-app:smoke runs from app.asar: a document per parser package, OCR's entry started,
+  // a WAL checkpoint and a HEIC decode.
+  it("passes the packaged probe: every entry's packages load and work from the entries' directory", async () => {
     await assertMainWorkerEntriesStart({
       mainDirectory: outDir,
       parserFixtures: path.resolve(...PARSER_PROBE_FIXTURES),

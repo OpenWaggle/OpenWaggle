@@ -210,8 +210,10 @@ export async function assertNativeModulesLoad(
 
 /**
  * The probe: the native modules for `mode`, then, on Electron when given the packaged app's main
- * build directory, its worker entries started from there: the OCR entry starts its core and the
- * attachment parser entry parses a document per parser package (native-parser-probe.ts).
+ * build directory, its worker entries started from there: the OCR entry starts its core, the
+ * attachment parser entry parses a document per parser package (native-parser-probe.ts), and the
+ * WAL checkpoint and HEIC decode entries checkpoint a database and decode an image
+ * (native-wal-heic-probe.ts).
  * `packaged-app:smoke` passes the directory; the native rebuild's probe runs before the main build
  * emits the entries, so it starts none.
  */

@@ -2,10 +2,13 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { resolveHeicDecoderFiles } from '../../src/main/utils/heic-decode-job'
 import {
   convertHeicToAttachmentImage,
   heicDecodeWorkerFactory,
 } from '../../src/main/utils/heic-image-conversion'
+import { PARSER_PROBE_FIXTURES } from '../native-parser-probe'
+import { assertHeicDecodeWorkerEntryDecodes, HEIC_PROBE_FILE } from '../native-wal-heic-probe'
 import { buildMainWorkerEntry, HEIC_DECODE_WORKER_ENTRY } from '../vite/main-worker-entries'
 
 /**
@@ -28,7 +31,7 @@ afterAll(async () => {
 
 /** A real 8x8 HEIC, the smallest file the format allows. */
 function heicFixture() {
-  return readFile(path.resolve('tests', 'fixtures', 'attachments', 'parser-probe', 'sample.heic'))
+  return readFile(path.resolve(...PARSER_PROBE_FIXTURES, HEIC_PROBE_FILE))
 }
 
 describe('the HEIC decode worker entry', () => {
@@ -50,6 +53,16 @@ describe('the HEIC decode worker entry', () => {
         heicDecodeWorkerFactory(entryPath),
       ),
     ).rejects.toThrow('input buffer is not a HEIC image')
+  })
+
+  // What packaged-app:smoke runs from app.asar, with the files resolved from the entry's directory.
+  it('passes the packaged probe, and fails it on an image that is not the probe image', async () => {
+    const files = resolveHeicDecoderFiles(path.join(outDir, 'index.js'))
+
+    await assertHeicDecodeWorkerEntryDecodes(entryPath, { bytes: await heicFixture(), files })
+    await expect(
+      assertHeicDecodeWorkerEntryDecodes(entryPath, { bytes: new Uint8Array([1, 2, 3]), files }),
+    ).rejects.toThrow('HEIC decode worker entry: expected an 8x8 image')
   })
 
   it('answers a job it cannot trust with an error, loading nothing', async () => {

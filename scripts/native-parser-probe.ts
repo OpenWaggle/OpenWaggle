@@ -11,6 +11,12 @@ import {
 } from '../src/main/utils/attachment-parser-job'
 import { OCR_TESSERACT_WORKER_FILE_NAME } from '../src/main/utils/ocr-tesseract-worker'
 import { assertOcrWorkerEntryStarts, OCR_WORKER_START_TIMEOUT_MS } from './native-ocr-probe'
+import {
+  assertHeicDecodeEntryInMainDirectory,
+  assertWalCheckpointEntryInMainDirectory,
+  HEIC_DECODE_PROBE_TIMEOUT_MS,
+  WAL_CHECKPOINT_PROBE_TIMEOUT_MS,
+} from './native-wal-heic-probe'
 
 /** The checked-in documents the probe parses, one per parser package, under the project root. */
 export const PARSER_PROBE_FIXTURES = ['tests', 'fixtures', 'attachments', 'parser-probe'] as const
@@ -166,6 +172,16 @@ export const WORKER_ENTRY_PROBE_STAGES: readonly WorkerEntryProbeStage[] = [
         probe.parserFixtures,
         PARSER_PROBE_TIMEOUT_MS,
       ),
+  },
+  {
+    name: 'WAL checkpoint worker entry, a PASSIVE checkpoint of a temporary WAL database',
+    timeoutMs: WAL_CHECKPOINT_PROBE_TIMEOUT_MS,
+    run: (probe) => assertWalCheckpointEntryInMainDirectory(probe, WAL_CHECKPOINT_PROBE_TIMEOUT_MS),
+  },
+  {
+    name: 'HEIC decode worker entry, an 8x8 HEIC',
+    timeoutMs: HEIC_DECODE_PROBE_TIMEOUT_MS,
+    run: (probe) => assertHeicDecodeEntryInMainDirectory(probe, HEIC_DECODE_PROBE_TIMEOUT_MS),
   },
 ]
 

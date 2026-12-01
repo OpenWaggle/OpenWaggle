@@ -10,8 +10,10 @@ import {
   runWalCheckpointBackground,
   walCheckpointWorkerFactory,
 } from '../../src/main/adapters/sqlite-wal-checkpoint-background'
+import { betterSqlitePathFrom } from '../../src/main/adapters/sqlite-wal-checkpoint-job'
 import { AppDatabase } from '../../src/main/services/database-service'
 import * as SqliteClient from '../../src/main/services/sqlite-client'
+import { assertWalCheckpointWorkerEntryCheckpoints } from '../native-wal-heic-probe'
 import {
   buildMainWorkerEntry,
   SQLITE_WAL_CHECKPOINT_WORKER_ENTRY,
@@ -85,6 +87,14 @@ it('checkpoints the WAL on a worker thread instead of in the committing call', a
 
   expect(result.autocheckpoint).toBe(0)
   expect(result.walFrames).toBeLessThan(10)
+})
+
+// What packaged-app:smoke runs from app.asar: a PASSIVE checkpoint that moves pages, then a close.
+it('passes the packaged probe on a WAL database left with frames', async () => {
+  await assertWalCheckpointWorkerEntryCheckpoints(
+    entryPath,
+    betterSqlitePathFrom(path.join(outDir, 'index.js')),
+  )
 })
 
 it('answers a job it cannot trust with a failure, opening nothing', async () => {
