@@ -8,7 +8,6 @@ import { useProject } from '@/features/sessions/hooks'
 import {
   createSidePanelTerminal,
   terminalOwnerContext,
-  terminalSidePanelLayoutKey,
   useTerminalStore,
 } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
@@ -18,8 +17,10 @@ import { RIGHT_PANEL_SIZING } from '@/shared/ui/right-sidebar-sizing-presets'
 import { useScheduledTasksPanelScope } from './right-panel/scheduled-tasks-panel-scope'
 import { useUIStore } from './ui-store'
 import { useBrowserPreviewOwnerRegistration } from './useBrowserPreviewOwnerRegistration'
+import { useRightSidebarClaim } from './RightSidebarClaim'
 import { WorkspacePanelContent } from './WorkspacePanelContent'
 import { WorkspaceSurfaceTabs } from './WorkspaceSurfaceTabs'
+import { useWorkspacePanelRequest } from './workspace-panel-request'
 import { closeBrowserTabs } from './workspace-browser-close'
 import { reconcileClosedBrowsers } from './workspace-browser-close-reconciliation'
 import { newWorkspaceBrowser } from './workspace-panel-actions'
@@ -33,12 +34,6 @@ interface WorkspaceRightPanelProps {
   readonly children: ReactNode
   /** Settings pages show no Right panel; the Session's panel comes back when the user returns. */
   readonly hidden?: boolean
-}
-
-function hasOpenTerminalGroup(
-  group: { readonly panelOpen: boolean; readonly tabs: readonly unknown[] } | undefined,
-) {
-  return group?.panelOpen === true && group.tabs.length > 0
 }
 
 function activeBrowserForSurface(
@@ -62,6 +57,7 @@ export function WorkspaceRightPanel({ children, hidden = false }: WorkspaceRight
 
   return (
     <RightSidebarLayout
+      focusScopeKey={panel.sessionScopeKey}
       maximized={panel.maximized}
       open={!hidden && panel.activeSurface !== null}
       sizing={RIGHT_PANEL_SIZING}
@@ -133,18 +129,12 @@ function useWorkspaceRightPanelModel() {
   const { activeSession } = useChat()
   const { projectPath } = useProject()
   const owner = terminalOwnerContext(activeSession, projectPath)
-  const sidePanelKey = terminalSidePanelLayoutKey(owner.ownerKey)
-  const sideGroup = useTerminalStore((state) => state.groups[sidePanelKey])
-  const hasTerminal = hasOpenTerminalGroup(sideGroup)
-  const panelGroup = useWorkspacePanelStore((state) => state.groups[owner.ownerKey])
-  const browserTabs = panelGroup?.browserTabs ?? []
-  const requestedSurface = panelGroup?.panelOpen
-    ? resolveActiveSurface(panelGroup.activeSurface, {
-        browserTabs,
-        hasTerminal,
-      })
-    : null
-  const activeSurface = useCoordinatedWorkspaceSurface(owner.ownerKey, requestedSurface)
+  const { browserTabs, hasTerminal, panelGroup, requestedSurface, sidePanelKey } =
+    useWorkspacePanelRequest(owner.ownerKey)
+  const { activeSurface, sessionScopeKey } = useCoordinatedWorkspaceSurface(
+    owner.ownerKey,
+    requestedSurface,
+  )
   const maximized = panelGroup?.maximized ?? false
   const activeBrowser = activeBrowserForSurface(activeSurface, browserTabs)
   const showToast = useUIStore((state) => state.showToast)
@@ -205,6 +195,7 @@ function useWorkspaceRightPanelModel() {
     newSideTerminal,
     owner,
     returnToDrawer,
+    sessionScopeKey,
     setBrowserAudioMuted,
     showBrowser: (previewId: string) =>
       useWorkspacePanelStore.getState().showBrowser(owner.ownerKey, previewId),
@@ -228,59 +219,25 @@ function useCurrentBrowserPreview(
   useBrowserPreviewOwnerRegistration(ownerKey, selectedPreviewId)
 }
 
+/**
+ * Shows the owner's requested surface while it holds the right side. The claim is derived during
+ * render (useRightSidebarClaim), so a Session switch hands the side from one owner to the next in
+ * the same commit; the effect then moves the stored claim in one update.
+ */
 function useCoordinatedWorkspaceSurface(ownerKey: string, requestedSurface: WorkspacePanelSurface) {
-  const activeClaim = useRightSidebarCoordinator((state) => state.activeClaim)
-  const surfaceRequested = requestedSurface !== null
+  const { claim, sessionScopeKey } = useRightSidebarClaim()
+  const requested = requestedSurface !== null
+  const storedClaim = useRightSidebarCoordinator((state) => state.activeClaim)
 
+  // The stored claim is a dependency: a request a route claim kept waiting binds once it goes.
   useEffect(() => {
-    const coordinator = useRightSidebarCoordinator.getState()
-    if (!surfaceRequested) {
-      coordinator.releaseWorkspace(ownerKey)
-      return
-    }
-    if (coordinator.activeClaim?.kind === 'route') return
-    coordinator.claimWorkspace(ownerKey)
-    return () => useRightSidebarCoordinator.getState().releaseWorkspace(ownerKey)
-  }, [ownerKey, surfaceRequested])
+    useRightSidebarCoordinator.getState().bindWorkspace({ ownerKey, requested })
+  }, [ownerKey, requested, storedClaim])
+  useEffect(() => () => useRightSidebarCoordinator.getState().unbindWorkspace(), [])
 
-  return activeClaim?.kind === 'workspace' && activeClaim.ownerKey === ownerKey
-    ? requestedSurface
-    : null
-}
-
-/** Surfaces that need no Terminal tab or Browser tab to be shown. */
-const ALWAYS_AVAILABLE_SURFACES: ReadonlySet<NonNullable<WorkspacePanelSurface>['kind']> = new Set<
-  NonNullable<WorkspacePanelSurface>['kind']
->(['action', 'project-actions', 'scheduled-tasks', 'all-panels'])
-
-function resolveActiveSurface(
-  requested: WorkspacePanelSurface,
-  available: {
-    readonly browserTabs: readonly { readonly id: string }[]
-    readonly hasTerminal: boolean
-  },
-) {
-  if (requested !== null && ALWAYS_AVAILABLE_SURFACES.has(requested.kind)) {
-    const surface: WorkspacePanelSurface = requested
-    return surface
+  return {
+    activeSurface:
+      claim?.kind === 'workspace' && claim.ownerKey === ownerKey ? requestedSurface : null,
+    sessionScopeKey,
   }
-  if (requested?.kind === 'terminal' && available.hasTerminal) {
-    const surface: WorkspacePanelSurface = requested
-    return surface
-  }
-  if (
-    requested?.kind === 'browser' &&
-    available.browserTabs.some((tab) => tab.id === requested.previewId)
-  ) {
-    const surface: WorkspacePanelSurface = requested
-    return surface
-  }
-  if (available.hasTerminal) {
-    const surface: WorkspacePanelSurface = { kind: 'terminal' }
-    return surface
-  }
-  const browser = available.browserTabs[available.browserTabs.length - 1]
-  const surface: WorkspacePanelSurface =
-    browser === undefined ? null : { kind: 'browser', previewId: browser.id }
-  return surface
 }

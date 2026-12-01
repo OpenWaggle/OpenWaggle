@@ -1,22 +1,52 @@
-import { createBrowserHistory, createHashHistory, createRouter } from '@tanstack/react-router'
+import {
+  createBrowserHistory,
+  createHashHistory,
+  createRouter,
+  defaultParseSearch,
+  defaultStringifySearch,
+} from '@tanstack/react-router'
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
 import { useSyncExternalStore } from 'react'
 import { env } from '@/env'
 import { rendererQueryClient } from '@/queries/query-client'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { useRightPanelRailStore } from '@/shell/right-panel/right-panel-rail-store'
+import { rewriteSessionSwitchPanel } from '@/shell/right-panel/session-switch-panel'
 import { routeTree } from './routeTree.gen'
 
 const DISABLE_ROUTER_PRELOAD_CACHE_MS = 0
 const history = env.isElectron ? createHashHistory() : createBrowserHistory()
+/**
+ * Routes are hash paths, so the router resolves them against a fixed http origin. A rewrite makes
+ * the router compare each URL's origin with this one, and the packaged renderer's own scheme is not
+ * http(s): left to `window.origin`, every packaged location would read as external.
+ */
+const ROUTER_ORIGIN = 'http://localhost'
+/** Set once the router exists; the rewrite reads it only while a navigation is built. */
+let currentRouterLocation: () => { readonly pathname: string; readonly search: object } = () => ({
+  pathname: '/',
+  search: {},
+})
 
 export const router = createRouter({
   routeTree,
   history,
+  origin: ROUTER_ORIGIN,
+  rewrite: {
+    output: ({ url }) =>
+      rewriteSessionSwitchPanel(url, {
+        currentLocation: () => currentRouterLocation(),
+        memoryOf: (sessionId) => useRightPanelRailStore.getState().sessions[sessionId],
+        parseSearch: defaultParseSearch,
+        stringifySearch: (search) => defaultStringifySearch({ ...search }),
+      }),
+  },
   context: {
     queryClient: rendererQueryClient,
   },
   defaultPreloadStaleTime: DISABLE_ROUTER_PRELOAD_CACHE_MS,
 })
+currentRouterLocation = () => router.latestLocation
 
 const logger = createRendererLogger('router')
 let initialRouteLoad: Promise<void> | null = null

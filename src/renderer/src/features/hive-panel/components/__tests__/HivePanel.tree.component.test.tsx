@@ -104,6 +104,8 @@ describe('HivePanel tree view', () => {
       ],
     ])
     expect(item('a')).toHaveAttribute('aria-expanded', 'true')
+    // A row opens its Session on click: the pointer cursor, not the text cursor over its title.
+    expect(item('a')).toHaveClass('cursor-pointer', 'select-none')
     expect(item('a')).toHaveAttribute('aria-setsize', '2')
     expect(item('b2')).toHaveAttribute('aria-posinset', '2')
     expect(item('b2')).not.toHaveAttribute('aria-expanded')

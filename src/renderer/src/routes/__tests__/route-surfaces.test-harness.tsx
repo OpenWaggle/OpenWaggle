@@ -1,19 +1,10 @@
 import { render } from '@testing-library/react'
+import { Profiler } from 'react'
 import { type Mock, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
+import type { RightSidebarPanel } from '@/shell'
 import { ChatRouteSurface } from '../-chat-route-surface'
 
-interface ExtensionRightSidebarPanel {
-  readonly kind: 'extension-side-panel'
-  readonly extensionId: string
-  readonly sidePanelId: string
-}
-type RightSidebarPanel =
-  | 'change-request'
-  | 'diff'
-  | 'resources'
-  | 'session-tree'
-  | ExtensionRightSidebarPanel
 interface ShellState {
   readonly lastRightSidebarPanel: RightSidebarPanel
   readonly setLastRightSidebarPanel: (panel: RightSidebarPanel) => void
@@ -27,11 +18,14 @@ interface RouteSurfaceMocks {
   readonly setLastRightSidebarPanel: Mock<(panel: RightSidebarPanel) => void>
   readonly chatRouteEffects: Mock<() => void>
   readonly sidePanelRefetch: Mock<() => void>
+  /** Holds the Session Tree chunk's load until the returned function releases it. */
+  readonly holdSessionTreeLoad: () => () => void
 }
 
 const mocks = vi.hoisted(() => {
   let workingPath: string | null = '/repo'
   let lastRightSidebarPanel: RightSidebarPanel = 'diff'
+  let sessionTreeLoad: Promise<void> = Promise.resolve()
   const setLastRightSidebarPanel = vi.fn((panel: RightSidebarPanel) => {
     lastRightSidebarPanel = panel
   })
@@ -50,6 +44,14 @@ const mocks = vi.hoisted(() => {
     setLastRightSidebarPanel,
     chatRouteEffects: vi.fn<() => void>(),
     sidePanelRefetch: vi.fn<() => void>(),
+    sessionTreeLoad: () => sessionTreeLoad,
+    holdSessionTreeLoad: () => {
+      let release = () => {}
+      sessionTreeLoad = new Promise((resolve) => {
+        release = resolve
+      })
+      return release
+    },
   }
 })
 
@@ -99,7 +101,7 @@ vi.mock('@/features/chat/components', () => ({
 // A lazily loaded heavy panel with its own tests; the stand-in exposes its close action.
 vi.mock('@/features/session-tree/components', () => ({
   loadSessionTreePanel: () =>
-    Promise.resolve({
+    mocks.sessionTreeLoad().then(() => ({
       default: ({ onClose }: { readonly onClose: () => void }) => (
         <aside>
           Session Tree panel
@@ -108,7 +110,7 @@ vi.mock('@/features/session-tree/components', () => ({
           </Button>
         </aside>
       ),
-    }),
+    })),
 }))
 
 // A lazily loaded heavy panel with its own tests; the stand-in exposes its close action.
@@ -220,13 +222,21 @@ vi.mock('@/shared/ui/RightSidebarLayout', () => ({
 }))
 
 // The '@/shell' barrel loads the whole app shell; -route-surfaces asserts the remembered panel here.
-vi.mock('@/shell', () => ({
-  CHAT_MIN_WIDTH: 420,
-  DIFF_PANEL_MAX: 900,
-  DIFF_PANEL_MIN: 360,
-  SETTINGS_TABS: ['general', 'waggle', 'extensions', 'mcp', 'archived', 'connections'] as const,
-  useUIStore: <T,>(selector: (state: ShellState) => T) => selector(mocks.shellState()),
-}))
+vi.mock('@/shell', async () => {
+  const { useRightSidebarCoordinator } = await import('@/shared/lib/right-sidebar-coordinator')
+  return {
+    CHAT_MIN_WIDTH: 420,
+    DIFF_PANEL_MAX: 900,
+    DIFF_PANEL_MIN: 360,
+    SETTINGS_TABS: ['general', 'waggle', 'extensions', 'mcp', 'archived', 'connections'] as const,
+    useUIStore: <T,>(selector: (state: ShellState) => T) => selector(mocks.shellState()),
+    // Outside WorkspaceShell the route reads the stored claim, as the real hook does.
+    useRightSidebarClaim: () => ({
+      claim: useRightSidebarCoordinator((state) => state.activeClaim),
+      sessionScopeKey: null,
+    }),
+  }
+})
 
 // The route effects navigate and load Sessions; -chat-route-effects*.component.test.tsx cover them.
 vi.mock('../-chat-route-effects', () => ({
@@ -234,6 +244,64 @@ vi.mock('../-chat-route-effects', () => ({
 }))
 
 type ChatRouteProps = Parameters<typeof ChatRouteSurface>[0]
+
+function routeProps(
+  workspace: ChatRouteProps['workspace'],
+  rightSidebar: Partial<ChatRouteProps['rightSidebar']>,
+  actions: Partial<ChatRouteProps['rightSidebarActions']>,
+) {
+  const rightSidebarActions: ChatRouteProps['rightSidebarActions'] = {
+    onDiffOpenChange: vi.fn(),
+    onExtensionSidePanelOpenChange: vi.fn(),
+    onResourcesTargetChange: vi.fn(),
+    onSessionTreeOpenChange: vi.fn(),
+    onHiveOpenChange: vi.fn(),
+    onWorkspaceFileOpenChange: vi.fn(),
+    ...actions,
+  }
+  const props: ChatRouteProps = {
+    workspace,
+    rightSidebar: {
+      diffOpen: false,
+      extensionSidePanel: null,
+      resourcesTarget: null,
+      sessionTreeOpen: false,
+      hiveOpen: false,
+      workspaceFile: null,
+      ...rightSidebar,
+    },
+    rightSidebarActions,
+  }
+  return props
+}
+
+type RouteSidebar = Partial<ChatRouteProps['rightSidebar']>
+
+/**
+ * Renders the chat route for one Session; `switchTo` moves it to another, as a sidebar click
+ * does. `commits` holds each commit's Session and whether its Summary showed.
+ */
+export function renderSessionSwitch(sessionId: string, rightSidebar: RouteSidebar) {
+  const commits: { readonly sessionId: string; readonly summaryShown: boolean }[] = []
+  function recordCommit() {
+    const main = document.querySelector('main')
+    const route = main?.closest('[data-chat-route-session-id]')
+    commits.push({
+      sessionId: route?.getAttribute('data-chat-route-session-id') ?? '',
+      summaryShown: main?.getAttribute('data-summary-suppressed') === 'false',
+    })
+  }
+  const surface = (id: string, sidebar: RouteSidebar) => (
+    <Profiler id="chat-route" onRender={recordCommit}>
+      <ChatRouteSurface
+        {...routeProps({ branchId: null, nodeId: null, sessionId: id }, sidebar, {})}
+      />
+    </Profiler>
+  )
+  const view = render(surface(sessionId, rightSidebar))
+  const switchTo = (id: string, sidebar: RouteSidebar) => view.rerender(surface(id, sidebar))
+  return { commits, switchTo }
+}
 
 export function renderChatRoute({
   workspace = { branchId: null, nodeId: null, sessionId: 'session-1' },
@@ -244,29 +312,7 @@ export function renderChatRoute({
   readonly rightSidebar: Partial<ChatRouteProps['rightSidebar']>
   readonly actions?: Partial<ChatRouteProps['rightSidebarActions']>
 }) {
-  const rightSidebarActions: ChatRouteProps['rightSidebarActions'] = {
-    onDiffOpenChange: vi.fn(),
-    onExtensionSidePanelOpenChange: vi.fn(),
-    onResourcesTargetChange: vi.fn(),
-    onSessionTreeOpenChange: vi.fn(),
-    onHiveOpenChange: vi.fn(),
-    onWorkspaceFileOpenChange: vi.fn(),
-    ...actions,
-  }
-  render(
-    <ChatRouteSurface
-      workspace={workspace}
-      rightSidebar={{
-        diffOpen: false,
-        extensionSidePanel: null,
-        resourcesTarget: null,
-        sessionTreeOpen: false,
-        hiveOpen: false,
-        workspaceFile: null,
-        ...rightSidebar,
-      }}
-      rightSidebarActions={rightSidebarActions}
-    />,
-  )
-  return rightSidebarActions
+  const props = routeProps(workspace, rightSidebar, actions)
+  render(<ChatRouteSurface {...props} />)
+  return props.rightSidebarActions
 }

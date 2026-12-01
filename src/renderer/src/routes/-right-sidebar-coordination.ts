@@ -4,6 +4,7 @@ import {
   DIFF_RIGHT_SIDEBAR_REQUEST,
   extensionRightSidebarRequest,
   HIVE_RIGHT_SIDEBAR_REQUEST,
+  routePanelShown,
   SESSION_TREE_RIGHT_SIDEBAR_REQUEST,
   useRightSidebarCoordinator,
   workspaceFileRightSidebarRequest,
@@ -96,15 +97,21 @@ export function routePanelRequestKey(
     .exhaustive()
 }
 
+/**
+ * Whether the route's panel holds the right side, decided during render: a Session switch or a new
+ * panel request moves the claim in the same commit, so the panel never closes for a frame between
+ * the old Session's claim and the new one's. The effect then moves the stored claim in one update.
+ */
 export function useRoutePanelClaim(requestKey: string | null, scopeKey: string | null) {
   const activeClaim = useRightSidebarCoordinator((state) => state.activeClaim)
+  const shown = useRightSidebarCoordinator((state) =>
+    routePanelShown(state, { requestKey, scopeKey }),
+  )
 
   useEffect(() => {
-    if (requestKey === null) return
-    if (scopeKey !== null && scopeKey.length === 0) return
-    useRightSidebarCoordinator.getState().claimRoute(requestKey, scopeKey)
-    return () => useRightSidebarCoordinator.getState().releaseRoute(requestKey, scopeKey)
+    useRightSidebarCoordinator.getState().bindRoute({ requestKey, scopeKey })
   }, [requestKey, scopeKey])
+  useEffect(() => () => useRightSidebarCoordinator.getState().unbindRoute(), [])
 
   // Commands can reclaim an already-requested route panel from a workspace
   // panel. Bind that transient claim to this route without stealing other claims.
@@ -119,10 +126,5 @@ export function useRoutePanelClaim(requestKey: string | null, scopeKey: string |
     }
   }, [activeClaim, requestKey, scopeKey])
 
-  return (
-    requestKey !== null &&
-    activeClaim?.kind === 'route' &&
-    activeClaim.requestKey === requestKey &&
-    activeClaim.scopeKey === scopeKey
-  )
+  return shown
 }

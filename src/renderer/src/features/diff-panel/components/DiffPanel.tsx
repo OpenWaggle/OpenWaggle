@@ -15,7 +15,7 @@ import { ChangeRequestComposer } from '@/features/session-summary/components'
 import { useUIStore } from '@/shell/ui-store'
 import { useBaseRefChoices } from '../hooks/useBaseRefChoices'
 import { type CommitPaths, useCommitPaths } from '../hooks/useCommitPaths'
-import { useDisplayedDiff } from '../hooks/useDisplayedDiff'
+import { reviewBodyDiff, useDisplayedDiff } from '../hooks/useDisplayedDiff'
 import { useReconcileTurnSelection } from '../hooks/useReconcileTurnSelection'
 import { useReviewKey } from '../hooks/useReviewKey'
 import { useSessionTurns } from '../hooks/useSessionTurns'
@@ -209,7 +209,7 @@ export function DiffPanel({
   const turns = useSessionTurns(sessionId, refreshToken)
   const displayed = useDisplayedDiff({ sessionId, workingPath, selection, refreshToken })
   const { reviewKey, keyForSession } = useReviewKey({ scopeKey, selection })
-  const { fileDiffs, isLoading, loadError, refreshDiff } = displayed
+  const { fileDiffs, refreshDiff } = displayed
 
   useReconcileTurnSelection(scopeKey, turns)
 
@@ -258,10 +258,7 @@ export function DiffPanel({
         />
       ) : null}
       <DiffReviewBody
-        files={fileDiffs}
-        isLoading={isLoading}
-        loadError={loadError}
-        onRetryLoad={displayed.retryLoad}
+        diff={reviewBodyDiff(displayed, reviewKey, workingPath)}
         onSendMessage={onSendMessage}
         onFileClick={(path) =>
           setFileNavigation((current) => ({ path, requestId: (current?.requestId ?? 0) + 1 }))

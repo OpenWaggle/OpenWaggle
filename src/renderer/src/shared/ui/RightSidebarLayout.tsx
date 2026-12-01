@@ -34,6 +34,7 @@ function useStoredSidebarWidth({
 
 export function RightSidebarLayout({
   children,
+  focusScopeKey = null,
   maximized = false,
   open,
   sizing,
@@ -47,6 +48,7 @@ export function RightSidebarLayout({
   const sidebarRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const [hasOpened, setHasOpened] = useState(false)
+  const focusScopeRef = useRef(focusScopeKey)
   const { commitWidth, width, widthRef } = useStoredSidebarWidth({
     defaultWidth,
     maxWidth,
@@ -77,6 +79,10 @@ export function RightSidebarLayout({
   }, [open])
 
   useEffect(() => {
+    const scopeChanged = focusScopeRef.current !== focusScopeKey
+    focusScopeRef.current = focusScopeKey
+    // The panel opened because the Session changed, not because the user opened it.
+    if (scopeChanged) return
     const panel = panelRef.current
     if (isSheet || !open || !panel || panel.contains(document.activeElement)) return
     queueMicrotask(() => {
@@ -85,7 +91,7 @@ export function RightSidebarLayout({
       )
       ;(target ?? panel).focus({ preventScroll: true })
     })
-  }, [isSheet, open])
+  }, [focusScopeKey, isSheet, open])
 
   function captureSidebar(node: HTMLDivElement | null) {
     sidebarRef.current = node

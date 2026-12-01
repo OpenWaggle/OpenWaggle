@@ -1,6 +1,7 @@
+import { SessionId } from '@shared/types/brand'
 import { useNavigate } from '@tanstack/react-router'
 import { useChat } from '@/features/chat/hooks'
-import { isSessionModelActionable } from '@/features/chat/lib'
+import { isSessionModelActionable, prefetchSession } from '@/features/chat/lib'
 import { useSessionSummaryUIStore } from '@/features/session-summary'
 import { copySessionLink } from '@/features/sessions/commands'
 import { useProject, useSessions, useViewedSessionId } from '@/features/sessions/hooks'
@@ -55,6 +56,10 @@ export function useGlobalCommandActions() {
     const session = sessions.find((candidate) => String(candidate.id) === id)
     if (session) setActiveSession(session.id)
     void navigate({ to: '/sessions/$sessionId', params: { sessionId: id } })
+  }
+
+  function prefetchSessionById(id: string, path: string | null) {
+    prefetchSession({ sessionId: SessionId(id), projectPath: path })
   }
 
   function newSession(path: string | null) {
@@ -174,6 +179,7 @@ export function useGlobalCommandActions() {
     openFeedbackModal,
     requestSessionCommand,
     routeToSession,
+    prefetchSession: prefetchSessionById,
     selectProject,
     setProjectPath,
     toggleSidebar,

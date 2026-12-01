@@ -91,6 +91,11 @@ export interface CurrentChangeRequest {
   /** The provider bound to the repository that holds the change request. */
   readonly provider: SourceControlProvider
   readonly repository: SourceControlRepositoryIdentity
+  /**
+   * The remote had no request and a repository it was forked from could not be asked (a timeout,
+   * a rate limit): "no request" is then not an answer, and a request found before may still be open.
+   */
+  readonly forkLookupFailed: boolean
 }
 
 /**
@@ -110,10 +115,12 @@ export async function findCurrentChangeRequest(
     result: own,
     provider: sourceControl.provider,
     repository: sourceControl.repository,
+    forkLookupFailed: false,
   }
   if (own.ok || own.code !== 'no-change-request') return fallback
   const origin = sourceControl.repository
   const settings = await access.read()
+  let forkLookupFailed = false
   for (const target of await forkTargets(sourceControl, workingPath, access, resolveUpstream)) {
     const targetKey = sourceControlRepositoryKey(target)
     const provider = createProvider(
@@ -127,14 +134,22 @@ export async function findCurrentChangeRequest(
       owner: origin.owner,
       repository: `${origin.owner}/${origin.repository}`,
     })
-    if (!result.ok) continue
+    if (!result.ok) {
+      forkLookupFailed ||= result.code === 'unknown'
+      continue
+    }
     const originKey = sourceControlRepositoryKey(origin)
     const reference = sourceControlRepositoryReference(target)
     if (settings.sourceControlChangeRequestRepositories[originKey] !== reference) {
       await access.patch({ sourceControlChangeRequestRepositories: { [originKey]: reference } })
     }
-    const request: CurrentChangeRequest = { result, provider, repository: target }
+    const request: CurrentChangeRequest = {
+      result,
+      provider,
+      repository: target,
+      forkLookupFailed: false,
+    }
     return request
   }
-  return fallback
+  return { ...fallback, forkLookupFailed }
 }

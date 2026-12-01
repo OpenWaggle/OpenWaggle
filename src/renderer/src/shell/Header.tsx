@@ -15,7 +15,6 @@ import { useProject, useSessions } from '@/features/sessions/hooks'
 import { useTerminalCommands } from '@/features/terminal'
 import { cn } from '@/shared/lib/cn'
 import { toggleRightPanelSurface } from '@/shared/lib/right-panel-surfaces'
-import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { useUIStore } from '@/shell/ui-store'
 import { activeSessionRunningWorkerCount } from './active-session-running-workers'
@@ -28,6 +27,7 @@ import {
 } from './HeaderControls'
 import { FeedbackButton } from './HeaderFeedbackButton'
 import { RightPanelToggleButton } from './right-panel/RightPanelToggleButton'
+import { useRightSidebarClaim } from './RightSidebarClaim'
 
 // The commit dialog renders only after the Commit button is pressed (renderer-load B8).
 const LazyCommitDialog = lazy(() =>
@@ -162,7 +162,7 @@ export function Header() {
     useHeaderGit(activeSessionId)
   const { panelOpen: terminalOpen, toggleTerminal } = useTerminalCommands()
   const { diffOpen, isChatRoute } = useDiffRouteNavigation()
-  const rightPanelOpen = useRightSidebarCoordinator((state) => state.activeClaim !== null)
+  const rightPanelOpen = useRightSidebarClaim().claim !== null
   const activeSessionKey = activeSession ? String(activeSession.id) : null
   const sessionSummaryPanel = useSessionSummaryUIStore((state) =>
     activeSessionKey ? state.panels[activeSessionKey] : undefined,

@@ -12,6 +12,7 @@ export { useBackgroundRunMonitor } from './useBackgroundRunMonitor'
 export { useChat } from './useChat'
 export { useNavigateBackToApp } from './useNavigateBackToApp'
 export { sessionFollowUpQueueOptions, useSessionFollowUpQueue } from './useSessionFollowUpQueue'
+export { useSessionPrefetchIntent } from './useSessionPrefetchIntent'
 export {
   defaultThinkingLevelQueryOptions,
   invalidateDefaultThinkingLevel,

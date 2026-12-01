@@ -25,16 +25,13 @@ import {
   createExtensionCommandItems,
   resolveExtensionCommandInvocationScope,
 } from '../lib/extension-command-items'
-import {
-  createCoreCommandItems,
-  createRecentProjectItems,
-  createRecentSessionItems,
-} from '../lib/global-command-core-items'
+import { createCoreCommandItems, createRecentProjectItems } from '../lib/global-command-core-items'
 import {
   createPanelCommandItems,
   type RightPanelSurfaceDisabledReason,
   showPanelSurface,
 } from '../lib/global-command-panel-items'
+import { createRecentSessionItems } from '../lib/recent-session-items'
 import type { CommandPaletteItem } from '../model'
 import { CommandPaletteListbox } from './CommandPaletteListbox'
 

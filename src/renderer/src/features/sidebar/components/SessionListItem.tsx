@@ -1,6 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useState } from 'react'
+import { useSessionPrefetchIntent } from '@/features/chat/hooks'
 import { useSessionTitleRename } from '@/features/session-title'
 import { cn } from '@/shared/lib/cn'
 import { useSessionRowDescription } from '../hooks/useSessionRowDescription'
@@ -170,6 +171,8 @@ export function SessionListItem({
   const status = useSessionRowStatus(sessionId, session)
   const menu = useRowContextMenu()
   const rename = useSessionTitleRename(sessionId, session.title)
+  // Resting on or focusing the row reads the Session ahead, so its first open paints at once.
+  const prefetch = useSessionPrefetchIntent({ sessionId, projectPath: session.projectPath })
   const pinned = resolvePinnedMeta(pinnedRow)
   const hiveMeta = resolveHiveRowMeta({
     session,
@@ -216,6 +219,10 @@ export function SessionListItem({
         rowProps?.className,
       )}
       onContextMenu={menu.openAtPointer}
+      onPointerEnter={prefetch.onPointerEnter}
+      onPointerLeave={prefetch.onPointerLeave}
+      onFocus={prefetch.onFocus}
+      onBlur={prefetch.onBlur}
     >
       <SessionBranchDisclosureButton disclosure={branchDisclosure} />
       {pinned.isPinnedRow ? <SessionDragGripSlot draggable={pinned.draggable} /> : null}

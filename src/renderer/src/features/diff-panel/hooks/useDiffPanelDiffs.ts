@@ -1,88 +1,21 @@
-import { matchBy } from '@diegogbrisa/ts-match'
 import type { WorkingPath } from '@shared/types/brand'
-import type { GitDiffSuccess, GitFileDiff } from '@shared/types/git'
 import { useEffect, useReducer, useRef } from 'react'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
-
-interface DiffPanelState {
-  readonly fileDiffs: readonly GitFileDiff[]
-  readonly isLoading: boolean
-  /** Message from a typed load failure; null when the last load succeeded. */
-  readonly error: string | null
-  /** Which ref "Automatic" resolved to, so the control can name it instead of promising it. */
-  readonly resolvedBaseRef: string | null
-  /** True when Automatic resolved nothing and the working-tree diff was returned instead. */
-  readonly automaticFellBackToWorkingTree: boolean
-}
+import {
+  beginRead,
+  type DiffRead,
+  diffPanelReducer,
+  diffScopeKey,
+  failRead,
+  initialDiffState,
+  rememberDiffs,
+  settleRead,
+} from './diff-panel-diffs-state'
 
 const logger = createRendererLogger('diff-panel-diffs')
 const DIFF_TRANSPORT_FAILURE_MESSAGE = 'The diff could not be loaded from the main process.'
-
-/** Carry main's report of what Automatic resolved to, so the UI can show it. */
-function loadSuccessAction(result: GitDiffSuccess) {
-  const action: DiffPanelAction = {
-    type: 'load-success',
-    fileDiffs: result.files,
-    resolvedBaseRef: result.resolvedBaseRef ?? null,
-    automaticFellBackToWorkingTree: result.automaticFellBackToWorkingTree === true,
-  }
-  return action
-}
-
-type DiffPanelAction =
-  | { readonly type: 'clear' }
-  | { readonly type: 'start-loading' }
-  | {
-      readonly type: 'load-success'
-      readonly fileDiffs: readonly GitFileDiff[]
-      readonly resolvedBaseRef: string | null
-      readonly automaticFellBackToWorkingTree: boolean
-    }
-  | { readonly type: 'load-failure'; readonly error: string | null }
-
-function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction) {
-  return matchBy(action, 'type')
-    .with('clear', () => ({
-      fileDiffs: [],
-      isLoading: false,
-      error: null,
-      resolvedBaseRef: null,
-      automaticFellBackToWorkingTree: false,
-    }))
-    .with('start-loading', () => ({
-      ...state,
-      isLoading: true,
-      // A retry is a fresh request. Keeping the previous failure visible masked its loading state.
-      error: null,
-      /*
-       * Reset what the last load reported about Automatic. Keeping it meant the header claimed the
-       * working tree was on display while a newly selected base ref was loading - two contradictory
-       * statements about the same screen, which is the class of thing this reporting exists to remove.
-       */
-      resolvedBaseRef: null,
-      automaticFellBackToWorkingTree: false,
-    }))
-    .with('load-success', (value) => ({
-      ...state,
-      fileDiffs: value.fileDiffs,
-      isLoading: false,
-      error: null,
-      resolvedBaseRef: value.resolvedBaseRef,
-      automaticFellBackToWorkingTree: value.automaticFellBackToWorkingTree,
-    }))
-    .with('load-failure', (value) => ({
-      ...state,
-      fileDiffs: [],
-      isLoading: false,
-      error: value.error,
-      // Reset, or the base-ref label keeps naming what a previous successful load resolved.
-      resolvedBaseRef: null,
-      automaticFellBackToWorkingTree: false,
-    }))
-    .exhaustive()
-}
 
 function isStaleDiffRequest(
   requestId: number,
@@ -125,18 +58,12 @@ export function useDiffPanelDiffs(
    */
   refreshToken = 0,
 ) {
-  const [state, dispatch] = useReducer(diffPanelReducer, {
-    fileDiffs: [],
-    // A working-tree or branch request is known at mount time. Rendering "No changes" until the
-    // effect starts the request creates a blank/empty flash on slow hidden renderers and can leave
-    // users without feedback while the initial diff bundle and IPC work start.
-    isLoading: workingPath !== null && selection.kind !== 'turn',
-    error: null,
-    resolvedBaseRef: null,
-    automaticFellBackToWorkingTree: false,
-  })
+  const key = diffScopeKey(workingPath, selection)
+  const [state, dispatch] = useReducer(diffPanelReducer, key, initialDiffState)
   const currentWorkingPath = useRef(workingPath)
   const diffRequestId = useRef(0)
+  /** The scope the diff on screen was loaded for; null while none is. */
+  const loadedScope = useRef<string | null>(null)
   const selectionRef = useRef(selection)
   useEffect(() => {
     selectionRef.current = selection
@@ -149,6 +76,16 @@ export function useDiffPanelDiffs(
   const scopeKind = selection.kind
   const branchBaseRef = selection.kind === 'branch' ? (selection.baseRef ?? '') : ''
 
+  // Remember what a scope shows once it settled, with the file objects the reducer kept.
+  useEffect(() => {
+    if (state.key === null || state.isLoading || state.error !== null) return
+    rememberDiffs(state.key, {
+      fileDiffs: state.fileDiffs,
+      resolvedBaseRef: state.resolvedBaseRef,
+      automaticFellBackToWorkingTree: state.automaticFellBackToWorkingTree,
+    })
+  }, [state])
+
   useEffect(() => {
     diffRequestId.current += 1
     const requestId = diffRequestId.current
@@ -158,7 +95,8 @@ export function useDiffPanelDiffs(
      * `git diff` for a result the panel then discarded.
      */
     if (!workingPath || scopeKind === 'turn') {
-      dispatch({ type: 'clear' })
+      loadedScope.current = null
+      dispatch({ type: 'show', key: null })
       return
     }
     const scopedSelection: DiffScopeSelection =
@@ -167,14 +105,17 @@ export function useDiffPanelDiffs(
     const pending = fetchDiffsForScope(workingPath, scopedSelection)
     if (pending === null) return
 
-    dispatch({ type: 'start-loading' })
+    const read: DiffRead = {
+      loadedScope,
+      dispatch,
+      scope: diffScopeKey(workingPath, scopedSelection),
+    }
+    beginRead(read)
     let cancelled = false
     pending
       .then((result) => {
         if (cancelled || requestId !== diffRequestId.current) return
-        dispatch(
-          result.ok ? loadSuccessAction(result) : { type: 'load-failure', error: result.message },
-        )
+        settleRead(read, result)
       })
       .catch((error: unknown) => {
         /*
@@ -186,7 +127,7 @@ export function useDiffPanelDiffs(
         if (cancelled || requestId !== diffRequestId.current) return
         // refreshToken identifies which refresh generation failed (matches useSessionTurns).
         logger.warn('Failed to load diffs', { error: String(error), refreshToken })
-        dispatch({ type: 'load-failure', error: DIFF_TRANSPORT_FAILURE_MESSAGE })
+        failRead(read, DIFF_TRANSPORT_FAILURE_MESSAGE)
       })
     return () => {
       cancelled = true
@@ -200,7 +141,12 @@ export function useDiffPanelDiffs(
 
     diffRequestId.current += 1
     const requestId = diffRequestId.current
-    dispatch({ type: 'start-loading' })
+    const read: DiffRead = {
+      loadedScope,
+      dispatch,
+      scope: diffScopeKey(workingPathToRefresh, selectionRef.current),
+    }
+    beginRead(read)
     try {
       const result = await pending
       if (
@@ -213,9 +159,7 @@ export function useDiffPanelDiffs(
       ) {
         return
       }
-      dispatch(
-        result.ok ? loadSuccessAction(result) : { type: 'load-failure', error: result.message },
-      )
+      settleRead(read, result)
     } catch {
       if (
         isStaleDiffRequest(
@@ -227,9 +171,18 @@ export function useDiffPanelDiffs(
       ) {
         return
       }
-      dispatch({ type: 'load-failure', error: DIFF_TRANSPORT_FAILURE_MESSAGE })
+      failRead(read, DIFF_TRANSPORT_FAILURE_MESSAGE)
     }
   }
 
-  return { ...state, refreshDiff }
+  // In the render that changes the working path or scope, show what that scope has, not the last.
+  const shown = state.key === key ? state : initialDiffState(key)
+  return {
+    fileDiffs: shown.fileDiffs,
+    isLoading: shown.isLoading,
+    error: shown.error,
+    resolvedBaseRef: shown.resolvedBaseRef,
+    automaticFellBackToWorkingTree: shown.automaticFellBackToWorkingTree,
+    refreshDiff,
+  }
 }

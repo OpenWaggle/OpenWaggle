@@ -22,8 +22,6 @@ import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import type { CommandPaletteItem } from '../model'
 import { createTerminalCommandItems } from './global-command-terminal-items'
 
-const RECENT_SESSION_LIMIT = 12
-
 const logger = createRendererLogger('command-palette')
 
 export interface CoreCommandActions {
@@ -36,6 +34,8 @@ export interface CoreCommandActions {
   readonly openFeedbackModal: () => void
   readonly requestSessionCommand: (command: 'clone-session' | 'fork-session') => void
   readonly routeToSession: (id: string) => void
+  /** Reads a Session ahead of opening it, for a highlighted Session item. */
+  readonly prefetchSession: (id: string, projectPath: string | null) => void
   readonly selectProject: (mode: 'new' | 'open') => Promise<void>
   readonly setProjectPath: (path: string) => Promise<void>
   readonly toggleSidebar: () => void
@@ -280,33 +280,4 @@ export function createRecentProjectItems(
       })
     },
   }))
-}
-
-export function createRecentSessionItems(
-  sessions: readonly SessionSummary[],
-  actions: CoreCommandActions,
-  runningTerminalCounts: ReadonlyMap<string, number> = new Map(),
-) {
-  return [...sessions]
-    .sort((left, right) => right.updatedAt - left.updatedAt)
-    .slice(0, RECENT_SESSION_LIMIT)
-    .map((session) => {
-      const runningTerminalCount = runningTerminalCounts.get(String(session.id)) ?? 0
-      return {
-        id: `session:${String(session.id)}`,
-        label: session.title || 'Untitled session',
-        description: projectName(session.projectPath),
-        icon: <Command className="size-3.5" />,
-        section: 'Recent sessions',
-        ...(runningTerminalCount > 0
-          ? {
-              trailingBadge:
-                runningTerminalCount === 1
-                  ? '1 terminal running'
-                  : `${String(runningTerminalCount)} terminals running`,
-            }
-          : {}),
-        action: () => actions.finish(() => actions.routeToSession(String(session.id))),
-      }
-    })
 }
