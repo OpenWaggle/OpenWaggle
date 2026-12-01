@@ -14,6 +14,8 @@ function resolveProjectBranchState(input: {
   readonly projectPath: string | null
   readonly branches: GitBranchListResult | null
   readonly repositoryPath: RepositoryPath | null
+  /** The project's last read list, shown while the slot holds another repository's. */
+  readonly cachedBranches: GitBranchListResult | undefined
   readonly isLoading: boolean
   readonly error: string | null
 }) {
@@ -26,6 +28,7 @@ function resolveProjectBranchState(input: {
     return state
   }
   if (input.repositoryPath !== input.projectPath) {
+    if (input.cachedBranches) return readyBranchState(input.cachedBranches)
     const state: ProjectBranchState = { names: [], currentBranch: null, status: 'loading' }
     return state
   }
@@ -38,13 +41,16 @@ function resolveProjectBranchState(input: {
     return state
   }
 
-  const names =
-    input.branches?.branches.flatMap((branch) => (branch.isRemote ? [] : [branch.name])) ?? []
-  const currentBranch = input.branches?.currentBranch ?? null
+  return readyBranchState(input.branches)
+}
+
+function readyBranchState(branches: GitBranchListResult | null) {
+  const names = branches?.branches.flatMap((branch) => (branch.isRemote ? [] : [branch.name])) ?? []
+  const currentBranch = branches?.currentBranch ?? null
   const state: ProjectBranchState = {
     names,
     currentBranch,
-    status: currentBranch || (input.branches?.branches.length ?? 0) > 0 ? 'ready' : 'empty',
+    status: currentBranch || (branches?.branches.length ?? 0) > 0 ? 'ready' : 'empty',
   }
   return state
 }
@@ -53,12 +59,16 @@ function resolveProjectBranchState(input: {
 export function useProjectBranchState(projectPath: string | null) {
   const branches = useGitStore((state) => state.branches)
   const repositoryPath = useGitStore((state) => state.branchesRepositoryPath)
+  const cachedBranches = useGitStore((state) =>
+    projectPath ? state.branchListsByRepositoryPath[projectPath] : undefined,
+  )
   const isLoading = useGitStore((state) => state.isLoadingBranches)
   const error = useGitStore((state) => state.branchesError)
   return resolveProjectBranchState({
     projectPath,
     branches,
     repositoryPath,
+    cachedBranches,
     isLoading,
     error,
   })

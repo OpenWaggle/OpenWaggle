@@ -55,3 +55,18 @@ export function useDisplayedDiff(input: {
       input.selection.kind === 'branch' && branchOrTreeDiffs.automaticFellBackToWorkingTree,
   }
 }
+
+/** The diff for the review body, keyed by scope and tree: only a refresh of it keeps it shown. */
+export function reviewBodyDiff(
+  displayed: ReturnType<typeof useDisplayedDiff>,
+  reviewKey: string,
+  workingPath: WorkingPath | null,
+) {
+  return {
+    files: displayed.fileDiffs,
+    isLoading: displayed.isLoading,
+    loadError: displayed.loadError,
+    onRetryLoad: displayed.retryLoad,
+    contentKey: `${reviewKey}\u0000${workingPath ?? ''}`,
+  }
+}

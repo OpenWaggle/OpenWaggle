@@ -52,6 +52,11 @@ interface DiffCodeViewProps {
   readonly viewOptions: DiffViewOptions
   readonly review: DiffCodeViewReview
   readonly fileNavigation?: DiffFileNavigation | null
+  /**
+   * Which diff this is (scope and tree). While a refresh of the same diff is prepared, the last
+   * prepared one stays on screen; another diff never borrows it.
+   */
+  readonly contentKey?: string
 }
 
 type DiffCodeViewReadinessProps = Readonly<{ children: ReactNode; complete: boolean }>
@@ -241,6 +246,7 @@ export function DiffCodeView({
   viewOptions,
   review,
   fileNavigation = null,
+  contentKey = '',
 }: DiffCodeViewProps) {
   const viewerRef = useRef<CodeViewHandle<ReviewAnnotationMetadata, undefined>>(null)
   const patchByPath = useMemo(() => buildPatchByPath(files), [files])
@@ -258,7 +264,7 @@ export function DiffCodeView({
     preparedPaths,
     preparationComplete,
     error: preparationError,
-  } = useProgressiveCodeViewItems(files, annotationsByPath)
+  } = useProgressiveCodeViewItems(files, annotationsByPath, contentKey)
   usePreparedDiffFileNavigation(viewerRef, fileNavigation, preparedPaths)
 
   const options = useMemo(

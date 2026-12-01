@@ -84,6 +84,28 @@ function isStaleCatalogError(error: unknown) {
   return error instanceof Error && error.message.includes(SESSION_RESOURCE_CATALOG_STALE_MESSAGE)
 }
 
+/**
+ * Whether two catalog reads differ only by how far along the branch they read.
+ *
+ * Every message of a turn adds a node to the active path, so the key changes several times a
+ * turn. Keeping the previous answer on screen while the longer path is read stops the Session
+ * Summary's linked PR/MR, Sources and Outputs from vanishing each time; a different Session,
+ * view, branch or page size never borrows it.
+ */
+function isSameCatalogRoute(
+  previous: SessionResourceCatalogQueryKey,
+  next: SessionResourceCatalogQueryKey,
+) {
+  const [, previousSession, previousView, previousBranch, , previousPageSize] = previous
+  const [, session, view, branch, , pageSize] = next
+  return (
+    previousSession === session &&
+    previousView === view &&
+    previousBranch === branch &&
+    previousPageSize === pageSize
+  )
+}
+
 function catalogInfiniteOptions(
   sessionId: string | null,
   view: SessionResourceCatalogView,
@@ -93,14 +115,25 @@ function catalogInfiniteOptions(
   enabled: boolean,
 ) {
   const selection = routeSelection(activeBranchId, pathNodeIds)
-  return infiniteQueryOptions({
-    queryKey: sessionResourceCatalogQueryKey(
-      sessionId ?? 'none',
-      view,
-      activeBranchId,
-      pageSize,
-      selection,
-    ),
+  const queryKey = sessionResourceCatalogQueryKey(
+    sessionId ?? 'none',
+    view,
+    activeBranchId,
+    pageSize,
+    selection,
+  )
+  return infiniteQueryOptions<
+    SessionResourceCatalogPage,
+    Error,
+    InfiniteData<SessionResourceCatalogPage>,
+    SessionResourceCatalogQueryKey,
+    string | null
+  >({
+    queryKey,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery && isSameCatalogRoute(previousQuery.queryKey, queryKey)
+        ? previousData
+        : undefined,
     initialPageParam: INITIAL_CATALOG_CURSOR,
     queryFn: ({ pageParam }) => {
       if (!sessionId) {

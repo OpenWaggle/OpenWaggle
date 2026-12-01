@@ -13,6 +13,11 @@ import {
   transcriptWindowRequest,
 } from '../lib/session-workspace-window'
 import type { SessionState } from './session-store'
+import {
+  OPENING_SELECTION,
+  prefetchWorkspace,
+  takeWorkspacePrefetch,
+} from './session-workspace-prefetch'
 
 const logger = createRendererLogger('session-store')
 
@@ -50,6 +55,23 @@ async function readWorkspace(
   const { cached: _cached, ...uncached } = request
   const fresh = await api.getSessionWorkspace(sessionId, selection, uncached)
   return fresh ? restoreTranscriptWindow(sessionId, fresh) : null
+}
+
+/**
+ * The read a Session's workspace uses: the prefetch of a hovered or focused row when it opens on
+ * the default selection with nothing loaded, else its own read. `landed` marks a prefetch that
+ * landed before the open, which may be behind the Host.
+ */
+function workspaceRead(
+  sessionId: SessionId,
+  selection: SessionWorkspaceSelection | undefined,
+  loaded: SessionWorkspace | null,
+) {
+  const prefetched =
+    loaded === null && sameWorkspaceSelection(selection, OPENING_SELECTION)
+      ? takeWorkspacePrefetch(sessionId, () => readWorkspace(sessionId, selection, null))
+      : null
+  return prefetched ?? { landed: false, read: readWorkspace(sessionId, selection, loaded) }
 }
 
 let latestTreeRequestId = 0
@@ -131,6 +153,54 @@ async function readTree(sessionId: SessionId, requestId: number, set: SessionSet
   }
 }
 
+/**
+ * Reads the workspace a view shows and puts it in the store unless a later read started; the
+ * flight it starts is what identical reads meanwhile share.
+ */
+function startWorkspaceRead(
+  sessionId: SessionId,
+  selection: SessionWorkspaceSelection | undefined,
+  key: string,
+  set: SessionSet,
+  get: SessionGet,
+) {
+  const sameView =
+    lastWorkspaceRead?.sessionId === sessionId &&
+    sameWorkspaceSelection(lastWorkspaceRead.selection, selection)
+  if (!sameView) windowTarget = NEWEST_TRANSCRIPT_WINDOW
+  lastWorkspaceRead = { sessionId, selection }
+  latestWorkspaceRequestId += 1
+  latestTreeRequestId += 1
+  const requestId = latestWorkspaceRequestId
+  const shown = get().activeWorkspace
+  const loaded = sameView && shown?.tree.session.id === sessionId ? shown : null
+  const { landed, read } = workspaceRead(sessionId, selection, loaded)
+  const promise = read.then(
+    (activeWorkspace) => {
+      if (requestId !== latestWorkspaceRequestId) return
+      if (activeWorkspace && activeWorkspace.tree.session.id !== sessionId) return
+      set({
+        activeWorkspace,
+        activeSessionTree: activeWorkspace?.tree ?? null,
+        error: null,
+      })
+      // One that landed before the open may be behind the Host: read what changed since.
+      if (landed && activeWorkspace) {
+        void get().refreshSessionWorkspace(sessionId, selection)
+      }
+    },
+    (err: unknown) => {
+      handleStoreError(err, 'refresh session workspace', (error) => set({ error }))
+    },
+  )
+  const flight = startedFlight(key, sessionId, promise)
+  workspaceFlight = flight
+  void promise.finally(() => {
+    if (workspaceFlight === flight) workspaceFlight = null
+  })
+  return promise
+}
+
 /** The Session store's tree and workspace reads (B5, ADR 0036). */
 export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
   return {
@@ -168,38 +238,14 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
         return Promise.resolve()
       }
       const key = workspaceKey(sessionId, selection)
-      return joinOrStart(workspaceFlight, key, () => {
-        const sameView =
-          lastWorkspaceRead?.sessionId === sessionId &&
-          sameWorkspaceSelection(lastWorkspaceRead.selection, selection)
-        if (!sameView) windowTarget = NEWEST_TRANSCRIPT_WINDOW
-        lastWorkspaceRead = { sessionId, selection }
-        latestWorkspaceRequestId += 1
-        latestTreeRequestId += 1
-        const requestId = latestWorkspaceRequestId
-        const shown = get().activeWorkspace
-        const loaded = sameView && shown?.tree.session.id === sessionId ? shown : null
-        const promise = readWorkspace(sessionId, selection, loaded).then(
-          (activeWorkspace) => {
-            if (requestId !== latestWorkspaceRequestId) return
-            if (activeWorkspace && activeWorkspace.tree.session.id !== sessionId) return
-            set({
-              activeWorkspace,
-              activeSessionTree: activeWorkspace?.tree ?? null,
-              error: null,
-            })
-          },
-          (err: unknown) => {
-            handleStoreError(err, 'refresh session workspace', (error) => set({ error }))
-          },
-        )
-        const flight = startedFlight(key, sessionId, promise)
-        workspaceFlight = flight
-        void promise.finally(() => {
-          if (workspaceFlight === flight) workspaceFlight = null
-        })
-        return promise
-      })
+      return joinOrStart(workspaceFlight, key, () =>
+        startWorkspaceRead(sessionId, selection, key, set, get),
+      )
+    },
+
+    prefetchSessionWorkspace(sessionId) {
+      const shown = get().activeWorkspace?.tree.session.id === sessionId
+      if (!shown && workspaceFlight?.sessionId !== sessionId) prefetchWorkspace(sessionId)
     },
 
     showSessionWorkspace(sessionId, selection) {
@@ -252,6 +298,7 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
     | 'refreshSessionTree'
     | 'refreshSessionWorkspace'
     | 'showSessionWorkspace'
+    | 'prefetchSessionWorkspace'
     | 'loadEarlierTranscript'
     | 'loadTranscriptThrough'
   >

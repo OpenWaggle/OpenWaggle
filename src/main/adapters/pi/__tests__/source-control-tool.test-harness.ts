@@ -104,6 +104,7 @@ export function sourceControlToolHarness(options: HarnessOptions = {}) {
         account: () => options.providerAccount ?? null,
       }),
       repository: GITLAB_REPOSITORY,
+      forkLookupFailed: false,
     })),
     attentionForFailure: vi.fn<Backend['attentionForFailure']>(
       (failure) => failure.attention ?? null,

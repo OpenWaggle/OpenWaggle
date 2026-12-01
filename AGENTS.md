@@ -37,6 +37,8 @@ bun run test:component   # Component tests
 bun run test:coverage    # Coverage report
 ```
 
+A new OpenWaggle worktree runs `bun install --frozen-lockfile` before the agent's first turn, from the shared Workspace setup in the main checkout's `.openwaggle/actions.json` (each person turns it on once in Settings > Project actions). If `node_modules` is missing, run it yourself.
+
 `check`, `verify`, `lint`, `typecheck` and `check:changed` run `scripts/check/run.ts` (steps in `scripts/check/steps.ts`): parallel steps, one line when green, `file:line:col` findings plus a `fix:` hint when not, full logs in `.tmp/check/<step>.log`. `bun scripts/check/run.ts --list` shows the steps; `--only <ids>` runs some.
 
 ## CI Gates

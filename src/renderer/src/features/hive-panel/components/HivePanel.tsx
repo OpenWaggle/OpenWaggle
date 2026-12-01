@@ -1,9 +1,5 @@
 import { SessionId } from '@shared/types/brand'
-import {
-  type InfiniteData,
-  type UseInfiniteQueryResult,
-  useInfiniteQuery,
-} from '@tanstack/react-query'
+import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Bot, ChessQueen, X } from 'lucide-react'
 import { useSessionStatusStore } from '@/features/sessions/state'
@@ -11,9 +7,10 @@ import {
   type HiveTreePage,
   hiveTreeMembers,
   hiveTreeRoot,
-  sessionHiveTreeQueryOptions,
+  useSessionHiveTreeQuery,
 } from '@/queries/session-hive-tree'
 import { cn } from '@/shared/lib/cn'
+import { navigateKeepingRequestedPanel } from '@/shared/lib/session-switch-panel'
 import { Button } from '@/shared/ui/Button'
 import { type HiveAgentCount, hiveAgentCounts } from '../lib/hive-agent-presentation'
 import { buildHiveTreeModel, type HiveStatusOf } from '../lib/hive-tree-model'
@@ -39,10 +36,7 @@ type HiveTreeQuery = UseInfiniteQueryResult<InfiniteData<HiveTreePage>>
  * the Hive without the panel closing.
  */
 export function HivePanel({ sessionId, onClose }: HivePanelProps) {
-  const query = useInfiniteQuery({
-    ...sessionHiveTreeQueryOptions(SessionId(sessionId ?? '')),
-    enabled: sessionId !== null,
-  })
+  const query = useSessionHiveTreeQuery(sessionId)
   const root = hiveTreeRoot(query.data?.pages)
   const members = hiveTreeMembers(query.data?.pages)
   // Live statuses keep a parked request and a starting Run current between Hive reads.
@@ -54,10 +48,13 @@ export function HivePanel({ sessionId, onClose }: HivePanelProps) {
   const partial = query.hasNextPage
 
   function openSession(target: string) {
-    void navigate({
-      to: '/sessions/$sessionId',
-      params: { sessionId: target },
-      search: (previous) => ({ ...previous, panel: 'hive' as const }),
+    // Moving across the Hive keeps this panel open rather than the member's remembered one.
+    navigateKeepingRequestedPanel(() => {
+      void navigate({
+        to: '/sessions/$sessionId',
+        params: { sessionId: target },
+        search: (previous) => ({ ...previous, panel: 'hive' as const }),
+      })
     })
   }
 

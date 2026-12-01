@@ -35,6 +35,11 @@ export interface ChatState {
   setActiveSessionId: (id: SessionId | null) => void
   setActiveSession: (id: SessionId | null) => void
   refreshSession: (id: SessionId) => Promise<void>
+  /**
+   * Reads a Session's detail into the cache before it is opened, sharing the read with an open
+   * that starts meanwhile. Never changes the active Session or anything shown.
+   */
+  prefetchSessionDetail: (id: SessionId) => void
   /** `null` clears the session override so the session inherits again. */
   setSessionAuthorizationMode: (
     id: SessionId,

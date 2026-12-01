@@ -4,6 +4,7 @@ import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/re
 import { type RefObject, useRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
+import { RightSidebarAutoFocusContext } from '@/shared/ui/right-sidebar-auto-focus'
 import { node, visibleRows } from '../../lib/__tests__/session-tree-test-fixtures'
 import { useSessionTreeFilterMode } from '../useSessionTreeFilterMode'
 import { useSessionTreeFocusSync } from '../useSessionTreeFocusSync'
@@ -116,6 +117,23 @@ describe('Session Tree hooks', () => {
     render(<FocusHarness />)
 
     expect(document.activeElement).toHaveTextContent('Root row')
+  })
+
+  it('leaves focus in the Message input when a Session switch brings the tree in', () => {
+    const view = render(<textarea aria-label="Message" />)
+    const message = view.getByRole('textbox', { name: 'Message' })
+    message.focus()
+
+    view.rerender(
+      <>
+        <textarea aria-label="Message" />
+        <RightSidebarAutoFocusContext value={false}>
+          <FocusHarness />
+        </RightSidebarAutoFocusContext>
+      </>,
+    )
+
+    expect(message).toHaveFocus()
   })
 
   it('registers keyboard controls for focus, selection, expansion, collapse, and close', () => {

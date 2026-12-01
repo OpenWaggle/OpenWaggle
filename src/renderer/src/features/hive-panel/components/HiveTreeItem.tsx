@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
+import { useSessionPrefetchIntent } from '@/features/chat/hooks'
 import { SessionTitleInput, useSessionTitleRename } from '@/features/session-title'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -96,6 +97,8 @@ export function HiveTreeItemRow({
   const menu = useRowMenu()
   const rename = useSessionTitleRename(view.sessionId, view.session.title)
   const meta = rowMeta(item)
+  // Resting on or focusing the row reads the Session ahead, so its first open paints at once.
+  const prefetch = useSessionPrefetchIntent({ sessionId: view.sessionId })
 
   return (
     <div
@@ -113,13 +116,21 @@ export function HiveTreeItemRow({
       )}
       tabIndex={tabbable ? 0 : -1}
       data-dimmed={item.dimmed ? 'true' : undefined}
+      // A row opens its Session on click, like the sidebar's row buttons; as a plain `div` it
+      // otherwise showed the text cursor over its words and selected them on a double-click.
       className={cn(
         'group relative rounded-md outline-none transition-colors hover:bg-bg-hover focus-visible:bg-bg-hover',
+        !rename.isEditing && 'cursor-pointer select-none',
         item.dimmed && 'opacity-60',
       )}
       onFocus={(event) => {
-        if (event.target === event.currentTarget) onFocusItem()
+        if (event.target !== event.currentTarget) return
+        onFocusItem()
+        prefetch.onFocus(event)
       }}
+      onPointerEnter={prefetch.onPointerEnter}
+      onPointerLeave={prefetch.onPointerLeave}
+      onBlur={prefetch.onBlur}
       // The ⋯ menu renders in a portal, and React bubbles its events here: act only on events
       // from the row's own DOM.
       onClick={(event) => {
