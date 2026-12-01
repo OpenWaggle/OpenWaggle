@@ -3,10 +3,11 @@ import type { SessionWorkspace } from '@shared/types/session'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '../session-store'
 
-const mockApi = { getSessionWorkspace: vi.fn() }
+const mockApi = { getSessionTree: vi.fn(), getSessionWorkspace: vi.fn() }
 
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
+    getSessionTree: (...args: unknown[]) => mockApi.getSessionTree(...args),
     getSessionWorkspace: (...args: unknown[]) => mockApi.getSessionWorkspace(...args),
   },
 }))
@@ -42,6 +43,7 @@ function workspace(id: string) {
 const initialSessions = useSessionStore.getInitialState()
 
 beforeEach(() => {
+  mockApi.getSessionTree.mockReset()
   mockApi.getSessionWorkspace.mockReset()
 })
 
@@ -93,5 +95,61 @@ describe('workspaceReadFailure', () => {
     void useSessionStore.getState().refreshSessionWorkspace(SessionId('other'))
 
     expect(useSessionStore.getState().workspaceReadFailure?.sessionId).toBe(SessionId('failed'))
+  })
+
+  it('records the reason of a rejected read, without the IPC transport prefix', async () => {
+    mockApi.getSessionWorkspace.mockRejectedValue(
+      new Error("Error invoking remote method 'sessions:workspace': Error: database is locked"),
+    )
+
+    await useSessionStore.getState().refreshSessionWorkspace(SessionId('rejected'))
+
+    expect(useSessionStore.getState().workspaceReadFailure).toEqual({
+      sessionId: SessionId('rejected'),
+      message: 'database is locked',
+    })
+  })
+
+  it('records no failure for a read a later read superseded', async () => {
+    let fail: (reason: Error) => void = () => undefined
+    mockApi.getSessionWorkspace.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject
+      }),
+    )
+    const first = useSessionStore.getState().refreshSessionWorkspace(SessionId('superseded'))
+    mockApi.getSessionWorkspace.mockResolvedValueOnce(workspace('current'))
+    await useSessionStore.getState().refreshSessionWorkspace(SessionId('current'))
+
+    fail(new Error('Host unavailable'))
+    await first
+
+    expect(useSessionStore.getState().workspaceReadFailure).toBeNull()
+    expect(useSessionStore.getState().activeWorkspace?.tree.session.id).toBe(SessionId('current'))
+  })
+
+  // A tree refresh (a Host event) after a failed read reads the workspace again, so the Session
+  // Tree recovers rather than keeping the failure for the whole visit.
+  it.each([
+    {
+      name: 'a rejected read',
+      fail: () => mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable')),
+    },
+    {
+      name: 'a read that found no Session',
+      fail: () => mockApi.getSessionWorkspace.mockResolvedValueOnce(null),
+    },
+  ])('recovers from $name on a tree refresh', async ({ fail }) => {
+    const sessionId = SessionId('recovers')
+    fail()
+    await useSessionStore.getState().refreshSessionWorkspace(sessionId)
+    expect(useSessionStore.getState().workspaceReadFailure?.sessionId).toBe(sessionId)
+
+    mockApi.getSessionWorkspace.mockResolvedValueOnce(workspace(String(sessionId)))
+    mockApi.getSessionTree.mockResolvedValue(workspace(String(sessionId)).tree)
+    await useSessionStore.getState().refreshSessionTree(sessionId)
+
+    expect(useSessionStore.getState().workspaceReadFailure).toBeNull()
+    expect(useSessionStore.getState().activeWorkspace?.tree.session.id).toBe(sessionId)
   })
 })

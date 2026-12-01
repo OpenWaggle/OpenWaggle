@@ -12,7 +12,7 @@ import {
   WorkspaceFileNavigatorPanel,
   WorkspaceFilePanel,
 } from '@/features/workspace-files/components'
-import { type RightSidebarPanel, useSessionInHive, useSessionLastFilePath } from '@/shell'
+import { type RightSidebarPanel, useSessionHiveMembership, useSessionLastFilePath } from '@/shell'
 import type {
   ChatRightSidebarRouteState,
   ChatRouteSurfaceHandlers,
@@ -71,7 +71,8 @@ interface ChatRouteSidebarInput {
 
 export function ChatRouteSidebar({ input }: { readonly input: ChatRouteSidebarInput }) {
   // The rail's rule, so the Hive panel applies exactly where the rail enables it (#547).
-  const sessionInHive = useSessionInHive(input.workspace.sessionId)
+  const membership = useSessionHiveMembership(input.workspace.sessionId)
+  const sessionInHive = membership === 'unknown' ? null : membership === 'in-hive'
   return (
     <Suspense fallback={<SidebarFallback panel={input.panel} />}>
       {renderSidebarPanel(input, sessionInHive)}
@@ -79,7 +80,7 @@ export function ChatRouteSidebar({ input }: { readonly input: ChatRouteSidebarIn
   )
 }
 
-function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean) {
+function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean | null) {
   const { handlers, panel, rightSidebar, sections, workspace } = input
   const renderDiff = () => (
     <LazyChatDiffPane

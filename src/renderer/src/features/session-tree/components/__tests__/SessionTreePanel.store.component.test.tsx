@@ -1,7 +1,7 @@
 import { SessionBranchId, SessionId } from '@shared/types/brand'
 import type { SessionWorkspace } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -106,6 +106,25 @@ describe('SessionTreePanel with the Session store (issue 547)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Host unavailable')
     expect(screen.queryByRole('status', { name: 'Loading Session Tree' })).toBeNull()
     expect(treeRows()).toBeNull()
+
+    ipc.getSessionWorkspace.mockResolvedValue(workspace(SESSION_B))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry Session Tree' }))
+
+    await waitFor(() => expect(treeRows()).not.toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('recovers from a failed read when a Host event refreshes the tree', async () => {
+    ipc.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
+    render(<SessionTreePanel sessionId={SESSION_B} onClose={vi.fn()} />)
+    await act(() => useSessionStore.getState().refreshSessionWorkspace(SessionId(SESSION_B)))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+
+    ipc.getSessionWorkspace.mockResolvedValue(workspace(SESSION_B))
+    await act(() => useSessionStore.getState().refreshSessionTree(SessionId(SESSION_B)))
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(treeRows()).not.toBeNull()
   })
 
   it("keeps showing a Session's tree when a read of another Session fails", async () => {

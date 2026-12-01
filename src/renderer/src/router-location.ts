@@ -21,9 +21,12 @@ interface RouterLocations {
 }
 
 /**
- * The location a navigation being built starts from: the pending one while a navigation is
- * pending, as the router's own `buildLocation` reads it. The latest location lags a pending
- * navigation, so a second one fired meanwhile compared its carried panel with the wrong search.
+ * The location a navigation being built starts from, as the router's own `buildLocation` reads
+ * it: the pending one while a navigation is pending, else the latest. This matters for a second
+ * navigation fired in the same task as the first (or while a blocker holds it), before the first
+ * commits: the latest location still lags, so it compared its carried panel with the wrong search.
+ * `_pendingLocation` is a TanStack Router internal; re-check it on a router upgrade
+ * (`router-location.component.test.tsx` fails if it moves).
  */
 export function routerCurrentLocation(router: RouterLocations) {
   return router._pendingLocation ?? router.latestLocation

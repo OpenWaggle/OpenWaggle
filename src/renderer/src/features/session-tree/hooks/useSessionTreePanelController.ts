@@ -1,8 +1,10 @@
 import type { SessionTreeNode, SessionWorkspace } from '@shared/types/session'
 import { useDeferredValue, useReducer, useRef, useState } from 'react'
 import { useChatStore } from '@/features/chat/state'
+import { useSessionProjectPath } from '@/features/sessions/hooks'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
+import { formatDisplayPathsInText } from '@/shared/lib/display-path'
 import { api } from '@/shared/lib/ipc'
 import { useUIStore } from '@/shell/ui-store'
 import { isSessionTreeFilterMode } from '../constants'
@@ -38,12 +40,22 @@ function routedWorkspace(workspace: SessionWorkspace | null, sessionId: string |
     : null
 }
 
-/** Why the routed Session's workspace could not be read, if its last read failed. */
-function routedReadFailure(
-  failure: { readonly sessionId: string; readonly message: string } | null,
-  sessionId: string | null,
-) {
-  return failure?.sessionId === sessionId ? failure.message : null
+/**
+ * Why the routed Session's workspace could not be read, if its last read failed, with paths shown
+ * as the user knows them, and a retry that reads it again.
+ */
+function useRoutedReadFailure(sessionId: string | null) {
+  const failure = useSessionStore((state) =>
+    state.workspaceReadFailure?.sessionId === sessionId ? state.workspaceReadFailure : null,
+  )
+  const projectPath = useSessionProjectPath()
+  const refreshSessionWorkspace = useSessionStore((state) => state.refreshSessionWorkspace)
+  return {
+    message: failure ? formatDisplayPathsInText(failure.message, [projectPath]) : null,
+    retry: () => {
+      if (failure) void refreshSessionWorkspace(failure.sessionId)
+    },
+  }
 }
 
 export function useSessionTreePanelController(
@@ -63,7 +75,7 @@ export function useSessionTreePanelController(
     useSessionStore((state) => state.activeWorkspace),
     sessionId,
   )
-  const readFailure = useSessionStore((state) => state.workspaceReadFailure)
+  const readFailure = useRoutedReadFailure(sessionId)
   const draftBranch = useSessionStore((state) => state.draftBranch)
   const activeSession = useChatStore((state) => state.activeSession)
   const fallbackModel = usePreferencesStore((s) => s.settings.selectedModel)
@@ -154,7 +166,8 @@ export function useSessionTreePanelController(
       rowActions,
       rowRefs,
       scrollContainerRef: scroll.scrollContainerRef,
-      loadFailure: tree ? null : routedReadFailure(readFailure, sessionId),
+      loadFailure: tree ? null : readFailure.message,
+      onRetryLoad: readFailure.retry,
       searchActive: rows.searchActive,
       showTreeScrollToBottom: scroll.showTreeScrollToBottom,
       tree,

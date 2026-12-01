@@ -31,6 +31,7 @@ vi.mock('../../hooks/useSessionTreePanelController', () => ({
       view: null,
       onScrollToTreeBottom: vi.fn(),
       onTreeScroll: vi.fn(),
+      onRetryLoad: vi.fn(),
     },
   }),
 }))

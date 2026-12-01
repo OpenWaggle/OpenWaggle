@@ -10,6 +10,7 @@ import {
   createSessionCatalogState,
   type SessionCatalogState,
 } from './session-catalog-store-actions'
+import type { WorkspaceReadFailure } from './session-workspace-read-failure'
 import { createSessionWorkspaceReads } from './session-workspace-reads'
 
 function retitleSummaries(
@@ -57,7 +58,7 @@ export interface SessionState extends SessionCatalogState {
    * The last workspace read that failed, by Session, so a view of that Session can say so rather
    * than wait for a workspace that is not coming. Cleared by the next read that lands.
    */
-  workspaceReadFailure: { readonly sessionId: SessionId; readonly message: string } | null
+  workspaceReadFailure: WorkspaceReadFailure | null
   refreshSessionTree: (sessionId: SessionId | null) => Promise<void>
   refreshSessionWorkspace: (
     sessionId: SessionId | null,

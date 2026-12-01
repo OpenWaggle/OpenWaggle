@@ -71,6 +71,7 @@ function makeContent(overrides: Partial<SessionTreePanelContentModel>) {
     view: null,
     onScrollToTreeBottom: vi.fn(),
     onTreeScroll: vi.fn(),
+    onRetryLoad: vi.fn(),
   } satisfies SessionTreePanelContentModel
 
   return { ...base, ...overrides }

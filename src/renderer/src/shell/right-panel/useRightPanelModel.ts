@@ -27,7 +27,7 @@ import {
 import { visibleRailOrder } from './right-panel-rail-order'
 import { useRightPanelRailStore } from './right-panel-rail-store'
 import { type RightPanelShownSurface, resolveShownSurface } from './right-panel-shown-surface'
-import { useSessionInHive } from './session-in-hive'
+import { useSessionHiveMembership } from './session-in-hive'
 
 const NEEDS_PROJECT = 'Open a project first'
 
@@ -133,7 +133,8 @@ export function useRightPanelModel(enabled = true) {
   const extensionsInitialized = useRightPanelRailStore((state) => state.extensionsInitialized)
   const sessionProjectPath = useSessionProjectPath()
   const running = useHasActiveProjectActionRun(sessionProjectPath, sessionId)
-  const sessionInHive = useSessionInHive(chatActiveSessionId)
+  // Unknown counts as outside a Hive here, as the rail always treated a Session it could not place.
+  const sessionInHive = useSessionHiveMembership(chatActiveSessionId) === 'in-hive'
   const hiveAttention = useHiveAttention(sessionId, sessionInHive)
   // Workers below the open Session still run (ADR 0065); the header line says the same.
   const runningWorkers = useActiveSessionRunningWorkerCount()

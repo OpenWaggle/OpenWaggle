@@ -312,4 +312,14 @@ describe('HivePanel', () => {
     renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
     expect(screen.getByRole('status', { name: 'Loading Hive' })).toHaveTextContent('Loading Hive…')
   })
+
+  // Issue 547: a routed Session in no catalog yet, whose tree has not landed, is not yet known to be
+  // outside a Hive, so the panel loads rather than give a reason it may take back.
+  it('loads, reading no tree, while it is unknown whether the Session is in a Hive', async () => {
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive={null} onClose={vi.fn()} />)
+
+    expect(screen.getByRole('status', { name: 'Loading Hive' })).toBeInTheDocument()
+    expect(screen.queryByText('Only for Sessions in a Hive')).toBeNull()
+    await waitFor(() => expect(listHiveTreeSessionCatalogPage).not.toHaveBeenCalled())
+  })
 })

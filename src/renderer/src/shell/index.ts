@@ -1,5 +1,5 @@
 export { useSessionLastFilePath } from './right-panel/right-panel-rail-store'
-export { useSessionInHive } from './right-panel/session-in-hive'
+export { useSessionHiveMembership } from './right-panel/session-in-hive'
 export { CHAT_MIN_WIDTH, type RightSidebarPanel, useUIStore } from './ui-store'
 export { useRightSidebarClaim } from './RightSidebarClaim'
 export { useOpenProjectRequests } from './useOpenProjectRequests'

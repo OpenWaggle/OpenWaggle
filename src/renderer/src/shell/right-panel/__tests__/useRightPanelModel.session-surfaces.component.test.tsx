@@ -5,6 +5,7 @@ import type {
   SessionSummary,
   SessionTree,
 } from '@shared/types/session'
+import { act, renderHook } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
@@ -29,7 +30,7 @@ vi.mock('@/features/extensions', async (importOriginal) => ({
   }),
 }))
 
-import { sessionInHive } from '../session-in-hive'
+import { sessionHiveMembership, useSessionHiveMembership } from '../session-in-hive'
 import { useRightPanelModel } from '../useRightPanelModel'
 
 const initialChat = useChatStore.getState()
@@ -57,39 +58,85 @@ function reasonOf(id: string) {
   ).result.current
 }
 
-describe('sessionInHive', () => {
+describe('sessionHiveMembership', () => {
   it.each([
-    { name: 'no Session', sessionId: null, catalog: [], tree: null, inHive: false },
+    {
+      name: 'no Session',
+      sessionId: null,
+      catalog: [],
+      tree: null,
+      failed: false,
+      is: 'outside-hive',
+    },
     {
       name: 'a Queen in the catalog',
       sessionId: 'q',
       catalog: [summary('q', 'queen')],
       tree: null,
-      inHive: true,
+      failed: false,
+      is: 'in-hive',
     },
     {
       name: 'the catalog over the open tree',
       sessionId: 'q',
       catalog: [summary('q', 'independent')],
       tree: summary('q', 'queen'),
-      inHive: false,
+      failed: false,
+      is: 'outside-hive',
     },
     {
       name: 'the open tree for a Session the catalog lacks',
       sessionId: 'w',
       catalog: [],
       tree: summary('w', 'worker'),
-      inHive: true,
+      failed: false,
+      is: 'in-hive',
     },
     {
-      name: "another Session's open tree",
+      name: "nothing yet, another Session's tree still open",
       sessionId: 'b',
       catalog: [],
       tree: summary('a', 'queen'),
-      inHive: false,
+      failed: false,
+      is: 'unknown',
     },
-  ])('answers from $name', ({ sessionId, catalog, tree, inHive }) => {
-    expect(sessionInHive({ sessionId, catalogs: [catalog], treeSession: tree })).toBe(inHive)
+    {
+      name: 'nothing, after its workspace read failed',
+      sessionId: 'b',
+      catalog: [],
+      tree: null,
+      failed: true,
+      is: 'outside-hive',
+    },
+  ] as const)('answers from $name', ({ sessionId, catalog, tree, failed, is }) => {
+    expect(
+      sessionHiveMembership({
+        sessionId,
+        catalogs: [[], catalog],
+        treeSession: tree,
+        readFailed: failed,
+      }),
+    ).toBe(is)
+  })
+})
+
+describe('useSessionHiveMembership', () => {
+  it('renders again only when the answer changes', () => {
+    useSessionStore.setState({ sessions: [summary('q', 'queen')] })
+    let renders = 0
+    const { result } = renderHook(() => {
+      renders += 1
+      return useSessionHiveMembership('q')
+    })
+    expect(result.current).toBe('in-hive')
+
+    act(() => useSessionStore.setState({ sessions: [summary('q', 'queen'), summary('x')] }))
+    act(() => useSessionStore.setState({ hiveSessions: [summary('w', 'worker')] }))
+    expect(renders).toBe(1)
+
+    act(() => useSessionStore.setState({ sessions: [summary('q', 'independent')] }))
+    expect(result.current).toBe('outside-hive')
+    expect(renders).toBe(2)
   })
 })
 

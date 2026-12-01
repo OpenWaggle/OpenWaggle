@@ -18,6 +18,11 @@ import {
   prefetchWorkspace,
   takeWorkspacePrefetch,
 } from './session-workspace-prefetch'
+import {
+  landedReadFailure,
+  rejectedReadFailure,
+  workspaceReadMissed,
+} from './session-workspace-read-failure'
 
 const logger = createRendererLogger('session-store')
 
@@ -73,9 +78,6 @@ function workspaceRead(
       : null
   return prefetched ?? { landed: false, read: readWorkspace(sessionId, selection, loaded) }
 }
-
-/** The failure a view shows for a Session whose workspace read found no Session. */
-const SESSION_NOT_FOUND_MESSAGE = 'Session not found'
 
 let latestTreeRequestId = 0
 let latestWorkspaceRequestId = 0
@@ -188,10 +190,7 @@ function startWorkspaceRead(
         activeWorkspace,
         activeSessionTree: activeWorkspace?.tree ?? null,
         error: null,
-        // The Host answers null for a Session it does not know: say so rather than load forever.
-        workspaceReadFailure: activeWorkspace
-          ? null
-          : { sessionId, message: SESSION_NOT_FOUND_MESSAGE },
+        workspaceReadFailure: landedReadFailure(sessionId, activeWorkspace),
       })
       // One that landed before the open may be behind the Host: read what changed since.
       if (landed && activeWorkspace) {
@@ -201,8 +200,7 @@ function startWorkspaceRead(
     (err: unknown) => {
       handleStoreError(err, 'refresh session workspace', (error) => set({ error }))
       if (requestId !== latestWorkspaceRequestId) return
-      const message = err instanceof Error ? err.message : String(err)
-      set({ workspaceReadFailure: { sessionId, message } })
+      set({ workspaceReadFailure: rejectedReadFailure(sessionId, err) })
     },
   )
   const flight = startedFlight(key, sessionId, promise)
@@ -224,7 +222,12 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
         return Promise.resolve()
       }
       const shown = get().activeWorkspace
-      if (shown?.tree.session.id === sessionId || workspaceFlight?.sessionId === sessionId) {
+      const missed = workspaceReadMissed(sessionId, get(), lastWorkspaceRead?.sessionId)
+      if (
+        shown?.tree.session.id === sessionId ||
+        workspaceFlight?.sessionId === sessionId ||
+        missed
+      ) {
         const selection =
           lastWorkspaceRead?.sessionId === sessionId ? lastWorkspaceRead.selection : undefined
         return get().refreshSessionWorkspace(sessionId, selection)

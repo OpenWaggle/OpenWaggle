@@ -1,5 +1,6 @@
 import { ScrollToBottomButton } from '@/features/chat/components'
 import { RIGHT_PANEL_NEEDS_FIRST_MESSAGE } from '@/shared/lib/right-panel-catalog'
+import { Button } from '@/shared/ui/Button'
 import type { SessionTreePanelContent as SessionTreePanelContentModel } from '../model'
 import { SessionTreeRows } from './SessionTreeRows'
 
@@ -16,15 +17,22 @@ interface SessionTreePanelContentProps {
 function MissingSessionTree({
   loadFailure,
   sessionOpen,
+  onRetryLoad,
 }: {
   readonly loadFailure: string | null
   readonly sessionOpen: boolean
+  readonly onRetryLoad: () => void
 }) {
   if (loadFailure !== null) {
     return (
-      <div role="alert" className="px-2 py-6 text-center text-xs text-text-tertiary">
-        <p>Could not load the Session Tree.</p>
-        <p className="mt-1 break-words">{loadFailure}</p>
+      <div className="px-2 py-6 text-center text-xs text-text-tertiary">
+        <div role="alert">
+          <p>Could not load the Session Tree.</p>
+          <p className="mt-1 break-words">{loadFailure}</p>
+        </div>
+        <Button variant="unstyled" onClick={onRetryLoad} className="mt-2 text-xs text-accent">
+          Retry Session Tree
+        </Button>
       </div>
     )
   }
@@ -53,6 +61,7 @@ function EmptySessionTreeMessage({ searchActive }: { readonly searchActive: bool
 export function SessionTreePanelContent({ content, sessionOpen }: SessionTreePanelContentProps) {
   const {
     loadFailure,
+    onRetryLoad,
     onScrollToTreeBottom,
     onTreeScroll,
     rowActions,
@@ -69,7 +78,11 @@ export function SessionTreePanelContent({ content, sessionOpen }: SessionTreePan
     <div className="relative min-h-0 flex-1">
       <div ref={scrollContainer} className="h-full overflow-y-auto p-2" onScroll={onTreeScroll}>
         {!tree ? (
-          <MissingSessionTree loadFailure={loadFailure} sessionOpen={sessionOpen} />
+          <MissingSessionTree
+            loadFailure={loadFailure}
+            sessionOpen={sessionOpen}
+            onRetryLoad={onRetryLoad}
+          />
         ) : view?.visibleRows.length === 0 ? (
           <EmptySessionTreeMessage searchActive={searchActive} />
         ) : view ? (

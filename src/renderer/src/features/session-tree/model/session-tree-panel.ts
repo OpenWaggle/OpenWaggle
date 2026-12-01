@@ -69,6 +69,8 @@ export interface SessionTreePanelContent {
   readonly view: SessionTreeRowsView | null
   readonly onScrollToTreeBottom: () => void
   readonly onTreeScroll: () => void
+  /** Reads the routed Session's workspace again after `loadFailure`. */
+  readonly onRetryLoad: () => void
 }
 
 export interface SessionTreePanelController {
