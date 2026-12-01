@@ -12,7 +12,10 @@ import { nodeRuntime } from './support/node-runtime'
 
 const execFile = promisify(execFileCallback)
 
-/** The probe's native module checks, before its worker entry stages. */
+/**
+ * The probe's native module checks, before its worker entry stages: better-sqlite3, node-pty's
+ * spawn lifecycle, sharp and the trimmed packages, which take a few seconds on a CI runner.
+ */
 const NATIVE_MODULES_PROBE_TIMEOUT_MS = 30_000
 const EXEC_MAX_BUFFER_BYTES = 10_000_000
 
@@ -40,10 +43,35 @@ export function packagedPtyProbeInvocation(
   }
 }
 
-export async function runPackagedPtyProbe(appPath: string, asarPath: string) {
-  await buildNativeLoadProbe(process.cwd())
+/** What running the probe takes, replaceable so a test can see how the probe is started. */
+interface PackagedProbeRunner {
+  readonly build: (projectRoot: string) => Promise<unknown>
+  readonly run: (
+    command: string,
+    args: readonly string[],
+    options: {
+      readonly cwd: string
+      readonly env: NodeJS.ProcessEnv
+      readonly maxBuffer: number
+      readonly timeout: number
+    },
+  ) => Promise<unknown>
+}
+
+const PACKAGED_PROBE_RUNNER: PackagedProbeRunner = {
+  build: buildNativeLoadProbe,
+  run: (command, args, options) => execFile(command, [...args], options),
+}
+
+/** Bundles the probe, then runs it on the packaged app, killed only past every stage's deadline. */
+export async function runPackagedPtyProbe(
+  appPath: string,
+  asarPath: string,
+  runner: PackagedProbeRunner = PACKAGED_PROBE_RUNNER,
+) {
+  await runner.build(process.cwd())
   const invocation = packagedPtyProbeInvocation(appPath, asarPath)
-  await execFile(invocation.command, invocation.args, {
+  await runner.run(invocation.command, invocation.args, {
     cwd: process.cwd(),
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     maxBuffer: EXEC_MAX_BUFFER_BYTES,

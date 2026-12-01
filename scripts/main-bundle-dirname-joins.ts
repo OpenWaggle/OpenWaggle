@@ -10,7 +10,7 @@ import {
 } from './main-bundle-ast'
 
 /*
- * The file names a CommonJS bundle joins onto its own directory: `path.join(__dirname, name)`,
+ * The file names a CommonJS bundle joins onto a directory, its own above all: `path.join(__dirname, name)`,
  * however the minifier writes it. Rolldown hoists a constant into a lazy module initializer
  * (`DQe = \`attachment-parser-worker-entry.js\``) and calls `X.default.join(__dirname, DQe)` or
  * `(0, X.join)(__dirname, DQe)`, so a name the second argument refers to resolves through every
@@ -71,12 +71,12 @@ function recordBinding(node: AstNode, bindings: Bindings) {
   }
 }
 
-/** The second argument of a `join(__dirname, name)` call, when `node` is one. */
-function dirnameJoinOperand(node: AstNode) {
+/** The two first arguments of a `join(directory, name)` call, when `node` is one. */
+function joinOperands(node: AstNode) {
   if (node.type !== 'CallExpression' || !isJoinCallee(nodeField(node, 'callee'))) return undefined
   const [directory, name] = arrayField(node, 'arguments')
-  if (!isAstNode(directory) || identifierName(directory) !== '__dirname') return undefined
-  return isAstNode(name) ? name : undefined
+  if (!isAstNode(directory) || !isAstNode(name)) return undefined
+  return { fromDirname: identifierName(directory) === '__dirname', name }
 }
 
 function resolvedNames(operands: readonly AstNode[], bindings: Bindings) {
@@ -89,13 +89,17 @@ function resolvedNames(operands: readonly AstNode[], bindings: Bindings) {
   return names
 }
 
-/** The file names `source` joins onto `__dirname`, constants resolved. */
-export function dirnameJoinedNames(source: string) {
+/**
+ * The file names `source` joins onto a directory, constants resolved: `fromDirname` onto
+ * `__dirname`, `fromAnyDirectory` onto any directory, `__dirname` included.
+ */
+export function joinedNames(source: string) {
   const parsed = parseSync('bundle.cjs', source, { sourceType: 'script' })
   const syntaxError = parsed.errors[0]
   if (syntaxError) throw new Error(`Could not parse the bundle: ${syntaxError.message}`)
   const bindings: Bindings = new Map()
-  const operands: AstNode[] = []
+  const fromDirname: AstNode[] = []
+  const fromAnyDirectory: AstNode[] = []
   const pending: unknown[] = [parsed.program]
   while (pending.length > 0) {
     const value = pending.pop()
@@ -106,9 +110,20 @@ export function dirnameJoinedNames(source: string) {
     }
     if (!isAstNode(value)) continue
     recordBinding(value, bindings)
-    const operand = dirnameJoinOperand(value)
-    if (operand !== undefined) operands.push(operand)
+    const join = joinOperands(value)
+    if (join !== undefined) {
+      fromAnyDirectory.push(join.name)
+      if (join.fromDirname) fromDirname.push(join.name)
+    }
     pending.push(...children(value))
   }
-  return resolvedNames(operands, bindings)
+  return {
+    fromDirname: resolvedNames(fromDirname, bindings),
+    fromAnyDirectory: resolvedNames(fromAnyDirectory, bindings),
+  }
+}
+
+/** The file names `source` joins onto `__dirname`, constants resolved. */
+export function dirnameJoinedNames(source: string) {
+  return joinedNames(source).fromDirname
 }

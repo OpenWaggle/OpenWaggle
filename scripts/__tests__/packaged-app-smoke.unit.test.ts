@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { findPackagedApps, packagedAppMatchesHostArchitecture } from '../packaged-app-smoke'
 import { WORKER_ENTRY_PROBE_STAGES } from '../native-parser-probe'
-import { packagedPtyProbeInvocation } from '../packaged-native-probe'
+import { packagedPtyProbeInvocation, runPackagedPtyProbe } from '../packaged-native-probe'
 import { copyPiPackageOutOfAsar } from '../packaged-pi-package-probe'
 
 describe('packaged app smoke', () => {
@@ -68,6 +68,28 @@ describe('packaged app smoke', () => {
     expect(stageDeadlines.length).toBeGreaterThan(0)
     expect(stageDeadlines.every((deadline) => deadline > 0)).toBe(true)
     expect(timeoutMs).toBeGreaterThan(stageDeadlines.reduce((total, ms) => total + ms, 0))
+  })
+
+  it('runs the bundled probe as Node with that limit', async () => {
+    const calls: unknown[] = []
+    await runPackagedPtyProbe('/release/OpenWaggle.app', '/asar', {
+      build: async (projectRoot) => calls.push(['build', projectRoot]),
+      run: async (command, args, options) => calls.push(['run', command, args, options]),
+    })
+    const invocation = packagedPtyProbeInvocation('/release/OpenWaggle.app', '/asar')
+
+    expect(calls).toEqual([
+      ['build', process.cwd()],
+      [
+        'run',
+        invocation.command,
+        invocation.args,
+        expect.objectContaining({
+          timeout: invocation.timeoutMs,
+          env: expect.objectContaining({ ELECTRON_RUN_AS_NODE: '1' }),
+        }),
+      ],
+    ])
   })
 
   it('executes only the macOS package matching the runner architecture', () => {

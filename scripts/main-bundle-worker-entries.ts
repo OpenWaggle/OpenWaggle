@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { dirnameJoinedNames } from './main-bundle-dirname-joins'
+import { joinedNames } from './main-bundle-dirname-joins'
 import { disallowedTopLevelRequires } from './main-bundle-requires'
 import { MAIN_WORKER_ENTRIES } from './vite/main-worker-entries'
 
@@ -44,23 +44,28 @@ function hoistedRequires(build: MainBuildOutput) {
   )
 }
 
-/** Each entry is started where the build put it: from the main bundle's own directory, or by name. */
+/**
+ * Each entry is started where the build put it: the main bundle joins a `main-directory` entry's
+ * name onto `__dirname`, and an `other-worker` entry's onto a directory (the OCR entry's onto the
+ * parser entry's, which another check holds to `__dirname`) to hand the path over.
+ */
 function unstartedEntries(build: MainBuildOutput) {
-  const sources = build.chunks.map((chunk) => build.read(chunk))
-  const joined = new Set(sources.flatMap((source) => [...dirnameJoinedNames(source)]))
+  const joined = build.chunks.map((chunk) => joinedNames(build.read(chunk)))
+  const fromDirname = new Set(joined.flatMap((names) => [...names.fromDirname]))
+  const fromAnyDirectory = new Set(joined.flatMap((names) => [...names.fromAnyDirectory]))
   return MAIN_WORKER_ENTRIES.flatMap((worker) => {
     if (worker.startedFrom === 'main-directory') {
-      return joined.has(worker.fileName)
+      return fromDirname.has(worker.fileName)
         ? []
         : [
             `No main chunk starts ${worker.fileName} at path.join(__dirname, …); the app would look for it ` +
               'somewhere the build did not put it.',
           ]
     }
-    return sources.some((source) => source.includes(worker.fileName))
+    return fromAnyDirectory.has(worker.fileName)
       ? []
       : [
-          `No main chunk names ${worker.fileName}, so nothing hands its path to the worker that starts it.`,
+          `No main chunk joins ${worker.fileName} onto a directory, so nothing hands its path to the worker that starts it.`,
         ]
   })
 }

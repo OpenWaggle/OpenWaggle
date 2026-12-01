@@ -9,7 +9,7 @@ function mainBundle(skip?: string) {
     .map((worker, index) =>
       worker.startedFrom === 'main-directory'
         ? `var w${index}=__esmMin(()=>{w${index}=\`${worker.fileName}\`});start(X.default.join(__dirname,w${index}));`
-        : `var o${index}=\`${worker.fileName}\`;`,
+        : `var o${index}=\`${worker.fileName}\`;hand(X.default.join(X.default.dirname(p),o${index}));`,
     )
     .join('\n')
 }
@@ -100,6 +100,25 @@ describe('the main worker entries check', () => {
 })
 
 describe('dirnameJoinedNames', () => {
+  it('fails an entry another worker starts when the bundle only names it, joined onto nothing', () => {
+    const other = MAIN_WORKER_ENTRIES.find((worker) => worker.startedFrom === 'other-worker')
+    if (other === undefined) throw new Error('No entry is started by another worker.')
+    const chunks = { 'index.js': mainBundle(other.fileName) + `var named=\`${other.fileName}\`;` }
+
+    expect(mainWorkerEntryFailures(build({ chunks }))).toEqual([
+      expect.stringContaining(`No main chunk joins ${other.fileName} onto a directory`),
+    ])
+  })
+
+  // Minified names are not scoped: a name reused in two scopes resolves to both strings. That can
+  // only accept a start the bundle does not make, which the header comment accepts; pinned here.
+  it('resolves a minified name reused in two scopes to both of its strings', () => {
+    const source =
+      'function a(){var e=`entry.js`;return e}function b(){var e=`other.js`;return X.join(__dirname,e)}'
+
+    expect([...dirnameJoinedNames(source)].sort()).toEqual(['entry.js', 'other.js'])
+  })
+
   it('reads every way the minifier writes a join onto __dirname', () => {
     const source = [
       'var a=`hoisted.js`,b;',
