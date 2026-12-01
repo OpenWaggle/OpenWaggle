@@ -13,7 +13,8 @@ import {
 /**
  * How the WAL checkpoint entry and the packaged probe of it fail: the real entry on a job it cannot
  * trust or a database it cannot open, and the probe on stand-in entries. The working paths are in
- * sqlite-wal-checkpoint-worker-entry.integration.test.ts.
+ * sqlite-wal-checkpoint-worker-entry.integration.test.ts (a background checkpoint) and
+ * main-worker-entries.integration.test.ts (the probe's checkpoint stage).
  */
 const CHECKPOINT_INTERVAL_MS = 50
 let outDir = ''

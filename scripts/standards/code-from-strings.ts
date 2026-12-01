@@ -168,11 +168,13 @@ function isDataUrl(node: AstNode | undefined) {
 function enablesEval(node: AstNode) {
   if (node.type !== 'ObjectExpression') return false
   return arrayField(node, 'properties').some((property) => {
-    // A method named eval (`{ eval() {} }`) and a computed key are not the option.
+    // A method named eval (`{ eval() {} }`) is not the option, nor a key computed from a variable
+    // named eval (`{ [eval]: 1 }`); a computed string (`{ ['eval']: true }`) is.
     if (!isAstNode(property) || property.type !== 'Property') return false
-    if (field(property, 'method') === true || field(property, 'computed') === true) return false
+    if (field(property, 'method') === true) return false
     const key = nodeField(property, 'key')
-    const named = identifierName(key) === 'eval' || constantString(key) === 'eval'
+    const computed = field(property, 'computed') === true
+    const named = (!computed && identifierName(key) === 'eval') || constantString(key) === 'eval'
     const value = unwrap(nodeField(property, 'value'))
     return named && !(value?.type === 'Literal' && field(value, 'value') === false)
   })
