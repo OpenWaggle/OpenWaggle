@@ -40,7 +40,9 @@ export interface HeicDecodeJob {
   readonly files: HeicDecoderFiles
   /**
    * The most pixels the worker decodes. It reads the image's dimensions before it allocates the
-   * pixel buffer, so a small file that declares a huge image is refused instead of decoded.
+   * pixel buffer, so an image the JPEG encode would refuse anyway (sharp's input limit,
+   * `ATTACHMENT.MAX_HEIC_IMAGE_PIXELS`) is refused before about 4 bytes a pixel are allocated for
+   * it. An image within the limit can still need up to about 1 GB in the worker.
    */
   readonly maxPixels: number
 }

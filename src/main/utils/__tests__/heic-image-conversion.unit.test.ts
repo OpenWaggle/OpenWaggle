@@ -145,6 +145,19 @@ describe('convertHeicToAttachmentImage', () => {
     expect(worker.terminate).toHaveBeenCalled()
   })
 
+  // The decode limit copies sharp's default input limit, which the JPEG encode applies: an upgrade
+  // that changes it must change the limit too.
+  it("limits HEIC decodes to sharp's default input limit", async () => {
+    const sharp = (await import('sharp')).default
+    const encode = sharp(Buffer.alloc(4), {
+      raw: { width: 1, height: 1, channels: 4 },
+    })
+
+    expect(Reflect.get(Reflect.get(encode, 'options'), 'input')).toMatchObject({
+      limitInputPixels: ATTACHMENT.MAX_HEIC_IMAGE_PIXELS,
+    })
+  })
+
   it('starts the decode entry by path with the job as its workerData', async () => {
     vi.resetModules()
     const started: { entryPath: string; workerData: unknown }[] = []
