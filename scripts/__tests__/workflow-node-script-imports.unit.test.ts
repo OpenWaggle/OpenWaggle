@@ -1,7 +1,9 @@
+import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { workflowNodeScripts } from '../node-runtime-tests'
+import { nodeRuntime } from '../support/node-runtime'
 
 const WORKFLOW_DIRECTORIES = ['.github/workflows', '.github/actions']
 
@@ -13,13 +15,16 @@ function workflowFiles() {
   )
 }
 
-/** `from '<specifier>'` of a value import or export, `import '<specifier>'` and `import('<specifier>')`. */
+/**
+ * `from '<specifier>'` of a value import or export, `import '<specifier>'`, `import('<specifier>')`,
+ * and `new URL('<specifier>', import.meta.url)`, which promote-style scripts pass to `import()`.
+ */
 const RUNTIME_SPECIFIER =
-  /^\s*(?:import|export)\s+(?!type\s)[^'";]*?\bfrom\s+'([^']+)'|^\s*import\s+'([^']+)'|\bimport\(\s*'([^']+)'\s*\)/gmu
+  /^\s*(?:import|export)\s+(?!type\s)[^'";]*?\bfrom\s+'([^']+)'|^\s*import\s+'([^']+)'|\bimport\(\s*'([^']+)'\s*\)|\bnew\s+URL\(\s*'(\.[^']+)'\s*,\s*import\.meta\.url\s*\)/gmu
 
 function runtimeSpecifiers(source: string) {
   return [...source.matchAll(RUNTIME_SPECIFIER)].flatMap((match) =>
-    [match[1], match[2], match[3]].filter((value) => value !== undefined),
+    [match[1], match[2], match[3], match[4]].filter((value) => value !== undefined),
   )
 }
 
@@ -66,21 +71,51 @@ function sparseCheckouts(workflow: string) {
   )
 }
 
+const TYPE_STRIPPING_CHECK = 'scripts/test-support/node-type-stripping-check.ts'
+
 const workflows = workflowFiles().map((file) => readFileSync(file, 'utf8'))
-const nodeScripts = workflowNodeScripts(workflows).map((name) => `scripts/${name}.ts`)
+/** `bun run` scripts that start a script with `node` (`package-release:publish`). */
+const packageScripts = [
+  ...readFileSync('package.json', 'utf8').matchAll(
+    /"node\s+(?:--\S+\s+)*scripts\/([\w./-]+)\.ts\b/gu,
+  ),
+].flatMap((match) => (match[1] === undefined ? [] : [match[1]]))
+const nodeScripts = [...new Set([...workflowNodeScripts(workflows), ...packageScripts])]
+  .sort()
+  .map((name) => `scripts/${name}.ts`)
 
 // The release and package workflows run these with plain `node`, whose type stripping loads a
 // relative import only by its full .ts name and has no path aliases or packages to resolve.
 describe('scripts the workflows run on plain Node', () => {
-  it('are found', () => {
-    expect(nodeScripts.length).toBeGreaterThan(0)
+  it('are found, from the workflows and from package.json', () => {
+    expect(nodeScripts).toEqual(
+      expect.arrayContaining([
+        'scripts/package-consumer-tools.ts',
+        'scripts/package-release-publish.ts',
+      ]),
+    )
   })
 
   it.each(nodeScripts)('%s loads only Node built-ins and .ts files that exist', (script) => {
     expect(importClosure(script).problems).toEqual([])
   })
 
+  // Type stripping refuses syntax that needs a transform (enum, namespace, parameter properties).
+  it.each(nodeScripts)('%s and every file it loads parse under Node type stripping', (script) => {
+    const checked = spawnSync(
+      nodeRuntime().execPath,
+      ['--no-warnings', TYPE_STRIPPING_CHECK, ...importClosure(script).files],
+      { encoding: 'utf8' },
+    )
+    expect(checked.stderr).toBe('')
+    expect(checked.status).toBe(0)
+  })
+
   it('are checked out with every file they load where a workflow checks out only some files', () => {
+    const sparseWithScripts = workflows
+      .flatMap(sparseCheckouts)
+      .filter((listed) => listed.some((file) => nodeScripts.includes(file)))
+    expect(sparseWithScripts.length).toBeGreaterThan(0)
     const missing = workflows.flatMap((workflow) =>
       sparseCheckouts(workflow).flatMap((listed) =>
         listed
