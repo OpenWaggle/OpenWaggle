@@ -1,5 +1,5 @@
 import type { GitStatusSummary } from '@shared/types/git'
-import { isSameWorkingTree } from '@shared/utils/working-tree-path'
+import { isSameWorkingTree } from '@shared/utils/worktree'
 import { broadcastToWindows } from '../utils/broadcast'
 
 const statusCache = new Map<string, { result: GitStatusSummary; timestamp: number }>()
