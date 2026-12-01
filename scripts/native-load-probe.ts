@@ -2,14 +2,9 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { Worker } from 'node:worker_threads'
 import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { parseJsonUnknown, Schema } from '@shared/schema'
-import {
-  OCR_CORE_MODULES,
-  OCR_WORKER_MODULES,
-  ocrTesseractWorkerUrl,
-} from '../src/main/utils/ocr-tesseract-worker'
+import { assertOcrWorkerEntryStarts, assertTesseractWorkerLoads } from './native-ocr-probe'
 import { probeNodePtyLifecycle } from './native-pty-contract-probe'
 import { parsePtyProbeProfile, type PtyProbeProfile } from './native-pty-probe-support'
 import { probeWindowsTerminalTelemetry } from './native-windows-telemetry-probe'
@@ -169,19 +164,6 @@ export const TRIMMED_RUNTIME_MODULES = [
  */
 export const TRIMMED_RUNTIME_FILES = ['lucide/dist/umd/lucide.min.js'] as const
 
-/**
- * The attachment parser's tesseract.js worker entry (src/main/utils/ocr-tesseract-worker.ts):
- * every module it loads, resolved from tesseract.js's main module as the entry resolves them,
- * including both cores, so the check covers CPUs with and without relaxed SIMD.
- */
-export function assertTesseractWorkerLoads(loadModule: NativeModuleLoader) {
-  const tesseractRequire = createRequire(loadModule.resolve('tesseract.js'))
-  for (const moduleName of Object.values(OCR_WORKER_MODULES)) void tesseractRequire(moduleName)
-  for (const core of Object.values(OCR_CORE_MODULES)) {
-    if (!isFunction(tesseractRequire(core))) throw new Error(`${core} is not a Tesseract core.`)
-  }
-}
-
 export async function assertNativeModulesLoad(
   mode: RebuildMode,
   loadModule: NativeModuleLoader = localRequire,
@@ -219,44 +201,20 @@ export async function assertNativeModulesLoad(
     await importModule(moduleName)
   }
   for (const file of TRIMMED_RUNTIME_FILES) void loadModule(file)
-  assertTesseractWorkerLoads(loadModule)
+  assertTesseractWorkerLoads(loadModule.resolve)
 }
 
-const ocrWorkerReplySchema = Schema.Struct({
-  action: unknownField,
-  status: unknownField,
-  data: unknownField,
-})
-
 /**
- * Starts the attachment parser's OCR worker entry as the parser does (a `data:` URL Worker,
- * src/main/utils/ocr-tesseract-worker.ts) and sends it the first job `createWorker` sends: load and
- * start the Tesseract core. It resolves once the core's WASM runs, before any language data loads,
- * so the packaged app's own entry, modules and core files are checked on every platform.
+ * The probe: the native modules for `mode`, then, on Electron, the attachment parser's OCR worker
+ * entry started inside the app (native-ocr-probe.ts).
  */
-export async function assertOcrWorkerEntryStarts(loadModule: NativeModuleLoader) {
-  const entry = ocrTesseractWorkerUrl(pathToFileURL(loadModule.resolve('tesseract.js')).href)
-  const worker = new Worker(new URL(entry))
-  try {
-    await new Promise<void>((resolve, reject) => {
-      worker.once('error', reject)
-      worker.on('message', (message: unknown) => {
-        const reply = objectFields(ocrWorkerReplySchema, message)
-        if (reply?.action !== 'load') return
-        if (reply.status === 'resolve') resolve()
-        if (reply.status === 'reject') reject(new Error(`OCR worker entry: ${String(reply.data)}`))
-      })
-      // `lstmOnly`: what createWorker sends for OCR_ENGINE_MODE, the only mode the entry serves.
-      worker.postMessage({
-        workerId: 'native-load-probe',
-        jobId: 'load',
-        action: 'load',
-        payload: { options: { lstmOnly: true, logging: false } },
-      })
-    })
-  } finally {
-    await worker.terminate()
-  }
+export async function runNativeLoadProbe(
+  mode: RebuildMode,
+  assertModules: (mode: RebuildMode) => Promise<void>,
+  startOcrWorkerEntry: () => Promise<void>,
+) {
+  await assertModules(mode)
+  if (mode === 'electron') await startOcrWorkerEntry()
 }
 
 async function main() {
@@ -267,15 +225,19 @@ async function main() {
     )
   }
   const loadModule = moduleLoader(process.argv[MODULE_ROOT_ARG_INDEX])
-  await assertNativeModulesLoad(
+  await runNativeLoadProbe(
     mode,
-    loadModule,
-    process.platform,
-    process.argv[CONSOLE_EXECUTABLE_ARG_INDEX] ?? process.execPath,
-    parsePtyProbeProfile(process.argv[PTY_PROFILE_ARG_INDEX]),
-    moduleImporter(process.argv[MODULE_ROOT_ARG_INDEX]),
+    (probedMode) =>
+      assertNativeModulesLoad(
+        probedMode,
+        loadModule,
+        process.platform,
+        process.argv[CONSOLE_EXECUTABLE_ARG_INDEX] ?? process.execPath,
+        parsePtyProbeProfile(process.argv[PTY_PROFILE_ARG_INDEX]),
+        moduleImporter(process.argv[MODULE_ROOT_ARG_INDEX]),
+      ),
+    () => assertOcrWorkerEntryStarts(loadModule.resolve),
   )
-  if (mode === 'electron') await assertOcrWorkerEntryStarts(loadModule)
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
