@@ -8,6 +8,7 @@ import {
   base64ByteLength,
   convertHeicToAttachmentImage,
   encodePromptImage,
+  heicDecodeWorkerFactory,
   type HeicDecodeWorkerFactory,
   isHeicImageMimeType,
 } from '../heic-image-conversion'
@@ -120,6 +121,12 @@ describe('convertHeicToAttachmentImage', () => {
     await expect(converted).rejects.toThrow(
       'The HEIC decoder exited with code 1 before it answered.',
     )
+  })
+
+  it('rejects when the decode entry file is missing, as the real Worker reports it', async () => {
+    const missing = path.join(import.meta.dirname, 'missing-heic-decode-worker-entry.js')
+
+    await expect(convert(heicDecodeWorkerFactory(missing))).rejects.toThrow()
   })
 
   it('stops a decode that runs past its deadline', async () => {

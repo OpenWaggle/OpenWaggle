@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -63,6 +64,28 @@ describe('the HEIC decode worker entry', () => {
     await expect(
       assertHeicDecodeWorkerEntryDecodes(entryPath, { bytes: new Uint8Array([1, 2, 3]), files }),
     ).rejects.toThrow('HEIC decode worker entry: expected an 8x8 image')
+  })
+
+  // The entry transfers the pixels only when they sit in an ArrayBuffer of their own, and copies
+  // them otherwise: this fails if a heic-decode or libheif upgrade moves them elsewhere.
+  it('gets pixels from heic-decode in a buffer of their own, which the entry transfers', async () => {
+    const files = resolveHeicDecoderFiles(path.join(outDir, 'index.js'))
+    const load = createRequire(import.meta.url)
+    const libheif: unknown = load(files.libheif)
+    const decoderFactory: unknown = load(files.decoder)
+    if (typeof libheif !== 'function' || typeof decoderFactory !== 'function') {
+      throw new Error('heic-decode and libheif are not the functions the entry calls.')
+    }
+    const decoder: unknown = decoderFactory(libheif({ wasmBinary: await readFile(files.wasm) }))
+    const one: unknown =
+      typeof decoder === 'object' && decoder !== null ? Reflect.get(decoder, 'one') : undefined
+    if (typeof one !== 'function') throw new Error('heic-decode has no one().')
+    const image: unknown = await Reflect.apply(one, decoder, [{ buffer: await heicFixture() }])
+
+    expect(image).toMatchObject({ data: expect.any(Uint8ClampedArray) })
+    const data: unknown = Reflect.get(Object(image), 'data')
+    if (!(data instanceof Uint8ClampedArray)) throw new Error('No pixels.')
+    expect(data.buffer).toBeInstanceOf(ArrayBuffer)
   })
 
   it('answers a job it cannot trust with an error, loading nothing', async () => {

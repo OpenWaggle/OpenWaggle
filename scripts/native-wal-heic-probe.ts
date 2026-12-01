@@ -96,8 +96,9 @@ export async function assertWalCheckpointWorkerEntryCheckpoints(
 ) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'openwaggle-wal-probe-'))
   const databasePath = path.join(directory, 'probe.sqlite')
-  const database = openWalDatabase(betterSqlitePath, databasePath)
+  let database: ReturnType<typeof openWalDatabase> | undefined
   try {
+    database = openWalDatabase(betterSqlitePath, databasePath)
     const job = {
       databasePath,
       intervalMs: WAL_PROBE_INTERVAL_MS,
@@ -131,7 +132,7 @@ export async function assertWalCheckpointWorkerEntryCheckpoints(
       },
     )
   } finally {
-    database.close()
+    database?.close()
     await rm(directory, { recursive: true, force: true })
   }
 }

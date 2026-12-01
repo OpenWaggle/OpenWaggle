@@ -82,17 +82,22 @@ export type HeicDecodeReply =
   | ({ readonly ok: true } & HeicDecodedPixels)
   | { readonly ok: false; readonly error: string }
 
-/** Pixels as libheif returns them: RGBA bytes and whole-number dimensions. */
+const RGBA_CHANNELS = 4
+
+function isDimension(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+/**
+ * Pixels as libheif returns them: whole-number dimensions and one RGBA byte quadruple per pixel. A
+ * zero dimension passes, so the caller reports an image with no pixels as such.
+ */
 export function isHeicDecodedPixels(value: unknown): value is HeicDecodedPixels {
   if (typeof value !== 'object' || value === null) return false
-  return (
-    'data' in value &&
-    value.data instanceof Uint8ClampedArray &&
-    'width' in value &&
-    typeof value.width === 'number' &&
-    'height' in value &&
-    typeof value.height === 'number'
-  )
+  if (!('data' in value) || !(value.data instanceof Uint8ClampedArray)) return false
+  if (!('width' in value) || !isDimension(value.width)) return false
+  if (!('height' in value) || !isDimension(value.height)) return false
+  return value.data.length === value.width * value.height * RGBA_CHANNELS
 }
 
 /** The decode worker's reply, checked, or `undefined` for anything else. */

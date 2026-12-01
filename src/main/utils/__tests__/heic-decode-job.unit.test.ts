@@ -60,6 +60,24 @@ describe('the HEIC decode reply', () => {
     })
   })
 
+  it('refuses pixels whose dimensions are not whole numbers or do not match the bytes', () => {
+    const data = new Uint8ClampedArray(4)
+    for (const [width, height] of [
+      [1.5, 1],
+      [Number.NaN, 1],
+      [-1, -1],
+      [2, 1],
+    ]) {
+      expect(heicDecodeReply({ ok: true, data, width, height }), `${width}x${height}`).toBe(
+        undefined,
+      )
+    }
+    // An empty image is a reply; the caller reports that it has no pixels.
+    expect(
+      heicDecodeReply({ ok: true, data: new Uint8ClampedArray(0), width: 0, height: 0 }),
+    ).toMatchObject({ ok: true, width: 0, height: 0 })
+  })
+
   it('reads a failure, with a reason when the worker gave none', () => {
     expect(heicDecodeReply({ ok: false, error: 'input buffer is not a HEIC image' })).toEqual({
       ok: false,
