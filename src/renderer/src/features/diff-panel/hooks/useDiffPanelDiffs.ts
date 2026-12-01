@@ -80,6 +80,12 @@ function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction) {
     }))
     .with('start-loading', () => ({
       ...state,
+      /*
+       * Loading starts only for another scope, so the files on screen belong to the previous one.
+       * Kept, they were prepared and remembered as the new scope's diff, and reused by
+       * `reuseUnchangedFiles` as if the new scope had loaded them.
+       */
+      fileDiffs: [],
       isLoading: true,
       // A retry is a fresh request. Keeping the previous failure visible masked its loading state.
       error: null,
