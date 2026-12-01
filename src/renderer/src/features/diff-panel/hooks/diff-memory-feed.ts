@@ -27,3 +27,5 @@ export function stopFeedingDiffMemory() {
  * would keep the old memory alive (up to about 32 MiB) and keep forgetting into it.
  */
 hotModuleLifetime(import.meta.hot?.data).addEventListener('abort', stopFeedingDiffMemory)
+// A hot update that drops this module from the graph prunes it rather than running it again.
+import.meta.hot?.prune(stopFeedingDiffMemory)

@@ -19,6 +19,8 @@ import { planChangeRequestFetch } from './change-request-refs'
 import { adoptionSchema, referenceSchema } from './change-request-schemas'
 import { withGitMutationLock } from './mutation-lock'
 import { projectPathSchema, runGit } from './shared'
+import { invalidateGitStatusCache } from './status-cache'
+import { invalidateVcsStatus } from './vcs-status-cache'
 
 const NO_PROVIDER = {
   ok: false,
@@ -165,9 +167,15 @@ export function registerGitChangeRequestHandlers() {
                 fetchChangeRequestRef(repositoryPath, sourceControl.remoteName, identity.url),
               )
             }
-            return yield* Effect.promise(() =>
+            const checkout = yield* Effect.promise(() =>
               sourceControl.provider.checkoutChangeRequest(repositoryPath, reference),
             )
+            // Like a branch checkout, it moved this tree's HEAD: every window watching it re-reads it.
+            if (checkout.ok) {
+              invalidateGitStatusCache(repositoryPath)
+              invalidateVcsStatus(repositoryPath)
+            }
+            return checkout
           }),
         )
       }),
