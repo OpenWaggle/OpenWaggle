@@ -37,7 +37,8 @@ export const ATTACHMENT_PARSER_WORKER_ENTRY: MainWorkerEntry = {
 export const SQLITE_WAL_CHECKPOINT_WORKER_ENTRY: MainWorkerEntry = {
   entry: path.resolve('src/main/adapters/sqlite-wal-checkpoint-worker-entry.ts'),
   fileName: SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME,
-  // Loaded by the path the Host resolved, so both connections share one SQLite library.
+  // Loaded by the path the Host resolved, so both connections share one SQLite library. Listed so a
+  // static import stays a require, which check:main-bundle refuses, instead of being bundled.
   external: ['better-sqlite3'],
   startedFrom: 'main-directory',
 }
@@ -46,6 +47,8 @@ export const HEIC_DECODE_WORKER_ENTRY: MainWorkerEntry = {
   entry: path.resolve('src/main/utils/heic-decode-worker-entry.ts'),
   fileName: HEIC_DECODE_WORKER_FILE_NAME,
   // Loaded by the paths the caller resolved: libheif stays a separate, replaceable file (ADR 0068).
+  // Listed so a static import stays a require, which check:main-bundle refuses, instead of being
+  // bundled.
   external: ['heic-decode', 'libheif-js'],
   startedFrom: 'main-directory',
 }
