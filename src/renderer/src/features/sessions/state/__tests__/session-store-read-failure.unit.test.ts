@@ -57,7 +57,7 @@ describe('workspaceReadFailure', () => {
   it('records a Session the Host does not know as not found', async () => {
     mockApi.getSessionWorkspace.mockResolvedValue(null)
 
-    await useSessionStore.getState().refreshSessionWorkspace(SessionId('gone'))
+    await useSessionStore.getState().showSessionWorkspace(SessionId('gone'))
 
     expect(useSessionStore.getState().activeWorkspace).toBeNull()
     expect(useSessionStore.getState().workspaceReadFailure).toEqual({
@@ -69,7 +69,7 @@ describe('workspaceReadFailure', () => {
   it("clears a Session's failure when a new read for it starts, not when it lands", async () => {
     const sessionA = SessionId('failed-then-retried')
     mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
-    await useSessionStore.getState().refreshSessionWorkspace(sessionA)
+    await useSessionStore.getState().showSessionWorkspace(sessionA)
     expect(useSessionStore.getState().workspaceReadFailure?.message).toBe('Host unavailable')
 
     let land: (value: SessionWorkspace) => void = () => undefined
@@ -90,10 +90,10 @@ describe('workspaceReadFailure', () => {
 
   it("keeps another Session's failure while a read starts", async () => {
     mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
-    await useSessionStore.getState().refreshSessionWorkspace(SessionId('failed'))
+    await useSessionStore.getState().showSessionWorkspace(SessionId('failed'))
 
     mockApi.getSessionWorkspace.mockReturnValueOnce(new Promise(() => undefined))
-    void useSessionStore.getState().refreshSessionWorkspace(SessionId('other'))
+    void useSessionStore.getState().showSessionWorkspace(SessionId('other'))
 
     expect(useSessionStore.getState().workspaceReadFailure?.sessionId).toBe(SessionId('failed'))
   })
@@ -103,7 +103,7 @@ describe('workspaceReadFailure', () => {
       new Error("Error invoking remote method 'sessions:workspace': Error: database is locked"),
     )
 
-    await useSessionStore.getState().refreshSessionWorkspace(SessionId('rejected'))
+    await useSessionStore.getState().showSessionWorkspace(SessionId('rejected'))
 
     expect(useSessionStore.getState().workspaceReadFailure).toEqual({
       sessionId: SessionId('rejected'),
@@ -118,9 +118,9 @@ describe('workspaceReadFailure', () => {
         fail = reject
       }),
     )
-    const first = useSessionStore.getState().refreshSessionWorkspace(SessionId('superseded'))
+    const first = useSessionStore.getState().showSessionWorkspace(SessionId('superseded'))
     mockApi.getSessionWorkspace.mockResolvedValueOnce(workspace('current'))
-    await useSessionStore.getState().refreshSessionWorkspace(SessionId('current'))
+    await useSessionStore.getState().showSessionWorkspace(SessionId('current'))
 
     fail(new Error('Host unavailable'))
     await first
@@ -143,7 +143,7 @@ describe('workspaceReadFailure', () => {
   ])('recovers from $name on a tree refresh', async ({ fail }) => {
     const sessionId = SessionId('recovers')
     fail()
-    await useSessionStore.getState().refreshSessionWorkspace(sessionId)
+    await useSessionStore.getState().showSessionWorkspace(sessionId)
     expect(useSessionStore.getState().workspaceReadFailure?.sessionId).toBe(sessionId)
 
     mockApi.getSessionWorkspace.mockResolvedValueOnce(workspace(String(sessionId)))
@@ -158,7 +158,7 @@ describe('workspaceReadFailure', () => {
     const sessionId = SessionId('selected-node')
     const selection = { nodeId: SessionNodeId('node-x') }
     mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
-    await useSessionStore.getState().refreshSessionWorkspace(sessionId, selection)
+    await useSessionStore.getState().showSessionWorkspace(sessionId, selection)
 
     // Retry, like a Host event, refreshes the tree: after a failure that reads the workspace again.
     mockApi.getSessionWorkspace.mockResolvedValueOnce(workspace(String(sessionId)))
@@ -172,7 +172,7 @@ describe('workspaceReadFailure', () => {
   it('reads only the tree of a Session left for a new chat, never its workspace', async () => {
     const sessionId = SessionId('left-for-new-chat')
     mockApi.getSessionWorkspace.mockResolvedValueOnce(workspace(String(sessionId)))
-    await useSessionStore.getState().refreshSessionWorkspace(sessionId)
+    await useSessionStore.getState().showSessionWorkspace(sessionId)
     await useSessionStore.getState().refreshSessionWorkspace(null)
 
     // A rename or pin of the closed Session refreshes its tree while the new chat is shown.
@@ -199,7 +199,7 @@ describe('workspaceReadFailure', () => {
     }
     mockApi.getSessionWorkspace.mockResolvedValue(omitted)
 
-    await useSessionStore.getState().refreshSessionWorkspace(sessionId)
+    await useSessionStore.getState().showSessionWorkspace(sessionId)
 
     expect(useSessionStore.getState().activeWorkspace).toBeNull()
     expect(useSessionStore.getState().workspaceReadFailure).toEqual({
@@ -213,7 +213,7 @@ describe('workspaceReadFailure', () => {
   it('reads only the tree of a failed Session after a new chat starts', async () => {
     const sessionA = SessionId('failed-before-new-chat')
     mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
-    await useSessionStore.getState().refreshSessionWorkspace(sessionA)
+    await useSessionStore.getState().showSessionWorkspace(sessionA)
     await useSessionStore.getState().refreshSessionWorkspace(null)
     expect(useSessionStore.getState().workspaceReadFailure).toBeNull()
 
@@ -229,7 +229,7 @@ describe('workspaceReadFailure', () => {
     const sessionA = SessionId('failed-then-left')
     const sessionB = SessionId('routed-after-failure')
     mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
-    await useSessionStore.getState().refreshSessionWorkspace(sessionA)
+    await useSessionStore.getState().showSessionWorkspace(sessionA)
 
     let landB: (value: SessionWorkspace) => void = () => undefined
     mockApi.getSessionWorkspace.mockReturnValueOnce(
@@ -237,7 +237,7 @@ describe('workspaceReadFailure', () => {
         landB = resolve
       }),
     )
-    const readB = useSessionStore.getState().refreshSessionWorkspace(sessionB)
+    const readB = useSessionStore.getState().showSessionWorkspace(sessionB)
     mockApi.getSessionTree.mockResolvedValue(workspace(String(sessionA)).tree)
     mockApi.getSessionWorkspace.mockResolvedValue(workspace(String(sessionA)))
     const treeA = useSessionStore.getState().refreshSessionTree(sessionA)

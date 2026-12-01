@@ -91,12 +91,15 @@ export function takeWorkspacePrefetch(
   if (!prefetch) return null
   workspacePrefetches.delete(sessionId)
   if (!isUsable(prefetch)) return null
+  const landedBefore = prefetch.landedAt !== undefined
+  let served = false
   // A failed prefetch is the hover's, not the open's: the open reads again and reports its own.
-  const read = prefetch.promise.then(
-    // One that found no Session is never served: the open reads for itself (#547).
-    (workspace) =>
-      workspace ? (restoreTranscriptWindow(sessionId, workspace) ?? readAgain()) : readAgain(),
-    readAgain,
-  )
-  return { landed: prefetch.landedAt !== undefined, read }
+  // One that found no Session is never served either: the open reads for itself (#547).
+  const read = prefetch.promise.then((workspace) => {
+    const restored = workspace ? restoreTranscriptWindow(sessionId, workspace) : null
+    served = restored !== null
+    return restored ?? readAgain()
+  }, readAgain)
+  // Only a served prefetch that landed before the open may be behind the Host; a read anew is not.
+  return { landed: () => landedBefore && served, read }
 }

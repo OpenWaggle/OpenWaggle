@@ -100,7 +100,7 @@ describe('SessionTreePanel with the Session store (issue 547)', () => {
     ipc.getSessionWorkspace.mockRejectedValue(new Error('Host unavailable'))
     render(<SessionTreePanel sessionId={SESSION_B} onClose={vi.fn()} />)
 
-    await act(() => useSessionStore.getState().refreshSessionWorkspace(SessionId(SESSION_B)))
+    await act(() => useSessionStore.getState().showSessionWorkspace(SessionId(SESSION_B)))
 
     expect(screen.getByRole('alert')).toHaveTextContent('Could not load the Session Tree.')
     expect(screen.getByRole('alert')).toHaveTextContent('Host unavailable')
@@ -119,7 +119,7 @@ describe('SessionTreePanel with the Session store (issue 547)', () => {
     ipc.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
     render(<SessionTreePanel sessionId={SESSION_B} onClose={vi.fn()} />)
     await act(() =>
-      useSessionStore.getState().refreshSessionWorkspace(SessionId(SESSION_B), selection),
+      useSessionStore.getState().showSessionWorkspace(SessionId(SESSION_B), selection),
     )
 
     ipc.getSessionWorkspace.mockResolvedValue(workspace(SESSION_B))
@@ -136,7 +136,7 @@ describe('SessionTreePanel with the Session store (issue 547)', () => {
   it('recovers from a failed read when a Host event refreshes the tree', async () => {
     ipc.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
     render(<SessionTreePanel sessionId={SESSION_B} onClose={vi.fn()} />)
-    await act(() => useSessionStore.getState().refreshSessionWorkspace(SessionId(SESSION_B)))
+    await act(() => useSessionStore.getState().showSessionWorkspace(SessionId(SESSION_B)))
     expect(screen.getByRole('alert')).toBeInTheDocument()
 
     ipc.getSessionWorkspace.mockResolvedValue(workspace(SESSION_B))

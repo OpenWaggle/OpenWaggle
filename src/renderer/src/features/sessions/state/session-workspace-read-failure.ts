@@ -53,16 +53,3 @@ export const NO_SESSION_SHOWN = {
   activeWorkspace: null,
   workspaceReadFailure: null,
 }
-
-/**
- * Whether a tree refresh of a Session reads its whole workspace again: its last read failed and it
- * is still the Session the view reads (#547). Retry or a Host event then recovers the view, while
- * a Session the view has left keeps the tree-only read, which never replaces the shown workspace.
- */
-export function viewReadFailed(
-  sessionId: SessionId,
-  failure: WorkspaceReadFailure | null,
-  lastRead: { readonly sessionId: SessionId } | null,
-) {
-  return failure?.sessionId === sessionId && lastRead?.sessionId === sessionId
-}

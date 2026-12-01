@@ -239,7 +239,7 @@ describe('useSessionStore unit', () => {
     const selection = { branchId: workspace.activeBranchId }
     mockApi.getSessionWorkspace.mockResolvedValue(workspace)
 
-    await useSessionStore.getState().refreshSessionWorkspace(SessionId('s1'), selection)
+    await useSessionStore.getState().showSessionWorkspace(SessionId('s1'), selection)
 
     expect(mockApi.getSessionWorkspace).toHaveBeenCalledWith(SessionId('s1'), selection, {
       window: { minEntries: 200 },
