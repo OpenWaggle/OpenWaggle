@@ -9,7 +9,7 @@ import {
   type RoutePanelRequest,
   useRightSidebarCoordinator,
 } from '@/shared/lib/right-sidebar-coordinator'
-import { routePanelRequestFromSearch } from './right-panel/route-panel-request'
+import { routePanelRequestFromSearch, routePanelScopeKey } from '@/shared/lib/route-panel-request'
 import { useWorkspacePanelRequest } from './workspace-panel-request'
 
 const SESSION_ROUTE_ID = '/sessions/$sessionId'
@@ -51,7 +51,7 @@ function useRoutePanelRequest(draftOwnerKey: string) {
   if (!onChatRoute) return null
   const request: RoutePanelRequest = {
     requestKey,
-    scopeKey: sessionId ?? (draftOwnerKey.length > 0 ? draftOwnerKey : null),
+    scopeKey: routePanelScopeKey(sessionId, draftOwnerKey),
   }
   return request
 }

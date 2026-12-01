@@ -1,6 +1,7 @@
 import { defaultParseSearch, defaultStringifySearch } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
 import { navigateKeepingRequestedPanel } from '@/shared/lib/session-switch-panel'
+import { extensionRightPanelSurfaceId } from '@/shared/lib/right-panel-surfaces'
 import type { SessionRightPanelMemory } from '../right-panel-rail-store'
 import { rewriteSessionSwitchPanel } from '../session-switch-panel'
 
@@ -66,6 +67,22 @@ describe('rewriteSessionSwitchPanel', () => {
         beta: memory({ open: true, surface: 'files', lastFilePath: 'src/a.ts' }),
       }),
     ).toEqual({ panel: 'file', filePath: 'src/a.ts' })
+  })
+
+  // #547: a remembered extension panel came back from a 0 ms timer, after one closed frame.
+  it('opens a remembered extension panel in the switch, by its ids alone', () => {
+    const surface = extensionRightPanelSurfaceId({ extensionId: 'linear', sidePanelId: 'issues' })
+    expect(
+      rewrite(
+        '/sessions/beta?panel=extension-side-panel&sidePanelExtensionId=other&sidePanelId=x&sidePanelPackagePath=%2Fpkg&sidePanelContentHash=h',
+        '/sessions/alpha?panel=extension-side-panel&sidePanelExtensionId=other&sidePanelId=x&sidePanelPackagePath=%2Fpkg&sidePanelContentHash=h',
+        { beta: memory({ open: true, surface }) },
+      ),
+    ).toEqual({
+      panel: 'extension-side-panel',
+      sidePanelExtensionId: 'linear',
+      sidePanelId: 'issues',
+    })
   })
 
   it('keeps the carried panel for a Session with no memory', () => {

@@ -2,6 +2,7 @@ import { render } from '@testing-library/react'
 import { Profiler } from 'react'
 import { type Mock, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
+import { useRightSidebarAutoFocus } from '@/shared/ui/right-sidebar-auto-focus'
 import type { RightSidebarPanel } from '@/shell'
 import { ChatRouteSurface } from '../-chat-route-surface'
 
@@ -61,7 +62,7 @@ export const routeSurfaceMocks: RouteSurfaceMocks = mocks
 vi.mock('@/features/chat/hooks', () => ({
   useChatPanelSections: () => ({
     diff: {
-      projectPath: mocks.workingPath(),
+      repositoryPath: mocks.workingPath(),
       workingPath: mocks.workingPath(),
       onSendMessage: vi.fn(),
     },
@@ -165,7 +166,8 @@ vi.mock('@/features/session-summary/components', () => ({
   ),
 }))
 
-// Extension side panels host extension iframes; the stand-in shows which panel the route opened.
+// Extension side panels host extension iframes; the stand-in shows which panel the route opened
+// and whether the route let it take focus.
 vi.mock('@/features/extensions/components', () => ({
   ExtensionSidePanelSurface: ({
     target,
@@ -174,7 +176,7 @@ vi.mock('@/features/extensions/components', () => ({
     readonly target: { readonly extensionId: string; readonly sidePanelId: string }
     readonly onClose: () => void
   }) => (
-    <aside>
+    <aside data-auto-focus={useRightSidebarAutoFocus()}>
       Extension side panel {target.extensionId}/{target.sidePanelId}
       <Button variant="unstyled" type="button" onClick={onClose}>
         Close extension side panel
@@ -226,8 +228,6 @@ vi.mock('@/shell', async () => {
   const { useRightSidebarCoordinator } = await import('@/shared/lib/right-sidebar-coordinator')
   return {
     CHAT_MIN_WIDTH: 420,
-    DIFF_PANEL_MAX: 900,
-    DIFF_PANEL_MIN: 360,
     SETTINGS_TABS: ['general', 'waggle', 'extensions', 'mcp', 'archived', 'connections'] as const,
     useUIStore: <T,>(selector: (state: ShellState) => T) => selector(mocks.shellState()),
     // Outside WorkspaceShell the route reads the stored claim, as the real hook does.
