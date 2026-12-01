@@ -1,5 +1,5 @@
 import { useBackgroundRunStore, useChatStore } from '@/features/chat/state'
-import { useNewSessionDefaultModel } from '@/features/providers/hooks'
+import { useNewSessionDefaultModel } from './useNewSessionDefaultModel'
 
 /**
  * The model the composer's next prompt uses.

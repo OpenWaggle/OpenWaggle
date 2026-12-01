@@ -4,7 +4,6 @@ import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { fallbackDefaultModel, resolveDefaultModel } from '@shared/utils/default-model-resolution'
 import {
   type ProviderRestrictionScope,
-  resolveModelWithinProviderRestriction,
   resolveProviderRestriction,
 } from '@shared/utils/provider-restriction'
 
@@ -100,18 +99,14 @@ export function projectDefaultModel(input: {
     restriction,
   })
   if (resolution.modelId !== null) return { ...resolution, modelId: resolution.modelId }
-  const fallback = fallbackDefaultModel({
+  // ADR 0071's enforcement leaves this model as it is: it is an enabled model of an allowed
+  // provider, or the app-wide Default model when no enabled model has one, which enforcement
+  // could only refuse, never replace.
+  const modelId = fallbackDefaultModel({
     appWide: settings.selectedModel,
     enabledModels: settings.enabledModels,
     isAvailable,
     restriction,
   })
-  // The same ADR 0071 step the main process applies to a derived model.
-  const derived = resolveModelWithinProviderRestriction({
-    modelId: fallback,
-    named: false,
-    restriction,
-    enabledModels: settings.enabledModels,
-  })
-  return { ...resolution, modelId: derived.kind === 'allowed' ? derived.modelId : fallback }
+  return { ...resolution, modelId }
 }

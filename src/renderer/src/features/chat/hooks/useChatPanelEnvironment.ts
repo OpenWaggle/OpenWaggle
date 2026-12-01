@@ -1,8 +1,8 @@
 import type { SessionBranchId } from '@shared/types/brand'
 import { useNavigate } from '@tanstack/react-router'
 import { useChat } from '@/features/chat/hooks/useChat'
+import { useComposerModel } from '@/features/composer/hooks'
 import { useGit } from '@/features/git/hooks'
-import { useNewSessionDefaultModel } from '@/features/providers/hooks'
 import { useProject, useSessionNav } from '@/features/sessions/hooks'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -27,13 +27,10 @@ export function useChatPanelEnvironment() {
   const slashCommandMenuOpen = useUIStore((s) => s.slashCommandMenuOpen)
   const setActiveView = useUIStore((s) => s.setActiveView)
   const showToast = useUIStore((s) => s.showToast)
-  const preferredModel = useNewSessionDefaultModel()
+  const { model } = useComposerModel()
   const recentProjects = usePreferencesStore((s) => s.settings.recentProjects)
   const project = useProject()
   const chat = useChat()
-  const model = chat.activeSessionId
-    ? chat.activeSession?.executionModel
-    : (chat.draftSession?.selectedModel ?? preferredModel)
   const git = useGit()
   const activeWorkspace = useSessionStore((state) => state.activeWorkspace)
   const loadSessions = useSessionStore((state) => state.loadSessions)

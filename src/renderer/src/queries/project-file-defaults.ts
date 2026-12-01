@@ -1,6 +1,13 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
-import { queryKeys } from './query-keys'
+
+/**
+ * One project's file-side defaults query. Only Settings reads it, so its key lives here rather
+ * than in `queryKeys`, which the renderer entry loads.
+ */
+export function projectFileDefaultsQueryKey(projectPath: string) {
+  return ['projectFileDefaults', projectPath] as const
+}
 
 /**
  * What a project's settings file says about a new Session's model: its shared default and its
@@ -8,7 +15,7 @@ import { queryKeys } from './query-keys'
  */
 export function projectFileDefaultsQueryOptions(projectPath: string) {
   return queryOptions({
-    queryKey: queryKeys.projectFileDefaults(projectPath),
+    queryKey: projectFileDefaultsQueryKey(projectPath),
     queryFn: async () => {
       const preferences = await api.getProjectPreferences(projectPath)
       return {

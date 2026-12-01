@@ -11,8 +11,10 @@ import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
 import { useUIStore } from '@/shell/ui-store'
-import { projectFileDefaultsQueryOptions } from '@/queries/project-file-defaults'
-import { queryKeys } from '@/queries/query-keys'
+import {
+  projectFileDefaultsQueryKey,
+  projectFileDefaultsQueryOptions,
+} from '@/queries/project-file-defaults'
 import {
   DEFAULT_MODEL_LAYER_LABELS,
   DEFAULT_MODEL_SKIP_REASONS,
@@ -186,7 +188,7 @@ export function DefaultModelSection() {
         const cleared = update.personalDefaultModel === null && update.sharedDefaultModel === null
         if (cleared) setAdded((current) => current.filter((path) => path !== projectPath))
         return queryClient.invalidateQueries({
-          queryKey: queryKeys.projectFileDefaults(projectPath),
+          queryKey: projectFileDefaultsQueryKey(projectPath),
         })
       })
       .catch(reportFailure)
