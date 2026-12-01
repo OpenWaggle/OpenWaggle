@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { OCR_CORE_LOADER_LSTM_ONLY } from '../../src/main/utils/ocr-worker-options'
 import { REQUIRED_RUNTIME_ASAR_ENTRIES } from '../electron-builder-runtime-trim'
 import {
   assertNativeModulesLoad,
@@ -123,20 +124,21 @@ function fakeNativeModules(platform: NodeJS.Platform) {
     open: vi.fn(),
     native,
   }
+  const getTesseractCore = vi.fn(async (_lstmOnly: unknown) => () => undefined)
   const loadModule = vi.fn<(moduleName: string) => unknown>((moduleName: string) => {
     if (moduleName === 'better-sqlite3') return FakeDatabase
     if (moduleName === 'node-pty') return nodePty
     if (moduleName === 'sharp') return { versions: {} }
     if (TRIMMED_RUNTIME_MODULES.some((name) => name === moduleName)) return {}
     if (TRIMMED_RUNTIME_FILES.some((file) => file === moduleName)) return {}
-    if (moduleName === TESSERACT_CORE_LOADER) return async () => () => undefined
+    if (moduleName === TESSERACT_CORE_LOADER) return getTesseractCore
     throw new Error(`Unexpected module ${moduleName}.`)
   })
   const importModule = vi.fn<(moduleName: string) => Promise<unknown>>(async (moduleName) => {
     if (TRIMMED_RUNTIME_MODULES.some((name) => name === moduleName)) return {}
     throw new Error(`Unexpected import of ${moduleName}.`)
   })
-  return { loadModule, importModule, spawn, terminals }
+  return { loadModule, importModule, spawn, terminals, getTesseractCore }
 }
 
 describe('native load probe', () => {
@@ -224,6 +226,28 @@ describe('native load probe', () => {
     ])
     const required = fixture.loadModule.mock.calls.map(([name]) => name)
     expect(required).toEqual(expect.arrayContaining([...TRIMMED_RUNTIME_FILES]))
+  })
+
+  // #497: tesseract.js's createWorker hands getCore its `lstmOnly` flag, not the engine mode. The
+  // probe once passed the mode, loaded the `-lstm` core the parser never loads, and kept passing
+  // while every packaged app failed to load the core the parser asks for.
+  it("asks tesseract.js's core loader for the core the attachment parser loads", async () => {
+    const fixture = fakeNativeModules('darwin')
+    await assertNativeModulesLoad(
+      'electron',
+      fixture.loadModule,
+      'darwin',
+      '/runtime/node',
+      'runtime',
+      fixture.importModule,
+    )
+
+    expect(fixture.getTesseractCore).toHaveBeenCalledWith(
+      OCR_CORE_LOADER_LSTM_ONLY,
+      undefined,
+      expect.anything(),
+    )
+    expect(OCR_CORE_LOADER_LSTM_ONLY).toBe(false)
   })
 
   it('fails when a trimmed package cannot be imported', async () => {

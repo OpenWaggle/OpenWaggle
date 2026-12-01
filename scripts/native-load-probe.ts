@@ -4,6 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { parseJsonUnknown, Schema } from '@shared/schema'
+import { OCR_CORE_LOADER_LSTM_ONLY } from '../src/main/utils/ocr-worker-options'
 import { probeNodePtyLifecycle } from './native-pty-contract-probe'
 import { parsePtyProbeProfile, type PtyProbeProfile } from './native-pty-probe-support'
 import { probeWindowsTerminalTelemetry } from './native-windows-telemetry-probe'
@@ -156,14 +157,17 @@ export const TRIMMED_RUNTIME_MODULES = [
  */
 export const TRIMMED_RUNTIME_FILES = ['lucide/dist/umd/lucide.min.js'] as const
 
-/** tesseract.js's Node core loader: it picks the `-lstm` core this runtime's WASM features allow. */
+/**
+ * tesseract.js's Node core loader: it picks the core this runtime's WASM features allow. The probe
+ * calls it as the attachment parser's worker does, with `createWorker`'s `lstmOnly` flag rather
+ * than the engine mode (#497), so it loads the core the parser loads.
+ */
 export const TESSERACT_CORE_LOADER = 'tesseract.js/src/worker-script/node/getCore.js'
-const TESSERACT_LSTM_ONLY = 1
 
 async function assertTesseractCoreLoads(loadModule: NativeModuleLoader) {
   const getCore = loadModule(TESSERACT_CORE_LOADER)
   if (!isFunction(getCore)) throw new Error('tesseract.js has no Node core loader.')
-  const core = await getCore(TESSERACT_LSTM_ONLY, undefined, { progress: () => undefined })
+  const core = await getCore(OCR_CORE_LOADER_LSTM_ONLY, undefined, { progress: () => undefined })
   if (!isFunction(core)) throw new Error('tesseract.js loaded no Tesseract core.')
 }
 

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
@@ -23,13 +23,17 @@ const coreRoot = path.dirname(
 )
 
 const WORKER_WRAPPER = String.raw`
+const fs = require('node:fs')
 const Module = require('node:module')
 const path = require('node:path')
 const pruned = new Set(JSON.parse(process.env.OCR_TEST_PRUNED))
 const resolveFilename = Module._resolveFilename
 Module._resolveFilename = function (request, ...rest) {
   const resolved = resolveFilename.call(this, request, ...rest)
-  if (path.dirname(resolved) === process.env.OCR_TEST_CORE_ROOT && pruned.has(path.basename(resolved))) {
+  if (path.dirname(resolved) !== process.env.OCR_TEST_CORE_ROOT) return resolved
+  // Records each core file the loader asks for, so the test can show this hook saw it.
+  fs.appendFileSync(process.env.OCR_TEST_REQUESTED_LOG, path.basename(resolved) + '\n')
+  if (pruned.has(path.basename(resolved))) {
     const error = new Error("Cannot find module '" + request + "'")
     error.code = 'MODULE_NOT_FOUND'
     throw error
@@ -55,11 +59,12 @@ function finish(result) {
 createWorker('eng', Number(process.env.OCR_TEST_OEM), {
   ...JSON.parse(process.env.OCR_TEST_OPTIONS),
   workerPath: process.env.OCR_TEST_WRAPPER,
-  // The run ends once the core has loaded, before any language data is read or downloaded.
+  // The run ends once the core's WASM has compiled and started, before any language data is
+  // read or downloaded.
   langPath: process.env.OCR_TEST_EMPTY,
   cachePath: process.env.OCR_TEST_EMPTY,
   logger: (message) => {
-    if (message.status === 'loading tesseract core' && message.progress === 1) {
+    if (message.status === 'initializing tesseract' && message.progress === 1) {
       finish({ coreLoaded: true, error: null })
     }
   },
@@ -85,10 +90,14 @@ async function prunedCoreFiles() {
 }
 
 async function loadPackagedCore(noWasmSimd: boolean) {
+  const pruned = await prunedCoreFiles()
+  const requestedLog = path.join(scratch, `requested-${noWasmSimd ? 'no-simd' : 'simd'}.log`)
+  await writeFile(requestedLog, '')
   const environment = {
     ...process.env,
     ELECTRON_RUN_AS_NODE: '1',
-    OCR_TEST_PRUNED: JSON.stringify(await prunedCoreFiles()),
+    OCR_TEST_PRUNED: JSON.stringify(pruned),
+    OCR_TEST_REQUESTED_LOG: requestedLog,
     OCR_TEST_CORE_ROOT: coreRoot,
     OCR_TEST_TESSERACT_ROOT: tesseractRoot,
     OCR_TEST_TESSERACT_ENTRY: tesseractEntry,
@@ -107,7 +116,8 @@ async function loadPackagedCore(noWasmSimd: boolean) {
     )
   })
   const result: { readonly coreLoaded: boolean; readonly error: string | null } = JSON.parse(stdout)
-  return result
+  const requested = (await readFile(requestedLog, 'utf8')).split('\n').filter(Boolean)
+  return { ...result, pruned, requested }
 }
 
 describe('the packaged tesseract.js-core build', () => {
@@ -116,6 +126,9 @@ describe('the packaged tesseract.js-core build', () => {
 
     expect(result.error ?? '').not.toMatch(/Cannot find module/u)
     expect(result.coreLoaded).toBe(true)
+    // The hook saw the loader's request, and the pruned set is the one packaging removes.
+    expect(result.requested).toEqual(['tesseract-core-relaxedsimd.js'])
+    expect(result.pruned).toContain('tesseract-core-relaxedsimd-lstm.js')
   })
 
   it('loads on a CPU without WASM SIMD', async () => {
@@ -123,5 +136,7 @@ describe('the packaged tesseract.js-core build', () => {
 
     expect(result.error ?? '').not.toMatch(/Cannot find module/u)
     expect(result.coreLoaded).toBe(true)
+    expect(result.requested).toEqual(['tesseract-core.js'])
+    expect(result.pruned).toContain('tesseract-core-lstm.js')
   })
 })
