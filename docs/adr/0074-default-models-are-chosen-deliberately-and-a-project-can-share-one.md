@@ -21,8 +21,9 @@ the desktop honoured the per-project value: the CLI, MCP, the Hive tool and Sche
   The composer shows no default labels or default actions.
 - **A Project default model is personal or shared.** The personal value lives in the app's SQLite
   settings store, keyed by the project's canonical path. The shared value is a top-level
-  `defaultModel: "provider/model"` in the project's `.openwaggle/settings.json`, written to the main
-  checkout and committed by the person like any other edit.
+  `defaultModel: "provider/model"` in the project folder's `.openwaggle/settings.json`, the file its
+  `providers` scope is read from (never a Session's worktree), and committed by the person like any
+  other edit.
 - **Order.** A new Session's default is the personal project default, then the shared project
   default, then the app-wide Default model, then OpenWaggle's built-in model. This deliberately
   reverses the source-control precedent (ADR 0048), where the person's app-wide choice beats the

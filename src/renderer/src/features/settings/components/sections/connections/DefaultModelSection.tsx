@@ -67,15 +67,19 @@ function reportFailure(error: unknown) {
   useUIStore.getState().showToast("Couldn't save the default model. Try again.", 'error')
 }
 
+interface DefaultModelUpdate {
+  personalDefaultModel?: string | null
+  sharedDefaultModel?: string | null
+}
+
 interface ProjectDefaultRowProps {
   readonly projectPath: string
   readonly sharedDefaultModel: string | undefined
   readonly providers: Readonly<Record<string, boolean | readonly string[]>> | undefined
   readonly providerModels: readonly ProviderInfo[]
-  readonly onSave: (update: {
-    personalDefaultModel?: string | null
-    sharedDefaultModel?: string | null
-  }) => void
+  readonly onSave: (update: DefaultModelUpdate) => void
+  /** Clears the columns that are set; none set only drops the row. */
+  readonly onRemove: (update: DefaultModelUpdate) => void
 }
 
 function ProjectDefaultRow({
@@ -84,6 +88,7 @@ function ProjectDefaultRow({
   providers,
   providerModels,
   onSave,
+  onRemove,
 }: ProjectDefaultRowProps) {
   const settings = usePreferencesStore((state) => state.settings)
   const personal = settings.selectedModelsByProject[projectPath] ?? NO_DEFAULT
@@ -139,13 +144,61 @@ function ProjectDefaultRow({
           variant="secondary"
           className="px-2"
           aria-label={`Remove default models for ${projectPath}`}
-          onClick={() => onSave({ personalDefaultModel: null, sharedDefaultModel: null })}
+          onClick={() =>
+            // Only the columns that are set: clearing a personal default never touches the repository.
+            onRemove({
+              ...(personal === NO_DEFAULT ? {} : { personalDefaultModel: null }),
+              ...(sharedDefaultModel === undefined ? {} : { sharedDefaultModel: null }),
+            })
+          }
         >
           <Trash2 className="size-3.5" />
         </Button>
       </td>
     </tr>
   )
+}
+
+/**
+ * The projects added in the section and the row writes. A write keys its row by the canonical path
+ * the Host stored it under, so an added alias or symlink shows the saved value instead of a second,
+ * empty row.
+ */
+function useProjectDefaultWrites() {
+  const setProjectDefaultModel = usePreferencesStore((state) => state.setProjectDefaultModel)
+  const queryClient = useQueryClient()
+  const [added, setAdded] = useState<readonly string[]>([])
+
+  async function addProject() {
+    const picked = await api.selectProjectFolder()
+    if (picked) setAdded((current) => [...new Set([...current, picked])])
+  }
+
+  function save(projectPath: string, update: DefaultModelUpdate, removeRow = false) {
+    void setProjectDefaultModel(projectPath, update)
+      .then((storedPath) => {
+        setAdded((current) => [
+          ...new Set(
+            current
+              .map((path) => (path === projectPath ? storedPath : path))
+              .filter((path) => !removeRow || path !== storedPath),
+          ),
+        ])
+        return Promise.all(
+          [...new Set([projectPath, storedPath])].map((path) =>
+            queryClient.invalidateQueries({ queryKey: projectFileDefaultsQueryKey(path) }),
+          ),
+        )
+      })
+      .catch(reportFailure)
+  }
+
+  function remove(projectPath: string, update: DefaultModelUpdate) {
+    if (Object.keys(update).length > 0) save(projectPath, update, true)
+    else setAdded((current) => current.filter((path) => path !== projectPath))
+  }
+
+  return { added, addProject, save, remove }
 }
 
 /**
@@ -156,10 +209,8 @@ function ProjectDefaultRow({
 export function DefaultModelSection() {
   const settings = usePreferencesStore((state) => state.settings)
   const setSelectedModel = usePreferencesStore((state) => state.setSelectedModel)
-  const setProjectDefaultModel = usePreferencesStore((state) => state.setProjectDefaultModel)
   const { providerModels } = useProviders()
-  const queryClient = useQueryClient()
-  const [added, setAdded] = useState<readonly string[]>([])
+  const { added, addProject, save, remove } = useProjectDefaultWrites()
   const candidates = defaultModelCandidateProjects(settings, added)
   const files = useQueries({
     queries: candidates.map((projectPath) => projectFileDefaultsQueryOptions(projectPath)),
@@ -173,26 +224,6 @@ export function DefaultModelSection() {
       file?.sharedDefaultModel !== undefined
     return listed ? [{ projectPath, file }] : []
   })
-
-  async function addProject() {
-    const picked = await api.selectProjectFolder()
-    if (picked) setAdded((current) => [...new Set([...current, picked])])
-  }
-
-  function save(
-    projectPath: string,
-    update: { personalDefaultModel?: string | null; sharedDefaultModel?: string | null },
-  ) {
-    void setProjectDefaultModel(projectPath, update)
-      .then(() => {
-        const cleared = update.personalDefaultModel === null && update.sharedDefaultModel === null
-        if (cleared) setAdded((current) => current.filter((path) => path !== projectPath))
-        return queryClient.invalidateQueries({
-          queryKey: projectFileDefaultsQueryKey(projectPath),
-        })
-      })
-      .catch(reportFailure)
-  }
 
   return (
     <div className="space-y-3">
@@ -254,6 +285,7 @@ export function DefaultModelSection() {
                   providers={file?.providers}
                   providerModels={providerModels}
                   onSave={(update) => save(projectPath, update)}
+                  onRemove={(update) => remove(projectPath, update)}
                 />
               ))}
             </tbody>

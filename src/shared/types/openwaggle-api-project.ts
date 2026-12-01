@@ -28,7 +28,7 @@ export interface ProjectPreferencesPayload {
  */
 export interface ProjectPreferencesUpdatePayload {
   personalDefaultModel?: string | null
-  /** Written to the project's settings file at its main checkout, to be committed. */
+  /** Written to the project folder's settings file, beside its `providers`, to be committed. */
   sharedDefaultModel?: string | null
   authorizationMode?: AgentAuthorizationMode | null
 }

@@ -122,14 +122,19 @@ async function setProjectDefaultModel(
   set: PreferencesSet,
   get: PreferencesGet,
 ) {
-  await persistProjectPreference(projectPath, update, set, get)
+  const storedPath = (await persistProjectPreference(projectPath, update, set, get)) ?? projectPath
   if (update.personalDefaultModel !== undefined) {
     const { selectedModelsByProject } = await api.getSettings()
     mergeSettings(set, { selectedModelsByProject })
   }
-  if (update.sharedDefaultModel !== undefined && get().settings.projectPath === projectPath) {
+  const openProject = get().settings.projectPath
+  if (
+    update.sharedDefaultModel !== undefined &&
+    (openProject === projectPath || openProject === storedPath)
+  ) {
     useProviderStore.getState().setProjectSharedDefaultModel(update.sharedDefaultModel ?? undefined)
   }
+  return storedPath
 }
 
 async function persistShortcutBindings(shortcutBindings: ShortcutBindings, set: PreferencesSet) {

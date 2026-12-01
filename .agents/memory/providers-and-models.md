@@ -56,8 +56,10 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   holds only personal **Project default models**, set in Settings > Connections > Default model;
   the shared one is the top-level `defaultModel` in `.openwaggle/settings.json`, parsed leniently
   (`parseProjectDefaultModel`: an invalid value is logged and dropped, the file still loads),
-  written to the main checkout (`setProjectDefaultModel` via `project-config:set-preferences`
-  `sharedDefaultModel`). Never nest it in `providers` or reuse `preferences.model`: older builds
+  read and written at the project path as given, like `providers` (not `projectSettingsKey`, which
+  sends a monorepo package to the repository root, nor `resolveOwningProjectPath`, which would
+  split it from the `providers` it is checked against), via `setProjectDefaultModel` through
+  `project-config:set-preferences` `sharedDefaultModel`. Clearing it when absent writes nothing. Never nest it in `providers` or reuse `preferences.model`: older builds
   reject the former and migrate-then-strip the latter. Composer picks never write a default (no
   Session open: `setDraftSelectedModel(model, projectPath)` starts the draft); the provider-store
   catalog load and `loadProjectPreferences` never persist a model. One resolver,

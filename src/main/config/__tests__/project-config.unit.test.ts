@@ -206,6 +206,25 @@ describe('loadProjectConfig', () => {
     })
   })
 
+  it('clears an absent shared default without creating the file', async () => {
+    const isolatedDir = join(tmpDir, 'no-settings')
+    mkdirSync(isolatedDir, { recursive: true })
+
+    await setProjectDefaultModel(isolatedDir, null)
+
+    expect(existsSync(join(isolatedDir, '.openwaggle'))).toBe(false)
+  })
+
+  it('clears an absent shared default without rewriting the file', async () => {
+    // Hand-formatted, with a retired key a rewrite would strip: nothing to clear leaves it as is.
+    const original = '{"preferences":{"model":"legacy/file"},"providers":{"openai":false}}'
+    writeFileSync(getSettingsPath(tmpDir), original, 'utf-8')
+
+    await setProjectDefaultModel(tmpDir, null)
+
+    expect(readFileSync(getSettingsPath(tmpDir), 'utf-8')).toBe(original)
+  })
+
   it('returns empty config when known project sections are absent', async () => {
     writeFileSync(getSettingsPath(tmpDir), JSON.stringify({ other: { key: 'value' } }), 'utf-8')
     const config = await loadProjectConfig(tmpDir)

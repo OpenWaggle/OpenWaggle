@@ -238,16 +238,34 @@ export async function setProjectPreferences(
 
 /**
  * Sets the project's shared default model (ADR 0074), the top-level `defaultModel`, or removes it
- * with `null`. The caller passes the main checkout: the value is committed with the project.
+ * with `null`. The caller passes the project folder, whose file every reader of the project's
+ * `providers` scope and `defaultModel` uses; the value is committed with the project.
  */
 export async function setProjectDefaultModel(projectPath: string, model: string | null) {
   const defaultModel = model === null ? null : parseProjectDefaultModel(model)
   if (defaultModel === undefined) {
     throw new Error(`A shared default model must be a provider/model reference, not "${model}".`)
   }
+  if (defaultModel === null) return clearProjectDefaultModel(projectPath)
   await updateProjectConfig(projectPath, (current) => {
     const { defaultModel: _previous, ...rest } = current
-    return defaultModel === null ? rest : { ...rest, defaultModel }
+    return { ...rest, defaultModel }
+  })
+}
+
+/**
+ * Removes `defaultModel`, touching the file only when it has one: clearing what is not there must
+ * neither create `.openwaggle/settings.json` in the repository nor rewrite it.
+ */
+async function clearProjectDefaultModel(projectPath: string) {
+  const configPath = getProjectSettingsPath(projectPath)
+  await enqueueProjectConfigWrite(configPath, async () => {
+    const current = await readValidatedProjectSettings(configPath, {
+      strict: true,
+      logLabel: '.openwaggle/settings.json',
+    })
+    if (current?.defaultModel === undefined) return
+    await updateProjectSettingsFile(configPath, ({ defaultModel: _previous, ...rest }) => rest)
   })
 }
 

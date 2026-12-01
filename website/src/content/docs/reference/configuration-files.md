@@ -73,7 +73,7 @@ Top-level keys belong to OpenWaggle. Pi's own settings go in the `pi` object, wi
 | `actions` | array | An older format for project actions. OpenWaggle reads it only to move the actions to their new home. |
 | `preferences.model` | string | No longer used. OpenWaggle ignores it and removes it the next time it writes the file. |
 
-A value in this file wins over a value saved in the app, which wins over the app-wide default.
+A value in this file wins over a value saved in the app, which wins over the app-wide default. `defaultModel` is the exception. A personal project default from the **Only me** column outranks it.
 
 These `pi` keys affect OpenWaggle:
 

@@ -40,11 +40,14 @@ export interface PreferencesState {
   loadSettings: (prefetched?: Promise<Settings>) => Promise<void>
   /** Sets the app-wide Default model (ADR 0074). */
   setSelectedModel: (model: SupportedModelId) => Promise<void>
-  /** Sets or clears (`null`) one project's personal or shared default model (ADR 0074). */
+  /**
+   * Sets or clears (`null`) one project's personal or shared default model (ADR 0074). Resolves to
+   * the canonical project path the Host stored it under.
+   */
   setProjectDefaultModel: (
     projectPath: string,
     update: Pick<ProjectPreferencesUpdatePayload, 'personalDefaultModel' | 'sharedDefaultModel'>,
-  ) => Promise<void>
+  ) => Promise<string>
   toggleFavoriteModel: (model: SupportedModelId) => Promise<void>
   setProjectPath: (path: string | null) => Promise<void>
   pushRecentProject: (path: string) => Promise<void>

@@ -11,7 +11,6 @@ import {
   setProjectPreferences,
 } from '../config/project-config'
 import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
-import { projectSettingsKey } from '../services/source-control/project-root'
 import { validateProjectPath } from '../utils/project-path-validation'
 import { resolveEffectiveAuthorizationMode } from './agent-authorization-mode'
 import { grantPendingAuthorizationsWhereFullAccess } from './agent-loop-authorization-grants'
@@ -88,8 +87,8 @@ export function getProjectPreferencesOperation(rawProjectPath: unknown) {
  *
  * A personal default model lands in the app's settings store, keyed by the canonical project path;
  * it is this person's alone. A shared default model is the top-level `defaultModel` of the
- * project's settings file, written at the repository's main checkout so the person can commit it.
- * The authorization mode stays repo-local. The thinking level is never a project preference: it is
+ * project folder's settings file, the same file its `providers` scope is read from, so Settings and
+ * Session start read what was written; the person commits it. The authorization mode stays repo-local. The thinking level is never a project preference: it is
  * Session state, and new Sessions start from Pi's global default.
  */
 export function setProjectPreferencesOperation(rawProjectPath: unknown, rawPreferences: unknown) {
@@ -107,9 +106,8 @@ export function setProjectPreferencesOperation(rawProjectPath: unknown, rawPrefe
       yield* writePersonalDefaultModel(settings, projectPath, personalDefaultModel)
     }
     if (sharedDefaultModel !== undefined) {
-      const mainCheckout = yield* Effect.promise(() => projectSettingsKey(projectPath))
       yield* Effect.tryPromise({
-        try: () => setProjectDefaultModel(mainCheckout, sharedDefaultModel),
+        try: () => setProjectDefaultModel(projectPath, sharedDefaultModel),
         catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
       })
     }

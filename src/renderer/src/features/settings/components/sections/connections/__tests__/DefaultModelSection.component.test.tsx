@@ -153,16 +153,74 @@ describe('Settings > Connections > Default model', () => {
     )
   })
 
+  it('clears only the personal default of a project whose file has none, leaving the repository', async () => {
+    renderSection({ selectedModelsByProject: { '/repos/mine': MINI } })
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remove default models for /repos/mine' }),
+    )
+
+    await waitFor(() =>
+      expect(apiMock.setProjectPreferences).toHaveBeenCalledWith('/repos/mine', {
+        personalDefaultModel: null,
+      }),
+    )
+  })
+
+  it('clears only the shared default of a project with no personal one', async () => {
+    projectFiles.set('/repos/team', { sharedDefaultModel: OPUS })
+    renderSection({ recentProjects: ['/repos/team'] })
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remove default models for /repos/team' }),
+    )
+
+    await waitFor(() =>
+      expect(apiMock.setProjectPreferences).toHaveBeenCalledWith('/repos/team', {
+        sharedDefaultModel: null,
+      }),
+    )
+  })
+
+  it('keys an added project by the canonical path its saved default is stored under', async () => {
+    apiMock.selectProjectFolder.mockResolvedValue('/links/app')
+    apiMock.setProjectPreferences.mockResolvedValue('/repos/app')
+    apiMock.getSettings.mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      selectedModelsByProject: { '/repos/app': OPUS },
+    })
+    renderSection()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add project' }))
+    fireEvent.change(
+      await screen.findByRole('combobox', { name: 'Personal default for /links/app' }),
+      { target: { value: OPUS } },
+    )
+
+    // One row, under the canonical path, showing what was saved.
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Personal default for /repos/app' })).toHaveValue(
+        OPUS,
+      ),
+    )
+    expect(screen.queryByRole('combobox', { name: 'Personal default for /links/app' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Remove default models for / })).toHaveLength(1)
+  })
+
   it('removes both of a project’s defaults', async () => {
     projectFiles.set('/repos/team', { sharedDefaultModel: OPUS })
     renderSection({
       recentProjects: ['/repos/team'],
       selectedModelsByProject: { '/repos/team': MINI },
     })
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove default models for /repos/team' }),
+    // Remove clears what the row shows, so it waits for the file's shared value to load.
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Shared default for /repos/team' })).toHaveValue(
+        OPUS,
+      ),
     )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove default models for /repos/team' }))
 
     await waitFor(() =>
       expect(apiMock.setProjectPreferences).toHaveBeenCalledWith('/repos/team', {
