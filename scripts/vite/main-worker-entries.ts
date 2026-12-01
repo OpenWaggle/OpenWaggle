@@ -117,7 +117,10 @@ export function mainWorkerEntriesPlugin(workers: readonly MainWorkerEntry[] = MA
     },
     async writeBundle(_options, bundle) {
       if (!('index.js' in bundle)) return
-      for (const worker of workers) await buildMainWorkerEntry(worker, outDir, { define, alias })
+      // Independent builds into one directory: run together, so a dev rebuild waits for the slowest.
+      await Promise.all(
+        workers.map((worker) => buildMainWorkerEntry(worker, outDir, { define, alias })),
+      )
     },
   } satisfies Plugin
 }
