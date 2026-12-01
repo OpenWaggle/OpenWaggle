@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -10,7 +10,7 @@ import {
   type AttachmentParserKind,
 } from '../src/main/utils/attachment-parser-job'
 import { OCR_TESSERACT_WORKER_FILE_NAME } from '../src/main/utils/ocr-tesseract-worker'
-import { assertOcrWorkerEntryStarts } from './native-ocr-probe'
+import { assertOcrWorkerEntryStarts, OCR_WORKER_START_TIMEOUT_MS } from './native-ocr-probe'
 
 /** The checked-in documents the probe parses, one per parser package, under the project root. */
 export const PARSER_PROBE_FIXTURES = ['tests', 'fixtures', 'attachments', 'parser-probe'] as const
@@ -20,6 +20,10 @@ export const PARSER_PROBE_TIMEOUT_MS = 30_000
 
 const PROBE_TEXT = 'OpenWaggle parser probe'
 const PROBE_TEXT_LIMIT = 10_000
+/** Above the probe image's 8 pixels; its case lowers `maxImagePixels` below them instead. */
+const PROBE_PIXEL_LIMIT = 1_000_000
+/** No probe job reaches OCR (it needs language data from the network), so none creates this. */
+const UNUSED_OCR_CACHE_PATH = path.join(os.tmpdir(), 'openwaggle-parser-probe-ocr-cache')
 
 /**
  * The probe's arguments for a packaged app: the main build's output inside its `app.asar`, where the
@@ -112,24 +116,26 @@ export async function assertParserWorkerEntryParses(
   fixturesDirectory: string,
   timeoutMs: number = PARSER_PROBE_TIMEOUT_MS,
 ) {
-  const ocrCachePath = await mkdtemp(path.join(os.tmpdir(), 'openwaggle-parser-probe-'))
-  try {
-    for (const probe of PARSER_PROBE_CASES) {
-      const job = {
-        kind: probe.kind,
-        buffer: await readFile(path.join(fixturesDirectory, probe.file)),
-        maxExtractedTextChars: PROBE_TEXT_LIMIT,
-        maxImagePixels: probe.maxImagePixels ?? PROBE_TEXT_LIMIT,
-        maxOcrImagePixels: PROBE_TEXT_LIMIT,
-        ocrCachePath,
-        ocrWorkerPath: path.join(path.dirname(entryPath), OCR_TESSERACT_WORKER_FILE_NAME),
-      } satisfies AttachmentParseJob
-      assertParseReply(probe, await parseWithEntry(entryPath, job, timeoutMs))
-    }
-  } finally {
-    await rm(ocrCachePath, { recursive: true, force: true })
+  for (const probe of PARSER_PROBE_CASES) {
+    const job = {
+      kind: probe.kind,
+      buffer: await readFile(path.join(fixturesDirectory, probe.file)),
+      maxExtractedTextChars: PROBE_TEXT_LIMIT,
+      maxImagePixels: probe.maxImagePixels ?? PROBE_PIXEL_LIMIT,
+      maxOcrImagePixels: PROBE_PIXEL_LIMIT,
+      ocrCachePath: UNUSED_OCR_CACHE_PATH,
+      ocrWorkerPath: path.join(path.dirname(entryPath), OCR_TESSERACT_WORKER_FILE_NAME),
+    } satisfies AttachmentParseJob
+    assertParseReply(probe, await parseWithEntry(entryPath, job, timeoutMs))
   }
 }
+
+/**
+ * The longest the worker entries' checks can take: each stage's own deadline. A caller's outer limit
+ * must exceed it, so a slow stage fails with the probe's message naming it, not a bare kill.
+ */
+export const WORKER_ENTRIES_PROBE_TIMEOUT_MS =
+  OCR_WORKER_START_TIMEOUT_MS + PARSER_PROBE_CASES.length * PARSER_PROBE_TIMEOUT_MS
 
 /** The worker entries in `mainDirectory` the packaged probe starts, and the documents it parses. */
 export interface MainWorkerEntriesProbe {

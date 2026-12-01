@@ -1,16 +1,17 @@
 /**
- * The main build's shape: no top-level require of a lazy external, every worker entry emitted, a
- * hidden source map for every file, and a startup that loads only the externals it may. Its sizes (the boot shim, what each
- * process loads) are budgets in performance/perf-budgets.json, which the `perf-budgets` step checks;
- * this prints them for reference and fails on none.
+ * The main build's shape: no top-level require of a lazy external, every worker entry emitted beside
+ * the chunks, a hidden source map for every file, and a startup that loads only the externals it
+ * may. Its sizes (the boot shim, what each process loads) are budgets in
+ * performance/perf-budgets.json, which the `perf-budgets` step checks; this prints them for
+ * reference and fails on none.
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { MAIN_WORKER_FILES, mainWorkerEntryFailures } from './main-bundle-worker-entries'
 import { MAIN_PROCESSES, parseMainChunkManifest, processStartupChunks } from './main-bundle-graph'
 import { disallowedTopLevelRequires } from './main-bundle-requires'
 import { probeStartupExternals, startupExternalFailures } from './main-bundle-startup-externals'
 import { MAIN_CHUNK_MANIFEST_PATH } from './vite/main-chunk-manifest'
-import { MAIN_WORKER_ENTRIES } from './vite/main-worker-entries'
 
 const MAIN_OUT_DIRECTORY = path.resolve('out/main')
 const MAIN_BOOT_FILE = 'boot.js'
@@ -38,26 +39,6 @@ async function missingSourceMaps(files: readonly string[]) {
   return missing
 }
 
-/**
- * The main process's worker entries (scripts/vite/main-worker-entries.ts): the app starts each from
- * its file beside the bundle, so a build that stops emitting one breaks that worker in every package.
- */
-async function missingWorkerEntries() {
-  const missing: string[] = []
-  for (const worker of MAIN_WORKER_ENTRIES) {
-    const exists = await fs.stat(path.join(MAIN_OUT_DIRECTORY, worker.fileName)).then(
-      () => true,
-      () => false,
-    )
-    if (!exists) {
-      missing.push(
-        `out/main/${worker.fileName} is missing; the main build must emit ${path.relative(process.cwd(), worker.entry)}.`,
-      )
-    }
-  }
-  return missing
-}
-
 async function topLevelRequireFailures(files: readonly string[]) {
   const failures: string[] = []
   for (const file of files) {
@@ -77,18 +58,16 @@ async function main() {
   const manifest = parseMainChunkManifest(
     JSON.parse(await fs.readFile(path.join(MAIN_OUT_DIRECTORY, MAIN_CHUNK_MANIFEST_PATH), 'utf8')),
   )
-  const failures = await topLevelRequireFailures([
-    MAIN_BOOT_FILE,
-    ...manifest.map((entry) => entry.file),
-  ])
-  const workerFiles = MAIN_WORKER_ENTRIES.map((worker) => worker.fileName)
-  failures.push(...(await missingWorkerEntries()))
+  const chunkFiles = manifest.map((entry) => entry.file)
+  const emittedFiles = new Set(await fs.readdir(MAIN_OUT_DIRECTORY))
+  const failures = mainWorkerEntryFailures(emittedFiles, chunkFiles)
+  const presentWorkerFiles = MAIN_WORKER_FILES.filter((file) => emittedFiles.has(file))
+  // The worker entries load their packages on use too: a hoisted require would load every parser.
   failures.push(
-    ...(await missingSourceMaps([
-      MAIN_BOOT_FILE,
-      ...manifest.map((entry) => entry.file),
-      ...workerFiles,
-    ])),
+    ...(await topLevelRequireFailures([MAIN_BOOT_FILE, ...chunkFiles, ...presentWorkerFiles])),
+  )
+  failures.push(
+    ...(await missingSourceMaps([MAIN_BOOT_FILE, ...chunkFiles, ...presentWorkerFiles])),
   )
   const bootBytes = await fileBytes(MAIN_BOOT_FILE)
   const lines = [

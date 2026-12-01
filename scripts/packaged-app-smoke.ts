@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { missingPackagedPiAssets } from './electron-builder-pi-assets'
 import { runPiPackageAssetsProbe } from './packaged-pi-package-probe'
-import { packagedWorkerEntriesProbeArgs } from './native-parser-probe'
+import * as workerEntriesProbe from './native-parser-probe'
 import { buildNativeLoadProbe, nativeLoadProbeBundlePath } from './native-load-probe-bundle'
 import { nodeRuntime } from './support/node-runtime'
 import { unusedChromiumFiles } from './electron-builder-after-pack'
@@ -266,7 +266,7 @@ export function packagedPtyProbeInvocation(
     args: [
       nativeLoadProbeBundlePath(projectRoot, platform),
       ...['electron', asarPath, nodeExecutable, 'runtime'],
-      ...packagedWorkerEntriesProbeArgs(asarPath, projectRoot, platform),
+      ...workerEntriesProbe.packagedWorkerEntriesProbeArgs(asarPath, projectRoot, platform),
     ],
   }
 }
@@ -290,7 +290,7 @@ async function runPackagedPtyProbe(appPath: string, asarPath: string) {
     cwd: process.cwd(),
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     maxBuffer: EXEC_MAX_BUFFER_BYTES,
-    timeout: PACKAGED_PTY_TIMEOUT_MS,
+    timeout: PACKAGED_PTY_TIMEOUT_MS + workerEntriesProbe.WORKER_ENTRIES_PROBE_TIMEOUT_MS,
   })
 }
 

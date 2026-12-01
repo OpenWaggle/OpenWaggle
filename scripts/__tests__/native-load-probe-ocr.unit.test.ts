@@ -69,8 +69,8 @@ describe('starting the OCR worker entry in the packaged-app probe', () => {
   it.each([
     ['rejects.cjs', /OCR worker entry: Error: Cannot find module/u],
     // tesseract.js does not catch a core that fails to start (a missing or corrupt .wasm).
-    ['core-fails.cjs', /failed to start|exited/u],
-    ['missing.cjs', /Cannot find module|exited/u],
+    ['core-fails.cjs', 'The core WASM failed to start.'],
+    ['missing.cjs', "Cannot find module './worker-script'"],
   ])('fails when the entry %s cannot start its core', async (entry, error) => {
     await expect(assertOcrWorkerEntryStarts(path.join(ENTRIES, entry))).rejects.toThrow(error)
   })

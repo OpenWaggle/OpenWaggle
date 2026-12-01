@@ -35,6 +35,12 @@ describe('attachment parsers', () => {
     await expect(parseAttachment(job('odt', buffer))).resolves.toBe('Fish & chips \u2014 \u00a9 <3')
   })
 
+  it('drops a character reference past the last Unicode code point instead of failing the parse', () => {
+    expect(normalizeOdt('<text:p>a&#x110000;b&#99999999;c&#x10FFFF;</text:p>', 64)).toBe(
+      'abc\u{10FFFF}',
+    )
+  })
+
   it("drops a named entity XML does not define, even one an object's prototype has", () => {
     expect(normalizeOdt('<text:p>a&constructor;b&toString;c&nbsp;d</text:p>', 64)).toBe('abcd')
   })

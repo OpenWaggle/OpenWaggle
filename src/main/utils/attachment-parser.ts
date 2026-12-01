@@ -28,9 +28,14 @@ function normalizeText(value: string, maxChars: number) {
   return trimmed.slice(0, Math.max(0, maxChars - TRUNCATION_MARKER.length)) + TRUNCATION_MARKER
 }
 
+/** Unicode's last code point: `String.fromCodePoint` throws above it. */
+const MAX_CODE_POINT = 0x10_ffff
+
 function codePointText(digits: string, radix: number) {
   const codePoint = Number.parseInt(digits, radix)
-  return Number.isFinite(codePoint) ? String.fromCodePoint(codePoint) : ''
+  return Number.isFinite(codePoint) && codePoint <= MAX_CODE_POINT
+    ? String.fromCodePoint(codePoint)
+    : ''
 }
 
 function decodeXmlEntity(entity: string) {
