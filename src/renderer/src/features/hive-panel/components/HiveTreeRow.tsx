@@ -69,7 +69,7 @@ export function HiveTreeListItem({
           ref={returnFocusRef}
           type="button"
           variant="unstyled"
-          className={HIVE_ROW_CLASS}
+          className={`${HIVE_ROW_CLASS} cursor-pointer`}
           style={HIVE_ROW_GRID_STYLE}
           data-hive-row={String(view.session.id)}
           title={ancestry}

@@ -1,9 +1,5 @@
 import { SessionId } from '@shared/types/brand'
-import {
-  type InfiniteData,
-  type UseInfiniteQueryResult,
-  useInfiniteQuery,
-} from '@tanstack/react-query'
+import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Bot, ChessQueen, X } from 'lucide-react'
 import { useSessionStatusStore } from '@/features/sessions/state'
@@ -11,7 +7,7 @@ import {
   type HiveTreePage,
   hiveTreeMembers,
   hiveTreeRoot,
-  sessionHiveTreeQueryOptions,
+  useSessionHiveTreeQuery,
 } from '@/queries/session-hive-tree'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -39,10 +35,7 @@ type HiveTreeQuery = UseInfiniteQueryResult<InfiniteData<HiveTreePage>>
  * the Hive without the panel closing.
  */
 export function HivePanel({ sessionId, onClose }: HivePanelProps) {
-  const query = useInfiniteQuery({
-    ...sessionHiveTreeQueryOptions(SessionId(sessionId ?? '')),
-    enabled: sessionId !== null,
-  })
+  const query = useSessionHiveTreeQuery(sessionId)
   const root = hiveTreeRoot(query.data?.pages)
   const members = hiveTreeMembers(query.data?.pages)
   // Live statuses keep a parked request and a starting Run current between Hive reads.

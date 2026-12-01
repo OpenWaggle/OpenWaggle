@@ -1,7 +1,5 @@
-import { SessionId } from '@shared/types/brand'
 import type { ExtensionContributionIconView } from '@shared/types/extensions'
 import type { SessionSummary } from '@shared/types/session'
-import { useInfiniteQuery } from '@tanstack/react-query'
 import type { LucideIcon } from 'lucide-react'
 import { useChat } from '@/features/chat/hooks'
 import { useExtensionSidePanelContributions } from '@/features/extensions'
@@ -12,7 +10,7 @@ import { useProject, useSessionProjectPath, useSessions } from '@/features/sessi
 import { rightPanelSurfaceShortcut } from '@/features/settings'
 import { usePreferencesStore } from '@/features/settings/state'
 import { terminalOwnerContext } from '@/features/terminal'
-import { hiveTreeNeedsYou, sessionHiveTreeQueryOptions } from '@/queries/session-hive-tree'
+import { hiveTreeNeedsYou, useSessionHiveTreeQuery } from '@/queries/session-hive-tree'
 import { BUILT_IN_RIGHT_PANEL_SURFACES } from '@/shared/lib/right-panel-catalog'
 import type { RightPanelSurfaceId } from '@/shared/lib/right-panel-surfaces'
 import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
@@ -58,10 +56,7 @@ function lineageInHive(
  * Only queried while the Session is in a Hive, so an ordinary chat adds no reads.
  */
 function useHiveAttention(sessionId: string | null, enabled: boolean) {
-  const query = useInfiniteQuery({
-    ...sessionHiveTreeQueryOptions(SessionId(sessionId ?? '')),
-    enabled: enabled && sessionId !== null,
-  })
+  const query = useSessionHiveTreeQuery(sessionId, enabled)
   // The Host counts the whole Hive, so Workers past the first page still light the dot.
   return enabled && hiveTreeNeedsYou(query.data?.pages)
 }

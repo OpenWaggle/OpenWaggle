@@ -113,8 +113,11 @@ export function HiveTreeItemRow({
       )}
       tabIndex={tabbable ? 0 : -1}
       data-dimmed={item.dimmed ? 'true' : undefined}
+      // A row opens its Session on click, like the sidebar's row buttons; as a plain `div` it
+      // otherwise showed the text cursor over its words and selected them on a double-click.
       className={cn(
         'group relative rounded-md outline-none transition-colors hover:bg-bg-hover focus-visible:bg-bg-hover',
+        !rename.isEditing && 'cursor-pointer select-none',
         item.dimmed && 'opacity-60',
       )}
       onFocus={(event) => {
