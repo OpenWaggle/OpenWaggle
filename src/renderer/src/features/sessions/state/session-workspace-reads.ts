@@ -74,6 +74,9 @@ function workspaceRead(
   return prefetched ?? { landed: false, read: readWorkspace(sessionId, selection, loaded) }
 }
 
+/** The failure a view shows for a Session whose workspace read found no Session. */
+const SESSION_NOT_FOUND_MESSAGE = 'Session not found'
+
 let latestTreeRequestId = 0
 let latestWorkspaceRequestId = 0
 
@@ -172,6 +175,8 @@ function startWorkspaceRead(
   latestWorkspaceRequestId += 1
   latestTreeRequestId += 1
   const requestId = latestWorkspaceRequestId
+  // A new read for a Session that failed is in flight: its old failure no longer stands.
+  if (get().workspaceReadFailure?.sessionId === sessionId) set({ workspaceReadFailure: null })
   const shown = get().activeWorkspace
   const loaded = sameView && shown?.tree.session.id === sessionId ? shown : null
   const { landed, read } = workspaceRead(sessionId, selection, loaded)
@@ -183,7 +188,10 @@ function startWorkspaceRead(
         activeWorkspace,
         activeSessionTree: activeWorkspace?.tree ?? null,
         error: null,
-        workspaceReadFailure: null,
+        // The Host answers null for a Session it does not know: say so rather than load forever.
+        workspaceReadFailure: activeWorkspace
+          ? null
+          : { sessionId, message: SESSION_NOT_FOUND_MESSAGE },
       })
       // One that landed before the open may be behind the Host: read what changed since.
       if (landed && activeWorkspace) {
