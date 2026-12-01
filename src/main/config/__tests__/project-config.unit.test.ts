@@ -1,15 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   ensureProjectSettingsFile,
   getProjectSettingsPath,
-  grantProjectAuthorization,
-  installLegacyPreferenceMigrator,
   listProjectAuthorizationGrants,
   loadProjectConfig,
   loadProjectConfigStrict,
+  setProjectDefaultModel,
   setProjectPreferences,
   updateProjectConfig,
 } from '../project-config'
@@ -27,7 +26,6 @@ describe('loadProjectConfig', () => {
   })
 
   afterEach(() => {
-    installLegacyPreferenceMigrator(null)
     rmSync(tmpDir, { recursive: true, force: true })
   })
 
@@ -48,7 +46,8 @@ describe('loadProjectConfig', () => {
     )
 
     const config = await loadProjectConfig(tmpDir)
-    expect(config.preferences).toEqual({ model: 'openai-codex/gpt-5.4' })
+    // The retired preferences.model is not read (ADR 0073); a shared default is defaultModel.
+    expect(config.preferences).toBeUndefined()
     expect(config.pi).toEqual({ compaction: { enabled: false } })
   })
 
@@ -147,6 +146,66 @@ describe('loadProjectConfig', () => {
     await expect(loadProjectConfigStrict(tmpDir)).rejects.toThrow()
   })
 
+  it('reads the shared project default model from the top-level defaultModel', async () => {
+    writeFileSync(
+      getSettingsPath(tmpDir),
+      JSON.stringify({ defaultModel: ' anthropic/claude-opus ', providers: { openai: false } }),
+      'utf-8',
+    )
+
+    expect(await loadProjectConfigStrict(tmpDir)).toEqual({
+      defaultModel: 'anthropic/claude-opus',
+      providers: { openai: false },
+    })
+  })
+
+  it.each([42, 'not-a-model-ref', '/missing-provider', ['anthropic/claude']])(
+    'ignores an invalid defaultModel (%j) and keeps the rest of the file',
+    async (defaultModel) => {
+      writeFileSync(
+        getSettingsPath(tmpDir),
+        JSON.stringify({ defaultModel, providers: { openai: false } }),
+        'utf-8',
+      )
+
+      expect(await loadProjectConfigStrict(tmpDir)).toEqual({ providers: { openai: false } })
+    },
+  )
+
+  it('keeps the shared default model when another writer rewrites the file', async () => {
+    writeFileSync(
+      getSettingsPath(tmpDir),
+      JSON.stringify({ defaultModel: 'anthropic/claude-opus', preferences: { model: 'openai/x' } }),
+      'utf-8',
+    )
+
+    await setProjectPreferences(tmpDir, { authorizationMode: 'yolo' })
+
+    expect(JSON.parse(readFileSync(getSettingsPath(tmpDir), 'utf-8'))).toEqual({
+      defaultModel: 'anthropic/claude-opus',
+      preferences: { authorizationMode: 'yolo' },
+    })
+  })
+
+  it('sets and clears the shared default model, leaving the rest of the file', async () => {
+    writeFileSync(
+      getSettingsPath(tmpDir),
+      JSON.stringify({ providers: { openai: false } }),
+      'utf-8',
+    )
+
+    await setProjectDefaultModel(tmpDir, 'anthropic/claude-opus')
+    expect(await loadProjectConfigStrict(tmpDir)).toEqual({
+      defaultModel: 'anthropic/claude-opus',
+      providers: { openai: false },
+    })
+
+    await setProjectDefaultModel(tmpDir, null)
+    expect(JSON.parse(readFileSync(getSettingsPath(tmpDir), 'utf-8'))).toEqual({
+      providers: { openai: false },
+    })
+  })
+
   it('returns empty config when known project sections are absent', async () => {
     writeFileSync(getSettingsPath(tmpDir), JSON.stringify({ other: { key: 'value' } }), 'utf-8')
     const config = await loadProjectConfig(tmpDir)
@@ -211,46 +270,8 @@ describe('loadProjectConfig', () => {
 
     await setProjectPreferences(tmpDir, { authorizationMode: 'ask-for-approval' })
 
-    const config = await loadProjectConfig(tmpDir)
-    // The selected model is app-DB state; the repo-local file must never keep it.
-    expect(config.preferences).toEqual({ authorizationMode: 'ask-for-approval' })
-  })
-
-  it('migrates the legacy model through the installed hook on every config write', async () => {
-    const migrator = vi.fn().mockResolvedValue(undefined)
-    installLegacyPreferenceMigrator(migrator)
-    writeFileSync(
-      getSettingsPath(tmpDir),
-      JSON.stringify({ preferences: { model: 'openai/gpt-4.1' } }),
-      'utf-8',
-    )
-
-    await grantProjectAuthorization(tmpDir, {
-      requester: 'MCP server',
-      requesterId: 'server-a',
-      capability: 'mcp.tool-call',
-    })
-
-    // The centralized strip covers every writer, and the value reaches the DB before it leaves
-    // the file, so no writer can lose the override.
-    expect(migrator).toHaveBeenCalledWith(tmpDir, 'openai/gpt-4.1')
-    expect((await loadProjectConfig(tmpDir)).preferences).toBeUndefined()
-    expect(await listProjectAuthorizationGrants(tmpDir)).toHaveLength(1)
-  })
-
-  it('keeps the legacy model in the file when the migrator fails', async () => {
-    installLegacyPreferenceMigrator(vi.fn().mockRejectedValue(new Error('db down')))
-    writeFileSync(
-      getSettingsPath(tmpDir),
-      JSON.stringify({ preferences: { model: 'openai/gpt-4.1' } }),
-      'utf-8',
-    )
-
-    await setProjectPreferences(tmpDir, { authorizationMode: 'ask-for-approval' })
-
-    // Strip only after a safe migration: a failed DB write must not lose the override.
-    expect((await loadProjectConfig(tmpDir)).preferences).toEqual({
-      model: 'openai/gpt-4.1',
+    // The retired preferences.model is dropped on write, never kept in the repository.
+    expect(JSON.parse(readFileSync(getSettingsPath(tmpDir), 'utf-8')).preferences).toEqual({
       authorizationMode: 'ask-for-approval',
     })
   })

@@ -182,15 +182,11 @@ describe('useExtensionsSectionController', () => {
     expect(apiMock.getProviderModels).toHaveBeenCalledWith(PROJECT_PATH, 'available')
     expect(apiMock.getSettings).not.toHaveBeenCalled()
     expect(useProviderStore.getState().providerModels).toEqual(EXTENSION_PROVIDER_MODELS)
-    // The project's catalog no longer lists the old model: it stays enabled, hidden, but this
-    // project cannot run it, so its selection moves.
-    expect(apiMock.updateSettings).toHaveBeenCalledWith({
-      selectedModel: DEFAULT_SETTINGS.selectedModel,
-    })
+    // The project's catalog no longer lists the old model: it stays enabled and hidden, and the
+    // deliberate Default model stays as chosen (ADR 0073); a new Session skips it instead.
+    expect(apiMock.updateSettings).not.toHaveBeenCalled()
     expect(usePreferencesStore.getState().settings.enabledModels).toEqual([OLD_MODEL])
-    expect(usePreferencesStore.getState().settings.selectedModel).toBe(
-      DEFAULT_SETTINGS.selectedModel,
-    )
+    expect(usePreferencesStore.getState().settings.selectedModel).toBe(OLD_MODEL)
   })
 
   it('refreshes provider models after reloading an extension', async () => {

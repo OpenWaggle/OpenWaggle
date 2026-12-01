@@ -21,6 +21,7 @@ vi.mock('@/shared/lib/ipc', () => ({
   api: apiMock,
 }))
 
+import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '../preferences-store'
 import { awaitPendingProjectPreferenceWrites } from '../project-preference-writes'
 
@@ -113,35 +114,77 @@ describe('preferences-store selection integration', () => {
     ])
   })
 
-  it('sets default model through preferences store', async () => {
-    await usePreferencesStore.getState().setSelectedModel(SupportedModelId('openai/gpt-4.1-mini'))
-
-    expect(apiMock.updateSettings).toHaveBeenCalledWith({ selectedModel: 'openai/gpt-4.1-mini' })
-    expect(usePreferencesStore.getState().settings.selectedModel).toBe('openai/gpt-4.1-mini')
-  })
-
-  it('mirrors nothing for model writes and removes the stored entry through the backend', async () => {
+  // ADR 0073: the app-wide pick used to be copied into the open project's stored model.
+  it('sets the app-wide Default model without writing any project default', async () => {
     usePreferencesStore.setState((state) => ({
-      settings: {
-        ...state.settings,
-        // The caller-spelled path is an alias; the backend canonicalizes it on write and removal.
-        projectPath: '/repo/b-alias',
-        selectedModelsByProject: { '/repo/b': 'openai/gpt-4.1' },
-      },
+      settings: { ...state.settings, projectPath: '/repo/b' },
     }))
 
     await usePreferencesStore.getState().setSelectedModel(SupportedModelId('openai/gpt-4.1-mini'))
-    await awaitPendingProjectPreferenceWrites('/repo/b-alias')
+    await awaitPendingProjectPreferenceWrites('/repo/b')
+
+    expect(apiMock.updateSettings).toHaveBeenCalledWith({ selectedModel: 'openai/gpt-4.1-mini' })
+    expect(apiMock.setProjectPreferences).not.toHaveBeenCalled()
+    expect(usePreferencesStore.getState().settings.selectedModel).toBe('openai/gpt-4.1-mini')
+  })
+
+  // ADR 0073: opening a project used to copy its remembered model over the app-wide one.
+  it("opens a project without changing the app-wide Default model, keeping its file's defaults", async () => {
+    usePreferencesStore.setState((state) => ({
+      settings: { ...state.settings, selectedModel: SupportedModelId('openai/app-wide') },
+    }))
+    apiMock.getProjectPreferences.mockResolvedValue({
+      personalDefaultModel: 'anthropic/personal',
+      sharedDefaultModel: 'google/shared',
+      providers: { openai: false },
+    })
+
+    await usePreferencesStore.getState().loadProjectPreferences('/repo/b')
+
+    expect(usePreferencesStore.getState().settings.selectedModel).toBe('openai/app-wide')
+    expect(apiMock.updateSettings).not.toHaveBeenCalled()
+    expect(useProviderStore.getState()).toMatchObject({
+      projectSharedDefaultModel: 'google/shared',
+      projectProviderOverride: { openai: false },
+    })
+  })
+
+  it('leaves the app-wide Default model when its model is no longer enabled', async () => {
+    usePreferencesStore.setState((state) => ({
+      settings: { ...state.settings, selectedModel: SupportedModelId('openai/app-wide') },
+    }))
+
+    await usePreferencesStore.getState().setEnabledModels(['anthropic/other'])
+
+    expect(apiMock.setEnabledModels).toHaveBeenCalledWith(['anthropic/other'])
+    expect(apiMock.updateSettings).not.toHaveBeenCalled()
+    expect(usePreferencesStore.getState().settings).toMatchObject({
+      selectedModel: 'openai/app-wide',
+      enabledModels: ['anthropic/other'],
+    })
+  })
+
+  it('writes a personal project default through the backend, then removes it with the project', async () => {
+    apiMock.getSettings.mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      selectedModelsByProject: { '/repo/b': 'openai/gpt-4.1-mini' },
+    })
+
+    await usePreferencesStore
+      .getState()
+      .setProjectDefaultModel('/repo/b-alias', { personalDefaultModel: 'openai/gpt-4.1-mini' })
 
     expect(apiMock.setProjectPreferences).toHaveBeenCalledWith('/repo/b-alias', {
-      model: 'openai/gpt-4.1-mini',
+      personalDefaultModel: 'openai/gpt-4.1-mini',
     })
-    // The renderer never submits the model map wholesale; the backend owns the entries.
+    // The renderer never submits the model map wholesale; it mirrors what the backend stored.
     expect(apiMock.updateSettings).not.toHaveBeenCalledWith(
       expect.objectContaining({ selectedModelsByProject: expect.anything() }),
     )
+    expect(usePreferencesStore.getState().settings.selectedModelsByProject).toEqual({
+      '/repo/b': 'openai/gpt-4.1-mini',
+    })
 
-    await awaitPendingProjectPreferenceWrites('/repo/b-alias')
     // The removal reads the reference fields from the Host; the canonical reference is persisted.
     apiMock.getSettings.mockResolvedValue({
       ...DEFAULT_SETTINGS,

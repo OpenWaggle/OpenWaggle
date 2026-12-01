@@ -24,6 +24,8 @@ function projectSettingsForJsonSchema() {
           Schema.optionalWith(openJsonObject, { exact: true }),
         ]),
       ),
+      // Read leniently at runtime (an invalid value is ignored), published as what it must be.
+      defaultModel: Schema.optionalWith(Schema.String, { exact: true }),
     },
     ...projectSettingsFileSchema.records,
   )
@@ -55,6 +57,11 @@ const SETTINGS_OVERLAY: JsonSchemaOverlay = {
   '/properties/providers': {
     description:
       'Which model providers this project may use. Each key is a provider id mapped to true (allowed) or false (refused); the reserved "only" key takes a list of provider ids, and exactly those are allowed.',
+  },
+  '/properties/defaultModel': {
+    pattern: '^[^/\\s]+/\\S+$',
+    description:
+      'Shared default model for new sessions in this project, as provider/model. Set under Settings > Connections > Default model; a personal default outranks it, and it outranks the app-wide default. Skipped for anyone who cannot run it.',
   },
   '/properties/authorizationGrants': {
     description:

@@ -264,7 +264,8 @@ describe('useProviderCatalogRetry', () => {
     expect(ipc.getSettings).not.toHaveBeenCalled()
   })
 
-  it('merges only the selection the catalog repaired into settings edited meanwhile', async () => {
+  // ADR 0073: the catalog load used to store a replacement over the deliberate Default model.
+  it('keeps the Default model the catalog no longer lists, and settings edited meanwhile', async () => {
     usePreferencesStore.setState({
       settings: { ...SAVED_SETTINGS, selectedModel: RETIRED_MODEL },
     })
@@ -281,8 +282,8 @@ describe('useProviderCatalogRetry', () => {
 
     expect(usePreferencesStore.getState().settings).toMatchObject({
       projectPath: '/edited',
-      selectedModel: CURRENT_MODEL,
+      selectedModel: RETIRED_MODEL,
     })
-    expect(ipc.updateSettings).toHaveBeenCalledWith({ selectedModel: CURRENT_MODEL })
+    expect(ipc.updateSettings).not.toHaveBeenCalled()
   })
 })

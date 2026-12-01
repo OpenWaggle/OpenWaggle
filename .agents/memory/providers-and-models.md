@@ -46,11 +46,26 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
 
 ## Filed under "Access Modes And Authorization Memory"
 
-- The selected model is app-DB state, never repo state. `.openwaggle/settings.json` lives inside the
-  user's repository, so a personal model pick committed there leaks machine-specific provider config;
-  it is stored as `selectedModelsByProject` in the SQLite `settings_store` instead, and the project
-  file writer strips any legacy `preferences.model` on write. `authorizationMode` stays repo-local by
-  design; `thinkingLevel` is never a project preference (it is Session state, see below).
+- Default models are deliberate (ADR 0073). `Settings.selectedModel` is the app-wide **Default
+  model**; `selectedModelsByProject` (SQLite `settings_store`, keyed by `canonicalProjectPath`)
+  holds only personal **Project default models**, set in Settings > Connections > Default model;
+  the shared one is the top-level `defaultModel` in `.openwaggle/settings.json`, parsed leniently
+  (`parseProjectDefaultModel`: an invalid value is logged and dropped, the file still loads),
+  written to the main checkout (`setProjectDefaultModel` via `project-config:set-preferences`
+  `sharedDefaultModel`). Never nest it in `providers` or reuse `preferences.model`: older builds
+  reject the former and migrate-then-strip the latter. Composer picks never write a default (no
+  Session open: `setDraftSelectedModel(model, projectPath)` starts the draft); the provider-store
+  catalog load and `loadProjectPreferences` never persist a model. One resolver,
+  `resolveDefaultModel` (`@shared/utils/default-model-resolution`): personal, shared, app-wide,
+  built-in, skipping a model whose provider the restriction refuses or that Pi does not report
+  available (`projectModelAvailability`, a ProviderService `getAll(projectPath)` read; a failed
+  read treats all as available); Enabled models never disqualify a default. Used only when no
+  specialization, Agent definition or parent model exists, in `resolveSessionModels`, and by the
+  renderer (`projectDefaultModel`) for the composer and the Settings **In use** column. The
+  upgrade clears `selectedModelsByProject` once (`clearImplicitProjectDefaultModels`, marker
+  `projectDefaultModelsCleared`, not a ledger migration); `preferences.model` is no longer read and
+  the file writer still strips it. `authorizationMode` stays repo-local; `thinkingLevel` is never
+  a project preference (it is Session state, see below).
 - A Session's model lives in its execution profile (`session_execution_profiles.profile_json` `$.modelId`)
   and changes only through the Host-owned `sessions:set-model` channel, which refuses
   (`session_run_active`) while a Run is starting, active, or stopping. Classic and Waggle Runs read it
@@ -60,7 +75,7 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   `agent_end` with `willRetry` (the Run continues on the same model through the auto-retry wait) and is
   cleared on a terminal `agent_end`, a failed or cancelled `auto_retry_end`, or run completion. Sends and enqueues await
   `settledSessionModelWrites` first, because the Host, not the send payload, picks the model. A Session
-  pick never rewrites the project's preferred model for new Sessions.
+  pick never rewrites a default model.
 - The Session thinking level follows the model (ADR 0044 notes): `$.thinkingLevel` in the execution
   profile, set through `sessions:set-thinking-level`, read and clamped at Run start, and recorded by Pi
   as `thinking_level_change`. Messages, queued Follow-ups, and `AgentSendPayload` carry no thinking
@@ -127,7 +142,7 @@ pick explicitly at create — an Agent definition's `model`, CLI/MCP `--model`) 
 lifecycle choke point (`session-lifecycle-model-enforcement.ts`, operation
 `enforce-provider-restriction`); a derived one (global/project default, spawn inheritance, fork's
 source model) re-derives to the first enabled model of an allowed provider, so cross-scope spawns
-keep working. The Title model falls back to Automatic. The renderer keeps its selection inside
-the restriction at project open and catalog load (`project-model-selection.ts`
-`selectionAfterRestriction`), because the GUI's pick is named and would otherwise be refused.
+keep working. The Title model falls back to Automatic. The renderer resolves the composer's model for a new Session with the same default resolver and
+restriction (`project-model-selection.ts` `projectDefaultModel`), because the GUI's pick is named
+and would otherwise be refused; it never persists that result.
 Never write a restriction into `enabledModels`: the picker is the intersection only.

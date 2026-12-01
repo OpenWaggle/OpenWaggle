@@ -84,7 +84,10 @@ export const settingsWireFields = {
   /** Named Agent definitions are enabled by default; false disables that name for one project. */
   agentDefinitionTogglesByProject: togglesByProjectSchema,
   projectDisplayNames: stringRecordSchema,
-  /** Per-project selected model refs. Stored in the app DB, never in the repo's project settings file. An empty value is a tombstone: the user explicitly cleared the override. */
+  /**
+   * Personal Project default models (ADR 0073), keyed by canonical project path and set only in
+   * Settings. Stored in the app DB; the shared default is `defaultModel` in the project's file.
+   */
   selectedModelsByProject: stringRecordSchema,
   /**
    * App-wide provider restrictions: a provider's boolean choice, or the reserved `only` list

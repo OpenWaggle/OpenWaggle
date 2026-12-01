@@ -65,6 +65,11 @@
       },
       "description": "Which model providers this project may use. Each key is a provider id mapped to true (allowed) or false (refused); the reserved \"only\" key takes a list of provider ids, and exactly those are allowed."
     },
+    "defaultModel": {
+      "type": "string",
+      "pattern": "^[^/\\s]+/\\S+$",
+      "description": "Shared default model for new sessions in this project, as provider/model. Set under Settings > Connections > Default model; a personal default outranks it, and it outranks the app-wide default. Skipped for anyone who cannot run it."
+    },
     "authorizationGrants": {
       "type": "array",
       "items": {

@@ -7,24 +7,19 @@ import { useSyntaxThemeCatalogStore } from '@/features/settings/state/syntax-the
 import { api } from '@/shared/lib/ipc'
 
 interface ProviderCatalogLoaders {
-  readonly loadProviderModels: (settings: Settings) => Promise<Settings | null>
+  readonly loadProviderModels: (settings: Settings) => Promise<void>
   readonly loadAllAuthAccounts: (providers: readonly OAuthProvider[]) => Promise<void>
   readonly isActive: () => boolean
 }
 
 /**
- * Loads the Pi provider catalog for the loaded settings, keeps the selection it repaired, then
- * loads the accounts of its sign-in providers. Startup and the provider catalog retry share it.
- * Only the repaired selection is merged back, since settings may have changed while it loaded.
+ * Loads the Pi provider catalog for the loaded settings, then the accounts of its sign-in
+ * providers. Startup and the provider catalog retry share it. The catalog never changes a default
+ * model (ADR 0073).
  */
 async function hydrateProviderCatalog(loaders: ProviderCatalogLoaders) {
-  const updatedSettings = await loaders.loadProviderModels(usePreferencesStore.getState().settings)
+  await loaders.loadProviderModels(usePreferencesStore.getState().settings)
   if (!loaders.isActive()) return
-
-  if (updatedSettings) {
-    const { selectedModel } = updatedSettings
-    usePreferencesStore.setState((state) => ({ settings: { ...state.settings, selectedModel } }))
-  }
 
   const oauthProviders = useProviderStore
     .getState()

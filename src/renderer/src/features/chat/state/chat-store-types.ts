@@ -27,7 +27,11 @@ export interface ChatState {
     thinkingLevel?: ThinkingLevel,
   ) => Promise<SessionId>
   startDraftSession: (projectPath?: string | null) => void
-  setDraftSelectedModel: (model: SupportedModelId) => void
+  /**
+   * Picks the upcoming Session's model. With no Session or draft open it starts the draft for
+   * `projectPath`, so the pick never becomes a default (ADR 0073).
+   */
+  setDraftSelectedModel: (model: SupportedModelId, projectPath?: string | null) => void
   setActiveSessionId: (id: SessionId | null) => void
   setActiveSession: (id: SessionId | null) => void
   refreshSession: (id: SessionId) => Promise<void>

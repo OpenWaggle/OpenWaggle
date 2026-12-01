@@ -247,47 +247,27 @@ export function updateAgentDefinitionToggleDurably(
 }
 
 /**
- * Sets or clears one project's selected model inside the write queue. Clearing writes an
- * empty-string tombstone so a later legacy migration can never resurrect a cleared value. The
- * model lives only in the app DB, never in the repo-local settings file.
+ * Sets one project's personal default model (ADR 0073) inside the write queue. It lives only in
+ * the app DB, never in the repo-local settings file.
  */
-export function updateSelectedModelDurably(projectPath: string, model: string | null) {
+export function updateSelectedModelDurably(projectPath: string, model: string) {
   assertSettingsReady()
   return enqueueSettingsWrite(
     () =>
       persistSettingsPatch({
-        selectedModelsByProject: {
-          ...settingsCache.selectedModelsByProject,
-          [projectPath]: model === null ? '' : model,
-        },
+        selectedModelsByProject: { ...settingsCache.selectedModelsByProject, [projectPath]: model },
       }),
     'project model',
   )
 }
 
-/** Deletes one project's selected model entry in the write queue, so re-adding starts fresh. */
+/** Deletes one project's personal default model entry in the write queue. */
 export function deleteSelectedModelDurably(projectPath: string) {
   assertSettingsReady()
   return enqueueSettingsWrite(() => {
     const { [projectPath]: _removed, ...rest } = settingsCache.selectedModelsByProject
     return persistSettingsPatch({ selectedModelsByProject: rest })
   }, 'project model removal')
-}
-
-/**
- * Inserts one project's legacy selected model into the DB only while no entry exists — including
- * the tombstone a queued clear writes, so a stale legacy read cannot resurrect it. Returns whether
- * it inserted.
- */
-export function migrateSelectedModelDurably(projectPath: string, model: string) {
-  assertSettingsReady()
-  return enqueueSettingsWrite(async () => {
-    if (Object.hasOwn(settingsCache.selectedModelsByProject, projectPath)) return false
-    await persistSettingsPatch({
-      selectedModelsByProject: { ...settingsCache.selectedModelsByProject, [projectPath]: model },
-    })
-    return true
-  }, 'project model migration')
 }
 
 /**

@@ -2,7 +2,7 @@ import type { ModelDisplayInfo, SupportedModelId } from '@shared/types/llm'
 import type { ThinkingLevel } from '@shared/types/settings'
 import { clampThinkingLevel } from '@shared/utils/thinking-levels'
 import { useProviderStore } from '@/features/providers/state/provider-store'
-import { usePreferencesStore } from '@/features/settings/state'
+import { useNewSessionDefaultModel } from './useNewSessionDefaultModel'
 
 interface SelectedModelThinkingLevelInput {
   readonly providerModels: readonly {
@@ -80,7 +80,7 @@ export function useSelectedModelThinkingLevel(
   requestedThinkingLevel: ThinkingLevel,
   fallbackModel?: SupportedModelId,
 ) {
-  const preferredModel = usePreferencesStore((state) => state.settings.selectedModel)
+  const preferredModel = useNewSessionDefaultModel()
   const providerModels = useProviderStore((state) => state.providerModels)
   if (selectedModelOverride === null) {
     const level: SelectedModelThinkingLevel = {

@@ -1,4 +1,4 @@
-import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
+import type { ProjectPreferencesUpdatePayload } from '@shared/types/openwaggle-api-project'
 import type { Settings } from '@shared/types/settings'
 import { api } from '@/shared/lib/ipc'
 import type { PreferencesGet, PreferencesSet } from './preferences-store-types'
@@ -111,10 +111,7 @@ async function reconcileProjectIdentity(
  */
 export function persistProjectPreference(
   projectPath: string | null,
-  prefs: {
-    model?: string
-    authorizationMode?: AgentAuthorizationMode | null
-  },
+  prefs: ProjectPreferencesUpdatePayload,
   set?: PreferencesSet,
   get?: PreferencesGet,
 ) {

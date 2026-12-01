@@ -11,6 +11,7 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Select } from '@/shared/ui/Select'
 import { useUIStore } from '@/shell/ui-store'
+import { buildModelOptionGroups } from './model-option-groups'
 
 const logger = createRendererLogger('settings')
 
@@ -23,46 +24,15 @@ export const TitleModelCopy = {
     "Each session's first message and Worker objectives, and the conversation when a title is refined or regenerated, are sent to this model's provider. If it fails, the session's own model is used.",
 } as const
 
-interface TitleModelOption {
-  readonly value: string
-  readonly label: string
-}
-
-/**
- * The enabled models the catalog has, grouped by provider and labelled by display name, plus the
- * current selection, which keeps its id when the catalog lacks it.
- */
+/** The enabled models the catalog has, plus a specific selection the catalog lacks. */
 function buildTitleModelGroups(
   enabledModels: readonly string[],
   providerModels: readonly ProviderInfo[],
   selected: SessionTitleModelSetting,
 ) {
-  const lookup = new Map<string, { readonly name: string; readonly providerName: string }>()
-  for (const provider of providerModels) {
-    for (const model of provider.models) {
-      lookup.set(model.id, {
-        name: model.name.trim() || model.modelId,
-        providerName: provider.displayName,
-      })
-    }
-  }
-
-  // Enabled models this catalog lacks belong to another project's catalog.
-  const refs = [...new Set(enabledModels.map((ref) => ref.trim()).filter((ref) => lookup.has(ref)))]
   const isSpecific =
     selected !== SESSION_TITLE_MODEL_AUTOMATIC && selected !== SESSION_TITLE_MODEL_OFF
-  // A selected model the user later disabled stays visible, so the control shows the real setting.
-  if (isSpecific && !refs.includes(selected)) refs.push(selected)
-
-  const groups = new Map<string, TitleModelOption[]>()
-  for (const ref of refs) {
-    const info = lookup.get(ref)
-    const groupLabel = info?.providerName ?? 'Other models'
-    const options = groups.get(groupLabel) ?? []
-    options.push({ value: ref, label: info?.name ?? ref })
-    groups.set(groupLabel, options)
-  }
-  return [...groups].map(([label, options]) => ({ label, options }))
+  return buildModelOptionGroups(enabledModels, providerModels, isSpecific ? [selected] : [])
 }
 
 function titleModelHelp(selected: SessionTitleModelSetting) {

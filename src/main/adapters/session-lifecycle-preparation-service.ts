@@ -8,6 +8,7 @@ import { loadProjectConfigStrict } from '../config/project-config'
 import { resolveSessionHostProjectPolicy } from '../domain/session-control/session-host-policy'
 import { SessionLifecyclePreparationError } from '../errors'
 import { AgentKernelService } from '../ports/agent-kernel-service'
+import { ProviderService } from '../ports/provider-service'
 import {
   type PreparedSessionLifecycleAttempt,
   SessionLifecyclePreparationService,
@@ -27,7 +28,10 @@ import {
   prepareForkWhenForking,
   recordPreparedSessionFile,
 } from './session-lifecycle-fork-preparation'
-import { resolveSessionModels } from './session-lifecycle-model-enforcement'
+import {
+  projectModelAvailability,
+  resolveSessionModels,
+} from './session-lifecycle-model-enforcement'
 import { lifecyclePreparationError } from './session-lifecycle-refusal'
 import {
   prepareLifecycleWorkspacePlan,
@@ -149,7 +153,10 @@ function loadLifecyclePolicy(
   }).pipe(
     Effect.map((projectConfig) => ({
       policy: resolveSessionHostProjectPolicy(settings, projectPath, projectConfig.sessionHost),
-      providers: projectConfig.providers,
+      projectProviders: projectConfig.providers,
+      ...(projectConfig.defaultModel === undefined
+        ? {}
+        : { projectDefaultModel: projectConfig.defaultModel }),
     })),
   )
 }
@@ -173,6 +180,7 @@ export const SessionLifecyclePreparationServiceLive = Layer.effect(
     const kernel = yield* AgentKernelService
     const settingsService = yield* SettingsService
     const thinkingLevelDefaults = yield* ThinkingLevelDefaultService
+    const providerService = yield* ProviderService
     return SessionLifecyclePreparationService.of({
       prepare: (input) =>
         Effect.suspend(() => {
@@ -187,10 +195,7 @@ export const SessionLifecyclePreparationServiceLive = Layer.effect(
             })
             const projectPath = yield* projectPathForLifecycleCommand(sql, input.request.command)
             const settings = yield* settingsService.get()
-            const { policy, providers: projectProviders } = yield* loadLifecyclePolicy(
-              settings,
-              projectPath,
-            )
+            const { policy, ...projectDefaults } = yield* loadLifecyclePolicy(settings, projectPath)
             const { parent, definition } = yield* resolveLifecycleExecutionContext(
               sql,
               projectPath,
@@ -207,7 +212,8 @@ export const SessionLifecyclePreparationServiceLive = Layer.effect(
               thinkingLevel: yield* defaultThinkingLevel(thinkingLevelDefaults),
               settings,
               projectPath,
-              projectProviders,
+              ...projectDefaults,
+              isModelAvailable: projectModelAvailability(providerService, projectPath),
             })
             const forked = yield* prepareForkWhenForking({
               sql,

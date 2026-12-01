@@ -16,6 +16,7 @@ import type {
 } from '@shared/types/browser-preview-controls'
 import type { BrowserProfile } from '@shared/types/browser-profile'
 import type { DesktopNotificationSettings } from '@shared/types/desktop-notification'
+import type { ProjectPreferencesUpdatePayload } from '@shared/types/openwaggle-api-project'
 import type { SessionEnvironmentMode } from '@shared/types/git'
 import type {
   BrowserLinkTarget,
@@ -37,7 +38,13 @@ export interface PreferencesState {
 
   /** `prefetched` is a `getSettings` request started earlier, as startup does (B11). */
   loadSettings: (prefetched?: Promise<Settings>) => Promise<void>
+  /** Sets the app-wide Default model (ADR 0073). */
   setSelectedModel: (model: SupportedModelId) => Promise<void>
+  /** Sets or clears (`null`) one project's personal or shared default model (ADR 0073). */
+  setProjectDefaultModel: (
+    projectPath: string,
+    update: Pick<ProjectPreferencesUpdatePayload, 'personalDefaultModel' | 'sharedDefaultModel'>,
+  ) => Promise<void>
   toggleFavoriteModel: (model: SupportedModelId) => Promise<void>
   setProjectPath: (path: string | null) => Promise<void>
   pushRecentProject: (path: string) => Promise<void>

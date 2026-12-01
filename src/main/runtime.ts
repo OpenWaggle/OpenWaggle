@@ -142,6 +142,7 @@ const SessionLifecyclePreparationWithDependenciesLive = SessionLifecyclePreparat
       SettingsService.Live,
       PiAgentKernelWithExtensionSelectionLive,
       PiThinkingLevelDefaultLive,
+      ProviderServiceWithExtensionSelectionLive,
     ),
   ),
 )

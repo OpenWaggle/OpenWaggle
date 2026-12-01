@@ -14,6 +14,7 @@ import {
 import { migrateLegacyProviderReferences } from './adapters/sqlite-legacy-provider-rename-migration'
 import { migrateLegacySessionCapabilityGrants } from './adapters/sqlite-legacy-session-capability-migration'
 import { migrateLegacyThinkingLevels } from './adapters/sqlite-legacy-thinking-level-migration'
+import { clearImplicitProjectDefaultModels } from './adapters/sqlite-project-default-model-clean-slate'
 import { runWalCheckpointBackground } from './adapters/sqlite-wal-checkpoint-background'
 import { runAutomaticWorktreeRemovalBackground } from './application/automatic-worktree-removal'
 import { activateTrustedMainExtensionsForActiveProjectSafely } from './application/extension-trusted-main-activation-service'
@@ -59,6 +60,8 @@ export function startHostBackgroundServices() {
     // Before anything resolves a stored model reference or provider credential (Pi 1.0.3 renamed
     // `azure-openai-responses` to `azure` without migrating them).
     yield* migrateLegacyProviderReferences
+    // Before anything resolves a new Session's default model (ADR 0073's clean slate).
+    yield* clearImplicitProjectDefaultModels
     yield* migrateLegacyProviderCredentialsOnHostStart
     // Before Settings, the CLI, or a Run reads MCP configuration (ADR 0051 migration). Files only:
     // old sign-ins read the keychain, which can stall for minutes, so they wait until the Host

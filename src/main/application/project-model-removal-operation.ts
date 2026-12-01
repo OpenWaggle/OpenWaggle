@@ -1,92 +1,37 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { getProjectPreferencesStrict, setProjectPreferences } from '../config/project-config'
 import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
 
 /**
- * Removes one project's stored model. The project directory may already be gone — moved or deleted
- * outside OpenWaggle — so the recorded alias identity is authoritative and realpath is only a
- * fallback; canonicalization never mutates an unrelated project.
+ * Removes one project's personal default model. The project directory may already be gone — moved
+ * or deleted outside OpenWaggle — so the recorded alias identity is authoritative and realpath is
+ * only a fallback; canonicalization never mutates an unrelated project.
  */
-function clearProjectModelEntry(
-  settings: SettingsServiceShape,
-  projectPath: string,
-  tombstone: boolean,
-) {
-  if (tombstone && settings.setProjectModel) return settings.setProjectModel(projectPath, null)
-  if (!tombstone && settings.removeProjectModel) return settings.removeProjectModel(projectPath)
+function clearProjectModelEntry(settings: SettingsServiceShape, projectPath: string) {
+  if (settings.removeProjectModel) return settings.removeProjectModel(projectPath)
   return Effect.gen(function* () {
-    const current = yield* settings.get()
-    const rest = { ...current.selectedModelsByProject }
-    if (tombstone) {
-      rest[projectPath] = ''
-    } else {
-      delete rest[projectPath]
-    }
+    const { [projectPath]: _removed, ...rest } = (yield* settings.get()).selectedModelsByProject
     yield* settings.update({ selectedModelsByProject: rest })
   })
 }
 
 /**
- * Reads the candidate's legacy file state and retires a legacy model through the central write.
- * `tombstone` says whether the entry must be suppressed with a tombstone instead of a plain delete:
- * the file was unreadable (state unknown), the strip rewrite failed, or the strip was skipped
- * because the legacy migration failed (absence could not be confirmed). `legacyModel` is the value
- * the file held before the strip, so a failed removal can restore it.
- */
-function retireLegacyFileModel(candidate: string) {
-  return Effect.gen(function* () {
-    const fileRead = yield* Effect.promise(() =>
-      getProjectPreferencesStrict(candidate)
-        .then((prefs) => ({ readable: true as const, model: prefs?.model }))
-        .catch(() => ({ readable: false as const, model: undefined })),
-    )
-    if (!fileRead.readable) return { tombstone: true, legacyModel: undefined }
-    const legacyModel = fileRead.model
-    if (legacyModel === undefined) return { tombstone: false, legacyModel }
-    // A rejected rewrite is not fatal: the re-read below decides whether absence was achieved.
-    yield* Effect.promise(() => setProjectPreferences(candidate, {}).catch(() => undefined))
-    // The central write resolves even when the legacy migration failed and the file kept the
-    // model, so confirm the strip actually removed it before choosing a plain delete.
-    const after = yield* Effect.promise(() =>
-      getProjectPreferencesStrict(candidate)
-        .then((prefs) => ({ readable: true as const, model: prefs?.model }))
-        .catch(() => ({ readable: false as const, model: undefined })),
-    )
-    // An unreadable confirmation means absence was not proven — keep the tombstone.
-    if (!after.readable) return { tombstone: true, legacyModel }
-    return { tombstone: after.model !== undefined, legacyModel }
-  })
-}
-
-/**
- * Puts one identity's model entry back to what it was before a removal started: the prior DB
- * entry (a model or an empty-string tombstone) when there was one, otherwise the legacy file
- * model the removal stripped, otherwise no entry at all.
+ * Puts one identity's personal default back to what it was before a removal started: the prior
+ * entry when there was one, otherwise no entry at all.
  */
 function restoreProjectModelEntry(
   settings: SettingsServiceShape,
   canonicalPath: string,
   priorEntry: string | undefined,
-  legacyModel: string | undefined,
 ) {
-  const restored = priorEntry ?? legacyModel
-  if (restored !== undefined && settings.setProjectModel) {
-    return settings.setProjectModel(canonicalPath, restored === '' ? null : restored)
-  }
-  if (restored === undefined && settings.removeProjectModel) {
-    return settings.removeProjectModel(canonicalPath)
-  }
+  if (priorEntry === undefined) return clearProjectModelEntry(settings, canonicalPath)
+  if (settings.setProjectModel) return settings.setProjectModel(canonicalPath, priorEntry)
   const effect: Effect.Effect<void, Error> = Effect.gen(function* () {
     const current = yield* settings.get()
-    const next = { ...current.selectedModelsByProject }
-    if (restored === undefined) {
-      delete next[canonicalPath]
-    } else {
-      next[canonicalPath] = restored
-    }
-    yield* settings.update({ selectedModelsByProject: next })
+    yield* settings.update({
+      selectedModelsByProject: { ...current.selectedModelsByProject, [canonicalPath]: priorEntry },
+    })
   })
   return effect
 }
@@ -169,13 +114,8 @@ export function removeProjectModelOperation(rawProjectPath: unknown, rawRemainin
     const priorEntry = Object.hasOwn(current.selectedModelsByProject, canonicalPath)
       ? current.selectedModelsByProject[canonicalPath]
       : undefined
-    let legacyModel: string | undefined
     yield* Effect.gen(function* () {
-      // A legacy file model must not survive removal: unreadable or non-rewritable files suppress
-      // with a tombstone so the legacy fallback can never restore the removed model.
-      const retired = yield* retireLegacyFileModel(canonicalPath)
-      legacyModel = retired.legacyModel
-      yield* clearProjectModelEntry(settings, canonicalPath, retired.tombstone)
+      yield* clearProjectModelEntry(settings, canonicalPath)
       if (settings.removeProjectPathAlias) {
         yield* settings.removeProjectPathAlias(projectPath)
       }
@@ -188,7 +128,7 @@ export function removeProjectModelOperation(rawProjectPath: unknown, rawRemainin
       // back under the same recorded identity the deletion used before the error propagates.
       Effect.tapError(() =>
         Effect.gen(function* () {
-          yield* restoreProjectModelEntry(settings, canonicalPath, priorEntry, legacyModel)
+          yield* restoreProjectModelEntry(settings, canonicalPath, priorEntry)
           if (recordedCanonical !== undefined && settings.recordProjectPathAlias) {
             yield* settings.recordProjectPathAlias(projectPath, recordedCanonical)
           }

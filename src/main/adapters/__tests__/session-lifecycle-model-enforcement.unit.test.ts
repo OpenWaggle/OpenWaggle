@@ -59,6 +59,7 @@ function resolve(
       settings,
       projectPath: '/project',
       projectProviders: undefined,
+      isModelAvailable: Effect.succeed(() => false),
     }),
   )
 }

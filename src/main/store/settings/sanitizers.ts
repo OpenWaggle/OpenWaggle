@@ -153,22 +153,16 @@ export function resolveEnabledModels(raw: unknown) {
     : [...DEFAULT_SETTINGS.enabledModels]
 }
 
-export function resolveSelectedModel(raw: unknown, enabledModels: readonly SupportedModelId[]) {
-  if (typeof raw !== 'string') {
-    return DEFAULT_SETTINGS.selectedModel
-  }
-
+/**
+ * The app-wide Default model. A `provider/model` reference is kept even when it is not an enabled
+ * model: Enabled models curate the picker, not a deliberate default (ADR 0073).
+ */
+export function resolveSelectedModel(raw: unknown) {
+  if (typeof raw !== 'string') return DEFAULT_SETTINGS.selectedModel
   const normalizedModel = raw.trim()
-  if (!normalizedModel) {
-    return DEFAULT_SETTINGS.selectedModel
-  }
-
-  if (parseModelRef(normalizedModel)) {
-    const model = SupportedModelId(normalizedModel)
-    return enabledModels.includes(model) ? model : DEFAULT_SETTINGS.selectedModel
-  }
-
-  return DEFAULT_SETTINGS.selectedModel
+  return parseModelRef(normalizedModel)
+    ? SupportedModelId(normalizedModel)
+    : DEFAULT_SETTINGS.selectedModel
 }
 
 export function sanitizeFavoriteModels(models: readonly string[]) {

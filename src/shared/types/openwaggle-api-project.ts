@@ -11,8 +11,11 @@ import type { IpcEventMethod, IpcInvokeMethod } from './ipc-api-methods'
 
 /** Wire shape of the per-project agent overrides carried over IPC. */
 export interface ProjectPreferencesPayload {
-  model?: string
   authorizationMode?: AgentAuthorizationMode
+  /** This person's Project default model, from the app's settings store (ADR 0073). */
+  personalDefaultModel?: string
+  /** The project's shared default model, the top-level `defaultModel` in its settings file. */
+  sharedDefaultModel?: string
   /** The project file's own provider restriction scope, which outranks every app-side scope. */
   providers?: Readonly<Record<string, boolean | readonly string[]>>
 }
@@ -21,10 +24,12 @@ export interface ProjectPreferencesPayload {
  * A preference write.
  *
  * `undefined` leaves a key alone. `null` deletes it, which is how a project override is cleared so
- * the project inherits the global default again.
+ * the project inherits the app-wide default again.
  */
 export interface ProjectPreferencesUpdatePayload {
-  model?: string | null
+  personalDefaultModel?: string | null
+  /** Written to the project's settings file at its main checkout, to be committed. */
+  sharedDefaultModel?: string | null
   authorizationMode?: AgentAuthorizationMode | null
 }
 

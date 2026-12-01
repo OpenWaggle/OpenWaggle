@@ -82,6 +82,19 @@ A scope never seals the scopes inside it. A folder scope can allow a provider th
 
 A session in a restricted project offers only the models of allowed providers, and a request that names a model from any other provider is refused with an error, whether it comes from the app, the command line, MCP, an agent spawning a worker, a Heartbeat's own model or a Waggle agent's model. A model OpenWaggle picks itself resolves again inside the allowed providers instead of failing.
 
+## Default model
+
+A top-level `defaultModel` gives the project a shared default model: the model a new session in this repository starts on when nothing else names one. Write it as `provider/model`, the same name the model selector shows:
+
+```json
+{
+  "$schema": "https://openwaggle.ai/schemas/project-settings.schema.json",
+  "defaultModel": "anthropic/claude-sonnet-4-5"
+}
+```
+
+**Settings > Connections > Default model** writes this key for you in the **Shared** column, always in the project's main checkout, never in a worktree. A personal default you set in the **Only me** column outranks it, and it outranks the default for all projects. Anyone who cannot run the model, because their account lacks it or the file's `providers` entry refuses its provider, skips it for the next default. A value that is not `provider/model` is ignored and the rest of the file still applies. See [Providers and models](/docs/providers/overview#choose-the-model-new-sessions-start-on).
+
 A value in the file wins over a value an older version saved in the app, and that wins over the app-wide default. **Settings > Agents** changes the defaults. Its **Saved project overrides** list can clear values the app saved, but it never edits your project file.
 
 OpenWaggle also writes to this file. When you pick a mode under **Settings > Permissions > Selected project**, or choose **Always allow** on an approval request, it saves that here. So keep your real `.openwaggle/settings.json` out of version control. If your team wants a shared example, commit a separate template that has no personal choices or credentials in it.
