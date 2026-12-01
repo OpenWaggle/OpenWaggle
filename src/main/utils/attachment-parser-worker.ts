@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { attachmentExtractionTimeoutError } from './attachment-extraction-scheduler'
+import { OCR_ENGINE_MODE, OCR_WORKER_OPTIONS } from './ocr-worker-options'
 
 export type AttachmentParserKind = 'docx' | 'image' | 'odt' | 'pdf' | 'rtf'
 
@@ -152,9 +153,9 @@ async function parse() {
     }
     await fs.chmod(workerData.ocrCachePath, 0o700)
     const tesseract = await import(workerData.moduleUrls.tesseract)
-    // The LSTM engine (OEM.LSTM_ONLY), tesseract.js's default: the packaged app ships only the
-    // LSTM cores (scripts/packaged-runtime-packages.ts).
-    const worker = await tesseract.createWorker('eng', 1, {
+    // src/main/utils/ocr-worker-options.ts: packaging ships only the core these options load.
+    const worker = await tesseract.createWorker('eng', ${OCR_ENGINE_MODE}, {
+      ...${JSON.stringify(OCR_WORKER_OPTIONS)},
       cachePath: workerData.ocrCachePath,
     })
     try {

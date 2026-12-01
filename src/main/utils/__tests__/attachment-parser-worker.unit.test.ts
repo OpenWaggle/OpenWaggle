@@ -18,6 +18,49 @@ describe('attachment parser worker', () => {
     }
   })
 
+  // #497: packaging ships only the tesseract.js-core build these options load, and
+  // scripts/__tests__/packaged-ocr-core.integration.test.ts checks that build with the same
+  // options, so the worker must start tesseract.js with exactly them.
+  it('starts tesseract.js with the OCR options packaging is checked against', async () => {
+    vi.resetModules()
+    const sources: string[] = []
+    vi.doMock('node:worker_threads', () => ({
+      Worker: class {
+        constructor(source: string) {
+          sources.push(source)
+        }
+        once() {
+          return this
+        }
+        off() {
+          return this
+        }
+        terminate() {
+          return Promise.resolve(0)
+        }
+      },
+    }))
+    try {
+      const parser = await import('../attachment-parser-worker')
+      const { OCR_ENGINE_MODE, OCR_WORKER_OPTIONS } = await import('../ocr-worker-options')
+      const controller = new AbortController()
+      const parsing = parser.runAttachmentParserWorker(
+        { kind: 'image', buffer: Buffer.from('png') },
+        controller.signal,
+      )
+      controller.abort()
+      await parsing.catch(() => undefined)
+
+      expect(sources[0]).toContain(
+        `createWorker('eng', ${OCR_ENGINE_MODE}, {\n      ...${JSON.stringify(OCR_WORKER_OPTIONS)},`,
+      )
+      expect(OCR_WORKER_OPTIONS).toEqual({ legacyCore: true })
+    } finally {
+      vi.doUnmock('node:worker_threads')
+      vi.resetModules()
+    }
+  })
+
   it('resolves the parser modules on the first parse, not when the module loads', async () => {
     vi.resetModules()
     const createRequire = vi.fn()

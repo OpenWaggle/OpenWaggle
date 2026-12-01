@@ -53,7 +53,6 @@ const LINUX_TARGET = 'linux-x64'
 /** Package-relative paths the Linux pack leaves out (electron-builder-native-prebuilds.ts). */
 const PACK_EXCLUSIONS: readonly RegExp[] = [
   /^better-sqlite3\/(?:deps|src)(?:\/|$)/u,
-  /^tesseract\.js-core\/tesseract-core-simd-lstm\.(?:js|wasm)$/u,
   new RegExp(`^better-sqlite3/prebuilds/(?!${LINUX_TARGET}\\.node$)`, 'u'),
   new RegExp(`^node-pty/prebuilds/(?!${LINUX_TARGET}(?:/|$))`, 'u'),
   /^node-pty\/third_party\/conpty(?:\/|$)/u,

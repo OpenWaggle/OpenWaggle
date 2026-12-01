@@ -63,9 +63,11 @@ export const UNLOADED_PACKAGES: ReadonlySet<string> = new Set(['onnxruntime-web'
  *   the rest are web and minified builds, the ONNX web runtime's loader and the TypeScript sources.
  * - underscore: mammoth requires the package, whose Node `require` export is `underscore-node.cjs`.
  * - zlibjs: only tesseract.js's browser worker requires it (`bin/node-zlib.js` is its `main`).
- * - tesseract.js-core: the attachment parser asks for the LSTM engine (`OEM.LSTM_ONLY`,
- *   src/main/utils/attachment-parser-worker.ts), so tesseract.js loads one of the `*-lstm` cores; the
- *   legacy-engine cores and the browser builds with their WASM inlined (`*.wasm.js`) never load.
+ * - tesseract.js-core: the attachment parser starts tesseract.js with `legacyCore`
+ *   (src/main/utils/ocr-worker-options.ts), so it loads the full core, `tesseract-core-relaxedsimd`
+ *   or `tesseract-core` without WASM SIMD. The `*-lstm` cores, the SIMD-only core (Electron's V8
+ *   enables relaxed SIMD wherever it enables SIMD) and the browser builds with their WASM inlined
+ *   (`*.wasm.js`) never load. `packaged-ocr-core.integration.test.ts` runs the loader to check.
  * - playwright-core: Browser preview attaches over CDP; `lib/vite` holds the trace viewer,
  *   recorder and HTML report web apps of Playwright's own tooling.
  * - heic-decode and libheif-js: the HEIC decode worker (src/main/utils/heic-image-conversion.ts)
@@ -95,7 +97,10 @@ export const PACKAGE_UNLOADED_FILES: Readonly<Record<string, readonly string[]>>
   ],
   underscore: ['!(package.json|underscore-node.cjs|underscore-node-f.cjs)'],
   zlibjs: ['bin/!(node-zlib.js)'],
-  'tesseract.js-core': ['*.wasm.js', 'tesseract-core{,-simd,-relaxedsimd}.{js,wasm}'],
+  'tesseract.js-core': [
+    '*.wasm.js',
+    'tesseract-core{-lstm,-simd,-simd-lstm,-relaxedsimd-lstm}.{js,wasm}',
+  ],
   'playwright-core': ['lib/vite'],
 }
 
