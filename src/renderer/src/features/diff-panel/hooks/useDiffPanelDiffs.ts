@@ -42,6 +42,33 @@ type DiffPanelAction =
     }
   | { readonly type: 'load-failure'; readonly error: string | null }
 
+/**
+ * The new file list, reusing each unchanged file object, and the old list itself when nothing
+ * changed, so a refresh that found the same diff re-renders nothing and one that changed a file
+ * re-prepares only that file.
+ */
+function reuseUnchangedFiles(previous: readonly GitFileDiff[], next: readonly GitFileDiff[]) {
+  const previousByPath = new Map(previous.map((file) => [file.path, file] as const))
+  let changed = previous.length !== next.length
+  const merged = next.map((file, index) => {
+    const old = previousByPath.get(file.path)
+    const same =
+      old !== undefined &&
+      old.diff === file.diff &&
+      old.additions === file.additions &&
+      old.deletions === file.deletions
+    if (!same || previous[index] !== old) changed = true
+    return same ? old : file
+  })
+  return changed ? merged : previous
+}
+
+/** What a loaded diff was read for: a refresh of the same scope keeps it on screen. */
+function diffScopeKey(workingPath: string, selection: DiffScopeSelection) {
+  const baseRef = selection.kind === 'branch' ? (selection.baseRef ?? '') : ''
+  return `${workingPath}\u0000${selection.kind}\u0000${baseRef}`
+}
+
 function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction) {
   return matchBy(action, 'type')
     .with('clear', () => ({
@@ -66,7 +93,7 @@ function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction) {
     }))
     .with('load-success', (value) => ({
       ...state,
-      fileDiffs: value.fileDiffs,
+      fileDiffs: reuseUnchangedFiles(state.fileDiffs, value.fileDiffs),
       isLoading: false,
       error: null,
       resolvedBaseRef: value.resolvedBaseRef,
@@ -82,6 +109,33 @@ function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction) {
       automaticFellBackToWorkingTree: false,
     }))
     .exhaustive()
+}
+
+interface DiffRead {
+  readonly loadedScope: MutableRef<string | null>
+  readonly dispatch: (action: DiffPanelAction) => void
+  readonly scope: string
+}
+
+interface MutableRef<T> {
+  current: T
+}
+
+/**
+ * Show loading only when the diff on screen is for another scope, or there is none. A refresh of
+ * the same scope keeps the diff mounted, so the reader keeps their place in it.
+ */
+function beginRead(read: DiffRead) {
+  if (read.loadedScope.current === read.scope) return
+  read.loadedScope.current = null
+  read.dispatch({ type: 'start-loading' })
+}
+
+function settleRead(read: DiffRead, result: Awaited<ReturnType<typeof api.getGitDiff>>) {
+  read.loadedScope.current = result.ok ? read.scope : null
+  read.dispatch(
+    result.ok ? loadSuccessAction(result) : { type: 'load-failure', error: result.message },
+  )
 }
 
 function isStaleDiffRequest(
@@ -137,6 +191,8 @@ export function useDiffPanelDiffs(
   })
   const currentWorkingPath = useRef(workingPath)
   const diffRequestId = useRef(0)
+  /** The scope the diff on screen was loaded for; null while none is. */
+  const loadedScope = useRef<string | null>(null)
   const selectionRef = useRef(selection)
   useEffect(() => {
     selectionRef.current = selection
@@ -158,6 +214,7 @@ export function useDiffPanelDiffs(
      * `git diff` for a result the panel then discarded.
      */
     if (!workingPath || scopeKind === 'turn') {
+      loadedScope.current = null
       dispatch({ type: 'clear' })
       return
     }
@@ -167,14 +224,17 @@ export function useDiffPanelDiffs(
     const pending = fetchDiffsForScope(workingPath, scopedSelection)
     if (pending === null) return
 
-    dispatch({ type: 'start-loading' })
+    const read: DiffRead = {
+      loadedScope,
+      dispatch,
+      scope: diffScopeKey(workingPath, scopedSelection),
+    }
+    beginRead(read)
     let cancelled = false
     pending
       .then((result) => {
         if (cancelled || requestId !== diffRequestId.current) return
-        dispatch(
-          result.ok ? loadSuccessAction(result) : { type: 'load-failure', error: result.message },
-        )
+        settleRead(read, result)
       })
       .catch((error: unknown) => {
         /*
@@ -186,6 +246,7 @@ export function useDiffPanelDiffs(
         if (cancelled || requestId !== diffRequestId.current) return
         // refreshToken identifies which refresh generation failed (matches useSessionTurns).
         logger.warn('Failed to load diffs', { error: String(error), refreshToken })
+        loadedScope.current = null
         dispatch({ type: 'load-failure', error: DIFF_TRANSPORT_FAILURE_MESSAGE })
       })
     return () => {
@@ -200,7 +261,12 @@ export function useDiffPanelDiffs(
 
     diffRequestId.current += 1
     const requestId = diffRequestId.current
-    dispatch({ type: 'start-loading' })
+    const read: DiffRead = {
+      loadedScope,
+      dispatch,
+      scope: diffScopeKey(workingPathToRefresh, selectionRef.current),
+    }
+    beginRead(read)
     try {
       const result = await pending
       if (
@@ -213,9 +279,7 @@ export function useDiffPanelDiffs(
       ) {
         return
       }
-      dispatch(
-        result.ok ? loadSuccessAction(result) : { type: 'load-failure', error: result.message },
-      )
+      settleRead(read, result)
     } catch {
       if (
         isStaleDiffRequest(
@@ -227,6 +291,7 @@ export function useDiffPanelDiffs(
       ) {
         return
       }
+      loadedScope.current = null
       dispatch({ type: 'load-failure', error: DIFF_TRANSPORT_FAILURE_MESSAGE })
     }
   }

@@ -1,0 +1,64 @@
+import type { GitFileDiff } from '@shared/types/git'
+import { renderHook, waitFor } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { ReviewAnnotation } from '../../lib/code-view-items'
+import { useProgressiveCodeViewItems } from '../useProgressiveCodeViewItems'
+
+const NO_ANNOTATIONS: ReadonlyMap<string, readonly ReviewAnnotation[]> = new Map()
+
+function changedFile(index: number, line = 'const current = 2') {
+  const path = `src/file-${String(index)}.ts`
+  return {
+    path,
+    additions: 1,
+    deletions: 1,
+    diff: `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-const previous = 1\n+${line}\n`,
+  } satisfies GitFileDiff
+}
+
+function renderItems(files: readonly GitFileDiff[], contentKey = 'scope') {
+  return renderHook(
+    (props: { files: readonly GitFileDiff[]; contentKey: string }) =>
+      useProgressiveCodeViewItems(props.files, NO_ANNOTATIONS, props.contentKey),
+    { initialProps: { files, contentKey } },
+  )
+}
+
+/** A refresh re-prepares the files it changed, and only those, without an empty frame. */
+describe('progressive items across a refresh', () => {
+  it('keeps the items of unchanged files, so Pierre re-renders only the changed one', () => {
+    const files = [0, 1, 2].map((index) => changedFile(index))
+    const view = renderItems(files)
+    const before = view.result.current.items ?? []
+    expect(before).toHaveLength(3)
+
+    view.rerender({
+      files: files.map((file, index) => (index === 1 ? changedFile(1, 'const edited = 3') : file)),
+      contentKey: 'scope',
+    })
+
+    const after = view.result.current.items ?? []
+    expect(after[0]).toBe(before[0])
+    expect(after[1]).not.toBe(before[1])
+    expect(after[2]).toBe(before[2])
+  })
+
+  it('shows the last prepared diff while a large refresh is prepared, never another scope’s', async () => {
+    const files = Array.from({ length: 9 }, (_, index) => changedFile(index))
+    const view = renderItems(files)
+    await waitFor(() => expect(view.result.current.preparationComplete).toBe(true))
+    const prepared = view.result.current.items
+
+    const edited = Array.from({ length: 9 }, (_, index) =>
+      changedFile(index, `const v${String(index)} = 0`),
+    )
+    view.rerender({ files: edited, contentKey: 'scope' })
+    expect(view.result.current.items).toBe(prepared)
+    await waitFor(() => expect(view.result.current.items).toHaveLength(9))
+    await waitFor(() => expect(view.result.current.items).not.toBe(prepared))
+
+    view.rerender({ files, contentKey: 'another scope' })
+    expect(view.result.current.items).not.toBe(prepared)
+    expect(view.result.current.preparationComplete).toBe(false)
+  })
+})
