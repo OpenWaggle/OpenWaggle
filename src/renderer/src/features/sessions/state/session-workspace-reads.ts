@@ -1,23 +1,19 @@
 import type { SessionId } from '@shared/types/brand'
-import type { SessionWorkspace, SessionWorkspaceSelection } from '@shared/types/session'
+import type { SessionWorkspaceSelection } from '@shared/types/session'
 import { TRANSCRIPT_WINDOW_PAGE_ENTRIES } from '@shared/types/session-transcript-window'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import {
-  forgetTranscriptNodeCache,
   hasEarlierTranscript,
   NEWEST_TRANSCRIPT_WINDOW,
-  restoreTranscriptWindow,
   sameWorkspaceSelection,
   type TranscriptWindowTarget,
-  transcriptWindowRequest,
 } from '../lib/session-workspace-window'
 import type { SessionState } from './session-store'
 import {
-  forgetWorkspacePrefetch,
-  OPENING_SELECTION,
+  forgetAllWorkspacePrefetches,
   prefetchWorkspace,
-  takeWorkspacePrefetch,
+  workspaceRead,
 } from './session-workspace-prefetch'
 import {
   joinOrStart,
@@ -29,7 +25,6 @@ import {
   landedReadFailure,
   NO_SESSION_SHOWN,
   rejectedReadState,
-  restoredFreshRead,
 } from './session-workspace-read-failure'
 
 const logger = createRendererLogger('session-store')
@@ -47,47 +42,6 @@ export function handleStoreError(
 type SessionSet = (partial: Partial<SessionState>) => void
 type SessionGet = () => SessionState
 
-/**
- * Reads the workspace's transcript window, putting back the content of entries this window
- * already holds. When one of those is missing, it reads again without naming held nodes.
- */
-async function readWorkspace(
-  sessionId: SessionId,
-  selection: SessionWorkspaceSelection | undefined,
-  loaded: SessionWorkspace | null,
-) {
-  const request = transcriptWindowRequest({ sessionId, loaded, target: windowTarget })
-  const workspace = await api.getSessionWorkspace(sessionId, selection, request)
-  if (!workspace) {
-    forgetTranscriptNodeCache(sessionId)
-    return null
-  }
-  const restored = restoreTranscriptWindow(sessionId, workspace)
-  if (restored) return restored
-  forgetTranscriptNodeCache(sessionId)
-  const { cached: _cached, ...uncached } = request
-  return restoredFreshRead(sessionId, await api.getSessionWorkspace(sessionId, selection, uncached))
-}
-
-/**
- * The read a Session's workspace uses: the prefetch of a hovered or focused row when it opens on
- * the default selection with nothing loaded, else its own read. `landed` marks a prefetch that
- * landed before the open, which may be behind the Host.
- */
-function workspaceRead(
-  sessionId: SessionId,
-  selection: SessionWorkspaceSelection | undefined,
-  loaded: SessionWorkspace | null,
-  afterFailure: boolean,
-) {
-  if (afterFailure) forgetWorkspacePrefetch(sessionId)
-  const prefetched =
-    !afterFailure && loaded === null && sameWorkspaceSelection(selection, OPENING_SELECTION)
-      ? takeWorkspacePrefetch(sessionId, () => readWorkspace(sessionId, selection, null))
-      : null
-  return prefetched ?? { landed: () => false, read: readWorkspace(sessionId, selection, loaded) }
-}
-
 let latestTreeRequestId = 0
 let latestWorkspaceRequestId = 0
 
@@ -103,8 +57,10 @@ function delay(milliseconds: number) {
 }
 
 /**
- * The Session the view shows (#547): set when a view shows it, cleared when it shows none. Only
- * its workspace is read; a refresh of any other Session reads its tree alone.
+ * The Session the view shows (#547). Only the chat route's `showSessionWorkspace` sets it, and
+ * clears it for no Session; a refresh never does, so the shell refreshing the chat store's Session
+ * (still null on the first commit after a reload) cannot drop the routed read. Only its workspace
+ * is read; a refresh of any other Session reads its tree alone.
  */
 let viewSessionId: SessionId | null = null
 let workspaceFlight: WorkspaceFlight | null = null
@@ -168,7 +124,13 @@ function startWorkspaceRead(
   if (failed) set({ workspaceReadFailure: null })
   const shown = get().activeWorkspace
   const loaded = sameView && shown?.tree.session.id === sessionId ? shown : null
-  const { landed, read } = workspaceRead(sessionId, selection, loaded, failed)
+  const { landed, read } = workspaceRead({
+    sessionId,
+    selection,
+    loaded,
+    afterFailure: failed,
+    target: () => windowTarget,
+  })
   const promise = read.then(
     (activeWorkspace) => {
       if (requestId !== latestWorkspaceRequestId) return
@@ -192,6 +154,10 @@ function startWorkspaceRead(
   )
   const flight = startedFlight(key, sessionId, promise)
   workspaceFlight = supersede(workspaceFlight, flight)
+  // The view's read carries the tree it shows: tree-only reads of other Sessions in flight, and
+  // the trailing reads they queued, are dropped. One that starts later still replaces
+  // `activeSessionTree` with its own Session's tree; its consumers check the Session id.
+  treeFlight = supersede(treeFlight, null)
   void promise.finally(() => {
     if (workspaceFlight === flight) workspaceFlight = null
   })
@@ -230,11 +196,24 @@ function refreshTreeOnly(sessionId: SessionId, set: SessionSet) {
   })
 }
 
+/** Forgets the view, the reads in flight and the prefetches, so each test starts from none. */
+export function resetSessionWorkspaceReadsForTests() {
+  latestTreeRequestId += 1
+  latestWorkspaceRequestId += 1
+  viewSessionId = null
+  workspaceFlight = null
+  treeFlight = null
+  lastWorkspaceRead = null
+  windowTarget = NEWEST_TRANSCRIPT_WINDOW
+  forgetAllWorkspacePrefetches()
+}
+
 /** The Session store's tree and workspace reads (B5, ADR 0036). */
 export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
   return {
     refreshSessionTree(sessionId: SessionId | null) {
-      if (!sessionId) return showNoSession(set)
+      // No Session to refresh: what the view shows is the route's to change, not a refresh's.
+      if (!sessionId) return Promise.resolve()
       if (sessionId !== viewSessionId) return refreshTreeOnly(sessionId, set)
       // The view's Session: its workspace carries the tree. This is also how Retry and a Host
       // event recover a failed read, with the selection the route asked for.
@@ -244,7 +223,7 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
     },
 
     refreshSessionWorkspace(sessionId, selection) {
-      if (!sessionId) return showNoSession(set)
+      if (!sessionId) return Promise.resolve()
       if (sessionId !== viewSessionId) return refreshTreeOnly(sessionId, set)
       const key = workspaceKey(sessionId, selection)
       return joinOrStart(workspaceFlight, key, () =>
@@ -261,7 +240,7 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
     },
 
     showSessionWorkspace(sessionId, selection) {
-      if (!sessionId) return get().refreshSessionWorkspace(null, selection)
+      if (!sessionId) return showNoSession(set)
       viewSessionId = sessionId
       const key = workspaceKey(sessionId, selection)
       // Already shown or being read: a view that mounts again (a project switch, a re-route to
@@ -280,7 +259,12 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
 
     loadEarlierTranscript(sessionId) {
       const shown = get().activeWorkspace
-      if (shown?.tree.session.id !== sessionId || !hasEarlierTranscript(shown)) {
+      // A Session the view left may still be shown while the next one is read: never page it.
+      if (
+        sessionId !== viewSessionId ||
+        shown?.tree.session.id !== sessionId ||
+        !hasEarlierTranscript(shown)
+      ) {
         return Promise.resolve()
       }
       windowTarget = {
@@ -296,7 +280,11 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
 
     loadTranscriptThrough(sessionId, nodeId) {
       const shown = get().activeWorkspace
-      if (shown?.tree.session.id !== sessionId || !hasEarlierTranscript(shown)) {
+      if (
+        sessionId !== viewSessionId ||
+        shown?.tree.session.id !== sessionId ||
+        !hasEarlierTranscript(shown)
+      ) {
         return Promise.resolve()
       }
       if (shown.transcriptPath.some((entry) => entry.node.id === nodeId)) return Promise.resolve()

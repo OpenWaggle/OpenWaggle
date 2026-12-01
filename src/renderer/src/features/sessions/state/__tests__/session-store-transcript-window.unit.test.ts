@@ -214,6 +214,36 @@ describe('session store transcript window (ADR 0036, B5)', () => {
     expect(requestOf(1)?.window?.includeNodeId).toBe(SessionNodeId('n2'))
   })
 
+  it('never pages a Session the view left while the next one is read (issue 547)', async () => {
+    const left = SessionId('paged-left')
+    const next = SessionId('paged-next')
+    const leftEntries = [entry(left, 'a1'), entry(left, 'a2'), entry(left, 'a3')]
+    mockApi.getSessionWorkspace.mockResolvedValueOnce(
+      workspace(left, leftEntries, { startIndex: 7, pathLength: 10 }),
+    )
+    await useSessionStore.getState().showSessionWorkspace(left)
+    let landNext: (shown: SessionWorkspace) => void = () => undefined
+    mockApi.getSessionWorkspace.mockReturnValueOnce(
+      new Promise<SessionWorkspace>((resolve) => {
+        landNext = resolve
+      }),
+    )
+    const switched = useSessionStore.getState().showSessionWorkspace(next)
+
+    // The left Session is still shown, and its transcript still asks for a page.
+    await useSessionStore.getState().loadEarlierTranscript(left)
+    landNext(workspace(next, [entry(next, 'b1')], { startIndex: 4, pathLength: 5 }))
+    await switched
+    mockApi.getSessionWorkspace.mockResolvedValueOnce(
+      workspace(next, [entry(next, 'b1')], { startIndex: 4, pathLength: 5 }),
+    )
+    await useSessionStore.getState().refreshSessionWorkspace(next)
+
+    expect(mockApi.getSessionWorkspace.mock.calls.map(([id]) => id)).toEqual([left, next, next])
+    // The next Session's reads keep its own extent, never the left one's page.
+    expect(requestOf(2)?.window?.minEntries).toBe(TRANSCRIPT_WINDOW_PAGE_ENTRIES)
+  })
+
   it('does not read older history when the whole path is loaded', async () => {
     const sessionId = SessionId('complete')
     mockApi.getSessionWorkspace.mockResolvedValue(

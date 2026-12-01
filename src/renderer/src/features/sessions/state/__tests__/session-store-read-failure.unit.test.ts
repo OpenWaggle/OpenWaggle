@@ -173,7 +173,7 @@ describe('workspaceReadFailure', () => {
     const sessionId = SessionId('left-for-new-chat')
     mockApi.getSessionWorkspace.mockResolvedValueOnce(workspace(String(sessionId)))
     await useSessionStore.getState().showSessionWorkspace(sessionId)
-    await useSessionStore.getState().refreshSessionWorkspace(null)
+    await useSessionStore.getState().showSessionWorkspace(null)
 
     // A rename or pin of the closed Session refreshes its tree while the new chat is shown.
     mockApi.getSessionTree.mockResolvedValue(workspace(String(sessionId)).tree)
@@ -214,7 +214,7 @@ describe('workspaceReadFailure', () => {
     const sessionA = SessionId('failed-before-new-chat')
     mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
     await useSessionStore.getState().showSessionWorkspace(sessionA)
-    await useSessionStore.getState().refreshSessionWorkspace(null)
+    await useSessionStore.getState().showSessionWorkspace(null)
     expect(useSessionStore.getState().workspaceReadFailure).toBeNull()
 
     // A sidebar rename or pin of A refreshes its tree while the new chat is shown.

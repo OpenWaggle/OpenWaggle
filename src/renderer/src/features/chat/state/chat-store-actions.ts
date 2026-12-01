@@ -20,7 +20,10 @@ import {
   toSessionId,
   toSummary,
 } from './chat-store-helpers'
-import { refreshMissingSessionTree, removeMissingSession } from './chat-store-missing-session'
+import {
+  reloadCatalogWithoutMissingSession,
+  removeMissingSession,
+} from './chat-store-missing-session'
 import { createSessionModelActions, withPendingSessionModel } from './chat-store-session-model'
 import {
   joinSessionDetailPrefetch,
@@ -177,7 +180,7 @@ async function refreshSession(
       // Before the view leaves it, so the text written in it goes to New session.
       if (wasActiveSession) carryRemovedSessionDraft(id, customBranchSummaryDraft(id))
       removeMissingSession(id, set)
-      refreshMissingSessionTree(wasActiveSession)
+      reloadCatalogWithoutMissingSession()
       return
     }
     get().upsertSession(session)

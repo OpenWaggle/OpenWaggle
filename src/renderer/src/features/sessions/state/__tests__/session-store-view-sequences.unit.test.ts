@@ -3,16 +3,22 @@ import { SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
 import type { SessionWorkspace, SessionWorkspaceSelection } from '@shared/types/session'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '../session-store'
-import { SESSION_TREE_READ_GRACE_MS } from '../session-workspace-reads'
+import {
+  resetSessionWorkspaceReadsForTests,
+  SESSION_TREE_READ_GRACE_MS,
+} from '../session-workspace-reads'
 
 /*
  * Issue 547: the sequences a Session view goes through, each event in flight or landed, end on
  * a state the view can show: the routed Session's workspace, its failure, or a read under way.
  * Never another Session's workspace, a failure the view has left, or a read nobody will land.
  *
- * Events: open (and switch, and back) is the chat route's `showSessionWorkspace`; New chat is
- * `refreshSessionWorkspace(null)`; a sidebar mutation refresh, a Host event and Retry are each
- * `refreshSessionTree`; hover is `prefetchSessionWorkspace`. Every workspace read stays in
+ * Events: open (and switch, and back) is the chat route's `showSessionWorkspace`; New chat is the
+ * route's `showSessionWorkspace(null)`; a sidebar mutation refresh, a Host event and Retry are
+ * each `refreshSessionTree`; the shell's refresh of the chat store's Session, null on the first
+ * commit after a reload, is `refreshSessionTree(null)`; a clone's refresh before the view opens
+ * it is `refreshSessionWorkspace`; paging is `loadEarlierTranscript`; hover is
+ * `prefetchSessionWorkspace`. Every workspace read stays in
  * flight until a `land`, `landNull` or `fail` step settles the oldest one for that Session.
  * After each step the timers run past a tree read's grace, unless the row is `held`: then only
  * a `wait` step runs them, so tree reads stay in flight across steps.
@@ -69,6 +75,8 @@ function workspace(id: string) {
     activeBranchId: null,
     activeNodeId: null,
     transcriptPath: [],
+    // Entries before the loaded window, so the reader can page back.
+    transcriptWindow: { startIndex: 10, pathLength: 10 },
   }
   return result
 }
@@ -77,7 +85,8 @@ type Step =
   | readonly ['open' | 'switch' | 'back', string]
   | readonly ['open at node', string]
   | readonly ['land' | 'land null' | 'fail', string]
-  | readonly ['new chat']
+  | readonly ['new chat' | 'shell refresh of no Session']
+  | readonly ['refresh workspace' | 'load earlier', string]
   | readonly ['sidebar refresh' | 'host event' | 'retry', string]
   | readonly ['hover', string]
   | readonly ['wait']
@@ -93,6 +102,8 @@ interface Row {
   readonly error?: boolean
   /** Workspace reads per Session, prefetches included. */
   readonly reads?: Readonly<Record<string, number>>
+  /** Tree-only reads per Session. */
+  readonly treeReads?: Readonly<Record<string, number>>
   /** The Session whose tree `activeSessionTree` holds at the end, or null. */
   readonly tree?: string | null
   /** Steps only flush microtasks; a `wait` step runs the timers. */
@@ -129,6 +140,13 @@ const rows: readonly Row[] = [
   // A trailing read runs only while its flight is current.
   { name: 'open in flight, Host event trailing, New chat, both settle', steps: [['open', 'a'], ['host event', 'a'], ['new chat'], ['land', 'a'], ['land', 'a']], shown: null, failure: null, reads: { a: 1 } },
   { name: 'open in flight, Host event trailing, switch, all settle', steps: [['open', 'a'], ['host event', 'a'], ['switch', 'b'], ['land', 'a'], ['land', 'b'], ['land', 'a']], shown: 'b', failure: null, reads: { a: 1, b: 1 } },
+  // Only the route changes what the view shows: a refresh of no Session leaves it.
+  { name: 'reload: open, shell refresh of no Session, shell refresh of it, lands', steps: [['open', 'a'], ['shell refresh of no Session'], ['host event', 'a'], ['land', 'a'], ['land', 'a']], shown: 'a', failure: null, reads: { a: 2 } },
+  { name: 'clone: refresh its workspace before the view opens it, open, lands', steps: [['refresh workspace', 'a'], ['open', 'a'], ['land', 'a']], shown: 'a', failure: null, reads: { a: 1 } },
+  { name: 'open, lands, refresh the workspace of another Session', steps: [['open', 'b'], ['land', 'b'], ['refresh workspace', 'a']], shown: 'b', failure: null, reads: { a: 0, b: 1 } },
+  // The view's read drops tree-only reads in flight, and their trailing reads.
+  { name: 'sidebar refresh of another Session twice, switch, lands', held: true, steps: [['sidebar refresh', 'x'], ['sidebar refresh', 'x'], ['switch', 'b'], ['land', 'b'], ['wait']], shown: 'b', failure: null, tree: 'b', reads: { x: 0 } },
+  { name: 'open, lands, switch in flight, page the left Session, switch lands', steps: [['open', 'a'], ['land', 'a'], ['switch', 'b'], ['load earlier', 'a'], ['land', 'b']], shown: 'b', failure: null, reads: { a: 1, b: 1 }, treeReads: { a: 0 } },
   { name: 'sidebar refresh of another Session twice, New chat inside the grace', held: true, steps: [['sidebar refresh', 'x'], ['sidebar refresh', 'x'], ['new chat'], ['wait']], shown: null, failure: null, tree: null, reads: { x: 0 } },
 ]
 
@@ -150,7 +168,10 @@ function run(step: Step) {
   match(event)
     .with('open', 'switch', 'back', () => void store.showSessionWorkspace(id, OPENING))
     .with('open at node', () => void store.showSessionWorkspace(id, AT_NODE))
-    .with('new chat', () => void store.refreshSessionWorkspace(null))
+    .with('new chat', () => void store.showSessionWorkspace(null))
+    .with('shell refresh of no Session', () => void store.refreshSessionTree(null))
+    .with('refresh workspace', () => void store.refreshSessionWorkspace(id))
+    .with('load earlier', () => void store.loadEarlierTranscript(id))
     .with('hover', () => store.prefetchSessionWorkspace(id))
     .with('land', 'land null', 'fail', (outcome) => settle(name, outcome))
     .with('sidebar refresh', 'host event', 'retry', () => void store.refreshSessionTree(id))
@@ -196,6 +217,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  resetSessionWorkspaceReadsForTests()
   useSessionStore.setState(initialSessions, true)
 })
 
@@ -210,6 +232,10 @@ function expectColumns(row: Row) {
   for (const [name, count] of Object.entries(row.reads ?? {})) {
     const reads = mockApi.getSessionWorkspace.mock.calls.filter(([id]) => id === sessionOf(name))
     expect(reads, `workspace reads of ${name}`).toHaveLength(count)
+  }
+  for (const [name, count] of Object.entries(row.treeReads ?? {})) {
+    const reads = mockApi.getSessionTree.mock.calls.filter(([id]) => id === sessionOf(name))
+    expect(reads, `tree reads of ${name}`).toHaveLength(count)
   }
   if (row.tree !== undefined) {
     expect(state.activeSessionTree?.session.id ?? null).toBe(idOf(row.tree))

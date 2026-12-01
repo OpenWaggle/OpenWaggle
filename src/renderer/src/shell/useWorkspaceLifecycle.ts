@@ -219,7 +219,11 @@ export function useWorkspaceLifecycle() {
   useGitRefresh({ workingPath, repositoryPath, refreshGitStatus, refreshGitBranches })
 
   useEffect(() => {
-    void refreshSessionTree(activeSessionId ? SessionId(String(activeSessionId)) : null)
+    // With no Session there is no tree to read. The chat route clears the view itself, and the
+    // chat store's Session is still null on the first commit after a reload, while the route
+    // already reads the routed one (#547).
+    if (!activeSessionId) return
+    void refreshSessionTree(SessionId(String(activeSessionId)))
   }, [activeSessionId, refreshSessionTree])
 
   useSessionStatusMonitor()

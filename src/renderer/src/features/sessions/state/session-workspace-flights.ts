@@ -19,6 +19,8 @@ export interface WorkspaceFlight {
    * then dropped, since it would read for a view that has moved on (#547).
    */
   superseded: boolean
+  /** The flight that replaced this one; null when none did (the view shows no Session). */
+  successor: WorkspaceFlight | null
 }
 
 /** A flight that calls in the starting task join; it stops taking joiners a microtask later. */
@@ -30,6 +32,7 @@ export function startedFlight(key: string, sessionId: SessionId, promise: Promis
     joinable: true,
     trailing: null,
     superseded: false,
+    successor: null,
   }
   queueMicrotask(() => {
     flight.joinable = false
@@ -39,8 +42,22 @@ export function startedFlight(key: string, sessionId: SessionId, promise: Promis
 
 /** Marks a flight that is no longer the current one, and returns the next current flight. */
 export function supersede(flight: WorkspaceFlight | null, next: WorkspaceFlight | null) {
-  if (flight && flight !== next) flight.superseded = true
+  if (flight && flight !== next) {
+    flight.superseded = true
+    flight.successor = next
+  }
   return next
+}
+
+/**
+ * What a dropped trailing read waits on instead: the read that replaced its flight when that one
+ * reads the same Session (another selection, a further page), which started after the change the
+ * trailing read was for. Otherwise nothing: the view left that Session, and the read now current
+ * is another Session's.
+ */
+function successorRead(flight: WorkspaceFlight) {
+  const successor = flight.successor
+  return successor?.sessionId === flight.sessionId ? successor.promise : Promise.resolve()
 }
 
 /**
@@ -54,7 +71,7 @@ export function joinOrStart(
 ) {
   if (flight?.key !== key) return start()
   if (flight.joinable) return flight.promise
-  const again = () => (flight.superseded ? Promise.resolve() : start())
+  const again = () => (flight.superseded ? successorRead(flight) : start())
   flight.trailing ??= flight.promise.then(again, again)
   return flight.trailing
 }

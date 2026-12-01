@@ -3,10 +3,14 @@ import type { SessionWorkspace, SessionWorkspaceSelection } from '@shared/types/
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import {
+  forgetTranscriptNodeCache,
   NEWEST_TRANSCRIPT_WINDOW,
   restoreTranscriptWindow,
+  sameWorkspaceSelection,
+  type TranscriptWindowTarget,
   transcriptWindowRequest,
 } from '../lib/session-workspace-window'
+import { restoredFreshRead } from './session-workspace-read-failure'
 
 const logger = createRendererLogger('session-store')
 
@@ -78,6 +82,11 @@ export function forgetWorkspacePrefetch(sessionId: SessionId) {
   workspacePrefetches.delete(sessionId)
 }
 
+/** Forgets every prefetch (tests start from none). */
+export function forgetAllWorkspacePrefetches() {
+  workspacePrefetches.clear()
+}
+
 /**
  * The prefetched workspace an open uses instead of reading: the read in flight, which the open
  * shares, or one that landed recently. Taken once; null when there is none or it is too old.
@@ -102,4 +111,54 @@ export function takeWorkspacePrefetch(
   }, readAgain)
   // Only a served prefetch that landed before the open may be behind the Host; a read anew is not.
   return { landed: () => landedBefore && served, read }
+}
+
+/**
+ * Reads the workspace's transcript window, putting back the content of entries this window
+ * already holds. When one of those is missing, it reads again without naming held nodes.
+ */
+async function readWorkspace(
+  sessionId: SessionId,
+  selection: SessionWorkspaceSelection | undefined,
+  loaded: SessionWorkspace | null,
+  target: TranscriptWindowTarget,
+) {
+  const request = transcriptWindowRequest({ sessionId, loaded, target })
+  const workspace = await api.getSessionWorkspace(sessionId, selection, request)
+  if (!workspace) {
+    forgetTranscriptNodeCache(sessionId)
+    return null
+  }
+  const restored = restoreTranscriptWindow(sessionId, workspace)
+  if (restored) return restored
+  forgetTranscriptNodeCache(sessionId)
+  const { cached: _cached, ...uncached } = request
+  return restoredFreshRead(sessionId, await api.getSessionWorkspace(sessionId, selection, uncached))
+}
+
+/**
+ * The read a Session's workspace uses: the prefetch of a hovered or focused row when it opens on
+ * the default selection with nothing loaded, else its own read. `landed` marks a prefetch that
+ * landed before the open, which may be behind the Host.
+ */
+export function workspaceRead(input: {
+  readonly sessionId: SessionId
+  readonly selection: SessionWorkspaceSelection | undefined
+  readonly loaded: SessionWorkspace | null
+  readonly afterFailure: boolean
+  /** How far back the window reaches, read when each read starts. */
+  readonly target: () => TranscriptWindowTarget
+}) {
+  const { sessionId, selection, loaded, afterFailure, target } = input
+  if (afterFailure) forgetWorkspacePrefetch(sessionId)
+  const prefetched =
+    !afterFailure && loaded === null && sameWorkspaceSelection(selection, OPENING_SELECTION)
+      ? takeWorkspacePrefetch(sessionId, () => readWorkspace(sessionId, selection, null, target()))
+      : null
+  return (
+    prefetched ?? {
+      landed: () => false,
+      read: readWorkspace(sessionId, selection, loaded, target()),
+    }
+  )
 }
