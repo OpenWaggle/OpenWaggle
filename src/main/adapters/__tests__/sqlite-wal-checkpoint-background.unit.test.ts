@@ -167,7 +167,31 @@ describe('WAL checkpoint background', () => {
     )
 
     expect(setting).toBe(SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES)
+    // A worker that failed after opening its connection is still asked to close it.
+    await vi.waitFor(() => expect(worker.terminated).toBe(true))
+    expect(worker.posted).toEqual(['close'])
+  })
+
+  it('stops at once a worker that already exited, without waiting for it to close', async () => {
+    const worker = new FakeWorker({ type: 'ready', pages: 0 })
+    const layer = await databaseLayer()
+    const started = Date.now()
+
+    await Effect.runPromise(
+      withBackground(
+        worker,
+        (scope) =>
+          Effect.gen(function* () {
+            worker.emit('exit', 1)
+            yield* Scope.close(scope, Exit.void)
+          }),
+        60_000,
+      ).pipe(Effect.provide(layer)),
+    )
+
+    expect(worker.posted).toEqual([])
     expect(worker.terminated).toBe(true)
+    expect(Date.now() - started).toBeLessThan(5_000)
   })
 
   it('checkpoints on commit again when the worker stops later', async () => {
@@ -214,7 +238,7 @@ describe('WAL checkpoint background', () => {
     )
 
     expect(setting).toBe(SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES)
-    expect(worker.terminated).toBe(true)
+    await vi.waitFor(() => expect(worker.terminated).toBe(true))
   })
 
   // The real entry, built, checkpoints a real database in

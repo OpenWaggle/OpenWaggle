@@ -28,7 +28,8 @@ const WAL_CHECKPOINT_CLOSE_TIMEOUT_MS = 1_000
  * it. Terminating at once would drop the request unread and leave closing the connection to
  * better-sqlite3's thread cleanup.
  */
-function closeWorker(worker: WalCheckpointWorkerPort, timeoutMs: number) {
+function closeWorker(worker: WalCheckpointWorkerPort, timeoutMs: number, exited: boolean) {
+  if (exited) return worker.terminate()
   return new Promise<void>((resolve) => {
     const deadline = setTimeout(resolve, timeoutMs)
     worker.on('exit', () => {
@@ -37,6 +38,11 @@ function closeWorker(worker: WalCheckpointWorkerPort, timeoutMs: number) {
     })
     worker.postMessage(WAL_CHECKPOINT_CLOSE_MESSAGE)
   }).then(() => worker.terminate())
+}
+
+/** A started worker: `stop` asks it to close its connection, then stops it (`closeWorker`). */
+interface StartedWorker {
+  readonly stop: () => Promise<unknown>
 }
 
 export interface WalCheckpointWorkerPort {
@@ -93,9 +99,10 @@ function startWorker(input: {
   readonly factory: WalCheckpointWorkerFactory
   readonly databasePath: string
   readonly intervalMs: number
+  readonly closeTimeoutMs: number
   readonly onFailure: (reason: string) => void
 }) {
-  return Effect.callback<WalCheckpointWorkerPort, Error>((resume) => {
+  return Effect.callback<StartedWorker, Error>((resume) => {
     let worker: WalCheckpointWorkerPort
     try {
       worker = input.factory({ databasePath: input.databasePath, intervalMs: input.intervalMs })
@@ -106,6 +113,8 @@ function startWorker(input: {
     }
     let ready = false
     let failed = false
+    let exited = false
+    const stop = () => closeWorker(worker, input.closeTimeoutMs, exited)
     const fail = (reason: string) => {
       if (failed) return
       failed = true
@@ -113,7 +122,8 @@ function startWorker(input: {
         input.onFailure(reason)
         return
       }
-      void worker.terminate()
+      // A worker that failed after opening its connection still gets to close it.
+      void stop()
       resume(Effect.fail(new Error(reason)))
     }
     const deadline = setTimeout(
@@ -130,20 +140,21 @@ function startWorker(input: {
       if (ready) return
       ready = true
       clearTimeout(deadline)
-      resume(Effect.succeed(worker))
+      resume(Effect.succeed({ stop }))
     })
     worker.on('error', (error) => {
       clearTimeout(deadline)
       fail(error.message)
     })
     worker.on('exit', (code) => {
+      exited = true
       clearTimeout(deadline)
       fail(`The WAL checkpoint worker exited with code ${String(code)}.`)
     })
     return Effect.sync(() => {
       clearTimeout(deadline)
       failed = true
-      void worker.terminate()
+      void stop()
     })
   })
 }
@@ -184,6 +195,7 @@ export function runWalCheckpointBackground(
           factory: options.factory ?? createCheckpointWorker,
           databasePath,
           intervalMs: options.intervalMs ?? WAL_CHECKPOINT_INTERVAL_MS,
+          closeTimeoutMs: options.closeTimeoutMs ?? WAL_CHECKPOINT_CLOSE_TIMEOUT_MS,
           onFailure: restoreAutocheckpoint,
         }),
         (worker) =>
@@ -192,9 +204,7 @@ export function runWalCheckpointBackground(
             yield* setAutocheckpoint(sql, SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES).pipe(
               Effect.ignore,
             )
-            yield* Effect.promise(() =>
-              closeWorker(worker, options.closeTimeoutMs ?? WAL_CHECKPOINT_CLOSE_TIMEOUT_MS),
-            )
+            yield* Effect.promise(() => worker.stop())
           }),
       ),
     )
