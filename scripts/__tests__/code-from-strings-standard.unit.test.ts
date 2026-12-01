@@ -12,10 +12,26 @@ describe('no code run from strings', () => {
       `new Worker(\`const x = 1\`, {\n  ${EVAL_OPTION},\n})`,
       "new Worker('data:text/javascript,postMessage(1)')",
       'new Worker(new URL("data:text/javascript,1"))',
+      'new threads.Worker(`data:text/javascript,1`)',
+      'new Worker(SOURCE, { eval: !0 })',
+      'new Worker(SOURCE, { eval: fromString })',
+      // A glob string's `/*` once read as a comment opener, hiding the code up to the next `*/`.
+      `const GLOB = 'src/**'\nnew Worker(SOURCE, { ${EVAL_OPTION} })\n/** doc */\nexport {}`,
     ]) {
       expect(collectCodeFromStringsViolations('src/main/utils/worker.ts', source), source).toEqual([
         expect.objectContaining({ message: expect.stringContaining('typed worker entry') }),
       ])
+    }
+  })
+
+  it('accepts eval set to false, and a data: URL that starts no worker', () => {
+    for (const source of [
+      'new Worker(file, { eval: false })',
+      "const icon = new URL('data:image/png;base64,AAAA')",
+    ]) {
+      expect(collectCodeFromStringsViolations('src/renderer/src/icon.ts', source), source).toEqual(
+        [],
+      )
     }
   })
 
@@ -41,6 +57,9 @@ describe('no code run from strings', () => {
     'if (process.argv[1] === currentModulePath) {',
     'if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {',
     "if (process.argv?.[1]?.endsWith('check.ts')) {",
+    'if (process.argv.at(1) === here) {',
+    'const [, script] = process.argv',
+    `const GLOB = 'scripts/**'\nif (process.argv[1] === here) main()\n/** doc */\nexport {}`,
   ])('rejects a hand-written invocation check a symlink defeats: %s', (guard) => {
     expect(collectCodeFromStringsViolations('scripts/qa/smoke.ts', guard)).toEqual([
       expect.objectContaining({ message: expect.stringContaining('isInvokedDirectly') }),

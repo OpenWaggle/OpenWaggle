@@ -17,9 +17,13 @@ import type { Violation } from './violation'
 const CODE_FILE = /\.(?:[cm]?[jt]s|tsx)$/u
 const CHECKED_ROOTS = ['src/', 'scripts/', 'packages/']
 
-const EVAL_WORKER = /\beval\s*:\s*true\b/u
-const DATA_URL_MODULE = /\bnew\s+(?:Worker|URL)\s*\(\s*["'`]data:/u
-const SCRIPT_PATH_ARGUMENT = /\bprocess\.argv\s*(?:\?\.)?\[\s*1\s*\]/u
+/** An `eval` option set to anything but `false` (`true`, `!0`, a variable). */
+const EVAL_WORKER = /\beval\s*:\s*(?!false\b)[^\s,}]/u
+/** A Worker, also `x.Worker`, started from a `data:` URL string or `new URL('data:…')`. */
+const DATA_URL_MODULE = /\bnew\s+(?:[\w$]+\.)*Worker\s*\(\s*(?:new\s+URL\s*\(\s*)?["'`]data:/u
+/** `process.argv[1]`, `process.argv?.[1]`, `process.argv.at(1)` or `[, script] = process.argv`. */
+const SCRIPT_PATH_ARGUMENT =
+  /\bprocess\.argv\s*(?:\?\.)?(?:\[\s*1\s*\]|\.at\(\s*1\s*\))|\[\s*,\s*[\w$]+[^\]]*\]\s*=\s*process\.argv\b/u
 
 /**
  * Scripts that may read `process.argv[1]`: the helper, and the Pi bundle smoke entry, which finds
@@ -42,7 +46,7 @@ function isCheckedCode(file: string) {
 export function collectCodeFromStringsViolations(file: string, contents: string) {
   const normalized = file.replaceAll('\\', '/')
   if (!isCheckedCode(normalized)) return []
-  const source = withoutCommentLines(contents)
+  const source = withoutCommentLines(contents, file)
   const violations: Violation[] = []
   if (EVAL_WORKER.test(source) || DATA_URL_MODULE.test(source)) {
     violations.push({
