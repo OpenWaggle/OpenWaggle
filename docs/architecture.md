@@ -99,6 +99,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0070-release-prs-write-the-changelog.md`
 - `docs/adr/0071-provider-restrictions-bind-every-model-surface.md`
 - `docs/adr/0072-linux-installs-from-a-tarball-instead-of-an-appimage.md`
+- `docs/adr/0073-default-models-are-chosen-deliberately-and-a-project-can-share-one.md`
 
 ## Testing
 
