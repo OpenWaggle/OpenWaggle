@@ -25,10 +25,21 @@ interface WorkspacePrefetch {
   readonly promise: Promise<SessionWorkspace | null>
   /** When the read landed; undefined while it is in flight. */
   landedAt: number | undefined
+  /** Drops it once it is too old to stand in for the open; set when it lands. */
+  expiry: ReturnType<typeof setTimeout> | undefined
 }
 
 const workspacePrefetches = new Map<SessionId, WorkspacePrefetch>()
 
+/** Forgets a Session's prefetched workspace, and the timer that would have dropped it. */
+export function dropWorkspacePrefetch(sessionId: SessionId) {
+  const prefetch = workspacePrefetches.get(sessionId)
+  if (!prefetch) return
+  clearTimeout(prefetch.expiry)
+  workspacePrefetches.delete(sessionId)
+}
+
+/** Its age decides, not only its timer: a hidden window may run the timer late. */
 function isUsable(prefetch: WorkspacePrefetch) {
   return (
     prefetch.landedAt === undefined || Date.now() - prefetch.landedAt < PREFETCHED_WORKSPACE_TTL_MS
@@ -50,20 +61,26 @@ export function prefetchWorkspace(sessionId: SessionId) {
       api.getSessionWorkspace(sessionId, OPENING_SELECTION, request),
     ),
     landedAt: undefined,
+    expiry: undefined,
   }
-  workspacePrefetches.delete(sessionId)
+  dropWorkspacePrefetch(sessionId)
   workspacePrefetches.set(sessionId, prefetch)
   while (workspacePrefetches.size > MAX_PREFETCHED_WORKSPACES) {
     const oldest = workspacePrefetches.keys().next().value
     if (oldest === undefined) break
-    workspacePrefetches.delete(oldest)
+    dropWorkspacePrefetch(oldest)
   }
+  const isHeld = () => workspacePrefetches.get(sessionId) === prefetch
   void prefetch.promise.then(
     () => {
+      if (!isHeld()) return
       prefetch.landedAt = Date.now()
+      prefetch.expiry = setTimeout(() => {
+        if (isHeld()) workspacePrefetches.delete(sessionId)
+      }, PREFETCHED_WORKSPACE_TTL_MS)
     },
     (err: unknown) => {
-      if (workspacePrefetches.get(sessionId) === prefetch) workspacePrefetches.delete(sessionId)
+      if (isHeld()) workspacePrefetches.delete(sessionId)
       // The open reads it again and reports a failure itself.
       logger.warn('Failed to prefetch session workspace', {
         sessionId: String(sessionId),
@@ -84,7 +101,7 @@ export function takeWorkspacePrefetch(
 ) {
   const prefetch = workspacePrefetches.get(sessionId)
   if (!prefetch) return null
-  workspacePrefetches.delete(sessionId)
+  dropWorkspacePrefetch(sessionId)
   if (!isUsable(prefetch)) return null
   // A failed prefetch is the hover's, not the open's: the open reads again and reports its own.
   const read = prefetch.promise.then(
