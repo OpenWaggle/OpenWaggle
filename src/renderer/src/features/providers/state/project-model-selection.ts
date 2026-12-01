@@ -79,8 +79,11 @@ export function projectDefaultModel(input: {
     | 'projectPathAliases'
   >
   readonly projectPath: string | null
-  readonly projectProviderOverride?: ProviderRestrictionScope
-  readonly sharedDefaultModel?: string
+  // An explicit undefined is "the project file names none": callers pass the provider store's
+  // fields and the settings-file query's data as they are.
+  readonly projectProviderOverride?: ProviderRestrictionScope | undefined
+  // Also an explicit undefined when the project file has no shared default.
+  readonly sharedDefaultModel?: string | undefined
 }) {
   const { settings, projectPath } = input
   const restriction = projectProviderRestriction(

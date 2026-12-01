@@ -11,17 +11,12 @@ export function projectFileDefaultsQueryKey(projectPath: string) {
 
 /**
  * What a project's settings file says about a new Session's model: its shared default and its
- * provider scope (ADR 0074). The personal default is app state, read from Settings instead.
+ * provider scope (ADR 0074), or null without preferences. Its personal default is app state, which
+ * Settings reads from the settings store instead.
  */
 export function projectFileDefaultsQueryOptions(projectPath: string) {
   return queryOptions({
     queryKey: projectFileDefaultsQueryKey(projectPath),
-    queryFn: async () => {
-      const preferences = await api.getProjectPreferences(projectPath)
-      return {
-        sharedDefaultModel: preferences?.sharedDefaultModel,
-        providers: preferences?.providers,
-      }
-    },
+    queryFn: () => api.getProjectPreferences(projectPath),
   })
 }

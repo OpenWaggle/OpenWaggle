@@ -37,9 +37,3 @@ export function defaultModelCandidateProjects(
     ]),
   ]
 }
-
-/** The last path segment, so a long path still names its project at a glance. */
-export function projectLabel(projectPath: string) {
-  const trimmed = projectPath.replace(/[\\/]+$/u, '')
-  return trimmed.split(/[\\/]/u).pop() || projectPath
-}

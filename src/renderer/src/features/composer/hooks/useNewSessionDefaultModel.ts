@@ -19,8 +19,8 @@ export function useNewSessionDefaultModel() {
         providerModels,
         settings,
         projectPath: settings.projectPath,
-        ...(projectProviderOverride === undefined ? {} : { projectProviderOverride }),
-        ...(sharedDefaultModel === undefined ? {} : { sharedDefaultModel }),
+        projectProviderOverride,
+        sharedDefaultModel,
       }).modelId,
     ),
   )
