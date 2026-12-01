@@ -61,4 +61,32 @@ describe('progressive items across a refresh', () => {
     expect(view.result.current.items).not.toBe(prepared)
     expect(view.result.current.preparationComplete).toBe(false)
   })
+
+  /*
+   * A scope switch changes the key at once, but the old scope's files stay until the new scope's
+   * load: those files must not be remembered, and shown, as the new scope's diff.
+   */
+  it('never shows the previous scope’s files under a newly selected scope', async () => {
+    const working = [changedFile(100)]
+    const view = renderItems(working, 'unstaged')
+    expect(view.result.current.items).toHaveLength(1)
+
+    view.rerender({ files: working, contentKey: 'branch' })
+    const branch = Array.from({ length: 9 }, (_, index) => changedFile(index))
+    view.rerender({ files: branch, contentKey: 'branch' })
+
+    expect(view.result.current.preparedPaths.has('src/file-100.ts')).toBe(false)
+    await waitFor(() => expect(view.result.current.items).toHaveLength(9))
+  })
+
+  it('shows the first batches of a large first load instead of waiting for all of it', async () => {
+    const view = renderItems([], 'scope')
+    view.rerender({
+      files: Array.from({ length: 9 }, (_, index) => changedFile(index)),
+      contentKey: 'scope',
+    })
+
+    expect(view.result.current.preparationComplete).toBe(false)
+    await waitFor(() => expect(view.result.current.items).toHaveLength(9))
+  })
 })
