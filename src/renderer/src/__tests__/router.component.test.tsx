@@ -50,6 +50,27 @@ describe('router', () => {
     load.mockRestore()
   })
 
+  // The packaged renderer runs at app://, whose URLs have an opaque origin: read from the page,
+  // the router would treat every location as external once a rewrite is set (#547).
+  it('resolves locations against a fixed http origin on a packaged app:// page', () => {
+    vi.stubGlobal('origin', 'app://openwaggle')
+    try {
+      router.update({ ...router.options })
+
+      expect(router.origin).toBe('http://localhost')
+      const location = router.buildLocation({
+        to: '/sessions/$sessionId',
+        params: { sessionId: 'session-1' },
+        search: { panel: 'diff' },
+      })
+      expect(location.external).toBe(false)
+      expect(location.publicHref).toBe('/sessions/session-1?panel=diff')
+    } finally {
+      vi.unstubAllGlobals()
+      router.update({ ...router.options })
+    }
+  })
+
   it('reports the launch route load as settled for the boot gate', async () => {
     const { result } = renderHook(() => useInitialRouteLoadSettled())
 
