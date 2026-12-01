@@ -35,12 +35,23 @@ const logger = createLogger('vcs-status-source-control')
 const LAST_KNOWN_REQUEST_LIMIT = 256
 
 /**
+ * How long a remembered request outlives its last confirmation: several remote reads. A lookup
+ * that keeps failing must not show a request that was merged or closed meanwhile as open.
+ */
+const LAST_KNOWN_REQUEST_MAX_AGE_MS = 120_000
+
+interface LastKnownRequest {
+  readonly state: OpenChangeRequestState
+  readonly confirmedAt: number
+}
+
+/**
  * The last request each working tree's branch was answered with, so a lookup that fails for a
  * passing reason keeps it. The remote status is re-read every turn; answering "no request" on a
  * timeout or a rate limit swapped the Session Summary's "View PR" link for "Create PR" until the
  * next read, which read as the link flashing on most turns.
  */
-const lastKnownRequests = new Map<string, OpenChangeRequestState>()
+const lastKnownRequests = new Map<string, LastKnownRequest>()
 
 function lastKnownRequestKey(projectPath: string, refName: string) {
   return `${projectPath}\u0000${refName}`
@@ -49,7 +60,7 @@ function lastKnownRequestKey(projectPath: string, refName: string) {
 function rememberRequest(key: string, state: OpenChangeRequestState) {
   lastKnownRequests.delete(key)
   if (state.changeRequest === null) return
-  lastKnownRequests.set(key, state)
+  lastKnownRequests.set(key, { state, confirmedAt: Date.now() })
   if (lastKnownRequests.size <= LAST_KNOWN_REQUEST_LIMIT) return
   const oldest = lastKnownRequests.keys().next()
   if (!oldest.done) lastKnownRequests.delete(oldest.value)
@@ -62,7 +73,10 @@ function settleRequest(key: string, lookup: ChangeRequestLookup) {
     return lookup.state
   }
   const lastKnown = lastKnownRequests.get(key)
-  return lastKnown ? { ...lastKnown, ...lookup.probed } : lookup.state
+  if (!lastKnown || Date.now() - lastKnown.confirmedAt > LAST_KNOWN_REQUEST_MAX_AGE_MS) {
+    return lookup.state
+  }
+  return { ...lastKnown.state, ...lookup.probed }
 }
 
 /** What a lookup said, and whether it said it for sure or failed for a passing reason. */
@@ -190,8 +204,15 @@ async function resolveOpenChangeRequestState(projectPath: string, refName: strin
     changeRequestAttention: attention,
     ...probed,
   }
-  // "No request" and a fix the user must make are answers; anything else failed in passing.
-  const passing = attention === null && current.result.code !== 'no-change-request'
+  /*
+   * A fix the user must make, "no request", and a request outside the approved repository are
+   * answers. An unexplained failure, or "no request" from a remote whose fork parent could not be
+   * asked, failed in passing.
+   */
+  const code = current.result.code
+  const passing =
+    attention === null &&
+    (code === 'unknown' || (code === 'no-change-request' && current.forkLookupFailed))
   const lookup: ChangeRequestLookup = passing
     ? { known: false, state, probed }
     : { known: true, state }

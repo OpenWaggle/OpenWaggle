@@ -111,6 +111,42 @@ describe('source-control part of the VCS status', () => {
     })
   })
 
+  it('believes a request outside the approved repository at once', async () => {
+    workingTreeAnswering(
+      { ok: true, changeRequest: REQUEST },
+      { ok: false, code: 'invalid-target', message: 'outside the approved repository' },
+    )
+
+    await resolveOpenChangeRequest('/target', 'feature', REMOTE)
+    await expect(resolveOpenChangeRequest('/target', 'feature', REMOTE)).resolves.toMatchObject({
+      changeRequest: null,
+    })
+  })
+
+  it('stops showing a remembered request when lookups keep failing', async () => {
+    vi.useFakeTimers()
+    try {
+      workingTreeAnswering(
+        { ok: true, changeRequest: REQUEST },
+        { ok: false, code: 'unknown', message: 'timed out' },
+        { ok: false, code: 'unknown', message: 'timed out' },
+      )
+
+      await resolveOpenChangeRequest('/aged', 'feature', REMOTE)
+      vi.advanceTimersByTime(60_000)
+      await expect(resolveOpenChangeRequest('/aged', 'feature', REMOTE)).resolves.toMatchObject({
+        changeRequest: REQUEST,
+      })
+      // The request may have been merged or closed since it was last confirmed.
+      vi.advanceTimersByTime(90_000)
+      await expect(resolveOpenChangeRequest('/aged', 'feature', REMOTE)).resolves.toMatchObject({
+        changeRequest: null,
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('never lends one branch its request to another', async () => {
     workingTreeAnswering(
       { ok: true, changeRequest: REQUEST },
