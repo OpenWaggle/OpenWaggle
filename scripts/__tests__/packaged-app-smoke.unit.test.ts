@@ -43,6 +43,8 @@ describe('packaged app smoke', () => {
         'electron',
         '/release/OpenWaggle.app/Contents/Resources/app.asar',
         '/usr/local/bin/node',
+        'runtime',
+        '/release/OpenWaggle.app/Contents/Resources/app.asar/out/main/ocr-tesseract-worker.js',
       ],
     })
     expect(

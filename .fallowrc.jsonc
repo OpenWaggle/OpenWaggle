@@ -3,6 +3,9 @@
   "entry": [
     // The renderer entry: index.html loads it, so nothing imports it.
     "src/renderer/src/main.tsx",
+    // The OCR worker entry: the main build emits it beside the bundle by path
+    // (scripts/vite/main-worker-entries.ts), and the parser starts it by file name.
+    "src/main/utils/ocr-tesseract-worker-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -40,7 +43,12 @@
     // Package smoke fixtures compiled or run by path inside the packed-package sandbox
     // (tests/fixtures/package-smoke/tsconfig.json, scripts/package-smoke-scripts.ts).
     "tests/fixtures/package-smoke/cjs-type-smoke.cts",
-    "tests/fixtures/package-smoke/require-waggle-turn-smoke.cjs"
+    "tests/fixtures/package-smoke/require-waggle-turn-smoke.cjs",
+    // OCR worker fixtures run by path: fake worker entries the probe starts
+    // (native-load-probe-ocr.unit.test.ts), the integration test's preload hook and runner
+    // (packaged-ocr-core.integration.test.ts), and files copied into a fake tesseract.js install
+    // (scripts/test-support/tesseract-install-fixture.ts).
+    "tests/fixtures/ocr-worker/**/*.cjs"
   ],
   "ignorePatterns": [
     "out/**",

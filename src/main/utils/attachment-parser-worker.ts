@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { attachmentExtractionTimeoutError } from './attachment-extraction-scheduler'
-import { OCR_ENGINE_MODE, ocrTesseractWorkerUrl } from './ocr-tesseract-worker'
+import { OCR_ENGINE_MODE, OCR_TESSERACT_WORKER_FILE_NAME } from './ocr-tesseract-worker'
 
 export type AttachmentParserKind = 'docx' | 'image' | 'odt' | 'pdf' | 'rtf'
 
@@ -39,8 +39,6 @@ interface ParserModuleUrls {
   readonly jszip: string
   readonly sharp: string
   readonly tesseract: string
-  /** tesseract.js's worker entry (ocr-tesseract-worker.ts), a `data:` URL. */
-  readonly tesseractWorker: string
   readonly unpdf: string
 }
 
@@ -60,7 +58,6 @@ function parserModuleUrlsOnFirstUse() {
     jszip: url('jszip'),
     sharp: url('sharp'),
     tesseract: url('tesseract.js'),
-    tesseractWorker: ocrTesseractWorkerUrl(url('tesseract.js')),
     unpdf: url('unpdf'),
   }
   return parserModuleUrls
@@ -156,9 +153,9 @@ async function parse() {
     }
     await fs.chmod(workerData.ocrCachePath, 0o700)
     const tesseract = await import(workerData.moduleUrls.tesseract)
-    // src/main/utils/ocr-tesseract-worker.ts: the worker entry loads the cores packaging ships.
-    const worker = await tesseract.createWorker('eng', ${OCR_ENGINE_MODE}, {
-      workerPath: new URL(workerData.moduleUrls.tesseractWorker),
+    // ocr-tesseract-worker-entry.ts, emitted beside the main bundle: it loads the cores packaging ships.
+    const worker = await tesseract.createWorker('eng', workerData.ocrEngineMode, {
+      workerPath: workerData.ocrWorkerPath,
       cachePath: workerData.ocrCachePath,
     })
     try {
@@ -192,6 +189,8 @@ const createParserWorker: ParserWorkerFactory = (input) =>
       maxImagePixels: ATTACHMENT.MAX_IMAGE_PIXELS,
       maxOcrImagePixels: ATTACHMENT.MAX_OCR_IMAGE_PIXELS,
       ocrCachePath: path.join(os.homedir(), '.openwaggle', 'cache', 'tesseract'),
+      ocrEngineMode: OCR_ENGINE_MODE,
+      ocrWorkerPath: path.join(__dirname, OCR_TESSERACT_WORKER_FILE_NAME),
     },
     resourceLimits: {
       maxOldGenerationSizeMb: PARSER_MAX_OLD_GENERATION_MB,

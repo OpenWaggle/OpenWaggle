@@ -15,6 +15,7 @@ const MODE_ARG_INDEX = 2
 const MODULE_ROOT_ARG_INDEX = 3
 const CONSOLE_EXECUTABLE_ARG_INDEX = 4
 const PTY_PROFILE_ARG_INDEX = 5
+const OCR_WORKER_ENTRY_ARG_INDEX = 6
 const localRequire = createRequire(import.meta.url)
 
 type DatabaseConstructor = new (filename: string) => unknown
@@ -205,23 +206,25 @@ export async function assertNativeModulesLoad(
 }
 
 /**
- * The probe: the native modules for `mode`, then, on Electron, the attachment parser's OCR worker
- * entry started inside the app (native-ocr-probe.ts).
+ * The probe: the native modules for `mode`, then, on Electron when given the packaged app's OCR
+ * worker entry file, that entry started (native-ocr-probe.ts). `packaged-app:smoke` passes the file;
+ * the native rebuild's probe runs before the main build emits it, so it starts none.
  */
 export async function runNativeLoadProbe(
   mode: RebuildMode,
   assertModules: (mode: RebuildMode) => Promise<void>,
-  startOcrWorkerEntry: () => Promise<void>,
+  ocrWorkerEntry: string | undefined,
+  startOcrWorkerEntry: (entryPath: string) => Promise<void> = assertOcrWorkerEntryStarts,
 ) {
   await assertModules(mode)
-  if (mode === 'electron') await startOcrWorkerEntry()
+  if (mode === 'electron' && ocrWorkerEntry !== undefined) await startOcrWorkerEntry(ocrWorkerEntry)
 }
 
 async function main() {
   const mode = process.argv[MODE_ARG_INDEX]
   if (!isRebuildMode(mode)) {
     throw new Error(
-      'Usage: native-load-probe.ts <node|electron> [module-root] [console-executable] [runtime|all-backends]',
+      'Usage: native-load-probe.ts <node|electron> [module-root] [console-executable] [runtime|all-backends] [ocr-worker-entry]',
     )
   }
   const loadModule = moduleLoader(process.argv[MODULE_ROOT_ARG_INDEX])
@@ -236,7 +239,7 @@ async function main() {
         parsePtyProbeProfile(process.argv[PTY_PROFILE_ARG_INDEX]),
         moduleImporter(process.argv[MODULE_ROOT_ARG_INDEX]),
       ),
-    () => assertOcrWorkerEntryStarts(loadModule.resolve),
+    process.argv[OCR_WORKER_ENTRY_ARG_INDEX],
   )
 }
 

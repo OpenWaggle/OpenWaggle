@@ -1,11 +1,11 @@
 import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { Schema } from '@shared/schema'
+import path from 'node:path'
 import {
   OCR_CORE_MODULES,
+  OCR_TESSERACT_WORKER_FILE_NAME,
   OCR_WORKER_MODULES,
-  ocrTesseractWorkerUrl,
 } from '../src/main/utils/ocr-tesseract-worker'
 import { objectFields, unknownField } from './support/object-fields'
 
@@ -15,9 +15,14 @@ type ModuleResolver = (moduleName: string) => string
 /**
  * How long the OCR worker entry gets to start its core: about 0.2 s on a recent Mac. A core that
  * fails to start can leave the job without an answer (tesseract.js does not catch a failed core
- * start), and the probe runs unattended before every Electron dev start and in the packaged smoke.
+ * start), and the packaged smoke runs unattended.
  */
 export const OCR_WORKER_START_TIMEOUT_MS = 15_000
+
+/** The OCR worker entry inside a packaged app's `app.asar`, where the main build emits it. */
+export function packagedOcrWorkerEntry(asarPath: string) {
+  return path.join(asarPath, 'out', 'main', OCR_TESSERACT_WORKER_FILE_NAME)
+}
 
 /**
  * The attachment parser's tesseract.js worker entry (src/main/utils/ocr-tesseract-worker.ts):
@@ -41,17 +46,18 @@ const ocrWorkerReplySchema = Schema.Struct({
 })
 
 /**
- * Starts the OCR worker entry as the parser does (a `data:` URL Worker) and sends it the first job
- * `createWorker` sends: load and start the Tesseract core. It resolves once the core's WASM runs,
- * before any language data loads, so the packaged app's own entry, modules and core files are
- * checked on every platform. It rejects on a `reject` reply, a worker error or exit, or the deadline.
+ * Starts the OCR worker entry file (src/main/utils/ocr-tesseract-worker-entry.ts, as the main build
+ * emits it) and sends it the first job `createWorker` sends: load and start the Tesseract core. It
+ * resolves once the core's WASM runs, before any language data loads, so the packaged app's own
+ * entry, modules and core files are checked on every platform. It rejects on a `reject` reply, a
+ * worker error or exit, or the deadline.
  */
 export async function assertOcrWorkerEntryStarts(
-  resolveModule: ModuleResolver,
+  entryPath: string,
   timeoutMs: number = OCR_WORKER_START_TIMEOUT_MS,
 ) {
-  const entry = ocrTesseractWorkerUrl(pathToFileURL(resolveModule('tesseract.js')).href)
-  const worker = new Worker(new URL(entry))
+  // A Worker takes only an absolute path, or a relative one starting with `./`.
+  const worker = new Worker(path.resolve(entryPath))
   let deadline: ReturnType<typeof setTimeout> | undefined
   try {
     await new Promise<void>((resolve, reject) => {

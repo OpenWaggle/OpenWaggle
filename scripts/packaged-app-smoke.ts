@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { missingPackagedPiAssets } from './electron-builder-pi-assets'
 import { runPiPackageAssetsProbe } from './packaged-pi-package-probe'
+import { packagedOcrWorkerEntry } from './native-ocr-probe'
 import { buildNativeLoadProbe, nativeLoadProbeBundlePath } from './native-load-probe-bundle'
 import { nodeRuntime } from './support/node-runtime'
 import { unusedChromiumFiles } from './electron-builder-after-pack'
@@ -260,8 +261,12 @@ export function packagedPtyProbeInvocation(
       : path.join(appPath, platform === 'win32' ? 'OpenWaggle.exe' : 'openwaggle')
   return {
     command: executablePath,
-    // The bundle of scripts/native-load-probe.ts; the packaged Electron cannot load TypeScript.
-    args: [nativeLoadProbeBundlePath(projectRoot, platform), 'electron', asarPath, nodeExecutable],
+    // The bundle of scripts/native-load-probe.ts (the packaged Electron cannot load TypeScript),
+    // which also starts the app's OCR worker entry from the asar (scripts/native-ocr-probe.ts).
+    args: [
+      nativeLoadProbeBundlePath(projectRoot, platform),
+      ...['electron', asarPath, nodeExecutable, 'runtime', packagedOcrWorkerEntry(asarPath)],
+    ],
   }
 }
 

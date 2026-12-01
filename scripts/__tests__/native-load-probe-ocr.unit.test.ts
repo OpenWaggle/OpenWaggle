@@ -1,4 +1,4 @@
-import { createRequire } from 'node:module'
+import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runNativeLoadProbe } from '../native-load-probe'
 import { assertOcrWorkerEntryStarts, assertTesseractWorkerLoads } from '../native-ocr-probe'
@@ -56,56 +56,60 @@ describe("the packaged-app probe's OCR worker check", () => {
   })
 })
 
-describe('starting the OCR worker entry in the packaged-app probe', () => {
-  it('starts the entry and its core, as the packaged app runs them', async () => {
-    const tesseractEntry = createRequire(import.meta.url).resolve('tesseract.js')
+const ENTRIES = path.resolve(import.meta.dirname, '../../tests/fixtures/ocr-worker/entries')
 
+// The real entry, built as the app build emits it, starts in packaged-ocr-core.integration.test.ts.
+describe('starting the OCR worker entry in the packaged-app probe', () => {
+  it('resolves once the entry has started its core', async () => {
     await expect(
-      assertOcrWorkerEntryStarts(resolvingTesseractTo(tesseractEntry)),
+      assertOcrWorkerEntryStarts(path.join(ENTRIES, 'starts.cjs')),
     ).resolves.toBeUndefined()
   })
 
   it.each([
-    [{ missingCore: 'tesseract-core-relaxedsimd-lstm.js' }, /Cannot find module/u],
-    [{ notACore: 'tesseract-core-relaxedsimd-lstm.js' }, /not a core/u],
+    ['rejects.cjs', /OCR worker entry: Error: Cannot find module/u],
     // tesseract.js does not catch a core that fails to start (a missing or corrupt .wasm).
-    [{ failingCore: 'tesseract-core-relaxedsimd-lstm.js' }, /failed to start|exited/u],
-    // A module the entry requires at startup.
-    [
-      { missingFile: 'tesseract.js/src/worker-script/node/gunzip.js' },
-      /Cannot find module|exited/u,
-    ],
-  ])('fails when the entry cannot start its core (%o)', async (fixture, error) => {
-    const resolveModule = resolvingTesseractTo(tesseractFixture(fixture))
+    ['core-fails.cjs', /failed to start|exited/u],
+    ['missing.cjs', /Cannot find module|exited/u],
+  ])('fails when the entry %s cannot start its core', async (entry, error) => {
+    await expect(assertOcrWorkerEntryStarts(path.join(ENTRIES, entry))).rejects.toThrow(error)
+  })
 
-    await expect(assertOcrWorkerEntryStarts(resolveModule)).rejects.toThrow(error)
+  it('starts an entry given relative to the working directory, as the packaged smoke gives it', async () => {
+    const entry = path.relative(process.cwd(), path.join(ENTRIES, 'starts.cjs'))
+
+    await expect(assertOcrWorkerEntryStarts(entry)).resolves.toBeUndefined()
   })
 
   it('gives up on an entry that never answers', async () => {
-    const resolveModule = resolvingTesseractTo(tesseractFixture({ silentWorker: true }))
     const timeoutMs = 200
 
-    await expect(assertOcrWorkerEntryStarts(resolveModule, timeoutMs)).rejects.toThrow(
-      `did not start its core within ${timeoutMs} ms`,
-    )
+    await expect(
+      assertOcrWorkerEntryStarts(path.join(ENTRIES, 'silent.cjs'), timeoutMs),
+    ).rejects.toThrow(`did not start its core within ${timeoutMs} ms`)
   })
 
   it.each([
-    ['electron', 1],
-    ['node', 0],
-  ] as const)('runs it after the native modules in %s mode %i times', async (mode, starts) => {
-    const order: string[] = []
-    const assertModules = vi.fn(async () => {
-      order.push('modules')
-    })
-    const startOcrWorkerEntry = vi.fn(async () => {
-      order.push('ocr')
-    })
+    ['electron', '/app.asar/out/main/ocr-tesseract-worker.js', 1],
+    ['electron', undefined, 0],
+    ['node', '/app.asar/out/main/ocr-tesseract-worker.js', 0],
+  ] as const)(
+    'runs it after the native modules in %s mode for entry %s, %i times',
+    async (mode, entry, starts) => {
+      const order: string[] = []
+      const assertModules = vi.fn(async () => {
+        order.push('modules')
+      })
+      const startOcrWorkerEntry = vi.fn(async (_entryPath: string) => {
+        order.push('ocr')
+      })
 
-    await runNativeLoadProbe(mode, assertModules, startOcrWorkerEntry)
+      await runNativeLoadProbe(mode, assertModules, entry, startOcrWorkerEntry)
 
-    expect(assertModules).toHaveBeenCalledWith(mode)
-    expect(startOcrWorkerEntry).toHaveBeenCalledTimes(starts)
-    expect(order).toEqual(starts === 1 ? ['modules', 'ocr'] : ['modules'])
-  })
+      expect(assertModules).toHaveBeenCalledWith(mode)
+      expect(startOcrWorkerEntry).toHaveBeenCalledTimes(starts)
+      if (starts === 1) expect(startOcrWorkerEntry).toHaveBeenCalledWith(entry)
+      expect(order).toEqual(starts === 1 ? ['modules', 'ocr'] : ['modules'])
+    },
+  )
 })

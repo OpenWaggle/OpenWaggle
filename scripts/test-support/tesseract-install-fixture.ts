@@ -2,6 +2,27 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+const FIXTURE_FILES = path.resolve(
+  import.meta.dirname,
+  '..',
+  '..',
+  'tests',
+  'fixtures',
+  'ocr-worker',
+  'tesseract-install',
+)
+/** Stands in for each of tesseract.js's worker modules. */
+const MODULE_FILE = path.join(FIXTURE_FILES, 'module.cjs')
+/** A tesseract.js-core build: a factory that starts the core. */
+const CORE_FILE = path.join(FIXTURE_FILES, 'core.cjs')
+
+const WORKER_MODULE_FILES = [
+  'tesseract.js/src/index.js',
+  'tesseract.js/src/worker-script/index.js',
+  'tesseract.js/src/worker-script/node/gunzip.js',
+  'tesseract.js/src/worker-script/node/cache.js',
+  'wasm-feature-detect/index.js',
+]
 const TESSERACT_CORE_FILES = [
   'tesseract-core.js',
   'tesseract-core-lstm.js',
@@ -10,29 +31,6 @@ const TESSERACT_CORE_FILES = [
   'tesseract-core-relaxedsimd.js',
   'tesseract-core-relaxedsimd-lstm.js',
 ]
-/**
- * Stands in for tesseract.js 7.0.0's `src/worker-script`: answers the `load` job the way it does,
- * through the adapter's `getCore`, then starts the core without catching a failed start
- * (`load` in its `index.js`), so that failure surfaces only as the worker's unhandled rejection.
- */
-const WORKER_SCRIPT = `
-let adapter
-exports.setAdapter = (value) => { adapter = value }
-exports.dispatchHandlers = (packet, send) => {
-  const reply = (status, data) => send({ ...packet, payload: undefined, status, data })
-  adapter.getCore(packet.payload.options.lstmOnly, undefined, { progress() {} }).then(
-    (Core) => {
-      if (typeof Core !== 'function') return reply('reject', 'not a core')
-      Core({}).then(() => reply('resolve', { loaded: true }))
-    },
-    (error) => reply('reject', String(error)),
-  )
-}
-`
-const SILENT_WORKER_SCRIPT = 'exports.setAdapter = () => {}\nexports.dispatchHandlers = () => {}'
-const WORKING_CORE = 'module.exports = async () => ({})'
-const FAILING_CORE =
-  "module.exports = () => Promise.reject(new Error('The core WASM failed to start.'))"
 const fixtureDirectories: string[] = []
 
 export function removeTesseractFixtures() {
@@ -41,40 +39,29 @@ export function removeTesseractFixtures() {
   }
 }
 
-/** A tesseract.js install the probe loads from; returns its main module, as `resolve` would. */
+/**
+ * A tesseract.js install for the probe to load from, with every core, full ones included as in dev;
+ * returns its main module, as `resolve('tesseract.js')` would.
+ */
 export function tesseractFixture(options: {
   readonly missingCore?: string
   readonly notACore?: string
-  /** A core whose start rejects, as a missing or corrupt `.wasm` makes it. */
-  readonly failingCore?: string
-  /** A non-core file to leave out, relative to `node_modules`. */
+  /** A worker module to leave out, relative to `node_modules`. */
   readonly missingFile?: string
-  /** The worker script never answers a job. */
-  readonly silentWorker?: boolean
 }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'probe-tesseract-'))
   fixtureDirectories.push(root)
-  const write = (file: string, content: string) => {
-    if (file === `node_modules/${options.missingFile}`) return
-    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
-    fs.writeFileSync(path.join(root, file), content)
+  const install = (source: string, file: string) => {
+    const target = path.join(root, 'node_modules', file)
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.copyFileSync(source, target)
   }
-  const emptyModule = 'module.exports = {}'
-  write('node_modules/tesseract.js/src/index.js', emptyModule)
-  write(
-    'node_modules/tesseract.js/src/worker-script/index.js',
-    options.silentWorker === true ? SILENT_WORKER_SCRIPT : WORKER_SCRIPT,
-  )
-  write('node_modules/tesseract.js/src/worker-script/node/gunzip.js', emptyModule)
-  write('node_modules/tesseract.js/src/worker-script/node/cache.js', emptyModule)
-  write('node_modules/wasm-feature-detect/index.js', 'exports.relaxedSimd = async () => true')
+  for (const file of WORKER_MODULE_FILES) {
+    if (file !== options.missingFile) install(MODULE_FILE, file)
+  }
   for (const core of TESSERACT_CORE_FILES) {
     if (core === options.missingCore) continue
-    const factory = new Map([
-      [options.notACore, emptyModule],
-      [options.failingCore, FAILING_CORE],
-    ]).get(core)
-    write(`node_modules/tesseract.js-core/${core}`, factory ?? WORKING_CORE)
+    install(core === options.notACore ? MODULE_FILE : CORE_FILE, `tesseract.js-core/${core}`)
   }
-  return path.join(root, 'node_modules/tesseract.js/src/index.js')
+  return path.join(root, 'node_modules', 'tesseract.js', 'src', 'index.js')
 }

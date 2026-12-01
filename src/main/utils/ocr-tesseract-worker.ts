@@ -4,12 +4,12 @@
  * tesseract.js 7.0.0's Node worker entry cannot load the LSTM-only cores it ships: its core loader
  * (`src/worker-script/node/getCore.js`) compares the boolean `lstmOnly` it receives with the `OEM`
  * numbers, so it always loads the full core (#497). The parser therefore starts tesseract.js with
- * its own worker entry, through the public `workerPath` option. The entry is tesseract.js's Node
- * one with a core loader that loads `OCR_CORE_MODULES`, which are about 1.2 MB smaller than the full
- * cores and read the same text. Packaging ships only those cores
- * (scripts/packaged-runtime-packages.ts). `scripts/native-ocr-probe.ts` loads them and starts
- * this entry in the packaged app, and `scripts/__tests__/packaged-ocr-core.integration.test.ts` runs this entry
- * against the packaged file set.
+ * its own worker entry, ocr-tesseract-worker-entry.ts, through the public `workerPath` option. The
+ * entry is tesseract.js's Node one with a core loader that loads `OCR_CORE_MODULES`, which are about
+ * 1.2 MB smaller than the full cores and read the same text. Packaging ships only those cores
+ * (scripts/packaged-runtime-packages.ts). `scripts/native-ocr-probe.ts` loads them and starts the
+ * entry in the packaged app, and `scripts/__tests__/packaged-ocr-core.integration.test.ts` runs the
+ * entry against the packaged file set.
  */
 
 /**
@@ -50,39 +50,7 @@ export const OCR_WORKER_MODULES = {
 } as const
 
 /**
- * The worker entry, as a `data:` URL for `createWorker`'s `workerPath` (`new URL(...)`): an ES
- * module that resolves tesseract.js's worker modules, tesseract.js-core and wasm-feature-detect
- * from `tesseractEntryUrl`, the file URL of tesseract.js's main module.
+ * The file the main build emits the worker entry (ocr-tesseract-worker-entry.ts) to, beside the
+ * main bundle (scripts/vite/main-worker-entries.ts). The parser passes it to `workerPath`.
  */
-export function ocrTesseractWorkerUrl(tesseractEntryUrl: string) {
-  const source = `
-import { createRequire } from 'node:module'
-import { parentPort } from 'node:worker_threads'
-
-const require = createRequire(${JSON.stringify(tesseractEntryUrl)})
-const worker = require(${JSON.stringify(OCR_WORKER_MODULES.worker)})
-const gunzip = require(${JSON.stringify(OCR_WORKER_MODULES.gunzip)})
-const cache = require(${JSON.stringify(OCR_WORKER_MODULES.cache)})
-const { relaxedSimd } = require(${JSON.stringify(OCR_WORKER_MODULES.featureDetect)})
-
-let core
-async function getCore(lstmOnly, _corePath, res) {
-  // createWorker asks for the LSTM-only core for OCR_ENGINE_MODE; any other mode needs a full one.
-  if (lstmOnly !== true) throw new Error(${JSON.stringify(OCR_FULL_CORE_ERROR)})
-  if (core === undefined) {
-    res.progress({ status: 'loading tesseract core', progress: 0 })
-    core = require((await relaxedSimd())
-      ? ${JSON.stringify(OCR_CORE_MODULES.relaxedSimd)}
-      : ${JSON.stringify(OCR_CORE_MODULES.plain)})
-    res.progress({ status: 'loading tesseract core', progress: 1 })
-  }
-  return core
-}
-
-parentPort.on('message', (packet) => {
-  worker.dispatchHandlers(packet, (message) => parentPort.postMessage(message))
-})
-worker.setAdapter({ getCore, gunzip, fetch: globalThis.fetch, ...cache })
-`
-  return `data:text/javascript,${encodeURIComponent(source)}`
-}
+export const OCR_TESSERACT_WORKER_FILE_NAME = 'ocr-tesseract-worker.js'

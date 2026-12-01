@@ -1,8 +1,6 @@
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { describe, expect, it, vi } from 'vitest'
 import { runAttachmentParserWorker } from '../attachment-parser-worker'
@@ -20,8 +18,8 @@ describe('attachment parser worker', () => {
     }
   })
 
-  // #497: packaging ships only the tesseract.js-core builds ocr-tesseract-worker.ts's entry loads,
-  // and scripts/__tests__/packaged-ocr-core.integration.test.ts runs that entry against them.
+  // #497: packaging ships only the tesseract.js-core builds ocr-tesseract-worker-entry.ts loads, and
+  // scripts/__tests__/packaged-ocr-core.integration.test.ts runs that entry, built, against them.
   it('starts tesseract.js with the OCR worker entry packaging is checked against', async () => {
     vi.resetModules()
     const sources: string[] = []
@@ -45,7 +43,8 @@ describe('attachment parser worker', () => {
     }))
     try {
       const parser = await import('../attachment-parser-worker')
-      const { OCR_ENGINE_MODE, ocrTesseractWorkerUrl } = await import('../ocr-tesseract-worker')
+      const { OCR_ENGINE_MODE, OCR_TESSERACT_WORKER_FILE_NAME } =
+        await import('../ocr-tesseract-worker')
       const controller = new AbortController()
       const parsing = parser.runAttachmentParserWorker(
         { kind: 'image', buffer: Buffer.from('png') },
@@ -55,11 +54,12 @@ describe('attachment parser worker', () => {
       await parsing.catch(() => undefined)
 
       expect(sources[0]).toContain(
-        `createWorker('eng', ${OCR_ENGINE_MODE}, {\n      workerPath: new URL(workerData.moduleUrls.tesseractWorker),`,
+        "createWorker('eng', workerData.ocrEngineMode, {\n      workerPath: workerData.ocrWorkerPath,",
       )
-      const tesseractEntry = pathToFileURL(createRequire(import.meta.url).resolve('tesseract.js'))
+      // Beside the module, as the main bundle's `__dirname` is where the main build emits the entry.
       expect(workerData[0]).toMatchObject({
-        moduleUrls: { tesseractWorker: ocrTesseractWorkerUrl(tesseractEntry.href) },
+        ocrEngineMode: OCR_ENGINE_MODE,
+        ocrWorkerPath: path.join(path.dirname(import.meta.dirname), OCR_TESSERACT_WORKER_FILE_NAME),
       })
     } finally {
       vi.doUnmock('node:worker_threads')

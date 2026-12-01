@@ -1,23 +1,20 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import {
-  OCR_ENGINE_MODE,
-  OCR_FULL_CORE_ERROR,
-  ocrTesseractWorkerUrl,
-} from '../../src/main/utils/ocr-tesseract-worker'
+import { OCR_ENGINE_MODE, OCR_FULL_CORE_ERROR } from '../../src/main/utils/ocr-tesseract-worker'
 import { isPrunedRuntimeEntry } from '../electron-builder-runtime-trim'
+import { assertOcrWorkerEntryStarts } from '../native-ocr-probe'
+import { buildMainWorkerEntry, OCR_TESSERACT_WORKER_ENTRY } from '../vite/main-worker-entries'
 
 /**
  * #497: tesseract.js 7.0.0's own Node worker loads the full cores whatever it is asked, so OCR failed
  * in every packaged app, which ships only the LSTM-only cores, while dev, which prunes nothing,
  * worked. The attachment parser now starts tesseract.js with its own worker entry
- * (src/main/utils/ocr-tesseract-worker.ts). This runs that entry through the real `createWorker` on
- * Electron's V8, with every file packaging prunes unloadable and unreadable, as it is in `app.asar`.
+ * (src/main/utils/ocr-tesseract-worker-entry.ts). This builds that entry as the app build emits it
+ * and runs it through the real `createWorker` on Electron's V8, with every file packaging prunes
+ * unloadable and unreadable, as it is in `app.asar`.
  */
 const requireFromHere = createRequire(import.meta.url)
 const electronBinary = String(requireFromHere('electron'))
@@ -27,84 +24,24 @@ const coreRoot = path.dirname(
   createRequire(tesseractEntry).resolve('tesseract.js-core/package.json'),
 )
 
-// Preloaded with `--require`, which Node also runs in every worker thread.
-const PRUNE_HOOK = String.raw`
-const fs = require('node:fs')
-const Module = require('node:module')
-const path = require('node:path')
-const pruned = new Set(JSON.parse(process.env.OCR_TEST_PRUNED))
-const resolveFilename = Module._resolveFilename
-Module._resolveFilename = function (request, ...rest) {
-  const resolved = resolveFilename.call(this, request, ...rest)
-  if (path.dirname(resolved) !== process.env.OCR_TEST_CORE_ROOT) return resolved
-  // Records each core file the worker asks for, so the test can show this hook saw it.
-  fs.appendFileSync(process.env.OCR_TEST_REQUESTED_LOG, path.basename(resolved) + '\n')
-  if (pruned.has(path.basename(resolved))) {
-    const error = new Error("Cannot find module '" + request + "'")
-    error.code = 'MODULE_NOT_FOUND'
-    throw error
-  }
-  return resolved
-}
-// The cores read their .wasm beside them through fs, so pruned ones must be unreadable too.
-const isPrunedFile = (file) =>
-  typeof file === 'string' &&
-  path.dirname(file) === process.env.OCR_TEST_CORE_ROOT &&
-  pruned.has(path.basename(file))
-const missingFile = (file) =>
-  Object.assign(new Error("ENOENT: no such file or directory, open '" + file + "'"), { code: 'ENOENT' })
-const { readFileSync, readFile } = fs
-fs.readFileSync = function (file, ...rest) {
-  if (isPrunedFile(file)) throw missingFile(file)
-  return readFileSync.call(this, file, ...rest)
-}
-fs.readFile = function (file, ...rest) {
-  if (!isPrunedFile(file)) return readFile.call(this, file, ...rest)
-  const callback = rest.at(-1)
-  process.nextTick(() => callback(missingFile(file)))
-}
-const readFilePromise = fs.promises.readFile
-fs.promises.readFile = function (file, ...rest) {
-  if (isPrunedFile(file)) return Promise.reject(missingFile(file))
-  return readFilePromise.call(this, file, ...rest)
-}
-if (process.env.OCR_TEST_NO_RELAXED_SIMD === '1') {
-  const id = require.resolve('wasm-feature-detect', { paths: [process.env.OCR_TEST_TESSERACT_ROOT] })
-  const stub = new Module(id)
-  stub.exports = { ...require(id), relaxedSimd: async () => false }
-  stub.loaded = true
-  require.cache[id] = stub
-}
-`
-
-const RUNNER = String.raw`
-const { createWorker } = require(process.env.OCR_TEST_TESSERACT_ENTRY)
-function finish(result) {
-  process.stdout.write(JSON.stringify(result))
-  process.exit(0)
-}
-createWorker('eng', Number(process.env.OCR_TEST_OEM), {
-  workerPath: new URL(process.env.OCR_TEST_WORKER_URL),
-  // The run ends once the core's WASM has compiled and started, before any language data is
-  // read or downloaded.
-  langPath: process.env.OCR_TEST_EMPTY,
-  cachePath: process.env.OCR_TEST_EMPTY,
-  logger: (message) => {
-    if (message.status === 'initializing tesseract' && message.progress === 1) {
-      finish({ coreLoaded: true, error: null })
-    }
-  },
-  errorHandler: (error) => finish({ coreLoaded: false, error: String(error) }),
-}).catch((error) => finish({ coreLoaded: false, error: String(error) }))
-`
+const FIXTURES = path.resolve(
+  import.meta.dirname,
+  '../../tests/fixtures/ocr-worker/packaged-ocr-core',
+)
+const PRUNE_HOOK = path.join(FIXTURES, 'prune-hook.cjs')
+const RUNNER = path.join(FIXTURES, 'runner.cjs')
 
 let scratch = ''
+let workerEntry = ''
 
 beforeAll(async () => {
-  scratch = await mkdtemp(path.join(os.tmpdir(), 'packaged-ocr-core-'))
-  await writeFile(path.join(scratch, 'prune-hook.cjs'), PRUNE_HOOK)
-  await writeFile(path.join(scratch, 'runner.cjs'), RUNNER)
-})
+  // Built inside the checkout, as the app build emits it beside the main bundle, so it resolves
+  // tesseract.js from the checkout's node_modules.
+  await mkdir(path.resolve('.tmp'), { recursive: true })
+  scratch = await mkdtemp(path.resolve('.tmp', 'packaged-ocr-core-'))
+  await buildMainWorkerEntry(OCR_TESSERACT_WORKER_ENTRY, scratch)
+  workerEntry = path.join(scratch, OCR_TESSERACT_WORKER_ENTRY.fileName)
+}, 60_000)
 
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true })
@@ -130,7 +67,7 @@ async function loadPackagedCore(noRelaxedSimd: boolean, engineMode: number = OCR
     OCR_TEST_CORE_ROOT: coreRoot,
     OCR_TEST_TESSERACT_ROOT: tesseractRoot,
     OCR_TEST_TESSERACT_ENTRY: tesseractEntry,
-    OCR_TEST_WORKER_URL: ocrTesseractWorkerUrl(pathToFileURL(tesseractEntry).href),
+    OCR_TEST_WORKER_ENTRY: workerEntry,
     OCR_TEST_EMPTY: scratch,
     OCR_TEST_OEM: String(engineMode),
     OCR_TEST_NO_RELAXED_SIMD: noRelaxedSimd ? '1' : '0',
@@ -138,7 +75,7 @@ async function loadPackagedCore(noRelaxedSimd: boolean, engineMode: number = OCR
   const stdout = await new Promise<string>((resolve, reject) => {
     execFile(
       electronBinary,
-      ['--require', path.join(scratch, 'prune-hook.cjs'), path.join(scratch, 'runner.cjs')],
+      ['--require', PRUNE_HOOK, RUNNER],
       { env: environment, timeout: 45_000 },
       (error, output) => (error ? reject(error) : resolve(output)),
     )
@@ -166,6 +103,10 @@ describe('the packaged tesseract.js-core build', () => {
     expect(result.coreLoaded).toBe(true)
     expect(result.requested).toEqual(['tesseract-core-lstm.js'])
     expect(result.pruned).toContain('tesseract-core.js')
+  })
+
+  it("starts in the packaged-app probe's check", async () => {
+    await expect(assertOcrWorkerEntryStarts(workerEntry)).resolves.toBeUndefined()
   })
 
   it('refuses an engine mode that needs a full core, before it loads one', async () => {
