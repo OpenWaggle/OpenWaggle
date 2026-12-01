@@ -101,6 +101,9 @@ describe('scripts the workflows run on plain Node', () => {
   })
 
   // Type stripping refuses syntax that needs a transform (enum, namespace, parameter properties).
+  // `erasableSyntaxOnly` in the scripts' tsconfig refuses the same at typecheck; this runs the
+  // stripper itself, on the Node on PATH (CI's unit job: the pinned 24.x), for files the typecheck
+  // might not cover. A type imported without `type` is `verbatimModuleSyntax`'s to catch.
   it.each(nodeScripts)('%s and every file it loads parse under Node type stripping', (script) => {
     const checked = spawnSync(
       nodeRuntime().execPath,

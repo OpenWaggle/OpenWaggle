@@ -118,9 +118,12 @@ export function mainWorkerEntriesPlugin(workers: readonly MainWorkerEntry[] = MA
     async writeBundle(_options, bundle) {
       if (!('index.js' in bundle)) return
       // Independent builds into one directory: run together, so a dev rebuild waits for the slowest.
-      await Promise.all(
+      // Every build settles before a failure is reported, so none is still writing after it.
+      const builds = await Promise.allSettled(
         workers.map((worker) => buildMainWorkerEntry(worker, outDir, { define, alias })),
       )
+      const failed = builds.find((build) => build.status === 'rejected')
+      if (failed !== undefined) throw failed.reason
     },
   } satisfies Plugin
 }
