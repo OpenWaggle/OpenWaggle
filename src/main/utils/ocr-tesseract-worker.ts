@@ -7,8 +7,8 @@
  * its own worker entry, through the public `workerPath` option. The entry is tesseract.js's Node
  * one with a core loader that loads `OCR_CORE_MODULES`, which are about 1.2 MB smaller than the full
  * cores and read the same text. Packaging ships only those cores
- * (scripts/packaged-runtime-packages.ts). `scripts/native-load-probe.ts` loads them from the
- * packaged app, and `scripts/__tests__/packaged-ocr-core.integration.test.ts` runs this entry
+ * (scripts/packaged-runtime-packages.ts). `scripts/native-ocr-probe.ts` loads them and starts
+ * this entry in the packaged app, and `scripts/__tests__/packaged-ocr-core.integration.test.ts` runs this entry
  * against the packaged file set.
  */
 
