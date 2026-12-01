@@ -1,5 +1,4 @@
 import { createRequire } from 'node:module'
-import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { REQUIRED_RUNTIME_ASAR_ENTRIES } from '../electron-builder-runtime-trim'
@@ -229,24 +228,7 @@ describe('native load probe', () => {
     ])
     const required = fixture.loadModule.mock.calls.map(([name]) => name)
     expect(required).toEqual(expect.arrayContaining([...TRIMMED_RUNTIME_FILES]))
-  })
-
-  // #497: the probe once loaded tesseract.js's own core loader, which picks a core the packaged
-  // parser does not load, and kept passing while OCR failed in every packaged app.
-  it("loads the OCR worker's modules and both of its cores through tesseract.js", async () => {
-    const fixture = fakeNativeModules('darwin')
-    fixture.loadModule.resolve.mockReturnValue(path.join(os.tmpdir(), 'no-tesseract', 'index.js'))
-
-    await expect(
-      assertNativeModulesLoad(
-        'electron',
-        fixture.loadModule,
-        'darwin',
-        '/runtime/node',
-        'runtime',
-        fixture.importModule,
-      ),
-    ).rejects.toThrow(/Cannot find module/u)
+    // The OCR worker's modules and cores load through tesseract.js (native-load-probe-ocr tests).
     expect(fixture.loadModule.resolve).toHaveBeenCalledWith('tesseract.js')
   })
 

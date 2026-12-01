@@ -18,7 +18,7 @@ const PTY_PROFILE_ARG_INDEX = 5
 const localRequire = createRequire(import.meta.url)
 
 type DatabaseConstructor = new (filename: string) => unknown
-interface NativeModuleLoader {
+export interface NativeModuleLoader {
   (moduleName: string): unknown
   /** The file the loader would load for `moduleName`. */
   readonly resolve: (moduleName: string) => string
@@ -169,7 +169,7 @@ export const TRIMMED_RUNTIME_FILES = ['lucide/dist/umd/lucide.min.js'] as const
  * every module it loads, resolved from tesseract.js's main module as the entry resolves them,
  * including both cores, so the check covers CPUs with and without relaxed SIMD.
  */
-function assertTesseractWorkerLoads(loadModule: NativeModuleLoader) {
+export function assertTesseractWorkerLoads(loadModule: NativeModuleLoader) {
   const tesseractRequire = createRequire(loadModule.resolve('tesseract.js'))
   for (const moduleName of Object.values(OCR_WORKER_MODULES)) void tesseractRequire(moduleName)
   for (const core of Object.values(OCR_CORE_MODULES)) {
