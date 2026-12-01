@@ -32,6 +32,8 @@ export const HEIC_DECODE_PROBE_TIMEOUT_MS = 30_000
 /** The 8x8 HEIC among the parser probe documents, the smallest file the format allows. */
 export const HEIC_PROBE_FILE = 'sample.heic'
 const HEIC_PROBE_SIDE = 8
+/** The probe image's pixels, its exact size, so the limit check runs and lets it through. */
+export const HEIC_PROBE_PIXELS = HEIC_PROBE_SIDE * HEIC_PROBE_SIDE
 const RGBA_CHANNELS = 4
 /** Enough pages in the WAL that the checkpoint has real work. */
 const WAL_PROBE_ROWS = 4
@@ -198,6 +200,7 @@ export async function assertHeicDecodeEntryInMainDirectory(probe: WalHeicProbe, 
     {
       bytes: await readFile(path.join(probe.parserFixtures, HEIC_PROBE_FILE)),
       files: resolveHeicDecoderFiles(mainFile(probe)),
+      maxPixels: HEIC_PROBE_PIXELS,
     },
     timeoutMs,
   )

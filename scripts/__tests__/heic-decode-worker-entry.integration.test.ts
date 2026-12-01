@@ -9,7 +9,11 @@ import {
   heicDecodeWorkerFactory,
 } from '../../src/main/utils/heic-image-conversion'
 import { PARSER_PROBE_FIXTURES } from '../native-parser-probe'
-import { assertHeicDecodeWorkerEntryDecodes, HEIC_PROBE_FILE } from '../native-wal-heic-probe'
+import {
+  assertHeicDecodeWorkerEntryDecodes,
+  HEIC_PROBE_FILE,
+  HEIC_PROBE_PIXELS,
+} from '../native-wal-heic-probe'
 import { buildMainWorkerEntry, HEIC_DECODE_WORKER_ENTRY } from '../vite/main-worker-entries'
 
 /**
@@ -60,10 +64,37 @@ describe('the HEIC decode worker entry', () => {
   it('passes the packaged probe, and fails it on an image that is not the probe image', async () => {
     const files = resolveHeicDecoderFiles(path.join(outDir, 'index.js'))
 
-    await assertHeicDecodeWorkerEntryDecodes(entryPath, { bytes: await heicFixture(), files })
+    const maxPixels = HEIC_PROBE_PIXELS
+    await assertHeicDecodeWorkerEntryDecodes(entryPath, {
+      bytes: await heicFixture(),
+      files,
+      maxPixels,
+    })
     await expect(
-      assertHeicDecodeWorkerEntryDecodes(entryPath, { bytes: new Uint8Array([1, 2, 3]), files }),
+      assertHeicDecodeWorkerEntryDecodes(entryPath, {
+        bytes: new Uint8Array([1, 2, 3]),
+        files,
+        maxPixels,
+      }),
     ).rejects.toThrow('HEIC decode worker entry: expected an 8x8 image')
+  })
+
+  // A small file can declare a huge image: the dimensions are read before the pixels are allocated.
+  it('refuses an image above the pixel limit before decoding it', async () => {
+    const worker = new Worker(entryPath, {
+      workerData: {
+        bytes: await heicFixture(),
+        files: resolveHeicDecoderFiles(path.join(outDir, 'index.js')),
+        maxPixels: HEIC_PROBE_PIXELS - 1,
+      },
+    })
+    const reply = await new Promise((resolve) => worker.once('message', resolve))
+    await worker.terminate()
+
+    expect(reply).toEqual({
+      ok: false,
+      error: `The HEIC image is 8x8, more than the ${String(HEIC_PROBE_PIXELS - 1)} pixels an attachment may have.`,
+    })
   })
 
   // The entry transfers the pixels only when they sit in an ArrayBuffer of their own, and copies

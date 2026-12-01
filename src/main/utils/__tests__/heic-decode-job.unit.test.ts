@@ -16,13 +16,16 @@ const FILES = {
 
 describe('the HEIC decode job', () => {
   it('accepts the job the decode sends', () => {
-    expect(isHeicDecodeJob({ bytes: new Uint8Array([1]), files: FILES })).toBe(true)
-    expect(isHeicDecodeJob({ bytes: Buffer.from([1]), files: FILES })).toBe(true)
+    expect(isHeicDecodeJob({ bytes: new Uint8Array([1]), files: FILES, maxPixels: 64 })).toBe(true)
+    expect(isHeicDecodeJob({ bytes: Buffer.from([1]), files: FILES, maxPixels: 64 })).toBe(true)
   })
 
   it.each([
     ['null', null],
-    ['bytes that are not bytes', { bytes: [1, 2], files: FILES }],
+    ['bytes that are not bytes', { bytes: [1, 2], files: FILES, maxPixels: 64 }],
+    ['no pixel limit', { bytes: new Uint8Array([1]), files: FILES }],
+    ['a pixel limit of zero', { bytes: new Uint8Array([1]), files: FILES, maxPixels: 0 }],
+    ['a fractional pixel limit', { bytes: new Uint8Array([1]), files: FILES, maxPixels: 1.5 }],
     ['no files', { bytes: new Uint8Array([1]) }],
     ['an empty wasm path', { bytes: new Uint8Array([1]), files: { ...FILES, wasm: '' } }],
     [

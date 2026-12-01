@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { PI_PROMPT_IMAGE_DEFAULTS } from '@shared/constants/prompt-image'
+import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { TIME_UNIT } from '@shared/constants/time'
 import { loadSharp } from '../adapters/sharp-module'
 import {
@@ -83,7 +84,11 @@ const createHeicDecodeWorker = heicDecodeWorkerFactory(
 
 /** libheif reads the format Pi's own decoder cannot (ADR 0068), with the container transform applied. */
 function decodeHeicInWorker(bytes: Uint8Array, createWorker: HeicDecodeWorkerFactory) {
-  const job = { bytes, files: heicDecoderFilesOnFirstUse() } satisfies HeicDecodeJob
+  const job = {
+    bytes,
+    files: heicDecoderFilesOnFirstUse(),
+    maxPixels: ATTACHMENT.MAX_IMAGE_PIXELS,
+  } satisfies HeicDecodeJob
   return new Promise<HeicDecodedPixels>((resolve, reject) => {
     const worker = createWorker(job)
     // The first of these settles the promise; the rest are no-ops.

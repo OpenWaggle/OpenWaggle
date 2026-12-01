@@ -38,6 +38,11 @@ export function resolveHeicDecoderFiles(fromFile: string) {
 export interface HeicDecodeJob {
   readonly bytes: Uint8Array
   readonly files: HeicDecoderFiles
+  /**
+   * The most pixels the worker decodes. It reads the image's dimensions before it allocates the
+   * pixel buffer, so a small file that declares a huge image is refused instead of decoded.
+   */
+  readonly maxPixels: number
 }
 
 function isPath(value: unknown) {
@@ -66,7 +71,11 @@ export function isHeicDecodeJob(value: unknown): value is HeicDecodeJob {
     'bytes' in value &&
     value.bytes instanceof Uint8Array &&
     'files' in value &&
-    isHeicDecoderFiles(value.files)
+    isHeicDecoderFiles(value.files) &&
+    'maxPixels' in value &&
+    typeof value.maxPixels === 'number' &&
+    Number.isSafeInteger(value.maxPixels) &&
+    value.maxPixels > 0
   )
 }
 

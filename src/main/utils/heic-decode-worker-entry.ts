@@ -25,7 +25,21 @@ type LibheifLoader = (options: { readonly wasmBinary: Uint8Array }) => unknown
 type HeicDecoderFactory = (libheif: unknown) => unknown
 
 interface HeicDecoder {
-  readonly one: (input: { readonly buffer: Uint8Array }) => Promise<unknown>
+  /** Every image in the file, each with its dimensions, before any pixels are decoded. */
+  readonly all: (input: { readonly buffer: Uint8Array }) => Promise<unknown>
+}
+
+/** One image of `all()`: its dimensions, and the decode that allocates its pixels. */
+interface HeicImage {
+  readonly width: number
+  readonly height: number
+  readonly decode: () => Promise<unknown>
+}
+
+/** `all()`'s result: the images, and `dispose`, which frees libheif's copies of them. */
+interface HeicImages {
+  readonly images: readonly unknown[]
+  readonly dispose: () => unknown
 }
 
 // The packages are untyped JavaScript, so each export the worker calls is checked to be a function
@@ -43,7 +57,52 @@ function isHeicDecoderFactory(value: unknown): value is HeicDecoderFactory {
 }
 
 function isHeicDecoder(value: unknown): value is HeicDecoder {
-  return typeof value === 'object' && value !== null && isFunction(Reflect.get(value, 'one'))
+  return typeof value === 'object' && value !== null && isFunction(Reflect.get(value, 'all'))
+}
+
+function isHeicImage(value: unknown): value is HeicImage {
+  if (typeof value !== 'object' || value === null) return false
+  return (
+    typeof Reflect.get(value, 'width') === 'number' &&
+    typeof Reflect.get(value, 'height') === 'number' &&
+    isFunction(Reflect.get(value, 'decode'))
+  )
+}
+
+function heicImages(value: unknown) {
+  if (!Array.isArray(value)) return undefined
+  const dispose: unknown = Reflect.get(value, 'dispose')
+  if (!isFunction(dispose)) return undefined
+  const images: readonly unknown[] = value
+  return {
+    images,
+    dispose: () => {
+      Reflect.apply(dispose, value, [])
+    },
+  } satisfies HeicImages
+}
+
+/**
+ * The first image's pixels, as heic-decode's `one()` decodes them, once its dimensions are within
+ * `maxPixels`. libheif's copies are freed either way.
+ */
+async function decodeFirstImage(decoder: HeicDecoder, bytes: Uint8Array, maxPixels: number) {
+  const decoded = heicImages(await decoder.all({ buffer: bytes }))
+  if (decoded === undefined) {
+    throw new Error('The HEIC decoder packages are not what the decode worker calls.')
+  }
+  try {
+    const [image] = decoded.images
+    if (!isHeicImage(image)) throw new Error('The HEIC file holds no image.')
+    if (image.width * image.height > maxPixels) {
+      throw new Error(
+        `The HEIC image is ${String(image.width)}x${String(image.height)}, more than the ${String(maxPixels)} pixels an attachment may have.`,
+      )
+    }
+    return await image.decode()
+  } finally {
+    decoded.dispose()
+  }
 }
 
 function loadDecoder(files: HeicDecoderFiles) {
@@ -64,8 +123,14 @@ async function decode() {
   if (!isHeicDecodeJob(workerData)) {
     throw new Error('The HEIC decode worker received an invalid job.')
   }
-  const image = await loadDecoder(workerData.files).one({ buffer: workerData.bytes })
-  if (!isHeicDecodedPixels(image)) throw new Error('The HEIC decoder returned no pixels.')
+  const image = await decodeFirstImage(
+    loadDecoder(workerData.files),
+    workerData.bytes,
+    workerData.maxPixels,
+  )
+  if (!isHeicDecodedPixels(image)) {
+    throw new Error('The HEIC decoder returned pixels that do not match the image dimensions.')
+  }
   return image
 }
 
