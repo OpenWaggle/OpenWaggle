@@ -11,8 +11,8 @@ import {
 } from '../vite/main-worker-entries'
 
 /**
- * How the WAL checkpoint entry and the packaged probe of it fail: the real entry on a database it
- * cannot open, and the probe on stand-in entries. The working paths are in
+ * How the WAL checkpoint entry and the packaged probe of it fail: the real entry on a job it cannot
+ * trust or a database it cannot open, and the probe on stand-in entries. The working paths are in
  * sqlite-wal-checkpoint-worker-entry.integration.test.ts.
  */
 const CHECKPOINT_INTERVAL_MS = 50
@@ -49,6 +49,17 @@ it('answers a database it cannot open with the reason, so the Host keeps checkpo
   await worker.terminate()
 
   expect(reply).toMatchObject({ type: 'failed', error: 'unable to open database file' })
+})
+
+it('answers a job it cannot trust with a failure, opening nothing', async () => {
+  const worker = new Worker(entryPath, { workerData: { databasePath: '/nowhere', intervalMs: 0 } })
+  const reply = await new Promise((resolve) => worker.once('message', resolve))
+  await worker.terminate()
+
+  expect(reply).toEqual({
+    type: 'failed',
+    error: 'The WAL checkpoint worker received an invalid job.',
+  })
 })
 
 // Stand-in entries for the probe's failure branches (tests/fixtures/wal-checkpoint-worker/entries).
