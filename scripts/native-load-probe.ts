@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { parseJsonUnknown, Schema } from '@shared/schema'
-import { OCR_CORE_LOADER_LSTM_ONLY } from '../src/main/utils/ocr-worker-options'
+import { OCR_CORE_MODULES, OCR_WORKER_MODULES } from '../src/main/utils/ocr-tesseract-worker'
 import { probeNodePtyLifecycle } from './native-pty-contract-probe'
 import { parsePtyProbeProfile, type PtyProbeProfile } from './native-pty-probe-support'
 import { probeWindowsTerminalTelemetry } from './native-windows-telemetry-probe'
@@ -18,7 +18,11 @@ const PTY_PROFILE_ARG_INDEX = 5
 const localRequire = createRequire(import.meta.url)
 
 type DatabaseConstructor = new (filename: string) => unknown
-type NativeModuleLoader = (moduleName: string) => unknown
+interface NativeModuleLoader {
+  (moduleName: string): unknown
+  /** The file the loader would load for `moduleName`. */
+  readonly resolve: (moduleName: string) => string
+}
 /** `import()` of a bare module name, resolved from the module root. */
 type ModuleImporter = (moduleName: string) => Promise<unknown>
 
@@ -57,9 +61,12 @@ function isNodePtyModule(value: unknown): value is NodePtyModule {
 function moduleLoader(moduleRoot: string | undefined) {
   if (!moduleRoot) return localRequire
   const rootRequire = createRequire(path.join(path.resolve(moduleRoot), 'package.json'))
-  return ((moduleName) => {
+  const load = (moduleName: string) => {
     const loaded: unknown = rootRequire(moduleName)
     return loaded
+  }
+  return Object.assign(load, {
+    resolve: (moduleName: string) => rootRequire.resolve(moduleName),
   }) satisfies NativeModuleLoader
 }
 
@@ -158,17 +165,16 @@ export const TRIMMED_RUNTIME_MODULES = [
 export const TRIMMED_RUNTIME_FILES = ['lucide/dist/umd/lucide.min.js'] as const
 
 /**
- * tesseract.js's Node core loader: it picks the core this runtime's WASM features allow. The probe
- * calls it as the attachment parser's worker does, with `createWorker`'s `lstmOnly` flag rather
- * than the engine mode (#497), so it loads the core the parser loads.
+ * The attachment parser's tesseract.js worker entry (src/main/utils/ocr-tesseract-worker.ts):
+ * every module it loads, resolved from tesseract.js's main module as the entry resolves them,
+ * including both cores, so the check covers CPUs with and without relaxed SIMD.
  */
-export const TESSERACT_CORE_LOADER = 'tesseract.js/src/worker-script/node/getCore.js'
-
-async function assertTesseractCoreLoads(loadModule: NativeModuleLoader) {
-  const getCore = loadModule(TESSERACT_CORE_LOADER)
-  if (!isFunction(getCore)) throw new Error('tesseract.js has no Node core loader.')
-  const core = await getCore(OCR_CORE_LOADER_LSTM_ONLY, undefined, { progress: () => undefined })
-  if (!isFunction(core)) throw new Error('tesseract.js loaded no Tesseract core.')
+function assertTesseractWorkerLoads(loadModule: NativeModuleLoader) {
+  const tesseractRequire = createRequire(loadModule.resolve('tesseract.js'))
+  for (const moduleName of Object.values(OCR_WORKER_MODULES)) void tesseractRequire(moduleName)
+  for (const core of Object.values(OCR_CORE_MODULES)) {
+    if (!isFunction(tesseractRequire(core))) throw new Error(`${core} is not a Tesseract core.`)
+  }
 }
 
 export async function assertNativeModulesLoad(
@@ -208,7 +214,7 @@ export async function assertNativeModulesLoad(
     await importModule(moduleName)
   }
   for (const file of TRIMMED_RUNTIME_FILES) void loadModule(file)
-  await assertTesseractCoreLoads(loadModule)
+  assertTesseractWorkerLoads(loadModule)
 }
 
 async function main() {

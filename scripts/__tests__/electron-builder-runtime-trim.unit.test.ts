@@ -27,18 +27,20 @@ describe('prunedRuntimeIssues', () => {
         '/node_modules/better-sqlite3/deps/sqlite3/sqlite3.c',
         '/node_modules/tesseract.js-core/tesseract-core-simd.wasm.js',
         '/node_modules/@pierre/diffs/package.json',
-        '/node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm',
+        '/node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm',
         '/node_modules/lucide/dist/esm/lucide.mjs',
-        ...REQUIRED_RUNTIME_ASAR_ENTRIES.filter((entry) => !entry.endsWith('/tesseract-core.wasm')),
+        ...REQUIRED_RUNTIME_ASAR_ENTRIES.filter(
+          (entry) => !entry.endsWith('tesseract-core-lstm.wasm'),
+        ),
       ]),
     ).toEqual([
       'ships onnxruntime-web (/node_modules/onnxruntime-web/dist/ort.min.js)',
       'ships better-sqlite3 sources (/node_modules/better-sqlite3/deps/sqlite3/sqlite3.c)',
       'ships tesseract.js-core browser builds (/node_modules/tesseract.js-core/tesseract-core-simd.wasm.js)',
-      'ships tesseract.js-core cores that never load (/node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm)',
+      'ships tesseract.js-core cores that never load (/node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm)',
       'ships builds for other runtimes (/node_modules/lucide/dist/esm/lucide.mjs)',
       'ships renderer-only packages (/node_modules/@pierre/diffs/package.json)',
-      'misses /node_modules/tesseract.js-core/tesseract-core.wasm',
+      'misses /node_modules/tesseract.js-core/tesseract-core-lstm.wasm',
     ])
   })
 

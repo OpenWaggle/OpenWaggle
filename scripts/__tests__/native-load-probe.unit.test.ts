@@ -1,16 +1,17 @@
 import { createRequire } from 'node:module'
+import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { OCR_CORE_LOADER_LSTM_ONLY } from '../../src/main/utils/ocr-worker-options'
 import { REQUIRED_RUNTIME_ASAR_ENTRIES } from '../electron-builder-runtime-trim'
 import {
   assertNativeModulesLoad,
   packageImportEntry,
-  TESSERACT_CORE_LOADER,
   TRIMMED_RUNTIME_FILES,
   TRIMMED_RUNTIME_MODULES,
 } from '../native-load-probe'
 import { PACKAGE_UNLOADED_FILES } from '../packaged-runtime-packages'
+
+const testRequire = createRequire(import.meta.url)
 
 vi.mock('../native-windows-telemetry-probe', () => ({ probeWindowsTerminalTelemetry: vi.fn() }))
 
@@ -124,21 +125,23 @@ function fakeNativeModules(platform: NodeJS.Platform) {
     open: vi.fn(),
     native,
   }
-  const getTesseractCore = vi.fn(async (_lstmOnly: unknown) => () => undefined)
-  const loadModule = vi.fn<(moduleName: string) => unknown>((moduleName: string) => {
+  const loadModuleFile = vi.fn<(moduleName: string) => unknown>((moduleName: string) => {
     if (moduleName === 'better-sqlite3') return FakeDatabase
     if (moduleName === 'node-pty') return nodePty
     if (moduleName === 'sharp') return { versions: {} }
     if (TRIMMED_RUNTIME_MODULES.some((name) => name === moduleName)) return {}
     if (TRIMMED_RUNTIME_FILES.some((file) => file === moduleName)) return {}
-    if (moduleName === TESSERACT_CORE_LOADER) return getTesseractCore
     throw new Error(`Unexpected module ${moduleName}.`)
   })
+  // tesseract.js resolves from this checkout: the probe loads the attachment parser's OCR worker
+  // modules and cores through it, as the packaged app does.
+  const resolve = vi.fn((moduleName: string) => testRequire.resolve(moduleName))
+  const loadModule = Object.assign(loadModuleFile, { resolve })
   const importModule = vi.fn<(moduleName: string) => Promise<unknown>>(async (moduleName) => {
     if (TRIMMED_RUNTIME_MODULES.some((name) => name === moduleName)) return {}
     throw new Error(`Unexpected import of ${moduleName}.`)
   })
-  return { loadModule, importModule, spawn, terminals, getTesseractCore }
+  return { loadModule, importModule, spawn, terminals }
 }
 
 describe('native load probe', () => {
@@ -228,26 +231,23 @@ describe('native load probe', () => {
     expect(required).toEqual(expect.arrayContaining([...TRIMMED_RUNTIME_FILES]))
   })
 
-  // #497: tesseract.js's createWorker hands getCore its `lstmOnly` flag, not the engine mode. The
-  // probe once passed the mode, loaded the `-lstm` core the parser never loads, and kept passing
-  // while every packaged app failed to load the core the parser asks for.
-  it("asks tesseract.js's core loader for the core the attachment parser loads", async () => {
+  // #497: the probe once loaded tesseract.js's own core loader, which picks a core the packaged
+  // parser does not load, and kept passing while OCR failed in every packaged app.
+  it("loads the OCR worker's modules and both of its cores through tesseract.js", async () => {
     const fixture = fakeNativeModules('darwin')
-    await assertNativeModulesLoad(
-      'electron',
-      fixture.loadModule,
-      'darwin',
-      '/runtime/node',
-      'runtime',
-      fixture.importModule,
-    )
+    fixture.loadModule.resolve.mockReturnValue(path.join(os.tmpdir(), 'no-tesseract', 'index.js'))
 
-    expect(fixture.getTesseractCore).toHaveBeenCalledWith(
-      OCR_CORE_LOADER_LSTM_ONLY,
-      undefined,
-      expect.anything(),
-    )
-    expect(OCR_CORE_LOADER_LSTM_ONLY).toBe(false)
+    await expect(
+      assertNativeModulesLoad(
+        'electron',
+        fixture.loadModule,
+        'darwin',
+        '/runtime/node',
+        'runtime',
+        fixture.importModule,
+      ),
+    ).rejects.toThrow(/Cannot find module/u)
+    expect(fixture.loadModule.resolve).toHaveBeenCalledWith('tesseract.js')
   })
 
   it('fails when a trimmed package cannot be imported', async () => {

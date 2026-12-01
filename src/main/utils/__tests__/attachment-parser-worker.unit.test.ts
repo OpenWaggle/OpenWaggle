@@ -1,6 +1,8 @@
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { describe, expect, it, vi } from 'vitest'
 import { runAttachmentParserWorker } from '../attachment-parser-worker'
@@ -18,16 +20,17 @@ describe('attachment parser worker', () => {
     }
   })
 
-  // #497: packaging ships only the tesseract.js-core build these options load, and
-  // scripts/__tests__/packaged-ocr-core.integration.test.ts checks that build with the same
-  // options, so the worker must start tesseract.js with exactly them.
-  it('starts tesseract.js with the OCR options packaging is checked against', async () => {
+  // #497: packaging ships only the tesseract.js-core builds ocr-tesseract-worker.ts's entry loads,
+  // and scripts/__tests__/packaged-ocr-core.integration.test.ts runs that entry against them.
+  it('starts tesseract.js with the OCR worker entry packaging is checked against', async () => {
     vi.resetModules()
     const sources: string[] = []
+    const workerData: unknown[] = []
     vi.doMock('node:worker_threads', () => ({
       Worker: class {
-        constructor(source: string) {
+        constructor(source: string, options: { readonly workerData: unknown }) {
           sources.push(source)
+          workerData.push(options.workerData)
         }
         once() {
           return this
@@ -42,7 +45,7 @@ describe('attachment parser worker', () => {
     }))
     try {
       const parser = await import('../attachment-parser-worker')
-      const { OCR_ENGINE_MODE, OCR_WORKER_OPTIONS } = await import('../ocr-worker-options')
+      const { OCR_ENGINE_MODE, ocrTesseractWorkerUrl } = await import('../ocr-tesseract-worker')
       const controller = new AbortController()
       const parsing = parser.runAttachmentParserWorker(
         { kind: 'image', buffer: Buffer.from('png') },
@@ -52,9 +55,12 @@ describe('attachment parser worker', () => {
       await parsing.catch(() => undefined)
 
       expect(sources[0]).toContain(
-        `createWorker('eng', ${OCR_ENGINE_MODE}, {\n      ...${JSON.stringify(OCR_WORKER_OPTIONS)},`,
+        `createWorker('eng', ${OCR_ENGINE_MODE}, {\n      workerPath: new URL(workerData.moduleUrls.tesseractWorker),`,
       )
-      expect(OCR_WORKER_OPTIONS).toEqual({ legacyCore: true })
+      const tesseractEntry = pathToFileURL(createRequire(import.meta.url).resolve('tesseract.js'))
+      expect(workerData[0]).toMatchObject({
+        moduleUrls: { tesseractWorker: ocrTesseractWorkerUrl(tesseractEntry.href) },
+      })
     } finally {
       vi.doUnmock('node:worker_threads')
       vi.resetModules()

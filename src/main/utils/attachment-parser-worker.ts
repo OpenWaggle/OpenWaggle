@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { attachmentExtractionTimeoutError } from './attachment-extraction-scheduler'
-import { OCR_ENGINE_MODE, OCR_WORKER_OPTIONS } from './ocr-worker-options'
+import { OCR_ENGINE_MODE, ocrTesseractWorkerUrl } from './ocr-tesseract-worker'
 
 export type AttachmentParserKind = 'docx' | 'image' | 'odt' | 'pdf' | 'rtf'
 
@@ -39,6 +39,8 @@ interface ParserModuleUrls {
   readonly jszip: string
   readonly sharp: string
   readonly tesseract: string
+  /** tesseract.js's worker entry (ocr-tesseract-worker.ts), a `data:` URL. */
+  readonly tesseractWorker: string
   readonly unpdf: string
 }
 
@@ -58,6 +60,7 @@ function parserModuleUrlsOnFirstUse() {
     jszip: url('jszip'),
     sharp: url('sharp'),
     tesseract: url('tesseract.js'),
+    tesseractWorker: ocrTesseractWorkerUrl(url('tesseract.js')),
     unpdf: url('unpdf'),
   }
   return parserModuleUrls
@@ -153,9 +156,9 @@ async function parse() {
     }
     await fs.chmod(workerData.ocrCachePath, 0o700)
     const tesseract = await import(workerData.moduleUrls.tesseract)
-    // src/main/utils/ocr-worker-options.ts: packaging ships only the core these options load.
+    // src/main/utils/ocr-tesseract-worker.ts: the worker entry loads the cores packaging ships.
     const worker = await tesseract.createWorker('eng', ${OCR_ENGINE_MODE}, {
-      ...${JSON.stringify(OCR_WORKER_OPTIONS)},
+      workerPath: new URL(workerData.moduleUrls.tesseractWorker),
       cachePath: workerData.ocrCachePath,
     })
     try {
