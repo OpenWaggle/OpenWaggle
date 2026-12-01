@@ -87,8 +87,9 @@ function forgetDiffsOfWorkingPath(workingPath: string) {
   for (const key of [...lastLoadedDiffs.keys()]) if (key.startsWith(prefix)) forgetDiff(key)
 }
 
-// For the life of the renderer, like the memory itself.
-onWorkingTreeChanged(forgetDiffsOfWorkingPath)
+// For the life of the renderer, like the memory itself; a hot reload drops this module's copy.
+const stopForgettingOnTreeChanges = onWorkingTreeChanged(forgetDiffsOfWorkingPath)
+import.meta.hot?.dispose(stopForgettingOnTreeChanges)
 
 /** Forgets every remembered diff; tests that reuse one working path start from nothing. */
 export function forgetLoadedDiffs() {
