@@ -20,8 +20,10 @@ import {
 } from './session-workspace-prefetch'
 import {
   landedReadFailure,
+  NO_SESSION_SHOWN,
   rejectedReadState,
   restoredFreshRead,
+  viewReadFailed,
 } from './session-workspace-read-failure'
 
 const logger = createRendererLogger('session-store')
@@ -217,17 +219,14 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
       if (!sessionId) {
         latestTreeRequestId += 1
         latestWorkspaceRequestId += 1
-        set({ activeSessionTree: null, activeWorkspace: null })
+        set(NO_SESSION_SHOWN)
         return Promise.resolve()
       }
-      const shown = get().activeWorkspace
-      // After a failed read, Retry or a Host event reads the workspace again (#547).
-      const missed = get().workspaceReadFailure?.sessionId === sessionId
-      if (
-        shown?.tree.session.id === sessionId ||
+      const readsWorkspace =
+        get().activeWorkspace?.tree.session.id === sessionId ||
         workspaceFlight?.sessionId === sessionId ||
-        missed
-      ) {
+        viewReadFailed(sessionId, get().workspaceReadFailure, lastWorkspaceRead)
+      if (readsWorkspace) {
         const selection =
           lastWorkspaceRead?.sessionId === sessionId ? lastWorkspaceRead.selection : undefined
         return get().refreshSessionWorkspace(sessionId, selection)
@@ -249,7 +248,7 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
       if (!sessionId) {
         latestTreeRequestId += 1
         latestWorkspaceRequestId += 1
-        set({ activeSessionTree: null, activeWorkspace: null })
+        set(NO_SESSION_SHOWN)
         return Promise.resolve()
       }
       const key = workspaceKey(sessionId, selection)

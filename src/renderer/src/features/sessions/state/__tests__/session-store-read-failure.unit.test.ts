@@ -207,4 +207,45 @@ describe('workspaceReadFailure', () => {
       message: 'Could not restore the transcript window',
     })
   })
+
+  // A failure recovers only the view that still reads that Session; a Session it has left keeps
+  // the tree-only read, which never replaces the shown workspace.
+  it('reads only the tree of a failed Session after a new chat starts', async () => {
+    const sessionA = SessionId('failed-before-new-chat')
+    mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
+    await useSessionStore.getState().refreshSessionWorkspace(sessionA)
+    await useSessionStore.getState().refreshSessionWorkspace(null)
+    expect(useSessionStore.getState().workspaceReadFailure).toBeNull()
+
+    // A sidebar rename or pin of A refreshes its tree while the new chat is shown.
+    mockApi.getSessionTree.mockResolvedValue(workspace(String(sessionA)).tree)
+    await useSessionStore.getState().refreshSessionTree(sessionA)
+
+    expect(mockApi.getSessionWorkspace).toHaveBeenCalledTimes(1)
+    expect(useSessionStore.getState().activeWorkspace).toBeNull()
+  })
+
+  it("never drops the routed Session's read for a tree refresh of a failed Session it left", async () => {
+    const sessionA = SessionId('failed-then-left')
+    const sessionB = SessionId('routed-after-failure')
+    mockApi.getSessionWorkspace.mockRejectedValueOnce(new Error('Host unavailable'))
+    await useSessionStore.getState().refreshSessionWorkspace(sessionA)
+
+    let landB: (value: SessionWorkspace) => void = () => undefined
+    mockApi.getSessionWorkspace.mockReturnValueOnce(
+      new Promise<SessionWorkspace>((resolve) => {
+        landB = resolve
+      }),
+    )
+    const readB = useSessionStore.getState().refreshSessionWorkspace(sessionB)
+    mockApi.getSessionTree.mockResolvedValue(workspace(String(sessionA)).tree)
+    mockApi.getSessionWorkspace.mockResolvedValue(workspace(String(sessionA)))
+    const treeA = useSessionStore.getState().refreshSessionTree(sessionA)
+
+    landB(workspace(String(sessionB)))
+    await Promise.all([readB, treeA])
+
+    expect(useSessionStore.getState().activeWorkspace?.tree.session.id).toBe(sessionB)
+    expect(mockApi.getSessionWorkspace).toHaveBeenCalledTimes(2)
+  })
 })

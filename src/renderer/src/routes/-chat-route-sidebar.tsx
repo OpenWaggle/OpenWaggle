@@ -70,7 +70,8 @@ interface ChatRouteSidebarInput {
 }
 
 export function ChatRouteSidebar({ input }: { readonly input: ChatRouteSidebarInput }) {
-  // The rail's rule, so the Hive panel applies exactly where the rail enables it (#547).
+  // The rail's rule (#547). The panel reads the route's Session and the rail `activeSessionId`,
+  // which can differ for one commit during a switch.
   const membership = useSessionHiveMembership(input.workspace.sessionId)
   const sessionInHive = membership === 'unknown' ? null : membership === 'in-hive'
   return (
