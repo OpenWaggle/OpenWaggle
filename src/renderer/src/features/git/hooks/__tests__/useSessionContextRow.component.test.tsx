@@ -39,9 +39,34 @@ describe('useSessionContextRow project-first setup', () => {
     useGitStore.setState({
       branches: null,
       branchesRepositoryPath: null,
+      branchListsByRepositoryPath: {},
       isLoadingBranches: false,
       branchesError: null,
     })
+  })
+
+  // Opening a Session in another project flashed "Loading branches…": the project setting and
+  // the branch slot follow the Session one after the other.
+  it('shows the project’s last read branches while the slot holds another repository’s', () => {
+    useGitStore.setState({
+      branches: null,
+      branchesRepositoryPath: RepositoryPath('/other/project'),
+      branchListsByRepositoryPath: { '/test/project': MAIN_BRANCH_RESULT },
+      isLoadingBranches: true,
+    })
+
+    const { result } = renderHook(() =>
+      useSessionContextRow({
+        sessionId: null,
+        projectPath: '/test/project',
+        isFirstMessage: true,
+        session: null,
+        defaultEnvironmentMode: 'local',
+      }),
+    )
+
+    expect(result.current.branchStatus).toBe('ready')
+    expect(result.current.branchNames).toEqual(['main'])
   })
 
   it('registers a base-ref pick under the plan key a send waits on', async () => {

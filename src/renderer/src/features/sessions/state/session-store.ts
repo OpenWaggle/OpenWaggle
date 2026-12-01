@@ -66,6 +66,11 @@ export interface SessionState extends SessionCatalogState {
     sessionId: SessionId | null,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
+  /**
+   * Reads a Session's workspace ahead of its open, for the open's read to use. Never changes the
+   * shown workspace; skipped for the shown Session and while its read is in flight.
+   */
+  prefetchSessionWorkspace: (sessionId: SessionId) => void
   /** Reads the next older page of the shown transcript window from the Host (ADR 0036). */
   loadEarlierTranscript: (sessionId: SessionId) => Promise<void>
   /** Reads the shown transcript window back to `nodeId`, for a saved reading position. */

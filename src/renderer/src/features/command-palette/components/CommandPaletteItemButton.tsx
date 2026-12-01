@@ -1,3 +1,4 @@
+import { useEffect, useEffectEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { CommandPaletteItem } from '../model'
@@ -18,6 +19,7 @@ export function CommandPaletteItemButton({
   onHighlightIndexChange,
   optionId,
 }: CommandPaletteItemButtonProps) {
+  useHighlightIntent(item, highlighted)
   return (
     <Button
       variant="unstyled"
@@ -50,6 +52,23 @@ export function CommandPaletteItemButton({
       <CommandPaletteTrailingContent item={item} />
     </Button>
   )
+}
+
+/**
+ * How long an item stays highlighted before its intent runs: arrowing or sweeping past an item
+ * runs nothing, resting on it does.
+ */
+const COMMAND_PALETTE_INTENT_MS = 100
+
+/** Runs the item's intent once it has stayed highlighted, by the pointer or the arrow keys. */
+function useHighlightIntent(item: CommandPaletteItem, highlighted: boolean) {
+  const runIntent = useEffectEvent(() => item.onIntent?.())
+  const hasIntent = item.onIntent !== undefined
+  useEffect(() => {
+    if (!highlighted || !hasIntent) return
+    const timer = setTimeout(runIntent, COMMAND_PALETTE_INTENT_MS)
+    return () => clearTimeout(timer)
+  }, [highlighted, hasIntent])
 }
 
 interface CommandPaletteTrailingContentProps {

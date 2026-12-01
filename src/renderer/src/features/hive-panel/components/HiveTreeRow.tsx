@@ -1,3 +1,4 @@
+import { useSessionPrefetchIntent } from '@/features/chat/hooks'
 import { SessionTitleInput, useSessionTitleRename } from '@/features/session-title'
 import { Button } from '@/shared/ui/Button'
 import type { HiveRowParent, HiveTreeRow } from '../lib/hive-tree-model'
@@ -48,6 +49,8 @@ export function HiveTreeListItem({
   const menu = useRowMenu()
   const rename = useSessionTitleRename(view.sessionId, view.session.title)
   const { isEditing, returnFocusRef } = rename
+  // Resting on or focusing the row reads the Session ahead, so its first open paints at once.
+  const prefetch = useSessionPrefetchIntent({ sessionId: view.sessionId })
   const parent = row.parent
   // The whole chain from the Queen, this row included: `Queen › Worker › Worker`.
   const ancestry =
@@ -77,6 +80,9 @@ export function HiveTreeListItem({
           aria-label={hiveRowAccessibleName(view, parent?.title ?? null)}
           onClick={onOpen}
           onContextMenu={menu.openAtPointer}
+          onPointerEnter={prefetch.onPointerEnter}
+          onPointerLeave={prefetch.onPointerLeave}
+          onFocus={prefetch.onFocus}
         >
           {/* Glyphs on the title's first line, as in the tree, when the title wraps or the agent line adds a second. */}
           <span className="flex min-w-0 items-start gap-1.5">

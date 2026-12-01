@@ -20,7 +20,13 @@ import {
   toSessionId,
   toSummary,
 } from './chat-store-helpers'
+import { refreshMissingSessionTree, removeMissingSession } from './chat-store-missing-session'
 import { createSessionModelActions, withPendingSessionModel } from './chat-store-session-model'
+import {
+  joinSessionDetailPrefetch,
+  keepSessionDetail,
+  prefetchSessionDetail,
+} from './chat-store-session-prefetch'
 import { beginSessionRead, markSessionMutation } from './chat-store-session-reads'
 import { revalidateCachedSession } from './chat-store-session-revalidation'
 import { applySessionTitle } from './chat-store-title-actions'
@@ -140,6 +146,7 @@ function setActiveSession(id: SessionId | null, set: ChatSet, get: ChatGet) {
     return
   }
 
+  keepSessionDetail(id)
   const cached = get().sessionById.get(id) ?? null
   set({ activeSessionId: id, activeSession: cached, draftSession: null })
   if (!cached) {
@@ -157,9 +164,11 @@ async function refreshSession(
   get: ChatGet,
   options: { readonly opening?: boolean } = {},
 ) {
+  // Opening shares a hovered row's read still in flight; any other refresh reads anew.
+  const prefetched = options.opening ? joinSessionDetailPrefetch(id) : null
   const read = beginSessionRead(id)
   try {
-    const session = await api.getSessionDetail(id)
+    const session = await (prefetched ?? api.getSessionDetail(id))
     if (!read.isLatest()) return
     const wasActiveSession = isSameSessionId(get().activeSessionId, id)
     if (!session) {
@@ -205,32 +214,6 @@ async function setSessionAuthorizationMode(
     handleStoreError(err, 'set session authorization mode', setError(set))
     throw err
   }
-}
-
-function removeMissingSession(id: SessionId, set: ChatSet) {
-  markSessionMutation(id)
-  set((state) => {
-    const sessionById = new Map(state.sessionById)
-    const missingSessionIds = new Set(state.missingSessionIds)
-    sessionById.delete(id)
-    missingSessionIds.add(id)
-    return {
-      sessionById,
-      missingSessionIds,
-      sessions: removeSummary(state.sessions, id),
-      ...(state.activeSessionId === id
-        ? { activeSessionId: null, activeSession: null, draftSession: null }
-        : {}),
-    }
-  })
-}
-
-function refreshMissingSessionTree(wasActiveSession: boolean) {
-  if (wasActiveSession) {
-    void useSessionStore.getState().refreshSessionTree(null)
-    return
-  }
-  void useSessionStore.getState().loadSessions()
 }
 
 function upsertSession(session: SessionDetail, set: ChatSet) {
@@ -304,6 +287,7 @@ export function createChatActions(set: ChatSet, get: ChatGet) {
     setActiveSessionId: (id) => get().setActiveSession(id),
     setActiveSession: (id) => setActiveSession(id, set, get),
     refreshSession: (id) => refreshSession(id, set, get),
+    prefetchSessionDetail: (id) => prefetchSessionDetail(id, set, get),
     setSessionAuthorizationMode: (id, authorizationMode) =>
       setSessionAuthorizationMode(id, authorizationMode, set, get),
     ...createSessionModelActions(set, get),

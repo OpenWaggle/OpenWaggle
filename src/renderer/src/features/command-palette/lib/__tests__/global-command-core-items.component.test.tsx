@@ -7,8 +7,8 @@ import {
   type CoreCommandActions,
   createCoreCommandItems,
   createRecentProjectItems,
-  createRecentSessionItems,
 } from '../global-command-core-items'
+import { createRecentSessionItems } from '../recent-session-items'
 
 const loggerWarn = vi.hoisted(() => vi.fn())
 vi.mock('@/shared/lib/logger', () => ({
@@ -27,6 +27,7 @@ function actions(overrides: Partial<CoreCommandActions> = {}) {
     openFeedbackModal: vi.fn(),
     requestSessionCommand: vi.fn(),
     routeToSession: vi.fn(),
+    prefetchSession: vi.fn(),
     selectProject: vi.fn().mockResolvedValue(undefined),
     setProjectPath: vi.fn().mockResolvedValue(undefined),
     toggleSidebar: vi.fn(),
@@ -145,6 +146,27 @@ describe('global command core items', () => {
       '2 terminals running',
     )
     expect(items.find((item) => item.id === 'session:session-idle')?.trailingBadge).toBeUndefined()
+  })
+
+  it('reads a recent Session ahead through its intent, without opening it', () => {
+    const commandActions = actions()
+    const [item] = createRecentSessionItems(
+      [
+        {
+          id: SessionId('session-1'),
+          title: 'Task',
+          projectPath: '/repo',
+          createdAt: 1,
+          updatedAt: 2,
+        },
+      ],
+      commandActions,
+    )
+
+    item?.onIntent?.()
+
+    expect(commandActions.prefetchSession).toHaveBeenCalledWith('session-1', '/repo')
+    expect(commandActions.routeToSession).not.toHaveBeenCalled()
   })
 
   it('settles a failed recent-project open instead of floating its rejection', async () => {
