@@ -16,7 +16,7 @@ export interface SessionPrefetchTarget {
   readonly sessionId: SessionId
   /**
    * The Session's project, which keys the reads scoped to it; null for a Session without one.
-   * Omitted where the row does not know it (a Hive member): the open project is used.
+   * Omitted, the open project is used.
    */
   readonly projectPath?: string | null
 }
