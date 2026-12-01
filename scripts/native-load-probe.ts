@@ -237,7 +237,12 @@ function workerEntriesArgument(argv: readonly string[]) {
   if (parserFixtures === undefined) {
     throw new Error('native-load-probe.ts: a main directory needs the parser probe documents too.')
   }
-  return { mainDirectory, parserFixtures } satisfies MainWorkerEntriesProbe
+  // packaged-app:smoke passes the asar path as given, often relative; the stages need it absolute
+  // (a Worker path, createRequire), so it is resolved once here for all of them.
+  return {
+    mainDirectory: path.resolve(mainDirectory),
+    parserFixtures: path.resolve(parserFixtures),
+  } satisfies MainWorkerEntriesProbe
 }
 
 /** What the probe runs, replaceable so a test can observe what an invocation starts. */

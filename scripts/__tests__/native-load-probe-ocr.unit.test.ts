@@ -165,6 +165,26 @@ describe("the native load probe's command line", () => {
     expect(probe.order).toEqual(['modules', 'workers'])
   })
 
+  it('hands every stage absolute paths when the smoke passes a relative asar path', async () => {
+    const probe = steps()
+    const relative = packagedPtyProbeInvocation(
+      'dist/mac-arm64/OpenWaggle.app',
+      'dist/mac-arm64/OpenWaggle.app/Contents/Resources/app.asar',
+      '/workspace',
+      'darwin',
+      '/usr/local/bin/node',
+    )
+
+    await nativeLoadProbeMain([relative.command, ...relative.args], probe, 'darwin')
+
+    expect(probe.startWorkerEntries).toHaveBeenCalledWith({
+      mainDirectory: path.resolve(
+        'dist/mac-arm64/OpenWaggle.app/Contents/Resources/app.asar/out/main',
+      ),
+      parserFixtures: '/workspace/tests/fixtures/attachments/parser-probe',
+    })
+  })
+
   it('starts none from the native rebuild, whose probe runs before the main build', async () => {
     const probe = steps()
 
