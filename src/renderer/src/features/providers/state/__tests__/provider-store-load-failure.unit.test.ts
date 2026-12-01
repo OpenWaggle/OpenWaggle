@@ -50,9 +50,8 @@ describe('a provider catalog that fails to load', () => {
   it('records the error and settles loading, so the UI does not wait forever', async () => {
     apiMock.getProviderModels.mockRejectedValue(new Error('Pi catalog unavailable'))
 
-    const updatedSettings = await useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS)
+    await useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS)
 
-    expect(updatedSettings).toBeNull()
     expect(useProviderStore.getState()).toMatchObject({
       loadError: 'Pi catalog unavailable',
       catalogHydrated: true,

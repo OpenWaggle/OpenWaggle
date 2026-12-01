@@ -222,3 +222,62 @@ describe('provider restrictions in session lifecycle', () => {
     expect(createdProjects).toEqual([temporaryRoot])
   })
 })
+
+describe('default models in session lifecycle preparation', () => {
+  let temporaryRoot = ''
+
+  beforeEach(async () => {
+    temporaryRoot = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-default-model-')),
+    )
+  })
+
+  afterEach(async () => {
+    await fs.rm(temporaryRoot, { recursive: true, force: true })
+  })
+
+  // ADR 0074: the CLI, MCP, the Hive tool and Scheduled tasks reach a new Session only through
+  // this preparation, so a launch naming no model must start on the project's shared default.
+  it("starts a launch that names no model on the project file's shared default", async () => {
+    const projectPath = path.join(temporaryRoot, 'project')
+    await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
+    await fs.writeFile(
+      path.join(projectPath, '.openwaggle', 'settings.json'),
+      JSON.stringify({ defaultModel: 'anthropic/shared' }),
+      'utf-8',
+    )
+    const exit = await Effect.runPromiseExit(
+      Effect.gen(function* () {
+        const service = yield* SessionLifecyclePreparationService
+        return yield* service.prepare({
+          callerId: 'local-user',
+          identities: {
+            sessionId: SessionId('session-root'),
+            workspaceId: WorkspaceId('workspace-root'),
+          },
+          request: prepareCommand({
+            operation: 'launch',
+            projectPath,
+            objective: 'Do it.',
+            attachmentIds: [],
+          }),
+        })
+      }).pipe(
+        Effect.provide(
+          makeLifecyclePreparationLayer(
+            path.join(temporaryRoot, 'shared.sqlite'),
+            [],
+            projectPath,
+            { selectedModel: SupportedModelId('openai/app-wide') },
+            'medium',
+            ['anthropic/shared', 'openai/app-wide'],
+          ),
+        ),
+      ),
+    )
+
+    expect(Exit.isSuccess(exit) ? exit.value : exit).toMatchObject({
+      executionSnapshot: { profile: { modelId: 'anthropic/shared' } },
+    })
+  })
+})

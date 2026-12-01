@@ -15,6 +15,17 @@ import { SettingsService } from '../services/settings-service'
 import { validateProjectPath } from '../utils/project-path-validation'
 
 /**
+ * The path a project's app-side settings are keyed by: its real path, or the path as given when it
+ * cannot be resolved (a project folder that is gone still matches what was stored under it).
+ */
+export function canonicalProjectPath(projectPath: string) {
+  return validateProjectPath(projectPath).pipe(
+    Effect.map((resolved) => resolved ?? projectPath),
+    Effect.orElseSucceed(() => projectPath),
+  )
+}
+
+/**
  * A project's **Provider restriction** (CONTEXT.md) from the app settings and its own settings
  * file. Scopes are keyed by canonical path, but a CLI, MCP or Hive caller may pass a symlinked or
  * non-normalized one, so the project is matched by its real path.
@@ -28,12 +39,8 @@ export function projectProviderRestriction(input: {
   readonly projectProviders: ProviderRestrictionScope | undefined
 }) {
   return Effect.gen(function* () {
-    const canonicalProjectPath = yield* validateProjectPath(input.projectPath).pipe(
-      Effect.map((resolved) => resolved ?? input.projectPath),
-      Effect.orElseSucceed(() => input.projectPath),
-    )
     return resolveProviderRestriction({
-      projectPath: canonicalProjectPath,
+      projectPath: yield* canonicalProjectPath(input.projectPath),
       byPath: input.settings.providerRestrictionsByPath,
       ...(input.projectProviders ? { projectOverride: input.projectProviders } : {}),
       appWide: input.settings.providerRestrictions,

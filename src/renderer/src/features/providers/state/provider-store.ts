@@ -4,11 +4,7 @@ import { generateDisplayName, parseModelRef } from '@shared/types/llm'
 import type { Provider, Settings } from '@shared/types/settings'
 import { create } from 'zustand'
 import type { ProviderRestrictionScope } from '@shared/utils/provider-restriction'
-import {
-  catalogModel,
-  type ProjectSelectionReconciler,
-  selectionAfterRestriction,
-} from './project-model-selection'
+import { catalogModel } from './project-model-selection'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 
@@ -151,10 +147,12 @@ interface ProviderState {
   /** The opened project's own settings-file restriction scope, refreshed on project open. */
   projectProviderOverride: ProviderRestrictionScope | undefined
   setProjectProviderOverride: (override: ProviderRestrictionScope | undefined) => void
-  /** Moves a disallowed selection back inside the project's restriction; resolves to the replacement. */
-  reconcileProjectSelection: ProjectSelectionReconciler
+  /** The opened project's shared default model (ADR 0074), refreshed on project open. */
+  projectSharedDefaultModel: string | undefined
+  setProjectSharedDefaultModel: (model: string | undefined) => void
 
-  loadProviderModels: (settingsSnapshot?: Settings) => Promise<Settings | null>
+  /** Loads the Pi catalog for the settings' project. It never changes a default model. */
+  loadProviderModels: (settingsSnapshot?: Settings) => Promise<void>
   /** Loads every provider's full model list unless the store already holds it. */
   ensureFullProviderCatalog: () => Promise<void>
   updateApiKey: (provider: Provider, apiKey: string) => Promise<void>
@@ -172,19 +170,10 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
   testResults: {},
   loadError: null,
   projectProviderOverride: undefined,
+  projectSharedDefaultModel: undefined,
 
   setProjectProviderOverride: (override) => set({ projectProviderOverride: override }),
-
-  reconcileProjectSelection: async (settings) => {
-    const next = selectionAfterRestriction(
-      get().providerModels,
-      settings,
-      get().projectProviderOverride,
-    )
-    if (next === null) return null
-    await api.updateSettings({ selectedModel: next.selectedModel })
-    return next.selectedModel
-  },
+  setProjectSharedDefaultModel: (model) => set({ projectSharedDefaultModel: model }),
 
   async loadProviderModels(settingsSnapshot?: Settings) {
     latestCatalogLoad += 1
@@ -197,32 +186,20 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
         await api.getProviderModels(currentSettings.projectPath, scope),
       )
       // A newer load (another project, or Settings asking for the full catalog) replaces this one.
-      if (load !== latestCatalogLoad) return null
+      if (load !== latestCatalogLoad) return
+      // The composer shows the default this catalog lets run (useNewSessionDefaultModel); the
+      // load itself never rewrites a deliberate default (ADR 0074).
       set({
         baseProviderModels,
         providerModels: baseProviderModels,
         loadError: null,
         catalogHydrated: true,
       })
-      if (baseProviderModels.length === 0) {
-        return null
-      }
-      // A provider restriction moves a disallowed selection back inside the project first: the
-      // composer names its model at launch, so its pick must already be one the project allows.
-      const next = selectionAfterRestriction(
-        baseProviderModels,
-        currentSettings,
-        get().projectProviderOverride,
-      )
-      if (next === null) return null
-      await api.updateSettings({ selectedModel: next.selectedModel })
-      return { ...currentSettings, ...next }
     } catch (error) {
-      if (load !== latestCatalogLoad) return null
+      if (load !== latestCatalogLoad) return
       const message = error instanceof Error ? error.message : String(error)
       logger.error('Failed to load provider models', { message })
       set({ loadError: message, catalogHydrated: true })
-      return null
     } finally {
       if (load === latestCatalogLoad) set({ isLoading: false })
     }
