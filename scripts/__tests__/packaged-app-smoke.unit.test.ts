@@ -48,14 +48,18 @@ describe('packaged app smoke', () => {
         '/workspace/tests/fixtures/attachments/parser-probe',
       ],
     })
-    expect(
-      packagedPtyProbeInvocation(
-        'C:\\release\\win-unpacked',
-        'C:\\release\\app.asar',
-        'C:\\workspace',
-        'win32',
-      ).command,
-    ).toBe(path.join('C:\\release\\win-unpacked', 'OpenWaggle.exe'))
+    const windows = packagedPtyProbeInvocation(
+      'C:\\release\\win-unpacked',
+      'C:\\release\\resources\\app.asar',
+      'C:\\workspace',
+      'win32',
+      'C:\\node\\node.exe',
+    )
+    expect(windows.command).toBe(path.join('C:\\release\\win-unpacked', 'OpenWaggle.exe'))
+    expect(windows.args.slice(-2)).toEqual([
+      'C:\\release\\resources\\app.asar\\out\\main',
+      'C:\\workspace\\tests\\fixtures\\attachments\\parser-probe',
+    ])
   })
 
   it('executes only the macOS package matching the runner architecture', () => {

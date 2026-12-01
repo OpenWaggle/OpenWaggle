@@ -8,13 +8,14 @@ import type { AttachmentParseJob, AttachmentParserKind } from './attachment-pars
 import { OCR_ENGINE_MODE } from './ocr-tesseract-worker'
 
 const TRUNCATION_MARKER = '\n...[truncated]'
-const NAMED_XML_ENTITIES: Readonly<Record<string, string>> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-}
+/** XML's five named entities; a Map, so a name such as `constructor` finds nothing. */
+const NAMED_XML_ENTITIES: ReadonlyMap<string, string> = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+])
 const HEXADECIMAL = 16
 const DECIMAL = 10
 /** `&#x` or `&#X`: the digits of a hexadecimal character reference start after it. */
@@ -37,7 +38,7 @@ function decodeXmlEntity(entity: string) {
     return codePointText(entity.slice(HEXADECIMAL_PREFIX_LENGTH), HEXADECIMAL)
   }
   if (entity.startsWith('#')) return codePointText(entity.slice(1), DECIMAL)
-  return NAMED_XML_ENTITIES[entity] ?? ''
+  return NAMED_XML_ENTITIES.get(entity) ?? ''
 }
 
 function decodeXmlEntities(value: string) {

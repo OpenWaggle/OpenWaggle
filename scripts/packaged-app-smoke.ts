@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { missingPackagedPiAssets } from './electron-builder-pi-assets'
 import { runPiPackageAssetsProbe } from './packaged-pi-package-probe'
-import { PARSER_PROBE_FIXTURES, packagedMainDirectory } from './native-parser-probe'
+import { packagedWorkerEntriesProbeArgs } from './native-parser-probe'
 import { buildNativeLoadProbe, nativeLoadProbeBundlePath } from './native-load-probe-bundle'
 import { nodeRuntime } from './support/node-runtime'
 import { unusedChromiumFiles } from './electron-builder-after-pack'
@@ -265,8 +265,8 @@ export function packagedPtyProbeInvocation(
     // which also starts the app's worker entries from the asar (scripts/native-parser-probe.ts).
     args: [
       nativeLoadProbeBundlePath(projectRoot, platform),
-      ...['electron', asarPath, nodeExecutable, 'runtime', packagedMainDirectory(asarPath)],
-      (platform === 'win32' ? path.win32 : path.posix).join(projectRoot, ...PARSER_PROBE_FIXTURES),
+      ...['electron', asarPath, nodeExecutable, 'runtime'],
+      ...packagedWorkerEntriesProbeArgs(asarPath, projectRoot, platform),
     ],
   }
 }

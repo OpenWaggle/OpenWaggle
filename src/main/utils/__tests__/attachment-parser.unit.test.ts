@@ -35,6 +35,10 @@ describe('attachment parsers', () => {
     await expect(parseAttachment(job('odt', buffer))).resolves.toBe('Fish & chips \u2014 \u00a9 <3')
   })
 
+  it("drops a named entity XML does not define, even one an object's prototype has", () => {
+    expect(normalizeOdt('<text:p>a&constructor;b&toString;c&nbsp;d</text:p>', 64)).toBe('abcd')
+  })
+
   it('bounds expanded text and marks the cut', () => {
     const odt = normalizeOdt(`<text:p>${'expanded &amp; content '.repeat(100)}</text:p>`, 64)
     const rtf = normalizeRtf(`{\\rtf1 ${'word '.repeat(100)}}`, 64)
@@ -105,12 +109,14 @@ describe('the parsers in the worker', () => {
   })
 
   it('scales an image above the OCR pixel limit down, then reads it with the OCR worker entry', async () => {
+    // Made before the imports are recorded, so only the parser's own imports are.
+    const image = await png(40, 20)
     const { parser, imported, recognized, createWorker } = await parserWithRecordedImports()
     const ocrCachePath = path.join(cacheRoot, 'ocr')
 
-    await expect(
-      parser.parseAttachment(imageJob(await png(40, 20), { maxOcrImagePixels: 200 })),
-    ).resolves.toBe('recognized text')
+    await expect(parser.parseAttachment(imageJob(image, { maxOcrImagePixels: 200 }))).resolves.toBe(
+      'recognized text',
+    )
 
     expect(imported).toEqual(['sharp', 'tesseract.js'])
     expect(createWorker).toHaveBeenCalledWith('eng', OCR_ENGINE_MODE, {

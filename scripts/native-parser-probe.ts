@@ -2,15 +2,15 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { Schema } from '@shared/schema'
 import {
   ATTACHMENT_PARSER_WORKER_FILE_NAME,
+  attachmentParseReply,
+  type AttachmentParseReply,
   type AttachmentParseJob,
   type AttachmentParserKind,
 } from '../src/main/utils/attachment-parser-job'
 import { OCR_TESSERACT_WORKER_FILE_NAME } from '../src/main/utils/ocr-tesseract-worker'
 import { assertOcrWorkerEntryStarts } from './native-ocr-probe'
-import { objectFields } from './support/object-fields'
 
 /** The checked-in documents the probe parses, one per parser package, under the project root. */
 export const PARSER_PROBE_FIXTURES = ['tests', 'fixtures', 'attachments', 'parser-probe'] as const
@@ -21,9 +21,20 @@ export const PARSER_PROBE_TIMEOUT_MS = 30_000
 const PROBE_TEXT = 'OpenWaggle parser probe'
 const PROBE_TEXT_LIMIT = 10_000
 
-/** The main build's output inside a packaged app's `app.asar`, where it emits the worker entries. */
-export function packagedMainDirectory(asarPath: string) {
-  return path.join(asarPath, 'out', 'main')
+/**
+ * The probe's arguments for a packaged app: the main build's output inside its `app.asar`, where the
+ * worker entries are, and this checkout's probe documents.
+ */
+export function packagedWorkerEntriesProbeArgs(
+  asarPath: string,
+  projectRoot: string,
+  platform: NodeJS.Platform = process.platform,
+) {
+  const platformPath = platform === 'win32' ? path.win32 : path.posix
+  return [
+    platformPath.join(asarPath, 'out', 'main'),
+    platformPath.join(projectRoot, ...PARSER_PROBE_FIXTURES),
+  ] as const
 }
 
 interface ParserProbeCase {
@@ -52,19 +63,11 @@ const PARSER_PROBE_CASES: readonly ParserProbeCase[] = [
   },
 ]
 
-const parserReplySchema = Schema.Struct({
-  ok: Schema.Boolean,
-  text: Schema.optional(Schema.String),
-  error: Schema.optional(Schema.String),
-})
-
-type ParserReply = typeof parserReplySchema.Type
-
 async function parseWithEntry(entryPath: string, job: AttachmentParseJob, timeoutMs: number) {
   const worker = new Worker(path.resolve(entryPath), { workerData: job })
   let deadline: ReturnType<typeof setTimeout> | undefined
   try {
-    return await new Promise<ParserReply>((resolve, reject) => {
+    return await new Promise<AttachmentParseReply>((resolve, reject) => {
       deadline = setTimeout(() => {
         reject(
           new Error(`Parser worker entry did not answer a ${job.kind} job in ${timeoutMs} ms.`),
@@ -75,7 +78,7 @@ async function parseWithEntry(entryPath: string, job: AttachmentParseJob, timeou
         reject(new Error(`Parser worker entry exited with code ${code} on a ${job.kind} job.`))
       })
       worker.once('message', (message: unknown) => {
-        const reply = objectFields(parserReplySchema, message)
+        const reply = attachmentParseReply(message)
         if (reply === undefined) reject(new Error('Parser worker entry sent an invalid reply.'))
         else resolve(reply)
       })
@@ -86,11 +89,11 @@ async function parseWithEntry(entryPath: string, job: AttachmentParseJob, timeou
   }
 }
 
-function assertParseReply(probe: ParserProbeCase, reply: ParserReply) {
+function assertParseReply(probe: ParserProbeCase, reply: AttachmentParseReply) {
   const passed =
     'text' in probe.expected
       ? reply.ok && reply.text === probe.expected.text
-      : !reply.ok && reply.error?.startsWith(probe.expected.error) === true
+      : !reply.ok && reply.error.startsWith(probe.expected.error)
   if (!passed) {
     throw new Error(
       `Parser worker entry: the ${probe.kind} probe expected ${JSON.stringify(probe.expected)}, ` +

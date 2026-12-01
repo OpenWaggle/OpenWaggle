@@ -1,6 +1,7 @@
 /**
- * What the main process hands the attachment parser worker (attachment-parser-worker-entry.ts) as
- * its `workerData`. It imports nothing, so the main bundle carries none of the parsers.
+ * The attachment parser worker's contract (attachment-parser-worker-entry.ts): the job the main
+ * process hands it as `workerData`, and the one reply it posts back. It imports nothing, so the main
+ * bundle carries none of the parsers.
  */
 
 export type AttachmentParserKind = 'docx' | 'image' | 'odt' | 'pdf' | 'rtf'
@@ -73,4 +74,21 @@ export function isAttachmentParseJob(value: unknown): value is AttachmentParseJo
     hasParseLimits(value) &&
     hasOcrPaths(value)
   )
+}
+
+/** The one message the parser worker posts: the extracted text, or why it has none. */
+export type AttachmentParseReply =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly error: string }
+
+/** The parser worker's reply, checked, or `undefined` for anything else. */
+export function attachmentParseReply(value: unknown) {
+  if (typeof value !== 'object' || value === null || !('ok' in value)) return undefined
+  if (value.ok === true && 'text' in value && typeof value.text === 'string') {
+    return { ok: true, text: value.text } satisfies AttachmentParseReply
+  }
+  if (value.ok === false && 'error' in value && typeof value.error === 'string') {
+    return { ok: false, error: value.error } satisfies AttachmentParseReply
+  }
+  return undefined
 }

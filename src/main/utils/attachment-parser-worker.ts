@@ -4,17 +4,12 @@ import { Worker } from 'node:worker_threads'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { attachmentExtractionTimeoutError } from './attachment-extraction-scheduler'
 import {
+  attachmentParseReply,
   ATTACHMENT_PARSER_WORKER_FILE_NAME,
   type AttachmentParseJob,
   type AttachmentParserKind,
 } from './attachment-parser-job'
 import { OCR_TESSERACT_WORKER_FILE_NAME } from './ocr-tesseract-worker'
-
-interface ParserWorkerMessage {
-  readonly ok: boolean
-  readonly text?: string
-  readonly error?: string
-}
 
 export interface AttachmentParserWorkerPort {
   once(event: 'message', listener: (message: unknown) => void): this
@@ -64,17 +59,6 @@ const createParserWorker = attachmentParserWorkerFactory(
   path.join(__dirname, ATTACHMENT_PARSER_WORKER_FILE_NAME),
 )
 
-function parserWorkerMessage(value: unknown) {
-  if (typeof value !== 'object' || value === null || !('ok' in value)) return undefined
-  if (value.ok === true && 'text' in value && typeof value.text === 'string') {
-    return { ok: true, text: value.text } satisfies ParserWorkerMessage
-  }
-  if (value.ok === false && 'error' in value && typeof value.error === 'string') {
-    return { ok: false, error: value.error } satisfies ParserWorkerMessage
-  }
-  return undefined
-}
-
 export function runAttachmentParserWorker(
   input: { readonly kind: AttachmentParserKind; readonly buffer: Buffer },
   signal: AbortSignal,
@@ -97,16 +81,12 @@ export function runAttachmentParserWorker(
       complete()
     }
     const onMessage = (value: unknown) => {
-      const message = parserWorkerMessage(value)
+      const message = attachmentParseReply(value)
       if (!message) {
         finish(() => reject(new Error('Attachment parser worker returned an invalid response.')))
         return
       }
-      finish(() =>
-        message.ok
-          ? resolve(message.text ?? '')
-          : reject(new Error(message.error ?? 'Attachment parser failed.')),
-      )
+      finish(() => (message.ok ? resolve(message.text) : reject(new Error(message.error))))
     }
     const onError = (error: Error) => finish(() => reject(error))
     const onExit = (code: number) => {
