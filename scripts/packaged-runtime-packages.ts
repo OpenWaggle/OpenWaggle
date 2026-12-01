@@ -68,7 +68,7 @@ export const UNLOADED_PACKAGES: ReadonlySet<string> = new Set(['onnxruntime-web'
  *   builds with their WASM inlined (`*.wasm.js`) never load.
  * - playwright-core: Browser preview attaches over CDP; `lib/vite` holds the trace viewer,
  *   recorder and HTML report web apps of Playwright's own tooling.
- * - heic-decode and libheif-js: the HEIC decode worker (src/main/utils/heic-image-conversion.ts)
+ * - heic-decode and libheif-js: the HEIC decode worker (src/main/utils/heic-decode-worker-entry.ts)
  *   requires `heic-decode/lib.js` with libheif's plain emscripten loader,
  *   `libheif-js/libheif-wasm/libheif.js`, and hands it `libheif.wasm` read as a file. Neither
  *   package's entry point loads: `heic-decode`'s `index.js` and `libheif-js`'s `wasm-bundle.js`

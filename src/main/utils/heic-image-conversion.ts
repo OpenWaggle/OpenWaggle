@@ -1,8 +1,16 @@
-import { createRequire } from 'node:module'
+import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { PI_PROMPT_IMAGE_DEFAULTS } from '@shared/constants/prompt-image'
 import { TIME_UNIT } from '@shared/constants/time'
 import { loadSharp } from '../adapters/sharp-module'
+import {
+  HEIC_DECODE_WORKER_FILE_NAME,
+  heicDecodeReply,
+  resolveHeicDecoderFiles,
+  type HeicDecodeJob,
+  type HeicDecodedPixels,
+  type HeicDecoderFiles,
+} from './heic-decode-job'
 
 const BASE64_INPUT_BYTES = 3
 const BASE64_OUTPUT_BYTES = 4
@@ -30,102 +38,54 @@ export function isHeicImageMimeType(mimeType: string) {
   return HEIC_MIME_TYPES.has(mimeType.split(';')[0]?.trim().toLowerCase() ?? '')
 }
 
-export interface DecodedImage {
-  readonly data: Uint8ClampedArray
-  readonly width: number
-  readonly height: number
-}
-
 /** How long one decode may run before its worker is stopped; a 12 MP photo takes about 0.4 s. */
 const HEIC_DECODE_TIMEOUT_MS = 60_000
-
-interface HeicDecoderFiles {
-  /** `heic-decode`'s decoder, which takes the libheif module it runs on. */
-  readonly decoder: string
-  /** libheif's emscripten loader, without the wasm inlined as base64. */
-  readonly libheif: string
-  /** The libheif wasm binary the loader is handed, a separate replaceable file (ADR 0068). */
-  readonly wasm: string
-}
 
 let heicDecoderFiles: HeicDecoderFiles | undefined
 
 /**
  * The decoder's files, resolved on the first decode rather than when the GUI and the Host evaluate
- * this module at startup. `libheif-js` is resolved from `heic-decode`, which depends on it: the
- * isolated linker does not hoist it to the project's own `node_modules`.
+ * this module at startup.
  */
 function heicDecoderFilesOnFirstUse() {
-  if (heicDecoderFiles !== undefined) return heicDecoderFiles
-  const decoder = createRequire(__filename).resolve('heic-decode/lib.js')
-  const resolveFromDecoder = createRequire(decoder).resolve
-  heicDecoderFiles = {
-    decoder,
-    libheif: resolveFromDecoder('libheif-js/libheif-wasm/libheif.js'),
-    wasm: resolveFromDecoder('libheif-js/libheif-wasm/libheif.wasm'),
-  }
+  heicDecoderFiles ??= resolveHeicDecoderFiles(__filename)
   return heicDecoderFiles
 }
 
-/*
+/** The part of one decode's worker this module uses, so a test can stand in for the thread. */
+export interface HeicDecodeWorkerPort {
+  once(event: 'message', listener: (message: unknown) => void): this
+  once(event: 'error', listener: (error: Error) => void): this
+  once(event: 'exit', listener: (code: number) => void): this
+  terminate(): Promise<number>
+}
+
+export type HeicDecodeWorkerFactory = (job: HeicDecodeJob) => HeicDecodeWorkerPort
+
+/**
+ * Starts the decode worker entry at `entryPath` (heic-decode-worker-entry.ts, as the main build
+ * emits it) for one job.
+ *
  * libheif decodes synchronously, on whichever thread calls it: about 0.4 s for a 12 MP iPhone photo
  * and seconds for a larger one. On the GUI's or the Session Host's main thread that stalls every
  * IPC reply and every Run's stream, so each decode runs in a worker of its own, which also keeps a
  * malformed file's wasm failure out of the process. The pixels come back transferred, not copied.
  */
-const HEIC_DECODE_WORKER_SOURCE = String.raw`
-const fs = require('node:fs')
-const { parentPort, workerData } = require('node:worker_threads')
-
-async function decode() {
-  const wasmBinary = fs.readFileSync(workerData.files.wasm)
-  const libheif = require(workerData.files.libheif)({ wasmBinary })
-  const { one } = require(workerData.files.decoder)(libheif)
-  return await one({ buffer: workerData.bytes })
+export function heicDecodeWorkerFactory(entryPath: string) {
+  const create: HeicDecodeWorkerFactory = (job) => new Worker(entryPath, { workerData: job })
+  return create
 }
 
-decode().then(
-  (image) => parentPort.postMessage(
-    { ok: true, width: image.width, height: image.height, data: image.data },
-    [image.data.buffer],
-  ),
-  (error) => parentPort.postMessage({
-    ok: false,
-    error: error instanceof Error ? error.message : String(error),
-  }),
+/** The main bundle's chunks sit in out/main, so `__dirname` is where the worker entries are. */
+const createHeicDecodeWorker = heicDecodeWorkerFactory(
+  path.join(__dirname, HEIC_DECODE_WORKER_FILE_NAME),
 )
-`
-
-function decodedImageMessage(value: unknown) {
-  if (typeof value !== 'object' || value === null || !('ok' in value)) {
-    return 'The HEIC decoder returned an invalid response.'
-  }
-  if (value.ok === false) {
-    return 'error' in value && typeof value.error === 'string'
-      ? value.error
-      : 'The HEIC image could not be decoded.'
-  }
-  if (
-    'data' in value &&
-    value.data instanceof Uint8ClampedArray &&
-    'width' in value &&
-    typeof value.width === 'number' &&
-    'height' in value &&
-    typeof value.height === 'number'
-  ) {
-    return { data: value.data, width: value.width, height: value.height }
-  }
-  return 'The HEIC decoder returned an invalid response.'
-}
 
 /** libheif reads the format Pi's own decoder cannot (ADR 0068), with the container transform applied. */
-function decodeHeicInWorker(bytes: Uint8Array) {
-  const files = heicDecoderFilesOnFirstUse()
-  return new Promise<DecodedImage>((resolve, reject) => {
-    const worker = new Worker(HEIC_DECODE_WORKER_SOURCE, {
-      eval: true,
-      workerData: { bytes, files },
-    })
+function decodeHeicInWorker(bytes: Uint8Array, createWorker: HeicDecodeWorkerFactory) {
+  const job = { bytes, files: heicDecoderFilesOnFirstUse() } satisfies HeicDecodeJob
+  return new Promise<HeicDecodedPixels>((resolve, reject) => {
+    const worker = createWorker(job)
     // The first of these settles the promise; the rest are no-ops.
     const timer = setTimeout(() => {
       reject(
@@ -137,10 +97,14 @@ function decodeHeicInWorker(bytes: Uint8Array) {
     }, HEIC_DECODE_TIMEOUT_MS)
     worker.once('message', (message: unknown) => {
       clearTimeout(timer)
-      const image = decodedImageMessage(message)
-      if (typeof image === 'string') reject(new Error(image))
-      else resolve(image)
       void worker.terminate()
+      const reply = heicDecodeReply(message)
+      if (reply === undefined) {
+        reject(new Error('The HEIC decoder returned an invalid response.'))
+        return
+      }
+      if (reply.ok) resolve({ data: reply.data, width: reply.width, height: reply.height })
+      else reject(new Error(reply.error))
     })
     worker.once('error', (error) => {
       clearTimeout(timer)
@@ -153,8 +117,8 @@ function decodeHeicInWorker(bytes: Uint8Array) {
   })
 }
 
-async function decodeHeic(bytes: Uint8Array) {
-  const image = await decodeHeicInWorker(bytes)
+async function decodeHeic(bytes: Uint8Array, createWorker: HeicDecodeWorkerFactory) {
+  const image = await decodeHeicInWorker(bytes, createWorker)
   if (image.width <= 0 || image.height <= 0) {
     throw new Error('The image has no pixels to attach.')
   }
@@ -171,7 +135,7 @@ function jpegFileName(fileName: string) {
  * Encodes the pixels once, inside Pi's own defaults, so Pi passes the image through instead of
  * resizing it a second time. Smaller dimensions are tried until the payload fits.
  */
-export async function encodePromptImage(image: DecodedImage) {
+export async function encodePromptImage(image: HeicDecodedPixels) {
   const sharp = await loadSharp()
   const source = Buffer.from(image.data.buffer, image.data.byteOffset, image.data.byteLength)
   const longEdge = Math.max(image.width, image.height)
@@ -200,11 +164,11 @@ export async function encodePromptImage(image: DecodedImage) {
  * The attachment a HEIC file becomes: one JPEG encode, named after the file it came from, so Pi
  * receives an image it can carry and no other path has to know HEIC existed (ADR 0068).
  */
-export async function convertHeicToAttachmentImage(input: {
-  readonly bytes: Uint8Array
-  readonly fileName: string
-}) {
-  const image = await decodeHeic(input.bytes)
+export async function convertHeicToAttachmentImage(
+  input: { readonly bytes: Uint8Array; readonly fileName: string },
+  createWorker: HeicDecodeWorkerFactory = createHeicDecodeWorker,
+) {
+  const image = await decodeHeic(input.bytes, createWorker)
   const bytes = await encodePromptImage(image)
   return { bytes, fileName: jpegFileName(input.fileName), mimeType: 'image/jpeg' as const }
 }

@@ -1,40 +1,49 @@
 import { randomFillSync } from 'node:crypto'
-import { Worker } from 'node:worker_threads'
+import { EventEmitter } from 'node:events'
+import path from 'node:path'
 import { PI_PROMPT_IMAGE_DEFAULTS } from '@shared/constants/prompt-image'
-import { describe, expect, it, vi } from 'vitest'
-
-// The real worker, observed: libheif decodes synchronously, so a decode on the calling thread would
-// stall the GUI's or the Session Host's event loop for as long as it runs.
-vi.mock('node:worker_threads', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:worker_threads')>()
-  return {
-    ...actual,
-    Worker: vi.fn(function (...args: ConstructorParameters<typeof actual.Worker>) {
-      return new actual.Worker(...args)
-    }),
-  }
-})
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { isHeicDecodeJob, type HeicDecodeJob } from '../heic-decode-job'
 import {
   base64ByteLength,
   convertHeicToAttachmentImage,
   encodePromptImage,
+  type HeicDecodeWorkerFactory,
   isHeicImageMimeType,
 } from '../heic-image-conversion'
 
-/** A real 8x8 HEIC, the smallest file the format allows. */
-const HEIC_8X8_BASE64 =
-  'AAAAJGZ0eXBoZWljAAAAAG1pZjFNaVBybWlhZk1pSEJoZWljAAABhm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAA' +
-  'AAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAADnBpdG0AAAAAAAEAAAAjaWluZgAAAAAA' +
-  'AQAAABVpbmZlAgAAAAABAABodmMxAAAAAOZpcHJwAAAAxWlwY28AAAATY29scm5jbHgAAgACAAaAAAAADGNsbGkAywBAAAAA' +
-  'FGlzcGUAAAAAAAAACAAAAAgAAAAJaXJvdAAAAAAQcGl4aQAAAAADCAgIAAAAcWh2Y0MBA3AAAACwAAAAAAAe8AD8/fj4AAAL' +
-  'A6AAAQAXQAEMAf//A3AAAAMAsAAAAwAAAwAecCShAAEAI0IBAQNwAAADALAAAAMAAAMAHqAUIEHAmw7iHuRZVNwICBgCogAB' +
-  'AAlEAcBhcshEU2QAAAAZaXBtYQAAAAAAAAABAAEGgQIDBYaEAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAAboAAAA/AAAAAW1k' +
-  'YXQAAAAAAAAATwAAADsoAa+i+kaBfP/92s//9uX7L9AKPVf/tCfI+buy/6ZQ90yyZ/og+cI53hzw5nPv9uVCL2FfgrcISbIr' +
-  'gA=='
+/**
+ * A decode worker that answers with `reply`, or never when it is undefined. The real entry, built,
+ * decodes a real HEIC in scripts/__tests__/heic-decode-worker-entry.integration.test.ts.
+ */
+class FakeDecodeWorker extends EventEmitter {
+  readonly terminate = vi.fn(async () => 0)
 
-function heicFixture() {
-  return new Uint8Array(Buffer.from(HEIC_8X8_BASE64, 'base64'))
+  constructor(reply?: unknown) {
+    super()
+    if (reply !== undefined) queueMicrotask(() => this.emit('message', reply))
+  }
 }
+
+function decodedBy(worker: FakeDecodeWorker) {
+  const jobs: HeicDecodeJob[] = []
+  const factory: HeicDecodeWorkerFactory = (job) => {
+    jobs.push(job)
+    return worker
+  }
+  return { factory, jobs }
+}
+
+function convert(factory: HeicDecodeWorkerFactory) {
+  return convertHeicToAttachmentImage(
+    { bytes: new Uint8Array([1, 2, 3]), fileName: 'IMG_4521.HEIC' },
+    factory,
+  )
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 /** Pixels a JPEG cannot compress away, so the encoder has to shrink to fit. */
 function noisyPhoto(width: number, height: number) {
@@ -60,26 +69,103 @@ describe('isHeicImageMimeType', () => {
 })
 
 describe('convertHeicToAttachmentImage', () => {
-  it('decodes a HEIC into a JPEG named after the file it came from', async () => {
-    const converted = await convertHeicToAttachmentImage({
-      bytes: heicFixture(),
-      fileName: 'IMG_4521.HEIC',
+  it('encodes the pixels the worker decoded into a JPEG named after the file it came from', async () => {
+    const worker = new FakeDecodeWorker({
+      ok: true,
+      data: new Uint8ClampedArray(8 * 8 * 4),
+      width: 8,
+      height: 8,
     })
+    const { factory, jobs } = decodedBy(worker)
+
+    const converted = await convert(factory)
 
     expect(converted.mimeType).toBe('image/jpeg')
     expect(converted.fileName).toBe('IMG_4521.jpg')
-    expect(Worker).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ eval: true }))
     expect(Array.from(converted.bytes.subarray(0, 2))).toEqual([0xff, 0xd8])
-    expect(converted.bytes.byteLength).toBeGreaterThan(0)
+    expect(jobs).toHaveLength(1)
+    expect(isHeicDecodeJob(jobs[0])).toBe(true)
+    expect(Array.from(jobs[0]?.bytes ?? [])).toEqual([1, 2, 3])
+    expect(worker.terminate).toHaveBeenCalled()
   })
 
-  it('refuses bytes that are not a HEIC image', async () => {
-    await expect(
-      convertHeicToAttachmentImage({
-        bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
-        fileName: 'not-heic.heic',
-      }),
-    ).rejects.toThrow()
+  it('rejects with the error the worker reports', async () => {
+    const { factory } = decodedBy(
+      new FakeDecodeWorker({ ok: false, error: 'input buffer is not a HEIC image' }),
+    )
+
+    await expect(convert(factory)).rejects.toThrow('input buffer is not a HEIC image')
+  })
+
+  it('rejects a reply that is not a decode result', async () => {
+    const { factory } = decodedBy(new FakeDecodeWorker({ ok: true, data: [1, 2, 3, 4] }))
+
+    await expect(convert(factory)).rejects.toThrow('The HEIC decoder returned an invalid response.')
+  })
+
+  it('rejects an image with no pixels', async () => {
+    const { factory } = decodedBy(
+      new FakeDecodeWorker({ ok: true, data: new Uint8ClampedArray(0), width: 0, height: 0 }),
+    )
+
+    await expect(convert(factory)).rejects.toThrow('The image has no pixels to attach.')
+  })
+
+  it('rejects when the worker exits before it answers', async () => {
+    const worker = new FakeDecodeWorker()
+    const { factory } = decodedBy(worker)
+    const converted = convert(factory)
+    queueMicrotask(() => worker.emit('exit', 1))
+
+    await expect(converted).rejects.toThrow(
+      'The HEIC decoder exited with code 1 before it answered.',
+    )
+  })
+
+  it('stops a decode that runs past its deadline', async () => {
+    vi.useFakeTimers()
+    const worker = new FakeDecodeWorker()
+    const { factory } = decodedBy(worker)
+    const converted = convert(factory)
+    const rejected = expect(converted).rejects.toThrow(
+      'Decoding the HEIC image took longer than 60 s.',
+    )
+
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    await rejected
+    expect(worker.terminate).toHaveBeenCalled()
+  })
+
+  it('starts the decode entry by path with the job as its workerData', async () => {
+    vi.resetModules()
+    const started: { entryPath: string; workerData: unknown }[] = []
+    vi.doMock('node:worker_threads', () => ({
+      Worker: class extends FakeDecodeWorker {
+        constructor(entryPath: string, options: { readonly workerData: unknown }) {
+          super({ ok: false, error: 'stopped' })
+          started.push({ entryPath, workerData: options.workerData })
+        }
+      },
+    }))
+    try {
+      const conversion = await import('../heic-image-conversion')
+      const entryPath = path.join('/app', 'out', 'main', 'heic-decode-worker-entry.js')
+
+      await expect(
+        conversion.convertHeicToAttachmentImage(
+          { bytes: new Uint8Array([1]), fileName: 'photo.heic' },
+          conversion.heicDecodeWorkerFactory(entryPath),
+        ),
+      ).rejects.toThrow('stopped')
+
+      expect(started).toHaveLength(1)
+      expect(started[0]?.entryPath).toBe(entryPath)
+      expect(isHeicDecodeJob(started[0]?.workerData)).toBe(true)
+    } finally {
+      vi.doUnmock('node:worker_threads')
+      vi.resetModules()
+    }
   })
 })
 

@@ -2,6 +2,7 @@ import path from 'node:path'
 import { build, type Plugin, type UserConfig } from 'vite'
 import { SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME } from '../../src/main/adapters/sqlite-wal-checkpoint-job'
 import { ATTACHMENT_PARSER_WORKER_FILE_NAME } from '../../src/main/utils/attachment-parser-job'
+import { HEIC_DECODE_WORKER_FILE_NAME } from '../../src/main/utils/heic-decode-job'
 import { OCR_TESSERACT_WORKER_FILE_NAME } from '../../src/main/utils/ocr-tesseract-worker'
 
 /** A worker thread the main bundle starts from its own file beside the bundle. */
@@ -41,10 +42,19 @@ export const SQLITE_WAL_CHECKPOINT_WORKER_ENTRY: MainWorkerEntry = {
   startedFrom: 'main-directory',
 }
 
+export const HEIC_DECODE_WORKER_ENTRY: MainWorkerEntry = {
+  entry: path.resolve('src/main/utils/heic-decode-worker-entry.ts'),
+  fileName: HEIC_DECODE_WORKER_FILE_NAME,
+  // Loaded by the paths the caller resolved: libheif stays a separate, replaceable file (ADR 0068).
+  external: ['heic-decode', 'libheif-js'],
+  startedFrom: 'main-directory',
+}
+
 export const MAIN_WORKER_ENTRIES: readonly MainWorkerEntry[] = [
   OCR_TESSERACT_WORKER_ENTRY,
   ATTACHMENT_PARSER_WORKER_ENTRY,
   SQLITE_WAL_CHECKPOINT_WORKER_ENTRY,
+  HEIC_DECODE_WORKER_ENTRY,
 ]
 
 interface MainWorkerBuildOptions {
