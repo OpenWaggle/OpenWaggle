@@ -26,6 +26,8 @@ import type { Violation } from './violation'
  *
  * Each file is parsed and its syntax tree read, so strings, comments, types and destructures of
  * other arguments cannot be mistaken for either. A file that does not parse gets the text match.
+ * The check is syntactic and best effort: it follows no variable, so a data: URL built in one and
+ * passed to a Worker later, or `process.argv` read through an alias, gets past it. Review the rest.
  */
 const CODE_FILE = /\.(?:[cm]?[jt]s|tsx)$/u
 const CHECKED_ROOTS = ['src/', 'scripts/', 'packages/']
@@ -126,7 +128,10 @@ function unwrap(node: unknown) {
 }
 
 /** A string's text, or a template's text up to its first substitution (`data:…${code}`). */
-function leadingText(node: AstNode | undefined) {
+function leadingText(node: AstNode | undefined): string | undefined {
+  if (node?.type === 'BinaryExpression' && field(node, 'operator') === '+') {
+    return leadingText(unwrap(nodeField(node, 'left')))
+  }
   const constant = constantString(node)
   if (constant !== undefined || node?.type !== 'TemplateLiteral') return constant
   const [quasi] = arrayField(node, 'quasis')
@@ -163,7 +168,9 @@ function isDataUrl(node: AstNode | undefined) {
 function enablesEval(node: AstNode) {
   if (node.type !== 'ObjectExpression') return false
   return arrayField(node, 'properties').some((property) => {
+    // A method named eval (`{ eval() {} }`) and a computed key are not the option.
     if (!isAstNode(property) || property.type !== 'Property') return false
+    if (field(property, 'method') === true || field(property, 'computed') === true) return false
     const key = nodeField(property, 'key')
     const named = identifierName(key) === 'eval' || constantString(key) === 'eval'
     const value = unwrap(nodeField(property, 'value'))

@@ -25,6 +25,7 @@ describe('no code run from strings', () => {
       `new Worker(SOURCE, { ${EVAL_OPTION} as boolean })`,
       `const options: WorkerOptions = { ${EVAL_OPTION} }\nnew Worker(SOURCE, options)`,
       'new (Worker)(`data:text/javascript,${code}`)',
+      "new Worker('data:' + type + ',' + code)",
       "new Worker(new URL(('data:text/javascript,1') as string))",
       // A glob string's `/*` once read as a comment opener, hiding the code up to the next `*/`.
       `const GLOB = 'src/**'\nnew Worker(SOURCE, { ${EVAL_OPTION} })\n/** doc */\nexport {}`,
@@ -41,6 +42,8 @@ describe('no code run from strings', () => {
       "const icon = new URL('data:image/png;base64,AAAA')",
       'interface Options { readonly eval: boolean }',
       'const { eval: evaluate } = options',
+      'const helpers = { eval() { return 1 } }',
+      'const table = { [eval]: 1 }',
       "const note = 'pass eval: true to run a string'",
     ]) {
       expect(collectCodeFromStringsViolations('src/renderer/src/icon.ts', source), source).toEqual(
