@@ -74,7 +74,7 @@ describe('HivePanel', () => {
         worker('archived', { delegationState: 'working' }, { archived: true }),
       ]),
     )
-    renderWithQueryClient(<HivePanel sessionId="active" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="active" sessionInHive onClose={vi.fn()} />)
 
     expect(
       await screen.findByRole('button', { name: /Open Queen Session: queen/ }),
@@ -127,7 +127,7 @@ describe('HivePanel', () => {
       ...hivePage([summary('active')]),
       root: { ...queen, pendingInteractionKind: 'approval' },
     })
-    renderWithQueryClient(<HivePanel sessionId="active" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="active" sessionInHive onClose={vi.fn()} />)
 
     const needsYou = await screen.findByRole('group', { name: 'Needs you Hive sessions' })
     const queenRow = within(needsYou).getByRole('button', { name: /Open Queen Session: queen/ })
@@ -139,7 +139,7 @@ describe('HivePanel', () => {
   it('follows the live status for a parked request between Hive reads', async () => {
     listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage([summary('live')]))
     useSessionStatusStore.getState().setStatus(SessionId('live'), 'awaiting-input', 10)
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     const needsYou = await screen.findByRole('group', { name: 'Needs you Hive sessions' })
     expect(within(needsYou).getByRole('button', { name: /live/ })).toHaveTextContent(
@@ -156,7 +156,7 @@ describe('HivePanel', () => {
       members: [summary('active', { lineage: { ...workerLineage, delegationState: 'working' } })],
       needsYouCount: 0,
     })
-    renderWithQueryClient(<HivePanel sessionId="elsewhere" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="elsewhere" sessionInHive onClose={vi.fn()} />)
 
     expect(
       await screen.findByRole('button', { name: /Open Queen Session: queen/ }),
@@ -167,7 +167,7 @@ describe('HivePanel', () => {
   it('renames a row in place from its menu', async () => {
     listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage([summary('live')]))
     registerSidebarSessionActions(sessionActionsStub())
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Open session actions for live' }))
     fireEvent.click(screen.getByRole('button', { name: 'Rename session' }))
@@ -196,7 +196,7 @@ describe('HivePanel', () => {
         }),
       ]),
     )
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     const row = await screen.findByRole('button', { name: /Open Worker Session: deep/ })
     // The parent is named beside the row, never truncated with the title (#356, #377); this one
@@ -217,7 +217,7 @@ describe('HivePanel', () => {
         hivePage([summary('one'), summary('old', { archived: true })], 'cursor-1'),
       )
       .mockResolvedValueOnce(hivePage([summary('two')]))
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     // Counts of a partly read Hive are lower bounds, as in the Session Summary.
     expect(await screen.findByText('2+ Workers in this Hive')).toBeInTheDocument()
@@ -236,7 +236,7 @@ describe('HivePanel', () => {
       .mockResolvedValueOnce(hivePage([summary('one')], 'cursor-1'))
       .mockRejectedValueOnce(new Error('Host unavailable'))
       .mockResolvedValueOnce(hivePage([summary('two')]))
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Load more Workers' }))
     const retry = await screen.findByRole('button', {
@@ -254,7 +254,7 @@ describe('HivePanel', () => {
 
   it('marks the Queen row current and says when the Hive has no Workers', async () => {
     listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage([]))
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     expect(
       await screen.findByRole('button', { name: /Open Queen Session: queen/ }),
@@ -263,14 +263,14 @@ describe('HivePanel', () => {
   })
 
   it('hides the menu affordance before a Sidebar registers actions', async () => {
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
     expect(await screen.findByRole('region', { name: 'Hive' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Open session actions/ })).toBeNull()
   })
 
   it('offers a retry when the Hive cannot load', async () => {
     listHiveTreeSessionCatalogPage.mockRejectedValue(new Error('Host unavailable'))
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load this Hive.')
     listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage([]))
@@ -280,26 +280,36 @@ describe('HivePanel', () => {
 
   // #547: a Session switch opens a remembered Hive panel at once, even where it cannot apply.
   it('says the Hive panel is only for Sessions in a Hive, with no Session open', async () => {
-    renderWithQueryClient(<HivePanel sessionId={null} onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId={null} sessionInHive={false} onClose={vi.fn()} />)
     expect(screen.getByText('Only for Sessions in a Hive')).toBeInTheDocument()
     await waitFor(() => expect(listHiveTreeSessionCatalogPage).not.toHaveBeenCalled())
   })
 
   it('says the Hive panel is only for Sessions in a Hive, for a Session outside one', async () => {
-    const solo = summary('solo', {
+    renderWithQueryClient(<HivePanel sessionId="solo" sessionInHive={false} onClose={vi.fn()} />)
+
+    expect(screen.getByText('Only for Sessions in a Hive')).toBeInTheDocument()
+    expect(screen.queryByText('No Workers yet.')).toBeNull()
+    // The rail's rule decides; the panel reads no tree for a Session it does not apply to.
+    await waitFor(() => expect(listHiveTreeSessionCatalogPage).not.toHaveBeenCalled())
+  })
+
+  // The rail enables the panel from the summary's lineage; the tree read only fills the rows, so a
+  // Queen whose tree no longer shows a Hive still gets its panel, never the rail's reason.
+  it('shows a Queen with no Workers left as a Hive, as the rail does', async () => {
+    const lone = summary('queen', {
       lineage: { role: 'independent', directWorkerCount: 0, activeDirectWorkerCount: 0 },
     })
-    listHiveTreeSessionCatalogPage.mockResolvedValue({ ...hivePage([]), root: solo })
-    renderWithQueryClient(<HivePanel sessionId="solo" onClose={vi.fn()} />)
+    listHiveTreeSessionCatalogPage.mockResolvedValue({ ...hivePage([]), root: lone })
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
-    expect(await screen.findByText('Only for Sessions in a Hive')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Open .* Session: solo/ })).toBeNull()
-    expect(screen.queryByText('No Workers yet.')).toBeNull()
+    expect(await screen.findByText('No Workers yet.')).toBeInTheDocument()
+    expect(screen.queryByText('Only for Sessions in a Hive')).toBeNull()
   })
 
   it('shows its own loading state until the Hive is read', () => {
     listHiveTreeSessionCatalogPage.mockReturnValue(new Promise(() => undefined))
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
     expect(screen.getByRole('status', { name: 'Loading Hive' })).toHaveTextContent('Loading Hive…')
   })
 })

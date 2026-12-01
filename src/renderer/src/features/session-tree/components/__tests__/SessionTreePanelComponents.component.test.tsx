@@ -63,6 +63,7 @@ function makeContent(overrides: Partial<SessionTreePanelContentModel>) {
     },
     rowRefs: { current: new Map<string, HTMLButtonElement>() },
     scrollContainerRef: { current: null },
+    loadFailure: null,
     searchActive: false,
     showTreeScrollToBottom: false,
     tree: null,

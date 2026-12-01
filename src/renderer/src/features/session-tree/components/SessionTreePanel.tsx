@@ -11,7 +11,7 @@ export function SessionTreePanel({
   /** The Session the route shows, or null before the first message. */
   readonly sessionId: string | null
 }) {
-  const panel = useSessionTreePanelController(onClose)
+  const panel = useSessionTreePanelController(onClose, sessionId)
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-diff-bg" aria-label="Session Tree">

@@ -1,4 +1,4 @@
-import type { SessionTreeNode } from '@shared/types/session'
+import type { SessionTreeNode, SessionWorkspace } from '@shared/types/session'
 import { useDeferredValue, useReducer, useRef, useState } from 'react'
 import { useChatStore } from '@/features/chat/state'
 import { useSessionStore } from '@/features/sessions/state'
@@ -28,7 +28,29 @@ function isExpandedNode(node: SessionTreeNode, expandedNodeIds: readonly Session
   return expandedNodeIds.some((expandedNodeId) => String(expandedNodeId) === String(node.id))
 }
 
-export function useSessionTreePanelController(onClose: SessionTreePanelProps['onClose']) {
+/**
+ * The shown workspace when it is the routed Session's. Nothing clears the workspace on a Session
+ * switch, so until the routed Session's read lands it still holds the previous Session's (#547).
+ */
+function routedWorkspace(workspace: SessionWorkspace | null, sessionId: string | null) {
+  return workspace && sessionId !== null && String(workspace.tree.session.id) === sessionId
+    ? workspace
+    : null
+}
+
+/** Why the routed Session's workspace could not be read, if its last read failed. */
+function routedReadFailure(
+  failure: { readonly sessionId: string; readonly message: string } | null,
+  sessionId: string | null,
+) {
+  return failure?.sessionId === sessionId ? failure.message : null
+}
+
+export function useSessionTreePanelController(
+  onClose: SessionTreePanelProps['onClose'],
+  /** The Session the route shows, or null before the first message. */
+  sessionId: string | null,
+) {
   const [searchQuery, setSearchQuery] = useState('')
   const deferredSearchQuery = useDeferredValue(searchQuery)
   const [panelState, dispatchPanelState] = useReducer(
@@ -37,7 +59,11 @@ export function useSessionTreePanelController(onClose: SessionTreePanelProps['on
   )
   const rowRefs = useRef(new Map<string, HTMLButtonElement>())
   const treeRowsRef = useRef<HTMLDivElement>(null)
-  const activeWorkspace = useSessionStore((state) => state.activeWorkspace)
+  const activeWorkspace = routedWorkspace(
+    useSessionStore((state) => state.activeWorkspace),
+    sessionId,
+  )
+  const readFailure = useSessionStore((state) => state.workspaceReadFailure)
   const draftBranch = useSessionStore((state) => state.draftBranch)
   const activeSession = useChatStore((state) => state.activeSession)
   const fallbackModel = usePreferencesStore((s) => s.settings.selectedModel)
@@ -128,6 +154,7 @@ export function useSessionTreePanelController(onClose: SessionTreePanelProps['on
       rowActions,
       rowRefs,
       scrollContainerRef: scroll.scrollContainerRef,
+      loadFailure: tree ? null : routedReadFailure(readFailure, sessionId),
       searchActive: rows.searchActive,
       showTreeScrollToBottom: scroll.showTreeScrollToBottom,
       tree,

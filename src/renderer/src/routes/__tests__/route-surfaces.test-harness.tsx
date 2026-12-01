@@ -230,6 +230,7 @@ vi.mock('@/shell', async () => {
     CHAT_MIN_WIDTH: 420,
     SETTINGS_TABS: ['general', 'waggle', 'extensions', 'mcp', 'archived', 'connections'] as const,
     useUIStore: <T,>(selector: (state: ShellState) => T) => selector(mocks.shellState()),
+    useSessionInHive: () => true,
     // Outside WorkspaceShell the route reads the stored claim, as the real hook does.
     useRightSidebarClaim: () => ({
       claim: useRightSidebarCoordinator((state) => state.activeClaim),

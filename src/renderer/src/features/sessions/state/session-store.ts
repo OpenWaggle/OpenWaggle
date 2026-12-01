@@ -53,6 +53,11 @@ export interface SessionState extends SessionCatalogState {
   activeWorkspace: SessionWorkspace | null
   draftBranch: DraftBranchState | null
   error: string | null
+  /**
+   * The last workspace read that failed, by Session, so a view of that Session can say so rather
+   * than wait for a workspace that is not coming. Cleared by the next read that lands.
+   */
+  workspaceReadFailure: { readonly sessionId: SessionId; readonly message: string } | null
   refreshSessionTree: (sessionId: SessionId | null) => Promise<void>
   refreshSessionWorkspace: (
     sessionId: SessionId | null,
@@ -98,6 +103,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   activeWorkspace: null,
   draftBranch: null,
   error: null,
+  workspaceReadFailure: null,
 
   ...createSessionWorkspaceReads(set, get),
 

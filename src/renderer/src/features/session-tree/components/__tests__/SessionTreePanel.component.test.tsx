@@ -23,6 +23,7 @@ vi.mock('../../hooks/useSessionTreePanelController', () => ({
       },
       rowRefs: { current: new Map() },
       scrollContainerRef: { current: null },
+      loadFailure: null,
       searchActive: false,
       showTreeScrollToBottom: false,
       tree: null,

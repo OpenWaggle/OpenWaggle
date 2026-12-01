@@ -183,6 +183,7 @@ function startWorkspaceRead(
         activeWorkspace,
         activeSessionTree: activeWorkspace?.tree ?? null,
         error: null,
+        workspaceReadFailure: null,
       })
       // One that landed before the open may be behind the Host: read what changed since.
       if (landed && activeWorkspace) {
@@ -191,6 +192,9 @@ function startWorkspaceRead(
     },
     (err: unknown) => {
       handleStoreError(err, 'refresh session workspace', (error) => set({ error }))
+      if (requestId !== latestWorkspaceRequestId) return
+      const message = err instanceof Error ? err.message : String(err)
+      set({ workspaceReadFailure: { sessionId, message } })
     },
   )
   const flight = startedFlight(key, sessionId, promise)

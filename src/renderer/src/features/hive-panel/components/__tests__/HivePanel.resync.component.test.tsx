@@ -37,7 +37,7 @@ const worker = {
 
 function Harness() {
   useSessionHiveInvalidation()
-  return <HivePanel sessionId="queen" onClose={vi.fn()} />
+  return <HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />
 }
 
 beforeEach(() => {

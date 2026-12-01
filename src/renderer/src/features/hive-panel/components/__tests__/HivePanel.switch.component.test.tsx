@@ -20,7 +20,7 @@ import { hivePage, summary } from './hive-panel.test-utils'
 function openSession(view: ReturnType<typeof renderWithQueryClient>, sessionId: string) {
   view.rerender(
     <QueryClientProvider client={view.client}>
-      <HivePanel sessionId={sessionId} onClose={vi.fn()} />
+      <HivePanel sessionId={sessionId} sessionInHive onClose={vi.fn()} />
     </QueryClientProvider>,
   )
 }
@@ -43,7 +43,9 @@ describe('HivePanel across Sessions of one Hive', () => {
 
   it('keeps the Hive on screen, with no new read, when a member opens', async () => {
     listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage([summary('a'), summary('b')]))
-    const view = renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    const view = renderWithQueryClient(
+      <HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />,
+    )
     await screen.findByRole('treeitem', { name: /Session: b\b/u })
     expect(rowCount()).toBe(3)
     // A read for the member would never answer: the rows must come from the Hive already read.
@@ -65,7 +67,9 @@ describe('HivePanel across Sessions of one Hive', () => {
 
   it('reads a Session outside the Hive on screen afresh', async () => {
     listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage([summary('a')]))
-    const view = renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    const view = renderWithQueryClient(
+      <HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />,
+    )
     await screen.findByRole('treeitem', { name: /Session: a\b/u })
 
     openSession(view, 'elsewhere')

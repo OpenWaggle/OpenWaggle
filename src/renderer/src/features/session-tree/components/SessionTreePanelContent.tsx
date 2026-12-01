@@ -13,7 +13,21 @@ interface SessionTreePanelContentProps {
  * The panel with no tree to show. A Session switch opens a remembered Session Tree at once (#547),
  * so it says why it is empty rather than painting a blank panel.
  */
-function MissingSessionTree({ sessionOpen }: { readonly sessionOpen: boolean }) {
+function MissingSessionTree({
+  loadFailure,
+  sessionOpen,
+}: {
+  readonly loadFailure: string | null
+  readonly sessionOpen: boolean
+}) {
+  if (loadFailure !== null) {
+    return (
+      <div role="alert" className="px-2 py-6 text-center text-xs text-text-tertiary">
+        <p>Could not load the Session Tree.</p>
+        <p className="mt-1 break-words">{loadFailure}</p>
+      </div>
+    )
+  }
   return sessionOpen ? (
     <output
       aria-label="Loading Session Tree"
@@ -38,6 +52,7 @@ function EmptySessionTreeMessage({ searchActive }: { readonly searchActive: bool
 
 export function SessionTreePanelContent({ content, sessionOpen }: SessionTreePanelContentProps) {
   const {
+    loadFailure,
     onScrollToTreeBottom,
     onTreeScroll,
     rowActions,
@@ -54,7 +69,7 @@ export function SessionTreePanelContent({ content, sessionOpen }: SessionTreePan
     <div className="relative min-h-0 flex-1">
       <div ref={scrollContainer} className="h-full overflow-y-auto p-2" onScroll={onTreeScroll}>
         {!tree ? (
-          <MissingSessionTree sessionOpen={sessionOpen} />
+          <MissingSessionTree loadFailure={loadFailure} sessionOpen={sessionOpen} />
         ) : view?.visibleRows.length === 0 ? (
           <EmptySessionTreeMessage searchActive={searchActive} />
         ) : view ? (

@@ -1,20 +1,15 @@
 import type { ExtensionContributionIconView } from '@shared/types/extensions'
-import type { SessionSummary } from '@shared/types/session'
 import type { LucideIcon } from 'lucide-react'
 import { useChat } from '@/features/chat/hooks'
 import { useExtensionSidePanelContributions } from '@/features/extensions'
 import { useGit } from '@/features/git/hooks'
 import { useHasActiveProjectActionRun } from '@/features/project-actions'
 import { useProjectScheduledTasksNeedAttention } from '@/features/scheduled-tasks'
-import { useProject, useSessionProjectPath, useSessions } from '@/features/sessions/hooks'
+import { useProject, useSessionProjectPath } from '@/features/sessions/hooks'
 import { rightPanelSurfaceShortcut } from '@/features/settings'
 import { usePreferencesStore } from '@/features/settings/state'
 import { terminalOwnerContext } from '@/features/terminal'
-import {
-  hiveTreeNeedsYou,
-  lineageInHive,
-  useSessionHiveTreeQuery,
-} from '@/queries/session-hive-tree'
+import { hiveTreeNeedsYou, useSessionHiveTreeQuery } from '@/queries/session-hive-tree'
 import {
   BUILT_IN_RIGHT_PANEL_SURFACES,
   RIGHT_PANEL_NEEDS_A_HIVE,
@@ -32,16 +27,9 @@ import {
 import { visibleRailOrder } from './right-panel-rail-order'
 import { useRightPanelRailStore } from './right-panel-rail-store'
 import { type RightPanelShownSurface, resolveShownSurface } from './right-panel-shown-surface'
+import { useSessionInHive } from './session-in-hive'
 
 const NEEDS_PROJECT = 'Open a project first'
-
-/** The active Session's lineage, read from the chat store's summary list. */
-function activeSessionLineage(
-  sessions: readonly Pick<SessionSummary, 'id' | 'lineage'>[],
-  activeSessionId: unknown,
-) {
-  return sessions.find((session) => String(session.id) === String(activeSessionId))?.lineage
-}
 
 /**
  * Whether anything in the active Session's Hive needs you (ADR 0059): a parked approval or
@@ -106,7 +94,6 @@ function builtInDisabledReason(
     /** The open Session's own project, which Project Actions follow (not the preference). */
     readonly sessionProjectPath: string | null
     readonly sessionId: string | null
-    readonly hasSessionTree: boolean
     readonly sessionInHive: boolean
   },
 ) {
@@ -114,8 +101,11 @@ function builtInDisabledReason(
     return context.sessionProjectPath ? null : NEEDS_PROJECT
   }
   if (id === 'all-panels') return context.ownerKey.length > 0 ? null : NEEDS_PROJECT
-  if (id === 'session-tree') return context.hasSessionTree ? null : RIGHT_PANEL_NEEDS_FIRST_MESSAGE
-  if (id === 'resources') return context.sessionId ? null : RIGHT_PANEL_NEEDS_FIRST_MESSAGE
+  // A Session has a tree from its first message; the panel shows its own loading state until
+  // the routed Session's arrives, so the rail never reads a tree another Session left behind.
+  if (id === 'session-tree' || id === 'resources') {
+    return context.sessionId ? null : RIGHT_PANEL_NEEDS_FIRST_MESSAGE
+  }
   if (id === 'hive') return context.sessionInHive ? null : RIGHT_PANEL_NEEDS_A_HIVE
   if (id === 'browser') return context.ownerKey.length > 0 ? null : NEEDS_PROJECT
   return context.projectPath ? null : NEEDS_PROJECT
@@ -123,9 +113,8 @@ function builtInDisabledReason(
 
 /** The Right panel's surfaces, rail and current state for the active chat context (ADR 0043). */
 export function useRightPanelModel(enabled = true) {
-  const { activeSession, activeSessionId: chatActiveSessionId, sessions: chatSessions } = useChat()
+  const { activeSession, activeSessionId: chatActiveSessionId } = useChat()
   const { projectPath } = useProject()
-  const { activeSessionTree } = useSessions()
   const git = useGit()
   const workingPath = git.workingPath ?? projectPath ?? null
   const sessionId = activeSession ? String(activeSession.id) : null
@@ -144,8 +133,7 @@ export function useRightPanelModel(enabled = true) {
   const extensionsInitialized = useRightPanelRailStore((state) => state.extensionsInitialized)
   const sessionProjectPath = useSessionProjectPath()
   const running = useHasActiveProjectActionRun(sessionProjectPath, sessionId)
-  const activeLineage = activeSessionLineage(chatSessions, chatActiveSessionId)
-  const sessionInHive = lineageInHive(activeLineage)
+  const sessionInHive = useSessionInHive(chatActiveSessionId)
   const hiveAttention = useHiveAttention(sessionId, sessionInHive)
   // Workers below the open Session still run (ADR 0065); the header line says the same.
   const runningWorkers = useActiveSessionRunningWorkerCount()
@@ -168,7 +156,6 @@ export function useRightPanelModel(enabled = true) {
     projectPath: projectPath ?? null,
     sessionProjectPath,
     sessionId,
-    hasSessionTree: Boolean(activeSessionTree),
     sessionInHive,
   }
 
