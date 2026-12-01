@@ -92,8 +92,6 @@ export function setCachedGitStatus(
   statusCache.set(projectPath, { result, timestamp: Date.now() })
 }
 
-export { isSameWorkingTree }
-
 export function invalidateGitStatusCache(workingPath?: string) {
   for (const listener of invalidationListeners) listener()
   if (workingPath === undefined) {

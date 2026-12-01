@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
+import { useRememberedDiffInvalidation } from '../../hooks'
 import { forgetLoadedDiffs } from '../../hooks/diff-panel-diffs-state'
 import { useDiffScopeStore } from '../../state/diff-scope-store'
 import { useReviewStore } from '../../state/review-store'
@@ -61,6 +62,12 @@ const DIRTY_STATUS = gitStatus([
 ])
 function neverAnswers() {
   return new Promise<never>(() => {})
+}
+
+/** The workspace shell's part in it: it listens for the app's life, while the panel comes and goes. */
+function AppLifetime() {
+  useRememberedDiffInvalidation()
+  return null
 }
 
 function renderPanel() {
@@ -136,6 +143,7 @@ describe('remembered diffs across changes made in the app', () => {
   ])(
     'the next open after a change to $changed shows the remembered diff: $remembered',
     async (row) => {
+      render(<AppLifetime />)
       const view = await openWithRememberedDiff()
       view.unmount()
 
@@ -148,6 +156,15 @@ describe('remembered diffs across changes made in the app', () => {
       expect(screen.queryByLabelText('Loading') !== null).toBe(!row.remembered)
     },
   )
+
+  it('stops listening when the workspace shell unmounts', () => {
+    const shell = render(<AppLifetime />)
+    expect(treeChangeListeners.size).toBe(1)
+
+    shell.unmount()
+
+    expect(treeChangeListeners.size).toBe(0)
+  })
 
   /* Q4 on #547: the refresh behind a remembered diff never disables the panel's own actions. */
   it('keeps Stage all and Revert all enabled while a remembered diff refreshes', async () => {

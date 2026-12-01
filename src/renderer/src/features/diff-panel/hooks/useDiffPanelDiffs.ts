@@ -9,7 +9,6 @@ import {
   diffPanelReducer,
   diffScopeKey,
   failRead,
-  forgetDiffsOnTreeChanges,
   initialDiffState,
   rememberDiffs,
   settleRead,
@@ -80,7 +79,6 @@ export function useDiffPanelDiffs(
   // Remember what a scope shows once it settled, with the file objects the reducer kept.
   useEffect(() => {
     if (state.key === null || state.isLoading || state.error !== null) return
-    forgetDiffsOnTreeChanges((listener) => api.onGitWorkingTreeChanged(listener))
     rememberDiffs(state.key, {
       fileDiffs: state.fileDiffs,
       resolvedBaseRef: state.resolvedBaseRef,

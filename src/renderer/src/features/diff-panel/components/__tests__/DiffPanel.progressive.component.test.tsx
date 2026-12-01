@@ -111,25 +111,36 @@ describe('progressive diff preparation in the panel', () => {
   })
 
   it('never prepares a working-tree file under Branch when the switch lands mid-build', async () => {
-    vi.mocked(api.getGitDiff).mockResolvedValue({ ok: true, files: filesOf('unstaged', 12) })
-    const branchRead = deferredDiff()
-    vi.mocked(api.getGitBranchDiff).mockReturnValue(branchRead.promise)
-    render(panel({ refreshToken: 0 }))
-    for (let step = 0; step < 20 && codeViewRenders.length === 0; step += 1) await nextTask()
-    // The working tree's first slice is on screen, the rest still being prepared.
-    expect(screen.getByRole('button', { name: 'select src/unstaged-0.ts' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'select src/unstaged-11.ts' })).toBeNull()
+    // Each build step waits on a timer; faked, the switch lands mid-build however loaded the machine.
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      vi.mocked(api.getGitDiff).mockResolvedValue({ ok: true, files: filesOf('unstaged', 12) })
+      const branchRead = deferredDiff()
+      vi.mocked(api.getGitBranchDiff).mockReturnValue(branchRead.promise)
+      render(panel({ refreshToken: 0 }))
+      for (let step = 0; step < 20 && codeViewRenders.length === 0; step += 1) {
+        await act(() => vi.advanceTimersToNextTimerAsync())
+      }
+      // The working tree's first slice is on screen, the rest still being prepared.
+      expect(screen.getByRole('button', { name: 'select src/unstaged-0.ts' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'select src/unstaged-11.ts' })).toBeNull()
 
-    const switchedAt = codeViewRenders.length
-    fireEvent.click(screen.getByRole('button', { name: 'Branch' }))
-    await nextTask()
-    await act(async () => {
-      branchRead.resolve({ ok: true, files: filesOf('branch', 12) })
-    })
+      const switchedAt = codeViewRenders.length
+      fireEvent.click(screen.getByRole('button', { name: 'Branch' }))
+      await act(async () => {
+        branchRead.resolve({ ok: true, files: filesOf('branch', 12) })
+      })
+      const lastBranchFile = { name: 'select src/branch-11.ts' }
+      for (let step = 0; step < 20 && !screen.queryByRole('button', lastBranchFile); step += 1) {
+        await act(() => vi.advanceTimersToNextTimerAsync())
+      }
 
-    await screen.findByRole('button', { name: 'select src/branch-11.ts' })
-    const underBranch = codeViewRenders.slice(switchedAt).flat()
-    expect(underBranch.filter((path) => path.includes('unstaged'))).toEqual([])
+      expect(screen.getByRole('button', lastBranchFile)).toBeInTheDocument()
+      const underBranch = codeViewRenders.slice(switchedAt).flat()
+      expect(underBranch.filter((path) => path.includes('unstaged'))).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   /*

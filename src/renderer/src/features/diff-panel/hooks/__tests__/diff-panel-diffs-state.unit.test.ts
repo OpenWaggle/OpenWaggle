@@ -2,25 +2,11 @@ import type { GitFileDiff } from '@shared/types/git'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   diffScopeKey,
-  forgetDiffsOnTreeChanges,
+  forgetDiffsOfTree,
   forgetLoadedDiffs,
   initialDiffState,
   rememberDiffs,
 } from '../diff-panel-diffs-state'
-
-/** Main's `git:working-tree-changed` broadcast, as the preload delivers it. */
-const treeChangeListeners = new Set<(payload: { readonly workingPath: string }) => void>()
-
-function subscribeTreeChanges(listener: (payload: { readonly workingPath: string }) => void) {
-  treeChangeListeners.add(listener)
-  return () => {
-    treeChangeListeners.delete(listener)
-  }
-}
-
-function broadcastTreeChanged(workingPath: string) {
-  for (const listener of treeChangeListeners) listener({ workingPath })
-}
 
 const MIB = 1024 * 1024
 const UNSTAGED = { kind: 'unstaged' } as const
@@ -90,24 +76,13 @@ describe('remembered diffs', () => {
   ])(
     'a change broadcast for $changed forgets every scope of $remembered: $forgotten',
     ({ changed, remembered, forgotten }) => {
-      forgetDiffsOnTreeChanges(subscribeTreeChanges)
       rememberDiffs(keyOf(remembered), diffOf(1))
       rememberDiffs(keyOf(remembered, { kind: 'branch', baseRef: 'main' }), diffOf(1))
 
-      broadcastTreeChanged(changed)
+      forgetDiffsOfTree(changed)
 
       expect(isRemembered(keyOf(remembered))).toBe(!forgotten)
       expect(isRemembered(keyOf(remembered, { kind: 'branch', baseRef: 'main' }))).toBe(!forgotten)
     },
   )
-
-  it('listens once however often it is asked, and stops when it forgets every diff', () => {
-    forgetDiffsOnTreeChanges(subscribeTreeChanges)
-    forgetDiffsOnTreeChanges(subscribeTreeChanges)
-    expect(treeChangeListeners.size).toBe(1)
-
-    forgetLoadedDiffs()
-
-    expect(treeChangeListeners.size).toBe(0)
-  })
 })

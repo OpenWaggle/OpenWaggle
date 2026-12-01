@@ -173,4 +173,11 @@ describe('useWorkspaceLifecycle Right panel shortcuts', () => {
 
     expect(controller.toggleSurface).not.toHaveBeenCalled()
   })
+
+  // The diff panel's remembered diffs hear every tree change while the panel is closed (#547).
+  it('keeps the diff memory listening for the life of the workspace, panel open or not', () => {
+    renderHook(() => useWorkspaceLifecycle())
+
+    expect(lifecycleMocks.useRememberedDiffInvalidation).toHaveBeenCalled()
+  })
 })
