@@ -257,7 +257,7 @@ export function DiffPanel({
           setPendingCommitAction: workflow.setPendingCommitAction,
           setChangeRequestOpen: workflow.setChangeRequestOpen,
           run: workflow.stackedActions.start,
-          onCompleted: workflow.refreshAfterTreeChange,
+          onCompleted: workflow.refreshAfterAction,
         }}
       />
     </div>

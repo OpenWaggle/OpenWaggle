@@ -1,5 +1,5 @@
 import { RepositoryPath, WorkingPath } from '@shared/types/brand'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
@@ -129,6 +129,7 @@ describe('remembered diffs across actions made in the panel', () => {
     {
       action: 'a successful Stage all',
       remembered: false,
+      mutation: () => api.stageAllGitChanges,
       run: () => {
         vi.mocked(api.stageAllGitChanges).mockResolvedValue({ ok: true, message: 'Staged.' })
         fireEvent.click(screen.getByRole('button', { name: /Stage all/ }))
@@ -137,6 +138,7 @@ describe('remembered diffs across actions made in the panel', () => {
     {
       action: 'a successful Revert all',
       remembered: false,
+      mutation: () => api.revertAllGitChanges,
       run: () => {
         vi.mocked(api.revertAllGitChanges).mockResolvedValue({ ok: true, message: 'Reverted.' })
         fireEvent.click(screen.getByRole('button', { name: 'Revert all' }))
@@ -145,6 +147,7 @@ describe('remembered diffs across actions made in the panel', () => {
     {
       action: 'a successful commit',
       remembered: false,
+      mutation: () => api.runStackedGitAction,
       run: () => {
         vi.mocked(api.runStackedGitAction).mockResolvedValue(COMMITTED)
         commitFromQuickAction()
@@ -153,6 +156,7 @@ describe('remembered diffs across actions made in the panel', () => {
     {
       action: 'a commit whose push failed',
       remembered: false,
+      mutation: () => api.runStackedGitAction,
       run: () => {
         vi.mocked(api.runStackedGitAction).mockResolvedValue({
           ok: false,
@@ -165,8 +169,10 @@ describe('remembered diffs across actions made in the panel', () => {
       },
     },
     {
+      // It may have staged part of the tree before it failed.
       action: 'a failed Stage all',
-      remembered: true,
+      remembered: false,
+      mutation: () => api.stageAllGitChanges,
       run: () => {
         vi.mocked(api.stageAllGitChanges).mockResolvedValue({
           ok: false,
@@ -176,11 +182,28 @@ describe('remembered diffs across actions made in the panel', () => {
         fireEvent.click(screen.getByRole('button', { name: /Stage all/ }))
       },
     },
+    {
+      action: 'a cancelled Revert all',
+      remembered: true,
+      mutation: () => api.revertAllGitChanges,
+      run: () => {
+        vi.mocked(api.revertAllGitChanges).mockResolvedValue({
+          ok: false,
+          code: 'cancelled',
+          message: 'Revert all cancelled.',
+        })
+        fireEvent.click(screen.getByRole('button', { name: 'Revert all' }))
+      },
+    },
   ])('a revisit after $action shows the remembered diff: $remembered', async (row) => {
     const view = await openWithRememberedDiff()
 
     row.run()
-    await waitFor(() => expect(api.getGitDiff).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(row.mutation()).toHaveBeenCalled())
+    // Let the answer settle, and the refresh behind it start.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     view.unmount()
     renderPanel()
 

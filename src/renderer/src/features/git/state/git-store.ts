@@ -10,6 +10,7 @@ import type {
 } from '@shared/types/git'
 import { create } from 'zustand'
 import { api } from '@/shared/lib/ipc'
+import { announceWorkingTreeChanged } from '../lib/working-tree-changes'
 import { prefetchBranchList } from './git-branch-prefetch'
 import {
   getErrorMessage,
@@ -183,6 +184,9 @@ export const useGitStore = create<GitState>((set, get) => ({
         get().refreshStatus(workingPath),
       )
     } finally {
+      // #547: even a failed commit may have staged its paths first, so any answer may leave what
+      // another surface remembers of this tree stale (the Header commit runs with the panel shut).
+      announceWorkingTreeChanged(workingPath)
       set({ isCommitting: false })
     }
   },

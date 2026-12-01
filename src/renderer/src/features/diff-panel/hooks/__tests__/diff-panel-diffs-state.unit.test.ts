@@ -1,8 +1,9 @@
 import type { GitFileDiff } from '@shared/types/git'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { WorkingPath } from '@shared/types/brand'
+import { announceWorkingTreeChanged } from '@/features/git/lib'
 import {
   diffScopeKey,
-  forgetDiffsOfWorkingPath,
   forgetLoadedDiffs,
   initialDiffState,
   rememberDiffs,
@@ -63,12 +64,12 @@ describe('remembered diffs', () => {
     expect(isRemembered(keyOf('/other'))).toBe(true)
   })
 
-  it('forgets every scope of one working path, and only that path', () => {
+  it('forgets every scope of a working path the app changed, and only that path', () => {
     rememberDiffs(keyOf('/repo'), diffOf(1))
     rememberDiffs(keyOf('/repo', { kind: 'branch', baseRef: 'main' }), diffOf(1))
     rememberDiffs(keyOf('/repo-2'), diffOf(1))
 
-    forgetDiffsOfWorkingPath('/repo')
+    announceWorkingTreeChanged(WorkingPath('/repo'))
 
     expect(isRemembered(keyOf('/repo'))).toBe(false)
     expect(isRemembered(keyOf('/repo', { kind: 'branch', baseRef: 'main' }))).toBe(false)

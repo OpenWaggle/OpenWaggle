@@ -1,6 +1,7 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { GitDiffSuccess, GitFileDiff } from '@shared/types/git'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'
+import { onWorkingTreeChanged } from '@/features/git/lib'
 import type { api } from '@/shared/lib/ipc'
 
 /**
@@ -76,14 +77,18 @@ export function rememberDiffs(key: string, result: DiffLoadResult) {
 }
 
 /**
- * Forget every scope's diff of one working path, after a commit, revert or stage made in the app:
- * those diffs no longer match the tree, and a revisit would paint files that stopped differing.
- * The diff on screen stays until the refresh that follows the action answers.
+ * Forget every scope's diff of one working path, after a commit, revert or stage made anywhere in
+ * the app (the Header, the Session Summary, this panel), even while the panel is closed: those
+ * diffs no longer match the tree, and the next open would paint files that stopped differing.
+ * A diff on screen stays until the refresh that follows the action answers.
  */
-export function forgetDiffsOfWorkingPath(workingPath: string) {
+function forgetDiffsOfWorkingPath(workingPath: string) {
   const prefix = `${workingPath}${SCOPE_KEY_SEPARATOR}`
   for (const key of [...lastLoadedDiffs.keys()]) if (key.startsWith(prefix)) forgetDiff(key)
 }
+
+// For the life of the renderer, like the memory itself.
+onWorkingTreeChanged(forgetDiffsOfWorkingPath)
 
 /** Forgets every remembered diff; tests that reuse one working path start from nothing. */
 export function forgetLoadedDiffs() {

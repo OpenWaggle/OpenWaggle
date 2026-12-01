@@ -2,21 +2,23 @@ import type { SessionId, WorkingPath } from '@shared/types/brand'
 import type {
   GitActionProgressEvent,
   GitRunStackedActionOptions,
-  GitRunStackedActionResult,
   GitStackedAction,
 } from '@shared/types/git'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { useUIStore } from '@/shell/ui-store'
+import {
+  announceWorkingTreeChanged,
+  stackedActionMayHaveChangedTree,
+} from '../lib/working-tree-changes'
 
 const logger = createRendererLogger('git')
 
 interface UseStackedGitActionsOptions {
   readonly workingPath: WorkingPath | null
   readonly sessionId?: SessionId
-  /** Runs once main answered, whatever the outcome: a failed action may still have committed. */
-  readonly onCompleted?: (result: GitRunStackedActionResult) => void
+  readonly onCompleted?: () => void
 }
 
 function stackedActionToast(result: Awaited<ReturnType<typeof api.runStackedGitAction>>) {
@@ -86,9 +88,13 @@ export function useStackedGitActions({
       })
       const toast = stackedActionToast(result)
       showToast(toast.message, toast.variant)
-      onCompleted?.(result)
+      // #547: whichever surface ran it, what others remember of this tree may be stale now.
+      if (stackedActionMayHaveChangedTree(result)) announceWorkingTreeChanged(workingPath)
+      onCompleted?.()
       return result
     } catch (error) {
+      // The action's outcome is unknown, so the tree may have changed.
+      announceWorkingTreeChanged(workingPath)
       logger.warn('Stacked git action failed', { error: String(error) })
       showToast('Git action failed.', 'error')
       return undefined

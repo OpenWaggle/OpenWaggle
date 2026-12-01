@@ -5,6 +5,7 @@ import { sanitizeFeatureBranchName } from '@shared/utils/git-stacked-action'
 import type { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { announceWorkingTreeChanged, stackedActionMayHaveChangedTree } from '@/features/git/lib'
 import { api } from '@/shared/lib/ipc'
 import { useUIStore } from '@/shell/ui-store'
 import { invalidateSessionResourceQueries } from '../hooks/useSessionResources'
@@ -113,6 +114,10 @@ function useChangeRequestActions(state: ChangeRequestActionState) {
           draft,
         }),
       )
+      // #547: what other surfaces remember of this tree may be stale, even on a failure.
+      if (stackedActionMayHaveChangedTree(result)) {
+        announceWorkingTreeChanged(state.props.workingPath)
+      }
       const outcome = resolveChangeRequestComposerOutcome(result)
       if (outcome.kind === 'failed') {
         if (outcome.branchName) state.setBranchName(outcome.branchName)
@@ -140,6 +145,8 @@ function useChangeRequestActions(state: ChangeRequestActionState) {
       state.props.onCompleted()
       state.props.onClose()
     } catch (cause) {
+      // The action's outcome may be unknown, so the tree may have changed.
+      announceWorkingTreeChanged(state.props.workingPath)
       state.setError(creationError(cause, state.terminology.shortLabel))
     } finally {
       state.setRunning(false)

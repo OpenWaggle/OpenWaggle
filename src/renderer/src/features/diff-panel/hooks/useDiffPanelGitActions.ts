@@ -2,9 +2,9 @@ import type { WorkingPath } from '@shared/types/brand'
 import type { GitWorkingTreeMutationResult } from '@shared/types/git'
 import { useEffect, useRef, useState } from 'react'
 import { selectWorkingTreeStatus, useGitStore } from '@/features/git'
+import { announceWorkingTreeChanged } from '@/features/git/lib'
 import { api } from '@/shared/lib/ipc'
 import { useUIStore } from '@/shell/ui-store'
-import { forgetDiffsOfWorkingPath } from './diff-panel-diffs-state'
 
 interface UseDiffPanelGitActionsOptions {
   readonly workingPath: WorkingPath | null
@@ -45,14 +45,17 @@ export function useDiffPanelGitActions({
   ) {
     try {
       const result = await action(workingPathToMutate)
-      // The tree changed, so no remembered diff of it may paint on a revisit (#547).
-      if (result.ok) forgetDiffsOfWorkingPath(workingPathToMutate)
+      const cancelled = !result.ok && result.code === 'cancelled'
+      // #547: a failed revert or stage may have changed part of the tree; only a cancel did not.
+      if (!cancelled) announceWorkingTreeChanged(workingPathToMutate)
       if (currentWorkingPath.current !== workingPathToMutate) return
-      if (!result.ok && result.code === 'cancelled') return
+      if (cancelled) return
       await Promise.all([refreshGitStatus(workingPathToMutate), refreshDiff(workingPathToMutate)])
       if (currentWorkingPath.current !== workingPathToMutate) return
       showToast(result.message, result.ok ? 'success' : 'error')
     } catch (error) {
+      // The action's outcome is unknown, so the tree may have changed.
+      announceWorkingTreeChanged(workingPathToMutate)
       if (currentWorkingPath.current !== workingPathToMutate) return
       showToast(errorMessage(error, fallbackError), 'error')
     }

@@ -1,9 +1,15 @@
 import { SessionId, WorkingPath } from '@shared/types/brand'
-import type { GitStatusSummary, SourceControlProviderId, VcsStatus } from '@shared/types/git'
+import type {
+  GitRunStackedActionResult,
+  GitStatusSummary,
+  SourceControlProviderId,
+  VcsStatus,
+} from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { onWorkingTreeChanged } from '@/features/git/lib'
 import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChangeRequestComposer } from '../ChangeRequestComposer'
@@ -125,6 +131,66 @@ describe('ChangeRequestComposer partial failures', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create PR' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('GitHub authentication is required.')
+  })
+
+  /*
+   * #547: the composer runs its stacked action itself, so it announces the tree a commit changed;
+   * the diff panel then forgets what it remembered of it, even while closed.
+   */
+  it.each([
+    {
+      outcome: 'a created request',
+      changed: true,
+      result: {
+        ok: true,
+        action: 'commit_push_pr',
+        branch: { status: 'unchanged', name: 'codex/existing-branch' },
+        commit: { commitHash: 'abc123', summary: 'Ship it' },
+        changeRequest: {
+          title: SESSION.title,
+          url: 'https://github.com/openwaggle/openwaggle/pull/1',
+          baseRef: 'main',
+          headRef: 'codex/existing-branch',
+          state: 'open',
+        },
+      },
+    },
+    {
+      outcome: 'a request that failed after its commit',
+      changed: true,
+      result: {
+        ok: false,
+        phase: 'pr',
+        code: 'change-request-failed',
+        message: 'GitHub authentication is required.',
+        commit: { commitHash: 'abc123', summary: 'Ship it' },
+      },
+    },
+    {
+      outcome: 'a request cancelled before any commit',
+      changed: false,
+      result: { ok: false, phase: 'commit', code: 'cancelled', message: 'Cancelled.' },
+    },
+  ] satisfies readonly {
+    outcome: string
+    changed: boolean
+    result: GitRunStackedActionResult
+  }[])('announces the changed tree after $outcome: $changed', async (row) => {
+    runStackedGitAction.mockResolvedValue(row.result)
+    const changedTrees: string[] = []
+    const stopListening = onWorkingTreeChanged((workingPath) => changedTrees.push(workingPath))
+    renderComposer({ isDefaultRef: false })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create PR' }))
+    // Settled: a created request toasts, a failed one shows its alert.
+    await waitFor(() =>
+      expect(useUIStore.getState().toastData !== null || screen.queryByRole('alert') !== null).toBe(
+        true,
+      ),
+    )
+    stopListening()
+
+    expect(changedTrees).toEqual(row.changed ? ['/project'] : [])
   })
 
   it('reuses a prepared branch after partial failure and exposes the browser fallback', async () => {

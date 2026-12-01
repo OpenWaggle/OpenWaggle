@@ -4,6 +4,7 @@ import type { IpcEventPayload } from '@shared/types/ipc'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUIStore } from '@/shell/ui-store'
+import { onWorkingTreeChanged } from '../../lib/working-tree-changes'
 import { useStackedGitActions } from '../useStackedGitActions'
 
 const runStackedGitAction = vi.hoisted(() => vi.fn())
@@ -70,6 +71,62 @@ describe('useStackedGitActions', () => {
       message: 'The push was rejected. The commit Output will be retried automatically.',
       variant: 'error',
     })
+  })
+
+  /*
+   * #547: a stacked action from any surface (the Session Summary, the diff panel) announces the
+   * tree it changed, so the diff panel forgets what it remembered of it even while closed.
+   */
+  it.each([
+    {
+      outcome: 'a commit',
+      changed: true,
+      result: {
+        ok: true,
+        action: 'commit',
+        branch: { status: 'unchanged', name: null },
+        commit: { commitHash: 'abc123', summary: 'Ship it' },
+        changeRequest: null,
+      },
+    },
+    {
+      outcome: 'a push that failed after its commit',
+      changed: true,
+      result: {
+        ok: false,
+        phase: 'push',
+        code: 'push-failed',
+        message: 'The push was rejected.',
+        commit: { commitHash: 'abc123', summary: 'Ship it' },
+      },
+    },
+    {
+      // It may have staged its paths before the commit failed.
+      outcome: 'a failed commit',
+      changed: true,
+      result: { ok: false, phase: 'commit', code: 'unknown', message: 'Hook rejected.' },
+    },
+    {
+      outcome: 'a cancel before any commit',
+      changed: false,
+      result: { ok: false, phase: 'commit', code: 'cancelled', message: 'Cancelled.' },
+    },
+  ] satisfies readonly {
+    outcome: string
+    changed: boolean
+    result: GitRunStackedActionResult
+  }[])('announces the changed tree after $outcome: $changed', async (row) => {
+    runStackedGitAction.mockResolvedValue(row.result)
+    const changedTrees: string[] = []
+    const stopListening = onWorkingTreeChanged((workingPath) => changedTrees.push(workingPath))
+    const { result } = renderHook(() =>
+      useStackedGitActions({ workingPath: WorkingPath('/project') }),
+    )
+
+    await act(() => result.current.run('commit_push'))
+    stopListening()
+
+    expect(changedTrees).toEqual(row.changed ? ['/project'] : [])
   })
 
   it('scopes progress and cancellation to its generated operation id', async () => {

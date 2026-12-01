@@ -2,7 +2,6 @@ import type { SessionId, WorkingPath } from '@shared/types/brand'
 import type { GitStackedAction } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { useState } from 'react'
-import { forgetDiffsOfWorkingPath } from '@/features/diff-panel/hooks/diff-panel-diffs-state'
 import { useCombinedVcsStatus, useStackedGitActions } from '@/features/git'
 import { useGit } from '@/features/git/hooks'
 
@@ -26,19 +25,10 @@ export function useDiffGitWorkflow(input: {
     if (input.workingPath) void input.refreshDiff(input.workingPath)
     void refreshVcsStatus()
   }
-  /** The tree changed, so no remembered diff of it may paint on a revisit (#547). */
-  const refreshAfterTreeChange = () => {
-    if (input.workingPath) forgetDiffsOfWorkingPath(input.workingPath)
-    refreshAfterAction()
-  }
   const stackedActions = useStackedGitActions({
     workingPath: input.workingPath,
     ...(input.sessionId ? { sessionId: input.sessionId } : {}),
-    onCompleted: (result) => {
-      // A push or change request that failed after its commit still changed the tree.
-      if (result.ok || result.commit) refreshAfterTreeChange()
-      else refreshAfterAction()
-    },
+    onCompleted: refreshAfterAction,
   })
   const git = useGit()
   const [pendingCommitAction, setPendingCommitAction] = useState<GitStackedAction | null>(null)
@@ -59,6 +49,6 @@ export function useDiffGitWorkflow(input: {
     changeRequestOpen,
     setChangeRequestOpen,
     openChangeRequest,
-    refreshAfterTreeChange,
+    refreshAfterAction,
   }
 }
