@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { collectCodeFromStringsViolations } from '../standards/code-from-strings'
+
+// Built at runtime so this file's own text does not hold what the rule looks for.
+const EVAL_OPTION = ['eval', 'true'].join(': ')
+const ARGV_URL = ['pathToFileURL', '(process.argv[1])'].join('')
+
+describe('no code run from strings', () => {
+  it('rejects a worker started from source text', () => {
+    for (const source of [
+      `new Worker(SOURCE, { ${EVAL_OPTION}, workerData })`,
+      `new Worker(\`const x = 1\`, {\n  ${EVAL_OPTION},\n})`,
+      "new Worker('data:text/javascript,postMessage(1)')",
+      'new Worker(new URL("data:text/javascript,1"))',
+    ]) {
+      expect(collectCodeFromStringsViolations('src/main/utils/worker.ts', source), source).toEqual([
+        expect.objectContaining({ message: expect.stringContaining('typed worker entry') }),
+      ])
+    }
+  })
+
+  it('accepts a worker started by path, and the rule text in comments or tests', () => {
+    expect(
+      collectCodeFromStringsViolations(
+        'src/main/utils/worker.ts',
+        `// Never ${EVAL_OPTION}.\nnew Worker(path.join(__dirname, FILE), { workerData })`,
+      ),
+    ).toEqual([])
+    expect(
+      collectCodeFromStringsViolations(
+        'src/main/utils/__tests__/worker.unit.test.ts',
+        `new Worker(SOURCE, { ${EVAL_OPTION} })`,
+      ),
+    ).toEqual([])
+  })
+
+  it('rejects a hand-written invocation check that a symlink defeats, outside the helper', () => {
+    const guard = `if (process.argv[1] !== undefined && import.meta.url === ${ARGV_URL}.href) {`
+    expect(collectCodeFromStringsViolations('scripts/qa/smoke.ts', guard)).toEqual([
+      expect.objectContaining({ message: expect.stringContaining('isInvokedDirectly') }),
+    ])
+    expect(collectCodeFromStringsViolations('scripts/support/direct-invocation.ts', guard)).toEqual(
+      [],
+    )
+  })
+
+  it('checks code under src, scripts and packages only', () => {
+    const source = `new Worker(SOURCE, { ${EVAL_OPTION} })`
+    expect(collectCodeFromStringsViolations('website/src/demo.ts', source)).toEqual([])
+    expect(collectCodeFromStringsViolations('scripts/notes.md', source)).toEqual([])
+    expect(collectCodeFromStringsViolations('packages/pi-x/src/run.ts', source)).toHaveLength(1)
+  })
+})
