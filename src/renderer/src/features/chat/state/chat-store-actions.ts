@@ -14,7 +14,6 @@ import {
   handleStoreError,
   isSameSessionId,
   mergeSummary,
-  optionalSessionId,
   refreshSessionStoreForSession,
   removeSummary,
   toSessionId,
@@ -250,7 +249,11 @@ async function deleteSession(id: SessionId, set: ChatSet, get: ChatGet) {
     useBackgroundRunStore.getState().clearRunRenderSnapshot(id)
     useComposerStore.getState().clearScopedDraftsForSession(String(id))
     useDiffScopeStore.getState().removeThread(String(id))
-    void useSessionStore.getState().refreshSessionsAndTree(optionalSessionId(get().activeSessionId))
+    const activeSessionId = get().activeSessionId
+    const sessions = useSessionStore.getState()
+    // The open Session reloads with the catalog; with none open there is no tree to read.
+    if (activeSessionId) void sessions.refreshSessionsAndTree(toSessionId(activeSessionId))
+    else void sessions.loadSessions()
   } catch (err) {
     set({
       sessions: previous.sessions,

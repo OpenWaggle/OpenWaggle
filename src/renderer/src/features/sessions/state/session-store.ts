@@ -59,9 +59,14 @@ export interface SessionState extends SessionCatalogState {
    * than wait for a workspace that is not coming. Cleared by the next read that lands.
    */
   workspaceReadFailure: WorkspaceReadFailure | null
-  refreshSessionTree: (sessionId: SessionId | null) => Promise<void>
+  /**
+   * Refreshes a Session's tree: the view's Session through its workspace, any other alone. It
+   * never changes which Session the view shows; only `showSessionWorkspace` does (#547).
+   */
+  refreshSessionTree: (sessionId: SessionId) => Promise<void>
+  /** Reads the view's Session's workspace again; any other Session's tree alone (#547). */
   refreshSessionWorkspace: (
-    sessionId: SessionId | null,
+    sessionId: SessionId,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
   /**
@@ -90,9 +95,9 @@ export interface SessionState extends SessionCatalogState {
    * `updatedAt`, so a title change never moves the Session in the sidebar.
    */
   applySessionTitle: (sessionId: SessionId, title: string) => void
-  refreshSessionsAndTree: (sessionId: SessionId | null) => Promise<void>
+  refreshSessionsAndTree: (sessionId: SessionId) => Promise<void>
   refreshSessionsAndWorkspace: (
-    sessionId: SessionId | null,
+    sessionId: SessionId,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
   clearError: () => void

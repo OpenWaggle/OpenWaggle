@@ -211,9 +211,7 @@ export function resetSessionWorkspaceReadsForTests() {
 /** The Session store's tree and workspace reads (B5, ADR 0036). */
 export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
   return {
-    refreshSessionTree(sessionId: SessionId | null) {
-      // No Session to refresh: what the view shows is the route's to change, not a refresh's.
-      if (!sessionId) return Promise.resolve()
+    refreshSessionTree(sessionId: SessionId) {
       if (sessionId !== viewSessionId) return refreshTreeOnly(sessionId, set)
       // The view's Session: its workspace carries the tree. This is also how Retry and a Host
       // event recover a failed read, with the selection the route asked for.
@@ -223,7 +221,6 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
     },
 
     refreshSessionWorkspace(sessionId, selection) {
-      if (!sessionId) return Promise.resolve()
       if (sessionId !== viewSessionId) return refreshTreeOnly(sessionId, set)
       const key = workspaceKey(sessionId, selection)
       return joinOrStart(workspaceFlight, key, () =>
