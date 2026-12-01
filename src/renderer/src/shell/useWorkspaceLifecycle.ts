@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { focusPendingRequest } from '@/features/chat/lib'
-import { useDiffRouteNavigation, useRememberedDiffInvalidation } from '@/features/diff-panel/hooks'
+import { useDiffRouteNavigation } from '@/features/diff-panel/hooks'
 import { useGit, useGitRefresh } from '@/features/git/hooks'
 import { useProjectActions, useRunProjectAction } from '@/features/project-actions'
 import {
@@ -217,7 +217,6 @@ export function useWorkspaceLifecycle() {
     void loadSyntaxResources(workingPath)
   }, [loadSyntaxResources, workingPath])
   useGitRefresh({ workingPath, repositoryPath, refreshGitStatus, refreshGitBranches })
-  useRememberedDiffInvalidation()
 
   useEffect(() => {
     void refreshSessionTree(activeSessionId ? SessionId(String(activeSessionId)) : null)

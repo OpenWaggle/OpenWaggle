@@ -42,7 +42,6 @@ interface WorkspaceLifecycleMocks {
   readonly toggleSessionTree: Mock
   readonly useGitRefresh: Mock
   readonly useSessionStatusMonitor: Mock
-  readonly useRememberedDiffInvalidation: Mock
   readonly titleUnsubscribe: Mock
   readonly getTitleUpdatedHandler: () => TitleUpdatedHandler | null
   readonly getSessionHostEventHandler: () => SessionHostEventHandler | null
@@ -84,7 +83,6 @@ const lifecycleMocks: WorkspaceLifecycleMocks = vi.hoisted(() => {
     toggleSessionTree: vi.fn(),
     useGitRefresh: vi.fn(),
     useSessionStatusMonitor: vi.fn(),
-    useRememberedDiffInvalidation: vi.fn(),
     titleUnsubscribe,
     getTitleUpdatedHandler: () => titleUpdatedHandler,
     getSessionHostEventHandler: () => sessionHostEventHandler,
@@ -170,7 +168,6 @@ vi.mock('@/features/chat/state', async (importOriginal) => {
 
 // Router-backed panel toggles; the consumers assert the Mod+D and Session Tree shortcuts.
 vi.mock('@/features/diff-panel/hooks', () => ({
-  useRememberedDiffInvalidation: lifecycleMocks.useRememberedDiffInvalidation,
   useDiffRouteNavigation: () => ({
     toggleDiff: lifecycleMocks.toggleDiff,
     toggleSessionTree: lifecycleMocks.toggleSessionTree,
@@ -286,7 +283,6 @@ export function resetWorkspaceLifecycleMocks() {
   lifecycleMocks.toggleSessionTree.mockClear()
   lifecycleMocks.useGitRefresh.mockClear()
   lifecycleMocks.useSessionStatusMonitor.mockClear()
-  lifecycleMocks.useRememberedDiffInvalidation.mockClear()
   lifecycleMocks.onSessionTitleUpdated.mockClear()
   lifecycleMocks.onSessionHostEvent.mockClear()
   lifecycleMocks.onSessionHostResyncRequired.mockClear()

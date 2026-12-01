@@ -83,7 +83,7 @@ export function rememberDiffs(key: string, result: DiffLoadResult) {
  * stage, a checkout, a saved file, a worktree operation. Those diffs no longer match the tree, and
  * the next open would paint files that stopped differing, even if the panel was closed when it
  * happened. A diff on screen stays until the refresh the same broadcast starts answers.
- * `useRememberedDiffInvalidation` feeds it the broadcasts.
+ * `diff-memory-feed.ts` feeds it the broadcasts.
  */
 export function forgetDiffsOfTree(changedPath: string) {
   for (const key of [...lastLoadedDiffs.keys()]) {

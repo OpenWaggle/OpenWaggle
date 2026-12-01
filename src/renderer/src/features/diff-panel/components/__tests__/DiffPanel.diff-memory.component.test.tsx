@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
-import { useRememberedDiffInvalidation } from '../../hooks'
+import { stopFeedingDiffMemory } from '../../hooks/diff-memory-feed'
 import { forgetLoadedDiffs } from '../../hooks/diff-panel-diffs-state'
 import { useDiffScopeStore } from '../../state/diff-scope-store'
 import { useReviewStore } from '../../state/review-store'
@@ -62,12 +62,6 @@ const DIRTY_STATUS = gitStatus([
 ])
 function neverAnswers() {
   return new Promise<never>(() => {})
-}
-
-/** The workspace shell's part in it: it listens for the app's life, while the panel comes and goes. */
-function AppLifetime() {
-  useRememberedDiffInvalidation()
-  return null
 }
 
 function renderPanel() {
@@ -143,7 +137,6 @@ describe('remembered diffs across changes made in the app', () => {
   ])(
     'the next open after a change to $changed shows the remembered diff: $remembered',
     async (row) => {
-      render(<AppLifetime />)
       const view = await openWithRememberedDiff()
       view.unmount()
 
@@ -157,11 +150,15 @@ describe('remembered diffs across changes made in the app', () => {
     },
   )
 
-  it('stops listening when the workspace shell unmounts', () => {
-    const shell = render(<AppLifetime />)
+  it('listens once from the first remembered diff and keeps listening after the panel closes', async () => {
+    expect(treeChangeListeners.size).toBe(0)
+    const view = await openWithRememberedDiff()
+    view.unmount()
+    vi.mocked(api.getGitDiff).mockResolvedValue({ ok: true, files: [fileDiff()] })
+    await openWithRememberedDiff()
     expect(treeChangeListeners.size).toBe(1)
 
-    shell.unmount()
+    stopFeedingDiffMemory()
 
     expect(treeChangeListeners.size).toBe(0)
   })

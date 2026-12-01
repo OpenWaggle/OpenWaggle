@@ -3,6 +3,7 @@ import { useEffect, useReducer, useRef } from 'react'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { feedDiffMemoryFromTreeChanges } from './diff-memory-feed'
 import {
   beginRead,
   type DiffRead,
@@ -79,6 +80,13 @@ export function useDiffPanelDiffs(
   // Remember what a scope shows once it settled, with the file objects the reducer kept.
   useEffect(() => {
     if (state.key === null || state.isLoading || state.error !== null) return
+    /*
+     * Subscribed here, not in the workspace shell: nothing is remembered before the panel loads,
+     * so the feed costs the launch graph nothing (from the shell the memory became one more
+     * chat-ready chunk). It starts with the first remembered diff and outlives the panel, so a
+     * change made while the panel is closed still forgets what it would show.
+     */
+    feedDiffMemoryFromTreeChanges((listener) => api.onGitWorkingTreeChanged(listener))
     rememberDiffs(state.key, {
       fileDiffs: state.fileDiffs,
       resolvedBaseRef: state.resolvedBaseRef,
