@@ -11,6 +11,7 @@ import { parsePtyProbeProfile, type PtyProbeProfile } from './native-pty-probe-s
 import { probeWindowsTerminalTelemetry } from './native-windows-telemetry-probe'
 import { isRebuildMode, type RebuildMode } from './native-rebuild-cache'
 import { objectEntries, objectFields, objectMap, unknownField } from './support/object-fields'
+import { runWhenInvokedDirectly } from './support/direct-invocation'
 
 const MODE_ARG_INDEX = 2
 const MODULE_ROOT_ARG_INDEX = 3
@@ -227,9 +228,9 @@ export async function runNativeLoadProbe(
 }
 
 /** The worker entries to start, when the invocation names the main directory and the documents. */
-function workerEntriesArgument() {
-  const mainDirectory = process.argv[MAIN_DIRECTORY_ARG_INDEX]
-  const parserFixtures = process.argv[PARSER_FIXTURES_ARG_INDEX]
+function workerEntriesArgument(argv: readonly string[]) {
+  const mainDirectory = argv[MAIN_DIRECTORY_ARG_INDEX]
+  const parserFixtures = argv[PARSER_FIXTURES_ARG_INDEX]
   if (mainDirectory === undefined) return undefined
   if (parserFixtures === undefined) {
     throw new Error('native-load-probe.ts: a main directory needs the parser probe documents too.')
@@ -237,32 +238,48 @@ function workerEntriesArgument() {
   return { mainDirectory, parserFixtures } satisfies MainWorkerEntriesProbe
 }
 
-async function main() {
-  const mode = process.argv[MODE_ARG_INDEX]
+/** What the probe runs, replaceable so a test can observe what an invocation starts. */
+export interface NativeLoadProbeSteps {
+  readonly assertModules: typeof assertNativeModulesLoad
+  readonly startWorkerEntries: (probe: MainWorkerEntriesProbe) => Promise<void>
+}
+
+const NATIVE_LOAD_PROBE_STEPS: NativeLoadProbeSteps = {
+  assertModules: assertNativeModulesLoad,
+  startWorkerEntries: assertMainWorkerEntriesStart,
+}
+
+/**
+ * The probe for a command line `argv` (`process.argv`: runtime, script, then the arguments below):
+ * `<node|electron> [module-root] [console-executable] [runtime|all-backends] [main-directory
+ * parser-fixtures]`.
+ */
+export async function nativeLoadProbeMain(
+  argv: readonly string[],
+  steps: NativeLoadProbeSteps = NATIVE_LOAD_PROBE_STEPS,
+  platform: NodeJS.Platform = process.platform,
+) {
+  const mode = argv[MODE_ARG_INDEX]
   if (!isRebuildMode(mode)) {
     throw new Error(
       'Usage: native-load-probe.ts <node|electron> [module-root] [console-executable] [runtime|all-backends] [main-directory parser-fixtures]',
     )
   }
-  const loadModule = moduleLoader(process.argv[MODULE_ROOT_ARG_INDEX])
+  const moduleRoot = argv[MODULE_ROOT_ARG_INDEX]
   await runNativeLoadProbe(
     mode,
     (probedMode) =>
-      assertNativeModulesLoad(
+      steps.assertModules(
         probedMode,
-        loadModule,
-        process.platform,
-        process.argv[CONSOLE_EXECUTABLE_ARG_INDEX] ?? process.execPath,
-        parsePtyProbeProfile(process.argv[PTY_PROFILE_ARG_INDEX]),
-        moduleImporter(process.argv[MODULE_ROOT_ARG_INDEX]),
+        moduleLoader(moduleRoot),
+        platform,
+        argv[CONSOLE_EXECUTABLE_ARG_INDEX] ?? process.execPath,
+        parsePtyProbeProfile(argv[PTY_PROFILE_ARG_INDEX]),
+        moduleImporter(moduleRoot),
       ),
-    workerEntriesArgument(),
+    workerEntriesArgument(argv),
+    steps.startWorkerEntries,
   )
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  void main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error))
-    process.exitCode = 1
-  })
-}
+runWhenInvokedDirectly(import.meta.url, () => nativeLoadProbeMain(process.argv))

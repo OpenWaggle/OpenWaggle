@@ -1,7 +1,8 @@
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { runNativeLoadProbe } from '../native-load-probe'
+import { nativeLoadProbeMain, runNativeLoadProbe } from '../native-load-probe'
 import { assertOcrWorkerEntryStarts, assertTesseractWorkerLoads } from '../native-ocr-probe'
+import { packagedPtyProbeInvocation } from '../packaged-native-probe'
 import {
   removeTesseractFixtures,
   tesseractFixture,
@@ -117,4 +118,75 @@ describe('starting the OCR worker entry in the packaged-app probe', () => {
       expect(order).toEqual(starts === 1 ? ['modules', 'workers'] : ['modules'])
     },
   )
+})
+
+// #545: the command line is what packaged-app:smoke and the native rebuild actually pass, so the
+// probe's own argument handling decides whether the worker entries start at all.
+describe("the native load probe's command line", () => {
+  function steps() {
+    const order: string[] = []
+    return {
+      order,
+      assertModules: vi.fn(async (_mode: string) => {
+        order.push('modules')
+      }),
+      startWorkerEntries: vi.fn(async (_probe: typeof workerEntriesOfSmoke) => {
+        order.push('workers')
+      }),
+    }
+  }
+
+  const smoke = packagedPtyProbeInvocation(
+    '/release/OpenWaggle.app',
+    '/release/OpenWaggle.app/Contents/Resources/app.asar',
+    '/workspace',
+    'darwin',
+    '/usr/local/bin/node',
+  )
+  const workerEntriesOfSmoke = {
+    mainDirectory: '/release/OpenWaggle.app/Contents/Resources/app.asar/out/main',
+    parserFixtures: '/workspace/tests/fixtures/attachments/parser-probe',
+  }
+
+  it("starts the app's worker entries from the arguments packaged-app:smoke passes", async () => {
+    const probe = steps()
+
+    await nativeLoadProbeMain([smoke.command, ...smoke.args], probe, 'darwin')
+
+    expect(probe.assertModules).toHaveBeenCalledWith(
+      'electron',
+      expect.any(Function),
+      'darwin',
+      '/usr/local/bin/node',
+      'runtime',
+      expect.any(Function),
+    )
+    expect(probe.startWorkerEntries).toHaveBeenCalledWith(workerEntriesOfSmoke)
+    expect(probe.order).toEqual(['modules', 'workers'])
+  })
+
+  it('starts none from the native rebuild, whose probe runs before the main build', async () => {
+    const probe = steps()
+
+    await nativeLoadProbeMain(
+      ['electron', 'probe.mjs', 'electron', '/workspace', '/usr/local/bin/node'],
+      probe,
+      'darwin',
+    )
+
+    expect(probe.assertModules).toHaveBeenCalledTimes(1)
+    expect(probe.startWorkerEntries).not.toHaveBeenCalled()
+  })
+
+  it('refuses an unknown mode, and a main directory without the probe documents', async () => {
+    await expect(nativeLoadProbeMain(['node', 'probe.mjs', 'deno'], steps())).rejects.toThrow(
+      'Usage: native-load-probe.ts',
+    )
+    const withoutDocuments = [smoke.command, ...smoke.args.slice(0, -1)]
+    const probe = steps()
+    await expect(nativeLoadProbeMain(withoutDocuments, probe, 'darwin')).rejects.toThrow(
+      'a main directory needs the parser probe documents too',
+    )
+    expect(probe.assertModules).not.toHaveBeenCalled()
+  })
 })
