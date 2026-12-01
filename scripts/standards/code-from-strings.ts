@@ -34,7 +34,7 @@ const CHECKED_ROOTS = ['src/', 'scripts/', 'packages/']
 const EVAL_WORKER = /\beval\s*:\s*(?!false\b)[^\s,}]/u
 const DATA_URL_MODULE = /\bnew\s+(?:[\w$]+\.)*Worker\s*\(\s*(?:new\s+URL\s*\(\s*)?["'`]data:/u
 const SCRIPT_PATH_ARGUMENT =
-  /\bprocess\.argv\s*(?:\?\.)?(?:\[\s*1\s*\]|(?:\?\.)?\.?at\(\s*1\s*\))|\[\s*,\s*[\w$]+[^\]]*\]\s*=\s*process\.argv(?![\w$.?[])/u
+  /\bprocess\.argv\s*(?:\?\.)?(?:\[\s*1\s*\]|(?:\?\.)?\.?at\s*(?:\?\.)?\(\s*1\s*\))|\[\s*,\s*[\w$]+[^\]]*\]\s*=\s*process\.argv(?![\w$.?[])/u
 /** A JavaScript module as a `data:` URL, which only code running source text needs. */
 const DATA_SCRIPT_URL = /^data:(?:text|application)\/(?:java|ecma)script\b/iu
 
@@ -82,26 +82,57 @@ function patternReadsScriptPath(pattern: AstNode | undefined) {
 /** `process.argv[1]`, `process.argv.at(1)`, or a destructure of it, optional chains included. */
 function readsScriptPath(node: AstNode) {
   if (node.type === 'MemberExpression') {
-    return isProcessArgv(nodeField(node, 'object')) && isOne(nodeField(node, 'property'))
+    return isProcessArgv(unwrap(nodeField(node, 'object'))) && isOne(nodeField(node, 'property'))
   }
   if (node.type === 'CallExpression') {
     const callee = nodeField(node, 'callee')
     return (
       callee?.type === 'MemberExpression' &&
-      isProcessArgv(nodeField(callee, 'object')) &&
+      isProcessArgv(unwrap(nodeField(callee, 'object'))) &&
       identifierName(nodeField(callee, 'property')) === 'at' &&
       isOne(arrayField(node, 'arguments').find(isAstNode))
     )
   }
   if (node.type === 'VariableDeclarator') {
-    return isProcessArgv(nodeField(node, 'init')) && patternReadsScriptPath(nodeField(node, 'id'))
+    return (
+      isProcessArgv(unwrap(nodeField(node, 'init'))) &&
+      patternReadsScriptPath(nodeField(node, 'id'))
+    )
   }
   if (node.type === 'AssignmentExpression') {
     return (
-      isProcessArgv(nodeField(node, 'right')) && patternReadsScriptPath(nodeField(node, 'left'))
+      isProcessArgv(unwrap(nodeField(node, 'right'))) &&
+      patternReadsScriptPath(nodeField(node, 'left'))
     )
   }
   return false
+}
+
+/** Expression wrappers that do not change the value: parentheses, `as`, `satisfies`, `!`, `<T>`. */
+const VALUE_WRAPPERS = new Set([
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSNonNullExpression',
+  'TSTypeAssertion',
+])
+
+function unwrap(node: unknown) {
+  let current = isAstNode(node) ? node : undefined
+  while (current !== undefined && VALUE_WRAPPERS.has(current.type)) {
+    current = nodeField(current, 'expression')
+  }
+  return current
+}
+
+/** A string's text, or a template's text up to its first substitution (`data:…${code}`). */
+function leadingText(node: AstNode | undefined) {
+  const constant = constantString(node)
+  if (constant !== undefined || node?.type !== 'TemplateLiteral') return constant
+  const [quasi] = arrayField(node, 'quasis')
+  const value = isAstNode(quasi) ? field(quasi, 'value') : undefined
+  if (typeof value !== 'object' || value === null || !('cooked' in value)) return undefined
+  return typeof value.cooked === 'string' ? value.cooked : undefined
 }
 
 function isWorkerCallee(callee: AstNode | undefined) {
@@ -112,34 +143,41 @@ function isWorkerCallee(callee: AstNode | undefined) {
   )
 }
 
-/** `'data:…'`, or `new URL('data:…')`. */
+/** `'data:…'`, a template starting `data:`, or `new URL(…)` of one. */
 function isDataUrl(node: AstNode | undefined) {
-  if (constantString(node)?.startsWith('data:') === true) return true
-  if (node?.type !== 'NewExpression' || identifierName(nodeField(node, 'callee')) !== 'URL') {
+  if (leadingText(node)?.startsWith('data:') === true) return true
+  if (
+    node?.type !== 'NewExpression' ||
+    identifierName(unwrap(nodeField(node, 'callee'))) !== 'URL'
+  ) {
     return false
   }
-  return constantString(arrayField(node, 'arguments').find(isAstNode))?.startsWith('data:') === true
+  return leadingText(unwrap(arrayField(node, 'arguments')[0]))?.startsWith('data:') === true
 }
 
-/** An options object with `eval` set to anything but `false`. */
-function enablesEval(options: unknown) {
-  if (!isAstNode(options) || options.type !== 'ObjectExpression') return false
-  return arrayField(options, 'properties').some((property) => {
-    if (!isAstNode(property)) return false
+/**
+ * An object literal with `eval` set to anything but `false`, wherever it is: options are often
+ * built in a variable before they reach the Worker. A destructure or a type is not an object
+ * literal, so `const { eval: run } = options` and `{ eval: boolean }` pass.
+ */
+function enablesEval(node: AstNode) {
+  if (node.type !== 'ObjectExpression') return false
+  return arrayField(node, 'properties').some((property) => {
+    if (!isAstNode(property) || property.type !== 'Property') return false
     const key = nodeField(property, 'key')
     const named = identifierName(key) === 'eval' || constantString(key) === 'eval'
-    const value = nodeField(property, 'value')
+    const value = unwrap(nodeField(property, 'value'))
     return named && !(value?.type === 'Literal' && field(value, 'value') === false)
   })
 }
 
-/** `new Worker(…)` (or `new x.Worker(…)`) from source text, or a JavaScript `data:` URL anywhere. */
+/** `new Worker(…)` (or `new x.Worker(…)`) of a `data:` URL, an `eval` option, or a JavaScript `data:` URL. */
 function runsSourceText(node: AstNode) {
-  if (node.type === 'NewExpression' && isWorkerCallee(nodeField(node, 'callee'))) {
-    const [module, options] = arrayField(node, 'arguments')
-    return (isAstNode(module) && isDataUrl(module)) || enablesEval(options)
+  if (enablesEval(node)) return true
+  if (node.type === 'NewExpression' && isWorkerCallee(unwrap(nodeField(node, 'callee')))) {
+    return isDataUrl(unwrap(arrayField(node, 'arguments')[0]))
   }
-  return DATA_SCRIPT_URL.test(constantString(node) ?? '')
+  return DATA_SCRIPT_URL.test(leadingText(node) ?? '')
 }
 
 function childNodes(node: AstNode) {

@@ -17,6 +17,15 @@ describe('no code run from strings', () => {
       'new Worker(SOURCE, { eval: fromString })',
       "new Worker(SOURCE, { 'eval': true })",
       "const module = new URL('data:text/javascript,postMessage(1)')",
+      'new Worker(`data:text/javascript,${code}`)',
+      'new Worker(`data:${type},${code}`)',
+      'const script = `data:text/javascript,${code}`',
+      `new Worker(SOURCE, { ${EVAL_OPTION} } satisfies WorkerOptions)`,
+      `new Worker(SOURCE, { ${EVAL_OPTION} } as WorkerOptions)`,
+      `new Worker(SOURCE, { ${EVAL_OPTION} as boolean })`,
+      `const options: WorkerOptions = { ${EVAL_OPTION} }\nnew Worker(SOURCE, options)`,
+      'new (Worker)(`data:text/javascript,${code}`)',
+      "new Worker(new URL(('data:text/javascript,1') as string))",
       // A glob string's `/*` once read as a comment opener, hiding the code up to the next `*/`.
       `const GLOB = 'src/**'\nnew Worker(SOURCE, { ${EVAL_OPTION} })\n/** doc */\nexport {}`,
     ]) {
@@ -66,6 +75,8 @@ describe('no code run from strings', () => {
     'if (process.argv?.at(1) === here) {',
     'const [, script] = process.argv',
     'const { 1: script } = process.argv',
+    'if (process.argv.at?.(1) === here) {',
+    'const script = (process.argv as string[])[1]',
     `const GLOB = 'scripts/**'\nif (process.argv[1] === here) main()\n/** doc */\nexport {}`,
   ])('rejects a hand-written invocation check a symlink defeats: %s', (guard) => {
     expect(collectCodeFromStringsViolations('scripts/qa/smoke.ts', guard)).toEqual([
@@ -99,6 +110,9 @@ describe('no code run from strings', () => {
     const broken = `const half = (\nnew Worker(SOURCE, { ${EVAL_OPTION} })`
 
     expect(collectCodeFromStringsViolations('src/main/broken.ts', broken)).toHaveLength(1)
+    expect(
+      collectCodeFromStringsViolations('scripts/broken.ts', 'const a = (\nprocess.argv.at?.(1)'),
+    ).toHaveLength(1)
   })
 
   it('checks code under src, scripts and packages only', () => {
