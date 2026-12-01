@@ -1,13 +1,26 @@
 import type { GitFileDiff } from '@shared/types/git'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { WorkingPath } from '@shared/types/brand'
-import { announceWorkingTreeChanged } from '@/features/git/lib'
 import {
   diffScopeKey,
+  forgetDiffsOnTreeChanges,
   forgetLoadedDiffs,
   initialDiffState,
   rememberDiffs,
 } from '../diff-panel-diffs-state'
+
+/** Main's `git:working-tree-changed` broadcast, as the preload delivers it. */
+const treeChangeListeners = new Set<(payload: { readonly workingPath: string }) => void>()
+
+function subscribeTreeChanges(listener: (payload: { readonly workingPath: string }) => void) {
+  treeChangeListeners.add(listener)
+  return () => {
+    treeChangeListeners.delete(listener)
+  }
+}
+
+function broadcastTreeChanged(workingPath: string) {
+  for (const listener of treeChangeListeners) listener({ workingPath })
+}
 
 const MIB = 1024 * 1024
 const UNSTAGED = { kind: 'unstaged' } as const
@@ -64,15 +77,37 @@ describe('remembered diffs', () => {
     expect(isRemembered(keyOf('/other'))).toBe(true)
   })
 
-  it('forgets every scope of a working path the app changed, and only that path', () => {
-    rememberDiffs(keyOf('/repo'), diffOf(1))
-    rememberDiffs(keyOf('/repo', { kind: 'branch', baseRef: 'main' }), diffOf(1))
-    rememberDiffs(keyOf('/repo-2'), diffOf(1))
+  /*
+   * Main broadcasts after every mutation it runs: a commit, revert or stage, a checkout, a save.
+   * It names the path it was given, plus any cached path of the same tree.
+   */
+  it.each([
+    { changed: '/repo', remembered: '/repo', forgotten: true },
+    { changed: '/repo/', remembered: '/repo', forgotten: true },
+    { changed: '/repo', remembered: '/repo/packages/app', forgotten: true },
+    { changed: '/repo-2', remembered: '/repo', forgotten: false },
+    { changed: '/wt/repo/session-1', remembered: '/repo', forgotten: false },
+  ])(
+    'a change broadcast for $changed forgets every scope of $remembered: $forgotten',
+    ({ changed, remembered, forgotten }) => {
+      forgetDiffsOnTreeChanges(subscribeTreeChanges)
+      rememberDiffs(keyOf(remembered), diffOf(1))
+      rememberDiffs(keyOf(remembered, { kind: 'branch', baseRef: 'main' }), diffOf(1))
 
-    announceWorkingTreeChanged(WorkingPath('/repo'))
+      broadcastTreeChanged(changed)
 
-    expect(isRemembered(keyOf('/repo'))).toBe(false)
-    expect(isRemembered(keyOf('/repo', { kind: 'branch', baseRef: 'main' }))).toBe(false)
-    expect(isRemembered(keyOf('/repo-2'))).toBe(true)
+      expect(isRemembered(keyOf(remembered))).toBe(!forgotten)
+      expect(isRemembered(keyOf(remembered, { kind: 'branch', baseRef: 'main' }))).toBe(!forgotten)
+    },
+  )
+
+  it('listens once however often it is asked, and stops when it forgets every diff', () => {
+    forgetDiffsOnTreeChanges(subscribeTreeChanges)
+    forgetDiffsOnTreeChanges(subscribeTreeChanges)
+    expect(treeChangeListeners.size).toBe(1)
+
+    forgetLoadedDiffs()
+
+    expect(treeChangeListeners.size).toBe(0)
   })
 })

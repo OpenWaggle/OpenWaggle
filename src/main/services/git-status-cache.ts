@@ -1,4 +1,5 @@
 import type { GitStatusSummary } from '@shared/types/git'
+import { isSameWorkingTree } from '@shared/utils/working-tree-path'
 import { broadcastToWindows } from '../utils/broadcast'
 
 const statusCache = new Map<string, { result: GitStatusSummary; timestamp: number }>()
@@ -91,16 +92,7 @@ export function setCachedGitStatus(
   statusCache.set(projectPath, { result, timestamp: Date.now() })
 }
 
-export function isSameWorkingTree(a: string, b: string) {
-  const left = normalizeTreePath(a)
-  const right = normalizeTreePath(b)
-  if (left === right) return true
-  return left.startsWith(`${right}/`) || right.startsWith(`${left}/`)
-}
-
-function normalizeTreePath(value: string) {
-  return value.replace(/\\/g, '/').replace(/\/+$/, '')
-}
+export { isSameWorkingTree }
 
 export function invalidateGitStatusCache(workingPath?: string) {
   for (const listener of invalidationListeners) listener()

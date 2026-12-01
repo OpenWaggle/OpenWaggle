@@ -1,7 +1,7 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { GitDiffSuccess, GitFileDiff } from '@shared/types/git'
+import { isSameWorkingTree } from '@shared/utils/working-tree-path'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'
-import { onWorkingTreeChanged } from '@/features/git/lib'
 import type { api } from '@/shared/lib/ipc'
 
 /**
@@ -43,7 +43,8 @@ interface RememberedDiff {
 const lastLoadedDiffs = new Map<string, RememberedDiff>()
 const MAX_REMEMBERED_DIFFS = 16
 // Patch strings are UTF-16, so code units are the measure the parser budgets use too; counting
-// encoded bytes would allocate another copy of every patch.
+// encoded bytes would allocate another copy of every patch. 16 Mi units is up to about 32 MiB of
+// heap (half that for Latin-1 text, which V8 stores one byte per unit).
 const MAX_REMEMBERED_DIFF_UNITS = 16 * 1024 * 1024
 let rememberedUnits = 0
 
@@ -77,24 +78,46 @@ export function rememberDiffs(key: string, result: DiffLoadResult) {
 }
 
 /**
- * Forget every scope's diff of one working path, after a commit, revert or stage made anywhere in
- * the app (the Header, the Session Summary, this panel), even while the panel is closed: those
- * diffs no longer match the tree, and the next open would paint files that stopped differing.
- * A diff on screen stays until the refresh that follows the action answers.
+ * Forget every scope's diff of a working tree the app changed (#547). Main broadcasts
+ * `git:working-tree-changed` after each mutation it runs for any window: a commit, revert or
+ * stage, a checkout, a saved file, a worktree operation. Those diffs no longer match the tree, and
+ * the next open would paint files that stopped differing, even if the panel was closed when it
+ * happened. A diff on screen stays until the refresh the same broadcast starts answers.
  */
-function forgetDiffsOfWorkingPath(workingPath: string) {
-  const prefix = `${workingPath}${SCOPE_KEY_SEPARATOR}`
-  for (const key of [...lastLoadedDiffs.keys()]) if (key.startsWith(prefix)) forgetDiff(key)
+function forgetDiffsOfTree(changedPath: string) {
+  for (const key of [...lastLoadedDiffs.keys()]) {
+    const workingPath = key.slice(0, key.indexOf(SCOPE_KEY_SEPARATOR))
+    if (isSameWorkingTree(workingPath, changedPath)) forgetDiff(key)
+  }
 }
 
-// For the life of the renderer, like the memory itself; a hot reload drops this module's copy.
-const stopForgettingOnTreeChanges = onWorkingTreeChanged(forgetDiffsOfWorkingPath)
-import.meta.hot?.dispose(stopForgettingOnTreeChanges)
+type TreeChangeSubscription = (
+  listener: (payload: { readonly workingPath: string }) => void,
+) => () => void
 
-/** Forgets every remembered diff; tests that reuse one working path start from nothing. */
+let stopForgettingOnTreeChanges: (() => void) | null = null
+
+/**
+ * Listen once, app-wide, through `subscribe` (the preload's `onGitWorkingTreeChanged`), from the
+ * first diff the panel remembers. The loader passes the subscription in: this module is imported
+ * by the test setup before any test mocks the preload, so it must not hold `api` itself.
+ */
+export function forgetDiffsOnTreeChanges(subscribe: TreeChangeSubscription) {
+  stopForgettingOnTreeChanges ??= subscribe(({ workingPath }) => forgetDiffsOfTree(workingPath))
+}
+
+// A hot reload replaces this module and its memory, so its listener goes with it.
+import.meta.hot?.dispose(() => stopForgettingOnTreeChanges?.())
+
+/**
+ * Forgets every remembered diff and stops listening; tests that reuse one working path start from
+ * nothing, and the next remembered diff listens through that test's preload.
+ */
 export function forgetLoadedDiffs() {
   lastLoadedDiffs.clear()
   rememberedUnits = 0
+  stopForgettingOnTreeChanges?.()
+  stopForgettingOnTreeChanges = null
 }
 
 /**

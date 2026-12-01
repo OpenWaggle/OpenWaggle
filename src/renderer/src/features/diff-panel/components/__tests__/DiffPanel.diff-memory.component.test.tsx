@@ -1,5 +1,5 @@
 import { RepositoryPath, WorkingPath } from '@shared/types/brand'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
@@ -16,6 +16,11 @@ vi.mock('@pierre/diffs/react', async () => ({
   useWorkerPool: () => undefined,
 }))
 
+/** Main's `git:working-tree-changed` broadcast, as the preload delivers it to every window. */
+const treeChangeListeners = vi.hoisted(
+  () => new Set<(payload: { readonly workingPath: string }) => void>(),
+)
+
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi({
     getGitDiff: vi.fn(),
@@ -23,14 +28,25 @@ vi.mock('@/shared/lib/ipc', async () => ({
     getGitStatus: vi.fn(),
     listGitBranches: vi.fn(),
     listTurnCheckpoints: vi.fn(),
-    stageAllGitChanges: vi.fn(),
-    revertAllGitChanges: vi.fn(),
-    runStackedGitAction: vi.fn(),
     getLocalVcsStatus: vi.fn(),
     getRemoteVcsStatus: vi.fn(),
     showConfirm: vi.fn(),
+    onGitWorkingTreeChanged: vi.fn(),
   }),
 }))
+
+function subscribeTreeChanges(listener: (payload: { readonly workingPath: string }) => void) {
+  treeChangeListeners.add(listener)
+  return () => {
+    treeChangeListeners.delete(listener)
+  }
+}
+
+function broadcastTreeChanged(workingPath: string) {
+  act(() => {
+    for (const listener of treeChangeListeners) listener({ workingPath })
+  })
+}
 
 const WORKING_PATH = WorkingPath('/repo')
 const DIRTY_STATUS = gitStatus([
@@ -66,30 +82,15 @@ async function openWithRememberedDiff() {
   return view
 }
 
-function commitFromQuickAction() {
-  fireEvent.click(screen.getByRole('button', { name: /Commit/ }))
-  fireEvent.change(screen.getByRole('textbox', { name: 'Commit message' }), {
-    target: { value: 'Ship it' },
-  })
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Continue' }))
-}
-
-const COMMITTED = {
-  ok: true,
-  action: 'commit',
-  branch: { status: 'unchanged', name: 'main' },
-  changeRequest: null,
-  commit: { commitHash: 'abc123', summary: 'Ship it' },
-} as const
-
 /*
  * #547: the diff each scope showed was remembered across a commit, revert or stage made in the
- * panel, so opening it again painted files that no longer differed until the refresh answered.
+ * app, so opening the panel again painted files that no longer differed until the refresh answered.
  */
-describe('remembered diffs across actions made in the panel', () => {
+describe('remembered diffs across changes made in the app', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     forgetLoadedDiffs()
+    vi.mocked(api.onGitWorkingTreeChanged).mockImplementation(subscribeTreeChanges)
     useGitStore.setState({
       statusByWorkingPath: {
         [WORKING_PATH]: { status: DIRTY_STATUS, isLoading: false, error: null },
@@ -125,93 +126,28 @@ describe('remembered diffs across actions made in the panel', () => {
     })
   })
 
+  /*
+   * Main broadcasts after every mutation it runs for any window: a Header or Summary commit, a
+   * revert or stage, a checkout. The panel may be closed when it happens.
+   */
   it.each([
-    {
-      action: 'a successful Stage all',
-      remembered: false,
-      mutation: () => api.stageAllGitChanges,
-      run: () => {
-        vi.mocked(api.stageAllGitChanges).mockResolvedValue({ ok: true, message: 'Staged.' })
-        fireEvent.click(screen.getByRole('button', { name: /Stage all/ }))
-      },
-    },
-    {
-      action: 'a successful Revert all',
-      remembered: false,
-      mutation: () => api.revertAllGitChanges,
-      run: () => {
-        vi.mocked(api.revertAllGitChanges).mockResolvedValue({ ok: true, message: 'Reverted.' })
-        fireEvent.click(screen.getByRole('button', { name: 'Revert all' }))
-      },
-    },
-    {
-      action: 'a successful commit',
-      remembered: false,
-      mutation: () => api.runStackedGitAction,
-      run: () => {
-        vi.mocked(api.runStackedGitAction).mockResolvedValue(COMMITTED)
-        commitFromQuickAction()
-      },
-    },
-    {
-      action: 'a commit whose push failed',
-      remembered: false,
-      mutation: () => api.runStackedGitAction,
-      run: () => {
-        vi.mocked(api.runStackedGitAction).mockResolvedValue({
-          ok: false,
-          phase: 'push',
-          code: 'push-failed',
-          message: 'Push rejected.',
-          commit: COMMITTED.commit,
-        })
-        commitFromQuickAction()
-      },
-    },
-    {
-      // It may have staged part of the tree before it failed.
-      action: 'a failed Stage all',
-      remembered: false,
-      mutation: () => api.stageAllGitChanges,
-      run: () => {
-        vi.mocked(api.stageAllGitChanges).mockResolvedValue({
-          ok: false,
-          code: 'unknown',
-          message: 'Could not stage.',
-        })
-        fireEvent.click(screen.getByRole('button', { name: /Stage all/ }))
-      },
-    },
-    {
-      action: 'a cancelled Revert all',
-      remembered: true,
-      mutation: () => api.revertAllGitChanges,
-      run: () => {
-        vi.mocked(api.revertAllGitChanges).mockResolvedValue({
-          ok: false,
-          code: 'cancelled',
-          message: 'Revert all cancelled.',
-        })
-        fireEvent.click(screen.getByRole('button', { name: 'Revert all' }))
-      },
-    },
-  ])('a revisit after $action shows the remembered diff: $remembered', async (row) => {
-    const view = await openWithRememberedDiff()
+    { changed: '/repo', remembered: false },
+    { changed: '/elsewhere', remembered: true },
+  ])(
+    'the next open after a change to $changed shows the remembered diff: $remembered',
+    async (row) => {
+      const view = await openWithRememberedDiff()
+      view.unmount()
 
-    row.run()
-    await waitFor(() => expect(row.mutation()).toHaveBeenCalled())
-    // Let the answer settle, and the refresh behind it start.
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-    view.unmount()
-    renderPanel()
+      broadcastTreeChanged(row.changed)
+      renderPanel()
 
-    expect(screen.queryByRole('button', { name: 'select src/app.ts' }) !== null).toBe(
-      row.remembered,
-    )
-    expect(screen.queryByLabelText('Loading') !== null).toBe(!row.remembered)
-  })
+      expect(screen.queryByRole('button', { name: 'select src/app.ts' }) !== null).toBe(
+        row.remembered,
+      )
+      expect(screen.queryByLabelText('Loading') !== null).toBe(!row.remembered)
+    },
+  )
 
   /* Q4 on #547: the refresh behind a remembered diff never disables the panel's own actions. */
   it('keeps Stage all and Revert all enabled while a remembered diff refreshes', async () => {

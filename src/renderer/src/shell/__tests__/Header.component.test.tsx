@@ -4,7 +4,6 @@ import type { SessionDetail, SessionLineageSummary, SessionSummary } from '@shar
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
-import { onWorkingTreeChanged } from '@/features/git/lib'
 import { useGitStore } from '@/features/git/state'
 import { useSessionSummaryUIStore } from '@/features/session-summary'
 import { useSessionStore } from '@/features/sessions/state'
@@ -222,8 +221,6 @@ describe('Header', () => {
     fireEvent.change(screen.getByPlaceholderText('Describe your changes'), {
       target: { value: 'Ship it' },
     })
-    const changedTrees: string[] = []
-    const stopListening = onWorkingTreeChanged((workingPath) => changedTrees.push(workingPath))
     fireEvent.click(screen.getByRole('button', { name: 'Commit' }))
 
     // Commit writes to the tree being reviewed, not the opened checkout.
@@ -238,9 +235,6 @@ describe('Header', () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(useUIStore.getState().diffRefreshKey).toBe(2)
     expect(useUIStore.getState().toastData?.message).toBe('Commit created: abc123')
-    // #547: the diff panel forgets that tree's remembered diffs, even while it is closed.
-    expect(changedTrees).toEqual([WORKTREE])
-    stopListening()
   })
 
   it.each([
