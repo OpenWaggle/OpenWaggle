@@ -1,6 +1,7 @@
 import { cleanup } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, vi } from 'vitest'
+import { forgetLoadedDiffs } from '@/features/diff-panel/hooks/diff-panel-diffs-state'
 
 const TEST_OBJECT_URL_PREFIX = 'blob:openwaggle-test-object-url-'
 const INITIAL_TEST_OBJECT_URL_SEQUENCE = 0
@@ -35,6 +36,9 @@ if (typeof URL.revokeObjectURL === 'undefined') {
 
 afterEach(async () => {
   cleanup()
+  // The diff panel remembers each scope's last diff for the renderer's life; a test that mounts
+  // the same working path must not inherit the previous test's files.
+  forgetLoadedDiffs()
   // Unmounting notifies TanStack Query observers on a timer of its own; let it run while the
   // DOM is still here, so it never fires once the test environment is torn down.
   if (!vi.isFakeTimers()) await new Promise((resolve) => setTimeout(resolve, 0))
