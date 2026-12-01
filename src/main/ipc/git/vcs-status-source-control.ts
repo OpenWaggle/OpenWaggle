@@ -31,6 +31,49 @@ const NO_OPEN_CHANGE_REQUEST: OpenChangeRequestState = {
 
 const logger = createLogger('vcs-status-source-control')
 
+/** Working trees and branches whose last answered request is remembered (oldest dropped first). */
+const LAST_KNOWN_REQUEST_LIMIT = 256
+
+/**
+ * The last request each working tree's branch was answered with, so a lookup that fails for a
+ * passing reason keeps it. The remote status is re-read every turn; answering "no request" on a
+ * timeout or a rate limit swapped the Session Summary's "View PR" link for "Create PR" until the
+ * next read, which read as the link flashing on most turns.
+ */
+const lastKnownRequests = new Map<string, OpenChangeRequestState>()
+
+function lastKnownRequestKey(projectPath: string, refName: string) {
+  return `${projectPath}\u0000${refName}`
+}
+
+function rememberRequest(key: string, state: OpenChangeRequestState) {
+  lastKnownRequests.delete(key)
+  if (state.changeRequest === null) return
+  lastKnownRequests.set(key, state)
+  if (lastKnownRequests.size <= LAST_KNOWN_REQUEST_LIMIT) return
+  const oldest = lastKnownRequests.keys().next()
+  if (!oldest.done) lastKnownRequests.delete(oldest.value)
+}
+
+/** The answer to show: a known one is remembered, an unknown one falls back to the last known. */
+function settleRequest(key: string, lookup: ChangeRequestLookup) {
+  if (lookup.known) {
+    rememberRequest(key, lookup.state)
+    return lookup.state
+  }
+  const lastKnown = lastKnownRequests.get(key)
+  return lastKnown ? { ...lastKnown, ...lookup.probed } : lookup.state
+}
+
+/** What a lookup said, and whether it said it for sure or failed for a passing reason. */
+type ChangeRequestLookup =
+  | { readonly known: true; readonly state: OpenChangeRequestState }
+  | {
+      readonly known: false
+      readonly state: OpenChangeRequestState
+      readonly probed: Pick<OpenChangeRequestState, 'sourceControlProvider' | 'sourceControlHost'>
+    }
+
 type LocalSourceControlState = Pick<
   LocalVcsStatus,
   | 'sourceControlProvider'
@@ -108,13 +151,14 @@ export async function resolveOpenChangeRequest(
   primaryRemote: PrimaryRemote | null,
 ) {
   if (!refName || !primaryRemote) return NO_OPEN_CHANGE_REQUEST
+  const key = lastKnownRequestKey(projectPath, refName)
   try {
-    return await resolveOpenChangeRequestState(projectPath, refName)
+    return settleRequest(key, await resolveOpenChangeRequestState(projectPath, refName))
   } catch (error) {
     logger.warn('Could not look up the open change request for a working tree', {
       error: errorMessage(error),
     })
-    return NO_OPEN_CHANGE_REQUEST
+    return settleRequest(key, { known: false, state: NO_OPEN_CHANGE_REQUEST, probed: {} })
   }
 }
 
@@ -124,28 +168,37 @@ async function resolveOpenChangeRequestState(projectPath: string, refName: strin
     probeRemote: true,
   })
   if (resolution.kind === 'undecided') {
-    return {
-      ...NO_OPEN_CHANGE_REQUEST,
-      changeRequestAttention: resolution.attention,
-    } satisfies OpenChangeRequestState
+    return known({ ...NO_OPEN_CHANGE_REQUEST, changeRequestAttention: resolution.attention })
   }
-  if (!sourceControl) return NO_OPEN_CHANGE_REQUEST
+  if (!sourceControl) return known(NO_OPEN_CHANGE_REQUEST)
   const probed =
     sourceControl.hostState.source === 'remote-refs'
       ? { sourceControlProvider: sourceControl.info, sourceControlHost: sourceControl.hostState }
       : {}
   const current = await findCurrentChangeRequest(sourceControl, projectPath, refName, access)
   if (current.result.ok) {
-    return {
+    return known({
       changeRequest: current.result.changeRequest,
       changeRequestAttention: null,
       changeRequestAccount: current.provider.account(),
       ...probed,
-    } satisfies OpenChangeRequestState
+    })
   }
-  return {
+  const attention = attentionForFailure(current.result, sourceControl.info)
+  const state: OpenChangeRequestState = {
     ...NO_OPEN_CHANGE_REQUEST,
-    changeRequestAttention: attentionForFailure(current.result, sourceControl.info),
+    changeRequestAttention: attention,
     ...probed,
-  } satisfies OpenChangeRequestState
+  }
+  // "No request" and a fix the user must make are answers; anything else failed in passing.
+  const passing = attention === null && current.result.code !== 'no-change-request'
+  const lookup: ChangeRequestLookup = passing
+    ? { known: false, state, probed }
+    : { known: true, state }
+  return lookup
+}
+
+function known(state: OpenChangeRequestState) {
+  const lookup: ChangeRequestLookup = { known: true, state }
+  return lookup
 }

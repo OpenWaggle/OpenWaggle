@@ -12,6 +12,34 @@ const { localSourceControlState, resolveOpenChangeRequest } =
 
 const REMOTE = { name: 'origin', url: 'git@git.acme.io:team/app.git' }
 const REPOSITORY = { provider: 'gitlab', host: 'git.acme.io', owner: 'team', repository: 'app' }
+const REQUEST = {
+  title: 'Add the thing',
+  url: 'https://git.acme.io/team/app/-/merge_requests/7',
+  baseRef: 'main',
+  headRef: 'feature',
+  state: 'open' as const,
+}
+
+/** A resolved GitLab working tree whose request lookup answers each call in turn. */
+function workingTreeAnswering(...answers: readonly unknown[]) {
+  const resolveChangeRequestForRef = vi.fn()
+  for (const answer of answers) resolveChangeRequestForRef.mockResolvedValueOnce(answer)
+  openWorkingTreeMock.mockResolvedValue({
+    resolution: {
+      kind: 'resolved',
+      remote: REMOTE,
+      repository: REPOSITORY,
+      hostState: { host: 'git.acme.io', provider: 'gitlab', source: 'cli-sign-in' },
+      attention: null,
+    },
+    sourceControl: {
+      info: { id: 'gitlab', host: 'git.acme.io' },
+      hostState: { host: 'git.acme.io', provider: 'gitlab', source: 'cli-sign-in' },
+      repository: REPOSITORY,
+      provider: { resolveChangeRequestForRef, account: () => 'me' },
+    },
+  })
+}
 
 describe('source-control part of the VCS status', () => {
   beforeEach(() => {
@@ -54,6 +82,44 @@ describe('source-control part of the VCS status', () => {
       changeRequest: null,
       changeRequestAttention: null,
       changeRequestAccount: null,
+    })
+  })
+
+  /*
+   * Every turn re-reads the remote status. A lookup that failed for a passing reason (a timeout,
+   * a rate limit, a dropped connection) answered "no request", so the Session Summary swapped its
+   * "View MR" link for "Create MR" until the next read: the link flashed on most turns.
+   */
+  it('keeps the known request through a lookup that failed for a passing reason', async () => {
+    workingTreeAnswering(
+      { ok: true, changeRequest: REQUEST },
+      { ok: false, code: 'unknown', message: 'timed out' },
+      { ok: false, code: 'not-authenticated', message: 'signed out' },
+    )
+
+    await expect(resolveOpenChangeRequest('/kept', 'feature', REMOTE)).resolves.toMatchObject({
+      changeRequest: REQUEST,
+    })
+    await expect(resolveOpenChangeRequest('/kept', 'feature', REMOTE)).resolves.toMatchObject({
+      changeRequest: REQUEST,
+      changeRequestAttention: null,
+    })
+    // An answer the user must act on is believed at once, as is a definite "no request".
+    await expect(resolveOpenChangeRequest('/kept', 'feature', REMOTE)).resolves.toMatchObject({
+      changeRequest: null,
+      changeRequestAttention: { kind: 'not-signed-in' },
+    })
+  })
+
+  it('never lends one branch its request to another', async () => {
+    workingTreeAnswering(
+      { ok: true, changeRequest: REQUEST },
+      { ok: false, code: 'unknown', message: 'timed out' },
+    )
+
+    await resolveOpenChangeRequest('/branches', 'feature', REMOTE)
+    await expect(resolveOpenChangeRequest('/branches', 'other', REMOTE)).resolves.toMatchObject({
+      changeRequest: null,
     })
   })
 })
