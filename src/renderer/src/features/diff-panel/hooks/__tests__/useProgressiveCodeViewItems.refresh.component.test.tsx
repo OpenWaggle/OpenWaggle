@@ -85,13 +85,14 @@ describe('progressive items across a refresh', () => {
 
   it('shows the first batches of a large first load instead of waiting for all of it', async () => {
     const shownCounts: number[] = []
+    const noFiles: readonly GitFileDiff[] = []
     const view = renderHook(
       (props: { files: readonly GitFileDiff[] }) => {
         const prepared = useProgressiveCodeViewItems(props.files, NO_ANNOTATIONS, 'scope')
         shownCounts.push(prepared.items?.length ?? 0)
         return prepared
       },
-      { initialProps: { files: [] as readonly GitFileDiff[] } },
+      { initialProps: { files: noFiles } },
     )
     view.rerender({ files: largeDiff() })
 
