@@ -57,7 +57,7 @@ export function workspace(id: string) {
 export type Step =
   | readonly ['open' | 'switch' | 'back', string]
   | readonly ['open at node', string]
-  | readonly ['land' | 'land null' | 'fail', string]
+  | readonly ['land' | 'land null' | 'fail' | 'fail tree', string]
   | readonly ['new chat']
   | readonly ['refresh workspace' | 'load earlier' | 'load through', string]
   | readonly ['sidebar refresh' | 'host event' | 'retry', string]
@@ -121,6 +121,7 @@ export const rows: readonly Row[] = [
   { name: 'open, lands, refresh the workspace of another Session', steps: [['open', 'b'], ['land', 'b'], ['refresh workspace', 'a']], shown: 'b', failure: null, reads: { a: 0, b: 1 } },
   // The view's read drops tree-only reads in flight, and their trailing reads.
   { name: 'sidebar refresh of another Session twice, switch, lands', held: true, steps: [['sidebar refresh', 'x'], ['sidebar refresh', 'x'], ['switch', 'b'], ['land', 'b'], ['wait']], shown: 'b', failure: null, tree: 'b', reads: { x: 0 } },
+  { name: 'open, lands, switch in flight, read the left Session through a node, switch lands', steps: [['open', 'a'], ['land', 'a'], ['switch', 'b'], ['load through', 'a'], ['land', 'b']], shown: 'b', failure: null, reads: { a: 1, b: 1 }, treeReads: { a: 0 } },
   { name: 'open, lands, switch in flight, page the left Session, switch lands', steps: [['open', 'a'], ['land', 'a'], ['switch', 'b'], ['load earlier', 'a'], ['land', 'b']], shown: 'b', failure: null, reads: { a: 1, b: 1 }, treeReads: { a: 0 } },
   { name: 'sidebar refresh of another Session twice, New chat inside the grace', held: true, steps: [['sidebar refresh', 'x'], ['sidebar refresh', 'x'], ['new chat'], ['wait']], shown: null, failure: null, tree: null, reads: { x: 0 } },
   // Opening what the view already shows, or is reading, reads nothing more.
@@ -141,6 +142,9 @@ export const rows: readonly Row[] = [
   { name: 'open, lands, Host event fails, Retry, lands', steps: [['open', 'a'], ['land', 'a'], ['host event', 'a'], ['fail', 'a'], ['retry', 'a'], ['land', 'a']], shown: 'a', failure: null, reads: { a: 3 } },
   // A tree-only read still fills `activeSessionTree`; every consumer matches it by Session id.
   { name: 'open, lands, New chat, sidebar refresh of it', steps: [['open', 'a'], ['land', 'a'], ['new chat'], ['sidebar refresh', 'a']], shown: null, failure: null, tree: 'a', reads: { a: 1 }, treeReads: { a: 1 } },
+  // A tree-only read that fails says so, unless a later read superseded it.
+  { name: 'open, lands, sidebar refresh of another Session fails', steps: [['open', 'a'], ['land', 'a'], ['sidebar refresh', 'broken'], ['fail tree', 'broken']], shown: 'a', failure: null, error: true, treeReads: { broken: 1 } },
+  { name: 'open, lands, sidebar refresh of another Session, switch lands, the refresh fails', steps: [['open', 'a'], ['land', 'a'], ['sidebar refresh', 'broken'], ['switch', 'b'], ['land', 'b'], ['fail tree', 'broken']], shown: 'b', failure: null, error: false, treeReads: { broken: 1 } },
   // A deleted Session's tree read finds none and leaves `activeSessionTree` null; the shown
   // workspace stays, and the sidebar falls back to the catalog's branches for the shown Session.
   { name: 'open, lands, sidebar refresh of a deleted Session', steps: [['open', 'b'], ['land', 'b'], ['sidebar refresh', 'gone']], shown: 'b', failure: null, tree: null, reads: { b: 1 }, treeReads: { gone: 1 } },

@@ -30,8 +30,9 @@ import {
  * `loadTranscriptThrough`; hover is `prefetchSessionWorkspace`. A refresh names a Session: the
  * shell skips its refresh while the chat store has none, as after a reload, so it cannot clear
  * the routed read (`useWorkspaceLifecycle.component.test.tsx`). Every workspace read stays in
- * flight until a `land`, `landNull` or `fail` step settles the oldest one for that Session.
- * A Session named `gone` was deleted: its tree reads find nothing.
+ * flight until a `land`, `land null` or `fail` step settles the oldest one for that Session.
+ * A Session named `gone` was deleted: its tree reads find nothing. A tree read of a Session
+ * named `broken` stays in flight until a `fail tree` step rejects it.
  * After each step the timers run past a tree read's grace, unless the row is `held`: then only
  * a `wait` step runs them, so tree reads stay in flight across steps.
  *
@@ -46,6 +47,18 @@ const pending: {
   reject: (e: Error) => void
 }[] = []
 
+/** Tree reads of `broken` Sessions in flight, oldest first. */
+const pendingTrees: { id: string; reject: (e: Error) => void }[] = []
+
+function treeOf(sessionId: SessionId) {
+  const id = String(sessionId)
+  if (id.endsWith('gone')) return Promise.resolve(null)
+  if (!id.endsWith('broken')) return Promise.resolve(workspace(id).tree)
+  return new Promise<never>((_resolve, reject) => {
+    pendingTrees.push({ id, reject })
+  })
+}
+
 const mockApi = {
   getSessionWorkspace: vi.fn(
     (
@@ -57,9 +70,7 @@ const mockApi = {
         pending.push({ id: String(sessionId), resolve, reject })
       }),
   ),
-  getSessionTree: vi.fn(async (sessionId: SessionId) =>
-    String(sessionId).endsWith('gone') ? null : workspace(String(sessionId)).tree,
-  ),
+  getSessionTree: vi.fn(treeOf),
 }
 
 vi.mock('@/shared/lib/ipc', () => ({
@@ -84,6 +95,12 @@ function settle(name: string, outcome: 'land' | 'land null' | 'fail') {
   else read.resolve(outcome === 'land' ? workspace(read.id) : null)
 }
 
+function failTree(name: string) {
+  const index = pendingTrees.findIndex((read) => read.id === String(sessionOf(name)))
+  const [read] = index < 0 ? [] : pendingTrees.splice(index, 1)
+  read?.reject(new Error('Host unavailable'))
+}
+
 function run(step: Step) {
   const store = useSessionStore.getState()
   const [event, name = ''] = step
@@ -97,6 +114,7 @@ function run(step: Step) {
     .with('load through', () => void store.loadTranscriptThrough(id, SessionNodeId('earlier')))
     .with('hover', () => store.prefetchSessionWorkspace(id))
     .with('land', 'land null', 'fail', (outcome) => settle(name, outcome))
+    .with('fail tree', () => failTree(name))
     .with('sidebar refresh', 'host event', 'retry', () => void store.refreshSessionTree(id))
     .with('wait', () => undefined)
     .exhaustive()
@@ -134,6 +152,7 @@ const initialSessions = useSessionStore.getInitialState()
 beforeEach(() => {
   vi.useFakeTimers()
   pending.length = 0
+  pendingTrees.length = 0
   mockApi.getSessionWorkspace.mockClear()
   mockApi.getSessionTree.mockClear()
 })

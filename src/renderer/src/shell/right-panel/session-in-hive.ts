@@ -28,8 +28,9 @@ function catalogEntry(catalogs: readonly (readonly SessionSummary[])[], sessionI
  * Whether a Session is in a Hive, from its summary's lineage. The Panel rail and the Hive panel
  * both read it, so the panel never says "Only for Sessions in a Hive" where the rail enabled it
  * (#547). A catalog entry wins; the shown workspace's or the last read tree's summary answers for
- * a Session the catalog does not hold, and only when it is that Session's. With neither, it is unknown until one arrives, or
- * outside a Hive once the Session's workspace read failed, so nothing waits on it forever.
+ * a Session the catalog does not hold, and only when it is that Session's. With neither, it is
+ * unknown until one arrives, or outside a Hive once the Session's workspace read failed, so
+ * nothing waits on it forever.
  */
 export function sessionHiveMembership(input: {
   readonly sessionId: string | null

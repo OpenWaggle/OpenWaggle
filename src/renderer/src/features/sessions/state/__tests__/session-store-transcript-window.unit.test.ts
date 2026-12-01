@@ -244,6 +244,40 @@ describe('session store transcript window (ADR 0036, B5)', () => {
     expect(requestOf(2)?.window?.minEntries).toBe(TRANSCRIPT_WINDOW_PAGE_ENTRIES)
   })
 
+  it('never joins a read started in the same task for a page (issue 547)', async () => {
+    const sessionId = SessionId('page-same-task')
+    const entries = [entry(sessionId, 'n7'), entry(sessionId, 'n8'), entry(sessionId, 'n9')]
+    mockApi.getSessionWorkspace.mockResolvedValue(
+      workspace(sessionId, entries, { startIndex: 7, pathLength: 10 }),
+    )
+    await useSessionStore.getState().showSessionWorkspace(sessionId)
+
+    // A Host event's read, then a page, in one task: the page needs a read of its own extent.
+    const refreshed = useSessionStore.getState().refreshSessionWorkspace(sessionId)
+    const paged = useSessionStore.getState().loadEarlierTranscript(sessionId)
+    await Promise.all([refreshed, paged])
+
+    expect(mockApi.getSessionWorkspace).toHaveBeenCalledTimes(3)
+    expect(requestOf(1)?.window?.minEntries).toBe(TRANSCRIPT_WINDOW_PAGE_ENTRIES)
+    expect(requestOf(2)?.window?.minEntries).toBe(entries.length + TRANSCRIPT_WINDOW_PAGE_ENTRIES)
+  })
+
+  it('never joins a read started in the same task to read through a node (issue 547)', async () => {
+    const sessionId = SessionId('through-same-task')
+    mockApi.getSessionWorkspace.mockResolvedValue(
+      workspace(sessionId, [entry(sessionId, 'n9')], { startIndex: 9, pathLength: 10 }),
+    )
+    await useSessionStore.getState().showSessionWorkspace(sessionId)
+
+    const refreshed = useSessionStore.getState().refreshSessionWorkspace(sessionId)
+    const through = useSessionStore.getState().loadTranscriptThrough(sessionId, SessionNodeId('n2'))
+    await Promise.all([refreshed, through])
+
+    expect(mockApi.getSessionWorkspace).toHaveBeenCalledTimes(3)
+    expect(requestOf(1)?.window?.includeNodeId).toBe(SessionNodeId('n9'))
+    expect(requestOf(2)?.window?.includeNodeId).toBe(SessionNodeId('n2'))
+  })
+
   it('does not read older history when the whole path is loaded', async () => {
     const sessionId = SessionId('complete')
     mockApi.getSessionWorkspace.mockResolvedValue(
