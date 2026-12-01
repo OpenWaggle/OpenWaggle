@@ -243,8 +243,8 @@ function immediateParse(cache: ParsedFileCache, files: readonly GitFileDiff[]) {
  *
  * Items belong to the key their files arrived with. The key changes first when the scope does,
  * and the old scope's files stay until the new ones load, so those files are never remembered as
- * the new scope's diff. An empty preparation has nothing to keep on screen, and keeping it would
- * hide the first batches of a large first load.
+ * the new scope's diff. An empty preparation means the diff went empty: what was remembered no
+ * longer exists, so it is forgotten rather than shown again while a later large diff is prepared.
  */
 function useSettledItems(
   contentKey: string,
@@ -253,6 +253,7 @@ function useSettledItems(
 ) {
   const [settled, setSettled] = useState<SettledItems | null>(null)
   const filesOfAnotherKey = settled?.files === files && settled.contentKey !== contentKey
+  if (completeItems?.length === 0 && settled !== null) setSettled(null)
   if (
     completeItems !== null &&
     completeItems.length > 0 &&

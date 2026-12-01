@@ -24,6 +24,10 @@ function renderItems(files: readonly GitFileDiff[], contentKey = 'scope') {
   )
 }
 
+function largeDiff(line?: string) {
+  return Array.from({ length: 9 }, (_, index) => changedFile(index, line))
+}
+
 /** A refresh re-prepares the files it changed, and only those, without an empty frame. */
 describe('progressive items across a refresh', () => {
   it('keeps the items of unchanged files, so Pierre re-renders only the changed one', () => {
@@ -80,12 +84,32 @@ describe('progressive items across a refresh', () => {
   })
 
   it('shows the first batches of a large first load instead of waiting for all of it', async () => {
-    const view = renderItems([], 'scope')
-    view.rerender({
-      files: Array.from({ length: 9 }, (_, index) => changedFile(index)),
-      contentKey: 'scope',
-    })
+    const shownCounts: number[] = []
+    const view = renderHook(
+      (props: { files: readonly GitFileDiff[] }) => {
+        const prepared = useProgressiveCodeViewItems(props.files, NO_ANNOTATIONS, 'scope')
+        shownCounts.push(prepared.items?.length ?? 0)
+        return prepared
+      },
+      { initialProps: { files: [] as readonly GitFileDiff[] } },
+    )
+    view.rerender({ files: largeDiff() })
 
+    await waitFor(() => expect(view.result.current.items).toHaveLength(9))
+    // The first slice is a single file, published before the rest are parsed.
+    expect(shownCounts).toContain(1)
+  })
+
+  /* A diff that went empty (the agent committed) must not come back while the next one prepares. */
+  it('forgets a diff that went empty', async () => {
+    const view = renderItems(largeDiff(), 'scope')
+    await waitFor(() => expect(view.result.current.preparationComplete).toBe(true))
+    const committed = view.result.current.items
+
+    view.rerender({ files: [], contentKey: 'scope' })
+    view.rerender({ files: largeDiff('const next = 4'), contentKey: 'scope' })
+
+    expect(view.result.current.items).not.toBe(committed)
     expect(view.result.current.preparationComplete).toBe(false)
     await waitFor(() => expect(view.result.current.items).toHaveLength(9))
   })
