@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { build } from 'vite'
 import { buildSafeElectronEnvironment } from '../../safe-electron-environment'
+import { BOUND_CHILD_SCRIPT_ENTRIES, buildMainWorkerEntry } from '../../vite/main-worker-entries'
 import {
   snapshotWindowsProcessTree,
   terminateWindowsProcessTree,
@@ -105,6 +106,10 @@ export async function probeWindowsProtectedStaging() {
       },
     },
   })
+  // Staging a credential starts the bound child scripts from beside the bundle, as the app does.
+  for (const entry of Object.values(BOUND_CHILD_SCRIPT_ENTRIES)) {
+    await buildMainWorkerEntry(entry, directory)
+  }
   const executable: unknown = createRequire(import.meta.url)('electron')
   if (typeof executable !== 'string') {
     throw new Error('Node did not resolve the Electron executable.')
