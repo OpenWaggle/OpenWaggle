@@ -21,8 +21,8 @@ import {
   registerInlineVisualizationProtocolOnce,
   unregisterInlineVisualizationFrame,
   unregisterInlineVisualizationFramesForOwner,
-  VISUALIZATION_CONTENT_SECURITY_POLICY,
 } from '../inline-visualization-protocol'
+import { VISUALIZATION_CONTENT_SECURITY_POLICY } from '../inline-visualization-content-security-policy'
 
 function registeredProtocolHandler() {
   const handler = handleMock.mock.calls[0]?.[1]
@@ -86,22 +86,35 @@ describe('inline visualization protocol', () => {
     expect(response.headers.get('x-dns-prefetch-control')).toBe('off')
     const document = await response.text()
     expect(document).toContain('<html data-motion="reduced">')
-    expect(document).toContain('prefers-reduced-motion')
-    expect(document).toContain('<main data-lucide="chart-line">Latency</main>')
-    expect(document).toContain('openwaggle:inline-visualization:resize')
-    expect(document).toContain('data-tooltip-placement')
-    expect(document).toContain('navigator.userActivation')
-    expect(document).toContain('pendingFollowUps')
     expect(document).toContain(':root[data-motion="reduced"]')
-    expect(document).toContain('unhandledrejection')
-    expect(document).toContain('window.lucide')
-    expect(document).toContain('createIcons')
-    expect(document).toContain('lucideScript.async = true')
-    const lucideAssetUrl = document.match(
-      /openwaggle-visualization:\/\/assets\/lucide-[a-f0-9]{16}\.js/u,
-    )?.[0]
-    expect(lucideAssetUrl).toBeDefined()
-    if (!lucideAssetUrl) throw new Error('Expected a content-addressed Lucide asset URL.')
+    expect(document).toContain('<main data-lucide="chart-line">Latency</main>')
+    // The host runtime is loaded by URL from the head, with its values as data, never inlined.
+    const runtimeScript =
+      /<script src="(openwaggle-visualization:\/\/assets\/host-runtime-[a-f0-9]{16}\.js)" data-lucide-src="(openwaggle-visualization:\/\/assets\/lucide-[a-f0-9]{16}\.js)"><\/script><\/head>/u.exec(
+        document,
+      )
+    const [, hostRuntimeUrl, lucideAssetUrl] = runtimeScript ?? []
+    if (!hostRuntimeUrl || !lucideAssetUrl) throw new Error('Expected the host runtime script.')
+    expect(document).not.toContain('<script>')
+    const hostRuntimeResponse = await handler({ url: hostRuntimeUrl })
+    expect(hostRuntimeResponse.headers.get('content-type')).toBe('text/javascript; charset=utf-8')
+    expect(hostRuntimeResponse.headers.get('cache-control')).toContain('immutable')
+    // The script the build makes from host-runtime/host-runtime-entry.ts.
+    const hostRuntime = await hostRuntimeResponse.text()
+    expect(hostRuntime.startsWith('"use strict";')).toBe(true)
+    for (const marker of [
+      'openwaggle:inline-visualization:bootstrap',
+      'openwaggle:inline-visualization:resize',
+      'data-lucide-src',
+      'data-tooltip-placement',
+      'prefers-reduced-motion',
+      'unhandledrejection',
+    ]) {
+      expect(hostRuntime).toContain(marker)
+    }
+    for (const variant of [`${hostRuntimeUrl}?v=1`, `${hostRuntimeUrl}#runtime`]) {
+      await expect(handler({ url: variant })).resolves.toHaveProperty('status', 404)
+    }
     expect(document).not.toContain(`<script src="${frameOrigin}/lucide.js"></script>`)
     expect(document).toContain('/base.css')
     const iconRuntimeResponse = await handler({
@@ -163,8 +176,10 @@ describe('inline visualization protocol', () => {
       VISUALIZATION_CONTENT_SECURITY_POLICY,
     )
     const unavailableDocument = await unavailableResponse.text()
-    expect(unavailableDocument).toContain('openwaggle:inline-visualization:error')
-    expect(unavailableDocument).toContain('missing')
+    expect(unavailableDocument).toContain(
+      '<meta name="openwaggle-visualization-error" content="missing">',
+    )
+    expect(unavailableDocument).toContain('/host-runtime-')
     unregisterInlineVisualizationFrame(
       { frameId, registrationId: missingRegistration.registrationId },
       11,
