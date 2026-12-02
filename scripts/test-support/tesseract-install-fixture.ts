@@ -11,12 +11,15 @@ const FIXTURE_FILES = path.resolve(
   'ocr-worker',
   'tesseract-install',
 )
-/** Stands in for each of tesseract.js's worker modules. */
-const MODULE_FILE = path.join(FIXTURE_FILES, 'module.cjs')
+/**
+ * Stands in for each of tesseract.js's worker modules. The stand-ins are TypeScript files written
+ * without type syntax, so each is installed as is under the package file's `.js` name.
+ */
+const MODULE_FILE = path.join(FIXTURE_FILES, 'module.ts')
 /** tesseract.js's manifest, so the package resolves by name. */
 const PACKAGE_FILE = path.join(FIXTURE_FILES, 'tesseract.js-package.json')
 /** A tesseract.js-core build: a factory that starts the core. */
-const CORE_FILE = path.join(FIXTURE_FILES, 'core.cjs')
+const CORE_FILE = path.join(FIXTURE_FILES, 'core.ts')
 
 const WORKER_MODULE_FILES = [
   'tesseract.js/src/index.js',

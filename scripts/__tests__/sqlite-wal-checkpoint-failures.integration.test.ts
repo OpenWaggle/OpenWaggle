@@ -67,10 +67,10 @@ it('answers a job it cannot trust with a failure, opening nothing', async () => 
 const STAND_IN_ENTRIES = path.resolve('tests/fixtures/wal-checkpoint-worker/entries')
 
 it.each([
-  ['a checkpoint that moved nothing', 'moved-nothing.cjs', 'unexpected reply'],
-  ['a failure', 'failed.cjs', 'unexpected reply'],
-  ['an exit before close', 'exits.cjs', 'exited with code 3 before closing'],
-  ['silence', 'silent.cjs', 'did not checkpoint and close within 300 ms'],
+  ['a checkpoint that moved nothing', 'moved-nothing.ts', 'unexpected reply'],
+  ['a failure', 'failed.ts', 'unexpected reply'],
+  ['an exit before close', 'exits.ts', 'exited with code 3 before closing'],
+  ['silence', 'silent.ts', 'did not checkpoint and close within 300 ms'],
 ])('fails the packaged probe on %s', async (_case, entry, message) => {
   await expect(
     assertWalCheckpointWorkerEntryCheckpoints(

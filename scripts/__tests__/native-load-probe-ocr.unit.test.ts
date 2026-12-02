@@ -63,21 +63,21 @@ const ENTRIES = path.resolve(import.meta.dirname, '../../tests/fixtures/ocr-work
 describe('starting the OCR worker entry in the packaged-app probe', () => {
   it('resolves once the entry has started its core', async () => {
     await expect(
-      assertOcrWorkerEntryStarts(path.join(ENTRIES, 'starts.cjs')),
+      assertOcrWorkerEntryStarts(path.join(ENTRIES, 'starts.ts')),
     ).resolves.toBeUndefined()
   })
 
   it.each([
-    ['rejects.cjs', /OCR worker entry: Error: Cannot find module/u],
+    ['rejects.ts', /OCR worker entry: Error: Cannot find module/u],
     // tesseract.js does not catch a core that fails to start (a missing or corrupt .wasm).
-    ['core-fails.cjs', 'The core WASM failed to start.'],
-    ['missing.cjs', "Cannot find module './worker-script'"],
+    ['core-fails.ts', 'The core WASM failed to start.'],
+    ['missing.ts', "Cannot find module './worker-script'"],
   ])('fails when the entry %s cannot start its core', async (entry, error) => {
     await expect(assertOcrWorkerEntryStarts(path.join(ENTRIES, entry))).rejects.toThrow(error)
   })
 
   it('starts an entry given relative to the working directory, as the packaged smoke gives it', async () => {
-    const entry = path.relative(process.cwd(), path.join(ENTRIES, 'starts.cjs'))
+    const entry = path.relative(process.cwd(), path.join(ENTRIES, 'starts.ts'))
 
     await expect(assertOcrWorkerEntryStarts(entry)).resolves.toBeUndefined()
   })
@@ -86,7 +86,7 @@ describe('starting the OCR worker entry in the packaged-app probe', () => {
     const timeoutMs = 200
 
     await expect(
-      assertOcrWorkerEntryStarts(path.join(ENTRIES, 'silent.cjs'), timeoutMs),
+      assertOcrWorkerEntryStarts(path.join(ENTRIES, 'silent.ts'), timeoutMs),
     ).rejects.toThrow(`did not start its core within ${timeoutMs} ms`)
   })
 

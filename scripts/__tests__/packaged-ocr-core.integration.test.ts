@@ -28,8 +28,8 @@ const FIXTURES = path.resolve(
   import.meta.dirname,
   '../../tests/fixtures/ocr-worker/packaged-ocr-core',
 )
-const PRUNE_HOOK = path.join(FIXTURES, 'prune-hook.cjs')
-const RUNNER = path.join(FIXTURES, 'runner.cjs')
+const PRUNE_HOOK = path.join(FIXTURES, 'prune-hook.ts')
+const RUNNER = path.join(FIXTURES, 'runner.ts')
 
 let scratch = ''
 let workerEntry = ''

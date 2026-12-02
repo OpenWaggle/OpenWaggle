@@ -1,7 +1,7 @@
 // An OCR worker entry whose core fails to start (a missing or corrupt .wasm). tesseract.js 7.0.0
 // starts the core without catching that, so the job gets no answer and the rejection is unhandled.
-const { parentPort } = require('node:worker_threads')
+import { parentPort } from 'node:worker_threads'
 
-parentPort.on('message', () => {
-  Promise.reject(new Error('The core WASM failed to start.'))
+parentPort?.on('message', () => {
+  void Promise.reject(new Error('The core WASM failed to start.'))
 })
