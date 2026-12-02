@@ -63,7 +63,6 @@ export function DiffReviewBody({
   const deferredTreeFiles = useDeferredValue(files, EMPTY_DIFF_FILES)
   const review = useDiffReviewActions(
     onSendMessage,
-    files,
     reviewKeys.reviewKey,
     reviewKeys.keyForSession,
     (error) => {
@@ -100,8 +99,8 @@ export function DiffReviewBody({
             activeCommentLocation: review.activeCommentLocation,
             onSetActiveComment: review.onSetActiveComment,
             // A failed send keeps the comment and reports itself; nothing awaits it.
-            onAddSingleComment: (location, content) =>
-              void review.onAddSingleComment(location, content),
+            onAddSingleComment: (location, content, patch) =>
+              void review.onAddSingleComment(location, content, patch),
             onAddToReview: review.onAddToReview,
             onRemoveComment: review.onRemoveComment,
           }}

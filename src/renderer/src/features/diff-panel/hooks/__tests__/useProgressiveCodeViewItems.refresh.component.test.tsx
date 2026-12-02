@@ -67,8 +67,9 @@ describe('progressive items across a refresh', () => {
   })
 
   /*
-   * A scope switch changes the key at once, but the old scope's files stay until the new scope's
-   * load: those files must not be remembered, and shown, as the new scope's diff.
+   * The diff loader hands a new scope its own files in the render its key changes, so this covers
+   * a producer that lags by a render: files that arrived under another key must not be
+   * remembered, and shown, as the new scope's diff.
    */
   it('never shows the previous scope’s files under a newly selected scope', async () => {
     const working = [changedFile(100)]
