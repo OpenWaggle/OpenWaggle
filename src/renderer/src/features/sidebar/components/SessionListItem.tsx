@@ -6,6 +6,7 @@ import { useSessionTitleRename } from '@/features/session-title'
 import { cn } from '@/shared/lib/cn'
 import { useSessionRowDescription } from '../hooks/useSessionRowDescription'
 import { useSessionRowStatus } from '../hooks/useSessionRowStatus'
+import { directWorkerCount } from '../lib/session-lineage'
 import { NO_QUEEN_WORKER_ATTENTION, type QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
 import { SessionItemContextMenu } from './SessionItemContextMenu'
@@ -271,7 +272,7 @@ export function SessionListItem({
         open={menu.menuOpen}
         position={menu.menuPos}
         sessionId={sessionId}
-        isPinned={isPinned}
+        state={{ isPinned, directWorkerCount: directWorkerCount(session) }}
         actions={actions}
         commands={{ rename: rename.start, moveUp: pinned.onMoveUp, moveDown: pinned.onMoveDown }}
         onClose={menu.close}

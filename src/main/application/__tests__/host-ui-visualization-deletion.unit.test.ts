@@ -57,6 +57,8 @@ async function prepareDeletion(
     Layer.succeed(
       SessionRepository,
       fromPartial<SessionRepositoryShape>({
+        // A Session with no Workers: its deletion is the one Host command.
+        listHiveSubtree: () => Effect.succeed([]),
         listByIds: () =>
           Effect.succeed(
             ownerExists

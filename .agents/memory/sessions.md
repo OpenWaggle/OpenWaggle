@@ -2,9 +2,9 @@
 
 Session behaviour above the Host transport: Session Control (message, Follow-ups, edits,
 holds, steering, replace), Run settlement and checkpoints, fork and clone, generated Session
-titles, and desktop notifications.
+titles, desktop notifications, and the desktop app archiving or deleting a Session with its Hive.
 Load when touching `session-control` code, the Run lifecycle in `agent-kernel`, titles
-(`session-title`) or `desktop-notifications`.
+(`session-title`), `desktop-notifications` or `host-ui-hive-removal-operations`.
 
 ## Generated Session titles (ADR 0043, October 2026)
 
@@ -91,3 +91,7 @@ project uses an indexed exact-path existence check, not an unbounded Session pro
   (`useTitleModelRefusalNotice`, mounted before `useSessionHostRefresh` because the lifecycle test
   harness keeps only the last `onSessionHostEvent` handler). Clients that do not know an event kind
   skip it past its cursor (`decideSessionHostEvent`), so new sessionless kinds are additive.
+
+## The desktop app archives and deletes a Session with its Hive (December 2026)
+
+`sessions:archive`, `sessions:unarchive`, `sessions:delete` and Settings > Archived items run through `application/host-ui-hive-removal-operations.ts`, which reads `SessionRepository.listHiveSubtree` (spawn and retired lineage, `depth` ascending, root at 0) and sends one single-Session command per member as `gui:local-user`. Archive: root first, then unarchived Workers parents first, each keyed `hive-archive:<root>:<uuid>` (`hiveArchiveIdempotencyPrefix`). Unarchive restores only members whose latest archive-state operation carries that root's prefix and whose parent is listed again. Delete archives the Hive first (no wake, no new spawn) unless `requireArchived`, deletes deepest first, keeps the root if any Worker fails, and skips the cascade for `removingProject`. A failure message must not contain `SESSION_NOT_ARCHIVED_MESSAGE`, or Archived items reads the root as "kept". The Host command, CLI and `hive` tool stay single-Session (ADR 0030 Amendment 2026-12-02). With `requireArchived` it refuses before deleting anything unless the root and every Worker are still archived, and a partial deletion fails with `HiveDeletionIncompleteError` carrying the Workers already deleted. `store/sessions/__tests__/hive-subtree-removal.integration.test.ts` routes the dispatcher mock to the real organization service.

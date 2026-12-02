@@ -21,12 +21,15 @@ import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 import { SessionRepository } from '../ports/session-repository'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
-import { describeError, errorCauseChain, userFacingErrorDetail } from '../utils/describe-error'
 import {
-  deleteSessionWithOptions,
-  mutateLocalUiSession,
-  organizeSession,
-} from './host-ui-session-lifecycle-operations'
+  archiveSessionWithHive,
+  causeMessages,
+  deleteSessionWithHive,
+  failureReason,
+  HiveDeletionIncompleteError,
+  unarchiveSessionWithHive,
+} from './host-ui-hive-removal-operations'
+import { mutateLocalUiSession } from './host-ui-session-lifecycle-operations'
 import { invalid, requireArgCount } from './host-ui-session-operation-validation'
 
 function decodeArgument<A, I>(schema: Schema.Codec<A, I>, value: unknown, label: string) {
@@ -66,10 +69,8 @@ function changeArchivedItem(ref: ArchivedItemRef, archived: boolean) {
       branchId: ref.branchId,
     }).pipe(Effect.asVoid)
   }
-  return organizeSession(
-    { operation: archived ? 'archive' : 'unarchive', sessionId: ref.sessionId },
-    archived ? 'session-archived' : 'session-unarchived',
-  )
+  // A session takes the Workers under it along, as the sidebar's Archive and Unarchive do.
+  return archived ? archiveSessionWithHive(ref.sessionId) : unarchiveSessionWithHive(ref.sessionId)
 }
 
 /** Whether an item's state (its Archive time, or null) is the one a change starts from. */
@@ -142,23 +143,6 @@ function putBackArchiveTimes(
   })
 }
 
-/**
- * Every message along an error's cause chain. Store failures arrive wrapped in tagged repository
- * errors whose own message is empty, with the reason on a cause.
- */
-function causeMessages(error: unknown) {
-  return errorCauseChain(error).flatMap((link) => {
-    const message = link instanceof Error ? link.message.trim() : ''
-    return message ? [message] : []
-  })
-}
-
-/** The innermost reason an error gives, safe to show the user. */
-function failureReason(error: unknown) {
-  const reason = causeMessages(error).at(-1) ?? describeError(error)
-  return userFacingErrorDetail(reason)
-}
-
 /** The first target for each item: a repeated ref would otherwise be changed twice. */
 function uniqueTargets(targets: readonly ArchivedItemChangeTarget[]) {
   const seen = new Set<string>()
@@ -170,19 +154,29 @@ function uniqueTargets(targets: readonly ArchivedItemChangeTarget[]) {
   })
 }
 
-/** One attempt per pass: deleted, kept because it left the archive, or failed for another reason. */
+/**
+ * One attempt per pass: deleted, with the Workers under it, kept because it left the archive, or
+ * failed for another reason.
+ */
 function deleteIfStillArchived(sessionId: SessionId) {
-  return Effect.result(deleteSessionWithOptions(sessionId, { requireArchived: true })).pipe(
+  return Effect.result(deleteSessionWithHive(sessionId, { requireArchived: true })).pipe(
     Effect.map((outcome) => {
-      if (Result.isSuccess(outcome)) return { kind: 'deleted' } as const
+      if (Result.isSuccess(outcome)) {
+        return { kind: 'deleted', sessionIds: outcome.success } as const
+      }
+      // Workers a deletion took before it stopped stay deleted, whatever kept the Session.
+      const sessionIds =
+        outcome.failure instanceof HiveDeletionIncompleteError
+          ? outcome.failure.deletedSessionIds
+          : []
       const messages = causeMessages(outcome.failure)
       if (messages.some((message) => message.includes(SESSION_NOT_ARCHIVED_MESSAGE))) {
-        return { kind: 'kept' } as const
+        return { kind: 'kept', sessionIds } as const
       }
       if (messages.some((message) => message.includes(SESSION_ALREADY_DELETED_MESSAGE))) {
-        return { kind: 'missing' } as const
+        return { kind: 'missing', sessionIds } as const
       }
-      return { kind: 'failed', message: failureReason(outcome.failure) } as const
+      return { kind: 'failed', message: failureReason(outcome.failure), sessionIds } as const
     }),
   )
 }
@@ -191,9 +185,9 @@ function deleteIfStillArchived(sessionId: SessionId) {
  * `[sessionIds]`: permanently deletes archived sessions, after the user confirmed. Each delete
  * requires the session to still be archived, checked inside the Host's removal fence, so one
  * restored elsewhere at any point in the batch is kept, never deleted. A session already gone is
- * reported as missing. A Hive root or fork source is refused while its Workers or forks exist, so
- * failures are retried while a pass still deletes something: a "delete all" removes Workers
- * before their Queen whatever order they were selected in.
+ * reported as missing. Deleting a session deletes the archived Workers under it first; one the
+ * deletion of a selected session already took is reported deleted, not missing. A fork source is
+ * refused while its forks exist, so failures are retried while a pass still deletes something.
  */
 export function deleteArchivedSessions(args: readonly unknown[]) {
   return Effect.gen(function* () {
@@ -209,12 +203,19 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
     const skipped = sessionIds.filter((sessionId) => stateOf(sessionId) === null)
     let pending = sessionIds.filter((sessionId) => typeof stateOf(sessionId) === 'number')
     const deleted: SessionId[] = []
+    const selected = new Set<string>(pending)
+    const deletedIds = new Set<string>()
     let failed: { sessionId: SessionId; message: string }[] = []
     while (pending.length > 0) {
       failed = []
       for (const sessionId of pending) {
+        if (deletedIds.has(sessionId)) continue
         const outcome = yield* deleteIfStillArchived(sessionId)
-        if (outcome.kind === 'deleted') deleted.push(sessionId)
+        for (const id of outcome.sessionIds) {
+          if (deletedIds.has(id)) continue
+          deletedIds.add(id)
+          if (selected.has(id)) deleted.push(id)
+        }
         if (outcome.kind === 'kept') skipped.push(sessionId)
         if (outcome.kind === 'missing') missing.push(sessionId)
         if (outcome.kind === 'failed') failed.push({ sessionId, message: outcome.message })
@@ -222,6 +223,8 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
       if (failed.length === 0 || failed.length === pending.length) break
       pending = failed.map((failure) => failure.sessionId)
     }
+    // A Session that failed before a later Hive deletion in the pass took it is deleted, not failed.
+    failed = failed.filter((failure) => !deletedIds.has(failure.sessionId))
     return { deleted, skipped, missing, failed } satisfies ArchivedSessionsDeletionResult
   })
 }
