@@ -143,3 +143,11 @@ the mock resolving immediately does not make the re-render synchronous.
 Linux terminal integration and E2E jobs explicitly install zsh. Shell-specific PTY tests assert the selected shell because the production fallback chain can otherwise exercise Bash while a test claims to cover zsh startup files. CI step changes also need the exact step contract and workflow AST hash updated without weakening the existing required gates.
 
 GitHub's Linux runner completion directories can fail `compaudit`, leaving interactive zsh blocked on a trust question. Repair ownership/write permissions only on audited paths in disposable CI runners, then require a clean audit. Do not bypass the user's completion security check in production.
+
+## A test's child process or worker runs a typed fixture by path
+
+No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: true })`, a `data:` URL, `node:vm` source of its own). What a test starts in another process or thread is a typed module under `tests/fixtures/` (`child-process/`, `mcp-stdio-server/`, `package-runner/`, `session-host/`), named through `src/main/test-support/script-fixtures.ts` and given its values as arguments, environment or `workerData`. The stub stdio MCP server is one module whose first argument names a scenario (`mcpStdioServerArgs('whoami')`); add a scenario there rather than a new server.
+
+- The fixtures are `.mts`: Node 24 warns on stderr (`MODULE_TYPELESS_PACKAGE_JSON`) when it starts a `.ts` module from this package, which has no `type`, and that warning lands in the stderr tests read.
+- They are in `tsconfig.node.json`, not `tsconfig.scripts.json`: a fixture that imports a src/main module by its `.ts` path (Node needs the extension) fails TS2878 from another project.
+- A refusal test that proves the trusted-main guard blocks a child process or worker names `--version` or a missing file, so a regression fails on the missing denial without running source text.

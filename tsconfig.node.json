@@ -41,6 +41,15 @@
     "scripts/qa/child-process-lifecycle.ts",
     "scripts/qa/windows-process-tree.ts",
     "scripts/usage-stats-snapshot-endpoint.ts",
+    /*
+     * Scripts src/main tests start by path in a child process or a worker
+     * (src/main/test-support/script-fixtures.ts). They import src/main modules by their `.ts`
+     * path, which Node and Bun run as is, so they belong to this project.
+     */
+    "tests/fixtures/child-process/**/*.mts",
+    "tests/fixtures/mcp-stdio-server/**/*.mts",
+    "tests/fixtures/package-runner/**/*.mts",
+    "tests/fixtures/session-host/**/*.mts",
     "functions/**/*.ts",
     "website/src/lib/**/*.ts",
     "website/src/data/docs-nav.ts",

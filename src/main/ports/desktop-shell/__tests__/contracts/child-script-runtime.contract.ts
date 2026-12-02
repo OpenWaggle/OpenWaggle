@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { expect } from 'vitest'
+import { CHILD_SCRIPT } from '../../../../test-support/script-fixtures'
 import { definePortContract } from './port-contract'
 import type { ChildScriptRuntimeShape } from '../../child-runtime'
 
@@ -21,9 +22,9 @@ export const childScriptRuntimeContract = definePortContract<ChildScriptRuntimeC
       expect(path.isAbsolute(subject.executable())).toBe(true)
     },
 
-    'runs `-e` source as a script rather than the app': async ({ subject, canSpawn }) => {
+    'runs a script file rather than the app': async ({ subject, canSpawn }) => {
       if (!canSpawn) return
-      const result = spawnSync(subject.executable(), ['-e', 'process.stdout.write("script")'], {
+      const result = spawnSync(subject.executable(), [CHILD_SCRIPT.print, 'script'], {
         env: subject.environment({}),
         encoding: 'utf8',
       })

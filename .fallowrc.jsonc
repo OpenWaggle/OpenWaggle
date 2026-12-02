@@ -55,6 +55,12 @@
     // Stand-in WAL checkpoint entries the packaged probe starts by path
     // (sqlite-wal-checkpoint-failures.integration.test.ts).
     "tests/fixtures/wal-checkpoint-worker/**/*.ts",
+    // Child processes, stub MCP servers and workers that tests start by path instead of running
+    // source text (src/main/test-support/script-fixtures.ts).
+    "tests/fixtures/child-process/**/*.mts",
+    "tests/fixtures/mcp-stdio-server/**/*.mts",
+    "tests/fixtures/package-runner/**/*.mts",
+    "tests/fixtures/session-host/**/*.mts",
     // Run by path with plain node (workflow-node-script-imports.unit.test.ts) and the helper
     // check through a symlink (scripts/support/__tests__/direct-invocation.unit.test.ts).
     "scripts/test-support/node-type-stripping-check.ts",

@@ -6,23 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { memoryMcpToolCatalogStore } from '../../../mcp/pool/mcp-connection-catalog'
 import { McpSessionConnectionPool } from '../../../mcp/pool/mcp-session-connection-pool'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
-
-/** A stdio server that appends its pid to a file when it starts. */
-const SERVER = `
-require('node:fs').appendFileSync(process.env.MCP_FIXTURE_STARTS, process.pid + '\\n')
-const readline = require('node:readline')
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') {
-    send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' }, instructions: 'Fixture tools.' } })
-  } else if (message.method === 'tools/list') {
-    send({ id: message.id, result: { tools: [{ name: 'whoami', inputSchema: { type: 'object' } }] } })
-  } else if (message.method === 'tools/call') {
-    send({ id: message.id, result: { content: [{ type: 'text', text: String(process.pid) }] } })
-  }
-})
-`
+import { mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 
 const cleanups: (() => Promise<void> | void)[] = []
 afterEach(async () => {
@@ -48,7 +32,7 @@ describe("Pi's MCP client with cached catalogs (D1.3)", () => {
       name: 'fixture',
       config: {
         command: process.execPath,
-        args: ['-e', SERVER],
+        args: mcpStdioServerArgs('whoami'),
         env: { MCP_FIXTURE_STARTS: startsFile },
       },
       source: 'test',
