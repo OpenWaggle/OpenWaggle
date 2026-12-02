@@ -1,3 +1,4 @@
+import { uncheckedFields } from '@shared/utils/object-shape'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CdpCommandParams } from '../browser-preview-cdp-input-params'
 import {
@@ -108,6 +109,57 @@ describe('browser preview automation controller page calls across a navigation',
       }),
     ).rejects.toBe(failure)
   })
+
+  it('never overlaps two page calls on one tab, since DOM.getDocument drops older node ids', async () => {
+    const fixture = createPage()
+    // Chromium's DOM agent: each DOM.getDocument issues a new root id and forgets the older ones.
+    let currentRootId = 0
+    let pageCallsInFlight = 0
+    let maxPageCallsInFlight = 0
+    fixture.sendCommand.mockImplementation(async (method: string, params?: CdpCommandParams) => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      if (method === 'DOM.getDocument') {
+        pageCallsInFlight += 1
+        maxPageCallsInFlight = Math.max(maxPageCallsInFlight, pageCallsInFlight)
+        currentRootId += 1
+        return { root: { nodeId: currentRootId } }
+      }
+      if (
+        method === 'DOM.resolveNode' &&
+        uncheckedFields<{ nodeId: unknown }>(params).nodeId !== currentRootId
+      ) {
+        throw new Error('No node with given id found')
+      }
+      if (method === 'Runtime.releaseObjectGroup') pageCallsInFlight -= 1
+      return (
+        answerBrowserPreviewPageFunctionCommand(method, params, (pageFunction) =>
+          pageFunction === browserPreviewPageWaitMatch
+            ? { kind: 'match', matched: true }
+            : FIXTURE_PAGE_FUNCTION_RESULT,
+        ) ?? {}
+      )
+    })
+    const twoPageCalls = () =>
+      controller.run(fixture.page, 'viewport', async (context) => [
+        await context.callPageFunction(browserPreviewPageViewport),
+        await context.callPageFunction(browserPreviewPageViewport),
+      ])
+
+    await expect(
+      Promise.all([
+        twoPageCalls(),
+        waitForBrowserPreviewPage(controller, fixture.page, { text: 'ready', timeoutMs: 1_000 }),
+        twoPageCalls(),
+      ]),
+    ).resolves.toEqual([
+      [FIXTURE_PAGE_FUNCTION_RESULT, FIXTURE_PAGE_FUNCTION_RESULT],
+      undefined,
+      [FIXTURE_PAGE_FUNCTION_RESULT, FIXTURE_PAGE_FUNCTION_RESULT],
+    ])
+    expect(currentRootId).toBe(5)
+    expect(maxPageCallsInFlight).toBe(1)
+  })
+
   it('keeps waiting when a navigation commits between the commands of one condition check', async () => {
     const fixture = createPage()
     let resolveNodeCalls = 0

@@ -36,6 +36,13 @@ export interface BrowserPreviewPageDocument {
 /**
  * Runs `run` with the page's main-world document as a CDP object, the target `Runtime.callFunctionOn`
  * needs, and releases every object the calls create in its `objectGroup` afterwards.
+ *
+ * Calls on one CDP session must not overlap: `DOM.getDocument` discards every node id the DOM
+ * agent handed out before, so a second call's `DOM.getDocument` makes the first call's
+ * `DOM.resolveNode` fail with "No node with given id found", which
+ * `withBrowserPreviewDocumentChangeDetection` reports as a navigation. The automation controller
+ * runs one action at a time per tab (`session.tail` in `BrowserPreviewAutomationController.run`),
+ * and every caller reaches this through that controller.
  */
 export async function withBrowserPreviewDocument<A>(
   send: CdpSend,
