@@ -2,7 +2,7 @@ import type { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
-import { observeSessionReads, sessionMutationVersion } from './chat-store-session-reads'
+import { observeSessionReads } from './chat-store-session-reads'
 import type { ChatState } from './chat-store-types'
 import { withPendingSessionModel } from './session-model-writes'
 
@@ -19,8 +19,8 @@ const MAX_PREFETCHED_SESSION_DETAILS = 16
 
 interface DetailPrefetch {
   readonly promise: Promise<SessionDetail | null>
-  /** The Session's change count when the read was sent; a change since makes it unusable. */
-  readonly version: number
+  /** Current while no read of the Session started and nothing changed it since this was sent. */
+  readonly reads: ReturnType<typeof observeSessionReads>
 }
 
 const detailPrefetches = new Map<SessionId, DetailPrefetch>()
@@ -29,12 +29,12 @@ const prefetchedOnly = new Set<SessionId>()
 
 /**
  * The prefetch read of a Session's detail still in flight, for an open to share instead of
- * reading again. None when nothing is in flight, or the Session changed after it was sent.
+ * reading again. None when nothing is in flight, or a read of the Session started or the Session
+ * changed after it was sent: that read is newer, and the open would show the older reply.
  */
 export function joinSessionDetailPrefetch(id: SessionId) {
   const prefetch = detailPrefetches.get(id)
-  if (prefetch?.version !== sessionMutationVersion(id)) return null
-  return prefetch.promise
+  return prefetch?.reads.isCurrent() ? prefetch.promise : null
 }
 
 /** An opened Session's detail stays cached like any other: it is no longer a prefetch's. */
@@ -87,7 +87,7 @@ export function prefetchSessionDetail(id: SessionId, set: ChatSet, get: ChatGet)
   const reads = observeSessionReads(id)
   // Sent from a microtask, so a failure to send lands in the handler below, not in the caller's event.
   const promise = Promise.resolve().then(() => api.getSessionDetail(id))
-  detailPrefetches.set(id, { promise, version: sessionMutationVersion(id) })
+  detailPrefetches.set(id, { promise, reads })
   const settle = () => {
     if (detailPrefetches.get(id)?.promise === promise) detailPrefetches.delete(id)
   }

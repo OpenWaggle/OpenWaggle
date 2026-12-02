@@ -107,6 +107,7 @@ function startWorkspaceRead(
   sessionId: SessionId,
   selection: SessionWorkspaceSelection | undefined,
   key: string,
+  opening: boolean,
   set: SessionSet,
   get: SessionGet,
 ) {
@@ -128,6 +129,7 @@ function startWorkspaceRead(
     sessionId,
     selection,
     loaded,
+    opening,
     afterFailure: failed,
     target: () => windowTarget,
   })
@@ -224,7 +226,7 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
       if (sessionId !== viewSessionId) return refreshTreeOnly(sessionId, set)
       const key = workspaceKey(sessionId, selection)
       return joinOrStart(workspaceFlight, key, () =>
-        startWorkspaceRead(sessionId, selection, key, set, get),
+        startWorkspaceRead(sessionId, selection, key, false, set, get),
       )
     },
 
@@ -251,7 +253,10 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
       ) {
         return Promise.resolve()
       }
-      return get().refreshSessionWorkspace(sessionId, selection)
+      // The route's read of the Session it opens: the one read that may take its prefetch.
+      return joinOrStart(workspaceFlight, key, () =>
+        startWorkspaceRead(sessionId, selection, key, true, set, get),
+      )
     },
 
     loadEarlierTranscript(sessionId) {
