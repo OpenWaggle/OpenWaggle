@@ -55,20 +55,57 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   model**; `selectedModelsByProject` (SQLite `settings_store`, keyed by `canonicalProjectPath`)
   holds only personal **Project default models**, set in Settings > Connections > Default model;
   the shared one is the top-level `defaultModel` in `.openwaggle/settings.json`, parsed leniently
-  (`parseProjectDefaultModel`: an invalid value is logged and dropped, the file still loads),
-  read and written at the project path as given, like `providers` (not `projectSettingsKey`, which
-  sends a monorepo package to the repository root, nor `resolveOwningProjectPath`, which would
-  split it from the `providers` it is checked against), via `setProjectDefaultModel` through
-  `project-config:set-preferences` `sharedDefaultModel`. Clearing it when absent writes nothing. Never nest it in `providers` or reuse `preferences.model`: older builds
-  reject the former and migrate-then-strip the latter. Composer picks never write a default (no
+  (`parseProjectDefaultModel`: an invalid value is logged and dropped, the file still loads;
+  `getProjectPreferences` flags it `sharedDefaultModelInvalid` so Settings shows it to clear, and
+  Session start never applies it), in the project folder's own file, like `providers` (not
+  `projectSettingsKey`, which sends a monorepo package to the repository root, nor
+  `resolveOwningProjectPath`, which would split it from the `providers` it is checked against).
+  The write (`setProjectDefaultModel` through `project-config:set-preferences`
+  `sharedDefaultModel`) and the Settings read use the validated real path; Session start reads the
+  lifecycle project path; both name the same file. Clearing it when absent writes nothing. A write
+  touching both stores writes the file first, so a malformed file fails before the personal
+  change; a personal-only clear skips the folder check, so a deleted folder's row can be cleared.
+  The renderer resolves `projectPathAliases` before reading `selectedModelsByProject`. Never nest
+  it in `providers` or reuse `preferences.model`: older builds reject the former and
+  migrate-then-strip the latter. Composer picks never write a default (no
   Session open: `setDraftSelectedModel(model, projectPath)` starts the draft); the provider-store
   catalog load and `loadProjectPreferences` never persist a model. One resolver,
   `resolveDefaultModel` (`@shared/utils/default-model-resolution`): personal, shared, app-wide,
   built-in, skipping a model whose provider the restriction refuses or that Pi does not report
   available (`projectModelAvailability`, a ProviderService `getAll(projectPath)` read; a failed
-  read treats all as available); Enabled models never disqualify a default. Used only when no
-  specialization, Agent definition or parent model exists, in `resolveSessionModels`, and by the
-  renderer (`projectDefaultModel`) for the composer and the Settings **In use** column. The
+  or empty read treats all as available, like the renderer's `catalogAvailability`); Enabled
+  models never disqualify a default. `ProviderServiceLive` keeps each catalog 10 s
+  (`createProviderCatalogCache` in `pi-provider-service.ts`, not its own module, which put
+  `main.startup.modules` over its budget; building a catalog builds a Pi runtime, 35-120 ms),
+  keyed by project path, the OpenWaggle extension selection, and the mtime and size of Pi's `auth.json`,
+  `models.json` and `settings.json` plus the project's `.pi/` and `.openwaggle/settings.json`: a
+  sign-in happens in the window or the `pi` CLI, never in the Host, so a file stamp, not an event,
+  is what lets the Host see it at once. Used only when no specialization, Agent definition or parent
+  model exists, in `resolveSessionModels`, and by the
+  renderer (`projectDefaultModel`) for the composer and the Settings **In use** column. Each In use
+  row resolves with its own project's catalog (`projectProviderModelsQueryOptions`,
+  `providers:get-models` with the `available` scope, keyed by the signed-in providers so a sign-in
+  reads them again), since project extensions can add providers; the open project's row reuses the
+  provider store's catalog. Not a Host-resolved field on `project-config:get-preferences`: the
+  window awaits that read at startup (`loadSettings`) and would then wait for a Pi catalog, and a
+  second argument would need a Host UI revision. The composer's `projectSharedDefaultModel` is
+  read again whenever a draft is shown and on window focus while one is
+  (`useSharedDefaultModelRefresh`), so a `git pull` that changes `defaultModel` reaches the label
+  the Host applies; `loadProjectPreferences` drops a read overtaken by a newer read (a project
+  switch reads again, so a late read of the previous project never lands). A shared write bumps
+  its own counter, so a read it overtook keeps the write's shared default but still applies its
+  `providers`. A read that throws (an unreadable file) leaves the provider store as it was for the
+  same project, and clears it for a different one (never another project's values); a missing
+  file (`null`) clears it. **Remove** asks in the row before it clears a shared value, as an alert
+  with focus on the confirm button, back on Remove after Cancel, and on the section heading once
+  the row is gone; a failed removal leaves focus where it was. MCP's server Remove does the same,
+  landing on the Servers heading. **None** in the Shared column and a personal-only Remove do not
+  ask. Closing the project clears its file-side settings from the provider store. When no
+  default resolves, `projectDefaultModel` reports `derived`: `enabled-model`, `app-wide` (no
+  allowed enabled model, so the Host keeps the app-wide one), or `none` (empty, or refused by the
+  restriction: the Host fails the launch). In use reads "No model available · No enabled model
+  from an allowed provider" for `none`; the composer reads "Select model"; an empty All projects
+  select shows a disabled "No default set" option (the built-in `DEFAULT_MODEL_REF` is `''`). The
   upgrade clears `selectedModelsByProject` once (`clearImplicitProjectDefaultModels`, marker
   `projectDefaultModelsCleared`, not a ledger migration); `preferences.model` is no longer read and
   the file writer still strips it. `authorizationMode` stays repo-local; `thinkingLevel` is never

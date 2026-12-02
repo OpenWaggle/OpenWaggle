@@ -160,7 +160,7 @@ describe('loadProjectConfig', () => {
   })
 
   it.each([42, 'not-a-model-ref', '/missing-provider', ['anthropic/claude']])(
-    'ignores an invalid defaultModel (%j) and keeps the rest of the file',
+    'ignores an invalid defaultModel (%j), flags it, and keeps the rest of the file',
     async (defaultModel) => {
       writeFileSync(
         getSettingsPath(tmpDir),
@@ -168,7 +168,10 @@ describe('loadProjectConfig', () => {
         'utf-8',
       )
 
-      expect(await loadProjectConfigStrict(tmpDir)).toEqual({ providers: { openai: false } })
+      expect(await loadProjectConfigStrict(tmpDir)).toEqual({
+        defaultModelInvalid: true,
+        providers: { openai: false },
+      })
     },
   )
 

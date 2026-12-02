@@ -7,6 +7,7 @@ import { buildHiveTreeItems, type HiveTreeItem } from '../hive-tree-structure'
 const queen: HiveSession = {
   id: SessionId('queen'),
   title: 'Queen',
+  projectPath: null,
   lineage: { role: 'queen', directWorkerCount: 2, activeDirectWorkerCount: 2 },
 }
 
@@ -19,6 +20,7 @@ function worker(
   return {
     id: SessionId(id),
     title: id,
+    projectPath: null,
     createdAt,
     ...(options.archived ? { archived: true } : {}),
     lineage: {

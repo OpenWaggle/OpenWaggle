@@ -53,10 +53,120 @@ export function sessionHiveTreeQueryOptions(sessionId: SessionId) {
   })
 }
 
-function hiveTreeHolds(pages: readonly HiveTreePage[], sessionId: SessionId) {
-  return pages.some(
-    (page) => page.root?.id === sessionId || page.members.some((member) => member.id === sessionId),
+/** A cached Hive tree's entry in the index: its Queen, and every Session its pages held. */
+interface IndexedHiveTree {
+  readonly data: InfiniteData<HiveTreePage> | undefined
+  readonly rootId: string | null
+  readonly sessionIds: ReadonlySet<string>
+}
+
+/**
+ * Which cached Hive trees hold each Session, kept from the query cache's events so a lookup costs
+ * the same however large the cache or the Hive (#542). Before it, every consumer scanned every
+ * cached query, and every tree's members, on every query-cache event.
+ */
+interface HiveTreeIndex {
+  readonly trees: Map<string, IndexedHiveTree>
+  /** Session id → ids of the tree keys that hold it, in the order they were read. */
+  readonly holders: Map<string, Set<string>>
+  readonly listeners: Set<() => void>
+}
+
+const hiveTreeIndexes = new WeakMap<QueryClient, HiveTreeIndex>()
+
+function isQueryKey(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
+
+/** The id of a Hive tree query key (`['sessionHives', id, 'tree']`), or null for any other key. */
+function hiveTreeKeyId(queryKey: unknown) {
+  if (!isQueryKey(queryKey)) return null
+  const [root, id, scope] = queryKey
+  return root === queryKeys.sessionHives[0] && scope === 'tree' && typeof id === 'string'
+    ? id
+    : null
+}
+
+function heldSessionIds(pages: readonly HiveTreePage[], previous: IndexedHiveTree | undefined) {
+  const held = new Set<string>()
+  for (const page of pages) {
+    if (page.root) held.add(page.root.id)
+    for (const member of page.members) held.add(member.id)
+  }
+  // A Host resync trims a tree to its first page until it is read again. A member of a dropped
+  // page is still in the Hive: it keeps its tree while pages remain unread, or it would fall back
+  // to its own key and paint an empty Hive panel.
+  if (previous && pages.at(-1)?.nextCursor !== undefined) {
+    for (const id of previous.sessionIds) held.add(id)
+  }
+  return held
+}
+
+function releaseHolder(index: HiveTreeIndex, sessionId: string, treeId: string) {
+  const holders = index.holders.get(sessionId)
+  holders?.delete(treeId)
+  if (holders?.size === 0) index.holders.delete(sessionId)
+}
+
+/** Re-reads one tree query into the index; true when its data changed. */
+function indexHiveTree(index: HiveTreeIndex, queryClient: QueryClient, id: string) {
+  const previous = index.trees.get(id)
+  const data = queryClient.getQueryData<InfiniteData<HiveTreePage>>(
+    queryKeys.sessionHiveTree(SessionId(id)),
   )
+  if (previous?.data === data) return false
+  const sessionIds = heldSessionIds(data?.pages ?? [], previous)
+  for (const sessionId of previous?.sessionIds ?? []) {
+    if (!sessionIds.has(sessionId)) releaseHolder(index, sessionId, id)
+  }
+  for (const sessionId of sessionIds) {
+    const holders = index.holders.get(sessionId) ?? new Set<string>()
+    holders.add(id)
+    index.holders.set(sessionId, holders)
+  }
+  index.trees.set(id, { data, rootId: hiveTreeRoot(data?.pages)?.id ?? null, sessionIds })
+  return true
+}
+
+function forgetHiveTree(index: HiveTreeIndex, id: string) {
+  const tree = index.trees.get(id)
+  if (!tree) return false
+  for (const sessionId of tree.sessionIds) releaseHolder(index, sessionId, id)
+  index.trees.delete(id)
+  return true
+}
+
+function hiveTreeIndex(queryClient: QueryClient) {
+  const existing = hiveTreeIndexes.get(queryClient)
+  if (existing) return existing
+  const index: HiveTreeIndex = { trees: new Map(), holders: new Map(), listeners: new Set() }
+  const cache = queryClient.getQueryCache()
+  for (const query of cache.findAll({ queryKey: queryKeys.sessionHives })) {
+    const id = hiveTreeKeyId(query.queryKey)
+    if (id !== null) indexHiveTree(index, queryClient, id)
+  }
+  // Only a tree's data changes the answer; fetch-state and observer events leave it alone.
+  cache.subscribe((event) => {
+    const id = hiveTreeKeyId(event.query.queryKey)
+    if (id === null) return
+    const changed =
+      event.type === 'removed'
+        ? forgetHiveTree(index, id)
+        : (event.type === 'added' || event.type === 'updated') &&
+          indexHiveTree(index, queryClient, id)
+    if (changed) for (const listener of index.listeners) listener()
+  })
+  hiveTreeIndexes.set(queryClient, index)
+  return index
+}
+
+/** Calls `onChange` when a cached Hive tree's data changes, and never for any other query. */
+export function subscribeHiveTrees(queryClient: QueryClient, onChange: () => void) {
+  const { listeners } = hiveTreeIndex(queryClient)
+  listeners.add(onChange)
+  return () => {
+    listeners.delete(onChange)
+  }
 }
 
 /**
@@ -68,17 +178,13 @@ function hiveTreeHolds(pages: readonly HiveTreePage[], sessionId: SessionId) {
  * each member's first visit painted an empty Hive panel until the Host answered.
  */
 export function hiveTreeQueryId(queryClient: QueryClient, sessionId: SessionId) {
-  let holder: SessionId | null = null
-  for (const [key, data] of queryClient.getQueriesData<InfiniteData<HiveTreePage>>({
-    queryKey: queryKeys.sessionHives,
-  })) {
-    const [, id, scope] = key
-    if (scope !== 'tree' || typeof id !== 'string' || !data) continue
-    if (!hiveTreeHolds(data.pages, sessionId)) continue
-    if (hiveTreeRoot(data.pages)?.id === id) return SessionId(id)
-    holder ??= SessionId(id)
+  const index = hiveTreeIndex(queryClient)
+  let holder: string | null = null
+  for (const id of index.holders.get(sessionId) ?? []) {
+    if (index.trees.get(id)?.rootId === id) return SessionId(id)
+    holder ??= id
   }
-  return holder ?? sessionId
+  return holder === null ? sessionId : SessionId(holder)
 }
 
 /**
@@ -88,8 +194,8 @@ export function hiveTreeQueryId(queryClient: QueryClient, sessionId: SessionId) 
 export function useSessionHiveTreeQuery(sessionId: string | null, enabled = true) {
   const queryClient = useQueryClient()
   const id = useSyncExternalStore(
-    (onStoreChange) =>
-      queryClient.getQueryCache().subscribe(notifyManager.batchCalls(onStoreChange)),
+    // Batched: a query added while a component renders must not update another one mid-render.
+    (onStoreChange) => subscribeHiveTrees(queryClient, notifyManager.batchCalls(onStoreChange)),
     () => hiveTreeQueryId(queryClient, SessionId(sessionId ?? '')),
   )
   return useInfiniteQuery({
