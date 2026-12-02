@@ -2,16 +2,15 @@ import { WorkingPath } from '@shared/types/brand'
 import type { GitDiffResult, GitFileDiff } from '@shared/types/git'
 import { render, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { forgetLoadedDiffs } from '../diff-panel-diffs-state'
 import { useDiffPanelDiffs } from '../useDiffPanelDiffs'
 
 const getGitDiffMock = vi.hoisted(() => vi.fn<(path: string) => Promise<GitDiffResult>>())
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     getGitDiff: getGitDiffMock,
     getGitBranchDiff: vi.fn(() => new Promise(() => {})),
-  },
+  }),
 }))
 
 const README_DIFF: GitFileDiff = {
@@ -37,7 +36,6 @@ function observeDiffs(path: string, observed: ObservedDiff[]) {
 
 describe('useDiffPanelDiffs remembered diffs', () => {
   beforeEach(() => {
-    forgetLoadedDiffs()
     getGitDiffMock.mockReset()
   })
 

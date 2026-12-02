@@ -18,6 +18,8 @@ In **Connections**, expand **API Key Providers** to save a key or **OAuth Provid
 
 Turning a model on only adds it to the selector. A session that already uses another model, for example one you continue from the `pi` CLI, keeps that model as long as its provider is signed in, the same way `pi --resume` does. If the session's model is gone, such as a virtual model whose extension you removed, the session continues on the model that answered last and the run says so. If the provider is not signed in or the project does not have the model, sending a message tells you which model is missing and where to connect it. A model you turned on from one project's extensions stays on when you open another project, but it shows only where that project's model list has it.
 
+**Default model** chooses the model new sessions start on, for all projects or for one project, and shows which one each project uses. See [Choose the model new sessions start on](/docs/providers/overview#choose-the-model-new-sessions-start-on).
+
 **Title model** chooses which model writes [session titles](/docs/using-openwaggle/chat-and-tools#session-titles). **Automatic** uses the cheapest model from each session's own provider. Choosing a specific model sends each session's opening message to that model's provider. The [Settings reference](/docs/reference/settings#connections) lists exactly what each choice sends.
 
 ## Choose how much the agent can do alone

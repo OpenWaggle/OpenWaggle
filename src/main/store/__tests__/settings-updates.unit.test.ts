@@ -188,6 +188,18 @@ describe('settings store updates', () => {
     expect(getSettings().selectedModel).toBe('')
   })
 
+  // ADR 0074: Enabled models curate the picker; they never undo a deliberate Default model.
+  it('keeps a stored Default model that is not an enabled model', async () => {
+    await writeRawSetting('enabledModels', ['anthropic/claude-sonnet-4-5'])
+    await writeRawSetting('selectedModel', 'openai-codex/gpt-5.4')
+
+    const { getSettings, updateSettings } = await loadSettingsModule()
+    expect(getSettings().selectedModel).toBe('openai-codex/gpt-5.4')
+
+    updateSettings({ selectedModel: SupportedModelId('openai/gpt-4.1') })
+    expect(getSettings().selectedModel).toBe('openai/gpt-4.1')
+  })
+
   it('roundtrips skillTogglesByProject through updateSettings', async () => {
     const { getSettings, updateSettings } = await loadSettingsModule()
     updateSettings({

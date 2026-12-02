@@ -11,6 +11,12 @@ import {
   type CreateAgentKernelSessionInput,
   type ForkAgentKernelSessionInput,
 } from '../../ports/agent-kernel-service'
+import {
+  type ProviderCapabilities,
+  type ProviderModelCapabilities,
+  ProviderService,
+  type ProviderServiceShape,
+} from '../../ports/provider-service'
 import { ThinkingLevelDefaultService } from '../../ports/thinking-level-default-service'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../../services/database-constants'
 import { SettingsService } from '../../services/settings-service'
@@ -23,6 +29,8 @@ export function makeLifecyclePreparationLayer(
   settingsOverrides: Partial<Settings> = {},
   /** Pi's default thinking level, where a new Session starts. */
   defaultThinkingLevel: ThinkingLevel = 'medium',
+  /** The models Pi reports available; a default outside them is skipped (ADR 0074). */
+  availableModels: readonly string[] = [],
 ) {
   const sqlite = SqliteClient.layer({ filename, prepareCacheSize: SQLITE_PREPARE_CACHE_SIZE })
   const schema = Layer.effectDiscard(
@@ -149,6 +157,20 @@ export function makeLifecyclePreparationLayer(
       initialize: () => Effect.void,
       flushForTests: () => Effect.void,
     }),
+    Layer.succeed(
+      ProviderService,
+      fromPartial<ProviderServiceShape>({
+        getAll: () =>
+          Effect.succeed([
+            fromPartial<ProviderCapabilities>({
+              id: 'test',
+              models: availableModels.map((id) =>
+                fromPartial<ProviderModelCapabilities>({ id, available: true }),
+              ),
+            }),
+          ]),
+      }),
+    ),
     Layer.succeed(ThinkingLevelDefaultService, {
       getDefault: () => Effect.succeed(defaultThinkingLevel),
       getConfiguredDefault: () => Effect.succeed(defaultThinkingLevel),
