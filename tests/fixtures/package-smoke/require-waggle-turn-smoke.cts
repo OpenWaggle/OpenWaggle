@@ -1,11 +1,16 @@
 // Runs settled Waggle turns of pi-waggle's default extension from its CommonJS build. pi-ai, which
 // judges a turn's error, is ESM-only: the CommonJS build must still load it, so a transient error
-// continues the collaboration and a rejected sign-in stops it. A `.cts` file is a CommonJS module,
-// so tsx compiles its imports to `require()` calls and the package resolves through its `require`
-// condition.
-import assert from 'node:assert/strict'
+// continues the collaboration and a rejected sign-in stops it. A `.cts` file is a CommonJS module
+// that loads the package with `require()`, through its `require` condition. Its only TypeScript is
+// erasable types, so it runs twice: through tsx (`waggle-turn:cjs`) and through plain Node
+// (`waggle-turn:node`), which strips the types and loads pi-ai from the CommonJS build through
+// Node's own `require(esm)`, with no tsx loader in between.
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
-import defaultPiWaggleExtension from '@openwaggle/pi-waggle/extension'
+
+const assert: typeof import('node:assert/strict') = require('node:assert/strict')
+const {
+  default: defaultPiWaggleExtension,
+}: typeof import('@openwaggle/pi-waggle/extension') = require('@openwaggle/pi-waggle/extension')
 
 type Context = ExtensionCommandContext
 type Model = NonNullable<Context['model']>
