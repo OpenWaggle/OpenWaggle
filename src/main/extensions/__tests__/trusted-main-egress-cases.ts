@@ -1,4 +1,8 @@
-/** Trusted main extension modules that try each egress path, for the runtime tests. */
+/**
+ * Trusted main extension modules that try each egress path, for the runtime tests. A child process
+ * runs `--version` and a worker names a file that does not exist: the guard refuses both before
+ * anything starts, and without it nothing would run from source text.
+ */
 
 export const RAW_SOCKET = 'Raw sockets are not permitted'
 const PROCESS = 'Child processes can bypass declared network origins'
@@ -124,7 +128,7 @@ export const BUILTIN_CASES: readonly EgressCase[] = [
   {
     name: 'a child process constructed directly',
     source: activate(
-      "new ChildProcess().spawn({ file: process.execPath, args: [process.execPath, '-e', ''], stdio: 'ignore' })",
+      "new ChildProcess().spawn({ file: process.execPath, args: [process.execPath, '--version'], stdio: 'ignore' })",
       "import { ChildProcess } from 'node:child_process'",
     ),
     denial: PROCESS,
@@ -137,7 +141,7 @@ export const BUILTIN_CASES: readonly EgressCase[] = [
   {
     name: 'a namespace import of worker_threads',
     source: activate(
-      "new wt.Worker('export {}', { eval: true })",
+      "new wt.Worker(new URL('./never-started.mjs', import.meta.url))",
       "import * as wt from 'node:worker_threads'",
     ),
     denial: WORKER,
@@ -145,7 +149,7 @@ export const BUILTIN_CASES: readonly EgressCase[] = [
   {
     name: 'a Worker constructed through Reflect',
     source: activate(
-      "Reflect.construct(Worker, ['export {}', { eval: true }])",
+      "Reflect.construct(Worker, [new URL('./never-started.mjs', import.meta.url)])",
       "import { Worker } from 'node:worker_threads'",
     ),
     denial: WORKER,

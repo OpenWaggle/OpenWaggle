@@ -128,7 +128,7 @@ describe('trusted main extension runtime network policy', () => {
         import { spawn } from 'node:child_process'
 
         export function activate() {
-          spawn(process.execPath, ['-e', ''])
+          spawn(process.execPath, ['--version'])
         }
       `,
     })
@@ -152,7 +152,7 @@ describe('trusted main extension runtime network policy', () => {
             // any failure to start the process. Bun's native process.emit does not rethrow a
             // listener's error, so the listener records the outcome.
             try {
-              const result = spawnSync(process.execPath, ['-e', ''])
+              const result = spawnSync(process.execPath, ['--version'])
               globalThis[${JSON.stringify(outcomeKey)}] = result.error?.message ?? 'spawned'
             } catch (error) {
               globalThis[${JSON.stringify(outcomeKey)}] = error.message
@@ -234,7 +234,8 @@ describe('trusted main extension runtime network policy', () => {
         import { Worker } from 'node:worker_threads'
 
         export function activate() {
-          new Worker('export {}', { eval: true, type: 'module' })
+          // The guard refuses the constructor, so the missing file is never read.
+          new Worker(new URL('./never-started.mjs', import.meta.url))
         }
       `,
     })
