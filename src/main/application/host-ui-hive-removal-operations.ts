@@ -59,7 +59,7 @@ function workerCount(count: number) {
  * Workers, so a Worker stopped mid-Run never wakes a parent that is still listed. Each archive
  * records the root, so restoring it brings these back. One Worker failing does not stop the rest.
  */
-function archiveWorkersUnder(rootSessionId: SessionId) {
+function archiveWorkersUnder(rootSessionId: SessionId, purpose: 'archive' | 'delete') {
   return Effect.gen(function* () {
     // Read once the root is archived: its Run has stopped, so it spawns no more Workers.
     const members = yield* (yield* SessionRepository).listHiveSubtree(rootSessionId)
@@ -77,20 +77,38 @@ function archiveWorkersUnder(rootSessionId: SessionId) {
     }
     const [first] = failures
     if (first !== undefined) {
+      const lead =
+        purpose === 'archive'
+          ? 'The session was archived, but'
+          : 'Nothing was deleted, and the session stays archived:'
       return yield* Effect.fail(
         new Error(
-          `The session was archived, but ${workerCount(failures.length)} of the ${String(unarchived.length)} under it could not be: ${failureReason(first)}`,
+          `${lead} ${workerCount(failures.length)} of the ${String(unarchived.length)} under it could not be archived. ${failureReason(first)}`,
         ),
       )
     }
   })
 }
 
+/**
+ * A Hive deletion that stopped part way. `deletedSessionIds` are the Workers already deleted,
+ * which stay deleted; the Session itself was kept.
+ */
+export class HiveDeletionIncompleteError extends Error {
+  readonly deletedSessionIds: readonly SessionId[]
+
+  constructor(message: string, deletedSessionIds: readonly SessionId[]) {
+    super(message)
+    this.name = 'HiveDeletionIncompleteError'
+    this.deletedSessionIds = deletedSessionIds
+  }
+}
+
 /** `sessions:archive`: the Session, then every Worker under it. */
 export function archiveSessionWithHive(sessionId: SessionId) {
   return Effect.gen(function* () {
     yield* organizeSession({ operation: 'archive', sessionId }, 'session-archived')
-    yield* archiveWorkersUnder(sessionId)
+    yield* archiveWorkersUnder(sessionId, 'archive')
   })
 }
 
@@ -142,6 +160,23 @@ function workerDeletionReason(error: unknown) {
     : failureReason(error)
 }
 
+/**
+ * Settings deletes only what is still archived. A Session restored since it was selected is kept,
+ * as the Host reports it; a restored Worker keeps the whole Hive, before anything is deleted.
+ */
+function requireArchivedHive(members: readonly HiveSubtreeMember[]) {
+  const [root] = members
+  if (root === undefined) return Effect.void
+  if (!root.archived) return Effect.fail(new Error(SESSION_NOT_ARCHIVED_MESSAGE))
+  return workersOf(members).some((member) => !member.archived)
+    ? Effect.fail(
+        new Error(
+          'A Worker under this session is not archived, so the session was kept. Archive or delete that Worker first.',
+        ),
+      )
+    : Effect.void
+}
+
 function alreadyDeleted(error: unknown) {
   return causeMessages(error).some((message) => message.includes(SESSION_ALREADY_DELETED_MESSAGE))
 }
@@ -150,8 +185,11 @@ function alreadyDeleted(error: unknown) {
  * Deletes a Session and every Worker under it, deepest first, since the Host refuses to delete a
  * Session a Worker depends on. Unless the deletion requires archived Sessions (Settings > Archived
  * items), the Hive is archived first, which stops every Run in it, so no Run can wake a parent or
- * spawn another Worker while the deletion runs. When a Worker cannot be deleted the Session is
- * kept. A project removal deletes its Sessions leaves first itself, one at a time.
+ * spawn another Worker while the deletion runs. With `requireArchived`, nothing is deleted unless
+ * the Session and every Worker under it are still archived, so restoring the Session or one of its
+ * Workers elsewhere keeps the Hive; the Host checks each deletion again. When a Worker cannot be
+ * deleted the Session is kept (`HiveDeletionIncompleteError`). A project removal deletes its
+ * Sessions leaves first itself, one at a time.
  *
  * Returns every Session it deleted.
  */
@@ -167,11 +205,11 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
       if (before[0]?.archived !== true) {
         yield* organizeSession({ operation: 'archive', sessionId }, 'session-archived')
       }
-      yield* archiveWorkersUnder(sessionId)
+      yield* archiveWorkersUnder(sessionId, 'delete')
     }
-    const workers = workersOf(yield* repository.listHiveSubtree(sessionId)).toSorted(
-      (left, right) => right.depth - left.depth,
-    )
+    const members = yield* repository.listHiveSubtree(sessionId)
+    if (options.requireArchived) yield* requireArchivedHive(members)
+    const workers = workersOf(members).toSorted((left, right) => right.depth - left.depth)
     const deleted: SessionId[] = []
     const failures: unknown[] = []
     for (const worker of workers) {
@@ -184,9 +222,14 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
     }
     const [first] = failures
     if (first !== undefined) {
+      const deletedNote =
+        deleted.length === 0
+          ? ''
+          : ` The ${workerCount(deleted.length)} already deleted stay deleted.`
       return yield* Effect.fail(
-        new Error(
-          `${workerCount(failures.length)} of the ${String(workers.length)} under this session could not be deleted, so the session was kept. ${workerDeletionReason(first)}`,
+        new HiveDeletionIncompleteError(
+          `${workerCount(failures.length)} of the ${String(workers.length)} under this session could not be deleted, so the session was kept, archived.${deletedNote} ${workerDeletionReason(first)}`,
+          deleted,
         ),
       )
     }

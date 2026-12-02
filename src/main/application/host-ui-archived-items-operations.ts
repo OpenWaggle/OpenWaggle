@@ -26,6 +26,7 @@ import {
   causeMessages,
   deleteSessionWithHive,
   failureReason,
+  HiveDeletionIncompleteError,
   unarchiveSessionWithHive,
 } from './host-ui-hive-removal-operations'
 import { mutateLocalUiSession } from './host-ui-session-lifecycle-operations'
@@ -170,7 +171,15 @@ function deleteIfStillArchived(sessionId: SessionId) {
       if (messages.some((message) => message.includes(SESSION_ALREADY_DELETED_MESSAGE))) {
         return { kind: 'missing' } as const
       }
-      return { kind: 'failed', message: failureReason(outcome.failure) } as const
+      return {
+        kind: 'failed',
+        message: failureReason(outcome.failure),
+        // Workers a deletion took before it stopped stay deleted.
+        sessionIds:
+          outcome.failure instanceof HiveDeletionIncompleteError
+            ? outcome.failure.deletedSessionIds
+            : [],
+      } as const
     }),
   )
 }
@@ -205,8 +214,9 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
       for (const sessionId of pending) {
         if (deletedIds.has(sessionId)) continue
         const outcome = yield* deleteIfStillArchived(sessionId)
-        if (outcome.kind === 'deleted') {
+        if (outcome.kind === 'deleted' || outcome.kind === 'failed') {
           for (const id of outcome.sessionIds) {
+            if (deletedIds.has(id)) continue
             deletedIds.add(id)
             if (selected.has(id)) deleted.push(id)
           }
@@ -218,6 +228,8 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
       if (failed.length === 0 || failed.length === pending.length) break
       pending = failed.map((failure) => failure.sessionId)
     }
+    // A Session that failed before a later Hive deletion in the pass took it is deleted, not failed.
+    failed = failed.filter((failure) => !deletedIds.has(failure.sessionId))
     return { deleted, skipped, missing, failed } satisfies ArchivedSessionsDeletionResult
   })
 }

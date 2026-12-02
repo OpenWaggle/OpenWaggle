@@ -7,6 +7,12 @@ import {
 } from '../../ports/session-repository'
 import { runStoreEffect } from '../store-runtime'
 
+/**
+ * Far deeper than any Hive gets; it only bounds the recursion should lineage ever hold a cycle,
+ * which a recursive query carrying the depth would otherwise follow forever.
+ */
+const MAX_HIVE_SUBTREE_DEPTH = 256
+
 interface HiveSubtreeRow {
   readonly session_id: string
   readonly parent_session_id: string | null
@@ -32,10 +38,12 @@ export function hiveSubtreeEffect(sessionId: SessionId) {
         SELECT lineage.child_session_id, lineage.parent_session_id, subtree.depth + 1
         FROM session_spawn_lineage AS lineage
         JOIN subtree ON lineage.parent_session_id = subtree.session_id
+        WHERE subtree.depth < ${MAX_HIVE_SUBTREE_DEPTH}
         UNION
         SELECT historical.session_id, historical.parent_session_id, subtree.depth + 1
         FROM session_lineage AS historical
         JOIN subtree ON historical.parent_session_id = subtree.session_id
+        WHERE subtree.depth < ${MAX_HIVE_SUBTREE_DEPTH}
       ),
       members AS (
         -- SQLite takes a bare column from the row MAX() picks: the parent on the deepest path.
