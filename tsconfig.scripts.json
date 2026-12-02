@@ -40,6 +40,7 @@
     "tests/fixtures/child-process/**/*.ts",
     "tests/fixtures/reused-worker/**/*.ts",
     "tests/fixtures/lazy-external-requires/**/*.ts",
+    "tests/fixtures/website-screenshot-mcp/**/*.ts",
     "scripts/mcp-conformance-client.mts",
     "scripts/main-bundle-startup-probe.mts",
     "scripts/support/node-runtime-report.mts",

@@ -84,7 +84,10 @@
     // (reused-worker-isolation.integration.test.ts).
     "tests/fixtures/reused-worker/**/*.ts",
     // Copied into a scratch project and bundled there (lazy-external-requires.unit.test.ts).
-    "tests/fixtures/lazy-external-requires/*.ts"
+    "tests/fixtures/lazy-external-requires/*.ts",
+    // Installed as MCP servers in the website screenshots' scratch HOME
+    // (scripts/website-screenshot-mcp-fixture.ts).
+    "tests/fixtures/website-screenshot-mcp/*.ts"
   ],
   "ignorePatterns": [
     "out/**",
