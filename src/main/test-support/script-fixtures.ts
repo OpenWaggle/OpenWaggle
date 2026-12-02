@@ -4,9 +4,13 @@ import path from 'node:path'
 /**
  * Typed scripts that tests start by path in a child process or a worker, with their values as
  * arguments, environment or `workerData`, never as source text (.agents/standards.md, Electron
- * runtime). They live in tests/fixtures/ and are typechecked with tsconfig.scripts.json; Bun and
- * Node 24 strip their types when they start them. Each is an `.mts` file, so Node reads it as a
- * module without warning on stderr about a package with no `type`.
+ * runtime). The ones named here live in tests/fixtures/ and are typechecked with
+ * tsconfig.node.json; Bun and Node 24 strip their types when they start them. Each script this
+ * file names for a process or a worker is an `.mts` file, so Node reads it as a module without
+ * warning on stderr about a package with no `type`. Two kinds are `.ts`: the Pi extensions
+ * (`PI_EXTENSION`), which Pi loads itself, and the stand-ins in tests/fixtures/child-process/*.ts
+ * that the scripts' tests start (scripts/test-support/child-process-fixtures.ts, typechecked with
+ * tsconfig.scripts.json).
  */
 const FIXTURES = path.resolve(import.meta.dirname, '../../../tests/fixtures')
 
