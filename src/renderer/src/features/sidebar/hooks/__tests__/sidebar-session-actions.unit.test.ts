@@ -101,6 +101,43 @@ it('refreshes a committed archive after cleanup fails and preserves that error i
   queryClient.clear()
 })
 
+// A Queen's archive or deletion can fail after some of her Workers already went (#563).
+it.each(['archive', 'delete'] as const)(
+  'reads the session lists again when the Host %s fails part way',
+  async (action) => {
+    const id = SessionId('queen')
+    mocks.archiveSession.mockRejectedValue(new Error('1 Worker could not be archived.'))
+    const loadChatSessions = vi.fn(async () => undefined)
+    const loadSessionTrees = vi.fn(async () => undefined)
+    const actions = createSidebarSessionActions({
+      activeSessionId: null,
+      removalNavigation: navigation({ activeSessionId: null, visibleSessionIds: [id] }),
+      matchingActiveSessionTree: null,
+      matchingActiveWorkspace: null,
+      navigate: vi.fn(),
+      projectPath: '/project',
+      queryClient: new QueryClient(),
+      selectedModel: SupportedModelId('openai/gpt-5'),
+      showToast: vi.fn(),
+      clearTransientDraftContext: vi.fn(),
+      deleteSession: async () => {
+        throw new Error('1 Worker could not be deleted.')
+      },
+      loadChatSessions,
+      loadSessionTrees,
+      refreshSessionWorkspace: vi.fn(),
+      togglePin: vi.fn(),
+    })
+
+    actions[action](id)
+
+    await vi.waitFor(() => expect(loadChatSessions).toHaveBeenCalledOnce())
+    expect(loadSessionTrees).toHaveBeenCalledOnce()
+    expect(mocks.archiveWorkspaceOwner).not.toHaveBeenCalled()
+    expect(mocks.deleteWorkspaceOwner).not.toHaveBeenCalled()
+  },
+)
+
 function navigation(input: {
   readonly activeSessionId: SessionId | null
   readonly visibleSessionIds: readonly SessionId[]
