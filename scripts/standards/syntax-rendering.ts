@@ -18,7 +18,7 @@ export function collectSyntaxRenderingViolations(file: string, contents: string)
   const normalized = file.replaceAll('\\', '/')
   if (normalized.includes('__tests__')) return []
   const violations: Violation[] = []
-  const source = withoutCommentLines(contents)
+  const source = withoutCommentLines(contents, file)
   if (
     (normalized === 'package.json' && /"(?:@shikijs\/monaco|monaco-editor)"\s*:/u.test(source)) ||
     (normalized.startsWith('src/renderer/src/') &&

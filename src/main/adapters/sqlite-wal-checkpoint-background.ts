@@ -1,11 +1,18 @@
-import { createRequire } from 'node:module'
+import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import * as SqlClient from 'effect/sql/SqlClient'
-import { Schema, safeDecodeUnknown } from '@shared/schema'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
 import { AppDatabase } from '../services/database-service'
+import {
+  betterSqlitePathFrom,
+  SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME,
+  WAL_CHECKPOINT_CLOSE_MESSAGE,
+  walCheckpointReply,
+  type WalCheckpointJob,
+  type WalCheckpointReply,
+} from './sqlite-wal-checkpoint-job'
 
 const logger = createLogger('sqlite-wal-checkpoint')
 
@@ -13,54 +20,36 @@ const logger = createLogger('sqlite-wal-checkpoint')
 export const SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES = 1_000
 export const WAL_CHECKPOINT_INTERVAL_MS = 1_000
 const WAL_CHECKPOINT_READY_TIMEOUT_MS = 10_000
+/** How long the worker gets to close its connection on request before it is stopped anyway. */
+const WAL_CHECKPOINT_CLOSE_TIMEOUT_MS = 1_000
 
-/*
- * The worker opens its own connection with the same better-sqlite3 build as the Host, so both
- * connections share one SQLite library and its file locks. Two SQLite copies in one process would
- * not see each other's POSIX locks. A PASSIVE checkpoint never waits for the writer.
+/**
+ * Asks the worker to close its connection, waits for it to exit (at most `timeoutMs`), then stops
+ * it. Terminating at once would drop the request unread and leave closing the connection to
+ * better-sqlite3's thread cleanup.
  */
-const CHECKPOINT_WORKER_SOURCE = `
-const { parentPort, workerData } = require('node:worker_threads')
-const Database = require(workerData.betterSqlitePath)
-let database
-let timer
-function checkpoint() {
-  const [result] = database.pragma('wal_checkpoint(PASSIVE)')
-  return result
+function closeWorker(worker: WalCheckpointWorkerPort, timeoutMs: number, exited: boolean) {
+  if (exited) return worker.terminate()
+  return new Promise<void>((resolve) => {
+    const deadline = setTimeout(resolve, timeoutMs)
+    worker.on('exit', () => {
+      clearTimeout(deadline)
+      resolve()
+    })
+    worker.postMessage(WAL_CHECKPOINT_CLOSE_MESSAGE)
+  }).then(() => worker.terminate())
 }
-try {
-  database = new Database(workerData.databasePath, { fileMustExist: true })
-  const result = checkpoint()
-  parentPort.postMessage({ type: 'ready', pages: result ? result.checkpointed : 0 })
-  timer = setInterval(() => {
-    try {
-      checkpoint()
-    } catch (error) {
-      clearInterval(timer)
-      parentPort.postMessage({ type: 'failed', error: String(error && error.message || error) })
-    }
-  }, workerData.intervalMs)
-} catch (error) {
-  parentPort.postMessage({ type: 'failed', error: String(error && error.message || error) })
-}
-parentPort.on('message', (message) => {
-  if (message !== 'close') return
-  clearInterval(timer)
-  try { if (database) database.close() } finally { parentPort.close() }
-})
-`
 
-const CheckpointWorkerMessage = Schema.Union([
-  Schema.Struct({ type: Schema.Literal('ready'), pages: Schema.Number }),
-  Schema.Struct({ type: Schema.Literal('failed'), error: Schema.String }),
-])
-type CheckpointWorkerMessage = typeof CheckpointWorkerMessage.Type
+/** A started worker: `stop` asks it to close its connection, then stops it (`closeWorker`). */
+interface StartedWorker {
+  readonly stop: () => Promise<unknown>
+}
 
 export interface WalCheckpointWorkerPort {
   on(event: 'message', listener: (message: unknown) => void): this
   on(event: 'error', listener: (error: Error) => void): this
   on(event: 'exit', listener: (code: number) => void): this
-  postMessage(message: 'close'): void
+  postMessage(message: typeof WAL_CHECKPOINT_CLOSE_MESSAGE): void
   terminate(): Promise<number>
 }
 
@@ -69,22 +58,33 @@ export type WalCheckpointWorkerFactory = (input: {
   readonly intervalMs: number
 }) => WalCheckpointWorkerPort
 
-const createCheckpointWorker: WalCheckpointWorkerFactory = (input) =>
-  new Worker(CHECKPOINT_WORKER_SOURCE, {
-    eval: true,
-    workerData: {
-      ...input,
-      betterSqlitePath: createRequire(__filename).resolve('better-sqlite3'),
-    },
-  })
+/**
+ * Starts the checkpoint worker entry at `entryPath` (sqlite-wal-checkpoint-worker-entry.ts, as the
+ * main build emits it). The worker opens its own connection with the same better-sqlite3 build as
+ * the Host, so both connections share one SQLite library and its file locks: two SQLite copies in
+ * one process would not see each other's POSIX locks.
+ */
+export function walCheckpointWorkerFactory(entryPath: string) {
+  const create: WalCheckpointWorkerFactory = (input) =>
+    new Worker(entryPath, {
+      workerData: {
+        ...input,
+        betterSqlitePath: betterSqlitePathFrom(__filename),
+      } satisfies WalCheckpointJob,
+    })
+  return create
+}
+
+/** The main bundle's chunks sit in out/main, so `__dirname` is where the worker entries are. */
+const createCheckpointWorker = walCheckpointWorkerFactory(
+  path.join(__dirname, SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME),
+)
 
 function decodeMessage(value: unknown) {
-  const decoded = safeDecodeUnknown(CheckpointWorkerMessage, value)
-  return (
-    decoded.success
-      ? decoded.data
-      : { type: 'failed', error: 'The WAL checkpoint worker sent an unknown message.' }
-  ) satisfies CheckpointWorkerMessage
+  return (walCheckpointReply(value) ?? {
+    type: 'failed',
+    error: 'The WAL checkpoint worker sent an unknown message.',
+  }) satisfies WalCheckpointReply
 }
 
 function setAutocheckpoint(sql: SqlClient.SqlClient, pages: number) {
@@ -99,9 +99,10 @@ function startWorker(input: {
   readonly factory: WalCheckpointWorkerFactory
   readonly databasePath: string
   readonly intervalMs: number
+  readonly closeTimeoutMs: number
   readonly onFailure: (reason: string) => void
 }) {
-  return Effect.callback<WalCheckpointWorkerPort, Error>((resume) => {
+  return Effect.callback<StartedWorker, Error>((resume) => {
     let worker: WalCheckpointWorkerPort
     try {
       worker = input.factory({ databasePath: input.databasePath, intervalMs: input.intervalMs })
@@ -112,6 +113,8 @@ function startWorker(input: {
     }
     let ready = false
     let failed = false
+    let exited = false
+    const stop = () => closeWorker(worker, input.closeTimeoutMs, exited)
     const fail = (reason: string) => {
       if (failed) return
       failed = true
@@ -119,7 +122,8 @@ function startWorker(input: {
         input.onFailure(reason)
         return
       }
-      void worker.terminate()
+      // A worker that failed after opening its connection still gets to close it.
+      void stop()
       resume(Effect.fail(new Error(reason)))
     }
     const deadline = setTimeout(
@@ -136,20 +140,21 @@ function startWorker(input: {
       if (ready) return
       ready = true
       clearTimeout(deadline)
-      resume(Effect.succeed(worker))
+      resume(Effect.succeed({ stop }))
     })
     worker.on('error', (error) => {
       clearTimeout(deadline)
       fail(error.message)
     })
     worker.on('exit', (code) => {
+      exited = true
       clearTimeout(deadline)
       fail(`The WAL checkpoint worker exited with code ${String(code)}.`)
     })
     return Effect.sync(() => {
       clearTimeout(deadline)
       failed = true
-      void worker.terminate()
+      void stop()
     })
   })
 }
@@ -164,7 +169,11 @@ function startWorker(input: {
  * cannot start, or stops later, the connection checkpoints itself again, as before. It never fails.
  */
 export function runWalCheckpointBackground(
-  options: { readonly factory?: WalCheckpointWorkerFactory; readonly intervalMs?: number } = {},
+  options: {
+    readonly factory?: WalCheckpointWorkerFactory
+    readonly intervalMs?: number
+    readonly closeTimeoutMs?: number
+  } = {},
 ) {
   return Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
@@ -186,6 +195,7 @@ export function runWalCheckpointBackground(
           factory: options.factory ?? createCheckpointWorker,
           databasePath,
           intervalMs: options.intervalMs ?? WAL_CHECKPOINT_INTERVAL_MS,
+          closeTimeoutMs: options.closeTimeoutMs ?? WAL_CHECKPOINT_CLOSE_TIMEOUT_MS,
           onFailure: restoreAutocheckpoint,
         }),
         (worker) =>
@@ -194,8 +204,7 @@ export function runWalCheckpointBackground(
             yield* setAutocheckpoint(sql, SQLITE_DEFAULT_WAL_AUTOCHECKPOINT_PAGES).pipe(
               Effect.ignore,
             )
-            worker.postMessage('close')
-            yield* Effect.promise(() => worker.terminate())
+            yield* Effect.promise(() => worker.stop())
           }),
       ),
     )

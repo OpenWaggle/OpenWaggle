@@ -8,7 +8,6 @@
  * cross-file rule runs when one of them is an input of that rule.
  */
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import micromatch from 'micromatch'
 import { listRepositoryFiles, readFiles } from './check/repository-files'
 import { collectForbiddenReferenceViolations as collectBaseForbiddenReferenceViolations } from './standards/forbidden-references'
@@ -19,6 +18,7 @@ import {
 import { collectRepositoryAdrNumberingViolations } from './standards/adr-numbering'
 import { collectAstroRawButtonViolations } from './standards/astro-raw-buttons'
 import { BENCH_FILE, benchContext, collectBenchFileViolations } from './standards/bench-file'
+import { collectCodeFromStringsViolations } from './standards/code-from-strings'
 import { collectDuplicateExportedTypes } from './standards/duplicate-exported-types'
 import { collectExactDependencyVersionViolations } from './standards/exact-dependency-versions'
 import { collectOverrideCompatibilityViolations } from './standards/overrides-compatibility'
@@ -43,6 +43,7 @@ import { collectSessionSummaryColumnViolations } from './standards/session-summa
 import { collectRepositorySkillsLockViolations } from './standards/skills-lock'
 import { collectSqliteLibraryViolations } from './standards/sqlite-library'
 import { collectSyntaxRenderingViolations } from './standards/syntax-rendering'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 export { collectSessionSummaryColumnViolations } from './standards/session-summary-columns'
 
@@ -144,6 +145,7 @@ function collectViolationsForFile(file: string, contents: string) {
     ...collectExactDependencyVersionViolations(file, contents),
     ...collectOverrideCompatibilityViolations(file, contents),
     ...collectSqliteLibraryViolations(file, contents),
+    ...collectCodeFromStringsViolations(file, contents),
     ...collectAstroRawButtonViolations(file, contents),
     ...collectAgentMemoryFileViolations(file, contents),
   ] satisfies readonly RepositoryViolation[]
@@ -261,7 +263,7 @@ async function main(requested: readonly string[]) {
   process.exitCode = 1
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main(process.argv.slice(SCRIPT_ARGUMENTS_START)).catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

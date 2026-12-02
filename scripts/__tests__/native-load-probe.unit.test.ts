@@ -5,11 +5,12 @@ import { REQUIRED_RUNTIME_ASAR_ENTRIES } from '../electron-builder-runtime-trim'
 import {
   assertNativeModulesLoad,
   packageImportEntry,
-  TESSERACT_CORE_LOADER,
   TRIMMED_RUNTIME_FILES,
   TRIMMED_RUNTIME_MODULES,
 } from '../native-load-probe'
 import { PACKAGE_UNLOADED_FILES } from '../packaged-runtime-packages'
+
+const testRequire = createRequire(import.meta.url)
 
 vi.mock('../native-windows-telemetry-probe', () => ({ probeWindowsTerminalTelemetry: vi.fn() }))
 
@@ -123,15 +124,18 @@ function fakeNativeModules(platform: NodeJS.Platform) {
     open: vi.fn(),
     native,
   }
-  const loadModule = vi.fn<(moduleName: string) => unknown>((moduleName: string) => {
+  const loadModuleFile = vi.fn<(moduleName: string) => unknown>((moduleName: string) => {
     if (moduleName === 'better-sqlite3') return FakeDatabase
     if (moduleName === 'node-pty') return nodePty
     if (moduleName === 'sharp') return { versions: {} }
     if (TRIMMED_RUNTIME_MODULES.some((name) => name === moduleName)) return {}
     if (TRIMMED_RUNTIME_FILES.some((file) => file === moduleName)) return {}
-    if (moduleName === TESSERACT_CORE_LOADER) return async () => () => undefined
     throw new Error(`Unexpected module ${moduleName}.`)
   })
+  // tesseract.js resolves from this checkout: the probe loads the attachment parser's OCR worker
+  // modules and cores through it, as the packaged app does.
+  const resolve = vi.fn((moduleName: string) => testRequire.resolve(moduleName))
+  const loadModule = Object.assign(loadModuleFile, { resolve })
   const importModule = vi.fn<(moduleName: string) => Promise<unknown>>(async (moduleName) => {
     if (TRIMMED_RUNTIME_MODULES.some((name) => name === moduleName)) return {}
     throw new Error(`Unexpected import of ${moduleName}.`)
@@ -224,6 +228,8 @@ describe('native load probe', () => {
     ])
     const required = fixture.loadModule.mock.calls.map(([name]) => name)
     expect(required).toEqual(expect.arrayContaining([...TRIMMED_RUNTIME_FILES]))
+    // The OCR worker's modules and cores load through tesseract.js (native-load-probe-ocr tests).
+    expect(fixture.loadModule.resolve).toHaveBeenCalledWith('tesseract.js')
   })
 
   it('fails when a trimmed package cannot be imported', async () => {

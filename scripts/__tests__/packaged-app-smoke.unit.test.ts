@@ -2,11 +2,9 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  findPackagedApps,
-  packagedAppMatchesHostArchitecture,
-  packagedPtyProbeInvocation,
-} from '../packaged-app-smoke'
+import { findPackagedApps, packagedAppMatchesHostArchitecture } from '../packaged-app-smoke'
+import { WORKER_ENTRY_PROBE_STAGES } from '../native-parser-probe'
+import { packagedPtyProbeInvocation, runPackagedPtyProbe } from '../packaged-native-probe'
 import { copyPiPackageOutOfAsar } from '../packaged-pi-package-probe'
 
 describe('packaged app smoke', () => {
@@ -43,16 +41,55 @@ describe('packaged app smoke', () => {
         'electron',
         '/release/OpenWaggle.app/Contents/Resources/app.asar',
         '/usr/local/bin/node',
+        'runtime',
+        '/release/OpenWaggle.app/Contents/Resources/app.asar/out/main',
+        '/workspace/tests/fixtures/attachments/parser-probe',
       ],
+      timeoutMs: expect.any(Number),
     })
-    expect(
-      packagedPtyProbeInvocation(
-        'C:\\release\\win-unpacked',
-        'C:\\release\\app.asar',
-        'C:\\workspace',
-        'win32',
-      ).command,
-    ).toBe(path.join('C:\\release\\win-unpacked', 'OpenWaggle.exe'))
+    const windows = packagedPtyProbeInvocation(
+      'C:\\release\\win-unpacked',
+      'C:\\release\\resources\\app.asar',
+      'C:\\workspace',
+      'win32',
+      'C:\\node\\node.exe',
+    )
+    expect(windows.command).toBe(path.join('C:\\release\\win-unpacked', 'OpenWaggle.exe'))
+    expect(windows.args.slice(-2)).toEqual([
+      'C:\\release\\resources\\app.asar\\out\\main',
+      'C:\\workspace\\tests\\fixtures\\attachments\\parser-probe',
+    ])
+  })
+
+  it('gives the probe longer than every worker entry stage\u2019s own deadline', () => {
+    const stageDeadlines = WORKER_ENTRY_PROBE_STAGES.map((stage) => stage.timeoutMs)
+    const { timeoutMs } = packagedPtyProbeInvocation('/release/OpenWaggle.app', '/asar')
+
+    expect(stageDeadlines.length).toBeGreaterThan(0)
+    expect(stageDeadlines.every((deadline) => deadline > 0)).toBe(true)
+    expect(timeoutMs).toBeGreaterThan(stageDeadlines.reduce((total, ms) => total + ms, 0))
+  })
+
+  it('runs the bundled probe as Node with that limit', async () => {
+    const calls: unknown[] = []
+    await runPackagedPtyProbe('/release/OpenWaggle.app', '/asar', {
+      build: async (projectRoot) => calls.push(['build', projectRoot]),
+      run: async (command, args, options) => calls.push(['run', command, args, options]),
+    })
+    const invocation = packagedPtyProbeInvocation('/release/OpenWaggle.app', '/asar')
+
+    expect(calls).toEqual([
+      ['build', process.cwd()],
+      [
+        'run',
+        invocation.command,
+        invocation.args,
+        expect.objectContaining({
+          timeout: invocation.timeoutMs,
+          env: expect.objectContaining({ ELECTRON_RUN_AS_NODE: '1' }),
+        }),
+      ],
+    ])
   })
 
   it('executes only the macOS package matching the runner architecture', () => {

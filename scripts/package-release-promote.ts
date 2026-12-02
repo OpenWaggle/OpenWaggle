@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import type { PackageReleasePublicationEnvironment } from './package-release-promotion'
+import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 const CLI_ARGUMENT_START_INDEX = 2
 const EXPECTED_CLI_ARGUMENT_COUNT = 2
@@ -370,7 +370,7 @@ export async function runPackageReleasePromoteCli(args: readonly string[]) {
   })
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void runPackageReleasePromoteCli(process.argv.slice(CLI_ARGUMENT_START_INDEX)).catch(
     (error: unknown) => {
       console.error(error instanceof Error ? error.message : String(error))

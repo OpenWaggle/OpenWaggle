@@ -2,7 +2,6 @@ import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { pipeline } from 'node:stream/promises'
 import { fetchModelDownloadResponse } from './session-model-download-response'
 import {
@@ -10,6 +9,7 @@ import {
   SESSION_EMBEDDING_MODEL_FILES,
   SESSION_EMBEDDING_MODEL_RESOURCE_DIRECTORY,
 } from '../src/main/adapters/multilingual-e5-session-embedding-model'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const JSON_INDENT_SPACES = 2
 const MODEL_HOST = 'https://huggingface.co'
@@ -151,7 +151,7 @@ export async function prepareSessionEmbeddingModel() {
   return results
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   prepareSessionEmbeddingModel()
     .then((results) => {
       process.stdout.write(`${JSON.stringify(results, null, JSON_INDENT_SPACES)}\n`)

@@ -23,7 +23,6 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import {
   type BenchResult,
@@ -36,6 +35,7 @@ import {
 } from './bench-stats'
 import { measureRun } from './electron-bench-run'
 import { installElectronApp, isInstalledElectronApp } from './electron-installed-app'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const DEFAULT_RUNS = 4
 const JSON_INDENT = 2
@@ -148,7 +148,7 @@ async function main(argv: readonly string[]) {
   throw new Error('Usage: see the header of scripts/bench/electron-bench.ts.')
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   main(process.argv.slice(FIRST_ARGUMENT)).then(
     () => process.exit(0),
     (error: unknown) => {

@@ -18,8 +18,8 @@ import path from 'node:path'
 import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '../src/shared/schema'
 
 /**
- * Bundled packages the attachment parser worker resolves from `node_modules` when it loads
- * (src/main/utils/attachment-parser-worker.ts), so a package without them fails to parse.
+ * Bundled packages the attachment parser worker loads from `node_modules` on first use
+ * (src/main/utils/attachment-parser.ts), so a package without them fails to parse.
  */
 export const RUNTIME_RESOLVED_PACKAGES = ['jszip', 'mammoth', 'unpdf'] as const
 
@@ -63,12 +63,12 @@ export const UNLOADED_PACKAGES: ReadonlySet<string> = new Set(['onnxruntime-web'
  *   the rest are web and minified builds, the ONNX web runtime's loader and the TypeScript sources.
  * - underscore: mammoth requires the package, whose Node `require` export is `underscore-node.cjs`.
  * - zlibjs: only tesseract.js's browser worker requires it (`bin/node-zlib.js` is its `main`).
- * - tesseract.js-core: the attachment parser asks for the LSTM engine (`OEM.LSTM_ONLY`,
- *   src/main/utils/attachment-parser-worker.ts), so tesseract.js loads one of the `*-lstm` cores; the
- *   legacy-engine cores and the browser builds with their WASM inlined (`*.wasm.js`) never load.
+ * - tesseract.js-core: the attachment parser's tesseract.js worker entry loads only the LSTM-only
+ *   cores (src/main/utils/ocr-tesseract-worker.ts, #497); the full-engine cores and the browser
+ *   builds with their WASM inlined (`*.wasm.js`) never load.
  * - playwright-core: Browser preview attaches over CDP; `lib/vite` holds the trace viewer,
  *   recorder and HTML report web apps of Playwright's own tooling.
- * - heic-decode and libheif-js: the HEIC decode worker (src/main/utils/heic-image-conversion.ts)
+ * - heic-decode and libheif-js: the HEIC decode worker (src/main/utils/heic-decode-worker-entry.ts)
  *   requires `heic-decode/lib.js` with libheif's plain emscripten loader,
  *   `libheif-js/libheif-wasm/libheif.js`, and hands it `libheif.wasm` read as a file. Neither
  *   package's entry point loads: `heic-decode`'s `index.js` and `libheif-js`'s `wasm-bundle.js`

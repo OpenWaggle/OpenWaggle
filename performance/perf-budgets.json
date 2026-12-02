@@ -38,7 +38,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 6336,
+      "value": 6352,
       "quantum": 16
     },
     "main.startup.package-modules": {
@@ -46,7 +46,7 @@
       "quantum": 16
     },
     "main.workers.bytes": {
-      "value": 145408,
+      "value": 156672,
       "quantum": 1024
     },
     "preload.bytes": {
