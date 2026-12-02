@@ -51,9 +51,11 @@ describe('preload bundle requires', () => {
     expect(failuresOf({ ...ALL_ENTRIES, 'index.js.map': '{}' })).toEqual([])
   })
 
-  it('lets only the main window preload load Sentry', () => {
+  it('refuses Sentry in every preload: the build bundles it', () => {
     const sentry = `${SELF_CONTAINED}require("@sentry/electron/preload-namespaced");`
-    expect(failuresOf({ ...ALL_ENTRIES, 'index.js': sentry })).toEqual([])
+    expect(failuresOf({ ...ALL_ENTRIES, 'index.js': sentry })).toEqual([
+      expect.stringContaining('loads @sentry/electron/preload-namespaced'),
+    ])
     expect(
       failuresOf({ ...ALL_ENTRIES, [BROWSER_PREVIEW_PAGE_PRELOAD_FILE_NAME]: sentry }),
     ).toEqual([expect.stringContaining('loads @sentry/electron/preload-namespaced')])

@@ -12,13 +12,13 @@ import {
  * Each preload build entry (`preload.build.rolldownOptions.input` in electron.vite.config.ts) and
  * the modules it may `require()`. A sandboxed preload can require only `electron` (and a few Node
  * modules Electron polyfills, which no preload uses), so each preload is one self-contained file:
- * a shared chunk or a bundled-out package would fail to load in the page. The main window's
- * preload also loads Sentry's namespaced preload when Rolldown leaves it external. The file names
+ * a shared chunk or a bundled-out package would fail to load in the page. Sentry's preload is
+ * bundled into the main window's, so no preload may require it either. The file names
  * match BROWSER_PREVIEW_PICTURE_IN_PICTURE_PRELOAD_FILE_NAME and
  * BROWSER_PREVIEW_PAGE_PRELOAD_FILE_NAME, which the unit test checks.
  */
 export const PRELOAD_ALLOWED_REQUIRES: Readonly<Record<string, readonly string[]>> = {
-  'index.js': ['electron', '@sentry/electron/preload-namespaced'],
+  'index.js': ['electron'],
   'browser-preview-picture-in-picture.js': ['electron'],
   'browser-preview-page.js': ['electron'],
 }
