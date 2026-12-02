@@ -30,7 +30,7 @@ Pi is the agent engine inside OpenWaggle, and it reads its own files too. Paths 
 | File | Purpose | Written by | JSON Schema |
 | --- | --- | --- | --- |
 | `~/.pi/agent/settings.json` | Pi's global settings, such as the default thinking level, `defaultTools` and `cacheWarming`. | Pi, and you | None. See [Pi's settings reference](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/settings.md). |
-| `<project>/.pi/settings.json` | Pi's settings for one project. | You | None |
+| `<project>/.pi/settings.json` | Pi's settings for one project, including the Pi packages `pi install -l` adds. | You, and `pi install -l` | None |
 | `~/.pi/agent/auth.json` | Provider API keys and sign-ins. Keep it secret. | **Settings > Connections**, and Pi | None |
 | `~/.pi/agent/models.json` | Custom providers and models. See [Custom providers](/docs/providers/custom-providers). | You | [`models.schema.json`](https://pi.dev/schemas/models.schema.json) |
 | `~/.pi/agent/mcp.json` | Your MCP servers, shared with Pi. | You | None |
