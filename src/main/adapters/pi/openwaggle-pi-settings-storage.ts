@@ -189,19 +189,22 @@ function writeProjectPiSettings(
   nextPiSettings: string,
   options: OpenWagglePiSettingsManagerOptions,
 ) {
-  const nextMergedPi = withoutOpenWaggleCompactionThreshold(
-    withoutImplicitOpenWaggleResourcePrecedence(
-      projectPath,
-      parseJsonObject(nextPiSettings),
-      options,
+  const withoutOpenWaggleAdditions = (settings: JsonObject) =>
+    withoutOpenWaggleCompactionThreshold(
+      withoutImplicitOpenWaggleResourcePrecedence(projectPath, settings, options),
+    )
+  // Pi hands back the whole merged project view. Store only what differs from .pi/settings.json,
+  // compared the same way the view was stripped: a copy of its lists would replace them and hide
+  // what is added to that file later.
+  const piProjectSettings = withoutOpenWaggleAdditions(
+    renameLegacyProviderPiSettings(
+      parseJsonObject(readFileIfPresent(getPiProjectSettingsPath(projectPath))),
     ),
   )
-  // Pi hands back the whole merged project view. Store only what differs from .pi/settings.json:
-  // a copy of its lists would replace them and hide what is added to that file later.
-  const piProjectSettings = renameLegacyProviderPiSettings(
-    parseJsonObject(readFileIfPresent(getPiProjectSettingsPath(projectPath))),
+  const nextPi = jsonObjectOverrides(
+    piProjectSettings,
+    withoutOpenWaggleAdditions(parseJsonObject(nextPiSettings)),
   )
-  const nextPi = jsonObjectOverrides(piProjectSettings, nextMergedPi)
   const settingsPath = getOpenWaggleProjectSettingsPath(projectPath)
   const currentOpenWaggleSettings = parseOpenWaggleSettings(readFileIfPresent(settingsPath))
   const nextOpenWaggleSettings = decodeUnknownOrThrow(projectSettingsFileSchema, {

@@ -20,10 +20,16 @@ export function mergeJsonObjects(base: JsonObject, override: JsonObject) {
 /**
  * The values of `next` that `base` does not already provide, so merging the result over `base`
  * gives `next` back. Nested objects keep only their differing keys; arrays and other values are
- * kept whole when they differ, because the merge replaces them.
+ * kept whole when they differ, because the merge replaces them. A list `next` dropped becomes
+ * `[]`, the only way an override can empty it; other dropped keys cannot be expressed.
  */
 export function jsonObjectOverrides(base: JsonObject, next: JsonObject) {
   const overrides: JsonObject = {}
+  for (const [key, baseValue] of Object.entries(base)) {
+    const listDropped =
+      Array.isArray(baseValue) && baseValue.length > 0 && !Object.hasOwn(next, key)
+    if (listDropped) overrides[key] = []
+  }
   for (const [key, nextValue] of Object.entries(next)) {
     const baseValue = base[key]
     if (isDeepStrictEqual(baseValue, nextValue)) continue

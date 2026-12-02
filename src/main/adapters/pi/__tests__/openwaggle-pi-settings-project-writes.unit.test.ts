@@ -84,4 +84,72 @@ describe('OpenWaggle project Pi settings writes', () => {
       'git:github.com/example/second-package@v1',
     ])
   })
+  it('does not copy a .pi/settings.json list that holds an OpenWaggle resource root', async () => {
+    const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
+    await writeJson(piProjectSettingsPath(projectPath), {
+      skills: ['../.agents/skills', 'skills/team'],
+    })
+
+    const settings = createOpenWagglePiSettingsManager(projectPath)
+    settings.setProjectPackages(['npm:example-package'])
+    await settings.flush()
+
+    expect(await readJson(openWaggleProjectSettingsPath(projectPath))).toEqual({
+      pi: { packages: ['npm:example-package'] },
+    })
+  })
+
+  it('does not copy a .pi/settings.json package list that holds an enabled extension package', async () => {
+    const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
+    await writeJson(piProjectSettingsPath(projectPath), {
+      packages: ['../extensions/team-extension', 'git:github.com/example/first-package@v1'],
+    })
+    const options = {
+      enabledOpenWaggleExtensionPackagePaths: [
+        path.join(projectPath, 'extensions', 'team-extension'),
+      ],
+    }
+
+    const settings = createOpenWagglePiSettingsManager(projectPath, options)
+    settings.setProjectSkillPaths(['skills/custom'])
+    await settings.flush()
+
+    expect(await readJson(openWaggleProjectSettingsPath(projectPath))).toEqual({
+      pi: { skills: ['skills/custom'] },
+    })
+  })
+
+  it('stores an emptied list so .pi/settings.json does not bring it back', async () => {
+    const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
+    await writeJson(piProjectSettingsPath(projectPath), { skills: ['skills/team'] })
+
+    const settings = createOpenWagglePiSettingsManager(projectPath)
+    settings.setProjectSkillPaths([])
+    await settings.flush()
+
+    expect(await readJson(openWaggleProjectSettingsPath(projectPath))).toEqual({
+      pi: { skills: [] },
+    })
+    expect(
+      createOpenWagglePiSettingsManager(projectPath).getProjectSettings().skills,
+    ).not.toContain('skills/team')
+  })
+
+  it('keeps earlier overrides across later project writes', async () => {
+    const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
+    await writeJson(piProjectSettingsPath(projectPath), {
+      packages: ['git:github.com/example/first-package@v1'],
+    })
+
+    const settings = createOpenWagglePiSettingsManager(projectPath)
+    settings.setProjectSkillPaths(['skills/custom'])
+    await settings.flush()
+    const reloaded = createOpenWagglePiSettingsManager(projectPath)
+    reloaded.setProjectPromptTemplatePaths(['prompts/custom'])
+    await reloaded.flush()
+
+    expect(await readJson(openWaggleProjectSettingsPath(projectPath))).toEqual({
+      pi: { skills: ['skills/custom'], prompts: ['prompts/custom'] },
+    })
+  })
 })
