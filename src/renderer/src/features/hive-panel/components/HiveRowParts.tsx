@@ -270,9 +270,12 @@ export function HiveRowMenu({
         open={menu.open}
         position={menu.pos}
         sessionId={sessionId}
-        isPinned={view.isPinned}
+        state={{
+          isPinned: view.isPinned,
+          archived: session.archived === true,
+          directWorkerCount: session.lineage?.directWorkerCount ?? 0,
+        }}
         actions={actions}
-        archived={session.archived === true}
         commands={{ rename: onRename, moveUp: null, moveDown: null, restore: unarchiveSession }}
         onClose={menu.close}
       />
