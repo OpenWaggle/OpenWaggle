@@ -8,6 +8,7 @@ import {
 } from '@/features/session-summary'
 import { terminalOwnerContext } from '@/features/terminal'
 import { useRightPanelMaximizeStore } from '@/shared/lib/right-panel-maximize'
+import { routePanelScopeKey } from '@/shared/lib/route-panel-request'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { RightSidebarLayout } from '@/shared/ui/RightSidebarLayout'
 import {
@@ -18,7 +19,7 @@ import { RIGHT_PANEL_SIZING } from '@/shared/ui/right-sidebar-sizing-presets'
 import { CHAT_MIN_WIDTH, type RightSidebarPanel, useRightSidebarClaim, useUIStore } from '@/shell'
 import { useChatRouteEffects } from './-chat-route-effects'
 import { useChatRouteSurfaceActions } from './-chat-route-surface-actions'
-import { routePanelRequestKey, useRoutePanelClaim } from './-right-sidebar-coordination'
+import { chatRoutePanelRequestKey, useRoutePanelClaim } from './-right-sidebar-coordination'
 import { isExtensionRightSidebarPanel, resolveChatRightSidebarPanel } from './-right-sidebar-panel'
 import type { ChatExtensionSidePanelTarget } from './-route-search'
 
@@ -111,18 +112,6 @@ interface ChatRouteSurfaceProps {
   readonly rightSidebarActions: ChatRightSidebarRouteActions
 }
 
-function isChatRightSidebarOpen(state: ChatRightSidebarRouteState) {
-  return (
-    (state.changeRequestUrl !== null && state.changeRequestUrl !== undefined) ||
-    state.diffOpen ||
-    state.resourcesTarget !== null ||
-    state.sessionTreeOpen ||
-    state.hiveOpen ||
-    state.extensionSidePanel !== null ||
-    state.workspaceFile !== null
-  )
-}
-
 function shouldAcceptDiffWidth(input: {
   readonly nextWidth: number
   readonly panel: HTMLDivElement
@@ -207,12 +196,12 @@ export function ChatRouteSurface({
     rightSidebar,
     lastRightSidebarPanel,
   )
-  const routePanelRequested = isChatRightSidebarOpen(rightSidebar)
-  const routePanelKey = routePanelRequested
-    ? routePanelRequestKey(renderedRightSidebarPanel, rightSidebar.workspaceFile)
-    : null
-  const routePanelScope =
-    workspace.sessionId ?? (terminalOwnerContext(null, sections.diff.workingPath).ownerKey || null)
+  const routePanelKey = chatRoutePanelRequestKey(rightSidebar, renderedRightSidebarPanel)
+  // RightSidebarClaimProvider derives the same scope, so both name one Session or draft.
+  const routePanelScope = routePanelScopeKey(
+    workspace.sessionId,
+    terminalOwnerContext(null, sections.diff.repositoryPath).ownerKey,
+  )
   const routePanelOpen = useRoutePanelClaim(routePanelKey, routePanelScope)
   const panelAutoFocus = usePanelAutoFocusAllowed(routePanelScope, routePanelKey)
   const routePanelMaximized = useRightPanelMaximizeStore(

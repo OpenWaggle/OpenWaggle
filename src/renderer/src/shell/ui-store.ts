@@ -6,7 +6,7 @@ const DELAY_MS = 3500
 const ACTION_TOAST_DELAY_MS = 8_000
 const FEEDBACK_COOLDOWN_MS = 60_000
 export const CHAT_MIN_WIDTH = 420
-export const EXTENSION_SIDE_PANEL_ROUTE_PANEL = 'extension-side-panel'
+export { EXTENSION_SIDE_PANEL_ROUTE_PANEL } from '@/shared/lib/route-panel-request'
 
 export interface ExtensionRightSidebarPanel {
   readonly kind: 'extension-side-panel'

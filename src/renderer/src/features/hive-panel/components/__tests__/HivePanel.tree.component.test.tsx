@@ -69,7 +69,9 @@ function item(name: string) {
 
 async function renderHive(members: readonly SessionSummary[] = threeLevelHive) {
   listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage(members))
-  const view = renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+  const view = renderWithQueryClient(
+    <HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />,
+  )
   await screen.findByRole('treeitem', { name: /Session: queen\b/u })
   return view
 }
@@ -191,7 +193,7 @@ describe('HivePanel tree view', () => {
     listHiveTreeSessionCatalogPage
       .mockResolvedValueOnce(hivePage([child('late-child', 'late-parent', 5)], 'cursor-1'))
       .mockResolvedValueOnce(hivePage([child('late-parent', 'queen', 1)]))
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     const orphan = await screen.findByRole('treeitem', { name: /Session: late-child\b/u })
     expect(orphan).toHaveAttribute('aria-level', '2')

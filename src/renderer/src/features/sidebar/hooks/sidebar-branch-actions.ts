@@ -24,7 +24,7 @@ interface SidebarBranchActionDeps {
   readonly navigate: Navigate
   readonly refreshAfterSessionMutation: (sessionId: SessionId) => Promise<void>
   readonly refreshSessionWorkspace: (
-    sessionId: SessionId | null,
+    sessionId: SessionId,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
   /** The global settings default — the fallback for a historical session without a profile. */

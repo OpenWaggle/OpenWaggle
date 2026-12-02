@@ -33,7 +33,7 @@ import { hivePage, summary } from './hive-panel.test-utils'
 
 async function renderHive(worker = summary('worker-a')) {
   mockApi.listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage([worker]))
-  renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+  renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
   await screen.findAllByRole(
     useHivePanelViewStore.getState().view === 'tree' ? 'treeitem' : 'button',
     {

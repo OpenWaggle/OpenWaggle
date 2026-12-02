@@ -59,14 +59,7 @@ export function useGlobalExtensionActions(input: {
     close()
     useRightSidebarCoordinator
       .getState()
-      .claimRoute(
-        extensionRightSidebarRequest(
-          target.extensionId,
-          target.sidePanelId,
-          target.packagePath,
-          target.contentHash,
-        ),
-      )
+      .claimRoute(extensionRightSidebarRequest(target.extensionId, target.sidePanelId))
     setLastRightSidebarPanel(target)
     const search = {
       diff: undefined,

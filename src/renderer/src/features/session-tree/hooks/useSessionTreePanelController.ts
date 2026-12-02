@@ -1,8 +1,10 @@
-import type { SessionTreeNode } from '@shared/types/session'
+import type { SessionTreeNode, SessionWorkspace } from '@shared/types/session'
 import { useDeferredValue, useReducer, useRef, useState } from 'react'
 import { useChatStore } from '@/features/chat/state'
+import { useSessionProjectPath } from '@/features/sessions/hooks'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
+import { formatDisplayPathsInText } from '@/shared/lib/display-path'
 import { api } from '@/shared/lib/ipc'
 import { useUIStore } from '@/shell/ui-store'
 import { isSessionTreeFilterMode } from '../constants'
@@ -28,7 +30,41 @@ function isExpandedNode(node: SessionTreeNode, expandedNodeIds: readonly Session
   return expandedNodeIds.some((expandedNodeId) => String(expandedNodeId) === String(node.id))
 }
 
-export function useSessionTreePanelController(onClose: SessionTreePanelProps['onClose']) {
+/**
+ * The shown workspace when it is the routed Session's. Nothing clears the workspace on a Session
+ * switch, so until the routed Session's read lands it still holds the previous Session's (#547).
+ */
+function routedWorkspace(workspace: SessionWorkspace | null, sessionId: string | null) {
+  return workspace && sessionId !== null && String(workspace.tree.session.id) === sessionId
+    ? workspace
+    : null
+}
+
+/**
+ * Why the routed Session's workspace could not be read, if its last read failed, with paths shown
+ * as the user knows them, and a retry that reads it again.
+ */
+function useRoutedReadFailure(sessionId: string | null) {
+  const failure = useSessionStore((state) =>
+    state.workspaceReadFailure?.sessionId === sessionId ? state.workspaceReadFailure : null,
+  )
+  const projectPath = useSessionProjectPath()
+  // A tree refresh after a failure reads the workspace again with the selection the route asked
+  // for; a workspace refresh without one would read the default selection instead.
+  const refreshSessionTree = useSessionStore((state) => state.refreshSessionTree)
+  return {
+    message: failure ? formatDisplayPathsInText(failure.message, [projectPath]) : null,
+    retry: () => {
+      if (failure) void refreshSessionTree(failure.sessionId)
+    },
+  }
+}
+
+export function useSessionTreePanelController(
+  onClose: SessionTreePanelProps['onClose'],
+  /** The Session the route shows, or null before the first message. */
+  sessionId: string | null,
+) {
   const [searchQuery, setSearchQuery] = useState('')
   const deferredSearchQuery = useDeferredValue(searchQuery)
   const [panelState, dispatchPanelState] = useReducer(
@@ -37,7 +73,11 @@ export function useSessionTreePanelController(onClose: SessionTreePanelProps['on
   )
   const rowRefs = useRef(new Map<string, HTMLButtonElement>())
   const treeRowsRef = useRef<HTMLDivElement>(null)
-  const activeWorkspace = useSessionStore((state) => state.activeWorkspace)
+  const activeWorkspace = routedWorkspace(
+    useSessionStore((state) => state.activeWorkspace),
+    sessionId,
+  )
+  const readFailure = useRoutedReadFailure(sessionId)
   const draftBranch = useSessionStore((state) => state.draftBranch)
   const activeSession = useChatStore((state) => state.activeSession)
   const fallbackModel = usePreferencesStore((s) => s.settings.selectedModel)
@@ -128,6 +168,8 @@ export function useSessionTreePanelController(onClose: SessionTreePanelProps['on
       rowActions,
       rowRefs,
       scrollContainerRef: scroll.scrollContainerRef,
+      loadFailure: tree ? null : readFailure.message,
+      onRetryLoad: readFailure.retry,
       searchActive: rows.searchActive,
       showTreeScrollToBottom: scroll.showTreeScrollToBottom,
       tree,

@@ -39,7 +39,7 @@ const worker = {
 
 function Harness({ sessionId = 'queen' }: { readonly sessionId?: string }) {
   useSessionHiveInvalidation()
-  return <HivePanel sessionId={sessionId} onClose={vi.fn()} />
+  return <HivePanel sessionId={sessionId} sessionInHive onClose={vi.fn()} />
 }
 
 beforeEach(() => {

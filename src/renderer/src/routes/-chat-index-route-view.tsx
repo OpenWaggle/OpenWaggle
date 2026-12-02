@@ -2,11 +2,8 @@ import { useNavigate, useSearch } from '@tanstack/react-router'
 import type { SessionResourceBrowserTarget } from '@/features/session-summary'
 import { EXTENSION_SIDE_PANEL_ROUTE_PANEL } from '@/shell/ui-store'
 import { ChatRouteSurface } from './-chat-route-surface'
+import { chatRightSidebarFromSearch } from './-right-sidebar-panel'
 import type { ChatExtensionSidePanelTarget, ChatRouteSearch } from './-route-search'
-import {
-  extensionSidePanelTargetFromSearch,
-  resourceBrowserTargetFromSearch,
-} from './-route-search'
 
 function useChatIndexSidebarActions() {
   const navigate = useNavigate()
@@ -125,19 +122,7 @@ export function ChatIndexRouteView() {
   return (
     <ChatRouteSurface
       workspace={{ branchId: null, nodeId: null, sessionId: null }}
-      rightSidebar={{
-        changeRequestUrl: null,
-        diffOpen: search.panel === 'diff' || (search.diff === 1 && search.panel === undefined),
-        extensionSidePanel: extensionSidePanelTargetFromSearch(search),
-        resourcesTarget: resourceBrowserTargetFromSearch(search),
-        sessionTreeOpen: search.panel === 'session-tree',
-        hiveOpen: search.panel === 'hive',
-        // Files without a path is the navigator on its own (ADR 0043).
-        workspaceFile:
-          search.panel === 'file'
-            ? { path: search.filePath ?? '', line: search.fileLine ?? null }
-            : null,
-      }}
+      rightSidebar={chatRightSidebarFromSearch(search, null)}
       rightSidebarActions={actions}
     />
   )

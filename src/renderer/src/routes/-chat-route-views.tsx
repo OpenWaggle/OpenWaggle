@@ -3,13 +3,8 @@ import type { ComponentProps } from 'react'
 import type { SessionResourceBrowserTarget } from '@/features/session-summary'
 import { EXTENSION_SIDE_PANEL_ROUTE_PANEL } from '@/shell/ui-store'
 import { ChatRouteSurface } from './-chat-route-surface'
-import {
-  type ChatExtensionSidePanelTarget,
-  type ChatRouteSearch,
-  changeRequestUrlFromSearch,
-  extensionSidePanelTargetFromSearch,
-  resourceBrowserTargetFromSearch,
-} from './-route-search'
+import { chatRightSidebarFromSearch } from './-right-sidebar-panel'
+import type { ChatExtensionSidePanelTarget, ChatRouteSearch } from './-route-search'
 
 // The route component is already its own lazy chunk (TanStack `autoCodeSplitting`), so the
 // chat surface is imported statically here. A nested `lazy()` added a third chunk round trip
@@ -169,19 +164,10 @@ export function ChatSessionRouteView() {
   const search = useSearch({ from: '/sessions/$sessionId' })
   const rightSidebarActions = useChatSessionSidebarActions(sessionId)
 
-  const rightSidebar = {
-    changeRequestUrl: changeRequestUrlFromSearch(search, sessionId),
-    diffOpen: search.panel === 'diff' || (search.diff === 1 && search.panel === undefined),
-    extensionSidePanel: extensionSidePanelTargetFromSearch(search),
-    resourcesTarget: resourceBrowserTargetFromSearch(search),
-    sessionTreeOpen: search.panel === 'session-tree',
-    hiveOpen: search.panel === 'hive',
-    // Files without a path is the navigator on its own (ADR 0043).
-    workspaceFile:
-      search.panel === 'file'
-        ? { path: search.filePath ?? '', line: search.fileLine ?? null }
-        : null,
-  } satisfies ChatRouteSurfaceInput['rightSidebar']
+  const rightSidebar = chatRightSidebarFromSearch(
+    search,
+    sessionId,
+  ) satisfies ChatRouteSurfaceInput['rightSidebar']
 
   return (
     <ChatRouteSurface

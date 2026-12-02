@@ -4,8 +4,10 @@ import {
   HIVE_RIGHT_SIDEBAR_REQUEST,
   SESSION_TREE_RIGHT_SIDEBAR_REQUEST,
   workspaceFileRightSidebarRequest,
-} from '@/shared/lib/right-sidebar-coordinator'
-import { EXTENSION_SIDE_PANEL_ROUTE_PANEL } from '../ui-store'
+} from './right-sidebar-coordinator'
+
+/** The `panel` search value of an extension side panel. */
+export const EXTENSION_SIDE_PANEL_ROUTE_PANEL = 'extension-side-panel'
 
 /** The route search fields that decide the chat route's panel request. */
 export interface RoutePanelSearch {
@@ -43,17 +45,13 @@ function extensionRequestFromSearch(search: RoutePanelSearch) {
   const extensionId = optionalString(search.sidePanelExtensionId)
   const sidePanelId = optionalString(search.sidePanelId)
   if (extensionId === undefined || sidePanelId === undefined) return null
-  return extensionRightSidebarRequest(
-    extensionId,
-    sidePanelId,
-    optionalString(search.sidePanelPackagePath),
-    optionalString(search.sidePanelContentHash),
-  )
+  return extensionRightSidebarRequest(extensionId, sidePanelId)
 }
 
 /**
  * The coordinator request the chat route makes for `search`, the same key the route surface claims
- * (`routePanelRequestKey` in routes): null when the route asks for no panel.
+ * (`chatRoutePanelRequestKey` in routes, pinned by `-route-panel-request-agreement.unit.test.ts`):
+ * null when the route asks for no panel.
  */
 export function routePanelRequestFromSearch(search: RoutePanelSearch, sessionId: string | null) {
   const panel = search.panel
@@ -66,6 +64,17 @@ export function routePanelRequestFromSearch(search: RoutePanelSearch, sessionId:
   const fixed = FIXED_PANEL_REQUESTS.get(panel)
   if (fixed !== undefined) return fixed
   return panel === undefined && search.diff === 1 ? DIFF_RIGHT_SIDEBAR_REQUEST : null
+}
+
+/**
+ * The Session or draft a chat route's panel belongs to: the routed Session, or with none the
+ * opened project's draft owner (`terminalOwnerContext(null, projectPath).ownerKey`, empty with no
+ * project). `RightSidebarClaimProvider` and the chat route surface both derive it here, so their
+ * claims name the same scope.
+ */
+export function routePanelScopeKey(sessionId: string | null, draftOwnerKey: string) {
+  if (sessionId !== null) return sessionId
+  return draftOwnerKey.length > 0 ? draftOwnerKey : null
 }
 
 /** The Session a chat pathname names, or null for the new-Session route. */
