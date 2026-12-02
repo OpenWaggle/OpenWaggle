@@ -86,14 +86,23 @@ export async function probeWindowsProtectedStaging() {
     },
     ssr: { noExternal: true, external: ['electron'] },
     build: {
-      ssr: fileURLToPath(
-        new URL('./fixtures/windows-protected-staging.fixture.ts', import.meta.url),
-      ),
+      // The fixture, and the descriptor reader it starts by path beside itself.
+      ssr: true,
       outDir: directory,
       emptyOutDir: false,
       target: 'node24',
       minify: false,
-      rolldownOptions: { output: { format: 'cjs', entryFileNames: 'fixture.cjs' } },
+      rolldownOptions: {
+        input: {
+          fixture: fileURLToPath(
+            new URL('./fixtures/windows-protected-staging.fixture.ts', import.meta.url),
+          ),
+          'fd-reader': fileURLToPath(
+            new URL('./fixtures/windows-protected-staging-fd-reader.fixture.ts', import.meta.url),
+          ),
+        },
+        output: { format: 'cjs', entryFileNames: '[name].cjs' },
+      },
     },
   })
   const executable: unknown = createRequire(import.meta.url)('electron')
