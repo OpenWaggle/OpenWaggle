@@ -16,40 +16,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { checkBundledOAuthLoaders } from './pi-main-bundle-oauth-smoke'
+import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
 
 const MCP_CONNECT_TIMEOUT_MS = 20_000
 const MCP_POLL_MS = 50
 const SMOKE_TOOL_NAME = 'mcp__smoke__echo'
-
-/** A minimal stdio MCP server: newline-delimited JSON-RPC with one `echo` tool. */
-const MCP_SERVER_SOURCE = `
-const readline = require('node:readline')
-const lines = readline.createInterface({ input: process.stdin })
-const reply = (message) => process.stdout.write(JSON.stringify(message) + '\\n')
-lines.on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.id === undefined) return
-  const results = {
-    initialize: () => ({
-      protocolVersion: message.params.protocolVersion,
-      capabilities: { tools: {} },
-      serverInfo: { name: 'smoke', version: '1.0.0' },
-    }),
-    'tools/list': () => ({
-      tools: [{
-        name: 'echo',
-        description: 'Echo text back',
-        inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-      }],
-    }),
-    'tools/call': () => ({ content: [{ type: 'text', text: 'echo:' + message.params.arguments.text }] }),
-    ping: () => ({}),
-  }
-  const result = results[message.method]
-  if (!result) reply({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'Method not found' } })
-  else reply({ jsonrpc: '2.0', id: message.id, result: result() })
-})
-`
 
 function smokeFailure(message: string) {
   return new Error(`Pi main bundle smoke: ${message}`)
@@ -235,10 +206,17 @@ const SMOKE_PNG_BASE64 =
  * Adds 40 to 1 + 2 + 3 in QuickJS, calls the MCP tool through codemode's nested tool calls, and
  * shows an image `read` returned, which needs Pi's Photon image pipeline in the bundle.
  */
-const codemodeScript = (imagePath: string) => `
+const SMOKE_IMAGE_FILE_NAME = 'smoke.png'
+
+/**
+ * The codemode tool's input, as a model would send it: the script is the tool's argument, a fixed
+ * text with nothing spliced in. It calls `SMOKE_TOOL_NAME` and reads `SMOKE_IMAGE_FILE_NAME` by its
+ * path relative to the Session's working directory.
+ */
+const CODEMODE_SCRIPT = `
 const sum = [1, 2, 3].reduce((total, value) => total + value, 40)
-const echoed = await tools.${SMOKE_TOOL_NAME}({ text: 'from-codemode' })
-image(await tools.read({ path: ${JSON.stringify(imagePath)} }))
+const echoed = await tools.mcp__smoke__echo({ text: 'from-codemode' })
+image(await tools.read({ path: 'smoke.png' }))
 return { sum, echoed: echoed.content[0].text }
 `
 
@@ -313,11 +291,12 @@ async function waitForTool(names: () => readonly string[], name: string) {
 }
 
 async function runBundledSession(pi: PiSdk, waggle: BundledWaggle, workDirectory: string) {
-  const serverPath = path.join(workDirectory, 'mcp-smoke-server.cjs')
-  await writeFile(serverPath, MCP_SERVER_SOURCE, 'utf8')
-  const imagePath = path.join(workDirectory, 'smoke.png')
+  const serverPath = path.join(
+    path.dirname(process.argv[1] ?? ''),
+    PI_MAIN_BUNDLE_SMOKE_MCP_SERVER.fileName,
+  )
+  const imagePath = path.join(workDirectory, SMOKE_IMAGE_FILE_NAME)
   await writeFile(imagePath, Buffer.from(SMOKE_PNG_BASE64, 'base64'))
-  const CODEMODE_SCRIPT = codemodeScript(imagePath)
   const agentDir = path.join(workDirectory, 'agent')
   const settingsManager = pi.SettingsManager.inMemory()
   const resourceLoader = new pi.DefaultResourceLoader({

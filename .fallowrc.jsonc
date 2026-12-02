@@ -33,6 +33,8 @@
     // scripts/pi-main-bundle-smoke.ts builds this config by path; its lib entry is the smoke entry.
     "scripts/support/pi-main-bundle-smoke.electron-vite.config.ts",
     "scripts/support/pi-main-bundle-smoke-entry.ts",
+    // Built by path beside the smoke bundle (scripts/support/pi-main-bundle-smoke-files.ts).
+    "scripts/support/pi-main-bundle-smoke-mcp-server.ts",
     // Vitest globalSetup, referenced by path through TEST_TEMPORARY_ROOT_SETUP.
     "scripts/test-support/vitest-temporary-root.ts",
     // The reused-worker reset, the first setup file, referenced by path through REUSED_WORKER_SETUP.
