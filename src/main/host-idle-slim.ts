@@ -7,13 +7,24 @@ import { hostMcpConnectionPool } from './mcp-runtime-layers'
 const logger = createLogger('host-idle-slim')
 const BYTES_PER_MB = 1024 * 1024
 
+/** Whether this Host has said it cannot collect; it says so once, not on every slim. */
+let reportedMissingGc = false
+
 /**
  * A full V8 collection, so the heap the Host no longer uses is returned. The Host launch command
  * passes `--js-flags=--expose-gc` (HOST_EXPOSE_GC_SWITCH); a Host started without it, such as one
- * an older version launched, has no `gc`, and V8 trims on its own schedule.
+ * an older version launched, has no `gc`, and V8 trims on its own schedule. That Host logs it
+ * once, so a slim that returns less memory than expected has its reason in the log.
  */
 function collectHostGarbage() {
-  globalThis.gc?.()
+  const { gc } = globalThis
+  if (gc !== undefined) {
+    gc()
+    return
+  }
+  if (reportedMissingGc) return
+  reportedMissingGc = true
+  logger.debug('Session Host slims without a full collection: it started without --expose-gc')
 }
 
 /**
