@@ -9,7 +9,6 @@ import type { ChildProcess } from 'node:child_process'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
-import { childScriptRuntime } from '../desktop-shell/child-runtime'
 import { getNativeRuntimeChildEnv } from '../native-runtime-child-env'
 import { spawnChildScript } from '../utils/child-script-spawn'
 import {
@@ -64,15 +63,16 @@ interface PendingEmbedding {
 
 export type EmbeddingChildFactory = (job: SessionEmbeddingJob) => ChildProcess
 
-/** The shell runs the script as a plain runtime; the child needs no secrets, but on Windows it needs the
- * system and profile roots onnxruntime-node and the model cache resolve from. */
+/** The environment the embedding child starts with, before spawnChildScript adds the runtime's own
+ * variable: the child needs no secrets, but on Windows it needs the system and profile roots
+ * onnxruntime-node and the model cache resolve from. */
 export function embeddingChildEnv(platform: NodeJS.Platform = process.platform) {
-  return childScriptRuntime.environment(getNativeRuntimeChildEnv(platform))
+  return getNativeRuntimeChildEnv(platform)
 }
 
 export const spawnEmbeddingChild: EmbeddingChildFactory = (job) =>
   spawnChildScript(SESSION_EMBEDDING_ENTRY, job, {
-    env: getNativeRuntimeChildEnv(process.platform),
+    env: embeddingChildEnv(),
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     serialization: 'advanced',
     windowsHide: true,

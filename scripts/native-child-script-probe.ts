@@ -9,35 +9,8 @@ import {
   type SessionEmbeddingJob,
   type SessionEmbeddingRequest,
 } from '../src/main/adapters/session-embedding-job'
-import {
-  SESSION_EXPORT_COPY_INSTALL_FILE_NAME,
-  type SessionExportCopyInstallJob,
-} from '../src/main/adapters/session-export-copy-install-job'
-import {
-  AGENT_DEFINITION_CATALOG_READER_FILE_NAME,
-  type AgentDefinitionCatalogReaderJob,
-} from '../src/main/agents/agent-definition-catalog-reader-job'
-import {
-  AGENT_DEFINITION_MUTATION_FILE_NAME,
-  type AgentDefinitionMutationJob,
-} from '../src/main/agents/agent-definition-mutation-job'
-import {
-  CLI_SHIM_MUTATION_FILE_NAME,
-  type CliShimMutationJob,
-} from '../src/main/services/cli-shim-mutation-job'
-import {
-  PROFILE_CREDENTIAL_INSTALLER_FILE_NAME,
-  type ProfileCredentialInstallerJob,
-} from '../src/main/session-host/profile-credential-installer-job'
-import {
-  type OwnedFileJob,
-  PROFILE_CREDENTIAL_OWNED_FILE_NAME,
-} from '../src/main/session-host/profile-credential-owned-file-job'
 import { asarUnpackedPath } from '../src/main/utils/asar-unpacked-path'
-import {
-  PINNED_DIRECTORY_CREATOR_FILE_NAME,
-  type PinnedDirectoryCreatorJob,
-} from '../src/main/utils/pinned-directory-creator-job'
+import { UNBOUND_JOBS } from './native-child-script-probe-jobs'
 
 /**
  * The packaged probe's checks of the child script entries (scripts/vite/main-worker-entries.ts):
@@ -55,92 +28,6 @@ export const PACKAGE_RUNNER_PROBE_TIMEOUT_MS = 15_000
 
 /** What every bound helper exits with when its working directory is not the one it was bound to. */
 const UNBOUND_DIRECTORY_EXIT_CODE = 73
-/** A `dev:ino` no directory has. */
-const UNBOUND = 'unbound'
-
-/**
- * A job each bound helper (`BOUND_CHILD_SCRIPT_ENTRIES`) accepts, by the file it is emitted to, bound to a directory that is not
- * its working directory: the helper must start, read the job and refuse before it touches anything.
- */
-const UNBOUND_JOBS: ReadonlyMap<string, object> = new Map<string, object>([
-  [
-    PINNED_DIRECTORY_CREATOR_FILE_NAME,
-    {
-      expectedDirectory: UNBOUND,
-      mode: 0o700,
-      component: 'probe',
-    } satisfies PinnedDirectoryCreatorJob,
-  ],
-  [
-    AGENT_DEFINITION_CATALOG_READER_FILE_NAME,
-    { expectedIdentity: UNBOUND } satisfies AgentDefinitionCatalogReaderJob,
-  ],
-  [
-    AGENT_DEFINITION_MUTATION_FILE_NAME,
-    {
-      mode: 'delete',
-      destination: 'probe.md',
-      pending: '.probe.pending',
-      displaced: '.probe.displaced',
-      expectedDirectory: UNBOUND,
-      expectedIdentity: 'missing',
-      expectedDigest: 'missing',
-      sourceDigest: 'none',
-      faultInjection: 'none',
-    } satisfies AgentDefinitionMutationJob,
-  ],
-  [
-    CLI_SHIM_MUTATION_FILE_NAME,
-    {
-      mode: 'remove',
-      target: 'probe',
-      pendingName: '.probe.pending',
-      expectedDirectory: UNBOUND,
-      expectedIdentity: 'missing',
-      expectedDigest: 'missing',
-    } satisfies CliShimMutationJob,
-  ],
-  [
-    PROFILE_CREDENTIAL_INSTALLER_FILE_NAME,
-    {
-      mode: 'remove',
-      target: 'probe.credential',
-      pending: '.probe.pending',
-      displaced: '.probe.displaced',
-      expectedDirectory: UNBOUND,
-      expectedIdentity: 'missing',
-      expectedDigest: 'missing',
-    } satisfies ProfileCredentialInstallerJob,
-  ],
-  [
-    PROFILE_CREDENTIAL_OWNED_FILE_NAME,
-    {
-      operation: 'list',
-      name: 'unused',
-      expectedDirectory: UNBOUND,
-      prefix: '',
-      suffix: '',
-      expectedIdentity: 'missing',
-      displaced: 'unused',
-    } satisfies OwnedFileJob,
-  ],
-  [
-    SESSION_EXPORT_COPY_INSTALL_FILE_NAME,
-    {
-      pendingName: '.probe.pending',
-      destinationName: 'probe.export',
-      expectedDirectory: UNBOUND,
-      expectedDigest: 'missing',
-      mode: 'create',
-    } satisfies SessionExportCopyInstallJob,
-  ],
-])
-
-/**
- * The bound helper entries the probe starts. This file loads no build tooling, since the probe is
- * bundled to run inside the packaged app; a unit test holds the list to `BOUND_CHILD_SCRIPT_ENTRIES`.
- */
-export const BOUND_ENTRY_PROBE_FILES = [...UNBOUND_JOBS.keys()]
 
 interface ChildOutcome {
   readonly code: number | null
@@ -149,12 +36,17 @@ interface ChildOutcome {
   readonly stderr: string
 }
 
-/** Waits for `child` to exit, killing it at the deadline; `onStart` runs once it was spawned. */
+/**
+ * Waits for `child` to end, killing it at the deadline; `onStart` runs once it was spawned. It
+ * ends at `close`, once its output is read, or at `exit` for a child with an IPC channel: Node
+ * never closes a child whose channel was disconnected before it was killed (the embedding child
+ * kills itself on disconnect), on Electron as on Node 24.
+ */
 async function outcomeOf(
   child: ChildProcess,
   timeoutMs: number,
   label: string,
-  onStart: () => void = () => undefined,
+  options: { readonly onStart?: () => void; readonly endsAt?: 'close' | 'exit' } = {},
 ) {
   let stdout = ''
   let stderr = ''
@@ -174,8 +66,10 @@ async function outcomeOf(
         reject(new Error(`${label} did not finish within ${timeoutMs} ms. ${stderr.trim()}`))
       }, timeoutMs)
       child.once('error', reject)
-      child.once('spawn', onStart)
-      child.once('close', (code, signal) => resolve({ code, signal, stdout, stderr }))
+      if (options.onStart) child.once('spawn', options.onStart)
+      child.once(options.endsAt ?? 'close', (code: number | null, signal: NodeJS.Signals | null) =>
+        resolve({ code, signal, stdout, stderr }),
+      )
     })
   } finally {
     clearTimeout(deadline)
@@ -258,9 +152,10 @@ export async function assertEmbeddingEntryAnswers(
       replies.answered ||= isErrorReply(message, request.id)
       if (replies.answered && child.connected) child.disconnect()
     })
-    const outcome = await outcomeOf(child, timeoutMs, SESSION_EMBEDDING_FILE_NAME, () =>
-      child.send(request),
-    )
+    const outcome = await outcomeOf(child, timeoutMs, SESSION_EMBEDDING_FILE_NAME, {
+      onStart: () => child.send(request),
+      endsAt: 'exit',
+    })
     if (!replies.answered) {
       throw new Error(
         `${SESSION_EMBEDDING_FILE_NAME} ended (${String(outcome.signal ?? outcome.code)}) without ` +

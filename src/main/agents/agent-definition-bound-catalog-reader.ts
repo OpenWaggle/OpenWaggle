@@ -1,7 +1,6 @@
 import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { childScriptRuntime } from '../desktop-shell/child-runtime'
 import { getSafeChildEnv } from '../env'
 import { spawnChildScript } from '../utils/child-script-spawn'
 import {
@@ -24,8 +23,10 @@ export interface BoundAgentDefinitionSource {
   readonly markdown: string
 }
 
+/** The environment the catalog reader starts with, before spawnChildScript adds the runtime's own
+ * variable: no secret reaches it. */
 export function agentDefinitionCatalogChildEnvironment() {
-  return childScriptRuntime.environment(getSafeChildEnv())
+  return getSafeChildEnv()
 }
 
 function filesystemCode(error: unknown) {
@@ -165,7 +166,11 @@ export async function readBoundAgentDefinitionSources(input: {
     spawnChildScript(
       CATALOG_READER_ENTRY,
       { expectedIdentity: bound.identity } satisfies AgentDefinitionCatalogReaderJob,
-      { cwd: bound.path, env: getSafeChildEnv(), stdio: ['ignore', 'pipe', 'pipe'] },
+      {
+        cwd: bound.path,
+        env: agentDefinitionCatalogChildEnvironment(),
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
     ),
   )
 }

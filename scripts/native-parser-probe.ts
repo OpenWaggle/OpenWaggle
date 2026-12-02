@@ -14,11 +14,11 @@ import {
   assertBoundEntriesRefuseUnboundDirectory,
   assertEmbeddingEntryAnswers,
   assertPackageRunnerProbeRuns,
-  BOUND_ENTRY_PROBE_FILES,
   BOUND_ENTRY_PROBE_TIMEOUT_MS,
   EMBEDDING_ENTRY_PROBE_TIMEOUT_MS,
   PACKAGE_RUNNER_PROBE_TIMEOUT_MS,
 } from './native-child-script-probe'
+import { BOUND_ENTRY_PROBE_FILES } from './native-child-script-probe-jobs'
 import { assertOcrWorkerEntryStarts, OCR_WORKER_START_TIMEOUT_MS } from './native-ocr-probe'
 import {
   assertHeicDecodeEntryInMainDirectory,
