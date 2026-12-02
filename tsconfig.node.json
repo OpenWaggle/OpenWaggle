@@ -52,7 +52,6 @@
     "tests/fixtures/pi-extensions/**/*.ts",
     "tests/fixtures/session-host/**/*.mts",
     "tests/fixtures/trusted-main/**/*.mts",
-    "tests/fixtures/trusted-main/bun.d.ts",
     "functions/**/*.ts",
     "website/src/lib/**/*.ts",
     "website/src/data/docs-nav.ts",

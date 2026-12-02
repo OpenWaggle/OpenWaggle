@@ -24,12 +24,15 @@ function packageContentHash(extensionPackage: DiscoveredExtensionPackage) {
 
 /**
  * Writes a project with one trusted main extension whose entry is a copy of the `main` fixture
- * module (TRUSTED_MAIN_MODULE), with `values` beside it in `dist/values.json`.
+ * module, with `values` beside it in `dist/values.json` and `modules` copied into `dist/` under
+ * their names, all built artifacts. `trustedMainEgress` gives the entry and modules of an egress
+ * case.
  */
 export async function writeTrustedMainPackage(input: {
   readonly root: string
   readonly main: string
   readonly values?: object
+  readonly modules?: readonly { readonly name: string; readonly source: string }[]
   readonly networkOrigins?: readonly string[]
 }) {
   const projectPath = path.join(input.root, 'project')
@@ -43,7 +46,11 @@ export async function writeTrustedMainPackage(input: {
     version: '1.0.0',
     sdk: { openwaggle: '>=0.1.0 <0.2.0' },
     sourceFiles: ['src/index.ts'],
-    builtArtifacts: [trustedMainPath, ...(input.values === undefined ? [] : [valuesPath])],
+    builtArtifacts: [
+      trustedMainPath,
+      ...(input.values === undefined ? [] : [valuesPath]),
+      ...(input.modules ?? []).map((module) => `dist/${module.name}`),
+    ],
     trusted: { main: trustedMainPath },
     ...(input.networkOrigins !== undefined ? { network: { origins: input.networkOrigins } } : {}),
   }
@@ -57,6 +64,9 @@ export async function writeTrustedMainPackage(input: {
   await fs.copyFile(input.main, path.join(packagePath, trustedMainPath))
   if (input.values !== undefined) {
     await writeText(path.join(packagePath, valuesPath), JSON.stringify(input.values))
+  }
+  for (const module of input.modules ?? []) {
+    await fs.copyFile(module.source, path.join(packagePath, 'dist', module.name))
   }
 
   const packages = await discoverExtensionPackages({

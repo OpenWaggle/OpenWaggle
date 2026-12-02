@@ -1,6 +1,7 @@
 /**
- * The egress paths the runtime tests try, each through the case of the same name in the trusted
- * main fixture modules (tests/fixtures/trusted-main/egress.mts and egress-bun.mts). A child process
+ * The egress paths the runtime tests try, each through its own trusted main fixture module in
+ * tests/fixtures/trusted-main/egress/ (`trustedMainEgress`), which imports only the form the case
+ * is named for. A child process
  * runs `--version` and a worker names a file that does not exist: the guard refuses both before
  * anything starts, and without it nothing would run from source text.
  */
@@ -49,7 +50,7 @@ export const BUILTIN_CASES: readonly EgressCase[] = [
 /** APIs only Bun has. The Node run has no such globals to reach. */
 export const BUN_CASES: readonly EgressCase<BunEgressCase>[] = [
   { name: 'Bun.connect', denial: RAW_SOCKET },
-  { name: 'a named import of connect from bun', denial: RAW_SOCKET },
+  { name: 'connect from the bun module', denial: RAW_SOCKET },
   { name: 'Bun.udpSocket', denial: UDP },
   { name: 'Bun.spawn', denial: PROCESS },
   { name: 'Bun.spawnSync', denial: PROCESS },

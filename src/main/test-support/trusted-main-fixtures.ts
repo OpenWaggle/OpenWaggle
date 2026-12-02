@@ -8,10 +8,6 @@ import path from 'node:path'
 const TRUSTED_MAIN = path.resolve(import.meta.dirname, '../../../tests/fixtures/trusted-main')
 
 export const TRUSTED_MAIN_MODULE = {
-  /** `TrustedMainEgressValues`: tries one way out of the process, on Node or Bun. */
-  egress: path.join(TRUSTED_MAIN, 'egress.mts'),
-  /** `TrustedMainEgressValues` with a `BunEgressCase`: tries one of Bun's own ways out. */
-  bunEgress: path.join(TRUSTED_MAIN, 'egress-bun.mts'),
   /** `{ eventsFile, cleanupFile }`: records what its context holds, and its cleanup. */
   context: path.join(TRUSTED_MAIN, 'context.mts'),
   /** Activates and does nothing. */
@@ -26,7 +22,7 @@ export const TRUSTED_MAIN_MODULE = {
   transitiveHelperChanged: path.join(TRUSTED_MAIN, 'transitive', 'helper-changed.mts'),
 } as const
 
-/** The ways out of the process `egress.mts` tries, each named for the test that runs it. */
+/** The ways out of the process the egress modules try, each named for the test that runs it. */
 export type TrustedMainEgressCase =
   | 'a namespace import of node:net'
   | 'a dynamic import of node:net'
@@ -63,10 +59,10 @@ export type TrustedMainEgressCase =
   | 'a fetch to api.github.com'
   | 'a cleanup that fetches api.github.com'
 
-/** Bun's own ways out, which `egress-bun.mts` tries. */
+/** Bun's own ways out, which the `bun-*` egress modules try. */
 export type BunEgressCase =
   | 'Bun.connect'
-  | 'a named import of connect from bun'
+  | 'connect from the bun module'
   | 'Bun.udpSocket'
   | 'Bun.spawn'
   | 'Bun.spawnSync'
@@ -81,14 +77,81 @@ export type BunEgressCase =
   | 'the global Worker'
 
 /**
- * What an egress module tries: `rawPort` is a local TCP server that must see no connection, `url`
- * an HTTPS server's, and `event` and `outcomeKey` name the process event the listener case waits
- * for and the global it records its outcome in.
+ * What an egress module reads from its values.json: `rawPort` is a local TCP server that must see
+ * no connection, `url` an HTTPS server's, and `event` and `outcomeKey` name the process event the
+ * listener case waits for and the global it records its outcome in.
  */
-export interface TrustedMainEgressValues<Case extends string = TrustedMainEgressCase> {
-  readonly case: Case
+export interface TrustedMainEgressValues {
   readonly rawPort?: number
   readonly url?: string
   readonly event?: string
   readonly outcomeKey?: string
+}
+
+/**
+ * The module of each egress case, in tests/fixtures/trusted-main/egress/. Each imports only the
+ * form its case is named for, so a guard that misses one form fails that case alone.
+ */
+const EGRESS_MODULES: Record<TrustedMainEgressCase | BunEgressCase, string> = {
+  'a namespace import of node:net': 'namespace-net.mts',
+  'a dynamic import of node:net': 'dynamic-import-net.mts',
+  'net loaded through require': 'require-net.mts',
+  'a socket constructed directly': 'net-socket-constructor.mts',
+  'a named import of tls.connect': 'tls-connect.mts',
+  'a custom http createConnection': 'http-create-connection.mts',
+  'a custom Node HTTP agent': 'https-custom-agent.mts',
+  'an agent that opens its own socket': 'https-agent-own-socket.mts',
+  'a namespace import of http2.connect': 'namespace-http2.mts',
+  'a UDP socket constructed directly': 'dgram-socket-constructor.mts',
+  'a named import of dns.lookup': 'dns-lookup.mts',
+  'a DNS Resolver instance': 'dns-resolver.mts',
+  'a child process constructed directly': 'child-process-constructor.mts',
+  'a named import of child_process.exec': 'child-process-exec.mts',
+  'a namespace import of worker_threads': 'namespace-worker-threads.mts',
+  'a Worker constructed through Reflect': 'reflect-worker.mts',
+  'the global WebSocket': 'global-websocket.mts',
+  'a fetch proxy': 'fetch-proxy.mts',
+  'a fetch Unix socket': 'fetch-unix-socket.mts',
+  'an HTTPS request to the url': 'https-request.mts',
+  'a socket the response callback of an HTTPS request to the url opens':
+    'https-response-callback-socket.mts',
+  'an HTTPS request with a custom DNS lookup': 'https-custom-lookup.mts',
+  'a fetch with a custom dispatcher': 'fetch-dispatcher.mts',
+  'a fetch of a Request with a custom dispatcher': 'request-dispatcher.mts',
+  'an HTTPS request to a Unix socket path': 'https-unix-socket-path.mts',
+  'a named import of child_process.spawn': 'child-process-spawn.mts',
+  'a spawnSync in a listener for the event': 'spawn-sync-in-listener.mts',
+  'a named import of dgram.createSocket': 'dgram-create-socket.mts',
+  'a named import of dns/promises resolve4': 'dns-promises-resolve4.mts',
+  'a named import of http2.connect': 'http2-connect.mts',
+  'a named import of worker_threads.Worker': 'worker-threads-worker.mts',
+  'a named import of net.connect to port 443': 'net-connect-443.mts',
+  'a fetch to api.github.com': 'fetch.mts',
+  'a cleanup that fetches api.github.com': 'cleanup-fetch.mts',
+  'Bun.connect': 'bun-connect.mts',
+  'connect from the bun module': 'bun-module-connect.mts',
+  'Bun.udpSocket': 'bun-udp-socket.mts',
+  'Bun.spawn': 'bun-spawn.mts',
+  'Bun.spawnSync': 'bun-spawn-sync.mts',
+  'the Bun shell': 'bun-shell.mts',
+  'Bun.openInEditor': 'bun-open-in-editor.mts',
+  'Bun.cron': 'bun-cron.mts',
+  'Bun.dns.lookup': 'bun-dns-lookup.mts',
+  'Bun.SQL': 'bun-sql.mts',
+  'Bun.RedisClient': 'bun-redis-client.mts',
+  'Bun.S3Client': 'bun-s3-client.mts',
+  'an s3 Bun.file': 'bun-s3-file.mts',
+  'the global Worker': 'bun-global-worker.mts',
+}
+
+/** The helper modules an egress case imports, staged beside it under the same names. */
+const EGRESS_HELPERS = ['values.mts', 'bun-global.mts']
+
+/** The entry and the modules beside it of a package whose extension tries `egressCase`. */
+export function trustedMainEgress(egressCase: TrustedMainEgressCase | BunEgressCase) {
+  const egress = path.join(TRUSTED_MAIN, 'egress')
+  return {
+    main: path.join(egress, EGRESS_MODULES[egressCase]),
+    modules: EGRESS_HELPERS.map((name) => ({ name, source: path.join(egress, name) })),
+  }
 }

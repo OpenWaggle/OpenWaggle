@@ -6,7 +6,7 @@ import type { ExtensionBrokerTransport } from '@shared/extension-sdk-core'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { discoverExtensionPackages } from '../../adapters/extensions/discovery'
 import { removeTemporaryEntries } from '../../test-support/temporary-test-directory'
-import { TRUSTED_MAIN_MODULE } from '../../test-support/trusted-main-fixtures'
+import { TRUSTED_MAIN_MODULE, trustedMainEgress } from '../../test-support/trusted-main-fixtures'
 import {
   activateTrustedMainExtension,
   importTrustedMainExtensionModule,
@@ -142,8 +142,8 @@ describe('trusted main extension runtime', () => {
     try {
       const { extensionPackage } = await writeTrustedMainPackage({
         networkOrigins: [server.origin],
-        main: TRUSTED_MAIN_MODULE.egress,
-        values: { case: 'an HTTPS request to the url', url: `${server.origin}/allowed` },
+        ...trustedMainEgress('an HTTPS request to the url'),
+        values: { url: `${server.origin}/allowed` },
       })
 
       await activateTrustedMainExtension({
@@ -168,8 +168,8 @@ describe('trusted main extension runtime', () => {
 
     try {
       const { extensionPackage } = await writeTrustedMainPackage({
-        main: TRUSTED_MAIN_MODULE.egress,
-        values: { case: 'an HTTPS request to the url', url: `${server.origin}/denied` },
+        ...trustedMainEgress('an HTTPS request to the url'),
+        values: { url: `${server.origin}/denied` },
       })
 
       await expect(
@@ -187,8 +187,7 @@ describe('trusted main extension runtime', () => {
 
   it('denies trusted main fetch egress when no network origin is declared', async () => {
     const { extensionPackage } = await writeTrustedMainPackage({
-      main: TRUSTED_MAIN_MODULE.egress,
-      values: { case: 'a fetch to api.github.com' },
+      ...trustedMainEgress('a fetch to api.github.com'),
     })
 
     await expect(
@@ -202,8 +201,7 @@ describe('trusted main extension runtime', () => {
 
   it('denies trusted main raw socket egress even with named Node imports', async () => {
     const { extensionPackage } = await writeTrustedMainPackage({
-      main: TRUSTED_MAIN_MODULE.egress,
-      values: { case: 'a named import of net.connect to port 443' },
+      ...trustedMainEgress('a named import of net.connect to port 443'),
     })
 
     await expect(
@@ -217,8 +215,7 @@ describe('trusted main extension runtime', () => {
 
   it('keeps trusted main cleanup callbacks inside the network policy', async () => {
     const { extensionPackage } = await writeTrustedMainPackage({
-      main: TRUSTED_MAIN_MODULE.egress,
-      values: { case: 'a cleanup that fetches api.github.com' },
+      ...trustedMainEgress('a cleanup that fetches api.github.com'),
     })
 
     const activation = await activateTrustedMainExtension({

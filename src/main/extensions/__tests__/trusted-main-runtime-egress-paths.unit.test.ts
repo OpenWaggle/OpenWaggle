@@ -6,8 +6,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { removeTemporaryEntries } from '../../test-support/temporary-test-directory'
 import {
   type BunEgressCase,
-  TRUSTED_MAIN_MODULE,
   type TrustedMainEgressCase,
+  trustedMainEgress,
 } from '../../test-support/trusted-main-fixtures'
 import { BUILTIN_CASES, BUN_CASES, RAW_SOCKET, RUNS_ON_BUN } from './trusted-main-egress-cases'
 import { activateTrustedMainPackage, writeTrustedMainPackage } from './trusted-main-test-package'
@@ -22,9 +22,8 @@ describe('trusted main extension network egress paths', () => {
   let rawPort = 0
   let rawConnections = 0
 
-  /** A package whose entry tries the egress case, through the Bun module for Bun's own APIs. */
+  /** A package whose entry tries the egress case, through the case's own module. */
   function writePackage(input: {
-    readonly main?: string
     readonly egressCase: TrustedMainEgressCase | BunEgressCase
     readonly url?: string
     readonly origins: readonly string[]
@@ -32,12 +31,8 @@ describe('trusted main extension network egress paths', () => {
     return writeTrustedMainPackage({
       root: tmpRoot,
       networkOrigins: input.origins,
-      main: input.main ?? TRUSTED_MAIN_MODULE.egress,
-      values: {
-        case: input.egressCase,
-        rawPort,
-        ...(input.url === undefined ? {} : { url: input.url }),
-      },
+      ...trustedMainEgress(input.egressCase),
+      values: { rawPort, ...(input.url === undefined ? {} : { url: input.url }) },
     })
   }
 
@@ -68,17 +63,9 @@ describe('trusted main extension network egress paths', () => {
     await fs.rm(tmpRoot, { recursive: true, force: true })
   })
 
-  const cases = [
-    ...BUILTIN_CASES.map((egressCase) => ({ ...egressCase, main: TRUSTED_MAIN_MODULE.egress })),
-    ...(RUNS_ON_BUN ? BUN_CASES : []).map((egressCase) => ({
-      ...egressCase,
-      main: TRUSTED_MAIN_MODULE.bunEgress,
-    })),
-  ]
-  for (const egressCase of cases) {
+  for (const egressCase of [...BUILTIN_CASES, ...(RUNS_ON_BUN ? BUN_CASES : [])]) {
     it(`denies egress through ${egressCase.name}`, async () => {
       const extensionPackage = await writePackage({
-        main: egressCase.main,
         egressCase: egressCase.name,
         origins: ['https://api.github.com'],
       })

@@ -4,8 +4,8 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { removeTemporaryEntries } from '../../test-support/temporary-test-directory'
 import {
-  TRUSTED_MAIN_MODULE,
   type TrustedMainEgressCase,
+  trustedMainEgress,
 } from '../../test-support/trusted-main-fixtures'
 import {
   activateTrustedMainPackage,
@@ -17,7 +17,7 @@ afterAll(() => removeTemporaryEntries('openwaggle-trusted-main-'))
 
 let tmpRoot = ''
 
-/** A package whose entry tries the egress case (tests/fixtures/trusted-main/egress.mts). */
+/** A package whose entry tries the egress case, through the case's own module. */
 function writeTrustedMainPackage(input: {
   readonly egressCase: TrustedMainEgressCase
   readonly event?: string
@@ -27,8 +27,8 @@ function writeTrustedMainPackage(input: {
   const { egressCase, networkOrigins, ...values } = input
   return writeTrustedMainPackageIn({
     root: tmpRoot,
-    main: TRUSTED_MAIN_MODULE.egress,
-    values: { case: egressCase, ...values },
+    ...trustedMainEgress(egressCase),
+    values,
     ...(networkOrigins === undefined ? {} : { networkOrigins }),
   })
 }
