@@ -208,10 +208,14 @@ describe('browser preview automation page functions', () => {
     })
   })
 
-  it('reports a locator before Playwright is installed as an invalid selector', () => {
-    expect(browserPreviewPageScroll({ locator: 'css=div', deltaX: 0, deltaY: 1 })).toMatchObject({
-      kind: 'invalid-selector',
-    })
+  it('reports a locator in a document without the Playwright runtime as runtime-missing', () => {
+    const missing = { kind: 'runtime-missing' }
+    expect(browserPreviewPageScroll({ locator: 'css=div', deltaX: 0, deltaY: 1 })).toEqual(missing)
+    expect(browserPreviewPageClickPoint({ locator: 'css=div' })).toEqual(missing)
+    expect(browserPreviewPageType({ locator: 'css=div', text: 'x', clear: false })).toEqual(missing)
+    expect(
+      browserPreviewPageWaitMatch({ locator: 'css=div', text: null, urlIncludes: null }),
+    ).toEqual(missing)
   })
 
   it('bounds the snapshot by the limits it is given', () => {

@@ -40,6 +40,12 @@ export interface BrowserPreviewWaitPageInput {
   readonly urlIncludes: string | null
 }
 
+/*
+ * A function that targets a locator answers `{ kind: 'runtime-missing' }` when the document has no
+ * InjectedScript: Playwright was installed in a document a navigation has since replaced, so the
+ * caller treats it as a document change (`BrowserPreviewAutomationDocumentChangedError`), not as
+ * a bad locator.
+ */
 declare global {
   /** Playwright's InjectedScript, which `installBrowserPreviewPlaywrightInjectedScript` sets
    * (`browser-preview-playwright-page-functions.ts`). */
@@ -120,7 +126,7 @@ export function browserPreviewPageSnapshot(input: BrowserPreviewSnapshotPageInpu
 export function browserPreviewPageClickPoint(input: { readonly locator: string }) {
   try {
     const injected = globalThis.__openWagglePlaywrightInjected
-    if (injected === undefined) throw new Error('Playwright runtime is not installed.')
+    if (injected === undefined) return { kind: 'runtime-missing' as const }
     const element = injected.querySelector(injected.parseSelector(input.locator), document, true)
     if (!element) return { kind: 'not-found' as const }
     if (
@@ -147,7 +153,7 @@ export function browserPreviewPageScroll(input: BrowserPreviewScrollPageInput) {
     let target: Element | Window | null = window
     if (input.locator !== null) {
       const injected = globalThis.__openWagglePlaywrightInjected
-      if (injected === undefined) throw new Error('Playwright runtime is not installed.')
+      if (injected === undefined) return { kind: 'runtime-missing' as const }
       target = injected.querySelector(injected.parseSelector(input.locator), document, true)
     }
     if (!target) return { kind: 'not-found' as const }
@@ -163,7 +169,7 @@ export function browserPreviewPageWaitMatch(input: BrowserPreviewWaitPageInput) 
     let selectorMatch = true
     if (input.locator !== null) {
       const injected = globalThis.__openWagglePlaywrightInjected
-      if (injected === undefined) throw new Error('Playwright runtime is not installed.')
+      if (injected === undefined) return { kind: 'runtime-missing' as const }
       const selector = injected.parseSelector(input.locator)
       selectorMatch = injected.querySelector(selector, document, false) !== null
     }
@@ -259,7 +265,7 @@ export function browserPreviewPageType(input: BrowserPreviewTypePageInput) {
     let element: Element | null = document.activeElement
     if (input.locator !== null) {
       const injected = globalThis.__openWagglePlaywrightInjected
-      if (injected === undefined) throw new Error('Playwright runtime is not installed.')
+      if (injected === undefined) return { kind: 'runtime-missing' as const }
       element = injected.querySelector(injected.parseSelector(input.locator), document, true)
     }
     if (!element) return { kind: 'not-found' as const }

@@ -1,5 +1,4 @@
 import { Buffer } from 'node:buffer'
-import { matchBy } from '@diegogbrisa/ts-match'
 import type {
   BrowserPreviewAutomationClickInput,
   BrowserPreviewAutomationEvaluateInput,
@@ -10,10 +9,9 @@ import type {
 } from '@shared/types/browser-preview-automation'
 import { BROWSER_PREVIEW_AUTOMATION_LIMITS } from '@shared/types/browser-preview-automation'
 import { webContents } from 'electron'
-import {
-  type BrowserPreviewAutomationActionContext,
-  type BrowserPreviewAutomationController,
-  type BrowserPreviewAutomationPage,
+import type {
+  BrowserPreviewAutomationController,
+  BrowserPreviewAutomationPage,
 } from './browser-preview-automation-control'
 import { BrowserPreviewAutomationDocumentChangedError } from './browser-preview-automation-document-change'
 import {
@@ -23,22 +21,21 @@ import {
 import {
   browserPreviewAutomationLocator,
   browserPreviewScrollPageInput,
-  browserPreviewTypePageInput,
   browserPreviewWaitPageInput,
   ensureLocatorRuntime,
 } from './browser-preview-automation-page-inputs'
 import {
-  browserPreviewPageClickPoint,
   browserPreviewPageScroll,
-  browserPreviewPageType,
   browserPreviewPageViewport,
   browserPreviewPageWaitMatch,
 } from './browser-preview-automation-page-functions'
+import {
+  retryBrowserPreviewClickPoint,
+  retryBrowserPreviewType,
+} from './browser-preview-automation-locator-retries'
 import { makeBrowserPreviewAutomationKeySequence } from './browser-preview-automation-keyboard'
 import {
   assertBrowserPreviewActionOutcome,
-  decodeBrowserPreviewActionOutcome,
-  decodeBrowserPreviewClickPointOutcome,
   decodeBrowserPreviewViewport,
   decodeBrowserPreviewWaitMatch,
 } from './browser-preview-automation-page-results'
@@ -52,53 +49,6 @@ import {
 
 const WAIT_POLL_INTERVAL_MS = 100
 const MAX_KEY_LENGTH = 64
-
-async function retryBrowserPreviewClickPoint(
-  context: BrowserPreviewAutomationActionContext,
-  locator: string,
-) {
-  while (true) {
-    const outcome = decodeBrowserPreviewClickPointOutcome(
-      await context.callPageFunction(browserPreviewPageClickPoint, { locator }),
-    )
-    const point = matchBy(outcome, 'kind')
-      .with('point', ({ x, y }) => ({ x, y }))
-      .with('not-found', () => null)
-      .with('invalid-selector', ({ message }) => {
-        throw new Error(`Browser preview locator was invalid: ${message}`)
-      })
-      .exhaustive()
-    if (point !== null) return point
-    await browserPreviewAutomationDelay(
-      Math.min(WAIT_POLL_INTERVAL_MS, context.remainingTimeMs()),
-      context.signal,
-    )
-  }
-}
-
-async function retryBrowserPreviewType(
-  context: BrowserPreviewAutomationActionContext,
-  input: BrowserPreviewAutomationTypeInput,
-) {
-  while (true) {
-    const outcome = decodeBrowserPreviewActionOutcome(
-      await context.callPageFunction(browserPreviewPageType, browserPreviewTypePageInput(input)),
-    )
-    const completed = matchBy(outcome, 'kind')
-      .with('ok', () => true)
-      .with('not-found', () => false)
-      .with('not-editable', () => false)
-      .with('invalid-selector', ({ message }) => {
-        throw new Error(`Browser preview locator was invalid: ${message}`)
-      })
-      .exhaustive()
-    if (completed) return
-    await browserPreviewAutomationDelay(
-      Math.min(WAIT_POLL_INTERVAL_MS, context.remainingTimeMs()),
-      context.signal,
-    )
-  }
-}
 
 export function clickBrowserPreviewPage(
   controller: BrowserPreviewAutomationController,
@@ -278,9 +228,12 @@ export function waitForBrowserPreviewPage(
       while (Date.now() <= deadline) {
         throwIfBrowserPreviewAutomationAborted(context.signal)
         try {
-          if (locator !== null && locatorRuntimeGeneration !== context.documentGeneration()) {
+          const generation = context.documentGeneration()
+          if (locator !== null && locatorRuntimeGeneration !== generation) {
+            // The generation read before installing: a navigation that commits during or after
+            // the install leaves it behind, so the next pass installs again.
             await context.ensurePlaywright()
-            locatorRuntimeGeneration = context.documentGeneration()
+            locatorRuntimeGeneration = generation
           }
           if (
             decodeBrowserPreviewWaitMatch(
