@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/OpenWaggle/OpenWaggle/compare/pi-waggle-v0.2.2...pi-waggle-v0.2.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* run no JavaScript from strings and track only TypeScript sources ([#559](https://github.com/OpenWaggle/OpenWaggle/issues/559)) ([85fd1ba](https://github.com/OpenWaggle/OpenWaggle/commit/85fd1ba910dc90d74abf5d7b6b9fc6033e6a1bdb))
+
 ## [0.2.2](https://github.com/OpenWaggle/OpenWaggle/compare/pi-waggle-v0.2.1...pi-waggle-v0.2.2) (2026-11-16)
 
 
