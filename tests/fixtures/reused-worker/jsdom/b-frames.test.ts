@@ -8,3 +8,9 @@ it('still gets frame callbacks', async () => {
   ])
   expect(fired).toBe('frame')
 })
+it('starts with only head and body under the root element', () => {
+  expect([...document.documentElement.children].map((element) => element.localName)).toEqual([
+    'head',
+    'body',
+  ])
+})

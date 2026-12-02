@@ -110,12 +110,12 @@ describe('the reused-worker reset', () => {
   )
 
   it(
-    'keeps jsdom frame callbacks running after a file left one pending during a focus fixup',
+    'keeps jsdom frame callbacks running and empties the root element after a file dirtied both',
     { timeout: RUN_TIMEOUT_MS },
     async () => {
       const result = await runFixtures([path.resolve(REUSED_WORKER_SETUP)], 'bun', 'jsdom')
 
-      expect(result.output).toContain('3 passed')
+      expect(result.output).toContain('4 passed')
       expect(result).toMatchObject({ passed: true, workers: 1 })
     },
   )

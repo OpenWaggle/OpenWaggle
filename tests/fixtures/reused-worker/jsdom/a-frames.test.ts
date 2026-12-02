@@ -17,4 +17,5 @@ it('leaves a frame callback and a focus fixup pending', () => {
   appendFileSync(process.env.PID_LOG!, process.pid + '\n')
   requestAnimationFrame(() => undefined)
   removeFocusedButton()
+  document.documentElement.append(document.createElement('aside'))
 })
