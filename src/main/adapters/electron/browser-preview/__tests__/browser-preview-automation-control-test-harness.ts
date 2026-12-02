@@ -17,9 +17,6 @@ export function createBrowserPreviewAutomationPageFixture(
     if (method !== 'Runtime.evaluate') return {}
     const expression = uncheckedFields<{ expression: string }>(params).expression
     if (expression === 'answer') return { result: { value: 42 } }
-    if (expression === 'Boolean(globalThis.__openWagglePlaywrightInjected)') {
-      return { result: { value: true } }
-    }
     return { result: { value: null } }
   })
   const browserDebugger = fromPartial<Debugger>({

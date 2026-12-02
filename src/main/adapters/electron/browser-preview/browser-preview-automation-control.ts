@@ -30,7 +30,8 @@ import {
   setBrowserPreviewAutomationController,
   updateBrowserPreviewAutomationPointer,
 } from './browser-preview-automation-session'
-import { playwrightInjectedRuntimeInstallExpression } from './browser-preview-playwright-runtime'
+import { callBrowserPreviewPageFunction } from './browser-preview-page-function-call'
+import { ensureBrowserPreviewPlaywrightRuntime } from './browser-preview-playwright-runtime'
 import { assertBrowserPreviewContentsAvailable } from './browser-preview-quarantine'
 import type { CdpCommandParams } from './browser-preview-cdp-input-params'
 
@@ -47,6 +48,12 @@ export interface BrowserPreviewAutomationActionContext {
   readonly dispatchInput: (method: string, params?: CdpCommandParams) => Promise<unknown>
   /** Cleanup after a partially dispatched input, even when human input invalidated the action. */
   readonly cleanupInput: (method: string, params?: CdpCommandParams) => Promise<unknown>
+  /** Runs a self-contained page function with its arguments as data (`callBrowserPreviewPageFunction`). */
+  readonly callPageFunction: <Args extends readonly unknown[]>(
+    pageFunction: (...args: Args) => unknown,
+    ...args: Args
+  ) => Promise<unknown>
+  /** Evaluates the agent's own expression for the `evaluate` action. */
   readonly evaluate: (
     expression: string,
     options?: Pick<BrowserPreviewAutomationEvaluateInput, 'awaitPromise' | 'returnByValue'>,
@@ -190,20 +197,10 @@ export class BrowserPreviewAutomationController {
             timeout: deadline.remainingMs(),
           }),
         ),
-      ensurePlaywright: async () => {
-        const installed = await send('Runtime.evaluate', {
-          expression: 'Boolean(globalThis.__openWagglePlaywrightInjected)',
-          returnByValue: true,
-        })
-        if (browserPreviewCdpEvaluationValue(installed) === true) return
-        browserPreviewCdpEvaluationValue(
-          await send('Runtime.evaluate', {
-            expression: await deadline.race(playwrightInjectedRuntimeInstallExpression()),
-            returnByValue: true,
-            timeout: deadline.remainingMs(),
-          }),
-        )
-      },
+      callPageFunction: (pageFunction, ...args) =>
+        callBrowserPreviewPageFunction(send, pageFunction, ...args),
+      ensurePlaywright: () =>
+        ensureBrowserPreviewPlaywrightRuntime(send, (pending) => deadline.race(pending)),
       documentGeneration: () => session.documentGeneration,
       assertCurrentDocument: () => {
         if (session.documentGeneration !== documentGeneration) {

@@ -4,6 +4,7 @@ import type { Debugger, NativeImage, WebContents } from 'electron'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BrowserPreviewAutomationController } from '../browser-preview-automation-control'
 import { captureBrowserPreviewAutomationSnapshot } from '../browser-preview-automation-snapshot'
+import { answerBrowserPreviewPageFunctionCommand } from './browser-preview-page-function-test-harness'
 
 interface ImageFixtureOptions {
   readonly width: number
@@ -47,11 +48,12 @@ function createPage(sourceImage: NativeImage, accessibility: unknown) {
   const contentsEvents = new EventEmitter()
   const debuggerEvents = new EventEmitter()
   let attached = false
-  const sendCommand = vi.fn<(method: string) => Promise<unknown>>(async (method: string) => {
-    if (method === 'Runtime.evaluate') return { result: { value: pageData() } }
-    if (method === 'Accessibility.getFullAXTree') return accessibility
-    return {}
-  })
+  const sendCommand = vi.fn<(method: string, params?: object) => Promise<unknown>>(
+    async (method, params) => {
+      if (method === 'Accessibility.getFullAXTree') return accessibility
+      return answerBrowserPreviewPageFunctionCommand(method, params, pageData) ?? {}
+    },
+  )
   const browserDebugger = fromPartial<Debugger>({
     on: debuggerEvents.on.bind(debuggerEvents),
     removeListener: debuggerEvents.removeListener.bind(debuggerEvents),
@@ -225,8 +227,9 @@ describe('browser preview automation snapshot', () => {
     cancellation.abort()
 
     await expect(pending).rejects.toThrow('cancelled')
+    // Each page function call starts by resolving the page's document.
     const evaluationsBeforeRetry = sendCommand.mock.calls.filter(
-      ([method]) => method === 'Runtime.evaluate',
+      ([method]) => method === 'DOM.getDocument',
     ).length
     const retryCancellation = new AbortController()
     const retry = captureBrowserPreviewAutomationSnapshot(
@@ -236,7 +239,7 @@ describe('browser preview automation snapshot', () => {
     )
     await vi.waitFor(() =>
       expect(
-        sendCommand.mock.calls.filter(([method]) => method === 'Runtime.evaluate').length,
+        sendCommand.mock.calls.filter(([method]) => method === 'DOM.getDocument').length,
       ).toBeGreaterThan(evaluationsBeforeRetry),
     )
     expect(page.contents.capturePage).toHaveBeenCalledOnce()

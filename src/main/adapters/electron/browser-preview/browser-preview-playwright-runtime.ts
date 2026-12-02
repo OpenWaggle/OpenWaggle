@@ -1,7 +1,16 @@
 import fs from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import vm from 'node:vm'
+import type { CdpCommandParams } from './browser-preview-cdp-input-params'
+import {
+  browserPreviewPlaywrightInstalledInPage,
+  installBrowserPreviewPlaywrightInjectedScript,
+} from './browser-preview-playwright-page-functions'
+import {
+  callBrowserPreviewPageFunction,
+  callBrowserPreviewPageFunctionWithScriptResult,
+} from './browser-preview-page-function-call'
+import { decodeJavaScriptStringLiteral } from './javascript-string-literal'
 
 const require = createRequire(import.meta.url)
 const PLAYWRIGHT_CORE_PACKAGE = 'playwright-core/package.json'
@@ -11,9 +20,22 @@ const INJECTED_SOURCE_SECTION = '// packages/playwright-core/src/generated/injec
 const SOURCE_ASSIGNMENT = /source\d+ = /
 const SOURCE_TERMINATOR = ';\n  }\n});'
 const MINIMUM_SOURCE_LENGTH = 100_000
-const SOURCE_EVALUATION_TIMEOUT_MS = 1_000
 
-let installationExpression: Promise<string> | null = null
+/** The InjectedScript options automation uses, passed to the page as data. */
+const INJECTED_SCRIPT_OPTIONS = {
+  isUnderTest: false,
+  sdkLanguage: 'javascript',
+  testIdAttributeName: 'data-testid',
+  stableRafCount: 1,
+  browserName: 'chromium',
+  shouldPrependErrorPrefix: false,
+  isUtilityWorld: false,
+  customEngines: [],
+}
+
+type CdpSend = (method: string, params?: CdpCommandParams) => Promise<unknown>
+
+let injectedSource: Promise<string> | null = null
 
 function resolvePlaywrightCorePackage() {
   try {
@@ -30,6 +52,11 @@ function resolvePlaywrightCorePackage() {
   }
 }
 
+/**
+ * Playwright ships its in-page InjectedScript only as the text of one JavaScript string literal in
+ * `lib/coreBundle.js`. This reads that literal's value without evaluating anything: the literal is
+ * decoded as data, and anything but exactly one string literal is refused.
+ */
 export function extractPlaywrightInjectedSource(
   coreBundle: string,
   minimumLength = MINIMUM_SOURCE_LENGTH,
@@ -44,44 +71,53 @@ export function extractPlaywrightInjectedSource(
   const literalStart = sectionIndex + assignment.index + assignment[0].length
   const literalEnd = coreBundle.indexOf(SOURCE_TERMINATOR, literalStart)
   if (literalEnd < 0) throw new Error('Playwright injected-runtime terminator was not found.')
-  const literal = coreBundle.slice(literalStart, literalEnd)
-  const source: unknown = vm.runInContext(literal, vm.createContext(), {
-    timeout: SOURCE_EVALUATION_TIMEOUT_MS,
-  })
-  if (typeof source !== 'string' || source.length < minimumLength) {
+  const source = decodeJavaScriptStringLiteral(coreBundle.slice(literalStart, literalEnd))
+  if (source === null || source.length < minimumLength) {
     throw new Error('Playwright injected runtime was malformed or unexpectedly small.')
   }
   return source
 }
 
-async function buildInstallationExpression() {
+async function readPlaywrightInjectedSource() {
   const packageJsonPath = resolvePlaywrightCorePackage()
   const bundlePath = path.join(path.dirname(packageJsonPath), CORE_BUNDLE_PATH)
-  const coreBundle = await fs.readFile(bundlePath, 'utf8')
-  const source = extractPlaywrightInjectedSource(coreBundle)
-  const options = JSON.stringify({
-    isUnderTest: false,
-    sdkLanguage: 'javascript',
-    testIdAttributeName: 'data-testid',
-    stableRafCount: 1,
-    browserName: 'chromium',
-    shouldPrependErrorPrefix: false,
-    isUtilityWorld: false,
-    customEngines: [],
-  })
-  return `(() => {
-    if (globalThis.__openWagglePlaywrightInjected) return true;
-    const module = { exports: {} };
-    ${source}
-    globalThis.__openWagglePlaywrightInjected = new (module.exports.InjectedScript())(globalThis, ${options});
-    return true;
-  })()`
+  return extractPlaywrightInjectedSource(await fs.readFile(bundlePath, 'utf8'))
 }
 
-export function playwrightInjectedRuntimeInstallExpression() {
-  installationExpression ??= buildInstallationExpression().catch((error: unknown) => {
-    installationExpression = null
+/** The installed Playwright's InjectedScript page script, read once from its package. */
+export function playwrightInjectedSource() {
+  injectedSource ??= readPlaywrightInjectedSource().catch((error: unknown) => {
+    injectedSource = null
     throw error
   })
-  return installationExpression
+  return injectedSource
+}
+
+/**
+ * The one place a dependency's own page script becomes a function for the page: Playwright's
+ * InjectedScript source, read from the installed package and sent unmodified, wrapped the way
+ * Playwright installs it, in a function that gives it a CommonJS `module` and returns its exports.
+ * No OpenWaggle value is written into it; the options reach the page as call arguments.
+ */
+export function playwrightInjectedScriptDeclaration(source: string) {
+  return `function () {\nconst module = { exports: {} };\n${source}\nreturn module.exports;\n}`
+}
+
+/** Installs Playwright's InjectedScript in the page's main world unless it is already there. */
+export async function ensureBrowserPreviewPlaywrightRuntime(
+  send: CdpSend,
+  race: <A>(pending: Promise<A>) => Promise<A>,
+) {
+  if (
+    (await callBrowserPreviewPageFunction(send, browserPreviewPlaywrightInstalledInPage)) === true
+  ) {
+    return
+  }
+  const source = await race(playwrightInjectedSource())
+  await callBrowserPreviewPageFunctionWithScriptResult(
+    send,
+    playwrightInjectedScriptDeclaration(source),
+    installBrowserPreviewPlaywrightInjectedScript,
+    INJECTED_SCRIPT_OPTIONS,
+  )
 }

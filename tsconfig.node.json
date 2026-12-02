@@ -29,6 +29,7 @@
     "src/preload/**/*",
     "src/shared/**/*",
     "packages/**/*.ts",
+    "packages/**/*.mts",
     /*
      * The scripts that src/main tests, functions and the website import. The rest of scripts/,
      * with electron.vite.config.ts and electron-builder.ts, is tsconfig.scripts.json.

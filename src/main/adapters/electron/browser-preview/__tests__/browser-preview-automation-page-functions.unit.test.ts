@@ -1,25 +1,49 @@
 // @vitest-environment jsdom
 
-import { runInThisContext } from 'node:vm'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  browserPreviewScrollExpression,
-  browserPreviewTypeExpression,
-  browserPreviewWaitExpression,
-} from '../browser-preview-automation-dom-expressions'
+  browserPreviewPageClickPoint,
+  browserPreviewPageScroll,
+  browserPreviewPageSnapshot,
+  browserPreviewPageType,
+  browserPreviewPageWaitMatch,
+} from '../browser-preview-automation-page-functions'
 
-describe('browser preview automation DOM expressions', () => {
+/** Stands in for Playwright's InjectedScript: `css=` selectors through `querySelector`. */
+function installFakePlaywright() {
+  const querySelector = vi.fn((selector: unknown, root: Node) => {
+    if (typeof selector !== 'string' || !selector.startsWith('css=')) {
+      throw new Error(`Unsupported selector ${String(selector)}`)
+    }
+    return root instanceof Document ? root.querySelector(selector.slice('css='.length)) : null
+  })
+  globalThis.__openWagglePlaywrightInjected = {
+    parseSelector: (selector: string) => selector,
+    querySelector,
+    elementState: () => ({ matches: true }),
+  }
+  return querySelector
+}
+
+afterEach(() => {
+  globalThis.__openWagglePlaywrightInjected = undefined
+})
+
+describe('browser preview automation page functions', () => {
   function runTypeExpression(text: string, clear: boolean) {
-    const result: unknown = runInThisContext(browserPreviewTypeExpression({ text, clear }))
-    return result
+    return browserPreviewPageType({ locator: null, text, clear })
   }
 
-  it('embeds type text as JSON rather than executable source', () => {
+  it('types text an agent supplied as data, never as code', () => {
+    document.body.innerHTML = '<input id="editor">'
+    installFakePlaywright()
     const text = `'); globalThis.compromised = true; ('`
-    const expression = browserPreviewTypeExpression({ text, selector: '#editor' })
 
-    expect(expression).toContain(JSON.stringify(text))
-    expect(expression).not.toContain(`const text = '${text}'`)
+    expect(browserPreviewPageType({ locator: 'css=#editor', text, clear: true })).toEqual({
+      kind: 'ok',
+    })
+    expect(document.querySelector('input')?.value).toBe(text)
+    expect(Reflect.has(globalThis, 'compromised')).toBe(false)
   })
 
   it('sets input values through the native setter and emits bubbling input events', () => {
@@ -144,23 +168,68 @@ describe('browser preview automation DOM expressions', () => {
     expect(editor.textContent).toBe('')
   })
 
-  it('normalizes CSS targets through the Playwright injected runtime', () => {
-    const expression = browserPreviewScrollExpression({ selector: '[data-row="a"]', deltaY: 42 })
+  it('scrolls the located element through the Playwright injected runtime', () => {
+    document.body.innerHTML = '<div data-row="a"></div>'
+    const row = document.querySelector('div')
+    if (row === null) throw new Error('Expected row fixture.')
+    const scrollBy = vi.fn()
+    Object.assign(row, { scrollBy })
+    const querySelector = installFakePlaywright()
 
-    expect(expression).toContain('css=[data-row=\\"a\\"]')
-    expect(expression).toContain('querySelector')
+    expect(
+      browserPreviewPageScroll({ locator: 'css=[data-row="a"]', deltaX: 0, deltaY: 42 }),
+    ).toEqual({ kind: 'ok' })
+    expect(querySelector).toHaveBeenCalledWith('css=[data-row="a"]', document, true)
+    expect(scrollBy).toHaveBeenCalledWith({ left: 0, top: 42, behavior: 'instant' })
   })
 
-  it('combines every supplied wait condition', () => {
-    const expression = browserPreviewWaitExpression({
-      locator: 'role=button[name="Save"]',
-      text: 'Saved',
-      urlIncludes: '/settings',
-    })
+  it.each([
+    ['every condition holds', { text: 'Saved', urlIncludes: '/' }, true],
+    ['the text is missing', { text: 'Not there', urlIncludes: null }, false],
+    ['the URL does not match', { text: null, urlIncludes: '/settings-nowhere' }, false],
+  ])('matches a wait when %s', (_name, conditions, matched) => {
+    document.body.innerHTML = '<button name="save">Saved</button>'
+    Object.defineProperty(document.body, 'innerText', { configurable: true, value: 'Saved' })
+    const querySelector = installFakePlaywright()
 
-    expect(expression).toContain('querySelector')
-    expect(expression).toContain('document, false')
-    expect(expression).toContain('.includes("Saved")')
-    expect(expression).toContain('.includes("/settings")')
+    expect(browserPreviewPageWaitMatch({ locator: 'css=button', ...conditions })).toEqual({
+      kind: 'match',
+      matched,
+    })
+    expect(querySelector).toHaveBeenCalledWith('css=button', document, false)
+  })
+
+  it('reports a locator the injected runtime refuses as an invalid selector', () => {
+    installFakePlaywright()
+
+    expect(browserPreviewPageClickPoint({ locator: 'role=button' })).toEqual({
+      kind: 'invalid-selector',
+      message: 'Error: Unsupported selector role=button',
+    })
+  })
+
+  it('reports a locator before Playwright is installed as an invalid selector', () => {
+    expect(browserPreviewPageScroll({ locator: 'css=div', deltaX: 0, deltaY: 1 })).toMatchObject({
+      kind: 'invalid-selector',
+    })
+  })
+
+  it('bounds the snapshot by the limits it is given', () => {
+    document.title = 'Fixture'
+    document.body.innerHTML = '<button id="one">One</button><button name="two">Two</button>'
+    Object.defineProperty(document.body, 'innerText', { configurable: true, value: 'One Two' })
+    for (const button of document.querySelectorAll('button')) {
+      Object.assign(button, {
+        getBoundingClientRect: () => ({ x: 1, y: 2, width: 30, height: 10 }),
+      })
+    }
+
+    expect(
+      browserPreviewPageSnapshot({ interactiveElements: 1, visibleTextLength: 3 }),
+    ).toMatchObject({
+      title: 'Fixture',
+      visibleText: 'One',
+      interactiveElements: [{ tag: 'button', selector: '#one', x: 1, y: 2, width: 30 }],
+    })
   })
 })

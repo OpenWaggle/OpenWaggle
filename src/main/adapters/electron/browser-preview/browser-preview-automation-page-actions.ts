@@ -21,13 +21,19 @@ import {
   throwIfBrowserPreviewAutomationAborted,
 } from './browser-preview-automation-delay'
 import {
-  type BrowserPreviewAutomationLocatorInput,
   browserPreviewAutomationLocator,
-  browserPreviewClickPointExpression,
-  browserPreviewScrollExpression,
-  browserPreviewTypeExpression,
-  browserPreviewWaitExpression,
-} from './browser-preview-automation-dom-expressions'
+  browserPreviewScrollPageInput,
+  browserPreviewTypePageInput,
+  browserPreviewWaitPageInput,
+  ensureLocatorRuntime,
+} from './browser-preview-automation-page-inputs'
+import {
+  browserPreviewPageClickPoint,
+  browserPreviewPageScroll,
+  browserPreviewPageType,
+  browserPreviewPageViewport,
+  browserPreviewPageWaitMatch,
+} from './browser-preview-automation-page-functions'
 import { makeBrowserPreviewAutomationKeySequence } from './browser-preview-automation-keyboard'
 import {
   assertBrowserPreviewActionOutcome,
@@ -47,20 +53,13 @@ import {
 const WAIT_POLL_INTERVAL_MS = 100
 const MAX_KEY_LENGTH = 64
 
-async function ensureLocatorRuntime(
-  context: BrowserPreviewAutomationActionContext,
-  input: BrowserPreviewAutomationLocatorInput,
-) {
-  if (browserPreviewAutomationLocator(input) !== null) await context.ensurePlaywright()
-}
-
 async function retryBrowserPreviewClickPoint(
   context: BrowserPreviewAutomationActionContext,
   locator: string,
 ) {
   while (true) {
     const outcome = decodeBrowserPreviewClickPointOutcome(
-      await context.evaluate(browserPreviewClickPointExpression(locator)),
+      await context.callPageFunction(browserPreviewPageClickPoint, { locator }),
     )
     const point = matchBy(outcome, 'kind')
       .with('point', ({ x, y }) => ({ x, y }))
@@ -83,7 +82,7 @@ async function retryBrowserPreviewType(
 ) {
   while (true) {
     const outcome = decodeBrowserPreviewActionOutcome(
-      await context.evaluate(browserPreviewTypeExpression(input)),
+      await context.callPageFunction(browserPreviewPageType, browserPreviewTypePageInput(input)),
     )
     const completed = matchBy(outcome, 'kind')
       .with('ok', () => true)
@@ -120,7 +119,7 @@ export function clickBrowserPreviewPage(
           ? { x: input.x ?? 0, y: input.y ?? 0 }
           : await retryBrowserPreviewClickPoint(context, locator)
       const viewport = decodeBrowserPreviewViewport(
-        await context.evaluate('({ width: window.innerWidth, height: window.innerHeight })'),
+        await context.callPageFunction(browserPreviewPageViewport),
       )
       if (point.x < 0 || point.y < 0 || point.x > viewport.width || point.y > viewport.height) {
         throw new Error('Browser preview click coordinates are outside the page viewport.')
@@ -179,7 +178,10 @@ export function scrollBrowserPreviewPage(
     async (context) => {
       await ensureLocatorRuntime(context, input)
       assertBrowserPreviewActionOutcome(
-        await context.evaluate(browserPreviewScrollExpression(input)),
+        await context.callPageFunction(
+          browserPreviewPageScroll,
+          browserPreviewScrollPageInput(input),
+        ),
       )
     },
     { ...(signal === undefined ? {} : { signal }) },
@@ -282,7 +284,10 @@ export function waitForBrowserPreviewPage(
           }
           if (
             decodeBrowserPreviewWaitMatch(
-              await context.evaluate(browserPreviewWaitExpression(input)),
+              await context.callPageFunction(
+                browserPreviewPageWaitMatch,
+                browserPreviewWaitPageInput(input),
+              ),
             )
           ) {
             return
