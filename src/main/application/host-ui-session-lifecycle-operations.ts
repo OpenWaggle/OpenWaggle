@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { isAgentAuthorizationMode } from '@shared/types/agent-authorization'
-import { sessionDeleteRequestOptionsSchema } from '@shared/schemas/session-operation-requests'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDeleteOptions } from '@shared/types/session'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
@@ -15,7 +14,6 @@ import { SettingsService } from '../services/settings-service'
 import { validateRequiredProjectPath } from '../utils/project-path-validation'
 import { clearAgentPhase, clearStreamBuffer, emitRunCompleted } from '../utils/stream-bridge'
 import {
-  decodeSessionOperationArgument,
   invalid,
   requireArgCount,
   requiredString,
@@ -176,9 +174,11 @@ export function forkSession(args: readonly unknown[], position: 'before' | 'at')
   )
 }
 
+/** `idempotencyKey` names why the command was sent, as a Hive archive does; random by default. */
 export function organizeSession(
   command: SessionOrganizationCommand,
   expectedEffect: 'session-renamed' | 'session-archived' | 'session-unarchived',
+  idempotencyKey: string = randomUUID(),
 ) {
   return Effect.gen(function* () {
     const result = yield* dispatchNestedLocalSessionCommand({
@@ -188,7 +188,7 @@ export function organizeSession(
         request: {
           contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
           requestId: randomUUID(),
-          idempotencyKey: randomUUID(),
+          idempotencyKey,
           command,
         },
       },
@@ -246,29 +246,6 @@ export function beginProjectRemoval(args: readonly unknown[]) {
     yield* requireArgCount(args, 1)
     const projectPath = (yield* requiredString(args[0], 'Project path')).trim()
     yield* Effect.sync(() => beginPiSessionProjectRemoval(projectPath))
-  })
-}
-
-/** The window's delete options; `removingProject` defaults to false. */
-function validateDeleteOptions(value: unknown) {
-  return value === undefined
-    ? Effect.succeed({ removingProject: false })
-    : decodeSessionOperationArgument(sessionDeleteRequestOptionsSchema, value).pipe(
-        Effect.map((options) => ({ removingProject: options.removingProject === true })),
-      )
-}
-
-/**
- * Deleting a discovered Pi session on its own removes it from OpenWaggle and keeps it from being
- * listed again; removing its project keeps the file listable for when the folder is added back
- * (ADR 0051). Either way the Pi file stays.
- */
-export function deleteSession(args: readonly unknown[]) {
-  return Effect.gen(function* () {
-    yield* requireOptionalArgCount(args, 1, TWO_ARGUMENTS)
-    const sessionId = yield* validateSessionId(args[0])
-    const options = yield* validateDeleteOptions(args[1])
-    yield* deleteSessionWithOptions(sessionId, options)
   })
 }
 

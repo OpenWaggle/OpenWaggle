@@ -28,16 +28,36 @@ interface SessionItemContextMenuProps {
   readonly open: boolean
   readonly position: { readonly x: number; readonly y: number }
   readonly sessionId: SessionId
-  readonly isPinned: boolean
+  readonly state: SessionRowMenuState
   readonly actions: SidebarSessionActions
   readonly commands: SessionRowMenuCommands
+  readonly onClose: () => void
+}
+
+/** What the row knows about its Session that changes the menu. */
+interface SessionRowMenuState {
+  readonly isPinned: boolean
   /**
    * An archived row cannot be archived again; the item becomes Unarchive (ADR 0051). Unarchive
    * brings the Session back to the sidebar, the same action the Session Hub's restore uses.
    * "Unarchive" rather than "Restore": Restore reads as restoring a conversation or checkpoint.
    */
   readonly archived?: boolean
-  readonly onClose: () => void
+  /**
+   * The Session's direct Workers, archived ones included. Deleting the Session deletes every
+   * Worker under it, so the confirmation says so.
+   */
+  readonly directWorkerCount?: number
+}
+
+/** The confirmation Delete asks for: a Queen's or parent's names the Workers it takes along. */
+function sessionDeleteConfirmation(directWorkerCount: number) {
+  return directWorkerCount > 0
+    ? {
+        title: 'Delete this session and its Workers?',
+        detail: 'Every Worker under this session is deleted with it. This cannot be undone.',
+      }
+    : { title: 'Delete this session?', detail: 'This cannot be undone.' }
 }
 
 /** Commands that act on this row rather than on the Session alone. */
@@ -91,12 +111,12 @@ export function SessionItemContextMenu({
   open,
   position,
   sessionId,
-  isPinned,
+  state,
   actions,
   commands,
-  archived = false,
   onClose,
 }: SessionItemContextMenuProps) {
+  const { isPinned, archived = false } = state
   const { moveUp, moveDown, restore } = commands
   const titleRegeneration = useSessionTitleRegeneration(sessionId)
   const notificationMute = useSessionNotificationMute(String(sessionId))
@@ -109,8 +129,9 @@ export function SessionItemContextMenu({
 
   function confirmDelete() {
     onClose()
+    const confirmation = sessionDeleteConfirmation(state.directWorkerCount ?? 0)
     void api
-      .showConfirm('Delete this session?', 'This cannot be undone.')
+      .showConfirm(confirmation.title, confirmation.detail)
       .then((confirmed) => {
         if (confirmed) actions.delete(sessionId)
       })
