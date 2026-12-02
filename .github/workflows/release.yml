@@ -110,7 +110,7 @@ jobs:
             exit 0
           fi
 
-          CURRENT=$(node -p "require('./package.json').version")
+          CURRENT=$(jq -er '.version' package.json)
           # Bash regexes instead of GNU sed alternation, so the release harness runs this step on
           # macOS too (scripts/__tests__/app-release-train.test-harness.ts).
           if [[ "$CURRENT" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-(alpha|beta|rc)\.([0-9]+)$ ]]; then
@@ -147,7 +147,7 @@ jobs:
           set -euo pipefail
 
           HEAD_SUBJECT=$(git show -s --format=%s HEAD)
-          CURRENT_VERSION=$(node -p "require('./package.json').version")
+          CURRENT_VERSION=$(jq -er '.version' package.json)
           RELEASE_SUBJECT_VERSION=$(bun scripts/app-release-state.ts release-subject-version \
             --subject "$HEAD_SUBJECT" 2>/dev/null || true)
 

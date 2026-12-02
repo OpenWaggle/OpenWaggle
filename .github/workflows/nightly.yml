@@ -139,7 +139,7 @@ jobs:
         if: matrix.label == 'Windows'
         shell: pwsh
         run: |
-          $version = node -p "require('./package.json').version"
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $installerPath = Join-Path $PWD "dist/openwaggle-$version-x64.exe"
           bun scripts/verify-windows-installer.ts "$installerPath"
 
