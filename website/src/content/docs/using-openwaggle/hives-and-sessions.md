@@ -149,6 +149,17 @@ Archived workers stay listed under **Archived · n** in the Hive panel and in **
 
 Sending new work to a worker that cleanup archived brings it back in the same step. That covers a message, a started run, a follow-up, steering, a replaced run, and reopening or asking for a revision of its result, whether you do it or an agent does. OpenWaggle does not archive a worker you brought back again. One that an agent brought back stays visible until its result is accepted or cancelled again, and then cleanup can archive it once more. A worker that you or an agent archived on purpose stays archived when it gets new work, and the parent agent can bring it back with `unarchive`.
 
+## Archive or delete a whole Hive
+
+In the app, **Archive session** and **Delete session** act on the session and every worker under it. Archiving a Queen archives her whole Hive, and deleting her deletes it.
+
+- **Archive session** archives the session first, then each worker under it, parents before their own workers. Archiving stops any run still going in them. Workers that were already archived stay as they were.
+- **Unarchive session**, or **Restore** in **Settings > Archived items**, brings back the session and the workers its archive took along. A worker archived on its own, by you, an agent or cleanup, stays archived, and so do the workers under it. Archiving and restoring a worker this way counts as interacting with it, so cleanup leaves the workers that came back alone.
+- **Delete session** asks first, and says when the session has workers. It archives the whole Hive, which stops every run in it, then deletes the deepest workers first and the session last. If a worker cannot be deleted, for example because a session forked or cloned from it still exists, OpenWaggle keeps the session and tells you why.
+- Deleting an archived session from **Settings > Archived items** deletes the archived workers under it too. If one of them was restored in the meantime, OpenWaggle keeps it and the session.
+
+The `openwaggle hive archive` command and an agent's `hive` tool still archive one session at a time.
+
 ## Keep a worker contained
 
 Session capabilities limit what an agent can do through its `hive` tool and the Session Host. They are not an operating system sandbox. A worker that can still run any shell command, as your user, can act with your full authority outside that tool, including by calling the `openwaggle` CLI directly.
