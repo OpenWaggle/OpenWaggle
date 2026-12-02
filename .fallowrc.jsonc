@@ -89,7 +89,10 @@
     "tests/fixtures/lazy-external-requires/*.ts",
     // Installed as MCP servers in the website screenshots' scratch HOME
     // (scripts/website-screenshot-mcp-fixture.ts).
-    "tests/fixtures/website-screenshot-mcp/*.ts"
+    "tests/fixtures/website-screenshot-mcp/*.ts",
+    // Graders installed in the agent context evaluation's projects
+    // (scripts/evaluate-agent-context-tasks-coding.ts).
+    "tests/fixtures/agent-context/*.ts"
   ],
   "ignorePatterns": [
     "out/**",
