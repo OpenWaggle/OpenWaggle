@@ -2,9 +2,9 @@
 // judges a turn's error, is ESM-only: the CommonJS build must still load it, so a transient error
 // continues the collaboration and a rejected sign-in stops it. A `.cts` file is a CommonJS module
 // that loads the package with `require()`, through its `require` condition. Its only TypeScript is
-// erasable types, so it runs twice: through tsx (`waggle-turn:cjs`) and through plain Node
-// (`waggle-turn:node`), which strips the types and loads pi-ai from the CommonJS build through
-// Node's own `require(esm)`, with no tsx loader in between.
+// erasable types, so plain Node runs it (`waggle-turn:cjs`): it strips the types and loads pi-ai
+// from the CommonJS build through Node's own `require(esm)`, with no loader in between. tsx on
+// Node 22 fails a `.cts` entry's relative requires, so it does not run this file.
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
 
 const assert: typeof import('node:assert/strict') = require('node:assert/strict')
