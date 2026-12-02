@@ -29,10 +29,21 @@ interface WorkspacePrefetch {
   readonly promise: Promise<SessionWorkspace | null>
   /** When the read landed; undefined while it is in flight. */
   landedAt: number | undefined
+  /** Drops it once it is too old to stand in for the open; set when it lands. */
+  expiry: ReturnType<typeof setTimeout> | undefined
 }
 
 const workspacePrefetches = new Map<SessionId, WorkspacePrefetch>()
 
+/** Forgets a Session's prefetched workspace, and the timer that would have dropped it. */
+export function dropWorkspacePrefetch(sessionId: SessionId) {
+  const prefetch = workspacePrefetches.get(sessionId)
+  if (!prefetch) return
+  clearTimeout(prefetch.expiry)
+  workspacePrefetches.delete(sessionId)
+}
+
+/** Its age decides, not only its timer: a hidden window may run the timer late. */
 function isUsable(prefetch: WorkspacePrefetch) {
   return (
     prefetch.landedAt === undefined || Date.now() - prefetch.landedAt < PREFETCHED_WORKSPACE_TTL_MS
@@ -54,20 +65,26 @@ export function prefetchWorkspace(sessionId: SessionId) {
       api.getSessionWorkspace(sessionId, OPENING_SELECTION, request),
     ),
     landedAt: undefined,
+    expiry: undefined,
   }
-  workspacePrefetches.delete(sessionId)
+  dropWorkspacePrefetch(sessionId)
   workspacePrefetches.set(sessionId, prefetch)
   while (workspacePrefetches.size > MAX_PREFETCHED_WORKSPACES) {
     const oldest = workspacePrefetches.keys().next().value
     if (oldest === undefined) break
-    workspacePrefetches.delete(oldest)
+    dropWorkspacePrefetch(oldest)
   }
+  const isHeld = () => workspacePrefetches.get(sessionId) === prefetch
   void prefetch.promise.then(
     () => {
+      if (!isHeld()) return
       prefetch.landedAt = Date.now()
+      prefetch.expiry = setTimeout(() => {
+        if (isHeld()) workspacePrefetches.delete(sessionId)
+      }, PREFETCHED_WORKSPACE_TTL_MS)
     },
     (err: unknown) => {
-      if (workspacePrefetches.get(sessionId) === prefetch) workspacePrefetches.delete(sessionId)
+      if (isHeld()) workspacePrefetches.delete(sessionId)
       // The open reads it again and reports a failure itself.
       logger.warn('Failed to prefetch session workspace', {
         sessionId: String(sessionId),
@@ -77,13 +94,9 @@ export function prefetchWorkspace(sessionId: SessionId) {
   )
 }
 
-/** Drops a Session's prefetch, so a read after its failure reads anew (#547). */
-export function forgetWorkspacePrefetch(sessionId: SessionId) {
-  workspacePrefetches.delete(sessionId)
-}
-
-/** Forgets every prefetch (tests start from none). */
+/** Forgets every prefetch and its timer (tests start from none). */
 export function forgetAllWorkspacePrefetches() {
+  for (const prefetch of workspacePrefetches.values()) clearTimeout(prefetch.expiry)
   workspacePrefetches.clear()
 }
 
@@ -98,7 +111,7 @@ export function takeWorkspacePrefetch(
 ) {
   const prefetch = workspacePrefetches.get(sessionId)
   if (!prefetch) return null
-  workspacePrefetches.delete(sessionId)
+  dropWorkspacePrefetch(sessionId)
   if (!isUsable(prefetch)) return null
   const landedBefore = prefetch.landedAt !== undefined
   let served = false
@@ -137,24 +150,31 @@ async function readWorkspace(
 }
 
 /**
- * The read a Session's workspace uses: the prefetch of a hovered or focused row when it opens on
- * the default selection with nothing loaded, else its own read. `landed` marks a prefetch that
+ * The read a Session's workspace uses: the prefetch of a hovered or focused row when the Session
+ * opens on the default selection with nothing loaded, else its own read. Any other read of the
+ * Session drops its prefetch, so only the open that first shows it takes one, never a refresh,
+ * another selection's read or a read after a failure (#547). `landed` marks a prefetch that
  * landed before the open, which may be behind the Host.
  */
 export function workspaceRead(input: {
   readonly sessionId: SessionId
   readonly selection: SessionWorkspaceSelection | undefined
   readonly loaded: SessionWorkspace | null
+  /** The route's read of the Session it opens: the one read that may take its prefetch. */
+  readonly opening: boolean
   readonly afterFailure: boolean
   /** How far back the window reaches, read when each read starts. */
   readonly target: () => TranscriptWindowTarget
 }) {
-  const { sessionId, selection, loaded, afterFailure, target } = input
-  if (afterFailure) forgetWorkspacePrefetch(sessionId)
+  const { sessionId, selection, loaded, opening, afterFailure, target } = input
   const prefetched =
-    !afterFailure && loaded === null && sameWorkspaceSelection(selection, OPENING_SELECTION)
+    opening &&
+    !afterFailure &&
+    loaded === null &&
+    sameWorkspaceSelection(selection, OPENING_SELECTION)
       ? takeWorkspacePrefetch(sessionId, () => readWorkspace(sessionId, selection, null, target()))
       : null
+  if (!prefetched) dropWorkspacePrefetch(sessionId)
   return (
     prefetched ?? {
       landed: () => false,
