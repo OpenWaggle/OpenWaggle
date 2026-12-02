@@ -138,7 +138,7 @@ describe('Amazon Ergo on Bedrock', () => {
     expect((await sentBody(undefined)).additionalModelRequestFields).toBeUndefined()
   })
 
-  it('does not replay reasoning or write Claude cache points', async () => {
+  it('does not replay reasoning or write cache points', async () => {
     const body = await sentBody('medium')
     const assistant = body.messages?.[1]?.content ?? []
     expect(assistant).toEqual([{ text: 'Hello.' }])
