@@ -43,6 +43,7 @@ describe('the bundle check steps', () => {
       'electron.vite.config.ts',
       'scripts/check-syntax-bundle.ts',
       'scripts/check-main-bundle.ts',
+      'scripts/check-preload-bundle.ts',
       'scripts/check-renderer-csp.ts',
     ]
     expect(uncovered(roots, renderer.inputs)).toEqual([])

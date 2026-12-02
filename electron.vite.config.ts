@@ -162,7 +162,7 @@ export default defineConfig({
     build: {
       rolldownOptions: {
         // Each preload is one self-contained file: a sandboxed preload can require only `electron`,
-        // so they share no module (and so no chunk).
+        // so they share no module (and so no chunk). `check:preload-bundle` holds the build to it.
         input: {
           index: resolve('src/preload/index.ts'),
           // The picture-in-picture viewer's preload (BROWSER_PREVIEW_PICTURE_IN_PICTURE_PRELOAD_FILE_NAME).
