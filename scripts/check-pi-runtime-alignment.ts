@@ -13,6 +13,7 @@ import {
   readRepositoryDependencyConfig,
   type RootWorkspaceConfig,
 } from './support/bun-workspace'
+import { isInvokedDirectly } from './support/direct-invocation'
 const PI_CATALOG = 'pi-runtime'
 const PI_PACKAGES = [
   'pi-agent-core',
@@ -307,7 +308,7 @@ async function main() {
   )
 }
 
-if (process.argv[1]?.endsWith('check-pi-runtime-alignment.ts')) {
+if (isInvokedDirectly(import.meta.url)) {
   main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

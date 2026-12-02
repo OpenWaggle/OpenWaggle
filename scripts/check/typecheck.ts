@@ -21,7 +21,6 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { performance } from 'node:perf_hooks'
-import { pathToFileURL } from 'node:url'
 import {
   evaluateRendererTestTypes,
   isRendererTestFile,
@@ -31,6 +30,7 @@ import {
 import { compactTscLine } from './findings'
 import { Schema } from '@shared/schema'
 import { objectFields, unknownField } from '../support/object-fields'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const OUTPUT_MAX_BUFFER_BYTES = 64 * 1024 * 1024
 const JSON_INDENT = 2
@@ -125,7 +125,7 @@ async function main(argv: readonly string[]) {
   process.exitCode = 1
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   main(process.argv.slice(SCRIPT_ARGUMENTS_START)).catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

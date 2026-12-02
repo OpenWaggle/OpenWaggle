@@ -33,6 +33,9 @@
   },
   "include": [
     "scripts/**/*.ts",
+    "tests/fixtures/direct-invocation/**/*.ts",
+    "tests/fixtures/ocr-worker/**/*.ts",
+    "tests/fixtures/wal-checkpoint-worker/**/*.ts",
     "scripts/mcp-conformance-client.mts",
     ".pi/extensions/**/*.ts",
     "electron.vite.config.ts",

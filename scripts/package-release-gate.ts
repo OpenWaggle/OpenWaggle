@@ -1,4 +1,4 @@
-import { pathToFileURL } from 'node:url'
+import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 const CLI_ARGUMENT_START_INDEX = 2
 const EXPECTED_ARGUMENT_COUNT = 10
@@ -165,7 +165,7 @@ export function runPackageReleaseGateCli(args: readonly string[]) {
   validatePackageReleaseGate({ results: readGateResults(resultArgs), tier })
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   try {
     runPackageReleaseGateCli(process.argv.slice(CLI_ARGUMENT_START_INDEX))
   } catch (error) {

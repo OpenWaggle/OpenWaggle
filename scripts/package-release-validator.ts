@@ -1,6 +1,5 @@
 import { access, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { Schema } from '@shared/schema'
 import { GATES, STEPS } from './check/steps'
 import {
@@ -17,6 +16,7 @@ import {
 import { RELEASE_PLEASE_CONTRACT } from './release-please-contract'
 import { objectFields, unknownField } from './support/object-fields'
 import { validateReleasePleaseRuntimeContract } from './release-please-runtime-contract'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const BOOTSTRAP_SOURCE_VERSION = '0.0.0'
 const CI_WORKFLOW_PATH = '.github/workflows/ci.yml'
@@ -416,7 +416,7 @@ export async function runPackageReleaseValidatorCli() {
   return FAILURE_EXIT_CODE
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void runPackageReleaseValidatorCli().then((exitCode) => {
     process.exitCode = exitCode
   })

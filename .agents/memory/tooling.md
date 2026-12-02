@@ -112,7 +112,10 @@ the package smoke. Findings that shaped it:
   The old `typecheck:tests` ran `tsc -b --force` twice (about 30 s).
 - The repository standards check spent most of its time stripping comments: five rules each
   stripped the same file. One shared result plus one `git ls-files` pass took it from 3.8 s to
-  2.1 s here.
+  2.1 s here. The stripper once removed block comments with a regex, which read the `/*` in a glob
+  string like `'src/**'` as a comment and dropped the code after it, hiding it from every rule
+  (#537). Code files are now parsed (`parseSync` from vite) and exactly their comments blanked,
+  about 0.4 s more over the repository; `code-from-strings.ts` reads the syntax tree itself.
 - Vite prints a four-line `configLoader: 'native'` notice on every Vitest run because the root
   package.json has no `"type": "module"`; the test scripts and the runner set
   `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` rather than changing the module type.

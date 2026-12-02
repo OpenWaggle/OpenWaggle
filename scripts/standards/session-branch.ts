@@ -24,7 +24,7 @@ export function collectSessionBranchConventionViolations(file: string, contents:
   const normalized = normalizePath(file)
   if (normalized === SESSION_BRANCH_CONVENTION_OWNER || normalized === POLICY_OWNER) return []
   if (!/\.(?:ts|tsx|mts|cts)$/.test(normalized) || normalized.includes('__tests__')) return []
-  const code = withoutCommentLines(contents)
+  const code = withoutCommentLines(contents, file)
   if (!containsSessionBranchPrefix(code)) return []
   return [
     {

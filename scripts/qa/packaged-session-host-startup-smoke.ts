@@ -2,7 +2,6 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
-import { pathToFileURL } from 'node:url'
 import { resolveLocalSessionHostPaths } from '../../src/main/session-host/local-session-paths'
 import { buildSafeElectronEnvironment } from '../safe-electron-environment'
 import {
@@ -26,6 +25,7 @@ import {
   waitForHost,
 } from './live-session-orchestration-support'
 import { launchInWindowsJobObject } from './windows-job-object'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const ARGUMENT_SEPARATOR = '--'
 const FIRST_USER_ARGUMENT_INDEX = 2
@@ -347,7 +347,7 @@ async function main() {
   console.log(`packaged Session Host startup smoke passed: ${resolvedExecutable}`)
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

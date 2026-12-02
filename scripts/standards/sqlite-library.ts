@@ -66,7 +66,7 @@ export function collectSqliteLibraryViolations(file: string, contents: string) {
   if (!CODE_FILE.test(normalized) || !CHECKED_ROOTS.some((root) => normalized.startsWith(root))) {
     return [] satisfies Violation[]
   }
-  const source = withoutCommentLines(contents)
+  const source = withoutCommentLines(contents, file)
   const loaded = loadedLibraries(source, OTHER_SQLITE_LOAD)
   if (loaded.length === 0) return [] satisfies Violation[]
   if (!isOwner(normalized)) {

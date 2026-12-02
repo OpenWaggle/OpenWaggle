@@ -2,9 +2,9 @@ import { spawn } from 'node:child_process'
 import { access, mkdtemp, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { pathToFileURL } from 'node:url'
 import { inspect } from 'node:util'
 import { verifyInstalledCli } from './verify-installed-cli'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const INSTALLER_ARGUMENT_INDEX = 2
 const INSTALLED_EXECUTABLE = 'OpenWaggle.exe'
@@ -256,7 +256,7 @@ async function main() {
   await verifyWindowsInstaller({ installerPath, installDirectory })
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     reportWindowsInstallerVerificationError(error)
     process.exitCode = 1

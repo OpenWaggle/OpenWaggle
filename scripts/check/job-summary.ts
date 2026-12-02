@@ -6,11 +6,11 @@
  *   bun scripts/check/job-summary.ts
  */
 import { appendFile } from 'node:fs/promises'
-import { pathToFileURL } from 'node:url'
 import { readJsonFile } from './cache'
 import { OUTPUT_TOKENS_FILE } from './output-budget'
 import { REPORT_FILE, seconds } from './report'
 import { scriptEnv } from '../support/env'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const LOAD_DECIMALS = 2
 
@@ -108,7 +108,7 @@ async function main() {
   for (const annotation of advisoryAnnotations(report)) console.log(annotation)
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   main().catch((error: unknown) => {
     console.error(`job-summary: ${error instanceof Error ? error.message : String(error)}`)
     process.exitCode = 1

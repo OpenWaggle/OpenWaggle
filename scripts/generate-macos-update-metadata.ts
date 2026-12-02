@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const INPUT_DIRECTORY_ARGUMENT_INDEX = 2
 const VERSION_ARGUMENT_INDEX = 3
@@ -63,7 +63,7 @@ async function main() {
   await generateMacosUpdateMetadata({ directory: path.resolve(directory), version })
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

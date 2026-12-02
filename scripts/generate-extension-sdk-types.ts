@@ -13,10 +13,10 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type { Checker, Project, Type } from 'typescript/unstable/async'
 import { API, SymbolFlags } from 'typescript/unstable/async'
 import { createTypePrinter, type NamedType } from './extension-sdk-types-printer'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const PACKAGE_SOURCE = 'packages/extension-sdk/src'
 const PROJECT_CONFIG = 'packages/extension-sdk/tsconfig.build.json'
@@ -250,6 +250,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   await main()
 }

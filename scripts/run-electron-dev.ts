@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { nodeRuntime } from './support/node-runtime'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 /**
  * Starts the development app (`electron-vite dev`) or Electron itself the same way on every OS.
@@ -101,8 +102,7 @@ function run(target: ElectronDevTarget, args: readonly string[]) {
   })
 }
 
-const entryPath = process.argv[1]
-if (entryPath && import.meta.url === pathToFileURL(entryPath).href) {
+if (isInvokedDirectly(import.meta.url)) {
   const [target, ...args] = process.argv.slice(FIRST_USER_ARGUMENT_INDEX)
   if (isElectronDevTarget(target)) {
     run(target, args)

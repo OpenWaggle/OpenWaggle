@@ -18,6 +18,7 @@ import {
   rolldownExternalFixPlugin,
 } from './scripts/vite/main-externals'
 import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
+import { mainWorkerEntriesPlugin } from './scripts/vite/main-worker-entries'
 import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
 import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
 import { pierreShikiOnlyPlugin } from './scripts/vite/pierre-shiki-only'
@@ -115,6 +116,7 @@ export default defineConfig({
       rolldownExternalFixPlugin(),
       piWorkerBundlesPlugin(),
       mainBootEntryPlugin(),
+      mainWorkerEntriesPlugin(),
       mainChunkManifestPlugin(),
     ],
     build: {

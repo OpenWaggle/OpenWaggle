@@ -1,7 +1,6 @@
 import { SchemaParse } from '@shared/schema'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import { Schema } from 'effect'
 import {
@@ -16,6 +15,7 @@ import {
   releaseTreeProblems,
   restoreReleaseFilesCommit,
 } from './app-release-tree'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const ARG_VALUE_OFFSET = 1
 const CLI_COMMAND_INDEX = 2
@@ -246,8 +246,7 @@ async function runCli() {
   throw new Error(`Unsupported app release state command: ${String(command)}.`)
 }
 
-const entryPath = process.argv[1]
-if (entryPath && import.meta.url === pathToFileURL(entryPath).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void runCli().catch((error: unknown) => {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
     process.exitCode = 1

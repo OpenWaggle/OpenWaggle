@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { access } from 'node:fs/promises'
 import { dirname, join, posix, win32 } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { buildNativeLoadProbe, nativeLoadProbeBundlePath } from './native-load-probe-bundle'
 import {
   removeElectronRebuildMetadata,
@@ -27,6 +27,7 @@ import {
   suppressDependencyDeprecationWarnings,
 } from './native-rebuild-invocations'
 import { nodeRuntime } from './support/node-runtime'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 export {
   packageRebuildCommandLine,
@@ -283,7 +284,7 @@ async function rebuildNativeDependencies(options: RebuildOptions) {
   await writeNativeRebuildMarker(NATIVE_REBUILD_CACHE_PATHS, plan)
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void rebuildNativeDependencies(parseRebuildOptions()).catch((error: unknown) => {
     console.error(errorMessage(error))
     process.exitCode = 1

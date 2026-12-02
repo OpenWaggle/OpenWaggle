@@ -5,12 +5,12 @@
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import {
   PUBLISHED_JSON_SCHEMAS,
   PUBLISHED_SCHEMA_DIRECTORY,
   renderPublishedJsonSchema,
 } from './published-json-schemas'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 async function readIfPresent(filePath: string) {
   try {
@@ -41,6 +41,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main()
 }

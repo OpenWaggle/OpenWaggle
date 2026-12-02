@@ -200,7 +200,7 @@ There is no Electron E2E suite (ADR 0033). Per-PR gating relies on unit + integr
 
 ```bash
 bun run build                      # production bundle
-bun run packaged-app:smoke         # asar shape + native (node-pty/sqlite) load probe
+bun run packaged-app:smoke         # asar shape, native load probe, and every main worker entry started from app.asar
 ```
 
 The nightly canary (`.github/workflows/nightly.yml`) runs this build + smoke on macOS/Linux/Windows as a non-gating signal. For UI-visible behavior use `bun run dev:debug` with `.agents/skills/electron-qa/SKILL.md`. Renderer boot, CSP, visual pixels, and timing budgets are no longer checked in CI — validate them locally/manually when the change touches them.

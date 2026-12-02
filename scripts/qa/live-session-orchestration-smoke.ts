@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { executeLocalSessionCommand } from '../../src/main/session-host/local-session-client'
 import { resolveLocalSessionHostPaths } from '../../src/main/session-host/local-session-paths'
 import { HOST_UI_CONTRACT_VERSION } from '../../src/shared/types/host-ui-protocol'
@@ -35,6 +34,7 @@ import {
   runLiveQaProfileLifecycle,
 } from './live-session-orchestration-lifecycle'
 import { scriptEnv } from '../support/env'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const DEFAULT_MODEL = 'openai-codex/gpt-5.6-sol'
 const DEFAULT_TIMEOUT_MS = 300_000
@@ -236,7 +236,7 @@ async function main() {
   })
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

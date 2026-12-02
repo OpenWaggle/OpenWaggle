@@ -18,7 +18,6 @@
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { readAsarArchive } from './asar-archive'
 import {
   type BinaryArchitecture,
@@ -30,6 +29,7 @@ import {
 import { resolveFloorTargets } from './native-platform-floor-targets'
 import { missingNativeDependencies } from './packaged-native-dependencies'
 import { SUPPORTED_PLATFORM_FLOOR } from './supported-platform-floor'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 export type FloorPlatform = 'darwin' | 'linux' | 'win32'
 
@@ -278,7 +278,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error)
     process.exitCode = 1
