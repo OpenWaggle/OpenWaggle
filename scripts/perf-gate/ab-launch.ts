@@ -23,6 +23,8 @@ import {
   stopElectronApp,
 } from '../bench/electron-installed-app'
 import { connectInspector, type CdpClient } from '../perf/lib/main-inspector'
+import { mainModuleLoaded } from '../perf/lib/main-process-ipc'
+import { installIpcRecorder, pageExists, readRecordedInvokes } from './ab-main-process'
 import { connectRenderer, readRendererBoot, waitForMilestones } from '../perf/lib/perf-page'
 
 const LAUNCH_TIMEOUT_MS = 120_000
@@ -32,30 +34,6 @@ const WINDOW_READY_MARK = 'window-ready-to-show'
 const BACKEND_READY_MARK = 'startup-status-ready'
 const MARK_POLL_MS = 50
 const LOG_TAIL_LINES = 30
-
-/**
- * Wraps every `ipcMain.handle` handler, the ones registered already and later ones, so each invoke
- * records its channel and wall-clock start. Installed over the inspector as early as it answers,
- * which is before the window loads its page.
- */
-const IPC_RECORDER = `(() => {
-  if (globalThis.__owPerfGateIpc) return globalThis.__owPerfGateIpc.handlersAtInstall
-  const { ipcMain } = process.mainModule.require('electron')
-  const log = { invokes: [], handlersAtInstall: ipcMain._invokeHandlers.size }
-  globalThis.__owPerfGateIpc = log
-  const wrap = (channel, handler) => (event, ...args) => {
-    log.invokes.push({ channel, at: Date.now() })
-    return handler(event, ...args)
-  }
-  for (const [channel, handler] of ipcMain._invokeHandlers) ipcMain._invokeHandlers.set(channel, wrap(channel, handler))
-  const handle = ipcMain.handle.bind(ipcMain)
-  ipcMain.handle = (channel, handler) => handle(channel, wrap(channel, handler))
-  return log.handlersAtInstall
-})()`
-const MAIN_MODULE_LOADED = "typeof process.mainModule?.require === 'function'"
-const PAGE_EXISTS =
-  "process.mainModule.require('electron').webContents.getAllWebContents().length > 0"
-const IPC_READ = 'JSON.stringify(globalThis.__owPerfGateIpc?.invokes ?? [])'
 
 export interface LaunchTimings {
   readonly windowReadyMs: number | null
@@ -101,7 +79,7 @@ async function waitForMark(started: StartedApp, label: string, timeoutMs: number
 async function waitForMainModule(inspector: CdpClient) {
   const deadline = Date.now() + LAUNCH_TIMEOUT_MS
   while (Date.now() < deadline) {
-    if ((await inspector.evaluate(MAIN_MODULE_LOADED)) === true) return
+    if ((await inspector.call(mainModuleLoaded)) === true) return
     await new Promise((resolve) => setTimeout(resolve, MARK_POLL_MS))
   }
   throw new Error('The main process never loaded its entry script.')
@@ -118,7 +96,7 @@ const IPC_READ_ATTEMPTS = 3
 /** The recorder's JSON; hosted macOS once answered an evaluate with no value mid-launch. */
 async function readIpcLog(inspector: CdpClient) {
   for (let attempt = 0; attempt < IPC_READ_ATTEMPTS; attempt += 1) {
-    const value = await inspector.evaluate(IPC_READ).catch(() => undefined)
+    const value = await inspector.call(readRecordedInvokes).catch(() => undefined)
     if (typeof value === 'string') return value
     await new Promise((resolve) => setTimeout(resolve, MARK_POLL_MS))
   }
@@ -154,8 +132,8 @@ export async function launchUntilChatReady(app: InstalledElectronApp, profile: S
     await waitForMainModule(inspector)
     // The renderer calls nothing before the page loads, and the page loads after every handler
     // is registered; a recorder installed after that missed calls and counts none.
-    const pageExisted = Boolean(await inspector.evaluate(PAGE_EXISTS).catch(() => true))
-    await inspector.evaluate(IPC_RECORDER)
+    const pageExisted = Boolean(await inspector.call(pageExists).catch(() => true))
+    await inspector.call(installIpcRecorder)
     const { browser, page } = await connectRenderer(cdpPort, LAUNCH_TIMEOUT_MS, {
       sessionListText: null,
       loadingText: LOADING_CHAT_TEXT,

@@ -266,13 +266,18 @@ async function measureRun(run: number, options: CliOptions) {
     browser = await chromium.connectOverCDP(`http://${LOCALHOST}:${port}`)
     const page = await waitForOpenWagglePage(browser, options.timeoutMs)
     await page.waitForFunction(
-      'typeof window.api === "object" && typeof window.api.getSettings === "function"',
-      undefined,
-      {
-        timeout: options.timeoutMs,
+      () => {
+        const api: unknown = Reflect.get(window, 'api')
+        return (
+          typeof api === 'object' &&
+          api !== null &&
+          typeof Reflect.get(api, 'getSettings') === 'function'
+        )
       },
+      undefined,
+      { timeout: options.timeoutMs },
     )
-    await page.evaluate('window.api.getSettings()')
+    await page.evaluate(() => window.api.getSettings())
     const apiReadyMs = elapsedMs(startedAt)
     await delay(POST_READY_LOG_DRAIN_MS)
     return {
