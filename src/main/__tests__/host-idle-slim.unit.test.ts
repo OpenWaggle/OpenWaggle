@@ -14,11 +14,14 @@ import { hostMcpConnectionPool } from '../mcp-runtime-layers'
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('idle-slim Session Host (decision 4)', () => {
-  it('closes idle MCP servers, ends the embedding process and releases parsed Pi files once no client is attached', async () => {
+  it('closes idle MCP servers, ends the embedding process, releases parsed Pi files and collects once no client is attached', async () => {
     vi.useFakeTimers()
+    const gc = vi.fn()
+    vi.stubGlobal('gc', gc)
     const closeIdle = vi.spyOn(hostMcpConnectionPool, 'closeIdleSessions').mockResolvedValue()
     const dispose = vi.spyOn(defaultSessionEmbeddingModel, 'dispose').mockReturnValue(true)
     const uninstall = installHostIdleSlim()
@@ -31,6 +34,7 @@ describe('idle-slim Session Host (decision 4)', () => {
     expect(closeIdle).toHaveBeenCalledTimes(1)
     expect(dispose).toHaveBeenCalledTimes(1)
     expect(piCache.release).toHaveBeenCalledTimes(1)
+    expect(gc).toHaveBeenCalledTimes(1)
     uninstall()
   })
 })

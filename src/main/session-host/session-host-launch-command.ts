@@ -6,7 +6,7 @@
  */
 import path from 'node:path'
 
-import { FORWARDED_DISPLAY_SWITCH } from '../application-cli-arguments'
+import { FORWARDED_DISPLAY_SWITCH, HOST_EXPOSE_GC_SWITCH } from '../application-cli-arguments'
 
 /** The internal argument that turns an OpenWaggle process into the detached Session Host. */
 export const SESSION_HOST_INTERNAL_COMMAND = 'session-host-internal'
@@ -68,7 +68,9 @@ export function sessionHostLaunchCommand(input: {
   // Restricted Linux environments may launch the GUI with this explicit Electron switch.
   // Its detached authority needs the same policy; never disable the sandbox by default.
   // The Host reads and writes credentials too, so it uses the GUI's credential store switches.
+  // Every Host exposes V8's gc, which it runs when it slims down without clients.
   const electronArguments = [
+    HOST_EXPOSE_GC_SWITCH,
     ...(input.platform === 'linux' && input.parentNoSandbox ? ['--no-sandbox'] : []),
     ...(input.parentUseMockKeychain ? ['--use-mock-keychain'] : []),
     ...(input.platform === 'linux' && input.parentPasswordStore

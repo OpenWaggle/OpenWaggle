@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applicationCliArguments } from '../../application-cli-arguments'
+import { applicationCliArguments, HOST_EXPOSE_GC_SWITCH } from '../../application-cli-arguments'
 import {
   sessionHostLaunchArguments,
   sessionHostLaunchCommand,
@@ -26,7 +26,10 @@ describe('Session Host launch command', () => {
         appPath: '/tmp/.mount_openwaggle/resources/app.asar',
         appImagePath: '/opt/OpenWaggle.AppImage',
       }),
-    ).toEqual({ command: '/opt/OpenWaggle.AppImage', args: ['session-host-internal'] })
+    ).toEqual({
+      command: '/opt/OpenWaggle.AppImage',
+      args: [HOST_EXPOSE_GC_SWITCH, 'session-host-internal'],
+    })
   })
 
   it('keeps the Electron executable for development and non-AppImage packages', () => {
@@ -40,7 +43,7 @@ describe('Session Host launch command', () => {
       }),
     ).toEqual({
       command: '/workspace/node_modules/electron/dist/electron',
-      args: ['/workspace/OpenWaggle', 'session-host-internal'],
+      args: [HOST_EXPOSE_GC_SWITCH, '/workspace/OpenWaggle', 'session-host-internal'],
     })
     expect(
       sessionHostLaunchCommand({
@@ -51,7 +54,7 @@ describe('Session Host launch command', () => {
       }),
     ).toEqual({
       command: '/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle',
-      args: ['session-host-internal'],
+      args: [HOST_EXPOSE_GC_SWITCH, 'session-host-internal'],
     })
   })
 })
@@ -87,7 +90,7 @@ describe('Session Host inherited Linux display backend switches', () => {
       }),
     ).toEqual({
       command: '/opt/OpenWaggle.AppImage',
-      args: ['--ozone-platform=x11', 'session-host-internal'],
+      args: [HOST_EXPOSE_GC_SWITCH, '--ozone-platform=x11', 'session-host-internal'],
     })
   })
 
@@ -105,7 +108,7 @@ describe('Session Host inherited Linux display backend switches', () => {
     })
 
     expect(command).toBe('/opt/OpenWaggle.AppImage')
-    expect(args).toEqual([...expectedSwitches, 'session-host-internal'])
+    expect(args).toEqual([HOST_EXPOSE_GC_SWITCH, ...expectedSwitches, 'session-host-internal'])
   })
 
   it('reads the switches from the parsed command line, not from the process arguments', () => {
@@ -116,7 +119,7 @@ describe('Session Host inherited Linux display backend switches', () => {
     try {
       expect(
         sessionHostLaunchCommandFor({ ...packagedAppImage, commandLine: switchesOf({}) }).args,
-      ).toEqual(['session-host-internal'])
+      ).toEqual([HOST_EXPOSE_GC_SWITCH, 'session-host-internal'])
     } finally {
       process.argv = originalArgv
     }
@@ -133,7 +136,12 @@ describe('Session Host inherited Linux display backend switches', () => {
       }),
     ).toEqual({
       command: '/workspace/node_modules/electron/dist/electron',
-      args: ['--ozone-platform=x11', '/workspace/OpenWaggle', 'session-host-internal'],
+      args: [
+        HOST_EXPOSE_GC_SWITCH,
+        '--ozone-platform=x11',
+        '/workspace/OpenWaggle',
+        'session-host-internal',
+      ],
     })
   })
 
@@ -145,7 +153,7 @@ describe('Session Host inherited Linux display backend switches', () => {
 
     // A forwarded value outside applicationCliArguments' recognized charset would be a usage
     // error before session-host-internal and kill the Host at parse time (the #499 failure mode).
-    expect(args).toEqual(['session-host-internal'])
+    expect(args).toEqual([HOST_EXPOSE_GC_SWITCH, 'session-host-internal'])
   })
 
   it.each([false, true])(
@@ -179,6 +187,6 @@ describe('Session Host inherited Linux display backend switches', () => {
           'disable-gpu': '',
         }),
       }).args,
-    ).toEqual(['session-host-internal'])
+    ).toEqual([HOST_EXPOSE_GC_SWITCH, 'session-host-internal'])
   })
 })

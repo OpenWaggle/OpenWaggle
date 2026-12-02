@@ -1,5 +1,3 @@
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
 import { defaultSessionEmbeddingModel } from './adapters/multilingual-e5-session-embedding-model'
 import { releaseParsedPiSessionFiles } from './adapters/pi/pi-parsed-session-file-cache'
 import { hostBackgroundGate } from './application/host-background-gate'
@@ -9,19 +7,13 @@ import { hostMcpConnectionPool } from './mcp-runtime-layers'
 const logger = createLogger('host-idle-slim')
 const BYTES_PER_MB = 1024 * 1024
 
-function isGarbageCollector(value: unknown): value is () => void {
-  return typeof value === 'function'
-}
-
-/** A full V8 collection, so the heap the Host no longer uses is returned. */
-export function collectHostGarbage() {
-  try {
-    setFlagsFromString('--expose-gc')
-    const gc: unknown = runInNewContext('gc')
-    if (isGarbageCollector(gc)) gc()
-  } catch {
-    // Without `gc`, V8 trims on its own schedule.
-  }
+/**
+ * A full V8 collection, so the heap the Host no longer uses is returned. The Host launch command
+ * passes `--js-flags=--expose-gc` (HOST_EXPOSE_GC_SWITCH); a Host started without it, such as one
+ * an older version launched, has no `gc`, and V8 trims on its own schedule.
+ */
+function collectHostGarbage() {
+  globalThis.gc?.()
 }
 
 /**
