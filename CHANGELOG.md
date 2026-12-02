@@ -208,6 +208,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **hive:** archiving or deleting a Queen takes her whole Hive ([#563](https://github.com/OpenWaggle/OpenWaggle/pull/563))
 - run no JavaScript from strings and track only TypeScript sources ([#559](https://github.com/OpenWaggle/OpenWaggle/pull/559))
 - **attachments:** read text from images in the packaged app ([#537](https://github.com/OpenWaggle/OpenWaggle/pull/537))
 - **renderer:** bound the Session prefetches and let only an open take them ([#555](https://github.com/OpenWaggle/OpenWaggle/pull/555))
