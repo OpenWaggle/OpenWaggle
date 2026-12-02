@@ -207,6 +207,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **attachments:** read text from images in the packaged app ([#537](https://github.com/OpenWaggle/OpenWaggle/pull/537))
 - **renderer:** bound the Session prefetches and let only an open take them ([#555](https://github.com/OpenWaggle/OpenWaggle/pull/555))
 - **renderer:** open remembered right panels in the session switch, with their own reasons ([#554](https://github.com/OpenWaggle/OpenWaggle/pull/554))
 - **models:** tidy default-model edge cases from the #548 review ([#558](https://github.com/OpenWaggle/OpenWaggle/pull/558))
