@@ -74,9 +74,27 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   built-in, skipping a model whose provider the restriction refuses or that Pi does not report
   available (`projectModelAvailability`, a ProviderService `getAll(projectPath)` read; a failed
   or empty read treats all as available, like the renderer's `catalogAvailability`); Enabled
-  models never disqualify a default. Used only when no specialization, Agent definition or parent
+  models never disqualify a default. `ProviderServiceLive` keeps each catalog 10 s
+  (`createProviderCatalogCache` in `pi-provider-service.ts`, not its own module, which put
+  `main.startup.modules` over its budget; building a catalog builds a Pi runtime, 35-120 ms),
+  keyed by project path, the OpenWaggle extension selection, and the mtime and size of Pi's `auth.json`,
+  `models.json` and `settings.json` plus the project's `.pi/` and `.openwaggle/settings.json`: a
+  sign-in happens in the window or the `pi` CLI, never in the Host, so a file stamp, not an event,
+  is what lets the Host see it at once. Used only when no specialization, Agent definition or parent
   model exists, in `resolveSessionModels`, and by the
-  renderer (`projectDefaultModel`) for the composer and the Settings **In use** column. The
+  renderer (`projectDefaultModel`) for the composer and the Settings **In use** column. Each In use
+  row resolves with its own project's catalog (`projectProviderModelsQueryOptions`,
+  `providers:get-models` with the `available` scope, keyed by the signed-in providers so a sign-in
+  reads them again), since project extensions can add providers; the open project's row reuses the
+  provider store's catalog. Not a Host-resolved field on `project-config:get-preferences`: the
+  window awaits that read at startup (`loadSettings`) and would then wait for a Pi catalog, and a
+  second argument would need a Host UI revision. The composer's `projectSharedDefaultModel` is
+  read again whenever a draft is shown and on window focus while one is
+  (`useSharedDefaultModelRefresh`), so a `git pull` that changes `defaultModel` reaches the label
+  the Host applies; `loadProjectPreferences` drops a read overtaken by a newer read or write (a
+  project switch reads again, so a late read of the previous project never lands). **Remove**
+  asks in the row (the MCP server Remove pattern) before it clears a shared value; **None** in the Shared column and a personal-only Remove do not
+  ask. The
   upgrade clears `selectedModelsByProject` once (`clearImplicitProjectDefaultModels`, marker
   `projectDefaultModelsCleared`, not a ledger migration); `preferences.model` is no longer read and
   the file writer still strips it. `authorizationMode` stays repo-local; `thinkingLevel` is never

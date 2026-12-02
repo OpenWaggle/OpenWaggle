@@ -1,13 +1,15 @@
-import { SupportedModelId } from '@shared/types/brand'
-import type { ProviderInfo } from '@shared/types/llm'
-import type { ProjectPreferencesPayload } from '@shared/types/openwaggle-api-project'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state'
-import { DefaultModelSection } from '../DefaultModelSection'
+import {
+  MINI,
+  OPUS,
+  projectFiles,
+  renderSection,
+  resetDefaultModelSection,
+  row,
+} from './default-model-section.test-support'
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: {
@@ -16,87 +18,14 @@ const { apiMock } = vi.hoisted(() => ({
     getProjectPreferences: vi.fn(),
     setProjectPreferences: vi.fn(),
     selectProjectFolder: vi.fn(),
+    getProviderModels: vi.fn(),
   },
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({ api: apiMock }))
 
-const OPUS = SupportedModelId('anthropic/claude-opus')
-const MINI = SupportedModelId('openai/gpt-mini')
-const SIGNED_OUT = SupportedModelId('google/gemini')
-
-function provider(
-  name: string,
-  displayName: string,
-  models: readonly { readonly id: SupportedModelId; readonly name: string }[],
-) {
-  return {
-    provider: name,
-    displayName,
-    auth: {
-      configured: true,
-      source: 'api-key',
-      apiKeyConfigured: true,
-      apiKeySource: 'api-key',
-      oauthConnected: false,
-      supportsApiKey: true,
-      supportsOAuth: false,
-    },
-    models: models.map((model) => ({
-      id: model.id,
-      modelId: model.id.split('/')[1] ?? model.id,
-      name: model.name,
-      provider: name,
-      available: true,
-      availableThinkingLevels: [],
-    })),
-  } satisfies ProviderInfo
-}
-
-/** Each project's file-side settings, as `project-config:get-preferences` returns them. */
-const projectFiles = new Map<string, ProjectPreferencesPayload>()
-
-function renderSection(settings: Partial<typeof DEFAULT_SETTINGS> = {}) {
-  usePreferencesStore.setState({
-    ...usePreferencesStore.getInitialState(),
-    settings: {
-      ...DEFAULT_SETTINGS,
-      selectedModel: MINI,
-      enabledModels: [OPUS, MINI],
-      ...settings,
-    },
-    isLoaded: true,
-  })
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <DefaultModelSection />
-    </QueryClientProvider>,
-  )
-}
-
-function row(projectPath: string) {
-  return screen.getByRole('row', { name: new RegExp(projectPath) })
-}
-
 describe('Settings > Connections > Default model', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    projectFiles.clear()
-    apiMock.updateSettings.mockResolvedValue({ ok: true })
-    apiMock.getProjectPreferences.mockImplementation((path: string) =>
-      Promise.resolve(projectFiles.get(path) ?? null),
-    )
-    apiMock.setProjectPreferences.mockImplementation((path: string) => Promise.resolve(path))
-    apiMock.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
-    useProviderStore.setState({
-      ...useProviderStore.getInitialState(),
-      providerModels: [
-        provider('anthropic', 'Anthropic', [{ id: OPUS, name: 'Claude Opus' }]),
-        provider('openai', 'OpenAI', [{ id: MINI, name: 'GPT Mini' }]),
-      ],
-    })
-  })
-
+  beforeEach(() => resetDefaultModelSection(apiMock))
   it('sets the app-wide Default model from the All projects row', async () => {
     renderSection()
 
@@ -108,34 +37,6 @@ describe('Settings > Connections > Default model', () => {
       expect(apiMock.updateSettings).toHaveBeenCalledWith({ selectedModel: OPUS }),
     )
     expect(usePreferencesStore.getState().settings.selectedModel).toBe(OPUS)
-  })
-
-  it('lists projects with a default and says which one a new Session uses', async () => {
-    projectFiles.set('/repos/team', { sharedDefaultModel: OPUS })
-    renderSection({
-      recentProjects: ['/repos/team', '/repos/plain'],
-      selectedModelsByProject: { '/repos/mine': SIGNED_OUT },
-    })
-
-    await waitFor(() =>
-      expect(within(row('/repos/team')).getByText(/Claude Opus · Shared/)).toBeInTheDocument(),
-    )
-    // A personal default Pi cannot run is skipped for the next one, and the row says why.
-    expect(within(row('/repos/mine')).getByText(/GPT Mini · All projects/)).toBeInTheDocument()
-    expect(within(row('/repos/mine')).getByText(/not available to you/)).toBeInTheDocument()
-    // A project with neither default has no row.
-    expect(screen.queryByRole('row', { name: /\/repos\/plain/ })).toBeNull()
-  })
-
-  it('says when a shared default is refused by the project’s providers', async () => {
-    projectFiles.set('/repos/team', { sharedDefaultModel: OPUS, providers: { anthropic: false } })
-    renderSection({ recentProjects: ['/repos/team'] })
-
-    await waitFor(() =>
-      expect(
-        within(row('/repos/team')).getByText(/refused by this project's providers/),
-      ).toBeInTheDocument(),
-    )
   })
 
   it("writes the Shared column into the project's settings file", async () => {
@@ -167,6 +68,27 @@ describe('Settings > Connections > Default model', () => {
     )
   })
 
+  it('asks before Remove clears a shared default, naming the file everyone shares', async () => {
+    projectFiles.set('/repos/team', { sharedDefaultModel: OPUS })
+    renderSection({ recentProjects: ['/repos/team'] })
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Shared default for /repos/team' })).toHaveValue(
+        OPUS,
+      ),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove default models for /repos/team' }))
+
+    expect(
+      screen.getByText(
+        "Remove the shared default from this project's .openwaggle/settings.json? It changes the default for everyone who uses that file.",
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('button', { name: 'Remove shared default' })).toBeNull()
+    expect(apiMock.setProjectPreferences).not.toHaveBeenCalled()
+  })
+
   it('clears only the shared default of a project with no personal one', async () => {
     projectFiles.set('/repos/team', { sharedDefaultModel: OPUS })
     renderSection({ recentProjects: ['/repos/team'] })
@@ -174,6 +96,7 @@ describe('Settings > Connections > Default model', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Remove default models for /repos/team' }),
     )
+    fireEvent.click(screen.getByRole('button', { name: 'Remove shared default' }))
 
     await waitFor(() =>
       expect(apiMock.setProjectPreferences).toHaveBeenCalledWith('/repos/team', {
@@ -192,6 +115,7 @@ describe('Settings > Connections > Default model', () => {
       ),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove default models for /repos/team' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove shared default' }))
 
     await waitFor(() =>
       expect(apiMock.setProjectPreferences).toHaveBeenCalledWith('/repos/team', {
@@ -286,6 +210,7 @@ describe('Settings > Connections > Default model', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove default models for /repos/team' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove shared default' }))
 
     await waitFor(() =>
       expect(apiMock.setProjectPreferences).toHaveBeenCalledWith('/repos/team', {

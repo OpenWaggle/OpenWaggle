@@ -47,3 +47,24 @@ describe("A project's preferences that cannot be read", () => {
     )
   })
 })
+
+describe("A project's preferences read after another project opened", () => {
+  it("never replace the open project's shared default", async () => {
+    const { useProviderStore } = await import('@/features/providers/state')
+    let resolveStaleRead: (value: unknown) => void = () => undefined
+    apiMock.getProjectPreferences
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveStaleRead = resolve
+        }),
+      )
+      .mockResolvedValueOnce({ sharedDefaultModel: 'openai/new-project' })
+
+    const staleRead = usePreferencesStore.getState().loadProjectPreferences('/old')
+    await usePreferencesStore.getState().loadProjectPreferences('/new')
+    resolveStaleRead({ sharedDefaultModel: 'anthropic/old-project' })
+    await staleRead
+
+    expect(useProviderStore.getState().projectSharedDefaultModel).toBe('openai/new-project')
+  })
+})

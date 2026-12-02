@@ -101,12 +101,18 @@ async function readProjectPreferences(projectPath: string) {
   }
 }
 
+/** Counts reads and writes of the open project's file-side settings; only the latest applies. */
+let projectFileRevision = 0
+
 /**
  * Reads the opened project's file-side settings the composer needs: its provider scope and its
  * shared default model. Opening a project never changes the app-wide Default model (ADR 0074).
+ * A read that a newer read or write overtook, such as the next project's, is dropped.
  */
 async function loadProjectPreferences(projectPath: string) {
+  const revision = ++projectFileRevision
   const prefs = await readProjectPreferences(projectPath)
+  if (revision !== projectFileRevision) return
   const providerStore = useProviderStore.getState()
   providerStore.setProjectProviderOverride(prefs?.providers)
   providerStore.setProjectSharedDefaultModel(prefs?.sharedDefaultModel)
@@ -132,6 +138,7 @@ async function setProjectDefaultModel(
     update.sharedDefaultModel !== undefined &&
     (openProject === projectPath || openProject === storedPath)
   ) {
+    projectFileRevision += 1
     useProviderStore.getState().setProjectSharedDefaultModel(update.sharedDefaultModel ?? undefined)
   }
   return storedPath

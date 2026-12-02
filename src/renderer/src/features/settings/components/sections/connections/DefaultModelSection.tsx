@@ -1,21 +1,18 @@
 import type { ProviderInfo } from '@shared/types/llm'
 import type { ProjectPreferencesPayload } from '@shared/types/openwaggle-api-project'
 import { SupportedModelId } from '@shared/types/brand'
-import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
 import { FolderPlus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { canonicalProjectPath, projectDefaultModel } from '@/features/providers/state'
 import { useProviders } from '@/features/settings/hooks/useSettings'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
-import { api } from '@/shared/lib/ipc'
-import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
-import { useUIStore } from '@/shell/ui-store'
 import {
-  projectFileDefaultsQueryKey,
   projectFileDefaultsQueryOptions,
+  projectProviderModelsQueryOptions,
 } from '@/queries/project-file-defaults'
 import {
   DEFAULT_MODEL_LAYER_LABELS,
@@ -25,14 +22,16 @@ import {
 } from './default-model-section-model'
 import { catalogModelName } from './model-option-groups'
 import { ModelOptgroups } from './ModelOptgroups'
+import {
+  type DefaultModelKey,
+  type DefaultModelUpdate,
+  reportFailure,
+  useProjectDefaultWrites,
+} from './use-project-default-writes'
 
-const logger = createRendererLogger('settings')
 const NO_DEFAULT = ''
 /** The Shared control's value while the file holds a `defaultModel` that is no model reference. */
 const INVALID_DEFAULT = 'invalid'
-
-type DefaultModelKey = 'personalDefaultModel' | 'sharedDefaultModel'
-type DefaultModelUpdate = Partial<Record<DefaultModelKey, string | null>>
 
 /** A project row's two default columns: the update each writes and the name of its control. */
 const DEFAULT_COLUMNS = [
@@ -82,22 +81,21 @@ function ModelSelect(props: ModelSelectProps) {
   )
 }
 
-function reportFailure(error: unknown) {
-  logger.warn('Failed to save a default model', { error: String(error) })
-  useUIStore.getState().showToast("Couldn't save the default model. Try again.", 'error')
-}
-
 interface ProjectDefaultRowProps {
   readonly projectPath: string
   /** What the project's settings file says, once loaded. */
   readonly file: ProjectPreferencesPayload | null | undefined
   readonly providerModels: readonly ProviderInfo[]
+  /** The project's own catalog, which decides what can run there; empty until it loads. */
+  readonly catalog: readonly ProviderInfo[]
   /** Writes `update`; `removeRow` also drops the row, and with nothing to clear only does that. */
   readonly onSave: (update: DefaultModelUpdate, removeRow?: boolean) => void
 }
 
-function ProjectDefaultRow({ projectPath, file, providerModels, onSave }: ProjectDefaultRowProps) {
+function ProjectDefaultRow(props: ProjectDefaultRowProps) {
+  const { projectPath, file, providerModels, catalog, onSave } = props
   const settings = usePreferencesStore((state) => state.settings)
+  const [confirming, setConfirming] = useState(false)
   const values = {
     personalDefaultModel: settings.selectedModelsByProject[projectPath] || undefined,
     sharedDefaultModel: file?.sharedDefaultModel,
@@ -105,115 +103,95 @@ function ProjectDefaultRow({ projectPath, file, providerModels, onSave }: Projec
   // A `defaultModel` that is no model reference is never applied, but stays visible to be cleared.
   const sharedInvalid = file?.sharedDefaultModelInvalid === true
   const resolution = projectDefaultModel({
-    providerModels,
+    providerModels: catalog,
     settings,
     projectPath,
     projectProviderOverride: file?.providers,
     sharedDefaultModel: values.sharedDefaultModel,
   })
+  const modelNames = [...catalog, ...providerModels]
+  // Only the columns that are set: clearing a personal default never touches the repository.
+  function remove() {
+    const update: DefaultModelUpdate = {}
+    for (const [key] of DEFAULT_COLUMNS) if (values[key] !== undefined) update[key] = null
+    if (sharedInvalid) update.sharedDefaultModel = null
+    onSave(update, true)
+  }
   return (
-    <tr className="border-t border-border align-top">
-      <th scope="row" className="px-4 py-2 text-left font-normal">
-        <span className="block truncate text-text-primary">{projectName(projectPath)}</span>
-        <span className="block truncate text-text-tertiary">{projectPath}</span>
-      </th>
-      {DEFAULT_COLUMNS.map(([key, name]) => {
-        const invalid = key === 'sharedDefaultModel' && sharedInvalid
-        return (
-          <td key={key} className="px-2 py-2">
-            <ModelSelect
-              label={`${name} default for ${projectPath}`}
-              value={values[key] ?? NO_DEFAULT}
-              providerModels={providerModels}
-              clearable
-              invalid={invalid}
-              onChange={(model) => onSave({ [key]: model })}
-            />
-            {invalid ? (
-              <span className="mt-1 block text-warning-text">
-                Invalid value in .openwaggle/settings.json
-              </span>
-            ) : null}
-          </td>
-        )
-      })}
-      <td className="px-2 py-2 text-text-secondary">
-        <span className="block">
-          {catalogModelName(providerModels, resolution.modelId)} ·{' '}
-          {resolution.layer === null
-            ? DERIVED_DEFAULT_MODEL_LABEL
-            : DEFAULT_MODEL_LAYER_LABELS[resolution.layer]}
-        </span>
-        {resolution.skipped.map((skipped) => (
-          <span key={skipped.layer} className="block text-warning-text">
-            {DEFAULT_MODEL_LAYER_LABELS[skipped.layer]} (
-            {catalogModelName(providerModels, skipped.modelId)}) skipped:{' '}
-            {DEFAULT_MODEL_SKIP_REASONS[skipped.reason]}
+    <>
+      <tr className="border-t border-border align-top">
+        <th scope="row" className="px-4 py-2 text-left font-normal">
+          <span className="block truncate text-text-primary">{projectName(projectPath)}</span>
+          <span className="block truncate text-text-tertiary">{projectPath}</span>
+        </th>
+        {DEFAULT_COLUMNS.map(([key, name]) => {
+          const invalid = key === 'sharedDefaultModel' && sharedInvalid
+          return (
+            <td key={key} className="px-2 py-2">
+              <ModelSelect
+                label={`${name} default for ${projectPath}`}
+                value={values[key] ?? NO_DEFAULT}
+                providerModels={providerModels}
+                clearable
+                invalid={invalid}
+                onChange={(model) => onSave({ [key]: model })}
+              />
+              {invalid ? (
+                <span className="mt-1 block text-warning-text">
+                  Invalid value in .openwaggle/settings.json
+                </span>
+              ) : null}
+            </td>
+          )
+        })}
+        <td className="px-2 py-2 text-text-secondary">
+          <span className="block">
+            {catalogModelName(modelNames, resolution.modelId)} ·{' '}
+            {resolution.layer === null
+              ? DERIVED_DEFAULT_MODEL_LABEL
+              : DEFAULT_MODEL_LAYER_LABELS[resolution.layer]}
           </span>
-        ))}
-      </td>
-      <td className="px-4 py-2 text-right">
-        <Button
-          variant="secondary"
-          className="px-2"
-          aria-label={`Remove default models for ${projectPath}`}
-          onClick={() => {
-            // Only the columns that are set: clearing a personal default never touches the repository.
-            const update: DefaultModelUpdate = {}
-            for (const [key] of DEFAULT_COLUMNS) if (values[key] !== undefined) update[key] = null
-            if (sharedInvalid) update.sharedDefaultModel = null
-            onSave(update, true)
-          }}
-        >
-          <Trash2 className="size-3.5" />
-        </Button>
-      </td>
-    </tr>
+          {resolution.skipped.map((skipped) => (
+            <span key={skipped.layer} className="block text-warning-text">
+              {DEFAULT_MODEL_LAYER_LABELS[skipped.layer]} (
+              {catalogModelName(modelNames, skipped.modelId)}) skipped:{' '}
+              {DEFAULT_MODEL_SKIP_REASONS[skipped.reason]}
+            </span>
+          ))}
+        </td>
+        <td className="px-4 py-2 text-right">
+          <Button
+            variant="secondary"
+            className="px-2"
+            aria-label={`Remove default models for ${projectPath}`}
+            onClick={() => {
+              // A shared default is committed for everyone, so clearing it asks first.
+              if (values.sharedDefaultModel !== undefined || sharedInvalid) setConfirming(true)
+              else remove()
+            }}
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        </td>
+      </tr>
+      {confirming ? (
+        <tr>
+          <td colSpan={TABLE_COLUMNS.length} className="space-x-1.5 px-4 pb-2 text-right">
+            <span className="text-xs text-error-text">
+              Remove the shared default from this project's .openwaggle/settings.json? It changes
+              the default for everyone who uses that file.
+            </span>
+            <Button variant="danger" size="xs" onClick={remove}>
+              Remove shared default
+            </Button>
+            <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </td>
+        </tr>
+      ) : null}
+    </>
   )
-}
-
-/**
- * The projects added in the section and the row writes. A write keys its row by the canonical path
- * the Host stored it under, so an added alias or symlink shows the saved value instead of a second,
- * empty row.
- */
-function useProjectDefaultWrites() {
-  const setProjectDefaultModel = usePreferencesStore((state) => state.setProjectDefaultModel)
-  const queryClient = useQueryClient()
-  const [added, setAdded] = useState<readonly string[]>([])
-
-  async function addProject() {
-    const picked = await api.selectProjectFolder()
-    if (!picked) return
-    // A known alias is added under the canonical path its row is listed by.
-    const path = canonicalProjectPath(usePreferencesStore.getState().settings, picked)
-    setAdded((current) => [...new Set([...current, path])])
-  }
-
-  function save(projectPath: string, update: DefaultModelUpdate, removeRow?: boolean) {
-    if (Object.keys(update).length === 0) {
-      setAdded((current) => current.filter((path) => path !== projectPath))
-      return
-    }
-    void setProjectDefaultModel(projectPath, update)
-      .then((storedPath) => {
-        setAdded((current) => [
-          ...new Set(
-            current
-              .map((path) => (path === projectPath ? storedPath : path))
-              .filter((path) => !removeRow || path !== storedPath),
-          ),
-        ])
-        return Promise.all(
-          [...new Set([projectPath, storedPath])].map((path) =>
-            queryClient.invalidateQueries({ queryKey: projectFileDefaultsQueryKey(path) }),
-          ),
-        )
-      })
-      .catch(reportFailure)
-  }
-
-  return { added, addProject, save }
 }
 
 /**
@@ -229,6 +207,7 @@ export function DefaultModelSection() {
   const candidates = defaultModelCandidateProjects(settings, added)
   const files = useQueries({ queries: candidates.map(projectFileDefaultsQueryOptions) })
   const addedPaths = new Set(added)
+  const openProject = settings.projectPath && canonicalProjectPath(settings, settings.projectPath)
   const rows = candidates.flatMap((projectPath, index) => {
     const file = files[index]?.data
     const listed =
@@ -237,6 +216,16 @@ export function DefaultModelSection() {
       file?.sharedDefaultModel !== undefined ||
       file?.sharedDefaultModelInvalid === true
     return listed ? [{ projectPath, file }] : []
+  })
+  // Each other project's own catalog; the open project's is the one already loaded.
+  const signedIn = providerModels.flatMap((group) =>
+    group.auth.configured ? [group.provider] : [],
+  )
+  const catalogs = useQueries({
+    queries: rows.map(({ projectPath }) => ({
+      ...projectProviderModelsQueryOptions(projectPath, signedIn.join(',')),
+      enabled: projectPath !== openProject,
+    })),
   })
 
   return (
@@ -282,12 +271,15 @@ export function DefaultModelSection() {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ projectPath, file }) => (
+              {rows.map(({ projectPath, file }, index) => (
                 <ProjectDefaultRow
                   key={projectPath}
                   projectPath={projectPath}
                   file={file}
                   providerModels={providerModels}
+                  catalog={
+                    projectPath === openProject ? providerModels : (catalogs[index]?.data ?? [])
+                  }
                   onSave={(update, removeRow) => save(projectPath, update, removeRow)}
                 />
               ))}
