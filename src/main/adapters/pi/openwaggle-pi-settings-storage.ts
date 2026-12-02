@@ -3,13 +3,18 @@ import { dirname, join } from 'node:path'
 import { getAgentDir, SettingsManager } from '@earendil-works/pi-coding-agent'
 import { decodeUnknownOrThrow, type SchemaType } from '@shared/schema'
 import { jsonObjectSchema, projectSettingsFileSchema } from '@shared/schemas/validation'
-import type { JsonObject, JsonValue } from '@shared/types/json'
+import type { JsonObject } from '@shared/types/json'
 import { COMPACTION_MAX_THRESHOLD_TOKENS } from '@shared/types/settings'
 import {
   type OpenWagglePiAppSettings,
   withOpenWagglePiAppSettings,
   withStoredPiAppSettings,
 } from './openwaggle-pi-settings-app-overlay'
+import {
+  isJsonObject,
+  jsonObjectOverrides,
+  mergeJsonObjects,
+} from './openwaggle-pi-settings-json-merge'
 import {
   withoutExcludedPackageEntries,
   withoutExcludedPackages,
@@ -89,22 +94,6 @@ function parseOpenWaggleSettings(content: string | undefined) {
   }
   const parsed: unknown = JSON.parse(content)
   return decodeUnknownOrThrow(projectSettingsFileSchema, parsed) satisfies ParsedProjectSettingsFile
-}
-
-function isJsonObject(value: JsonValue | undefined): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function mergeJsonObjects(base: JsonObject, override: JsonObject) {
-  const result: JsonObject = { ...base }
-  for (const [key, overrideValue] of Object.entries(override)) {
-    const baseValue = result[key]
-    result[key] =
-      isJsonObject(baseValue) && isJsonObject(overrideValue)
-        ? mergeJsonObjects(baseValue, overrideValue)
-        : overrideValue
-  }
-  return result
 }
 
 function serializeJsonObject(value: JsonObject) {
@@ -200,13 +189,19 @@ function writeProjectPiSettings(
   nextPiSettings: string,
   options: OpenWagglePiSettingsManagerOptions,
 ) {
-  const nextPi = withoutOpenWaggleCompactionThreshold(
+  const nextMergedPi = withoutOpenWaggleCompactionThreshold(
     withoutImplicitOpenWaggleResourcePrecedence(
       projectPath,
       parseJsonObject(nextPiSettings),
       options,
     ),
   )
+  // Pi hands back the whole merged project view. Store only what differs from .pi/settings.json:
+  // a copy of its lists would replace them and hide what is added to that file later.
+  const piProjectSettings = renameLegacyProviderPiSettings(
+    parseJsonObject(readFileIfPresent(getPiProjectSettingsPath(projectPath))),
+  )
+  const nextPi = jsonObjectOverrides(piProjectSettings, nextMergedPi)
   const settingsPath = getOpenWaggleProjectSettingsPath(projectPath)
   const currentOpenWaggleSettings = parseOpenWaggleSettings(readFileIfPresent(settingsPath))
   const nextOpenWaggleSettings = decodeUnknownOrThrow(projectSettingsFileSchema, {
