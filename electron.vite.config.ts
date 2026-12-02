@@ -161,6 +161,11 @@ export default defineConfig({
   },
   preload: {
     build: {
+      // A preload runs before every page it serves: minified, with hidden maps kept as release
+      // artifacts like the main bundle's. Not `keepNames`, whose helper would become a chunk the
+      // preloads share, and a sandboxed preload can require only `electron`.
+      minify: true,
+      sourcemap: 'hidden',
       rolldownOptions: {
         // Each preload is one self-contained file: a sandboxed preload can require only `electron`,
         // so they share no module (and so no chunk). `check:preload-bundle` holds the build to it.

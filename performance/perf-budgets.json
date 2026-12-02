@@ -46,11 +46,11 @@
       "quantum": 16
     },
     "main.workers.bytes": {
-      "value": 220160,
+      "value": 145408,
       "quantum": 1024
     },
     "preload.bytes": {
-      "value": 38400,
+      "value": 24320,
       "quantum": 256
     },
     "renderer.initial.entry.bytes": {
