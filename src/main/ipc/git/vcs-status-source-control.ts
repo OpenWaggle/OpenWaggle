@@ -1,13 +1,14 @@
-import type {
-  LocalVcsStatus,
-  SourceControlAttention,
-  SourceControlHostState,
-  SourceControlProviderInfo,
-  VcsChangeRequest,
-} from '@shared/types/git'
+import type { LocalVcsStatus } from '@shared/types/git'
+import { sourceControlRepositoryKey } from '@shared/types/source-control'
 import { createLogger } from '../../logger'
 import type { PrimaryRemote } from '../../services/git/primary-remote'
-import { findCurrentChangeRequest } from '../../services/source-control/fork-change-requests'
+import {
+  type ChangeRequestLookup,
+  changeRequestLookupFor,
+  findCurrentChangeRequest,
+  NO_OPEN_CHANGE_REQUEST,
+  type OpenChangeRequestState,
+} from '../../services/source-control/fork-change-requests'
 import { sourceControlSettingsAccess } from '../../services/source-control/source-control-runtime'
 import {
   attentionForFailure,
@@ -15,78 +16,7 @@ import {
   repositoryWebUrlFor,
 } from '../../services/source-control/working-tree-source-control'
 
-interface OpenChangeRequestState {
-  readonly changeRequest: VcsChangeRequest | null
-  readonly changeRequestAttention: SourceControlAttention | null
-  readonly changeRequestAccount: string | null
-  readonly sourceControlProvider?: SourceControlProviderInfo
-  readonly sourceControlHost?: SourceControlHostState
-}
-
-const NO_OPEN_CHANGE_REQUEST: OpenChangeRequestState = {
-  changeRequest: null,
-  changeRequestAttention: null,
-  changeRequestAccount: null,
-}
-
 const logger = createLogger('vcs-status-source-control')
-
-/** Working trees and branches whose last answered request is remembered (oldest dropped first). */
-const LAST_KNOWN_REQUEST_LIMIT = 256
-
-/**
- * How long a remembered request outlives its last confirmation: several remote reads. A lookup
- * that keeps failing must not show a request that was merged or closed meanwhile as open.
- */
-const LAST_KNOWN_REQUEST_MAX_AGE_MS = 120_000
-
-interface LastKnownRequest {
-  readonly state: OpenChangeRequestState
-  readonly confirmedAt: number
-}
-
-/**
- * The last request each working tree's branch was answered with, so a lookup that fails for a
- * passing reason keeps it. The remote status is re-read every turn; answering "no request" on a
- * timeout or a rate limit swapped the Session Summary's "View PR" link for "Create PR" until the
- * next read, which read as the link flashing on most turns.
- */
-const lastKnownRequests = new Map<string, LastKnownRequest>()
-
-function lastKnownRequestKey(projectPath: string, refName: string) {
-  return `${projectPath}\u0000${refName}`
-}
-
-function rememberRequest(key: string, state: OpenChangeRequestState) {
-  lastKnownRequests.delete(key)
-  if (state.changeRequest === null) return
-  lastKnownRequests.set(key, { state, confirmedAt: Date.now() })
-  if (lastKnownRequests.size <= LAST_KNOWN_REQUEST_LIMIT) return
-  const oldest = lastKnownRequests.keys().next()
-  if (!oldest.done) lastKnownRequests.delete(oldest.value)
-}
-
-/** The answer to show: a known one is remembered, an unknown one falls back to the last known. */
-function settleRequest(key: string, lookup: ChangeRequestLookup) {
-  if (lookup.known) {
-    rememberRequest(key, lookup.state)
-    return lookup.state
-  }
-  const lastKnown = lastKnownRequests.get(key)
-  if (!lastKnown || Date.now() - lastKnown.confirmedAt > LAST_KNOWN_REQUEST_MAX_AGE_MS) {
-    return lookup.state
-  }
-  return { ...lastKnown.state, ...lookup.probed }
-}
-
-/** What a lookup said, and whether it said it for sure or failed for a passing reason. */
-type ChangeRequestLookup =
-  | { readonly known: true; readonly state: OpenChangeRequestState }
-  | {
-      readonly known: false
-      readonly state: OpenChangeRequestState
-      readonly probed: Pick<OpenChangeRequestState, 'sourceControlProvider' | 'sourceControlHost'>
-    }
 
 type LocalSourceControlState = Pick<
   LocalVcsStatus,
@@ -165,14 +95,19 @@ export async function resolveOpenChangeRequest(
   primaryRemote: PrimaryRemote | null,
 ) {
   if (!refName || !primaryRemote) return NO_OPEN_CHANGE_REQUEST
-  const key = lastKnownRequestKey(projectPath, refName)
+  const scope = { workingPath: projectPath, refName, remote: primaryRemote }
   try {
-    return settleRequest(key, await resolveOpenChangeRequestState(projectPath, refName))
+    return settleChangeRequest(scope, await resolveOpenChangeRequestState(projectPath, refName))
   } catch (error) {
     logger.warn('Could not look up the open change request for a working tree', {
       error: errorMessage(error),
     })
-    return settleRequest(key, { known: false, state: NO_OPEN_CHANGE_REQUEST, probed: {} })
+    return settleChangeRequest(scope, {
+      kind: 'failed',
+      state: NO_OPEN_CHANGE_REQUEST,
+      probed: {},
+      origin: null,
+    })
   }
 }
 
@@ -182,44 +117,107 @@ async function resolveOpenChangeRequestState(projectPath: string, refName: strin
     probeRemote: true,
   })
   if (resolution.kind === 'undecided') {
-    return known({ ...NO_OPEN_CHANGE_REQUEST, changeRequestAttention: resolution.attention })
+    return answered({ ...NO_OPEN_CHANGE_REQUEST, changeRequestAttention: resolution.attention })
   }
-  if (!sourceControl) return known(NO_OPEN_CHANGE_REQUEST)
+  if (!sourceControl) return answered(NO_OPEN_CHANGE_REQUEST)
   const probed =
     sourceControl.hostState.source === 'remote-refs'
       ? { sourceControlProvider: sourceControl.info, sourceControlHost: sourceControl.hostState }
       : {}
   const current = await findCurrentChangeRequest(sourceControl, projectPath, refName, access)
-  if (current.result.ok) {
-    return known({
-      changeRequest: current.result.changeRequest,
-      changeRequestAttention: null,
-      changeRequestAccount: current.provider.account(),
-      ...probed,
-    })
-  }
-  const attention = attentionForFailure(current.result, sourceControl.info)
-  const state: OpenChangeRequestState = {
-    ...NO_OPEN_CHANGE_REQUEST,
-    changeRequestAttention: attention,
-    ...probed,
-  }
-  /*
-   * A fix the user must make, "no request", and a request outside the approved repository are
-   * answers. An unexplained failure, or "no request" from a remote whose fork parent could not be
-   * asked, failed in passing.
-   */
-  const code = current.result.code
-  const passing =
-    attention === null &&
-    (code === 'unknown' || (code === 'no-change-request' && current.forkLookupFailed))
-  const lookup: ChangeRequestLookup = passing
-    ? { known: false, state, probed }
-    : { known: true, state }
+  const attention = current.result.ok
+    ? null
+    : attentionForFailure(current.result, sourceControl.info)
+  return changeRequestLookupFor(sourceControl.repository, current, attention, probed)
+}
+
+function answered(state: ChangeRequestLookup['state']) {
+  const lookup: ChangeRequestLookup = { kind: 'answered', state }
   return lookup
 }
 
-function known(state: OpenChangeRequestState) {
-  const lookup: ChangeRequestLookup = { known: true, state }
-  return lookup
+/** Where a lookup asked: a working tree's branch, through its primary remote. */
+export interface ChangeRequestLookupScope {
+  readonly workingPath: string
+  readonly refName: string
+  readonly remote: PrimaryRemote
+}
+
+/** Working trees and branches whose last answered request is remembered (oldest dropped first). */
+const LAST_KNOWN_REQUEST_LIMIT = 256
+
+/**
+ * How long a remembered request outlives its last confirmation: several remote reads. A lookup
+ * that keeps failing must not show a request that was merged or closed meanwhile as open.
+ */
+const LAST_KNOWN_REQUEST_MAX_AGE_MS = 120_000
+
+interface LastKnownRequest {
+  readonly state: OpenChangeRequestState
+  readonly confirmedAt: number
+  /** The primary remote the request was found through. */
+  readonly remote: PrimaryRemote
+  /** Repository keys of the remote's repository and of the one holding the request. */
+  readonly origin: string
+  readonly holder: string
+}
+
+/**
+ * The last request each working tree's branch was answered with, so a lookup that fails for a
+ * passing reason keeps it. The remote status is re-read every turn; answering "no request" on a
+ * timeout or a rate limit swapped the Session Summary's "View PR" link for "Create PR" until the
+ * next read, which read as the link flashing on most turns.
+ */
+const lastKnownRequests = new Map<string, LastKnownRequest>()
+
+function lastKnownRequestKey(scope: ChangeRequestLookupScope) {
+  return `${scope.workingPath}\u0000${scope.refName}`
+}
+
+function remember(key: string, remembered: LastKnownRequest) {
+  lastKnownRequests.set(key, remembered)
+  if (lastKnownRequests.size <= LAST_KNOWN_REQUEST_LIMIT) return
+  const oldest = lastKnownRequests.keys().next()
+  if (!oldest.done) lastKnownRequests.delete(oldest.value)
+}
+
+function sameRemote(left: PrimaryRemote, right: PrimaryRemote) {
+  return left.name === right.name && left.url === right.url
+}
+
+/**
+ * Whether a remembered request still stands for a lookup that failed in passing. It must have been
+ * found through the same remote and repository; when the remote's own repository said "no
+ * request", it must live in a fork parent or `upstream`, since the origin's answer is sure.
+ */
+function lends(
+  remembered: LastKnownRequest,
+  scope: ChangeRequestLookupScope,
+  lookup: Extract<ChangeRequestLookup, { kind: 'failed' | 'fork-failed' }>,
+) {
+  if (Date.now() - remembered.confirmedAt > LAST_KNOWN_REQUEST_MAX_AGE_MS) return false
+  if (!sameRemote(remembered.remote, scope.remote)) return false
+  if (lookup.origin && sourceControlRepositoryKey(lookup.origin) !== remembered.origin) return false
+  return lookup.kind === 'failed' || remembered.holder !== remembered.origin
+}
+
+/** The answer to show: a sure one is remembered, one that failed in passing falls back to it. */
+export function settleChangeRequest(scope: ChangeRequestLookupScope, lookup: ChangeRequestLookup) {
+  const key = lastKnownRequestKey(scope)
+  if (lookup.kind === 'answered' || lookup.kind === 'found') {
+    lastKnownRequests.delete(key)
+    if (lookup.kind === 'found') {
+      remember(key, {
+        state: lookup.state,
+        confirmedAt: Date.now(),
+        remote: scope.remote,
+        origin: sourceControlRepositoryKey(lookup.origin),
+        holder: sourceControlRepositoryKey(lookup.holder),
+      })
+    }
+    return lookup.state
+  }
+  const remembered = lastKnownRequests.get(key)
+  if (!remembered || !lends(remembered, scope, lookup)) return lookup.state
+  return { ...remembered.state, ...lookup.probed }
 }

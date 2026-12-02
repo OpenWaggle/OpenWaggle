@@ -1,11 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { openWorkingTreeMock } = vi.hoisted(() => ({ openWorkingTreeMock: vi.fn() }))
+const { openWorkingTreeMock, findCurrentChangeRequestMock } = vi.hoisted(() => ({
+  openWorkingTreeMock: vi.fn(),
+  findCurrentChangeRequestMock: vi.fn(),
+}))
 
 vi.mock('../../../services/source-control/working-tree-source-control', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   openWorkingTreeSourceControl: openWorkingTreeMock,
 }))
+
+vi.mock('../../../services/source-control/fork-change-requests', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('../../../services/source-control/fork-change-requests')>()
+  findCurrentChangeRequestMock.mockImplementation(original.findCurrentChangeRequest)
+  return { ...original, findCurrentChangeRequest: findCurrentChangeRequestMock }
+})
 
 const { localSourceControlState, resolveOpenChangeRequest } =
   await import('../vcs-status-source-control')
@@ -158,4 +168,50 @@ describe('source-control part of the VCS status', () => {
       changeRequest: null,
     })
   })
+
+  // Issue #541: the request was remembered by working tree and branch only.
+  it("never lends the old remote's request after the primary remote changed", async () => {
+    workingTreeAnswering(
+      { ok: true, changeRequest: REQUEST },
+      { ok: false, code: 'unknown', message: 'timed out' },
+    )
+
+    await resolveOpenChangeRequest('/moved', 'feature', REMOTE)
+    const moved = { name: 'origin', url: 'git@git.acme.io:someone-else/app.git' }
+    await expect(resolveOpenChangeRequest('/moved', 'feature', moved)).resolves.toMatchObject({
+      changeRequest: null,
+    })
+  })
+
+  // Issue #541: the origin's own "no request" is sure, so a request it held was merged or closed.
+  it('believes the origin when only the fork parent could not be asked', async () => {
+    workingTreeAnswering()
+    findCurrentChangeRequestMock
+      .mockResolvedValueOnce(currentRequest({ ok: true, changeRequest: REQUEST }, REPOSITORY))
+      .mockResolvedValueOnce(currentRequest(NO_REQUEST, REPOSITORY, true))
+
+    await resolveOpenChangeRequest('/origin-held', 'feature', REMOTE)
+    await expect(
+      resolveOpenChangeRequest('/origin-held', 'feature', REMOTE),
+    ).resolves.toMatchObject({ changeRequest: null })
+  })
+
+  it('keeps a request held by the fork parent when the parent could not be asked', async () => {
+    workingTreeAnswering()
+    findCurrentChangeRequestMock
+      .mockResolvedValueOnce(currentRequest({ ok: true, changeRequest: REQUEST }, PARENT))
+      .mockResolvedValueOnce(currentRequest(NO_REQUEST, REPOSITORY, true))
+
+    await resolveOpenChangeRequest('/parent-held', 'feature', REMOTE)
+    await expect(
+      resolveOpenChangeRequest('/parent-held', 'feature', REMOTE),
+    ).resolves.toMatchObject({ changeRequest: REQUEST })
+  })
 })
+
+const PARENT = { ...REPOSITORY, owner: 'upstream-team' }
+const NO_REQUEST = { ok: false, code: 'no-change-request', message: 'No change request.' }
+
+function currentRequest(result: unknown, repository: unknown, forkLookupFailed = false) {
+  return { result, provider: { account: () => 'me' }, repository, forkLookupFailed }
+}
