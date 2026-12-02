@@ -12,10 +12,11 @@ If GitHub is unavailable, settings and side-panel surfaces show a typed error or
 fallback. If GitHub returns no issues, the fixture renders an explicit empty state so the attempted
 tool path is visible instead of pretending fake issue data exists.
 
-The sources are TypeScript. Pi loads `pi/extensions/github-issues-tool.ts` as it is. The renderer
-loads JavaScript, so the install compiles each `src/*.ts` into the `modules/*.js` file the manifest
-lists in `builtArtifacts` (`scripts/extension-qa-fixtures.ts`); the repository keeps no built
-JavaScript.
+The sources are TypeScript. Pi loads `pi/extensions/github-issues-tool.ts` as it is, with the
+`src/github-api.ts` it imports. Both are in `builtArtifacts`, so the content hash covers every file
+Pi runs. The renderer loads JavaScript, so the install compiles each `src/*.ts` into the
+`modules/*.js` file the manifest lists in `builtArtifacts` (`scripts/extension-qa-fixtures.ts`).
+The repository keeps no built JavaScript.
 
 Install fixtures into the current checkout with:
 

@@ -35,7 +35,8 @@
     "modules/status.js",
     "modules/resources.js",
     "modules/session-summary-dialog.js",
-    "pi/extensions/github-issues-tool.ts"
+    "pi/extensions/github-issues-tool.ts",
+    "src/github-api.ts"
   ],
   "install": {
     "source": "prebuilt"
