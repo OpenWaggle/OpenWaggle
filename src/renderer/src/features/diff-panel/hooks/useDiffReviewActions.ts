@@ -1,4 +1,3 @@
-import type { GitFileDiff } from '@shared/types/git'
 import { createdSessionIdOf, wasMessageDelivered } from '@/features/chat/lib'
 import {
   extractDiffSnippet,
@@ -12,13 +11,9 @@ import { createRendererLogger } from '@/shared/lib/logger'
 
 const logger = createRendererLogger('diff-panel-review')
 
-function buildComment(
-  files: readonly GitFileDiff[],
-  location: ReviewCommentLocation,
-  content: string,
-) {
+/** `patch` is the one on screen for the file, so the snippet quotes what the reviewer saw. */
+function buildComment(location: ReviewCommentLocation, content: string, patch: string) {
   const endLine = location.endLine ?? location.line
-  const patch = files.find((file) => file.path === location.filePath)?.diff ?? ''
   return {
     id: crypto.randomUUID(),
     filePath: location.filePath,
@@ -42,7 +37,6 @@ function buildComment(
  */
 export function useDiffReviewActions(
   onSendMessage: (content: string) => void | Promise<void>,
-  files: readonly GitFileDiff[],
   reviewKey: string,
   /** This panel's key for a given session, in the scope the review was written in. */
   keyForSession: (sessionId: string) => string,
@@ -73,8 +67,12 @@ export function useDiffReviewActions(
     onReviewSendFailed?.(error)
   }
 
-  async function onAddSingleComment(location: ReviewCommentLocation, content: string) {
-    const comment = buildComment(files, location, content)
+  async function onAddSingleComment(
+    location: ReviewCommentLocation,
+    content: string,
+    patch: string,
+  ) {
+    const comment = buildComment(location, content, patch)
     setActiveCommentLocation(reviewKey, null)
     try {
       await onSendMessage(formatSingleReviewComment(comment))
@@ -88,8 +86,8 @@ export function useDiffReviewActions(
     }
   }
 
-  function onAddToReview(location: ReviewCommentLocation, content: string) {
-    addComment(reviewKey, buildComment(files, location, content))
+  function onAddToReview(location: ReviewCommentLocation, content: string, patch: string) {
+    addComment(reviewKey, buildComment(location, content, patch))
   }
 
   async function onSubmitReview() {

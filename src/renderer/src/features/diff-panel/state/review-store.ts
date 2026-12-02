@@ -199,12 +199,16 @@ export const useReviewStore = create<ReviewState>((set) => ({
  * unreachable, and never pruned because they were not empty.
  */
 export function reviewKeyFor(threadKey: string | null, selection: DiffScopeSelection) {
-  const scope = matchBy(selection, 'kind')
+  return `${threadKey ?? ''}::${diffSelectionName(selection)}`
+}
+
+/** The whole identity of a selected diff: its scope, base ref or turn. */
+export function diffSelectionName(selection: DiffScopeSelection) {
+  return matchBy(selection, 'kind')
     .with('branch', (value) => `branch:${value.baseRef ?? ''}`)
     .with('turn', (value) => `turn:${value.turnId}`)
     .with('unstaged', () => 'unstaged')
     .exhaustive()
-  return `${threadKey ?? ''}::${scope}`
 }
 
 /** Read one pending review, defaulting to empty rather than undefined. */
