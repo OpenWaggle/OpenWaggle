@@ -514,6 +514,14 @@ _Avoid_: model allowlist (the unit is the provider, not the model), provider fil
 A model the person has curated into the composer's model picker. OpenWaggle keeps one app-wide list of them, which a project's **Provider restriction** narrows for that project.
 _Avoid_: available model (Pi decides what can run from auth and its catalog), allowed model (the allowed unit is the provider), model allowlist
 
+**Default model**:
+The model a new Session starts on when nothing more specific names one, chosen deliberately by the person; picking a model for one Session or draft never changes it.
+_Avoid_: selected model, last-used model, global model
+
+**Project default model**:
+A **Default model** chosen deliberately for one project, which outranks the app-wide **Default model** for new Sessions in that project. It is set either as shared, committed with the project for everyone who opens it, or as personal, kept only for this person on this machine.
+_Avoid_: project model, project selected model, project preference model
+
 **Run start**:
 An operation that begins a new run from submitted input while the target session is idle.
 _Avoid_: send, resume
@@ -1727,6 +1735,9 @@ _Avoid_: search (it narrows in place rather than producing results), sidebar vie
 - Read-only and write-capable assignments use the same submission and acceptance boundary; an authorized parent may review and accept a read-only result immediately.
 - A **Derived child-management grant** gives the parent no authority over unrelated sessions and gives the child no reciprocal authority over its parent or siblings.
 - Recursive descendant spawning has no separate product depth limit under the **Codex parity baseline**; every parent independently remains subject to its **Parent concurrency limit**, authorization, and Session Host resource admission.
+- Defaults apply only when neither the request, an Agent definition, nor a parent Session names a model: a Worker keeps its parent's model even when spawned into a project with a **Project default model**.
+- A new Session's default comes from the personal **Project default model**, then the shared **Project default model**, then the app-wide **Default model**, then OpenWaggle's built-in model. Unlike source-control settings, a shared project value outranks the person's app-wide choice.
+- A default that cannot run for this person (Pi does not report it available, or the project's **Provider restriction** refuses its provider) is skipped for the next one in that order, and the **In use** column of Settings → Connections → **Default model** says which default was skipped and why; being outside the person's **Enabled models** does not make a default unusable. Only when none can run does the **Provider restriction** fallback pick the first enabled model of an allowed provider.
 - **Spawn profile inheritance** uses the parent's current model, thinking level, project, environment mode, tools, MCP, skills, sandbox, and approval mode when the spawn request supplies no authorized specialization.
 - **Spawn profile inheritance** carries the parent run's **Authorization ceiling** into the derived child-management grant.
 - Child-specific model, thinking, instructions, or agent-profile specialization may replace inherited defaults, while sandbox, approval, Authorization ceiling, filesystem, network, and credential settings may only stay equal or become more restrictive.

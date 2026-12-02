@@ -4,13 +4,13 @@ import {
   SESSION_TITLE_MODEL_OFF,
   type SessionTitleModelSetting,
 } from '@shared/session-title-model'
-import type { ProviderInfo } from '@shared/types/llm'
 import { useState } from 'react'
 import { useProviders } from '@/features/settings/hooks/useSettings'
 import { usePreferencesStore } from '@/features/settings/state'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Select } from '@/shared/ui/Select'
 import { useUIStore } from '@/shell/ui-store'
+import { ModelOptgroups } from './ModelOptgroups'
 
 const logger = createRendererLogger('settings')
 
@@ -23,46 +23,11 @@ export const TitleModelCopy = {
     "Each session's first message and Worker objectives, and the conversation when a title is refined or regenerated, are sent to this model's provider. If it fails, the session's own model is used.",
 } as const
 
-interface TitleModelOption {
-  readonly value: string
-  readonly label: string
-}
-
-/**
- * The enabled models the catalog has, grouped by provider and labelled by display name, plus the
- * current selection, which keeps its id when the catalog lacks it.
- */
-function buildTitleModelGroups(
-  enabledModels: readonly string[],
-  providerModels: readonly ProviderInfo[],
-  selected: SessionTitleModelSetting,
-) {
-  const lookup = new Map<string, { readonly name: string; readonly providerName: string }>()
-  for (const provider of providerModels) {
-    for (const model of provider.models) {
-      lookup.set(model.id, {
-        name: model.name.trim() || model.modelId,
-        providerName: provider.displayName,
-      })
-    }
-  }
-
-  // Enabled models this catalog lacks belong to another project's catalog.
-  const refs = [...new Set(enabledModels.map((ref) => ref.trim()).filter((ref) => lookup.has(ref)))]
-  const isSpecific =
-    selected !== SESSION_TITLE_MODEL_AUTOMATIC && selected !== SESSION_TITLE_MODEL_OFF
-  // A selected model the user later disabled stays visible, so the control shows the real setting.
-  if (isSpecific && !refs.includes(selected)) refs.push(selected)
-
-  const groups = new Map<string, TitleModelOption[]>()
-  for (const ref of refs) {
-    const info = lookup.get(ref)
-    const groupLabel = info?.providerName ?? 'Other models'
-    const options = groups.get(groupLabel) ?? []
-    options.push({ value: ref, label: info?.name ?? ref })
-    groups.set(groupLabel, options)
-  }
-  return [...groups].map(([label, options]) => ({ label, options }))
+/** A specific model selection, which the options keep even when it is not enabled. */
+function specificTitleModel(selected: SessionTitleModelSetting) {
+  return selected === SESSION_TITLE_MODEL_AUTOMATIC || selected === SESSION_TITLE_MODEL_OFF
+    ? []
+    : [selected]
 }
 
 function titleModelHelp(selected: SessionTitleModelSetting) {
@@ -74,11 +39,9 @@ function titleModelHelp(selected: SessionTitleModelSetting) {
 /** The Title model setting: which model names Sessions, or Off. */
 export function TitleModelSection() {
   const selected = usePreferencesStore((state) => state.settings.sessionTitleModel)
-  const enabledModels = usePreferencesStore((state) => state.settings.enabledModels)
   const setSessionTitleModel = usePreferencesStore((state) => state.setSessionTitleModel)
   const { providerModels } = useProviders()
   const [saving, setSaving] = useState(false)
-  const groups = buildTitleModelGroups(enabledModels, providerModels, selected)
   const help = titleModelHelp(selected)
 
   function choose(raw: string) {
@@ -115,15 +78,10 @@ export function TitleModelSection() {
           >
             <option value={SESSION_TITLE_MODEL_AUTOMATIC}>Automatic</option>
             <option value={SESSION_TITLE_MODEL_OFF}>Off</option>
-            {groups.map((group) => (
-              <optgroup key={group.label} label={group.label}>
-                {group.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
+            <ModelOptgroups
+              providerModels={providerModels}
+              current={specificTitleModel(selected)}
+            />
           </Select>
         </div>
         {help ? (

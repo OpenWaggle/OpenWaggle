@@ -3,6 +3,7 @@ import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '../auth-store'
+import { projectDefaultModel } from '../project-model-selection'
 import { useProviderStore } from '../provider-store'
 
 /** The provider id these cases key the store's per-provider maps by. */
@@ -143,9 +144,8 @@ describe('provider-store integration', () => {
     apiMock.getSettings.mockResolvedValue(settings)
     apiMock.getProviderModels.mockResolvedValue([])
 
-    const updatedSettings = await useProviderStore.getState().loadProviderModels(settings)
+    await useProviderStore.getState().loadProviderModels(settings)
 
-    expect(updatedSettings).toBeNull()
     expect(apiMock.updateSettings).not.toHaveBeenCalled()
     expect(useProviderStore.getState().isLoading).toBe(false)
   })
@@ -165,68 +165,67 @@ describe('provider-store integration', () => {
       }
       apiMock.getProviderModels.mockResolvedValue(openAiProviderModels())
 
-      const updatedSettings = await useProviderStore.getState().loadProviderModels(settings)
+      await useProviderStore.getState().loadProviderModels(settings)
 
-      expect(updatedSettings).toBeNull()
       expect(apiMock.updateSettings).not.toHaveBeenCalled()
     },
   )
 
-  it("moves a selection the project's catalog does not list to an enabled model it can run", async () => {
-    const settings = {
-      ...DEFAULT_SETTINGS,
-      projectPath: '/repo/demo',
-      selectedModel: SupportedModelId('qa-faux/luna'),
-      enabledModels: [SupportedModelId('qa-faux/luna'), SupportedModelId('openai/gpt-4.1-mini')],
-    }
-    // This project's catalog has no QA Faux provider: it lives in another project's extensions.
-    apiMock.getProviderModels.mockResolvedValue(openAiProviderModels())
-
-    await useProviderStore.getState().loadProviderModels(settings)
-
-    expect(apiMock.getProviderModels).toHaveBeenCalledWith('/repo/demo', 'available')
-    expect(apiMock.updateSettings).toHaveBeenCalledWith({ selectedModel: 'openai/gpt-4.1-mini' })
-  })
-
-  it('repairs a stored selection whose model Pi dropped from a provider it still lists', async () => {
-    const settings = {
-      ...DEFAULT_SETTINGS,
-      projectPath: null,
-      // A Pi 0.x model id that Pi 1.0 no longer lists for OpenAI.
-      selectedModel: SupportedModelId('openai/gpt-4.1-mini-2025'),
-      enabledModels: [SupportedModelId('openai/gpt-4.1-mini')],
-    }
-    apiMock.getProviderModels.mockResolvedValue(openAiProviderModels())
-
-    await useProviderStore.getState().loadProviderModels(settings)
-
-    expect(apiMock.updateSettings).toHaveBeenCalledWith({ selectedModel: 'openai/gpt-4.1-mini' })
-  })
-
-  it('moves a selection the catalog lists but cannot use to an enabled model it can', async () => {
-    const [openAi] = openAiProviderModels()
-    const [ollama] = ollamaProviderModels()
-    if (!openAi || !ollama) throw new Error('missing fixture')
-    const signedOut = {
-      ...openAi,
-      models: openAi.models.map((model) => ({ ...model, available: false })),
-    }
-    const settings = {
-      ...DEFAULT_SETTINGS,
-      selectedModel: SupportedModelId('openai/gpt-4.1-mini'),
-      enabledModels: [
-        SupportedModelId('openai/gpt-4.1-mini'),
-        SupportedModelId('ollama/llama3.2:latest'),
+  // ADR 0074: the catalog load never stores a model. A new Session skips a default the project
+  // cannot run and starts on the first enabled model it can, without changing the default.
+  it.each([
+    [
+      "a Default model the project's catalog does not list",
+      SupportedModelId('qa-faux/luna'),
+      openAiProviderModels(),
+      [SupportedModelId('qa-faux/luna'), SupportedModelId('openai/gpt-4.1-mini')],
+      'openai/gpt-4.1-mini',
+    ],
+    [
+      'a Default model Pi dropped from a provider it still lists',
+      SupportedModelId('openai/gpt-4.1-mini-2025'),
+      openAiProviderModels(),
+      [SupportedModelId('openai/gpt-4.1-mini')],
+      'openai/gpt-4.1-mini',
+    ],
+    [
+      'a Default model the catalog lists but cannot use',
+      SupportedModelId('openai/gpt-4.1-mini'),
+      [
+        ...openAiProviderModels().map((provider) => ({
+          ...provider,
+          models: provider.models.map((model) => ({ ...model, available: false })),
+        })),
+        ...ollamaProviderModels(),
       ],
-    }
-    apiMock.getProviderModels.mockResolvedValue([signedOut, ollama])
+      [SupportedModelId('openai/gpt-4.1-mini'), SupportedModelId('ollama/llama3.2:latest')],
+      'ollama/llama3.2:latest',
+    ],
+  ])(
+    'keeps %s and starts new Sessions on one it can run',
+    async (_case, selected, catalog, enabled, expected) => {
+      const settings = {
+        ...DEFAULT_SETTINGS,
+        projectPath: '/repo/demo',
+        selectedModel: selected,
+        enabledModels: enabled,
+      }
+      apiMock.getProviderModels.mockResolvedValue(catalog)
 
-    await useProviderStore.getState().loadProviderModels(settings)
+      await useProviderStore.getState().loadProviderModels(settings)
 
-    expect(apiMock.updateSettings).toHaveBeenCalledWith({
-      selectedModel: 'ollama/llama3.2:latest',
-    })
-  })
+      expect(apiMock.getProviderModels).toHaveBeenCalledWith('/repo/demo', 'available')
+      expect(apiMock.updateSettings).not.toHaveBeenCalled()
+      const providerModels = useProviderStore.getState().providerModels
+      expect(
+        projectDefaultModel({ providerModels, settings, projectPath: '/repo/demo' }),
+      ).toMatchObject({
+        modelId: expected,
+        layer: null,
+        skipped: [{ layer: 'app', modelId: selected, reason: 'unavailable' }],
+      })
+    },
+  )
 
   it('keeps Pi catalog models when loading provider groups', async () => {
     apiMock.getProviderModels.mockResolvedValue(ollamaProviderModels())

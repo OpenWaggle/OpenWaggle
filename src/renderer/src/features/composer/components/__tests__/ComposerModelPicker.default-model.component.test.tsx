@@ -10,11 +10,6 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { api } from '@/shared/lib/ipc'
 import { ComposerModelPicker } from '../ComposerModelPicker'
 
-const loggerWarn = vi.hoisted(() => vi.fn())
-vi.mock('@/shared/lib/logger', () => ({
-  createRendererLogger: () => ({ warn: loggerWarn, info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
-}))
-
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
     updateSettings: vi.fn(),
@@ -66,13 +61,14 @@ const PROVIDER_MODELS: ProviderInfo[] = [
   },
 ]
 
-describe('ComposerModelPicker default-model pick', () => {
+describe('ComposerModelPicker with no Session open', () => {
   beforeEach(() => {
     useChatStore.setState(useChatStore.getInitialState())
     usePreferencesStore.setState({
       ...usePreferencesStore.getInitialState(),
       settings: {
         ...DEFAULT_SETTINGS,
+        projectPath: '/repo',
         selectedModel: CURRENT_MODEL,
         enabledModels: [CURRENT_MODEL, NEXT_MODEL],
       },
@@ -85,11 +81,8 @@ describe('ComposerModelPicker default-model pick', () => {
     vi.mocked(api.updateSettings).mockClear().mockResolvedValue({ ok: true })
   })
 
-  it('settles a failed default-model pick instead of floating its rejection', async () => {
-    // No Session is open, so the pick writes the default model, which the picker fires with
-    // `void`; a transient Settings IPC failure used to surface as an unhandled renderer
-    // rejection (Sentry issue OPENWAGGLE-6).
-    vi.mocked(api.updateSettings).mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
+  // ADR 0074: a composer pick used to overwrite the app-wide and project defaults.
+  it('picks the model for the upcoming Session only, never a default', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <ComposerModelPicker />
@@ -100,11 +93,58 @@ describe('ComposerModelPicker default-model pick', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Claude Sonnet' }))
 
     await waitFor(() =>
-      expect(loggerWarn).toHaveBeenCalledWith('Failed to pick the model', {
-        error: expect.stringContaining('ECONNREFUSED'),
-      }),
+      expect(screen.getByRole('button', { name: 'Claude Sonnet' })).toBeInTheDocument(),
     )
-    // The store kept the previous default, so the next pick can retry it.
+    expect(useChatStore.getState().draftSession).toMatchObject({
+      projectPath: '/repo',
+      selectedModel: NEXT_MODEL,
+    })
     expect(usePreferencesStore.getState().settings.selectedModel).toBe(CURRENT_MODEL)
+    expect(api.updateSettings).not.toHaveBeenCalled()
+  })
+})
+
+describe("ComposerModelPicker on a new Session's default", () => {
+  function renderDraft(settings: Partial<typeof DEFAULT_SETTINGS>) {
+    useChatStore.setState({
+      ...useChatStore.getInitialState(),
+      draftSession: { projectPath: '/repo' },
+    })
+    usePreferencesStore.setState({
+      ...usePreferencesStore.getInitialState(),
+      settings: {
+        ...DEFAULT_SETTINGS,
+        projectPath: '/repo',
+        selectedModel: CURRENT_MODEL,
+        enabledModels: [CURRENT_MODEL, NEXT_MODEL],
+        ...settings,
+      },
+      isLoaded: true,
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ComposerModelPicker />
+      </QueryClientProvider>,
+    )
+  }
+
+  beforeEach(() => {
+    useProviderStore.setState({
+      ...useProviderStore.getInitialState(),
+      providerModels: PROVIDER_MODELS,
+    })
+  })
+
+  it("shows the project's personal default, which the Session Host will start on", () => {
+    renderDraft({ selectedModelsByProject: { '/repo': NEXT_MODEL } })
+
+    expect(screen.getByRole('button', { name: 'Claude Sonnet' })).toBeInTheDocument()
+  })
+
+  it('shows the shared default when Pi does not report the personal one available', () => {
+    useProviderStore.setState({ projectSharedDefaultModel: NEXT_MODEL })
+    renderDraft({ selectedModelsByProject: { '/repo': 'openai/not-signed-in' } })
+
+    expect(screen.getByRole('button', { name: 'Claude Sonnet' })).toBeInTheDocument()
   })
 })

@@ -160,8 +160,13 @@ Lists archived sessions and branches, with **Search**, filters for **Project**, 
 | **Source control** | Hosts, each with a provider and accounts | None | Which hosts use GitHub or GitLab, through the `gh` and `glab` CLIs. **Add host…** adds one. |
 | **Open pull and merge requests in** | **OpenWaggle**, **Provider website** | **OpenWaggle** | Where a click on a pull or merge request opens. Cmd or Ctrl-click opens the other one. |
 | **Available Models** | A checkbox per model | None | Which models appear in the model selector. |
+| **Default model** > **All projects** | Any enabled model | The model you picked before this setting existed | The model a new session starts on when nothing else names one. |
+| **Default model** > **Only me** | Any enabled model, or **None** | **None** | A project's default for you only. Outranks **Shared**. |
+| **Default model** > **Shared** | Any enabled model, or **None** | **None** | A project's default for everyone, saved as `defaultModel` in its `.openwaggle/settings.json`. Outranks **All projects**. |
 | **Provider Restrictions** | Per provider: **Inherited**, **Allowed**, **Blocked**; an **Only allowed providers** switch per scope | All providers allowed | Which providers each project's sessions may use. The app-wide scope covers every project; a folder scope covers every project inside it. Turning the switch on keeps every provider the scope allows at that moment, and you block the rest one by one. Each scope collapses to a one-line summary. See [Per-project configuration](/docs/configuration/per-project-config#providers). |
 | **Title model** | **Automatic**, **Off**, or any enabled model | **Automatic** | Which model writes session titles. |
+
+**In use** shows the model a new session in that project starts on and which default chose it. A default is skipped with the reason **not available to you** when Pi does not list it for you, or **refused by this project's providers** when the project's provider restrictions block it. When no default can run, the first enabled model of an allowed provider is used.
 
 A key test sends one short prompt and gives up after 15 seconds. See [API keys](/docs/providers/api-key-auth) and [Browser sign-in](/docs/providers/oauth-auth). For source control hosts and accounts, see [Pull and merge requests](/docs/developer-workflow/pull-requests#how-openwaggle-recognizes-a-host).
 

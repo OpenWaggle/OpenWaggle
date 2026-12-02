@@ -27,7 +27,7 @@ import {
 describe('project preference operations retain canonical identities for aliases', () => {
   let aliasRecords: [string, string][]
   let aliasRemovals: string[]
-  let modelWrites: [string, string | null][]
+  let modelWrites: [string, string][]
   let removals: string[]
 
   beforeEach(() => {
@@ -52,7 +52,7 @@ describe('project preference operations retain canonical identities for aliases'
                 projectPathAliases: Object.fromEntries(aliasRecords),
               }),
             update: () => Effect.succeed(undefined),
-            setProjectModel: (projectPath: string, model: string | null) =>
+            setProjectModel: (projectPath: string, model: string) =>
               Effect.sync(() => {
                 modelWrites.push([projectPath, model])
               }),
@@ -82,7 +82,9 @@ describe('project preference operations retain canonical identities for aliases'
     await fs.symlink(canonicalPath, aliasPath)
 
     await run((p) => getProjectPreferencesOperation(p))(aliasPath)
-    await run((p) => setProjectPreferencesOperation(p, { model: 'provider/model' }))(aliasPath)
+    await run((p) => setProjectPreferencesOperation(p, { personalDefaultModel: 'provider/model' }))(
+      aliasPath,
+    )
 
     expect(aliasRecords).toEqual([
       [aliasPath, canonicalPath],
@@ -146,7 +148,7 @@ describe('project preference operations retain canonical identities for aliases'
           projectPathAliases: { [aliasPath]: recordedTarget },
         }),
       update: () => Effect.succeed(undefined),
-      setProjectModel: (projectPath: string, model: string | null) =>
+      setProjectModel: (projectPath: string, model: string) =>
         Effect.sync(() => {
           modelWrites.push([projectPath, model])
         }),

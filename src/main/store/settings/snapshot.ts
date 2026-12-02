@@ -110,7 +110,6 @@ export function buildSettingsSnapshot(storedSettings: Readonly<Record<string, un
   )
   const selectedModel = resolveSelectedModel(
     getStoredValue(storedSettings, SETTINGS_KEY_DEFAULT_MODEL),
-    enabledModels,
   )
   const projectDisplayNames = sanitizeProjectDisplayNames(
     getStoredValue(storedSettings, SETTINGS_KEY_PROJECT_DISPLAY_NAMES) ??
@@ -231,7 +230,7 @@ function resolveNextCoreSettings(current: Settings, partial: Partial<Settings>) 
   const selectedModel = resolveUpdatedSetting(
     partial.selectedModel,
     current.selectedModel,
-    (value) => resolveSelectedModel(value, enabledModels),
+    resolveSelectedModel,
   )
   const favoriteModels = resolveUpdatedSetting(
     partial.favoriteModels,
