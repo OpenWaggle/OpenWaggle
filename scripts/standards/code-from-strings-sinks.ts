@@ -28,6 +28,7 @@ import {
   stringText,
   unwrap,
 } from './code-from-strings-syntax'
+import { evaluatesPageString, sendsCdpSource } from './code-from-strings-page'
 
 export type SinkKind =
   | 'eval-call'
@@ -48,27 +49,11 @@ const FUNCTION_CONSTRUCTORS = new Set([
   'GeneratorFunction',
   'AsyncGeneratorFunction',
 ])
+const FUNCTION_NODES = new Set(['FunctionExpression', 'ArrowFunctionExpression'])
 const VM_MODULES = new Set(['vm', 'node:vm'])
+/** Calls that load a module by name. */
+const MODULE_LOADERS = new Set(['require', 'getBuiltinModule'])
 const EXECUTE_JAVASCRIPT = new Set(['executeJavaScript', 'executeJavaScriptInIsolatedWorld'])
-/** Page methods that take the page function as text or as a typed function, by argument index. */
-const PAGE_FUNCTION_ARGUMENT = new Map([
-  ['evaluate', 0],
-  ['evaluateHandle', 0],
-  ['waitForFunction', 0],
-  ['evaluateOnNewDocument', 0],
-  ['addInitScript', 0],
-  ['addScriptTag', 0],
-  ['$eval', 1],
-  ['$$eval', 1],
-])
-/** CDP methods whose parameters hold source text, whatever builds it. */
-const CDP_SOURCE_METHODS = new Set([
-  'Runtime.evaluate',
-  'Runtime.compileScript',
-  'Page.addScriptToEvaluateOnNewDocument',
-  'Debugger.evaluateOnCallFrame',
-])
-const CDP_SENDERS = new Set(['send', 'sendCommand'])
 const TIMERS = new Set(['setTimeout', 'setInterval', 'setImmediate'])
 const JAVASCRIPT_BLOBS = new Set(['Blob', 'File'])
 const JAVASCRIPT_MIME = /^\s*(?:text|application)\/(?:x-)?(?:java|ecma|j|live)script\b/iu
@@ -85,6 +70,7 @@ const KEYED_PARENTS = new Set([
   'TSAbstractMethodDefinition',
   'TSAbstractAccessorProperty',
 ])
+const DECLARED_FUNCTIONS = new Set(['TSDeclareFunction', 'FunctionDeclaration'])
 /** Parents whose identifiers are labels, module names or types, never values. */
 const NAME_PARENTS = new Set([
   'LabeledStatement',
@@ -97,9 +83,6 @@ const NAME_PARENTS = new Set([
   'TSTypeQuery',
   'TSEnumMember',
 ])
-/** Source written in the code, not only a typed function's serialization (`${fn}`, `String(fn)`). */
-const WRITTEN_SOURCE = /[^\s(){};]/u
-
 function isName(context: SiteContext) {
   const { parent, key } = context
   if (parent === undefined) return false
@@ -107,6 +90,8 @@ function isName(context: SiteContext) {
     return key === 'property' && field(parent, 'computed') !== true
   }
   if (KEYED_PARENTS.has(parent.type)) return key === 'key' && field(parent, 'computed') !== true
+  // `declare function eval(…)` names an ambient declaration.
+  if (DECLARED_FUNCTIONS.has(parent.type)) return key === 'id'
   return NAME_PARENTS.has(parent.type)
 }
 
@@ -116,28 +101,66 @@ function readsEval(node: AstNode, context: SiteContext) {
   return isGlobalMember(node, EVAL)
 }
 
-/** `new Function(…)`, `Function(…)`, `Reflect.construct(Function, …)`, `fn.constructor('…')`. */
+/** A function's prototype: `Object.getPrototypeOf(async () => {})`, or a function itself. */
+function isFunctionValue(node: AstNode, context: SiteContext) {
+  if (FUNCTION_NODES.has(node.type)) return true
+  if (node.type !== 'CallExpression' || calleeName(node) !== 'getPrototypeOf') return false
+  return mayHold(argumentsOf(node)[0], context.bindings, (value) => FUNCTION_NODES.has(value.type))
+}
+
+/** `Function`, or a function's own constructor: `(async () => {}).constructor`. */
+function isFunctionConstructor(node: AstNode, context: SiteContext) {
+  if (isGlobal(node, FUNCTION_CONSTRUCTORS)) return true
+  if (node.type !== 'MemberExpression' || propertyName(node) !== 'constructor') return false
+  return mayHold(unwrap(nodeField(node, 'object')), context.bindings, (value) =>
+    isFunctionValue(value, context),
+  )
+}
+
+/**
+ * `new Function(…)`, `Function(…)`, `Reflect.construct(Function, …)`, `fn.constructor('…')`, and
+ * a constructor kept in a `const` (`const F = Object.getPrototypeOf(async () => {}).constructor`).
+ */
 function constructsFunction(node: AstNode, context: SiteContext) {
   if (!isCall(node)) return false
   const callee = sequenceValue(unwrap(nodeField(node, 'callee')))
   const [first] = argumentsOf(node)
-  if (isGlobal(callee, FUNCTION_CONSTRUCTORS)) return true
+  if (callee !== undefined && isFunctionConstructor(callee, context)) return true
+  const name = identifierName(callee)
+  // Only a name the file declares is followed: most calls are not to a constructor.
+  if (name !== undefined && context.bindings.has(name)) {
+    if (mayHold(callee, context.bindings, (value) => isFunctionConstructor(value, context))) {
+      return true
+    }
+  }
   if (callee?.type !== 'MemberExpression') return false
-  const name = calleeName(node)
-  if (name === 'constructor') return mayHold(first, context.bindings, isStringLike)
+  const method = calleeName(node)
+  if (method === 'constructor') return mayHold(first, context.bindings, isStringLike)
   const reflect = identifierName(unwrap(nodeField(callee, 'object'))) === 'Reflect'
   return (
-    reflect && (name === 'construct' || name === 'apply') && isGlobal(first, FUNCTION_CONSTRUCTORS)
+    reflect &&
+    (method === 'construct' || method === 'apply') &&
+    isGlobal(first, FUNCTION_CONSTRUCTORS)
   )
 }
 
-function isVmModule(node: AstNode | undefined) {
+function isVmModule(node: unknown) {
   const name = constantString(unwrap(node))
   return name !== undefined && VM_MODULES.has(name)
 }
 
+/** `require(…)`, `module.require(…)`, `process.getBuiltinModule(…)`, `createRequire(url)(…)`. */
+function loadsModule(node: AstNode, context: SiteContext) {
+  if (MODULE_LOADERS.has(calleeName(node) ?? '')) return true
+  return mayHold(
+    sequenceValue(unwrap(nodeField(node, 'callee'))),
+    context.bindings,
+    (value) => value.type === 'CallExpression' && calleeName(value) === 'createRequire',
+  )
+}
+
 /** Any import of `node:vm`, whose every runner takes source text. */
-function importsVm(node: AstNode) {
+function importsVm(node: AstNode, context: SiteContext) {
   if (node.type === 'ImportDeclaration') {
     return field(node, 'importKind') !== 'type' && isVmModule(nodeField(node, 'source'))
   }
@@ -149,57 +172,8 @@ function importsVm(node: AstNode) {
     return isVmModule(nodeField(node, 'source'))
   }
   if (node.type === 'TSExternalModuleReference') return isVmModule(nodeField(node, 'expression'))
-  if (node.type !== 'CallExpression' || identifierName(nodeField(node, 'callee')) !== 'require') {
-    return false
-  }
-  return isVmModule(argumentsOf(node)[0])
-}
-
-/**
- * A value named as source text: a SCREAMING_CASE constant (`IPC_LOG_INSTALL`), or a name ending
- * in Expression, Script, Source or Code (`snapshotExpression()`, `input.expression`). A typed page
- * function is a camelCase function, so it passes.
- */
-const CONSTANT_NAME = /^[A-Z][A-Z\d_]*$/u
-const SOURCE_NAME = /(?:expression|script|source|code)$/iu
-
-function namedAsSource(node: AstNode) {
-  const name =
-    identifierName(node) ??
-    propertyName(node) ??
-    (node.type === 'CallExpression' ? calleeName(node) : undefined)
-  if (name === undefined) return false
-  return (node.type === 'Identifier' && CONSTANT_NAME.test(name)) || SOURCE_NAME.test(name)
-}
-
-function isWrittenSource(node: AstNode) {
-  return WRITTEN_SOURCE.test((stringText(node) ?? '').replaceAll('${}', ''))
-}
-
-/** `page.evaluate('…')`, `evaluate(SNAPSHOT_EXPRESSION)`, `addInitScript({ content })`; a typed function passes. */
-function evaluatesPageString(node: AstNode, context: SiteContext) {
   if (node.type !== 'CallExpression') return false
-  const callee = unwrap(nodeField(node, 'callee'))
-  const index = PAGE_FUNCTION_ARGUMENT.get(calleeName(node) ?? '')
-  if (callee?.type !== 'MemberExpression' || index === undefined) return false
-  return mayHold(
-    argumentsOf(node)[index],
-    context.bindings,
-    (value) =>
-      isStringLike(value) || namedAsSource(value) || propertyValue(value, 'content') !== undefined,
-  )
-}
-
-/** CDP `Runtime.evaluate`, or `Runtime.callFunctionOn` with a function written as text. */
-function sendsCdpSource(node: AstNode, context: SiteContext) {
-  if (node.type !== 'CallExpression' || !CDP_SENDERS.has(calleeName(node) ?? '')) return false
-  const [method, parameters] = argumentsOf(node)
-  const name = constantString(method)
-  if (name !== undefined && CDP_SOURCE_METHODS.has(name)) return true
-  if (name !== 'Runtime.callFunctionOn') return false
-  return mayHold(parameters, context.bindings, (value) =>
-    mayHold(propertyValue(value, 'functionDeclaration'), context.bindings, isWrittenSource),
-  )
+  return isVmModule(arrayField(node, 'arguments')[0]) && loadsModule(node, context)
 }
 
 /** `setTimeout('…')`: the string form runs its text. */
@@ -213,7 +187,9 @@ function makesJavaScriptBlob(node: AstNode, context: SiteContext) {
   if (node.type !== 'NewExpression' || !JAVASCRIPT_BLOBS.has(calleeName(node) ?? '')) return false
   return argumentsOf(node).some((argument) =>
     mayHold(argument, context.bindings, (value) =>
-      JAVASCRIPT_MIME.test(stringText(propertyValue(value, 'type')) ?? ''),
+      mayHold(propertyValue(value, 'type'), context.bindings, (type) =>
+        JAVASCRIPT_MIME.test(stringText(type) ?? ''),
+      ),
     ),
   )
 }

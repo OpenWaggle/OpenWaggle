@@ -2,9 +2,11 @@ import path from 'node:path'
 import { parseSync } from 'vite'
 import { type AstNode, field, identifierName, isAstNode, nodeField } from '../support/estree'
 import { readsScriptPath } from './code-from-strings-argv'
-import { isEvalCommandLine, type RuntimeKind, runtimeKinds } from './code-from-strings-runtime'
+import { type CommandKind, commandSites, isCommandFile } from './code-from-strings-commands'
+import { type RuntimeKind, runtimeKinds } from './code-from-strings-runtime'
 import { type SinkKind, sinkKinds } from './code-from-strings-sinks'
 import { collectBindings, type SiteContext } from './code-from-strings-syntax'
+import { mayRunSource } from './code-from-strings-gate'
 import { withoutCommentLines } from './comment-stripping'
 import { isAcceptedPageSourceSender } from './code-from-strings-page-senders'
 import type { Violation } from './violation'
@@ -16,17 +18,25 @@ import type { Violation } from './violation'
  * sinks that run text, in every TypeScript code file, tests included:
  *
  * - `eval`, direct, indirect (`(0, eval)`, `globalThis.eval`) or handed on as a value;
- * - `Function`/`new Function` (and the async and generator constructors, `fn.constructor('…')`);
- * - any import of `node:vm`, whose runners all take source text;
- * - a JavaScript runtime (`process.execPath`, `node`, `bun`, `electron` run as Node,
- *   `childScriptRuntime.executable()`) spawned with `-e`, `--eval`, `-p`, `--print`,
- *   `--input-type` or `-`, as an argument array or a command line (`execSync('node -e …')`), also in
- *   shell scripts, workflows and package.json scripts;
+ * - `Function`/`new Function`, the async and generator constructors, `fn.constructor('…')`, and a
+ *   function's own constructor (`Object.getPrototypeOf(async () => {}).constructor`), also kept in
+ *   a `const`;
+ * - any load of `node:vm`, whose runners all take source text: `import`, `require`,
+ *   `module.require`, `createRequire(…)(…)` and `process.getBuiltinModule`;
+ * - a JavaScript runtime (`process.execPath`, `node`, `bun`, `deno`, `tsx`, `ts-node`, `electron`
+ *   run as Node, `childScriptRuntime.executable()`) spawned with `-e`, `--eval`, `-p`, `--print`,
+ *   `--input-type` or `-`, as an argument array or a command line (`execSync('node -e …')`, a
+ *   heredoc), also in shell scripts, workflows, package.json scripts, git hooks, Dockerfiles,
+ *   Makefiles, PowerShell and cmd scripts and `.openwaggle/actions.json`
+ *   (scripts/standards/code-from-strings-commands.ts), and a workflow step that uses
+ *   `actions/github-script`;
  * - `executeJavaScript` and `executeJavaScriptInIsolatedWorld`;
  * - a page function given as text: `page.evaluate('…')`, `addInitScript({ content })`, CDP
- *   `Runtime.evaluate`, or `Runtime.callFunctionOn` with a function written as text. A typed
- *   function handed to the driver, with its arguments, passes;
- * - `setTimeout('…')`, a `Blob` with a JavaScript MIME type, `import('data:…')`;
+ *   `Runtime.evaluate` (`send`, `sendCommand`, `Session.post`, `client.Runtime.evaluate(…)`), or
+ *   `Runtime.callFunctionOn` with a function written as text. A typed function handed to the
+ *   driver, with its arguments, passes (scripts/standards/code-from-strings-page.ts);
+ * - `setTimeout('…')` or a timer given a `const` holding a string, a `Blob` with a JavaScript MIME
+ *   type (also from a `const`), `import('data:…')`;
  * - a worker from source text (the `eval` option or a `data:` URL), and a JavaScript `data:` URL
  *   with values spliced into it.
  *
@@ -34,27 +44,21 @@ import type { Violation } from './violation'
  * sinks, not strings. It also flags a script's hand-written `process.argv[1]` invocation check, which
  * a symlink defeats (scripts/support/direct-invocation.ts).
  *
- * The rule is syntactic and best effort. It follows a value only through the file's own `const`
- * declarations, by name, so source text or a runtime path passed through a parameter, a property
- * or another module gets past it; an unrelated declaration of the same name can cause a false
- * positive. A file that does not parse gets a text match. Review the rest.
+ * The rule is syntactic and best effort. It follows a value only through the file's own
+ * declarations (`const`, `let`, `var`, `function`), by name, so source text or a runtime path
+ * passed through a parameter, a property or another module gets past it; an unrelated declaration
+ * of the same name can cause a false positive. A page method's argument named like source text
+ * counts as text unless the file declares it as a function. Declaration files (`.d.ts`) hold no
+ * code and are skipped. A file that does not parse gets a text match. Review the rest.
  */
-type Kind = SinkKind | RuntimeKind | 'script-path-argument'
+type Kind = SinkKind | RuntimeKind | CommandKind | 'script-path-argument'
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/u
+const DECLARATION_FILE = /\.d\.[cm]?ts$/u
 const ASTRO_EXTENSION = '.astro'
-const COMMAND_FILE = /(?:\.(?:sh|bash|ya?ml)|(?:^|\/)package\.json)$/u
 /** An Astro component's frontmatter and its `<script>` blocks, which are TypeScript. */
 const ASTRO_CODE = /^---\r?\n([\s\S]*?)\r?\n---|<script\b([^>]*)>([\s\S]*?)<\/script>/gu
 const NON_CODE_SCRIPT_TYPE = /\btype\s*=\s*["'](?!module|text\/javascript)/u
-
-/**
- * A cheap text gate: a file holding none of these cannot hold a sink the parse would find, so it is
- * not parsed. It is wider than the sinks (any `eval`, `Function`, `argv`, `Worker`, `data:` or flag
- * string), so it only saves time; about one code file in five passes it.
- */
-const MAY_RUN_SOURCE =
-  /eval|Function|constructor\s*\(|\bvm\b|executeJavaScript|addInitScript|addScriptTag|waitForFunction|Runtime\.|Page\.addScript|new\s+(?:Blob|File)\b|data:|set(?:Timeout|Interval|Immediate)\s*\(\s*(?:["'`]|[A-Z][A-Z\d_]+\b)|["'`](?:-e|-p|-pe|-ep|--print|--input-type|-)["'`=]|\s(?:-e|-p|-pe|--print|--input-type)(?=[\s=]|$)|argv|Worker/mu
 
 /** Text fallbacks for a file that does not parse. */
 const TEXT_FALLBACKS: readonly (readonly [Kind, RegExp])[] = [
@@ -99,6 +103,8 @@ const MESSAGES: Readonly<Record<Kind, string>> = {
   'data-url-import': `Importing a data: URL runs its text as a module. ${TYPED_MODULE}`,
   'worker-source-text':
     'Never run a worker from source text (the eval option or a data: URL). Write a typed worker entry, add it to MAIN_WORKER_ENTRIES (scripts/vite/main-worker-entries.ts) and start it by path with its values in workerData.',
+  'workflow-script':
+    'actions/github-script runs its script: input as JavaScript from a string. Write the step as a typed TypeScript script and run it with bun, passing its values as arguments or env.',
   'script-path-argument':
     'A script that checks its own path argument (argv[1]) to decide whether to run is false through a symlink, so it exits 0 without running. Use isInvokedDirectly or runWhenInvokedDirectly (scripts/support/direct-invocation.ts).',
 }
@@ -114,8 +120,10 @@ interface CodeSegment {
 }
 
 function isCheckedFile(file: string) {
-  if (file.includes('node_modules/')) return false
-  return CODE_FILE.test(file) || file.endsWith(ASTRO_EXTENSION) || COMMAND_FILE.test(file)
+  if (file.startsWith('node_modules/') || file.includes('/node_modules/')) return false
+  // A declaration file holds no code that runs: `declare function eval(…)` is a type.
+  if (DECLARATION_FILE.test(file)) return false
+  return CODE_FILE.test(file) || file.endsWith(ASTRO_EXTENSION) || isCommandFile(file)
 }
 
 function readsScriptPathAllowed(file: string) {
@@ -205,6 +213,8 @@ function visits(program: AstNode) {
   return found
 }
 
+const BINDING_NODES = new Set(['VariableDeclarator', 'FunctionDeclaration', 'TSDeclareFunction'])
+
 function nodeOffset(node: AstNode) {
   const start = field(node, 'start')
   return typeof start === 'number' ? start : 0
@@ -217,7 +227,7 @@ function parsedSites(file: string, segment: CodeSegment) {
   if (parsed.errors.length > 0) return undefined
   const all = visits(parsed.program)
   const bindings = collectBindings(
-    all.filter(({ node }) => node.type === 'VariableDeclarator').map(({ node }) => node),
+    all.filter(({ node }) => BINDING_NODES.has(node.type)).map(({ node }) => node),
   )
   const checkArgv = !readsScriptPathAllowed(file)
   return all.flatMap(({ node, parent, key, owner }) => {
@@ -241,20 +251,8 @@ function textSites(file: string, contents: string) {
   })
 }
 
-/** Command lines in a shell script, a workflow or a package.json; comment lines are skipped. */
-function commandSites(contents: string) {
-  let offset = 0
-  return contents.split('\n').flatMap((line) => {
-    const start = offset
-    offset += line.length + 1
-    if (line.trimStart().startsWith('#') || !isEvalCommandLine(line)) return []
-    const site: Site = { kind: 'runtime-command-string', offset: start }
-    return [site]
-  })
-}
-
 function codeSites(file: string, contents: string) {
-  if (!MAY_RUN_SOURCE.test(contents)) return []
+  if (!mayRunSource(contents)) return []
   return codeSegments(file, contents).flatMap(
     (segment) =>
       parsedSites(file, segment) ??
@@ -277,8 +275,8 @@ function lineAt(contents: string, offset: number) {
 export function collectCodeFromStringsViolations(file: string, contents: string) {
   const normalized = file.split(path.sep).join('/').replaceAll('\\', '/')
   if (!isCheckedFile(normalized)) return []
-  const sites = COMMAND_FILE.test(normalized)
-    ? commandSites(contents)
+  const sites: Site[] = isCommandFile(normalized)
+    ? commandSites(normalized, contents)
     : codeSites(normalized, contents)
   const seen = new Set<string>()
   const violations: Violation[] = []

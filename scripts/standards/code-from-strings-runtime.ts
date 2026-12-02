@@ -4,11 +4,12 @@
  * `Bun.spawn(['node', '--eval', source])`, `execSync('node -p "…"')` and their kin.
  *
  * A flag only counts after an executable that is a JavaScript runtime (Node, Bun, Electron run as
- * Node, Deno), so `sh -e`, `git cat-file -e`, `tsc -p`, `docker run -e` and `sudo -p` pass. The
+ * Node, Deno, tsx, ts-node), so `sh -e`, `git cat-file -e`, `tsc -p`, `docker run -e` and `sudo -p` pass. The
  * runtime is recognised by shape and name, through the file's own `const` declarations only. When
  * the executable is unknown (a parameter, a config field), an argument array that opens with `-e`,
  * `--eval`, `--print` or `--input-type` counts, given to a spawn-like call, held in an object that
- * names no other tool, or kept in a variable or returned for a later spawn.
+ * names no other tool, or kept in a variable or returned for a later spawn. Command lines are
+ * matched by scripts/standards/code-from-strings-commands.ts.
  */
 import {
   arrayField,
@@ -33,14 +34,15 @@ import {
   stringText,
   unwrap,
 } from './code-from-strings-syntax'
+import { isEvalCommandLine } from './code-from-strings-commands'
 
 export type RuntimeKind = 'runtime-eval-flag' | 'runtime-command-string'
 
-/** A runtime executable named by path: `node`, `/usr/bin/node`, `bun.exe`, `${dir}/electron`. */
-const RUNTIME_PATH = /(?:^|[\\/])(?:node|nodejs|bun|electron|deno)(?:\.exe|\.cmd)?$/iu
+/** A runtime executable named by path: `node`, `/usr/bin/node`, `bun.exe`, `${dir}/electron`, `tsx`. */
+const RUNTIME_PATH = /(?:^|[\\/])(?:node|nodejs|bun|electron|deno|tsx|ts-node)(?:\.exe|\.cmd)?$/iu
 /** A variable or function named for a runtime, lower-cased with `_` removed: `NODE_BINARY`, `getElectronPath`. */
 const RUNTIME_NAME =
-  /^(?:get|resolve|find)?(?:node|nodejs|bun|electron|deno)(?:path|binary|bin|executable|exe|command|cmd|runtime)?$|execpath$|^argv0$/u
+  /^(?:get|resolve|find)?(?:node|nodejs|bun|electron|deno|tsx|tsnode)(?:path|binary|bin|executable|exe|command|cmd|runtime)?$|execpath$|^argv0$/u
 /** A flag that makes the runtime run the next argument, or standard input, as source. */
 const EVAL_FLAG = /^(?:-e|-p|-pe|-ep|--eval|--print|--input-type|-)$|^--(?:eval|print|input-type)=/u
 /** An eval flag that opens an argument list: `-p` and `-` are left out, as other tools take them. */
@@ -59,9 +61,6 @@ const VALUE_OPTIONS = new Set([
   '--env-file',
   '--title',
 ])
-/** A runtime with an eval flag in a command line, or `deno eval`. */
-const COMMAND =
-  /(?:^|[\s;&|(`'"=])(?:[^\s;&|()'"`=]*[\\/])?(?:node|nodejs|bun|electron|deno)(?:\.exe)?['"]?(?:\s+-[^\s;&|'"`]*)*?\s+(?:-e|-p|-pe|-ep|--eval|--print|--input-type)(?=[\s=;&|'"`]|$)|(?:^|[\s;&|(`'"=])deno\s+eval\b/iu
 /** Calls and template tags that run a command line: `exec`, `spawnSync`, `execa`, `$`, `runCommand`. */
 const COMMAND_RUNNER = /^(?:exec|spawn|run|shell|sh)|Command(?:Sync)?$|^\$$/iu
 
@@ -255,11 +254,12 @@ function commandRunsEval(node: AstNode, bindings: Bindings) {
     const name =
       tag?.type === 'CallExpression' ? calleeName(tag) : (identifierName(tag) ?? propertyName(tag))
     return (
-      COMMAND_RUNNER.test(name ?? '') && COMMAND.test(stringText(nodeField(node, 'quasi')) ?? '')
+      COMMAND_RUNNER.test(name ?? '') &&
+      isEvalCommandLine(stringText(nodeField(node, 'quasi')) ?? '')
     )
   }
   if (!isCall(node) || !COMMAND_RUNNER.test(calleeName(node) ?? '')) return false
-  return argumentStrings(node, bindings).some((text) => COMMAND.test(text))
+  return argumentStrings(node, bindings).some(isEvalCommandLine)
 }
 
 /** The runtime-spawning kinds `node` is. */
@@ -270,9 +270,4 @@ export function runtimeKinds(node: AstNode, context: SiteContext) {
   }
   if (commandRunsEval(node, context.bindings)) kinds.push('runtime-command-string')
   return kinds
-}
-
-/** A command line in a shell script, a workflow or a package.json script that runs source text. */
-export function isEvalCommandLine(line: string) {
-  return COMMAND.test(line)
 }

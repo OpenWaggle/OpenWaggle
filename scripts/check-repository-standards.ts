@@ -74,6 +74,9 @@ const scanGlobs: string[] = [
   '**/*.{adoc,astro,cjs,css,cts,html,js,json,jsonc,jsx,md,mdx,mjs,mts,py,sh,toml,ts,tsx,txt,yaml,yml}',
 ]
 
+/** Command files only the code-from-strings rule reads: hooks, Docker, Make, PowerShell, cmd. */
+const commandOnlyGlobs: string[] = ['.husky/*', '**/Dockerfile*', '**/Makefile', '**/*.{cmd,ps1}']
+
 const ignoreGlobs: string[] = [
   '.git/**',
   '.fallow/**',
@@ -135,6 +138,9 @@ function collectToolingConfigViolations(file: string) {
 }
 
 function collectViolationsForFile(file: string, contents: string) {
+  if (micromatch.isMatch(file, commandOnlyGlobs, { dot: true })) {
+    return collectCodeFromStringsViolations(file, contents)
+  }
   return [
     ...collectForbiddenReferenceViolations(file, contents),
     ...collectTsconfigViolations(file, contents),
@@ -173,8 +179,9 @@ const ADR_FILES = ['docs/adr/**', 'docs/architecture.md']
 
 function isScanned(file: string) {
   return (
-    micromatch.isMatch(file, [...scanGlobs, ...packageBoundarySourceGlobs], { dot: true }) &&
-    !micromatch.isMatch(file, ignoreGlobs, { dot: true })
+    micromatch.isMatch(file, [...scanGlobs, ...commandOnlyGlobs, ...packageBoundarySourceGlobs], {
+      dot: true,
+    }) && !micromatch.isMatch(file, ignoreGlobs, { dot: true })
   )
 }
 

@@ -145,6 +145,11 @@ describe('no code run from strings', () => {
     ['fixtures/extensions/x/src/a.js', true],
     ['node_modules/x/index.ts', false],
     ['packages/x/node_modules/y/index.ts', false],
+    // A folder whose name only ends in node_modules is ours.
+    ['src/my_node_modules/index.ts', true],
+    // A declaration file holds no code that runs.
+    ['src/types/globals.d.ts', false],
+    ['packages/x/src/index.d.mts', false],
     ['scripts/notes.md', false],
   ])('checks every TypeScript code file, tests included: %s', (file, checked) => {
     expect(kindsOf('eval(code)', file)).toEqual(checked ? ['eval-call'] : [])

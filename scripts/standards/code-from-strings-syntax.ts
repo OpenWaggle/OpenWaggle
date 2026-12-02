@@ -19,7 +19,7 @@ export interface SiteContext {
   readonly bindings: Bindings
 }
 
-/** Every `name = <init>` declarator in the file, by name, whatever its scope. */
+/** Every `name = <init>` declarator and function declaration in the file, by name, whatever its scope. */
 export type Bindings = ReadonlyMap<string, readonly AstNode[]>
 
 /** Objects whose `eval`, `Function` or timers are the global ones. */
@@ -132,13 +132,19 @@ export function propertyValue(object: AstNode | undefined, name: string) {
   return undefined
 }
 
-export function collectBindings(declarators: readonly AstNode[]) {
+/** Declarations whose name holds the declaration itself: a function, not a value. */
+const FUNCTION_DECLARATIONS = new Set(['FunctionDeclaration', 'TSDeclareFunction'])
+
+/** `const name = init` declarators by name, and function declarations as themselves. */
+export function collectBindings(declarations: readonly AstNode[]) {
   const bindings = new Map<string, AstNode[]>()
-  for (const declarator of declarators) {
-    const name = identifierName(nodeField(declarator, 'id'))
-    const init = unwrap(nodeField(declarator, 'init'))
-    if (name === undefined || init === undefined) continue
-    bindings.set(name, [...(bindings.get(name) ?? []), init])
+  for (const declaration of declarations) {
+    const name = identifierName(nodeField(declaration, 'id'))
+    const value = FUNCTION_DECLARATIONS.has(declaration.type)
+      ? declaration
+      : unwrap(nodeField(declaration, 'init'))
+    if (name === undefined || value === undefined) continue
+    bindings.set(name, [...(bindings.get(name) ?? []), value])
   }
   return bindings
 }
