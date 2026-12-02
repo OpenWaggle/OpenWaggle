@@ -41,6 +41,10 @@ import {
 } from './repository-package-boundaries.js'
 import { collectSessionSummaryColumnViolations } from './standards/session-summary-columns'
 import { collectRepositorySkillsLockViolations } from './standards/skills-lock'
+import {
+  collectJavaScriptFileViolations,
+  collectJavaScriptTextImportViolations,
+} from './standards/javascript-files'
 import { collectSqliteLibraryViolations } from './standards/sqlite-library'
 import { collectSyntaxRenderingViolations } from './standards/syntax-rendering'
 import { isInvokedDirectly } from './support/direct-invocation'
@@ -67,7 +71,7 @@ const foreignAgentImportFiles = new Set([
 ])
 
 const scanGlobs: string[] = [
-  '**/*.{adoc,astro,cjs,css,html,js,json,jsonc,jsx,md,mdx,mjs,py,sh,toml,ts,tsx,txt,yaml,yml}',
+  '**/*.{adoc,astro,cjs,css,cts,html,js,json,jsonc,jsx,md,mdx,mjs,mts,py,sh,toml,ts,tsx,txt,yaml,yml}',
 ]
 
 const ignoreGlobs: string[] = [
@@ -75,7 +79,6 @@ const ignoreGlobs: string[] = [
   '.fallow/**',
   '.typecheck/**',
   'build/**',
-  '.pi/**',
   'coverage/**',
   'dist/**',
   'node_modules/**',
@@ -146,6 +149,7 @@ function collectViolationsForFile(file: string, contents: string) {
     ...collectOverrideCompatibilityViolations(file, contents),
     ...collectSqliteLibraryViolations(file, contents),
     ...collectCodeFromStringsViolations(file, contents),
+    ...collectJavaScriptTextImportViolations(file, contents),
     ...collectAstroRawButtonViolations(file, contents),
     ...collectAgentMemoryFileViolations(file, contents),
   ] satisfies readonly RepositoryViolation[]
@@ -232,11 +236,15 @@ const CROSS_FILE_RULES: readonly CrossFileRule[] = [
 ]
 
 async function main(requested: readonly string[]) {
-  const repositoryFiles = (await listRepositoryFiles()).filter(isScanned)
+  const listed = await listRepositoryFiles()
+  const repositoryFiles = listed.filter(isScanned)
   const present = new Set(repositoryFiles)
   const scoped = requested.length > 0
   const changed = [...new Set(requested.map(normalizePath))]
   const targets = scoped ? changed.filter((file) => present.has(file)).sort() : repositoryFiles
+  // File names are checked across every listed file, ignored folders such as .pi included.
+  const listedSet = new Set(listed)
+  const named = scoped ? changed.filter((file) => listedSet.has(file)).sort() : listed
   const rules = scoped
     ? CROSS_FILE_RULES.filter((rule) => changed.some(rule.trigger))
     : CROSS_FILE_RULES
@@ -250,6 +258,7 @@ async function main(requested: readonly string[]) {
 
   const context: CrossFileContext = { repositoryFiles, present, contentsByFile }
   const violations: Violation[] = [
+    ...named.flatMap(collectJavaScriptFileViolations),
     ...targets.flatMap((file) => collectViolationsForFile(file, contentsByFile.get(file) ?? '')),
     ...rules.flatMap((rule) => rule.collect(context)),
   ]

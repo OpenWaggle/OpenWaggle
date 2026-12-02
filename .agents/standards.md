@@ -113,6 +113,7 @@ Load `.agents/skills/electron-runtime/SKILL.md` for child-process env, native AB
 ## Tooling and style
 
 - TypeScript for project tooling and config files when it is supported (`4bd0325e2`, `check:repository-standards`).
+- The repository holds no JavaScript: no tracked `.js`, `.cjs`, `.mjs` or `.jsx` file outside node_modules, no JavaScript disguised as an asset (`host-runtime.js.raw`), and no JavaScript imported as text (`?raw`). Write TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`) (maintainer decision on #537, `check:repository-standards`: `scripts/standards/javascript-files.ts`).
 - No TypeScript `baseUrl`; use explicit `paths` entries (`4bd0325e2`, `check:repository-standards`).
 - `while (true)`, not `for (;;)` (`4bd0325e2`, `openwaggle/no-infinite-for-loop`).
 - Numeric literals outside tests are named `SCREAMING_SNAKE_CASE` constants (`4bd0325e2`, `openwaggle/no-inline-magic-numbers`).
