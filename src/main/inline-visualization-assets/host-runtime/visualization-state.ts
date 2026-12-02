@@ -101,8 +101,11 @@ function areJsonProperties(intrinsics: Intrinsics, value: object, walk: JsonWalk
 
 /**
  * Whether `value` is plain JSON within the node and depth limits the host keeps: the host drops a
- * wider or deeper state, so the frame must refuse it rather than report success. A cycle passes
- * the depth limit, so it is refused too.
+ * wider or deeper state, so the frame must refuse it rather than report success. `walk.nodes`
+ * counts every visit, a shared reference once per path to it, so the node limit bounds the whole
+ * walk: a 20-deep diamond of shared references stops after 2,000 visits, not 2^20. A cycle passes
+ * the depth limit, so it is refused too. (The seen set this replaces forgot each value once its
+ * subtree was walked, so it only ever caught cycles.)
  */
 function isJsonValue(
   intrinsics: Intrinsics,

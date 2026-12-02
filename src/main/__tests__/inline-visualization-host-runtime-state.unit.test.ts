@@ -1,3 +1,4 @@
+import { MAX_INLINE_VISUALIZATION_STATE_NODES } from '@shared/constants/inline-visualization'
 import { describe, expect, it, vi } from 'vitest'
 import { withPatchedProperties } from './inline-visualization-frame-patches.test-harness'
 import { runtimeHarness } from './inline-visualization-host-runtime.test-harness'
@@ -221,4 +222,35 @@ describe('inline visualization host runtime state bounds', () => {
     expect(openai.setVisualizationState(Array.from({ length: 2500 }, () => 'x'))).toBe(false)
     expect(openai.setVisualizationState(Array.from({ length: 1999 }, () => 'x'))).toBe(true)
   })
+
+  // Shared references are walked once per path: a diamond chain doubles the visits per level, so
+  // only the node budget, which counts every visit, keeps a 20-deep one from taking 2^20 visits.
+  it.each([
+    { depth: 5, accepted: true },
+    { depth: 20, accepted: false },
+  ])(
+    'walks a $depth-deep diamond of shared references within the node budget',
+    ({ depth, accepted }) => {
+      const openai = openAi(runtimeHarness().runtimeWindow)
+      let visits = 0
+      let node: object = {}
+      for (let level = 0; level < depth; level += 1) {
+        const shared = node
+        const read = () => {
+          visits += 1
+          return shared
+        }
+        node = Object.defineProperties(
+          {},
+          {
+            left: { enumerable: true, get: read },
+            right: { enumerable: true, get: read },
+          },
+        )
+      }
+
+      expect(openai.setVisualizationState(node)).toBe(accepted)
+      expect(visits).toBeLessThanOrEqual(MAX_INLINE_VISUALIZATION_STATE_NODES)
+    },
+  )
 })
