@@ -74,11 +74,13 @@ describe('the attachment parser worker entry', () => {
   })
 
   // What packaged-app:smoke runs from app.asar: a document per parser package, OCR's entry started,
-  // a WAL checkpoint and a HEIC decode.
+  // a WAL checkpoint, a HEIC decode, each bound child script refusing an unbound directory, an
+  // embedding request answered, and the package-runner probe run by plain Node.
   it("passes the packaged probe: every entry's packages load and work from the entries' directory", async () => {
     await assertMainWorkerEntriesStart({
       mainDirectory: outDir,
       parserFixtures: path.resolve(...PARSER_PROBE_FIXTURES),
+      nodeExecutable: process.execPath,
     })
   }, 60_000)
 

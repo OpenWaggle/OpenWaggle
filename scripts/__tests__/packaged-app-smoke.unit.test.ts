@@ -3,9 +3,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { findPackagedApps, packagedAppMatchesHostArchitecture } from '../packaged-app-smoke'
+import { BOUND_ENTRY_PROBE_FILES } from '../native-child-script-probe'
 import { WORKER_ENTRY_PROBE_STAGES } from '../native-parser-probe'
 import { packagedPtyProbeInvocation, runPackagedPtyProbe } from '../packaged-native-probe'
 import { copyPiPackageOutOfAsar } from '../packaged-pi-package-probe'
+import { BOUND_CHILD_SCRIPT_ENTRIES } from '../vite/main-worker-entries'
 
 describe('packaged app smoke', () => {
   it('discovers every macOS and unpacked platform app', async () => {
@@ -59,6 +61,12 @@ describe('packaged app smoke', () => {
       'C:\\release\\resources\\app.asar\\out\\main',
       'C:\\workspace\\tests\\fixtures\\attachments\\parser-probe',
     ])
+  })
+
+  // The probe is bundled to run in the packaged app, so it cannot read the build's entry list itself.
+  it('starts every bound child script entry the main build emits', () => {
+    const emitted = Object.values(BOUND_CHILD_SCRIPT_ENTRIES).map((entry) => entry.fileName)
+    expect(BOUND_ENTRY_PROBE_FILES.toSorted()).toEqual(emitted.toSorted())
   })
 
   it('gives the probe longer than every worker entry stage\u2019s own deadline', () => {

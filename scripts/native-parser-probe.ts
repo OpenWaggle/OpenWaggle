@@ -10,6 +10,15 @@ import {
   type AttachmentParserKind,
 } from '../src/main/utils/attachment-parser-job'
 import { OCR_TESSERACT_WORKER_FILE_NAME } from '../src/main/utils/ocr-tesseract-worker'
+import {
+  assertBoundEntriesRefuseUnboundDirectory,
+  assertEmbeddingEntryAnswers,
+  assertPackageRunnerProbeRuns,
+  BOUND_ENTRY_PROBE_FILES,
+  BOUND_ENTRY_PROBE_TIMEOUT_MS,
+  EMBEDDING_ENTRY_PROBE_TIMEOUT_MS,
+  PACKAGE_RUNNER_PROBE_TIMEOUT_MS,
+} from './native-child-script-probe'
 import { assertOcrWorkerEntryStarts, OCR_WORKER_START_TIMEOUT_MS } from './native-ocr-probe'
 import {
   assertHeicDecodeEntryInMainDirectory,
@@ -136,10 +145,14 @@ export async function assertParserWorkerEntryParses(
   }
 }
 
-/** The worker entries in `mainDirectory` the packaged probe starts, and the documents it parses. */
+/**
+ * The worker and child script entries in `mainDirectory` the packaged probe starts, the documents
+ * it parses, and the plain Node that runs the entry a user's Node runs.
+ */
 export interface MainWorkerEntriesProbe {
   readonly mainDirectory: string
   readonly parserFixtures: string
+  readonly nodeExecutable: string
 }
 
 /** One worker entry check of the packaged probe, and the longest its own deadlines let it take. */
@@ -182,6 +195,28 @@ export const WORKER_ENTRY_PROBE_STAGES: readonly WorkerEntryProbeStage[] = [
     name: 'HEIC decode worker entry, an 8x8 HEIC',
     timeoutMs: HEIC_DECODE_PROBE_TIMEOUT_MS,
     run: (probe) => assertHeicDecodeEntryInMainDirectory(probe, HEIC_DECODE_PROBE_TIMEOUT_MS),
+  },
+  {
+    name: 'bound child script entries, each refusing a directory it was not bound to',
+    timeoutMs: BOUND_ENTRY_PROBE_FILES.length * BOUND_ENTRY_PROBE_TIMEOUT_MS,
+    run: (probe) =>
+      assertBoundEntriesRefuseUnboundDirectory(probe.mainDirectory, BOUND_ENTRY_PROBE_TIMEOUT_MS),
+  },
+  {
+    name: 'Session embedding entry, answering a request for a model that is not there',
+    timeoutMs: EMBEDDING_ENTRY_PROBE_TIMEOUT_MS,
+    run: (probe) =>
+      assertEmbeddingEntryAnswers(probe.mainDirectory, EMBEDDING_ENTRY_PROBE_TIMEOUT_MS),
+  },
+  {
+    name: 'MCP package-runner probe, run by plain Node from outside app.asar',
+    timeoutMs: PACKAGE_RUNNER_PROBE_TIMEOUT_MS,
+    run: (probe) =>
+      assertPackageRunnerProbeRuns(
+        probe.mainDirectory,
+        probe.nodeExecutable,
+        PACKAGE_RUNNER_PROBE_TIMEOUT_MS,
+      ),
   },
 ]
 
