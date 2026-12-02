@@ -12,6 +12,7 @@ import { runStoreEffect } from '../store-runtime'
  * which a recursive query carrying the depth would otherwise follow forever.
  */
 const MAX_HIVE_SUBTREE_DEPTH = 256
+// The root is never read again as a Worker of its own subtree, so it always stays at depth 0.
 
 interface HiveSubtreeRow {
   readonly session_id: string
@@ -38,12 +39,12 @@ export function hiveSubtreeEffect(sessionId: SessionId) {
         SELECT lineage.child_session_id, lineage.parent_session_id, subtree.depth + 1
         FROM session_spawn_lineage AS lineage
         JOIN subtree ON lineage.parent_session_id = subtree.session_id
-        WHERE subtree.depth < ${MAX_HIVE_SUBTREE_DEPTH}
+        WHERE subtree.depth < ${MAX_HIVE_SUBTREE_DEPTH} AND lineage.child_session_id <> ${sessionId}
         UNION
         SELECT historical.session_id, historical.parent_session_id, subtree.depth + 1
         FROM session_lineage AS historical
         JOIN subtree ON historical.parent_session_id = subtree.session_id
-        WHERE subtree.depth < ${MAX_HIVE_SUBTREE_DEPTH}
+        WHERE subtree.depth < ${MAX_HIVE_SUBTREE_DEPTH} AND historical.session_id <> ${sessionId}
       ),
       members AS (
         -- SQLite takes a bare column from the row MAX() picks: the parent on the deepest path.

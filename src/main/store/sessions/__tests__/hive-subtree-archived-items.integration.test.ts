@@ -82,6 +82,29 @@ describe('Deleting an archived Session with its Hive from Archived items', () =>
     ])
   })
 
+  it('reports the Workers as deleted when only the Queen herself is refused', async () => {
+    log.refused = new Set(['queen'])
+    const result = await runInHive('archived-items-root-refused', () =>
+      Effect.gen(function* () {
+        yield* archiveSessionWithHive(QUEEN)
+        return yield* withArchivedItemStates(
+          ['queen', 'worker-a'],
+          deleteArchivedSessions([[QUEEN, SessionId('worker-a')]]),
+        )
+      }),
+    )
+
+    expect(result).toMatchObject({ deleted: ['worker-a'], skipped: [], missing: [] })
+    expect(result.failed).toEqual([
+      {
+        sessionId: 'queen',
+        message: expect.stringContaining(
+          'The 3 Workers under it were deleted and stay deleted. Session deletion was refused',
+        ),
+      },
+    ])
+  })
+
   it('deletes an archived Queen from Archived items with her Workers, reporting each once', async () => {
     const result = await runInHive('archived-items', () =>
       Effect.gen(function* () {

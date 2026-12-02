@@ -164,22 +164,19 @@ function deleteIfStillArchived(sessionId: SessionId) {
       if (Result.isSuccess(outcome)) {
         return { kind: 'deleted', sessionIds: outcome.success } as const
       }
+      // Workers a deletion took before it stopped stay deleted, whatever kept the Session.
+      const sessionIds =
+        outcome.failure instanceof HiveDeletionIncompleteError
+          ? outcome.failure.deletedSessionIds
+          : []
       const messages = causeMessages(outcome.failure)
       if (messages.some((message) => message.includes(SESSION_NOT_ARCHIVED_MESSAGE))) {
-        return { kind: 'kept' } as const
+        return { kind: 'kept', sessionIds } as const
       }
       if (messages.some((message) => message.includes(SESSION_ALREADY_DELETED_MESSAGE))) {
-        return { kind: 'missing' } as const
+        return { kind: 'missing', sessionIds } as const
       }
-      return {
-        kind: 'failed',
-        message: failureReason(outcome.failure),
-        // Workers a deletion took before it stopped stay deleted.
-        sessionIds:
-          outcome.failure instanceof HiveDeletionIncompleteError
-            ? outcome.failure.deletedSessionIds
-            : [],
-      } as const
+      return { kind: 'failed', message: failureReason(outcome.failure), sessionIds } as const
     }),
   )
 }
@@ -214,12 +211,10 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
       for (const sessionId of pending) {
         if (deletedIds.has(sessionId)) continue
         const outcome = yield* deleteIfStillArchived(sessionId)
-        if (outcome.kind === 'deleted' || outcome.kind === 'failed') {
-          for (const id of outcome.sessionIds) {
-            if (deletedIds.has(id)) continue
-            deletedIds.add(id)
-            if (selected.has(id)) deleted.push(id)
-          }
+        for (const id of outcome.sessionIds) {
+          if (deletedIds.has(id)) continue
+          deletedIds.add(id)
+          if (selected.has(id)) deleted.push(id)
         }
         if (outcome.kind === 'kept') skipped.push(sessionId)
         if (outcome.kind === 'missing') missing.push(sessionId)

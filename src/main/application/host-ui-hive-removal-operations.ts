@@ -233,7 +233,16 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
         ),
       )
     }
-    yield* deleteSessionWithOptions(sessionId, options)
+    yield* deleteSessionWithOptions(sessionId, options).pipe(
+      // Every Worker went, so the Workers stay deleted whatever kept the Session itself.
+      Effect.mapError(
+        (error) =>
+          new HiveDeletionIncompleteError(
+            `The session could not be deleted, so it was kept, archived. The ${workerCount(deleted.length)} under it were deleted and stay deleted. ${failureReason(error)}`,
+            deleted,
+          ),
+      ),
+    )
     return [...deleted, sessionId]
   })
 }
