@@ -1,0 +1,119 @@
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { Worker } from 'node:worker_threads'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import {
+  attachmentParserWorkerFactory,
+  runAttachmentParserWorker,
+} from '../../src/main/utils/attachment-parser-worker'
+import { assertOcrWorkerEntryStarts } from '../native-ocr-probe'
+import {
+  assertMainWorkerEntriesStart,
+  assertParserWorkerEntryParses,
+  PARSER_PROBE_FIXTURES,
+} from '../native-parser-probe'
+import {
+  removeTesseractFixtures,
+  tesseractFixture,
+  tesseractFixtureRoot,
+} from '../test-support/tesseract-install-fixture'
+import {
+  ATTACHMENT_PARSER_WORKER_ENTRY,
+  buildMainWorkerEntry,
+  MAIN_WORKER_ENTRIES,
+  OCR_TESSERACT_WORKER_ENTRY,
+} from '../vite/main-worker-entries'
+
+/**
+ * The main process's worker entries as the app build emits them (scripts/vite/main-worker-entries.ts),
+ * started by path the way the app starts them. Built inside the checkout, as beside the main bundle,
+ * so the installed parser packages resolve from it.
+ */
+let outDir = ''
+
+beforeAll(async () => {
+  await mkdir(path.resolve('.tmp'), { recursive: true })
+  outDir = await mkdtemp(path.resolve('.tmp', 'main-worker-entries-'))
+  for (const worker of MAIN_WORKER_ENTRIES) await buildMainWorkerEntry(worker, outDir)
+}, 120_000)
+
+afterAll(async () => {
+  await rm(outDir, { recursive: true, force: true })
+})
+
+afterEach(removeTesseractFixtures)
+
+function parse(kind: 'odt' | 'rtf', buffer: Buffer) {
+  const entry = path.join(outDir, ATTACHMENT_PARSER_WORKER_ENTRY.fileName)
+  return runAttachmentParserWorker(
+    { kind, buffer },
+    new AbortController().signal,
+    attachmentParserWorkerFactory(entry),
+  )
+}
+
+describe('the attachment parser worker entry', () => {
+  it('parses in its own thread, loading the parser packages from where it is emitted', async () => {
+    const JSZip = (await import('jszip')).default
+    const archive = new JSZip()
+    archive.file('content.xml', '<text:p>Worker parser</text:p>')
+    const odt = await archive.generateAsync({ type: 'nodebuffer' })
+    const workingDirectory = process.cwd()
+
+    try {
+      process.chdir(os.tmpdir())
+      await expect(parse('odt', odt)).resolves.toBe('Worker parser')
+      await expect(parse('rtf', Buffer.from('{\\rtf1\\ansi Hello\\par world}'))).resolves.toBe(
+        'Hello\nworld',
+      )
+    } finally {
+      process.chdir(workingDirectory)
+    }
+  })
+
+  // What packaged-app:smoke runs from app.asar: a document per parser package, OCR's entry started,
+  // a WAL checkpoint and a HEIC decode.
+  it("passes the packaged probe: every entry's packages load and work from the entries' directory", async () => {
+    await assertMainWorkerEntriesStart({
+      mainDirectory: outDir,
+      parserFixtures: path.resolve(...PARSER_PROBE_FIXTURES),
+    })
+  }, 60_000)
+
+  it('fails the packaged probe when a parser cannot read its document', async () => {
+    const fixtures = path.join(outDir, 'broken-fixtures')
+    await cp(path.resolve(...PARSER_PROBE_FIXTURES), fixtures, { recursive: true })
+    await writeFile(path.join(fixtures, 'sample.pdf'), 'not a PDF')
+
+    await expect(
+      assertParserWorkerEntryParses(
+        path.join(outDir, ATTACHMENT_PARSER_WORKER_ENTRY.fileName),
+        fixtures,
+      ),
+    ).rejects.toThrow('the pdf probe expected')
+  }, 60_000)
+
+  it('answers a job it cannot trust with an error, not a parse', async () => {
+    const worker = new Worker(path.join(outDir, ATTACHMENT_PARSER_WORKER_ENTRY.fileName), {
+      workerData: { kind: 'exe', buffer: new Uint8Array([1]) },
+    })
+    const reply = await new Promise((resolve) => worker.once('message', resolve))
+    await worker.terminate()
+
+    expect(reply).toEqual({ ok: false, error: 'Attachment parser worker received an invalid job.' })
+  })
+})
+
+describe('the OCR worker entry', () => {
+  it('refuses a tesseract.js whose worker modules are not the ones it calls', async () => {
+    // The fixture's worker modules export nothing, so the entry's checks fail where it loads them.
+    const root = tesseractFixtureRoot(tesseractFixture({}))
+    const entryDirectory = path.join(root, 'out')
+    await buildMainWorkerEntry(OCR_TESSERACT_WORKER_ENTRY, entryDirectory)
+
+    await expect(
+      assertOcrWorkerEntryStarts(path.join(entryDirectory, OCR_TESSERACT_WORKER_ENTRY.fileName)),
+    ).rejects.toThrow('is not what the OCR worker calls')
+  }, 60_000)
+})

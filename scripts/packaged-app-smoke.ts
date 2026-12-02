@@ -1,20 +1,15 @@
-import { execFile as execFileCallback } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { promisify } from 'node:util'
 import { missingPackagedPiAssets } from './electron-builder-pi-assets'
 import { runPiPackageAssetsProbe } from './packaged-pi-package-probe'
-import { buildNativeLoadProbe, nativeLoadProbeBundlePath } from './native-load-probe-bundle'
-import { nodeRuntime } from './support/node-runtime'
 import { unusedChromiumFiles } from './electron-builder-after-pack'
 import { unshippedPackageIssues, prunedRuntimeIssues } from './electron-builder-runtime-trim'
 import { packagedRuntimePackages } from './packaged-runtime-packages'
+import { runPackagedPtyProbe } from './packaged-native-probe'
 import { mainExternalPackages } from './vite/main-externals'
 import { Schema } from '@shared/schema'
 import { objectFields, unknownField } from './support/object-fields'
-
-const execFile = promisify(execFileCallback)
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const DIST_DIR = 'dist'
 const APP_NAME = 'OpenWaggle.app'
@@ -34,8 +29,6 @@ const ASAR_JSON_SIZE_OFFSET = 12
 const FIRST_USER_ARGUMENT_INDEX = 2
 const ARGUMENT_SEPARATOR = '--'
 const PREVIEW_LIMIT = 20
-const PACKAGED_PTY_TIMEOUT_MS = 30_000
-const EXEC_MAX_BUFFER_BYTES = 10_000_000
 const ALLOWED_OUT_ROOTS = ['/out/main', '/out/preload', '/out/renderer'] as const
 
 const REQUIRED_ASAR_ROOTS = [NODE_MODULES_DIR, OUT_DIR, PACKAGE_JSON]
@@ -247,24 +240,6 @@ async function assertUnshipped(rootPath: string, relativePaths: readonly string[
   }
 }
 
-export function packagedPtyProbeInvocation(
-  appPath: string,
-  asarPath: string,
-  projectRoot: string = process.cwd(),
-  platform: NodeJS.Platform = process.platform,
-  nodeExecutable: string = nodeRuntime().execPath,
-) {
-  const executablePath =
-    platform === 'darwin'
-      ? path.join(appPath, 'Contents', 'MacOS', 'OpenWaggle')
-      : path.join(appPath, platform === 'win32' ? 'OpenWaggle.exe' : 'openwaggle')
-  return {
-    command: executablePath,
-    // The bundle of scripts/native-load-probe.ts; the packaged Electron cannot load TypeScript.
-    args: [nativeLoadProbeBundlePath(projectRoot, platform), 'electron', asarPath, nodeExecutable],
-  }
-}
-
 export function packagedAppMatchesHostArchitecture(
   appPath: string,
   platform: NodeJS.Platform = process.platform,
@@ -275,17 +250,6 @@ export function packagedAppMatchesHostArchitecture(
   if (outputDirectory === 'mac-arm64') return architecture === 'arm64'
   if (outputDirectory === 'mac' || outputDirectory === 'mac-x64') return architecture === 'x64'
   return true
-}
-
-async function runPackagedPtyProbe(appPath: string, asarPath: string) {
-  await buildNativeLoadProbe(process.cwd())
-  const invocation = packagedPtyProbeInvocation(appPath, asarPath)
-  await execFile(invocation.command, invocation.args, {
-    cwd: process.cwd(),
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-    maxBuffer: EXEC_MAX_BUFFER_BYTES,
-    timeout: PACKAGED_PTY_TIMEOUT_MS,
-  })
 }
 
 async function assertNoUnusedChromiumFiles(appPath: string) {
@@ -337,7 +301,7 @@ async function main() {
   console.log(`packaged app smoke passed: ${appPaths.length} app(s)`)
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

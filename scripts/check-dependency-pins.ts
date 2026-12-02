@@ -2,7 +2,6 @@ import { execFile as execFileCallback } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { createRegistryClient, type RegistryClient } from './check-provenance-downgrade'
 import {
@@ -17,6 +16,7 @@ import {
 import { parseBaseArgument, resolveBase } from './support/git-base'
 import { Schema } from '@shared/schema'
 import { objectEntries, objectFields, unknownField } from './support/object-fields'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 /**
  * `bun scripts/check-dependency-pins.ts [--base <ref>]`. Compares the manifests with those at
@@ -178,7 +178,7 @@ async function main() {
   process.exitCode = 1
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (isInvokedDirectly(import.meta.url)) {
   main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1

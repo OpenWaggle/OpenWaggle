@@ -86,7 +86,7 @@ export const PERF_BUDGET_METRICS: readonly PerfBudgetMetric[] = [
     unit: 'bytes',
     quantum: KIBIBYTE,
     source: BUILD_SOURCE,
-    fix: 'A worker bundle grew; check what its entry imports (electron.vite.config.ts).',
+    fix: 'A worker bundle grew; check what its entry imports (electron.vite.config.ts, scripts/vite/main-worker-entries.ts).',
   },
   {
     id: 'preload.bytes',

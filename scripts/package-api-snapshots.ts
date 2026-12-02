@@ -1,6 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import {
   builtDeclarationFiles,
   collectDeclarationBlocks,
@@ -9,6 +8,7 @@ import {
   normalizeRelativePath,
   readPackageJson,
 } from './support/package-declarations'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 export interface CreatePackageApiSnapshotOptions {
   readonly packageRoot: string
@@ -235,9 +235,7 @@ async function runCli(args: readonly string[]) {
   }
 }
 
-const currentModulePath = fileURLToPath(import.meta.url)
-
-if (process.argv[1] === currentModulePath) {
+if (isInvokedDirectly(import.meta.url)) {
   void runCli(process.argv.slice(USER_ARGV_START_INDEX)).catch((error: unknown) => {
     console.error(error)
     process.exitCode = FAILURE_EXIT_CODE

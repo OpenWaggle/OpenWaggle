@@ -345,7 +345,9 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           path: .release-tooling
-          sparse-checkout: scripts/package-consumer-tools.ts
+          sparse-checkout: |
+            scripts/package-consumer-tools.ts
+            scripts/support/direct-invocation.ts
           sparse-checkout-cone-mode: false
 
       # pnpm only for the pnpm consumer of the packed packages; the repository installs with Bun.
@@ -476,7 +478,9 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           path: .release-tooling
-          sparse-checkout: scripts/package-consumer-tools.ts
+          sparse-checkout: |
+            scripts/package-consumer-tools.ts
+            scripts/support/direct-invocation.ts
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6

@@ -18,9 +18,9 @@ import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { performance } from 'node:perf_hooks'
-import { pathToFileURL } from 'node:url'
 import { compactLintOutput } from './oxlint/compact-output'
 import { scriptEnv } from './support/env'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 /** Holds the canary pin; bump the versions in its package.json like any other dependency. */
 const BUN_LINT_PACKAGE_JSON = path.join(
@@ -183,6 +183,6 @@ function main() {
   process.exitCode = result.status || 1
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   main()
 }

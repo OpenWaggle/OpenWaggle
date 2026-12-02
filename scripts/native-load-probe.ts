@@ -4,20 +4,29 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { parseJsonUnknown, Schema } from '@shared/schema'
+import { assertTesseractWorkerLoads } from './native-ocr-probe'
+import { assertMainWorkerEntriesStart, type MainWorkerEntriesProbe } from './native-parser-probe'
 import { probeNodePtyLifecycle } from './native-pty-contract-probe'
 import { parsePtyProbeProfile, type PtyProbeProfile } from './native-pty-probe-support'
 import { probeWindowsTerminalTelemetry } from './native-windows-telemetry-probe'
 import { isRebuildMode, type RebuildMode } from './native-rebuild-cache'
 import { objectEntries, objectFields, objectMap, unknownField } from './support/object-fields'
+import { runWhenInvokedDirectly } from './support/direct-invocation'
 
 const MODE_ARG_INDEX = 2
 const MODULE_ROOT_ARG_INDEX = 3
 const CONSOLE_EXECUTABLE_ARG_INDEX = 4
 const PTY_PROFILE_ARG_INDEX = 5
+const MAIN_DIRECTORY_ARG_INDEX = 6
+const PARSER_FIXTURES_ARG_INDEX = 7
 const localRequire = createRequire(import.meta.url)
 
 type DatabaseConstructor = new (filename: string) => unknown
-type NativeModuleLoader = (moduleName: string) => unknown
+export interface NativeModuleLoader {
+  (moduleName: string): unknown
+  /** The file the loader would load for `moduleName`. */
+  readonly resolve: (moduleName: string) => string
+}
 /** `import()` of a bare module name, resolved from the module root. */
 type ModuleImporter = (moduleName: string) => Promise<unknown>
 
@@ -56,9 +65,12 @@ function isNodePtyModule(value: unknown): value is NodePtyModule {
 function moduleLoader(moduleRoot: string | undefined) {
   if (!moduleRoot) return localRequire
   const rootRequire = createRequire(path.join(path.resolve(moduleRoot), 'package.json'))
-  return ((moduleName) => {
+  const load = (moduleName: string) => {
     const loaded: unknown = rootRequire(moduleName)
     return loaded
+  }
+  return Object.assign(load, {
+    resolve: (moduleName: string) => rootRequire.resolve(moduleName),
   }) satisfies NativeModuleLoader
 }
 
@@ -156,17 +168,6 @@ export const TRIMMED_RUNTIME_MODULES = [
  */
 export const TRIMMED_RUNTIME_FILES = ['lucide/dist/umd/lucide.min.js'] as const
 
-/** tesseract.js's Node core loader: it picks the `-lstm` core this runtime's WASM features allow. */
-export const TESSERACT_CORE_LOADER = 'tesseract.js/src/worker-script/node/getCore.js'
-const TESSERACT_LSTM_ONLY = 1
-
-async function assertTesseractCoreLoads(loadModule: NativeModuleLoader) {
-  const getCore = loadModule(TESSERACT_CORE_LOADER)
-  if (!isFunction(getCore)) throw new Error('tesseract.js has no Node core loader.')
-  const core = await getCore(TESSERACT_LSTM_ONLY, undefined, { progress: () => undefined })
-  if (!isFunction(core)) throw new Error('tesseract.js loaded no Tesseract core.')
-}
-
 export async function assertNativeModulesLoad(
   mode: RebuildMode,
   loadModule: NativeModuleLoader = localRequire,
@@ -204,29 +205,88 @@ export async function assertNativeModulesLoad(
     await importModule(moduleName)
   }
   for (const file of TRIMMED_RUNTIME_FILES) void loadModule(file)
-  await assertTesseractCoreLoads(loadModule)
+  assertTesseractWorkerLoads(loadModule.resolve)
 }
 
-async function main() {
-  const mode = process.argv[MODE_ARG_INDEX]
+/**
+ * The probe: the native modules for `mode`, then, on Electron when given the packaged app's main
+ * build directory, its worker entries started from there: the OCR entry starts its core, the
+ * attachment parser entry parses a document per parser package (native-parser-probe.ts), and the
+ * WAL checkpoint and HEIC decode entries checkpoint a database and decode an image
+ * (native-wal-heic-probe.ts).
+ * `packaged-app:smoke` passes the directory; the native rebuild's probe runs before the main build
+ * emits the entries, so it starts none.
+ */
+export async function runNativeLoadProbe(
+  mode: RebuildMode,
+  assertModules: (mode: RebuildMode) => Promise<void>,
+  workerEntries: MainWorkerEntriesProbe | undefined,
+  startWorkerEntries: (
+    probe: MainWorkerEntriesProbe,
+  ) => Promise<void> = assertMainWorkerEntriesStart,
+) {
+  await assertModules(mode)
+  if (mode === 'electron' && workerEntries !== undefined) await startWorkerEntries(workerEntries)
+}
+
+/** The worker entries to start, when the invocation names the main directory and the documents. */
+function workerEntriesArgument(argv: readonly string[]) {
+  const mainDirectory = argv[MAIN_DIRECTORY_ARG_INDEX]
+  const parserFixtures = argv[PARSER_FIXTURES_ARG_INDEX]
+  if (mainDirectory === undefined) return undefined
+  if (parserFixtures === undefined) {
+    throw new Error('native-load-probe.ts: a main directory needs the parser probe documents too.')
+  }
+  // packaged-app:smoke passes the asar path as given, often relative; the stages need it absolute
+  // (a Worker path, createRequire), so it is resolved once here for all of them.
+  return {
+    mainDirectory: path.resolve(mainDirectory),
+    parserFixtures: path.resolve(parserFixtures),
+  } satisfies MainWorkerEntriesProbe
+}
+
+/** What the probe runs, replaceable so a test can observe what an invocation starts. */
+export interface NativeLoadProbeSteps {
+  readonly assertModules: typeof assertNativeModulesLoad
+  readonly startWorkerEntries: (probe: MainWorkerEntriesProbe) => Promise<void>
+}
+
+const NATIVE_LOAD_PROBE_STEPS: NativeLoadProbeSteps = {
+  assertModules: assertNativeModulesLoad,
+  startWorkerEntries: assertMainWorkerEntriesStart,
+}
+
+/**
+ * The probe for a command line `argv` (`process.argv`: runtime, script, then the arguments below):
+ * `<node|electron> [module-root] [console-executable] [runtime|all-backends] [main-directory
+ * parser-fixtures]`.
+ */
+export async function nativeLoadProbeMain(
+  argv: readonly string[],
+  steps: NativeLoadProbeSteps = NATIVE_LOAD_PROBE_STEPS,
+  platform: NodeJS.Platform = process.platform,
+) {
+  const mode = argv[MODE_ARG_INDEX]
   if (!isRebuildMode(mode)) {
     throw new Error(
-      'Usage: native-load-probe.ts <node|electron> [module-root] [console-executable] [runtime|all-backends]',
+      'Usage: native-load-probe.ts <node|electron> [module-root] [console-executable] [runtime|all-backends] [main-directory parser-fixtures]',
     )
   }
-  await assertNativeModulesLoad(
+  const moduleRoot = argv[MODULE_ROOT_ARG_INDEX]
+  await runNativeLoadProbe(
     mode,
-    moduleLoader(process.argv[MODULE_ROOT_ARG_INDEX]),
-    process.platform,
-    process.argv[CONSOLE_EXECUTABLE_ARG_INDEX] ?? process.execPath,
-    parsePtyProbeProfile(process.argv[PTY_PROFILE_ARG_INDEX]),
-    moduleImporter(process.argv[MODULE_ROOT_ARG_INDEX]),
+    (probedMode) =>
+      steps.assertModules(
+        probedMode,
+        moduleLoader(moduleRoot),
+        platform,
+        argv[CONSOLE_EXECUTABLE_ARG_INDEX] ?? process.execPath,
+        parsePtyProbeProfile(argv[PTY_PROFILE_ARG_INDEX]),
+        moduleImporter(moduleRoot),
+      ),
+    workerEntriesArgument(argv),
+    steps.startWorkerEntries,
   )
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  void main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error))
-    process.exitCode = 1
-  })
-}
+runWhenInvokedDirectly(import.meta.url, () => nativeLoadProbeMain(process.argv))
