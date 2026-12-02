@@ -1,5 +1,5 @@
 export { useAuthStore } from './auth-store'
-export { projectDefaultModel } from './project-model-selection'
+export { canonicalProjectPath, projectDefaultModel } from './project-model-selection'
 export {
   isModelActionable,
   latestAnsweringModel,
