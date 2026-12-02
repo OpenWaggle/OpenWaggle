@@ -5,10 +5,22 @@ import fs from 'node:fs'
 import Module, { createRequire } from 'node:module'
 import path from 'node:path'
 
-const coreRoot = process.env.OCR_TEST_CORE_ROOT
-const requestedLog = process.env.OCR_TEST_REQUESTED_LOG ?? ''
-const prunedNames: unknown = JSON.parse(process.env.OCR_TEST_PRUNED ?? '[]')
-const pruned = new Set(Array.isArray(prunedNames) ? prunedNames.map(String) : [])
+/** The test sets every variable: a missing one fails here rather than pruning nothing. */
+function requiredEnv(name: string) {
+  const value = process.env[name]
+  if (value === undefined || value === '') throw new Error(`The prune hook needs ${name}.`)
+  return value
+}
+
+function isStringList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+const coreRoot = requiredEnv('OCR_TEST_CORE_ROOT')
+const requestedLog = requiredEnv('OCR_TEST_REQUESTED_LOG')
+const prunedNames: unknown = JSON.parse(requiredEnv('OCR_TEST_PRUNED'))
+if (!isStringList(prunedNames)) throw new Error('OCR_TEST_PRUNED is not a list of file names.')
+const pruned = new Set(prunedNames)
 
 type ResolveFilename = (this: unknown, request: string, ...rest: unknown[]) => string
 
@@ -72,7 +84,7 @@ Reflect.set(fs.promises, 'readFile', (file: unknown, ...rest: unknown[]): unknow
 if (process.env.OCR_TEST_NO_RELAXED_SIMD === '1') {
   const load = createRequire(import.meta.url)
   const id = load.resolve('wasm-feature-detect', {
-    paths: [process.env.OCR_TEST_TESSERACT_ROOT ?? ''],
+    paths: [requiredEnv('OCR_TEST_TESSERACT_ROOT')],
   })
   const detect: unknown = load(id)
   const stub = new Module(id)
