@@ -157,3 +157,7 @@ OpenWaggle runs on `effect` 4.1.5 (platform, sql and the rest merged into `effec
 - FiberRefs are gone and context references are inherited by forks; `makeFiberLocal` keeps the non-inherited lock grants.
 - SQLite: Effect 4's `@effect/sql-sqlite-node` runs on `node:sqlite`, a second SQLite in the Host process (#371), so `src/main/services/sqlite-client.ts` ports the Effect 3 driver onto better-sqlite3. `sqlite-client.unit.test.ts` holds the outcomes recorded from the old driver; a failed COMMIT now rolls back instead of leaving the connection inside the transaction. The SQLite error is at `sqlError.cause.cause` (Effect 4's reason sits between).
 - Unchanged, checked: no process keep-alive outside `runMain` (unused here) in 4.1.5, despite the migration guide; production code provides Contexts, never layers, to `Effect.provide`, so layer memoization changes nothing. Changed on purpose and harmless: `Effect.try`/`tryPromise` without `catch` fail with `UnknownError` ("An error occurred in …") instead of `UnknownException`.
+
+## A .d.ts beside a .ts of the same name is ignored (November 2026)
+
+TypeScript treats `x.d.ts` next to `x.ts` as that file's own declaration output and leaves it out of the program, so an ambient `declare module` in it never applies: `tests/fixtures/lazy-external-requires/fake-external.d.ts` beside `fake-external.ts` still failed with TS2307 until it was renamed `fake-external-module.d.ts`. Give a hand-written declaration file a base name no `.ts` file in its folder has.
