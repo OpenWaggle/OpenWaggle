@@ -1,6 +1,5 @@
 import type * as PiAi from '@earendil-works/pi-ai'
 import type { AssistantMessage } from '@earendil-works/pi-ai'
-import { importEsm } from './esm-import.js'
 
 type TurnErrorClassifier = (message: AssistantMessage) => boolean
 type TurnErrorRules = Pick<typeof PiAi, 'isContextOverflow' | 'isRetryableAssistantError'>
@@ -21,13 +20,15 @@ function hasTurnErrorRules(value: unknown): value is TurnErrorRules {
 /**
  * pi-ai, which Pi supplies to extensions. The ES module build imports it as Pi maps it; the
  * CommonJS build's compiled `require()` cannot load it, as pi-ai is ESM-only, so it imports it
- * with a real `import()` instead.
+ * with the real `import()` of `esm-import.mts`, loaded only then.
  */
 async function loadPiAi() {
   try {
     return await import('@earendil-works/pi-ai')
   } catch (error) {
-    const loaded = await importEsm(PI_AI).catch(() => undefined)
+    const loaded = await import('./esm-import.mjs')
+      .then(({ importEsm }) => importEsm(PI_AI))
+      .catch(() => undefined)
     if (hasTurnErrorRules(loaded)) return loaded
     throw error
   }
