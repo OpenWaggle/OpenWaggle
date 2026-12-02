@@ -26,6 +26,10 @@ export function installBrowserPreviewPlaywrightInjectedScript(
   ) {
     throw new TypeError('Playwright InjectedScript is missing the methods automation uses.')
   }
-  Reflect.set(globalThis, '__openWagglePlaywrightInjected', injected)
+  // A page that froze its global would otherwise leave every locator call answering runtime-missing,
+  // which callers read as a navigation and retry until the deadline.
+  if (!Reflect.set(globalThis, '__openWagglePlaywrightInjected', injected)) {
+    throw new TypeError('The page refused the Playwright runtime: its global is not writable.')
+  }
   return true
 }

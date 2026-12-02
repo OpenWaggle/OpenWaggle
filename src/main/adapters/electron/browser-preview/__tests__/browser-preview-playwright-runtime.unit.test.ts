@@ -67,4 +67,24 @@ describe('browser preview Playwright injected runtime', () => {
       ],
     })
   })
+
+  it('fails the install when the page will not take the runtime on its global', () => {
+    class InjectedScript {
+      parseSelector() {}
+      querySelector() {}
+      elementState() {}
+    }
+    Object.defineProperty(globalThis, '__openWagglePlaywrightInjected', {
+      value: undefined,
+      writable: false,
+      configurable: true,
+    })
+    try {
+      expect(() =>
+        installBrowserPreviewPlaywrightInjectedScript({ InjectedScript: () => InjectedScript }, {}),
+      ).toThrow('The page refused the Playwright runtime')
+    } finally {
+      Reflect.deleteProperty(globalThis, '__openWagglePlaywrightInjected')
+    }
+  })
 })
