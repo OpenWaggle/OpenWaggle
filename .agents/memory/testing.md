@@ -18,6 +18,10 @@ Every tier runs as `bun --bun vitest` (ADR 0064); `bun run test:node-runtime` (U
 - oxlint's RuleTester refuses Bun (it needs a 6 GiB `ArrayBuffer`), so the custom lint rule tests run through `oxc-parser` (`scripts/oxlint/__tests__/lint-rule.ts`).
 - Bun's `tty.ReadStream` destroys itself on EAGAIN, so node-pty gave no output; `patches/node-pty@1.1.0.patch` polls the master with `fs.read` on Bun.
 
+## A jsdom test file cannot import a module written during the run
+
+In a `// @vitest-environment jsdom` file, `await import(path)` of a file the test wrote (into its temporary directory or another new directory) fails with `Cannot find module`: Vite resolves it in the client environment and does not see the new directory. A file that existed before the run imports fine, and a node-environment test file imports new files natively. So the GitHub Issues extension fixture's jsdom tests import its TypeScript sources from `fixtures/extensions/`, and `github-issues-fixture.unit.test.ts` (node environment) imports the `modules/*.js` the install builds (`scripts/extension-qa-fixtures.ts`).
+
 ## Runtime-importing unit tests time out under heavy machine load
 
 The unit tests that import the app runtime (`settings-*.unit.test.ts`, `runtime-usage-statistics`, `runtime-idle-cache-warming`) reset it in a `beforeEach` that can pass its 60 s hook limit when the machine is busy (load average above about 20, for example several agent Sessions building at once). `bun run verify` and the pre-push hook then fail on files the change never touched. An earlier note blamed `build/session-embedding-model/`. That was wrong: they also fail without it, and pass alone once the load drops. Rerun them alone, or rely on CI, before suspecting the change.

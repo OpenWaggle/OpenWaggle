@@ -1,14 +1,27 @@
+import type { OpenWaggleExtensionMountContext } from '@openwaggle/extension-sdk'
 import {
   CONFIG_KEY,
+  type GithubIssuesConfig,
   getStoredValue,
+  type IssueSummary,
   normalizeConfig,
   normalizeSummary,
   STORAGE_CONFIG,
   STORAGE_STATE,
   SUMMARY_KEY,
-} from './github-api.js'
+} from './github-api.ts'
 
-function element(tagName, options = {}) {
+const CARD_ISSUE_LIMIT = 3
+
+interface ElementOptions {
+  readonly className?: string
+  readonly text?: string
+}
+
+function element<TTag extends keyof HTMLElementTagNameMap>(
+  tagName: TTag,
+  options: ElementOptions = {},
+) {
   const node = document.createElement(tagName)
   if (options.className) {
     node.className = options.className
@@ -19,7 +32,7 @@ function element(tagName, options = {}) {
   return node
 }
 
-function renderIssueRows(summary) {
+function renderIssueRows(summary: IssueSummary) {
   const list = element('div', { className: 'issues' })
   if (summary.issues.length === 0) {
     list.append(
@@ -31,10 +44,10 @@ function renderIssueRows(summary) {
     return list
   }
 
-  for (const issue of summary.issues.slice(0, 3)) {
+  for (const issue of summary.issues.slice(0, CARD_ISSUE_LIMIT)) {
     const row = element('article', { className: 'issue' })
     row.append(
-      element('strong', { text: `#${issue.number} ${issue.title}` }),
+      element('strong', { text: `#${String(issue.number)} ${issue.title}` }),
       element('span', { text: issue.labels.join(', ') || issue.updatedAt }),
     )
     list.append(row)
@@ -42,27 +55,37 @@ function renderIssueRows(summary) {
   return list
 }
 
-function renderEmptySummary(config) {
+function renderEmptySummary(config: GithubIssuesConfig) {
   return element('div', {
     className: 'empty',
     text: `No stored GitHub issue summary yet for ${config.owner}/${config.repo}. Open the side panel or settings to refresh it.`,
   })
 }
 
-function renderError(root, message) {
+function renderError(root: HTMLElement, message: string) {
   root.replaceChildren()
   root.append(element('div', { className: 'error', text: message }))
 }
 
-async function loadSummary(context) {
+async function loadSummary(context: OpenWaggleExtensionMountContext) {
   return normalizeSummary(await getStoredValue(context, STORAGE_STATE, SUMMARY_KEY))
 }
 
-async function loadConfig(context) {
+async function loadConfig(context: OpenWaggleExtensionMountContext) {
   return normalizeConfig(await getStoredValue(context, STORAGE_CONFIG, CONFIG_KEY))
 }
 
-function renderSurface(context, config, summary) {
+function summaryText(summary: IssueSummary | null) {
+  return summary
+    ? `${String(summary.open)} open, ${String(summary.ready)} ready-for-agent, ${String(summary.stale)} stale`
+    : 'Issue summary will appear here after a refresh.'
+}
+
+function renderSurface(
+  context: OpenWaggleExtensionMountContext,
+  config: GithubIssuesConfig,
+  summary: IssueSummary | null,
+) {
   const root = context.root
   root.replaceChildren()
 
@@ -84,19 +107,14 @@ function renderSurface(context, config, summary) {
   card.append(
     element('div', { className: 'eyebrow', text: 'GitHub issues' }),
     element('h2', { text: summary ? summary.repository : `${config.owner}/${config.repo}` }),
-    element('p', {
-      className: 'muted',
-      text: summary
-        ? `${summary.open} open, ${summary.ready} ready-for-agent, ${summary.stale} stale`
-        : 'Issue summary will appear here after a refresh.',
-    }),
+    element('p', { className: 'muted', text: summaryText(summary) }),
     summary ? renderIssueRows(summary) : renderEmptySummary(config),
   )
 
   root.append(style, card)
 }
 
-export async function mount(context) {
+export async function mount(context: OpenWaggleExtensionMountContext) {
   try {
     const config = await loadConfig(context)
     const summary = await loadSummary(context)

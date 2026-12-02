@@ -9,18 +9,18 @@
   },
   "sourceFiles": [
     "package.json",
-    "src/github-api.js",
-    "src/issue-summary-card.js",
-    "src/settings.js",
-    "src/side-panel.js",
-    "src/transcript.js",
-    "src/tool-card.js",
-    "src/custom-message.js",
-    "src/interaction.js",
-    "src/status.js",
-    "src/resources.js",
-    "src/session-summary-dialog.js",
-    "pi/extensions/github-issues-tool.js"
+    "src/github-api.ts",
+    "src/issue-summary-card.ts",
+    "src/settings.ts",
+    "src/side-panel.ts",
+    "src/transcript.ts",
+    "src/tool-card.ts",
+    "src/custom-message.ts",
+    "src/interaction.ts",
+    "src/status.ts",
+    "src/resources.ts",
+    "src/session-summary-dialog.ts",
+    "pi/extensions/github-issues-tool.ts"
   ],
   "builtArtifacts": [
     "package.json",
@@ -35,7 +35,7 @@
     "modules/status.js",
     "modules/resources.js",
     "modules/session-summary-dialog.js",
-    "pi/extensions/github-issues-tool.js"
+    "pi/extensions/github-issues-tool.ts"
   ],
   "install": {
     "source": "prebuilt"

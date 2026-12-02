@@ -1,10 +1,19 @@
-function element(tagName, options = {}) {
+import type { OpenWaggleExtensionMountContext } from '@openwaggle/extension-sdk'
+
+interface ElementOptions {
+  readonly text?: string
+}
+
+function element<TTag extends keyof HTMLElementTagNameMap>(
+  tagName: TTag,
+  options: ElementOptions = {},
+) {
   const node = document.createElement(tagName)
   if (options.text) node.textContent = options.text
   return node
 }
 
-export function mount(context) {
+export function mount(context: OpenWaggleExtensionMountContext) {
   const section = element('section')
   const title = element('h2', { text: 'Session resource publisher' })
   const status = element('p', { text: 'Ready to publish to this session.' })
@@ -22,7 +31,7 @@ export function mount(context) {
       publish.disabled = false
       return
     }
-    const scope = { kind: 'session', projectPath, sessionId: context.sessionId }
+    const scope = { kind: 'session', projectPath, sessionId: context.sessionId } as const
     const result = await context.sdk.openWaggle.resources.publish(scope, {
       key: 'github-session-report',
       title: 'GitHub session report',

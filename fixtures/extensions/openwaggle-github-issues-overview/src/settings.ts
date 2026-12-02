@@ -1,13 +1,23 @@
+import type { OpenWaggleExtensionMountContext } from '@openwaggle/extension-sdk'
 import {
   CONFIG_KEY,
+  type GithubIssuesConfig,
   getStoredValue,
   normalizeConfig,
   normalizeLabels,
   STORAGE_CONFIG,
   setStoredValue,
-} from './github-api.js'
+} from './github-api.ts'
 
-function element(tagName, options = {}) {
+interface ElementOptions {
+  readonly className?: string
+  readonly text?: string
+}
+
+function element<TTag extends keyof HTMLElementTagNameMap>(
+  tagName: TTag,
+  options: ElementOptions = {},
+) {
   const node = document.createElement(tagName)
   if (options.className) {
     node.className = options.className
@@ -18,7 +28,7 @@ function element(tagName, options = {}) {
   return node
 }
 
-function field(label, value, helperText) {
+function field(label: string, value: string, helperText: string) {
   const wrapper = element('label', { className: 'field' })
   wrapper.append(element('span', { text: label }))
   const input = element('input')
@@ -30,17 +40,12 @@ function field(label, value, helperText) {
   return { wrapper, input }
 }
 
-function renderError(root, message) {
+function renderError(root: HTMLElement, message: string) {
   root.replaceChildren()
   root.append(element('div', { className: 'error', text: message }))
 }
 
-function renderSettings(context, config, initialStatus = '') {
-  const root = context.root
-  root.replaceChildren()
-
-  const style = element('style')
-  style.textContent = `
+const SETTINGS_STYLE = `
     .card { box-sizing: border-box; display: grid; gap: 16px; padding: 14px; border: 1px solid #2d333b; border-radius: 12px; background: #0f1318; color: #d6dde7; }
     .eyebrow { color: #f0a000; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
     .title { margin: 0; font-size: 18px; line-height: 1.2; color: #f4f7fb; }
@@ -57,6 +62,17 @@ function renderSettings(context, config, initialStatus = '') {
     .status { min-height: 18px; color: #7ee787; font-size: 12px; }
     .error { color: #ff7b72; border: 1px solid rgba(255, 123, 114, .3); border-radius: 10px; padding: 12px; background: rgba(255, 123, 114, .08); }
   `
+
+function renderSettings(
+  context: OpenWaggleExtensionMountContext,
+  config: GithubIssuesConfig,
+  initialStatus = '',
+) {
+  const root = context.root
+  root.replaceChildren()
+
+  const style = element('style')
+  style.textContent = SETTINGS_STYLE
 
   const card = element('section', { className: 'card' })
   const form = element('div', { className: 'form' })
@@ -114,7 +130,7 @@ function renderSettings(context, config, initialStatus = '') {
   root.append(style, card)
 }
 
-export async function mount(context) {
+export async function mount(context: OpenWaggleExtensionMountContext) {
   try {
     const storedConfig = await getStoredValue(context, STORAGE_CONFIG, CONFIG_KEY)
     renderSettings(context, normalizeConfig(storedConfig))

@@ -1,8 +1,8 @@
 {
   /*
-   * Repository scripts, the project's Pi extensions and the two build configs, checked under the
-   * strictness flags in tsconfig.package.base.json. The src/main, src/shared and package modules
-   * they import are read as tsconfig.node.json's declarations.
+   * Repository scripts, the project's Pi extensions, the extension fixtures' sources and the two
+   * build configs, checked under the strictness flags in tsconfig.package.base.json. The src/main,
+   * src/shared and package modules they import are read as tsconfig.node.json's declarations.
    */
   "extends": "./tsconfig.package.base.json",
   "compilerOptions": {
@@ -38,6 +38,7 @@
     "tests/fixtures/wal-checkpoint-worker/**/*.ts",
     "scripts/mcp-conformance-client.mts",
     ".pi/extensions/**/*.ts",
+    "fixtures/extensions/**/*.ts",
     "electron.vite.config.ts",
     "electron-builder.ts"
   ],

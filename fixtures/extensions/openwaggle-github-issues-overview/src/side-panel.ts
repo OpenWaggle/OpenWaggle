@@ -1,16 +1,28 @@
+import type { OpenWaggleExtensionMountContext } from '@openwaggle/extension-sdk'
 import {
   CONFIG_KEY,
   fetchIssueSummary,
+  type GithubIssuesConfig,
   getStoredValue,
+  type IssueSummary,
+  type IssueSummaryItem,
   normalizeConfig,
   normalizeSummary,
   STORAGE_CONFIG,
   STORAGE_STATE,
   SUMMARY_KEY,
   setStoredValue,
-} from './github-api.js'
+} from './github-api.ts'
 
-function element(tagName, options = {}) {
+interface ElementOptions {
+  readonly className?: string
+  readonly text?: string
+}
+
+function element<TTag extends keyof HTMLElementTagNameMap>(
+  tagName: TTag,
+  options: ElementOptions = {},
+) {
   const node = document.createElement(tagName)
   if (options.className) {
     node.className = options.className
@@ -21,11 +33,14 @@ function element(tagName, options = {}) {
   return node
 }
 
-async function loadConfig(context) {
+async function loadConfig(context: OpenWaggleExtensionMountContext) {
   return normalizeConfig(await getStoredValue(context, STORAGE_CONFIG, CONFIG_KEY))
 }
 
-async function loadLiveSummary(context, config) {
+async function loadLiveSummary(
+  context: OpenWaggleExtensionMountContext,
+  config: GithubIssuesConfig,
+) {
   try {
     const summary = await fetchIssueSummary(config)
     await setStoredValue(context, STORAGE_STATE, SUMMARY_KEY, summary)
@@ -42,13 +57,13 @@ async function loadLiveSummary(context, config) {
   }
 }
 
-function metric(label, value) {
+function metric(label: string, value: number) {
   const box = element('div', { className: 'metric' })
   box.append(element('strong', { text: String(value) }), element('span', { text: label }))
   return box
 }
 
-function renderLabels(labels) {
+function renderLabels(labels: readonly string[]) {
   const list = element('div', { className: 'labels' })
   for (const label of labels) {
     list.append(element('span', { text: label }))
@@ -56,7 +71,8 @@ function renderLabels(labels) {
   return list
 }
 
-function requestOpenExternal(context, url) {
+function requestOpenExternal(context: OpenWaggleExtensionMountContext, url: string) {
+  // A host without the action (an older SDK, or a test double) leaves the link to the browser.
   const openExternal = context.sdk.openWaggle?.actions?.openExternal
   if (typeof openExternal !== 'function') {
     return
@@ -65,27 +81,29 @@ function requestOpenExternal(context, url) {
   Promise.resolve(openExternal(url)).catch(() => {})
 }
 
-function issueRow(context, issue) {
-  const hasIssueUrl = typeof issue.url === 'string' && issue.url.length > 0
-  const row = element(hasIssueUrl ? 'a' : 'article', { className: 'issue' })
-  if (hasIssueUrl) {
-    row.href = issue.url
-    row.target = '_blank'
-    row.rel = 'noreferrer'
-    row.addEventListener('click', (event) => {
-      event.preventDefault()
-      requestOpenExternal(context, issue.url)
-    })
-  }
-
+function issueRow(context: OpenWaggleExtensionMountContext, issue: IssueSummaryItem) {
+  const row = issue.url.length > 0 ? issueLink(context, issue.url) : element('article', {})
+  row.className = 'issue'
   row.append(
-    element('strong', { text: `#${issue.number} ${issue.title}` }),
+    element('strong', { text: `#${String(issue.number)} ${issue.title}` }),
     element('span', { text: issue.updatedAt }),
   )
   return row
 }
 
-function renderIssueList(context, summary) {
+function issueLink(context: OpenWaggleExtensionMountContext, url: string) {
+  const link = element('a', {})
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noreferrer'
+  link.addEventListener('click', (event) => {
+    event.preventDefault()
+    requestOpenExternal(context, url)
+  })
+  return link
+}
+
+function renderIssueList(context: OpenWaggleExtensionMountContext, summary: IssueSummary) {
   const list = element('div', { className: 'issues' })
   if (summary.issues.length === 0) {
     list.append(
@@ -103,17 +121,12 @@ function renderIssueList(context, summary) {
   return list
 }
 
-function renderError(root, message) {
+function renderError(root: HTMLElement, message: string) {
   root.replaceChildren()
   root.append(element('div', { className: 'error', text: message }))
 }
 
-function renderPanel(context, config, summary, warning) {
-  const root = context.root
-  root.replaceChildren()
-
-  const style = element('style')
-  style.textContent = `
+const PANEL_STYLE = `
     :root, body { height: 100%; margin: 0; }
     body { background: transparent; }
     .panel { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow: hidden; padding: 14px; border: 1px solid #2d333b; border-radius: 12px; background: #0f1318; color: #d6dde7; }
@@ -138,9 +151,8 @@ function renderPanel(context, config, summary, warning) {
     .error { color: #ff7b72; border: 1px solid rgba(255, 123, 114, .3); border-radius: 10px; padding: 12px; background: rgba(255, 123, 114, .08); }
   `
 
-  const panel = element('section', { className: 'panel' })
+function refreshButton(context: OpenWaggleExtensionMountContext) {
   const refresh = element('button', { text: 'Refresh from GitHub' })
-
   refresh.addEventListener('click', async () => {
     try {
       refresh.textContent = 'Refreshing...'
@@ -152,7 +164,22 @@ function renderPanel(context, config, summary, warning) {
       refresh.textContent = error instanceof Error ? error.message : String(error)
     }
   })
+  return refresh
+}
 
+function renderPanel(
+  context: OpenWaggleExtensionMountContext,
+  config: GithubIssuesConfig,
+  summary: IssueSummary,
+  warning: string | null,
+) {
+  const root = context.root
+  root.replaceChildren()
+
+  const style = element('style')
+  style.textContent = PANEL_STYLE
+
+  const panel = element('section', { className: 'panel' })
   const metrics = element('div', { className: 'metrics' })
   metrics.append(
     metric('Open', summary.open),
@@ -171,7 +198,7 @@ function renderPanel(context, config, summary, warning) {
       className: 'muted',
       text: summary.updatedAt,
     }),
-    refresh,
+    refreshButton(context),
   )
 
   if (warning) {
@@ -181,7 +208,7 @@ function renderPanel(context, config, summary, warning) {
   root.append(style, panel)
 }
 
-export async function mount(context) {
+export async function mount(context: OpenWaggleExtensionMountContext) {
   try {
     const config = await loadConfig(context)
     const { summary, warning } = await loadLiveSummary(context, config)
