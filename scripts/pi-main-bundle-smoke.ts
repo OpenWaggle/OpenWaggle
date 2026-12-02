@@ -45,6 +45,8 @@ async function buildSmokeBundle() {
       entry: path.resolve(PI_MAIN_BUNDLE_SMOKE_MCP_SERVER.entry),
       fileName: PI_MAIN_BUNDLE_SMOKE_MCP_SERVER.fileName,
       external: [],
+      // Pi starts it as a stdio server process, by path.
+      kind: 'child-script',
       startedFrom: 'main-directory',
     },
     SMOKE_OUT_DIR,
