@@ -207,6 +207,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **renderer:** bound the Session prefetches and let only an open take them ([#555](https://github.com/OpenWaggle/OpenWaggle/pull/555))
 - **renderer:** open remembered right panels in the session switch, with their own reasons ([#554](https://github.com/OpenWaggle/OpenWaggle/pull/554))
 - **models:** tidy default-model edge cases from the #548 review ([#558](https://github.com/OpenWaggle/OpenWaggle/pull/558))
 - **hive:** keep a large Hive's panel through a Host resync and prefetch members in their own project ([#552](https://github.com/OpenWaggle/OpenWaggle/pull/552))
