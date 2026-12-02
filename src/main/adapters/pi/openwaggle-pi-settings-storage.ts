@@ -10,18 +10,14 @@ import {
   withOpenWagglePiAppSettings,
   withStoredPiAppSettings,
 } from './openwaggle-pi-settings-app-overlay'
-import {
-  isJsonObject,
-  jsonObjectOverrides,
-  mergeJsonObjects,
-} from './openwaggle-pi-settings-json-merge'
+import { isJsonObject, mergeJsonObjects } from './openwaggle-pi-settings-json-merge'
 import {
   withoutExcludedPackageEntries,
   withoutExcludedPackages,
   withoutSyntheticExcludedExtensionPatterns,
   withRestoredExcludedNpmPackageEntries,
 } from './openwaggle-pi-settings-package-exclusions'
-import { withoutImplicitOpenWaggleResourcePrecedence } from './openwaggle-pi-settings-resource-removal'
+import { projectPiSettingsOverrides } from './openwaggle-pi-settings-project-overrides'
 import {
   type OpenWaggleResourcePrecedenceOptions,
   PI_CONFIG_DIR,
@@ -129,21 +125,6 @@ function withOpenWaggleCompactionThreshold(
   } satisfies JsonObject
 }
 
-function withoutOpenWaggleCompactionThreshold(settings: JsonObject) {
-  const current = piSettingsFields(settings).compaction
-  if (current === undefined || !isJsonObject(current)) return settings
-  const { compaction: _currentCompaction, ...otherSettings } = settings
-  const {
-    thresholdPercent: _thresholdPercent,
-    maxThresholdTokens: _maxThresholdTokens,
-    ...compaction
-  } = current
-  return {
-    ...otherSettings,
-    ...(Object.keys(compaction).length > 0 ? { compaction } : {}),
-  } satisfies JsonObject
-}
-
 function removeExcludedPackagesFromOpenWaggleProjectSettings(
   projectPath: string,
   excludedSources: readonly string[] | undefined,
@@ -189,22 +170,12 @@ function writeProjectPiSettings(
   nextPiSettings: string,
   options: OpenWagglePiSettingsManagerOptions,
 ) {
-  const withoutOpenWaggleAdditions = (settings: JsonObject) =>
-    withoutOpenWaggleCompactionThreshold(
-      withoutImplicitOpenWaggleResourcePrecedence(projectPath, settings, options),
-    )
-  // Pi hands back the whole merged project view. Store only what differs from .pi/settings.json,
-  // compared the same way the view was stripped: a copy of its lists would replace them and hide
-  // what is added to that file later.
-  const piProjectSettings = withoutOpenWaggleAdditions(
-    renameLegacyProviderPiSettings(
-      parseJsonObject(readFileIfPresent(getPiProjectSettingsPath(projectPath))),
-    ),
-  )
-  const nextPi = jsonObjectOverrides(
-    piProjectSettings,
-    withoutOpenWaggleAdditions(parseJsonObject(nextPiSettings)),
-  )
+  const nextPi = projectPiSettingsOverrides({
+    projectPath,
+    piProjectSettingsContent: readFileIfPresent(getPiProjectSettingsPath(projectPath)),
+    nextPiSettings: parseJsonObject(nextPiSettings),
+    options,
+  })
   const settingsPath = getOpenWaggleProjectSettingsPath(projectPath)
   const currentOpenWaggleSettings = parseOpenWaggleSettings(readFileIfPresent(settingsPath))
   const nextOpenWaggleSettings = decodeUnknownOrThrow(projectSettingsFileSchema, {
