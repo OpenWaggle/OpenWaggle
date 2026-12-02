@@ -1,13 +1,10 @@
 /**
- * The codemode docs page's example script has the shape the page describes and prints what the
- * page says. Codemode is the product feature that runs model-written JavaScript in Pi's QuickJS
- * sandbox: the test reads the example's syntax, then runs it through the codemode tool the app
- * registers (`createCodemodeExtension`, src/main/adapters/pi/pi-built-in-extensions.ts), with a
- * stand-in `read` tool behind the nested calls.
+ * The codemode docs page's example script has the shape the page describes. Its output, when the
+ * codemode sandbox runs it, is checked where Pi may be imported:
+ * src/main/adapters/pi/__tests__/codemode-docs-example.unit.test.ts.
  */
-import { fromPartial } from '@total-typescript/shoehorn'
 import { parseSync } from 'vite'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   type AstNode,
   arrayField,
@@ -56,101 +53,7 @@ async function docsExample() {
   return script.code
 }
 
-// Pi is imported dynamically: the Pi SDK boundary rule confines static imports to
-// src/main/adapters/pi/. It loads once, with its own timeout, as a large module graph.
-const loadPi = () => import('@earendil-works/pi-coding-agent')
-type PiSdk = Awaited<ReturnType<typeof loadPi>>
-type ExtensionAPI = Parameters<ReturnType<PiSdk['createCodemodeExtension']>>[0]
-type ToolDefinition = Parameters<ExtensionAPI['registerTool']>[0]
-type ExtensionToolContext = NonNullable<Parameters<ToolDefinition['execute']>[4]>
-const PI_IMPORT_TIMEOUT_MS = 60_000
-let pi: PiSdk | undefined
-
-/** The codemode tool exactly as `createCodemodeExtension()` registers it in a session. */
-function registeredCodemodeTool() {
-  if (!pi) throw new Error('Pi did not load.')
-  const registered: ToolDefinition[] = []
-  void pi.createCodemodeExtension()(
-    fromPartial<ExtensionAPI>({
-      registerTool: (tool: ToolDefinition) => registered.push(tool),
-      getSettings: () => ({}),
-      getAllTools: () => [],
-      appendEntry: () => undefined,
-    }),
-  )
-  const [tool] = registered
-  if (tool?.name !== 'codemode') {
-    throw new Error('The codemode extension registered no codemode tool.')
-  }
-  return tool
-}
-
-/**
- * A session context whose only nested tool is a stand-in `read`: each file holds an import, a throw
- * on line 2 and a return, and names itself in the thrown error.
- */
-function contextWithStubRead(reads: string[]) {
-  return fromPartial<ExtensionToolContext>({
-    tools: [
-      fromPartial({
-        name: 'read',
-        label: 'read',
-        description: 'Read a file.',
-        parameters: {
-          type: 'object',
-          properties: { path: { type: 'string' } },
-          required: ['path'],
-        },
-      }),
-    ],
-    executeTool: async (name: string, args: unknown) => {
-      const filePath: unknown =
-        typeof args === 'object' && args !== null ? Reflect.get(args, 'path') : undefined
-      if (name !== 'read' || typeof filePath !== 'string') throw new Error('read needs { path }.')
-      reads.push(filePath)
-      return {
-        toolCall: {
-          type: 'toolCall',
-          id: `docs-example/${String(reads.length)}`,
-          name,
-          arguments: {},
-        },
-        result: {
-          content: [
-            { type: 'text', text: `import x from 'y'\nthrow new Error('${filePath}')\nreturn 1\n` },
-          ],
-          details: undefined,
-        },
-        isError: false,
-      }
-    },
-    sessionManager: fromPartial({ getBranch: () => [] }),
-  })
-}
-
-function resultText(result: { readonly content: readonly { readonly type: string }[] }) {
-  return result.content
-    .map((block) => ('text' in block && typeof block.text === 'string' ? block.text : ''))
-    .join('')
-}
-
-/** The status of each nested call the script made, from the tool result's details. */
-function callStatuses(details: unknown) {
-  const calls: unknown =
-    typeof details === 'object' && details !== null ? Reflect.get(details, 'calls') : undefined
-  const list: readonly unknown[] = Array.isArray(calls) ? calls : []
-  return list.map((call) =>
-    typeof call === 'object' && call !== null ? Reflect.get(call, 'status') : undefined,
-  )
-}
-
-const SANDBOX_TIMEOUT_MS = 30_000
-
 describe('the codemode docs example', () => {
-  beforeAll(async () => {
-    pi = await loadPi()
-  }, PI_IMPORT_TIMEOUT_MS)
-
   it('is a script that reads files in parallel and prints a summary per file', async () => {
     const parsed = parseSync('codemode-example.js', await docsExample(), { sourceType: 'module' })
     expect(parsed.errors).toEqual([])
@@ -187,29 +90,4 @@ describe('the codemode docs example', () => {
     const printed = forEach ? calls(forEach.node).filter((call) => call.callee === 'text') : []
     expect(printed).toHaveLength(1)
   })
-
-  it(
-    'prints each file with the line number of its throw when the codemode sandbox runs it',
-    { timeout: SANDBOX_TIMEOUT_MS },
-    async () => {
-      const reads: string[] = []
-      const result = await registeredCodemodeTool().execute(
-        'docs-example',
-        { code: await docsExample() },
-        undefined,
-        undefined,
-        contextWithStubRead(reads),
-      )
-      const text = resultText(result)
-
-      expect(text).toMatch(/^Script completed\n/u)
-      expect(reads.length).toBeGreaterThan(1)
-      expect(callStatuses(result.details)).toEqual(reads.map(() => 'ok'))
-      for (const filePath of reads) {
-        expect(text).toContain(
-          `${filePath}: 1 throw statements\n  2: throw new Error('${filePath}')`,
-        )
-      }
-    },
-  )
 })
