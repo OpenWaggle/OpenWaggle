@@ -94,10 +94,11 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   the Host applies; `loadProjectPreferences` drops a read overtaken by a newer read (a project
   switch reads again, so a late read of the previous project never lands). A shared write bumps
   its own counter, so a read it overtook keeps the write's shared default but still applies its
-  `providers`. A read that throws (an unreadable file) leaves the provider store as it was; only a
-  missing file (`null`) clears it. **Remove** asks in the row before it clears a shared value, as
-  an alert with focus on the confirm button and back on Remove after Cancel (MCP's server Remove
-  has neither); **None** in the Shared column and a personal-only Remove do not ask. When no
+  `providers`. A read that throws (an unreadable file) leaves the provider store as it was for the
+  same project, and clears it for a different one (never another project's values); a missing
+  file (`null`) clears it. **Remove** asks in the row before it clears a shared value, as an alert
+  with focus on the confirm button, back on Remove after Cancel, and on the section heading once
+  the row is gone (MCP's server Remove does the same, landing on the Servers heading); **None** in the Shared column and a personal-only Remove do not ask. When no
   default resolves, `projectDefaultModel` reports `derived`: `enabled-model`, `app-wide` (no
   allowed enabled model, so the Host keeps the app-wide one), or `none` (empty, or refused by the
   restriction: the Host fails the launch). In use reads "No model available · No enabled model

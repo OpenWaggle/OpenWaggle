@@ -10,7 +10,6 @@ import {
 import { useProviderStore } from '@/features/providers/state'
 import { setRuntimeAppearancePreferences } from '@/shared/lib/appearance-preferences-runtime'
 import { api } from '@/shared/lib/ipc'
-import { createRendererLogger } from '@/shared/lib/logger'
 import { setRuntimeSyntaxThemeSelections } from '@/shared/lib/syntax/syntax-theme-runtime'
 import {
   persistAppearanceMotion,
@@ -20,6 +19,7 @@ import {
 import { createBrowserAndScalarPreferencesActions } from './browser-preferences-actions'
 import { createPiSessionContinuationPreferencesActions } from './pi-session-continuation-preferences-actions'
 import type { PreferencesActions, PreferencesGet, PreferencesSet } from './preferences-store-types'
+import { loadProjectPreferences, noteSharedDefaultWrite } from './project-preferences-load'
 import { createProjectHivePreferencesActions } from './project-hive-preferences-actions'
 import {
   persistProjectPreference,
@@ -29,7 +29,6 @@ import {
 
 const MAX_FAVORITE_MODELS = 100
 const MAX_RECENT_PROJECTS = 10
-const logger = createRendererLogger('preferences')
 let syntaxThemeWriteQueue = Promise.resolve()
 
 function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
@@ -86,46 +85,6 @@ async function setEnabledModels(models: string[], set: PreferencesSet) {
 }
 
 /**
- * A project whose preferences cannot be read, as one whose `.openwaggle` is a link to nothing,
- * keeps the current settings; opening it does not fail for that. An unreadable file resolves to
- * `unreadable`, a missing one to `null`, so only a missing file clears what the project had.
- */
-async function readProjectPreferences(projectPath: string) {
-  try {
-    return await api.getProjectPreferences(projectPath)
-  } catch (error) {
-    logger.warn('Could not read the project preferences; keeping the current settings', {
-      projectPath,
-      error: error instanceof Error ? error.message : String(error),
-    })
-    return 'unreadable' as const
-  }
-}
-
-/** Counts reads of the open project's file-side settings; only the latest read applies. */
-let projectFileReadRevision = 0
-/** Counts shared default writes; a read that one overtook keeps the written value. */
-let sharedDefaultWriteRevision = 0
-
-/**
- * Reads the opened project's file-side settings the composer needs: its provider scope and its
- * shared default model. Opening a project never changes the app-wide Default model (ADR 0074).
- * A read that a newer read overtook, such as the next project's, is dropped; a read that a shared
- * default write overtook still applies its provider scope but keeps the written default.
- */
-async function loadProjectPreferences(projectPath: string) {
-  const revision = ++projectFileReadRevision
-  const writeRevision = sharedDefaultWriteRevision
-  const prefs = await readProjectPreferences(projectPath)
-  if (revision !== projectFileReadRevision || prefs === 'unreadable') return
-  const providerStore = useProviderStore.getState()
-  providerStore.setProjectProviderOverride(prefs?.providers)
-  if (writeRevision === sharedDefaultWriteRevision) {
-    providerStore.setProjectSharedDefaultModel(prefs?.sharedDefaultModel)
-  }
-}
-
-/**
  * Sets or clears (`null`) one project's personal or shared default model (ADR 0074), then mirrors
  * the personal defaults the backend stored under the project's canonical path.
  */
@@ -145,7 +104,7 @@ async function setProjectDefaultModel(
     update.sharedDefaultModel !== undefined &&
     (openProject === projectPath || openProject === storedPath)
   ) {
-    sharedDefaultWriteRevision += 1
+    noteSharedDefaultWrite()
     useProviderStore.getState().setProjectSharedDefaultModel(update.sharedDefaultModel ?? undefined)
   }
   return storedPath

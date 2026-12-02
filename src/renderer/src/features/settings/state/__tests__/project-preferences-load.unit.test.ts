@@ -50,13 +50,29 @@ describe("A project's preferences that cannot be read", () => {
   })
 
   it("leaves the project's provider scope and shared default as they were", async () => {
-    useProviderStore.getState().setProjectProviderOverride({ openai: true })
-    useProviderStore.getState().setProjectSharedDefaultModel('openai/gpt-5.5')
+    apiMock.getProjectPreferences.mockResolvedValueOnce({
+      providers: { openai: true },
+      sharedDefaultModel: 'openai/gpt-5.5',
+    })
+    await usePreferencesStore.getState().loadProjectPreferences('/repo')
 
     await usePreferencesStore.getState().loadProjectPreferences('/repo')
 
     expect(useProviderStore.getState().projectProviderOverride).toEqual({ openai: true })
     expect(useProviderStore.getState().projectSharedDefaultModel).toBe('openai/gpt-5.5')
+  })
+
+  it("never carries another project's provider scope and shared default over", async () => {
+    apiMock.getProjectPreferences.mockResolvedValueOnce({
+      providers: { openai: true },
+      sharedDefaultModel: 'openai/gpt-5.5',
+    })
+    await usePreferencesStore.getState().loadProjectPreferences('/other')
+
+    await usePreferencesStore.getState().loadProjectPreferences('/repo')
+
+    expect(useProviderStore.getState().projectProviderOverride).toBeUndefined()
+    expect(useProviderStore.getState().projectSharedDefaultModel).toBeUndefined()
   })
 })
 

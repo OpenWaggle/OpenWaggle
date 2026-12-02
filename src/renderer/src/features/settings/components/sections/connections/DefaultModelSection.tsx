@@ -9,7 +9,6 @@ import { useProviders } from '@/features/settings/hooks/useSettings'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { Select } from '@/shared/ui/Select'
 import {
   projectFileDefaultsQueryOptions,
   projectProviderModelsQueryOptions,
@@ -21,17 +20,13 @@ import {
   inUseLabel,
 } from './default-model-section-model'
 import { catalogModelName } from './model-option-groups'
-import { ModelOptgroups } from './ModelOptgroups'
+import { ModelSelect, NO_DEFAULT } from './DefaultModelSelect'
 import {
   type DefaultModelKey,
   type DefaultModelUpdate,
   reportFailure,
   useProjectDefaultWrites,
 } from './use-project-default-writes'
-
-const NO_DEFAULT = ''
-/** The Shared control's value while the file holds a `defaultModel` that is no model reference. */
-const INVALID_DEFAULT = 'invalid'
 
 /** A project row's two default columns: the update each writes and the name of its control. */
 const DEFAULT_COLUMNS = [
@@ -47,44 +42,6 @@ const TABLE_COLUMNS = [
   ['In use', 'px-2'],
   ['Remove', 'w-20 px-4 text-right'],
 ] as const
-
-interface ModelSelectProps {
-  readonly label: string
-  readonly value: string
-  readonly providerModels: readonly ProviderInfo[]
-  /** Offers "None", which clears the default. */
-  readonly clearable?: boolean
-  /** The stored value is no model reference: shown as such until a choice replaces it. */
-  readonly invalid?: boolean
-  readonly onChange: (model: string | null) => void
-}
-
-/** The enabled models plus the current value, so the control always shows the real setting. */
-function ModelSelect(props: ModelSelectProps) {
-  const { label, value, providerModels, clearable, invalid, onChange } = props
-  return (
-    <Select
-      aria-label={label}
-      value={invalid ? INVALID_DEFAULT : value}
-      selectSize="xs"
-      className="w-full max-w-56"
-      onChange={(event) => onChange(event.target.value || null)}
-    >
-      {invalid ? (
-        <option value={INVALID_DEFAULT} disabled>
-          Invalid value
-        </option>
-      ) : null}
-      {clearable ? <option value={NO_DEFAULT}>None</option> : null}
-      {!clearable && !value ? (
-        <option value={NO_DEFAULT} disabled>
-          No default set
-        </option>
-      ) : null}
-      <ModelOptgroups providerModels={providerModels} current={[value]} />
-    </Select>
-  )
-}
 
 interface ProjectDefaultRowProps {
   readonly projectPath: string
@@ -216,6 +173,8 @@ export function DefaultModelSection() {
   const setSelectedModel = usePreferencesStore((state) => state.setSelectedModel)
   const { providerModels } = useProviders()
   const { added, addProject, save } = useProjectDefaultWrites()
+  // A removed row takes its focused button with it; focus then lands on the section heading.
+  const heading = useRef<HTMLHeadingElement>(null)
   const candidates = defaultModelCandidateProjects(settings, added)
   const files = useQueries({ queries: candidates.map(projectFileDefaultsQueryOptions) })
   const addedPaths = new Set(added)
@@ -244,7 +203,13 @@ export function DefaultModelSection() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div className="space-y-1">
-          <h3 className="text-base font-semibold text-text-primary">Default model</h3>
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            className="text-base font-semibold text-text-primary outline-none"
+          >
+            Default model
+          </h3>
           <p className="max-w-180 text-xs leading-5 text-text-tertiary">
             The model a new session starts on when nothing else names one. A project can set its
             own, for you only or shared with everyone through its{' '}
@@ -292,7 +257,10 @@ export function DefaultModelSection() {
                   catalog={
                     projectPath === openProject ? providerModels : (catalogs[index]?.data ?? [])
                   }
-                  onSave={(update, removeRow) => save(projectPath, update, removeRow)}
+                  onSave={(update, removeRow) => {
+                    if (removeRow) heading.current?.focus()
+                    save(projectPath, update, removeRow)
+                  }}
                 />
               ))}
             </tbody>

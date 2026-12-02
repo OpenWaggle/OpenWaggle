@@ -105,6 +105,8 @@ describe('Settings > Connections > Default model', () => {
         sharedDefaultModel: null,
       }),
     )
+    // The removed row took the focused button with it; focus lands on the section.
+    expect(screen.getByRole('heading', { name: 'Default model' })).toHaveFocus()
   })
 
   it('shows an invalid shared default and clears it with Remove', async () => {

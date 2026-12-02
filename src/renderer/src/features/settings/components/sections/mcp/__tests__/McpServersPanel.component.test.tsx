@@ -309,6 +309,8 @@ describe('Settings > MCP servers', () => {
     await screen.findByRole('list', { name: 'MCP servers' })
     expect(api.removeMcpServer).toHaveBeenCalledWith({ projectPath: PROJECT, name: 'broken' })
     expect(screen.queryByRole('button', { name: /^Open broken / })).not.toBeInTheDocument()
+    // The removed server's page took the focused button with it; focus lands on the list.
+    expect(screen.getByRole('heading', { name: 'Servers' })).toHaveFocus()
   })
 
   it('announces the removal question, focuses its answer, and returns focus on Cancel', async () => {
