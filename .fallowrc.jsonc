@@ -66,7 +66,18 @@
     // Run by path with plain node (workflow-node-script-imports.unit.test.ts) and the helper
     // check through a symlink (scripts/support/__tests__/direct-invocation.unit.test.ts).
     "scripts/test-support/node-type-stripping-check.ts",
-    "tests/fixtures/direct-invocation/print-invoked.ts"
+    "tests/fixtures/direct-invocation/print-invoked.ts",
+    // Run by path with Node: the main bundle startup probe (main-bundle-startup-externals.ts), the
+    // stand-in bundles it requires in its integration test, and nodeRuntime()'s report
+    // (scripts/support/node-runtime.ts).
+    "scripts/main-bundle-startup-probe.mts",
+    "tests/fixtures/main-bundle-startup/*.cts",
+    "scripts/support/node-runtime-report.mts",
+    // The native PTY probe's children, bundled beside the probe and started by path in a terminal
+    // (native-pty-probe-protocol.ts).
+    "scripts/native-pty-active-close-child.ts",
+    "scripts/native-pty-descendant-child.ts",
+    "scripts/native-pty-final-output-child.ts"
   ],
   "ignorePatterns": [
     "out/**",
