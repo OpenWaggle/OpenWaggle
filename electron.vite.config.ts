@@ -159,6 +159,19 @@ export default defineConfig({
     },
   },
   preload: {
+    build: {
+      rolldownOptions: {
+        // Each preload is one self-contained file: a sandboxed preload can require only `electron`,
+        // so the two share no module (and so no chunk).
+        input: {
+          index: resolve('src/preload/index.ts'),
+          // The picture-in-picture viewer's preload (BROWSER_PREVIEW_PICTURE_IN_PICTURE_PRELOAD_FILE_NAME).
+          'browser-preview-picture-in-picture': resolve(
+            'src/main/adapters/electron/browser-preview/browser-preview-picture-in-picture-preload.ts',
+          ),
+        },
+      },
+    },
     resolve: {
       alias: {
         '@shared': resolve('src/shared'),

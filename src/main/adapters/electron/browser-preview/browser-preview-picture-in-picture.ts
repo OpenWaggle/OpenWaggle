@@ -7,6 +7,10 @@ import type {
 import { createBrowserWindow, revealBrowserWindowInactive } from '../electron-window-policy'
 import { captureBrowserPreviewPage } from './browser-preview-capture'
 import {
+  BrowserPreviewPictureInPictureFrameSender,
+  browserPreviewPictureInPicturePreloadPath,
+} from './browser-preview-picture-in-picture-frame-sender'
+import {
   boundedPictureInPictureOperation,
   buildBrowserPreviewPictureInPictureUrl,
 } from './browser-preview-picture-in-picture-operation'
@@ -50,6 +54,7 @@ export interface BrowserPreviewPictureInPictureDependencies {
   readonly isAutomation: () => boolean
   readonly platform: NodeJS.Platform
   readonly onClosed: (previewId: string) => void
+  readonly preloadPath: () => string
 }
 
 interface PictureInPictureSession {
@@ -61,6 +66,7 @@ interface PictureInPictureSession {
   lastFrame: Buffer | null
   aspectRatio: number | null
   published: boolean
+  readonly frames: BrowserPreviewPictureInPictureFrameSender
 }
 
 const DEFAULT_DEPENDENCIES: BrowserPreviewPictureInPictureDependencies = {
@@ -68,6 +74,7 @@ const DEFAULT_DEPENDENCIES: BrowserPreviewPictureInPictureDependencies = {
   isAutomation: isAutomationMode,
   platform: process.platform,
   onClosed: () => undefined,
+  preloadPath: browserPreviewPictureInPicturePreloadPath,
 }
 
 export function fitBrowserPreviewPictureInPictureSize(
@@ -100,11 +107,6 @@ function boundedFrame(image: NativeImage, contentSize: readonly number[]) {
     height: Math.max(1, Math.floor(size.height * scale)),
     quality: 'good',
   })
-}
-
-function deliverFrameExpression(frame: Buffer) {
-  const source = `data:image/jpeg;base64,${frame.toString('base64')}`
-  return `(() => { const image = document.getElementById('openwaggle-preview-frame'); if (!(image instanceof HTMLImageElement)) return false; image.src = ${JSON.stringify(source)}; return true })()`
 }
 
 function safeWindowTitle(title: string) {
@@ -152,11 +154,13 @@ export class BrowserPreviewPictureInPictureController {
       lastFrame: null,
       aspectRatio: null,
       published: false,
+      frames: new BrowserPreviewPictureInPictureFrameSender(window.webContents),
     }
     this.sessions.set(previewId, session)
 
     try {
       window.once('closed', () => this.release(session, false))
+
       window.setAlwaysOnTop(true, this.dependencies.platform === 'darwin' ? 'floating' : 'normal')
       if (this.dependencies.platform === 'darwin') {
         window.setVisibleOnAllWorkspaces(true, {
@@ -219,6 +223,7 @@ export class BrowserPreviewPictureInPictureController {
         contextIsolation: true,
         devTools: false,
         nodeIntegration: false,
+        preload: this.dependencies.preloadPath(),
         sandbox: true,
         spellcheck: false,
         webSecurity: true,
@@ -273,12 +278,12 @@ export class BrowserPreviewPictureInPictureController {
       session.window.setAspectRatio(aspectRatio)
       session.aspectRatio = aspectRatio
     }
-    const delivered: unknown = await boundedPictureInPictureOperation(
-      session.window.webContents.executeJavaScript(deliverFrameExpression(frame)),
+    const delivered = await boundedPictureInPictureOperation(
+      session.frames.send(frame),
       session.abortController.signal,
       'frame-delivery',
     )
-    if (delivered === true && this.isCurrent(session)) session.lastFrame = frame
+    if (delivered && this.isCurrent(session)) session.lastFrame = frame
   }
 
   private isCurrent(session: PictureInPictureSession) {
@@ -296,6 +301,7 @@ export class BrowserPreviewPictureInPictureController {
     if (session.timer !== null) clearTimeout(session.timer)
     session.timer = null
     session.lastFrame = null
+    session.frames.cancel()
     if (closeWindow) {
       try {
         if (!session.window.isDestroyed()) session.window.close()
