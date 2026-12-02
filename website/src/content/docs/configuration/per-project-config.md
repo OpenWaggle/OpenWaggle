@@ -103,7 +103,9 @@ OpenWaggle also writes your personal choices to this file. When you pick a mode 
 
 A repository you clone can carry its own `defaultModel`. It cannot give you a model you do not have, but it can choose which of your available models new sessions there start on. Set an **Only me** default to keep your own.
 
-Pi may also read `.pi/settings.json`. Keep that file untracked too. Put OpenWaggle settings in `.openwaggle/settings.json`, and never put Pi settings at its top level.
+OpenWaggle also reads Pi's own project file, `.pi/settings.json`, except the thinking level (see below). That includes the Pi packages it lists, which `pi install -l` writes there. Commit it when it lists packages your team should get, and keep personal Pi settings out of it. See [Share a Pi package with one project](/docs/extending/pi-extensions#share-a-pi-package-with-one-project).
+
+A value in the `pi` object of `.openwaggle/settings.json` outranks the same value in `.pi/settings.json`. A list replaces the whole list, so a `packages` list in the `pi` object hides every package that `.pi/settings.json` lists. Put OpenWaggle settings in `.openwaggle/settings.json`, and never put Pi settings at its top level.
 
 ## Settings a project file cannot change
 
