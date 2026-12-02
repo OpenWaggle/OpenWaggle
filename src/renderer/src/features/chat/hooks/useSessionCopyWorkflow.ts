@@ -30,7 +30,7 @@ interface SessionCopyWorkflowParams {
   readonly setActiveSession: (sessionId: SessionId | null) => void
   readonly loadSessions: () => Promise<void>
   readonly refreshSession: (sessionId: SessionId) => Promise<void>
-  readonly refreshSessionWorkspace: (sessionId: SessionId | null) => Promise<void>
+  readonly refreshSessionWorkspace: (sessionId: SessionId) => Promise<void>
   readonly showToast: (message: string) => void
 }
 

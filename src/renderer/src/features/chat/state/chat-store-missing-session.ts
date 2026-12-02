@@ -25,11 +25,10 @@ export function removeMissingSession(id: SessionId, set: ChatSet) {
   })
 }
 
-/** Reloads the tree when the open Session went, else only the catalog. */
-export function refreshMissingSessionTree(wasActiveSession: boolean) {
-  if (wasActiveSession) {
-    void useSessionStore.getState().refreshSessionTree(null)
-    return
-  }
+/**
+ * Reloads the catalog without the gone Session. When it was the open one, the chat route sees it
+ * missing and leaves for a new chat, which clears the view (`showSessionWorkspace(null)`).
+ */
+export function reloadCatalogWithoutMissingSession() {
   void useSessionStore.getState().loadSessions()
 }

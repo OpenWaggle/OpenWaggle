@@ -4,19 +4,13 @@ export const DIFF_RIGHT_SIDEBAR_REQUEST = 'diff'
 export const SESSION_TREE_RIGHT_SIDEBAR_REQUEST = 'session-tree'
 export const HIVE_RIGHT_SIDEBAR_REQUEST = 'hive'
 
-export function extensionRightSidebarRequest(
-  extensionId: string,
-  sidePanelId: string,
-  packagePath?: string,
-  contentHash?: string,
-) {
-  return JSON.stringify([
-    'extension-side-panel',
-    extensionId,
-    sidePanelId,
-    packagePath,
-    contentHash,
-  ])
+/**
+ * An extension panel's request: its extension and side panel ids, like its Right panel surface id.
+ * The package path and content hash stay out, so a panel opened by its ids keeps its claim, its
+ * mount and the focus when they arrive later (#547).
+ */
+export function extensionRightSidebarRequest(extensionId: string, sidePanelId: string) {
+  return JSON.stringify(['extension-side-panel', extensionId, sidePanelId])
 }
 
 export function workspaceFileRightSidebarRequest(path: string, line: number | null) {

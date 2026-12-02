@@ -8,7 +8,7 @@ import {
 } from '@/shared/lib/session-switch-panel'
 import { EXTENSION_SIDE_PANEL_ROUTE_PANEL } from '../ui-store'
 import type { SessionRightPanelMemory } from './right-panel-rail-store'
-import { chatRouteSessionId } from './route-panel-request'
+import { chatRouteSessionId } from '@/shared/lib/route-panel-request'
 
 type PanelSearchEntries = ReadonlyMap<string, unknown>
 
@@ -19,10 +19,12 @@ function samePanelSearch(left: PanelSearchEntries, right: PanelSearchEntries) {
 const CLOSED_PANEL: PanelSearchEntries = new Map()
 
 /**
- * The route search fields that show what a Session's panel showed last, or null when its memory
- * cannot say (a remembered extension panel needs the registry's identity; the Session's restore
- * opens it). A remembered workspace surface or side Terminal shows no route panel: the workspace
- * panel restores itself per owner.
+ * The route search fields that show what a Session's panel showed last, or null to keep the carried
+ * ones (the same extension panel, already with its package). A remembered extension panel opens by
+ * its extension and side panel ids alone, which are its identity (#547): the panel shows its own
+ * loading state until the registry answers, and its own unavailable state if the extension is
+ * gone. A remembered workspace surface or side Terminal shows no route panel: the workspace panel
+ * restores itself per owner.
  */
 export function rememberedRouteSearch(
   memory: SessionRightPanelMemory,
@@ -44,12 +46,17 @@ export function rememberedRouteSearch(
   }
   if (isBuiltInRightPanelSurfaceId(surface)) return CLOSED_PANEL
   const extension = parseExtensionRightPanelSurfaceId(surface)
+  if (extension === null) return CLOSED_PANEL
   const carriesSameExtension =
     carried.get('panel') === EXTENSION_SIDE_PANEL_ROUTE_PANEL &&
-    extension !== null &&
     carried.get('sidePanelExtensionId') === extension.extensionId &&
     carried.get('sidePanelId') === extension.sidePanelId
-  return carriesSameExtension ? null : CLOSED_PANEL
+  if (carriesSameExtension) return null
+  return new Map([
+    ['panel', EXTENSION_SIDE_PANEL_ROUTE_PANEL],
+    ['sidePanelExtensionId', extension.extensionId],
+    ['sidePanelId', extension.sidePanelId],
+  ])
 }
 
 interface SessionSwitchPanelRewriteInput {

@@ -12,7 +12,7 @@ import {
   WorkspaceFileNavigatorPanel,
   WorkspaceFilePanel,
 } from '@/features/workspace-files/components'
-import { type RightSidebarPanel, useSessionLastFilePath } from '@/shell'
+import { type RightSidebarPanel, useSessionHiveMembership, useSessionLastFilePath } from '@/shell'
 import type {
   ChatRightSidebarRouteState,
   ChatRouteSurfaceHandlers,
@@ -70,14 +70,18 @@ interface ChatRouteSidebarInput {
 }
 
 export function ChatRouteSidebar({ input }: { readonly input: ChatRouteSidebarInput }) {
+  // The rail's rule (#547). The panel reads the route's Session and the rail `activeSessionId`,
+  // which can differ for one commit during a switch.
+  const membership = useSessionHiveMembership(input.workspace.sessionId)
+  const sessionInHive = membership === 'unknown' ? null : membership === 'in-hive'
   return (
     <Suspense fallback={<SidebarFallback panel={input.panel} />}>
-      {renderSidebarPanel(input)}
+      {renderSidebarPanel(input, sessionInHive)}
     </Suspense>
   )
 }
 
-function renderSidebarPanel(input: ChatRouteSidebarInput) {
+function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean | null) {
   const { handlers, panel, rightSidebar, sections, workspace } = input
   const renderDiff = () => (
     <LazyChatDiffPane
@@ -100,11 +104,15 @@ function renderSidebarPanel(input: ChatRouteSidebarInput) {
       />
     ))
     .with('session-tree', () => (
-      <LazySessionTreePanel onClose={() => handlers.handleSessionTreeOpenChange(false)} />
+      <LazySessionTreePanel
+        sessionId={workspace.sessionId}
+        onClose={() => handlers.handleSessionTreeOpenChange(false)}
+      />
     ))
     .with('hive', () => (
       <LazyHivePanel
         sessionId={workspace.sessionId}
+        sessionInHive={sessionInHive}
         onClose={() => handlers.handleHiveOpenChange(false)}
       />
     ))

@@ -23,7 +23,7 @@ describe('resolveShownSurface', () => {
     expect(route('session-tree').shown).toBe('session-tree')
     expect(route('resources').shown).toBe('resources')
     expect(route(workspaceFileRightSidebarRequest('src/a.ts', 3)).shown).toBe('files')
-    expect(route(extensionRightSidebarRequest('linear', 'issues', '/pkg', 'hash')).shown).toBe(
+    expect(route(extensionRightSidebarRequest('linear', 'issues')).shown).toBe(
       extensionRightPanelSurfaceId({ extensionId: 'linear', sidePanelId: 'issues' }),
     )
   })
