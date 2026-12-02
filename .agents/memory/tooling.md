@@ -122,18 +122,26 @@ the package smoke. Findings that shaped it:
   `function`, so a declared function handed to `evaluate` is typed), so it also treats SCREAMING_CASE
   names and names ending in Expression/Script/Source/Code handed to a page method as text (an
   imported function so named is a false positive), counts `evaluate`/`evaluateHandle`/`addInitScript`
-  only on a receiver named like a page, and treats an array opening with `-e`/`--eval` given to a
-  spawn-like call or kept for one as a runtime eval. Command files (shell, workflows, package.json,
-  `.husky/*`, Dockerfile*, Makefile, `.ps1`, `.cmd`, `.openwaggle/actions.json`) are matched per
-  logical line (continuations joined), with the runtime in command position
-  (`code-from-strings-commands.ts`); the extensionless ones and `.ps1`/`.cmd` are read by this rule
-  only (`commandOnlyGlobs` in `check-repository-standards.ts`), since the forbidden-reference rule
-  would flag the benchmark Dockerfile's agent names. A text gate skips the parse for files without
-  a trigger token (about four in five). One more alternative in the gate regex cost it JSC's fast
-  scan (+90 ms over the repository), so later gate tokens are `includes` checks tested apart. The
-  full standards check runs in about 4.2-4.5 s wall, 3.6-3.8 s user. `.pi/**` is scanned; the
-  JavaScript-file rule reads every listed file name, ignored folders included, and exempts no
-  folder named node_modules (an installed one is never listed).
+  only on a receiver named like a page, and counts a name for a runtime (`NODE_BINARY`, `nodePath`,
+  `execPath`) as a runtime. An argument array counts only with a runtime executable (the call's, the
+  `{ command, args }` sibling, `execArgv`, or the array's first element): an earlier version also
+  flagged any array opening with `-e` kept or returned for a later spawn, which hit `grep -e` and
+  docker `-e` arrays. Arrays and objects inside `expect(…)` or its matchers are data. Command files
+  (shell incl. `.bash` and extensionless files with a shell shebang, workflows, `.husky/*`,
+  Dockerfile*, Makefile, `.ps1`, `.cmd`) are matched per logical line (continuations joined), with
+  quoted arguments blanked and the runtime in command position (`code-from-strings-command-line.ts`);
+  package.json is read as JSON for its `scripts` values only and actions.json for its `command`
+  values (`code-from-strings-commands.ts`). Hooks, Docker, Make, `.ps1`/`.cmd`/`.bash`, extensionless
+  files and files under a folder named node_modules get only the no-JavaScript rules
+  (`javaScriptOnlyGlobs`/`nodeModulesGlobs` in `check-repository-standards.ts`), since the
+  forbidden-reference rule would flag the benchmark Dockerfile's agent names. A text gate skips the
+  parse for files without a trigger token (about four in five). One more alternative in the gate
+  regex cost it JSC's fast scan (+90 ms over the repository), so later gate tokens are `includes`
+  checks tested apart. The full standards check runs in about 4.3-4.6 s wall, 3.7-3.9 s user.
+  `.pi/**` is scanned; the JavaScript-file rule reads every listed file name, ignored folders
+  included. A folder named node_modules is no exemption for the no-JavaScript rules: an installed
+  one is git-ignored, so never listed. `javascript-files.ts` also fails a non-TypeScript file whose
+  shebang runs node, bun or deno.
 - Vite prints a four-line `configLoader: 'native'` notice on every Vitest run because the root
   package.json has no `"type": "module"`; the test scripts and the runner set
   `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` rather than changing the module type.

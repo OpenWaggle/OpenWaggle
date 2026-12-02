@@ -43,6 +43,7 @@ import { collectSessionSummaryColumnViolations } from './standards/session-summa
 import { collectRepositorySkillsLockViolations } from './standards/skills-lock'
 import {
   collectJavaScriptFileViolations,
+  collectJavaScriptShebangViolations,
   collectJavaScriptTextImportViolations,
 } from './standards/javascript-files'
 import { collectSqliteLibraryViolations } from './standards/sqlite-library'
@@ -74,8 +75,22 @@ const scanGlobs: string[] = [
   '**/*.{adoc,astro,cjs,css,cts,html,js,json,jsonc,jsx,md,mdx,mjs,mts,py,sh,toml,ts,tsx,txt,yaml,yml}',
 ]
 
-/** Command files only the code-from-strings rule reads: hooks, Docker, Make, PowerShell, cmd. */
-const commandOnlyGlobs: string[] = ['.husky/*', '**/Dockerfile*', '**/Makefile', '**/*.{cmd,ps1}']
+/**
+ * Files only the no-JavaScript rules read (code-from-strings and javascript-files): hooks, Docker,
+ * Make, PowerShell, cmd and `.bash` scripts, and extensionless files (`isExtensionless`). The
+ * forbidden-reference rule would flag the benchmark Dockerfile's agent names.
+ */
+const javaScriptOnlyGlobs: string[] = [
+  '.husky/*',
+  '**/Dockerfile*',
+  '**/Makefile',
+  '**/*.{bash,cmd,ps1}',
+]
+/**
+ * A folder named node_modules. The input is the repository's file list, which never holds an
+ * installed one (it is ignored), so a file listed under one is ours: the no-JavaScript rules read it.
+ */
+const nodeModulesGlobs: string[] = ['node_modules/**', '**/node_modules/**']
 
 const ignoreGlobs: string[] = [
   '.git/**',
@@ -84,8 +99,6 @@ const ignoreGlobs: string[] = [
   'build/**',
   'coverage/**',
   'dist/**',
-  'node_modules/**',
-  '**/node_modules/**',
   'out/**',
   'packages/**/.pack/**',
   'packages/**/dist/**',
@@ -93,7 +106,6 @@ const ignoreGlobs: string[] = [
   'release/**',
   'website/.astro/**',
   'website/dist/**',
-  'website/node_modules/**',
 ]
 
 const toolingConfigPattern =
@@ -137,11 +149,30 @@ function collectToolingConfigViolations(file: string) {
   ]
 }
 
-function collectViolationsForFile(file: string, contents: string) {
-  if (micromatch.isMatch(file, commandOnlyGlobs, { dot: true })) {
-    return collectCodeFromStringsViolations(file, contents)
-  }
-  return [
+function isExtensionless(file: string) {
+  return !path.posix.basename(file).includes('.')
+}
+
+/** The no-JavaScript rules: no code run from strings, and no JavaScript by content. */
+function collectJavaScriptViolations(file: string, contents: string) {
+  const violations: readonly Violation[] = [
+    ...collectCodeFromStringsViolations(file, contents),
+    ...collectJavaScriptTextImportViolations(file, contents),
+    ...collectJavaScriptShebangViolations(file, contents),
+  ]
+  return violations
+}
+
+function isJavaScriptOnly(file: string) {
+  return (
+    isExtensionless(file) ||
+    micromatch.isMatch(file, [...javaScriptOnlyGlobs, ...nodeModulesGlobs], { dot: true })
+  )
+}
+
+export function collectViolationsForFile(file: string, contents: string) {
+  if (isJavaScriptOnly(file)) return collectJavaScriptViolations(file, contents)
+  const violations: readonly Violation[] = [
     ...collectForbiddenReferenceViolations(file, contents),
     ...collectTsconfigViolations(file, contents),
     ...collectToolingConfigViolations(file),
@@ -154,11 +185,11 @@ function collectViolationsForFile(file: string, contents: string) {
     ...collectExactDependencyVersionViolations(file, contents),
     ...collectOverrideCompatibilityViolations(file, contents),
     ...collectSqliteLibraryViolations(file, contents),
-    ...collectCodeFromStringsViolations(file, contents),
-    ...collectJavaScriptTextImportViolations(file, contents),
+    ...collectJavaScriptViolations(file, contents),
     ...collectAstroRawButtonViolations(file, contents),
     ...collectAgentMemoryFileViolations(file, contents),
   ] satisfies readonly RepositoryViolation[]
+  return violations
 }
 
 export { collectScriptedElectronLaunchViolations, collectUnguardedDesktopUiViolations }
@@ -177,11 +208,16 @@ const DESIGN_TOKEN_FILES = ['src/renderer/src/**', 'scripts/renderer-design-toke
 const SKILLS_LOCK_FILES = ['skills-lock.json', '.agents/skills/**']
 const ADR_FILES = ['docs/adr/**', 'docs/architecture.md']
 
-function isScanned(file: string) {
+/** A file the per-file rules read. */
+export function isScanned(file: string) {
   return (
-    micromatch.isMatch(file, [...scanGlobs, ...commandOnlyGlobs, ...packageBoundarySourceGlobs], {
-      dot: true,
-    }) && !micromatch.isMatch(file, ignoreGlobs, { dot: true })
+    (isExtensionless(file) ||
+      micromatch.isMatch(
+        file,
+        [...scanGlobs, ...javaScriptOnlyGlobs, ...packageBoundarySourceGlobs],
+        { dot: true },
+      )) &&
+    !micromatch.isMatch(file, ignoreGlobs, { dot: true })
   )
 }
 

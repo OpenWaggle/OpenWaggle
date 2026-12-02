@@ -3,13 +3,17 @@
  * (scripts/standards/code-from-strings.ts): `spawn(process.execPath, ['-e', source])`,
  * `Bun.spawn(['node', '--eval', source])`, `execSync('node -p "…"')` and their kin.
  *
- * A flag only counts after an executable that is a JavaScript runtime (Node, Bun, Electron run as
- * Node, Deno, tsx, ts-node), so `sh -e`, `git cat-file -e`, `tsc -p`, `docker run -e` and `sudo -p` pass. The
- * runtime is recognised by shape and name, through the file's own `const` declarations only. When
- * the executable is unknown (a parameter, a config field), an argument array that opens with `-e`,
- * `--eval`, `--print` or `--input-type` counts, given to a spawn-like call, held in an object that
- * names no other tool, or kept in a variable or returned for a later spawn. Command lines are
- * matched by scripts/standards/code-from-strings-commands.ts.
+ * A flag only counts with an executable that is a JavaScript runtime (Node, Bun, Electron run as
+ * Node, Deno, tsx, ts-node): the call's executable, a property beside the arguments in the same
+ * object (`{ command, args }`), `execArgv`, or the array's own first element
+ * (`Bun.spawn([runtime, '-e', s])`, `spawn('npx', ['tsx', '-e', s])`). So `sh -e`,
+ * `git cat-file -e`, `tsc -p`, `docker run -e`, `grep -e` and an array whose executable is unknown
+ * (a parameter, a config field) pass. The runtime is recognised by shape and by name, through the
+ * file's own declarations: a path or command word naming a runtime, `process.execPath`,
+ * `process.argv[0]`, `.executable()`, `which('node')`, and one heuristic, a variable or function
+ * named for a runtime (`NODE_BINARY`, `nodePath`, `getElectronPath`, `execPath`, `argv0`). An array
+ * or object inside an assertion (`expect(x).toEqual(['node', '-e', s])`) is data and passes. Command
+ * lines are matched by scripts/standards/code-from-strings-command-line.ts.
  */
 import {
   arrayField,
@@ -34,7 +38,8 @@ import {
   stringText,
   unwrap,
 } from './code-from-strings-syntax'
-import { isEvalCommandLine } from './code-from-strings-commands'
+import { isEvalCommandLine } from './code-from-strings-command-line'
+import { isAssertion } from './code-from-strings-visits'
 
 export type RuntimeKind = 'runtime-eval-flag' | 'runtime-command-string'
 
@@ -45,8 +50,6 @@ const RUNTIME_NAME =
   /^(?:get|resolve|find)?(?:node|nodejs|bun|electron|deno|tsx|tsnode)(?:path|binary|bin|executable|exe|command|cmd|runtime)?$|execpath$|^argv0$/u
 /** A flag that makes the runtime run the next argument, or standard input, as source. */
 const EVAL_FLAG = /^(?:-e|-p|-pe|-ep|--eval|--print|--input-type|-)$|^--(?:eval|print|input-type)=/u
-/** An eval flag that opens an argument list: `-p` and `-` are left out, as other tools take them. */
-const LEADING_EVAL_FLAG = /^(?:-e|--eval|--print|--input-type)$|^--(?:eval|print|input-type)=/u
 /** A preload flag given a `data:` module in the same argument. */
 const DATA_PRELOAD = /^--(?:import|require|loader|experimental-loader)=data:/u
 /** Runtime options whose value is the next argument. */
@@ -152,50 +155,21 @@ function runsElectronAsNode(node: AstNode | undefined, bindings: Bindings) {
 }
 
 /**
- * `['-e', source]`: arguments that open with an eval flag other than `-p` and `-` (which `tsc`,
- * `ps` and `git` take), whatever runs them.
- */
-function isEvalLed(node: AstNode | undefined, bindings: Bindings) {
-  return mayHold(node, bindings, (value) => {
-    if (value.type !== 'ArrayExpression') return false
-    const [first, second] = arrayField(value, 'elements')
-    const flag = constantValue(unwrap(first), bindings)
-    return second !== undefined && flag !== undefined && LEADING_EVAL_FLAG.test(flag)
-  })
-}
-
-/** A constant executable that is not a JavaScript runtime: `'sh'`, `'git'`, `'/usr/bin/sed'`. */
-function isOtherTool(node: AstNode | undefined, bindings: Bindings) {
-  const text = constantValue(node, bindings)
-  return text !== undefined && !RUNTIME_PATH.test(text.trim())
-}
-
-/**
- * `spawn(runtime, ['-e', source])`, `execa(runtime, …)`, options running Electron as Node, or an
- * eval-led argument array given to a process-starting call whose executable is not a known other
- * tool.
+ * `spawn(runtime, ['-e', source])`, `execa(runtime, …)`, or options running Electron as Node: the
+ * executable is a JavaScript runtime and a later argument array reaches an eval flag.
  */
 function callSpawnsEval(node: AstNode, bindings: Bindings) {
   if (!isCall(node)) return false
   const args = argumentsOf(node)
   const asNode = args.some((argument) => runsElectronAsNode(argument, bindings))
   const runtime = asNode ? -1 : args.findIndex((argument) => isRuntime(argument, bindings))
-  if (asNode || runtime >= 0) {
-    return args.slice(runtime + 1).some((argument) => arrayHoldsEvalFlag(argument, bindings))
-  }
-  if (!SPAWNING_CALL.test(calleeName(node) ?? '') || isOtherTool(args[0], bindings)) return false
-  return args.some((argument) => isEvalLed(argument, bindings))
+  if (!asNode && runtime < 0) return false
+  return args.slice(runtime + 1).some((argument) => arrayHoldsEvalFlag(argument, bindings))
 }
 
-/** Calls that start a process, for an eval-led array whose executable is unknown. */
-const SPAWNING_CALL = /spawn|exec|fork|launch|run|start/iu
-
-/** Property values that name what is run: `{ command }`, `{ file }`, `{ executable }`. */
-const EXECUTABLE_KEYS = ['command', 'file', 'executable', 'cmd', 'bin', 'program']
-
 /**
- * `{ command: runtime, args: ['-e', source] }` (an MCP server or a launcher config), an eval-led
- * argument array in an object that names no other tool, or `{ execArgv: ['-e', …] }`.
+ * `{ command: runtime, args: ['-e', source] }` (an MCP server or a launcher config) or
+ * `{ execArgv: ['-e', …] }`.
  */
 function objectSpawnsEval(node: AstNode, bindings: Bindings) {
   if (arrayHoldsEvalFlag(propertyValue(node, 'execArgv'), bindings)) return true
@@ -204,30 +178,27 @@ function objectSpawnsEval(node: AstNode, bindings: Bindings) {
       ? unwrap(nodeField(property, 'value'))
       : undefined,
   )
-  if (values.some((value) => isRuntime(value, bindings))) {
-    return values.some((value) => arrayHoldsEvalFlag(value, bindings))
-  }
-  const otherTool = EXECUTABLE_KEYS.some((key) => isOtherTool(propertyValue(node, key), bindings))
-  return !otherTool && values.some((value) => isEvalLed(value, bindings))
-}
-
-/** `[runtime, '-e', source]` (`Bun.spawn`, `{ cmd }`), or an eval-led array on its own. */
-function arraySpawnsEval(node: AstNode, context: SiteContext) {
-  const { bindings, parent } = context
-  const elements = arrayField(node, 'elements')
-  const withRuntime = elements.some(
-    (element, index) =>
-      isRuntime(unwrap(element), bindings) && evalFlagFollows(elements.slice(index + 1), bindings),
+  return (
+    values.some((value) => isRuntime(value, bindings)) &&
+    values.some((value) => arrayHoldsEvalFlag(value, bindings))
   )
-  // An array given to a call or held by a property is judged with its executable there; one kept
-  // in a variable or returned for a later spawn is judged on its own.
-  const heldForLater = parent?.type === 'VariableDeclarator' || parent?.type === 'ReturnStatement'
-  return withRuntime || (heldForLater && isEvalLed(node, bindings))
 }
 
+/** `[runtime, '-e', source]` (`Bun.spawn`, `{ cmd }`, `['tsx', '-e', source]` for npx). */
+function arraySpawnsEval(node: AstNode, bindings: Bindings) {
+  const [first, ...rest] = arrayField(node, 'elements')
+  return isRuntime(unwrap(first), bindings) && evalFlagFollows(rest, bindings)
+}
+
+/**
+ * Arrays and objects asserted on (`expect(x).toEqual(['node', '-e', s])`), and a matcher's own
+ * arguments (`toHaveBeenCalledWith(process.execPath, ['-e', s])`), are data.
+ */
 function spawnsEval(node: AstNode, context: SiteContext) {
+  const data = node.type === 'ObjectExpression' || node.type === 'ArrayExpression'
+  if ((data && context.asserted) || isAssertion(node)) return false
   if (node.type === 'ObjectExpression') return objectSpawnsEval(node, context.bindings)
-  if (node.type === 'ArrayExpression') return arraySpawnsEval(node, context)
+  if (node.type === 'ArrayExpression') return arraySpawnsEval(node, context.bindings)
   return callSpawnsEval(node, context.bindings)
 }
 

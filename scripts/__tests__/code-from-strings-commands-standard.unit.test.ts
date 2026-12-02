@@ -46,6 +46,33 @@ describe('no code run from strings: command files', () => {
     ['scripts/build.cmd', '@echo off\ncall node -e "1"', 2],
     ['.openwaggle/actions.json', '{\n  "command": "node -e 1",\n  "directory": "."\n}', 2],
     ['scripts/setup.sh', 'sh -c "node -p 1"', 1],
+    ['scripts/setup.sh', "bash -lc 'node -e 1'", 1],
+    ['scripts/build.cmd', 'cmd /c node -e 1', 1],
+    // Shell keywords start a command.
+    ['scripts/setup.sh', 'if true; then node -e 1; fi', 1],
+    ['scripts/setup.sh', 'for f in a; do node -e 1; done', 1],
+    ['scripts/setup.sh', 'if false; then :; else node -e 1; fi', 1],
+    ['scripts/setup.sh', 'if false; then :; elif node -e 1; then :; fi', 1],
+    ['scripts/setup.sh', 'while ! node -e 1; do sleep 1; done', 1],
+    // Launchers, with their options, option values and numbers.
+    ['scripts/setup.sh', 'timeout 30 node -e 1', 1],
+    ['scripts/setup.sh', 'timeout -s KILL 30s node -e 1', 1],
+    ['scripts/setup.sh', 'sudo -E node -e 1', 1],
+    ['scripts/setup.sh', 'sudo -u root node -e 1', 1],
+    ['scripts/setup.sh', 'time node -e 1', 1],
+    ['scripts/setup.sh', 'nohup node -e 1 &', 1],
+    ['scripts/setup.sh', 'command node -e 1', 1],
+    ['scripts/setup.sh', 'ls | xargs -n1 node -e 1', 1],
+    ['scripts/setup.sh', 'xvfb-run -a node -e 1', 1],
+    // A command substitution in double quotes runs.
+    ['scripts/setup.sh', 'echo "$(node -p 1)"', 1],
+    // A quoted runtime path with spaces, and a PowerShell assignment.
+    ['scripts/build.ps1', String.raw`& "C:\Program Files\nodejs\node.exe" -e "1"`, 1],
+    ['scripts/build.ps1', '$version = node -p "require(\'./package.json\').version"', 1],
+    // .bash files, and an extensionless file a shell runs.
+    ['scripts/setup.bash', 'node -e 1', 1],
+    ['scripts/release-tool', '#!/usr/bin/env bash\nset -e\nnode -e 1', 3],
+    ['scripts/release-tool', '#!/bin/sh\nbun -p 1', 2],
   ])('flags a runtime on source text in %s: %s', (file, contents, line) => {
     expect(linesOf(file, contents)).toEqual([line])
   })
@@ -65,6 +92,57 @@ describe('no code run from strings: command files', () => {
         detail: '.github/workflows/ci.yml:2',
       }),
     ])
+  })
+
+  it('flags the base branch nightly step that read the version with node -p', () => {
+    // Verbatim from 2d53af82c:.github/workflows/nightly.yml, lines 138-144.
+    const step = [
+      '      - name: Verify Windows installer',
+      "        if: matrix.label == 'Windows'",
+      '        shell: pwsh',
+      '        run: |',
+      '          $version = node -p "require(\'./package.json\').version"',
+      '          $installerPath = Join-Path $PWD "dist/openwaggle-$version-x64.exe"',
+      '          bun scripts/verify-windows-installer.ts "$installerPath"',
+    ].join('\n')
+
+    expect(linesOf('.github/workflows/nightly.yml', step)).toEqual([5])
+  })
+
+  it.each(['node {0}', 'bun {0}', 'deno run {0}', 'tsx {0}', '"node {0}"'])(
+    'flags a workflow step whose shell is a JavaScript runtime: shell: %s',
+    (shell) => {
+      const step = `    steps:\n      - shell: ${shell}\n        run: console.log(1)`
+      expect(collectCodeFromStringsViolations('.github/workflows/ci.yml', step)).toEqual([
+        expect.objectContaining({
+          message: expect.stringContaining('[workflow-script]'),
+          detail: '.github/workflows/ci.yml:2',
+        }),
+      ])
+    },
+  )
+
+  it.each([
+    // Quoted text is an argument, not a command.
+    ['scripts/setup.sh', "echo 'a; node -e b'"],
+    ['scripts/setup.sh', 'MSG="use; node -p"'],
+    ['scripts/setup.sh', 'grep -E "(node -e|bun -p)" file'],
+    ['scripts/build.ps1', 'Write-Host "run; node -e 1"'],
+    // package.json is read for its scripts only, actions.json for its commands.
+    [
+      'package.json',
+      '{\n  "description": "node -e is banned",\n  "scripts": { "x": "bun x.ts" }\n}',
+    ],
+    ['.openwaggle/actions.json', '{ "actions": [{ "name": "node -e 1", "command": "bun x.ts" }] }'],
+    // A launcher before another tool, and a shell that is not a runtime.
+    ['scripts/setup.sh', 'sudo docker run node -e FOO=1'],
+    ['scripts/setup.sh', 'timeout 30 grep -e node file'],
+    ['.github/workflows/ci.yml', '      - shell: bash\n        run: echo node'],
+    // An extensionless file no shell runs.
+    ['LICENSE', 'Permission; node -e 1'],
+    ['scripts/tool', '#!/usr/bin/env python3\nos.system("x; node -e 1")'],
+  ])('passes quoted text and non-commands in %s: %s', (file, contents) => {
+    expect(collectCodeFromStringsViolations(file, contents)).toEqual([])
   })
 
   it.each([

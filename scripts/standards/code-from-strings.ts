@@ -1,11 +1,17 @@
 import path from 'node:path'
 import { parseSync } from 'vite'
-import { type AstNode, field, identifierName, isAstNode, nodeField } from '../support/estree'
-import { readsScriptPath } from './code-from-strings-argv'
-import { type CommandKind, commandSites, isCommandFile } from './code-from-strings-commands'
+import { type AstNode, field } from '../support/estree'
+import { argvAliases, readsScriptPath } from './code-from-strings-argv'
+import {
+  type CommandKind,
+  commandSites,
+  isCommandFile,
+  isShellScript,
+} from './code-from-strings-commands'
 import { type RuntimeKind, runtimeKinds } from './code-from-strings-runtime'
 import { type SinkKind, sinkKinds } from './code-from-strings-sinks'
 import { collectBindings, type SiteContext } from './code-from-strings-syntax'
+import { visits } from './code-from-strings-visits'
 import { mayRunSource } from './code-from-strings-gate'
 import { withoutCommentLines } from './comment-stripping'
 import { isAcceptedPageSourceSender } from './code-from-strings-page-senders'
@@ -25,11 +31,12 @@ import type { Violation } from './violation'
  *   `module.require`, `createRequire(…)(…)` and `process.getBuiltinModule`;
  * - a JavaScript runtime (`process.execPath`, `node`, `bun`, `deno`, `tsx`, `ts-node`, `electron`
  *   run as Node, `childScriptRuntime.executable()`) spawned with `-e`, `--eval`, `-p`, `--print`,
- *   `--input-type` or `-`, as an argument array or a command line (`execSync('node -e …')`, a
- *   heredoc), also in shell scripts, workflows, package.json scripts, git hooks, Dockerfiles,
- *   Makefiles, PowerShell and cmd scripts and `.openwaggle/actions.json`
- *   (scripts/standards/code-from-strings-commands.ts), and a workflow step that uses
- *   `actions/github-script`;
+ *   `--input-type` or `-`, as an argument array with a runtime executable
+ *   (scripts/standards/code-from-strings-runtime.ts) or a command line (`execSync('node -e …')`, a
+ *   heredoc), also in shell scripts (`.sh`, `.bash`, an extensionless file with a shell shebang),
+ *   workflows, package.json scripts, git hooks, Dockerfiles, Makefiles, PowerShell and cmd scripts
+ *   and `.openwaggle/actions.json` commands (scripts/standards/code-from-strings-commands.ts), and
+ *   a workflow step that uses `actions/github-script` or whose `shell:` is a JavaScript runtime;
  * - `executeJavaScript` and `executeJavaScriptInIsolatedWorld`;
  * - a page function given as text: `page.evaluate('…')`, `addInitScript({ content })`, CDP
  *   `Runtime.evaluate` (`send`, `sendCommand`, `Session.post`, `client.Runtime.evaluate(…)`), or
@@ -42,7 +49,7 @@ import type { Violation } from './violation'
  *
  * A string that is only written to a file, parsed or asserted on is data and passes: the rule flags
  * sinks, not strings. It also flags a script's hand-written `process.argv[1]` invocation check, which
- * a symlink defeats (scripts/support/direct-invocation.ts).
+ * a symlink defeats (scripts/support/direct-invocation.ts, scripts/standards/code-from-strings-argv.ts).
  *
  * The rule is syntactic and best effort. It follows a value only through the file's own
  * declarations (`const`, `let`, `var`, `function`), by name, so source text or a runtime path
@@ -70,7 +77,7 @@ const TEXT_FALLBACKS: readonly (readonly [Kind, RegExp])[] = [
   ['execute-javascript', /\.executeJavaScript(?:InIsolatedWorld)?\s*\(/u],
   [
     'script-path-argument',
-    /\bprocess\.argv\s*(?:\?\.)?(?:\[\s*1\s*\]|(?:\?\.)?\.?at\s*(?:\?\.)?\(\s*1\s*\))|\[\s*,\s*[\w$]+[^\]]*\]\s*=\s*process\.argv(?![\w$.?[])/u,
+    /\b(?:process|Bun)(?:\.argv|\[\s*["']argv["']\s*\])\s*(?:\?\.)?(?:\[\s*1\s*\]|(?:\?\.)?\.?(?:at|slice)\s*(?:\?\.)?\(\s*1\s*\))|\[\s*,\s*[\w$]+[^\]]*\]\s*=\s*(?:process|Bun)\.argv(?![\w$.?[])/u,
   ],
 ]
 
@@ -104,7 +111,7 @@ const MESSAGES: Readonly<Record<Kind, string>> = {
   'worker-source-text':
     'Never run a worker from source text (the eval option or a data: URL). Write a typed worker entry, add it to MAIN_WORKER_ENTRIES (scripts/vite/main-worker-entries.ts) and start it by path with its values in workerData.',
   'workflow-script':
-    'actions/github-script runs its script: input as JavaScript from a string. Write the step as a typed TypeScript script and run it with bun, passing its values as arguments or env.',
+    'actions/github-script (its script: input) and a step whose shell: is a JavaScript runtime run the step text as JavaScript. Write the step as a typed TypeScript script and run it with bun, passing its values as arguments or env.',
   'script-path-argument':
     'A script that checks its own path argument (argv[1]) to decide whether to run is false through a symlink, so it exits 0 without running. Use isInvokedDirectly or runWhenInvokedDirectly (scripts/support/direct-invocation.ts).',
 }
@@ -119,11 +126,10 @@ interface CodeSegment {
   readonly offset: number
 }
 
-function isCheckedFile(file: string) {
-  if (file.startsWith('node_modules/') || file.includes('/node_modules/')) return false
+function isCodeFile(file: string) {
   // A declaration file holds no code that runs: `declare function eval(…)` is a type.
   if (DECLARATION_FILE.test(file)) return false
-  return CODE_FILE.test(file) || file.endsWith(ASTRO_EXTENSION) || isCommandFile(file)
+  return CODE_FILE.test(file) || file.endsWith(ASTRO_EXTENSION)
 }
 
 function readsScriptPathAllowed(file: string) {
@@ -143,76 +149,6 @@ function codeSegments(file: string, contents: string) {
   })
 }
 
-function childEntries(node: AstNode) {
-  return Object.keys(node)
-    .filter((key) => key !== 'type')
-    .map((key) => {
-      const entry: readonly [string, unknown] = [key, field(node, key)]
-      return entry
-    })
-}
-
-interface Visit {
-  readonly node: AstNode
-  readonly parent: AstNode | undefined
-  readonly key: string | undefined
-  /** The nearest enclosing named function. */
-  readonly owner: string | undefined
-}
-
-interface Pending {
-  readonly value: unknown
-  readonly parent: AstNode | undefined
-  readonly key: string | undefined
-  readonly owner: string | undefined
-}
-
-const FUNCTION_TYPES = new Set([
-  'FunctionDeclaration',
-  'FunctionExpression',
-  'ArrowFunctionExpression',
-])
-
-/** A function's name: its own, or the declarator, property or method it is assigned to. */
-function functionName(node: AstNode, parent: AstNode | undefined) {
-  const own = identifierName(nodeField(node, 'id'))
-  if (own !== undefined || parent === undefined) return own
-  if (parent.type === 'VariableDeclarator') return identifierName(nodeField(parent, 'id'))
-  if (parent.type === 'Property' || parent.type === 'MethodDefinition') {
-    return identifierName(nodeField(parent, 'key'))
-  }
-  return undefined
-}
-
-/** Every node of `program` with its parent and enclosing function. */
-function visits(program: AstNode) {
-  const found: Visit[] = []
-  const pending: Pending[] = [
-    { value: program, parent: undefined, key: undefined, owner: undefined },
-  ]
-  while (pending.length > 0) {
-    const item = pending.pop()
-    if (item === undefined) break
-    const { value, parent, key } = item
-    if (Array.isArray(value)) {
-      const items: readonly unknown[] = value
-      pending.push(...items.map((child) => ({ ...item, value: child })))
-      continue
-    }
-    if (!isAstNode(value)) continue
-    found.push({ node: value, parent, key, owner: item.owner })
-    const owner = FUNCTION_TYPES.has(value.type)
-      ? (functionName(value, parent) ?? item.owner)
-      : item.owner
-    for (const [childKey, child] of childEntries(value)) {
-      if (typeof child === 'object') {
-        pending.push({ value: child, parent: value, key: childKey, owner })
-      }
-    }
-  }
-  return found
-}
-
 const BINDING_NODES = new Set(['VariableDeclarator', 'FunctionDeclaration', 'TSDeclareFunction'])
 
 function nodeOffset(node: AstNode) {
@@ -230,10 +166,11 @@ function parsedSites(file: string, segment: CodeSegment) {
     all.filter(({ node }) => BINDING_NODES.has(node.type)).map(({ node }) => node),
   )
   const checkArgv = !readsScriptPathAllowed(file)
-  return all.flatMap(({ node, parent, key, owner }) => {
-    const context: SiteContext = { parent, key, bindings }
+  const aliases = checkArgv ? argvAliases(all) : new Set<string>()
+  return all.flatMap(({ node, parent, key, owner, asserted }) => {
+    const context: SiteContext = { parent, key, bindings, asserted }
     const kinds: Kind[] = [...sinkKinds(node, context), ...runtimeKinds(node, context)]
-    if (checkArgv && readsScriptPath(node)) kinds.push('script-path-argument')
+    if (checkArgv && readsScriptPath(node, aliases)) kinds.push('script-path-argument')
     return kinds
       .filter((kind) => !isAcceptedPageSourceSender(file, kind, owner))
       .map((kind) => ({ kind, offset: segment.offset + nodeOffset(node) }))
@@ -274,8 +211,9 @@ function lineAt(contents: string, offset: number) {
 
 export function collectCodeFromStringsViolations(file: string, contents: string) {
   const normalized = file.split(path.sep).join('/').replaceAll('\\', '/')
-  if (!isCheckedFile(normalized)) return []
-  const sites: Site[] = isCommandFile(normalized)
+  const commands = isCommandFile(normalized) || isShellScript(normalized, contents)
+  if (!commands && !isCodeFile(normalized)) return []
+  const sites: Site[] = commands
     ? commandSites(normalized, contents)
     : codeSites(normalized, contents)
   const seen = new Set<string>()

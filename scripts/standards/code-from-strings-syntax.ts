@@ -17,6 +17,8 @@ export interface SiteContext {
   readonly parent: AstNode | undefined
   readonly key: string | undefined
   readonly bindings: Bindings
+  /** Inside an assertion: an argument of `expect(…)`, of its matcher, or of `expect.any(…)`. */
+  readonly asserted: boolean
 }
 
 /** Every `name = <init>` declarator and function declaration in the file, by name, whatever its scope. */

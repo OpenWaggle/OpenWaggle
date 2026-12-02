@@ -83,6 +83,15 @@ describe('no code run from strings', () => {
     'if (process.argv.at?.(1) === here) {',
     'const script = (process.argv as string[])[1]',
     `const GLOB = 'scripts/**'\nif (process.argv[1] === here) main()\n/** doc */\nexport {}`,
+    // Through slice, Bun, computed access and the file's own aliases.
+    'const [script] = process.argv.slice(1)',
+    'if (Bun.argv[1] === here) main()',
+    "if (process['argv'][1] === here) main()",
+    'const argv = process.argv\nif (argv[1] === here) main()',
+    'const args = process.argv\nconst all = args\nif (all.at(1) === here) main()',
+    'const { argv } = process\nconst [, script] = argv',
+    'const { argv: list } = Bun\nif (list[1] === here) main()',
+    "import { argv } from 'node:process'\nif (argv[1] === here) main()",
   ])('rejects a hand-written invocation check a symlink defeats: %s', (guard) => {
     expect(collectCodeFromStringsViolations('scripts/qa/smoke.ts', guard)).toEqual([
       expect.objectContaining({ message: expect.stringContaining('isInvokedDirectly') }),
@@ -95,6 +104,9 @@ describe('no code run from strings', () => {
       'const [first] = process.argv.slice(2)',
       'const args = process.argv.slice(2)',
       'const node = process.argv[0]',
+      'const argv = process.argv.slice(2)\nconst [first] = argv\nconst next = argv[1]',
+      'const { argv } = parseArgs(options)\nconst x = argv[1]',
+      "const rows = table['argv']\nconst y = rows[1]",
     ]) {
       expect(collectCodeFromStringsViolations('scripts/tool.ts', source), source).toEqual([])
     }
@@ -143,9 +155,10 @@ describe('no code run from strings', () => {
     ['website/src/demo.ts', true],
     ['functions/_lib/route.cts', true],
     ['fixtures/extensions/x/src/a.js', true],
-    ['node_modules/x/index.ts', false],
-    ['packages/x/node_modules/y/index.ts', false],
-    // A folder whose name only ends in node_modules is ours.
+    // The input is the repository's file list, which never holds an installed node_modules: a
+    // tracked file under a folder of that name is ours.
+    ['node_modules/x/index.ts', true],
+    ['packages/x/node_modules/y/index.ts', true],
     ['src/my_node_modules/index.ts', true],
     // A declaration file holds no code that runs.
     ['src/types/globals.d.ts', false],

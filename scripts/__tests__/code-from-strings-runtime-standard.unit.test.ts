@@ -28,10 +28,11 @@ describe('no code run from strings: a JavaScript runtime started on source text'
     "fork(entry, [], { execArgv: ['--eval', source] })",
     "const server = { command: process.execPath, args: ['-e', SERVER] }",
     "const app = { executable: process.execPath, leadingArguments: ['-e', source] }",
-    "launch({ executable: binary, args: ['-e', source] })",
-    "nodePty.spawn(executablePath, ['-e', script], options)",
-    "function helperArguments() {\n  return ['-e', helper, mode]\n}",
     "launchGui(process.execPath, {}, ['-e', ''])",
+    "const executablePath = process.execPath\nnodePty.spawn(executablePath, ['-e', script])",
+    "const bin = 'node'\nspawn(bin, ['-e', p])",
+    "function helper() {\n  return [process.execPath, '-e', source]\n}",
+    "expect(spawn(process.execPath, ['-e', source])).toBeDefined()",
   ])('flags a runtime spawned with an eval flag: %s', (source) => {
     expect(kindsOf(source)).toContain('runtime-eval-flag')
   })
@@ -70,6 +71,19 @@ describe('no code run from strings: a JavaScript runtime started on source text'
     "throw new Error('node -p did not report its executable path')",
     "const note = 'run node -e 1 to check'",
     "await writeFile(file, JSON.stringify({ scripts: { build: 'node -e 0' } }))",
+    // An eval-led array whose executable is not a JavaScript runtime, or is unknown.
+    "const args = ['-e', pattern, file]\nexecFileSync('grep', args)",
+    "const envArgs = ['-e', `A=${v}`]\nspawn('docker', ['run', ...envArgs, image])",
+    "function grepArguments() {\n  return ['-e', pattern]\n}",
+    "spawn(bin, ['-e', p])",
+    "launch({ executable: binary, args: ['-e', source] })",
+    "nodePty.spawn(executablePath, ['-e', script], options)",
+    "spawn('docker', ['run', 'node', '-e', 'A=1'])",
+    // Data an assertion compares with.
+    "expect(argsOf(call)).toEqual(['node', '-e', 'x'])",
+    "expect(spawnMock).toHaveBeenCalledWith(process.execPath, expect.arrayContaining(['-e']))",
+    "expect(config).toEqual({ command: 'node', args: ['-e', 'x'] })",
+    "expect(spawn).toHaveBeenCalledWith(process.execPath, ['-e', 'x'])",
   ])('passes another tool, a script argument or data: %s', (source) => {
     expect(kindsOf(source)).toEqual([])
   })
