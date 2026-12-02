@@ -79,7 +79,10 @@
     "scripts/native-pty-descendant-child.ts",
     "scripts/native-pty-final-output-child.ts",
     // Stand-in processes tests start by path (scripts/test-support/child-process-fixtures.ts).
-    "tests/fixtures/child-process/*.ts"
+    "tests/fixtures/child-process/*.ts",
+    // Copied into a scratch directory and run there by Vitest
+    // (reused-worker-isolation.integration.test.ts).
+    "tests/fixtures/reused-worker/**/*.ts"
   ],
   "ignorePatterns": [
     "out/**",
