@@ -141,7 +141,7 @@ the package smoke. Findings that shaped it:
   `.pi/**` is scanned; the JavaScript-file rule reads every listed file name, ignored folders
   included. A folder named node_modules is no exemption for the no-JavaScript rules: an installed
   one is git-ignored, so never listed. `javascript-files.ts` also fails a non-TypeScript file whose
-  shebang runs node, bun or deno.
+  shebang runs node, bun or deno, and an inline JavaScript `<script>` in an `.html` page.
 - Vite prints a four-line `configLoader: 'native'` notice on every Vitest run because the root
   package.json has no `"type": "module"`; the test scripts and the runner set
   `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` rather than changing the module type.

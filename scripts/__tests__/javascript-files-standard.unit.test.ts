@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { collectViolationsForFile, isScanned } from '../check-repository-standards'
 import {
+  collectInlineScriptViolations,
   collectJavaScriptFileViolations,
   collectJavaScriptShebangViolations,
   collectJavaScriptTextImportViolations,
@@ -91,6 +92,38 @@ describe('no JavaScript by shebang', () => {
     ['LICENSE', 'MIT License\n#!/usr/bin/env node'],
   ])('accepts %s: %s', (file, contents) => {
     expect(collectJavaScriptShebangViolations(file, contents)).toEqual([])
+  })
+})
+
+describe('no inline JavaScript in an HTML page', () => {
+  it.each([
+    '<script>boot()</script>',
+    '<script type="module">import "./x"</script>',
+    "<script type='text/javascript'>boot()</script>",
+    '<script type="application/javascript">boot()</script>',
+    '<SCRIPT defer>\n  boot()\n</SCRIPT>',
+  ])('rejects %s', (script) => {
+    const page = `<!doctype html>\n<html>\n${script}\n</html>`
+    expect(collectInlineScriptViolations('src/renderer/index.html', page)).toEqual([
+      expect.objectContaining({ detail: 'src/renderer/index.html:3' }),
+    ])
+  })
+
+  it.each([
+    '<script type="module" src="./src/main.tsx"></script>',
+    '<script src="./boot.ts"></script>',
+    '<script type="application/json" id="state">{"a": 1}</script>',
+    '<script type="importmap">{"imports": {}}</script>',
+    '<script type="application/ld+json">{"@type": "Thing"}</script>',
+    '<script></script>',
+    '<!-- <script>old()</script> -->',
+    '<iframe srcdoc="&lt;script&gt;boot()&lt;/script&gt;"></iframe>',
+  ])('accepts %s', (script) => {
+    expect(collectInlineScriptViolations('src/renderer/index.html', script)).toEqual([])
+  })
+
+  it('reads HTML pages only', () => {
+    expect(collectInlineScriptViolations('docs/guide.md', '<script>boot()</script>')).toEqual([])
   })
 })
 

@@ -42,6 +42,7 @@ import {
 import { collectSessionSummaryColumnViolations } from './standards/session-summary-columns'
 import { collectRepositorySkillsLockViolations } from './standards/skills-lock'
 import {
+  collectInlineScriptViolations,
   collectJavaScriptFileViolations,
   collectJavaScriptShebangViolations,
   collectJavaScriptTextImportViolations,
@@ -159,6 +160,7 @@ function collectJavaScriptViolations(file: string, contents: string) {
     ...collectCodeFromStringsViolations(file, contents),
     ...collectJavaScriptTextImportViolations(file, contents),
     ...collectJavaScriptShebangViolations(file, contents),
+    ...collectInlineScriptViolations(file, contents),
   ]
   return violations
 }

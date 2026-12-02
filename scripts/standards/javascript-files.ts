@@ -1,6 +1,6 @@
 /**
  * The repository holds no JavaScript, only TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`): maintainer
- * decision on #537 (.agents/standards.md, Tooling and style). Three rules:
+ * decision on #537 (.agents/standards.md, Tooling and style). Four rules:
  *
  * - A file named as JavaScript: `.js`, `.cjs`, `.mjs`, `.jsx`, or one disguised as an asset with a
  *   text suffix after it (`host-runtime.js.raw`, `probe.mjs.txt`).
@@ -9,6 +9,10 @@
  * - A file that is not TypeScript by name (extensionless included) whose shebang runs `node`,
  *   `nodejs`, `bun` or `deno`: those run it as JavaScript. A `tsx` or `ts-node` shebang runs
  *   TypeScript and passes.
+ * - An inline `<script>` in an `.html` page with a JavaScript type (none, `module`,
+ *   `text/javascript` and kin, `text/babel`, `text/jsx`) and a body; a script loaded by `src`
+ *   (`<script type="module" src="./x.ts">`) and a data block (`application/json`, `importmap`,
+ *   `application/ld+json`) pass. HTML comments are skipped.
  *
  * All read the repository's file list (`git ls-files`, untracked files included, ignored ones
  * not), which never lists an installed node_modules, so a tracked file under a folder named
@@ -28,6 +32,15 @@ const JAVASCRIPT_TEXT_IMPORT =
 const TYPESCRIPT_FILE = /\.[cm]?tsx?$/u
 /** A shebang that runs the file as JavaScript: `#!/usr/bin/env node`, `#!/usr/local/bin/bun`. */
 const JAVASCRIPT_SHEBANG = /^#!\s*\S*?(?:\/|\benv\s+(?:-\S+\s+)*)(?:node|nodejs|bun|deno)(?:\s|$)/u
+const HTML_FILE = /\.html?$/iu
+const HTML_COMMENT = /<!--[\s\S]*?-->/gu
+const SCRIPT_ELEMENT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/giu
+const SCRIPT_OPENING = /<script\b/iu
+const SOURCE_ATTRIBUTE = /\ssrc\s*=/iu
+const TYPE_ATTRIBUTE = /\stype\s*=\s*["']?([^"'\s>]*)/iu
+const JAVASCRIPT_TYPE =
+  /^(?:|module|text\/babel|text\/jsx|(?:text|application)\/(?:x-)?(?:java|ecma)script)$/iu
+
 const WRITE_TYPESCRIPT =
   'Write it in TypeScript (.ts, .tsx, .mts or .cts): the repository holds no JavaScript. Code that runs in another process, thread or page is a typed module the build emits and starts by path (.agents/standards.md, Electron runtime).'
 
@@ -66,4 +79,27 @@ export function collectJavaScriptShebangViolations(file: string, contents: strin
       detail: (contents.split('\n', 1)[0] ?? '').trim(),
     },
   ]
+}
+
+function lineAt(contents: string, offset: number) {
+  return contents.slice(0, offset).split('\n').length
+}
+
+/** An inline JavaScript `<script>` in an HTML page. */
+export function collectInlineScriptViolations(file: string, contents: string) {
+  const normalized = normalize(file)
+  if (!HTML_FILE.test(normalized) || !SCRIPT_OPENING.test(contents)) return []
+  // Comments are blanked to spaces, so offsets and lines stay.
+  const page = contents.replace(HTML_COMMENT, (comment) => comment.replace(/[^\n]/gu, ' '))
+  return [...page.matchAll(SCRIPT_ELEMENT)]
+    .filter(([, attributes = '', body = '']) => {
+      const type = TYPE_ATTRIBUTE.exec(attributes)?.[1] ?? ''
+      return !SOURCE_ATTRIBUTE.test(attributes) && JAVASCRIPT_TYPE.test(type) && body.trim() !== ''
+    })
+    .map((match) => ({
+      file: normalized,
+      message:
+        'Inline JavaScript in an HTML page. Move it to a typed TypeScript module the page loads by path (<script type="module" src="./x.ts"> in a Vite page); the repository holds no JavaScript.',
+      detail: `${normalized}:${lineAt(contents, match.index)}`,
+    }))
 }
