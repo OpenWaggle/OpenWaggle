@@ -1,0 +1,137 @@
+import { describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import {
+  archiveStates,
+  organizeAlone,
+  QUEEN,
+  useHiveRemovalHost,
+} from './hive-subtree-removal.test-support'
+
+/**
+ * The Hive subtree read and the desktop app's Archive, Unarchive and Delete built on it, which take
+ * every Worker under a Session along (the bug: archiving or deleting a Queen left its Workers
+ * behind).
+ */
+
+const { dispatchLocalSessionCommandMock } = vi.hoisted(() => ({
+  dispatchLocalSessionCommandMock: vi.fn(),
+}))
+
+vi.mock('../../../application/local-session-command-dispatcher', () => ({
+  dispatchLocalSessionCommand: dispatchLocalSessionCommandMock,
+}))
+vi.mock('../../../agent/session-cleanup', () => ({ cleanupSessionRun: vi.fn() }))
+vi.mock('../../../utils/stream-bridge', () => ({
+  clearAgentPhase: vi.fn(),
+  clearStreamBuffer: vi.fn(),
+  emitRunCompleted: vi.fn(),
+}))
+
+const { archiveSessionWithHive, deleteSessionWithHive, unarchiveSessionWithHive } =
+  await import('../../../application/host-ui-hive-removal-operations')
+
+describe('Archiving and deleting a Session with the Hive under it', () => {
+  const { log, runInHive } = useHiveRemovalHost(
+    'openwaggle-hive-removal-',
+    dispatchLocalSessionCommandMock,
+  )
+
+  it('archives every Worker under a Queen, parents first, and restores them with her', async () => {
+    const result = await runInHive('archive', (sql) =>
+      Effect.gen(function* () {
+        yield* archiveSessionWithHive(QUEEN)
+        const afterArchive = yield* archiveStates(sql)
+        const archiveOrder = [...log.commands]
+        yield* unarchiveSessionWithHive(QUEEN)
+        return { afterArchive, archiveOrder, afterRestore: yield* archiveStates(sql) }
+      }),
+    )
+
+    expect(result.afterArchive).toEqual({
+      queen: true,
+      'worker-a': true,
+      'worker-b': true,
+      grandchild: true,
+    })
+    expect(result.archiveOrder).toEqual([
+      'archive:queen',
+      'archive:worker-a',
+      'archive:worker-b',
+      'archive:grandchild',
+    ])
+    expect(result.afterRestore).toEqual({
+      queen: false,
+      'worker-a': false,
+      'worker-b': false,
+      grandchild: false,
+    })
+  })
+
+  it('keeps Workers archived on their own archived when the Queen comes back, with theirs', async () => {
+    const result = await runInHive('restore-own-archives', (sql) =>
+      Effect.gen(function* () {
+        yield* organizeAlone('archive', 'worker-a')
+        log.commands = []
+        yield* archiveSessionWithHive(QUEEN)
+        const archivedWithQueen = [...log.commands]
+        yield* unarchiveSessionWithHive(QUEEN)
+        return { archivedWithQueen, afterRestore: yield* archiveStates(sql) }
+      }),
+    )
+
+    // worker-a was already archived, so the Queen's archive leaves it alone but takes its Worker.
+    expect(result.archivedWithQueen).toEqual([
+      'archive:queen',
+      'archive:worker-b',
+      'archive:grandchild',
+    ])
+    // grandchild stays archived too: its parent is still archived, so it would show orphaned.
+    expect(result.afterRestore).toEqual({
+      queen: false,
+      'worker-a': true,
+      'worker-b': false,
+      grandchild: true,
+    })
+  })
+
+  it('stops the whole Hive, then deletes Workers before their parents and the Queen last', async () => {
+    const result = await runInHive('delete', (sql) =>
+      Effect.gen(function* () {
+        const deleted = yield* deleteSessionWithHive(QUEEN, {})
+        return { deleted, states: yield* archiveStates(sql) }
+      }),
+    )
+
+    expect(log.commands).toEqual([
+      'archive:queen',
+      'archive:worker-a',
+      'archive:worker-b',
+      'archive:grandchild',
+      'delete:grandchild',
+      'delete:worker-a',
+      'delete:worker-b',
+      'delete:queen',
+    ])
+    expect(result.deleted).toEqual(['grandchild', 'worker-a', 'worker-b', 'queen'])
+  })
+
+  it('keeps the Queen when one of her Workers cannot be deleted', async () => {
+    log.refused = new Set(['worker-b'])
+
+    await expect(
+      runInHive('delete-refused', () => deleteSessionWithHive(QUEEN, {})),
+    ).rejects.toThrow(
+      '1 Worker of the 3 under this session could not be deleted, so the session was kept, archived. The 2 Workers already deleted stay deleted. Session deletion was refused because fork fork-1 still depends on it.',
+    )
+    expect(log.commands).not.toContain('delete:queen')
+    expect(log.commands).toContain('delete:grandchild')
+  })
+
+  it('leaves a project removal to delete Sessions one at a time, leaves first', async () => {
+    await runInHive('project-removal', () =>
+      deleteSessionWithHive(QUEEN, { removingProject: true }),
+    )
+
+    expect(log.commands).toEqual(['delete:queen'])
+  })
+})

@@ -77,6 +77,8 @@ function createSessionReadMethods(deps: SessionRepositoryStores) {
       repositoryOperation('readArchivedItemStates', () => deps.store.readArchivedItemStates(refs)),
     setArchiveTimes: (entries) =>
       repositoryOperation('setArchiveTimes', () => deps.store.setArchiveTimes(entries)),
+    listHiveSubtree: (sessionId) =>
+      repositoryOperation('listHiveSubtree', () => deps.store.listHiveSubtree(sessionId)),
     getTree: (sessionId) =>
       repositoryOperation('getSessionTree', () => deps.store.getSessionTree(sessionId)),
     getNodeMutationRevision: (sessionId) =>
@@ -118,6 +120,7 @@ function createSessionReadMethods(deps: SessionRepositoryStores) {
     | 'listArchivedItemRefs'
     | 'readArchivedItemStates'
     | 'setArchiveTimes'
+    | 'listHiveSubtree'
     | 'getTree'
     | 'getNodeMutationRevision'
     | 'searchTreeNodes'

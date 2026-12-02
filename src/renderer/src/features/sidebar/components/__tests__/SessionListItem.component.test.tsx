@@ -41,7 +41,10 @@ const NOOP_ACTIONS = {
   togglePin: vi.fn(),
 }
 
-function renderSessionItem(options?: { readonly highlight?: SessionRowHighlight }) {
+function renderSessionItem(options?: {
+  readonly highlight?: SessionRowHighlight
+  readonly session?: Partial<SessionSummary>
+}) {
   const callbacks = {
     onArchive: vi.fn(),
     onClone: vi.fn(),
@@ -53,7 +56,7 @@ function renderSessionItem(options?: { readonly highlight?: SessionRowHighlight 
 
   render(
     <SessionListItem
-      session={makeSession()}
+      session={makeSession(options?.session)}
       highlight={options?.highlight ?? 'none'}
       actions={{
         select: callbacks.onSelect,
@@ -169,22 +172,34 @@ describe('SessionListItem', () => {
     })
   })
 
-  it('shows every session action from the context menu even when the session is active', async () => {
-    const callbacks = renderSessionItem({ highlight: 'active' })
-    expect(screen.getByRole('listitem')).toHaveAttribute('data-session-id', SESSION_ID)
-    showConfirmMock.mockResolvedValueOnce(true)
+  // A Queen's deletion takes her whole Hive along, so its confirmation says so.
+  it.each([
+    ['an ordinary session', {}, 'Delete this session?', 'This cannot be undone.'],
+    [
+      'a Queen',
+      { lineage: { role: 'queen', directWorkerCount: 2, activeDirectWorkerCount: 0 } },
+      'Delete this session and its Workers?',
+      'Every Worker under this session is deleted with it. This cannot be undone.',
+    ],
+  ] satisfies [string, Partial<SessionSummary>, string, string][])(
+    'shows every session action from the context menu of %s, and confirms Delete',
+    async (_, session, title, detail) => {
+      const callbacks = renderSessionItem({ highlight: 'active', session })
+      expect(screen.getByRole('listitem')).toHaveAttribute('data-session-id', SESSION_ID)
+      showConfirmMock.mockResolvedValueOnce(true)
 
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'Target session' }))
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Target session' }))
 
-    expectFullSessionActionMenu()
+      expectFullSessionActionMenu()
 
-    fireEvent.click(screen.getByText('Delete session'))
+      fireEvent.click(screen.getByText('Delete session'))
 
-    await waitFor(() => {
-      expect(showConfirmMock).toHaveBeenCalledWith('Delete this session?', 'This cannot be undone.')
-      expect(callbacks.onDelete).toHaveBeenCalledWith(SESSION_ID)
-    })
-  })
+      await waitFor(() => {
+        expect(showConfirmMock).toHaveBeenCalledWith(title, detail)
+        expect(callbacks.onDelete).toHaveBeenCalledWith(SESSION_ID)
+      })
+    },
+  )
 
   it('opens the same session action menu from the hover actions button', () => {
     const callbacks = renderSessionItem()

@@ -222,7 +222,7 @@ describe('ArchivedSection', () => {
     )
     expect(api.showConfirm).toHaveBeenLastCalledWith(
       'Delete permanently?',
-      'This permanently deletes this session. This cannot be undone.',
+      'This permanently deletes this session and the archived Workers under it. This cannot be undone.',
     )
   })
 

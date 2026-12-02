@@ -53,7 +53,8 @@ function deleteConfirmation(sessionCount: number, skippedBranches: number) {
       sessionCount === 1
         ? 'Delete permanently?'
         : `Delete ${sessionsLabel(sessionCount)} permanently?`,
-    detail: `This permanently deletes ${subject}. This cannot be undone.${branches}`,
+    // Deleting a Queen deletes the archived Workers under her, selected or not (#563).
+    detail: `This permanently deletes ${subject} and the archived Workers under ${sessionCount === 1 ? 'it' : 'them'}. This cannot be undone.${branches}`,
   }
 }
 

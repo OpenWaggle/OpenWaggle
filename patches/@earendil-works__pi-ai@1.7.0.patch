@@ -883,10 +883,10 @@ index a45b61643634b192fb41453b8869e1be3eaab658..7140a4230850cb8082349e6317fb2635
  export * from "./utils/event-stream.js";
  export * from "./utils/identity.js";
 diff --git a/dist/providers/amazon-bedrock.models.js b/dist/providers/amazon-bedrock.models.js
-index e05d25a8d3862d5aea5a1805a039d35620a9689e..ef31fc9d4b63b9e0b36f4f519fa70eb48d49f0ba 100644
+index e05d25a8d3862d5aea5a1805a039d35620a9689e..1652572867fd9acc2b26c266b530ee5ab8d03eba 100644
 --- a/dist/providers/amazon-bedrock.models.js
 +++ b/dist/providers/amazon-bedrock.models.js
-@@ -2,7 +2,18 @@
+@@ -2,7 +2,53 @@
  // Do not edit manually - run 'npm run generate-models' to update
  import values from "./data/amazon-bedrock.json" with { type: "json" };
  import { flattenChatModelCatalog, flattenClassifierModelCatalog, flattenImageModelCatalog } from "../model-catalog.js";
@@ -902,7 +902,42 @@ index e05d25a8d3862d5aea5a1805a039d35620a9689e..ef31fc9d4b63b9e0b36f4f519fa70eb4
 +        return [id, promptCache ? { ...model, promptCache } : model];
 +    }));
 +}
-+export const AMAZON_BEDROCK_MODELS = withBedrockPromptCache(flattenChatModelCatalog("amazon-bedrock", values));
++/**
++ * Amazon Ergo 1.0 (December 2026) is on Bedrock but not in this catalog yet. Values from the Bedrock
++ * model card: cross-Region inference profiles only (no in-Region model ID), text in and out, 1M
++ * context, 131,072 output tokens, effort low to max ("none" is refused, so off is hidden). Added
++ * only while the generated catalog lacks the ID.
++ * TODO(OpenWaggle): on every Pi version bump, check whether Pi's Bedrock catalog lists Ergo. Once
++ * it does, delete this workaround (ergoModel, MISSING_BEDROCK_MODELS, withMissingBedrockModels)
++ * and use the model through Pi instead.
++ */
++function ergoModel(id, name, cost) {
++    return {
++        id,
++        name,
++        api: "bedrock-converse-stream",
++        provider: "amazon-bedrock",
++        baseUrl: "https://bedrock-runtime.us-east-1.amazonaws.com",
++        reasoning: true,
++        input: ["text"],
++        cost,
++        contextWindow: 1000000,
++        maxTokens: 131072,
++        thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
++        // Reasoning replay is unverified for Ergo on Converse; sending none cannot make Bedrock refuse a turn.
++        compat: { supportsReasoningReplay: false },
++        type: "chat",
++    };
++}
++const MISSING_BEDROCK_MODELS = [
++    ergoModel("global.amazon.ergo-1.0", "Ergo 1.0 (Global)", { input: 1, output: 3, cacheRead: 0.03, cacheWrite: 1.25 }),
++    ergoModel("us.amazon.ergo-1.0", "Ergo 1.0 (US)", { input: 1.1, output: 3.3, cacheRead: 0.033, cacheWrite: 1.375 }),
++];
++function withMissingBedrockModels(models) {
++    const missing = MISSING_BEDROCK_MODELS.filter((model) => !(model.id in models));
++    return { ...models, ...Object.fromEntries(missing.map((model) => [model.id, model])) };
++}
++export const AMAZON_BEDROCK_MODELS = withBedrockPromptCache(withMissingBedrockModels(flattenChatModelCatalog("amazon-bedrock", values)));
  export const AMAZON_BEDROCK_IMAGE_MODELS = flattenImageModelCatalog("amazon-bedrock", values);
  export const AMAZON_BEDROCK_CLASSIFIER_MODELS = flattenClassifierModelCatalog("amazon-bedrock", values);
  //# sourceMappingURL=amazon-bedrock.models.js.map

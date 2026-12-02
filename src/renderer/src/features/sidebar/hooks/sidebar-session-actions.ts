@@ -207,13 +207,30 @@ async function cloneSessionWithModel(
   }
 }
 
+/**
+ * Archiving or deleting a Session takes the Workers under it along, one Host command each, so a
+ * failure can come after part of it committed. Read the lists again to show what the Host has.
+ */
+function reloadAfterFailedRemoval(deps: SidebarSessionActionDeps) {
+  void Promise.all([
+    deps.loadChatSessions(),
+    deps.loadSessionTrees(),
+    refreshArchivedSessions(deps.queryClient),
+  ]).catch((error: unknown) => {
+    deps.showToast(`Failed to refresh sessions: ${errorMessage(error)}`)
+  })
+}
+
 export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
   return {
     archive: (sessionId: SessionId) => {
       // Archiving is reversible from the archived list, so it does not ask first; only deletion does.
       const start = startRemoval(deps.removalNavigation, sessionId)
       void (async () => {
-        await api.archiveSession(sessionId)
+        await api.archiveSession(sessionId).catch((error: unknown) => {
+          reloadAfterFailedRemoval(deps)
+          throw error
+        })
         await refreshAfterCommittedSessionMutation(
           async () => {
             await archiveWorkspaceOwner(String(sessionId))
@@ -240,6 +257,10 @@ export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
       // clear them itself: the shell's features already depend on the chat store.
       void deps
         .deleteSession(sessionId)
+        .catch((error: unknown) => {
+          reloadAfterFailedRemoval(deps)
+          throw error
+        })
         .then(() => deleteWorkspaceOwner(String(sessionId)))
         .then(() => leaveRemovedActiveSession(deps, sessionId, start))
         .catch((error: unknown) => {
