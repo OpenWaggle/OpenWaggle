@@ -116,6 +116,14 @@ the package smoke. Findings that shaped it:
   string like `'src/**'` as a comment and dropped the code after it, hiding it from every rule
   (#537). Code files are now parsed (`parseSync` from vite) and exactly their comments blanked,
   about 0.4 s more over the repository; `code-from-strings.ts` reads the syntax tree itself.
+- `code-from-strings.ts` (no JavaScript from a string) checks every code file, tests included, and
+  flags sinks, not strings: test inputs and extension sources written to files are data. It follows
+  values only through same-file `const` declarations, so it also treats SCREAMING_CASE names and
+  names ending in Expression/Script/Source/Code handed to `evaluate` as text, and an array opening
+  with `-e`/`--eval` given to a spawn-like call or kept for one as a runtime eval. A text gate skips
+  the parse for files without a trigger token (about four in five), keeping the full standards check
+  near 3.6 s user time against 2.9 s before. `.pi/**` is scanned now; the JavaScript-file rule reads
+  every listed file name, ignored folders included.
 - Vite prints a four-line `configLoader: 'native'` notice on every Vitest run because the root
   package.json has no `"type": "module"`; the test scripts and the runner set
   `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` rather than changing the module type.
