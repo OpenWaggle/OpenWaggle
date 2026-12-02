@@ -23,6 +23,7 @@ A virtual model listed under a real provider, such as `openai-codex/auto`, is av
 - **Available Models** lists the models of the project you have open. A virtual model from a package installed for one project, in its `.pi/settings.json`, appears only while that project is open. A `packages` list in the `pi` object of `.openwaggle/settings.json` replaces the one in `.pi/settings.json`, so check that file too. See [Share a Pi package with one project](/docs/extending/pi-extensions#share-a-pi-package-with-one-project).
 - The model picker leaves out every provider that the project's provider restrictions refuse, and the virtual model's provider counts like any other. If a folder scope allows only some providers, add the virtual model's provider, such as `router`, to it. See [Providers](/docs/configuration/per-project-config#providers) in the project configuration guide.
 - A session in a worktree loads the packages listed in that worktree's `.pi/settings.json`, which comes from the commit the worktree started from. Until you commit the line that adds the package, only sessions in the project folder itself can run the virtual model.
+- Pi skips a package it cannot install, for example when you are offline or the git source needs a sign-in it does not have. The session still starts, without that package's virtual model. Check that the package has a folder under `.pi/git/` or `.pi/npm/` in that checkout.
 
 Provider restrictions check the virtual model's provider, not the models it routes to. Allowing it lets its router send requests to any model it picks.
 
