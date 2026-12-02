@@ -13,9 +13,9 @@ import { webContents } from 'electron'
 import {
   type BrowserPreviewAutomationActionContext,
   type BrowserPreviewAutomationController,
-  BrowserPreviewAutomationDocumentChangedError,
   type BrowserPreviewAutomationPage,
 } from './browser-preview-automation-control'
+import { BrowserPreviewAutomationDocumentChangedError } from './browser-preview-automation-document-change'
 import {
   browserPreviewAutomationDelay,
   throwIfBrowserPreviewAutomationAborted,

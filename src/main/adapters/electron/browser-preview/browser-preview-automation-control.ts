@@ -19,6 +19,10 @@ import {
 } from './browser-preview-automation-deadline'
 import { ensureBrowserPreviewAutomationDebugger } from './browser-preview-automation-debugger'
 import {
+  BrowserPreviewAutomationDocumentChangedError,
+  withBrowserPreviewDocumentChangeDetection,
+} from './browser-preview-automation-document-change'
+import {
   sendBrowserPreviewAutomationInputCleanup,
   withExpectedBrowserPreviewAutomationInput,
 } from './browser-preview-automation-input-dispatch'
@@ -66,13 +70,6 @@ export interface BrowserPreviewAutomationActionContext {
   readonly consoleEntries: () => readonly BrowserPreviewAutomationConsoleEntry[]
   readonly networkEntries: () => readonly BrowserPreviewAutomationNetworkEntry[]
   readonly actionTimeline: () => readonly BrowserPreviewAutomationActionEvent[]
-}
-
-export class BrowserPreviewAutomationDocumentChangedError extends Error {
-  constructor() {
-    super('Browser preview action was interrupted by page navigation.')
-    this.name = 'BrowserPreviewAutomationDocumentChangedError'
-  }
 }
 
 export interface BrowserPreviewAutomationControlRunOptions extends BrowserPreviewAutomationRunOptions {
@@ -175,6 +172,7 @@ export class BrowserPreviewAutomationController {
         : documentGeneration
       return this.send(session, epoch, commandDocumentGeneration, deadline, method, params)
     }
+    const currentGeneration = () => session.documentGeneration
     const context: BrowserPreviewAutomationActionContext = {
       signal: deadline.signal,
       remainingTimeMs: () => deadline.remainingMs(),
@@ -192,10 +190,14 @@ export class BrowserPreviewAutomationController {
       evaluateAgentExpression: (input) =>
         evaluateBrowserPreviewAgentExpression(send, input, deadline.remainingMs()),
       callPageFunction: (pageFunction, ...args) =>
-        callBrowserPreviewPageFunction(send, pageFunction, ...args),
+        withBrowserPreviewDocumentChangeDetection(currentGeneration, () =>
+          callBrowserPreviewPageFunction(send, pageFunction, ...args),
+        ),
       ensurePlaywright: () =>
-        ensureBrowserPreviewPlaywrightRuntime(send, (pending) => deadline.race(pending)),
-      documentGeneration: () => session.documentGeneration,
+        withBrowserPreviewDocumentChangeDetection(currentGeneration, () =>
+          ensureBrowserPreviewPlaywrightRuntime(send, (pending) => deadline.race(pending)),
+        ),
+      documentGeneration: currentGeneration,
       assertCurrentDocument: () => {
         if (session.documentGeneration !== documentGeneration) {
           throw new BrowserPreviewAutomationDocumentChangedError()
