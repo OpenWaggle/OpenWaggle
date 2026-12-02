@@ -18,23 +18,23 @@
       "quantum": 256
     },
     "main.startup.gui.bytes": {
-      "value": 16515072,
+      "value": 16449536,
       "quantum": 65536
     },
     "main.startup.session-host.bytes": {
-      "value": 16515072,
+      "value": 16449536,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
-      "value": 16515072,
+      "value": 16449536,
       "quantum": 65536
     },
     "main.startup.run.bytes": {
-      "value": 16515072,
+      "value": 16449536,
       "quantum": 65536
     },
     "main.startup.mcp.bytes": {
-      "value": 16515072,
+      "value": 16449536,
       "quantum": 65536
     },
     "main.startup.modules": {
