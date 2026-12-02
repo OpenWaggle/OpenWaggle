@@ -31,6 +31,17 @@ Browser sign-in (OAuth) lets you log in on the provider's website instead of pas
 
 For a private endpoint, a local model server or a gateway that is not in the list, see [Custom providers](/docs/providers/custom-providers).
 
+## Choose the model new sessions start on
+
+Picking a model beside the message box changes only that session, or the new session you are about to start. It never changes a default. To choose the model every new session starts on, open **Settings > Connections > Default model** and pick it under **All projects**.
+
+A project can have its own default. Choose **Add project**, pick the project's folder, and set a model in one of two columns:
+
+- **Only me** keeps the default for you, in OpenWaggle's own storage.
+- **Shared** saves it as `defaultModel` in the project's `.openwaggle/settings.json`, so everyone who opens the repository gets it once you commit the file. See [Per-project configuration](/docs/configuration/per-project-config#default-model).
+
+A new session takes the first of these it can run: **Only me**, **Shared**, then **All projects**. A model you ask for by name, an agent definition's model, and a worker's parent session's model all come before any default. OpenWaggle skips a default that Pi does not list as available to you, or that the project's provider restrictions refuse. A default you have not turned on under **Available Models** still counts. The **In use** column shows which model a new session in that project starts on, and any default it skipped and why. The same order applies to sessions started from the app, the command line, MCP, a Hive and a scheduled task.
+
 ## Tell models apart
 
 A model's full name includes its provider:

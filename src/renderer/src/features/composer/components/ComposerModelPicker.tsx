@@ -3,12 +3,9 @@ import { useChatStore } from '@/features/chat/state'
 import { ModelSelector } from '@/features/providers/components'
 import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state'
-import { createRendererLogger } from '@/shared/lib/logger'
 import { useComposerModel } from '../hooks/useComposerModel'
 import { useRoutedModelName } from '../hooks/useRoutedModelName'
 import { useSessionSettingsLock } from '../hooks/useSessionSettingsLock'
-
-const logger = createRendererLogger('composer-model-picker')
 
 /**
  * A Session's model the picker does not offer, such as a continued `pi` CLI Session's model the
@@ -28,11 +25,9 @@ function catalogModelName(
 
 export function ComposerModelPicker() {
   const settings = usePreferencesStore((s) => s.settings)
-  const setSelectedModel = usePreferencesStore((s) => s.setSelectedModel)
   const setDraftSelectedModel = useChatStore((s) => s.setDraftSelectedModel)
   const setSessionModel = useChatStore((s) => s.setSessionModel)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
-  const draftSession = useChatStore((s) => s.draftSession)
   const providerModels = useProviderStore((s) => s.providerModels)
   const composerModel = useComposerModel()
   // Also locked while a draft's first message creates its Session.
@@ -46,16 +41,9 @@ export function ComposerModelPicker() {
       void setSessionModel(activeSessionId, model)
       return
     }
-    if (draftSession) {
-      setDraftSelectedModel(model)
-      return
-    }
-    // The picker fires this action with `void`, so a transient Settings IPC failure would
-    // otherwise float as an unhandled renderer rejection (Sentry issue OPENWAGGLE-6). The pick
-    // stays unapplied and the next selection retries it, so the failure is only logged.
-    void setSelectedModel(model).catch((error: unknown) => {
-      logger.warn('Failed to pick the model', { error: String(error) })
-    })
+    // A pick is the upcoming Session's alone: it never writes the app-wide or a project default,
+    // which only Settings > Connections > Default model sets (ADR 0074).
+    setDraftSelectedModel(model, settings.projectPath)
   }
 
   const fallbackLabel = composerModel.isSessionModel

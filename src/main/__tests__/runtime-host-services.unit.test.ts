@@ -50,6 +50,9 @@ vi.mock('../adapters/sqlite-wal-checkpoint-background', () => ({
 vi.mock('../adapters/sqlite-legacy-provider-rename-migration', () => ({
   migrateLegacyProviderReferences: recorded('provider references'),
 }))
+vi.mock('../adapters/sqlite-project-default-model-clean-slate', () => ({
+  clearImplicitProjectDefaultModels: recorded('project default model clean slate'),
+}))
 vi.mock('../adapters/pi/mcp/openwaggle-mcp-migration', () => ({
   migrateOpenWaggleMcpFilesAtHostStart: async () => {
     started.push('mcp files')
@@ -98,6 +101,11 @@ describe('Host background services', () => {
     // before any service resolves them.
     expect(started.indexOf('provider references')).toBeLessThan(started.indexOf('tool gateway'))
     expect(started.indexOf('provider credentials')).toBeLessThan(started.indexOf('tool gateway'))
+    // Drops the per-project picks remembered before ADR 0074 before any Session resolves a default.
+    expect(started.indexOf('project default model clean slate')).toBeGreaterThanOrEqual(0)
+    expect(started.indexOf('project default model clean slate')).toBeLessThan(
+      started.indexOf('tool gateway'),
+    )
     // Migrates pre-ADR-0051 MCP files before Settings, the CLI, or a Run reads them.
     expect(started.indexOf('mcp files')).toBeGreaterThanOrEqual(0)
     expect(started.indexOf('mcp files')).toBeLessThan(started.indexOf('tool gateway'))

@@ -2,6 +2,7 @@ import { SupportedModelId } from '@shared/types/brand'
 import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { projectDefaultModel } from '../project-model-selection'
 import { useProviderStore } from '../provider-store'
 
 const { apiMock } = vi.hoisted(() => ({
@@ -71,7 +72,7 @@ function ollamaProviderModels() {
   ] satisfies ProviderInfo[]
 }
 
-describe('provider restrictions in the selection store', () => {
+describe('default models in the provider store', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useProviderStore.setState({
@@ -80,47 +81,54 @@ describe('provider restrictions in the selection store', () => {
     })
   })
 
-  it('moves a disallowed selection to the first enabled model of an allowed provider', async () => {
-    const [openAi] = openAiProviderModels()
-    const [ollama] = ollamaProviderModels()
-    if (!openAi || !ollama) throw new Error('missing fixture')
-    const settings = {
+  // ADR 0074: a catalog load used to store a replacement over the deliberate default.
+  it('loads the catalog without rewriting the Default model its project refuses', async () => {
+    apiMock.getProviderModels.mockResolvedValue([
+      ...openAiProviderModels(),
+      ...ollamaProviderModels(),
+    ])
+
+    await useProviderStore.getState().loadProviderModels({
       ...DEFAULT_SETTINGS,
       projectPath: '/projects/personal/repo',
       selectedModel: SupportedModelId('openai/gpt-4.1-mini'),
-      enabledModels: [
-        SupportedModelId('openai/gpt-4.1-mini'),
-        SupportedModelId('ollama/llama3.2:latest'),
-      ],
       providerRestrictions: { openai: false },
-    }
-    apiMock.getProviderModels.mockResolvedValue([openAi, ollama])
+    })
 
-    await useProviderStore.getState().loadProviderModels(settings)
+    expect(useProviderStore.getState().providerModels).toHaveLength(2)
+    expect(apiMock.updateSettings).not.toHaveBeenCalled()
+  })
 
-    expect(apiMock.updateSettings).toHaveBeenCalledWith({
-      selectedModel: 'ollama/llama3.2:latest',
+  it('shows the first allowed enabled model when the project refuses every default', () => {
+    const resolution = projectDefaultModel({
+      providerModels: [...openAiProviderModels(), ...ollamaProviderModels()],
+      settings: {
+        ...DEFAULT_SETTINGS,
+        selectedModel: SupportedModelId('openai/gpt-4.1-mini'),
+        enabledModels: [
+          SupportedModelId('openai/gpt-4.1-mini'),
+          SupportedModelId('ollama/llama3.2:latest'),
+        ],
+      },
+      projectPath: '/projects/personal/repo',
+      projectProviderOverride: { only: ['ollama'] },
+    })
+
+    expect(resolution).toMatchObject({ modelId: 'ollama/llama3.2:latest', layer: null })
+    expect(resolution.skipped[0]).toEqual({
+      layer: 'app',
+      modelId: 'openai/gpt-4.1-mini',
+      reason: 'refused',
     })
   })
 
-  it('keeps a selection the project file scope allows despite the app-wide choice', async () => {
-    const [openAi] = openAiProviderModels()
-    if (!openAi) throw new Error('missing fixture')
-    const settings = {
-      ...DEFAULT_SETTINGS,
-      projectPath: '/projects/acme/repo',
-      selectedModel: SupportedModelId('openai/gpt-4.1-mini'),
-      enabledModels: [SupportedModelId('openai/gpt-4.1-mini')],
-      providerRestrictions: { openai: false },
-    }
-    useProviderStore.setState({
-      projectProviderOverride: { openai: true },
-      providerModels: [openAi],
+  it('skips no default as unavailable before the catalog has loaded', () => {
+    const resolution = projectDefaultModel({
+      providerModels: [],
+      settings: { ...DEFAULT_SETTINGS, selectedModelsByProject: { '/repo': 'openai/personal' } },
+      projectPath: '/repo',
     })
 
-    const reconciled = await useProviderStore.getState().reconcileProjectSelection(settings)
-
-    expect(reconciled).toBeNull()
-    expect(apiMock.updateSettings).not.toHaveBeenCalled()
+    expect(resolution).toMatchObject({ modelId: 'openai/personal', layer: 'personal', skipped: [] })
   })
 })

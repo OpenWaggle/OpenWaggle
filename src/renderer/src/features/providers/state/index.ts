@@ -1,5 +1,5 @@
 export { useAuthStore } from './auth-store'
-export { firstRunnableModel } from './project-model-selection'
+export { projectDefaultModel } from './project-model-selection'
 export {
   isModelActionable,
   latestAnsweringModel,

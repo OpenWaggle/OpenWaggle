@@ -280,12 +280,6 @@ export function createChatActions(set: ChatSet, get: ChatGet) {
       prepareDraftWorktreePlan(previousProjectPath, projectPath)
       set({ activeSessionId: null, activeSession: null, draftSession: { projectPath } })
     },
-    setDraftSelectedModel: (model) =>
-      set((state) =>
-        state.draftSession && !state.draftSession.isMaterializing
-          ? { draftSession: { ...state.draftSession, selectedModel: model } }
-          : {},
-      ),
     setActiveSessionId: (id) => get().setActiveSession(id),
     setActiveSession: (id) => setActiveSession(id, set, get),
     refreshSession: (id) => refreshSession(id, set, get),

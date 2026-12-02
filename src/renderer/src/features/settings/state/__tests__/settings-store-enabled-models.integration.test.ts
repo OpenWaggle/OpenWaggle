@@ -2,7 +2,7 @@ import { SupportedModelId } from '@shared/types/brand'
 import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useProviderStore } from '@/features/providers/state'
+import { projectDefaultModel, useProviderStore } from '@/features/providers/state'
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: {
@@ -69,10 +69,21 @@ describe('enabling models', () => {
     })
   })
 
-  it('selects the first enabled model this project can run, not the first one listed', async () => {
+  // ADR 0074: enabling models never moves the Default model; a new Session skips one it cannot
+  // run and starts on the first enabled model this project can run, not the first one listed.
+  it('keeps the Default model and starts new Sessions on the first enabled model it can run', async () => {
     await usePreferencesStore.getState().setEnabledModels([SIGNED_OUT, AVAILABLE])
 
-    expect(apiMock.updateSettings).toHaveBeenCalledWith({ selectedModel: AVAILABLE })
-    expect(usePreferencesStore.getState().settings.selectedModel).toBe(AVAILABLE)
+    expect(apiMock.setEnabledModels).toHaveBeenCalledWith([SIGNED_OUT, AVAILABLE])
+    expect(apiMock.updateSettings).not.toHaveBeenCalled()
+    const { settings } = usePreferencesStore.getState()
+    expect(settings.selectedModel).toBe('qa-faux/luna')
+    expect(
+      projectDefaultModel({
+        providerModels: useProviderStore.getState().providerModels,
+        settings,
+        projectPath: '/repo/demo',
+      }).modelId,
+    ).toBe(AVAILABLE)
   })
 })

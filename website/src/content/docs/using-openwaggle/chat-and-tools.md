@@ -40,7 +40,7 @@ Sessions you start with the `pi` command in a project folder show up in that pro
 
 ### Change the model
 
-You can switch a session to another model at any time with the model picker. The session keeps the new model, also after you restart OpenWaggle. Only that session changes. Other sessions keep their models, and new sessions still start with the project's default.
+You can switch a session to another model at any time with the model picker. The session keeps the new model, also after you restart OpenWaggle. Only that session changes. Other sessions keep their models, and new sessions still start with the [default model](/docs/providers/overview#choose-the-model-new-sessions-start-on).
 
 If the agent is working when you switch, the current turn finishes on the model it started with. A note above the message box says which model your next message will use. It disappears once your next message, or a message you queued, starts on the new model.
 
