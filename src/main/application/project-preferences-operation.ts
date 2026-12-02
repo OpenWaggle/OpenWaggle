@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { safeDecodeUnknown } from '@shared/schema'
 import { projectPreferencesUpdateSchema } from '@shared/schemas/validation'
 import { isAgentAuthorizationMode } from '@shared/types/agent-authorization'
@@ -11,6 +12,7 @@ import {
   setProjectPreferences,
 } from '../config/project-config'
 import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
+import { resolveReferenceIdentity } from './project-model-removal-operation'
 import { validateProjectPath } from '../utils/project-path-validation'
 import { resolveEffectiveAuthorizationMode } from './agent-authorization-mode'
 import { grantPendingAuthorizationsWhereFullAccess } from './agent-loop-authorization-grants'
@@ -76,6 +78,7 @@ export function getProjectPreferencesOperation(rawProjectPath: unknown) {
       ...config.preferences,
       ...(personalDefaultModel ? { personalDefaultModel } : {}),
       ...(config.defaultModel === undefined ? {} : { sharedDefaultModel: config.defaultModel }),
+      ...(config.defaultModelInvalid ? { sharedDefaultModelInvalid: true } : {}),
       ...(config.providers ? { providers: config.providers } : {}),
     }
     return Object.keys(payload).length > 0 ? payload : null
@@ -88,28 +91,42 @@ export function getProjectPreferencesOperation(rawProjectPath: unknown) {
  * A personal default model lands in the app's settings store, keyed by the canonical project path;
  * it is this person's alone. A shared default model is the top-level `defaultModel` of the
  * project folder's settings file, the same file its `providers` scope is read from, so Settings and
- * Session start read what was written; the person commits it. The authorization mode stays repo-local. The thinking level is never a project preference: it is
- * Session state, and new Sessions start from Pi's global default.
+ * Session start read what was written; the person commits it. The authorization mode stays
+ * repo-local. The thinking level is never a project preference: it is Session state, and new
+ * Sessions start from Pi's global default. Clearing only the personal default touches no project
+ * file, so it skips the folder check: a folder deleted since it was added can still drop its row.
  */
 export function setProjectPreferencesOperation(rawProjectPath: unknown, rawPreferences: unknown) {
   return Effect.gen(function* () {
     const requestedPath = typeof rawProjectPath === 'string' ? rawProjectPath.trim() : null
-    const projectPath = yield* validateProjectPath(requestedPath)
-    if (!projectPath) return yield* Effect.fail(new Error('Project path is required.'))
     const { personalDefaultModel, sharedDefaultModel, filePreferences } =
       yield* validateProjectPreferences(rawPreferences)
     const settings = yield* SettingsService
+    const personalClearOnly =
+      personalDefaultModel === null &&
+      sharedDefaultModel === undefined &&
+      filePreferences.authorizationMode === undefined
+    if (personalClearOnly && requestedPath && path.isAbsolute(requestedPath)) {
+      // Touches no project file, so a folder deleted since it was added can still drop its row.
+      const projectKey = yield* resolveReferenceIdentity(settings, requestedPath)
+      yield* writePersonalDefaultModel(settings, projectKey, null)
+      return projectKey
+    }
+    const projectPath = yield* validateProjectPath(requestedPath)
+    if (!projectPath) return yield* Effect.fail(new Error('Project path is required.'))
     if (requestedPath && requestedPath !== projectPath && settings.recordProjectPathAlias) {
       yield* settings.recordProjectPathAlias(requestedPath, projectPath)
     }
-    if (personalDefaultModel !== undefined) {
-      yield* writePersonalDefaultModel(settings, projectPath, personalDefaultModel)
-    }
+    // The file write goes first: it is the one that can fail (a malformed file), and a failure
+    // must not leave a personal change applied behind the error Settings reports.
     if (sharedDefaultModel !== undefined) {
       yield* Effect.tryPromise({
         try: () => setProjectDefaultModel(projectPath, sharedDefaultModel),
         catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
       })
+    }
+    if (personalDefaultModel !== undefined) {
+      yield* writePersonalDefaultModel(settings, projectPath, personalDefaultModel)
     }
     if (filePreferences.authorizationMode !== undefined) {
       yield* Effect.promise(() => setProjectPreferences(projectPath, filePreferences))

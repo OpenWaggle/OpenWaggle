@@ -40,7 +40,7 @@ function restoreProjectModelEntry(
  * Resolves one project reference to its stored identity: the recorded alias mapping when present,
  * otherwise the realpath of the directory (or the raw path when the directory is gone).
  */
-function resolveReferenceIdentity(settings: SettingsServiceShape, referencePath: string) {
+export function resolveReferenceIdentity(settings: SettingsServiceShape, referencePath: string) {
   return Effect.gen(function* () {
     if (settings.resolveProjectPathAlias) {
       const recorded = yield* settings.resolveProjectPathAlias(referencePath)

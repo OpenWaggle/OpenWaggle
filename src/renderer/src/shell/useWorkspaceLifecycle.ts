@@ -40,6 +40,7 @@ import {
 } from './right-panel/right-panel-shortcut-handlers'
 import type { ExtensionPanelShortcut } from './unified-shortcut-resolver'
 import { useSessionHostRefresh } from './useSessionHostRefresh'
+import { useSharedDefaultModelRefresh } from './useSharedDefaultModelRefresh'
 import {
   type BuiltInShortcutHandlers,
   useUnifiedShortcutCapture,
@@ -217,6 +218,7 @@ export function useWorkspaceLifecycle() {
     void loadSyntaxResources(workingPath)
   }, [loadSyntaxResources, workingPath])
   useGitRefresh({ workingPath, repositoryPath, refreshGitStatus, refreshGitBranches })
+  useSharedDefaultModelRefresh(activeSessionId === null)
 
   useEffect(() => {
     // With no Session there is no tree to read. The chat route clears the view itself, and the

@@ -6,11 +6,13 @@ import { readSessionHivePage } from '../session-hive-relations'
 const queen: HiveSession = {
   id: SessionId('queen'),
   title: 'Queen',
+  projectPath: null,
   lineage: { role: 'queen', directWorkerCount: 1, activeDirectWorkerCount: 1 },
 }
 const worker: HiveSession = {
   id: SessionId('worker'),
   title: 'Worker',
+  projectPath: null,
   lineage: {
     role: 'worker',
     parentSessionId: queen.id,
@@ -121,7 +123,10 @@ it.each([queen.id, null])(
       readSessionHivePage(
         {
           listHiveSessionCatalogPage: async () => ({
-            context: [focused, { id: SessionId('unrelated'), title: 'Unrelated' }],
+            context: [
+              focused,
+              { id: SessionId('unrelated'), title: 'Unrelated', projectPath: null },
+            ],
             workers: [],
           }),
           getSessionHiveRelations,
@@ -138,7 +143,11 @@ it('rejects ambiguous parent context instead of choosing an unrelated Session', 
     readSessionHivePage(
       {
         listHiveSessionCatalogPage: async () => ({
-          context: [queen, worker, { id: SessionId('unrelated'), title: 'Unrelated' }],
+          context: [
+            queen,
+            worker,
+            { id: SessionId('unrelated'), title: 'Unrelated', projectPath: null },
+          ],
           workers: [],
         }),
       },
@@ -157,7 +166,7 @@ it('accepts scoped Workers without lineage while preserving explicit null parent
       activeDirectWorkerCount: 0,
     },
   }
-  const minimalWorker = { id: worker.id, title: worker.title }
+  const minimalWorker = { id: worker.id, title: worker.title, projectPath: null }
   await expect(
     readSessionHivePage(
       {

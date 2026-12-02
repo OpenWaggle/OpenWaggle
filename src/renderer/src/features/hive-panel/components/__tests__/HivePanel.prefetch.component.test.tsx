@@ -10,6 +10,8 @@ const mockApi = vi.hoisted(() => ({
   listHiveTreeSessionCatalogPage: vi.fn(),
   getSessionDetail: vi.fn(async () => null),
   getSessionWorkspace: vi.fn(async () => null),
+  listGitBranches: vi.fn(async () => []),
+  listExtensionContributions: vi.fn(async () => ({ contributions: [] })),
 }))
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -29,8 +31,8 @@ import { hivePage, summary } from './hive-panel.test-utils'
  * the member ahead, like the sidebar's.
  */
 
-async function renderHive() {
-  mockApi.listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage([summary('worker-a')]))
+async function renderHive(worker = summary('worker-a')) {
+  mockApi.listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage([worker]))
   renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
   await screen.findAllByRole(
     useHivePanelViewStore.getState().view === 'tree' ? 'treeitem' : 'button',
@@ -76,4 +78,23 @@ describe('HivePanel prefetch', () => {
     await waitFor(() => expect(mockApi.getSessionDetail).toHaveBeenCalledWith('worker-a'))
     expect(useChatStore.getState().activeSessionId).toBe('queen')
   })
+
+  // #547: Hive rows passed no project, so the open project's branches and extensions were read.
+  it.each(['tree', 'by-next-actor'] as const)(
+    'reads a %s row ahead in the member’s own project',
+    async (view) => {
+      useHivePanelViewStore.setState({ view, showArchived: false, collapsed: {} })
+      const projectPath = `/elsewhere/${view}`
+      await renderHive(summary('worker-a', { projectPath }))
+
+      fireEvent.pointerEnter(
+        screen.getByRole(view === 'tree' ? 'treeitem' : 'button', { name: /Session: worker-a,/u }),
+      )
+
+      await waitFor(() => expect(mockApi.listGitBranches).toHaveBeenCalledWith(projectPath))
+      expect(mockApi.listExtensionContributions).toHaveBeenCalledWith(
+        expect.objectContaining({ projectPaths: [projectPath] }),
+      )
+    },
+  )
 })

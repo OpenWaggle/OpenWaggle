@@ -20,3 +20,15 @@ export function projectFileDefaultsQueryOptions(projectPath: string) {
     queryFn: () => api.getProjectPreferences(projectPath),
   })
 }
+
+/**
+ * One project's own runnable models, as Pi builds its catalog there: the project's extensions can
+ * add providers, so Settings resolves each project's In use with its own catalog (ADR 0074).
+ * `signedIn` names the signed-in providers, so a sign-in reads every project's catalog again.
+ */
+export function projectProviderModelsQueryOptions(projectPath: string, signedIn: string) {
+  return queryOptions({
+    queryKey: ['projectProviderModels', projectPath, signedIn] as const,
+    queryFn: () => api.getProviderModels(projectPath, 'available'),
+  })
+}

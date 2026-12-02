@@ -131,4 +131,18 @@ describe('default models in the provider store', () => {
 
     expect(resolution).toMatchObject({ modelId: 'openai/personal', layer: 'personal', skipped: [] })
   })
+
+  it('finds the personal default stored under the canonical path of an alias', () => {
+    const resolution = projectDefaultModel({
+      providerModels: [],
+      settings: {
+        ...DEFAULT_SETTINGS,
+        selectedModelsByProject: { '/real/repo': 'openai/personal' },
+        projectPathAliases: { '/link/repo': '/real/repo' },
+      },
+      projectPath: '/link/repo',
+    })
+
+    expect(resolution).toMatchObject({ modelId: 'openai/personal', layer: 'personal' })
+  })
 })

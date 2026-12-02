@@ -147,4 +147,11 @@ describe("ComposerModelPicker on a new Session's default", () => {
 
     expect(screen.getByRole('button', { name: 'Claude Sonnet' })).toBeInTheDocument()
   })
+
+  // The Settings In use column says "No model available" here; the composer asks for a model.
+  it('asks for a model when nothing resolves, never showing a blank name', () => {
+    renderDraft({ selectedModel: SupportedModelId(''), enabledModels: [] })
+
+    expect(screen.getByRole('button', { name: 'Select model' })).toBeInTheDocument()
+  })
 })

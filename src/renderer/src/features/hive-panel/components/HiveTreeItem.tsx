@@ -97,8 +97,12 @@ export function HiveTreeItemRow({
   const menu = useRowMenu()
   const rename = useSessionTitleRename(view.sessionId, view.session.title)
   const meta = rowMeta(item)
-  // Resting on or focusing the row reads the Session ahead, so its first open paints at once.
-  const prefetch = useSessionPrefetchIntent({ sessionId: view.sessionId })
+  // Resting on or focusing the row reads the Session ahead, so its first open paints at once. A
+  // member can work in another project; its own project keys the branch and extension reads.
+  const prefetch = useSessionPrefetchIntent({
+    sessionId: view.sessionId,
+    projectPath: view.session.projectPath,
+  })
 
   return (
     <div
