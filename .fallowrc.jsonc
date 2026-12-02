@@ -82,7 +82,9 @@
     "tests/fixtures/child-process/*.ts",
     // Copied into a scratch directory and run there by Vitest
     // (reused-worker-isolation.integration.test.ts).
-    "tests/fixtures/reused-worker/**/*.ts"
+    "tests/fixtures/reused-worker/**/*.ts",
+    // Copied into a scratch project and bundled there (lazy-external-requires.unit.test.ts).
+    "tests/fixtures/lazy-external-requires/*.ts"
   ],
   "ignorePatterns": [
     "out/**",
