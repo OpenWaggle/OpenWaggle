@@ -1,0 +1,219 @@
+import { randomUUID } from 'node:crypto'
+import { sessionDeleteRequestOptionsSchema } from '@shared/schemas/session-operation-requests'
+import {
+  SESSION_ALREADY_DELETED_MESSAGE,
+  SESSION_NOT_ARCHIVED_MESSAGE,
+} from '@shared/types/archived-items'
+import type { SessionId } from '@shared/types/brand'
+import type { SessionDeleteOptions } from '@shared/types/session'
+import * as Effect from 'effect/Effect'
+import * as Result from 'effect/Result'
+import {
+  type HiveSubtreeMember,
+  hiveArchiveIdempotencyPrefix,
+  SessionRepository,
+} from '../ports/session-repository'
+import { describeError, errorCauseChain, userFacingErrorDetail } from '../utils/describe-error'
+import { deleteSessionWithOptions, organizeSession } from './host-ui-session-lifecycle-operations'
+import {
+  decodeSessionOperationArgument,
+  requireOptionalArgCount,
+  validateSessionId,
+} from './host-ui-session-operation-validation'
+
+/**
+ * The desktop app archives, restores and deletes a Session together with every Worker under it,
+ * so archiving or deleting a Queen takes its whole Hive. The Session Host still acts on one
+ * Session per command, as every other caller sees it (ADR 0030 and ADR 0026 Amendments).
+ */
+
+const TWO_ARGUMENTS = 2
+
+/**
+ * Every message along an error's cause chain. Store failures arrive wrapped in tagged repository
+ * errors whose own message is empty, with the reason on a cause.
+ */
+export function causeMessages(error: unknown) {
+  return errorCauseChain(error).flatMap((link) => {
+    const message = link instanceof Error ? link.message.trim() : ''
+    return message ? [message] : []
+  })
+}
+
+/** The innermost reason an error gives, safe to show the user. */
+export function failureReason(error: unknown) {
+  const reason = causeMessages(error).at(-1) ?? describeError(error)
+  return userFacingErrorDetail(reason)
+}
+
+function workersOf(members: readonly HiveSubtreeMember[]) {
+  return members.filter((member) => member.depth > 0)
+}
+
+function workerCount(count: number) {
+  return `${String(count)} ${count === 1 ? 'Worker' : 'Workers'}`
+}
+
+/**
+ * Archives every Worker under `rootSessionId` that is not archived yet, parents before their
+ * Workers, so a Worker stopped mid-Run never wakes a parent that is still listed. Each archive
+ * records the root, so restoring it brings these back. One Worker failing does not stop the rest.
+ */
+function archiveWorkersUnder(rootSessionId: SessionId) {
+  return Effect.gen(function* () {
+    // Read once the root is archived: its Run has stopped, so it spawns no more Workers.
+    const members = yield* (yield* SessionRepository).listHiveSubtree(rootSessionId)
+    const unarchived = workersOf(members).filter((member) => !member.archived)
+    const failures: unknown[] = []
+    for (const worker of unarchived) {
+      const outcome = yield* Effect.result(
+        organizeSession(
+          { operation: 'archive', sessionId: worker.sessionId },
+          'session-archived',
+          `${hiveArchiveIdempotencyPrefix(rootSessionId)}${randomUUID()}`,
+        ),
+      )
+      if (Result.isFailure(outcome)) failures.push(outcome.failure)
+    }
+    const [first] = failures
+    if (first !== undefined) {
+      return yield* Effect.fail(
+        new Error(
+          `The session was archived, but ${workerCount(failures.length)} of the ${String(unarchived.length)} under it could not be: ${failureReason(first)}`,
+        ),
+      )
+    }
+  })
+}
+
+/** `sessions:archive`: the Session, then every Worker under it. */
+export function archiveSessionWithHive(sessionId: SessionId) {
+  return Effect.gen(function* () {
+    yield* organizeSession({ operation: 'archive', sessionId }, 'session-archived')
+    yield* archiveWorkersUnder(sessionId)
+  })
+}
+
+/**
+ * `sessions:unarchive`: the Session, then the Workers its archive took with it, parents first. A
+ * Worker archived on its own, by the user, an agent or Hive cleanup, stays archived, and so does
+ * every Worker under one that stays archived.
+ */
+export function unarchiveSessionWithHive(sessionId: SessionId) {
+  return Effect.gen(function* () {
+    yield* organizeSession({ operation: 'unarchive', sessionId }, 'session-unarchived')
+    const members = yield* (yield* SessionRepository).listHiveSubtree(sessionId)
+    const listed = new Set<string>([sessionId])
+    const failures: unknown[] = []
+    let restorable = 0
+    for (const worker of workersOf(members)) {
+      const parentListed = worker.parentSessionId !== null && listed.has(worker.parentSessionId)
+      if (!worker.archived) {
+        listed.add(worker.sessionId)
+        continue
+      }
+      if (!worker.archivedWithRoot || !parentListed) continue
+      restorable += 1
+      const outcome = yield* Effect.result(
+        organizeSession(
+          { operation: 'unarchive', sessionId: worker.sessionId },
+          'session-unarchived',
+        ),
+      )
+      if (Result.isFailure(outcome)) failures.push(outcome.failure)
+      else listed.add(worker.sessionId)
+    }
+    const [first] = failures
+    if (first !== undefined) {
+      return yield* Effect.fail(
+        new Error(
+          `The session was restored, but ${workerCount(failures.length)} of the ${String(restorable)} archived with it could not be: ${failureReason(first)}`,
+        ),
+      )
+    }
+  })
+}
+
+/** Why one Worker's deletion failed, without the phrases the Archived items outcome is read from. */
+function workerDeletionReason(error: unknown) {
+  const messages = causeMessages(error)
+  return messages.some((message) => message.includes(SESSION_NOT_ARCHIVED_MESSAGE))
+    ? 'A Worker under it is no longer archived.'
+    : failureReason(error)
+}
+
+function alreadyDeleted(error: unknown) {
+  return causeMessages(error).some((message) => message.includes(SESSION_ALREADY_DELETED_MESSAGE))
+}
+
+/**
+ * Deletes a Session and every Worker under it, deepest first, since the Host refuses to delete a
+ * Session a Worker depends on. Unless the deletion requires archived Sessions (Settings > Archived
+ * items), the Hive is archived first, which stops every Run in it, so no Run can wake a parent or
+ * spawn another Worker while the deletion runs. When a Worker cannot be deleted the Session is
+ * kept. A project removal deletes its Sessions leaves first itself, one at a time.
+ *
+ * Returns every Session it deleted.
+ */
+export function deleteSessionWithHive(sessionId: SessionId, options: SessionDeleteOptions) {
+  return Effect.gen(function* () {
+    const repository = yield* SessionRepository
+    const before = options.removingProject ? [] : yield* repository.listHiveSubtree(sessionId)
+    if (workersOf(before).length === 0) {
+      yield* deleteSessionWithOptions(sessionId, options)
+      return [sessionId]
+    }
+    if (!options.requireArchived) {
+      if (before[0]?.archived !== true) {
+        yield* organizeSession({ operation: 'archive', sessionId }, 'session-archived')
+      }
+      yield* archiveWorkersUnder(sessionId)
+    }
+    const workers = workersOf(yield* repository.listHiveSubtree(sessionId)).toSorted(
+      (left, right) => right.depth - left.depth,
+    )
+    const deleted: SessionId[] = []
+    const failures: unknown[] = []
+    for (const worker of workers) {
+      const outcome = yield* Effect.result(deleteSessionWithOptions(worker.sessionId, options))
+      if (Result.isSuccess(outcome)) {
+        deleted.push(worker.sessionId)
+        continue
+      }
+      if (!alreadyDeleted(outcome.failure)) failures.push(outcome.failure)
+    }
+    const [first] = failures
+    if (first !== undefined) {
+      return yield* Effect.fail(
+        new Error(
+          `${workerCount(failures.length)} of the ${String(workers.length)} under this session could not be deleted, so the session was kept. ${workerDeletionReason(first)}`,
+        ),
+      )
+    }
+    yield* deleteSessionWithOptions(sessionId, options)
+    return [...deleted, sessionId]
+  })
+}
+
+/** The window's delete options; `removingProject` defaults to false. */
+function validateDeleteOptions(value: unknown) {
+  return value === undefined
+    ? Effect.succeed({ removingProject: false })
+    : decodeSessionOperationArgument(sessionDeleteRequestOptionsSchema, value).pipe(
+        Effect.map((options) => ({ removingProject: options.removingProject === true })),
+      )
+}
+
+/**
+ * `sessions:delete`. Deleting a discovered Pi session on its own removes it from OpenWaggle and
+ * keeps it from being listed again; removing its project keeps the file listable for when the
+ * folder is added back (ADR 0051). Either way the Pi file stays.
+ */
+export function deleteSession(args: readonly unknown[]) {
+  return Effect.gen(function* () {
+    yield* requireOptionalArgCount(args, 1, TWO_ARGUMENTS)
+    const sessionId = yield* validateSessionId(args[0])
+    const options = yield* validateDeleteOptions(args[1])
+    yield* deleteSessionWithHive(sessionId, options)
+  })
+}

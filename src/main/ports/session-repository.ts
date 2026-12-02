@@ -157,6 +157,13 @@ export interface SessionRepositoryShape {
   readonly setArchiveTimes: (
     entries: readonly { readonly ref: ArchivedItemRef; readonly archivedAt: number }[],
   ) => Effect.Effect<void, SessionProjectionRepositoryError>
+  /**
+   * The Session and every Worker under it, in its own Hive and in retired task-runner lineage,
+   * parents before their Workers (`depth` ascending); empty when the Session does not exist.
+   */
+  readonly listHiveSubtree: (
+    sessionId: SessionId,
+  ) => Effect.Effect<readonly HiveSubtreeMember[], SessionProjectionRepositoryError>
   readonly getTree: (
     sessionId: SessionId,
   ) => Effect.Effect<SessionContentTree | null, SessionProjectionRepositoryError>
@@ -236,6 +243,32 @@ export interface SessionRepositoryShape {
   readonly markActiveRunInterrupted: (
     input: SessionActiveRunIdentity,
   ) => Effect.Effect<void, SessionProjectionRepositoryError>
+}
+
+/**
+ * The idempotency key prefix of an archive the desktop app made because the user archived a Session
+ * above it in its Hive: `hive-archive:<that Session>:<unique id>`. Restoring that Session restores
+ * the Workers whose latest archive is one of these.
+ */
+export const HIVE_ARCHIVE_IDEMPOTENCY_PREFIX = 'hive-archive:'
+
+export function hiveArchiveIdempotencyPrefix(rootSessionId: SessionId) {
+  return `${HIVE_ARCHIVE_IDEMPOTENCY_PREFIX}${rootSessionId}:`
+}
+
+/** One Session of a Hive subtree, read for archiving, restoring or deleting it as a whole. */
+export interface HiveSubtreeMember {
+  readonly sessionId: SessionId
+  /** Null for the Session the subtree was read under. */
+  readonly parentSessionId: SessionId | null
+  /** 0 for the Session the subtree was read under; a Worker is deeper than its parent. */
+  readonly depth: number
+  readonly archived: boolean
+  /**
+   * The Session is archived, and its latest archive or restore is an archive made because the
+   * subtree's root was archived (`hiveArchiveIdempotencyPrefix`).
+   */
+  readonly archivedWithRoot: boolean
 }
 
 export class SessionRepository extends Context.Service<SessionRepository, SessionRepositoryShape>()(

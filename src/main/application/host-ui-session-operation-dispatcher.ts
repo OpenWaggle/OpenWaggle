@@ -39,9 +39,13 @@ import {
   searchSessionTree,
 } from './host-ui-session-data-operations'
 import {
+  archiveSessionWithHive,
+  deleteSession,
+  unarchiveSessionWithHive,
+} from './host-ui-hive-removal-operations'
+import {
   beginProjectRemoval,
   createSession,
-  deleteSession,
   dismissInterruptedRun,
   forkSession,
   mutateLocalUiSession,
@@ -163,10 +167,9 @@ function organizeFromArgs(args: readonly unknown[], operation: 'archive' | 'unar
   return Effect.gen(function* () {
     yield* requireArgCount(args, 1)
     const sessionId = yield* validateSessionId(args[0])
-    yield* organizeSession(
-      { operation, sessionId },
-      operation === 'archive' ? 'session-archived' : 'session-unarchived',
-    )
+    yield* operation === 'archive'
+      ? archiveSessionWithHive(sessionId)
+      : unarchiveSessionWithHive(sessionId)
   })
 }
 
