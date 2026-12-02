@@ -131,3 +131,27 @@ describe("A project's preferences read after another project opened", () => {
     expect(useProviderStore.getState().projectSharedDefaultModel).toBe('openai/new-project')
   })
 })
+
+describe('Closing the project', () => {
+  it('clears its provider scope and shared default, and drops a read still in flight', async () => {
+    apiMock.getProjectPreferences.mockResolvedValueOnce({
+      providers: { openai: true },
+      sharedDefaultModel: 'openai/gpt-5.5',
+    })
+    await usePreferencesStore.getState().loadProjectPreferences('/repo')
+    let resolveRead: (value: unknown) => void = () => undefined
+    apiMock.getProjectPreferences.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveRead = resolve
+      }),
+    )
+    const inFlight = usePreferencesStore.getState().loadProjectPreferences('/repo')
+
+    await usePreferencesStore.getState().setProjectPath(null)
+    resolveRead({ providers: { anthropic: true }, sharedDefaultModel: 'anthropic/late' })
+    await inFlight
+
+    expect(useProviderStore.getState().projectProviderOverride).toBeUndefined()
+    expect(useProviderStore.getState().projectSharedDefaultModel).toBeUndefined()
+  })
+})

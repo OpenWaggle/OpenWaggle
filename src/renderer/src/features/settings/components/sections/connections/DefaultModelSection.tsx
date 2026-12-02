@@ -258,8 +258,10 @@ export function DefaultModelSection() {
                     projectPath === openProject ? providerModels : (catalogs[index]?.data ?? [])
                   }
                   onSave={(update, removeRow) => {
-                    if (removeRow) heading.current?.focus()
-                    save(projectPath, update, removeRow)
+                    // Only once the row is gone; a failed removal keeps focus where it was.
+                    void save(projectPath, update, removeRow).then((saved) => {
+                      if (saved && removeRow) heading.current?.focus()
+                    })
                   }}
                 />
               ))}

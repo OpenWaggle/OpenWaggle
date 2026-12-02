@@ -54,3 +54,12 @@ export async function loadProjectPreferences(projectPath: string) {
 export function noteSharedDefaultWrite() {
   sharedDefaultWriteRevision += 1
 }
+
+/** No project is open: nothing file-side applies, and a read still in flight is dropped. */
+export function clearProjectPreferences() {
+  projectFileReadRevision += 1
+  loadedProjectPath = null
+  const providerStore = useProviderStore.getState()
+  providerStore.setProjectProviderOverride(undefined)
+  providerStore.setProjectSharedDefaultModel(undefined)
+}

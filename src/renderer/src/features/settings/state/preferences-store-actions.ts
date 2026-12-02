@@ -19,7 +19,11 @@ import {
 import { createBrowserAndScalarPreferencesActions } from './browser-preferences-actions'
 import { createPiSessionContinuationPreferencesActions } from './pi-session-continuation-preferences-actions'
 import type { PreferencesActions, PreferencesGet, PreferencesSet } from './preferences-store-types'
-import { loadProjectPreferences, noteSharedDefaultWrite } from './project-preferences-load'
+import {
+  clearProjectPreferences,
+  loadProjectPreferences,
+  noteSharedDefaultWrite,
+} from './project-preferences-load'
 import { createProjectHivePreferencesActions } from './project-hive-preferences-actions'
 import {
   persistProjectPreference,
@@ -71,10 +75,12 @@ async function setProjectPath(path: string | null, set: PreferencesSet, get: Pre
     : settings.recentProjects
   await api.updateSettings({ projectPath: path, recentProjects })
   mergeSettings(set, { projectPath: path, recentProjects })
-  if (path) {
-    await get().loadProjectPreferences(path)
-    await useProviderStore.getState().loadProviderModels(get().settings)
+  if (!path) {
+    clearProjectPreferences()
+    return
   }
+  await get().loadProjectPreferences(path)
+  await useProviderStore.getState().loadProviderModels(get().settings)
 }
 
 /** Enabled models curate the picker; they never rewrite a deliberate default (ADR 0074). */

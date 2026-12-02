@@ -35,12 +35,13 @@ export function useProjectDefaultWrites() {
     setAdded((current) => [...new Set([...current, path])])
   }
 
+  /** Resolves `true` once the write lands, `false` when it failed (and the toast said so). */
   function save(projectPath: string, update: DefaultModelUpdate, removeRow?: boolean) {
     if (Object.keys(update).length === 0) {
       setAdded((current) => current.filter((path) => path !== projectPath))
-      return
+      return Promise.resolve(true)
     }
-    void setProjectDefaultModel(projectPath, update)
+    return setProjectDefaultModel(projectPath, update)
       .then((storedPath) => {
         setAdded((current) => [
           ...new Set(
@@ -55,7 +56,13 @@ export function useProjectDefaultWrites() {
           ),
         )
       })
-      .catch(reportFailure)
+      .then(
+        () => true,
+        (error: unknown) => {
+          reportFailure(error)
+          return false
+        },
+      )
   }
 
   return { added, addProject, save }

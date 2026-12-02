@@ -106,7 +106,25 @@ describe('Settings > Connections > Default model', () => {
       }),
     )
     // The removed row took the focused button with it; focus lands on the section.
-    expect(screen.getByRole('heading', { name: 'Default model' })).toHaveFocus()
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Default model' })).toHaveFocus(),
+    )
+  })
+
+  it('keeps focus on the confirmation when the removal fails', async () => {
+    projectFiles.set('/repos/team', { sharedDefaultModel: OPUS })
+    apiMock.setProjectPreferences.mockRejectedValueOnce(new Error('settings.json is malformed'))
+    renderSection({ recentProjects: ['/repos/team'] })
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remove default models for /repos/team' }),
+    )
+    const confirm = screen.getByRole('button', { name: 'Remove shared default' })
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(apiMock.setProjectPreferences).toHaveBeenCalled())
+    await waitFor(() => expect(confirm).toHaveFocus())
+    expect(screen.getByRole('heading', { name: 'Default model' })).not.toHaveFocus()
   })
 
   it('shows an invalid shared default and clears it with Remove', async () => {

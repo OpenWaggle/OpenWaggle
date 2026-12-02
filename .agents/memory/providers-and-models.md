@@ -98,7 +98,9 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   same project, and clears it for a different one (never another project's values); a missing
   file (`null`) clears it. **Remove** asks in the row before it clears a shared value, as an alert
   with focus on the confirm button, back on Remove after Cancel, and on the section heading once
-  the row is gone (MCP's server Remove does the same, landing on the Servers heading); **None** in the Shared column and a personal-only Remove do not ask. When no
+  the row is gone; a failed removal leaves focus where it was. MCP's server Remove does the same,
+  landing on the Servers heading. **None** in the Shared column and a personal-only Remove do not
+  ask. Closing the project clears its file-side settings from the provider store. When no
   default resolves, `projectDefaultModel` reports `derived`: `enabled-model`, `app-wide` (no
   allowed enabled model, so the Host keeps the app-wide one), or `none` (empty, or refused by the
   restriction: the Host fails the launch). In use reads "No model available · No enabled model
