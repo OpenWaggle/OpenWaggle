@@ -52,6 +52,8 @@ const NO_HOSTS: SourceControlHostsOverview = {
 export interface HarnessOptions {
   readonly resolution?: SourceControlRemoteResolution
   readonly changeRequest?: ChangeRequestResult
+  /** The fork parent or `upstream` could not be asked after the remote said "no request". */
+  readonly forkLookupFailed?: boolean
   readonly branch?: string | null
   readonly hosts?: SourceControlHostsOverview
   readonly settings?: Partial<typeof DEFAULT_SETTINGS>
@@ -104,7 +106,7 @@ export function sourceControlToolHarness(options: HarnessOptions = {}) {
         account: () => options.providerAccount ?? null,
       }),
       repository: GITLAB_REPOSITORY,
-      forkLookupFailed: false,
+      forkLookupFailed: options.forkLookupFailed ?? false,
     })),
     attentionForFailure: vi.fn<Backend['attentionForFailure']>(
       (failure) => failure.attention ?? null,
