@@ -22,15 +22,20 @@ function packageContentHash(extensionPackage: DiscoveredExtensionPackage) {
   return extensionPackage.contentHash
 }
 
-/** Writes a project with one trusted main extension whose entry is `mainModuleSource`. */
+/**
+ * Writes a project with one trusted main extension whose entry is a copy of the `main` fixture
+ * module (TRUSTED_MAIN_MODULE), with `values` beside it in `dist/values.json`.
+ */
 export async function writeTrustedMainPackage(input: {
   readonly root: string
-  readonly mainModuleSource: string
+  readonly main: string
+  readonly values?: object
   readonly networkOrigins?: readonly string[]
 }) {
   const projectPath = path.join(input.root, 'project')
   const packagePath = path.join(projectPath, '.openwaggle', 'extensions', 'sample-extension')
-  const trustedMainPath = 'dist/main.mjs'
+  const trustedMainPath = 'dist/main.mts'
+  const valuesPath = 'dist/values.json'
   const manifest = {
     manifestVersion: 1,
     id: 'sample-extension',
@@ -38,7 +43,7 @@ export async function writeTrustedMainPackage(input: {
     version: '1.0.0',
     sdk: { openwaggle: '>=0.1.0 <0.2.0' },
     sourceFiles: ['src/index.ts'],
-    builtArtifacts: [trustedMainPath],
+    builtArtifacts: [trustedMainPath, ...(input.values === undefined ? [] : [valuesPath])],
     trusted: { main: trustedMainPath },
     ...(input.networkOrigins !== undefined ? { network: { origins: input.networkOrigins } } : {}),
   }
@@ -48,7 +53,11 @@ export async function writeTrustedMainPackage(input: {
     `${JSON.stringify(manifest, null, 2)}\n`,
   )
   await writeText(path.join(packagePath, 'src', 'index.ts'), 'export const source = true\n')
-  await writeText(path.join(packagePath, trustedMainPath), input.mainModuleSource)
+  await fs.mkdir(path.join(packagePath, 'dist'), { recursive: true })
+  await fs.copyFile(input.main, path.join(packagePath, trustedMainPath))
+  if (input.values !== undefined) {
+    await writeText(path.join(packagePath, valuesPath), JSON.stringify(input.values))
+  }
 
   const packages = await discoverExtensionPackages({
     projectPath,
