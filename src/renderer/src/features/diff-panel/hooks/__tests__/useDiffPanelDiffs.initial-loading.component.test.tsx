@@ -6,11 +6,11 @@ import { useDiffPanelDiffs } from '../useDiffPanelDiffs'
 
 const getGitDiffMock = vi.hoisted(() => vi.fn(() => new Promise(() => {})))
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     getGitDiff: getGitDiffMock,
     getGitBranchDiff: vi.fn(() => new Promise(() => {})),
-  },
+  }),
 }))
 
 describe('useDiffPanelDiffs initial feedback', () => {

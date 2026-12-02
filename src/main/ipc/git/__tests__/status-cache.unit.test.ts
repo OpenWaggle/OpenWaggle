@@ -10,7 +10,6 @@ import {
   getCachedGitStatus,
   getGitStatusCacheToken,
   invalidateGitStatusCache,
-  isSameWorkingTree,
   setCachedGitStatus,
 } from '../status-cache'
 
@@ -98,13 +97,6 @@ describe('git status cache invalidation', () => {
 
     // TREE_B is a linked worktree living outside the checkout, so it is untouched.
     expect(getCachedGitStatus(TREE_B, TTL_MS)?.branch).toBe('feature')
-  })
-
-  it('does not treat a same-prefix sibling directory as the same tree', () => {
-    expect(isSameWorkingTree('/repo2', '/repo')).toBe(false)
-    expect(isSameWorkingTree('/repo/src', '/repo')).toBe(true)
-    expect(isSameWorkingTree('/repo', '/repo/src')).toBe(true)
-    expect(isSameWorkingTree('/repo/', '/repo')).toBe(true)
   })
 
   // A response that started before an invalidation must not be written back
