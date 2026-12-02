@@ -22,7 +22,8 @@ interface WorkspaceLifecycleMocks {
   readonly projectActionsProject: Mock
   readonly runProjectActionProject: Mock
   workingPath: string
-  activeSessionId: string
+  /** The chat store's Session: null on a draft, and on the first commit after a reload. */
+  activeSessionId: string | null
   /** The Session the route shows; null on a draft or Settings. */
   viewedSessionId: string | null
   readonly copySessionLink: Mock
@@ -139,12 +140,14 @@ vi.mock('@/features/chat/hooks', () => ({
   }),
   useChat: () => ({
     activeSessionId: lifecycleMocks.activeSessionId,
-    activeSession: {
-      id: SessionId(lifecycleMocks.activeSessionId),
-      projectPath: lifecycleMocks.projectPath,
-      environmentMode: 'worktree',
-      worktreePath: lifecycleMocks.workingPath,
-    },
+    activeSession: lifecycleMocks.activeSessionId
+      ? {
+          id: SessionId(lifecycleMocks.activeSessionId),
+          projectPath: lifecycleMocks.projectPath,
+          environmentMode: 'worktree',
+          worktreePath: lifecycleMocks.workingPath,
+        }
+      : null,
     startDraftSession: lifecycleMocks.startDraftSession,
     loadSessions: lifecycleMocks.loadChatSessions,
     refreshSession: lifecycleMocks.refreshSession,

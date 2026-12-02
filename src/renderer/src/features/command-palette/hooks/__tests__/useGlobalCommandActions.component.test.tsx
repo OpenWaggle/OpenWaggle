@@ -77,7 +77,9 @@ beforeEach(() => {
   useUIStore.setState({ commandSurface: 'commands' })
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // The view leaves the Session, so the next test starts with none shown.
+  await useSessionStore.getState().showSessionWorkspace(null)
   useChatStore.setState(initialChat, true)
   useSessionStore.setState(initialSessions, true)
   usePreferencesStore.setState(initialPreferences, true)
@@ -90,6 +92,9 @@ const toast = () => useUIStore.getState().toastData
 
 describe('useGlobalCommandActions', () => {
   it('re-reads the Session detail and workspace after compacting', async () => {
+    // The chat route shows the Session: only the shown Session's workspace is read (issue 547).
+    await useSessionStore.getState().showSessionWorkspace(SESSION_ID)
+    ipc.getSessionWorkspace.mockClear()
     const { result } = renderHook(() => useGlobalCommandActions())
 
     await act(() => result.current.actions.compactSession())

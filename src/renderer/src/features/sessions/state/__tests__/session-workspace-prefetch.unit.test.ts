@@ -1,7 +1,9 @@
 import { SessionBranchId, SessionId } from '@shared/types/brand'
 import type { SessionWorkspace } from '@shared/types/session'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NEWEST_TRANSCRIPT_WINDOW } from '../../lib/session-workspace-window'
 import { useSessionStore } from '../session-store'
+import { workspaceRead } from '../session-workspace-prefetch'
 
 const mockApi = vi.hoisted(() => ({ getSessionTree: vi.fn(), getSessionWorkspace: vi.fn() }))
 
@@ -150,16 +152,27 @@ describe('Workspaces read ahead of an open', () => {
     expect(shownTitle()).toBe('read ahead')
   })
 
-  // A refresh up to 30 s later showed the reply read ahead, older than the Host's.
-  it('is never taken by a refresh that is not the Session’s open', async () => {
+  // A refresh up to 30 s later showed the reply read ahead, older than the Host's. The store only
+  // refreshes the view's Session, which never holds a prefetch, so the read is called directly.
+  it('is never taken by a read that is not the Session’s open, and is dropped by it', async () => {
     const id = SessionId('refreshed')
     answerReads('read ahead')
     await prefetch(id)
     answerReads('refreshed')
 
-    await useSessionStore.getState().refreshSessionWorkspace(id, OPENING)
+    const refresh = workspaceRead({
+      sessionId: id,
+      selection: OPENING,
+      loaded: null,
+      opening: false,
+      afterFailure: false,
+      target: () => NEWEST_TRANSCRIPT_WINDOW,
+    })
+    answerReads('opened')
+    await useSessionStore.getState().showSessionWorkspace(id, OPENING)
 
-    expect(shownTitle()).toBe('refreshed')
+    expect((await refresh.read)?.tree.session.title).toBe('refreshed')
+    expect(shownTitle()).toBe('opened')
   })
 
   // The open of another selection left it behind, and a later read of the opening one showed it.

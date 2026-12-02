@@ -78,6 +78,34 @@ describe('route panel on a Session switch', () => {
     expect(screen.queryByText('Diff pane')).not.toBeInTheDocument()
   })
 
+  // #547: the switch opens the panel by its ids; its package path and content hash come later.
+  it('keeps a remembered extension panel as it learns its package, with no closed frame or focus move', async () => {
+    const ids = { extensionId: 'linear', sidePanelId: 'issues' }
+    const { switchTo } = renderSessionSwitch('session-a', { diffOpen: true })
+    await screen.findByText('Diff pane')
+    const typing = screen.getByRole('button', { name: 'Open tree' })
+    typing.focus()
+
+    const switchStates = recordOpenStates(() =>
+      act(() => switchTo('session-b', { extensionSidePanel: ids })),
+    )
+    const panel = await screen.findByText('Extension side panel linear/issues')
+    const claim = useRightSidebarCoordinator.getState().activeClaim
+    const packageStates = recordOpenStates(() =>
+      act(() =>
+        switchTo('session-b', {
+          extensionSidePanel: { ...ids, packagePath: '/pkg', contentHash: 'hash' },
+        }),
+      ),
+    )
+
+    expect([...switchStates, ...packageStates]).not.toContain('false')
+    expect(screen.getByText('Extension side panel linear/issues')).toBe(panel)
+    expect(panel).toHaveAttribute('data-auto-focus', 'false')
+    expect(useRightSidebarCoordinator.getState().activeClaim).toEqual(claim)
+    expect(document.activeElement).toBe(typing)
+  })
+
   it('never commits the next Session with its Summary showing when it opens a panel', async () => {
     const { commits, switchTo } = renderSessionSwitch('session-a', {})
 

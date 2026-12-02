@@ -208,10 +208,10 @@ describe('useSessionStore unit', () => {
     expect(useSessionStore.getState().activeSessionTree).toEqual(tree)
   })
 
-  it('clears the active tree when sessionId is null', async () => {
+  it('clears the active tree when the route shows no Session', async () => {
     useSessionStore.setState({ activeSessionTree: makeTree('s1') })
 
-    await useSessionStore.getState().refreshSessionTree(null)
+    await useSessionStore.getState().showSessionWorkspace(null)
 
     expect(useSessionStore.getState().activeSessionTree).toBeNull()
     expect(useSessionStore.getState().activeWorkspace).toBeNull()
@@ -239,7 +239,7 @@ describe('useSessionStore unit', () => {
     const selection = { branchId: workspace.activeBranchId }
     mockApi.getSessionWorkspace.mockResolvedValue(workspace)
 
-    await useSessionStore.getState().refreshSessionWorkspace(SessionId('s1'), selection)
+    await useSessionStore.getState().showSessionWorkspace(SessionId('s1'), selection)
 
     expect(mockApi.getSessionWorkspace).toHaveBeenCalledWith(SessionId('s1'), selection, {
       window: { minEntries: 200 },

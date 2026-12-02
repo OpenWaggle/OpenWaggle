@@ -1,5 +1,11 @@
 import type { RightSidebarPanel } from '@/shell'
-import type { ChatExtensionSidePanelTarget } from './-route-search'
+import {
+  type ChatExtensionSidePanelTarget,
+  type ChatRouteSearch,
+  changeRequestUrlFromSearch,
+  extensionSidePanelTargetFromSearch,
+  resourceBrowserTargetFromSearch,
+} from './-route-search'
 
 interface ResolveRightSidebarPanelInput {
   readonly changeRequestOpen?: boolean
@@ -87,4 +93,27 @@ export function isExtensionRightSidebarPanel(
   panel: RightSidebarPanel,
 ): panel is Extract<RightSidebarPanel, { readonly kind: 'extension-side-panel' }> {
   return typeof panel === 'object' && panel.kind === 'extension-side-panel'
+}
+
+/**
+ * The right sidebar state a chat route shows for its search: the Session route and the new-Session
+ * route read it the same way. `-route-panel-request-agreement.unit.test.ts` pins that the panel
+ * request the chat route surface derives from it is the one `RightSidebarClaimProvider` derives
+ * from the same search. It lives here, not in `-route-search.ts`, which the entry loads for
+ * `validateSearch`, so it stays in the lazy route views' chunk.
+ */
+export function chatRightSidebarFromSearch(search: ChatRouteSearch, sessionId: string | null) {
+  return {
+    changeRequestUrl: changeRequestUrlFromSearch(search, sessionId),
+    diffOpen: search.panel === 'diff' || (search.diff === 1 && search.panel === undefined),
+    extensionSidePanel: extensionSidePanelTargetFromSearch(search),
+    resourcesTarget: resourceBrowserTargetFromSearch(search),
+    sessionTreeOpen: search.panel === 'session-tree',
+    hiveOpen: search.panel === 'hive',
+    // Files without a path is the navigator on its own (ADR 0043).
+    workspaceFile:
+      search.panel === 'file'
+        ? { path: search.filePath ?? '', line: search.fileLine ?? null }
+        : null,
+  }
 }

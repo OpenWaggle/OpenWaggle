@@ -32,7 +32,7 @@ const reviewer = {
 
 async function renderHive(members: readonly SessionSummary[]) {
   listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage(members))
-  renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+  renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
   await screen.findByRole('treeitem', { name: /Session: queen\b/u })
 }
 

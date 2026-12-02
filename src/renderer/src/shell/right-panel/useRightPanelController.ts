@@ -95,12 +95,7 @@ function openExtensionSurface(input: {
       sidePanelPackagePath: panel.packagePath,
       sidePanelContentHash: panel.contentHash,
     },
-    extensionRightSidebarRequest(
-      panel.extensionId,
-      panel.sidePanelId,
-      panel.packagePath,
-      panel.contentHash,
-    ),
+    extensionRightSidebarRequest(panel.extensionId, panel.sidePanelId),
   )
 }
 
