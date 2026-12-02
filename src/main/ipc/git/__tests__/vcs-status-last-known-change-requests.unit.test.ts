@@ -2,10 +2,9 @@ import type { SourceControlRepositoryIdentity } from '@shared/types/change-reque
 import { describe, expect, it } from 'vitest'
 import {
   type ChangeRequestLookup,
-  type ChangeRequestLookupScope,
   NO_OPEN_CHANGE_REQUEST,
-  settleChangeRequest,
-} from '../last-known-change-requests'
+} from '../../../services/source-control/fork-change-requests'
+import { type ChangeRequestLookupScope, settleChangeRequest } from '../vcs-status-source-control'
 
 const ORIGIN: SourceControlRepositoryIdentity = {
   provider: 'github',
