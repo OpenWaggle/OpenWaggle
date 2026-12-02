@@ -3,9 +3,13 @@ import { build, type Plugin, type UserConfig } from 'vite'
 import { SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME } from '../../src/main/adapters/sqlite-wal-checkpoint-job'
 import { ATTACHMENT_PARSER_WORKER_FILE_NAME } from '../../src/main/utils/attachment-parser-job'
 import { HEIC_DECODE_WORKER_FILE_NAME } from '../../src/main/utils/heic-decode-job'
+import { BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME } from '../../src/main/adapters/electron/browser-preview/browser-preview-isolated-world-script'
 import { OCR_TESSERACT_WORKER_FILE_NAME } from '../../src/main/utils/ocr-tesseract-worker'
 
-/** A worker thread the main bundle starts from its own file beside the bundle. */
+/**
+ * Code the main bundle starts from its own file beside the bundle: a worker thread, or a script
+ * it runs unmodified in a browser preview page's Electron isolated world.
+ */
 interface MainWorkerEntry {
   readonly entry: string
   readonly fileName: string
@@ -16,6 +20,12 @@ interface MainWorkerEntry {
    * another worker starts it, at a path the main bundle derives and hands over.
    */
   readonly startedFrom: 'main-directory' | 'other-worker'
+  /**
+   * `worker-thread`: a CommonJS file a Node `Worker` starts. `isolated-world`: a self-contained
+   * browser script (IIFE) the main bundle reads by path and runs in a page's isolated world
+   * (`runBrowserPreviewIsolatedWorldScript`), never a worker.
+   */
+  readonly runsIn: 'worker-thread' | 'isolated-world'
 }
 
 export const OCR_TESSERACT_WORKER_ENTRY: MainWorkerEntry = {
@@ -24,6 +34,7 @@ export const OCR_TESSERACT_WORKER_ENTRY: MainWorkerEntry = {
   external: [],
   // tesseract.js starts it from the parser worker, as `ocrWorkerPath` beside the parser entry.
   startedFrom: 'other-worker',
+  runsIn: 'worker-thread',
 }
 
 export const ATTACHMENT_PARSER_WORKER_ENTRY: MainWorkerEntry = {
@@ -32,6 +43,7 @@ export const ATTACHMENT_PARSER_WORKER_ENTRY: MainWorkerEntry = {
   // The parsers load on first use from the installed packages (scripts/packaged-runtime-packages.ts).
   external: ['jszip', 'mammoth', 'sharp', 'tesseract.js', 'unpdf'],
   startedFrom: 'main-directory',
+  runsIn: 'worker-thread',
 }
 
 export const SQLITE_WAL_CHECKPOINT_WORKER_ENTRY: MainWorkerEntry = {
@@ -41,6 +53,7 @@ export const SQLITE_WAL_CHECKPOINT_WORKER_ENTRY: MainWorkerEntry = {
   // static import stays a require, which check:main-bundle refuses, instead of being bundled.
   external: ['better-sqlite3'],
   startedFrom: 'main-directory',
+  runsIn: 'worker-thread',
 }
 
 export const HEIC_DECODE_WORKER_ENTRY: MainWorkerEntry = {
@@ -51,6 +64,17 @@ export const HEIC_DECODE_WORKER_ENTRY: MainWorkerEntry = {
   // bundled.
   external: ['heic-decode', 'libheif-js'],
   startedFrom: 'main-directory',
+  runsIn: 'worker-thread',
+}
+
+export const BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY: MainWorkerEntry = {
+  entry: path.resolve(
+    'src/main/adapters/electron/browser-preview/element-picker/browser-preview-element-picker-entry.ts',
+  ),
+  fileName: BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME,
+  external: [],
+  startedFrom: 'main-directory',
+  runsIn: 'isolated-world',
 }
 
 export const MAIN_WORKER_ENTRIES: readonly MainWorkerEntry[] = [
@@ -58,6 +82,7 @@ export const MAIN_WORKER_ENTRIES: readonly MainWorkerEntry[] = [
   ATTACHMENT_PARSER_WORKER_ENTRY,
   SQLITE_WAL_CHECKPOINT_WORKER_ENTRY,
   HEIC_DECODE_WORKER_ENTRY,
+  BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY,
 ]
 
 interface MainWorkerBuildOptions {
@@ -66,15 +91,53 @@ interface MainWorkerBuildOptions {
 }
 
 /**
+ * Bundles an isolated-world script into `outDir`: one self-contained IIFE, everything it imports
+ * bundled, for a browser page. Minified without renaming top-level names away: it runs as a
+ * script, so its names stay inside the IIFE.
+ */
+async function buildIsolatedWorldScript(
+  script: MainWorkerEntry,
+  outDir: string,
+  options: MainWorkerBuildOptions,
+) {
+  await build({
+    configFile: false,
+    logLevel: 'warn',
+    define: options.define ?? {},
+    resolve: { alias: options.alias ?? [] },
+    build: {
+      outDir,
+      emptyOutDir: false,
+      copyPublicDir: false,
+      minify: true,
+      sourcemap: 'hidden',
+      rolldownOptions: {
+        input: script.entry,
+        output: {
+          format: 'iife',
+          entryFileNames: script.fileName,
+          codeSplitting: false,
+        },
+      },
+    },
+  })
+}
+
+/**
  * Bundles one worker entry into `outDir`: a CommonJS file a Node `Worker` starts by path. Its own
  * code and source dependencies are bundled; what it `require`s at runtime by name, such as an
- * installed package's files, resolves from the file's location like any other require.
+ * installed package's files, resolves from the file's location like any other require. An
+ * isolated-world script is bundled for the browser instead (`buildIsolatedWorldScript`).
  */
 export async function buildMainWorkerEntry(
   worker: MainWorkerEntry,
   outDir: string,
   options: MainWorkerBuildOptions = {},
 ) {
+  if (worker.runsIn === 'isolated-world') {
+    await buildIsolatedWorldScript(worker, outDir, options)
+    return
+  }
   await build({
     configFile: false,
     logLevel: 'warn',

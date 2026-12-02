@@ -14,6 +14,8 @@
     "src/main/adapters/electron/browser-preview/browser-preview-picture-in-picture-preload.ts",
     // The same for each browser preview page's preload (browser-preview-policy.ts loads it by path).
     "src/main/adapters/electron/browser-preview/browser-preview-page-preload.ts",
+    // The element picker the main build emits as an isolated-world script (main-worker-entries.ts).
+    "src/main/adapters/electron/browser-preview/element-picker/browser-preview-element-picker-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

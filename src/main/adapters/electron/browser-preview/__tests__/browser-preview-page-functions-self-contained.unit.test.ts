@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 const PAGE_FUNCTION_MODULES = [
   'browser-preview-automation-page-functions.ts',
   'browser-preview-playwright-page-functions.ts',
+  'browser-preview-element-picker-page-functions.ts',
 ]
 
 const TYPE_ONLY_STATEMENTS = new Set([
