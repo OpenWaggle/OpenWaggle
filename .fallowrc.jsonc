@@ -238,6 +238,12 @@
       "rules": { "unresolved-imports": "off" }
     },
     {
+      // ./startup-interface-scale.js is the classic script the renderer build writes beside the
+      // page from a typed module (scripts/vite/startup-script.ts); the dev server serves it.
+      "files": ["src/renderer/index.html"],
+      "rules": { "unresolved-imports": "off" }
+    },
+    {
       // Vitest mock specifiers intentionally point at virtual mock modules.
       "files": ["**/__tests__/**"],
       "rules": { "unresolved-imports": "off" }

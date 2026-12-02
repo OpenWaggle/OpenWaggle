@@ -24,6 +24,7 @@ import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
 import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
 import { pierreShikiOnlyPlugin } from './scripts/vite/pierre-shiki-only'
 import { sharedShikiResources } from './scripts/vite/shared-shiki-resources'
+import { startupScriptPlugin } from './scripts/vite/startup-script'
 import { resolveBuildIdentity } from './scripts/build-identity'
 
 // Bake this build's Build identity (docs/adr/0032) into the bundles so the
@@ -266,6 +267,12 @@ export default defineConfig({
       },
     },
     plugins: [
+      // The cached interface scale, applied before the first paint (index.html loads it).
+      startupScriptPlugin({
+        entry: resolve('src/renderer/src/features/app-startup/startup-interface-scale.ts'),
+        fileName: 'startup-interface-scale.js',
+        page: resolve('src/renderer/index.html'),
+      }),
       isolatedTailwindSourcePlugin(),
       SHARED_SHIKI.plugin(),
       pierreShikiOnlyPlugin(),
