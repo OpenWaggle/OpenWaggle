@@ -17,6 +17,10 @@ describe('no JavaScript files', () => {
     'src/main/inline-visualization-assets/host-runtime.js.raw',
     'scripts/probe.mjs.txt',
     '.pi/extensions/guard.js',
+    // The input is the repository's file list, which never holds an installed node_modules: a
+    // tracked file under a folder of that name is ours.
+    'x/node_modules/y.js',
+    'node_modules/x/index.js',
   ])('rejects %s', (file) => {
     expect(collectJavaScriptFileViolations(file)).toEqual([
       expect.objectContaining({ file, message: expect.stringContaining('Write it in TypeScript') }),
@@ -31,8 +35,6 @@ describe('no JavaScript files', () => {
     'src/renderer/src/App.tsx',
     'packages/x/tsconfig.cjs.json',
     'docs/notes.js.md',
-    'node_modules/x/index.js',
-    'packages/x/node_modules/y/index.cjs',
   ])('accepts %s', (file) => {
     expect(collectJavaScriptFileViolations(file)).toEqual([])
   })
@@ -56,9 +58,9 @@ describe('no JavaScript files', () => {
     ])
   })
 
-  it('reads code files outside node_modules only', () => {
+  it('reads code files only, a tracked one under a node_modules folder included', () => {
     const contents = `import core from './core.js${RAW}'`
     expect(collectJavaScriptTextImportViolations('docs/guide.md', contents)).toEqual([])
-    expect(collectJavaScriptTextImportViolations('node_modules/x/index.ts', contents)).toEqual([])
+    expect(collectJavaScriptTextImportViolations('x/node_modules/y.ts', contents)).toHaveLength(1)
   })
 })

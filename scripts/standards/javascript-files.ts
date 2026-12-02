@@ -7,9 +7,12 @@
  * - JavaScript imported as text (`import source from './x.js?raw'`), which ships source that no
  *   type check reads and that something must then run from the string.
  *
- * Files under node_modules are not ours. The import rule is a text match over the file with its
- * comments removed, anchored to `from` or `import`, so it is best effort: a JavaScript file read with fs and run is the
- * code-from-strings rule's business (scripts/standards/code-from-strings.ts).
+ * Both read the repository's file list (`git ls-files`, untracked files included, ignored ones
+ * not), which never lists an installed node_modules, so a tracked file under a folder named
+ * node_modules is ours and is checked like any other. The import rule is a text match over the file
+ * with its comments removed, anchored to `from` or `import`, so it is best effort: a JavaScript
+ * file read with fs and run is the code-from-strings rule's business
+ * (scripts/standards/code-from-strings.ts).
  */
 import { withoutCommentLines } from './comment-stripping'
 
@@ -26,21 +29,17 @@ function normalize(file: string) {
   return file.replaceAll('\\', '/')
 }
 
-function isOurs(file: string) {
-  return !file.startsWith('node_modules/') && !file.includes('/node_modules/')
-}
-
-/** A file named as JavaScript, outside node_modules. */
+/** A file named as JavaScript. */
 export function collectJavaScriptFileViolations(file: string) {
   const normalized = normalize(file)
-  if (!isOurs(normalized) || !JAVASCRIPT_FILE.test(normalized)) return []
+  if (!JAVASCRIPT_FILE.test(normalized)) return []
   return [{ file: normalized, message: `A JavaScript file. ${WRITE_TYPESCRIPT}` }]
 }
 
 /** JavaScript imported as text: `import x from './runtime.js?raw'`. */
 export function collectJavaScriptTextImportViolations(file: string, contents: string) {
   const normalized = normalize(file)
-  if (!isOurs(normalized) || !CODE_FILE.test(normalized)) return []
+  if (!CODE_FILE.test(normalized)) return []
   const source = withoutCommentLines(contents, normalized)
   return [...source.matchAll(JAVASCRIPT_TEXT_IMPORT)].map((match) => ({
     file: normalized,
