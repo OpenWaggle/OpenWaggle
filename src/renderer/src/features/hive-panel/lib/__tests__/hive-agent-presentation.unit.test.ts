@@ -7,6 +7,7 @@ function session(id: string, agent?: string, archived?: boolean) {
   return {
     id: SessionId(id),
     title: id,
+    projectPath: null,
     lineage: {
       role: id === 'root' ? 'queen' : 'worker',
       directWorkerCount: 0,

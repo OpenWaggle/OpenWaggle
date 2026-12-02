@@ -49,8 +49,12 @@ export function HiveTreeListItem({
   const menu = useRowMenu()
   const rename = useSessionTitleRename(view.sessionId, view.session.title)
   const { isEditing, returnFocusRef } = rename
-  // Resting on or focusing the row reads the Session ahead, so its first open paints at once.
-  const prefetch = useSessionPrefetchIntent({ sessionId: view.sessionId })
+  // Resting on or focusing the row reads the Session ahead, so its first open paints at once. A
+  // member can work in another project; its own project keys the branch and extension reads.
+  const prefetch = useSessionPrefetchIntent({
+    sessionId: view.sessionId,
+    projectPath: view.session.projectPath,
+  })
   const parent = row.parent
   // The whole chain from the Queen, this row included: `Queen › Worker › Worker`.
   const ancestry =

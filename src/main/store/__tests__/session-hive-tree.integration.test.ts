@@ -42,9 +42,10 @@ async function spawnChild(input: {
   readonly parentId: string
   readonly rootId: string
   readonly depth: number
+  readonly projectPath?: string
 }) {
   const child = await createSession({
-    projectPath: '/repo/hive',
+    projectPath: input.projectPath ?? '/repo/hive',
     piSessionId: `pi-${input.childId}`,
   })
   await runStoreEffect(
@@ -78,11 +79,13 @@ describe('Hive tree catalog', () => {
       depth: 1,
     })
     // A recursive Worker is still a Worker of the same Hive (ADR 0030).
+    // A Worker can work in another project; its row carries its own (#547).
     const deep = await spawnChild({
       childId: 'deep',
       parentId: direct.id,
       rootId: queen.id,
       depth: 2,
+      projectPath: '/repo/other',
     })
     // An unrelated Hive must never appear in this one's tree.
     const stranger = await createSession({
@@ -102,6 +105,10 @@ describe('Hive tree catalog', () => {
     const fromQueen = await listHiveTreeSessionCatalogPage(queen.id, 50)
     expect(fromQueen.root?.id).toBe(queen.id)
     expect(fromQueen.members.map((session) => session.id)).toEqual([deep.id, direct.id])
+    expect(fromQueen.members.map((session) => session.projectPath)).toEqual([
+      '/repo/other',
+      '/repo/hive',
+    ])
     expect(fromQueen.nextCursor).toBeUndefined()
 
     // The same list from a deep Worker, with the Queen as root.
