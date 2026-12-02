@@ -113,4 +113,45 @@ describe('no code run from strings: in-process and in-page sinks', () => {
   ])('passes %s', (source) => {
     expect(kindsOf(source)).toEqual([])
   })
+
+  // The two accepted page-source senders pass only inside their own function and file.
+  describe('the accepted page-source senders', () => {
+    const preview = 'src/main/adapters/electron/browser-preview'
+    const isolatedWorld = `${preview}/browser-preview-isolated-world-script.ts`
+    const agentExpression = `${preview}/browser-preview-agent-expression.ts`
+    const runScript = (name: string) =>
+      `export async function ${name}(contents, worldId, code) {\n  await contents.executeJavaScriptInIsolatedWorld(worldId, [{ code }])\n}`
+    const evaluate = (name: string) =>
+      `export function ${name}(send, input) {\n  return send('Runtime.evaluate', { expression: input.expression })\n}`
+
+    it('lets each named function send its source text', () => {
+      expect(
+        collectCodeFromStringsViolations(
+          isolatedWorld,
+          runScript('runBrowserPreviewIsolatedWorldScript'),
+        ),
+      ).toEqual([])
+      expect(
+        collectCodeFromStringsViolations(
+          agentExpression,
+          evaluate('evaluateBrowserPreviewAgentExpression'),
+        ),
+      ).toEqual([])
+    })
+
+    it('fails another function in the same file, and the same function elsewhere', () => {
+      expect(
+        collectCodeFromStringsViolations(isolatedWorld, runScript('runAnything')),
+      ).toHaveLength(1)
+      expect(
+        collectCodeFromStringsViolations(agentExpression, evaluate('evaluateAnything')),
+      ).toHaveLength(1)
+      expect(
+        collectCodeFromStringsViolations(
+          `${preview}/other.ts`,
+          runScript('runBrowserPreviewIsolatedWorldScript'),
+        ),
+      ).toHaveLength(1)
+    })
+  })
 })

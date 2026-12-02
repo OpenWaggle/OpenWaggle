@@ -79,13 +79,30 @@ const SCRIPT_PATH_READERS = new Set([
 ])
 
 /**
- * The only functions that may hand the page source text, by file, accepted on the TS-only change
- * (Queen decision): one sends Playwright's own shipped InjectedScript source, read unmodified from
- * the installed package, with OpenWaggle's values only as `Runtime.callFunctionOn` arguments; one
- * serializes a typed function reference (`fn.toString()`, nothing spliced) into
- * `executeJavaScriptInIsolatedWorld`. Every other `executeJavaScript*` and `Runtime.evaluate` fails.
+ * The only functions that may hand a page source text, by file (maintainer decision on the
+ * TypeScript-only change, .agents/standards.md Electron runtime):
+ *
+ * - `runBrowserPreviewIsolatedWorldScript`, the one `executeJavaScriptInIsolatedWorld` caller: it
+ *   runs a script the main build emits from typed modules, read by path and unmodified, then a typed
+ *   no-argument function serialized with `fn.toString()`, nothing spliced.
+ * - `evaluateBrowserPreviewAgentExpression`: the expression the agent's browser tool asks to
+ *   evaluate, which the model writes, as codemode scripts are.
+ *
+ * Playwright's own InjectedScript reaches the page through `Runtime.callFunctionOn`, unmodified,
+ * with OpenWaggle's values as arguments, which the rule does not flag. Every other
+ * `executeJavaScript*` and `Runtime.evaluate` fails.
  */
-const PAGE_SOURCE_SENDERS: ReadonlyMap<string, ReadonlySet<string>> = new Map()
+const BROWSER_PREVIEW = 'src/main/adapters/electron/browser-preview'
+const PAGE_SOURCE_SENDERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  [
+    `${BROWSER_PREVIEW}/browser-preview-isolated-world-script.ts`,
+    new Set(['runBrowserPreviewIsolatedWorldScript']),
+  ],
+  [
+    `${BROWSER_PREVIEW}/browser-preview-agent-expression.ts`,
+    new Set(['evaluateBrowserPreviewAgentExpression']),
+  ],
+])
 const PAGE_SOURCE_KINDS = new Set<Kind>(['execute-javascript', 'cdp-evaluate-string'])
 
 function isAcceptedPageSourceSender(file: string, kind: Kind, owner: string | undefined) {
