@@ -4,8 +4,6 @@ import type { AssistantMessage } from '@earendil-works/pi-ai'
 type TurnErrorClassifier = (message: AssistantMessage) => boolean
 type TurnErrorRules = Pick<typeof PiAi, 'isContextOverflow' | 'isRetryableAssistantError'>
 
-const PI_AI = '@earendil-works/pi-ai'
-
 function hasTurnErrorRules(value: unknown): value is TurnErrorRules {
   return (
     typeof value === 'object' &&
@@ -26,8 +24,8 @@ async function loadPiAi() {
   try {
     return await import('@earendil-works/pi-ai')
   } catch (error) {
-    const loaded = await import('./esm-import.mjs')
-      .then(({ importEsm }) => importEsm(PI_AI))
+    const loaded: unknown = await import('./esm-import.mjs')
+      .then(({ importPiAi }) => importPiAi())
       .catch(() => undefined)
     if (hasTurnErrorRules(loaded)) return loaded
     throw error
