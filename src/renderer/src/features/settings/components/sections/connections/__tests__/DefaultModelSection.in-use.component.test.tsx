@@ -1,3 +1,4 @@
+import { SupportedModelId } from '@shared/types/brand'
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -93,5 +94,79 @@ describe('Settings > Connections > Default model > In use', () => {
         within(row('/repos/team')).getByText(/refused by this project's providers/),
       ).toBeInTheDocument(),
     )
+  })
+
+  it('names the first allowed enabled model when no default can run', async () => {
+    renderSection({
+      selectedModel: SIGNED_OUT,
+      selectedModelsByProject: { '/repos/mine': SIGNED_OUT },
+    })
+
+    await waitFor(() =>
+      expect(
+        within(row('/repos/mine')).getByText(/Claude Opus · First allowed enabled model/),
+      ).toBeInTheDocument(),
+    )
+  })
+
+  it('says no model is available, and why, when nothing resolves', async () => {
+    renderSection({
+      selectedModel: SupportedModelId(''),
+      enabledModels: [],
+      selectedModelsByProject: { '/repos/mine': SIGNED_OUT },
+    })
+
+    await waitFor(() =>
+      expect(
+        within(row('/repos/mine')).getByText(
+          'No model available · No enabled model from an allowed provider',
+        ),
+      ).toBeInTheDocument(),
+    )
+    expect(within(row('/repos/mine')).queryByText(/^ ·/)).toBeNull()
+  })
+
+  it('says no model is available when the only model left is refused by the project', async () => {
+    projectFiles.set('/repos/team', { providers: { google: false } })
+    renderSection({
+      selectedModel: SIGNED_OUT,
+      enabledModels: [],
+      selectedModelsByProject: { '/repos/team': SIGNED_OUT },
+    })
+
+    await waitFor(() =>
+      expect(
+        within(row('/repos/team')).getByText(
+          'No model available · No enabled model from an allowed provider',
+        ),
+      ).toBeInTheDocument(),
+    )
+  })
+
+  it('names the app-wide Default model a new Session keeps when no enabled model replaces it', async () => {
+    renderSection({
+      selectedModel: SIGNED_OUT,
+      enabledModels: [],
+      selectedModelsByProject: { '/repos/mine': SIGNED_OUT },
+    })
+
+    await waitFor(() =>
+      expect(
+        within(row('/repos/mine')).getByText(
+          'google/gemini · All projects, with no enabled model to replace it',
+        ),
+      ).toBeInTheDocument(),
+    )
+  })
+})
+
+describe('Settings > Connections > Default model > All projects', () => {
+  beforeEach(() => resetDefaultModelSection(apiMock))
+  it('shows that no app-wide default is set instead of a blank control', () => {
+    renderSection({ selectedModel: SupportedModelId(''), enabledModels: [] })
+
+    expect(
+      screen.getByRole('combobox', { name: 'Default model for all projects' }),
+    ).toHaveDisplayValue('No default set')
   })
 })

@@ -91,10 +91,18 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   second argument would need a Host UI revision. The composer's `projectSharedDefaultModel` is
   read again whenever a draft is shown and on window focus while one is
   (`useSharedDefaultModelRefresh`), so a `git pull` that changes `defaultModel` reaches the label
-  the Host applies; `loadProjectPreferences` drops a read overtaken by a newer read or write (a
-  project switch reads again, so a late read of the previous project never lands). **Remove**
-  asks in the row (the MCP server Remove pattern) before it clears a shared value; **None** in the Shared column and a personal-only Remove do not
-  ask. The
+  the Host applies; `loadProjectPreferences` drops a read overtaken by a newer read (a project
+  switch reads again, so a late read of the previous project never lands). A shared write bumps
+  its own counter, so a read it overtook keeps the write's shared default but still applies its
+  `providers`. A read that throws (an unreadable file) leaves the provider store as it was; only a
+  missing file (`null`) clears it. **Remove** asks in the row before it clears a shared value, as
+  an alert with focus on the confirm button and back on Remove after Cancel (MCP's server Remove
+  has neither); **None** in the Shared column and a personal-only Remove do not ask. When no
+  default resolves, `projectDefaultModel` reports `derived`: `enabled-model`, `app-wide` (no
+  allowed enabled model, so the Host keeps the app-wide one), or `none` (empty, or refused by the
+  restriction: the Host fails the launch). In use reads "No model available · No enabled model
+  from an allowed provider" for `none`; the composer reads "Select model"; an empty All projects
+  select shows a disabled "No default set" option (the built-in `DEFAULT_MODEL_REF` is `''`). The
   upgrade clears `selectedModelsByProject` once (`clearImplicitProjectDefaultModels`, marker
   `projectDefaultModelsCleared`, not a ledger migration); `preferences.model` is no longer read and
   the file writer still strips it. `authorizationMode` stays repo-local; `thinkingLevel` is never

@@ -1,5 +1,5 @@
 import type { Settings } from '@shared/types/settings'
-import { canonicalProjectPath } from '@/features/providers/state'
+import { canonicalProjectPath, type projectDefaultModel } from '@/features/providers/state'
 import type {
   DefaultModelLayer,
   DefaultModelSkipReason,
@@ -19,8 +19,32 @@ export const DEFAULT_MODEL_SKIP_REASONS = {
   refused: "refused by this project's providers",
 } as const satisfies Record<DefaultModelSkipReason, string>
 
-/** Shown when no default can run and the first enabled model of an allowed provider is used. */
-export const DERIVED_DEFAULT_MODEL_LABEL = 'First allowed enabled model'
+/**
+ * Where the model came from when no default can run (ADR 0071's derived fallback): the first
+ * enabled model of an allowed provider, or the app-wide Default model when no enabled model is
+ * allowed. With neither, a new Session there has no model to start on.
+ */
+const DERIVED_DEFAULT_MODEL_LABELS = {
+  'enabled-model': 'First allowed enabled model',
+  'app-wide': 'All projects, with no enabled model to replace it',
+} as const
+
+/**
+ * What In use says a new Session in the project starts on, and where that model came from. With
+ * no model to start on it says so, and why, instead of naming an empty model.
+ */
+export function inUseLabel(
+  resolution: ReturnType<typeof projectDefaultModel>,
+  modelName: (modelId: string) => string,
+) {
+  if (resolution.layer !== null) {
+    return `${modelName(resolution.modelId)} · ${DEFAULT_MODEL_LAYER_LABELS[resolution.layer]}`
+  }
+  if (resolution.derived === 'none') {
+    return 'No model available · No enabled model from an allowed provider'
+  }
+  return `${modelName(resolution.modelId)} · ${DERIVED_DEFAULT_MODEL_LABELS[resolution.derived]}`
+}
 
 /**
  * The projects whose settings file may hold a shared default: every project the app lists, every

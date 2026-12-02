@@ -16,7 +16,10 @@ export interface ProjectPreferencesPayload {
   personalDefaultModel?: string
   /** The project's shared default model, the top-level `defaultModel` in its settings file. */
   sharedDefaultModel?: string
-  /** The file's `defaultModel` is not a `provider/model` reference: shown to be cleared, never applied. */
+  /**
+   * The file's `defaultModel` is not a `provider/model` reference: shown to be cleared, never
+   * applied.
+   */
   sharedDefaultModelInvalid?: true
   /** The project file's own provider restriction scope, which outranks every app-side scope. */
   providers?: Readonly<Record<string, boolean | readonly string[]>>

@@ -79,13 +79,15 @@ describe('Settings > Connections > Default model', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove default models for /repos/team' }))
 
-    expect(
-      screen.getByText(
-        "Remove the shared default from this project's .openwaggle/settings.json? It changes the default for everyone who uses that file.",
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Remove the shared default from this project's .openwaggle/settings.json? It changes the default for everyone who uses that file.",
+    )
+    expect(screen.getByRole('button', { name: 'Remove shared default' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('button', { name: 'Remove shared default' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Remove default models for /repos/team' }),
+    ).toHaveFocus()
     expect(apiMock.setProjectPreferences).not.toHaveBeenCalled()
   })
 

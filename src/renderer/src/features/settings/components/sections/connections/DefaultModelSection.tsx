@@ -3,7 +3,7 @@ import type { ProjectPreferencesPayload } from '@shared/types/openwaggle-api-pro
 import { SupportedModelId } from '@shared/types/brand'
 import { useQueries } from '@tanstack/react-query'
 import { FolderPlus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { canonicalProjectPath, projectDefaultModel } from '@/features/providers/state'
 import { useProviders } from '@/features/settings/hooks/useSettings'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -17,8 +17,8 @@ import {
 import {
   DEFAULT_MODEL_LAYER_LABELS,
   DEFAULT_MODEL_SKIP_REASONS,
-  DERIVED_DEFAULT_MODEL_LABEL,
   defaultModelCandidateProjects,
+  inUseLabel,
 } from './default-model-section-model'
 import { catalogModelName } from './model-option-groups'
 import { ModelOptgroups } from './ModelOptgroups'
@@ -76,6 +76,11 @@ function ModelSelect(props: ModelSelectProps) {
         </option>
       ) : null}
       {clearable ? <option value={NO_DEFAULT}>None</option> : null}
+      {!clearable && !value ? (
+        <option value={NO_DEFAULT} disabled>
+          No default set
+        </option>
+      ) : null}
       <ModelOptgroups providerModels={providerModels} current={[value]} />
     </Select>
   )
@@ -96,6 +101,7 @@ function ProjectDefaultRow(props: ProjectDefaultRowProps) {
   const { projectPath, file, providerModels, catalog, onSave } = props
   const settings = usePreferencesStore((state) => state.settings)
   const [confirming, setConfirming] = useState(false)
+  const removeButton = useRef<HTMLButtonElement>(null)
   const values = {
     personalDefaultModel: settings.selectedModelsByProject[projectPath] || undefined,
     sharedDefaultModel: file?.sharedDefaultModel,
@@ -146,10 +152,7 @@ function ProjectDefaultRow(props: ProjectDefaultRowProps) {
         })}
         <td className="px-2 py-2 text-text-secondary">
           <span className="block">
-            {catalogModelName(modelNames, resolution.modelId)} ·{' '}
-            {resolution.layer === null
-              ? DERIVED_DEFAULT_MODEL_LABEL
-              : DEFAULT_MODEL_LAYER_LABELS[resolution.layer]}
+            {inUseLabel(resolution, (modelId) => catalogModelName(modelNames, modelId))}
           </span>
           {resolution.skipped.map((skipped) => (
             <span key={skipped.layer} className="block text-warning-text">
@@ -161,6 +164,7 @@ function ProjectDefaultRow(props: ProjectDefaultRowProps) {
         </td>
         <td className="px-4 py-2 text-right">
           <Button
+            ref={removeButton}
             variant="secondary"
             className="px-2"
             aria-label={`Remove default models for ${projectPath}`}
@@ -177,14 +181,22 @@ function ProjectDefaultRow(props: ProjectDefaultRowProps) {
       {confirming ? (
         <tr>
           <td colSpan={TABLE_COLUMNS.length} className="space-x-1.5 px-4 pb-2 text-right">
-            <span className="text-xs text-error-text">
+            <span role="alert" className="text-xs text-error-text">
               Remove the shared default from this project's .openwaggle/settings.json? It changes
               the default for everyone who uses that file.
             </span>
-            <Button variant="danger" size="xs" onClick={remove}>
+            {/* Focus moves to the choice the question asks for, and back to Remove on Cancel. */}
+            <Button variant="danger" size="xs" autoFocus onClick={remove}>
               Remove shared default
             </Button>
-            <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                setConfirming(false)
+                removeButton.current?.focus()
+              }}
+            >
               Cancel
             </Button>
           </td>
