@@ -199,6 +199,26 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.51] - 2026-12-02
+
+### Features
+
+- **providers:** add Amazon Ergo 1.0 to the Amazon Bedrock models ([#566](https://github.com/OpenWaggle/OpenWaggle/pull/566))
+- **models:** deliberate default model per project, personal or shared ([#548](https://github.com/OpenWaggle/OpenWaggle/pull/548))
+
+### Fixes
+
+- **hive:** archiving or deleting a Queen takes her whole Hive ([#563](https://github.com/OpenWaggle/OpenWaggle/pull/563))
+- run no JavaScript from strings and track only TypeScript sources ([#559](https://github.com/OpenWaggle/OpenWaggle/pull/559))
+- **attachments:** read text from images in the packaged app ([#537](https://github.com/OpenWaggle/OpenWaggle/pull/537))
+- **renderer:** bound the Session prefetches and let only an open take them ([#555](https://github.com/OpenWaggle/OpenWaggle/pull/555))
+- **renderer:** open remembered right panels in the session switch, with their own reasons ([#554](https://github.com/OpenWaggle/OpenWaggle/pull/554))
+- **models:** tidy default-model edge cases from the #548 review ([#558](https://github.com/OpenWaggle/OpenWaggle/pull/558))
+- **hive:** keep a large Hive's panel through a Host resync and prefetch members in their own project ([#552](https://github.com/OpenWaggle/OpenWaggle/pull/552))
+- **source-control:** scope the remembered change request and report failed fork lookups as unknown ([#550](https://github.com/OpenWaggle/OpenWaggle/pull/550))
+- **diff-panel:** quote the patch on screen, keep diffs settled across a thread key change, and bound the remembered diffs ([#551](https://github.com/OpenWaggle/OpenWaggle/pull/551))
+- stop flashing on Session switch and panel refresh, and keep each Session's panel and focus ([#538](https://github.com/OpenWaggle/OpenWaggle/pull/538))
+
 ## [1.0.0-beta.50] - 2026-11-30
 
 ### Fixes
