@@ -199,7 +199,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
-## [1.0.0-beta.51] - 2026-12-01
+## [1.0.0-beta.51] - 2026-12-02
 
 ### Features
 
@@ -207,6 +207,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **diff-panel:** quote the patch on screen, keep diffs settled across a thread key change, and bound the remembered diffs ([#551](https://github.com/OpenWaggle/OpenWaggle/pull/551))
 - stop flashing on Session switch and panel refresh, and keep each Session's panel and focus ([#538](https://github.com/OpenWaggle/OpenWaggle/pull/538))
 
 ## [1.0.0-beta.50] - 2026-11-30
