@@ -28,6 +28,8 @@ export interface ProjectConfig {
   readonly providers?: Readonly<Record<string, boolean | readonly string[]>>
   /** The project's shared default model (ADR 0074), a valid `provider/model` reference. */
   readonly defaultModel?: string
+  /** The file has a `defaultModel` that is not a valid reference, so no Session applies it. */
+  readonly defaultModelInvalid?: true
   readonly authorizationGrants?: readonly ScopedAuthorizationGrant[]
   readonly pi?: JsonObject
   readonly actions?: readonly ProjectAction[]
@@ -85,6 +87,9 @@ export function parseProjectConfig(settings: ParsedProjectSettingsFile | null) {
     ...(settings.sessionHost ? { sessionHost: parseSessionHostPolicy(settings.sessionHost) } : {}),
     ...(settings.providers ? { providers: settings.providers } : {}),
     ...(defaultModel === undefined ? {} : { defaultModel }),
+    ...(settings.defaultModel !== undefined && defaultModel === undefined
+      ? { defaultModelInvalid: true }
+      : {}),
     ...(grants.length > 0 ? { authorizationGrants: grants } : {}),
     ...(settings.pi ? { pi: settings.pi } : {}),
     ...(actions.length > 0 ? { actions } : {}),

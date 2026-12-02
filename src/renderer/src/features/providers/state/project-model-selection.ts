@@ -1,5 +1,5 @@
 import type { SupportedModelId } from '@shared/types/brand'
-import type { ProviderInfo } from '@shared/types/llm'
+import { parseModelRef, type ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { fallbackDefaultModel, resolveDefaultModel } from '@shared/utils/default-model-resolution'
 import {
@@ -63,6 +63,17 @@ export function resolveProjectProviderRestriction(
 }
 
 /**
+ * The project's canonical path, as the Host keys its per-project settings: a recorded alias
+ * resolves to the path it stands for, the way the provider restriction lookup resolves it.
+ */
+export function canonicalProjectPath(
+  settings: Pick<Settings, 'projectPathAliases'>,
+  projectPath: string,
+) {
+  return settings.projectPathAliases?.[projectPath] ?? projectPath
+}
+
+/**
  * The deliberate default a new Session in `projectPath` starts on, with every default skipped on
  * the way (ADR 0074). The same resolver the Session Host applies at lifecycle preparation, fed
  * the renderer's catalog and settings; with none usable, ADR 0071's derived fallback.
@@ -91,7 +102,9 @@ export function projectDefaultModel(input: {
     projectPath,
     input.projectProviderOverride,
   )
-  const personal = projectPath ? settings.selectedModelsByProject[projectPath] : undefined
+  const personal = projectPath
+    ? settings.selectedModelsByProject[canonicalProjectPath(settings, projectPath)]
+    : undefined
   const isAvailable = catalogAvailability(input.providerModels)
   const resolution = resolveDefaultModel({
     ...(personal ? { personal } : {}),
@@ -111,5 +124,24 @@ export function projectDefaultModel(input: {
     isAvailable,
     restriction,
   })
-  return { ...resolution, modelId }
+  return { ...resolution, modelId, derived: derivedDefaultModel(modelId, settings, restriction) }
+}
+
+/**
+ * Which model ADR 0071's derived fallback left: an allowed enabled model, the app-wide Default
+ * model when no enabled model is allowed, or none the Host can start on, because there is no
+ * model at all or the project's providers refuse the app-wide one with nothing to replace it.
+ */
+function derivedDefaultModel(
+  modelId: string,
+  settings: Pick<Settings, 'enabledModels'>,
+  restriction: { allows: (provider: string) => boolean },
+) {
+  const provider = parseModelRef(modelId.trim())?.provider
+  if (!modelId.trim() || (provider !== undefined && !restriction.allows(provider))) {
+    return 'none' as const
+  }
+  return settings.enabledModels.some((ref) => ref === modelId)
+    ? ('enabled-model' as const)
+    : ('app-wide' as const)
 }

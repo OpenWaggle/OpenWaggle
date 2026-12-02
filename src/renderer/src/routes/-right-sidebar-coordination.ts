@@ -14,8 +14,6 @@ import type { RightSidebarPanel } from '@/shell'
 interface ExtensionPanelIdentity {
   readonly extensionId: string
   readonly sidePanelId: string
-  readonly packagePath?: string
-  readonly contentHash?: string
 }
 
 interface WorkspaceFileIdentity {
@@ -53,15 +51,7 @@ export function coordinateChangeRequestPanel(open: boolean) {
 }
 
 export function coordinateExtensionPanel(open: boolean, target: ExtensionPanelIdentity) {
-  coordinateRoutePanel(
-    open,
-    extensionRightSidebarRequest(
-      target.extensionId,
-      target.sidePanelId,
-      target.packagePath,
-      target.contentHash,
-    ),
-  )
+  coordinateRoutePanel(open, extensionRightSidebarRequest(target.extensionId, target.sidePanelId))
 }
 
 export function coordinateWorkspaceFilePanel(open: boolean, target?: WorkspaceFileIdentity) {
@@ -87,14 +77,41 @@ export function routePanelRequestKey(
         : null,
     )
     .with({ kind: 'extension-side-panel' }, (target) =>
-      extensionRightSidebarRequest(
-        target.extensionId,
-        target.sidePanelId,
-        target.packagePath,
-        target.contentHash,
-      ),
+      extensionRightSidebarRequest(target.extensionId, target.sidePanelId),
     )
     .exhaustive()
+}
+
+/** The chat route surface's state: which panels its search asks for. */
+interface ChatRightSidebarRequest {
+  readonly changeRequestUrl?: string | null
+  readonly diffOpen: boolean
+  readonly extensionSidePanel: unknown
+  readonly resourcesTarget: unknown
+  readonly sessionTreeOpen: boolean
+  readonly hiveOpen: boolean
+  readonly workspaceFile: { readonly path: string; readonly line: number | null } | null
+}
+
+function chatRightSidebarRequested(state: ChatRightSidebarRequest) {
+  return (
+    (state.changeRequestUrl !== null && state.changeRequestUrl !== undefined) ||
+    state.diffOpen ||
+    state.resourcesTarget !== null ||
+    state.sessionTreeOpen ||
+    state.hiveOpen ||
+    state.extensionSidePanel !== null ||
+    state.workspaceFile !== null
+  )
+}
+
+/**
+ * The request the chat route surface claims for `state`, showing `panel`, or null when its search
+ * asks for no panel. It must equal `routePanelRequestFromSearch` for the same search, which
+ * `RightSidebarClaimProvider` derives; `-route-panel-request-agreement.unit.test.ts` pins that.
+ */
+export function chatRoutePanelRequestKey(state: ChatRightSidebarRequest, panel: RightSidebarPanel) {
+  return chatRightSidebarRequested(state) ? routePanelRequestKey(panel, state.workspaceFile) : null
 }
 
 /**

@@ -14,13 +14,15 @@ import {
   handleStoreError,
   isSameSessionId,
   mergeSummary,
-  optionalSessionId,
   refreshSessionStoreForSession,
   removeSummary,
   toSessionId,
   toSummary,
 } from './chat-store-helpers'
-import { refreshMissingSessionTree, removeMissingSession } from './chat-store-missing-session'
+import {
+  reloadCatalogWithoutMissingSession,
+  removeMissingSession,
+} from './chat-store-missing-session'
 import { createSessionModelActions, withPendingSessionModel } from './chat-store-session-model'
 import {
   joinSessionDetailPrefetch,
@@ -177,7 +179,7 @@ async function refreshSession(
       // Before the view leaves it, so the text written in it goes to New session.
       if (wasActiveSession) carryRemovedSessionDraft(id, customBranchSummaryDraft(id))
       removeMissingSession(id, set)
-      refreshMissingSessionTree(wasActiveSession)
+      reloadCatalogWithoutMissingSession()
       return
     }
     get().upsertSession(session)
@@ -247,7 +249,11 @@ async function deleteSession(id: SessionId, set: ChatSet, get: ChatGet) {
     useBackgroundRunStore.getState().clearRunRenderSnapshot(id)
     useComposerStore.getState().clearScopedDraftsForSession(String(id))
     useDiffScopeStore.getState().removeThread(String(id))
-    void useSessionStore.getState().refreshSessionsAndTree(optionalSessionId(get().activeSessionId))
+    const activeSessionId = get().activeSessionId
+    const sessions = useSessionStore.getState()
+    // The open Session reloads with the catalog; with none open there is no tree to read.
+    if (activeSessionId) void sessions.refreshSessionsAndTree(toSessionId(activeSessionId))
+    else void sessions.loadSessions()
   } catch (err) {
     set({
       sessions: previous.sessions,

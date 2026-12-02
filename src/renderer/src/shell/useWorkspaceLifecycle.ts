@@ -40,6 +40,7 @@ import {
 } from './right-panel/right-panel-shortcut-handlers'
 import type { ExtensionPanelShortcut } from './unified-shortcut-resolver'
 import { useSessionHostRefresh } from './useSessionHostRefresh'
+import { useSharedDefaultModelRefresh } from './useSharedDefaultModelRefresh'
 import {
   type BuiltInShortcutHandlers,
   useUnifiedShortcutCapture,
@@ -217,9 +218,14 @@ export function useWorkspaceLifecycle() {
     void loadSyntaxResources(workingPath)
   }, [loadSyntaxResources, workingPath])
   useGitRefresh({ workingPath, repositoryPath, refreshGitStatus, refreshGitBranches })
+  useSharedDefaultModelRefresh(activeSessionId === null)
 
   useEffect(() => {
-    void refreshSessionTree(activeSessionId ? SessionId(String(activeSessionId)) : null)
+    // With no Session there is no tree to read. The chat route clears the view itself, and the
+    // chat store's Session is still null on the first commit after a reload, while the route
+    // already reads the routed one (#547).
+    if (!activeSessionId) return
+    void refreshSessionTree(SessionId(String(activeSessionId)))
   }, [activeSessionId, refreshSessionTree])
 
   useSessionStatusMonitor()

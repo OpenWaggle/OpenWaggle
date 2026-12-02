@@ -2,6 +2,8 @@ import { SessionId } from '@shared/types/brand'
 import { act, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { useSessionHiveInvalidation } from '@/features/session-summary'
+import { createRendererQueryClient } from '@/queries/query-client'
+import { sessionHiveTreeQueryOptions } from '@/queries/session-hive-tree'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { useHivePanelViewStore } from '../../state/hive-panel-view-store'
 import { HivePanel } from '../HivePanel'
@@ -35,9 +37,9 @@ const worker = {
   },
 }
 
-function Harness() {
+function Harness({ sessionId = 'queen' }: { readonly sessionId?: string }) {
   useSessionHiveInvalidation()
-  return <HivePanel sessionId="queen" onClose={vi.fn()} />
+  return <HivePanel sessionId={sessionId} sessionInHive onClose={vi.fn()} />
 }
 
 beforeEach(() => {
@@ -65,4 +67,27 @@ it('restarts the Hive tree at its first page after a Host resync', async () => {
   })
   await waitFor(() => expect(listHiveTreeSessionCatalogPage).toHaveBeenCalledTimes(3))
   expect(listHiveTreeSessionCatalogPage).toHaveBeenLastCalledWith(queen.id, 50, undefined)
+})
+
+// #542: the trim dropped the open member's page, so it fell back to its own key and an empty panel.
+it('keeps a member of a later page on its Hive’s tree through a Host resync', async () => {
+  const late = { ...worker, id: SessionId('late'), title: 'Late' }
+  listHiveTreeSessionCatalogPage.mockImplementation(async (_id: string, _limit: number, cursor) =>
+    cursor === undefined
+      ? { root: queen, members: [worker], needsYouCount: 0, nextCursor: 'tree-2' }
+      : { root: queen, members: [late], needsYouCount: 0 },
+  )
+  const client = createRendererQueryClient()
+  await client.infiniteQuery({ ...sessionHiveTreeQueryOptions(queen.id), pages: 2 })
+  renderWithQueryClient(<Harness sessionId="late" />, client)
+  await screen.findByRole('button', { name: /Session: Late\b/u })
+
+  await act(async () => {
+    onSessionHostResyncRequired.mock.calls[0]?.[0]()
+    await Promise.resolve()
+  })
+  await waitFor(() => expect(listHiveTreeSessionCatalogPage).toHaveBeenCalledTimes(3))
+  expect(listHiveTreeSessionCatalogPage).toHaveBeenLastCalledWith(queen.id, 50, undefined)
+  expect(listHiveTreeSessionCatalogPage).not.toHaveBeenCalledWith(late.id, 50, undefined)
+  expect(screen.getByRole('button', { name: /Session: Worker\b/u })).toBeTruthy()
 })

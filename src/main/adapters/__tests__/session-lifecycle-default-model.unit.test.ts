@@ -4,8 +4,13 @@ import type { SessionLifecycleCommand } from '@shared/types/session-lifecycle'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
-import { resolveSessionModels } from '../session-lifecycle-model-enforcement'
+import type { ProviderCapabilities, ProviderServiceShape } from '../../ports/provider-service'
+import {
+  projectModelAvailability,
+  resolveSessionModels,
+} from '../session-lifecycle-model-enforcement'
 
 const PROJECT = '/project'
 
@@ -188,5 +193,36 @@ describe('a model named or inherited outranks every default', () => {
     )
 
     expect(Exit.isSuccess(exit) ? exit.value.profile.modelId : exit).toBe('openai/named')
+  })
+})
+
+describe("Pi's catalog decides which defaults are available", () => {
+  function catalog(models: readonly { readonly id: string; readonly available: boolean }[]) {
+    return fromPartial<ProviderServiceShape>({
+      getAll: () =>
+        Effect.succeed(
+          models.length === 0 ? [] : [fromPartial<ProviderCapabilities>({ id: 'openai', models })],
+        ),
+    })
+  }
+
+  it('reports only the models the catalog marks available', async () => {
+    const isAvailable = await Effect.runPromise(
+      projectModelAvailability(
+        catalog([
+          { id: 'openai/ready', available: true },
+          { id: 'openai/signed-out', available: false },
+        ]),
+        PROJECT,
+      ),
+    )
+
+    expect([isAvailable('openai/ready'), isAvailable('openai/signed-out')]).toEqual([true, false])
+  })
+
+  it('treats an empty catalog as proving nothing, so every default stands', async () => {
+    const isAvailable = await Effect.runPromise(projectModelAvailability(catalog([]), PROJECT))
+
+    expect(isAvailable('anthropic/personal')).toBe(true)
   })
 })

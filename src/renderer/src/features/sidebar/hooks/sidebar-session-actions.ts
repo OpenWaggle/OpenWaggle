@@ -46,7 +46,7 @@ interface SidebarSessionActionDeps {
   readonly deleteSession: (sessionId: SessionId) => Promise<void>
   readonly loadChatSessions: () => Promise<void>
   readonly loadSessionTrees: () => Promise<void>
-  readonly refreshSessionWorkspace: (sessionId: SessionId | null) => Promise<void>
+  readonly refreshSessionWorkspace: (sessionId: SessionId) => Promise<void>
   /** Pin or unpin the session, resolved against the current Pinned sessions. */
   readonly togglePin: (sessionId: SessionId) => void
 }

@@ -10,7 +10,6 @@ import {
 import { useProviderStore } from '@/features/providers/state'
 import { setRuntimeAppearancePreferences } from '@/shared/lib/appearance-preferences-runtime'
 import { api } from '@/shared/lib/ipc'
-import { createRendererLogger } from '@/shared/lib/logger'
 import { setRuntimeSyntaxThemeSelections } from '@/shared/lib/syntax/syntax-theme-runtime'
 import {
   persistAppearanceMotion,
@@ -20,6 +19,11 @@ import {
 import { createBrowserAndScalarPreferencesActions } from './browser-preferences-actions'
 import { createPiSessionContinuationPreferencesActions } from './pi-session-continuation-preferences-actions'
 import type { PreferencesActions, PreferencesGet, PreferencesSet } from './preferences-store-types'
+import {
+  clearProjectPreferences,
+  loadProjectPreferences,
+  noteSharedDefaultWrite,
+} from './project-preferences-load'
 import { createProjectHivePreferencesActions } from './project-hive-preferences-actions'
 import {
   persistProjectPreference,
@@ -29,7 +33,6 @@ import {
 
 const MAX_FAVORITE_MODELS = 100
 const MAX_RECENT_PROJECTS = 10
-const logger = createRendererLogger('preferences')
 let syntaxThemeWriteQueue = Promise.resolve()
 
 function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
@@ -72,10 +75,12 @@ async function setProjectPath(path: string | null, set: PreferencesSet, get: Pre
     : settings.recentProjects
   await api.updateSettings({ projectPath: path, recentProjects })
   mergeSettings(set, { projectPath: path, recentProjects })
-  if (path) {
-    await get().loadProjectPreferences(path)
-    await useProviderStore.getState().loadProviderModels(get().settings)
+  if (!path) {
+    clearProjectPreferences()
+    return
   }
+  await get().loadProjectPreferences(path)
+  await useProviderStore.getState().loadProviderModels(get().settings)
 }
 
 /** Enabled models curate the picker; they never rewrite a deliberate default (ADR 0074). */
@@ -83,33 +88,6 @@ async function setEnabledModels(models: string[], set: PreferencesSet) {
   const enabledModels = models.map(SupportedModelId)
   await api.setEnabledModels(enabledModels)
   mergeSettings(set, { enabledModels })
-}
-
-/**
- * A project whose preferences cannot be read, as one whose `.openwaggle` is a link to nothing,
- * keeps the current settings; opening it does not fail for that.
- */
-async function readProjectPreferences(projectPath: string) {
-  try {
-    return await api.getProjectPreferences(projectPath)
-  } catch (error) {
-    logger.warn('Could not read the project preferences; keeping the current settings', {
-      projectPath,
-      error: error instanceof Error ? error.message : String(error),
-    })
-    return null
-  }
-}
-
-/**
- * Reads the opened project's file-side settings the composer needs: its provider scope and its
- * shared default model. Opening a project never changes the app-wide Default model (ADR 0074).
- */
-async function loadProjectPreferences(projectPath: string) {
-  const prefs = await readProjectPreferences(projectPath)
-  const providerStore = useProviderStore.getState()
-  providerStore.setProjectProviderOverride(prefs?.providers)
-  providerStore.setProjectSharedDefaultModel(prefs?.sharedDefaultModel)
 }
 
 /**
@@ -132,6 +110,7 @@ async function setProjectDefaultModel(
     update.sharedDefaultModel !== undefined &&
     (openProject === projectPath || openProject === storedPath)
   ) {
+    noteSharedDefaultWrite()
     useProviderStore.getState().setProjectSharedDefaultModel(update.sharedDefaultModel ?? undefined)
   }
   return storedPath

@@ -118,7 +118,7 @@ afterEach(() => {
 describe('useSessionTreePanelController', () => {
   it('derives panel content from the active workspace and persists expansion changes', async () => {
     const onClose = vi.fn()
-    const { result } = renderHook(() => useSessionTreePanelController(onClose))
+    const { result } = renderHook(() => useSessionTreePanelController(onClose, String(SESSION_ID)))
 
     expect(result.current.header.onClose).toBe(onClose)
     expect(result.current.content.tree?.session.id).toBe(SESSION_ID)
@@ -140,7 +140,7 @@ describe('useSessionTreePanelController', () => {
 
   it('names a failed expansion write in a toast', async () => {
     ipc.updateSessionTreeUiState.mockRejectedValue(new Error('disk full'))
-    const { result } = renderHook(() => useSessionTreePanelController(vi.fn()))
+    const { result } = renderHook(() => useSessionTreePanelController(vi.fn(), String(SESSION_ID)))
 
     act(() => result.current.content.rowActions.toggleNodeExpanded(rootRow(result.current)))
 
@@ -164,7 +164,7 @@ describe('useSessionTreePanelController', () => {
     },
   ])('switches to a selected branch head on $name', async ({ activeSession, model }) => {
     useChatStore.setState({ activeSession: fromPartial<SessionDetail>(activeSession) })
-    const { result } = renderHook(() => useSessionTreePanelController(vi.fn()))
+    const { result } = renderHook(() => useSessionTreePanelController(vi.fn(), String(SESSION_ID)))
 
     act(() => result.current.content.rowActions.selectNode(CHILD_NODE))
 
@@ -182,7 +182,7 @@ describe('useSessionTreePanelController', () => {
         executionModel: SESSION_MODEL,
       }),
     })
-    const { result } = renderHook(() => useSessionTreePanelController(vi.fn()))
+    const { result } = renderHook(() => useSessionTreePanelController(vi.fn(), String(SESSION_ID)))
 
     act(() => result.current.content.rowActions.selectNode(CHILD_NODE))
 

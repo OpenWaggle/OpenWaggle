@@ -1,23 +1,31 @@
 import type { SessionId } from '@shared/types/brand'
-import type { SessionWorkspace, SessionWorkspaceSelection } from '@shared/types/session'
+import type { SessionWorkspaceSelection } from '@shared/types/session'
 import { TRANSCRIPT_WINDOW_PAGE_ENTRIES } from '@shared/types/session-transcript-window'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import {
-  forgetTranscriptNodeCache,
   hasEarlierTranscript,
   NEWEST_TRANSCRIPT_WINDOW,
-  restoreTranscriptWindow,
   sameWorkspaceSelection,
   type TranscriptWindowTarget,
-  transcriptWindowRequest,
 } from '../lib/session-workspace-window'
 import type { SessionState } from './session-store'
 import {
-  OPENING_SELECTION,
+  forgetAllWorkspacePrefetches,
   prefetchWorkspace,
-  takeWorkspacePrefetch,
+  workspaceRead,
 } from './session-workspace-prefetch'
+import {
+  joinOrStart,
+  startedFlight,
+  supersede,
+  type WorkspaceFlight,
+} from './session-workspace-flights'
+import {
+  landedReadFailure,
+  NO_SESSION_SHOWN,
+  rejectedReadState,
+} from './session-workspace-read-failure'
 
 const logger = createRendererLogger('session-store')
 
@@ -34,46 +42,6 @@ export function handleStoreError(
 type SessionSet = (partial: Partial<SessionState>) => void
 type SessionGet = () => SessionState
 
-/**
- * Reads the workspace's transcript window, putting back the content of entries this window
- * already holds. When one of those is missing, it reads again without naming held nodes.
- */
-async function readWorkspace(
-  sessionId: SessionId,
-  selection: SessionWorkspaceSelection | undefined,
-  loaded: SessionWorkspace | null,
-) {
-  const request = transcriptWindowRequest({ sessionId, loaded, target: windowTarget })
-  const workspace = await api.getSessionWorkspace(sessionId, selection, request)
-  if (!workspace) {
-    forgetTranscriptNodeCache(sessionId)
-    return null
-  }
-  const restored = restoreTranscriptWindow(sessionId, workspace)
-  if (restored) return restored
-  forgetTranscriptNodeCache(sessionId)
-  const { cached: _cached, ...uncached } = request
-  const fresh = await api.getSessionWorkspace(sessionId, selection, uncached)
-  return fresh ? restoreTranscriptWindow(sessionId, fresh) : null
-}
-
-/**
- * The read a Session's workspace uses: the prefetch of a hovered or focused row when it opens on
- * the default selection with nothing loaded, else its own read. `landed` marks a prefetch that
- * landed before the open, which may be behind the Host.
- */
-function workspaceRead(
-  sessionId: SessionId,
-  selection: SessionWorkspaceSelection | undefined,
-  loaded: SessionWorkspace | null,
-) {
-  const prefetched =
-    loaded === null && sameWorkspaceSelection(selection, OPENING_SELECTION)
-      ? takeWorkspacePrefetch(sessionId, () => readWorkspace(sessionId, selection, null))
-      : null
-  return prefetched ?? { landed: false, read: readWorkspace(sessionId, selection, loaded) }
-}
-
 let latestTreeRequestId = 0
 let latestWorkspaceRequestId = 0
 
@@ -89,20 +57,12 @@ function delay(milliseconds: number) {
 }
 
 /**
- * One source for a Session's tree and workspace (B5). A tree refresh for the Session whose
- * workspace is shown reads that workspace (whose tree it carries) with the same selection, and
- * identical reads issued while one is in flight share a single trailing read rather than each
- * moving the payload again. A read that started before a change still runs again after it, so a
- * refresh never returns state older than the change that asked for it.
+ * The Session the view shows (#547). Only the chat route's `showSessionWorkspace` sets it, and
+ * clears it for no Session; a refresh never does, so the shell refreshing the chat store's Session
+ * (still null on the first commit after a reload) cannot drop the routed read. Only its workspace
+ * is read; a refresh of any other Session reads its tree alone.
  */
-interface WorkspaceFlight {
-  readonly key: string
-  readonly sessionId: SessionId
-  readonly promise: Promise<void>
-  /** Calls in the task that started the read join it; later ones wait for a trailing read. */
-  joinable: boolean
-  trailing: Promise<void> | null
-}
+let viewSessionId: SessionId | null = null
 let workspaceFlight: WorkspaceFlight | null = null
 let treeFlight: WorkspaceFlight | null = null
 /** The selection of the most recent workspace read, which tree refreshes keep. */
@@ -115,21 +75,6 @@ let windowTarget: TranscriptWindowTarget = NEWEST_TRANSCRIPT_WINDOW
 
 function workspaceKey(sessionId: SessionId, selection: SessionWorkspaceSelection | undefined) {
   return `${String(sessionId)}|${String(selection?.branchId ?? '')}|${String(selection?.nodeId ?? '')}`
-}
-
-function startedFlight(key: string, sessionId: SessionId, promise: Promise<void>) {
-  const flight: WorkspaceFlight = { key, sessionId, promise, joinable: true, trailing: null }
-  queueMicrotask(() => {
-    flight.joinable = false
-  })
-  return flight
-}
-
-function joinOrStart(flight: WorkspaceFlight | null, key: string, start: () => Promise<void>) {
-  if (flight?.key !== key) return start()
-  if (flight.joinable) return flight.promise
-  flight.trailing ??= flight.promise.then(start, start)
-  return flight.trailing
 }
 
 /**
@@ -149,6 +94,7 @@ async function readTree(sessionId: SessionId, requestId: number, set: SessionSet
     if (activeSessionTree && activeSessionTree.session.id !== sessionId) return
     set({ activeSessionTree, error: null })
   } catch (err) {
+    if (requestId !== latestTreeRequestId) return
     handleStoreError(err, 'refresh session tree', (error) => set({ error }))
   }
 }
@@ -161,6 +107,7 @@ function startWorkspaceRead(
   sessionId: SessionId,
   selection: SessionWorkspaceSelection | undefined,
   key: string,
+  opening: boolean,
   set: SessionSet,
   get: SessionGet,
 ) {
@@ -172,9 +119,20 @@ function startWorkspaceRead(
   latestWorkspaceRequestId += 1
   latestTreeRequestId += 1
   const requestId = latestWorkspaceRequestId
+  // A new read for a Session that failed is in flight: its old failure no longer stands, and a
+  // hover's prefetch, read before or around the failure, is not what it reads.
+  const failed = get().workspaceReadFailure?.sessionId === sessionId
+  if (failed) set({ workspaceReadFailure: null })
   const shown = get().activeWorkspace
   const loaded = sameView && shown?.tree.session.id === sessionId ? shown : null
-  const { landed, read } = workspaceRead(sessionId, selection, loaded)
+  const { landed, read } = workspaceRead({
+    sessionId,
+    selection,
+    loaded,
+    opening,
+    afterFailure: failed,
+    target: () => windowTarget,
+  })
   const promise = read.then(
     (activeWorkspace) => {
       if (requestId !== latestWorkspaceRequestId) return
@@ -183,73 +141,106 @@ function startWorkspaceRead(
         activeWorkspace,
         activeSessionTree: activeWorkspace?.tree ?? null,
         error: null,
+        workspaceReadFailure: landedReadFailure(sessionId, activeWorkspace),
       })
       // One that landed before the open may be behind the Host: read what changed since.
-      if (landed && activeWorkspace) {
+      if (landed() && activeWorkspace) {
         void get().refreshSessionWorkspace(sessionId, selection)
       }
     },
     (err: unknown) => {
+      if (requestId !== latestWorkspaceRequestId) return
       handleStoreError(err, 'refresh session workspace', (error) => set({ error }))
+      set(rejectedReadState(sessionId, err))
     },
   )
   const flight = startedFlight(key, sessionId, promise)
-  workspaceFlight = flight
+  workspaceFlight = supersede(workspaceFlight, flight)
+  // The view's read carries the tree it shows: tree-only reads of other Sessions in flight, and
+  // the trailing reads they queued, are dropped. One that starts later still replaces
+  // `activeSessionTree` with its own Session's tree; its consumers check the Session id.
+  treeFlight = supersede(treeFlight, null)
   void promise.finally(() => {
     if (workspaceFlight === flight) workspaceFlight = null
   })
   return promise
 }
 
+/**
+ * Shows no Session (a new chat). Reads in flight are superseded, and their flights go with them:
+ * a view that opens the Session again must read it anew, never join a read whose result is dropped.
+ */
+function showNoSession(set: SessionSet) {
+  latestTreeRequestId += 1
+  latestWorkspaceRequestId += 1
+  viewSessionId = null
+  workspaceFlight = supersede(workspaceFlight, null)
+  treeFlight = supersede(treeFlight, null)
+  set(NO_SESSION_SHOWN)
+  return Promise.resolve()
+}
+
+/**
+ * A tree-only refresh, for any Session but the view's (a sidebar rename or pin, a Host event for a
+ * Session left behind). It never touches the workspace reads, the shown workspace or its failure.
+ */
+function refreshTreeOnly(sessionId: SessionId, set: SessionSet) {
+  const key = String(sessionId)
+  return joinOrStart(treeFlight, key, () => {
+    latestTreeRequestId += 1
+    const promise = readTree(sessionId, latestTreeRequestId, set)
+    const flight = startedFlight(key, sessionId, promise)
+    treeFlight = supersede(treeFlight, flight)
+    void promise.finally(() => {
+      if (treeFlight === flight) treeFlight = null
+    })
+    return promise
+  })
+}
+
+/** Forgets the view, the reads in flight and the prefetches, so each test starts from none. */
+export function resetSessionWorkspaceReadsForTests() {
+  latestTreeRequestId += 1
+  latestWorkspaceRequestId += 1
+  viewSessionId = null
+  workspaceFlight = null
+  treeFlight = null
+  lastWorkspaceRead = null
+  windowTarget = NEWEST_TRANSCRIPT_WINDOW
+  forgetAllWorkspacePrefetches()
+}
+
 /** The Session store's tree and workspace reads (B5, ADR 0036). */
 export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
   return {
-    refreshSessionTree(sessionId: SessionId | null) {
-      if (!sessionId) {
-        latestTreeRequestId += 1
-        latestWorkspaceRequestId += 1
-        set({ activeSessionTree: null, activeWorkspace: null })
-        return Promise.resolve()
-      }
-      const shown = get().activeWorkspace
-      if (shown?.tree.session.id === sessionId || workspaceFlight?.sessionId === sessionId) {
-        const selection =
-          lastWorkspaceRead?.sessionId === sessionId ? lastWorkspaceRead.selection : undefined
-        return get().refreshSessionWorkspace(sessionId, selection)
-      }
-      const key = String(sessionId)
-      return joinOrStart(treeFlight, key, () => {
-        latestTreeRequestId += 1
-        const promise = readTree(sessionId, latestTreeRequestId, set)
-        const flight = startedFlight(key, sessionId, promise)
-        treeFlight = flight
-        void promise.finally(() => {
-          if (treeFlight === flight) treeFlight = null
-        })
-        return promise
-      })
+    refreshSessionTree(sessionId: SessionId) {
+      if (sessionId !== viewSessionId) return refreshTreeOnly(sessionId, set)
+      // The view's Session: its workspace carries the tree. This is also how Retry and a Host
+      // event recover a failed read, with the selection the route asked for.
+      const selection =
+        lastWorkspaceRead?.sessionId === sessionId ? lastWorkspaceRead.selection : undefined
+      return get().refreshSessionWorkspace(sessionId, selection)
     },
 
     refreshSessionWorkspace(sessionId, selection) {
-      if (!sessionId) {
-        latestTreeRequestId += 1
-        latestWorkspaceRequestId += 1
-        set({ activeSessionTree: null, activeWorkspace: null })
-        return Promise.resolve()
-      }
+      if (sessionId !== viewSessionId) return refreshTreeOnly(sessionId, set)
       const key = workspaceKey(sessionId, selection)
       return joinOrStart(workspaceFlight, key, () =>
-        startWorkspaceRead(sessionId, selection, key, set, get),
+        startWorkspaceRead(sessionId, selection, key, false, set, get),
       )
     },
 
     prefetchSessionWorkspace(sessionId) {
       const shown = get().activeWorkspace?.tree.session.id === sessionId
-      if (!shown && workspaceFlight?.sessionId !== sessionId) prefetchWorkspace(sessionId)
+      // A Session whose read failed reads anew on its next open, so a prefetch would go unused.
+      const failed = get().workspaceReadFailure?.sessionId === sessionId
+      if (shown || failed || workspaceFlight?.sessionId === sessionId) return
+      prefetchWorkspace(sessionId)
     },
 
     showSessionWorkspace(sessionId, selection) {
-      if (!sessionId) return get().refreshSessionWorkspace(null, selection)
+      if (!sessionId) return showNoSession(set)
+      viewSessionId = sessionId
       const key = workspaceKey(sessionId, selection)
       // Already shown or being read: a view that mounts again (a project switch, a re-route to
       // the same Session) shows it as it is; changes since are refreshed by their own events.
@@ -262,12 +253,20 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
       ) {
         return Promise.resolve()
       }
-      return get().refreshSessionWorkspace(sessionId, selection)
+      // The route's read of the Session it opens: the one read that may take its prefetch.
+      return joinOrStart(workspaceFlight, key, () =>
+        startWorkspaceRead(sessionId, selection, key, true, set, get),
+      )
     },
 
     loadEarlierTranscript(sessionId) {
       const shown = get().activeWorkspace
-      if (shown?.tree.session.id !== sessionId || !hasEarlierTranscript(shown)) {
+      // A Session the view left may still be shown while the next one is read: never page it.
+      if (
+        sessionId !== viewSessionId ||
+        shown?.tree.session.id !== sessionId ||
+        !hasEarlierTranscript(shown)
+      ) {
         return Promise.resolve()
       }
       windowTarget = {
@@ -283,7 +282,11 @@ export function createSessionWorkspaceReads(set: SessionSet, get: SessionGet) {
 
     loadTranscriptThrough(sessionId, nodeId) {
       const shown = get().activeWorkspace
-      if (shown?.tree.session.id !== sessionId || !hasEarlierTranscript(shown)) {
+      if (
+        sessionId !== viewSessionId ||
+        shown?.tree.session.id !== sessionId ||
+        !hasEarlierTranscript(shown)
+      ) {
         return Promise.resolve()
       }
       if (shown.transcriptPath.some((entry) => entry.node.id === nodeId)) return Promise.resolve()
