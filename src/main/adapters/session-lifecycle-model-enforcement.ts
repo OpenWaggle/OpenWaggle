@@ -190,7 +190,8 @@ function enforceForkModel(
 
 /**
  * Whether Pi reports a model available in the project, which a deliberate default must be
- * (ADR 0074). A catalog that cannot be read proves nothing unavailable, so every default stands.
+ * (ADR 0074). A catalog that cannot be read, or reads empty, proves nothing unavailable, so every
+ * default stands, as the renderer's `catalogAvailability` treats a catalog not yet loaded.
  */
 export function projectModelAvailability(providers: ProviderServiceShape, projectPath: string) {
   return providers.getAll(projectPath).pipe(
@@ -200,7 +201,7 @@ export function projectModelAvailability(providers: ProviderServiceShape, projec
           provider.models.filter((model) => model.available).map((model) => model.id),
         ),
       )
-      return (modelId: string) => available.has(modelId)
+      return (modelId: string) => catalog.length === 0 || available.has(modelId)
     }),
     Effect.catchCause((cause) =>
       Effect.sync(() => {
