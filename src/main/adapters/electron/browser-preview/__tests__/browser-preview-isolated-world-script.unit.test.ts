@@ -43,6 +43,27 @@ describe('runBrowserPreviewIsolatedWorldScript', () => {
     )
   })
 
+  it('skips the typed function when the caller withdrew while the script loaded', async () => {
+    const execute = vi.fn(async () => 'answer')
+    const contents = fromPartial<WebContents>({ executeJavaScriptInIsolatedWorld: execute })
+
+    await expect(
+      runBrowserPreviewIsolatedWorldScript(
+        contents,
+        WORLD_ID,
+        {
+          scriptPath: '/app/out/main/picker.js',
+          pageFunction: startBrowserPreviewElementPickerInPage,
+          beforePageFunction: () => false,
+        },
+        async () => 'emitted picker bundle',
+      ),
+    ).resolves.toBeNull()
+
+    expect(execute).toHaveBeenCalledOnce()
+    expect(execute).toHaveBeenCalledWith(WORLD_ID, [{ code: 'emitted picker bundle' }], true)
+  })
+
   it('runs only the typed function when there is no script to load', async () => {
     const execute = vi.fn(async () => true)
     const contents = fromPartial<WebContents>({ executeJavaScriptInIsolatedWorld: execute })

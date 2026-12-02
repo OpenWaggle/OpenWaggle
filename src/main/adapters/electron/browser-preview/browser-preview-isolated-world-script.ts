@@ -28,6 +28,12 @@ interface IsolatedWorldRun {
    * result is the run's. Data it needs reaches it some other way, never written into code.
    */
   readonly pageFunction: () => unknown
+  /**
+   * Asked after the script ran, right before the page function is sent: false skips the page
+   * function and the run answers null. A caller that can be cancelled while the script loads uses
+   * it so a cancellation landing between the two calls cannot be overtaken by the page function.
+   */
+  readonly beforePageFunction?: () => boolean
 }
 
 /**
@@ -49,6 +55,7 @@ export async function runBrowserPreviewIsolatedWorldScript(
       true,
     )
   }
+  if (run.beforePageFunction?.() === false) return null
   const result: unknown = await contents.executeJavaScriptInIsolatedWorld(
     worldId,
     [{ code: `(${run.pageFunction.toString()})()` }],

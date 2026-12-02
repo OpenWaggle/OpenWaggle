@@ -142,6 +142,8 @@ export class BrowserPreviewElementPicker {
           {
             scriptPath: elementPickerScriptPath(),
             pageFunction: startBrowserPreviewElementPickerInPage,
+            // A cancel() between loading the script and starting would otherwise leave an overlay.
+            beforePageFunction: () => this.active.get(pickKey)?.token === token,
           },
           this.readScript,
         ),

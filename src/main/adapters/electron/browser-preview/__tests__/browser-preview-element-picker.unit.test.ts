@@ -23,7 +23,11 @@ const isolatedWorld = vi.hoisted(() => ({
     (
       contents: unknown,
       worldId: number,
-      run: { readonly scriptPath?: string; readonly pageFunction: () => unknown },
+      run: {
+        readonly scriptPath?: string
+        readonly pageFunction: () => unknown
+        readonly beforePageFunction?: () => boolean
+      },
     ) => Promise<unknown>
   >(),
 }))
@@ -141,6 +145,7 @@ describe('BrowserPreviewElementPicker', () => {
       {
         scriptPath: expect.stringContaining(BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME),
         pageFunction: startBrowserPreviewElementPickerInPage,
+        beforePageFunction: expect.any(Function),
       },
       expect.any(Function),
     )
@@ -201,6 +206,32 @@ describe('BrowserPreviewElementPicker', () => {
     await expect(pending).resolves.toBeNull()
     expectPageFunctionRun(contents, cancelBrowserPreviewElementPickerInPage)
     expect(artifacts.captureScreenshot).not.toHaveBeenCalled()
+  })
+
+  it('does not start the picker when a cancellation lands while its script loads', async () => {
+    const scriptLoaded = Promise.withResolvers<void>()
+    const { artifacts, contents } = fixture()
+    let starts = 0
+    let startRun: Promise<unknown> = Promise.resolve()
+    isolatedWorld.run.mockImplementation((_contents, _worldId, run) => {
+      if (run.scriptPath === undefined) return Promise.resolve(true)
+      startRun = scriptLoaded.promise.then(() => {
+        if (run.beforePageFunction?.() === false) return null
+        starts += 1
+        return payload
+      })
+      return startRun
+    })
+    const picker = new BrowserPreviewElementPicker(artifacts)
+    const pending = picker.pick('owner-1:preview-1', 'preview-1', contents)
+
+    await picker.cancel('owner-1:preview-1')
+    scriptLoaded.resolve()
+
+    await expect(pending).resolves.toBeNull()
+    await startRun
+    expect(starts).toBe(0)
+    expectPageFunctionRun(contents, cancelBrowserPreviewElementPickerInPage)
   })
 
   it('finishes cancellation even when the page JavaScript thread stops responding', async () => {
