@@ -3,6 +3,7 @@ import {
   completeLiveQaCleanup,
   runLiveQaProfileLifecycle,
 } from '../live-session-orchestration-lifecycle'
+import { childProcessFixture } from '../../test-support/child-process-fixtures'
 import { launchGui } from '../live-session-orchestration-support'
 
 describe('live Session orchestration profile lifecycle', () => {
@@ -71,7 +72,7 @@ describe('live Session orchestration profile lifecycle', () => {
   })
 
   it('retains the profile when GUI exit cannot be proved', async () => {
-    const gui = await launchGui(process.execPath, {}, ['-e', ''])
+    const gui = await launchGui(process.execPath, {}, [childProcessFixture('exit-with.ts'), '0'])
     const stopFailure = new Error('Could not prove GUI process exited')
     const prepareProfileRemoval = vi.fn()
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)

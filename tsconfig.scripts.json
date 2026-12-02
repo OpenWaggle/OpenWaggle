@@ -37,6 +37,7 @@
     "tests/fixtures/ocr-worker/**/*.ts",
     "tests/fixtures/wal-checkpoint-worker/**/*.ts",
     "tests/fixtures/main-bundle-startup/**/*.cts",
+    "tests/fixtures/child-process/**/*.ts",
     "scripts/mcp-conformance-client.mts",
     "scripts/main-bundle-startup-probe.mts",
     "scripts/support/node-runtime-report.mts",
