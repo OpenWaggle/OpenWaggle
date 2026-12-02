@@ -17,9 +17,13 @@ const NEXT_TAB_BY_KEY = new Map<unknown, (current: number, count: number) => num
 
 /**
  * The accessible tabs the visualize skill documents: `.nav[role="tablist"]` buttons with
- * `aria-controls`, switched by click and by arrow, Home and End keys.
+ * `aria-controls`, switched by click and by arrow, Home and End keys. The host runtime and the
+ * skill's standalone kit (adapters/pi/visualize-skill/kit) both install them.
  */
-export function installTabs(frame: InlineVisualizationFrame, scheduleSizeReport: () => void) {
+export function installTabs(
+  frame: Pick<InlineVisualizationFrame, 'document' | 'Element'>,
+  scheduleSizeReport: () => void,
+) {
   const { document } = frame
   const selectTab = (selected: Element) => {
     const tabList = selected.closest('[role="tablist"]')
@@ -59,13 +63,20 @@ export function installTabs(frame: InlineVisualizationFrame, scheduleSizeReport:
   }
   document.addEventListener('click', handleTabInteraction)
   document.addEventListener('keydown', handleTabInteraction)
-  return () => {
-    for (const tabList of document.querySelectorAll('.nav[role="tablist"]')) {
-      const selected =
-        tabList.querySelector('[role="tab"][aria-selected="true"]') ??
-        tabList.querySelector('[role="tab"].active') ??
-        tabList.querySelector('[role="tab"]')
-      if (selected) selectTab(selected)
-    }
+  return {
+    /** Selects each tab list's initial tab, once the tabs are parsed. */
+    initializeTabs: () => {
+      for (const tabList of document.querySelectorAll('.nav[role="tablist"]')) {
+        const selected =
+          tabList.querySelector('[role="tab"][aria-selected="true"]') ??
+          tabList.querySelector('[role="tab"].active') ??
+          tabList.querySelector('[role="tab"]')
+        if (selected) selectTab(selected)
+      }
+    },
+    removeTabListeners: () => {
+      document.removeEventListener('click', handleTabInteraction)
+      document.removeEventListener('keydown', handleTabInteraction)
+    },
   }
 }

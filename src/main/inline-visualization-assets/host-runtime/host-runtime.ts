@@ -105,7 +105,7 @@ export function startInlineVisualizationHostRuntime(
   const setHostReducedMotion = bridgeReducedMotion(frame)
   listenToHost(frame, { post, pendingFollowUps, setHostReducedMotion })
   const hideTooltip = installTooltips(frame)
-  const initializeTabs = installTabs(frame, scheduleSizeReport)
+  const { initializeTabs } = installTabs(frame, scheduleSizeReport)
   installLinks(frame, post, hasTrustedUserActivation)
   const state = visualizationStateApi(frame, post)
   defineOpenAiApi(frame, {
