@@ -1,5 +1,6 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { GitDiffSuccess, GitFileDiff } from '@shared/types/git'
+import { isSameWorkingTree } from '@shared/utils/worktree'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'
 import type { api } from '@/shared/lib/ipc'
 
@@ -20,30 +21,81 @@ interface DiffPanelState {
   readonly automaticFellBackToWorkingTree: boolean
 }
 
+/** A working path cannot hold NUL, so a key's path prefix names exactly one working path. */
+const SCOPE_KEY_SEPARATOR = '\u0000'
+
 type DiffLoadResult = Pick<
   DiffPanelState,
   'fileDiffs' | 'resolvedBaseRef' | 'automaticFellBackToWorkingTree'
 >
 
+interface RememberedDiff {
+  readonly result: DiffLoadResult
+  /** The UTF-16 code units of its patch text, what the memory bound counts. */
+  readonly units: number
+}
+
 /**
  * The last diff each scope showed, so a panel that mounts again (a Session revisit, or a switch
  * back from another panel) or a switch back to a scope paints it at once and refreshes behind it.
+ * Oldest first, bounded by count and by patch text: a few huge diffs must not pin hundreds of MiB.
  */
-const lastLoadedDiffs = new Map<string, DiffLoadResult>()
+const lastLoadedDiffs = new Map<string, RememberedDiff>()
 const MAX_REMEMBERED_DIFFS = 16
+// Patch strings are UTF-16, so code units are the measure the parser budgets use too; counting
+// encoded bytes would allocate another copy of every patch. 16 Mi units is up to about 32 MiB of
+// heap (half that for Latin-1 text, which V8 stores one byte per unit).
+const MAX_REMEMBERED_DIFF_UNITS = 16 * 1024 * 1024
+let rememberedUnits = 0
 
-export function rememberDiffs(key: string, result: DiffLoadResult) {
+function forgetDiff(key: string) {
+  const remembered = lastLoadedDiffs.get(key)
+  if (remembered === undefined) return
+  rememberedUnits -= remembered.units
   lastLoadedDiffs.delete(key)
-  lastLoadedDiffs.set(key, result)
-  const oldest = lastLoadedDiffs.keys().next()
-  if (lastLoadedDiffs.size > MAX_REMEMBERED_DIFFS && oldest.done !== true) {
-    lastLoadedDiffs.delete(oldest.value)
+}
+
+function patchUnitsOf(result: DiffLoadResult) {
+  return result.fileDiffs.reduce((total, file) => total + file.diff.length, 0)
+}
+
+/**
+ * Remember what `key` showed, dropping the oldest diffs past the bound. A diff larger than the
+ * whole bound is not remembered: its revisit shows its loading state, never an older diff.
+ */
+export function rememberDiffs(key: string, result: DiffLoadResult) {
+  forgetDiff(key)
+  const units = patchUnitsOf(result)
+  if (units > MAX_REMEMBERED_DIFF_UNITS) return
+  lastLoadedDiffs.set(key, { result, units })
+  rememberedUnits += units
+  for (const oldest of lastLoadedDiffs.keys()) {
+    const withinBound =
+      lastLoadedDiffs.size <= MAX_REMEMBERED_DIFFS && rememberedUnits <= MAX_REMEMBERED_DIFF_UNITS
+    if (withinBound) break
+    forgetDiff(oldest)
+  }
+}
+
+/**
+ * Forget every scope's diff of a working tree the app changed (#547). Main broadcasts
+ * `git:working-tree-changed` after each mutation it runs for any window: a commit, revert or
+ * stage, a checkout, a saved file, a worktree operation. Those diffs no longer match the tree, and
+ * the next open would paint files that stopped differing, even if the panel was closed when it
+ * happened. A diff on screen stays until the refresh the same broadcast starts answers.
+ * `diff-memory-feed.ts` feeds it the broadcasts.
+ */
+export function forgetDiffsOfTree(changedPath: string) {
+  for (const key of [...lastLoadedDiffs.keys()]) {
+    const workingPath = key.slice(0, key.indexOf(SCOPE_KEY_SEPARATOR))
+    if (isSameWorkingTree(workingPath, changedPath)) forgetDiff(key)
   }
 }
 
 /** Forgets every remembered diff; tests that reuse one working path start from nothing. */
 export function forgetLoadedDiffs() {
   lastLoadedDiffs.clear()
+  rememberedUnits = 0
 }
 
 /**
@@ -52,7 +104,7 @@ export function forgetLoadedDiffs() {
  * "No changes" until the effect started the request flashed an empty panel.
  */
 export function initialDiffState(key: string | null) {
-  const remembered = key === null ? undefined : lastLoadedDiffs.get(key)
+  const remembered = key === null ? undefined : lastLoadedDiffs.get(key)?.result
   const state: DiffPanelState = {
     key,
     fileDiffs: remembered?.fileDiffs ?? [],
@@ -113,7 +165,7 @@ function reuseUnchangedFiles(previous: readonly GitFileDiff[], next: readonly Gi
 export function diffScopeKey(workingPath: string | null, selection: DiffScopeSelection) {
   if (workingPath === null || selection.kind === 'turn') return null
   const baseRef = selection.kind === 'branch' ? (selection.baseRef ?? '') : ''
-  return `${workingPath}\u0000${selection.kind}\u0000${baseRef}`
+  return [workingPath, selection.kind, baseRef].join(SCOPE_KEY_SEPARATOR)
 }
 
 export function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction) {
@@ -181,6 +233,6 @@ export function settleRead(read: DiffRead, result: Awaited<ReturnType<typeof api
 /** A failed read forgets the scope's diff: a retry shows loading, not a diff it could not read. */
 export function failRead(read: DiffRead, error: string | null) {
   read.loadedScope.current = null
-  if (read.scope !== null) lastLoadedDiffs.delete(read.scope)
+  if (read.scope !== null) forgetDiff(read.scope)
   read.dispatch({ type: 'load-failure', error })
 }

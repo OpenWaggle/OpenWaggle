@@ -16,6 +16,7 @@ import {
 } from '@/features/diff-panel/hooks/usePreparedDiffFileNavigation'
 import { useProgressiveCodeViewItems } from '@/features/diff-panel/hooks/useProgressiveCodeViewItems'
 import type { ReviewAnnotationMetadata } from '@/features/diff-panel/lib/code-view-items'
+import { buildAnnotationsByPath } from '@/features/diff-panel/lib/review-annotations'
 import type { ReviewCommentWithSnippet } from '@/features/diff-panel/lib/review-comment-payload'
 import type { ReviewCommentLocation } from '@/features/diff-panel/state/review-store'
 import { registerPendingPierreSyntaxResources } from '@/shared/lib/syntax/pierre-syntax-runtime'
@@ -38,8 +39,13 @@ export interface DiffCodeViewReview {
   readonly comments: readonly ReviewCommentWithSnippet[]
   readonly activeCommentLocation: ReviewCommentLocation | null
   readonly onSetActiveComment: (location: ReviewCommentLocation | null) => void
-  readonly onAddSingleComment: (location: ReviewCommentLocation, content: string) => void
-  readonly onAddToReview: (location: ReviewCommentLocation, content: string) => void
+  /** `patch` is the one on screen for the commented file, which the comment quotes. */
+  readonly onAddSingleComment: (
+    location: ReviewCommentLocation,
+    content: string,
+    patch: string,
+  ) => void
+  readonly onAddToReview: (location: ReviewCommentLocation, content: string, patch: string) => void
   readonly onRemoveComment: (id: string) => void
 }
 
@@ -145,58 +151,6 @@ function DiffPlaceholder({
   )
 }
 
-/**
- * Annotations anchor to the additions side unless the comment targets a removed
- * line: a review of the agent's work is almost always about the new code.
- */
-function annotationSide(lineType: ReviewCommentLocation['lineType']) {
-  return lineType === 'remove' ? ('deletions' as const) : ('additions' as const)
-}
-
-function buildAnnotationsByPath(
-  comments: readonly ReviewCommentWithSnippet[],
-  draft: ReviewCommentLocation | null,
-) {
-  const byPath = new Map<string, ReviewAnnotationMetadataAnnotation[]>()
-  const push = (filePath: string, annotation: ReviewAnnotationMetadataAnnotation) => {
-    const existing = byPath.get(filePath)
-    if (existing === undefined) {
-      byPath.set(filePath, [annotation])
-      return
-    }
-    existing.push(annotation)
-  }
-
-  for (const comment of comments) {
-    push(comment.filePath, {
-      /*
-       * Honour the side the comment was written against, as the draft marker already does. Pinning
-       * saved markers to the additions column moved a comment on a deleted line onto unrelated
-       * code at the same line number, while the payload still named the old line.
-       */
-      side: annotationSide(comment.lineType ?? 'add'),
-      lineNumber: comment.endLine,
-      metadata: { kind: 'pending', filePath: comment.filePath, commentId: comment.id },
-    })
-  }
-
-  if (draft !== null) {
-    push(draft.filePath, {
-      side: annotationSide(draft.lineType),
-      lineNumber: draft.endLine ?? draft.line,
-      metadata: { kind: 'draft', filePath: draft.filePath },
-    })
-  }
-
-  return byPath
-}
-
-interface ReviewAnnotationMetadataAnnotation {
-  side: 'additions' | 'deletions'
-  lineNumber: number
-  metadata: ReviewAnnotationMetadata
-}
-
 function filePathOfItem(item: CodeViewItem<ReviewAnnotationMetadata>) {
   return item.type === 'diff' ? item.fileDiff.name : item.file.name
 }
@@ -209,7 +163,10 @@ function buildPatchByPath(files: readonly GitFileDiff[]) {
   return new Map(files.map((file) => [file.path, file.diff] as const))
 }
 
-function useDiffAnnotationRenderer(review: DiffCodeViewReview) {
+function useDiffAnnotationRenderer(
+  review: DiffCodeViewReview,
+  patchByPath: ReadonlyMap<string, string>,
+) {
   return useCallback(
     (...[annotation, , item]: CodeViewAnnotationArgs<ReviewAnnotationMetadata>) => {
       const metadata = annotation.metadata
@@ -223,18 +180,19 @@ function useDiffAnnotationRenderer(review: DiffCodeViewReview) {
       }
       const location = review.activeCommentLocation
       if (location === null || location.filePath !== filePathOfItem(item)) return null
+      const patch = patchByPath.get(location.filePath) ?? ''
       return (
         <InlineComment
           startLine={location.line}
           endLine={location.endLine ?? location.line}
           hasPendingReview={review.comments.length > 0}
-          onAddSingleComment={(content) => review.onAddSingleComment(location, content)}
-          onAddToReview={(content) => review.onAddToReview(location, content)}
+          onAddSingleComment={(content) => review.onAddSingleComment(location, content, patch)}
+          onAddToReview={(content) => review.onAddToReview(location, content, patch)}
           onCancel={() => review.onSetActiveComment(null)}
         />
       )
     },
-    [review],
+    [review, patchByPath],
   )
 }
 
@@ -249,12 +207,6 @@ export function DiffCodeView({
   contentKey = '',
 }: DiffCodeViewProps) {
   const viewerRef = useRef<CodeViewHandle<ReviewAnnotationMetadata, undefined>>(null)
-  const patchByPath = useMemo(() => buildPatchByPath(files), [files])
-  const [selection, handleSelectionChange] = useDiffCodeSelection(
-    patchByPath,
-    review.onSetActiveComment,
-  )
-
   const annotationsByPath = useMemo(
     () => buildAnnotationsByPath(review.comments, review.activeCommentLocation),
     [review.comments, review.activeCommentLocation],
@@ -264,7 +216,15 @@ export function DiffCodeView({
     preparedPaths,
     preparationComplete,
     error: preparationError,
+    shownFiles,
   } = useProgressiveCodeViewItems(files, annotationsByPath, contentKey)
+  // From the files on screen: during a refresh those are older than `files`, and a selection or a
+  // comment must name and quote what the reader sees, not the patch still being prepared.
+  const patchByPath = useMemo(() => buildPatchByPath(shownFiles), [shownFiles])
+  const [selection, handleSelectionChange] = useDiffCodeSelection(
+    patchByPath,
+    review.onSetActiveComment,
+  )
   usePreparedDiffFileNavigation(viewerRef, fileNavigation, preparedPaths)
 
   const options = useMemo(
@@ -278,7 +238,7 @@ export function DiffCodeView({
     }),
     [viewOptions.syntaxTheme, viewOptions.diffView, viewOptions.wrapLines],
   )
-  const renderAnnotation = useDiffAnnotationRenderer(review)
+  const renderAnnotation = useDiffAnnotationRenderer(review, patchByPath)
 
   const effectiveLoadError = loadError ?? preparationError
   const placeholder = resolveCodeViewPlaceholder(

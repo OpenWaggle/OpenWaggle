@@ -1,5 +1,6 @@
 import type { SessionId, WorkingPath } from '@shared/types/brand'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'
+import { diffSelectionName } from '@/features/diff-panel/state/review-store'
 import { useDiffPanelDiffs } from './useDiffPanelDiffs'
 import { useTurnDiffFiles } from './useTurnDiffFiles'
 
@@ -56,10 +57,14 @@ export function useDisplayedDiff(input: {
   }
 }
 
-/** The diff for the review body, keyed by scope and tree: only a refresh of it keeps it shown. */
+/**
+ * The diff for the review body, keyed by scope and tree: only a refresh of it keeps it shown. Not
+ * by review thread: a draft that becomes a Session over the same tree shows the same diff, and a
+ * key that changed under it kept its next large refresh from staying on screen (#540).
+ */
 export function reviewBodyDiff(
   displayed: ReturnType<typeof useDisplayedDiff>,
-  reviewKey: string,
+  selection: DiffScopeSelection,
   workingPath: WorkingPath | null,
 ) {
   return {
@@ -67,6 +72,6 @@ export function reviewBodyDiff(
     isLoading: displayed.isLoading,
     loadError: displayed.loadError,
     onRetryLoad: displayed.retryLoad,
-    contentKey: `${reviewKey}\u0000${workingPath ?? ''}`,
+    contentKey: `${diffSelectionName(selection)}\u0000${workingPath ?? ''}`,
   }
 }

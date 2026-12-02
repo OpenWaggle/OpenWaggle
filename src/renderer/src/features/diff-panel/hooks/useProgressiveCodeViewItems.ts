@@ -15,6 +15,7 @@ import {
   pruneParsedFiles,
   uncachedFiles,
 } from '@/features/diff-panel/lib/parsed-file-cache'
+import { useSettledItems } from './useSettledItems'
 
 const SYNCHRONOUS_FILE_LIMIT = 4
 const FILES_PER_BUILD_SLICE = 4
@@ -29,14 +30,6 @@ interface BuiltItems {
   readonly items: readonly ParsedReviewCodeViewItem[] | null
   readonly complete: boolean
   readonly error: string | null
-}
-
-/** The last fully prepared items, kept on screen while a changed file list is prepared. */
-interface SettledItems {
-  readonly contentKey: string
-  /** The file list the items were prepared from. */
-  readonly files: readonly GitFileDiff[]
-  readonly items: readonly ParsedReviewCodeViewItem[]
 }
 
 function yieldToRenderer() {
@@ -238,34 +231,6 @@ function immediateParse(cache: ParsedFileCache, files: readonly GitFileDiff[]) {
 }
 
 /**
- * The last complete preparation of `contentKey`, remembered during render so no frame shows an
- * empty diff while a changed file list is prepared. Another diff gets null.
- *
- * Items belong to the key their files arrived with. The key changes first when the scope does,
- * and the old scope's files stay until the new ones load, so those files are never remembered as
- * the new scope's diff. An empty preparation means the diff went empty: what was remembered no
- * longer exists, so it is forgotten rather than shown again while a later large diff is prepared.
- */
-function useSettledItems(
-  contentKey: string,
-  files: readonly GitFileDiff[],
-  completeItems: readonly ParsedReviewCodeViewItem[] | null,
-) {
-  const [settled, setSettled] = useState<SettledItems | null>(null)
-  const filesOfAnotherKey = settled?.files === files && settled.contentKey !== contentKey
-  if (completeItems?.length === 0 && settled !== null) setSettled(null)
-  if (
-    completeItems !== null &&
-    completeItems.length > 0 &&
-    !filesOfAnotherKey &&
-    (settled?.items !== completeItems || settled.contentKey !== contentKey)
-  ) {
-    setSettled({ contentKey, files, items: completeItems })
-  }
-  return settled?.contentKey === contentKey ? settled.items : null
-}
-
-/**
  * Parse large patches without monopolising the renderer.
  *
  * Small diffs retain a zero-delay path. Multi-file patches are sliced by both file count and parser
@@ -286,7 +251,8 @@ export function useProgressiveCodeViewItems(
   // Pierre compares controlled item prefixes by reference. This per-view WeakMap cache is an
   // identity contract with that external API; old parsed snapshots are not retained by the cache.
   const decorateItems = useMemo(() => createCodeViewItemDecorator(), [])
-  const parsedFiles = useMemo<ParsedFileCache>(() => new Map(), [])
+  // Content-addressed, so filling it during render is safe; one Map for the life of the view.
+  const [parsedFiles] = useState<ParsedFileCache>(() => new Map())
   const immediateItems = useMemo(() => immediateParse(parsedFiles, files), [files, parsedFiles])
   const [built, setBuilt] = useState<BuiltItems | null>(null)
 
@@ -301,8 +267,9 @@ export function useProgressiveCodeViewItems(
     contentKey,
     immediateItems,
   })
-  const stale = useSettledItems(contentKey, files, complete ? freshItems : null)
-  const parsedItems = complete ? freshItems : (stale ?? freshItems)
+  const settled = useSettledItems(contentKey, files, complete ? freshItems : null)
+  const showsSettled = !complete && settled !== null
+  const parsedItems = showsSettled ? settled.items : freshItems
   const items = useMemo(
     () => (parsedItems === null ? null : decorateItems(parsedItems, annotationsByPath)),
     [parsedItems, annotationsByPath, decorateItems],
@@ -314,7 +281,9 @@ export function useProgressiveCodeViewItems(
   return {
     items,
     preparedPaths,
-    preparationComplete: complete || (stale !== null && parsedItems === stale),
+    preparationComplete: complete || showsSettled,
     error: currentBuild?.error ?? null,
+    /** The files the items on screen were prepared from, older than `files` during a refresh. */
+    shownFiles: showsSettled ? settled.files : files,
   }
 }
