@@ -207,6 +207,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **hive:** keep a large Hive's panel through a Host resync and prefetch members in their own project ([#552](https://github.com/OpenWaggle/OpenWaggle/pull/552))
 - **source-control:** scope the remembered change request and report failed fork lookups as unknown ([#550](https://github.com/OpenWaggle/OpenWaggle/pull/550))
 - **diff-panel:** quote the patch on screen, keep diffs settled across a thread key change, and bound the remembered diffs ([#551](https://github.com/OpenWaggle/OpenWaggle/pull/551))
 - stop flashing on Session switch and panel refresh, and keep each Session's panel and focus ([#538](https://github.com/OpenWaggle/OpenWaggle/pull/538))
