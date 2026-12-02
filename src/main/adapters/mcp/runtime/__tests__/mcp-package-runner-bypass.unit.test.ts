@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { PACKAGE_BIN_UNPINNED_TTL_MS } from '../mcp-package-runner-bins'
 import { PackageRunnerBypass } from '../mcp-package-runner-bypass'
 import { packageBinPath, parsePackageRunnerCommand } from '../mcp-package-runner-launch'
-import type { PackageRunnerProbe } from '../mcp-package-runner-probe'
+import { PACKAGE_RUNNER_PROBE_SCRIPT, type PackageRunnerProbe } from '../mcp-package-runner-probe'
 import {
   launchInput,
   memoryStore,
@@ -112,7 +112,13 @@ describe('package runner bypass (D1.2)', () => {
     expect(probes).toEqual([
       {
         command: 'npx',
-        args: ['--yes', '--package=@scope/server@latest', '--', 'node', '-e', expect.any(String)],
+        args: [
+          '--yes',
+          '--package=@scope/server@latest',
+          '--',
+          'node',
+          PACKAGE_RUNNER_PROBE_SCRIPT,
+        ],
         cwd: '/work',
         env: { PATH: '/usr/bin' },
       },

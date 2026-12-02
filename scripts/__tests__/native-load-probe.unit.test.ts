@@ -8,6 +8,7 @@ import {
   TRIMMED_RUNTIME_FILES,
   TRIMMED_RUNTIME_MODULES,
 } from '../native-load-probe'
+import { PTY_PROBE_CHILDREN } from '../native-pty-probe-protocol'
 import { PACKAGE_UNLOADED_FILES } from '../packaged-runtime-packages'
 
 const testRequire = createRequire(import.meta.url)
@@ -99,7 +100,7 @@ function fakeNativeModules(platform: NodeJS.Platform) {
   const spawn = vi.fn((_file: string, args: readonly string[], _options: unknown) => {
     const terminal = new FakePty(
       42 + terminals.length * 2,
-      args.some((argument) => argument.includes(FINAL_PREFIX)),
+      args.some((argument) => argument.includes(PTY_PROBE_CHILDREN.finalOutput)),
     )
     terminals.push(terminal)
     const spawned: unknown = terminal
@@ -170,11 +171,22 @@ describe('native load probe', () => {
     await assertNativeModulesLoad('node', fixture.loadModule, 'darwin', '/runtime/node')
 
     expect(fixture.spawn).toHaveBeenCalledTimes(2)
+    // The children are files started by path, the sentinel passed as data.
     expect(fixture.spawn).toHaveBeenNthCalledWith(
       1,
       '/runtime/node',
-      expect.any(Array),
+      [
+        expect.stringMatching(/native-pty-active-close-child\.ts$/u),
+        expect.stringContaining('descendant-survived'),
+        expect.stringMatching(/native-pty-descendant-child\.ts$/u),
+      ],
       expect.objectContaining({ cols: 80, rows: 24 }),
+    )
+    expect(fixture.spawn).toHaveBeenNthCalledWith(
+      2,
+      '/runtime/node',
+      [expect.stringMatching(/native-pty-final-output-child\.ts$/u)],
+      expect.any(Object),
     )
     expect(fixture.terminals[0]?.resize).toHaveBeenCalledWith(81, 25)
     expect(fixture.terminals[0]?.write).toHaveBeenCalledOnce()

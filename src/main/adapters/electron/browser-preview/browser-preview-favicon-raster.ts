@@ -3,8 +3,13 @@ import { DOUBLE_FACTOR } from '@shared/constants/math'
 import { BROWSER_PREVIEW_LIMITS } from '@shared/types/browser-preview'
 import type { WebContents } from 'electron'
 import type { BrowserPreviewImageDimensions } from './browser-preview-favicon-dimensions'
+import {
+  BROWSER_PREVIEW_PAGE_FAVICON_RASTER_CHANNEL,
+  BROWSER_PREVIEW_PAGE_FAVICON_RASTERED_CHANNEL,
+  type BrowserPreviewFaviconRasterRequest,
+  isBrowserPreviewFaviconRasterResult,
+} from './browser-preview-page-channel'
 
-const RASTER_WORLD_ID = 1_001
 const RASTER_TIMEOUT_MS = 1_000
 const FAVICON_RASTER_SIZE = 32
 const BASE64_GROUP_SIZE = 4
@@ -15,6 +20,12 @@ interface RasterGate {
 }
 
 const rasterGates = new WeakMap<WebContents, RasterGate>()
+
+type RasterContents = Pick<WebContents, 'ipc' | 'send' | 'on'>
+
+/** Each preview contents' unanswered raster requests, by request id. */
+const pendingRasters = new WeakMap<RasterContents, Map<number, (dataUrl: unknown) => void>>()
+let nextRasterRequestId = 0
 
 export type BrowserPreviewFaviconCaptureResult =
   | { readonly kind: 'captured'; readonly dataUrl: string }
@@ -37,18 +48,63 @@ function validPngDataUrl(value: unknown): value is string {
   )
 }
 
-function rasterExpression(mime: string, buffer: Buffer, dimensions: BrowserPreviewImageDimensions) {
+function rasterRequest(
+  requestId: number,
+  mime: string,
+  buffer: Buffer,
+  dimensions: BrowserPreviewImageDimensions,
+) {
   const scale = Math.min(
     FAVICON_RASTER_SIZE / dimensions.width,
     FAVICON_RASTER_SIZE / dimensions.height,
   )
   const width = Math.max(1, Math.round(dimensions.width * scale))
   const height = Math.max(1, Math.round(dimensions.height * scale))
-  const x = (FAVICON_RASTER_SIZE - width) / DOUBLE_FACTOR
-  const y = (FAVICON_RASTER_SIZE - height) / DOUBLE_FACTOR
-  const payload = JSON.stringify(buffer.toString('base64'))
-  const contentType = JSON.stringify(mime)
-  return `(async()=>{try{const b=Uint8Array.from(atob(${payload}),c=>c.charCodeAt(0));const i=await createImageBitmap(new Blob([b],{type:${contentType}}),{resizeWidth:${String(width)},resizeHeight:${String(height)},resizeQuality:'high'});try{const c=new OffscreenCanvas(${String(FAVICON_RASTER_SIZE)},${String(FAVICON_RASTER_SIZE)});const x=c.getContext('2d');if(!x)return null;x.drawImage(i,${String(x)},${String(y)},${String(width)},${String(height)});const o=new Uint8Array(await(await c.convertToBlob({type:'image/png'})).arrayBuffer());let s='';for(const v of o)s+=String.fromCharCode(v);return'data:image/png;base64,'+btoa(s)}finally{i.close()}}catch{return null}})()`
+  return {
+    requestId,
+    mime,
+    bytes: new Uint8Array(buffer),
+    size: FAVICON_RASTER_SIZE,
+    x: (FAVICON_RASTER_SIZE - width) / DOUBLE_FACTOR,
+    y: (FAVICON_RASTER_SIZE - height) / DOUBLE_FACTOR,
+    width,
+    height,
+  } satisfies BrowserPreviewFaviconRasterRequest
+}
+
+/**
+ * Asks the preview page's preload to rasterize the icon (`browser-preview-favicon-raster-page.ts`)
+ * and resolves with its answer. `webContents.ipc` hears only this preview's own page, and the
+ * answer is checked again before use (`validPngDataUrl`).
+ */
+function requestPageRaster(contents: RasterContents, request: BrowserPreviewFaviconRasterRequest) {
+  let pending = pendingRasters.get(contents)
+  if (pending === undefined) {
+    const requests = new Map<number, (dataUrl: unknown) => void>()
+    pending = requests
+    pendingRasters.set(contents, requests)
+    contents.ipc.on(BROWSER_PREVIEW_PAGE_FAVICON_RASTERED_CHANNEL, (_event, result: unknown) => {
+      if (!isBrowserPreviewFaviconRasterResult(result)) return
+      const resolve = requests.get(result.requestId)
+      requests.delete(result.requestId)
+      resolve?.(result.dataUrl)
+    })
+    // A document that goes away never answers: settle its requests, so the launch gate opens.
+    const settleAll = () => {
+      for (const resolve of requests.values()) resolve(null)
+      requests.clear()
+    }
+    contents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
+      if (isMainFrame && !isInPlace) settleAll()
+    })
+    contents.on('render-process-gone', settleAll)
+    contents.on('destroyed', settleAll)
+  }
+  const requests = pending
+  return new Promise<unknown>((resolve) => {
+    requests.set(request.requestId, resolve)
+    contents.send(BROWSER_PREVIEW_PAGE_FAVICON_RASTER_CHANNEL, request)
+  }).finally(() => requests.delete(request.requestId))
 }
 
 async function waitForLaunch(previous: Promise<void>, signal: AbortSignal) {
@@ -100,9 +156,11 @@ export async function rasterizeBrowserPreviewFavicon(
   if (signal.aborted || generation !== gate.generation) {
     return { kind: 'none' } satisfies BrowserPreviewFaviconCaptureResult
   }
-  const execution = contents.executeJavaScriptInIsolatedWorld(RASTER_WORLD_ID, [
-    { code: rasterExpression(mime, buffer, dimensions) },
-  ])
+  nextRasterRequestId += 1
+  const execution = requestPageRaster(
+    contents,
+    rasterRequest(nextRasterRequestId, mime, buffer, dimensions),
+  )
   const launchAllowed = execution.then(
     () => undefined,
     () => undefined,

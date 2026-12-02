@@ -242,6 +242,7 @@ function workerEntriesArgument(argv: readonly string[]) {
   return {
     mainDirectory: path.resolve(mainDirectory),
     parserFixtures: path.resolve(parserFixtures),
+    nodeExecutable: argv[CONSOLE_EXECUTABLE_ARG_INDEX] ?? process.execPath,
   } satisfies MainWorkerEntriesProbe
 }
 

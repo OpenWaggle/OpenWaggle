@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { qaSharedTemporaryDirectory } from '../electron-qa-lease'
+import { childProcessFixture } from '../test-support/child-process-fixtures'
 import { spawn } from 'node:child_process'
 import { observeElectronQaChildExit, windowsTaskkillArguments } from '../electron-qa-process'
 import {
@@ -266,7 +267,7 @@ describe('managed Electron QA launcher', () => {
   })
 
   it('observes a child that already exited before the listener was attached', async () => {
-    const child = spawn(process.execPath, ['-e', 'process.exit(7)'])
+    const child = spawn(process.execPath, [childProcessFixture('exit-with.ts'), '7'])
     await once(child, 'exit')
 
     await expect(observeElectronQaChildExit(child)).resolves.toBe(7)

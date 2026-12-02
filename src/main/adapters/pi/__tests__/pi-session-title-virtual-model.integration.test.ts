@@ -4,6 +4,7 @@ import path from 'node:path'
 import { SupportedModelId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installScriptFixture, PI_EXTENSION } from '../../../test-support/script-fixtures'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import {
   createPiSessionTitleGenerator,
@@ -64,34 +65,10 @@ async function titleBackend() {
 /** A project whose Pi extension registers a backend and a virtual model that routes to it. */
 async function projectWithRouter(baseUrl: string) {
   const projectPath = await temporaryTestDirectory('ow-title-router-')
-  const extensionPath = path.join(projectPath, '.pi', 'extensions', 'qa-router.js')
-  await fs.mkdir(path.dirname(extensionPath), { recursive: true })
-  await fs.writeFile(
-    extensionPath,
-    `import { writeFileSync } from 'node:fs'
-export default function extension(pi) {
-  pi.registerProvider('qa-backend', {
-    baseUrl: ${JSON.stringify(baseUrl)},
-    apiKey: 'qa-backend-key',
-    api: 'openai-completions',
-    models: [{ id: 'echo', name: 'Echo', reasoning: false, input: ['text'],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 8000, maxTokens: 400 }],
-  })
-  // The Title runtime binds extensions but never starts a session.
-  pi.on('session_start', () => {
-    writeFileSync(${JSON.stringify(path.join(projectPath, 'session-started'))}, '1')
-  })
-  pi.registerVirtualModel({
-    provider: 'qarouter',
-    id: 'auto',
-    name: 'QA Auto Router',
-    route(_request, ctx) {
-      return { model: ctx.modelRegistry.find('qa-backend', 'echo'), thinkingLevel: 'off' }
-    },
-  })
-}
-`,
-    'utf8',
+  await installScriptFixture(
+    PI_EXTENSION.qaRouter,
+    path.join(projectPath, '.pi', 'extensions', 'qa-router.ts'),
+    { baseUrl, sessionStartedFile: path.join(projectPath, 'session-started') },
   )
   return projectPath
 }

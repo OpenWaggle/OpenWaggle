@@ -1,44 +1,85 @@
+import path from 'node:path'
 import { parseSync } from 'vite'
+import { type AstNode, field } from '../support/estree'
+import { argvAliases, readsScriptPath } from './code-from-strings-argv'
 import {
-  arrayField,
-  type AstNode,
-  constantString,
-  field,
-  identifierName,
-  isAstNode,
-  nodeField,
-} from '../support/estree'
+  type CommandKind,
+  commandSites,
+  isCommandFile,
+  isShellScript,
+} from './code-from-strings-commands'
+import { type RuntimeKind, runtimeKinds } from './code-from-strings-runtime'
+import { type SinkKind, sinkKinds } from './code-from-strings-sinks'
+import { collectBindings, type SiteContext } from './code-from-strings-syntax'
+import { visits } from './code-from-strings-visits'
+import { mayRunSource } from './code-from-strings-gate'
 import { withoutCommentLines } from './comment-stripping'
+import { isAcceptedPageSourceSender } from './code-from-strings-page-senders'
 import type { Violation } from './violation'
 
 /**
- * Two ways code ends up running from something other than a typed module the build checks:
+ * No JavaScript runs from a string (maintainer decision on #537, .agents/standards.md, Electron
+ * runtime). Code that runs in another process, thread or page is a typed TypeScript module the build
+ * emits, started by path with its values passed as data; nothing compiles text. This rule flags the
+ * sinks that run text, in every TypeScript code file, tests included:
  *
- * - A worker started from source text: `new Worker(source, { eval: true })` or a `data:` URL
- *   module. Worker code is a typed entry the main build emits (scripts/vite/main-worker-entries.ts)
- *   and starts by path (.agents/standards.md, Electron runtime).
- * - A script's hand-written "am I the script being run?" check against `process.argv[1]`, in any of
- *   the shapes scripts had (`pathToFileURL(argv[1])`, `argv[1] === fileURLToPath(...)`,
- *   `path.resolve`, `endsWith`). Each is false when the script is started through a symlink or a
- *   Windows short name, so the script exits 0 having done nothing: a gate that passes without
- *   running. scripts/support/direct-invocation.ts resolves both sides, so a script reads
- *   `process.argv[1]` only there.
+ * - `eval`, direct, indirect (`(0, eval)`, `globalThis.eval`) or handed on as a value;
+ * - `Function`/`new Function`, the async and generator constructors, `fn.constructor('…')`, and a
+ *   function's own constructor (`Object.getPrototypeOf(async () => {}).constructor`), also kept in
+ *   a `const`;
+ * - any load of `node:vm`, whose runners all take source text: `import`, `require`,
+ *   `module.require`, `createRequire(…)(…)` and `process.getBuiltinModule`;
+ * - a JavaScript runtime (`process.execPath`, `node`, `bun`, `deno`, `tsx`, `ts-node`, `electron`
+ *   run as Node, `childScriptRuntime.executable()`) spawned with `-e`, `--eval`, `-p`, `--print`,
+ *   `--input-type` or `-`, as an argument array with a runtime executable
+ *   (scripts/standards/code-from-strings-runtime.ts) or a command line (`execSync('node -e …')`, a
+ *   heredoc), also in shell scripts (`.sh`, `.bash`, an extensionless file with a shell shebang),
+ *   workflows, package.json scripts, git hooks, Dockerfiles, Makefiles, PowerShell and cmd scripts
+ *   and `.openwaggle/actions.json` commands (scripts/standards/code-from-strings-commands.ts), and
+ *   a workflow step that uses `actions/github-script` or whose `shell:` is a JavaScript runtime;
+ * - `executeJavaScript` and `executeJavaScriptInIsolatedWorld`;
+ * - a page function given as text: `page.evaluate('…')`, `addInitScript({ content })`, CDP
+ *   `Runtime.evaluate` (`send`, `sendCommand`, `Session.post`, `client.Runtime.evaluate(…)`), or
+ *   `Runtime.callFunctionOn` with a function written as text. A typed function handed to the
+ *   driver, with its arguments, passes (scripts/standards/code-from-strings-page.ts);
+ * - `setTimeout('…')` or a timer given a `const` holding a string, a `Blob` with a JavaScript MIME
+ *   type (also from a `const`), `import('data:…')`;
+ * - a worker from source text (the `eval` option or a `data:` URL), and a JavaScript `data:` URL
+ *   with values spliced into it.
  *
- * Each file is parsed and its syntax tree read, so strings, comments, types and destructures of
- * other arguments cannot be mistaken for either. A file that does not parse gets the text match.
- * The check is syntactic and best effort: it follows no variable, so a data: URL built in one and
- * passed to a Worker later, or `process.argv` read through an alias, gets past it. Review the rest.
+ * A string that is only written to a file, parsed or asserted on is data and passes: the rule flags
+ * sinks, not strings. It also flags a script's hand-written `process.argv[1]` invocation check, which
+ * a symlink defeats (scripts/support/direct-invocation.ts, scripts/standards/code-from-strings-argv.ts).
+ *
+ * The rule is syntactic and best effort. It follows a value only through the file's own
+ * declarations (`const`, `let`, `var`, `function`), by name, so source text or a runtime path
+ * passed through a parameter, a property or another module gets past it; an unrelated declaration
+ * of the same name can cause a false positive. A page method's argument named like source text
+ * counts as text unless the file declares it as a function. Declaration files (`.d.ts`) hold no
+ * code and are skipped. A file that does not parse gets a text match. Review the rest.
  */
-const CODE_FILE = /\.(?:[cm]?[jt]s|tsx)$/u
-const CHECKED_ROOTS = ['src/', 'scripts/', 'packages/']
+type Kind = SinkKind | RuntimeKind | CommandKind | 'script-path-argument'
+
+const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/u
+const DECLARATION_FILE = /\.d\.[cm]?ts$/u
+const ASTRO_EXTENSION = '.astro'
+/** An Astro component's frontmatter and its `<script>` blocks, which are TypeScript. */
+const ASTRO_CODE = /^---\r?\n([\s\S]*?)\r?\n---|<script\b([^>]*)>([\s\S]*?)<\/script>/gu
+const NON_CODE_SCRIPT_TYPE = /\btype\s*=\s*["'](?!module|text\/javascript)/u
 
 /** Text fallbacks for a file that does not parse. */
-const EVAL_WORKER = /\beval\s*:\s*(?!false\b)[^\s,}]/u
-const DATA_URL_MODULE = /\bnew\s+(?:[\w$]+\.)*Worker\s*\(\s*(?:new\s+URL\s*\(\s*)?["'`]data:/u
-const SCRIPT_PATH_ARGUMENT =
-  /\bprocess\.argv\s*(?:\?\.)?(?:\[\s*1\s*\]|(?:\?\.)?\.?at\s*(?:\?\.)?\(\s*1\s*\))|\[\s*,\s*[\w$]+[^\]]*\]\s*=\s*process\.argv(?![\w$.?[])/u
-/** A JavaScript module as a `data:` URL, which only code running source text needs. */
-const DATA_SCRIPT_URL = /^data:(?:text|application)\/(?:java|ecma)script\b/iu
+const TEXT_FALLBACKS: readonly (readonly [Kind, RegExp])[] = [
+  ['worker-source-text', /\beval\s*:\s*(?!false\b)[^\s,}]/u],
+  ['worker-source-text', /\bnew\s+(?:[\w$]+\.)*Worker\s*\(\s*(?:new\s+URL\s*\(\s*)?["'`]data:/u],
+  ['eval-call', /(?<![\w$.])eval\s*\(/u],
+  ['function-constructor', /\bnew\s+Function\s*\(/u],
+  ['node-vm', /["'](?:node:)?vm["']/u],
+  ['execute-javascript', /\.executeJavaScript(?:InIsolatedWorld)?\s*\(/u],
+  [
+    'script-path-argument',
+    /\b(?:process|Bun)(?:\.argv|\[\s*["']argv["']\s*\])\s*(?:\?\.)?(?:\[\s*1\s*\]|(?:\?\.)?\.?(?:at|slice)\s*(?:\?\.)?\(\s*1\s*\))|\[\s*,\s*[\w$]+[^\]]*\]\s*=\s*(?:process|Bun)\.argv(?![\w$.?[])/u,
+  ],
+]
 
 /**
  * Scripts that may read `process.argv[1]`: the helper, and the Pi bundle smoke entry, which finds
@@ -49,202 +90,143 @@ const SCRIPT_PATH_READERS = new Set([
   'scripts/support/pi-main-bundle-smoke-entry.ts',
 ])
 
-function isCheckedCode(file: string) {
-  return (
-    CODE_FILE.test(file) &&
-    CHECKED_ROOTS.some((root) => file.startsWith(root)) &&
-    !file.includes('__tests__') &&
-    !file.includes('/node_modules/')
-  )
+const TYPED_MODULE =
+  'Write a typed TypeScript module the build emits, start it by path, and pass its values as data (workerData, argv JSON, env, IPC), never spliced into source.'
+
+const MESSAGES: Readonly<Record<Kind, string>> = {
+  'eval-call': `eval runs a string as JavaScript. ${TYPED_MODULE}`,
+  'function-constructor': `Function and new Function compile a string as JavaScript. ${TYPED_MODULE}`,
+  'node-vm': `node:vm only runs source text. ${TYPED_MODULE}`,
+  'runtime-eval-flag': `A JavaScript runtime started with -e, --eval, -p, --print, --input-type or - runs source text. ${TYPED_MODULE}`,
+  'runtime-command-string': `This command line runs a JavaScript runtime on source text (node -e, -p, --eval, --print, deno eval). ${TYPED_MODULE}`,
+  'execute-javascript':
+    'executeJavaScript runs a string in the page. Expose the behaviour from a typed preload or page module and call it with data over IPC.',
+  'page-evaluate-string':
+    'A page function given as text runs a string in the page. Pass a typed function and its arguments (page.evaluate(fn, arg)).',
+  'cdp-evaluate-string':
+    'CDP Runtime.evaluate (or a callFunctionOn function written as text) runs a string in the page. Pass a typed function to the driver and its values as arguments.',
+  'timer-string': 'A timer given a string runs it as JavaScript. Pass a function.',
+  'javascript-blob': `A Blob of JavaScript becomes a blob: script URL that runs source text. ${TYPED_MODULE}`,
+  'data-url-import': `Importing a data: URL runs its text as a module. ${TYPED_MODULE}`,
+  'worker-source-text':
+    'Never run a worker from source text (the eval option or a data: URL). Write a typed worker entry, add it to MAIN_WORKER_ENTRIES (scripts/vite/main-worker-entries.ts) and start it by path with its values in workerData.',
+  'workflow-script':
+    'actions/github-script (its script: input) and a step whose shell: is a JavaScript runtime run the step text as JavaScript. Write the step as a typed TypeScript script and run it with bun, passing its values as arguments or env.',
+  'script-path-argument':
+    'A script that checks its own path argument (argv[1]) to decide whether to run is false through a symlink, so it exits 0 without running. Use isInvokedDirectly or runWhenInvokedDirectly (scripts/support/direct-invocation.ts).',
 }
 
-/** `process.argv`. */
-function isProcessArgv(node: AstNode | undefined) {
-  return (
-    node?.type === 'MemberExpression' &&
-    field(node, 'computed') !== true &&
-    identifierName(nodeField(node, 'object')) === 'process' &&
-    identifierName(nodeField(node, 'property')) === 'argv'
-  )
+interface Site {
+  readonly kind: Kind
+  readonly offset: number
 }
 
-function isOne(node: AstNode | undefined) {
-  return node?.type === 'Literal' && (field(node, 'value') === 1 || field(node, 'value') === '1')
+interface CodeSegment {
+  readonly text: string
+  readonly offset: number
 }
 
-/** `[, script] = process.argv` or `{ 1: script } = process.argv`. */
-function patternReadsScriptPath(pattern: AstNode | undefined) {
-  if (pattern?.type === 'ArrayPattern') return isAstNode(arrayField(pattern, 'elements')[1])
-  if (pattern?.type !== 'ObjectPattern') return false
-  return arrayField(pattern, 'properties').some(
-    (property) => isAstNode(property) && isOne(nodeField(property, 'key')),
-  )
+function isCodeFile(file: string) {
+  // A declaration file holds no code that runs: `declare function eval(…)` is a type.
+  if (DECLARATION_FILE.test(file)) return false
+  return CODE_FILE.test(file) || file.endsWith(ASTRO_EXTENSION)
 }
 
-/** `process.argv[1]`, `process.argv.at(1)`, or a destructure of it, optional chains included. */
-function readsScriptPath(node: AstNode) {
-  if (node.type === 'MemberExpression') {
-    return isProcessArgv(unwrap(nodeField(node, 'object'))) && isOne(nodeField(node, 'property'))
-  }
-  if (node.type === 'CallExpression') {
-    const callee = nodeField(node, 'callee')
-    return (
-      callee?.type === 'MemberExpression' &&
-      isProcessArgv(unwrap(nodeField(callee, 'object'))) &&
-      identifierName(nodeField(callee, 'property')) === 'at' &&
-      isOne(arrayField(node, 'arguments').find(isAstNode))
-    )
-  }
-  if (node.type === 'VariableDeclarator') {
-    return (
-      isProcessArgv(unwrap(nodeField(node, 'init'))) &&
-      patternReadsScriptPath(nodeField(node, 'id'))
-    )
-  }
-  if (node.type === 'AssignmentExpression') {
-    return (
-      isProcessArgv(unwrap(nodeField(node, 'right'))) &&
-      patternReadsScriptPath(nodeField(node, 'left'))
-    )
-  }
-  return false
+function readsScriptPathAllowed(file: string) {
+  return !file.startsWith('scripts/') || file.includes('__tests__') || SCRIPT_PATH_READERS.has(file)
 }
 
-/** Expression wrappers that do not change the value: parentheses, `as`, `satisfies`, `!`, `<T>`. */
-const VALUE_WRAPPERS = new Set([
-  'ParenthesizedExpression',
-  'TSAsExpression',
-  'TSSatisfiesExpression',
-  'TSNonNullExpression',
-  'TSTypeAssertion',
-])
-
-function unwrap(node: unknown) {
-  let current = isAstNode(node) ? node : undefined
-  while (current !== undefined && VALUE_WRAPPERS.has(current.type)) {
-    current = nodeField(current, 'expression')
-  }
-  return current
-}
-
-/** A string's text, or a template's text up to its first substitution (`data:…${code}`). */
-function leadingText(node: AstNode | undefined): string | undefined {
-  if (node?.type === 'BinaryExpression' && field(node, 'operator') === '+') {
-    return leadingText(unwrap(nodeField(node, 'left')))
-  }
-  const constant = constantString(node)
-  if (constant !== undefined || node?.type !== 'TemplateLiteral') return constant
-  const [quasi] = arrayField(node, 'quasis')
-  const value = isAstNode(quasi) ? field(quasi, 'value') : undefined
-  if (typeof value !== 'object' || value === null || !('cooked' in value)) return undefined
-  return typeof value.cooked === 'string' ? value.cooked : undefined
-}
-
-function isWorkerCallee(callee: AstNode | undefined) {
-  if (identifierName(callee) === 'Worker') return true
-  return (
-    callee?.type === 'MemberExpression' &&
-    identifierName(nodeField(callee, 'property')) === 'Worker'
-  )
-}
-
-/** `'data:…'`, a template starting `data:`, or `new URL(…)` of one. */
-function isDataUrl(node: AstNode | undefined) {
-  if (leadingText(node)?.startsWith('data:') === true) return true
-  if (
-    node?.type !== 'NewExpression' ||
-    identifierName(unwrap(nodeField(node, 'callee'))) !== 'URL'
-  ) {
-    return false
-  }
-  return leadingText(unwrap(arrayField(node, 'arguments')[0]))?.startsWith('data:') === true
-}
-
-/**
- * An object literal with `eval` set to anything but `false`, wherever it is: options are often
- * built in a variable before they reach the Worker. A destructure or a type is not an object
- * literal, so `const { eval: run } = options` and `{ eval: boolean }` pass.
- */
-function enablesEval(node: AstNode) {
-  if (node.type !== 'ObjectExpression') return false
-  return arrayField(node, 'properties').some((property) => {
-    // A method named eval (`{ eval() {} }`) is not the option, nor a key computed from a variable
-    // named eval (`{ [eval]: 1 }`); a computed string (`{ ['eval']: true }`) is.
-    if (!isAstNode(property) || property.type !== 'Property') return false
-    if (field(property, 'method') === true) return false
-    const key = nodeField(property, 'key')
-    const computed = field(property, 'computed') === true
-    const named = (!computed && identifierName(key) === 'eval') || constantString(key) === 'eval'
-    const value = unwrap(nodeField(property, 'value'))
-    return named && !(value?.type === 'Literal' && field(value, 'value') === false)
+/** The parts of `contents` that are TypeScript. */
+function codeSegments(file: string, contents: string) {
+  if (!file.endsWith(ASTRO_EXTENSION)) return [{ text: contents, offset: 0 }]
+  return [...contents.matchAll(ASTRO_CODE)].flatMap((match) => {
+    const [, frontmatter, attributes, script] = match
+    if (frontmatter !== undefined) {
+      return [{ text: frontmatter, offset: match.index + match[0].indexOf(frontmatter) }]
+    }
+    if (script === undefined || NON_CODE_SCRIPT_TYPE.test(attributes ?? '')) return []
+    return [{ text: script, offset: match.index + match[0].lastIndexOf(script) }]
   })
 }
 
-/** `new Worker(…)` (or `new x.Worker(…)`) of a `data:` URL, an `eval` option, or a JavaScript `data:` URL. */
-function runsSourceText(node: AstNode) {
-  if (enablesEval(node)) return true
-  if (node.type === 'NewExpression' && isWorkerCallee(unwrap(nodeField(node, 'callee')))) {
-    return isDataUrl(unwrap(arrayField(node, 'arguments')[0]))
-  }
-  return DATA_SCRIPT_URL.test(leadingText(node) ?? '')
+const BINDING_NODES = new Set(['VariableDeclarator', 'FunctionDeclaration', 'TSDeclareFunction'])
+
+function nodeOffset(node: AstNode) {
+  const start = field(node, 'start')
+  return typeof start === 'number' ? start : 0
 }
 
-function childNodes(node: AstNode) {
-  return Object.keys(node)
-    .filter((key) => key !== 'type')
-    .map((key) => field(node, key))
-}
-
-/** What the syntax tree of `contents` holds, or undefined when it does not parse. */
-function parsedFindings(file: string, contents: string) {
-  const parsed = parseSync(file, contents)
+/** The sites in one parsed segment, or undefined when it does not parse. */
+function parsedSites(file: string, segment: CodeSegment) {
+  const parseName = file.endsWith(ASTRO_EXTENSION) ? `${file}.ts` : file
+  const parsed = parseSync(parseName, segment.text)
   if (parsed.errors.length > 0) return undefined
-  const found = { sourceText: false, scriptPath: false }
-  const pending: unknown[] = [parsed.program]
-  while (pending.length > 0) {
-    const value = pending.pop()
-    if (Array.isArray(value)) {
-      const items: readonly unknown[] = value
-      pending.push(...items)
-      continue
-    }
-    if (!isAstNode(value)) continue
-    found.sourceText ||= runsSourceText(value)
-    found.scriptPath ||= readsScriptPath(value)
-    pending.push(...childNodes(value).filter((child) => typeof child === 'object'))
-  }
-  return found
+  const all = visits(parsed.program)
+  const bindings = collectBindings(
+    all.filter(({ node }) => BINDING_NODES.has(node.type)).map(({ node }) => node),
+  )
+  const checkArgv = !readsScriptPathAllowed(file)
+  const aliases = checkArgv ? argvAliases(all) : new Set<string>()
+  return all.flatMap(({ node, parent, key, owner, asserted }) => {
+    const context: SiteContext = { parent, key, bindings, asserted }
+    const kinds: Kind[] = [...sinkKinds(node, context), ...runtimeKinds(node, context)]
+    if (checkArgv && readsScriptPath(node, aliases)) kinds.push('script-path-argument')
+    return kinds
+      .filter((kind) => !isAcceptedPageSourceSender(file, kind, owner))
+      .map((kind) => ({ kind, offset: segment.offset + nodeOffset(node) }))
+  })
 }
 
-function textFindings(file: string, contents: string) {
+function textSites(file: string, contents: string) {
   const source = withoutCommentLines(contents, file)
-  return {
-    sourceText: EVAL_WORKER.test(source) || DATA_URL_MODULE.test(source),
-    scriptPath: SCRIPT_PATH_ARGUMENT.test(source),
+  return TEXT_FALLBACKS.flatMap(([kind, pattern]) => {
+    if (kind === 'script-path-argument' && readsScriptPathAllowed(file)) return []
+    const match = pattern.exec(source)
+    if (match === null) return []
+    const offset = contents.indexOf(match[0])
+    return [{ kind, offset: offset < 0 ? 0 : offset }]
+  })
+}
+
+function codeSites(file: string, contents: string) {
+  if (!mayRunSource(contents)) return []
+  return codeSegments(file, contents).flatMap(
+    (segment) =>
+      parsedSites(file, segment) ??
+      textSites(file, segment.text).map((site) => ({
+        ...site,
+        offset: segment.offset + site.offset,
+      })),
+  )
+}
+
+function lineAt(contents: string, offset: number) {
+  let line = 1
+  for (let index = contents.indexOf('\n'); index >= 0 && index < offset;) {
+    line += 1
+    index = contents.indexOf('\n', index + 1)
   }
+  return line
 }
 
 export function collectCodeFromStringsViolations(file: string, contents: string) {
-  const normalized = file.replaceAll('\\', '/')
-  if (!isCheckedCode(normalized)) return []
-  const found = parsedFindings(normalized, contents) ?? textFindings(normalized, contents)
+  const normalized = file.split(path.sep).join('/').replaceAll('\\', '/')
+  const commands = isCommandFile(normalized) || isShellScript(normalized, contents)
+  if (!commands && !isCodeFile(normalized)) return []
+  const sites: Site[] = commands
+    ? commandSites(normalized, contents)
+    : codeSites(normalized, contents)
+  const seen = new Set<string>()
   const violations: Violation[] = []
-  if (found.sourceText) {
+  for (const site of sites.sort((left, right) => left.offset - right.offset)) {
+    const line = lineAt(contents, site.offset)
+    const key = `${line}\0${site.kind}`
+    if (seen.has(key)) continue
+    seen.add(key)
     violations.push({
       file: normalized,
-      message:
-        'Never run a worker from source text (the eval option or a data: URL). Write a typed worker entry, add it to MAIN_WORKER_ENTRIES (scripts/vite/main-worker-entries.ts) and start it by path with its values in workerData.',
-    })
-  }
-  if (
-    normalized.startsWith('scripts/') &&
-    !SCRIPT_PATH_READERS.has(normalized) &&
-    found.scriptPath
-  ) {
-    violations.push({
-      file: normalized,
-      message:
-        'A script that checks its own path argument (argv[1]) to decide whether to run is false through a symlink, so it exits 0 without running. Use isInvokedDirectly or runWhenInvokedDirectly (scripts/support/direct-invocation.ts).',
+      message: `[${site.kind}] ${MESSAGES[site.kind]}`,
+      detail: `${normalized}:${line}`,
     })
   }
   return violations

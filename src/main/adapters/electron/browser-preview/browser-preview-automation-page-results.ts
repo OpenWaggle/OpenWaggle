@@ -1,6 +1,7 @@
 import { uncheckedFields } from '@shared/utils/object-shape'
 import { matchBy } from '@diegogbrisa/ts-match'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
+import { BrowserPreviewAutomationDocumentChangedError } from './browser-preview-automation-document-change'
 
 const MAX_ACCESSIBILITY_NODES = 512
 
@@ -23,25 +24,39 @@ const pageSnapshotSchema = Schema.Struct({
   interactiveElements: Schema.Array(interactiveElementSchema),
 })
 
+/** A locator call in a document without Playwright's InjectedScript (`...-page-functions.ts`). */
+const runtimeMissingSchema = Schema.Struct({ kind: Schema.Literal('runtime-missing') })
+
 const actionOutcomeSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('ok') }),
   Schema.Struct({ kind: Schema.Literal('not-found') }),
   Schema.Struct({ kind: Schema.Literal('not-editable') }),
   Schema.Struct({ kind: Schema.Literal('invalid-selector'), message: Schema.String }),
+  runtimeMissingSchema,
 ])
 
 const pointOutcomeSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('point'), x: Schema.Number, y: Schema.Number }),
   Schema.Struct({ kind: Schema.Literal('not-found') }),
   Schema.Struct({ kind: Schema.Literal('invalid-selector'), message: Schema.String }),
+  runtimeMissingSchema,
 ])
 
 const waitOutcomeSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('match'), matched: Schema.Boolean }),
   Schema.Struct({ kind: Schema.Literal('invalid-selector'), message: Schema.String }),
+  runtimeMissingSchema,
 ])
 
 const viewportSchema = Schema.Struct({ width: Schema.Number, height: Schema.Number })
+
+/**
+ * The page answered a locator call without Playwright's InjectedScript: a navigation replaced the
+ * document after the runtime was installed, so the action sees a document change.
+ */
+export const throwBrowserPreviewRuntimeMissing = () => {
+  throw new BrowserPreviewAutomationDocumentChangedError()
+}
 
 function decodeOrThrow<A, I>(schema: Schema.Codec<A, I>, value: unknown, description: string) {
   const decoded = safeDecodeUnknown(schema, value)
@@ -67,6 +82,7 @@ export function decodeBrowserPreviewClickPoint(value: unknown) {
     .with('invalid-selector', ({ message }) => {
       throw new Error(`Browser preview locator was invalid: ${message}`)
     })
+    .with('runtime-missing', throwBrowserPreviewRuntimeMissing)
     .exhaustive()
 }
 
@@ -87,6 +103,7 @@ export function assertBrowserPreviewActionOutcome(value: unknown) {
     .with('invalid-selector', ({ message }) => {
       throw new Error(`Browser preview locator was invalid: ${message}`)
     })
+    .with('runtime-missing', throwBrowserPreviewRuntimeMissing)
     .exhaustive()
 }
 
@@ -101,6 +118,7 @@ export function decodeBrowserPreviewWaitMatch(value: unknown) {
     .with('invalid-selector', ({ message }) => {
       throw new Error(`Browser preview locator was invalid: ${message}`)
     })
+    .with('runtime-missing', throwBrowserPreviewRuntimeMissing)
     .exhaustive()
 }
 

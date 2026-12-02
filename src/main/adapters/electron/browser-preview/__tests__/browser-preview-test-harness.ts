@@ -4,6 +4,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { Input, WebContents, WebPreferences } from 'electron'
 import { type Mock, vi } from 'vitest'
 import type { BrowserPreviewOwnerRegistry } from '../browser-preview-owner-registry'
+import type { createFakePreviewPagePreload } from './browser-preview-page-preload-fake'
 
 interface FakeNavigationHistory {
   readonly canGoBack: ReturnType<typeof vi.fn>
@@ -39,6 +40,10 @@ interface FakePreviewContents extends EventEmitter {
   readonly isFocused: ReturnType<typeof vi.fn>
   readonly setWindowOpenHandler: ReturnType<typeof vi.fn>
   readonly executeJavaScriptInIsolatedWorld: ReturnType<typeof vi.fn>
+  /** The page preload: the controller overlay and favicon rasters reach it here. */
+  readonly send: ReturnType<typeof createFakePreviewPagePreload>['send']
+  readonly ipc: ReturnType<typeof createFakePreviewPagePreload>['ipc']
+  readonly rasterAnswer: ReturnType<typeof createFakePreviewPagePreload>['rasterAnswer']
   currentUrl: string
   currentTitle: string
   destroyed: boolean
@@ -94,6 +99,8 @@ export function getBrowserPreviewElectronMocks() {
 
 vi.mock('electron', async () => {
   const { EventEmitter: RuntimeEventEmitter } = await import('node:events')
+  const { createFakePreviewPagePreload: fakePagePreload } =
+    await import('./browser-preview-page-preload-fake')
 
   class FakeSessionImpl extends RuntimeEventEmitter implements FakeSession {
     readonly setPermissionCheckHandler = vi.fn()
@@ -145,6 +152,10 @@ vi.mock('electron', async () => {
       },
     )
     readonly executeJavaScriptInIsolatedWorld = vi.fn(() => Promise.resolve(null))
+    private readonly pagePreload = fakePagePreload()
+    readonly send = this.pagePreload.send
+    readonly ipc = this.pagePreload.ipc
+    readonly rasterAnswer = this.pagePreload.rasterAnswer
     currentUrl = ''
     currentTitle = ''
     destroyed = false

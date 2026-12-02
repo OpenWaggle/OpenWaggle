@@ -5,6 +5,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { Debugger, WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CdpCommandParams, CdpInputEventParams } from '../browser-preview-cdp-input-params'
+import { answerBrowserPreviewPageFunctionCommand } from './browser-preview-page-function-test-harness'
 
 const electronMocks = vi.hoisted(() => ({
   getFocusedWebContents: vi.fn(),
@@ -22,12 +23,19 @@ const {
   typeIntoBrowserPreviewPage,
   waitForBrowserPreviewPage,
 } = await import('../browser-preview-automation-page-actions')
+const { browserPreviewPageClickPoint, browserPreviewPageViewport, browserPreviewPageWaitMatch } =
+  await import('../browser-preview-automation-page-functions')
+const { browserPreviewPlaywrightInstalledInPage } =
+  await import('../browser-preview-playwright-page-functions')
 
 type CommandHandler = (method: string, params?: CdpCommandParams) => unknown
+type PageFunctionAnswer = Parameters<typeof answerBrowserPreviewPageFunctionCommand>[2]
 
-function evaluatedExpression(params: CdpCommandParams | undefined) {
-  const expression = uncheckedFields<{ expression: string }>(params).expression
-  return typeof expression === 'string' ? expression : ''
+/** Answers page function calls with `answer`, and every other command with `other`. */
+function pageFunctions(answer: PageFunctionAnswer, other: CommandHandler = () => ({})) {
+  const handler: CommandHandler = (method, params) =>
+    answerBrowserPreviewPageFunctionCommand(method, params, answer) ?? other(method, params)
+  return handler
 }
 
 function createPage(commandHandler: CommandHandler) {
@@ -93,8 +101,8 @@ describe('browser preview automation page actions', () => {
 
   it('cancels a pending page wait without waiting for its timeout', async () => {
     const abortController = new AbortController()
-    const { page, sendCommand } = createPage((method) =>
-      method === 'Runtime.evaluate' ? evaluated({ kind: 'match', matched: false }) : {},
+    const { page, sendCommand } = createPage(
+      pageFunctions(() => ({ kind: 'match', matched: false })),
     )
     const controller = new BrowserPreviewAutomationController()
     const waiting = waitForBrowserPreviewPage(
@@ -107,7 +115,7 @@ describe('browser preview automation page actions', () => {
 
     await vi.waitFor(() =>
       expect(sendCommand).toHaveBeenCalledWith(
-        'Runtime.evaluate',
+        'Runtime.callFunctionOn',
         expect.objectContaining({ returnByValue: true }),
       ),
     )
@@ -120,20 +128,22 @@ describe('browser preview automation page actions', () => {
     let runtimeChecks = 0
     let waitChecks = 0
     let navigate = () => undefined
-    const { contentsEvents, page, sendCommand } = createPage((method, params) => {
-      if (method !== 'Runtime.evaluate') return {}
-      const expression = evaluatedExpression(params)
-      if (expression === 'Boolean(globalThis.__openWagglePlaywrightInjected)') {
-        runtimeChecks += 1
-        return evaluated(runtimeChecks === 1)
-      }
-      if (expression.includes("kind: 'match'")) {
-        waitChecks += 1
-        if (waitChecks === 1) queueMicrotask(navigate)
-        return evaluated({ kind: 'match', matched: waitChecks > 1 })
-      }
-      return evaluated(true)
-    })
+    const installs: unknown[][] = []
+    const { contentsEvents, page } = createPage(
+      pageFunctions((pageFunction, args) => {
+        if (pageFunction === browserPreviewPlaywrightInstalledInPage) {
+          runtimeChecks += 1
+          return runtimeChecks === 1
+        }
+        if (pageFunction === browserPreviewPageWaitMatch) {
+          waitChecks += 1
+          if (waitChecks === 1) queueMicrotask(navigate)
+          return { kind: 'match', matched: waitChecks > 1 }
+        }
+        installs.push([...args])
+        return true
+      }),
+    )
     navigate = () => {
       contentsEvents.emit(
         'did-start-navigation',
@@ -153,27 +163,25 @@ describe('browser preview automation page actions', () => {
 
     expect(runtimeChecks).toBe(2)
     expect(waitChecks).toBe(2)
-    expect(sendCommand).toHaveBeenCalledWith(
-      'Runtime.evaluate',
-      expect.objectContaining({
-        expression: expect.stringContaining('__openWagglePlaywrightInjected'),
-      }),
-    )
+    // The second document got Playwright again, its options as data.
+    expect(installs).toEqual([[undefined, expect.objectContaining({ browserName: 'chromium' })]])
   })
 
   it('releases a pressed mouse button when dispatch fails', async () => {
-    const { page, sendCommand } = createPage((method, params) => {
-      if (method === 'Runtime.evaluate') {
-        return evaluated({ width: 800, height: 600 })
-      }
-      if (
-        method === 'Input.dispatchMouseEvent' &&
-        uncheckedFields<CdpInputEventParams>(params).type === 'mousePressed'
-      ) {
-        throw new Error('mouse dispatch failed')
-      }
-      return {}
-    })
+    const { page, sendCommand } = createPage(
+      pageFunctions(
+        () => ({ width: 800, height: 600 }),
+        (method, params) => {
+          if (
+            method === 'Input.dispatchMouseEvent' &&
+            uncheckedFields<CdpInputEventParams>(params).type === 'mousePressed'
+          ) {
+            throw new Error('mouse dispatch failed')
+          }
+          return {}
+        },
+      ),
+    )
     const controller = new BrowserPreviewAutomationController()
 
     await expect(clickBrowserPreviewPage(controller, page, { x: 25, y: 30 })).rejects.toThrow(
@@ -198,18 +206,16 @@ describe('browser preview automation page actions', () => {
 
   it('retries a locator click until the target becomes actionable', async () => {
     let clickAttempts = 0
-    const { page, sendCommand } = createPage((method, params) => {
-      if (method !== 'Runtime.evaluate') return {}
-      const expression = evaluatedExpression(params)
-      if (expression.includes('__openWagglePlaywrightInjected)')) return evaluated(true)
-      if (expression.includes("kind: 'point'")) {
-        clickAttempts += 1
-        return evaluated(
-          clickAttempts < 3 ? { kind: 'not-found' } : { kind: 'point', x: 40, y: 50 },
-        )
-      }
-      return evaluated({ width: 800, height: 600 })
-    })
+    const { page, sendCommand } = createPage(
+      pageFunctions((pageFunction) => {
+        if (pageFunction === browserPreviewPlaywrightInstalledInPage) return true
+        if (pageFunction === browserPreviewPageClickPoint) {
+          clickAttempts += 1
+          return clickAttempts < 3 ? { kind: 'not-found' } : { kind: 'point', x: 40, y: 50 }
+        }
+        return pageFunction === browserPreviewPageViewport ? { width: 800, height: 600 } : null
+      }),
+    )
     const controller = new BrowserPreviewAutomationController()
 
     await clickBrowserPreviewPage(controller, page, { selector: '#eventual', timeoutMs: 1_000 })
@@ -223,19 +229,17 @@ describe('browser preview automation page actions', () => {
 
   it('retries typing while a target is missing or disabled', async () => {
     let typeAttempts = 0
-    const { page } = createPage((method, params) => {
-      if (method !== 'Runtime.evaluate') return {}
-      const expression = evaluatedExpression(params)
-      if (expression.includes('__openWagglePlaywrightInjected)')) return evaluated(true)
-      typeAttempts += 1
-      return evaluated(
-        typeAttempts === 1
+    const { page } = createPage(
+      pageFunctions((pageFunction) => {
+        if (pageFunction === browserPreviewPlaywrightInstalledInPage) return true
+        typeAttempts += 1
+        return typeAttempts === 1
           ? { kind: 'not-found' }
           : typeAttempts === 2
             ? { kind: 'not-editable' }
-            : { kind: 'ok' },
-      )
-    })
+            : { kind: 'ok' }
+      }),
+    )
     const controller = new BrowserPreviewAutomationController()
 
     await typeIntoBrowserPreviewPage(controller, page, {

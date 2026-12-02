@@ -11,42 +11,8 @@ import { McpClient } from '@earendil-works/pi-mcp'
 import { afterEach, describe, expect, it } from 'vitest'
 import { McpSessionConnectionPool } from '../../../mcp/pool/mcp-session-connection-pool'
 import type { McpSessionConnectionPoolOptions } from '../../../mcp/pool/mcp-session-connection-pool-types'
+import { mcpStdioLauncherArgs } from '../../../../test-support/script-fixtures'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
-
-/**
- * A stdio MCP server. It ignores stdin closing so only the process-group kill can stop it, and
- * reports its own and its parent's pid so the test can check both are gone.
- */
-const SERVER = `
-const readline = require('node:readline')
-let initializes = 0
-let pendingCall
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') {
-    initializes += 1
-    send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } } })
-  } else if (message.method === 'tools/list') {
-    send({ id: message.id, result: { tools: [{ name: 'whoami', inputSchema: { type: 'object' } }, { name: 'sample', inputSchema: { type: 'object' } }] } })
-  } else if (message.method === 'tools/call' && message.params.name === 'sample') {
-    pendingCall = message.id
-    send({ id: 'sampling-1', method: 'sampling/createMessage', params: { messages: [], maxTokens: 10 } })
-  } else if (message.method === 'tools/call') {
-    send({ id: message.id, result: { content: [{ type: 'text', text: JSON.stringify({ pid: process.pid, parent: process.ppid, initializes }) }] } })
-  } else if (message.id === 'sampling-1') {
-    send({ id: pendingCall, result: { content: [{ type: 'text', text: JSON.stringify(message.result ?? message.error) }] } })
-  }
-})
-setInterval(() => {}, 1000)
-`
-
-/** A package runner stand-in: starts the server as its child and waits, as `npx` does. */
-const WRAPPER = `
-const child = require('node:child_process').spawn(process.execPath, ['-e', process.env.MCP_FIXTURE_SERVER], { stdio: 'inherit' })
-child.on('exit', (code) => process.exit(code ?? 0))
-setInterval(() => {}, 1000)
-`
 
 const pools: McpSessionConnectionPool[] = []
 
@@ -65,8 +31,9 @@ function serverSpec() {
     name: 'fixture',
     config: {
       command: process.execPath,
-      args: ['-e', WRAPPER],
-      env: { MCP_FIXTURE_SERVER: SERVER },
+      // A package runner stand-in in front of the server, as `npx` is. The server ignores stdin
+      // closing, so only the process-group kill can stop it.
+      args: mcpStdioLauncherArgs('wait', 'sampling'),
     },
     source: 'test',
   }

@@ -31,21 +31,7 @@ import { forgetKnownMcpServerStates } from '../mcp-server-status-registry'
 import { openWaggleMcpConnectionHooks } from '../mcp-session-context'
 import { cachedMcpAppToolNames } from '../mcp-tool-catalogs'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
-
-/** A stdio MCP server with a plain tool and one that opens an MCP App. */
-const SERVER = `
-const readline = require('node:readline')
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } } })
-  if (message.method === 'tools/list') send({ id: message.id, result: { tools: [
-    { name: 'search', description: 'Search', inputSchema: { type: 'object' } },
-    { name: 'show', description: 'Show', inputSchema: { type: 'object' }, _meta: { ui: { resourceUri: 'ui://fixture/show' } } },
-  ] } })
-  if (message.method === 'tools/call') send({ id: message.id, result: { content: [{ type: 'text', text: 'ok' }] } })
-})
-`
+import { mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 
 const SESSION_ID = 'exposure-session'
 const cleanups: (() => Promise<void> | void)[] = []
@@ -69,7 +55,11 @@ afterEach(async () => {
 function configureDirectServer() {
   const file = path.join(roots.piAgentDir, 'mcp.json')
   mkdirSync(path.dirname(file), { recursive: true })
-  const config = { command: process.execPath, args: ['-e', SERVER], exposure: 'direct' }
+  const config = {
+    command: process.execPath,
+    args: mcpStdioServerArgs('search-and-app'),
+    exposure: 'direct',
+  }
   writeFileSync(file, JSON.stringify({ mcpServers: { fixture: config } }))
   return file
 }

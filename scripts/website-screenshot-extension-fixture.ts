@@ -1,12 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
-
-const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+import { type ExtensionQaFixtureId, installExtensionQaFixture } from './extension-qa-fixtures'
 
 /** The repository's development fixture extension (`fixtures/extensions/`). */
-const FIXTURE_EXTENSION_ID = 'openwaggle-github-issues-overview'
+const FIXTURE_EXTENSION_ID = 'openwaggle-github-issues-overview' satisfies ExtensionQaFixtureId
 export const FIXTURE_EXTENSION_NAME = 'GitHub Issues Overview'
 /**
  * A made-up repository the capture saves in the extension's settings, so the images never show a
@@ -35,15 +33,10 @@ async function excludeFromGitStatus(projectPath: string) {
   await fs.appendFile(excludePath, `\n${PROJECT_EXCLUDE_ENTRY}\n`, 'utf8')
 }
 
-/** Copies the fixture package into the project, like `pnpm extension:qa:install` for a checkout. */
+/** Installs and builds the fixture package in the project, like `bun run extension:qa:install`. */
 export async function installFixtureExtension(projectPath: string) {
   await excludeFromGitStatus(projectPath)
-  const target = packageDirectory(projectPath)
-  await fs.rm(target, { recursive: true, force: true })
-  await fs.mkdir(path.dirname(target), { recursive: true })
-  await fs.cp(path.join(ROOT_DIR, 'fixtures', 'extensions', FIXTURE_EXTENSION_ID), target, {
-    recursive: true,
-  })
+  await installExtensionQaFixture(FIXTURE_EXTENSION_ID, packageDirectory(projectPath))
 }
 
 export async function deleteFixtureExtension(projectPath: string) {

@@ -535,8 +535,10 @@ Stdio servers run through pi-mcp's `StdioTransport` in their own process group (
 closed by closing stdin, then SIGTERM and SIGKILL to the whole group, or `taskkill /T /F` on
 Windows. That terminates a package runner (`npx`, `pnpm dlx`, `bunx`, `uvx`) together with the
 server it launched. Once a runner launch has run, a background probe (`npx --yes
---package=<spec> -- node -e …`, and the same for `npm exec`, `pnpm dlx`, `bunx`) records the bin the
-runner resolved, and later launches spawn it directly with the runner's `node` and its
+--package=<spec> -- node <probe>`, and the same for `npm exec`, `pnpm dlx`, `bunx`) records the bin
+the runner resolved. The probe is a typed entry the main build emits
+(`mcp-package-runner-probe-entry.ts`); the user's Node cannot read inside `app.asar`, so the packaged
+app keeps it in `app.asar.unpacked`. Later launches spawn the resolved bin directly with the runner's `node` and its
 `node_modules/.bin` first on `PATH` (`mcp-package-runner-bypass.ts`, D1.2), saving the ~80 MB runner
 process per server and the registry check `@latest` makes on every launch. Resolutions live in
 `<userData>/mcp/package-runner-bins.json`, keyed by runner, spec, working directory and `PATH`; a

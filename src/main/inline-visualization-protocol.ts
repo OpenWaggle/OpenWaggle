@@ -14,7 +14,8 @@ import { readInlineVisualizationSource } from './application/inline-visualizatio
 import { trustedOrigins } from './desktop-shell/trusted-origins'
 import baseStyles from './inline-visualization-assets/base.css.raw?raw'
 import hostStyles from './inline-visualization-assets/host.css.raw?raw'
-import hostRuntime from './inline-visualization-assets/host-runtime.js.raw?raw'
+import { hostRuntimeAsset } from './inline-visualization-assets/host-runtime-asset'
+import { VISUALIZATION_CONTENT_SECURITY_POLICY } from './inline-visualization-content-security-policy'
 import { loadLucideRuntimeAsset } from './inline-visualization-assets/lucide-runtime'
 import { createLogger } from './logger'
 import { describeError } from './error-description'
@@ -31,57 +32,25 @@ const FRAME_HOST_PATTERN =
 const FRAME_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const STATIC_ASSET_HOST = 'assets'
 const LUCIDE_RUNTIME_PATH_PREFIX = '/lucide-'
-const CDN_SOURCES = [
-  'https://cdnjs.cloudflare.com',
-  'https://cdn.jsdelivr.net',
-  'https://esm.sh',
-  'https://fonts.bunny.net',
-  'https://fonts.googleapis.com',
-  'https://fonts.gstatic.com',
-  'https://unpkg.com',
-] as const
-const LOCAL_RESOURCE_SOURCES = ['blob:', 'data:'] as const
-const SCRIPT_SOURCES = [
-  "'unsafe-inline'",
-  "'unsafe-eval'",
-  "'wasm-unsafe-eval'",
-  `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}:`,
-  ...LOCAL_RESOURCE_SOURCES,
-  ...CDN_SOURCES,
-] as const
-const STYLE_SOURCES = [
-  "'unsafe-inline'",
-  `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}:`,
-  ...LOCAL_RESOURCE_SOURCES,
-  ...CDN_SOURCES,
-] as const
-const IMAGE_SOURCES = ['data:', 'blob:', ...CDN_SOURCES] as const
-
-export const VISUALIZATION_CONTENT_SECURITY_POLICY = [
-  `default-src 'none'`,
-  `script-src ${SCRIPT_SOURCES.join(' ')}`,
-  `script-src-elem ${SCRIPT_SOURCES.join(' ')}`,
-  `style-src ${STYLE_SOURCES.join(' ')}`,
-  `img-src ${IMAGE_SOURCES.join(' ')}`,
-  `font-src ${LOCAL_RESOURCE_SOURCES.join(' ')} ${CDN_SOURCES.join(' ')}`,
-  `media-src data: blob: ${CDN_SOURCES.join(' ')}`,
-  'connect-src blob: data:',
-  `worker-src 'none'`,
-  `child-src 'none'`,
-  `frame-src 'none'`,
-  `object-src 'none'`,
-  `base-uri 'none'`,
-  `form-action 'none'`,
-].join('; ')
+const HOST_RUNTIME_PATH_PREFIX = '/host-runtime-'
 
 /** Content-addressed, so the frame may cache it for good: `.../lucide-<sha256 prefix>.js`. */
 function lucideRuntimeUrl(digest: string) {
   return `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}://${STATIC_ASSET_HOST}${LUCIDE_RUNTIME_PATH_PREFIX}${digest}.js`
 }
 
+/** Content-addressed like Lucide's: `.../host-runtime-<sha256 prefix>.js`. */
+function hostRuntimeUrl() {
+  return `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}://${STATIC_ASSET_HOST}${HOST_RUNTIME_PATH_PREFIX}${hostRuntimeAsset().digest}.js`
+}
+
+/**
+ * Loads the host runtime by URL from the head, before the fragment, so it runs before fragment
+ * code. Its values are data on the script element, never spliced into its code.
+ */
 function hostRuntimeScript(lucideDigest: string) {
-  const lucideUrl = lucideRuntimeUrl(lucideDigest)
-  return `<script>${hostRuntime.replace('__OPENWAGGLE_LUCIDE_ASSET_URL__', lucideUrl)}</script>`
+  const lucideUrl = escapeHtmlAttribute(lucideRuntimeUrl(lucideDigest))
+  return `<script src="${hostRuntimeUrl()}" ${INLINE_VISUALIZATION_PROTOCOL.LUCIDE_RUNTIME_ATTRIBUTE}="${lucideUrl}"></script>`
 }
 const HOST_STYLES = `<style>${hostStyles}</style>`
 
@@ -180,7 +149,11 @@ function parseVisualizationRequest(requestUrl: string) {
   return { frameHost: url.host }
 }
 
-/** Only the exact runtime URL: a query or hash makes it another request. */
+/** Only the exact runtime URLs: a query or hash makes it another request. */
+function isHostRuntimeRequest(requestUrl: string) {
+  return new URL(requestUrl).href === hostRuntimeUrl()
+}
+
 function isLucideRuntimeRequest(requestUrl: string, lucideDigest: string) {
   return new URL(requestUrl).href === lucideRuntimeUrl(lucideDigest)
 }
@@ -285,6 +258,9 @@ export function registerInlineVisualizationProtocolOnce(
       if (isBaseStyleRequest(request.url)) {
         if (!isRegisteredAssetRequest(request.url)) return notFoundResponse()
         return immutableAssetResponse(baseStyles, CSS_CONTENT_TYPE)
+      }
+      if (isHostRuntimeRequest(request.url)) {
+        return immutableAssetResponse(hostRuntimeAsset().source, JAVASCRIPT_CONTENT_TYPE)
       }
       // Read from Lucide's package on the first request, not at startup (lucide-runtime.ts).
       const lucide = await loadLucideRuntimeAsset()

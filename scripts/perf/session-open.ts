@@ -18,7 +18,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import type { Page } from '@playwright/test'
-import { IPC_LOG_INSTALL, IPC_LOG_READ, IPC_LOG_RESET } from './lib/main-inspector'
+import { installIpcLog, readIpcLog, resetIpcLog } from './lib/main-process-ipc'
 import { resolvePerfApp } from './lib/perf-app'
 import { log, measurementEnvironment, writeJsonResult, exitWhenFlushed } from './lib/perf-results'
 import { summarizeRuns } from './lib/perf-stats'
@@ -157,17 +157,17 @@ async function measureOpen(
     },
     async ({ page, inspector }) => {
       if (!inspector) throw new Error('The main-process inspector did not attach.')
-      await inspector.evaluate(IPC_LOG_INSTALL)
-      await inspector.evaluate(IPC_LOG_RESET)
+      await inspector.call(installIpcLog)
+      await inspector.call(resetIpcLog)
       const openMs = await openAndWait(page, title, LAST_TURN_TEXT)
       let crossProjectOpenMs: number | null = null
       if (options.mode === 'cross-project' && otherProjectTitle) {
         await delay(options.switchDelayMs)
-        await inspector.evaluate(IPC_LOG_RESET)
+        await inspector.call(resetIpcLog)
         crossProjectOpenMs = await openAndWait(page, otherProjectTitle, LAST_TURN_TEXT)
       }
       await delay(SETTLE_AFTER_OPEN_MS)
-      const ipc: unknown = JSON.parse(String(await inspector.evaluate(IPC_LOG_READ)))
+      const ipc: unknown = JSON.parse(String(await inspector.call(readIpcLog)))
       const dom = await page.evaluate(() => ({
         domNodes: document.getElementsByTagName('*').length,
         // Chromium's non-standard `performance.memory`.

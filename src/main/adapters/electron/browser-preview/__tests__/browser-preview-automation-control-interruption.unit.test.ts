@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BrowserPreviewAutomationController } from '../browser-preview-automation-control'
+import { browserPreviewPageViewport } from '../browser-preview-automation-page-functions'
 import { createBrowserPreviewAutomationPageFixture as createPage } from './browser-preview-automation-control-test-harness'
 
 describe('browser preview automation controller interruption', () => {
@@ -100,7 +101,7 @@ describe('browser preview automation controller interruption', () => {
       controller.run(page, 'evaluate', async (context) => {
         await context.send('Runtime.enable')
         debuggerEvents.emit('message', {}, 'Runtime.executionContextsCleared', {}, '')
-        return context.evaluate('answer')
+        return context.callPageFunction(browserPreviewPageViewport)
       }),
     ).rejects.toThrow('interrupted by page navigation')
   })

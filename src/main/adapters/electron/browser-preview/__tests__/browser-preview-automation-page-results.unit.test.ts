@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BrowserPreviewAutomationDocumentChangedError } from '../browser-preview-automation-document-change'
 import {
   assertBrowserPreviewActionOutcome,
   boundedBrowserPreviewAccessibilityTree,
@@ -68,6 +69,16 @@ describe('browser preview automation page results', () => {
     expect(() =>
       decodeBrowserPreviewWaitMatch({ kind: 'invalid-selector', message: 'bad selector' }),
     ).toThrow('bad selector')
+    // A locator call in a document without Playwright's runtime is a document change.
+    for (const decode of [
+      decodeBrowserPreviewClickPoint,
+      assertBrowserPreviewActionOutcome,
+      decodeBrowserPreviewWaitMatch,
+    ]) {
+      expect(() => decode({ kind: 'runtime-missing' })).toThrow(
+        BrowserPreviewAutomationDocumentChangedError,
+      )
+    }
   })
 
   it('bounds accessibility snapshots while preserving non-tree responses', () => {

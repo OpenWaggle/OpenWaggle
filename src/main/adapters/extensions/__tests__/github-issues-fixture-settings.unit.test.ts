@@ -3,6 +3,7 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { extensionQaFixtureSourcePath } from '../../../../../scripts/extension-qa-fixtures'
 
 const GITHUB_ISSUES_EXTENSION_ID = 'openwaggle-github-issues-overview'
 const CONFIG_KEY = 'github.issues.config'
@@ -39,14 +40,12 @@ interface FixtureModule {
   readonly mount: (context: FixtureMountContext) => Promise<void>
 }
 
+/**
+ * A module's TypeScript source. The install builds `src/<name>.ts` into the `modules/<name>.js` the
+ * renderer loads; `github-issues-fixture.unit.test.ts` loads the built modules.
+ */
 function fixtureModulePath(relativePath: string) {
-  return path.join(
-    process.cwd(),
-    'fixtures',
-    'extensions',
-    GITHUB_ISSUES_EXTENSION_ID,
-    relativePath,
-  )
+  return path.join(extensionQaFixtureSourcePath(GITHUB_ISSUES_EXTENSION_ID), relativePath)
 }
 
 function isFixtureModule(value: unknown): value is FixtureModule {
@@ -147,7 +146,7 @@ describe('GitHub Issues Overview extension settings fixture', () => {
     const fetchMock = vi.fn<typeof fetch>(async () => githubIssuesResponse())
     vi.stubGlobal('fetch', fetchMock)
     const { configStore, context } = createContext()
-    const settingsModule = await importFixtureModule('modules/settings.js')
+    const settingsModule = await importFixtureModule('src/settings.ts')
 
     await settingsModule.mount(context)
 
