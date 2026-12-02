@@ -17,10 +17,14 @@ describe('package alias redirect page', () => {
     )
 
     expect(html).toContain('data-package-alias-target="/docs/packages/extension-react/0.1/"')
-    // The redirect is Astro's bundled module (package-alias-redirect.ts), never inline code.
+    // The redirect is this component's own processed script, which imports
+    // package-alias-redirect.ts; `astro build` bundles it into the page as one inline module.
     const scripts = html.match(/<script\b[^>]*>/gu) ?? []
     expect(scripts).toHaveLength(1)
     expect(scripts[0]).toContain('type="module"')
+    expect(scripts[0]).toMatch(
+      /src="[^"]*\/PackageAliasRedirect\.astro\?astro&type=script&index=0&lang\.ts"/u,
+    )
   })
 
   it('keeps a canonical URL, a zero-delay noscript refresh and a fallback link', async () => {
