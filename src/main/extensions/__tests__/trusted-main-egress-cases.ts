@@ -50,6 +50,7 @@ export const BUILTIN_CASES: readonly EgressCase[] = [
 /** APIs only Bun has. The Node run has no such globals to reach. */
 export const BUN_CASES: readonly EgressCase<BunEgressCase>[] = [
   { name: 'Bun.connect', denial: RAW_SOCKET },
+  { name: 'a named import of connect from bun', denial: RAW_SOCKET },
   { name: 'connect from the bun module', denial: RAW_SOCKET },
   { name: 'Bun.udpSocket', denial: UDP },
   { name: 'Bun.spawn', denial: PROCESS },

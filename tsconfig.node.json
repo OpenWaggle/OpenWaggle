@@ -63,6 +63,8 @@
     "packages/*/dist",
     "packages/*/dist-cjs",
     "packages/*/.pack",
+    // Bun's egress fixtures, their own project for the `bun` module they declare.
+    "tests/fixtures/trusted-main/egress/bun",
     ".typecheck"
   ]
 }

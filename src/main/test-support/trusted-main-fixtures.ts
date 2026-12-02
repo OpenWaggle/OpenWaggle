@@ -62,6 +62,7 @@ export type TrustedMainEgressCase =
 /** Bun's own ways out, which the `bun-*` egress modules try. */
 export type BunEgressCase =
   | 'Bun.connect'
+  | 'a named import of connect from bun'
   | 'connect from the bun module'
   | 'Bun.udpSocket'
   | 'Bun.spawn'
@@ -92,7 +93,7 @@ export interface TrustedMainEgressValues {
  * The module of each egress case, in tests/fixtures/trusted-main/egress/. Each imports only the
  * form its case is named for, so a guard that misses one form fails that case alone.
  */
-const EGRESS_MODULES: Record<TrustedMainEgressCase | BunEgressCase, string> = {
+const EGRESS_MODULES: Record<TrustedMainEgressCase, string> = {
   'a namespace import of node:net': 'namespace-net.mts',
   'a dynamic import of node:net': 'dynamic-import-net.mts',
   'net loaded through require': 'require-net.mts',
@@ -128,7 +129,15 @@ const EGRESS_MODULES: Record<TrustedMainEgressCase | BunEgressCase, string> = {
   'a named import of net.connect to port 443': 'net-connect-443.mts',
   'a fetch to api.github.com': 'fetch.mts',
   'a cleanup that fetches api.github.com': 'cleanup-fetch.mts',
+}
+
+/**
+ * The module of each Bun egress case, in tests/fixtures/trusted-main/egress/bun/: a TypeScript
+ * project of its own, so the `bun` module its bun.d.ts declares reaches no other code.
+ */
+const BUN_EGRESS_MODULES: Record<BunEgressCase, string> = {
   'Bun.connect': 'bun-connect.mts',
+  'a named import of connect from bun': 'bun-named-import-connect.mts',
   'connect from the bun module': 'bun-module-connect.mts',
   'Bun.udpSocket': 'bun-udp-socket.mts',
   'Bun.spawn': 'bun-spawn.mts',
@@ -144,14 +153,28 @@ const EGRESS_MODULES: Record<TrustedMainEgressCase | BunEgressCase, string> = {
   'the global Worker': 'bun-global-worker.mts',
 }
 
-/** The helper modules an egress case imports, staged beside it under the same names. */
-const EGRESS_HELPERS = ['values.mts', 'bun-global.mts']
+const EGRESS = path.join(TRUSTED_MAIN, 'egress')
+const BUN_EGRESS = path.join(EGRESS, 'bun')
 
-/** The entry and the modules beside it of a package whose extension tries `egressCase`. */
+function isBunEgressCase(
+  egressCase: TrustedMainEgressCase | BunEgressCase,
+): egressCase is BunEgressCase {
+  return Object.hasOwn(BUN_EGRESS_MODULES, egressCase)
+}
+
+/**
+ * The entry and the modules staged beside it of a package whose extension tries `egressCase`: a
+ * Node case's module with values.mts, or a Bun case's with bun-global.mts.
+ */
 export function trustedMainEgress(egressCase: TrustedMainEgressCase | BunEgressCase) {
-  const egress = path.join(TRUSTED_MAIN, 'egress')
+  if (isBunEgressCase(egressCase)) {
+    return {
+      main: path.join(BUN_EGRESS, BUN_EGRESS_MODULES[egressCase]),
+      modules: [{ name: 'bun-global.mts', source: path.join(BUN_EGRESS, 'bun-global.mts') }],
+    }
+  }
   return {
-    main: path.join(egress, EGRESS_MODULES[egressCase]),
-    modules: EGRESS_HELPERS.map((name) => ({ name, source: path.join(egress, name) })),
+    main: path.join(EGRESS, EGRESS_MODULES[egressCase]),
+    modules: [{ name: 'values.mts', source: path.join(EGRESS, 'values.mts') }],
   }
 }
