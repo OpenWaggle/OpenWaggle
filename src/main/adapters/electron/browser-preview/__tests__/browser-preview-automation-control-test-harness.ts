@@ -1,9 +1,12 @@
-import { uncheckedFields } from '@shared/utils/object-shape'
 import { EventEmitter } from 'node:events'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { Debugger, WebContents } from 'electron'
 import { vi } from 'vitest'
 import type { CdpCommandParams } from '../browser-preview-cdp-input-params'
+import { answerBrowserPreviewPageFunctionCommand } from './browser-preview-page-function-test-harness'
+
+/** What every page function call answers in the fixture page. */
+export const FIXTURE_PAGE_FUNCTION_RESULT = 42
 
 export function createBrowserPreviewAutomationPageFixture(
   options: { readonly attached?: boolean; readonly devToolsOpen?: boolean } = {},
@@ -14,10 +17,10 @@ export function createBrowserPreviewAutomationPageFixture(
   let devToolsOpen = options.devToolsOpen ?? false
   let destroyed = false
   const sendCommand = vi.fn(async (method: string, params?: CdpCommandParams) => {
-    if (method !== 'Runtime.evaluate') return {}
-    const expression = uncheckedFields<{ expression: string }>(params).expression
-    if (expression === 'answer') return { result: { value: 42 } }
-    return { result: { value: null } }
+    return (
+      answerBrowserPreviewPageFunctionCommand(method, params, () => FIXTURE_PAGE_FUNCTION_RESULT) ??
+      {}
+    )
   })
   const browserDebugger = fromPartial<Debugger>({
     on: debuggerEvents.on.bind(debuggerEvents),

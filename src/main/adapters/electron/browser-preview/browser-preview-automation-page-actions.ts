@@ -204,7 +204,7 @@ export function evaluateBrowserPreviewPage(
     page,
     'evaluate',
     async (context) => {
-      const value = await context.evaluate(input.expression, input)
+      const value = await context.evaluateAgentExpression(input)
       const serialized = JSON.stringify(value)
       if (
         serialized !== undefined &&

@@ -12,7 +12,7 @@ import {
   browserPreviewAutomationActionError,
   replaceBrowserPreviewAutomationAction,
 } from './browser-preview-automation-action-timeline'
-import { browserPreviewCdpEvaluationValue } from './browser-preview-automation-cdp-result'
+import { evaluateBrowserPreviewAgentExpression } from './browser-preview-agent-expression'
 import {
   BrowserPreviewAutomationDeadline,
   type BrowserPreviewAutomationRunOptions,
@@ -53,10 +53,12 @@ export interface BrowserPreviewAutomationActionContext {
     pageFunction: (...args: Args) => unknown,
     ...args: Args
   ) => Promise<unknown>
-  /** Evaluates the agent's own expression for the `evaluate` action. */
-  readonly evaluate: (
-    expression: string,
-    options?: Pick<BrowserPreviewAutomationEvaluateInput, 'awaitPromise' | 'returnByValue'>,
+  /** Evaluates the agent's own expression for the `evaluate` action only. */
+  readonly evaluateAgentExpression: (
+    input: Pick<
+      BrowserPreviewAutomationEvaluateInput,
+      'expression' | 'awaitPromise' | 'returnByValue'
+    >,
   ) => Promise<unknown>
   readonly ensurePlaywright: () => Promise<void>
   readonly documentGeneration: () => number
@@ -187,16 +189,8 @@ export class BrowserPreviewAutomationController {
         withExpectedBrowserPreviewAutomationInput(session, method, params, () =>
           sendBrowserPreviewAutomationInputCleanup(session, method, params),
         ),
-      evaluate: async (expression, options) =>
-        browserPreviewCdpEvaluationValue(
-          await send('Runtime.evaluate', {
-            expression,
-            awaitPromise: options?.awaitPromise ?? true,
-            returnByValue: options?.returnByValue ?? true,
-            userGesture: true,
-            timeout: deadline.remainingMs(),
-          }),
-        ),
+      evaluateAgentExpression: (input) =>
+        evaluateBrowserPreviewAgentExpression(send, input, deadline.remainingMs()),
       callPageFunction: (pageFunction, ...args) =>
         callBrowserPreviewPageFunction(send, pageFunction, ...args),
       ensurePlaywright: () =>

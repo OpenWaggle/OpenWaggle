@@ -6,7 +6,11 @@ import { BrowserPreviewAutomationController } from '../browser-preview-automatio
 import { browserPreviewAutomationPage } from '../browser-preview-automation-page'
 import { BrowserPreviewControlOperations } from '../browser-preview-control-operations'
 import type { BrowserPreviewRecord } from '../browser-preview-records'
-import { createBrowserPreviewAutomationPageFixture as createPage } from './browser-preview-automation-control-test-harness'
+import { browserPreviewPageViewport } from '../browser-preview-automation-page-functions'
+import {
+  createBrowserPreviewAutomationPageFixture as createPage,
+  FIXTURE_PAGE_FUNCTION_RESULT,
+} from './browser-preview-automation-control-test-harness'
 
 describe('browser preview automation controller', () => {
   let controller: BrowserPreviewAutomationController
@@ -62,16 +66,21 @@ describe('browser preview automation controller', () => {
     expect(page.contents.debugger.detach).toHaveBeenCalledOnce()
   })
 
-  it('evaluates through a lazily initialized CDP session', async () => {
+  it('runs a page function through a lazily initialized CDP session', async () => {
     const { page, sendCommand } = createPage()
 
-    const result = await controller.run(page, 'evaluate', (context) => context.evaluate('answer'))
+    const result = await controller.run(page, 'viewport', (context) =>
+      context.callPageFunction(browserPreviewPageViewport),
+    )
 
-    expect(result).toBe(42)
+    expect(result).toBe(FIXTURE_PAGE_FUNCTION_RESULT)
     expect(sendCommand).toHaveBeenCalledWith('Runtime.enable')
     expect(sendCommand).toHaveBeenCalledWith(
-      'Runtime.evaluate',
-      expect.objectContaining({ expression: 'answer', returnByValue: true }),
+      'Runtime.callFunctionOn',
+      expect.objectContaining({
+        functionDeclaration: browserPreviewPageViewport.toString(),
+        returnByValue: true,
+      }),
     )
   })
 
@@ -163,11 +172,11 @@ describe('browser preview automation controller', () => {
   it('times out a stuck CDP command and advances the per-tab queue', async () => {
     const { page, sendCommand } = createPage()
     sendCommand.mockImplementation(async (method: string) => {
-      if (method === 'Runtime.evaluate') return new Promise<never>(() => undefined)
+      if (method === 'Page.getFrameTree') return new Promise<never>(() => undefined)
       return {}
     })
 
-    const stuck = controller.run(page, 'stuck', (context) => context.evaluate('never'), {
+    const stuck = controller.run(page, 'stuck', (context) => context.send('Page.getFrameTree'), {
       timeoutMs: 25,
     })
     await expect(stuck).rejects.toThrow('timed out within 25 ms')
