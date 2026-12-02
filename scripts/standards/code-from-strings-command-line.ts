@@ -28,8 +28,12 @@ const RUNTIME = String.raw`(?:"(?:[^"\n]*[\\/])?${RUNTIME_NAME}${EXE}"|'(?:[^'\n
 const COMMAND_START = String.raw`(?:^|[\n;&|(\x60]|\brun:|\bRUN\b|\$[\w:]+\s*=|-\w*c\s+["']|/[cC]\s)\s*["']?@?`
 const KEYWORDS = String.raw`(?:(?:then|do|else|elif|if|while|until|!)\s+)*`
 const ASSIGNMENTS = String.raw`(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s;&|]*)\s+)*`
-/** A launcher's options (with a value each, `sudo -u root`) and numbers (`timeout 30s`). */
-const LAUNCHER_ARGUMENTS = String.raw`(?:\s+(?:-[^\s;&|]*(?:\s+[^-\s;&|'"][^\s;&|]*)?|\d[\w.]*))*`
+/**
+ * A launcher's options (with a value each, `sudo -u root`) and numbers (`timeout 30s`), at most
+ * eight: a digit word can be an option's value or a number, so an unbounded run backtracks
+ * exponentially on a long line that does not match.
+ */
+const LAUNCHER_ARGUMENTS = String.raw`(?:\s+(?:-[^\s;&|]*(?:\s+[^-\s;&|'"][^\s;&|]*)?|\d[\w.]*)){0,8}`
 const LAUNCHER_WORD = String.raw`(?:exec|env|call|cross-env|bunx|npx|bun\s+x|(?:pnpm|yarn|npm)\s+(?:dlx|exec)|timeout|sudo|time|nohup|nice|command|xargs|xvfb-run)`
 const LAUNCHER = String.raw`(?:${LAUNCHER_WORD}${LAUNCHER_ARGUMENTS}\s+${ASSIGNMENTS})*`
 const BOUNDARY = String.raw`(?=[\s=;&|'"\x60)]|$)`

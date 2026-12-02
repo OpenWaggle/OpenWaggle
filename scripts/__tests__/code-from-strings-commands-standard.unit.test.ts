@@ -189,4 +189,11 @@ describe('no code run from strings: command files', () => {
     expect(kindsOf("spawn('npx', ['tsx', '-e', source])")).toContain('runtime-eval-flag')
     expect(kindsOf("spawnSync('ts-node', ['--eval', source])")).toContain('runtime-eval-flag')
   })
+
+  // A digit word is an option's value or a number; an unbounded launcher run backtracked
+  // exponentially (about 1.5 s on this line), so this line would time the test out.
+  it('reads a long launcher line that does not match in linear time', { timeout: 500 }, () => {
+    const line = `sudo${' -a 0'.repeat(32)} node script.ts`
+    expect(linesOf('scripts/setup.sh', line)).toEqual([])
+  })
 })
