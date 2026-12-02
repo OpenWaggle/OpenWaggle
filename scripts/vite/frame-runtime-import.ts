@@ -1,8 +1,8 @@
 import { build, type Plugin, type UserConfig } from 'vite'
 
 /**
- * `import runtime from './entry.ts?frame-runtime'`: the typed module at `entry.ts`, built for the
- * browser as one self-contained script, imported as that script's text. The main process serves
+ * An import of a typed module's path with `?frame-runtime` appended imports the module built for
+ * the browser as one self-contained script: the default export is that script's text. The main process serves
  * the text as a file the page loads by URL (an inline visualization's host runtime) or writes it
  * as one (the visualize skill's kit); it never runs it or splices values into it, so the page
  * receives its values as data. Every build, dev server and test tier that loads main-process code
