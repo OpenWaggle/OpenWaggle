@@ -13,13 +13,6 @@ import { openUnlinkedCredentialSource } from '../../../../src/main/session-host/
 
 const CHILD_TIMEOUT_MS = 10_000
 const FD_SENTINEL = 'openwaggle-protected-staging-fd3-probe'
-const FD_READER = `
-const fs = require('node:fs');
-try {
-  process.stdout.write(fs.readFileSync(3, 'utf8') === '${FD_SENTINEL}' ? 'MATCH' : 'MISMATCH');
-} catch { process.exitCode = 1; }
-`
-
 const [directoryArgument] = process.argv.slice(2)
 prepareDesktopUi()
 if (!directoryArgument) throw new Error('Protected-staging probe requires its private directory.')
@@ -70,11 +63,15 @@ async function descriptorProbe() {
   try {
     return await new Promise<{ readonly ok: boolean; readonly exitCode: number | null }>(
       (resolve, reject) => {
-        const child = spawn(process.execPath, ['-e', FD_READER], {
-          env: { ...getSafeChildEnv(), ELECTRON_RUN_AS_NODE: '1' },
-          windowsHide: true,
-          stdio: ['ignore', 'pipe', 'ignore', source.fd],
-        })
+        const child = spawn(
+          process.execPath,
+          [path.join(directory, 'fd-reader.cjs'), FD_SENTINEL],
+          {
+            env: { ...getSafeChildEnv(), ELECTRON_RUN_AS_NODE: '1' },
+            windowsHide: true,
+            stdio: ['ignore', 'pipe', 'ignore', source.fd],
+          },
+        )
         const timer = setTimeout(() => child.kill('SIGKILL'), CHILD_TIMEOUT_MS)
         let output = ''
         child.stdout?.on('data', (chunk: Buffer) => {

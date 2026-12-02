@@ -19,10 +19,12 @@ import {
 } from './scripts/vite/main-externals'
 import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
 import { mainWorkerEntriesPlugin } from './scripts/vite/main-worker-entries'
+import { frameRuntimeImportPlugin } from './scripts/vite/frame-runtime-import'
 import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
 import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
 import { pierreShikiOnlyPlugin } from './scripts/vite/pierre-shiki-only'
 import { sharedShikiResources } from './scripts/vite/shared-shiki-resources'
+import { startupScriptPlugin } from './scripts/vite/startup-script'
 import { resolveBuildIdentity } from './scripts/build-identity'
 
 // Bake this build's Build identity (docs/adr/0032) into the bundles so the
@@ -112,6 +114,7 @@ export default defineConfig({
     },
     plugins: [
       lazyExternalRequiresPlugin(isLazyMainExternal),
+      frameRuntimeImportPlugin(),
       unpdfCjsResolvePlugin(),
       rolldownExternalFixPlugin(),
       piWorkerBundlesPlugin(),
@@ -157,6 +160,28 @@ export default defineConfig({
     },
   },
   preload: {
+    build: {
+      // A preload runs before every page it serves: minified, with hidden maps kept as release
+      // artifacts like the main bundle's. Not `keepNames`, whose helper would become a chunk the
+      // preloads share, and a sandboxed preload can require only `electron`.
+      minify: true,
+      sourcemap: 'hidden',
+      rolldownOptions: {
+        // Each preload is one self-contained file: a sandboxed preload can require only `electron`,
+        // so they share no module (and so no chunk). `check:preload-bundle` holds the build to it.
+        input: {
+          index: resolve('src/preload/index.ts'),
+          // The picture-in-picture viewer's preload (BROWSER_PREVIEW_PICTURE_IN_PICTURE_PRELOAD_FILE_NAME).
+          'browser-preview-picture-in-picture': resolve(
+            'src/main/adapters/electron/browser-preview/browser-preview-picture-in-picture-preload.ts',
+          ),
+          // Each browser preview page's preload (BROWSER_PREVIEW_PAGE_PRELOAD_FILE_NAME).
+          'browser-preview-page': resolve(
+            'src/main/adapters/electron/browser-preview/browser-preview-page-preload.ts',
+          ),
+        },
+      },
+    },
     resolve: {
       alias: {
         '@shared': resolve('src/shared'),
@@ -247,6 +272,12 @@ export default defineConfig({
       },
     },
     plugins: [
+      // The cached interface scale, applied before the first paint (index.html loads it).
+      startupScriptPlugin({
+        entry: resolve('src/renderer/src/features/app-startup/startup-interface-scale.ts'),
+        fileName: 'startup-interface-scale.js',
+        page: resolve('src/renderer/index.html'),
+      }),
       isolatedTailwindSourcePlugin(),
       SHARED_SHIKI.plugin(),
       pierreShikiOnlyPlugin(),

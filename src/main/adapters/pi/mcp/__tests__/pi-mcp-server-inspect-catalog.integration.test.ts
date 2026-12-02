@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CHILD_SCRIPT, mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 
 const userData = vi.hoisted(() => ({ path: '' }))
 
@@ -21,16 +22,6 @@ const { McpSessionConnectionPool } = await import('../../../mcp/pool/mcp-session
 const { collect, FakeUpstream, flush, INITIALIZE_RESULT, initializeRequest } =
   await import('../../../mcp/pool/__tests__/fake-upstream')
 
-/** A server that now lists the tool `b`. */
-const SERVER = `
-const readline = require('node:readline')
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '2' } } })
-  if (message.method === 'tools/list') send({ id: message.id, result: { tools: [{ name: 'b', inputSchema: { type: 'object' } }] } })
-})
-`
 const LISTED_B = { tools: [{ name: 'b', inputSchema: { type: 'object' } }] }
 const CACHED_A = { tools: [{ name: 'a', inputSchema: { type: 'object' } }] }
 
@@ -75,7 +66,7 @@ async function seedOldCatalog() {
 
 describe('Check connection and the tool catalog (review R5 P2-5)', () => {
   it('makes the next Session list the tools the server offers now', async () => {
-    configure({ command: process.execPath, args: ['-e', SERVER] })
+    configure({ command: process.execPath, args: mcpStdioServerArgs('lists-b') })
     const key = await seedOldCatalog()
 
     const inspection = await inspectMcpServer({ projectPath: null, name: 'fixture' }, roots)
@@ -110,7 +101,7 @@ describe('Check connection and the tool catalog (review R5 P2-5)', () => {
   })
 
   it('forgets the catalog when the check fails, so the next Session starts the server', async () => {
-    configure({ command: process.execPath, args: ['-e', 'process.exit(1)'] })
+    configure({ command: process.execPath, args: [CHILD_SCRIPT.print, '', '1'] })
     const key = await seedOldCatalog()
 
     const inspection = await inspectMcpServer({ projectPath: null, name: 'fixture' }, roots)

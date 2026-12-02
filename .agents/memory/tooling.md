@@ -116,6 +116,37 @@ the package smoke. Findings that shaped it:
   string like `'src/**'` as a comment and dropped the code after it, hiding it from every rule
   (#537). Code files are now parsed (`parseSync` from vite) and exactly their comments blanked,
   about 0.4 s more over the repository; `code-from-strings.ts` reads the syntax tree itself.
+- `code-from-strings.ts` (no JavaScript from a string) checks every code file but `.d.ts`, tests
+  included, and flags sinks, not strings: test inputs and extension sources written to files are
+  data. It follows values only through same-file declarations (`const`/`let`/`var` and
+  `function`, so a declared function handed to `evaluate` is typed), so it also treats SCREAMING_CASE
+  names and names ending in Expression/Script/Source/Code handed to a page method as text (an
+  imported function so named is a false positive), counts `evaluate`/`evaluateHandle`/`addInitScript`
+  only on a receiver named like a page, and counts a name for a runtime (`NODE_BINARY`, `nodePath`,
+  `execPath`) as a runtime. An argument array counts only with a runtime executable (the call's, the
+  `{ command, args }` sibling, `execArgv`, or the array's first element): an earlier version also
+  flagged any array opening with `-e` kept or returned for a later spawn, which hit `grep -e` and
+  docker `-e` arrays. Arrays and objects inside `expect(…)` or its matchers are data. Command files
+  (shell incl. `.bash` and extensionless files with a shell shebang, workflows, `.husky/*`,
+  Dockerfile*, Makefile, `.ps1`, `.cmd`) are matched per logical line (continuations joined), with
+  quoted arguments blanked and the runtime in command position (`code-from-strings-command-line.ts`);
+  package.json is read as JSON for its `scripts` values only and actions.json for its `command`
+  values (`code-from-strings-commands.ts`). Hooks, Docker, Make, `.ps1`/`.cmd`/`.bash`, extensionless
+  files and files under a folder named node_modules get only the no-JavaScript rules
+  (`javaScriptOnlyGlobs`/`nodeModulesGlobs` in `check-repository-standards.ts`), since the
+  forbidden-reference rule would flag the benchmark Dockerfile's agent names. A text gate skips the
+  parse for files without a trigger token (about four in five). One more alternative in the gate
+  regex cost it JSC's fast scan (+90 ms over the repository), so later gate tokens are `includes`
+  checks tested apart. The full standards check runs in about 4.3-4.6 s wall, 3.7-3.9 s user.
+  `.pi/**` is scanned; the JavaScript-file rule reads every listed file name, ignored folders
+  included. A folder named node_modules is no exemption for the no-JavaScript rules: an installed
+  one is git-ignored, so never listed. `javascript-files.ts` also fails a non-TypeScript file whose
+  shebang runs node, bun or deno, and an inline JavaScript `<script>` in an `.html` page.
+  Known gaps (standards.md lists them): a runtime from a shell variable or a template substitution,
+  a launcher by path, options with values before `-e`, container and remote commands, Dockerfile
+  `CMD`/`ENTRYPOINT` shell forms, unread command files (`.mcp.json`, editor JSON, `.zsh`, `.bat`),
+  `on*=` attributes, `javascript:` URLs and Astro `is:inline` scripts. The launcher-argument run
+  is capped at eight: unbounded, a digit word as option value or number backtracked exponentially.
 - Vite prints a four-line `configLoader: 'native'` notice on every Vitest run because the root
   package.json has no `"type": "module"`; the test scripts and the runner set
   `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` rather than changing the module type.
@@ -157,3 +188,7 @@ OpenWaggle runs on `effect` 4.1.5 (platform, sql and the rest merged into `effec
 - FiberRefs are gone and context references are inherited by forks; `makeFiberLocal` keeps the non-inherited lock grants.
 - SQLite: Effect 4's `@effect/sql-sqlite-node` runs on `node:sqlite`, a second SQLite in the Host process (#371), so `src/main/services/sqlite-client.ts` ports the Effect 3 driver onto better-sqlite3. `sqlite-client.unit.test.ts` holds the outcomes recorded from the old driver; a failed COMMIT now rolls back instead of leaving the connection inside the transaction. The SQLite error is at `sqlError.cause.cause` (Effect 4's reason sits between).
 - Unchanged, checked: no process keep-alive outside `runMain` (unused here) in 4.1.5, despite the migration guide; production code provides Contexts, never layers, to `Effect.provide`, so layer memoization changes nothing. Changed on purpose and harmless: `Effect.try`/`tryPromise` without `catch` fail with `UnknownError` ("An error occurred in …") instead of `UnknownException`.
+
+## A .d.ts beside a .ts of the same name is ignored (November 2026)
+
+TypeScript treats `x.d.ts` next to `x.ts` as that file's own declaration output and leaves it out of the program, so an ambient `declare module` in it never applies: `tests/fixtures/lazy-external-requires/fake-external.d.ts` beside `fake-external.ts` still failed with TS2307 until it was renamed `fake-external-module.d.ts`. Give a hand-written declaration file a base name no `.ts` file in its folder has.

@@ -29,7 +29,10 @@ function misplacedChunks(build: MainBuildOutput) {
     )
 }
 
-/** A worker entry loads its packages on use too: a hoisted require would load every parser at start. */
+/**
+ * An entry loads its packages on use too: a hoisted require would load every parser at start, and a
+ * child script that requires a package at its top level would no longer be a file of its own.
+ */
 function hoistedRequires(build: MainBuildOutput) {
   return MAIN_WORKER_ENTRIES.filter((worker) => build.emitted.has(worker.fileName)).flatMap(
     (worker) => {
@@ -46,7 +49,8 @@ function hoistedRequires(build: MainBuildOutput) {
 
 /**
  * Each entry is started where the build put it: the main bundle joins a `main-directory` entry's
- * name onto `__dirname`, and an `other-worker` entry's onto a directory (the OCR entry's onto the
+ * name onto `__dirname` (a worker thread's, a child script's, and a user-node script's before the
+ * Host names its unpacked copy), and an `other-worker` entry's onto a directory (the OCR entry's onto the
  * parser entry's, which another check holds to `__dirname`) to hand the path over.
  */
 function unstartedEntries(build: MainBuildOutput) {
@@ -71,7 +75,7 @@ function unstartedEntries(build: MainBuildOutput) {
 }
 
 /**
- * What `check:main-bundle` requires of the main process's worker entries
+ * What `check:main-bundle` requires of the main process's worker and child script entries
  * (scripts/vite/main-worker-entries.ts): each is emitted, beside every main chunk (a chunk in a
  * subdirectory would look for the entries there), loads nothing at its top level but Node
  * built-ins, and is started from where it is. Every other gate but a packaged parse stays green

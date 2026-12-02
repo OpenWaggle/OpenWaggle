@@ -1,8 +1,19 @@
-import vm from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
-import { runtimeHarness } from './inline-visualization-host-runtime.test-harness'
+import { withPatchedProperties } from './inline-visualization-frame-patches.test-harness'
+import {
+  LUCIDE_RUNTIME_URL,
+  runtimeHarness,
+} from './inline-visualization-host-runtime.test-harness'
 
 describe('inline visualization host runtime', () => {
+  it('loads Lucide asynchronously from the URL the document passes it', () => {
+    const { appendedScripts } = runtimeHarness()
+
+    expect(appendedScripts).toEqual([
+      expect.objectContaining({ async: true, src: LUCIDE_RUNTIME_URL }),
+    ])
+  })
+
   it('does not report readiness until fragment parsing reaches DOMContentLoaded', () => {
     const { dispatchWindowEvent, postedMessages } = runtimeHarness()
 
@@ -291,21 +302,24 @@ describe('inline visualization host runtime', () => {
   })
 
   it('keeps resource accounting independent from fragment-patched intrinsics', () => {
-    const { context, dispatchLongTasks, postedMessages } = runtimeHarness()
-    vm.runInContext(
-      `Array.prototype.push = () => 0;
-       Array.prototype.shift = () => undefined;
-       Array.prototype.reduce = () => 0;
-       Number.isFinite = () => false;
-       PerformanceObserverEntryList.prototype.getEntries = () => [];
-       Object.defineProperty(PerformanceEntry.prototype, 'duration', {
-         configurable: true,
-         get: () => 0,
-       });`,
-      context,
-    )
+    const { dispatchLongTasks, performancePrototypes, postedMessages } = runtimeHarness()
 
-    dispatchLongTasks(600, 600)
+    withPatchedProperties(
+      [
+        [Array.prototype, 'push', () => 0],
+        [Array.prototype, 'shift', () => undefined],
+        [Array.prototype, 'reduce', () => 0],
+        [Number, 'isFinite', () => false],
+        [performancePrototypes.entryList, 'getEntries', () => []],
+      ],
+      () => {
+        Object.defineProperty(performancePrototypes.entry, 'duration', {
+          configurable: true,
+          get: () => 0,
+        })
+        dispatchLongTasks(600, 600)
+      },
+    )
 
     expect(postedMessages).toContainEqual(
       expect.objectContaining({ type: 'openwaggle:inline-visualization:resource-limit' }),

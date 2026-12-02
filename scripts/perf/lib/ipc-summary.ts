@@ -13,7 +13,7 @@ interface ChannelTotals {
   ms: number
 }
 
-/** The main-process IPC log (`IPC_LOG_READ`): invokes in order, and pushed totals by channel. */
+/** The main-process IPC log (`readIpcLog`, main-process-ipc.ts): invokes in order, and pushed totals by channel. */
 const ipcLogSchema = Schema.Struct({ invokes: unknownField, sends: unknownField })
 const invokeSchema = Schema.Struct({
   channel: Schema.String,
@@ -46,7 +46,7 @@ function pushedOf(log: unknown) {
   )
 }
 
-/** Totals of a main-process IPC log (`IPC_LOG_READ`): invokes by channel and pushed events. */
+/** Totals of a main-process IPC log (`readIpcLog`, main-process-ipc.ts): invokes by channel and pushed events. */
 export function summarizeIpc(log: unknown) {
   const invokes = invokesOf(log)
   const channels = new Map<string, ChannelTotals>()

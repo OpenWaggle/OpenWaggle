@@ -1,3 +1,5 @@
+import { BROWSER_PREVIEW_PICTURE_IN_PICTURE_FRAME_ELEMENT_ID } from './browser-preview-picture-in-picture-channel'
+
 const WINDOW_LOAD_TIMEOUT_MS = 3_000
 const FRAME_DELIVERY_TIMEOUT_MS = 1_000
 
@@ -16,7 +18,7 @@ export function buildBrowserPreviewPictureInPictureUrl() {
       img{width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
     </style>
   </head>
-  <body><img id="openwaggle-preview-frame" alt="Live browser preview"></body>
+  <body><img id="${BROWSER_PREVIEW_PICTURE_IN_PICTURE_FRAME_ELEMENT_ID}" alt="Live browser preview"></body>
 </html>`
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
 }

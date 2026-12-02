@@ -5,11 +5,17 @@
  * off the Host's main thread and exits after `SESSION_EMBEDDING_IDLE_EXIT_MS` without work, so its
  * memory is returned whole; the next embedding pays the model load again (~0.4–1.2 s).
  */
-import { type ChildProcess, spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { createRequire } from 'node:module'
+import path from 'node:path'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
-import { childScriptRuntime } from '../desktop-shell/child-runtime'
 import { getNativeRuntimeChildEnv } from '../native-runtime-child-env'
+import { spawnChildScript } from '../utils/child-script-spawn'
+import {
+  SESSION_EMBEDDING_FILE_NAME,
+  type SessionEmbeddingJob,
+  type SessionEmbeddingRequest,
+} from './session-embedding-job'
 
 export const SESSION_EMBEDDING_IDLE_EXIT_MS = 60_000
 const STDERR_TAIL_CHARS = 2_000
@@ -32,60 +38,8 @@ export interface SessionEmbeddingProcessConfig {
   readonly allowRemoteModels?: boolean
 }
 
-/*
- * One request at a time, in order. ONNX threads are capped so a batch does not take every core.
- * The parent's `disconnect` (or its exit) ends the child. The child kills itself with SIGKILL
- * instead of `process.exit()`: a normal exit runs onnxruntime-node's static `Ort::Env`
- * destructor, which calls `std::terminate()` once the model is loaded. The resulting SIGABRT made
- * macOS show "OpenWaggle quit unexpectedly" every time the child went idle. A thrown error or an
- * unhandled rejection after the model loads would exit, and abort, the same way, so it is written
- * to stderr (the parent keeps the tail) and the child is killed. There is nothing to flush, and
- * the OS reclaims the memory either way.
- */
-const EMBEDDING_PROCESS_SOURCE = `
-function die(error) {
-  let text = 'embedding child: unprintable error'
-  try {
-    text = String((error && error.stack) || error)
-  } catch {}
-  try {
-    process.stderr.write(text + '\\n', () => process.kill(process.pid, 'SIGKILL'))
-  } catch {
-    process.kill(process.pid, 'SIGKILL')
-  }
-}
-process.on('uncaughtException', die)
-process.on('unhandledRejection', die)
-const config = JSON.parse(process.argv[process.argv.length - 1])
-const transformers = require(config.transformersPath)
-let extractor
-function load() {
-  if (config.localModelPath !== undefined) transformers.env.localModelPath = config.localModelPath
-  if (config.allowRemoteModels !== undefined) transformers.env.allowRemoteModels = config.allowRemoteModels
-  extractor ??= transformers.pipeline('feature-extraction', config.modelId, {
-    revision: config.revision,
-    dtype: config.dtype,
-    session_options: { intraOpNumThreads: 2, interOpNumThreads: 1 },
-  })
-  return extractor
-}
-let queue = Promise.resolve()
-process.on('message', (message) => {
-  if (!message || message.type !== 'embed') return
-  queue = queue.then(async () => {
-    try {
-      const output = await (await load())(message.texts, { pooling: 'mean', normalize: true })
-      const data = Float32Array.from(output.data)
-      const dims = Array.from(output.dims)
-      output.dispose()
-      process.send({ type: 'result', id: message.id, dims, data })
-    } catch (error) {
-      process.send({ type: 'error', id: message.id, error: String((error && error.message) || error) })
-    }
-  })
-})
-process.on('disconnect', () => process.kill(process.pid, 'SIGKILL'))
-`
+/** The embedding entry the main build emits beside the main bundle (session-embedding-entry.ts). */
+const SESSION_EMBEDDING_ENTRY = path.join(__dirname, SESSION_EMBEDDING_FILE_NAME)
 
 const EmbeddingProcessMessage = Schema.Union([
   Schema.Struct({
@@ -107,16 +61,17 @@ interface PendingEmbedding {
   readonly reject: (error: Error) => void
 }
 
-export type EmbeddingChildFactory = (config: string) => ChildProcess
+export type EmbeddingChildFactory = (job: SessionEmbeddingJob) => ChildProcess
 
-/** The shell runs the script as a plain runtime; the child needs no secrets, but on Windows it needs the
- * system and profile roots onnxruntime-node and the model cache resolve from. */
+/** The environment the embedding child starts with, before spawnChildScript adds the runtime's own
+ * variable: the child needs no secrets, but on Windows it needs the system and profile roots
+ * onnxruntime-node and the model cache resolve from. */
 export function embeddingChildEnv(platform: NodeJS.Platform = process.platform) {
-  return childScriptRuntime.environment(getNativeRuntimeChildEnv(platform))
+  return getNativeRuntimeChildEnv(platform)
 }
 
-export const spawnEmbeddingChild: EmbeddingChildFactory = (config) =>
-  spawn(childScriptRuntime.executable(), ['-e', EMBEDDING_PROCESS_SOURCE, config], {
+export const spawnEmbeddingChild: EmbeddingChildFactory = (job) =>
+  spawnChildScript(SESSION_EMBEDDING_ENTRY, job, {
     env: embeddingChildEnv(),
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     serialization: 'advanced',
@@ -169,7 +124,8 @@ export class SessionEmbeddingProcess {
     return new Promise<EmbeddingTensor>((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
       this.answerDeadline ??= this.armAnswerDeadline(child)
-      child.send({ type: 'embed', id, texts: [...texts] }, (error) => {
+      const request: SessionEmbeddingRequest = { type: 'embed', id, texts: [...texts] }
+      child.send(request, (error) => {
         if (error) this.settle(id, { error: error.message })
       })
     })
@@ -204,7 +160,7 @@ export class SessionEmbeddingProcess {
     const transformersPath =
       this.options.transformersPath ??
       createRequire(__filename).resolve('@huggingface/transformers')
-    const child = this.spawnChild(JSON.stringify({ ...this.config(), transformersPath }))
+    const child = this.spawnChild({ ...this.config(), transformersPath })
     this.child = child
     this.stderrTail = ''
     child.stderr?.setEncoding('utf8')

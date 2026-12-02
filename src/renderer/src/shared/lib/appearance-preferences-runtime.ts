@@ -8,6 +8,7 @@ import {
   type TerminalPaletteRole,
 } from '@shared/types/appearance-preferences'
 import { create } from 'zustand'
+import { APPEARANCE_PREFERENCES_CACHE_KEY } from './appearance-preferences-cache-key'
 
 interface AppearancePreferencesRuntimeState {
   readonly preferences: AppearancePreferences
@@ -125,12 +126,7 @@ function applyAppearancePreferences(preferences: AppearancePreferences) {
   }
 }
 
-/**
- * The last appearance this window applied, kept so the startup skeleton opens in it before the
- * Session Host answers (maintainer decision 3). A cache only: Settings always replace it.
- */
-export const APPEARANCE_PREFERENCES_CACHE_KEY = 'openwaggle.last-appearance-preferences.v1'
-
+/** The last appearance applied, under APPEARANCE_PREFERENCES_CACHE_KEY: a cache only, Settings always replace it. */
 function appearanceCacheStorage() {
   try {
     return typeof window !== 'undefined' ? window.localStorage : null

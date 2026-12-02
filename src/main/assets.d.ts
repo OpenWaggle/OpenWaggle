@@ -23,6 +23,12 @@ declare module '*.js?raw' {
   export default content
 }
 
+/** A typed browser module, built into one script and imported as its text (frame-runtime-import.ts). */
+declare module '*?frame-runtime' {
+  const script: string
+  export default script
+}
+
 declare module '*LICENSE?raw' {
   const content: string
   export default content

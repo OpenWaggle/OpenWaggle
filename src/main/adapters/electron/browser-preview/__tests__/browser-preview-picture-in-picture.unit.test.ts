@@ -19,15 +19,31 @@ const { BrowserPreviewPictureInPictureController, fitBrowserPreviewPictureInPict
   await import('../browser-preview-picture-in-picture')
 const { buildBrowserPreviewPictureInPictureUrl } =
   await import('../browser-preview-picture-in-picture-operation')
+const {
+  BROWSER_PREVIEW_PICTURE_IN_PICTURE_FRAME_CHANNEL,
+  BROWSER_PREVIEW_PICTURE_IN_PICTURE_FRAME_DELIVERED_CHANNEL,
+} = await import('../browser-preview-picture-in-picture-channel')
 
 function makeWindowFixture() {
   let destroyed = false
   let closedListener: (() => void) | null = null
-  const executeJavaScript = vi.fn<() => Promise<unknown>>(async () => true)
+  let deliveredListener: ((event: unknown, reply: unknown) => void) | null = null
+  // Stands in for the viewer's preload: it answers each frame on the delivered channel.
+  const send = vi.fn((channel: string, frame: { readonly sequence: number }) => {
+    if (channel !== BROWSER_PREVIEW_PICTURE_IN_PICTURE_FRAME_CHANNEL) return
+    queueMicrotask(() => deliveredListener?.({}, { sequence: frame.sequence, delivered: true }))
+  })
   const loadURL = vi.fn<() => Promise<void>>(async () => undefined)
   const showInactive = vi.fn()
   const webContents = fromPartial<WebContents>({
-    executeJavaScript,
+    send,
+    ipc: {
+      on: vi.fn((channel: string, listener: (event: unknown, reply: unknown) => void) => {
+        if (channel === BROWSER_PREVIEW_PICTURE_IN_PICTURE_FRAME_DELIVERED_CHANNEL) {
+          deliveredListener = listener
+        }
+      }),
+    },
     isDestroyed: () => destroyed,
   })
   const window = fromPartial<BrowserWindow>({
@@ -60,7 +76,7 @@ function makeWindowFixture() {
       destroyed = true
       closedListener?.()
     },
-    executeJavaScript,
+    send,
     loadURL,
     showInactive,
     window,
@@ -93,6 +109,7 @@ function makeController(options: { readonly automation?: boolean } = {}) {
     isAutomation: () => options.automation ?? false,
     platform: 'darwin',
     onClosed,
+    preloadPath: () => '/app/out/preload/browser-preview-picture-in-picture.js',
   })
   return { constructorOptions, controller, onClosed, windowFixture }
 }
@@ -124,14 +141,16 @@ describe('BrowserPreviewPictureInPictureController', () => {
         contextIsolation: true,
         devTools: false,
         nodeIntegration: false,
+        preload: '/app/out/preload/browser-preview-picture-in-picture.js',
         sandbox: true,
         webSecurity: true,
       },
     })
     expect(source.resize).toHaveBeenCalledWith({ width: 960, height: 540, quality: 'good' })
     expect(resized.toJPEG).toHaveBeenCalledWith(75)
-    expect(windowFixture.executeJavaScript).toHaveBeenCalledWith(
-      expect.stringContaining('data:image/jpeg;base64,AQID'),
+    expect(windowFixture.send).toHaveBeenCalledWith(
+      BROWSER_PREVIEW_PICTURE_IN_PICTURE_FRAME_CHANNEL,
+      { sequence: 1, source: 'data:image/jpeg;base64,AQID' },
     )
     expect(windowFixture.showInactive).toHaveBeenCalledOnce()
     expect(controller.isOpen('preview-1')).toBe(true)
@@ -148,7 +167,7 @@ describe('BrowserPreviewPictureInPictureController', () => {
     await vi.advanceTimersByTimeAsync(100)
 
     expect(capturePage).toHaveBeenCalledTimes(2)
-    expect(windowFixture.executeJavaScript).toHaveBeenCalledTimes(1)
+    expect(windowFixture.send).toHaveBeenCalledTimes(1)
   })
 
   it('stops the frame loop after a terminal native capture failure', async () => {
@@ -218,9 +237,8 @@ describe('BrowserPreviewPictureInPictureController', () => {
       isDestroyed: () => false,
     })
     const { controller, windowFixture } = makeController()
-    windowFixture.executeJavaScript.mockImplementationOnce(
-      () => new Promise<unknown>(() => undefined),
-    )
+    // The preload never answers.
+    windowFixture.send.mockImplementationOnce(() => undefined)
     const opening = controller.open('preview-1', target, 'Example')
     const failedOpening = expect(opening).rejects.toThrow(
       'Picture-in-picture frame delivery did not finish before the timeout.',

@@ -3,12 +3,28 @@
   "entry": [
     // The renderer entry: index.html loads it, so nothing imports it.
     "src/renderer/src/main.tsx",
-    // Main worker entries: the main build emits each beside the bundle by path
+    // Main worker and child script entries: the main build emits each beside the bundle by path
     // (scripts/vite/main-worker-entries.ts), and the app starts it by file name.
     "src/main/utils/ocr-tesseract-worker-entry.ts",
     "src/main/utils/attachment-parser-worker-entry.ts",
     "src/main/adapters/sqlite-wal-checkpoint-worker-entry.ts",
     "src/main/utils/heic-decode-worker-entry.ts",
+    // A preload entry of its own (electron.vite.config.ts): the picture-in-picture viewer window
+    // loads it by path, so nothing imports it.
+    "src/main/adapters/electron/browser-preview/browser-preview-picture-in-picture-preload.ts",
+    // The same for each browser preview page's preload (browser-preview-policy.ts loads it by path).
+    "src/main/adapters/electron/browser-preview/browser-preview-page-preload.ts",
+    // The element picker the main build emits as an isolated-world script (main-worker-entries.ts).
+    "src/main/adapters/electron/browser-preview/element-picker/browser-preview-element-picker-entry.ts",
+    "src/main/adapters/session-embedding-entry.ts",
+    "src/main/adapters/session-export-copy-install-entry.ts",
+    "src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts",
+    "src/main/agents/agent-definition-catalog-reader-entry.ts",
+    "src/main/agents/agent-definition-mutation-entry.ts",
+    "src/main/services/cli-shim-mutation-entry.ts",
+    "src/main/session-host/profile-credential-installer-entry.ts",
+    "src/main/session-host/profile-credential-owned-file-entry.ts",
+    "src/main/utils/pinned-directory-creator-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -33,6 +49,8 @@
     // scripts/pi-main-bundle-smoke.ts builds this config by path; its lib entry is the smoke entry.
     "scripts/support/pi-main-bundle-smoke.electron-vite.config.ts",
     "scripts/support/pi-main-bundle-smoke-entry.ts",
+    // Built by path beside the smoke bundle (scripts/support/pi-main-bundle-smoke-files.ts).
+    "scripts/support/pi-main-bundle-smoke-mcp-server.ts",
     // Vitest globalSetup, referenced by path through TEST_TEMPORARY_ROOT_SETUP.
     "scripts/test-support/vitest-temporary-root.ts",
     // The reused-worker reset, the first setup file, referenced by path through REUSED_WORKER_SETUP.
@@ -46,7 +64,7 @@
     // Package smoke fixtures compiled or run by path inside the packed-package sandbox
     // (tests/fixtures/package-smoke/tsconfig.json, scripts/package-smoke-scripts.ts).
     "tests/fixtures/package-smoke/cjs-type-smoke.cts",
-    "tests/fixtures/package-smoke/require-waggle-turn-smoke.cjs",
+    "tests/fixtures/package-smoke/require-waggle-turn-smoke.cts",
     // OCR worker fixtures run by path: fake worker entries the probe starts
     // (native-load-probe-ocr.unit.test.ts), the integration test's preload hook and runner
     // (packaged-ocr-core.integration.test.ts), and files copied into a fake tesseract.js install
@@ -55,10 +73,42 @@
     // Stand-in WAL checkpoint entries the packaged probe starts by path
     // (sqlite-wal-checkpoint-failures.integration.test.ts).
     "tests/fixtures/wal-checkpoint-worker/**/*.ts",
+    // Child processes, stub MCP servers and workers that tests start by path instead of running
+    // source text (src/main/test-support/script-fixtures.ts).
+    "tests/fixtures/child-process/**/*.mts",
+    "tests/fixtures/mcp-stdio-server/**/*.mts",
+    "tests/fixtures/package-runner/**/*.mts",
+    "tests/fixtures/pi-extensions/**/*.ts",
+    "tests/fixtures/session-host/**/*.mts",
+    "tests/fixtures/trusted-main/**/*.mts",
     // Run by path with plain node (workflow-node-script-imports.unit.test.ts) and the helper
     // check through a symlink (scripts/support/__tests__/direct-invocation.unit.test.ts).
     "scripts/test-support/node-type-stripping-check.ts",
-    "tests/fixtures/direct-invocation/print-invoked.ts"
+    "tests/fixtures/direct-invocation/print-invoked.ts",
+    // Run by path with Node: the main bundle startup probe (main-bundle-startup-externals.ts), the
+    // stand-in bundles it requires in its integration test, and nodeRuntime()'s report
+    // (scripts/support/node-runtime.ts).
+    "scripts/main-bundle-startup-probe.mts",
+    "tests/fixtures/main-bundle-startup/*.cts",
+    "scripts/support/node-runtime-report.mts",
+    // The native PTY probe's children, bundled beside the probe and started by path in a terminal
+    // (native-pty-probe-protocol.ts).
+    "scripts/native-pty-active-close-child.ts",
+    "scripts/native-pty-descendant-child.ts",
+    "scripts/native-pty-final-output-child.ts",
+    // Stand-in processes tests start by path (scripts/test-support/child-process-fixtures.ts).
+    "tests/fixtures/child-process/*.ts",
+    // Copied into a scratch directory and run there by Vitest
+    // (reused-worker-isolation.integration.test.ts).
+    "tests/fixtures/reused-worker/**/*.ts",
+    // Copied into a scratch project and bundled there (lazy-external-requires.unit.test.ts).
+    "tests/fixtures/lazy-external-requires/*.ts",
+    // Installed as MCP servers in the website screenshots' scratch HOME
+    // (scripts/website-screenshot-mcp-fixture.ts).
+    "tests/fixtures/website-screenshot-mcp/*.ts",
+    // Graders installed in the agent context evaluation's projects
+    // (scripts/evaluate-agent-context-tasks-coding.ts).
+    "tests/fixtures/agent-context/*.ts"
   ],
   "ignorePatterns": [
     "out/**",
@@ -101,7 +151,10 @@
     "node-gyp",
     // The package-smoke browser fixture imports the packed tarball inside the
     // packed-package sandbox (scripts/package-smoke-scripts.ts), not the workspace.
-    "@openwaggle/extension-react"
+    "@openwaggle/extension-react",
+    // The lazy external fixture imports this fake package by name; the test installs it into the
+    // scratch project it bundles (lazy-external-requires.unit.test.ts).
+    "openwaggle-fake-external"
   ],
   // Tools a maintainer's machine provides, outside node_modules: the AWS CLI for
   // scripts/evaluate-agent-context-aws.ts and the sqlite3 shell for the perf warm template.
@@ -185,8 +238,20 @@
       "rules": { "unresolved-imports": "off" }
     },
     {
+      // ./startup-interface-scale.js is the classic script the renderer build writes beside the
+      // page from a typed module (scripts/vite/startup-script.ts); the dev server serves it.
+      "files": ["src/renderer/index.html"],
+      "rules": { "unresolved-imports": "off" }
+    },
+    {
       // Vitest mock specifiers intentionally point at virtual mock modules.
       "files": ["**/__tests__/**"],
+      "rules": { "unresolved-imports": "off" }
+    },
+    {
+      // The agent context graders import the evaluation project's modules, which exist only in the
+      // project they are installed into (scripts/evaluate-agent-context-tasks-coding.ts).
+      "files": ["tests/fixtures/agent-context/*.ts"],
       "rules": { "unresolved-imports": "off" }
     },
     {
@@ -196,9 +261,7 @@
     }
   ],
   "duplicates": {
-    // A prebuilt extension fixture ships its built `modules/` as a copy of `src/`
-    // (openwaggle.extension.json sourceFiles and builtArtifacts).
-    "ignore": ["**/__tests__/**", "e2e/**", "fixtures/extensions/*/modules/**"],
+    "ignore": ["**/__tests__/**", "e2e/**"],
     "ignoreImports": true,
     "minTokens": 100
   },

@@ -8,9 +8,14 @@ const RENDERER_URL_PREFIX = 'openwaggle://app'
 /**
  * A runner that compiles this file with esbuild's keepNames (tsx did, before the scripts moved to
  * Bun) wraps named functions in `__name(...)`. Functions sent into the page carry those calls, so
- * the page defines the helper in case it is needed.
+ * the page defines the helper in case it is needed. Sent as its own source, it holds no named
+ * function itself.
  */
-export const PAGE_NAME_HELPER = 'globalThis.__name ??= (target) => target'
+function definePageNameHelper() {
+  if (Reflect.get(globalThis, '__name') === undefined) {
+    Reflect.set(globalThis, '__name', (target: unknown) => target)
+  }
+}
 const LOCALHOST_CDP = 'http://127.0.0.1'
 
 /** What the boot instrumentation watches for, besides the app shell itself. */
@@ -130,7 +135,7 @@ export async function connectRenderer(port: number, timeoutMs: number, boot: Boo
   await waitForCdp(port, deadline)
   const browser = await chromium.connectOverCDP(`${LOCALHOST_CDP}:${String(port)}`)
   for (const context of browser.contexts()) {
-    await context.addInitScript({ content: PAGE_NAME_HELPER })
+    await context.addInitScript(definePageNameHelper)
     await context.addInitScript(installBootProbe, conditions)
   }
   let page = rendererPage(browser)
@@ -139,7 +144,7 @@ export async function connectRenderer(port: number, timeoutMs: number, boot: Boo
     page = rendererPage(browser)
   }
   if (!page) throw new Error('The app never opened its renderer page.')
-  await page.evaluate(PAGE_NAME_HELPER)
+  await page.evaluate(definePageNameHelper)
   const instrumentedFromStart = await page.evaluate(() => '__owPerf' in globalThis)
   if (!instrumentedFromStart) await page.evaluate(installBootProbe, conditions)
   return { browser, page, instrumentedFromStart }

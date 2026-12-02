@@ -93,6 +93,7 @@ describe('starting the OCR worker entry in the packaged-app probe', () => {
   const workerEntries = {
     mainDirectory: '/app.asar/out/main',
     parserFixtures: '/workspace/tests/fixtures/attachments/parser-probe',
+    nodeExecutable: '/usr/local/bin/node',
   }
 
   it.each([
@@ -146,6 +147,7 @@ describe("the native load probe's command line", () => {
   const workerEntriesOfSmoke = {
     mainDirectory: '/release/OpenWaggle.app/Contents/Resources/app.asar/out/main',
     parserFixtures: '/workspace/tests/fixtures/attachments/parser-probe',
+    nodeExecutable: '/usr/local/bin/node',
   }
 
   it("starts the app's worker entries from the arguments packaged-app:smoke passes", async () => {
@@ -182,6 +184,7 @@ describe("the native load probe's command line", () => {
         'dist/mac-arm64/OpenWaggle.app/Contents/Resources/app.asar/out/main',
       ),
       parserFixtures: '/workspace/tests/fixtures/attachments/parser-probe',
+      nodeExecutable: '/usr/local/bin/node',
     })
   })
 

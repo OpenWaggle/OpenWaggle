@@ -86,7 +86,7 @@ describe('quarantined cached native capabilities', () => {
       executeJavaScriptInIsolatedWorld: execute,
       isDestroyed: () => false,
     })
-    const picker = new BrowserPreviewElementPicker()
+    const picker = new BrowserPreviewElementPicker(null, async () => 'picker script')
     const first = picker.pick('owner:preview', 'preview', contents)
     const cancelled = Promise.withResolvers<void>()
     const cancel = vi.spyOn(picker, 'cancel').mockReturnValueOnce(cancelled.promise)

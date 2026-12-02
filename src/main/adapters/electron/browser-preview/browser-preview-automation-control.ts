@@ -12,12 +12,16 @@ import {
   browserPreviewAutomationActionError,
   replaceBrowserPreviewAutomationAction,
 } from './browser-preview-automation-action-timeline'
-import { browserPreviewCdpEvaluationValue } from './browser-preview-automation-cdp-result'
+import { evaluateBrowserPreviewAgentExpression } from './browser-preview-agent-expression'
 import {
   BrowserPreviewAutomationDeadline,
   type BrowserPreviewAutomationRunOptions,
 } from './browser-preview-automation-deadline'
 import { ensureBrowserPreviewAutomationDebugger } from './browser-preview-automation-debugger'
+import {
+  BrowserPreviewAutomationDocumentChangedError,
+  withBrowserPreviewDocumentChangeDetection,
+} from './browser-preview-automation-document-change'
 import {
   sendBrowserPreviewAutomationInputCleanup,
   withExpectedBrowserPreviewAutomationInput,
@@ -30,7 +34,8 @@ import {
   setBrowserPreviewAutomationController,
   updateBrowserPreviewAutomationPointer,
 } from './browser-preview-automation-session'
-import { playwrightInjectedRuntimeInstallExpression } from './browser-preview-playwright-runtime'
+import { callBrowserPreviewPageFunction } from './browser-preview-page-function-call'
+import { ensureBrowserPreviewPlaywrightRuntime } from './browser-preview-playwright-runtime'
 import { assertBrowserPreviewContentsAvailable } from './browser-preview-quarantine'
 import type { CdpCommandParams } from './browser-preview-cdp-input-params'
 
@@ -47,9 +52,17 @@ export interface BrowserPreviewAutomationActionContext {
   readonly dispatchInput: (method: string, params?: CdpCommandParams) => Promise<unknown>
   /** Cleanup after a partially dispatched input, even when human input invalidated the action. */
   readonly cleanupInput: (method: string, params?: CdpCommandParams) => Promise<unknown>
-  readonly evaluate: (
-    expression: string,
-    options?: Pick<BrowserPreviewAutomationEvaluateInput, 'awaitPromise' | 'returnByValue'>,
+  /** Runs a self-contained page function with its arguments as data (`callBrowserPreviewPageFunction`). */
+  readonly callPageFunction: <Args extends readonly unknown[]>(
+    pageFunction: (...args: Args) => unknown,
+    ...args: Args
+  ) => Promise<unknown>
+  /** Evaluates the agent's own expression for the `evaluate` action only. */
+  readonly evaluateAgentExpression: (
+    input: Pick<
+      BrowserPreviewAutomationEvaluateInput,
+      'expression' | 'awaitPromise' | 'returnByValue'
+    >,
   ) => Promise<unknown>
   readonly ensurePlaywright: () => Promise<void>
   readonly documentGeneration: () => number
@@ -57,13 +70,6 @@ export interface BrowserPreviewAutomationActionContext {
   readonly consoleEntries: () => readonly BrowserPreviewAutomationConsoleEntry[]
   readonly networkEntries: () => readonly BrowserPreviewAutomationNetworkEntry[]
   readonly actionTimeline: () => readonly BrowserPreviewAutomationActionEvent[]
-}
-
-export class BrowserPreviewAutomationDocumentChangedError extends Error {
-  constructor() {
-    super('Browser preview action was interrupted by page navigation.')
-    this.name = 'BrowserPreviewAutomationDocumentChangedError'
-  }
 }
 
 export interface BrowserPreviewAutomationControlRunOptions extends BrowserPreviewAutomationRunOptions {
@@ -166,6 +172,7 @@ export class BrowserPreviewAutomationController {
         : documentGeneration
       return this.send(session, epoch, commandDocumentGeneration, deadline, method, params)
     }
+    const currentGeneration = () => session.documentGeneration
     const context: BrowserPreviewAutomationActionContext = {
       signal: deadline.signal,
       remainingTimeMs: () => deadline.remainingMs(),
@@ -180,31 +187,17 @@ export class BrowserPreviewAutomationController {
         withExpectedBrowserPreviewAutomationInput(session, method, params, () =>
           sendBrowserPreviewAutomationInputCleanup(session, method, params),
         ),
-      evaluate: async (expression, options) =>
-        browserPreviewCdpEvaluationValue(
-          await send('Runtime.evaluate', {
-            expression,
-            awaitPromise: options?.awaitPromise ?? true,
-            returnByValue: options?.returnByValue ?? true,
-            userGesture: true,
-            timeout: deadline.remainingMs(),
-          }),
+      evaluateAgentExpression: (input) =>
+        evaluateBrowserPreviewAgentExpression(send, input, deadline.remainingMs()),
+      callPageFunction: (pageFunction, ...args) =>
+        withBrowserPreviewDocumentChangeDetection(currentGeneration, () =>
+          callBrowserPreviewPageFunction(send, pageFunction, ...args),
         ),
-      ensurePlaywright: async () => {
-        const installed = await send('Runtime.evaluate', {
-          expression: 'Boolean(globalThis.__openWagglePlaywrightInjected)',
-          returnByValue: true,
-        })
-        if (browserPreviewCdpEvaluationValue(installed) === true) return
-        browserPreviewCdpEvaluationValue(
-          await send('Runtime.evaluate', {
-            expression: await deadline.race(playwrightInjectedRuntimeInstallExpression()),
-            returnByValue: true,
-            timeout: deadline.remainingMs(),
-          }),
-        )
-      },
-      documentGeneration: () => session.documentGeneration,
+      ensurePlaywright: () =>
+        withBrowserPreviewDocumentChangeDetection(currentGeneration, () =>
+          ensureBrowserPreviewPlaywrightRuntime(send, (pending) => deadline.race(pending)),
+        ),
+      documentGeneration: currentGeneration,
       assertCurrentDocument: () => {
         if (session.documentGeneration !== documentGeneration) {
           throw new BrowserPreviewAutomationDocumentChangedError()

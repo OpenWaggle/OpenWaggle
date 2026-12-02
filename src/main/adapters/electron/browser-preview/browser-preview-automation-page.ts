@@ -11,9 +11,7 @@ export function browserPreviewAutomationPage(record: BrowserPreviewRecord) {
     onControllerChange: (controller) => {
       if (record.disposed) return
       record.state = { ...record.state, controller }
-      void synchronizeBrowserPreviewControllerOverlay(record.view.webContents, controller).catch(
-        () => undefined,
-      )
+      synchronizeBrowserPreviewControllerOverlay(record.view.webContents, controller)
       sendBrowserPreviewOwnerEvent(record, {
         channel: 'browser-preview:state',
         payload: record.state,

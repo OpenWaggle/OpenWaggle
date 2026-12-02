@@ -1,4 +1,3 @@
-import { Script } from 'node:vm'
 import type { PreparedAttachment } from '@shared/types/agent'
 import type {
   BrowserPreviewElementPickPayload,
@@ -6,14 +5,40 @@ import type {
 } from '@shared/types/browser-preview-controls'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { WebContents } from 'electron'
-import { describe, expect, it, vi } from 'vitest'
-import { BrowserPreviewElementPicker } from '../browser-preview-element-picker'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  BROWSER_PREVIEW_ELEMENT_PICKER_CANCEL_SCRIPT,
-  BROWSER_PREVIEW_ELEMENT_PICKER_CAPTURED_SCRIPT,
-  BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT,
   BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID,
-} from '../browser-preview-element-picker-script'
+  BrowserPreviewElementPicker,
+} from '../browser-preview-element-picker'
+import {
+  cancelBrowserPreviewElementPickerInPage,
+  completeBrowserPreviewElementPickerCaptureInPage,
+  startBrowserPreviewElementPickerInPage,
+} from '../browser-preview-element-picker-page-functions'
+import { BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME } from '../browser-preview-isolated-world-script'
+
+/** Stands in for the picker's isolated world: it answers each typed page function it is asked to run. */
+const isolatedWorld = vi.hoisted(() => ({
+  run: vi.fn<
+    (
+      contents: unknown,
+      worldId: number,
+      run: {
+        readonly scriptPath?: string
+        readonly pageFunction: () => unknown
+        readonly beforePageFunction?: () => boolean
+      },
+    ) => Promise<unknown>
+  >(),
+}))
+vi.mock('../browser-preview-isolated-world-script', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../browser-preview-isolated-world-script')>()),
+  runBrowserPreviewIsolatedWorldScript: isolatedWorld.run,
+}))
+
+beforeEach(() => {
+  isolatedWorld.run.mockReset()
+})
 
 const payload: BrowserPreviewElementPickPayload = {
   version: 2,
@@ -85,34 +110,44 @@ const attachment: PreparedAttachment = {
 }
 
 function fixture(result: unknown = payload) {
-  const executeJavaScriptInIsolatedWorld = vi.fn(async () => result)
+  isolatedWorld.run.mockImplementation(async (_contents, _worldId, run) =>
+    run.pageFunction === startBrowserPreviewElementPickerInPage ? result : true,
+  )
   const contents = fromPartial<WebContents>({
     capturePage: vi.fn(),
-    executeJavaScriptInIsolatedWorld,
     isDestroyed: () => false,
   })
   const artifacts = {
     captureScreenshot: vi.fn(async () => screenshot),
     prepareAnnotationAttachment: vi.fn(async () => attachment),
   }
-  return { artifacts, contents, executeJavaScriptInIsolatedWorld }
+  return { artifacts, contents }
+}
+
+function expectPageFunctionRun(contents: WebContents, pageFunction: () => unknown) {
+  expect(isolatedWorld.run).toHaveBeenCalledWith(
+    contents,
+    BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID,
+    { pageFunction },
+  )
 }
 
 describe('BrowserPreviewElementPicker', () => {
-  it('ships a syntactically valid isolated-world controller', () => {
-    expect(() => new Script(BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT)).not.toThrow()
-  })
-
   it('collects validated page context in an isolated world and attaches a cropped screenshot', async () => {
-    const { artifacts, contents, executeJavaScriptInIsolatedWorld } = fixture()
+    const { artifacts, contents } = fixture()
     const picker = new BrowserPreviewElementPicker(artifacts)
 
     const annotation = await picker.pick('owner-1:preview-1', 'preview-1', contents)
 
-    expect(executeJavaScriptInIsolatedWorld).toHaveBeenCalledWith(
+    expect(isolatedWorld.run).toHaveBeenCalledWith(
+      contents,
       BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID,
-      [{ code: BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT }],
-      true,
+      {
+        scriptPath: expect.stringContaining(BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME),
+        pageFunction: startBrowserPreviewElementPickerInPage,
+        beforePageFunction: expect.any(Function),
+      },
+      expect.any(Function),
     )
     expect(artifacts.captureScreenshot).toHaveBeenCalledWith('preview-1', contents, {
       x: 12,
@@ -129,11 +164,7 @@ describe('BrowserPreviewElementPicker', () => {
       screenshot,
       attachment,
     })
-    expect(executeJavaScriptInIsolatedWorld).toHaveBeenCalledWith(
-      BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID,
-      [{ code: BROWSER_PREVIEW_ELEMENT_PICKER_CAPTURED_SCRIPT }],
-      true,
-    )
+    expectPageFunctionRun(contents, completeBrowserPreviewElementPickerCaptureInPage)
   })
 
   it('rejects malformed or oversized page-derived picker results before capture', async () => {
@@ -161,59 +192,53 @@ describe('BrowserPreviewElementPicker', () => {
   })
 
   it('actively cancels an outstanding picker and ignores its stale result', async () => {
-    let resolvePick: (value: unknown) => void = () => {
-      throw new Error('Picker promise was not created.')
-    }
-    const executeJavaScriptInIsolatedWorld = vi.fn(
-      (_worldId: number, scripts: { readonly code: string }[]) => {
-        if (
-          scripts[0]?.code === BROWSER_PREVIEW_ELEMENT_PICKER_CANCEL_SCRIPT ||
-          scripts[0]?.code === BROWSER_PREVIEW_ELEMENT_PICKER_CAPTURED_SCRIPT
-        ) {
-          return Promise.resolve(true)
-        }
-        return new Promise<unknown>((resolve) => {
-          resolvePick = resolve
-        })
-      },
+    const nativePick = Promise.withResolvers<unknown>()
+    const { artifacts, contents } = fixture()
+    isolatedWorld.run.mockImplementation(async (_contents, _worldId, run) =>
+      run.pageFunction === startBrowserPreviewElementPickerInPage ? nativePick.promise : true,
     )
-    const contents = fromPartial<WebContents>({
-      capturePage: vi.fn(),
-      executeJavaScriptInIsolatedWorld,
-      isDestroyed: () => false,
-    })
-    const artifacts = {
-      captureScreenshot: vi.fn(async () => screenshot),
-      prepareAnnotationAttachment: vi.fn(async () => attachment),
-    }
     const picker = new BrowserPreviewElementPicker(artifacts)
     const pending = picker.pick('owner-1:preview-1', 'preview-1', contents)
 
     await picker.cancel('owner-1:preview-1')
-    resolvePick(payload)
+    nativePick.resolve(payload)
 
     await expect(pending).resolves.toBeNull()
-    expect(executeJavaScriptInIsolatedWorld).toHaveBeenCalledWith(
-      BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID,
-      [{ code: BROWSER_PREVIEW_ELEMENT_PICKER_CANCEL_SCRIPT }],
-      true,
-    )
+    expectPageFunctionRun(contents, cancelBrowserPreviewElementPickerInPage)
     expect(artifacts.captureScreenshot).not.toHaveBeenCalled()
+  })
+
+  it('does not start the picker when a cancellation lands while its script loads', async () => {
+    const scriptLoaded = Promise.withResolvers<void>()
+    const { artifacts, contents } = fixture()
+    let starts = 0
+    let startRun: Promise<unknown> = Promise.resolve()
+    isolatedWorld.run.mockImplementation((_contents, _worldId, run) => {
+      if (run.scriptPath === undefined) return Promise.resolve(true)
+      startRun = scriptLoaded.promise.then(() => {
+        if (run.beforePageFunction?.() === false) return null
+        starts += 1
+        return payload
+      })
+      return startRun
+    })
+    const picker = new BrowserPreviewElementPicker(artifacts)
+    const pending = picker.pick('owner-1:preview-1', 'preview-1', contents)
+
+    await picker.cancel('owner-1:preview-1')
+    scriptLoaded.resolve()
+
+    await expect(pending).resolves.toBeNull()
+    await startRun
+    expect(starts).toBe(0)
+    expectPageFunctionRun(contents, cancelBrowserPreviewElementPickerInPage)
   })
 
   it('finishes cancellation even when the page JavaScript thread stops responding', async () => {
     vi.useFakeTimers()
     try {
-      const executeJavaScriptInIsolatedWorld = vi.fn(() => new Promise<unknown>(() => undefined))
-      const contents = fromPartial<WebContents>({
-        capturePage: vi.fn(),
-        executeJavaScriptInIsolatedWorld,
-        isDestroyed: () => false,
-      })
-      const artifacts = {
-        captureScreenshot: vi.fn(async () => screenshot),
-        prepareAnnotationAttachment: vi.fn(async () => attachment),
-      }
+      const { artifacts, contents } = fixture()
+      isolatedWorld.run.mockImplementation(() => new Promise<unknown>(() => undefined))
       const picker = new BrowserPreviewElementPicker(artifacts)
       const pendingPick = picker.pick('owner-1:preview-1', 'preview-1', contents)
       const pendingCancel = picker.cancel('owner-1:preview-1')

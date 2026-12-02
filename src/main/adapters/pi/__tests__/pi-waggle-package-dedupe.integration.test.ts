@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { PI_EXTENSION } from '../../../test-support/script-fixtures'
 import {
   cleanupOpenWagglePiSessions,
   createOpenWagglePiSession,
@@ -23,14 +24,8 @@ function piPackage(name: string, command: string) {
     path.join(root, 'package.json'),
     JSON.stringify({ name, type: 'module', pi: { extensions: ['./dist/extension.js'] } }),
   )
-  writeFileSync(
-    path.join(root, 'dist', 'extension.js'),
-    `export default function (pi) {
-  pi.registerCommand(${JSON.stringify(command)}, { handler: async () => {} })
-  pi.on('context', (event) => ({ messages: event.messages.filter((m) => m.role !== 'custom') }))
-}
-`,
-  )
+  copyFileSync(PI_EXTENSION.commandPackage, path.join(root, 'dist', 'extension.js'))
+  writeFileSync(path.join(root, 'dist', 'extension.json'), JSON.stringify({ command }))
   return root
 }
 

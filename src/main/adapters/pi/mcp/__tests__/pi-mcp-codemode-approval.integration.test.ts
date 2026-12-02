@@ -33,24 +33,7 @@ import { McpSessionConnectionPool } from '../../../mcp/pool/mcp-session-connecti
 import { createAgentToolAllowlistGuard } from '../../agent-run-context-extension'
 import { registerMcpToolApproval } from '../mcp-tool-approval-hook'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
-
-/** A stdio MCP server with one tool; it counts the calls that reach it. */
-const SERVER = `
-const readline = require('node:readline')
-let calls = 0
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') {
-    send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } } })
-  } else if (message.method === 'tools/list') {
-    send({ id: message.id, result: { tools: [{ name: 'count', inputSchema: { type: 'object' } }] } })
-  } else if (message.method === 'tools/call') {
-    calls += 1
-    send({ id: message.id, result: { content: [{ type: 'text', text: 'calls=' + calls }] } })
-  }
-})
-`
+import { mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 
 const SCRIPT = 'const result = await tools.mcp__fixture__count({}); text(result.content[0].text)'
 
@@ -74,7 +57,10 @@ async function runScript(options: { readonly toolAllowlist?: readonly string[] }
   cleanups.push(() => rmSync(directory, { recursive: true, force: true }))
   const pool = new McpSessionConnectionPool()
   cleanups.push(() => pool.closeAll())
-  const entry = { name: 'fixture', config: { command: process.execPath, args: ['-e', SERVER] } }
+  const entry = {
+    name: 'fixture',
+    config: { command: process.execPath, args: mcpStdioServerArgs('count') },
+  }
   const loaded = {
     servers: [{ ...entry, source: 'test', scope: 'global' as const }],
     errors: [],
