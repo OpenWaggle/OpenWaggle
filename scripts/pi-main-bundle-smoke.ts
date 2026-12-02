@@ -17,6 +17,8 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { build } from 'electron-vite'
 import { nodeRuntime } from './support/node-runtime'
+import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './support/pi-main-bundle-smoke-files'
+import { buildMainWorkerEntry } from './vite/main-worker-entries'
 import { PI_WORKER_BUNDLES } from './vite/pi-worker-bundles'
 
 const execFileAsync = promisify(execFile)
@@ -35,8 +37,20 @@ function electronBinary() {
   return binary
 }
 
+/** The smoke bundle, and beside it the stdio MCP server its session starts by path. */
 async function buildSmokeBundle() {
   await build({ configFile: SMOKE_CONFIG })
+  await buildMainWorkerEntry(
+    {
+      entry: path.resolve(PI_MAIN_BUNDLE_SMOKE_MCP_SERVER.entry),
+      fileName: PI_MAIN_BUNDLE_SMOKE_MCP_SERVER.fileName,
+      external: [],
+      // Pi starts it as a stdio server process, by path.
+      kind: 'child-script',
+      startedFrom: 'main-directory',
+    },
+    SMOKE_OUT_DIR,
+  )
 }
 
 async function runSmoke(label: string, command: string, env: NodeJS.ProcessEnv) {

@@ -1,44 +1,37 @@
 /**
- * The renderer page's inline scripts against the CSP hash that allows them
- * (`STARTUP_APPEARANCE_SCRIPT_HASH`). The unit test hashes the source page; this checks the page
- * electron-vite built, so a build step that rewrites an inline script (a minifier, a Vite plugin)
- * fails `bun run check` instead of blanking the startup scale in packaged builds.
+ * The renderer page electron-vite built, against the window's Content Security Policy, which
+ * allows no inline script: the page has none, and loads its startup script (the cached interface
+ * scale, scripts/vite/startup-script.ts) by path from the file the build wrote beside it. A build
+ * step that inlines a script, or drops the startup script, fails `bun run check` instead of
+ * blanking the startup scale in packaged builds.
  */
-import { createHash } from 'node:crypto'
-import { namedGroups } from '@shared/utils/regex-named-groups'
-
-const SCRIPT_ELEMENT = /<script(?<attributes>\s[^>]*)?>(?<body>[\s\S]*?)<\/script>/giu
+const SCRIPT_ELEMENT = /<script(\s[^>]*)?>[\s\S]*?<\/script>/giu
 const SOURCE_ATTRIBUTE = /\ssrc\s*=/iu
 
-/** The CSP source of every inline script in `html`, in order. */
-export function inlineScriptHashes(html: string) {
-  return [...html.matchAll(SCRIPT_ELEMENT)]
-    .filter((match) => !SOURCE_ATTRIBUTE.test(namedGroups(match, ['attributes'])?.attributes ?? ''))
-    .map((match) => {
-      const digest = createHash('sha256')
-        .update(namedGroups(match, ['body'])?.body ?? '')
-        .digest('base64')
-      return `'sha256-${digest}'`
-    })
+/** How many inline scripts `html` holds. */
+export function inlineScriptCount(html: string) {
+  return [...html.matchAll(SCRIPT_ELEMENT)].filter(
+    (match) => !SOURCE_ATTRIBUTE.test(match[1] ?? ''),
+  ).length
 }
 
-/** Why the page's inline scripts do not match the CSP, or nothing when they do. */
-export function inlineScriptHashFailures(input: {
+/** Why the built page breaks its CSP or misses its startup script, or nothing when it does not. */
+export function builtRendererPageFailures(input: {
   readonly html: string
   readonly page: string
-  readonly allowedHash: string
+  readonly startupScript: string
+  readonly startupScriptWritten: boolean
 }) {
-  const hashes = inlineScriptHashes(input.html)
-  if (hashes.length !== 1) {
-    return [
-      `${input.page} has ${String(hashes.length)} inline scripts; the CSP allows exactly one.`,
-    ]
+  const failures: string[] = []
+  const inline = inlineScriptCount(input.html)
+  if (inline > 0) {
+    failures.push(`${input.page} has ${String(inline)} inline scripts; the CSP allows none.`)
   }
-  if (hashes[0] !== input.allowedHash) {
-    return [
-      `${input.page}'s inline script hashes to ${String(hashes[0])}, but the CSP allows ` +
-        `${input.allowedHash} (STARTUP_APPEARANCE_SCRIPT_HASH): the build rewrote it, or the hash is stale.`,
-    ]
+  if (!input.html.includes(`src="./${input.startupScript}"`)) {
+    failures.push(`${input.page} does not load ./${input.startupScript} with a <script src>.`)
   }
-  return []
+  if (!input.startupScriptWritten) {
+    failures.push(`The build did not write ${input.startupScript} beside ${input.page}.`)
+  }
+  return failures
 }

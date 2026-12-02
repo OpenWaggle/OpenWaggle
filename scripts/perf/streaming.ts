@@ -18,7 +18,7 @@ import {
   startFakeProvider,
 } from './lib/fake-openai-provider'
 import { summarizeIpc } from './lib/ipc-summary'
-import { IPC_LOG_INSTALL, IPC_LOG_READ, IPC_LOG_RESET } from './lib/main-inspector'
+import { installIpcLog, readIpcLog, resetIpcLog } from './lib/main-process-ipc'
 import { resolvePerfApp } from './lib/perf-app'
 import { compareApps, reportComparison } from './lib/perf-app-comparison'
 import { exitWhenFlushed } from './lib/perf-results'
@@ -141,8 +141,8 @@ async function measureStreaming(appPath: string, label: string | undefined, thro
       },
       async ({ page, inspector }) => {
         await selectFakeModel(page)
-        await inspector?.evaluate(IPC_LOG_INSTALL)
-        await inspector?.evaluate(IPC_LOG_RESET)
+        await inspector?.call(installIpcLog)
+        await inspector?.call(resetIpcLog)
         await page.evaluate(() => {
           Object.assign(globalThis, { __owFrames: [] })
           const holder: object = globalThis
@@ -171,7 +171,7 @@ async function measureStreaming(appPath: string, label: string | undefined, thro
           const value: unknown = '__owFrames' in holder ? holder.__owFrames : null
           return value
         })
-        const ipcLog: unknown = await inspector?.evaluate(IPC_LOG_READ)
+        const ipcLog: unknown = await inspector?.call(readIpcLog)
         const ipc = summarizeIpc(JSON.parse(typeof ipcLog === 'string' ? ipcLog : 'null'))
         const agentEvents = ipc.pushedChannels['agent:event'] ?? { count: 0, bytes: 0 }
         const bounds = traceBounds(trace)

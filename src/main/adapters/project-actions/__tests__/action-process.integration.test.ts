@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { CHILD_SCRIPT } from '../../../test-support/script-fixtures'
 import { type ActionProcess, createActionProcessRunner } from '../action-process'
 
 let root: string
@@ -40,7 +41,7 @@ it('runs a finite command through an owned PTY and retains its actual exit code 
     invocation: {
       type: 'executable',
       executable: process.execPath,
-      args: ['-e', 'console.log("action evidence"); process.exitCode = 7'],
+      args: [CHILD_SCRIPT.print, 'action evidence\n', '7'],
       cwd: root,
     },
     environment: {},
@@ -258,7 +259,7 @@ it('stops the same owned service process and waits for its process tree to exit'
     invocation: {
       type: 'executable',
       executable: process.execPath,
-      args: ['-e', 'console.log("ready"); setInterval(() => {}, 1000)'],
+      args: [CHILD_SCRIPT.stayAlive, 'ready'],
       cwd: root,
     },
     environment: {},

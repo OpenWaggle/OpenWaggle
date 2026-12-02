@@ -118,7 +118,9 @@ describe('desktop app release workflow', () => {
       WORKFLOW.indexOf('name: Determine bump'),
       WORKFLOW.indexOf('name: Prepare release PR'),
     )
-    expect(bump).toMatch(/CURRENT=\$\(node -p[\s\S]*Unrecognized desktop app version/u)
+    expect(bump).toMatch(
+      /CURRENT=\$\(jq -er '\.version' package\.json\)[\s\S]*Unrecognized desktop app version/u,
+    )
     expect(bump).not.toMatch(/\bsed ['"]/u) // GNU sed alternation fails on macOS, where the train harness runs it
   })
 

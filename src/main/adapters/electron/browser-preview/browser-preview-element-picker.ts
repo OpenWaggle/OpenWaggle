@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import path from 'node:path'
 import { safeDecodeUnknown } from '@shared/schema'
 import { browserPreviewElementPickPayloadSchema } from '@shared/schemas/browser-preview-controls'
 import type { PreparedAttachment } from '@shared/types/agent'
@@ -10,11 +11,15 @@ import type {
 import type { Rectangle, WebContents } from 'electron'
 import { getBrowserPreviewArtifactStore } from './browser-preview-artifacts'
 import {
-  BROWSER_PREVIEW_ELEMENT_PICKER_CANCEL_SCRIPT,
-  BROWSER_PREVIEW_ELEMENT_PICKER_CAPTURED_SCRIPT,
-  BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT,
-  BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID,
-} from './browser-preview-element-picker-script'
+  cancelBrowserPreviewElementPickerInPage,
+  completeBrowserPreviewElementPickerCaptureInPage,
+  startBrowserPreviewElementPickerInPage,
+} from './browser-preview-element-picker-page-functions'
+import {
+  BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME,
+  readEmittedBrowserPreviewScript,
+  runBrowserPreviewIsolatedWorldScript,
+} from './browser-preview-isolated-world-script'
 import { assertBrowserPreviewContentsAvailable } from './browser-preview-quarantine'
 
 interface ActivePick {
@@ -37,7 +42,18 @@ interface ElementPickerArtifactStore {
 
 const PICKER_CONTROL_TIMEOUT_MS = 1_000
 
-async function executePickerControl(contents: WebContents, code: string) {
+/**
+ * The picker's isolated world. The page can see the painted overlay but cannot reach its closed
+ * shadow root or the controller stored on this world's global object.
+ */
+export const BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID = 1_704
+
+/** The picker script the main build emits beside the bundle (`main-worker-entries.ts`). */
+function elementPickerScriptPath() {
+  return path.join(__dirname, BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME)
+}
+
+async function executePickerControl(contents: WebContents, pageFunction: () => boolean) {
   if (contents.isDestroyed()) return
   await new Promise<void>((resolve) => {
     let settled = false
@@ -48,9 +64,9 @@ async function executePickerControl(contents: WebContents, code: string) {
       resolve()
     }
     const timeout = setTimeout(finish, PICKER_CONTROL_TIMEOUT_MS)
-    void contents
-      .executeJavaScriptInIsolatedWorld(BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID, [{ code }], true)
-      .then(finish, finish)
+    void runBrowserPreviewIsolatedWorldScript(contents, BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID, {
+      pageFunction,
+    }).then(finish, finish)
   })
 }
 
@@ -90,8 +106,14 @@ export class BrowserPreviewElementPicker {
 
   private artifacts: ElementPickerArtifactStore | null
 
-  constructor(artifacts: ElementPickerArtifactStore | null = null) {
+  private readonly readScript: (scriptPath: string) => Promise<string>
+
+  constructor(
+    artifacts: ElementPickerArtifactStore | null = null,
+    readScript: (scriptPath: string) => Promise<string> = readEmittedBrowserPreviewScript,
+  ) {
     this.artifacts = artifacts
+    this.readScript = readScript
   }
 
   async pick(pickKey: string, previewId: string, contents: WebContents, captureScale = 1) {
@@ -109,15 +131,21 @@ export class BrowserPreviewElementPicker {
     const releaseOverlay = async () => {
       if (overlayReleased || contents.isDestroyed()) return
       overlayReleased = true
-      await executePickerControl(contents, BROWSER_PREVIEW_ELEMENT_PICKER_CAPTURED_SCRIPT)
+      await executePickerControl(contents, completeBrowserPreviewElementPickerCaptureInPage)
     }
 
     try {
       const raw: unknown = await Promise.race([
-        contents.executeJavaScriptInIsolatedWorld(
+        runBrowserPreviewIsolatedWorldScript(
+          contents,
           BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID,
-          [{ code: BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT }],
-          true,
+          {
+            scriptPath: elementPickerScriptPath(),
+            pageFunction: startBrowserPreviewElementPickerInPage,
+            // A cancel() between loading the script and starting would otherwise leave an overlay.
+            beforePageFunction: () => this.active.get(pickKey)?.token === token,
+          },
+          this.readScript,
         ),
         cancelled,
       ])
@@ -159,7 +187,7 @@ export class BrowserPreviewElementPicker {
     if (active === undefined) return
     this.active.delete(pickKey)
     active.cancel()
-    await executePickerControl(active.contents, BROWSER_PREVIEW_ELEMENT_PICKER_CANCEL_SCRIPT)
+    await executePickerControl(active.contents, cancelBrowserPreviewElementPickerInPage)
   }
 
   private getArtifacts() {

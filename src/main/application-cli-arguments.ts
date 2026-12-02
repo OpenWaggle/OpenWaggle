@@ -1,10 +1,18 @@
 const EXECUTABLE_ARGUMENT_OFFSET = 1
+/**
+ * The V8 flag every Session Host starts with, so it can run a full collection through
+ * `globalThis.gc` when it slims down without clients (host-idle-slim.ts). Electron hands
+ * `--js-flags` to V8 before the main process's context exists, which is the only time `gc` is
+ * installed on it.
+ */
+export const HOST_EXPOSE_GC_SWITCH = '--js-flags=--expose-gc'
 const ELECTRON_RUNTIME_PREFIX_SWITCHES = new Set([
   '--no-sandbox',
   '--disable-logging',
   '--log-level=3',
   // Credential store switches QA starts the GUI with, which the GUI forwards to its Host.
   '--use-mock-keychain',
+  HOST_EXPOSE_GC_SWITCH,
 ])
 /** Linux Chromium's credential store choice, such as --password-store=basic. */
 const PASSWORD_STORE_SWITCH = /^--password-store=[a-z0-9-]+$/

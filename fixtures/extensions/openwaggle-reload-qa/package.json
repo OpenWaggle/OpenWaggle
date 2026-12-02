@@ -5,7 +5,7 @@
   "type": "module",
   "pi": {
     "extensions": [
-      "extensions/provider.js"
+      "extensions/provider.ts"
     ]
   }
 }

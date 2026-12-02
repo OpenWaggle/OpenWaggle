@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { isBrowserPreviewUrl, normalizeBrowserPreviewUrl } from '@shared/schemas/browser-preview'
 import type {
   BrowserPreviewKeyEvent,
@@ -10,6 +11,7 @@ import {
   browserPreviewWebPreferencesForProfile,
   installBrowserPreviewSessionPolicy,
 } from './browser-preview-profile-session'
+import { BROWSER_PREVIEW_PAGE_PRELOAD_FILE_NAME } from './browser-preview-page-channel'
 import { SECURE_WEB_PREFERENCES } from '../../../security/web-security-policy'
 
 const MAX_ERROR_DESCRIPTION_LENGTH = 1_024
@@ -117,10 +119,19 @@ export function browserPreviewKeyEventForInput(previewId: string, input: Input) 
   } satisfies BrowserPreviewKeyEvent
 }
 
+/**
+ * The preview page's preload (`browser-preview-page-preload.ts`), which the preload build emits
+ * beside the app's. Electron runs it in the main frame's isolated world only.
+ */
+export function browserPreviewPagePreloadPath() {
+  return path.join(__dirname, '../preload', BROWSER_PREVIEW_PAGE_PRELOAD_FILE_NAME)
+}
+
 export function browserPreviewWebPreferences(profileId: string) {
   return {
     ...SECURE_WEB_PREFERENCES,
     ...browserPreviewWebPreferencesForProfile(profileId),
+    preload: browserPreviewPagePreloadPath(),
     webviewTag: false,
     enableWebSQL: false,
     navigateOnDragDrop: false,

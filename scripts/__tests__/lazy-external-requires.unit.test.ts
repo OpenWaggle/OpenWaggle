@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -12,26 +12,23 @@ const LOADED_FLAG = '__openwaggleFakeExternalLoaded'
 
 let fixtureRoot = ''
 
+/** The modules the bundle is built from and the fake external they import, in tests/fixtures. */
+const FIXTURE_FILES = path.join(import.meta.dirname, '../../tests/fixtures/lazy-external-requires')
+
 async function writeFixture() {
   fixtureRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-lazy-external-'))
   const packageRoot = path.join(fixtureRoot, 'node_modules', FAKE_EXTERNAL)
   await mkdir(packageRoot, { recursive: true })
-  await writeFile(
-    path.join(packageRoot, 'package.json'),
-    JSON.stringify({ name: FAKE_EXTERNAL, main: 'index.js' }),
-  )
-  await writeFile(
-    path.join(packageRoot, 'index.js'),
-    `globalThis.${LOADED_FLAG} = true\nexports.answer = 42\n`,
-  )
-  await writeFile(
-    path.join(fixtureRoot, 'used-later.ts'),
-    `import { answer } from '${FAKE_EXTERNAL}'\nexport function readAnswer() { return answer }\n`,
-  )
-  await writeFile(
-    path.join(fixtureRoot, 'entry.ts'),
-    "export async function run() {\n  const { readAnswer } = await import('./used-later')\n  return readAnswer()\n}\n",
-  )
+  await Promise.all([
+    copyFile(
+      path.join(FIXTURE_FILES, 'fake-external-package.json'),
+      path.join(packageRoot, 'package.json'),
+    ),
+    // Written without type syntax, so it is installed as is under the package's .js name.
+    copyFile(path.join(FIXTURE_FILES, 'fake-external.ts'), path.join(packageRoot, 'index.js')),
+    copyFile(path.join(FIXTURE_FILES, 'used-later.ts'), path.join(fixtureRoot, 'used-later.ts')),
+    copyFile(path.join(FIXTURE_FILES, 'entry.ts'), path.join(fixtureRoot, 'entry.ts')),
+  ])
 }
 
 async function bundle(label: string, lazy: boolean) {

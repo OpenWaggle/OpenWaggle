@@ -29,10 +29,12 @@
     "src/preload/**/*",
     "src/shared/**/*",
     "packages/**/*.ts",
+    "packages/**/*.mts",
     /*
      * The scripts that src/main tests, functions and the website import. The rest of scripts/,
      * with electron.vite.config.ts and electron-builder.ts, is tsconfig.scripts.json.
      */
+    "scripts/extension-qa-fixtures.ts",
     "scripts/installed-docs-generator.ts",
     "scripts/installed-docs-generator-model.ts",
     "scripts/package-documentation-model.ts",
@@ -40,6 +42,17 @@
     "scripts/qa/child-process-lifecycle.ts",
     "scripts/qa/windows-process-tree.ts",
     "scripts/usage-stats-snapshot-endpoint.ts",
+    /*
+     * Scripts src/main tests start by path in a child process or a worker
+     * (src/main/test-support/script-fixtures.ts). They import src/main modules by their `.ts`
+     * path, which Node and Bun run as is, so they belong to this project.
+     */
+    "tests/fixtures/child-process/**/*.mts",
+    "tests/fixtures/mcp-stdio-server/**/*.mts",
+    "tests/fixtures/package-runner/**/*.mts",
+    "tests/fixtures/pi-extensions/**/*.ts",
+    "tests/fixtures/session-host/**/*.mts",
+    "tests/fixtures/trusted-main/**/*.mts",
     "functions/**/*.ts",
     "website/src/lib/**/*.ts",
     "website/src/data/docs-nav.ts",
@@ -51,6 +64,8 @@
     "packages/*/dist",
     "packages/*/dist-cjs",
     "packages/*/.pack",
+    // Bun's egress fixtures, their own project for the `bun` module they declare.
+    "tests/fixtures/trusted-main/egress/bun",
     ".typecheck"
   ]
 }

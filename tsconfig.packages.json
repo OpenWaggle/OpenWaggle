@@ -27,5 +27,5 @@
       "@openwaggle/waggle-core/*": ["./packages/waggle-core/src/*"]
     }
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"]
+  "include": ["packages/*/src/**/*.ts", "packages/*/src/**/*.mts", "packages/*/src/**/*.tsx"]
 }

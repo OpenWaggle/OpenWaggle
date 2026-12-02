@@ -4,40 +4,8 @@ import path from 'node:path'
 import { McpClient } from '@earendil-works/pi-mcp'
 import { afterEach, describe, it } from 'vitest'
 import { McpSessionConnectionPool } from '../../../mcp/pool/mcp-session-connection-pool'
+import { mcpStdioLauncherArgs } from '../../../../test-support/script-fixtures'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
-
-/** A server that ignores stdin closing and writes its pid to a file. */
-const SERVER = `
-require('node:fs').writeFileSync(process.env.MCP_FIXTURE_PID_FILE, String(process.pid))
-const readline = require('node:readline')
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') {
-    send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } } })
-  } else if (message.method === 'tools/call') {
-    send({ id: message.id, result: { content: [{ type: 'text', text: String(process.pid) }] } })
-  }
-})
-setInterval(() => {}, 1000)
-`
-
-/** A launcher that starts the server in its process group and exits at once, as some wrappers do. */
-const LAUNCHER = `
-require('node:child_process').spawn(process.execPath, ['-e', process.env.MCP_FIXTURE_SERVER], { stdio: 'inherit' })
-process.exit(0)
-`
-
-/**
- * A launcher that starts a helper in its process group without sharing its pipes, then exits:
- * its pipes close at once, so pi-mcp forgets the process before OpenWaggle stops the group.
- */
-const DETACHING_LAUNCHER = `
-require('node:child_process').spawn(process.execPath, ['-e', process.env.MCP_FIXTURE_SERVER], { stdio: 'ignore' })
-setInterval(() => {
-  if (require('node:fs').existsSync(process.env.MCP_FIXTURE_PID_FILE)) process.exit(0)
-}, 20)
-`
 
 const pools: McpSessionConnectionPool[] = []
 
@@ -72,8 +40,10 @@ describe.skipIf(process.platform === 'win32')('stdio servers in a process group'
       name: 'fixture',
       config: {
         command: process.execPath,
-        args: ['-e', LAUNCHER],
-        env: { MCP_FIXTURE_SERVER: SERVER, MCP_FIXTURE_PID_FILE: pidFile },
+        // A launcher that starts the server in its process group and exits at once, as some
+        // wrappers do. The server ignores stdin closing and writes its pid to the file.
+        args: mcpStdioLauncherArgs('exit', 'whoami-ignoring-stdin-close'),
+        env: { MCP_FIXTURE_STARTS: pidFile },
       },
       source: 'test',
     }
@@ -96,7 +66,7 @@ describe.skipIf(process.platform === 'win32')('stdio servers in a process group'
         )
         .catch(() => undefined)
       await waitUntil(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').length > 0)
-      const pid = Number(readFileSync(pidFile, 'utf8'))
+      const pid = Number(readFileSync(pidFile, 'utf8').split(' ')[0])
       await pool.closeSession('s1')
 
       await waitUntil(() => !isRunning(pid))
@@ -114,8 +84,11 @@ describe.skipIf(process.platform === 'win32')('stdio servers in a process group'
       name: 'fixture',
       config: {
         command: process.execPath,
-        args: ['-e', DETACHING_LAUNCHER],
-        env: { MCP_FIXTURE_SERVER: SERVER, MCP_FIXTURE_PID_FILE: pidFile },
+        // A launcher that starts a helper in its process group without sharing its pipes, then
+        // exits: its pipes close at once, so pi-mcp forgets the process before OpenWaggle stops
+        // the group.
+        args: mcpStdioLauncherArgs('detach', 'whoami-ignoring-stdin-close'),
+        env: { MCP_FIXTURE_STARTS: pidFile },
       },
       source: 'test',
     }
@@ -137,7 +110,7 @@ describe.skipIf(process.platform === 'win32')('stdio servers in a process group'
         )
         .catch(() => undefined)
       await waitUntil(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').length > 0)
-      const pid = Number(readFileSync(pidFile, 'utf8'))
+      const pid = Number(readFileSync(pidFile, 'utf8').split(' ')[0])
       await pool.closeSession('s1')
 
       await waitUntil(() => !isRunning(pid))

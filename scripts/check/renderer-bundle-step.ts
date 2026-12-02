@@ -9,11 +9,13 @@ import type { CheckStep } from './step-model'
 
 export const RENDERER_BUNDLE_STEP: CheckStep = {
   id: 'renderer-bundle',
-  summary: 'electron-vite build, then the renderer chunk shape, main-bundle shape and CSP checks',
+  summary:
+    'electron-vite build, then the renderer chunk shape, main-bundle shape, preload and CSP checks',
   commands: [
     [...packageBin('electron-vite', 'electron-vite'), 'build', '--logLevel', 'warn'],
     bunScript('scripts/check-syntax-bundle.ts'),
     bunScript('scripts/check-main-bundle.ts'),
+    bunScript('scripts/check-preload-bundle.ts'),
     bunScript('scripts/check-renderer-csp.ts'),
   ],
   // The build the perf-budgets step measures: one dev slug, so its sizes match on every checkout.
@@ -29,6 +31,8 @@ export const RENDERER_BUNDLE_STEP: CheckStep = {
     'scripts/build-identity.ts',
     'scripts/check-syntax-bundle.ts',
     'scripts/check-main-bundle.ts',
+    'scripts/check-preload-bundle.ts',
+    'scripts/preload-bundle-requires.ts',
     'scripts/check-renderer-csp.ts',
     'scripts/renderer-inline-scripts.ts',
     'scripts/renderer-chunk-graph.ts',

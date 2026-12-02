@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -20,6 +20,7 @@ import {
 } from '../test-support/tesseract-install-fixture'
 import {
   ATTACHMENT_PARSER_WORKER_ENTRY,
+  BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY,
   buildMainWorkerEntry,
   MAIN_WORKER_ENTRIES,
   OCR_TESSERACT_WORKER_ENTRY,
@@ -73,11 +74,13 @@ describe('the attachment parser worker entry', () => {
   })
 
   // What packaged-app:smoke runs from app.asar: a document per parser package, OCR's entry started,
-  // a WAL checkpoint and a HEIC decode.
+  // a WAL checkpoint, a HEIC decode, each bound child script refusing an unbound directory, an
+  // embedding request answered, and the package-runner probe run by plain Node.
   it("passes the packaged probe: every entry's packages load and work from the entries' directory", async () => {
     await assertMainWorkerEntriesStart({
       mainDirectory: outDir,
       parserFixtures: path.resolve(...PARSER_PROBE_FIXTURES),
+      nodeExecutable: process.execPath,
     })
   }, 60_000)
 
@@ -116,4 +119,17 @@ describe('the OCR worker entry', () => {
       assertOcrWorkerEntryStarts(path.join(entryDirectory, OCR_TESSERACT_WORKER_ENTRY.fileName)),
     ).rejects.toThrow('is not what the OCR worker calls')
   }, 60_000)
+})
+
+describe('the element picker isolated-world script', () => {
+  it('is one self-contained browser script that only installs the picker start function', async () => {
+    const script = await readFile(
+      path.join(outDir, BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY.fileName),
+      'utf8',
+    )
+
+    expect(script.startsWith('(function(){')).toBe(true)
+    expect(script).not.toMatch(/\brequire\(|\bimport\(|^import |^export /mu)
+    expect(script).toContain('globalThis.__openwaggleBrowserPreviewElementPickerStart=')
+  })
 })

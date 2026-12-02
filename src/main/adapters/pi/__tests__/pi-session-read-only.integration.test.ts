@@ -3,6 +3,7 @@ import path from 'node:path'
 import { SessionManager } from '@earendil-works/pi-coding-agent'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
+import { installScriptFixture, PI_EXTENSION } from '../../../test-support/script-fixtures'
 import {
   discoverOne,
   openSession,
@@ -76,16 +77,10 @@ describe('Reading a discovered Pi session', () => {
   it('runs no extension session lifecycle for a read, only for a Run', async () => {
     const probe = path.join(fixture.root, 'extension-events.log')
     const extensions = path.join(fixture.project, '.pi', 'extensions')
-    await fs.mkdir(extensions, { recursive: true })
-    await fs.writeFile(
+    await installScriptFixture(
+      PI_EXTENSION.lifecycleProbe,
       path.join(extensions, 'lifecycle-probe.ts'),
-      [
-        "import { appendFileSync } from 'node:fs'",
-        'export default function (pi: { on: (event: string, handler: () => void) => void }) {',
-        `  pi.on('session_start', () => appendFileSync(${JSON.stringify(probe)}, 'start\\n'))`,
-        `  pi.on('session_shutdown', () => appendFileSync(${JSON.stringify(probe)}, 'shutdown\\n'))`,
-        '}',
-      ].join('\n'),
+      { log: probe },
     )
     const { sessionId } = await discoveredSession(fixture)
     const detail = await sessionDetail(sessionId)

@@ -6,6 +6,7 @@ import type { ExtensionBrokerTransport } from '@shared/extension-sdk-core'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { discoverExtensionPackages } from '../../adapters/extensions/discovery'
 import { removeTemporaryEntries } from '../../test-support/temporary-test-directory'
+import { TRUSTED_MAIN_MODULE, trustedMainEgress } from '../../test-support/trusted-main-fixtures'
 import {
   activateTrustedMainExtension,
   importTrustedMainExtensionModule,
@@ -34,18 +35,22 @@ function packageContentHash(extensionPackage: DiscoveredExtensionPackage) {
   return extensionPackage.contentHash
 }
 
+/**
+ * Writes a project with one trusted main extension whose entry is a copy of the `main` fixture
+ * module (TRUSTED_MAIN_MODULE), with `values` in `dist/values.json` and `modules` copied into
+ * `dist/` under their names, all built artifacts.
+ */
 async function writeTrustedMainPackage(input: {
-  readonly mainModuleSource: string
-  readonly trustedMainPath?: string
+  readonly main: string
+  readonly values?: object
   readonly networkOrigins?: readonly string[]
-  readonly additionalFiles?: readonly {
-    readonly relativePath: string
-    readonly contents: string
-  }[]
+  readonly modules?: readonly { readonly name: string; readonly source: string }[]
 }) {
   const projectPath = path.join(tmpRoot, 'project')
   const packagePath = path.join(projectPath, '.openwaggle', 'extensions', 'sample-extension')
-  const trustedMainPath = input.trustedMainPath ?? 'dist/main.mjs'
+  const trustedMainPath = 'dist/main.mts'
+  const valuesPath = 'dist/values.json'
+  const modules = input.modules ?? []
 
   await writeJson(path.join(packagePath, OPENWAGGLE_EXTENSION.MANIFEST_FILE), {
     manifestVersion: 1,
@@ -56,7 +61,8 @@ async function writeTrustedMainPackage(input: {
     sourceFiles: ['src/index.ts'],
     builtArtifacts: [
       trustedMainPath,
-      ...(input.additionalFiles?.map((file) => file.relativePath) ?? []),
+      ...(input.values === undefined ? [] : [valuesPath]),
+      ...modules.map((module) => `dist/${module.name}`),
     ],
     trusted: {
       main: trustedMainPath,
@@ -64,9 +70,13 @@ async function writeTrustedMainPackage(input: {
     ...(input.networkOrigins !== undefined ? { network: { origins: input.networkOrigins } } : {}),
   })
   await writeText(path.join(packagePath, 'src', 'index.ts'), 'export const source = true\n')
-  await writeText(path.join(packagePath, trustedMainPath), input.mainModuleSource)
-  for (const file of input.additionalFiles ?? []) {
-    await writeText(path.join(packagePath, file.relativePath), file.contents)
+  await fs.mkdir(path.join(packagePath, 'dist'), { recursive: true })
+  await fs.copyFile(input.main, path.join(packagePath, trustedMainPath))
+  if (input.values !== undefined) {
+    await writeText(path.join(packagePath, valuesPath), JSON.stringify(input.values))
+  }
+  for (const module of modules) {
+    await fs.copyFile(module.source, path.join(packagePath, 'dist', module.name))
   }
 
   const packages = await discoverExtensionPackages({
@@ -101,20 +111,8 @@ describe('trusted main extension runtime', () => {
     const eventsPath = path.join(tmpRoot, 'events.jsonl')
     const cleanupPath = path.join(tmpRoot, 'cleanup.txt')
     const { extensionPackage } = await writeTrustedMainPackage({
-      mainModuleSource: `
-        import { appendFile } from 'node:fs/promises'
-
-        export async function activate(context) {
-          await appendFile(${JSON.stringify(eventsPath)}, JSON.stringify({
-            extensionId: context.extension.id,
-            extensionName: context.extension.name,
-            hasSdkInvoke: typeof context.sdk.invoke === 'function',
-            hasElectronField: Object.hasOwn(context, 'electron')
-          }) + '\\n')
-
-          return () => appendFile(${JSON.stringify(cleanupPath)}, context.extension.id)
-        }
-      `,
+      main: TRUSTED_MAIN_MODULE.context,
+      values: { eventsFile: eventsPath, cleanupFile: cleanupPath },
     })
 
     const activation = await activateTrustedMainExtension({
@@ -144,22 +142,8 @@ describe('trusted main extension runtime', () => {
     try {
       const { extensionPackage } = await writeTrustedMainPackage({
         networkOrigins: [server.origin],
-        mainModuleSource: `
-          import { request } from 'node:https'
-
-          export async function activate() {
-            await new Promise((resolve, reject) => {
-              const req = request(${JSON.stringify(`${server.origin}/allowed`)}, {
-                rejectUnauthorized: false
-              }, (response) => {
-                response.resume()
-                response.on('end', resolve)
-              })
-              req.on('error', reject)
-              req.end()
-            })
-          }
-        `,
+        ...trustedMainEgress('an HTTPS request to the url'),
+        values: { url: `${server.origin}/allowed` },
       })
 
       await activateTrustedMainExtension({
@@ -184,22 +168,8 @@ describe('trusted main extension runtime', () => {
 
     try {
       const { extensionPackage } = await writeTrustedMainPackage({
-        mainModuleSource: `
-          import { request } from 'node:https'
-
-          export async function activate() {
-            await new Promise((resolve, reject) => {
-              const req = request(${JSON.stringify(`${server.origin}/denied`)}, {
-                rejectUnauthorized: false
-              }, (response) => {
-                response.resume()
-                response.on('end', resolve)
-              })
-              req.on('error', reject)
-              req.end()
-            })
-          }
-        `,
+        ...trustedMainEgress('an HTTPS request to the url'),
+        values: { url: `${server.origin}/denied` },
       })
 
       await expect(
@@ -217,11 +187,7 @@ describe('trusted main extension runtime', () => {
 
   it('denies trusted main fetch egress when no network origin is declared', async () => {
     const { extensionPackage } = await writeTrustedMainPackage({
-      mainModuleSource: `
-        export async function activate() {
-          await fetch('https://api.github.com')
-        }
-      `,
+      ...trustedMainEgress('a fetch to api.github.com'),
     })
 
     await expect(
@@ -235,13 +201,7 @@ describe('trusted main extension runtime', () => {
 
   it('denies trusted main raw socket egress even with named Node imports', async () => {
     const { extensionPackage } = await writeTrustedMainPackage({
-      mainModuleSource: `
-        import { connect } from 'node:net'
-
-        export function activate() {
-          connect({ host: '127.0.0.1', port: 443 })
-        }
-      `,
+      ...trustedMainEgress('a named import of net.connect to port 443'),
     })
 
     await expect(
@@ -255,11 +215,7 @@ describe('trusted main extension runtime', () => {
 
   it('keeps trusted main cleanup callbacks inside the network policy', async () => {
     const { extensionPackage } = await writeTrustedMainPackage({
-      mainModuleSource: `
-        export function activate() {
-          return () => fetch('https://api.github.com')
-        }
-      `,
+      ...trustedMainEgress('a cleanup that fetches api.github.com'),
     })
 
     const activation = await activateTrustedMainExtension({
@@ -275,11 +231,12 @@ describe('trusted main extension runtime', () => {
 
   it('rejects trusted main code after its pinned content hash changes', async () => {
     const { extensionPackage, packagePath } = await writeTrustedMainPackage({
-      mainModuleSource: 'export function activate() {}\n',
+      main: TRUSTED_MAIN_MODULE.empty,
     })
     const pinnedHash = packageContentHash(extensionPackage)
 
-    await writeText(path.join(packagePath, 'dist', 'main.mjs'), 'export function activate() { }\n')
+    // The same module with one more line break: different bytes, so a different content hash.
+    await fs.appendFile(path.join(packagePath, 'dist', 'main.mts'), '\n')
 
     await expect(importTrustedMainExtensionModule(extensionPackage, pinnedHash)).rejects.toThrow(
       'Trusted main runtime entry for "sample-extension" is unavailable.',
@@ -288,21 +245,10 @@ describe('trusted main extension runtime', () => {
 
   it('reloads changed transitive trusted main modules with the new content hash', async () => {
     const eventsPath = path.join(tmpRoot, 'transitive-events.txt')
-    const helperPath = 'dist/helper.js'
     const { extensionPackage, packagePath, projectPath } = await writeTrustedMainPackage({
-      trustedMainPath: 'dist/main.js',
-      mainModuleSource: `
-        import { appendFile } from 'node:fs/promises'
-        import { value } from './helper.js'
-
-        export async function activate() {
-          await appendFile(${JSON.stringify(eventsPath)}, value + '\\n')
-        }
-      `,
-      additionalFiles: [
-        { relativePath: 'package.json', contents: '{"type":"module"}\n' },
-        { relativePath: helperPath, contents: "export const value = 'old'\n" },
-      ],
+      main: TRUSTED_MAIN_MODULE.transitiveMain,
+      values: { eventsFile: eventsPath },
+      modules: [{ name: 'helper.mts', source: TRUSTED_MAIN_MODULE.transitiveHelper }],
     })
 
     await activateTrustedMainExtension({
@@ -311,7 +257,10 @@ describe('trusted main extension runtime', () => {
       transport: unusedTransport,
     })
 
-    await writeText(path.join(packagePath, helperPath), "export const value = 'new'\n")
+    await fs.copyFile(
+      TRUSTED_MAIN_MODULE.transitiveHelperChanged,
+      path.join(packagePath, 'dist', 'helper.mts'),
+    )
     const updatedPackages = await discoverExtensionPackages({
       projectPath,
       hostSdkVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
@@ -332,7 +281,7 @@ describe('trusted main extension runtime', () => {
 
   it('rejects modules that do not export activate(context)', async () => {
     const { extensionPackage } = await writeTrustedMainPackage({
-      mainModuleSource: 'export const notActivate = true\n',
+      main: TRUSTED_MAIN_MODULE.notActivate,
     })
 
     await expect(

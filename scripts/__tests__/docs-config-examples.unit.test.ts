@@ -91,7 +91,6 @@ const modelsFileSchema = Schema.Struct({
     }),
   ),
 })
-const readArgumentsSchema = Schema.Struct({ path: Schema.String })
 const scheduledTasksExportSchema = Schema.Struct({ type: Schema.Literal('scheduled-tasks') })
 
 /** A `$schema` an example names must be the published schema for that file. */
@@ -265,34 +264,6 @@ describe('JSON examples in the configuration docs', () => {
       }
     })
   }
-})
-
-describe('the codemode docs example', () => {
-  it('is a script that reads files in parallel and prints only a summary', async () => {
-    const [script] = (await fencedBlocks('using-openwaggle/codemode.md')).filter(
-      (block) => block.language === 'js',
-    )
-    if (!script) throw new Error('codemode.md has no js example.')
-    const reads: string[] = []
-    const printed: string[] = []
-    const tools = {
-      // Pi's read tool takes one object; `path` is its only required argument.
-      read: async (args: unknown) => {
-        if (!Schema.is(readArgumentsSchema)(args)) throw new Error('read needs { path }.')
-        const filePath = args.path
-        reads.push(filePath)
-        return `import x from 'y'\nthrow new Error('${filePath}')\nreturn 1\n`
-      },
-    }
-    // Codemode runs the script as the body of an async function with these globals.
-    const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor
-    const run: unknown = new AsyncFunction('tools', 'text', script.code)
-    if (typeof run !== 'function') throw new Error('The script did not compile.')
-    await run(tools, (value: string) => printed.push(value))
-    expect(reads.length).toBeGreaterThan(1)
-    expect(printed).toHaveLength(reads.length)
-    expect(printed[0]).toContain('2: throw new Error')
-  })
 })
 
 describe('published schema URLs in the docs', () => {

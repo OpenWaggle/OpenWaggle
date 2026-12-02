@@ -1,25 +1,28 @@
 import fs from 'node:fs/promises'
 import { constants } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import { Terminal } from '@xterm/xterm'
+import {
+  FINAL_CHARACTER,
+  FINAL_PAYLOAD_BYTES,
+  FINAL_PREFIX,
+  FINAL_SUFFIX,
+  IDENTITY_PREFIX,
+  IDENTITY_SUFFIX,
+  PTY_PROBE_CHILDREN,
+} from './native-pty-probe-protocol'
 
 export const PROBE_TIMEOUT_MS = 10_000
 export const DESCENDANT_SETTLE_MS = 650
-export const IDENTITY_PREFIX = 'OPENWAGGLE_PTY_IDENTITY:'
-export const IDENTITY_SUFFIX = ':OPENWAGGLE_PTY_IDENTITY_END'
 // A terminal Enter is CR. Windows console line input does not submit on LF.
 export const PROMPT_INPUT = 'openwaggle-native-probe-input\r'
-export const PROMPT_OUTPUT = 'OPENWAGGLE_PTY_PROMPT_OK'
 
 const INITIAL_COLUMNS = 80
 const INITIAL_ROWS = 24
 export const RESIZED_COLUMNS = 81
 export const RESIZED_ROWS = 25
-const DESCENDANT_SENTINEL_DELAY_MS = 450
-const FINAL_PAYLOAD_BYTES = 256 * 1024
-const FINAL_PREFIX = 'OPENWAGGLE_PTY_FINAL_START:'
-const FINAL_SUFFIX = ':OPENWAGGLE_PTY_FINAL_END'
-const FINAL_CHARACTER = '~'
 const UNEXPECTED_OUTPUT_DIAGNOSTIC_LIMIT = 128
 
 export interface Disposable {
@@ -277,29 +280,22 @@ export function resizePty(pty: ProbedPty) {
   pty.resize(RESIZED_COLUMNS, RESIZED_ROWS)
 }
 
-export function activeCloseScript(sentinelPath: string) {
-  const descendantScript = [
-    "const fs=require('node:fs')",
-    `setTimeout(()=>fs.writeFileSync(${JSON.stringify(sentinelPath)},'survived'),${DESCENDANT_SENTINEL_DELAY_MS})`,
-  ].join(';')
-  return [
-    "const cp=require('node:child_process')",
-    `const descendant=cp.spawn(process.execPath,['-e',${JSON.stringify(descendantScript)}],{stdio:'ignore'})`,
-    'descendant.unref()',
-    `process.stdout.write(${JSON.stringify(IDENTITY_PREFIX)}+[process.pid,descendant.pid,process.stdin.isTTY===true?1:0,process.stdout.isTTY===true?1:0].join(',')+${JSON.stringify(IDENTITY_SUFFIX)}+'\\n')`,
-    `process.stdin.once('data',()=>process.stdout.write(${JSON.stringify(PROMPT_OUTPUT)}))`,
-    'process.stdin.resume()',
-    'setInterval(()=>{},60000)',
-  ].join(';')
+/**
+ * A probe child's file, beside this module: the `.ts` source beside native-pty-probe-support.ts, or
+ * the `.mjs` bundle beside the native load probe's bundle (native-load-probe-bundle.ts).
+ */
+export function ptyProbeChildPath(child: keyof typeof PTY_PROBE_CHILDREN) {
+  const self = fileURLToPath(import.meta.url)
+  return path.join(path.dirname(self), `${PTY_PROBE_CHILDREN[child]}${path.extname(self)}`)
 }
 
-export function finalOutputScript() {
-  return [
-    "const fs=require('node:fs')",
-    `const payload=Buffer.from(${JSON.stringify(FINAL_PREFIX)}+${JSON.stringify(FINAL_CHARACTER)}.repeat(${FINAL_PAYLOAD_BYTES})+${JSON.stringify(FINAL_SUFFIX)})`,
-    'let offset=0',
-    'while(offset<payload.length){offset+=fs.writeSync(1,payload,offset,payload.length-offset)}',
-  ].join(';')
+/** The active-close child's arguments: the sentinel its descendant writes, and the descendant. */
+export function activeCloseArguments(sentinelPath: string) {
+  return [ptyProbeChildPath('activeClose'), sentinelPath, ptyProbeChildPath('descendant')]
+}
+
+export function finalOutputArguments() {
+  return [ptyProbeChildPath('finalOutput')]
 }
 
 export async function sentinelExists(sentinelPath: string) {

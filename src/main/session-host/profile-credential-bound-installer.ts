@@ -1,92 +1,31 @@
-import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs, { type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { CliError } from '../cli-error'
-import { childScriptRuntime } from '../desktop-shell/child-runtime'
 import { getSafeChildEnv } from '../env'
+import { spawnChildScript } from '../utils/child-script-spawn'
 import {
   abortValidatedChild,
   releaseValidatedChild,
   waitForChildExit,
 } from '../utils/validated-child-process'
+import {
+  INSTALLATION_FAILED_EXIT_CODE,
+  PENDING_CLEANUP_FAILED_EXIT_CODE,
+  PROFILE_CREDENTIAL_INSTALLER_FILE_NAME,
+  type ProfileCredentialInstallerJob,
+  ROLLBACK_DESTINATION_OCCUPIED_EXIT_CODE,
+  ROLLBACK_OCCUPIED_AND_PENDING_CLEANUP_FAILED_EXIT_CODE,
+  ROLLBACK_RESTORED_EXIT_CODE,
+} from './profile-credential-installer-job'
 
-const ROLLBACK_DESTINATION_OCCUPIED_EXIT_CODE = 77
-const PENDING_CLEANUP_FAILED_EXIT_CODE = 78
-const ROLLBACK_OCCUPIED_AND_PENDING_CLEANUP_FAILED_EXIT_CODE = 79
-const ROLLBACK_RESTORED_EXIT_CODE = 74
-const INSTALLATION_FAILED_EXIT_CODE = 75
 const filesystemConstants = process.getBuiltinModule('node:fs').constants
 const OPEN_DIRECTORY_NO_FOLLOW =
   filesystemConstants.O_RDONLY |
   (filesystemConstants.O_DIRECTORY ?? 0) |
   (filesystemConstants.O_NOFOLLOW ?? 0)
-
-export const CREDENTIAL_INSTALLER = `
-const fs = require('node:fs');
-const crypto = require('node:crypto');
-const [mode, target, pending, displaced, expectedDirectory, expectedIdentity, expectedDigest] = process.argv.slice(1);
-const identity = (stats) => String(stats.dev) + ':' + String(stats.ino);
-const cleanupPending = () => {
-  try { fs.unlinkSync(pending); return false; }
-  catch (cleanupError) {
-    if (cleanupError.code === 'ENOENT') return false;
-    process.stderr.write(' Pending credential cleanup failed: ' + (cleanupError instanceof Error ? cleanupError.message : String(cleanupError)));
-    return true;
-  }
-};
-if (identity(fs.statSync('.')) !== expectedDirectory) process.exit(73);
-process.stdout.write('ready');
-process.stdin.once('data', () => {
-  try {
-    if (mode !== 'remove') {
-      const content = fs.readFileSync(3);
-      fs.writeFileSync(pending, content, { flag: 'wx', mode: 0o600 });
-    }
-    if (mode === 'create') {
-      fs.linkSync(pending, target);
-      fs.unlinkSync(pending);
-      return;
-    }
-    fs.renameSync(target, displaced);
-    const displacedStats = fs.lstatSync(displaced);
-    const digest = displacedStats.isFile()
-      ? crypto.createHash('sha256').update(fs.readFileSync(displaced)).digest('base64url')
-      : 'not-a-file';
-    if (identity(displacedStats) !== expectedIdentity || digest !== expectedDigest) {
-      if (fs.existsSync(target)) process.exitCode = 77;
-      else { fs.linkSync(displaced, target); fs.unlinkSync(displaced); process.exitCode = 74; }
-      if (cleanupPending()) process.exitCode = process.exitCode === 77 ? 79 : 78;
-      return;
-    }
-    if (mode === 'replace') {
-      fs.linkSync(pending, target);
-      fs.unlinkSync(pending);
-    }
-    fs.unlinkSync(displaced);
-  } catch (error) {
-    let displacedPresent = false;
-    try {
-      try { fs.lstatSync(displaced); displacedPresent = true; }
-      catch (lookupError) {
-        if (lookupError.code !== 'ENOENT') throw lookupError;
-      }
-      if (displacedPresent) {
-        if (fs.existsSync(target)) process.exitCode = 77;
-        else { fs.linkSync(displaced, target); fs.unlinkSync(displaced); }
-      }
-    } catch (rollbackError) {
-      process.exitCode = 77;
-      process.stderr.write(' Credential rollback failed: ' + (rollbackError instanceof Error ? rollbackError.message : String(rollbackError)));
-    }
-    const pendingCleanupFailed = cleanupPending();
-    process.stderr.write(error instanceof Error ? error.message : String(error));
-    if (pendingCleanupFailed) process.exitCode = process.exitCode === 77 ? 79 : 78;
-    else if (process.exitCode !== 77) process.exitCode = 75;
-  }
-});
-process.stdin.resume();
-`
+/** The installer entry the main build emits beside the main bundle (profile-credential-installer-entry.ts). */
+const CREDENTIAL_INSTALLER_ENTRY = path.join(__dirname, PROFILE_CREDENTIAL_INSTALLER_FILE_NAME)
 
 export class ProfileCredentialInstallerRecoveryError extends Error {
   readonly recoveryLocations: readonly string[]
@@ -151,22 +90,20 @@ export async function installCredentialInBoundDirectory(input: {
       throw new CliError('conflict', 'The credential destination changed after it was prepared.')
     }
     await input.beforeSpawn?.()
-    const child = spawn(
-      childScriptRuntime.executable(),
-      [
-        '-e',
-        CREDENTIAL_INSTALLER,
-        input.mode,
-        input.targetName,
-        pendingName,
-        displacedName,
-        input.directoryIdentity,
-        input.expectedIdentity ?? 'missing',
-        input.expectedDigest ?? 'missing',
-      ],
+    const child = spawnChildScript(
+      CREDENTIAL_INSTALLER_ENTRY,
+      {
+        mode: input.mode,
+        target: input.targetName,
+        pending: pendingName,
+        displaced: displacedName,
+        expectedDirectory: input.directoryIdentity,
+        expectedIdentity: input.expectedIdentity ?? 'missing',
+        expectedDigest: input.expectedDigest ?? 'missing',
+      } satisfies ProfileCredentialInstallerJob,
       {
         cwd: input.directory,
-        env: childScriptRuntime.environment(getSafeChildEnv()),
+        env: getSafeChildEnv(),
         stdio: ['pipe', 'pipe', 'pipe', input.sourceHandle.fd],
       },
     )

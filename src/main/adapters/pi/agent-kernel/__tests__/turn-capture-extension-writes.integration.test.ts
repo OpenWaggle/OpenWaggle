@@ -11,6 +11,7 @@ import {
 } from '@earendil-works/pi-coding-agent'
 import { SessionId } from '@shared/types/brand'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installScriptFixture, PI_EXTENSION } from '../../../../test-support/script-fixtures'
 
 /**
  * A Run that executes no mutating tool may still change files through an extension's event
@@ -58,19 +59,11 @@ async function createRepository() {
 
 /** An extension file outside the repository that writes `formatted.txt` into it on `agent_end`. */
 async function writeFormatOnEndExtension(repo: string) {
-  const file = path.join(state.root, 'extensions', 'format-on-end.mjs')
-  await lifecycleFs.mkdir(path.dirname(file), { recursive: true })
-  await lifecycleFs.writeFile(
-    file,
-    `import { writeFileSync } from 'node:fs'
-export default function formatOnEnd(pi) {
-  pi.on('agent_end', () => {
-    writeFileSync(${JSON.stringify(path.join(repo, 'formatted.txt'))}, 'formatted\\n')
-  })
-}
-`,
+  return installScriptFixture(
+    PI_EXTENSION.formatOnEnd,
+    path.join(state.root, 'extensions', 'format-on-end.ts'),
+    { file: path.join(repo, 'formatted.txt') },
   )
-  return file
 }
 
 async function createPiSession(repo: string, extensionFile: string) {

@@ -85,12 +85,23 @@ export function uniqueSorted(values: readonly string[]) {
   return [...new Set(values)].sort((left, right) => left.localeCompare(right))
 }
 
+const ESM_MODULE_ARTIFACT_SUFFIXES = ['.js', '.mjs', '.d.ts', '.d.mts']
+// `.mjs` stays ESM in the CommonJS build too: a module whose `import()` must not become a
+// `require()` (pi-waggle's `esm-import.mts`), which the CommonJS modules load as require(esm).
+const COMMON_JS_MODULE_ARTIFACT_SUFFIXES = ['.js', '.mjs']
+
 function esmModuleArtifactPath(filePath: string) {
-  return filePath.startsWith('dist/') && (filePath.endsWith('.js') || filePath.endsWith('.d.ts'))
+  return (
+    filePath.startsWith('dist/') &&
+    ESM_MODULE_ARTIFACT_SUFFIXES.some((suffix) => filePath.endsWith(suffix))
+  )
 }
 
 function commonJsModuleArtifactPath(filePath: string) {
-  return filePath.startsWith('dist-cjs/') && filePath.endsWith('.js')
+  return (
+    filePath.startsWith('dist-cjs/') &&
+    COMMON_JS_MODULE_ARTIFACT_SUFFIXES.some((suffix) => filePath.endsWith(suffix))
+  )
 }
 
 function testArtifactPath(filePath: string) {

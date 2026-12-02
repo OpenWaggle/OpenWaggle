@@ -4,6 +4,7 @@ import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ExtensionBuildRunner } from '../../ports/extension-build-runner'
+import { CHILD_SCRIPT } from '../../test-support/script-fixtures'
 import { ExtensionBuildRunnerLive } from '../extension-build-runner'
 
 let tmpRoot = ''
@@ -27,11 +28,7 @@ describe('ExtensionBuildRunnerLive', () => {
   })
 
   it('runs the approved build command from the extension package root', async () => {
-    const command = [
-      'node',
-      '-e',
-      "\"const fs = require('fs'); fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/index.js', 'built')\"",
-    ].join(' ')
+    const command = `node ${JSON.stringify(CHILD_SCRIPT.writeFile)} dist/index.js built`
 
     const result = await Effect.runPromise(runBuild(command))
 
@@ -40,7 +37,9 @@ describe('ExtensionBuildRunnerLive', () => {
   })
 
   it('returns command failures as build results instead of throwing', async () => {
-    const result = await Effect.runPromise(runBuild('node -e "process.exit(7)"'))
+    const result = await Effect.runPromise(
+      runBuild(`node ${JSON.stringify(CHILD_SCRIPT.print)} "" 7`),
+    )
 
     expect(result.exitCode).toBe(7)
   })

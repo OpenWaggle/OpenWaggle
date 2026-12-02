@@ -19,6 +19,7 @@ import { resolveMacSigning } from './scripts/mac-signing'
 import { packagedRuntimePackages } from './scripts/packaged-runtime-packages'
 import { SUPPORTED_PLATFORM_FLOOR } from './scripts/supported-platform-floor'
 import { mainExternalPackages } from './scripts/vite/main-externals'
+import { UNPACKED_MAIN_ENTRY_FILES } from './scripts/vite/main-worker-entries'
 
 /**
  * electron-builder configuration as a function (see docs/adr/0032). The Build
@@ -86,6 +87,8 @@ const config = {
     // Pi's workers beside the main bundle and the wasm they run (codemode QuickJS, image Photon).
     'out/main/codemode-worker.js',
     'out/main/image-resize-worker.js',
+    // Main entries the user's own Node runs (the MCP package-runner probe), which cannot read app.asar.
+    ...UNPACKED_MAIN_ENTRY_FILES,
     '**/node_modules/quickjs-wasi/**',
     '**/node_modules/@silvia-odwyer/photon-node/**',
   ],

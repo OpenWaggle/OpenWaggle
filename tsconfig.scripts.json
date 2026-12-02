@@ -1,8 +1,8 @@
 {
   /*
-   * Repository scripts, the project's Pi extensions and the two build configs, checked under the
-   * strictness flags in tsconfig.package.base.json. The src/main, src/shared and package modules
-   * they import are read as tsconfig.node.json's declarations.
+   * Repository scripts, the project's Pi extensions, the extension fixtures' sources and the two
+   * build configs, checked under the strictness flags in tsconfig.package.base.json. The src/main,
+   * src/shared and package modules they import are read as tsconfig.node.json's declarations.
    */
   "extends": "./tsconfig.package.base.json",
   "compilerOptions": {
@@ -34,10 +34,21 @@
   "include": [
     "scripts/**/*.ts",
     "tests/fixtures/direct-invocation/**/*.ts",
+    "tests/fixtures/child-script/**/*.ts",
     "tests/fixtures/ocr-worker/**/*.ts",
+    "tests/fixtures/session-embedding/**/*.ts",
     "tests/fixtures/wal-checkpoint-worker/**/*.ts",
+    "tests/fixtures/main-bundle-startup/**/*.cts",
+    "tests/fixtures/child-process/**/*.ts",
+    "tests/fixtures/reused-worker/**/*.ts",
+    "tests/fixtures/lazy-external-requires/**/*.ts",
+    "tests/fixtures/website-screenshot-mcp/**/*.ts",
+    "tests/fixtures/agent-context/**/*.ts",
     "scripts/mcp-conformance-client.mts",
+    "scripts/main-bundle-startup-probe.mts",
+    "scripts/support/node-runtime-report.mts",
     ".pi/extensions/**/*.ts",
+    "fixtures/extensions/**/*.ts",
     "electron.vite.config.ts",
     "electron-builder.ts"
   ],

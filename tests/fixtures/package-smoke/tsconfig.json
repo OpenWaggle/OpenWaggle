@@ -15,6 +15,7 @@
     "import-smoke.ts",
     "pi-discovery-smoke.ts",
     "require-smoke.ts",
+    "require-waggle-turn-smoke.cts",
     "styles.d.ts",
     "type-smoke.ts",
     "vite.config.ts"

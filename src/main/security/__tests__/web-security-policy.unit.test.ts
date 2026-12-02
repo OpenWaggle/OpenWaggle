@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -8,7 +7,6 @@ import {
   CONTENT_SECURITY_POLICY,
   installCspHeaders,
   SECURE_WEB_PREFERENCES,
-  STARTUP_APPEARANCE_SCRIPT_HASH,
   shouldBlockInlineVisualizationDocumentRequest,
   shouldBlockInlineVisualizationFrameNavigation,
 } from '../web-security-policy'
@@ -161,10 +159,10 @@ describe('buildContentSecurityPolicy', () => {
     expect(buildContentSecurityPolicy()).toBe(CONTENT_SECURITY_POLICY)
     expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'")
     expect(CONTENT_SECURITY_POLICY).toContain(
-      `script-src 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' ${STARTUP_APPEARANCE_SCRIPT_HASH} openwaggle-extension: 'wasm-unsafe-eval';`,
+      `script-src 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' openwaggle-extension: 'wasm-unsafe-eval';`,
     )
     expect(CONTENT_SECURITY_POLICY).toContain(
-      `script-src-elem 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' ${STARTUP_APPEARANCE_SCRIPT_HASH} openwaggle-extension:;`,
+      `script-src-elem 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk=' openwaggle-extension:;`,
     )
     expect(CONTENT_SECURITY_POLICY).toContain("style-src 'self' 'unsafe-inline'")
     expect(CONTENT_SECURITY_POLICY).toContain("img-src 'self' data:")
@@ -185,15 +183,10 @@ describe('buildContentSecurityPolicy', () => {
     expect(CONTENT_SECURITY_POLICY).not.toContain("script-src-elem 'self' 'unsafe-inline'")
   })
 
-  it("allows exactly the renderer page's one inline script, by its hash", () => {
-    const inlineScripts = [
-      ...readRendererIndexHtml().matchAll(/<script>([\s\S]*?)<\/script>/gu),
-    ].map((match) => match[1] ?? '')
-    expect(inlineScripts).toHaveLength(1)
-    const digest = createHash('sha256')
-      .update(inlineScripts[0] ?? '')
-      .digest('base64')
-    expect(STARTUP_APPEARANCE_SCRIPT_HASH).toBe(`'sha256-${digest}'`)
+  it('allows no inline script: the renderer page loads its startup script by path', () => {
+    const page = readRendererIndexHtml()
+    expect([...page.matchAll(/<script(?![^>]*\ssrc=)[^>]*>/gu)]).toEqual([])
+    expect(page).toContain('<script vite-ignore src="./startup-interface-scale.js"></script>')
   })
 
   it('keeps app-level CSP centralized in the Electron response header', () => {

@@ -21,13 +21,18 @@ export const childScriptRuntimeContract = definePortContract<ChildScriptRuntimeC
       expect(path.isAbsolute(subject.executable())).toBe(true)
     },
 
-    'runs `-e` source as a script rather than the app': async ({ subject, canSpawn }) => {
+    'runs an entry file as a script rather than the app, with its job as data': async ({
+      subject,
+      canSpawn,
+    }) => {
       if (!canSpawn) return
-      const result = spawnSync(subject.executable(), ['-e', 'process.stdout.write("script")'], {
+      const entry = path.resolve('tests', 'fixtures', 'child-script', 'prints-script.ts')
+      expect(path.isAbsolute(subject.script(entry))).toBe(true)
+      const result = spawnSync(subject.executable(), [subject.script(entry), '{"job":1}'], {
         env: subject.environment({}),
         encoding: 'utf8',
       })
-      expect(result.stdout).toBe('script')
+      expect(result.stdout).toBe('script {"job":1}')
     },
   },
 )

@@ -3,8 +3,8 @@
 import { DEFAULT_APPEARANCE_PREFERENCES } from '@shared/types/appearance-preferences'
 import { afterEach, describe, expect, it } from 'vitest'
 import { testHexColor } from '@/test-utils/test-color'
+import { APPEARANCE_PREFERENCES_CACHE_KEY } from '../appearance-preferences-cache-key'
 import {
-  APPEARANCE_PREFERENCES_CACHE_KEY,
   restoreCachedAppearancePreferences,
   setRuntimeAppearancePreferences,
   useAppearancePreferencesRuntimeStore,

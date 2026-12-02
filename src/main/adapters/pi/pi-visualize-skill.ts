@@ -4,17 +4,16 @@ import path from 'node:path'
 import { getAgentDir } from '@earendil-works/pi-coding-agent'
 import type { SkillDiscoveryItem } from '@shared/types/standards'
 import lucideLicense from 'lucide/LICENSE?raw'
-// Floating UI's export map hides its UMD files. These build-time raw imports use the pinned
-// direct dependencies and embed their browser runtimes into the packaged main bundle.
-import floatingUiCoreRuntime from '../../../../node_modules/@floating-ui/core/dist/floating-ui.core.umd.min.js?raw'
+// The kit bundles Floating UI (core and dom, one MIT license), so it ships with its notice.
 import floatingUiLicense from '../../../../node_modules/@floating-ui/core/LICENSE?raw'
-import floatingUiDomRuntime from '../../../../node_modules/@floating-ui/dom/dist/floating-ui.dom.umd.min.js?raw'
 import baseStyles from '../../inline-visualization-assets/base.css.raw?raw'
 import { readLucideRuntime } from '../../inline-visualization-assets/lucide-runtime'
 import { OPENWAGGLE_BUILT_IN_SKILLS_DIRECTORY, VISUALIZE_SKILL_NAME } from './pi-built-in-skills'
 import renderScriptSource from './visualize-skill/render.py.raw?raw'
 import visualizeSkillSource from './visualize-skill/SKILL.md.raw?raw'
 import visualizeHtmlSource from './visualize-skill/visualize.html.raw?raw'
+// The standalone kit, built from its typed module (scripts/vite/frame-runtime-import.ts).
+import visualizeKitRuntime from './visualize-skill/kit/visualize-kit-entry?frame-runtime'
 
 const BUILT_IN_SKILLS_DIRECTORY = OPENWAGGLE_BUILT_IN_SKILLS_DIRECTORY
 const PRIVATE_FILE_MODE = 0o600
@@ -24,7 +23,9 @@ function withLicenseNotice(license: string, runtime: string) {
   return `/*\n${license.replaceAll('*/', '*\\/')}\n*/\n${runtime}`
 }
 
-const licensedFloatingUiCoreRuntime = withLicenseNotice(floatingUiLicense, floatingUiCoreRuntime)
+const licensedVisualizeKitRuntime = withLicenseNotice(floatingUiLicense, visualizeKitRuntime)
+/** Assets earlier versions wrote, which the kit replaced. */
+const RETIRED_ASSETS = ['floating-ui-core.js', 'floating-ui-dom.js']
 
 async function ensureOwnedDirectory(directory: string) {
   try {
@@ -89,10 +90,10 @@ async function preparePiVisualizeSkill(agentDir: string) {
       withLicenseNotice(lucideLicense, await readLucideRuntime()),
     ),
     writeResourceIfChanged(
-      path.join(assetsDirectory, 'floating-ui-core.js'),
-      licensedFloatingUiCoreRuntime,
+      path.join(assetsDirectory, 'visualize-kit.js'),
+      licensedVisualizeKitRuntime,
     ),
-    writeResourceIfChanged(path.join(assetsDirectory, 'floating-ui-dom.js'), floatingUiDomRuntime),
+    ...RETIRED_ASSETS.map((asset) => fs.rm(path.join(assetsDirectory, asset), { force: true })),
   ])
 
   return skillPath
