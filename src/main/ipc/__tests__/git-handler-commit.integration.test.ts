@@ -1,5 +1,5 @@
 import { match } from '@diegogbrisa/ts-match'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   execFileMock,
   loadGitHandlers,
@@ -8,6 +8,17 @@ import {
 } from './git-handler.test-harness'
 
 const COMMIT_HASH = '0123456789abcdef0123456789abcdef01234567'
+
+const broadcastMock = vi.hoisted(() => vi.fn())
+vi.mock('../../utils/broadcast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/broadcast')>()),
+  broadcastToWindows: broadcastMock,
+}))
+
+/** The `git:working-tree-changed` broadcasts the renderer windows were sent. */
+function treeChangeBroadcasts() {
+  return broadcastMock.mock.calls.filter(([channel]) => channel === 'git:working-tree-changed')
+}
 
 describe('registerGitHandlers commit', () => {
   let registerGitHandlers: Awaited<ReturnType<typeof loadGitHandlers>>['registerGitHandlers']
@@ -19,6 +30,7 @@ describe('registerGitHandlers commit', () => {
     resetGitHandlerMocks()
     ;({ invalidateGitStatusCache, registerGitHandlers } = await loadGitHandlers())
     invalidateGitStatusCache()
+    broadcastMock.mockReset()
   })
 
   it('stages only specified paths when committing', async () => {
@@ -87,6 +99,9 @@ describe('registerGitHandlers commit', () => {
     expect(commitCommands).toEqual([
       '--literal-pathspecs commit -m test commit --pathspec-from-file=- --pathspec-file-nul',
     ])
+    expect(treeChangeBroadcasts()).toEqual([
+      ['git:working-tree-changed', { workingPath: '/tmp/repo' }],
+    ])
   })
 
   it('commits the existing index without staging unstaged changes when they are excluded', async () => {
@@ -122,6 +137,9 @@ describe('registerGitHandlers commit', () => {
 
     expect(result).toMatchObject({ ok: true })
     expect(mutationCommands).toEqual(['--literal-pathspecs commit -m staged only'])
+    expect(treeChangeBroadcasts()).toEqual([
+      ['git:working-tree-changed', { workingPath: '/tmp/repo' }],
+    ])
   })
 
   it('maps commit failures to structured error codes', async () => {
@@ -182,6 +200,13 @@ describe('registerGitHandlers commit', () => {
       code: 'nothing-to-commit',
       message: 'No changes available to commit.',
     })
+    /*
+     * #547: the paths were staged before `git commit` failed (a pre-commit hook that rewrites files
+     * fails the same way), so the tree changed and every window's view of it is stale.
+     */
+    expect(treeChangeBroadcasts()).toEqual([
+      ['git:working-tree-changed', { workingPath: '/tmp/repo' }],
+    ])
   })
 
   it('does not stage when the unresolved-entry safety probe fails', async () => {
@@ -217,6 +242,8 @@ describe('registerGitHandlers commit', () => {
       message: expect.stringContaining('Could not inspect unresolved Git entries'),
     })
     expect(mutations).toEqual([])
+    // Nothing was staged, so the tree is as it was.
+    expect(treeChangeBroadcasts()).toEqual([])
   })
 
   it('does not stage when selected-rename discovery fails', async () => {
@@ -253,5 +280,40 @@ describe('registerGitHandlers commit', () => {
       message: expect.stringContaining('Could not inspect selected Git paths'),
     })
     expect(mutations).toEqual([])
+    expect(treeChangeBroadcasts()).toEqual([])
+  })
+
+  // #547: a staging run that fails may still have written part of the index.
+  it('broadcasts a working-tree change when staging itself fails', async () => {
+    execFileMock.mockImplementation(
+      (
+        _cmd: string,
+        args: string[],
+        _opts: unknown,
+        cb: (err: Error | null, stdout: string, stderr: string) => void,
+      ) => {
+        const key = args.join(' ')
+        if (key === 'rev-parse --show-toplevel') return cb(null, '/tmp/repo\n', '')
+        if (key === 'rev-parse --is-inside-work-tree') return cb(null, 'true\n', '')
+        if (key === 'ls-files --unmerged') return cb(null, '', '')
+        if (args.includes('status')) return cb(null, '', '')
+        if (args.includes('update-index')) {
+          return cb(new Error('index.lock exists'), '', 'fatal: Unable to create index.lock')
+        }
+        return cb(new Error(`Unexpected git command: ${key}`), '', '')
+      },
+    )
+
+    registerGitHandlers()
+    const result = await registeredHandler('git:commit')?.({}, '/tmp/repo', {
+      message: 'locked index',
+      amend: false,
+      paths: ['src/file.ts'],
+    })
+
+    expect(result).toMatchObject({ ok: false })
+    expect(treeChangeBroadcasts()).toEqual([
+      ['git:working-tree-changed', { workingPath: '/tmp/repo' }],
+    ])
   })
 })

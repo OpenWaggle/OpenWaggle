@@ -93,6 +93,14 @@ async function prepareCommitPaths(projectPath: string, payload: GitCommitPayload
 }
 
 export async function commitGit(rawProjectPath: string, payload: GitCommitPayload) {
+  return (await commitGitReportingTreeChange(rawProjectPath, payload)).result
+}
+
+/**
+ * `commitGit`, and whether it got as far as staging or `git commit`. From there a failure may
+ * still have changed the tree: the paths were staged, or a pre-commit hook rewrote files.
+ */
+async function commitGitReportingTreeChange(rawProjectPath: string, payload: GitCommitPayload) {
   const message = payload.message.trim()
 
   /*
@@ -114,13 +122,20 @@ export async function commitGit(rawProjectPath: string, payload: GitCommitPayloa
    * the conflict resolved with the markers still in the file, and the commit recorded them and reported success.
    */
   const preflightFailure = await validateCommitPreflight(projectPath, message)
-  if (preflightFailure) {
-    const result: GitCommitResult = preflightFailure
-    return result
-  }
+  if (preflightFailure) return { result: preflightFailure, reachedTree: false }
 
   const pathResult = await prepareCommitPaths(projectPath, payload)
-  if (!pathResult.ok) return pathResult.failure
+  if (!pathResult.ok) return { result: pathResult.failure, reachedTree: false }
+  const result = await stageAndCommit(projectPath, message, payload, pathResult)
+  return { result, reachedTree: true }
+}
+
+async function stageAndCommit(
+  projectPath: string,
+  message: string,
+  payload: GitCommitPayload,
+  pathResult: { readonly includeUnstaged: boolean; readonly paths: readonly string[] },
+) {
   const { includeUnstaged, paths } = pathResult
 
   if (includeUnstaged) {
@@ -233,10 +248,16 @@ export function registerGitCommitHandlers() {
               'The requested working tree does not belong to the originating session.',
             )
           }
-          const result = yield* Effect.promise(() => commitGit(projectPath, payload))
-          if (result.ok) {
+          const { result, reachedTree } = yield* Effect.promise(() =>
+            commitGitReportingTreeChange(projectPath, payload),
+          )
+          // A commit that failed after staging, or after a hook rewrote files, changed the tree
+          // too: every window re-reads it, as after a stacked action whatever its outcome.
+          if (reachedTree) {
             invalidateGitStatusCache(projectPath)
             invalidateVcsStatus(projectPath)
+          }
+          if (result.ok) {
             if (payload.sessionId && verification?.owned) {
               if (result.commitHash === null) return result
               const recorded = yield* recordSessionGitOutputsWhereOwned(payload.sessionId, {
