@@ -135,7 +135,10 @@
     "node-gyp",
     // The package-smoke browser fixture imports the packed tarball inside the
     // packed-package sandbox (scripts/package-smoke-scripts.ts), not the workspace.
-    "@openwaggle/extension-react"
+    "@openwaggle/extension-react",
+    // The lazy external fixture imports this fake package by name; the test installs it into the
+    // scratch project it bundles (lazy-external-requires.unit.test.ts).
+    "openwaggle-fake-external"
   ],
   // Tools a maintainer's machine provides, outside node_modules: the AWS CLI for
   // scripts/evaluate-agent-context-aws.ts and the sqlite3 shell for the perf warm template.
@@ -221,6 +224,12 @@
     {
       // Vitest mock specifiers intentionally point at virtual mock modules.
       "files": ["**/__tests__/**"],
+      "rules": { "unresolved-imports": "off" }
+    },
+    {
+      // The agent context graders import the evaluation project's modules, which exist only in the
+      // project they are installed into (scripts/evaluate-agent-context-tasks-coding.ts).
+      "files": ["tests/fixtures/agent-context/*.ts"],
       "rules": { "unresolved-imports": "off" }
     },
     {
