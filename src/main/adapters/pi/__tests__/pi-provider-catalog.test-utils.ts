@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { onTestFinished } from 'vitest'
+import { installScriptFixture, PI_EXTENSION } from '../../../test-support/script-fixtures'
 import { createPiRuntimeServices } from '../pi-provider-catalog'
 
 export { fs, path }
@@ -30,33 +31,16 @@ export async function writeJson(filePath: string, value: unknown) {
   await fs.writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
 }
 
-function providerExtensionModule(providerId: string) {
-  return `export default function extension(pi) {
-  pi.registerProvider('${providerId}', {
-    baseUrl: 'https://example.test/v1',
-    apiKey: 'OPENWAGGLE_TEST_PROVIDER_API_KEY',
-    api: 'openai-completions',
-    models: [
-      {
-        id: 'offline-model',
-        name: 'Offline Model',
-        reasoning: false,
-        input: ['text'],
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        contextWindow: 128000,
-        maxTokens: 4096,
-      },
-    ],
-  })
-}
-`
+/** Installs the offline provider extension at `file`, registering `providerId`. */
+function installProviderExtension(file: string, providerId: string) {
+  return installScriptFixture(PI_EXTENSION.provider, file, { providerId })
 }
 
-export async function writeProviderExtension(projectPath: string, providerId: string) {
-  const extensionPath = path.join(projectPath, '.pi', 'extensions', `${providerId}.js`)
-  await fs.mkdir(path.dirname(extensionPath), { recursive: true })
-  await fs.writeFile(extensionPath, providerExtensionModule(providerId), 'utf8')
-  return extensionPath
+export function writeProviderExtension(projectPath: string, providerId: string) {
+  return installProviderExtension(
+    path.join(projectPath, '.pi', 'extensions', `${providerId}.js`),
+    providerId,
+  )
 }
 
 export async function writeProviderPackage(
@@ -70,12 +54,7 @@ export async function writeProviderPackage(
       extensions: ['extensions/provider.js'],
     },
   })
-  await fs.mkdir(path.join(packageDir, 'extensions'), { recursive: true })
-  await fs.writeFile(
-    path.join(packageDir, 'extensions', 'provider.js'),
-    providerExtensionModule(providerId),
-    'utf8',
-  )
+  await installProviderExtension(path.join(packageDir, 'extensions', 'provider.js'), providerId)
 }
 
 export async function writeNpmProviderPackage(
@@ -92,12 +71,7 @@ export async function writeNpmProviderPackage(
       extensions: ['extensions/provider.js'],
     },
   })
-  await fs.mkdir(path.join(packageDir, 'extensions'), { recursive: true })
-  await fs.writeFile(
-    path.join(packageDir, 'extensions', 'provider.js'),
-    providerExtensionModule(providerId),
-    'utf8',
-  )
+  await installProviderExtension(path.join(packageDir, 'extensions', 'provider.js'), providerId)
 }
 
 export async function writeThrowingProviderPackage(baseDir: string, packageSource: string) {
@@ -107,14 +81,9 @@ export async function writeThrowingProviderPackage(baseDir: string, packageSourc
       extensions: ['extensions/provider.js'],
     },
   })
-  await fs.mkdir(path.join(packageDir, 'extensions'), { recursive: true })
-  await fs.writeFile(
+  await installScriptFixture(
+    PI_EXTENSION.throwingProvider,
     path.join(packageDir, 'extensions', 'provider.js'),
-    `export default function extension() {
-  throw new Error('OpenWaggle test extension activation failed')
-}
-`,
-    'utf8',
   )
 }
 

@@ -15,7 +15,12 @@ afterEach(async () => {
 
 function starts(file: string) {
   try {
-    return readFileSync(file, 'utf8').trim().split('\n').filter(Boolean)
+    // Each line is `<pid> <parent pid>`.
+    return readFileSync(file, 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.split(' ')[0])
   } catch {
     return []
   }

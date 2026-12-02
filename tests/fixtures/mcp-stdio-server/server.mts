@@ -1,6 +1,8 @@
-// A stub stdio MCP server for the MCP integration tests. Its first argument names the scenario
-// (McpStdioServerScenario in src/main/test-support/script-fixtures.ts says what each does).
+// A stub stdio MCP server for the MCP integration tests. Its first argument, or
+// MCP_FIXTURE_SCENARIO when a package bin loads it, names the scenario (McpStdioServerScenario in
+// src/main/test-support/script-fixtures.ts says what each does).
 import { appendFileSync } from 'node:fs'
+import path from 'node:path'
 import { createInterface } from 'node:readline'
 import type { McpStdioServerScenario } from '../../../src/main/test-support/script-fixtures.ts'
 
@@ -187,18 +189,28 @@ const SCENARIOS: Record<McpStdioServerScenario, () => Scenario> = {
   }),
   sampling: () => ({ handle: sampling(), ignoresStdinClose: true }),
   silent: () => ({ handle: () => undefined }),
+  'package-bin': () => ({
+    handle: server({
+      name: 'fixture',
+      tools: [{ name: 'ppid', inputSchema: OBJECT_SCHEMA }],
+      call: () => {
+        const bin = (process.env.PATH ?? '').split(path.delimiter)[0]
+        return text(JSON.stringify({ ppid: process.ppid, args: process.argv.slice(2), bin }))
+      },
+    }),
+  }),
 }
 
 function isScenario(value: string | undefined): value is McpStdioServerScenario {
   return value !== undefined && Object.hasOwn(SCENARIOS, value)
 }
 
-const name = process.argv[2]
+const name = process.env.MCP_FIXTURE_SCENARIO ?? process.argv[2]
 if (!isScenario(name)) throw new Error(`Unknown MCP stdio server scenario: ${String(name)}`)
 const { handle, ignoresStdinClose } = SCENARIOS[name]()
 
 const starts = process.env.MCP_FIXTURE_STARTS
-if (starts) appendFileSync(starts, `${process.pid}\n`)
+if (starts) appendFileSync(starts, `${process.pid} ${process.ppid}\n`)
 
 const send: Send = (message) => {
   process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)

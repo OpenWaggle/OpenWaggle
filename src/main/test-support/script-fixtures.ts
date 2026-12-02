@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises'
 import path from 'node:path'
 
 /**
@@ -61,8 +62,10 @@ export const PACKAGE_RUNNER_SCRIPT = {
  * - `sampling`: `sample` asks the client to sample; `whoami` answers its pid, its parent's and
  *   how many times it was initialized. Only a process-group kill stops it.
  * - `silent`: never answers.
+ * - `package-bin`: `ppid` answers its parent's pid, its arguments and the first folder on its PATH.
  *
- * With `MCP_FIXTURE_STARTS` set, the server appends its pid to that file when it starts.
+ * With `MCP_FIXTURE_STARTS` set, the server appends `<pid> <parent pid>` to that file when it
+ * starts.
  */
 export type McpStdioServerScenario =
   | 'whoami'
@@ -75,9 +78,22 @@ export type McpStdioServerScenario =
   | 'lists-b'
   | 'sampling'
   | 'silent'
+  | 'package-bin'
 
 const MCP_STDIO_SERVER = path.join(FIXTURES, 'mcp-stdio-server', 'server.mts')
 const MCP_STDIO_LAUNCHER = path.join(FIXTURES, 'mcp-stdio-server', 'launcher.mts')
+
+/**
+ * The stub MCP server as an npm package's bin: copy `bin` under the package's bin name (it has no
+ * type syntax, for a node_modules folder), and give the server process `environment(scenario)`.
+ */
+export const MCP_STDIO_SERVER_PACKAGE = {
+  bin: path.join(FIXTURES, 'mcp-stdio-server', 'package-bin.mts'),
+  environment: (scenario: McpStdioServerScenario) => ({
+    MCP_FIXTURE_SERVER_MODULE: MCP_STDIO_SERVER,
+    MCP_FIXTURE_SCENARIO: scenario,
+  }),
+}
 
 /** The arguments that start the stub MCP server with `process.execPath`. */
 export function mcpStdioServerArgs(scenario: McpStdioServerScenario) {
@@ -97,4 +113,49 @@ export type McpStdioLauncherMode = 'wait' | 'exit' | 'detach'
 /** The arguments that start the stub MCP server behind a launcher with `process.execPath`. */
 export function mcpStdioLauncherArgs(mode: McpStdioLauncherMode, scenario: McpStdioServerScenario) {
   return [MCP_STDIO_LAUNCHER, mode, scenario]
+}
+
+/**
+ * Pi extensions the tests install into a project, an agent directory or a Pi package:
+ * tests/fixtures/pi-extensions/. Each reads its values, if it takes any, from the `.json` file
+ * beside it, which `installScriptFixture` writes. `provider`, `throwingProvider` and
+ * `commandPackage` have no type syntax, so they can be installed under `.js` names.
+ */
+export const PI_EXTENSION = {
+  /** `{ providerId }`: registers an offline provider with one model. */
+  provider: path.join(FIXTURES, 'pi-extensions', 'provider.ts'),
+  /** Throws when Pi activates it. */
+  throwingProvider: path.join(FIXTURES, 'pi-extensions', 'throwing-provider.ts'),
+  /** `{ command }`: registers the command and drops custom messages from the context. */
+  commandPackage: path.join(FIXTURES, 'pi-extensions', 'command-package.ts'),
+  /** `{ baseUrl, sessionStartedFile }`: a backend and a virtual model routing to it. */
+  qaRouter: path.join(FIXTURES, 'pi-extensions', 'qa-router.ts'),
+  /** `{ file }`: writes the file when the agent ends. */
+  formatOnEnd: path.join(FIXTURES, 'pi-extensions', 'format-on-end.ts'),
+  /** Registers the `qa-hello` command. */
+  qaCommand: path.join(FIXTURES, 'pi-extensions', 'qa-command.ts'),
+  /** `{ log }`: logs forks and session starts. */
+  forkProbe: path.join(FIXTURES, 'pi-extensions', 'fork-probe.ts'),
+  /** Appends a `fork-probe` entry when a session starts from a fork. */
+  forkAppend: path.join(FIXTURES, 'pi-extensions', 'fork-append.ts'),
+  /** `{ log }`: logs session starts and shutdowns. */
+  lifecycleProbe: path.join(FIXTURES, 'pi-extensions', 'lifecycle-probe.ts'),
+} as const
+
+/**
+ * Copies a fixture module to `target`, creating its folder, and writes `values`, if any, as JSON
+ * to the file beside it with the same name and a `.json` extension, where the module reads them.
+ * Returns `target`.
+ */
+export async function installScriptFixture(source: string, target: string, values?: object) {
+  await fs.mkdir(path.dirname(target), { recursive: true })
+  await fs.copyFile(source, target)
+  if (values !== undefined) {
+    const valuesFile = path.join(
+      path.dirname(target),
+      `${path.basename(target, path.extname(target))}.json`,
+    )
+    await fs.writeFile(valuesFile, JSON.stringify(values))
+  }
+  return target
 }

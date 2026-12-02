@@ -66,7 +66,7 @@ describe.skipIf(process.platform === 'win32')('stdio servers in a process group'
         )
         .catch(() => undefined)
       await waitUntil(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').length > 0)
-      const pid = Number(readFileSync(pidFile, 'utf8'))
+      const pid = Number(readFileSync(pidFile, 'utf8').split(' ')[0])
       await pool.closeSession('s1')
 
       await waitUntil(() => !isRunning(pid))
@@ -110,7 +110,7 @@ describe.skipIf(process.platform === 'win32')('stdio servers in a process group'
         )
         .catch(() => undefined)
       await waitUntil(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').length > 0)
-      const pid = Number(readFileSync(pidFile, 'utf8'))
+      const pid = Number(readFileSync(pidFile, 'utf8').split(' ')[0])
       await pool.closeSession('s1')
 
       await waitUntil(() => !isRunning(pid))
