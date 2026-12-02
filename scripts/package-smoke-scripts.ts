@@ -3,7 +3,7 @@ export const SMOKE_PROJECT_SCRIPTS = {
   typecheck: 'tsc -p tsconfig.json --noEmit',
   'import:cjs': 'tsx require-smoke.ts',
   // A settled Waggle turn of pi-waggle's default extension, from its CommonJS build.
-  'waggle-turn:cjs': 'node require-waggle-turn-smoke.cjs',
+  'waggle-turn:cjs': 'tsx require-waggle-turn-smoke.cts',
   'import:esm': 'tsx import-smoke.ts',
   'browser:bundle': 'vite build --config vite.config.ts',
   'pi:discovery': 'tsx pi-discovery-smoke.ts',

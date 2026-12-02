@@ -46,7 +46,7 @@
     // Package smoke fixtures compiled or run by path inside the packed-package sandbox
     // (tests/fixtures/package-smoke/tsconfig.json, scripts/package-smoke-scripts.ts).
     "tests/fixtures/package-smoke/cjs-type-smoke.cts",
-    "tests/fixtures/package-smoke/require-waggle-turn-smoke.cjs",
+    "tests/fixtures/package-smoke/require-waggle-turn-smoke.cts",
     // OCR worker fixtures run by path: fake worker entries the probe starts
     // (native-load-probe-ocr.unit.test.ts), the integration test's preload hook and runner
     // (packaged-ocr-core.integration.test.ts), and files copied into a fake tesseract.js install
