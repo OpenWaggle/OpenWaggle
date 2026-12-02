@@ -203,6 +203,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **providers:** add Amazon Ergo 1.0 to the Amazon Bedrock models ([#566](https://github.com/OpenWaggle/OpenWaggle/pull/566))
 - **models:** deliberate default model per project, personal or shared ([#548](https://github.com/OpenWaggle/OpenWaggle/pull/548))
 
 ### Fixes
