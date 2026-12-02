@@ -51,7 +51,20 @@ export interface InlineVisualizationFrame {
 }
 
 /** What the runtime posts to the host, beside its `type` and capability. */
-export type HostMessagePayload = Readonly<Record<string, unknown>>
+export interface HostMessagePayload {
+  readonly height?: number
+  readonly reason?: string
+  readonly message?: string
+  readonly suggestedName?: string
+  readonly mimeType?: string
+  readonly base64Data?: string
+  readonly url?: string
+  readonly requestId?: string
+  readonly prompt?: string
+  readonly title?: string
+  /** The latest visualization state: JSON the runtime checked, or null. */
+  readonly state?: unknown
+}
 
 /** Posts one authenticated message to the host. */
 export type PostToHost = (type: string, payload?: HostMessagePayload) => void
