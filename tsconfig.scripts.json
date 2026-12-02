@@ -34,7 +34,9 @@
   "include": [
     "scripts/**/*.ts",
     "tests/fixtures/direct-invocation/**/*.ts",
+    "tests/fixtures/child-script/**/*.ts",
     "tests/fixtures/ocr-worker/**/*.ts",
+    "tests/fixtures/session-embedding/**/*.ts",
     "tests/fixtures/wal-checkpoint-worker/**/*.ts",
     "tests/fixtures/main-bundle-startup/**/*.cts",
     "tests/fixtures/child-process/**/*.ts",

@@ -8,6 +8,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MultilingualE5SessionEmbeddingModel } from '../multilingual-e5-session-embedding-model'
+import type { SessionEmbeddingJob } from '../session-embedding-job'
 import { withModelAvailability } from '../semantic-discovery-model-readiness'
 import {
   type SessionEmbeddingModelAvailability,
@@ -194,8 +195,8 @@ describe('Session embedding model files fetched on first use', () => {
 })
 
 describe('the Session embedding model with files fetched on first use', () => {
-  function answeringChild(configs: string[]) {
-    return (config: string) => {
+  function answeringChild(configs: SessionEmbeddingJob[]) {
+    return (config: SessionEmbeddingJob) => {
       configs.push(config)
       const events = new EventEmitter()
       const child = fromPartial<ChildProcess>({
@@ -226,7 +227,7 @@ describe('the Session embedding model with files fetched on first use', () => {
   }
 
   it('is unavailable until the files arrive, then embeds with the downloaded copy only', async () => {
-    const configs: string[] = []
+    const configs: SessionEmbeddingJob[] = []
     const model = new MultilingualE5SessionEmbeddingModel({
       spawnChild: answeringChild(configs),
       transformersPath: '/unused',
@@ -237,7 +238,7 @@ describe('the Session embedding model with files fetched on first use', () => {
     expect(await model.embedPassages(['hello'])).toHaveLength(1)
 
     expect(await model.availability()).toEqual({ state: 'ready' })
-    expect(JSON.parse(configs[0] ?? '{}')).toMatchObject({
+    expect(configs[0]).toMatchObject({
       localModelPath: path.join(root, 'download'),
       allowRemoteModels: false,
     })
@@ -245,7 +246,7 @@ describe('the Session embedding model with files fetched on first use', () => {
   })
 
   it('fails an embedding while the model cannot be downloaded', async () => {
-    const configs: string[] = []
+    const configs: SessionEmbeddingJob[] = []
     const model = new MultilingualE5SessionEmbeddingModel({ spawnChild: answeringChild(configs) })
     model.useModelFiles(store({ fetch: modelHost({ 'config.json': offlineError() }).fetch }))
 

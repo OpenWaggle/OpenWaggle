@@ -19,6 +19,7 @@ import type { PackageBinStore } from '../../../mcp/runtime/mcp-package-runner-bi
 import type { ResolvedPackageBin } from '../../../mcp/runtime/mcp-package-runner-bins'
 import { PackageRunnerBypass } from '../../../mcp/runtime/mcp-package-runner-bypass'
 import { MCP_STDIO_SERVER_PACKAGE } from '../../../../test-support/script-fixtures'
+import { PROBE_ENTRY_SOURCE } from '../../../mcp/runtime/__tests__/package-runner-fixtures'
 import { openPreparedPiMcpUpstream } from '../pi-mcp-upstream'
 
 /** npx stand-in: runs the probe, or stays the parent of the package's bin and says so. */
@@ -71,7 +72,9 @@ describe.skipIf(process.platform === 'win32')('a cold Hive wave of MCP Sessions'
     // The servers run elsewhere: a package installed in the folder would be left to the runner.
     const cwd = mkdtempSync(path.join(tmpdir(), 'ow-mcp-cold-cwd-'))
     cleanups.push(() => rmSync(cwd, { recursive: true, force: true }))
-    setHostPackageRunnerBypassForTests(new PackageRunnerBypass({ store: memoryStore() }))
+    setHostPackageRunnerBypassForTests(
+      new PackageRunnerBypass({ store: memoryStore(), probeScript: PROBE_ENTRY_SOURCE }),
+    )
     const starts = path.join(root, 'starts')
     const entry = {
       name: 'fixture',

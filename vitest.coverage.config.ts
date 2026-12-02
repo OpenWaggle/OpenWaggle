@@ -89,6 +89,7 @@ export default defineConfig({
           setupFiles: [
             'scripts/test-support/isolate-user-home.ts',
             'src/main/test-support/isolate-user-mcp-files.ts',
+            'src/main/test-support/child-script-sources.ts',
           ],
         },
       },

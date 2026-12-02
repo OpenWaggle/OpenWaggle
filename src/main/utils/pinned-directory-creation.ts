@@ -1,8 +1,11 @@
-import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { childScriptRuntime } from '../desktop-shell/child-runtime'
 import { getSafeChildEnv } from '../env'
+import { spawnChildScript } from './child-script-spawn'
+import {
+  PINNED_DIRECTORY_CREATOR_FILE_NAME,
+  type PinnedDirectoryCreatorJob,
+} from './pinned-directory-creator-job'
 import { releaseValidatedChild, waitForChildExit } from './validated-child-process'
 
 const filesystemConstants = process.getBuiltinModule('node:fs').constants
@@ -11,39 +14,8 @@ const OPEN_DIRECTORY_NO_FOLLOW =
   (filesystemConstants.O_DIRECTORY ?? 0) |
   (filesystemConstants.O_NOFOLLOW ?? 0)
 
-const PINNED_DIRECTORY_CREATOR = String.raw`
-const fs = require('node:fs');
-const [expectedDirectory, modeText, component] = process.argv.slice(1);
-const stats = fs.statSync('.');
-if (String(stats.dev) + ':' + String(stats.ino) !== expectedDirectory) process.exit(73);
-process.stdout.write('ready');
-process.stdin.once('data', () => {
-  try {
-    const mode = Number(modeText);
-    if (component === '.' || component === '..' || component.includes('/') || component.includes('\\')) {
-      process.exitCode = 74;
-      return;
-    }
-    let entry;
-    try {
-      entry = fs.lstatSync(component);
-      if (!entry.isDirectory() || entry.isSymbolicLink()) {
-        process.exitCode = 75;
-        return;
-      }
-    } catch (error) {
-      if (!error || error.code !== 'ENOENT') throw error;
-      fs.mkdirSync(component, { mode });
-      entry = fs.lstatSync(component);
-    }
-    process.stdout.write('\nresult=' + String(entry.dev) + ':' + String(entry.ino));
-  } catch (error) {
-    process.stderr.write(error instanceof Error ? error.message : String(error));
-    process.exitCode = 76;
-  }
-});
-process.stdin.resume();
-`
+/** The creator entry the main build emits beside the main bundle (pinned-directory-creator-entry.ts). */
+const PINNED_DIRECTORY_CREATOR_ENTRY = path.join(__dirname, PINNED_DIRECTORY_CREATOR_FILE_NAME)
 
 async function nearestExistingDirectory(targetDirectory: string) {
   let candidate = path.resolve(targetDirectory)
@@ -105,14 +77,14 @@ async function createPinnedComponent({
   readonly index: number
   readonly input: PinnedComponentCreation
 }) {
-  const child = spawn(
-    childScriptRuntime.executable(),
-    ['-e', PINNED_DIRECTORY_CREATOR, parentIdentity, String(input.mode), component],
+  const child = spawnChildScript(
+    PINNED_DIRECTORY_CREATOR_ENTRY,
     {
-      cwd: parentDirectory,
-      env: childScriptRuntime.environment(getSafeChildEnv()),
-      stdio: ['pipe', 'pipe', 'pipe'],
-    },
+      expectedDirectory: parentIdentity,
+      mode: input.mode,
+      component,
+    } satisfies PinnedDirectoryCreatorJob,
+    { cwd: parentDirectory, env: getSafeChildEnv(), stdio: ['pipe', 'pipe', 'pipe'] },
   )
   let output = ''
   child.stdout?.setEncoding('utf8')

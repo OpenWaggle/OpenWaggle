@@ -164,17 +164,12 @@ export function packageBinPath(
 }
 
 /**
- * The probe prints the runner's PATH and the `node` it would run a JavaScript bin with. It holds
- * no space, quote, `|`, `&` or `^`, so it reaches node intact even through the `.cmd` shim of a
- * Windows runner, whose `%*` hands the arguments to `cmd.exe` once more.
+ * The runner command that runs the probe entry at `probeScript` (mcp-package-runner-probe-entry.ts)
+ * with the `node` it would run the package's bin with, so it prints what the runner puts on PATH.
  */
-export const PROBE_SOURCE =
-  "process.stdout.write(JSON.stringify({path:process.env.PATH??process.env.Path??'',node:process.execPath}))"
-
-/** The runner command that prints what it puts on PATH for the package. */
-export function probeCommand(command: string, launch: PackageRunnerLaunch) {
+export function probeCommand(command: string, launch: PackageRunnerLaunch, probeScript: string) {
   const spec = launch.packageSpec
-  const probe = ['node', '-e', PROBE_SOURCE]
+  const probe = ['node', probeScript]
   return match(launch.runner)
     .with('npx', () => ({ command, args: ['--yes', `--package=${spec}`, '--', ...probe] }))
     .with('npm-exec', () => ({

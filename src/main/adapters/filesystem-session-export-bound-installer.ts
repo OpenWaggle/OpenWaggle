@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto'
 import type { FileHandle } from 'node:fs/promises'
 import { link, open, realpath, rename, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
-import { childScriptRuntime } from '../desktop-shell/child-runtime'
 import { getSafeChildEnv } from '../env'
+import { spawnChildScript } from '../utils/child-script-spawn'
 import { assertFilesystemWriteScope } from '../utils/filesystem-write-scope'
 import {
   abortValidatedChild,
@@ -14,10 +14,15 @@ import {
 import {
   DARWIN_BOUND_INSTALL,
   LINUX_BOUND_INSTALL,
-  NODE_BOUND_COPY_INSTALL,
 } from './filesystem-session-export-bound-installer-scripts'
+import {
+  SESSION_EXPORT_COPY_INSTALL_FILE_NAME,
+  type SessionExportCopyInstallJob,
+} from './session-export-copy-install-job'
 
 const INSTALL_DIAGNOSTIC_LIMIT = 4096
+/** The copy-install entry the main build emits beside the main bundle (session-export-copy-install-entry.ts). */
+const COPY_INSTALL_ENTRY = path.join(__dirname, SESSION_EXPORT_COPY_INSTALL_FILE_NAME)
 
 interface BoundArtifactInstallInput {
   readonly sourcePath: string
@@ -186,19 +191,17 @@ export async function installArtifactDescriptorInBoundDirectory(
     await rootHandle.stat({ bigint: true })
     const expectedCanonicalDirectory = await realpath(directory)
     const pendingName = input.pendingName ?? `.openwaggle-export-${randomUUID()}.pending`
-    const scriptArguments = [
-      '-e',
-      NODE_BOUND_COPY_INSTALL,
+    const job = {
       pendingName,
-      path.basename(input.destinationPath),
-      `${directoryStats.dev}:${directoryStats.ino}`,
-      input.sourceDigest,
-      input.overwriteExisting ? 'overwrite' : 'create',
-    ]
+      destinationName: path.basename(input.destinationPath),
+      expectedDirectory: `${directoryStats.dev}:${directoryStats.ino}`,
+      expectedDigest: input.sourceDigest,
+      mode: input.overwriteExisting ? 'overwrite' : 'create',
+    } satisfies SessionExportCopyInstallJob
     await input.beforeSpawn?.()
-    const child = spawn(childScriptRuntime.executable(), scriptArguments, {
+    const child = spawnChildScript(COPY_INSTALL_ENTRY, job, {
       cwd: directory,
-      env: childScriptRuntime.environment(getSafeChildEnv()),
+      env: getSafeChildEnv(),
       stdio: ['pipe', 'pipe', 'pipe', input.sourceHandle.fd],
     })
     const exitCodePromise = waitForChildExit(child)

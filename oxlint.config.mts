@@ -680,10 +680,15 @@ export default defineConfig({
       rules: { 'no-unreachable': 'off' },
     },
     {
-      // The two modules that read process.env: env.ts for the main process (.agents/standards.md,
-      // Electron runtime), and the boot shim, where importing env.ts would compile Effect Schema
-      // on every launch.
-      files: ['src/main/env.ts', 'src/main/boot.ts'],
+      // The modules that read process.env: env.ts for the main process (.agents/standards.md,
+      // Electron runtime); the boot shim, where importing env.ts would compile Effect Schema on
+      // every launch; and the package-runner probe, which runs under the user's own Node to report
+      // the PATH their runner set, and loads nothing but built-ins.
+      files: [
+        'src/main/env.ts',
+        'src/main/boot.ts',
+        'src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts',
+      ],
       rules: { 'node/no-process-env': 'off' },
     },
     {

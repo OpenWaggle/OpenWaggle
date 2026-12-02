@@ -16,6 +16,7 @@ import type { PackageBinStore } from '../../../mcp/runtime/mcp-package-runner-bi
 import type { ResolvedPackageBin } from '../../../mcp/runtime/mcp-package-runner-bins'
 import { PackageRunnerBypass } from '../../../mcp/runtime/mcp-package-runner-bypass'
 import { MCP_STDIO_SERVER_PACKAGE } from '../../../../test-support/script-fixtures'
+import { PROBE_ENTRY_SOURCE } from '../../../mcp/runtime/__tests__/package-runner-fixtures'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
 
 /**
@@ -95,7 +96,10 @@ describe.skipIf(process.platform === 'win32')('MCP package runner bypass (D1.2)'
     // Run elsewhere: a package installed in the server's folder is left to the runner.
     const cwd = mkdtempSync(path.join(tmpdir(), 'ow-npx-cwd-'))
     directories.push(cwd)
-    const bypass = new PackageRunnerBypass({ store: memoryStore() })
+    const bypass = new PackageRunnerBypass({
+      store: memoryStore(),
+      probeScript: PROBE_ENTRY_SOURCE,
+    })
     setHostPackageRunnerBypassForTests(bypass)
 
     const first = await callServer(root, npx, cwd)

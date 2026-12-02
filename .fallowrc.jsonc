@@ -3,7 +3,7 @@
   "entry": [
     // The renderer entry: index.html loads it, so nothing imports it.
     "src/renderer/src/main.tsx",
-    // Main worker entries: the main build emits each beside the bundle by path
+    // Main worker and child script entries: the main build emits each beside the bundle by path
     // (scripts/vite/main-worker-entries.ts), and the app starts it by file name.
     "src/main/utils/ocr-tesseract-worker-entry.ts",
     "src/main/utils/attachment-parser-worker-entry.ts",
@@ -16,6 +16,15 @@
     "src/main/adapters/electron/browser-preview/browser-preview-page-preload.ts",
     // The element picker the main build emits as an isolated-world script (main-worker-entries.ts).
     "src/main/adapters/electron/browser-preview/element-picker/browser-preview-element-picker-entry.ts",
+    "src/main/adapters/session-embedding-entry.ts",
+    "src/main/adapters/session-export-copy-install-entry.ts",
+    "src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts",
+    "src/main/agents/agent-definition-catalog-reader-entry.ts",
+    "src/main/agents/agent-definition-mutation-entry.ts",
+    "src/main/services/cli-shim-mutation-entry.ts",
+    "src/main/session-host/profile-credential-installer-entry.ts",
+    "src/main/session-host/profile-credential-owned-file-entry.ts",
+    "src/main/utils/pinned-directory-creator-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

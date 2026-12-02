@@ -1,57 +1,23 @@
-import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { childScriptRuntime } from '../desktop-shell/child-runtime'
 import { getSafeChildEnv } from '../env'
+import { spawnChildScript } from '../utils/child-script-spawn'
+import {
+  AGENT_DEFINITION_CATALOG_READER_FILE_NAME,
+  type AgentDefinitionCatalogReaderJob,
+  MAX_DEFINITION_BYTES,
+} from './agent-definition-catalog-reader-job'
 
 const filesystemConstants = process.getBuiltinModule('node:fs').constants
 const OPEN_DIRECTORY_NO_FOLLOW =
   filesystemConstants.O_RDONLY |
   (filesystemConstants.O_DIRECTORY ?? 0) |
   (filesystemConstants.O_NOFOLLOW ?? 0)
-const MAX_DEFINITION_FILES = 1_000
-const MAX_DEFINITION_BYTES = 64 * 1024
 const MAX_CATALOG_OUTPUT_BYTES = 96 * 1024 * 1024
-
-const BOUND_CATALOG_READER = `
-const fs = require('node:fs')
-const path = require('node:path')
-const expectedIdentity = process.argv[1]
-const directory = fs.statSync('.')
-if (directory.dev + ':' + directory.ino !== expectedIdentity) process.exit(73)
-const canonicalDirectory = fs.realpathSync('.')
-const entries = fs.readdirSync('.', { withFileTypes: true })
-  .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.md'))
-  .sort((left, right) => left.name.localeCompare(right.name))
-if (entries.length > ${String(MAX_DEFINITION_FILES)}) process.exit(74)
-const files = entries.map((entry) => {
-  const lexical = path.resolve(entry.name)
-  const visible = fs.lstatSync(lexical)
-  if (visible.isSymbolicLink() || !visible.isFile()) process.exit(75)
-  const handle = fs.openSync(entry.name, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0))
-  try {
-    const stats = fs.fstatSync(handle)
-    const current = fs.statSync(lexical)
-    const canonical = fs.realpathSync(lexical)
-    const relative = path.relative(canonicalDirectory, canonical)
-    if (
-      !stats.isFile() ||
-      stats.size > ${String(MAX_DEFINITION_BYTES)} ||
-      stats.dev !== visible.dev ||
-      stats.ino !== visible.ino ||
-      stats.dev !== current.dev ||
-      stats.ino !== current.ino ||
-      relative.startsWith('..') ||
-      path.isAbsolute(relative) ||
-      path.dirname(canonical) !== canonicalDirectory
-    ) process.exit(75)
-    return { name: entry.name, markdown: fs.readFileSync(handle, 'utf8') }
-  } finally {
-    fs.closeSync(handle)
-  }
-})
-process.stdout.write(JSON.stringify(files))
-`
+/** The reader entry the main build emits beside the main bundle (agent-definition-catalog-reader-entry.ts). */
+const CATALOG_READER_ENTRY = path.join(__dirname, AGENT_DEFINITION_CATALOG_READER_FILE_NAME)
 
 export interface BoundAgentDefinitionSource {
   readonly name: string
@@ -144,7 +110,7 @@ async function confinedDirectory(input: {
     : bindDescriptorCatalogDirectory(current, canonicalRoot)
 }
 
-async function readChildOutput(child: ReturnType<typeof spawn>) {
+async function readChildOutput(child: ChildProcess) {
   const chunks: Buffer[] = []
   let bytes = 0
   child.stdout?.on('data', (chunk: Buffer) => {
@@ -196,10 +162,10 @@ export async function readBoundAgentDefinitionSources(input: {
   if (!bound) return []
   await input.beforeRead?.()
   return readChildOutput(
-    spawn(childScriptRuntime.executable(), ['-e', BOUND_CATALOG_READER, bound.identity], {
-      cwd: bound.path,
-      env: agentDefinitionCatalogChildEnvironment(),
-      stdio: ['ignore', 'pipe', 'pipe'],
-    }),
+    spawnChildScript(
+      CATALOG_READER_ENTRY,
+      { expectedIdentity: bound.identity } satisfies AgentDefinitionCatalogReaderJob,
+      { cwd: bound.path, env: getSafeChildEnv(), stdio: ['ignore', 'pipe', 'pipe'] },
+    ),
   )
 }
