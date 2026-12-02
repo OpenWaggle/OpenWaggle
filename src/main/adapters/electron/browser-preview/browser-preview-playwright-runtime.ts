@@ -1,14 +1,19 @@
 import fs from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { Schema } from '@shared/schema'
+import { browserPreviewCdpEvaluationValue } from './browser-preview-automation-cdp-result'
 import type { CdpCommandParams } from './browser-preview-cdp-input-params'
 import {
   browserPreviewPlaywrightInstalledInPage,
   installBrowserPreviewPlaywrightInjectedScript,
 } from './browser-preview-playwright-page-functions'
 import {
+  type BrowserPreviewPageDocument,
   callBrowserPreviewPageFunction,
-  callBrowserPreviewPageFunctionWithScriptResult,
+  callBrowserPreviewPageFunctionOn,
+  decodeBrowserPreviewCdpResponse,
+  withBrowserPreviewDocument,
 } from './browser-preview-page-function-call'
 import { decodeJavaScriptStringLiteral } from './javascript-string-literal'
 
@@ -32,6 +37,10 @@ const INJECTED_SCRIPT_OPTIONS = {
   isUtilityWorld: false,
   customEngines: [],
 }
+
+const remoteObjectResponseSchema = Schema.Struct({
+  result: Schema.Struct({ objectId: Schema.String }),
+})
 
 type CdpSend = (method: string, params?: CdpCommandParams) => Promise<unknown>
 
@@ -94,13 +103,40 @@ export function playwrightInjectedSource() {
 }
 
 /**
- * The one place a dependency's own page script becomes a function for the page: Playwright's
- * InjectedScript source, read from the installed package and sent unmodified, wrapped the way
- * Playwright installs it, in a function that gives it a CommonJS `module` and returns its exports.
- * No OpenWaggle value is written into it; the options reach the page as call arguments.
+ * Playwright's InjectedScript source, read from the installed package and sent unmodified, wrapped
+ * the way Playwright installs it, in a function that gives it a CommonJS `module` and returns its
+ * exports. No OpenWaggle value is written into it; the options reach the page as call arguments.
  */
 export function playwrightInjectedScriptDeclaration(source: string) {
   return `function () {\nconst module = { exports: {} };\n${source}\nreturn module.exports;\n}`
+}
+
+/**
+ * The one place a dependency's own page script reaches the page: Playwright's InjectedScript runs
+ * on `document` through `Runtime.callFunctionOn`, and the page keeps the exports it returns, the
+ * object id this answers.
+ */
+async function runPlaywrightInjectedScript(
+  send: CdpSend,
+  document: BrowserPreviewPageDocument,
+  source: string,
+) {
+  const response = await send('Runtime.callFunctionOn', {
+    objectId: document.objectId,
+    objectGroup: document.objectGroup,
+    functionDeclaration: playwrightInjectedScriptDeclaration(source),
+    arguments: [],
+    awaitPromise: true,
+    returnByValue: false,
+    userGesture: true,
+  })
+  browserPreviewCdpEvaluationValue(response)
+  const { result } = decodeBrowserPreviewCdpResponse(
+    remoteObjectResponseSchema,
+    response,
+    'Runtime.callFunctionOn',
+  )
+  return result.objectId
 }
 
 /** Installs Playwright's InjectedScript in the page's main world unless it is already there. */
@@ -114,10 +150,15 @@ export async function ensureBrowserPreviewPlaywrightRuntime(
     return
   }
   const source = await race(playwrightInjectedSource())
-  await callBrowserPreviewPageFunctionWithScriptResult(
-    send,
-    playwrightInjectedScriptDeclaration(source),
-    installBrowserPreviewPlaywrightInjectedScript,
-    INJECTED_SCRIPT_OPTIONS,
+  await withBrowserPreviewDocument(send, async (document) =>
+    callBrowserPreviewPageFunctionOn(
+      send,
+      document,
+      installBrowserPreviewPlaywrightInjectedScript,
+      [
+        { objectId: await runPlaywrightInjectedScript(send, document, source) },
+        { value: INJECTED_SCRIPT_OPTIONS },
+      ],
+    ),
   )
 }

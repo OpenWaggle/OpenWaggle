@@ -10,8 +10,10 @@ import type { SinkKind } from './code-from-strings-sinks'
  * - `evaluateBrowserPreviewAgentExpression`: the expression the agent's browser tool asks to
  *   evaluate, which the model writes, as codemode scripts are.
  *
- * Playwright's own InjectedScript reaches the page through `Runtime.callFunctionOn`, unmodified,
- * with OpenWaggle's values as arguments, which the rule does not flag. Every other
+ * Playwright's own InjectedScript reaches the page only from
+ * `browser-preview-playwright-runtime.ts`, which reads it from the installed package and hands it,
+ * unmodified, to its own `Runtime.callFunctionOn`, with OpenWaggle's values as arguments; the rule
+ * does not flag that, and no shared helper takes a function declaration as text. Every other
  * `executeJavaScript*` and `Runtime.evaluate` fails.
  */
 const BROWSER_PREVIEW = 'src/main/adapters/electron/browser-preview'
