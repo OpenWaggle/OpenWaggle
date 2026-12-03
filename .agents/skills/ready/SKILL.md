@@ -19,11 +19,11 @@ Move a draft PR to ready for review once an independent reviewer has reviewed it
 
 Severities are defined in `.agents/skills/code-review/SKILL.md`. Read them there; this skill does not restate them.
 
-1. P0 and P1 must reach zero. Fix them, push, and run another full round. A P0 or P1 always gets a full round, even after round three.
-2. With P0 and P1 at zero, stop the full rounds after two clean rounds in a row (no new P0 or P1), or after three rounds in total.
+1. P0 and P1 must reach zero. Fix them, push, and run another full round. If three full rounds in a row each find a P0 or P1, stop and ask the maintainer what to do. Say what keeps failing and what you recommend.
+2. With P0 and P1 at zero, the full rounds end after two clean rounds in a row (no new P0 or P1), or after three rounds in total.
 3. Then handle every remaining P2 and P3 with the first rule that fits:
-   - **Wrong or not applicable.** Record the evidence (file, line, test, commit) instead of a fix.
-   - **In scope: fix it in the PR.** A finding is in scope when the PR introduces or worsens it, when it sits in code the PR changes or in that code's direct callers or callees, or when the PR's goal needs the fix to work. A finding with a new part and an existing part is in scope as a whole. Never file an issue for a problem the PR introduces. When an in-scope fix is too large for this PR, for example because it needs a migration, ask the maintainer as for a decision below.
+   - **Wrong or not applicable.** Record why, with the file, line or test that shows it, and change nothing.
+   - **In scope: fix it in the PR.** A finding is in scope when the PR introduces or worsens it, when it sits in code the PR changes or in that code's direct callers or callees, or when the PR's goal needs the fix to work. A finding with a new part and an existing part is in scope as a whole. Never file an issue for a problem the PR introduces. If an in-scope fix is too large for this PR, for example because it needs a migration, ask the maintainer as in the decision rule below.
    - **Out of scope but cheap: fix it in the PR anyway.** A fix is cheap when all of these hold:
      - about 30 changed lines or fewer outside tests, in files the PR touches or in the same module;
      - no product decision;
@@ -31,17 +31,17 @@ Severities are defined in `.agents/skills/code-review/SKILL.md`. Read them there
      - no `packages/<name>/**` path the PR does not already change;
      - a test covers it, or the usual docs checks do.
 
-     Make it its own commit so the reviewer sees it apart from the rest. The squash merge folds it into the PR's one changelog line, so it gets no line of its own. List it under **Also fixed** in the PR body's Summary (`gh pr edit <n> --body-file <file>`) and in the review evidence.
-   - **Needs a maintainer decision: ask in chat.** Give the options and your recommendation, keep the item open, and do not mark the PR ready until the maintainer answers. File an issue only if the maintainer says to. A decision is needed only when two or more behaviors are valid and users would notice the difference. When an ADR, a doc, a `CONTEXT.md` entry or existing Pi or OpenWaggle behavior already settles it, follow that source and name it.
+     Make it its own commit so the reviewer sees it apart from the rest. The squash merge folds it into the PR's changelog line, so it gets no line of its own. List it under **Also fixed** in the review evidence and in the Summary of the PR body. To edit the body, start from `gh pr view <n> --json body`, keep the blast-radius section between its markers, and save it with `gh pr edit <n> --body-file <file>`.
+   - **Needs a maintainer decision: ask in chat.** A decision is needed only when two or more behaviors are valid, users would notice the difference, and nothing settles it already. An ADR, a doc, a `CONTEXT.md` entry or existing Pi or OpenWaggle behavior settles it: follow that source and name it. Otherwise, give the maintainer the options and your recommendation, and keep the item open. Do not mark the PR ready until the maintainer answers. File an issue only if the maintainer says to.
    - **Already on `main`, in code the PR does not touch, and not cheap: file an issue** with `gh issue create --label needs-triage`.
 
    A P3 that is a real defect follows the same rules as a P2. Real defects are wrong behavior, a missing test for behavior the PR adds or changes, a doc, memory note or comment that is wrong, and a broken link. Every other P3 is polish: naming, style, structure, or an equally good alternative design. Accept polish with a one-line reason. Never file it.
 
-A fresh reviewer almost always finds one more P3, so a review with zero findings at every severity never arrives. The round cap and the two-clean rule end the full rounds. After that, a commit that fixes a P2 or P3 gets a short review instead of a full round:
+A fresh reviewer almost always finds one more P3, so a review with zero findings at every severity never arrives. The full rounds end by the rules above. After them, every commit that fixes a finding gets a short review of only the new commits (Workflow step 5), never another full round:
 
-- The short review covers only the new commits: `git diff <last reviewed sha>..HEAD` at HEAD `<full sha>`. Its `reviewed-sha` must still equal HEAD.
-- Its findings follow the rules above. A P0 or P1 it finds goes back to a full round.
-- The short reviews end when one finds nothing to fix. Stop and ask the maintainer, saying what keeps failing and what you recommend, when two short reviews in a row find a P0, P1 or P2 in the fix commits, or after three short reviews in total.
+- Handle each finding of a short review by the rules above. That includes a P0 or P1: fix it, and the next short review checks the fix.
+- The short reviews end when one finds nothing to fix.
+- Stop and ask the maintainer when two short reviews in a row find a P0, P1 or P2. Also stop after three short reviews in total. Say what keeps failing and what you recommend.
 - Do not refactor for a P3 that is not a real defect.
 
 ## Workflow
@@ -65,25 +65,31 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
    Add the blast-radius focus areas when you have them (`.tmp/pr/blast-radius.md` from a previous run). Wait with `hive` `wait` (timeoutMs up to 270000, repeat as needed), read the result, and accept the Delegation so the Worker archives.
 
 3. Check the result: the `reviewed-sha` line must equal `git rev-parse HEAD`. If it does not, the round does not count.
-4. Fix every P0 and P1, commit, push, and run another round with a new Worker. Repeat until the review converges (above).
-5. Write the review evidence to a file in the session scratch directory:
+4. Fix every P0 and P1, commit, push, and run another round with a new Worker. Repeat until the full rounds end (Convergence steps 1 and 2).
+5. Handle the remaining P2 and P3 findings (Convergence step 3). If that adds commits, push them and run a short review with a new Worker. The objective names only the new commits:
+
+   > Review commits `<last reviewed sha>..HEAD` of PR #N at HEAD `<full sha>`.
+
+   Its `reviewed-sha` must equal HEAD, as in step 3. Repeat until a short review finds nothing to fix, or stop as Convergence says.
+
+6. Write the review evidence to a file in the session scratch directory:
 
    ```markdown
    ## Independent review
 
    - Rounds: 3 (P0/P1 per round: 1/2, 0/0, 0/0)
-   - Short reviews: 1 (def5678..9abcdef: no findings)
+   - Short reviews: 1 (1111111..2222222: no findings)
    - P0 and P1: none open
-   - P2 `src/x.ts:40` stale cache key: fixed in abc1234
-   - P3 `src/y.ts:12` naming: accepted, matches the surrounding module
+   - P2 `src/x.ts:40` stale cache key: fixed in 2222222
    - P2 `src/z.ts:88` error dropped on retry: already on main in code this PR does not touch, not cheap, filed as #512
-   - P3 `docs/w.md:30` broken link next to a changed section: also fixed in def5678
-   - P3 `src/v.ts:7` unused import: wrong, removed in abc1234
+   - P3 `src/y.ts:12` naming: accepted, matches the surrounding module
+   - P3 `src/v.ts:7` missing null check: wrong, `parseConfig` at `src/v.ts:3` never returns null
+   - Also fixed: P3 `docs/w.md:30` broken link next to a changed section, in 2222222
 
    reviewed-sha: <full sha>
    ```
 
-6. Mark ready:
+7. Mark ready:
 
    ```bash
    bun run pr:ready -- --reviewed-sha <full sha> --review-file "<absolute path>"
@@ -91,8 +97,8 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
 
    `--dry-run` runs every check and the gate and writes `.tmp/pr/` files without touching GitHub. Gate logs land in `.tmp/pr/gate-<script>.log`; a failure prints the end of its log. The gate runs each step of the `test` script on its own (`.tmp/pr/gate-test-<step>.log`), so every tier runs even after an earlier one fails. Test steps use at most four workers (set `VITEST_MAX_WORKERS` to change it), and each test file a Vitest tier fails gets one rerun alone (`gate-test-<step>-rerun-<n>.log`; only a step whose whole command is one Vitest run): a busy machine times out tests that pass alone. The gate reruns nothing, and fails, when a failure line names no test file or there is an unhandled error; a file that fails again, or any other failed step, also fails it. Files that passed only alone are printed as a warning: check they are flakes and not a leak between files.
 
-7. Report the PR URL, the blast-radius and review comment URLs, the rounds, how each P2 and P3 was handled (also-fixed items included), and the gate result.
-8. Load `.agents/skills/babysit/SKILL.md` and run it on this PR in the same session, without waiting for the maintainer.
+8. Report the PR URL, the blast-radius and review comment URLs, the rounds, how each P2 and P3 was handled (also-fixed items included), and the gate result.
+9. Load `.agents/skills/babysit/SKILL.md` and run it on this PR in the same session, without waiting for the maintainer.
 
 ## When Hive is not available
 
