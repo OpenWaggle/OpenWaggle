@@ -26,7 +26,7 @@ Marks a draft PR ready after an independent review of the exact HEAD.
 
   pr              PR number, URL or branch; defaults to the current branch's PR
   --reviewed-sha  Full SHA the fresh-context reviewer reviewed; must equal HEAD and the PR head
-  --review-file   Converged review summary (rounds, P0-P3, dispositions) with a reviewed-sha line
+  --review-file   Converged review summary (rounds, P0-P3, how each was handled) with a reviewed-sha line
   --dry-run       Run the checks and the gate, write .tmp/pr/ files, change nothing on GitHub
 
 Runs bun run check, test and build, publishes the blast radius (PR body section and a sticky
