@@ -8,10 +8,15 @@ import {
   SessionEnvironmentRow,
 } from '../SessionSummaryEnvironmentRows'
 
-const openPath = vi.hoisted(() => vi.fn())
-const writeText = vi.fn()
+const { openPath, copyToClipboard } = vi.hoisted(() => ({
+  openPath: vi.fn(),
+  copyToClipboard: vi.fn(),
+}))
+// The main window's permission policy denies the browser clipboard, so Electron rejects every
+// navigator.clipboard write; the stub fails the same way to catch a copy that bypasses the bridge.
+const deniedWriteText = vi.fn()
 
-vi.mock('@/shared/lib/ipc', () => ({ api: { openPath } }))
+vi.mock('@/shared/lib/ipc', () => ({ api: { openPath, copyToClipboard } }))
 
 function branch(name: string, overrides: Partial<GitBranchInfo> = {}) {
   return {
@@ -31,10 +36,18 @@ describe('Session Summary environment rows', () => {
   beforeEach(() => {
     useUIStore.setState({ toastMessage: null, toastData: null })
     openPath.mockReset().mockResolvedValue(undefined)
-    writeText.mockReset().mockResolvedValue(undefined)
+    copyToClipboard.mockReset()
+    deniedWriteText
+      .mockReset()
+      .mockRejectedValue(
+        new DOMException(
+          "Failed to execute 'writeText' on 'Clipboard': Write permission denied.",
+          'NotAllowedError',
+        ),
+      )
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
-      value: { writeText },
+      value: { writeText: deniedWriteText },
     })
   })
 
@@ -109,23 +122,9 @@ describe('Session Summary environment rows', () => {
     await waitFor(() => expect(onCreate).toHaveBeenCalledWith('feature/new-hub'))
   })
 
-  it('reports working-folder and clipboard failures', async () => {
+  it('reports a working-folder failure', async () => {
     openPath.mockRejectedValueOnce(new Error('The working folder is unavailable.'))
-    writeText.mockRejectedValueOnce(new Error('Clipboard access was denied.'))
-    render(
-      <>
-        <SessionEnvironmentActions workingPath="/project" onToggleTerminal={vi.fn()} />
-        <SessionBranchRow
-          branch="main"
-          branches={[branch('main')]}
-          busy={false}
-          error={null}
-          onRefresh={vi.fn()}
-          onSelect={vi.fn().mockResolvedValue(true)}
-          onCreate={vi.fn().mockResolvedValue(true)}
-        />
-      </>,
-    )
+    render(<SessionEnvironmentActions workingPath="/project" onToggleTerminal={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Environment actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open working folder' }))
@@ -135,14 +134,32 @@ describe('Session Summary environment rows', () => {
         variant: 'error',
       }),
     )
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Branch: main' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Copy branch name' }))
-    await waitFor(() =>
-      expect(useUIStore.getState().toastData).toEqual({
-        message: 'Clipboard access was denied.',
-        variant: 'error',
-      }),
+  it('copies the branch name and working path through the desktop clipboard bridge', async () => {
+    render(
+      <>
+        <SessionEnvironmentActions workingPath="/project" onToggleTerminal={vi.fn()} />
+        <SessionBranchRow
+          branch="ow/session-9ebb4e08"
+          branches={[branch('ow/session-9ebb4e08')]}
+          busy={false}
+          error={null}
+          onRefresh={vi.fn()}
+          onSelect={vi.fn().mockResolvedValue(true)}
+          onCreate={vi.fn().mockResolvedValue(true)}
+        />
+      </>,
     )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Branch: ow/session-9ebb4e08' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy branch name' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Environment actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy working path' }))
+
+    expect(copyToClipboard.mock.calls).toEqual([['ow/session-9ebb4e08'], ['/project']])
+    expect(screen.queryByRole('dialog', { name: 'Choose a session branch' })).toBeNull()
+    await waitFor(() => expect(deniedWriteText).not.toHaveBeenCalled())
+    expect(useUIStore.getState().toastData).toBeNull()
   })
 })

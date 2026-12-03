@@ -159,9 +159,7 @@ export function SessionEnvironmentActions({
             className={DENSE_MENU_ITEM_CLASS}
             onClick={() => {
               setOpen(false)
-              void navigator.clipboard
-                .writeText(workingPath)
-                .catch((cause: unknown) => reportFailure(cause, 'Could not copy the working path.'))
+              api.copyToClipboard(workingPath)
             }}
           >
             <Copy aria-hidden="true" className="size-4 shrink-0" />
@@ -200,7 +198,6 @@ export function SessionBranchRow({
 }: SessionBranchRowProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const showToast = useUIStore((state) => state.showToast)
   const normalizedQuery = query.trim().toLowerCase()
   const filteredBranches = matchingBranches(branches, normalizedQuery)
   const exactMatch = branches.some((candidate) => candidate.name.toLowerCase() === normalizedQuery)
@@ -294,12 +291,7 @@ export function SessionBranchRow({
           className={DENSE_MENU_ITEM_CLASS}
           onClick={() => {
             changeOpen(false)
-            void navigator.clipboard.writeText(branch).catch((cause: unknown) => {
-              showToast(
-                cause instanceof Error ? cause.message : 'Could not copy the branch name.',
-                'error',
-              )
-            })
+            api.copyToClipboard(branch)
           }}
         >
           <Copy aria-hidden="true" className="size-4 shrink-0" />
