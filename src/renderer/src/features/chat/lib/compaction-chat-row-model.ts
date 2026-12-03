@@ -12,7 +12,8 @@ type CompactionStatusRow = Extract<ChatRow, { type: 'compaction-status' }>
  * the transcript shows a window of the Session's path plus the live tail (ADR 0036), which starts
  * elsewhere: in a long Session the count ran past the window's end, so a running `/compact` showed
  * no row until its durable marker loaded. The row goes after the same message in the window, or
- * the nearest one before it the window shows.
+ * the nearest one before it the window shows. `null`: the transcript shows another branch, which
+ * holds neither that message nor the chat's latest, so the compaction is not on it.
  */
 function createDisplayedAnchor(
   anchorMessages: readonly UIMessage[],
@@ -23,9 +24,14 @@ function createDisplayedAnchor(
   }
   const displayedIndexById = new Map(displayedMessages.map((message, index) => [message.id, index]))
   const sharesMessages = anchorMessages.some((message) => displayedIndexById.has(message.id))
+  const latestId = anchorMessages.at(-1)?.id
+  const showsHead = latestId !== undefined && displayedIndexById.has(latestId)
   return (anchor: number) => {
     // No held message is displayed (another id space): the count is all there is to go on.
     if (!sharesMessages) return Math.min(Math.max(anchor, 0), displayedMessages.length)
+    const anchorId =
+      anchor > 0 ? anchorMessages[Math.min(anchor, anchorMessages.length) - 1]?.id : undefined
+    if (!showsHead && anchorId !== undefined && !displayedIndexById.has(anchorId)) return null
     for (let index = Math.min(anchor, anchorMessages.length) - 1; index >= 0; index -= 1) {
       const message = anchorMessages[index]
       const displayedIndex = message ? displayedIndexById.get(message.id) : undefined
@@ -53,10 +59,12 @@ export function createCompactionStatusRows(
   if (!timelineStatus) return [] satisfies CompactionStatusRow[]
   const displayedAnchor = createDisplayedAnchor(anchorMessages, displayedMessages)
   let previousAnchor = 0
-  return timelineStatus.timeline.map((item, index) => {
+  return timelineStatus.timeline.flatMap((item, index) => {
     const automatic = item.reason !== 'manual'
+    const displayed = displayedAnchor(item.messageCountAtStart)
+    if (displayed === null) return []
     // Rows keep their timeline order, which the appender relies on.
-    const anchorMessageCount = Math.max(previousAnchor, displayedAnchor(item.messageCountAtStart))
+    const anchorMessageCount = Math.max(previousAnchor, displayed)
     previousAnchor = anchorMessageCount
     return {
       type: 'compaction-status',

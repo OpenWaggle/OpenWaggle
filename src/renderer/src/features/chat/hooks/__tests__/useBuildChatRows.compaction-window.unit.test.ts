@@ -119,4 +119,63 @@ describe('buildChatRows compaction rows in a windowed transcript', () => {
     expect(rows[0]).toMatchObject({ type: 'compaction-status', id: 'before-window' })
     expect(rows.at(-1)).toMatchObject({ type: 'compaction-status', id: 'latest' })
   })
+
+  it('falls back to the count, clamped to the window, when no held message is displayed', () => {
+    const held = userMessages(0, 10)
+    const shown = [createUserMessage('persisted-a', 'a'), createUserMessage('persisted-b', 'b')]
+
+    const inside = rowOrder(
+      rowsFor({
+        messages: shown,
+        compactionAnchorMessages: held,
+        compactionStatus: runningManualCompaction(1),
+      }),
+    )
+    const past = rowOrder(
+      rowsFor({
+        messages: shown,
+        compactionAnchorMessages: held,
+        compactionStatus: runningManualCompaction(held.length),
+      }),
+    )
+
+    expect(inside).toEqual(['persisted-a', 'compaction-status', 'persisted-b'])
+    expect(past).toEqual(['persisted-a', 'persisted-b', 'compaction-status'])
+  })
+
+  it('leaves a live compaction off another branch that shares only earlier messages', () => {
+    // The chat follows branch A; the transcript shows branch B, forked after user-2.
+    const held = userMessages(0, 6)
+    const shown = [...held.slice(0, 3), createUserMessage('branch-b', 'edited')]
+
+    const rows = rowsFor({
+      messages: shown,
+      compactionAnchorMessages: held,
+      compactionStatus: runningManualCompaction(held.length),
+    })
+
+    expect(rowOrder(rows)).toEqual(['user-0', 'user-1', 'user-2', 'branch-b'])
+  })
+
+  it('places the timeline a retry holds on to', () => {
+    const held = userMessages(100, 500)
+    const shown = held.slice(200)
+    const status = {
+      type: 'retrying',
+      attempt: 1,
+      maxAttempts: 3,
+      delayMs: 1_000,
+      errorMessage: 'overloaded',
+      previousCompactionStatus: runningManualCompaction(held.length),
+    } satisfies AgentCompactionStatus
+
+    const rows = rowsFor({
+      messages: shown,
+      compactionAnchorMessages: held,
+      compactionStatus: status,
+    })
+
+    expect(rowOrder(rows)).toContain('compaction-status')
+    expect(rowOrder(rows).indexOf('compaction-status')).toBe(rowOrder(rows).indexOf('user-499') + 1)
+  })
 })
