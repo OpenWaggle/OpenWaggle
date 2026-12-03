@@ -52,8 +52,8 @@ Each entry in `checks.failed` has the job `id`, `attempts`, `retriesLeft` and a 
 Every open item gets the same treatment, person or bot. Each entry has `kind` (`thread`, `comment` or `review`), `author`, `body`, `path` and `line` for threads, `outdated`, the replies so far, and `reply`, which says how to answer it.
 
 - Correct: fix it in this round's push, on this PR. A correct finding from a person, and any bot finding above P3, is never deferred.
-- A bot's P3 or nit after the first fix push: give it a disposition instead of another push, the same rule `/ready` uses. Fix it only if it is a real defect. Otherwise reply with the disposition: accepted with a one-line reason, or tracked in a GitHub issue.
-- Needs a product or design decision: ask the maintainer with your recommendation and leave the item open until they answer.
+- A bot's P3 or nit after the first fix push does not start a push by itself. Handle it with the `/ready` rules: fix a real defect in your next push, or in its own push when the fix is cheap; accept polish with a one-line reason; file an issue only for something already on `main`, in code the PR does not touch, that is not cheap to fix.
+- Needs a product or design decision: ask the maintainer with your recommendation and leave the item open until they answer. File an issue for it only if the maintainer says to.
 - Wrong, or already done: reply with the evidence (file, line, commit, test).
 - Outdated thread: check whether the code it points at still has the problem, then fix or reply.
 - A question: answer it. Nothing to do (praise, FYI): a one-line acknowledgement.
