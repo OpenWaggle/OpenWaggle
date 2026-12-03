@@ -51,8 +51,8 @@ Each entry in `checks.failed` has the job `id`, `attempts`, `retriesLeft` and a 
 
 Every open item gets the same treatment, person or bot. Each entry has `kind` (`thread`, `comment` or `review`), `author`, `body`, `path` and `line` for threads, `outdated`, the replies so far, and `reply`, which says how to answer it.
 
-- Correct: fix it in this round's push, on this PR. A correct finding from a person, and any bot finding above P3, is never deferred.
-- A bot's P3 or nit after the first fix push does not start a push by itself. Handle it with the `/ready` rules: fix a real defect in your next push, or in its own push when the fix is cheap; accept polish with a one-line reason; file an issue only for something already on `main`, in code the PR does not touch, that is not cheap to fix.
+- Correct: handle it with the `/ready` rules (`.agents/skills/ready/SKILL.md`, Convergence step 3), the same for a person and a bot. Fix it in this round's push when it is in scope or cheap. File an issue only for something already on `main`, in code the PR does not touch, that is not cheap to fix, and reply with the issue link. A correct finding from a person is never accepted as polish: fix it, or file it under that one rule.
+- A bot's P3 or nit after the first fix push: accept polish with a one-line reason and push nothing for it. Fix a real defect in its own commit and push it with the round's other fixes, or alone when there are none.
 - Needs a product or design decision: ask the maintainer with your recommendation and leave the item open until they answer. File an issue for it only if the maintainer says to.
 - Wrong, or already done: reply with the evidence (file, line, commit, test).
 - Outdated thread: check whether the code it points at still has the problem, then fix or reply.

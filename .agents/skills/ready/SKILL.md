@@ -17,18 +17,32 @@ Move a draft PR to ready for review once an independent reviewer has reviewed it
 
 ## Convergence
 
-Severities are the ones in `.agents/skills/code-review/SKILL.md`: P0 security, data loss or corruption (user settings or files deleted or overwritten included), or release blocker; P1 likely functional bug, or a regression the diff introduces in behavior users rely on (one that silently hides, overrides or ignores user configuration is P1 however rare its trigger); P2 moderate issue; P3 polish.
+Severities are defined in `.agents/skills/code-review/SKILL.md`. Read them there; this skill does not restate them.
 
-1. P0 and P1 must reach zero. Fix them, push, review again.
-2. With P0 and P1 at zero, stop after two clean rounds in a row (no new P0 or P1), or after three rounds in total.
-3. Then handle every remaining P2 and P3:
-   - In scope: fix it in the PR. A finding is in scope when the PR introduces or worsens it, when it sits in code the PR changes or in that code's direct callers or callees, or when the PR's goal needs the fix to work. A finding with a new part and an existing part is in scope as a whole. Never file an issue for a problem the PR introduces.
-   - Out of scope but cheap: fix it in the PR anyway (boy-scout rule). A fix is cheap when all of these hold: about 30 changed lines or fewer outside tests, in files the PR touches or the same module; no product decision; no migration, schema or settings-format change, new dependency or public-contract change (IPC, Pi package API); no `packages/<name>/**` path the PR does not already change; and it comes with a test, or the usual docs checks cover it. Make it its own commit so the review can see it (the squash merge folds it in), and list it under **Also fixed** in the PR body Summary. It gets no changelog line of its own.
-   - Needs a maintainer decision: ask in chat with the options and your recommendation, keep the item open, and do not mark the PR ready until the maintainer answers. File an issue only if the maintainer says to. A decision is needed only when two or more behaviors are valid, users would notice the difference, and no ADR, doc, `CONTEXT.md` entry or existing Pi or OpenWaggle behavior settles it. When one does, follow it and name it.
-   - Already on `main`, in code the PR does not touch, and not cheap: file an issue (`gh issue create --label needs-triage`).
-   - A P3 that is a real defect is handled like a P2: wrong behavior, a missing test for behavior the PR adds or changes, a doc, memory note or comment the PR made wrong or that is now wrong, a broken link. A P3 that is polish (naming, style, structure, an equally good alternative design) is accepted with a one-line reason and never filed.
+1. P0 and P1 must reach zero. Fix them, push, and run another full round. A P0 or P1 always gets a full round, even after round three.
+2. With P0 and P1 at zero, stop the full rounds after two clean rounds in a row (no new P0 or P1), or after three rounds in total.
+3. Then handle every remaining P2 and P3 with the first rule that fits:
+   - **Wrong or not applicable.** Record the evidence (file, line, test, commit) instead of a fix.
+   - **In scope: fix it in the PR.** A finding is in scope when the PR introduces or worsens it, when it sits in code the PR changes or in that code's direct callers or callees, or when the PR's goal needs the fix to work. A finding with a new part and an existing part is in scope as a whole. Never file an issue for a problem the PR introduces. When an in-scope fix is too large for this PR, for example because it needs a migration, ask the maintainer as for a decision below.
+   - **Out of scope but cheap: fix it in the PR anyway.** A fix is cheap when all of these hold:
+     - about 30 changed lines or fewer outside tests, in files the PR touches or in the same module;
+     - no product decision;
+     - no migration, schema or settings-format change, no new dependency, and no change to a public contract such as IPC or the Pi package API;
+     - no `packages/<name>/**` path the PR does not already change;
+     - a test covers it, or the usual docs checks do.
 
-A fresh reviewer almost always finds one more P3, so a review with zero findings at every severity never arrives. The round cap and the two-clean rule end the full review rounds. A fix made after the cap gets a short review of only its new commits. It does not restart the rounds, and its findings follow the rules above. If two short reviews in a row still find a P0, P1 or P2 in the fix commits, stop and ask the maintainer what keeps failing, with a recommended next step. Do not refactor for a P3 that is not a real defect.
+     Make it its own commit so the reviewer sees it apart from the rest. The squash merge folds it into the PR's one changelog line, so it gets no line of its own. List it under **Also fixed** in the PR body's Summary (`gh pr edit <n> --body-file <file>`) and in the review evidence.
+   - **Needs a maintainer decision: ask in chat.** Give the options and your recommendation, keep the item open, and do not mark the PR ready until the maintainer answers. File an issue only if the maintainer says to. A decision is needed only when two or more behaviors are valid and users would notice the difference. When an ADR, a doc, a `CONTEXT.md` entry or existing Pi or OpenWaggle behavior already settles it, follow that source and name it.
+   - **Already on `main`, in code the PR does not touch, and not cheap: file an issue** with `gh issue create --label needs-triage`.
+
+   A P3 that is a real defect follows the same rules as a P2. Real defects are wrong behavior, a missing test for behavior the PR adds or changes, a doc, memory note or comment that is wrong, and a broken link. Every other P3 is polish: naming, style, structure, or an equally good alternative design. Accept polish with a one-line reason. Never file it.
+
+A fresh reviewer almost always finds one more P3, so a review with zero findings at every severity never arrives. The round cap and the two-clean rule end the full rounds. After that, a commit that fixes a P2 or P3 gets a short review instead of a full round:
+
+- The short review covers only the new commits: `git diff <last reviewed sha>..HEAD` at HEAD `<full sha>`. Its `reviewed-sha` must still equal HEAD.
+- Its findings follow the rules above. A P0 or P1 it finds goes back to a full round.
+- The short reviews end when one finds nothing to fix. Stop and ask the maintainer, saying what keeps failing and what you recommend, when two short reviews in a row find a P0, P1 or P2 in the fix commits, or after three short reviews in total.
+- Do not refactor for a P3 that is not a real defect.
 
 ## Workflow
 
@@ -58,11 +72,13 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
    ## Independent review
 
    - Rounds: 3 (P0/P1 per round: 1/2, 0/0, 0/0)
+   - Short reviews: 1 (def5678..9abcdef: no findings)
    - P0 and P1: none open
    - P2 `src/x.ts:40` stale cache key: fixed in abc1234
    - P3 `src/y.ts:12` naming: accepted, matches the surrounding module
    - P2 `src/z.ts:88` error dropped on retry: already on main in code this PR does not touch, not cheap, filed as #512
    - P3 `docs/w.md:30` broken link next to a changed section: also fixed in def5678
+   - P3 `src/v.ts:7` unused import: wrong, removed in abc1234
 
    reviewed-sha: <full sha>
    ```
