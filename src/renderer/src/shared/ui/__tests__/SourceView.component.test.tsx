@@ -15,7 +15,9 @@ const syntaxMocks = vi.hoisted(() => ({
     }),
   ),
 }))
-const writeTextMock = vi.fn()
+const copyToClipboard = vi.hoisted(() => vi.fn())
+
+vi.mock('@/shared/lib/ipc', () => ({ api: { copyToClipboard } }))
 
 vi.mock('@/shared/hooks/useSyntaxTheme', () => ({
   useSyntaxTheme: () => ({ shikiTheme: 'dark-plus' }),
@@ -32,11 +34,7 @@ describe('SourceView virtualization', () => {
 
   beforeEach(() => {
     syntaxMocks.highlight.mockClear()
-    writeTextMock.mockReset()
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: writeTextMock },
-    })
+    copyToClipboard.mockReset()
   })
 
   it('mounts only an overscanned window and replaces it as the user scrolls', async () => {
@@ -183,7 +181,7 @@ describe('SourceView virtualization', () => {
 
     expect(screen.queryByText('copy line 9999')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Copy complete source' }))
-    expect(writeTextMock).toHaveBeenCalledWith(source)
+    expect(copyToClipboard).toHaveBeenCalledWith(source)
   })
 
   it('retains compatible tokens while a theme replacement is pending', async () => {

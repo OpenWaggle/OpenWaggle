@@ -10,6 +10,7 @@ import type { WorkspaceDocumentChange } from '@shared/types/workspace-files'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useSyntaxTheme } from '@/shared/hooks/useSyntaxTheme'
 import { cn } from '@/shared/lib/cn'
+import { api } from '@/shared/lib/ipc'
 import { pierreLanguageId } from '@/shared/lib/syntax/pierre-syntax-runtime'
 import { PIERRE_WORKER_POOL_OPTIONS } from '@/shared/lib/syntax/pierre-worker-pool'
 
@@ -74,7 +75,13 @@ export function FocusedSourceEditor({
       ) =>
         new Editor(editorType, {
           ...options,
-          clipboard: { readText: () => navigator.clipboard.readText() },
+          // The renderer's permission policy denies the browser clipboard, so paste reads the
+          // system clipboard through the desktop bridge. It holds plain text only; an empty answer
+          // for Pierre's multi-selection type makes the editor paste that text into each caret.
+          clipboard: {
+            readText: (type?: string) =>
+              type === undefined ? api.readFromClipboard() : Promise.resolve(''),
+          },
           onAttach: (editor, fileInstance) => {
             options.onAttach?.(editor, fileInstance)
             const lineNumber = targetLineRef.current
