@@ -99,7 +99,7 @@ export function WorkspaceFilePanel(input: WorkspaceFilePanelProps) {
             showToast(error instanceof Error ? error.message : String(error), 'error'),
           onGoToLine: openGoToLine,
           onBeginMutation: mutations.begin,
-          onCopyRelativePath: () => void navigator.clipboard.writeText(input.relativePath),
+          onCopyRelativePath: () => api.copyToClipboard(input.relativePath),
           onReveal: () => {
             if (input.projectPath) {
               void api

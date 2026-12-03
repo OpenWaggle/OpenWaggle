@@ -49,6 +49,7 @@ In the renderer:
 
 - A fire-and-forget `void api.*()` call handles its rejection, or it becomes an unhandled renderer error reported as a bare code (`openwaggle/no-uncaught-void-ipc`).
 - No `typeof api.*` guards. The `api` proxy answers every name with a function, so the guard is always true; check a real capability with `'name' in api` (`openwaggle/no-api-typeof-guard`: a long paste vanished because such a guard never ran its fallback; `useAutoTextAttachment.component.test.tsx` covers the fix).
+- No `navigator.clipboard`. The main window's permission handlers grant only media, so Chromium rejects every browser clipboard read and write in the app while a jsdom stub resolves in tests; use `api.copyToClipboard`, `api.readFromClipboard` or `api.readClipboardImage` (`openwaggle/no-browser-clipboard`: Copy branch name failed with "Write permission denied."; `SessionSummaryEnvironmentRows.component.test.tsx` covers the fix).
 
 ## Pi runtime
 

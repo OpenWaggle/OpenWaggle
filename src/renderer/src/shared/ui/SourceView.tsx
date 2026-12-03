@@ -3,6 +3,7 @@ import { type CSSProperties, useMemo } from 'react'
 import { useSyntaxTheme } from '@/shared/hooks/useSyntaxTheme'
 import { useAppearancePreferencesRuntimeStore } from '@/shared/lib/appearance-preferences-runtime'
 import { cn } from '@/shared/lib/cn'
+import { api } from '@/shared/lib/ipc'
 import { languageFromPath, resolveSyntaxLanguage } from '@/shared/lib/syntax/language-registry'
 import { Button } from './Button'
 import { SourceViewRows } from './SourceViewRows'
@@ -62,7 +63,7 @@ function SourceViewChrome({
         )}
         aria-label="Copy complete source"
         title="Copy complete source"
-        onClick={() => void navigator.clipboard.writeText(source)}
+        onClick={() => api.copyToClipboard(source)}
       >
         Copy
       </Button>
