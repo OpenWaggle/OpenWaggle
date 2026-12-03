@@ -49,16 +49,17 @@ Each entry in `checks.failed` has the job `id`, `attempts`, `retriesLeft` and a 
 
 ## Comments
 
-Every open item gets the same treatment, person or bot. Each entry has `kind` (`thread`, `comment` or `review`), `author`, `body`, `path` and `line` for threads, `outdated`, the replies so far, and `reply`, which says how to answer it.
+Handle each open item, from a person or a bot, with the first rule below that fits. Each entry has `kind` (`thread`, `comment` or `review`), `author`, `body`, `path` and `line` for threads, `outdated`, the replies so far, and `reply`, which says how to answer it.
 
-- Correct: handle it with the `/ready` rules (`.agents/skills/ready/SKILL.md`, Convergence step 3), for a person and a bot alike. Fix it in this round's push when it is in scope or cheap. Give a cheap out-of-scope fix its own commit and add it under **Also fixed** in the PR body, as `/ready` says. File an issue only for something already on `main`, in code the PR does not touch, that is not cheap to fix, and reply with the issue link. The PR is already ready, so a fix gets no new review round unless the maintainer asks for one.
-- Polish from a person: fix it when it is cheap. Otherwise reply with a one-line reason and leave the thread open for the person or the maintainer to resolve.
-- A bot's P3 or nit after the first fix push: accept polish with a one-line reason and push nothing for it. Fix a real defect in its own commit and push it with the round's other fixes, or alone when there are none.
-- Needs a product or design decision: ask the maintainer with your recommendation and leave the item open until they answer. File an issue for it only if the maintainer says to.
 - Wrong, or already done: reply with the evidence (file, line, commit, test).
+- Needs a product or design decision: ask the maintainer with your recommendation and leave the item open until they answer. File an issue for it only if the maintainer says to.
 - Outdated thread: check whether the code it points at still has the problem, then fix or reply.
 - A question: answer it. Nothing to do (praise, FYI): a one-line acknowledgement.
-- Replies change the picture: follow the latest word from the author or a maintainer over the original request.
+- Polish (naming, style, structure, or an equally good alternative design, as `/ready` defines it). From a bot: accept it with a one-line reason and push nothing for it. From a person: fix it when the fix meets `/ready`'s conditions for a cheap fix. Otherwise reply with a one-line reason and leave the thread open for that person or the maintainer to resolve.
+- A bot's real-defect P3 after the first fix push: fix it in its own commit and push it with the round's other fixes, or alone when there are none. If bot P3s alone have caused two pushes in a row, ask the maintainer before a third.
+- A correct finding that is not polish: handle it with the `/ready` rules (`.agents/skills/ready/SKILL.md`, Convergence step 3). Fix it in this round's push when it is in scope or cheap. Give a cheap out-of-scope fix its own commit and add it under **Also fixed** in the PR body, as `/ready` says. File an issue only for something already on `main`, in code the PR does not touch, that is not cheap to fix, and reply with the issue link. The PR is already ready, so a fix gets no new review round unless the maintainer asks for one.
+
+Replies change the picture: follow the latest word from the author or a maintainer over the original request.
 
 After the push that carries the fixes, reply to each handled item and leave it unresolved. A thread whose latest comment is your babysit reply counts as handled and moves to `answeredThreads` until the maintainer resolves it. Any later reply opens it again. Conversation comments and review bodies have no threads: your reply names them with the marker in `reply.marker`, and one reply can name several.
 

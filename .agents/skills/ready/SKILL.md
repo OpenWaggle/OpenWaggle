@@ -23,7 +23,7 @@ Severities are defined in `.agents/skills/code-review/SKILL.md`. Read them there
 2. With P0 and P1 at zero, the full rounds end after two clean rounds in a row (no new P0 or P1), or after three rounds in total.
 3. Then handle every remaining P2 and P3 with the first rule that fits:
    - **Wrong or not applicable.** Record why, with the file, line or test that shows it, and change nothing.
-   - **In scope: fix it in the PR.** A finding is in scope when the PR introduces or worsens it, when it sits in code the PR changes or in that code's direct callers or callees, or when the PR's goal needs the fix to work. A finding with a new part and an existing part is in scope as a whole. Never file an issue for a problem the PR introduces. If an in-scope fix is too large for this PR, for example because it needs a migration, ask the maintainer as in the decision rule below.
+   - **In scope: fix it in the PR.** A finding is in scope when the PR introduces or worsens it, when it sits in code the PR changes or in that code's direct callers or callees, or when the PR's goal needs the fix to work. A finding with a new part and an existing part is in scope as a whole. Never file an issue for a problem the PR introduces. If an in-scope fix is too large for this PR, for example because it needs a migration, ask the maintainer in chat with the options and your recommendation, keep the item open, and do not mark the PR ready until they answer.
    - **Out of scope but cheap: fix it in the PR anyway.** A fix is cheap when all of these hold:
      - about 30 changed lines or fewer outside tests, in files the PR touches or in the same module;
      - no product decision;
@@ -39,7 +39,7 @@ Severities are defined in `.agents/skills/code-review/SKILL.md`. Read them there
 
 A fresh reviewer almost always finds one more P3, so a review with zero findings at every severity never arrives. The full rounds end by the rules above. After them, every commit that fixes a finding gets a short review of only the new commits (Workflow step 5), never another full round:
 
-- Handle each finding of a short review by the rules above. That includes a P0 or P1: fix it, and the next short review checks the fix.
+- Handle each finding of a short review by the rules above. A P0 or P1 found there is always in the new commits: fix it, or show it is wrong with evidence. The next short review checks the fix.
 - The short reviews end when one finds nothing to fix.
 - Stop and ask the maintainer when two short reviews in a row find a P0, P1 or P2. Also stop after three short reviews in total. Say what keeps failing and what you recommend.
 - Do not refactor for a P3 that is not a real defect.
@@ -97,7 +97,7 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
 
    `--dry-run` runs every check and the gate and writes `.tmp/pr/` files without touching GitHub. Gate logs land in `.tmp/pr/gate-<script>.log`; a failure prints the end of its log. The gate runs each step of the `test` script on its own (`.tmp/pr/gate-test-<step>.log`), so every tier runs even after an earlier one fails. Test steps use at most four workers (set `VITEST_MAX_WORKERS` to change it), and each test file a Vitest tier fails gets one rerun alone (`gate-test-<step>-rerun-<n>.log`; only a step whose whole command is one Vitest run): a busy machine times out tests that pass alone. The gate reruns nothing, and fails, when a failure line names no test file or there is an unhandled error; a file that fails again, or any other failed step, also fails it. Files that passed only alone are printed as a warning: check they are flakes and not a leak between files.
 
-8. Report the PR URL, the blast-radius and review comment URLs, the rounds, how each P2 and P3 was handled (also-fixed items included), and the gate result.
+8. Report the PR URL, the blast-radius and review comment URLs, the rounds and short reviews, how each P2 and P3 was handled (also-fixed items included), and the gate result.
 9. Load `.agents/skills/babysit/SKILL.md` and run it on this PR in the same session, without waiting for the maintainer.
 
 ## When Hive is not available
