@@ -241,4 +241,24 @@ describe('OpenWaggle project Pi settings writes', () => {
       pi: { skills: ['skills/custom'] },
     })
   })
+  it('loads legacy object-form skills from the pi object of .openwaggle/settings.json', async () => {
+    const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
+    await writeJson(openWaggleProjectSettingsPath(projectPath), {
+      pi: { skills: { customDirectories: ['skills/legacy'] } },
+    })
+
+    expect(createOpenWagglePiSettingsManager(projectPath).getProjectSettings().skills).toContain(
+      'skills/legacy',
+    )
+  })
+
+  it('lets a legacy key in the pi object override the current key in .pi/settings.json', async () => {
+    const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
+    await writeJson(piProjectSettingsPath(projectPath), { steeringMode: 'one-at-a-time' })
+    await writeJson(openWaggleProjectSettingsPath(projectPath), { pi: { queueMode: 'all' } })
+
+    expect(createOpenWagglePiSettingsManager(projectPath).getProjectSettings().steeringMode).toBe(
+      'all',
+    )
+  })
 })
