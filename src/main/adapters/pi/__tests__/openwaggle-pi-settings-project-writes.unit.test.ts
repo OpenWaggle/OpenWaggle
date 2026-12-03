@@ -190,6 +190,37 @@ describe('OpenWaggle project Pi settings writes', () => {
     })
   })
 
+  it('loads the directories of legacy object-form skills in .pi/settings.json', async () => {
+    const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
+    await writeJson(piProjectSettingsPath(projectPath), {
+      skills: { customDirectories: ['a'], enableSkillCommands: false },
+    })
+
+    const { skills, enableSkillCommands } =
+      createOpenWagglePiSettingsManager(projectPath).getProjectSettings()
+    expect(skills).toContain('a')
+    expect(enableSkillCommands).toBe(false)
+  })
+
+  it('does not store legacy object-form skills on an unrelated project write', async () => {
+    const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
+    await writeJson(piProjectSettingsPath(projectPath), {
+      skills: { customDirectories: ['a'], enableSkillCommands: false },
+    })
+
+    const settings = createOpenWagglePiSettingsManager(projectPath)
+    settings.setProjectPackages(['npm:example-package'])
+    await settings.flush()
+
+    expect(settings.drainErrors()).toEqual([])
+    expect(await readJson(openWaggleProjectSettingsPath(projectPath))).toEqual({
+      pi: { packages: ['npm:example-package'] },
+    })
+    expect(createOpenWagglePiSettingsManager(projectPath).getProjectSettings().skills).toContain(
+      'a',
+    )
+  })
+
   it('does not copy packages when an excluded source reaches .pi/settings.json later', async () => {
     const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
     const excludedSource = 'git:github.com/example/excluded-package@v1'

@@ -1,8 +1,19 @@
 import { isDeepStrictEqual } from 'node:util'
+import { decodeUnknownOrThrow } from '@shared/schema'
+import { jsonObjectSchema } from '@shared/schemas/validation'
 import type { JsonObject, JsonValue } from '@shared/types/json'
 
 export function isJsonObject(value: JsonValue | undefined): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** A settings file's JSON object; missing or blank content reads as `{}`. */
+export function parseJsonObject(content: string | undefined) {
+  if (!content || content.trim().length === 0) {
+    return {}
+  }
+  const parsed: unknown = JSON.parse(content)
+  return decodeUnknownOrThrow(jsonObjectSchema, parsed) satisfies JsonObject
 }
 
 export function mergeJsonObjects(base: JsonObject, override: JsonObject) {
