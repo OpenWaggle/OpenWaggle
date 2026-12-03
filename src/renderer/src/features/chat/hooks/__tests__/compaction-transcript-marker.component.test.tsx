@@ -101,6 +101,41 @@ describe('manual compaction marker in the transcript', () => {
     },
   )
 
+  /*
+   * User report: a manual `/compact` in a long Session showed nothing until it finished. The
+   * transcript showed a window of the Session's path (ADR 0036), shorter than the messages the
+   * chat held, and the running row was anchored past the window's end.
+   */
+  it('shows a running manual compaction below a windowed transcript', async () => {
+    const monitor = renderHook(() => useBackgroundRunMonitor())
+    const workspace = sessionWorkspaceFor(WORKER_ID, HISTORY, 1)
+    setWorkspace({
+      ...workspace,
+      transcriptPath: workspace.transcriptPath.slice(2),
+      transcriptWindow: { startIndex: 2, pathLength: HISTORY.length },
+    })
+    const opened = openSession(sessionDetailFor(WORKER_ID, HISTORY, 1))
+    await settle()
+    expect(opened.result.current.rows.map(rowLabel)).toEqual(['user-2', 'assistant-2'])
+
+    startManualCompaction(opened.result.current.chat.messages)
+    expect(opened.result.current.rows.map(rowLabel)).toEqual([
+      'user-2',
+      'assistant-2',
+      'live:manual-running',
+    ])
+
+    await finishManualCompaction()
+    expect(opened.result.current.rows.map(rowLabel)).toEqual([
+      'user-2',
+      'assistant-2',
+      'live:manual-complete',
+    ])
+
+    opened.unmount()
+    monitor.unmount()
+  })
+
   it('keeps every marker of repeated compactions in place', async () => {
     const compacted: readonly LogEntry[] = [
       ...HISTORY,
