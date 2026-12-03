@@ -51,13 +51,15 @@ Each entry in `checks.failed` has the job `id`, `attempts`, `retriesLeft` and a 
 
 Handle each open item, from a person or a bot, with the first rule below that fits. Each entry has `kind` (`thread`, `comment` or `review`), `author`, `body`, `path` and `line` for threads, `outdated`, the replies so far, and `reply`, which says how to answer it.
 
+An outdated thread first: check whether the code it points at still has the problem. If it does not, reply with the evidence. If it does, handle it with the rules below like any other item.
+
 - Wrong, or already done: reply with the evidence (file, line, commit, test).
 - Needs a product or design decision: ask the maintainer with your recommendation and leave the item open until they answer. File an issue for it only if the maintainer says to.
-- Outdated thread: check whether the code it points at still has the problem, then fix or reply.
 - A question: answer it. Nothing to do (praise, FYI): a one-line acknowledgement.
-- Polish (naming, style, structure, or an equally good alternative design, as `/ready` defines it). From a bot: accept it with a one-line reason and push nothing for it. From a person: fix it when the fix meets `/ready`'s conditions for a cheap fix. Otherwise reply with a one-line reason and leave the thread open for that person or the maintainer to resolve.
-- A bot's real-defect P3 after the first fix push: fix it in its own commit and push it with the round's other fixes, or alone when there are none. If bot P3s alone have caused two pushes in a row, ask the maintainer before a third.
-- A correct finding that is not polish: handle it with the `/ready` rules (`.agents/skills/ready/SKILL.md`, Convergence step 3). Fix it in this round's push when it is in scope or cheap. Give a cheap out-of-scope fix its own commit and add it under **Also fixed** in the PR body, as `/ready` says. File an issue only for something already on `main`, in code the PR does not touch, that is not cheap to fix, and reply with the issue link. The PR is already ready, so a fix gets no new review round unless the maintainer asks for one.
+- Polish, meaning a P3 or an unlabeled nit about naming, style, structure or an equally good alternative design, as `/ready` defines it. From a bot: accept it with a one-line reason and push nothing for it. From a person: fix it when the fix meets `/ready`'s conditions for a cheap fix. Otherwise reply with a one-line reason and leave the thread open for that person or the maintainer to resolve.
+- A correct finding that is not polish: handle it with the `/ready` rules (`.agents/skills/ready/SKILL.md`, Convergence step 3). Fix it in this round's push when it is in scope or cheap. Give a cheap out-of-scope fix its own commit and add it under **Also fixed** in the PR body, as `/ready` says. File an issue only for something already on `main`, in code the PR does not touch, that is not cheap to fix, and reply with the issue link. When an in-scope fix is too large for this PR, ask the maintainer with the options and your recommendation, and leave the item open. The PR is already ready, so a fix gets no new review round unless the maintainer asks for one.
+
+Pushes for bot P3s: a real-defect P3 from a bot, handled by the last rule, goes in the round's push with the other fixes, or alone when there are none. If bot P3s alone have caused two pushes in a row since the PR left draft, ask the maintainer before a third.
 
 Replies change the picture: follow the latest word from the author or a maintainer over the original request.
 
