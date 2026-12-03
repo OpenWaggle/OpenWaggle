@@ -22,6 +22,13 @@ function isNavigator(node: ESTree.Node) {
   return owner !== null && NAVIGATOR_OWNERS.has(owner) && staticPropertyName(node) === 'navigator'
 }
 
+/** A `{ clipboard }` (or `{ ['clipboard']: alias }`) property in a destructuring pattern. */
+function isClipboardProperty(property: ESTree.Node) {
+  if (property.type !== 'Property') return false
+  if (!property.computed) return identifierName(property.key) === 'clipboard'
+  return property.key.type === 'Literal' && property.key.value === 'clipboard'
+}
+
 /**
  * The main window's permission handlers grant only media, so Chromium rejects every
  * `navigator.clipboard` read and write with `NotAllowedError` in the app, while a jsdom stub in a
@@ -43,6 +50,13 @@ export const noBrowserClipboardRule: Rule = {
       MemberExpression(node) {
         if (staticPropertyName(node) !== 'clipboard' || !isNavigator(node.object)) return
         context.report({ node, messageId: 'noBrowserClipboard' })
+      },
+      VariableDeclarator(node) {
+        const { id, init } = node
+        if (id.type !== 'ObjectPattern' || init === null || !isNavigator(init)) return
+        const property = id.properties.find(isClipboardProperty)
+        if (property === undefined) return
+        context.report({ node: property, messageId: 'noBrowserClipboard' })
       },
     }
   },

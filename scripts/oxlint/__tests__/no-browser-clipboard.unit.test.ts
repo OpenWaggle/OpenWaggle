@@ -21,7 +21,10 @@ describe('openwaggle/no-browser-clipboard', () => {
     ['a computed member', "void navigator['clipboard'].writeText(path)\n"],
     ['window.navigator', 'void window.navigator.clipboard.writeText(path)\n'],
     ['globalThis.navigator', 'void globalThis.navigator.clipboard.writeText(path)\n'],
-    ['a destructured alias', 'const clipboard = navigator.clipboard\n'],
+    ['an alias', 'const clipboard = navigator.clipboard\n'],
+    ['a destructured member', 'const { clipboard } = navigator\n'],
+    ['a renamed destructured member', 'const { clipboard: board } = window.navigator\n'],
+    ['a computed destructured member', "const { ['clipboard']: board } = globalThis.navigator\n"],
   ])('reports %s', (_name, code) => {
     const messages = lint(code)
     expect(messages).toHaveLength(1)
@@ -38,6 +41,8 @@ describe('openwaggle/no-browser-clipboard', () => {
           "const pasted = event.clipboardData?.getData('text/plain')",
           'const platform = navigator.platform',
           'const clipboard = editor.clipboard',
+          'const { platform } = navigator',
+          'const { clipboard } = editor',
           '',
         ].join('\n'),
       ),
