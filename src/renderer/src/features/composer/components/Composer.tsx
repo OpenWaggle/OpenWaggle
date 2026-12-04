@@ -9,6 +9,7 @@ import { useComposerQueuedEditMode } from '../hooks/useComposerQueuedEditMode'
 import type { SendFailureDisposition } from '../hooks/useComposerSubmission'
 import { useComposerSubmission } from '../hooks/useComposerSubmission'
 import { useComposerVoiceControls } from '../hooks/useComposerVoiceControls'
+import { useComposerHintOffers } from '../hooks/useMentionFileRoot'
 import { useSessionScopedFilePicker } from '../hooks/useSessionScopedFilePicker'
 import type { QueuedMessageEdit } from '../state/queued-message-edit-store'
 import { ComposerDropZone } from './ComposerDropZone'
@@ -112,6 +113,7 @@ export function Composer({
   const fileInputRef = useRef<HTMLInputElement>(null)
   useSessionScopedFilePicker(sessionId, fileInputRef)
   const { projectPath } = useProject()
+  const hintOffers = useComposerHintOffers()
   const attachments = useComposerAttachments({ projectPath, onToast, disabled })
   const submission = useComposerSubmission({
     onSend,
@@ -177,7 +179,7 @@ export function Composer({
           onSubmit={submit}
           {...(editHere ? { onEscape: queuedEdit.onEscape } : {})}
           disabled={disabled}
-          placeholder={placeholder ?? defaultComposerPlaceholder(isLoading, projectPath === null)}
+          placeholder={placeholder ?? defaultComposerPlaceholder(isLoading, hintOffers)}
           editorRef={editorRef}
           checkAndConvertPaste={attachments.checkAndConvertPaste}
           onPaste={attachments.fileAttachment.handlePaste}

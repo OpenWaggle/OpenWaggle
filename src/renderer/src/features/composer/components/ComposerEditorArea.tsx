@@ -38,10 +38,14 @@ export function ComposerEditorArea({
 }
 
 /**
- * A Chat has no project files to mention and no project to run Waggle in (ADR 0075), so its hint
- * names skills only.
+ * A Chat has no project to run Waggle in, and `@` finds files in its folder once it has one: a new
+ * Chat's folder is made with its first message (ADR 0075).
  */
-export function defaultComposerPlaceholder(isLoading: boolean, inChat: boolean) {
-  const hint = inChat ? '/ skills' : '/ skills & Waggle · @ files'
+export function defaultComposerPlaceholder(
+  isLoading: boolean,
+  offers: { readonly waggle: boolean; readonly files: boolean },
+) {
+  const commands = offers.waggle ? '/ skills & Waggle' : '/ skills'
+  const hint = offers.files ? `${commands} · @ files` : commands
   return `${isLoading ? 'Add a message' : 'Ask anything'} · ${hint}`
 }

@@ -11,3 +11,10 @@ export function useMentionFileRoot() {
   const activeSession = useChatStore((state) => state.activeSession)
   return projectPath ?? chatFolderOf(activeSession)
 }
+
+/** What the composer hint offers: Waggle needs a project, `@` needs a folder to search. */
+export function useComposerHintOffers() {
+  const { projectPath } = useProject()
+  const fileRoot = useMentionFileRoot()
+  return { waggle: projectPath !== null, files: fileRoot !== null }
+}
