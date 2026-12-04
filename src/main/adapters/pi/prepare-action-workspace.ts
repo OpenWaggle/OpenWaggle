@@ -1,12 +1,17 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import type { WorktreeLaunchProgress } from '@shared/types/background-run'
 import type { WorkspacePreparation } from '@shared/types/workspace-preparation'
 import * as Effect from 'effect/Effect'
+import type { PreparedEnvironment } from '../../domain/prepared-environment'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
 import type { AgentKernelRunInput } from '../../ports/agent-kernel-service'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../ports/session-workspace-resource-repository'
 import type { WorkspacePreparationServiceShape } from '../../ports/workspace-preparation-service'
 import { readPreparedWorkspaceEnvironment } from '../project-actions/action-workspace-environment'
-import { requireSessionProjectPath } from './agent-kernel/session-manager'
+import {
+  requireSessionProjectPath,
+  resolveSessionWorkingPath,
+} from './agent-kernel/session-manager'
 import { ensureSessionWorktreeProjectPath } from './agent-kernel/session-worktree-birth'
 
 const SETUP_STARTED: WorktreeLaunchProgress = {
@@ -40,6 +45,15 @@ export function prepareActionWorkspace(
   },
 ) {
   return Effect.gen(function* () {
+    // A Chat runs in its own folder (ADR 0075): no worktree to birth, no project setup to gate on.
+    if (isChatSession(input.session)) {
+      const chatFolder = yield* Effect.try({
+        try: () => resolveSessionWorkingPath(input.session),
+        catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+      })
+      const preparedEnvironment: PreparedEnvironment = {}
+      return { projectPath: chatFolder, executionPath: chatFolder, preparedEnvironment }
+    }
     const projectPath = requireSessionProjectPath(input.session)
     const resolveWorkspace = () =>
       services.workspaces.getBound(input.session.id).pipe(
