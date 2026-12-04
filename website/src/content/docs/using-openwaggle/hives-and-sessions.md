@@ -99,7 +99,7 @@ If the worker is busy, your message waits above the message box as a follow-up, 
 
 Switching between sessions never stops a run. A worker's Session Summary works as soon as it is created, even before it sends its first message.
 
-To pass a finding along without starting new work, ask a worker to report it to its parent. A report reaches the other session as a note and never starts or steers a run. If the parent is idle, it reads the report at its next run.
+To pass a finding along without starting new work, ask a worker to report it to its parent. A report reaches the other session as a note and never steers a run. If the parent is idle, it reads the report at its next run. A worker whose result the parent already has is the exception, as [Review and accept results](#review-and-accept-results) describes.
 
 If a worker's result needs fixing, you can also tell the Queen what to change, and its agent asks the worker for a new revision. The [Hive reference](/docs/reference/hive#send-messages-and-control-runs) lists every message action and the queue rules.
 
@@ -111,7 +111,9 @@ The parent does not have to stay busy while its workers run. If it has finished 
 
 A worker that ends its run with a reply but forgets to submit still has that reply kept as its result. A worker that asked for help keeps waiting for an answer, even if its last reply was text.
 
-A parent can give a worker more work after accepting its result. When the parent agent sends that worker a message or a follow-up, OpenWaggle reopens its delegation as soon as the new run starts. The worker's answer then comes back as a new result, wakes an idle parent the same way, and waits for the parent to accept it again. A report never wakes the parent, so a worker sends its answer as its result, not only as a report.
+A parent can give a worker more work after accepting its result. When the parent agent sends that worker a message or a follow-up, OpenWaggle reopens its delegation as soon as the new run starts. The worker's answer then comes back as a new result, wakes an idle parent the same way, and waits for the parent to accept it again. A report from a worker on new work never wakes the parent, so the worker sends its answer as its result, not only as a report.
+
+A worker can keep running after its result is in, for example on a Heartbeat that watches a ticket. Those runs do not reopen its delegation, so they have no result to send. When such a run reports news to the worker's parent or Queen, OpenWaggle starts a run on that session once the worker's run ends, if it is idle. A run that reports nothing leaves the parent alone.
 
 The Queen's summary is where your review starts, not where it ends. Before you rely on it, read the worker transcripts, the changed files and the test results. The [Hive reference](/docs/reference/hive#delegation-states) lists every delegation state and how a result moves between them.
 

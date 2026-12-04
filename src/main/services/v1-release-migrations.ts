@@ -1,5 +1,6 @@
 import type { AppMigration } from './database-migrations'
 import { HIVE_WAKE_CAUSE_MIGRATION } from './hive-wake-cause-migration'
+import { REPORT_DELIVERY_WAKE_MIGRATION } from './report-delivery-wake-migration'
 import { SCHEDULED_TASK_AUTHORITY_LIMITS_MIGRATION } from './scheduled-task-authority-limits-migration'
 import { SESSION_AGENT_ORIGIN_MIGRATION } from './session-agent-origin-migration'
 import { SESSION_PROJECTION_PERFORMANCE_MIGRATIONS } from './session-projection-performance-migrations'
@@ -15,4 +16,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   HIVE_WAKE_CAUSE_MIGRATION,
   SESSION_AGENT_ORIGIN_MIGRATION,
   SESSION_RUN_AGENT_WORK_MIGRATION,
+  REPORT_DELIVERY_WAKE_MIGRATION,
 ]

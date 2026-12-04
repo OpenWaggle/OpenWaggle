@@ -41,7 +41,7 @@ In these tables, `<session>` is a session ID or a session link copied from the d
 | `replace` | `hive replace <session> --expected-run <run-id> --text <message>` | Stops the current run and starts a new one in its place. |
 | `interrupt` | `hive interrupt <session> --expected-run <run-id>` | Stops the current run. |
 | `interrupt-descendants` | `hive interrupt-descendants <session>` | Stops the runs of every worker below the session. |
-| `report` | `hive report <session> --text <message> (--upstream \| --queen \| --target <session> \| --worker <name>)` | Passes a note to another session without starting a run. `--worker` picks a worker by its ID, title or agent definition name. |
+| `report` | `hive report <session> --text <message> (--upstream \| --queen \| --target <session> \| --worker <name>)` | Passes a note to another session. It starts no run, except on the idle parent or Queen of a worker whose result is already in ([details](/docs/reference/hive#when-a-worker-reports-to-an-idle-parent)). `--worker` picks a worker by its ID, title or agent definition name. |
 
 ### Manage sessions
 
@@ -394,7 +394,7 @@ Every session summary and delegation that carries a delegation state (`list`, `s
 
 `agent-definitions-list` and `agent-definitions-search` print the names and descriptions to pass to `spawn --agent <name>`. Run from a session's worktree or a folder inside it, they read that session's project. They read any other folder, including a subfolder of a project, as its own project, the way `launch` reads it. Like the agent's tool, they leave out definitions turned off for the project, because `spawn` and `launch` refuse those. They read definition files in the CLI process, but they take `--profile` like every `hive` command. A named profile must sign in, which starts the Session Host if it is not running, and the CLI refuses an OpenWaggle agent without one. With nothing to list they print `No Agent definitions found.`
 
-To pass information between sessions without starting another run, use `hive report <source-session> --upstream --text "..."`, or name a session with `--target <session>`.
+To pass information between sessions, use `hive report <source-session> --upstream --text "..."`, or name a session with `--target <session>`. A report does not start a run on its target. The exception is a worker whose result is already in, whose report to its parent or Queen starts a run there once the worker's run ends, as the [Hive reference](/docs/reference/hive#when-a-worker-reports-to-an-idle-parent) describes.
 
 ## Export output
 

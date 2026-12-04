@@ -9,10 +9,11 @@ export const HIVE_WAKE_CUSTOM_TYPE = 'openwaggle-hive-wake'
 
 /**
  * What a Hive wake Run is told. The Worker updates themselves arrive just before it, as the
- * orchestration update the Run delivers when it starts; this message only says why the Run began.
+ * orchestration updates and Worker reports the Run delivers when it starts; this message only says
+ * why the Run began.
  */
 export const HIVE_WAKE_PROMPT =
-  'OpenWaggle Host-authored Hive wake, not a message from the user. Worker updates arrived while you were idle, so the Host started this Run. Read the orchestration update above, review or answer those Workers, and continue the work you were coordinating. If you told the user you would report back, report back now; if other Workers are still working, say so briefly and end your turn: the Host wakes you again when they finish.'
+  'OpenWaggle Host-authored Hive wake, not a message from the user. Worker updates arrived while you were idle, so the Host started this Run. Read the orchestration updates and Worker reports above, review or answer those Workers, and continue the work you were coordinating. If you told the user you would report back, report back now; if other Workers are still working, say so briefly and end your turn: the Host wakes you again when they finish.'
 
 /**
  * Starts a Hive wake Run: a Host-authored custom message triggers the turn, so the transcript

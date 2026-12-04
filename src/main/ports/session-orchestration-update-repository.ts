@@ -38,7 +38,8 @@ export interface HiveParentWakeCandidate {
   readonly piSessionFile: string | null
   /**
    * Who caused each pending update the wake would act on; null for one recorded before updates
-   * named their cause, which counts as the Host's own.
+   * named their cause, which counts as the Host's own. A report that may wake the parent
+   * (`sqlite-hive-report-wake.ts`) names its author.
    */
   readonly triggerCallerIds: readonly (string | null)[]
 }
