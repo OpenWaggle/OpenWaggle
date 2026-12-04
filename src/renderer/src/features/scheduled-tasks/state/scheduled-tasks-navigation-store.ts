@@ -6,7 +6,7 @@ export interface ScheduledTaskNewDefaults {
   readonly kind?: ScheduledTaskKind
   readonly sessionId?: string
   readonly projectPath?: string
-  /** Opened in a Chat: into this chat, or a new chat each time (ADR 0075). */
+  /** Opened in a Chat: into this chat, or a new chat each time (ADR 0076). */
   readonly chat?: boolean
 }
 

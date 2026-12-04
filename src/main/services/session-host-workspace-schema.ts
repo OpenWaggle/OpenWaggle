@@ -1,5 +1,5 @@
 /**
- * Where a Session works (ADR 0010, ADR 0075). A Workspace resource is the opened checkout
+ * Where a Session works (ADR 0010, ADR 0076). A Workspace resource is the opened checkout
  * (`local`), a managed Session worktree, or a Chat folder; only a Chat folder belongs to no
  * project.
  */
@@ -43,7 +43,7 @@ export const WORKSPACE_RESOURCE_INDEX_STATEMENTS = [
 /**
  * The Session that owns each Chat folder. It is kept apart from the Session's Workspace binding,
  * which says where a Session works now: a Chat moved to a project keeps its folder, and Worker
- * Sessions that work in their Queen's Chat folder never own it (ADR 0075).
+ * Sessions that work in their Queen's Chat folder never own it (ADR 0076).
  */
 export const SESSION_CHAT_FOLDER_SCHEMA_STATEMENTS = [
   `

@@ -22,7 +22,7 @@ export async function prepareMcpSessionFilesystemScope(
     (payload.request.command.operation === 'create' ||
       payload.request.command.operation === 'launch')
   ) {
-    // A Chat belongs to no project, so no workspace grant reaches one (ADR 0075).
+    // A Chat belongs to no project, so no workspace grant reaches one (ADR 0076).
     if (isChatLifecycleCommand(payload.request.command)) {
       throw mcpLocalRefusal('target_scope_denied', 'Creating a Chat is not available over MCP.')
     }

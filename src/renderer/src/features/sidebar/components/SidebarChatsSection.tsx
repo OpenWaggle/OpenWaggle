@@ -44,7 +44,7 @@ function emptyLabel(narrowed: boolean, pinnedChatCount: number) {
 }
 
 /**
- * Chats, the Sessions that belong to no project, listed above Projects (ADR 0075). A Chat's
+ * Chats, the Sessions that belong to no project, listed above Projects (ADR 0076). A Chat's
  * Workers share its Chat folder and are Chats too; like a project Queen's, they live in the Hive
  * panel, and the Chat's row reports the ones that need you.
  */

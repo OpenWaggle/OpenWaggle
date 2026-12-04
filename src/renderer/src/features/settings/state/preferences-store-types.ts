@@ -86,7 +86,7 @@ export interface PreferencesState {
   setBrowserRecordingFrameRate: (frameRate: BrowserPreviewRecordingFrameRate) => Promise<void>
   setBrowserAutoShowFloatingPreview: (enabled: boolean) => Promise<void>
   setEnableAgentBrowserAccess: (enabled: boolean) => Promise<void>
-  /** Settings > Web search (ADR 0076), saved whole; its keys are saved apart, encrypted. */
+  /** Settings > Web search (ADR 0077), saved whole; its keys are saved apart, encrypted. */
   setWebSearch: (value: WebSearchSettings) => Promise<void>
   setCompactionThresholdPercent: (percent: number) => Promise<void>
   setCodemodeEnabled: (enabled: boolean) => Promise<void>

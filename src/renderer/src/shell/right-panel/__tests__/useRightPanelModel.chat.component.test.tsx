@@ -65,7 +65,7 @@ function reasons(session: SessionDetail) {
   )
 }
 
-describe('The Right panel in a Chat (ADR 0075)', () => {
+describe('The Right panel in a Chat (ADR 0076)', () => {
   it('offers neither Changes nor Project Actions, which act on a project', () => {
     const model = modelFor(CHAT)
     expect(model.chat).toBe(true)
@@ -169,7 +169,7 @@ describe('The Right panel in a Chat (ADR 0075)', () => {
   })
 })
 
-describe('The Scheduled rail marker in a Chat (ADR 0075)', () => {
+describe('The Scheduled rail marker in a Chat (ADR 0076)', () => {
   const NEEDS_YOU: ScheduledTask['attention'] = {
     reason: 'target-session-archived',
     message: 'The target Session was archived.',

@@ -8,7 +8,7 @@ export const NEW_CHAT_FILES_NOTICE = "This chat's files appear after its first m
 
 /**
  * The folder Go to file and the content search look in: a Chat's own folder, which has no project
- * (ADR 0075), or the working tree of the open Session's project. `chat` says which, for the words
+ * (ADR 0076), or the working tree of the open Session's project. `chat` says which, for the words
  * the dialogs use. A draft with no project is a new Chat, with no folder yet.
  */
 export function useWorkspaceSearchFolder() {

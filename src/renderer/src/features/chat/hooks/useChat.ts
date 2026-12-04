@@ -17,7 +17,7 @@ export interface ChatReturn {
     thinkingLevel?: ThinkingLevel,
   ) => Promise<SessionId>
   startDraftSession: (projectPath?: string | null) => void
-  /** Creates a new Chat, named from its first message (ADR 0075). */
+  /** Creates a new Chat, named from its first message (ADR 0076). */
   createChat: (firstMessage: string, thinkingLevel?: ThinkingLevel) => Promise<SessionId>
   setActiveSession: (id: SessionId | null) => void
   refreshSession: (id: SessionId) => Promise<void>

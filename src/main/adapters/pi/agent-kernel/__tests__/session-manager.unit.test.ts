@@ -84,7 +84,7 @@ describe('Pi session manager helpers', () => {
     expect(resolveSessionWorkingPath(worktreeSession)).toBe('/wt/x')
   })
 
-  it('roots and runs a Chat in its Chat folder (ADR 0075)', () => {
+  it('roots and runs a Chat in its Chat folder (ADR 0076)', () => {
     const chat = session(null, { chatFolderPath: '/home/.openwaggle/chats/a' })
     expect(sessionRootPath(chat)).toBe('/home/.openwaggle/chats/a')
     expect(resolveSessionWorkingPath(chat)).toBe('/home/.openwaggle/chats/a')

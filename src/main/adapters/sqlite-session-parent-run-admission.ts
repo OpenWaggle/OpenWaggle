@@ -6,7 +6,7 @@ import { loadProjectConfigStrict } from '../config/project-config'
 
 interface LineageRow {
   readonly parent_session_id: string
-  /** NULL for a Chat's Worker, which has no project policy (ADR 0075). */
+  /** NULL for a Chat's Worker, which has no project policy (ADR 0076). */
   readonly project_path: string | null
 }
 

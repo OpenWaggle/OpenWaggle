@@ -3,7 +3,7 @@ import type { SessionAuthorizationTarget } from '../ports/session-authorization-
 
 /**
  * The folder an export's bundled resources come from: the Session's Workspace, else its project.
- * A Chat has no project (ADR 0075) but always has its Chat folder as its Workspace.
+ * A Chat has no project (ADR 0076) but always has its Chat folder as its Workspace.
  */
 export function exportResourceRoot(target: SessionAuthorizationTarget) {
   const root = target.workingPath ?? target.projectPath

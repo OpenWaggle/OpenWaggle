@@ -246,7 +246,7 @@ export function useSessionSummaryHubController(input: SessionSummaryHubInput) {
   const outputs = usePersistedSummaryDisclosure(sessionId, 'outputs', false)
   const sources = usePersistedSummaryDisclosure(sessionId, 'sources', false)
   const sessionGit = useSessionSummaryGitController(input, panel.visible)
-  // A Chat works in its own folder, which has no Git (ADR 0075).
+  // A Chat works in its own folder, which has no Git (ADR 0076).
   const workingPath = sessionGit.environment.workingPath ?? chatFolderOf(input.session)
   const git = { ...sessionGit, environment: { ...sessionGit.environment, workingPath } }
   const resources = useSessionSummaryResourceController(

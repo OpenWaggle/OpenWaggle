@@ -2,7 +2,7 @@ import type { SessionId } from './brand'
 
 /**
  * A deleted Session's Chat folder that stayed where it was instead of moving to the Trash: the
- * Trash refused it, or another Session still works in it (ADR 0075).
+ * Trash refused it, or another Session still works in it (ADR 0076).
  */
 export interface KeptChatFolder {
   readonly sessionId: SessionId
@@ -10,7 +10,7 @@ export interface KeptChatFolder {
 }
 
 /**
- * The Chat folder a Session owns, which deleting it moves to the Trash (ADR 0075), whether or not
+ * The Chat folder a Session owns, which deleting it moves to the Trash (ADR 0076), whether or not
  * the Session still works in it.
  */
 export interface OwnedChatFolder {
@@ -23,7 +23,7 @@ export interface OwnedChatFolder {
 
 /**
  * The files in the Chat folder a Session works in or owns, for the header's Files button (ADR
- * 0075). Each file is named by its `/`-separated path inside the folder.
+ * 0076). Each file is named by its `/`-separated path inside the folder.
  */
 export interface ChatFolderFiles {
   readonly path: string

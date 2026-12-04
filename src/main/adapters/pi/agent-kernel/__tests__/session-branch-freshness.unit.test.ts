@@ -216,7 +216,7 @@ describe('refreshFirstRunBranch', () => {
     expect(pullCurrentBranchFastForwardMock).not.toHaveBeenCalled()
   })
 
-  it('never pulls from a Chat, whose folder may sit inside a repository at home (ADR 0075)', async () => {
+  it('never pulls from a Chat, whose folder may sit inside a repository at home (ADR 0076)', async () => {
     const chat = fromPartial<AgentKernelRunInput>({
       ...kernelInput({}),
       session: {

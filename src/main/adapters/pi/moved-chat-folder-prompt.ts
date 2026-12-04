@@ -1,7 +1,7 @@
 import type { SessionDetail } from '@shared/types/session'
 
 /**
- * For a Session the person moved from Chats to a project (ADR 0075): where the files it made as a
+ * For a Session the person moved from Chats to a project (ADR 0076): where the files it made as a
  * chat are, since the move copies nothing. It goes in the Run's Session directories section
  * (`openwaggle_session_directories`), once per Run from the first Run after the move.
  */

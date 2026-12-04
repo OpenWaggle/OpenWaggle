@@ -86,7 +86,7 @@ export function loadAgentRunPreflight(input: AgentRunInput) {
   })
 }
 
-/** Only a Chat's opening carries them (ADR 0075); the Pi adapter decides which Run is a Chat. */
+/** Only a Chat's opening carries them (ADR 0076); the Pi adapter decides which Run is a Chat. */
 function chatInstructionsOption(chatInstructions: string) {
   return chatInstructions.trim() ? { chatInstructions } : {}
 }

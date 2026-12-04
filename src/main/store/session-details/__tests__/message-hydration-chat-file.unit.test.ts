@@ -36,7 +36,7 @@ function userRow() {
 }
 
 describe('user message hydration in a Chat', () => {
-  it('keeps a file the reader refused, which the agent got only as its copy (ADR 0075)', () => {
+  it('keeps a file the reader refused, which the agent got only as its copy (ADR 0076)', () => {
     const message = hydrateSessionMessage(userRow())
 
     expect(message.parts).toContainEqual({ type: 'attachment', attachment: COPY_ONLY_FILE })

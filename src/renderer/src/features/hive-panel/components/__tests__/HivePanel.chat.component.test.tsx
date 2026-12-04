@@ -16,7 +16,7 @@ import { HivePanel } from '../HivePanel'
 
 import { queen, summary } from './hive-panel.test-utils'
 
-/** The Hive of a Chat, which has no project: its members share the Chat folder (ADR 0075). */
+/** The Hive of a Chat, which has no project: its members share the Chat folder (ADR 0076). */
 describe('HivePanel in a Chat', () => {
   beforeEach(() => {
     useHivePanelViewStore.setState({ view: 'by-next-actor', showArchived: false, collapsed: {} })
@@ -24,7 +24,7 @@ describe('HivePanel in a Chat', () => {
     registerSidebarSessionActions(null)
   })
 
-  it("shows a Chat's Hive working in the Chat folder, not a project checkout (ADR 0075)", async () => {
+  it("shows a Chat's Hive working in the Chat folder, not a project checkout (ADR 0076)", async () => {
     const chatFolder = '/home/.openwaggle/chats/2026-05-01-trip-to-lisbon-chat0001'
     const inChat = { projectPath: null, chatFolderPath: chatFolder }
     listHiveTreeSessionCatalogPage.mockResolvedValue({

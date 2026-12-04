@@ -53,7 +53,7 @@ function sourceRoot(command: Parameters<typeof lifecycleRootForCommand>[1]) {
   )
 }
 
-describe('a lifecycle command from a Session with no project (ADR 0075)', () => {
+describe('a lifecycle command from a Session with no project (ADR 0076)', () => {
   it('refuses to fork a Chat, which has no project to fork into', async () => {
     const failure = await sourceRoot({
       operation: 'fork',

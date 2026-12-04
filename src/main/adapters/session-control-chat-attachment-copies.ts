@@ -24,7 +24,7 @@ interface StoredChatAttachment {
   readonly source_base64: string
 }
 
-/** The Chat folder `sessionId` works in now, or null for a Session in a project (ADR 0075). */
+/** The Chat folder `sessionId` works in now, or null for a Session in a project (ADR 0076). */
 function sessionChatFolder(sql: SqlClient.SqlClient, sessionId: string) {
   return sql<ChatFolderRow>`
     SELECT workspace.id AS workspace_id, workspace.working_path
@@ -84,7 +84,7 @@ function copyIntoChatFolder(
 
 /**
  * In a Chat every attachment also lands in the Chat folder, and the agent is told where (ADR
- * 0075). Only a Chat takes a `file`, which the reader refused and which reaches the agent only as
+ * 0076). Only a Chat takes a `file`, which the reader refused and which reaches the agent only as
  * that copy.
  */
 export function withChatFolderCopies<A extends { readonly id: string }>(

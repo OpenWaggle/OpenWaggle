@@ -1,5 +1,5 @@
 /**
- * A Chat the person moved to a project, once (ADR 0075). It is a Session in that project from then
+ * A Chat the person moved to a project, once (ADR 0076). It is a Session in that project from then
  * on and still owns its Chat folder, which nothing copied into the project.
  */
 export interface SessionMovedFromChat {

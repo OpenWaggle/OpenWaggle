@@ -49,7 +49,7 @@ export function runSystemPromptAppendices(
 }
 
 /**
- * A Chat's agent gets OpenWaggle's opening and the Chat instructions (ADR 0075). Keyed on the
+ * A Chat's agent gets OpenWaggle's opening and the Chat instructions (ADR 0076). Keyed on the
  * Session's current binding, so a Worker sharing a Chat folder gets it too, and a Chat moved to a
  * project gets Pi's opening from its next Run.
  */

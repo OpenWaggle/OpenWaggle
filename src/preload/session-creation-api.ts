@@ -1,7 +1,7 @@
 import { invoke } from './electron-transport'
 
 /**
- * Starting a Session: in a project, as a Chat with no project (ADR 0075), or from another; and
+ * Starting a Session: in a project, as a Chat with no project (ADR 0076), or from another; and
  * moving a Chat into a project, where it goes on as a Session of that project.
  */
 export const sessionCreationApi = {

@@ -5,7 +5,7 @@ import type { WebSearchRuntime } from './web-search-runtime'
 
 /**
  * When every service a query could use reached its limit, the fork's error says to edit
- * `web-search.json`. The agent is sent to the Browser preview instead (ADR 0076: a limit never
+ * `web-search.json`. The agent is sent to the Browser preview instead (ADR 0077: a limit never
  * ends the answer), and the user is told once per Run, pointing to Settings > Web search.
  */
 

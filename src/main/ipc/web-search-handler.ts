@@ -43,7 +43,7 @@ function refused(message: string) {
 }
 
 /**
- * Settings > Web search keys (ADR 0076), handled by the desktop app: the key store is a file in
+ * Settings > Web search keys (ADR 0077), handled by the desktop app: the key store is a file in
  * this build's user data, which the Session Host reads when a Run starts.
  */
 export function registerWebSearchHandlers() {

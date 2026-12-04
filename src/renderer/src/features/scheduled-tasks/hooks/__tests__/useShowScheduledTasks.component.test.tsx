@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => {
     pathname: string
     projectPath: string | null
     controller: boolean
-    /** The open Session when it is a Chat (ADR 0075). */
+    /** The open Session when it is a Chat (ADR 0076). */
     chatSessionId: string | null
   } = {
     pathname: '/sessions/session-1',

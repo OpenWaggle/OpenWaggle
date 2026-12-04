@@ -70,7 +70,7 @@ function makeLayer(filename: string) {
   )
 }
 
-describe('the authorization target of a Chat (ADR 0075)', () => {
+describe('the authorization target of a Chat (ADR 0076)', () => {
   let root = ''
 
   beforeEach(async () => {

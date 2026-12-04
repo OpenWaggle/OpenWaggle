@@ -168,7 +168,7 @@ function prepareLifecycleAttempt(
         createdAt: attemptCreatedAt,
       })
       const command = input.request.command
-      // A Chat, and a Worker joining a Chat's Hive, read settings at the Chat folder (ADR 0075).
+      // A Chat, and a Worker joining a Chat's Hive, read settings at the Chat folder (ADR 0076).
       const root = isChatLifecycleCommand(command)
         ? {
             rootPath: yield* makeChatFolder(command, input.identities.sessionId, (folder) => {

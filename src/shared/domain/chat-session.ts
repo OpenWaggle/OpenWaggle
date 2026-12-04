@@ -1,5 +1,5 @@
 /**
- * Whether a Session is a Chat: it belongs to no project and works in a Chat folder (ADR 0075).
+ * Whether a Session is a Chat: it belongs to no project and works in a Chat folder (ADR 0076).
  *
  * The Session's current Workspace binding decides, never a missing project alone, so a Session
  * with no project that is not bound to a Chat folder is not a Chat, and a Chat moved to a project
@@ -12,7 +12,7 @@ export function isChatSession<
 }
 
 /**
- * The folder a Chat works in, or null for a Session in a project (ADR 0075). The panels that open
+ * The folder a Chat works in, or null for a Session in a project (ADR 0076). The panels that open
  * a folder, Files and the Terminal, and the composer's `@` file search start there.
  */
 export function chatFolderOf(

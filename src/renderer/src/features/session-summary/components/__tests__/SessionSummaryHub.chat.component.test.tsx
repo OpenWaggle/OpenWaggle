@@ -22,7 +22,7 @@ const CHAT: SessionDetail = {
   updatedAt: 1000,
 }
 
-describe('Session Summary in a Chat (ADR 0075)', () => {
+describe('Session Summary in a Chat (ADR 0076)', () => {
   beforeEach(() => {
     setupSessionSummaryHubHarness()
     useGit.mockReturnValue(gitState({ workingPath: null, repositoryPath: null, status: null }))

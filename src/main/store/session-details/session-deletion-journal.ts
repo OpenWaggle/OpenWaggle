@@ -32,7 +32,7 @@ export interface SessionDeletionRecord {
   readonly worktreePath: string | null
   readonly checkpointRefs: readonly SessionDeletionCheckpointRef[]
   /**
-   * The Chat folder the Session owns, by Workspace id, whatever it works in now (ADR 0075). It
+   * The Chat folder the Session owns, by Workspace id, whatever it works in now (ADR 0076). It
    * moves to the Trash once the Session is gone; a Session working in a folder it does not own
    * has none.
    */

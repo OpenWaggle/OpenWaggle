@@ -49,7 +49,7 @@ export type PreparedAttachment = AttachmentRecord
 
 /** Main-process runtime attachment shape with hydrated binary source. */
 export interface HydratedAttachment extends AttachmentRecord, AttachmentSource {
-  /** Where the Host copied this attachment in the Chat folder; only in a Chat (ADR 0075). */
+  /** Where the Host copied this attachment in the Chat folder; only in a Chat (ADR 0076). */
   readonly chatFolderCopyPath?: string
 }
 

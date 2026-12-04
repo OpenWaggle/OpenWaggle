@@ -35,7 +35,7 @@ import { toWaggleInvocation, waggleInvocationSchema } from './waggle'
 
 /**
  * How the model gets an attachment: its text, the image, or the PDF. A `file` is one of a type the
- * reader refuses, which only a Chat accepts: the agent gets its copy in the Chat folder (ADR 0075).
+ * reader refuses, which only a Chat accepts: the agent gets its copy in the Chat folder (ADR 0076).
  */
 export const attachmentKindSchema = Schema.Literals(['text', 'image', 'pdf', 'file'])
 export const attachmentOriginSchema = Schema.Literals([

@@ -2,7 +2,7 @@ import type { UIMessage } from '@shared/types/chat-ui'
 import { describe, expect, it } from 'vitest'
 import { buildChatRows } from './useBuildChatRows.test-utils'
 
-/** The "Moved to <project>" divider of a Chat moved to a project (ADR 0075). */
+/** The "Moved to <project>" divider of a Chat moved to a project (ADR 0076). */
 
 const PROJECT = '/repo/gosafe'
 

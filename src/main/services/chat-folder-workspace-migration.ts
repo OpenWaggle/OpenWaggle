@@ -16,7 +16,7 @@ const WORKSPACE_RESOURCE_COLUMNS = `
   created_at, updated_at`
 
 /**
- * A Chat folder is a third kind of Workspace resource, and it belongs to no project (ADR 0075):
+ * A Chat folder is a third kind of Workspace resource, and it belongs to no project (ADR 0076):
  * `workspace_resources` accepts the `chat-folder` kind with no `project_path`, and
  * `session_chat_folders` records which Session owns each Chat folder, apart from the binding that
  * says where a Session works now.

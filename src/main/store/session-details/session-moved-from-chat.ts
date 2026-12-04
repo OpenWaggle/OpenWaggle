@@ -3,7 +3,7 @@ import type { SessionMovedFromChat } from '@shared/types/session-moved-from-chat
 import type { SessionRow } from './types'
 
 /**
- * The columns of a Session's move from Chats to a project (ADR 0075), with the Chat folder it
+ * The columns of a Session's move from Chats to a project (ADR 0076), with the Chat folder it
  * owns, which `session_chat_folders` keeps apart from where it works now. Needs
  * {@link movedFromChatJoin} in the same query.
  */

@@ -43,7 +43,7 @@ export async function captureTurnCheckpoint(input: {
 }) {
   try {
     const sessionId = SessionId(String(input.session.id))
-    // A Chat has no checkout to snapshot (ADR 0075). Its folder may sit inside a repository, such
+    // A Chat has no checkout to snapshot (ADR 0076). Its folder may sit inside a repository, such
     // as a home folder kept in Git, which git must never stage or write refs into. Its turns are
     // recorded with no diff, so fold durations still hold.
     if (isChatSession(input.session)) {

@@ -44,7 +44,7 @@ interface ParentLineageRow {
 }
 
 export interface LifecycleTarget {
-  /** Null for a Chat, which belongs to no project (ADR 0075). */
+  /** Null for a Chat, which belongs to no project (ADR 0076). */
   readonly projectPath: string | null
   readonly parentSessionId?: string
   readonly parentRunId?: string

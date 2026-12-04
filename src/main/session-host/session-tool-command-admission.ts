@@ -14,7 +14,7 @@ import {
 
 /**
  * Resolve the Session agent calling the Hive tool and apply the checks that come before
- * dispatch: its live authority, that a Chat's launch or create names a project (ADR 0075), and,
+ * dispatch: its live authority, that a Chat's launch or create names a project (ADR 0076), and,
  * for a catalog-wide agent, that a launch or create names a project OpenWaggle already knows
  * (ADR 0042). Returns the caller and the payload to dispatch.
  */

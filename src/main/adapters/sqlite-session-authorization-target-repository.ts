@@ -24,7 +24,7 @@ interface TargetRow {
 }
 
 /**
- * The target of a Session row. A Chat has no project (ADR 0075): its target is the Chat and its
+ * The target of a Session row. A Chat has no project (ADR 0076): its target is the Chat and its
  * folder, so only the person, or a scope that names the Chat or its Hive, reaches it. Any other
  * Session with no project stays refused.
  */

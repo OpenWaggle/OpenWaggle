@@ -14,7 +14,7 @@ export function useOpenWorkspaceFile() {
 
   /**
    * `root` names the folder the file is in when it is not the one the Files panel shows, as for a
-   * Chat moved to a project opening a file from its Chat folder (ADR 0075).
+   * Chat moved to a project opening a file from its Chat folder (ADR 0076).
    */
   return (relativePath: string, line?: number | null, root?: string) => {
     const sessionId = routeSessionId(pathname) ?? (activeSessionId ? String(activeSessionId) : null)

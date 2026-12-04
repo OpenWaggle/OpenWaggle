@@ -86,7 +86,7 @@ export const scheduledTaskTargetSchema = Schema.Union([
   }),
   /**
    * A Launch schedule with no project starts a new Chat at each run, in a Chat folder of its own,
-   * so it has no Workspace placement and uses only app-wide settings (ADR 0075).
+   * so it has no Workspace placement and uses only app-wide settings (ADR 0076).
    */
   Schema.Struct({
     kind: Schema.Literal('launch'),

@@ -251,7 +251,7 @@ export function beginProjectRemoval(args: readonly unknown[]) {
 
 /**
  * Deletes one session through the Host and forgets its local run state. Returns the Chat folder
- * the Session owned when it stayed on disk instead of moving to the Trash (ADR 0075).
+ * the Session owned when it stayed on disk instead of moving to the Trash (ADR 0076).
  */
 export function deleteSessionWithOptions(sessionId: SessionId, options: SessionDeleteOptions) {
   return Effect.gen(function* () {

@@ -106,7 +106,7 @@ async function invokeExtensionSlashCommand(
 
   const scope = extensionSlashCommandScope(params)
   if (!scope) {
-    // A Session with no project is a Chat (ADR 0075), which no project can be chosen for.
+    // A Session with no project is a Chat (ADR 0076), which no project can be chosen for.
     params.showToast(
       params.activeSessionId
         ? 'Extension slash commands run only in a project.'

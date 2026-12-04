@@ -130,7 +130,7 @@ function setSection(
  *
  * Session-level context goes into named Pi system prompt sections, never a full `systemPrompt`
  * replacement, so the leading system prompt stays byte-stable across Runs and the provider
- * prompt cache survives. The one approved exception is a Chat's opening (ADR 0075), which
+ * prompt cache survives. The one approved exception is a Chat's opening (ADR 0076), which
  * `chat-system-prompt.ts` writes in place of Pi's; it too stays the same from Run to Run. Run-scoped identity is stored once per Run (when it differs from the
  * latest one) as a plain session entry and sent to the model as a hidden context message.
  *

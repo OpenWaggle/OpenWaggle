@@ -6,7 +6,7 @@ import { useSessionMcpSwitch } from '../hooks/useSessionMcpSwitch'
 
 /**
  * The + menu's switch for whether this Session's Runs use the configured MCP servers. A Chat has no
- * project, so its servers are the user's own (ADR 0075).
+ * project, so its servers are the user's own (ADR 0076).
  */
 export function ComposerSessionMcpSwitch({
   sessionId,

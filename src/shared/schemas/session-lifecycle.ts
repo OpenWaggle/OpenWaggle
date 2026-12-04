@@ -65,7 +65,7 @@ export const createCommandSchema = Schema.Struct({
 
 /**
  * Creates a Chat: a Session that belongs to no project and works in a Chat folder of its own
- * (ADR 0075). The folder is named from the first message, which this command only carries for
+ * (ADR 0076). The folder is named from the first message, which this command only carries for
  * that; sending it is a separate message once the Chat exists.
  */
 export const createChatCommandSchema = Schema.Struct({
@@ -94,7 +94,7 @@ export const launchCommandSchema = Schema.Struct({
 
 /**
  * Launches a Chat: creates it in a Chat folder of its own, named from the objective, and starts its
- * first Run with the objective (ADR 0075). A Launch schedule with no project sends it at each run.
+ * first Run with the objective (ADR 0076). A Launch schedule with no project sends it at each run.
  */
 export const launchChatCommandSchema = Schema.Struct({
   operation: Schema.Literal('launch'),

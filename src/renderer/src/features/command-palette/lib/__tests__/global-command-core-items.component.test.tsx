@@ -169,7 +169,7 @@ describe('global command core items', () => {
     expect(commandActions.routeToSession).not.toHaveBeenCalled()
   })
 
-  it("searches a Chat's own folder, and names it as the chat's (ADR 0075)", () => {
+  it("searches a Chat's own folder, and names it as the chat's (ADR 0076)", () => {
     const commandActions = actions()
     const items = createCoreCommandItems(null, DEFAULT_SETTINGS, commandActions, undefined, {
       chat: true,

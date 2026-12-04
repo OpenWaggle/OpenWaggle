@@ -11,7 +11,7 @@ const PREPARED_ATTACHMENT_COLUMNS = `
   browser_preview_json`
 
 /**
- * The files the user attached in a Chat, by the Chat folder they were copied into (ADR 0075):
+ * The files the user attached in a Chat, by the Chat folder they were copied into (ADR 0076):
  * the name each copy got there, which is never an existing file's, so a later Run delivering the
  * same attachment finds its copy instead of making another.
  */
@@ -28,7 +28,7 @@ export const CHAT_FOLDER_ATTACHMENT_SCHEMA_STATEMENTS = [
 ] as const
 
 /**
- * A Chat accepts a file of any type (ADR 0075): one the reader refuses is a `file` attachment the
+ * A Chat accepts a file of any type (ADR 0076): one the reader refuses is a `file` attachment the
  * agent gets only as its copy in the Chat folder. SQLite cannot change a CHECK in place, so the
  * prepared attachments table is rebuilt, as the browser preview migration did; nothing refers to
  * it, and its indexes are created again.

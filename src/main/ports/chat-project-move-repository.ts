@@ -19,7 +19,7 @@ export interface ChatProjectMoveRepositoryShape {
   ) => Effect.Effect<boolean, SessionControlRepositoryError>
   /**
    * Moves an idle Chat that owns its Chat folder to the opened checkout of `projectPath`, in one
-   * transaction (ADR 0075): its binding, its project and the record of the move. Nothing else
+   * transaction (ADR 0076): its binding, its project and the record of the move. Nothing else
    * moves, so its Workers keep the Chat folder.
    */
   readonly move: (input: {

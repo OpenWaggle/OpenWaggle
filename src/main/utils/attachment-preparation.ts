@@ -187,7 +187,7 @@ async function extractAttachmentSnapshot(snapshot: AttachmentSnapshot) {
 
 interface AttachmentReadOptions {
   readonly beforeRead?: (filePath: string) => Promise<void>
-  /** For a Chat: a type the reader refuses becomes a copy-only `file` (ADR 0075). */
+  /** For a Chat: a type the reader refuses becomes a copy-only `file` (ADR 0076). */
   readonly forChat?: boolean
 }
 

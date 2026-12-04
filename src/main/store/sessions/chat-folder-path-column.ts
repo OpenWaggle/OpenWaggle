@@ -2,7 +2,7 @@ import type * as SqlClient from 'effect/sql/SqlClient'
 
 /**
  * The Chat folder `sessions.id` is bound to, or null for a Session in a project. A Session is a
- * Chat while its current Workspace binding is a Chat folder (ADR 0075); owning that folder is
+ * Chat while its current Workspace binding is a Chat folder (ADR 0076); owning that folder is
  * recorded apart, in `session_chat_folders`.
  */
 export function chatFolderPathColumn(sql: SqlClient.SqlClient) {

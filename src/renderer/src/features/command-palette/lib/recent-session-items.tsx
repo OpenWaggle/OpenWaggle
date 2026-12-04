@@ -25,7 +25,7 @@ export function createRecentSessionItems(
       return {
         id: `session:${String(session.id)}`,
         label: session.title || 'Untitled session',
-        // A Chat has no project (ADR 0075); "No project" would read as a Session missing one.
+        // A Chat has no project (ADR 0076); "No project" would read as a Session missing one.
         description: isChatSession(session) ? 'Chat' : projectName(session.projectPath),
         icon: <Command className="size-3.5" />,
         section: 'Recent sessions',

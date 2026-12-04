@@ -1,5 +1,5 @@
 /**
- * The global `webSearch` Setting (ADR 0076): Settings > Web search, on by default. A present value
+ * The global `webSearch` Setting (ADR 0077): Settings > Web search, on by default. A present value
  * that does not decode is rejected by persisted-settings validation rather than read as the
  * default; unknown services inside a valid value are dropped. Keys are kept in the web search key
  * store, never here.

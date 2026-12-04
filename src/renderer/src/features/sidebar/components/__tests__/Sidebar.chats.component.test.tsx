@@ -143,7 +143,7 @@ async function chooseDeleteOnTheChat() {
   return screen.findByRole('dialog', { name: 'Delete “Gift ideas for dad”?' })
 }
 
-describe('Sidebar Chats (ADR 0075)', () => {
+describe('Sidebar Chats (ADR 0076)', () => {
   beforeEach(() => {
     resetStores([PROJECT_SESSION, CHAT])
     ipc.deleteSession.mockClear()

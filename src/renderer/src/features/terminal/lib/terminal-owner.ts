@@ -9,7 +9,7 @@ import type { TerminalContextProvenance } from './terminal-context'
  * Which session (or pre-send draft) a terminal group belongs to, and the
  * Working path new terminals start in (ADR 0030): the Session worktree in
  * worktree mode, the opened checkout in local mode, the Chat folder in a Chat
- * (ADR 0075), the project path for a draft that has not sent yet.
+ * (ADR 0076), the project path for a draft that has not sent yet.
  */
 export interface TerminalOwnerContext {
   readonly ownerKey: TerminalOwnerKey

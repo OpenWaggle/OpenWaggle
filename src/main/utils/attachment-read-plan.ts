@@ -69,7 +69,7 @@ const COPY_ONLY_MIME_TYPE = 'application/octet-stream'
 
 /**
  * The kind, read limit and MIME type an authorized attachment path is read under. A Chat takes a
- * type the reader refuses as a `file`, held to the limit of the documents it does read (ADR 0075).
+ * type the reader refuses as a `file`, held to the limit of the documents it does read (ADR 0076).
  */
 export function attachmentReadPlan(canonicalPath: string, requestedPath: string, forChat: boolean) {
   const mimeType = guessMimeType(canonicalPath)

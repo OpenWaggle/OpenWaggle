@@ -9,7 +9,7 @@ import { resetWorkspaceShellStores } from './workspace-shell.test-harness'
 import { renderAtRoute } from './workspace-shell-render.test-harness'
 
 /*
- * The header's Files button in a Chat (ADR 0075). Only the preload is replaced: the stores, the
+ * The header's Files button in a Chat (ADR 0076). Only the preload is replaced: the stores, the
  * query client and a memory router are the real ones.
  */
 const FOLDER = '/home/me/.openwaggle/chats/2026-12-04-split-the-rent-chat0001'

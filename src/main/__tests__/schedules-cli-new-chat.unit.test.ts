@@ -8,7 +8,7 @@ import {
 } from '../schedules-cli-output'
 import { buildSchedulesCliCommands } from '../schedules-cli-payload'
 
-/** `openwaggle schedules` and Launch schedules that start a new chat each run (ADR 0075). */
+/** `openwaggle schedules` and Launch schedules that start a new chat each run (ADR 0076). */
 
 const parsed = (...values: string[]) => parseMcpCliArguments(values)
 

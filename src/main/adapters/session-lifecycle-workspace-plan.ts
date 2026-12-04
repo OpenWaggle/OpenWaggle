@@ -13,7 +13,7 @@ import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-r
 import { resolveWorkspaceWorktreePath } from '../services/git/session-worktree-path'
 
 interface SourceRow {
-  /** Null for a Chat, which belongs to no project (ADR 0075). */
+  /** Null for a Chat, which belongs to no project (ADR 0076). */
   readonly project_path: string | null
   readonly workspace_kind: string | null
   readonly working_path: string | null
@@ -21,7 +21,7 @@ interface SourceRow {
 
 /**
  * Where a lifecycle command's new Session is rooted. `rootPath` is the project, or for a Worker of
- * a Chat the Chat folder it shares (ADR 0075); settings, Agent definitions and the Pi session are
+ * a Chat the Chat folder it shares (ADR 0076); settings, Agent definitions and the Pi session are
  * read there, so a Chat's Worker reads the app-wide ones as its Chat does.
  */
 export interface LifecycleRoot {
@@ -66,7 +66,7 @@ export function lifecycleRootForCommand(
     if (source.project_path !== null) {
       return { rootPath: source.project_path, chat: false } satisfies LifecycleRoot
     }
-    // A Chat's Workers share its Chat folder (ADR 0075). Forking a Chat is not offered, and any
+    // A Chat's Workers share its Chat folder (ADR 0076). Forking a Chat is not offered, and any
     // other Session with no project has no Workspace to fork or spawn into, so both are refused
     // rather than given a project they do not have.
     if (
@@ -186,7 +186,7 @@ function selectedWorkspace(
 
 /**
  * A Worker of a Chat works in the Chat folder it shares with its parent; every other Workspace
- * needs a repository, which a Chat does not have (ADR 0075). The refusal tells the agent why and
+ * needs a repository, which a Chat does not have (ADR 0076). The refusal tells the agent why and
  * what to send instead, since it reads this text in the Hive tool result.
  */
 function chatWorkerWorkspacePlan(selection: ReturnType<typeof selectedWorkspace>) {

@@ -5,7 +5,7 @@ function filesLabel(count: number) {
 }
 
 /**
- * What deleting a Chat does to its folder, for the delete dialog (ADR 0075). `undefined` is a
+ * What deleting a Chat does to its folder, for the delete dialog (ADR 0076). `undefined` is a
  * count still on its way; `null` is a Session that works in a folder it does not own.
  */
 export function chatFolderFate(folder: OwnedChatFolder | null | undefined) {
@@ -32,7 +32,7 @@ function folderName(path: string) {
 }
 
 /**
- * What deleting a Session moved out of Chats does to the Chat folder it still owns (ADR 0075). Its
+ * What deleting a Session moved out of Chats does to the Chat folder it still owns (ADR 0076). Its
  * working folder is now the project's, so "its folder" would read as the project: the folder is
  * named, and the project's files are said to stay. `undefined` is a count still on its way.
  */
@@ -54,7 +54,7 @@ export function movedChatFolderFate(folder: OwnedChatFolder | undefined) {
 
 /**
  * Where the Chat folders a deletion could not move to the Trash are, or null when none stayed. The
- * deleted Session may have moved out of Chats (ADR 0075), so the sentence does not call it a chat.
+ * deleted Session may have moved out of Chats (ADR 0076), so the sentence does not call it a chat.
  */
 export function keptChatFoldersNotice(kept: readonly KeptChatFolder[]) {
   const [first] = kept

@@ -73,7 +73,7 @@ export function refreshFirstRunBranch(
     input.session.environmentMode === 'worktree' ||
     input.session.messages.length !== 0 ||
     // A Chat has no checkout; its folder may still sit inside a repository, such as a home folder
-    // kept in Git, which a pull must never touch (ADR 0075).
+    // kept in Git, which a pull must never touch (ADR 0076).
     isChatSession(input.session)
   ) {
     return Effect.void

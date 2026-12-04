@@ -4,7 +4,7 @@ export const DEFAULT_SHORTCUT_BINDINGS = {
   'commandPalette.toggle': { key: 'K', mod: true },
   'filePicker.toggle': { key: 'P', mod: true },
   'chat.new': { key: 'N', mod: true },
-  // A new Chat, which belongs to no project (ADR 0075); Mod+N stays on New session.
+  // A new Chat, which belongs to no project (ADR 0076); Mod+N stays on New session.
   'chats.new': { key: 'N', mod: true, alt: true },
   'terminal.toggle': { key: 'J', mod: true },
   'terminal.new': { key: 'N', mod: true },

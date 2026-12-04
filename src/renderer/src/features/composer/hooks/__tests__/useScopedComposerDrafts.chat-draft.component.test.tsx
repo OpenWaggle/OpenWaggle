@@ -10,7 +10,7 @@ import { useScopedComposerDrafts } from '../useScopedComposerDrafts'
 
 /*
  * Where a draft's unsent text is kept while the saved open project still names the project the
- * person left: the chat route clears it for a Chat in the background (ADR 0075). A New chat
+ * person left: the chat route clears it for a Chat in the background (ADR 0076). A New chat
  * draft keeps its text with the other new Chats; a project draft keeps it with the saved project.
  */
 const PREVIOUS = '/repo/previous'

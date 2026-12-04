@@ -18,7 +18,7 @@ const KIND_OPTIONS: readonly { value: ScheduledTaskKind; label: string }[] = [
   { value: 'launch', label: 'New Session each time' },
 ]
 
-/** In a Chat: continue this conversation, or start a fresh one each run (ADR 0075). */
+/** In a Chat: continue this conversation, or start a fresh one each run (ADR 0076). */
 const CHAT_KIND_OPTIONS: readonly { value: ScheduledTaskKind; label: string }[] = [
   { value: 'heartbeat', label: 'Into this chat' },
   { value: 'launch', label: 'New chat each time' },
@@ -216,7 +216,7 @@ function ArchiveFinishedField({ editor }: { readonly editor: ScheduledTaskEditor
 
 /**
  * A new chat each time: no project, workspace or project Agent definition to choose. Its Chat
- * starts in an empty folder of its own, so only app-wide settings apply (ADR 0075).
+ * starts in an empty folder of its own, so only app-wide settings apply (ADR 0076).
  */
 function NewChatTargetFields({ editor }: { readonly editor: ScheduledTaskEditorState }) {
   const agent = editor.draft.agentDefinitionName

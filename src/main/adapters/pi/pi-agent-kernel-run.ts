@@ -131,7 +131,7 @@ export function createRunSessionsExtension(
 /**
  * The Run's tools that act on a project: its saved actions and dev servers, and how OpenWaggle
  * reaches its Git host. A Chat has no project, so it gets neither the tools nor their rule lines
- * (ADR 0075); a Chat moved to a project gets them from its next Run.
+ * (ADR 0076); a Chat moved to a project gets them from its next Run.
  */
 function projectToolExtensionFactories(
   input: Parameters<typeof createRunTrustedExtensionFactories>[0],

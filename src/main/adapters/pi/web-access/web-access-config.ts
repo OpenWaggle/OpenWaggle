@@ -6,7 +6,7 @@ import {
 } from '@shared/types/web-search-settings'
 
 /**
- * The settings OpenWaggle gives its web search fork, `@openwaggle/web-access` (ADR 0076), in place
+ * The settings OpenWaggle gives its web search fork, `@openwaggle/web-access` (ADR 0077), in place
  * of the `web-search.json` a Pi user writes. The fork reads nothing else: no `web-search.json` and
  * no environment variable. They come from Settings > Web search and the web search key store.
  */

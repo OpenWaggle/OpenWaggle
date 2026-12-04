@@ -11,7 +11,7 @@ import { useUIStore } from '@/shell/ui-store'
 import { useOpenWorkspaceFile } from '../hooks'
 import { NEW_CHAT_FILES_NOTICE, useWorkspaceSearchFolder } from '../hooks/useWorkspaceSearchFolder'
 
-/** The picker's words for a project, or for a Chat's own folder (ADR 0075). */
+/** The picker's words for a project, or for a Chat's own folder (ADR 0076). */
 function filePickerCopy(chat: boolean, projectPath: string | null) {
   if (chat) {
     return {
@@ -31,7 +31,7 @@ function filePickerCopy(chat: boolean, projectPath: string | null) {
   }
 }
 
-/** Go to file: the open project's files, or a Chat's own (ADR 0075). */
+/** Go to file: the open project's files, or a Chat's own (ADR 0076). */
 export function ProjectFilePicker() {
   const { path: projectPath, chat } = useWorkspaceSearchFolder()
   const copy = filePickerCopy(chat, projectPath)

@@ -26,7 +26,7 @@ const MAX_ARGUMENTS = 3
 /**
  * Creates a Chat for the person: `[firstMessage, model?, thinkingLevel?]`. The Chat has no
  * project and works in a Chat folder named from its first message, which the desktop app sends
- * next (ADR 0075). Like a draft Session's, the model and thinking level are stored on the new
+ * next (ADR 0076). Like a draft Session's, the model and thinking level are stored on the new
  * Chat alone.
  */
 export function createChat(args: readonly unknown[]) {
@@ -73,7 +73,7 @@ export function createChat(args: readonly unknown[]) {
 
 /**
  * `[sessionId]`: the Chat folder the Session owns and how many files it holds, for the delete
- * dialog, or null when it owns none (ADR 0075).
+ * dialog, or null when it owns none (ADR 0076).
  */
 export function readChatFolderContents(args: readonly unknown[]) {
   return Effect.gen(function* () {
@@ -99,7 +99,7 @@ const sessionIdsSchema = Schema.Array(sessionIdSchema)
 
 /**
  * `[sessionIds]`: how many of the Sessions own a Chat folder, which deleting them moves to the
- * Trash, for the confirmation of a delete of several Sessions or of a project's (ADR 0075).
+ * Trash, for the confirmation of a delete of several Sessions or of a project's (ADR 0076).
  */
 export function countOwnedChatFolders(args: readonly unknown[]) {
   return Effect.gen(function* () {

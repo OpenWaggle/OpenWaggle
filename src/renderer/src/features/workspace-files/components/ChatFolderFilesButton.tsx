@@ -38,7 +38,7 @@ function useChatFolderWatch(folder: string | null, refresh: () => void) {
   }, [folder])
 }
 
-/** The Chat folder the open Session works in or owns, read again as files change (ADR 0075). */
+/** The Chat folder the open Session works in or owns, read again as files change (ADR 0076). */
 function useActiveChatFolderFiles() {
   const session = useChatStore((state) => state.activeSession)
   const binding = session ? (session.chatFolderPath ?? session.projectPath) : null
@@ -155,7 +155,7 @@ function ChatFolderFilesPanel({
 }
 
 /**
- * The header's Files button for a Session that works in or owns a Chat folder (ADR 0075): how many
+ * The header's Files button for a Session that works in or owns a Chat folder (ADR 0076): how many
  * files the folder holds, and a popover listing the ones the user attached apart from the ones made
  * there. A Session in a project that never was a Chat has none.
  */

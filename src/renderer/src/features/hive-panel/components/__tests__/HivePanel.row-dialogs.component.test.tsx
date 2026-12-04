@@ -23,7 +23,7 @@ import { HivePanel } from '../HivePanel'
 
 import { queen, sessionActionsStub, summary } from './hive-panel.test-utils'
 
-/** A Chat's Hive: deleting a member asks in the Chat delete dialog (ADR 0075). */
+/** A Chat's Hive: deleting a member asks in the Chat delete dialog (ADR 0076). */
 const IN_CHAT = {
   projectPath: null,
   chatFolderPath: '/home/.openwaggle/chats/2026-12-04-lisbon-weekend-chat0001',

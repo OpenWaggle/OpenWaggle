@@ -59,7 +59,7 @@ export interface ChatTranscriptSectionState {
   onDismissError: (errorId: string | null) => void
   onDismissInterruptedRun: (runId: string, branchId: SessionBranchId) => void
   onBranchFromMessage: (messageId: string) => void
-  /** Absent in a Chat, which has no project to fork into yet (ADR 0075). */
+  /** Absent in a Chat, which has no project to fork into yet (ADR 0076). */
   onForkFromMessage?: (messageId: string) => void
   /** Copies the conversation through a turn's reply into a new Session. Absent in a Chat. */
   onForkFromResponse?: (messageId: string) => void

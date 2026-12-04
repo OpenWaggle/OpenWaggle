@@ -200,7 +200,7 @@ describe('useChatSendWorkflow extension slash commands', () => {
   })
 
   it('says an extension slash command runs only in a project, in a Chat that has none', async () => {
-    // A Chat (ADR 0075): a Session with no project, which no project can be chosen for.
+    // A Chat (ADR 0076): a Session with no project, which no project can be chosen for.
     const params = sendWorkflowParams({ projectPath: null })
     const { result } = renderHook(() => useChatSendWorkflow(params))
 

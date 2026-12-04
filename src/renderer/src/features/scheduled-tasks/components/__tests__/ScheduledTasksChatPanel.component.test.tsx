@@ -22,7 +22,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 import { useScheduledTasksNavigationStore } from '../../state/scheduled-tasks-navigation-store'
 import { ScheduledTasksPanel } from '../ScheduledTasksPanel'
 
-/** The Scheduled panel in a Chat (ADR 0075, issue #577 slice 8). */
+/** The Scheduled panel in a Chat (ADR 0076, issue #577 slice 8). */
 
 const INTO_CHAT = heartbeatTask({
   id: 'parcel',

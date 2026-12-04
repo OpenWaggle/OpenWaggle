@@ -118,7 +118,7 @@ function videoReady(settings: WebSearchSettings, keys: ReadonlySet<string>) {
   return keys.has('gemini') || settings.browserSignIn
 }
 
-/** Advanced: one control per setting most people never need (ADR 0076 defaults). */
+/** Advanced: one control per setting most people never need (ADR 0077 defaults). */
 export function WebSearchAdvanced({ model }: { readonly model: WebSearchSettingsModel }) {
   const { settings, keys } = model
   return (

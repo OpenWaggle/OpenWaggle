@@ -15,7 +15,7 @@ import { fire, scheduledTasks } from './scheduled-tasks.test-support'
 
 /**
  * A Launch schedule with no project starts a new Chat each run, with the authority the schedule
- * carries, and gives no client profile or project-limited agent a Chat (ADR 0075, issue #577).
+ * carries, and gives no client profile or project-limited agent a Chat (ADR 0076, issue #577).
  */
 
 const { state, getPathMock } = vi.hoisted(() => ({

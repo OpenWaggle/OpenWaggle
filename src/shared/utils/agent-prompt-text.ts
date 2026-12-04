@@ -7,7 +7,7 @@ function buildAttachmentPromptText(attachment: PromptAttachment) {
   const extracted = attachment.extractedText.trim()
   return [
     `[Attachment: ${attachment.name}]`,
-    // In a Chat the agent works on the copy, never the original (ADR 0075).
+    // In a Chat the agent works on the copy, never the original (ADR 0076).
     ...(attachment.chatFolderCopyPath ? [`Copied to: ${attachment.chatFolderCopyPath}`] : []),
     ...(extracted ? [extracted] : []),
   ].join('\n')

@@ -5,7 +5,7 @@ import { buildSessionsToolPayload } from '../sessions-tool-payload'
 import { executeSessionsToolSchedule } from '../sessions-tool-schedule-payload'
 import { result, task } from './sessions-tool-schedule.test-utils'
 
-/** A Chat's Launch schedules start a new chat each run (ADR 0075, issue #577 slice 8). */
+/** A Chat's Launch schedules start a new chat each run (ADR 0076, issue #577 slice 8). */
 
 const source = { sessionId: 'session-self', runId: 'run-current', projectPath: '/repo' }
 

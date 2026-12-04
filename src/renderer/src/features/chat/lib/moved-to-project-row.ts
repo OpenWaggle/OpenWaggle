@@ -6,7 +6,7 @@ import type { ChatRow } from './types-chat-row'
 export type MovedToProject = Pick<SessionMovedFromChat, 'projectPath' | 'afterNodeCreatedOrder'>
 
 /**
- * The message the "Moved to <project>" divider follows (ADR 0075): the last one stored before the
+ * The message the "Moved to <project>" divider follows (ADR 0076): the last one stored before the
  * move, or {@link BEFORE_FIRST_MESSAGE} for a Chat moved before its first message was stored. A
  * message the app has not stored yet has no order and came after the move. Null when the move is
  * before the loaded window of the transcript, which then starts after it.

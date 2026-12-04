@@ -15,7 +15,7 @@ import { RowMenuDialogPortal } from './RowMenuDialogPortal'
 /**
  * The projects OpenWaggle knows, as the sidebar lists them: the recent ones first, then any other
  * project a loaded Session works in. The Session Host accepts the same: a recent project, or one
- * with a Session or Workspace (ADR 0075).
+ * with a Session or Workspace (ADR 0076).
  */
 function useKnownProjects() {
   const recentProjects = usePreferencesStore((state) => state.settings.recentProjects)
@@ -32,7 +32,7 @@ function useKnownProjects() {
 
 /**
  * A file open in the Files panel without a root is read from the Session's folder, which the move
- * makes the project's. Naming the Chat folder keeps a Chat file open across the move (ADR 0075).
+ * makes the project's. Naming the Chat folder keeps a Chat file open across the move (ADR 0076).
  */
 function keepChatFileOpen(router: RegisteredRouter, sessionId: SessionId, chatFolderPath: string) {
   const { pathname, search } = router.state.location
@@ -47,7 +47,7 @@ function keepChatFileOpen(router: RegisteredRouter, sessionId: SessionId, chatFo
 }
 
 /**
- * Asks which project a Chat moves to (ADR 0075). The move is one way and copies nothing, so the
+ * Asks which project a Chat moves to (ADR 0076). The move is one way and copies nothing, so the
  * dialog says where the next message runs and where the Chat's files stay.
  */
 export function MoveChatToProjectDialog(props: {

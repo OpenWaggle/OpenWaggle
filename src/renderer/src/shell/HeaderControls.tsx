@@ -168,7 +168,7 @@ export function HeaderLeft({
               / {activeBranchName}
             </span>
           ) : null}
-          {/* A Chat belongs to no project (ADR 0075), so it shows none. */}
+          {/* A Chat belongs to no project (ADR 0076), so it shows none. */}
           {projectPath ? (
             <span
               className="no-drag flex h-5 max-w-36 shrink-0 items-center truncate rounded border border-border bg-bg-tertiary px-2 text-xs text-text-secondary"

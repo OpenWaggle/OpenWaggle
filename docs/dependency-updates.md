@@ -61,7 +61,7 @@ version `pi-coding-agent` depends on, which is the copy Pi gives extensions.
 ## GitHub commit pins
 
 A package OpenWaggle maintains as a fork and does not publish to npm is installed from GitHub at
-one commit, such as the web search fork `@openwaggle/web-access` (ADR 0076):
+one commit, such as the web search fork `@openwaggle/web-access` (ADR 0077):
 
 ```json
 "@openwaggle/web-access": "github:OpenWaggle/web-access#<the full 40-character commit SHA>"

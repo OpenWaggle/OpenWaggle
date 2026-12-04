@@ -4,7 +4,7 @@ import { runStoreEffect } from '../store-runtime'
 import { EMPTY_INDEX } from './constants'
 
 /**
- * A deleted Session's Chat folder, by Workspace id (ADR 0075): where it is, and whether a Session
+ * A deleted Session's Chat folder, by Workspace id (ADR 0076): where it is, and whether a Session
  * still works in it. Null once its Workspace record is gone.
  */
 export async function readDeletedSessionChatFolder(workspaceId: string) {

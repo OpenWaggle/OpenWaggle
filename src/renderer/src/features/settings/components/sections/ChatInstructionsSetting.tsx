@@ -28,7 +28,7 @@ function saveChatInstructions(next: string, sending: RefObject<string | null>) {
 }
 
 /**
- * **Chat instructions** (ADR 0075): text the agent of every Chat gets after OpenWaggle's
+ * **Chat instructions** (ADR 0076): text the agent of every Chat gets after OpenWaggle's
  * opening, and no Session in a project. Saved when the box loses focus, and when the view closes
  * with the box still focused, which need not fire a blur (jsdom fires none).
  */

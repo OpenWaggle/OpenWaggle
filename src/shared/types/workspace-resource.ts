@@ -1,6 +1,6 @@
 /**
  * The kinds of Workspace resource: a project's own checkout, a managed worktree of it, and a Chat
- * folder, which belongs to no project (ADR 0075).
+ * folder, which belongs to no project (ADR 0076).
  */
 export const WORKSPACE_RESOURCE_KINDS = ['local', 'managed-worktree', 'chat-folder'] as const
 

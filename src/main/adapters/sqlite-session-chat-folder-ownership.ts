@@ -8,7 +8,7 @@ type ExecuteInput = Parameters<SessionLifecycleRepositoryShape['execute']>[0]
 
 /**
  * The Chat that creates a Chat folder owns it, apart from the binding that says where a Session
- * works now: a Chat moved to a project keeps its folder, and Workers sharing it own none (ADR 0075).
+ * works now: a Chat moved to a project keeps its folder, and Workers sharing it own none (ADR 0076).
  * A Chat is made by a create, or by the launch a Launch schedule with no project sends.
  */
 export function recordChatFolderOwnership(

@@ -38,7 +38,7 @@ function currentDraftOverride() {
 
 export function useScopedComposerDrafts(activeSessionId: SessionId | null) {
   // A New chat draft keeps its text with the new Chats while the saved project still names the
-  // project the person left (ADR 0075); a project draft keeps it with the saved project.
+  // project the person left (ADR 0076); a project draft keeps it with the saved project.
   const savedProjectPath = usePreferencesStore((state) => state.settings.projectPath)
   const projectPath = useChatStore((state) => composerProjectPath(state, savedProjectPath))
   const activeWorkspace = useSessionStore((state) => state.activeWorkspace)

@@ -37,7 +37,7 @@ describe('ProjectFilePicker keyboard behavior', () => {
     }))
   })
 
-  it("searches a Chat's own folder, which has no project (ADR 0075)", async () => {
+  it("searches a Chat's own folder, which has no project (ADR 0076)", async () => {
     const folder = '/home/me/.openwaggle/chats/2026-12-04-split-the-rent-chat0001'
     usePreferencesStore.setState((state) => ({
       ...state,

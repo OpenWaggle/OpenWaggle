@@ -5,7 +5,7 @@ import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/men
 import { Popover } from '@/shared/ui/Popover'
 
 interface SessionSourceAddMenuProps {
-  /** A Chat references files in its own folder; it has no project (ADR 0075). */
+  /** A Chat references files in its own folder; it has no project (ADR 0076). */
   readonly inChat?: boolean
   readonly onAttachFiles: () => void
   readonly onReferenceProjectFile: () => void

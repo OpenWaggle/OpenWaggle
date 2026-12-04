@@ -40,7 +40,7 @@ function projectOfWorkingPath(sql: SqlClient.SqlClient, workingPath: string) {
 
 /**
  * The Chat folder a working path is, or is inside. A Chat and its Workers have no project and
- * work there (ADR 0075), so for them the current scope is the Sessions bound to that folder.
+ * work there (ADR 0076), so for them the current scope is the Sessions bound to that folder.
  */
 function chatFolderOfWorkingPath(sql: SqlClient.SqlClient, workingPath: string) {
   return sql<{ readonly working_path: string }>`

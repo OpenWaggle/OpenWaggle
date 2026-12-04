@@ -71,7 +71,7 @@ async function trashChatFolderIfAmongChatFolders(
 }
 
 /**
- * The deleted Session's own Chat folder goes to the Trash, never away for good (ADR 0075), and its
+ * The deleted Session's own Chat folder goes to the Trash, never away for good (ADR 0076), and its
  * Workspace record goes with it. A folder already gone needs nothing. A folder the Trash refuses,
  * one another Session still works in, or one its record places outside the Chat folders stays
  * where it is, and its path is returned so the person can be told; the Session is deleted either

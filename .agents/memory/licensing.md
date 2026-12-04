@@ -16,7 +16,7 @@ ruleset and `.github/CODEOWNERS`.
   copyleft to these: the extension ecosystem builds on them (ADR 0066) and
   third-party extensions keep any license they choose because the GPL app's copyleft stops at
   the MIT boundary.
-- `@openwaggle/web-access` (ADR 0076) is not in this repository. It is the fork
+- `@openwaggle/web-access` (ADR 0077) is not in this repository. It is the fork
   `OpenWaggle/web-access`, MIT as a whole: upstream's `LICENSE`, with OpenWaggle's changes on the
   `openwaggle` branch published under it. The app bundles it, and `THIRD_PARTY_NOTICES.md`
   reproduces its notice. CLA Assistant on that repository is a maintainer setting that the change

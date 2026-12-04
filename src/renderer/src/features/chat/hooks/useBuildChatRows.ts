@@ -58,7 +58,7 @@ interface BuildChatRowsParams {
   expandedTurnKeys?: ReadonlySet<string>
   /** What the Run's Pi extensions say they are doing, shown on its status row. */
   extensionStatus?: ExtensionStatusRowInput
-  /** A Chat the person moved to a project: the transcript shows where (ADR 0075). */
+  /** A Chat the person moved to a project: the transcript shows where (ADR 0076). */
   movedFromChat?: MovedToProject
 }
 

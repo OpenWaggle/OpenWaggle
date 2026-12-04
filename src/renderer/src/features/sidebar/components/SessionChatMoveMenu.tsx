@@ -16,7 +16,7 @@ const RUN_ACTIVE_STATUSES: ReadonlySet<SessionStatus> = new Set([
 
 const MOVE_WHILE_RUNNING_REASON = 'Available once this chat finishes its run.'
 
-/** The row's Move to project… item, and the dialog it opens (ADR 0075). */
+/** The row's Move to project… item, and the dialog it opens (ADR 0076). */
 export function useChatMove(sessionId: SessionId, onClose: () => void) {
   const [moving, setMoving] = useState(false)
   const status = useSessionStatusStore((store) => store.statuses.get(sessionId) ?? 'idle')

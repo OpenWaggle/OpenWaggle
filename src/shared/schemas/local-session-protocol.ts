@@ -125,7 +125,7 @@ export const localSessionCommandPayloadSchema = Schema.Union([
         }),
       ).pipe(Schema.check(SchemaCheck.maxItems(ATTACHMENT.MAX_COUNT))),
       /**
-       * Prepared for a Chat (ADR 0075): a file of a type the reader refuses becomes a `file`
+       * Prepared for a Chat (ADR 0076): a file of a type the reader refuses becomes a `file`
        * attachment, which the agent gets only as its copy in the Chat folder.
        */
       forChat: Schema.optionalKey(Schema.Literal(true)),

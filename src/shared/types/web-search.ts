@@ -1,5 +1,5 @@
 /**
- * The search services Settings > Web search (ADR 0076) offers, and the rules that read its value
+ * The search services Settings > Web search (ADR 0077) offers, and the rules that read its value
  * (web-search-settings.ts) before OpenWaggle turns it into the settings of its web search fork,
  * `@openwaggle/web-access`. Keys are not here: they live in the encrypted web search key store, by
  * service id.

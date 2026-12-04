@@ -7,7 +7,7 @@ import {
   type NormalizedBuildSystemPromptOptions,
 } from '@earendil-works/pi-coding-agent'
 
-/** What a Run needs to know to give its agent a Chat's instructions (ADR 0075). */
+/** What a Run needs to know to give its agent a Chat's instructions (ADR 0076). */
 export interface PiChatPromptOptions {
   /** The Chat folder the agent works in. */
   readonly folderPath: string
@@ -15,7 +15,7 @@ export interface PiChatPromptOptions {
   readonly instructions?: string
 }
 
-/** OpenWaggle's opening for the general assistant in a Chat, as agreed for ADR 0075. */
+/** OpenWaggle's opening for the general assistant in a Chat, as agreed for ADR 0076. */
 export function chatOpening(folderPath: string) {
   return `You are an assistant in OpenWaggle, a desktop app, working on the user's own
 computer. Help with whatever they ask: questions, writing, research, files,
@@ -120,7 +120,7 @@ function takePiSectionsAfterOpening(pi: ExtensionAPI, options: NormalizedBuildSy
 }
 
 /**
- * Gives the agent in a Chat OpenWaggle's opening in place of Pi's coding one (ADR 0075). The
+ * Gives the agent in a Chat OpenWaggle's opening in place of Pi's coding one (ADR 0076). The
  * opening, the Chat instructions, then the `tools`, `rules` and `docs` Pi stops writing once its
  * opening is replaced, all in Pi's opening section so the prompt keeps Pi's order. A user's own
  * `SYSTEM.md` replaces the Chat opening as it replaces Pi's, and Pi then writes none of the

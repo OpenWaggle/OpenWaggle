@@ -55,7 +55,7 @@ function panelGroups(tasks: readonly ScheduledTask[], scope: PanelScope) {
   return groups
 }
 
-/** In a Chat: its Heartbeats, and the Launch schedules that start a new chat (ADR 0075). */
+/** In a Chat: its Heartbeats, and the Launch schedules that start a new chat (ADR 0076). */
 function chatPanelGroups(tasks: readonly ScheduledTask[], sessionId: string | null) {
   return [
     {
@@ -148,7 +148,7 @@ export function ScheduledTasksPanel({
 }: {
   readonly sessionId: string | null
   readonly projectPath: string | null
-  /** The open Session is a Chat, which has no project (ADR 0075). */
+  /** The open Session is a Chat, which has no project (ADR 0076). */
   readonly chat?: boolean
 }) {
   const storedView = useScheduledTasksNavigationStore((state) => state.panel)

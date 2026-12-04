@@ -48,7 +48,7 @@ interface SessionsToolExtensionInput {
   readonly runId: string
   readonly workingDirectory: string
   readonly projectPath?: string
-  /** The Session is a Chat (ADR 0075). */
+  /** The Session is a Chat (ADR 0076). */
   readonly chat?: boolean
   readonly agentDefinitionToggles?: Readonly<Record<string, boolean>>
   readonly sessionCapabilities?: readonly SessionCapability[]

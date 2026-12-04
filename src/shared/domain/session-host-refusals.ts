@@ -45,7 +45,7 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   submission_not_found: 'not_found',
   delegation_amendment_proposal_not_found: 'not_found',
   delegation_dependency_not_found: 'not_found',
-  // A Chat is moved to a project OpenWaggle does not know (ADR 0075).
+  // A Chat is moved to a project OpenWaggle does not know (ADR 0076).
   project_not_found: 'not_found',
 
   // Authorization: the caller may not do this.
@@ -187,7 +187,7 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   delegation_amendment_proposal_stale: 'conflict',
   delegation_dependency_exists: 'conflict',
   session_not_idle: 'conflict',
-  // Only a Chat moves to a project, once, and a Chat's Workers stay in its folder (ADR 0075).
+  // Only a Chat moves to a project, once, and a Chat's Workers stay in its folder (ADR 0076).
   session_not_a_chat: 'conflict',
   chat_worker_not_movable: 'conflict',
   workspace_unavailable: 'conflict',

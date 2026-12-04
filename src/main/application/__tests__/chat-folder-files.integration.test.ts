@@ -20,7 +20,7 @@ import {
 
 /**
  * The header's Files button in a Chat lists the files in its Chat folder: the copies of files the
- * user attached apart from everything else (ADR 0075).
+ * user attached apart from everything else (ADR 0076).
  */
 
 const { state } = vi.hoisted(() => ({ state: { userDataDir: '' } }))

@@ -125,7 +125,7 @@ describe('turn checkpoint of a Run that changed no files', () => {
     })
   })
 
-  it('never runs git for a Chat, whose folder may sit inside a repository (ADR 0075)', async () => {
+  it('never runs git for a Chat, whose folder may sit inside a repository (ADR 0076)', async () => {
     const repo = await createRepository()
     const session = await createProjectSession(repo)
     const chatFolder = path.join(repo, '.openwaggle', 'chats', '2026-11-12-chat-chat0001')

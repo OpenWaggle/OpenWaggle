@@ -193,7 +193,7 @@ function alreadyDeleted(error: unknown) {
  * Sessions leaves first itself, one at a time.
  *
  * Returns every Session it deleted, and the Chat folders they owned that stayed on disk instead
- * of moving to the Trash (ADR 0075).
+ * of moving to the Trash (ADR 0076).
  */
 export function deleteSessionWithHive(sessionId: SessionId, options: SessionDeleteOptions) {
   return Effect.gen(function* () {

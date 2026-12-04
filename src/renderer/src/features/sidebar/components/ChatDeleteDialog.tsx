@@ -33,7 +33,7 @@ interface ChatDeleteDialogProps {
 }
 
 /**
- * Confirms deleting a Chat, or a Session moved out of Chats (ADR 0075): the Session goes, and the
+ * Confirms deleting a Chat, or a Session moved out of Chats (ADR 0076): the Session goes, and the
  * Chat folder it owns moves to the Trash with the files in it, which the dialog counts while it is
  * open. It opens from a row's menu, so it renders outside the row (`RowMenuDialogPortal`).
  */

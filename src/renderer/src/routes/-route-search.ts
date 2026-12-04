@@ -36,7 +36,7 @@ export interface ChatRouteSearch {
   readonly fileLine?: number | undefined
   /**
    * The folder `filePath` is in when it is not the one the Files panel shows: a Chat moved to a
-   * project opens a file from the Chat folder it still owns (ADR 0075).
+   * project opens a file from the Chat folder it still owns (ADR 0076).
    */
   // explicit undefined: a TanStack Router search update clears this param with undefined
   readonly fileRoot?: string | undefined

@@ -26,7 +26,7 @@ export * from './scheduled-task-heartbeat'
 
 /**
  * Scheduled tasks (ADR 0057, ADR 0058): a saved prompt, Task schedule, and target, owned by one
- * project, or by none when it wakes or starts a Chat (ADR 0075), and private to the user, that the
+ * project, or by none when it wakes or starts a Chat (ADR 0076), and private to the user, that the
  * Session Host delivers without a person sending it.
  */
 export const SCHEDULED_TASKS_CONTRACT_VERSION = 1 as const
@@ -55,7 +55,7 @@ export type TaskSchedule = SchemaType<typeof taskScheduleSchema>
 export type LaunchScheduleWorkspace = SchemaType<typeof launchScheduleWorkspaceSchema>
 export type ScheduledTaskTarget = SchemaType<typeof scheduledTaskTargetSchema>
 export type LaunchScheduleTarget = Extract<ScheduledTaskTarget, { readonly kind: 'launch' }>
-/** A Launch schedule with no project: each run starts a new Chat (ADR 0075). */
+/** A Launch schedule with no project: each run starts a new Chat (ADR 0076). */
 export type NewChatLaunchTarget = Extract<LaunchScheduleTarget, { readonly projectPath: null }>
 
 /** Whether a target starts a new Chat at each run, rather than a Session in a project. */

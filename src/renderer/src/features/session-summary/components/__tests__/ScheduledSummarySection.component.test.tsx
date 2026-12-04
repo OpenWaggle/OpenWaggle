@@ -126,7 +126,7 @@ describe('Session Summary › Scheduled', () => {
     })
   })
 
-  it('opens a new task in a Chat as one into this chat, or a new chat each time (ADR 0075)', async () => {
+  it('opens a new task in a Chat as one into this chat, or a new chat each time (ADR 0076)', async () => {
     renderWithQueryClient(<ScheduledSummarySection sessionId="session-1" chat />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'New Heartbeat for this chat' }))

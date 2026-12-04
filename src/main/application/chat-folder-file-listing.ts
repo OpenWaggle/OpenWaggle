@@ -66,7 +66,7 @@ async function isFile(filePath: string) {
 }
 
 /**
- * The files in a Chat folder for the header's Files popover (ADR 0075): the copies of attached
+ * The files in a Chat folder for the header's Files popover (ADR 0076): the copies of attached
  * files still in it apart from the rest, listed up to `CHAT_FOLDER_FILES_LIST_LIMIT` with the
  * copies first, and counted up to `CHAT_FOLDER_FILES_COUNT_LIMIT`.
  */

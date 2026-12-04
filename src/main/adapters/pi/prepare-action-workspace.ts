@@ -52,7 +52,7 @@ export function prepareActionWorkspace(
   },
 ) {
   return Effect.gen(function* () {
-    // A Chat runs in its own folder (ADR 0075): no worktree to birth, no project setup to gate on.
+    // A Chat runs in its own folder (ADR 0076): no worktree to birth, no project setup to gate on.
     if (isChatSession(input.session)) {
       const chatFolder = yield* failRunOnThrow(() => resolveSessionWorkingPath(input.session))
       const preparedEnvironment: PreparedEnvironment = {}

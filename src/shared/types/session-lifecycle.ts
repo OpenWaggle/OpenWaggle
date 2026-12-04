@@ -43,10 +43,10 @@ export type ForkSessionCommand = SchemaType<typeof forkCommandSchema>
 
 export type SessionLifecycleCommand = SchemaType<typeof sessionLifecycleCommandSchema>
 
-/** A `create` that makes a Chat, with no project (ADR 0075). */
+/** A `create` that makes a Chat, with no project (ADR 0076). */
 export type CreateChatCommand = SchemaType<typeof createChatCommandSchema>
 
-/** A `launch` that makes a Chat and starts its first Run, for a Launch schedule (ADR 0075). */
+/** A `launch` that makes a Chat and starts its first Run, for a Launch schedule (ADR 0076). */
 export type LaunchChatCommand = SchemaType<typeof launchChatCommandSchema>
 
 /** A lifecycle command that makes a Chat, which belongs to no project. */

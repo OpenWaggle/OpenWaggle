@@ -1,5 +1,5 @@
 /**
- * The global `chatInstructions` Setting (ADR 0075): text the agent of every Chat gets after its
+ * The global `chatInstructions` Setting (ADR 0076): text the agent of every Chat gets after its
  * opening, empty by default. A present value that is not text is refused by persisted-settings
  * validation rather than read as empty.
  */

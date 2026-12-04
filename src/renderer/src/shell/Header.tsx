@@ -139,7 +139,7 @@ function useHeaderGit(activeSessionId: SessionId | null) {
  */
 function headerTitle(input: {
   readonly activeSessionId: SessionId | null
-  /** A draft with no project is a new Chat (ADR 0075). */
+  /** A draft with no project is a new Chat (ADR 0076). */
   readonly projectPath: string | null
   readonly activeSession: { readonly id: SessionId; readonly title: string } | null
   readonly activeSessionTree: { readonly session: SessionSummary } | null
@@ -155,7 +155,7 @@ function headerTitle(input: {
 }
 
 /**
- * A Chat's terminal opens in its folder; it has no Git to commit or diff (ADR 0075). A new Chat
+ * A Chat's terminal opens in its folder; it has no Git to commit or diff (ADR 0076). A new Chat
  * gets its folder with the first message, so its terminal waits for that.
  */
 function headerWorkspace(
@@ -175,7 +175,7 @@ export function Header() {
   const { activeSession, activeSessionId } = useChat()
   const { activeSessionTree, archivedSessions, sessions } = useSessions()
   const { projectPath: openProjectPath } = useProject()
-  // A New chat draft is a Chat while the saved project still names the previous one (ADR 0075).
+  // A New chat draft is a Chat while the saved project still names the previous one (ADR 0076).
   const projectPath = useChatStore((state) => composerProjectPath(state, openProjectPath))
 
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)

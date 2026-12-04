@@ -3,7 +3,7 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
 
 /**
- * Where a Chat moved to a project, in its transcript (ADR 0075): the messages above it ran in the
+ * Where a Chat moved to a project, in its transcript (ADR 0076): the messages above it ran in the
  * Chat's own folder, the ones below in the project's.
  */
 export function MovedToProjectDivider({ projectPath }: { readonly projectPath: string }) {

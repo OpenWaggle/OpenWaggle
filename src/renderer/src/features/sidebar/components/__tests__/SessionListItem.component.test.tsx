@@ -15,7 +15,7 @@ vi.mock('@/shared/lib/ipc', () => ({
   api: {
     copyToClipboard: copyToClipboardMock,
     showConfirm: showConfirmMock,
-    // These Sessions never were Chats, so they own no Chat folder (ADR 0075).
+    // These Sessions never were Chats, so they own no Chat folder (ADR 0076).
     getChatFolderContents: async () => null,
   },
 }))

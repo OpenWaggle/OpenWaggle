@@ -68,7 +68,7 @@ describe('useChatRouteEffects in a Chat', () => {
     })
   })
 
-  it('leaves the open project when a routed Chat opens, since a Chat has none (ADR 0075)', async () => {
+  it('leaves the open project when a routed Chat opens, since a Chat has none (ADR 0076)', async () => {
     useChatStore.setState({ sessionById: new Map([[chat.id, chat]]) })
 
     renderHook(() =>

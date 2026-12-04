@@ -11,7 +11,7 @@ import {
   startPayload,
 } from './chat-hive.test-harness'
 
-/** The person's move of a Chat to a project (ADR 0075, issue #577 slice 6). */
+/** The person's move of a Chat to a project (ADR 0076, issue #577 slice 6). */
 export function movePayload(sessionId: string, projectPath: string) {
   return {
     contract: 'local-ui-v1',

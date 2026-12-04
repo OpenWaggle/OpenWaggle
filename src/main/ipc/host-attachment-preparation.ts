@@ -5,7 +5,7 @@ import { dispatchGuiSessionCommand } from '../application/gui-session-command'
 import { rememberPreparedAttachment } from '../utils/attachment-registry'
 
 interface HostAttachmentPreparationOptions {
-  /** For a Chat: a type the reader refuses is taken as a copy-only `file` (ADR 0075). */
+  /** For a Chat: a type the reader refuses is taken as a copy-only `file` (ADR 0076). */
   readonly forChat?: boolean
 }
 

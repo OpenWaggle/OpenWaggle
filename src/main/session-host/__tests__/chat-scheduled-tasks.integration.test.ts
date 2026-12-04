@@ -14,7 +14,7 @@ import {
 import { chatScheduledTasks } from './chat-scheduled-tasks.test-support'
 
 /**
- * Heartbeats into a Chat and Launch schedules that start a Chat, set up by the person (ADR 0075,
+ * Heartbeats into a Chat and Launch schedules that start a Chat, set up by the person (ADR 0076,
  * issue #577 slice 8).
  */
 

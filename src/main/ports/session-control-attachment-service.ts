@@ -10,7 +10,7 @@ export interface SessionControlAttachmentServiceShape {
     readonly requestId: string
     readonly allowedRoots?: readonly string[]
     /**
-     * For a Chat (ADR 0075): a type the reader refuses is kept as a `file`, which the agent gets
+     * For a Chat (ADR 0076): a type the reader refuses is kept as a `file`, which the agent gets
      * only as its copy in the Chat folder, instead of being refused.
      */
     readonly forChat?: boolean
@@ -26,7 +26,7 @@ export interface SessionControlAttachmentServiceShape {
   }) => Effect.Effect<void, Error>
   /**
    * The bound attachments a Run delivers to `sessionId`, with their bytes. In a Chat each one is
-   * also copied into the Chat folder, and `chatFolderCopyPath` says where (ADR 0075).
+   * also copied into the Chat folder, and `chatFolderCopyPath` says where (ADR 0076).
    */
   readonly resolve: (input: {
     readonly attachmentIds: readonly string[]

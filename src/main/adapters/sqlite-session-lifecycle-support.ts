@@ -16,7 +16,7 @@ import type {
 type ExecuteInput = Parameters<SessionLifecycleRepositoryShape['execute']>[0]
 export interface LifecycleWorkspaceRow {
   readonly id: string
-  /** Null only for a Chat folder, which belongs to no project (ADR 0075). */
+  /** Null only for a Chat folder, which belongs to no project (ADR 0076). */
   readonly project_path: string | null
   readonly kind: WorkspaceResourceKind
   readonly working_path: string

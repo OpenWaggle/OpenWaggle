@@ -67,7 +67,7 @@ export async function extractAttachmentText(input: {
 }) {
   return (
     match(input.kind)
-      // A file the reader refuses reaches the agent only as its copy in a Chat folder (ADR 0075).
+      // A file the reader refuses reaches the agent only as its copy in a Chat folder (ADR 0076).
       .with('file', () => Promise.resolve(''))
       .with('pdf', () =>
         withExtractionFallback(input.attachmentName, 'pdf', (signal) =>

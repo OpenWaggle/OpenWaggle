@@ -102,7 +102,7 @@ export function WelcomeScreen({
             </div>
           </div>
         ) : (
-          // With no project the draft is a new Chat, which asks for no folder (ADR 0075).
+          // With no project the draft is a new Chat, which asks for no folder (ADR 0076).
           <h2 className={`mt-5 ${WELCOME_KICKER_CLASS}`}>What can I help with?</h2>
         )}
       </div>

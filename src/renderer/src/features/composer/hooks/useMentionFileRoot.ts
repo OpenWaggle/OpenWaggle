@@ -4,7 +4,7 @@ import { useProject } from '@/features/sessions/hooks'
 
 /**
  * The folder the `@` file search looks in: the open project, or a Chat's own folder, which the
- * same search reads without a project (ADR 0075).
+ * same search reads without a project (ADR 0076).
  */
 export function useMentionFileRoot() {
   const { projectPath } = useProject()

@@ -41,7 +41,7 @@ export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetu
                 recentProjects={section.recentProjects}
               />
             </div>
-            {/* A Chat has no checkout or branch to choose (ADR 0075). */}
+            {/* A Chat has no checkout or branch to choose (ADR 0076). */}
             {section.projectPath ? (
               <>
                 <span aria-hidden="true" className="h-4 w-px bg-border-light" />

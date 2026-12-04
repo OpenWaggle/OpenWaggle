@@ -6,7 +6,7 @@ import { requireArgCount, validateSessionId } from './host-ui-session-operation-
 
 /**
  * `[sessionId]`: the files in the Chat folder the Session works in, or else the one it owns, for
- * the header's Files button, or null when it has neither (ADR 0075).
+ * the header's Files button, or null when it has neither (ADR 0076).
  */
 export function readChatFolderFiles(args: readonly unknown[]) {
   return Effect.gen(function* () {

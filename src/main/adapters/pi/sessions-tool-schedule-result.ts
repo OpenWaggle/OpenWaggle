@@ -92,7 +92,7 @@ function compactTarget(task: ScheduledTask) {
     }
   }
   return {
-    // A Launch schedule with no project starts a new Chat at each run (ADR 0075).
+    // A Launch schedule with no project starts a new Chat at each run (ADR 0076).
     ...(target.projectPath === null
       ? { newChatEachRun: true }
       : { projectPath: target.projectPath, workspace: target.workspace }),

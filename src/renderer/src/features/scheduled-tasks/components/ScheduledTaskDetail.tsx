@@ -30,7 +30,7 @@ function TargetLine({ task }: { readonly task: ScheduledTask }) {
     const model = [target.modelId, target.thinkingLevel ? `thinking ${target.thinkingLevel}` : null]
       .filter((part): part is string => Boolean(part))
       .join(' · ')
-    // A Heartbeat into a Chat records no project; moving the Chat gives it one (ADR 0075).
+    // A Heartbeat into a Chat records no project; moving the Chat gives it one (ADR 0076).
     const into = task.projectPath === null ? 'its chat' : 'its Session'
     return (
       <span>

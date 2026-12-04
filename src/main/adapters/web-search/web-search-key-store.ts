@@ -27,7 +27,7 @@ function keychainForRunStart(encryption: McpVaultEncryption) {
 }
 
 /**
- * Settings > Web search keys (ADR 0076), by service id: OpenWaggle's encrypted secret store, the
+ * Settings > Web search keys (ADR 0077), by service id: OpenWaggle's encrypted secret store, the
  * one MCP secrets use (Electron's safeStorage through the SecureStorage port), in a file of its
  * own so an MCP configuration cannot name them. A key is never read back for display; only the
  * Session Host reads keys, to hand them to the web search fork.

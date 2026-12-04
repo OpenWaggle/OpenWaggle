@@ -56,7 +56,7 @@ export const localUiResponseSchema = Schema.Struct({
   leaseExpiresAt: Schema.optionalKey(Schema.Number),
   /**
    * For a deleted Session: the Chat folder it owned that stayed where it was, because the Trash
-   * refused it or another Session works in it (ADR 0075).
+   * refused it or another Session works in it (ADR 0076).
    */
   keptChatFolderPath: Schema.optionalKey(Schema.String),
 })

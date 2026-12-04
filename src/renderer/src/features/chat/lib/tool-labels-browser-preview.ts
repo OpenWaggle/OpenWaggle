@@ -136,7 +136,7 @@ function previewLabels() {
 
 const PREVIEW_LABELS = previewLabels()
 
-/** Search pages the agent opens when web search has no service left (ADR 0076). */
+/** Search pages the agent opens when web search has no service left (ADR 0077). */
 const SEARCH_SITES: ReadonlySet<string> = new Set([
   'duckduckgo.com',
   'www.google.com',

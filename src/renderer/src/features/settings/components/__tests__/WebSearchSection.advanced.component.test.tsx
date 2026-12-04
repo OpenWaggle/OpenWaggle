@@ -50,7 +50,7 @@ beforeEach(() => {
 })
 
 describe('Settings > Web search > Advanced', () => {
-  it('has one control each, with the ADR 0076 defaults', async () => {
+  it('has one control each, with the ADR 0077 defaults', async () => {
     await openAdvanced()
 
     expect(screen.getByRole('combobox', { name: 'PDFs' })).toHaveValue('local')

@@ -27,7 +27,7 @@ import type { SessionProjectionRepositoryError } from '../errors'
 export type SessionDeletionOptions = SessionDeleteOptions
 
 /**
- * What a deletion left on disk. The Chat folder the Session owned moves to the Trash (ADR 0075);
+ * What a deletion left on disk. The Chat folder the Session owned moves to the Trash (ADR 0076);
  * when the Trash refused it, or another Session still works in it, it stays where it was.
  */
 export interface SessionDeletionOutcome {

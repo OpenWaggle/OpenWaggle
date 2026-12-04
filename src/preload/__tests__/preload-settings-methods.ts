@@ -1,6 +1,6 @@
 import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 
-/** The Settings methods of the preload bridge, with Settings > Web search keys (ADR 0076). */
+/** The Settings methods of the preload bridge, with Settings > Web search keys (ADR 0077). */
 export const PRELOAD_SETTINGS_METHODS = [
   'getSettings',
   'updateSettings',

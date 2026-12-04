@@ -4,7 +4,7 @@ import { useSessionProjectPath } from '@/features/sessions/hooks'
 
 /**
  * The Session and project the Scheduled surface shows, for its body and its header alike. A Chat
- * has no project; its surface shows the Chat's own tasks (ADR 0075). Neither has a New chat draft,
+ * has no project; its surface shows the Chat's own tasks (ADR 0076). Neither has a New chat draft,
  * while the saved project still names the one the person left (`composerProjectPath`).
  */
 export function useScheduledTasksPanelScope() {

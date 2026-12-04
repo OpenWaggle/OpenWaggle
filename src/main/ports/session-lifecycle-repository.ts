@@ -26,7 +26,7 @@ export interface ProvisionedProjectWorkspace {
   readonly worktreeStartFromOrigin?: boolean
 }
 
-/** A Chat's own folder, made before the Chat is persisted; it belongs to no project (ADR 0075). */
+/** A Chat's own folder, made before the Chat is persisted; it belongs to no project (ADR 0076). */
 export interface ProvisionedChatFolderWorkspace {
   readonly id: string
   readonly projectPath: null

@@ -5,7 +5,7 @@ import {
   writeRawSetting,
 } from './settings-test-harness'
 
-/** **Chat instructions** (ADR 0075): one app-wide text the agent of every Chat gets. */
+/** **Chat instructions** (ADR 0076): one app-wide text the agent of every Chat gets. */
 describe('chatInstructions setting', () => {
   installSettingsStoreTestLifecycle()
 

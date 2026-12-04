@@ -45,7 +45,7 @@ async function createWith(filePath: string, bytes: Uint8Array) {
 }
 
 /**
- * Writes an attachment's copy into a Chat folder (ADR 0075) under its own name, or the first free
+ * Writes an attachment's copy into a Chat folder (ADR 0076) under its own name, or the first free
  * numbered one, `name (2).ext` and on, and returns the name it got. It never replaces a file that
  * is there: the file is created exclusively, so a file that appears meanwhile is kept too.
  */

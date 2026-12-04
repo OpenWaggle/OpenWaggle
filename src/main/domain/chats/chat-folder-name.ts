@@ -37,7 +37,7 @@ function messageWords(message: string) {
 }
 
 /**
- * The name of a Chat's folder (ADR 0075): the local date it was started, the first words of its
+ * The name of a Chat's folder (ADR 0076): the local date it was started, the first words of its
  * first message and the start of its Session id, so two Chats started the same day with the same
  * words never share a folder. The name is chosen once and never changes.
  */

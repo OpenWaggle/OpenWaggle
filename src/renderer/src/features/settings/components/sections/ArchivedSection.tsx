@@ -26,7 +26,7 @@ function titled(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]
   return refs.map((ref) => ({ ref, title: titles.get(archivedItemKey(ref)) ?? '' }))
 }
 
-/** Whether the one session among `refs` is a loaded Chat: a session with no project (ADR 0075). */
+/** Whether the one session among `refs` is a loaded Chat: a session with no project (ADR 0076). */
 function onlySessionIsChat(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]) {
   const sessions = refs.filter((ref) => ref.kind === 'session')
   const [only] = sessions

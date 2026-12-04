@@ -33,7 +33,7 @@ interface PanelCommandItemsInput {
   readonly extensionPanels: readonly ExtensionSidePanelSurfaceEntry[]
   readonly showSurface: (id: RightPanelSurfaceId, panel?: ExtensionSidePanelSurfaceEntry) => void
   readonly disabledReason?: RightPanelSurfaceDisabledReason
-  /** In a Chat, which leaves out the surfaces that act on a project (ADR 0075). */
+  /** In a Chat, which leaves out the surfaces that act on a project (ADR 0076). */
   readonly chat?: boolean
 }
 

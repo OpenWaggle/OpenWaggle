@@ -213,7 +213,7 @@ function lifecycleTitleFromCommand(command: ExecuteInput['request']['command']) 
   if (command.operation === 'launch' && command.title === undefined) {
     return { title: buildDeterministicTitle(command.objective), source: 'provisional' }
   }
-  // So does a Chat, created with the message its folder is named from (ADR 0075).
+  // So does a Chat, created with the message its folder is named from (ADR 0076).
   if (isCreateChatCommand(command) && command.title === undefined) {
     return { title: buildDeterministicTitle(command.chat.firstMessage), source: 'provisional' }
   }

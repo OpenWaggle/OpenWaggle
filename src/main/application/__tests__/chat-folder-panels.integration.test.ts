@@ -10,7 +10,7 @@ import {
 
 /**
  * A Chat's Files panel and composer `@` search read its folder through the Host's workspace
- * authorization, as a project's do (ADR 0075). No project is opened for it.
+ * authorization, as a project's do (ADR 0076). No project is opened for it.
  */
 
 const { state } = vi.hoisted(() => ({ state: { userDataDir: '' } }))

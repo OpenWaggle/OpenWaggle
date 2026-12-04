@@ -8,7 +8,7 @@ import { WebSearchAdvanced } from './web-search/WebSearchAdvanced'
 import { WebSearchServiceList } from './web-search/WebSearchServiceList'
 
 /**
- * Settings > Web search (ADR 0076): on or off, the service every search uses, and Advanced. A
+ * Settings > Web search (ADR 0077): on or off, the service every search uses, and Advanced. A
  * change applies to the next message: each Run reads the setting and the saved keys when it starts.
  */
 export function WebSearchSection() {

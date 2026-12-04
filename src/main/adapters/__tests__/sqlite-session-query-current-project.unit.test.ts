@@ -66,7 +66,7 @@ function addWorktreeWorker(runtime: ReturnType<typeof makeRuntime>) {
 
 const CHAT_FOLDER = '/home/.openwaggle/chats/2026-05-01-lisbon-chat'
 
-/** A Chat and its Worker, which have no project and work in the Chat folder (ADR 0075). */
+/** A Chat and its Worker, which have no project and work in the Chat folder (ADR 0076). */
 function addChatHive(runtime: ReturnType<typeof makeRuntime>) {
   return runtime.runPromise(
     Effect.gen(function* () {

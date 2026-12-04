@@ -74,7 +74,7 @@ export interface ChatRightSidebarRouteState {
   readonly workspaceFile: {
     readonly path: string
     readonly line: number | null
-    /** The folder the file is in when it is not the Session's own (a moved Chat's, ADR 0075). */
+    /** The folder the file is in when it is not the Session's own (a moved Chat's, ADR 0076). */
     readonly root?: string | null
   } | null
 }

@@ -100,7 +100,7 @@ export function changedHeartbeatBoundaryRefusal(
 /** The refusal for a Launch schedule a catalog-wide agent aims at a project OpenWaggle does not know. */
 /**
  * A Launch schedule with no project starts each Chat in a new, empty Chat folder, so only an
- * app-wide Agent definition can specialize it (ADR 0075). It is checked when the task is saved, as
+ * app-wide Agent definition can specialize it (ADR 0076). It is checked when the task is saved, as
  * a run would otherwise fail on it each time.
  */
 function newChatAgentDefinitionRefusal(target: ScheduledTaskTarget) {
@@ -249,7 +249,7 @@ export function runsAsAfterUpdate(
 /**
  * Who must be able to send the target's run request by hand. A Session agent never makes a Chat
  * itself, but a task it creates runs as the person it acts for, held to the agent's own limits,
- * and may start one for them: that caller is checked for a new chat each run (ADR 0075).
+ * and may start one for them: that caller is checked for a new chat each run (ADR 0076).
  */
 function probeCaller(principal: ScheduledTaskPrincipal, target: ScheduledTaskTarget) {
   if (!isNewChatLaunchTarget(target) || principal.creator.kind !== 'session-agent') {
@@ -275,7 +275,7 @@ export function admitTarget(principal: ScheduledTaskPrincipal, target: Scheduled
       if (resolved._tag === 'None') {
         return rejectedOutcome('target_not_found', 'That Session was not found.')
       }
-      // A Chat has no project (ADR 0075).
+      // A Chat has no project (ADR 0076).
       projectPath = resolved.value.projectPath ?? null
     }
     const authorization = yield* authorizeScheduledTaskTarget(

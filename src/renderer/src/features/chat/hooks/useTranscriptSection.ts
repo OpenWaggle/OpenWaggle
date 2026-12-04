@@ -49,7 +49,7 @@ function resolveTranscriptState(
   return 'ready' as const
 }
 
-/** A Chat has no project to fork into yet (ADR 0075), so its transcript offers no fork. */
+/** A Chat has no project to fork into yet (ADR 0076), so its transcript offers no fork. */
 function transcriptForkActions(
   session: SessionDetail | null,
   onForkFromMessage: (messageId: string) => void,
@@ -106,7 +106,7 @@ export interface TranscriptSectionParams {
   readonly compactionStatus: AgentCompactionStatus | null
 }
 
-/** The move of the open Session from Chats to a project, which its transcript marks (ADR 0075). */
+/** The move of the open Session from Chats to a project, which its transcript marks (ADR 0076). */
 function movedFromChatOf(session: SessionDetail | null, sessionId: SessionId | null) {
   const moved = session?.id === sessionId ? session?.movedFromChat : undefined
   return moved ? { movedFromChat: moved } : {}

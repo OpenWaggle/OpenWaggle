@@ -57,7 +57,7 @@ export function scheduledTaskRunPayload(input: {
       idempotencyKey: input.idempotencyKey,
       command: {
         operation: 'launch',
-        // With no project, each run starts a new Chat in a Chat folder of its own (ADR 0075).
+        // With no project, each run starts a new Chat in a Chat folder of its own (ADR 0076).
         ...(target.projectPath === null
           ? { chat: {} }
           : {
@@ -83,7 +83,7 @@ export type ScheduledTaskTargetAuthorization =
       readonly message: string
     }
 
-/** A new chat each run acts only for the person (ADR 0075), so say how to schedule it instead. */
+/** A new chat each run acts only for the person (ADR 0076), so say how to schedule it instead. */
 const NEW_CHAT_SCOPE_REFUSAL =
   'Only the person, or a Scheduled task acting for them, starts a new chat. This task would act for a client profile or for an agent limited to one project. Name projectPath to launch in a project instead, or ask the person to create the task.'
 

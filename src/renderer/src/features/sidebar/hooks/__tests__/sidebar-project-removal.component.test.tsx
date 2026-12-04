@@ -186,7 +186,7 @@ describe('project removal preflight and failure recovery', () => {
   })
 })
 
-/** Sessions moved here from Chats own Chat folders outside the project (ADR 0075). */
+/** Sessions moved here from Chats own Chat folders outside the project (ADR 0076). */
 describe('what the removal confirmation says about Chat folders', () => {
   const EVERY_REMOVAL =
     'Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.'

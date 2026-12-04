@@ -40,7 +40,7 @@ export interface IpcIntegrationInvokeChannelMap
     return: PreparedAttachment[]
   }
   /**
-   * Prepares files for a Chat, which has no project (ADR 0075): any type, a type the reader
+   * Prepares files for a Chat, which has no project (ADR 0076): any type, a type the reader
    * refuses as a `file` the agent gets only as its copy in the Chat folder.
    */
   'attachments:prepare-for-chat': {

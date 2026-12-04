@@ -1,5 +1,5 @@
 /**
- * A Chat the person moved to a project (ADR 0075), one row per Session since a move happens once.
+ * A Chat the person moved to a project (ADR 0076), one row per Session since a move happens once.
  * The Session's own row and Workspace binding say where it works now; this row keeps what the move
  * itself was: the project, when, and the transcript position it follows (`after_node_created_order`,
  * the newest `session_nodes.created_order` then, null for a Chat with no transcript yet). The Chat

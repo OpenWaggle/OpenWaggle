@@ -22,7 +22,7 @@ function press(key: string, { alt }: { readonly alt: boolean }) {
   return resolveMatchingShortcutRule(event, DEFAULT_SHORTCUT_RULES, CONTEXT, true)?.rule.command
 }
 
-describe('the New chat shortcut (ADR 0075)', () => {
+describe('the New chat shortcut (ADR 0076)', () => {
   it('starts a new Chat on Mod+Alt+N and keeps Mod+N on New session', () => {
     expect(press('n', { alt: true })).toBe('chats.new')
     expect(press('n', { alt: false })).toBe('chat.new')

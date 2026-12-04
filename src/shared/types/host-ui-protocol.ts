@@ -6,7 +6,7 @@ export const HOST_UI_CONTRACT_VERSION = 1 as const
 /**
  * Chats ship with revision 33: creating a Session with no project, reading the Chat folder a
  * Session owns before deleting it, counting the Chat folders several Sessions own before deleting
- * them, listing a Chat folder's files for the header, and moving a Chat to a project (ADR 0075).
+ * them, listing a Chat folder's files for the header, and moving a Chat to a project (ADR 0076).
  */
 export const HOST_UI_REVISION_33_REQUIRED_CHANNELS = [
   'sessions:create-chat',

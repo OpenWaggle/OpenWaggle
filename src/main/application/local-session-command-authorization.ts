@@ -173,7 +173,7 @@ function authorizeCeiling(
   })
 }
 
-/** Only the person, or a Scheduled task acting for them, makes a Chat (ADR 0075). */
+/** Only the person, or a Scheduled task acting for them, makes a Chat (ADR 0076). */
 function authorizeChatCreation(
   caller: LocalSessionCallerIdentity,
   payload: AuthorizedLocalSessionCommandPayload,

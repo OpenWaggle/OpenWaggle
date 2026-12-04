@@ -89,7 +89,7 @@ function useProjectActionItems(
 interface GlobalCommandPaletteProps {
   /** Why a Right panel surface cannot be shown now; supplied by the Right panel owner. */
   readonly panelDisabledReason?: RightPanelSurfaceDisabledReason
-  /** The open Session is a Chat, which offers no project surfaces (ADR 0075). */
+  /** The open Session is a Chat, which offers no project surfaces (ADR 0076). */
   readonly chat?: boolean
   /**
    * The checkout the Panel rail asks about (a worktree Session's working path), so the palette

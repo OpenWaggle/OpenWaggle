@@ -17,7 +17,7 @@ function session(id: string, updatedAt: number, place: { project?: string; chat?
   return summary
 }
 
-describe('the sidebar Chats group (ADR 0075)', () => {
+describe('the sidebar Chats group (ADR 0076)', () => {
   const sessions = [
     session('older-chat', 10, { chat: true }),
     session('project-session', 30, { project: '/repo' }),

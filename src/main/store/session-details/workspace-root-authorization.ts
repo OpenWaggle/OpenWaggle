@@ -5,7 +5,7 @@ import { runStoreEffect } from '../store-runtime'
 
 /**
  * A Workspace a Session works in, or a Chat folder a Session owns: a Chat moved to a project keeps
- * its folder, whose files the header still lists (ADR 0075).
+ * its folder, whose files the header still lists (ADR 0076).
  */
 const BELONGS_TO_A_SESSION = `(
   EXISTS (

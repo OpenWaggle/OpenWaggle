@@ -117,7 +117,7 @@ function registerPrepareAttachmentHandler() {
 }
 
 /**
- * A Chat has no project to resolve paths against (ADR 0075); the paths a window sends are the
+ * A Chat has no project to resolve paths against (ADR 0076); the paths a window sends are the
  * absolute ones of picked, dropped and pasted files, so the home folder stands in.
  */
 function registerPrepareChatAttachmentHandler() {

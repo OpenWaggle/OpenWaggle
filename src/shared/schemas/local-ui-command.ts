@@ -90,7 +90,7 @@ export const localUiCommandSchema = Schema.Union([
     patch: treeUiStatePatchSchema,
   }),
   Schema.Struct({
-    /** Moves a Chat to a project the person picked, once (ADR 0075). */
+    /** Moves a Chat to a project the person picked, once (ADR 0076). */
     operation: Schema.Literal('move-to-project'),
     sessionId: sessionInputIdSchema,
     projectPath: sessionInputPathSchema,

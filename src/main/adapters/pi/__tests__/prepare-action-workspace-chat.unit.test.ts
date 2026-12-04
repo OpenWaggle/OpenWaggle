@@ -17,7 +17,7 @@ vi.mock('../agent-kernel/session-worktree-birth', () => ({
 
 import { prepareActionWorkspace } from '../prepare-action-workspace'
 
-describe('the action workspace of a Chat (ADR 0075)', () => {
+describe('the action workspace of a Chat (ADR 0076)', () => {
   let chatFolder = ''
   afterEach(async () => {
     await rm(chatFolder, { recursive: true, force: true })

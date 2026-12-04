@@ -7,7 +7,7 @@ import { collectSettingsPatchWrites } from '../persistence-plan'
 import { buildNextSettingsSnapshot, buildSettingsSnapshot } from '../snapshot'
 
 describe('web search settings', () => {
-  it('is a current persisted key that starts with web search on (ADR 0076)', () => {
+  it('is a current persisted key that starts with web search on (ADR 0077)', () => {
     expect(CURRENT_SETTINGS_KEYS).toContain(SETTINGS_KEY_WEB_SEARCH)
     expect(DEFAULT_SETTINGS.webSearch).toEqual(DEFAULT_WEB_SEARCH_SETTINGS)
     expect(buildSettingsSnapshot({}).settings.webSearch.enabled).toBe(true)

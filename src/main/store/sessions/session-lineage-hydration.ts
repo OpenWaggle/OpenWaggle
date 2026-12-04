@@ -28,7 +28,7 @@ export interface SessionLineageRow {
   readonly source_title: string | null
   readonly source_node_id: string | null
   readonly derivation_position: 'before' | 'at' | null
-  /** The Chat folder the Session is bound to; null for a Session in a project (ADR 0075). */
+  /** The Chat folder the Session is bound to; null for a Session in a project (ADR 0076). */
   readonly chat_folder_path: string | null
 }
 

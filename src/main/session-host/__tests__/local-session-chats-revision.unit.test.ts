@@ -29,7 +29,7 @@ const MOVE_CHAT = decodeLocalSessionCommandPayload({
 })
 
 describe('Local Session Chats protocol revision', () => {
-  it('ships creating a Chat, reading its folder, listing its files and moving it (ADR 0075)', () => {
+  it('ships creating a Chat, reading its folder, listing its files and moving it (ADR 0076)', () => {
     expect(HOST_UI_REVISION_33_REQUIRED_CHANNELS).toEqual([
       'sessions:create-chat',
       'sessions:chat-folder-contents',

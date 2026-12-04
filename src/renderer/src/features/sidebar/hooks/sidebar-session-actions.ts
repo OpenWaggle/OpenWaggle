@@ -76,7 +76,7 @@ export function adjacentSessionId(
 }
 
 /**
- * A Chat folder the Trash refused stays where it was (ADR 0075): say where, until dismissed, with
+ * A Chat folder the Trash refused stays where it was (ADR 0076): say where, until dismissed, with
  * a way to find it.
  */
 function announceKeptChatFolders(deps: SidebarSessionActionDeps, kept: readonly KeptChatFolder[]) {

@@ -66,7 +66,7 @@ export interface AllowScopeChoice {
 }
 
 /**
- * `projectName` is null for a Session with no project, such as a Chat (ADR 0075): the Host keeps a
+ * `projectName` is null for a Session with no project, such as a Chat (ADR 0076): the Host keeps a
  * project approval there for the Session alone, so only the session choice is offered.
  */
 export function allowScopeChoices(

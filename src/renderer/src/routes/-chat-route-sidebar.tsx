@@ -84,7 +84,7 @@ export function ChatRouteSidebar({ input }: { readonly input: ChatRouteSidebarIn
 
 function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean | null) {
   const { handlers, panel, rightSidebar, sections, workspace } = input
-  // Files shows the Session's working tree, or a Chat's own folder (ADR 0075).
+  // Files shows the Session's working tree, or a Chat's own folder (ADR 0076).
   const filesRoot = sections.diff.workingPath ?? chatFolderOf(sections.diff.session)
   const renderDiff = () => (
     <LazyChatDiffPane

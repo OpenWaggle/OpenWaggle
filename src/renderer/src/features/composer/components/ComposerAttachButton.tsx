@@ -52,7 +52,7 @@ export function ComposerAttachButton({
   const setSlashMenuFilter = useComposerStore((state) => state.setSlashMenuFilter)
   const activeSessionId = useChatStore((state) => state.activeSessionId)
   const disabled = contextDisabled === true
-  // A composer with no project is a Chat's: it has no project files and no Waggle (ADR 0075).
+  // A composer with no project is a Chat's: it has no project files and no Waggle (ADR 0076).
   const inChat = projectPath === null
 
   function invoke(invocation: '@' | '/', filter: 'all' | 'skills' | 'waggle' = 'all') {

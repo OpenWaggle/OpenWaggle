@@ -6,7 +6,7 @@ import type { SessionAuthorizationTargetRepositoryError } from '../errors'
 
 export interface SessionAuthorizationTarget {
   readonly sessionId: string
-  /** Absent for a Chat, which belongs to no project (ADR 0075). */
+  /** Absent for a Chat, which belongs to no project (ADR 0076). */
   readonly projectPath?: string
   readonly workingPath?: string
   readonly hiveRootSessionId: string

@@ -20,7 +20,7 @@ function requestChat(
 }
 
 /**
- * Creates the open Chat draft's Chat, its folder named from `firstMessage` (ADR 0075), with the
+ * Creates the open Chat draft's Chat, its folder named from `firstMessage` (ADR 0076), with the
  * model the draft shows, and opens it unless the user has moved on meanwhile.
  */
 async function createChat(

@@ -5,7 +5,7 @@ import { queryKeys } from './query-keys'
 
 /**
  * The files in the Chat folder a Session works in or owns, for the header's Files button (ADR
- * 0075). `binding` names where the Session works now, so a Chat moved to a project reads again.
+ * 0076). `binding` names where the Session works now, so a Chat moved to a project reads again.
  */
 export function chatFolderFilesQueryOptions(sessionId: SessionId | null, binding: string | null) {
   return queryOptions({

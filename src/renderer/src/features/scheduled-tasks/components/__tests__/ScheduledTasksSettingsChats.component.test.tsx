@@ -21,7 +21,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 import { useScheduledTasksNavigationStore } from '../../state/scheduled-tasks-navigation-store'
 import { ScheduledTasksSettings } from '../ScheduledTasksSettings'
 
-/** Settings › Scheduled tasks lists the tasks with no project apart (ADR 0075). */
+/** Settings › Scheduled tasks lists the tasks with no project apart (ADR 0076). */
 
 const PROJECT = scheduledTask({ id: 'triage', name: 'Morning triage' })
 const INTO_CHAT = heartbeatTask({

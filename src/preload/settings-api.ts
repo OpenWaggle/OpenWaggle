@@ -1,6 +1,6 @@
 import { invoke } from './electron-transport'
 
-/** Settings, Pi's tree preferences, and Settings > Web search keys (ADR 0076). */
+/** Settings, Pi's tree preferences, and Settings > Web search keys (ADR 0077). */
 export const settingsApi = {
   getSettings: invoke('settings:get'),
   updateSettings: invoke('settings:update'),

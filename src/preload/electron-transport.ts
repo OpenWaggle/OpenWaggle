@@ -108,7 +108,7 @@ export function prepareSelectedAttachments(projectPath: string, files: readonly 
   return prepareSelectedFiles((paths) => invokePrepareAttachments(projectPath, paths), files)
 }
 
-/** Files attached in a Chat, which has no project and takes any type (ADR 0075). */
+/** Files attached in a Chat, which has no project and takes any type (ADR 0076). */
 export function prepareSelectedChatAttachments(files: readonly File[]) {
   return prepareSelectedFiles(invokePrepareChatAttachments, files)
 }

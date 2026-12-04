@@ -90,7 +90,7 @@ describe('allowScopeChoices', () => {
     expect(project?.label).toBe('Always allow list_issues for github-issues in myproject')
   })
 
-  // The Host keeps a project approval for the Session when it has no project, so a Chat (ADR 0075)
+  // The Host keeps a project approval for the Session when it has no project, so a Chat (ADR 0076)
   // is not offered one it would not get.
   it('offers a Session with no project, as a Chat, only the session choice', () => {
     expect(allowScopeChoices(toolCallKey, null)).toEqual([

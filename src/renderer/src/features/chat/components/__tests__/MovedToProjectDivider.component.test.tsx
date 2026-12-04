@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { usePreferencesStore } from '@/features/settings/state'
 import { MovedToProjectDivider } from '../MovedToProjectDivider'
 
-/** The transcript marks where a Chat moved to a project (ADR 0075). */
+/** The transcript marks where a Chat moved to a project (ADR 0076). */
 describe('MovedToProjectDivider', () => {
   beforeEach(() => {
     usePreferencesStore.setState({

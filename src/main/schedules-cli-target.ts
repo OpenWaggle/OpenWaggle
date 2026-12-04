@@ -63,7 +63,7 @@ function launchTarget(projectPath: string, arguments_: ParsedArguments) {
   } satisfies ScheduledTaskTarget
 }
 
-/** `--new-chat`: a Launch schedule with no project starts a new Chat each run (ADR 0075). */
+/** `--new-chat`: a Launch schedule with no project starts a new Chat each run (ADR 0076). */
 function newChatTarget(arguments_: ParsedArguments) {
   if (option(arguments_, 'workspace') !== undefined) {
     throw new CommandCliUsageError(

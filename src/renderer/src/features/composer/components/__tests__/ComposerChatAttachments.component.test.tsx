@@ -34,7 +34,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
   }),
 }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
-// A Chat, or a new one, leaves the open project: the composer has none (ADR 0075).
+// A Chat, or a new one, leaves the open project: the composer has none (ADR 0076).
 vi.mock('@/features/sessions/hooks', () => ({ useProject: () => openProject }))
 
 function prepared(name: string, kind: 'file' | 'image') {

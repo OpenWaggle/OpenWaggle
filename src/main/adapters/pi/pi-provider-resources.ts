@@ -37,7 +37,7 @@ export interface PiRuntimeServicesOptions {
    * providers, and loading the web search fork there cost each process its memory for no tool.
    */
   readonly webAccess?: boolean
-  /** Present when the runtime runs a Chat, whose agent gets OpenWaggle's opening (ADR 0075). */
+  /** Present when the runtime runs a Chat, whose agent gets OpenWaggle's opening (ADR 0076). */
   readonly chat?: PiChatPromptOptions
   /** OpenWaggle settings with a Pi equivalent; the current Settings when absent. */
   readonly appSettings?: OpenWagglePiAppSettings
@@ -266,7 +266,7 @@ function configuredResourcePaths(
 }
 
 /**
- * The app-wide resource loader, which a Chat reads as it has no project (ADR 0075). Automation
+ * The app-wide resource loader, which a Chat reads as it has no project (ADR 0076). Automation
  * loads only the QA extension files a run names, as for a project.
  */
 export function createOpenWaggleGlobalPiResourceLoaderOptions() {
@@ -302,7 +302,7 @@ export function createOpenWagglePiResourceLoaderOptions(
       filterDisabledCatalogSkills(projectPath, skillToggles, base, options.skillAllowlist),
     // An explicit empty list keeps Pi from adding an APPEND_SYSTEM.md, as passing the
     // appendices here used to; they now travel in their own section. A Chat keeps the user's
-    // APPEND_SYSTEM.md, which ADR 0075 says applies in every Chat.
+    // APPEND_SYSTEM.md, which ADR 0076 says applies in every Chat.
     ...(appendices.length > 0 && !options.chat ? { appendSystemPrompt: [] } : {}),
     ...(disableExtensions ? { noExtensions: true } : {}),
     extensionFactories,

@@ -17,7 +17,7 @@ import {
   startPayload,
 } from './chat-hive.test-harness'
 
-/** A Chat's agent spawns Workers with the Hive tool (ADR 0075, issue #577 slice 7). */
+/** A Chat's agent spawns Workers with the Hive tool (ADR 0076, issue #577 slice 7). */
 
 const { state, getPathMock } = vi.hoisted(() => ({
   state: { userDataDir: '' },

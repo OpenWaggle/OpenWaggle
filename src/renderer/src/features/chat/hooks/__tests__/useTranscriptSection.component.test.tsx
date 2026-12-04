@@ -256,7 +256,7 @@ describe('useTranscriptSection', () => {
     expect(errorRowRetry(hiveWakeRunError(new Error('Provider failed')))).toBeNull()
   })
 
-  it('offers fork in a project Session and none in a Chat (ADR 0075)', () => {
+  it('offers fork in a project Session and none in a Chat (ADR 0076)', () => {
     const forkActions = (activeSession: TranscriptSectionParams['activeSession']) => {
       const { result } = renderHook(() => useTranscriptSection(transcriptParams({ activeSession })))
       return [result.current.onForkFromMessage, result.current.onForkFromResponse]

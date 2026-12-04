@@ -76,7 +76,7 @@ export interface RightPanelModel {
   readonly sessionKey: string | null
   readonly projectPath: string | null
   /**
-   * The open Chat's folder, where Files opens; a Chat offers no project surfaces (ADR 0075). Null
+   * The open Chat's folder, where Files opens; a Chat offers no project surfaces (ADR 0076). Null
    * for a Session in a project.
    */
   readonly chatFolder: string | null
@@ -103,7 +103,7 @@ interface BuiltInSurfaceContext {
   readonly sessionProjectPath: string | null
   readonly sessionId: string | null
   readonly sessionInHive: boolean
-  /** The open project, or a Chat's folder in its place (ADR 0075). */
+  /** The open project, or a Chat's folder in its place (ADR 0076). */
   readonly folder: string | null
   /** The Session's project, or a Chat's folder: a Chat lists the Heartbeats into it. */
   readonly scheduledOwner: string | null
@@ -129,7 +129,7 @@ function builtInSurfaceContext(
   } satisfies BuiltInSurfaceContext
 }
 
-/** A Chat, or a draft with no project, which is a new Chat (ADR 0075). */
+/** A Chat, or a draft with no project, which is a new Chat (ADR 0076). */
 function chatKind(activeSessionId: unknown, projectPath: string | null, chatFolder: string | null) {
   const newChat = activeSessionId === null && !projectPath
   return { newChat, chat: newChat || chatFolder !== null }
@@ -151,7 +151,7 @@ function builtInDisabledReason(id: RightPanelSurfaceId, context: BuiltInSurfaceC
 
 /**
  * The open project, the composer's: none in a Chat, nor in a New chat draft while the saved project
- * still names the previous one (ADR 0075).
+ * still names the previous one (ADR 0076).
  */
 function useOpenProjectPath() {
   const { projectPath } = useProject()
@@ -187,7 +187,7 @@ export function useRightPanelModel(enabled = true) {
   // Workers below the open Session still run (ADR 0065); the header line says the same.
   const runningWorkers = useActiveSessionRunningWorkerCount()
   const hiveRunning = sessionInHive && runningWorkers > 0
-  // The tasks the Scheduled surface lists, a Chat's included (ADR 0075).
+  // The tasks the Scheduled surface lists, a Chat's included (ADR 0076).
   const scheduledScope = useScheduledTasksPanelScope()
   const scheduledAttention = useScheduledTasksPanelNeedsAttention(scheduledScope)
   const sidePanels = useExtensionSidePanelContributions({

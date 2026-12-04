@@ -85,7 +85,7 @@ describe("the composer's per-Session MCP switch", () => {
     ).toBeInTheDocument()
     cleanup()
 
-    // A Chat has no project (ADR 0075).
+    // A Chat has no project (ADR 0076).
     project.projectPath = null
     openMenu()
     const toggle = await screen.findByRole('menuitemcheckbox', { name: /Use MCP servers/ })

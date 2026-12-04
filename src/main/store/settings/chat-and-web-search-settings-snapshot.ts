@@ -7,7 +7,7 @@ import type { SETTINGS_KEY_CHAT_INSTRUCTIONS, SETTINGS_KEY_WEB_SEARCH } from './
 import { resolveNextWebSearchSettings, resolveStoredWebSearchSettings } from './web-search-settings'
 
 /**
- * The Chat instructions (ADR 0075) and Settings > Web search (ADR 0076), resolved together to keep
+ * The Chat instructions (ADR 0076) and Settings > Web search (ADR 0077), resolved together to keep
  * the settings snapshot within its line budget.
  */
 export function resolveStoredSettings(storedSettings: {

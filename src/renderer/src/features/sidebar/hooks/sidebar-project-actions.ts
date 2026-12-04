@@ -192,7 +192,7 @@ async function removeProject(deps: SidebarProjectActionDeps, path: string) {
 
 /**
  * The Chat folders that deleting the project's Sessions moves to the Trash: those of Sessions moved
- * here from Chats, which keep the folder they started in, outside the project (ADR 0075). A count
+ * here from Chats, which keep the folder they started in, outside the project (ADR 0076). A count
  * that fails leaves the sentence out.
  */
 async function movedChatFoldersSentence(sessions: readonly SessionSummary[]) {

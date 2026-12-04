@@ -35,7 +35,7 @@ export interface TaskEditorDraft extends HeartbeatDraftFields {
   readonly sessionId: string
   /**
    * Made in a Chat, or a Launch schedule with no project: it runs into this chat or starts a new
-   * chat each time, so it has no project or workspace to choose (ADR 0075).
+   * chat each time, so it has no project or workspace to choose (ADR 0076).
    */
   readonly chat: boolean
   /** Launch schedule target. */
@@ -183,7 +183,7 @@ function targetFromDraft(draft: TaskEditorDraft) {
   }
   const result: TaskDraftResult<ScheduledTaskTarget> = {
     ok: true,
-    // In a Chat, each run starts a new chat in a Chat folder of its own (ADR 0075).
+    // In a Chat, each run starts a new chat in a Chat folder of its own (ADR 0076).
     value: draft.chat
       ? { kind: 'launch', projectPath: null, ...settings }
       : {

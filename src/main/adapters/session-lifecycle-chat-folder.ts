@@ -11,7 +11,7 @@ import { chatFoldersRoot } from '../services/chat-folder-path'
 const CHAT_FOLDER_MODE = 0o700
 
 /**
- * Makes the folder a new Chat works in (ADR 0075), named from the message it starts with, readable
+ * Makes the folder a new Chat works in (ADR 0076), named from the message it starts with, readable
  * by its owner alone. The name ends with the Session's id, so a folder that is already there is
  * never adopted, and the folder Chat folders are made in keeps the mode it has.
  */
@@ -55,7 +55,7 @@ export function provisionedChatFolder(plan: SessionLifecycleWorkspacePlan) {
 /**
  * A Chat works in its own new folder, a Workspace resource that belongs to no project. Its
  * settings are read at that empty folder, which holds no project configuration, so every
- * project-keyed setting falls back to the app-wide one (ADR 0075).
+ * project-keyed setting falls back to the app-wide one (ADR 0076).
  */
 export function chatFolderWorkspacePlan(workspaceId: string, folderPath: string) {
   return {

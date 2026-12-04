@@ -109,7 +109,7 @@ export const BUILT_IN_RIGHT_PANEL_SURFACES = [
 
 /**
  * Surfaces that act on a project, so a Chat does not offer them anywhere: not on the rail, in All
- * panels, by shortcut or in the command palette (ADR 0075).
+ * panels, by shortcut or in the command palette (ADR 0076).
  */
 const PROJECT_ONLY_SURFACES: ReadonlySet<string> = new Set(['changes', 'project-actions'])
 

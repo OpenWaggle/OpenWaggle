@@ -1,7 +1,7 @@
 import { Schema } from '@shared/schema'
 import { WEB_SEARCH_PDF_READERS } from '@shared/types/web-search-settings'
 
-/** Settings > Web search, as saved (ADR 0076); its reader drops unknown services. */
+/** Settings > Web search, as saved (ADR 0077); its reader drops unknown services. */
 export const webSearchSettingsSchema = Schema.Struct({
   enabled: Schema.Boolean,
   service: Schema.String,

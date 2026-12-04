@@ -48,7 +48,7 @@ function knownProjectPath(projectPath: string) {
 }
 
 /**
- * Moves a Chat to a project the person picked (ADR 0075): the same Session, from its next message
+ * Moves a Chat to a project the person picked (ADR 0076): the same Session, from its next message
  * in the project's opened checkout. Only an idle Chat that owns its Chat folder moves, once.
  */
 export function moveChatToProject(input: {

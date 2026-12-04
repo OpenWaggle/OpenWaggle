@@ -73,7 +73,7 @@ https://github.com/OpenWaggle/web-access)
 
 Web search and page reading in every Session come from pi-web-access by Nico Bailon. The app
 bundles OpenWaggle's fork of it, `@openwaggle/web-access`, which takes its settings from
-OpenWaggle and otherwise follows upstream (ADR 0076).
+OpenWaggle and otherwise follows upstream (ADR 0077).
 
 ```text
 MIT License

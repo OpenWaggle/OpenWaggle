@@ -46,7 +46,7 @@ function restoredMessage(changed: readonly ArchivedItemRef[], titles: ReadonlyMa
 
 /**
  * The Chat folders deleting several sessions moves to the Trash. A Chat owns one, and so does a
- * Session moved out of Chats, so the sentence names neither kind (ADR 0075).
+ * Session moved out of Chats, so the sentence names neither kind (ADR 0076).
  */
 function ownedChatFoldersLabel(count: number) {
   return count === 1
@@ -57,7 +57,7 @@ function ownedChatFoldersLabel(count: number) {
 /**
  * What a delete does beyond the sessions, for the confirmation. One Chat names its folder and
  * files, as does one Session moved out of Chats, which still owns its folder; several say how
- * many Chat folders they own (ADR 0075).
+ * many Chat folders they own (ADR 0076).
  */
 interface DeletedChatFolders {
   /** The Chat folder of the one session deleted, or null when it owns none. */

@@ -266,7 +266,7 @@ describe('Header', () => {
     }
   })
 
-  it('names a new Chat and shows no project for it (ADR 0075)', async () => {
+  it('names a new Chat and shows no project for it (ADR 0076)', async () => {
     resetWorkspaceShellStores(null)
     useChatStore.setState({ activeSessionId: null, draftSession: { projectPath: null } })
     await renderHeader()
@@ -287,7 +287,7 @@ describe('Header', () => {
     expect(screen.queryByTitle('No project selected')).toBeNull()
   })
 
-  it('offers a Chat its terminal, but no Commit button or diff summary (ADR 0075)', async () => {
+  it('offers a Chat its terminal, but no Commit button or diff summary (ADR 0076)', async () => {
     resetWorkspaceShellStores(null)
     const chat: SessionDetail = {
       id: SessionId('chat-1'),

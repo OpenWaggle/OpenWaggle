@@ -8,7 +8,7 @@ describe('The composer hint', () => {
     )
   })
 
-  it('offers @ files in a Chat, whose folder the file search reads (ADR 0075)', () => {
+  it('offers @ files in a Chat, whose folder the file search reads (ADR 0076)', () => {
     expect(defaultComposerPlaceholder(false, { waggle: false, files: true })).toBe(
       'Ask anything · / skills · @ files',
     )

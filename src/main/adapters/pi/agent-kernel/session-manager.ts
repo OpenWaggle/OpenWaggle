@@ -36,7 +36,7 @@ export function requireSessionProjectPath(session: SessionDetail) {
 
 /**
  * Where a Session's agent is rooted: the opened checkout, or a Chat's own folder, which belongs
- * to no project (ADR 0075). Project resources and settings are read from here.
+ * to no project (ADR 0076). Project resources and settings are read from here.
  */
 export function sessionRootPath(session: SessionDetail) {
   return session.projectPath === null && session.chatFolderPath

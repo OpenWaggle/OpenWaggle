@@ -50,7 +50,7 @@ export interface CoreCommandActions {
   readonly navigateTo: (target: 'extensions' | 'settings' | 'skills' | 'waggle') => void
 }
 
-/** Whether the open Session is a Chat, whose files are in its own folder (ADR 0075). */
+/** Whether the open Session is a Chat, whose files are in its own folder (ADR 0076). */
 export interface CoreCommandWorkspace {
   readonly chat: boolean
 }

@@ -7,7 +7,7 @@ import { renderAtRoute } from './workspace-shell-render.test-harness'
 
 /*
  * A draft's header while the saved open project still names the project the person left: the
- * chat route clears it for a Chat in the background (ADR 0075). The draft decides whether it is a
+ * chat route clears it for a Chat in the background (ADR 0076). The draft decides whether it is a
  * Chat; a project draft stays on the saved project. Only the preload is replaced.
  */
 const PREVIOUS = '/repo/previous'

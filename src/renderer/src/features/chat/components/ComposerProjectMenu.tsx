@@ -26,7 +26,7 @@ export function ComposerProjectMenu({
 }: ComposerProjectMenuProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  // With no project the draft is a new Chat (ADR 0075); choosing a project starts a session there.
+  // With no project the draft is a new Chat (ADR 0076); choosing a project starts a session there.
   const selectedProjectName = projectPath ? projectName(projectPath) : 'Chat'
   const TriggerIcon = projectPath ? FolderGit2 : MessageSquare
   const projects = projectPath

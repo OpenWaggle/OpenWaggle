@@ -112,7 +112,7 @@ function TaskRow({
  * The Session Summary's Scheduled section (CONTEXT.md, Scheduled tasks): the Heartbeats that
  * run in this Session, or the Launch schedule that started it, as Codex's thread summary lists
  * them. A row opens the task where the user is; its menu holds the quick actions. In a Chat,
- * a new task runs into this chat or starts a new chat each time (ADR 0075).
+ * a new task runs into this chat or starts a new chat each time (ADR 0076).
  */
 export function ScheduledSummarySection({
   sessionId,

@@ -80,7 +80,7 @@ function SidebarPrimaryAction({
 
 /**
  * Keep the new-session and new-chat actions aligned with the sidebar's compact row rhythm. A
- * new Chat belongs to no project (ADR 0075). New chat names the keys its command is bound to now,
+ * new Chat belongs to no project (ADR 0076). New chat names the keys its command is bound to now,
  * as the command palette does, so a rebinding and Windows or Linux show the right ones.
  */
 export function SidebarPrimaryActions({

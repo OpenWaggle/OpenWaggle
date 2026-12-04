@@ -11,7 +11,7 @@ interface ChatFolderRow {
 
 /**
  * The `chat-folder` Workspace the Session is bound to, else the one it owns through
- * `session_chat_folders` (ADR 0075).
+ * `session_chat_folders` (ADR 0076).
  */
 function sessionChatFolder(sql: SqlClient.SqlClient, sessionId: string) {
   return sql<ChatFolderRow>`

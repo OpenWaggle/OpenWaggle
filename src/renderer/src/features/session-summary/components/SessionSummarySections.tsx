@@ -171,7 +171,7 @@ export interface ResourceSummarySectionInput {
   readonly onOpenImage: (resourceId: string) => void
   readonly onAttachSource?: () => void
   readonly onReferenceSource?: () => void
-  /** The Session is a Chat, whose files are in its own folder (ADR 0075). */
+  /** The Session is a Chat, whose files are in its own folder (ADR 0076). */
   readonly inChat?: boolean
 }
 

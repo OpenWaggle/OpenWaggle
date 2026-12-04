@@ -5,7 +5,7 @@ import { terminalOwnerContext } from '../terminal-owner'
 const CHAT_FOLDER = '/home/me/.openwaggle/chats/2026-11-12-split-the-rent-chat0001'
 
 describe('Where a new terminal starts', () => {
-  it('is the Chat folder in a Chat, with no project open (ADR 0075)', () => {
+  it('is the Chat folder in a Chat, with no project open (ADR 0076)', () => {
     const chat = {
       id: SessionId('chat-1'),
       projectPath: null,

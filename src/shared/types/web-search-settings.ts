@@ -1,5 +1,5 @@
 /**
- * The value of Settings > Web search (ADR 0076) and its default. Kept apart from the service
+ * The value of Settings > Web search (ADR 0077) and its default. Kept apart from the service
  * catalog in web-search.ts, because the default Settings, which every window loads at start, only
  * need this.
  */

@@ -20,7 +20,7 @@ function openProject(projectPath: string | null) {
 }
 
 describe('Where the composer looks for @ files', () => {
-  it('is the Chat folder in a Chat (ADR 0075)', () => {
+  it('is the Chat folder in a Chat (ADR 0076)', () => {
     const chat: SessionDetail = {
       id: SessionId('chat-1'),
       title: 'Split the rent',

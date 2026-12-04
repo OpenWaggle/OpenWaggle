@@ -57,7 +57,7 @@ function chooseContentMatch(
 /** The notice the results area shows instead of matches, or null when there are matches. */
 function contentSearchNotice(input: {
   readonly projectPath: string | null
-  /** A Chat searches its own folder (ADR 0075). */
+  /** A Chat searches its own folder (ADR 0076). */
   readonly chat: boolean
   readonly query: string
   readonly searching: boolean
@@ -137,7 +137,7 @@ function handleContentSearchKey(
   }
 }
 
-/** Searches the text of the open project's files, or of a Chat's own (ADR 0075). */
+/** Searches the text of the open project's files, or of a Chat's own (ADR 0076). */
 export function ProjectContentSearch() {
   const { path: projectPath, chat } = useWorkspaceSearchFolder()
   const close = useUIStore((state) => state.closeCommandSurface)

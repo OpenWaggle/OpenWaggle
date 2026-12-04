@@ -39,7 +39,7 @@ export function ComposerEditorArea({
 
 /**
  * A Chat has no project to run Waggle in, and `@` finds files in its folder once it has one: a new
- * Chat's folder is made with its first message (ADR 0075).
+ * Chat's folder is made with its first message (ADR 0076).
  */
 export function defaultComposerPlaceholder(
   isLoading: boolean,

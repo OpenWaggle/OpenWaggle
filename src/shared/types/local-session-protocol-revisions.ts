@@ -100,7 +100,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 32 settles machine output for 1.0 (ADR 0063): every refusal names its error `kind`
  * (`kind` on rejected outcomes and query errors, `errorKind` on error frames), which a
  * revision-31 client decodes exactly and would reject.
- * Revision 33 adds Chats (ADR 0075): `sessions:create-chat` creates a Session with no project in
+ * Revision 33 adds Chats (ADR 0076): `sessions:create-chat` creates a Session with no project in
  * a Chat folder of its own, a lifecycle `create` or `launch` may name a Chat instead of a
  * project, Session summaries and details name the Chat folder (`chatFolderPath`), a Workspace
  * may be a `chat-folder`, and a Scheduled task's Launch target may have `projectPath: null` (a

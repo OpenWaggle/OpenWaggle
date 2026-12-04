@@ -91,7 +91,7 @@ export const settingsWireFields = {
   ),
   /** Title model: Automatic, Off, or the model that generates Session titles. */
   sessionTitleModel: sessionTitleModelInputSchema,
-  /** Chat instructions (ADR 0075): added after the opening in every Chat; empty adds nothing. */
+  /** Chat instructions (ADR 0076): added after the opening in every Chat; empty adds nothing. */
   chatInstructions: Schema.String,
   recentProjects: Schema.Array(Schema.String),
   skillTogglesByProject: togglesByProjectSchema,
@@ -170,7 +170,7 @@ export const settingsWireFields = {
   browserAutoShowFloatingPreview: Schema.Boolean,
   /** Whether Pi sessions receive the collaborative browser tools and instructions. */
   enableAgentBrowserAccess: Schema.Boolean,
-  /** Settings > Web search (ADR 0076): on by default, app-wide. Keys are not here. */
+  /** Settings > Web search (ADR 0077): on by default, app-wide. Keys are not here. */
   webSearch: webSearchSettingsSchema,
   /** User overrides layered above the active Appearance package defaults. */
   appearancePreferences: appearancePreferencesSchema,

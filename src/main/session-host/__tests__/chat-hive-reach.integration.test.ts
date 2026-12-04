@@ -12,7 +12,7 @@ import {
 } from './chat-hive.test-harness'
 
 /**
- * What a Chat's agent and its Workers reach with the Hive tool (ADR 0075, issue #577 slice 7): its
+ * What a Chat's agent and its Workers reach with the Hive tool (ADR 0076, issue #577 slice 7): its
  * own Hive as a project Queen does, the user's projects by name (ADR 0042), and nothing else.
  */
 

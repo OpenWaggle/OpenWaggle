@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { canonicalizeNamedProfileProjectPayload } from '../local-session-command-dispatcher'
 
 describe('a client profile and Chats', () => {
-  it('refuses to create a Chat, which no project scope reaches (ADR 0075)', async () => {
+  it('refuses to create a Chat, which no project scope reaches (ADR 0076)', async () => {
     const caller = {
       callerId: 'profile:everything',
       profileAuthority: {

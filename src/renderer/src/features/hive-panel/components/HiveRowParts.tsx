@@ -75,7 +75,7 @@ function hiveRolePresentation(session: Pick<HiveSession, 'lineage'>) {
 
 /**
  * Where a Hive member works: a managed worktree by its folder name, a Chat's Hive in the Chat
- * folder its members share (ADR 0075), or otherwise the project checkout.
+ * folder its members share (ADR 0076), or otherwise the project checkout.
  */
 function hiveRowWorkspace(session: Pick<HiveSession, 'worktreePath' | 'chatFolderPath'>) {
   // projectName takes the last segment of either separator, so Windows paths shorten too.

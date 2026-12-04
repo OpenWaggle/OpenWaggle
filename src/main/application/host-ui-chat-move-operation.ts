@@ -12,7 +12,7 @@ const TWO_ARGUMENTS = 2
 
 /**
  * `sessions:move-to-project`: `[sessionId, projectPath]`. The person moves a Chat to a project
- * from its row menu, and gets back the same Session, now in the project (ADR 0075). The Host
+ * from its row menu, and gets back the same Session, now in the project (ADR 0076). The Host
  * refuses a running Chat, a Worker, a Session already in a project and an unknown project.
  */
 export function moveChatToProjectFromDesktop(args: readonly unknown[]) {

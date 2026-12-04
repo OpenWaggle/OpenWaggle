@@ -23,7 +23,7 @@ it('follows copiesBlocked as a Run starts and settles, keeping its callbacks', (
   expect(result.current.actions.copiesBlocked).toBe(false)
 })
 
-it('offers no fork in a Chat, whose section has no fork actions (ADR 0075)', () => {
+it('offers no fork in a Chat, whose section has no fork actions (ADR 0076)', () => {
   const {
     onForkFromMessage: _message,
     onForkFromResponse: _response,

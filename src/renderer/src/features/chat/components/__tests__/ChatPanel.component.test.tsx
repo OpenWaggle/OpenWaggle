@@ -115,7 +115,7 @@ describe('ChatPanel', () => {
     expect(projectPickerButton).toHaveClass('gap-1.5', 'text-2xl', 'font-light')
   })
 
-  it('opens on a new Chat with no folder prompt when no project is open (ADR 0075)', () => {
+  it('opens on a new Chat with no folder prompt when no project is open (ADR 0076)', () => {
     renderPanel({ projectPath: null, recentProjects: ['/test/other-project'] })
 
     expect(screen.getByRole('heading', { name: 'What can I help with?' })).toBeInTheDocument()

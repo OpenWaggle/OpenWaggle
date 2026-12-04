@@ -10,7 +10,7 @@ import { piSessionFileField } from '../pi-session-file-field'
 import { createSessionManagerForSession, resolveSessionWorkingPath } from '../session-manager'
 
 /**
- * What the Pi session of a Chat does when the person moves it to a project (ADR 0075): its next
+ * What the Pi session of a Chat does when the person moves it to a project (ADR 0076): its next
  * Run opens the same Pi file, with the project as its folder.
  */
 

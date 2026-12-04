@@ -52,14 +52,14 @@ interface SessionRowMenuState {
    */
   readonly directWorkerCount?: number
   /**
-   * A Chat belongs to no project (ADR 0075), so it has nothing to clone into yet, and deleting it
+   * A Chat belongs to no project (ADR 0076), so it has nothing to clone into yet, and deleting it
    * moves its folder to the Trash, which its own delete dialog says.
    */
   readonly chat?: boolean
   /** The Session's title, which the Chat delete dialog names. */
   readonly title?: string
   /**
-   * A Chat the person started, not a Worker of one: it can move to a project, once (ADR 0075).
+   * A Chat the person started, not a Worker of one: it can move to a project, once (ADR 0076).
    * Absent for every other Session, so their menus never offer the move.
    */
   readonly movableChat?: { readonly title: string }
@@ -78,7 +78,7 @@ function sessionDeleteConfirmation(directWorkerCount: number) {
 /**
  * Whether the Session owns a Chat folder that deleting it moves to the Trash. A Chat moved to a
  * project is no longer a Chat but still owns its folder, so the Host is asked, which answers by
- * ownership (ADR 0075). A failed answer leaves the ordinary confirmation.
+ * ownership (ADR 0076). A failed answer leaves the ordinary confirmation.
  */
 function ownsChatFolder(sessionId: SessionId) {
   return api.getChatFolderContents(sessionId).then(
@@ -88,7 +88,7 @@ function ownsChatFolder(sessionId: SessionId) {
 }
 
 /**
- * Delete asks first. A Chat's dialog says its folder moves to the Trash (ADR 0075), as does a
+ * Delete asks first. A Chat's dialog says its folder moves to the Trash (ADR 0076), as does a
  * moved Session's, which names the folder; it is the app's own, outside the menu, so it stays open
  * after the menu closes. Any other Session asks natively.
  */

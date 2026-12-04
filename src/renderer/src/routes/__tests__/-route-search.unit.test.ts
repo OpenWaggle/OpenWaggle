@@ -41,7 +41,7 @@ describe('parseChatRouteSearch', () => {
     })
   })
 
-  it('keeps the folder a file is in only beside the file, for a Chat moved to a project (ADR 0075)', () => {
+  it('keeps the folder a file is in only beside the file, for a Chat moved to a project (ADR 0076)', () => {
     const chatFolder = '/home/me/.openwaggle/chats/2026-12-04-login-chat0001'
     expect(
       parseChatRouteSearch({ panel: 'file', filePath: 'trace.txt', fileRoot: chatFolder }),

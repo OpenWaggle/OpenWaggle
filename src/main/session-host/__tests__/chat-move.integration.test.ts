@@ -23,7 +23,7 @@ import {
   movePayload,
 } from './chat-move.test-support'
 
-/** The person moves a Chat to a project (ADR 0075, issue #577 slice 6). */
+/** The person moves a Chat to a project (ADR 0076, issue #577 slice 6). */
 
 const { state, getPathMock } = vi.hoisted(() => ({
   state: { userDataDir: '' },

@@ -18,7 +18,7 @@ export interface LaunchCommandDefaults {
   readonly launchProjectPath?: string
   /**
    * The calling Session is a Chat working in this folder: a Launch schedule naming no project
-   * starts a new Chat each run, and the folder is never a project to launch in (ADR 0075).
+   * starts a new Chat each run, and the folder is never a project to launch in (ADR 0076).
    */
   readonly chatFolder?: string
 }
@@ -49,7 +49,7 @@ function launchSettings(fields: LaunchCommandFields, base: LaunchScheduleTarget 
   }
 }
 
-/** A Launch schedule with no project: each run starts a new Chat (ADR 0075). */
+/** A Launch schedule with no project: each run starts a new Chat (ADR 0076). */
 function newChatLaunchTarget(fields: LaunchCommandFields, base: LaunchScheduleTarget | undefined) {
   if (fields.workspace !== undefined) throw new Error(NEW_CHAT_WORKSPACE_REFUSAL)
   return {

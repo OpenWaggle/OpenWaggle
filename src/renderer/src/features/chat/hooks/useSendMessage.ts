@@ -172,7 +172,7 @@ export function createSendHandlers(deps: SendMessageDeps) {
 
   async function handleSendWaggle(payload: AgentSendPayload, config: WaggleConfig) {
     if (!activeSessionId) {
-      // A new Chat has no project, which Waggle runs in (ADR 0075): refuse before creating one.
+      // A new Chat has no project, which Waggle runs in (ADR 0076): refuse before creating one.
       if (!projectPath) throw new Error('Waggle needs a project. Choose one to start Waggle.')
       /*
        * Awaited, and its failure propagates - the same reason the classic path does it. Dispatched

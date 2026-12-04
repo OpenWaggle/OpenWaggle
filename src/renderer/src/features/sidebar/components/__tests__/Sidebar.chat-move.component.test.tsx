@@ -38,7 +38,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
 
 import { Sidebar } from '../Sidebar'
 
-/** The person moves a Chat to a project from its row menu (ADR 0075, issue #577 slice 6). */
+/** The person moves a Chat to a project from its row menu (ADR 0076, issue #577 slice 6). */
 
 const OPENWAGGLE = '/repo/openwaggle'
 const GOSAFE = '/repo/gosafe'

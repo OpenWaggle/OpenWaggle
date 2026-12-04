@@ -16,7 +16,7 @@ import {
 } from './chat-hive.test-harness'
 import { chatMoveAgents, moveAsPerson, moveWhenIdle } from './chat-move.test-support'
 
-/** A moved Chat's Hive, authority and Heartbeats (ADR 0075, issue #577 slice 6). */
+/** A moved Chat's Hive, authority and Heartbeats (ADR 0076, issue #577 slice 6). */
 
 const { state, getPathMock } = vi.hoisted(() => ({
   state: { userDataDir: '' },

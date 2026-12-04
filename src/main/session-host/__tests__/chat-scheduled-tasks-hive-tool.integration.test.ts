@@ -12,7 +12,7 @@ import {
 } from './chat-hive.test-harness'
 import { chatScheduledTasks } from './chat-scheduled-tasks.test-support'
 
-/** A Chat's agent schedules work with the Hive tool (ADR 0075, issue #577 slice 8). */
+/** A Chat's agent schedules work with the Hive tool (ADR 0076, issue #577 slice 8). */
 
 const { state, getPathMock } = vi.hoisted(() => ({
   state: { userDataDir: '' },

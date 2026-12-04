@@ -19,7 +19,7 @@ function lifecycleTargetProjectPath(payload: LocalSessionCommandPayload) {
 }
 
 /**
- * A launch or create with no project names the caller's own, and a Chat has none (ADR 0075): the
+ * A launch or create with no project names the caller's own, and a Chat has none (ADR 0076): the
  * Hive tool fills in the Chat folder it works in. Refused with what to do instead, for a Chat's
  * agent and its Workers alike, before any scope or catalog check could word it as a missing project.
  */

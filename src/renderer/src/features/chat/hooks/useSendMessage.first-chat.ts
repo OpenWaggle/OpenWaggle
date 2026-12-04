@@ -17,7 +17,7 @@ interface FirstChatDeps {
 
 /**
  * Creates a new Chat from a draft with no project, its folder named from `firstMessage` (ADR
- * 0075), then hands it to `deliver` for its first Run. Like a project draft's first send, it locks
+ * 0076), then hands it to `deliver` for its first Run. Like a project draft's first send, it locks
  * the draft's settings first and starts the Chat at the thinking level the draft showed.
  */
 export async function sendFirstChatMessage(

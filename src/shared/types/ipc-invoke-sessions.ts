@@ -53,7 +53,7 @@ export interface IpcSessionInvokeChannelMap {
   }
   /**
    * Creates a Chat, a Session with no project, in a Chat folder named from `firstMessage`, which
-   * the caller sends next as the Chat's first message (ADR 0075).
+   * the caller sends next as the Chat's first message (ADR 0076).
    */
   'sessions:create-chat': {
     args: [firstMessage: string, model?: SupportedModelId, thinkingLevel?: ThinkingLevel]
@@ -61,7 +61,7 @@ export interface IpcSessionInvokeChannelMap {
   }
   /**
    * Moves a Chat the person started to a project, once: the same Session, now in the project's
-   * opened checkout, with its Chat folder kept (ADR 0075).
+   * opened checkout, with its Chat folder kept (ADR 0076).
    */
   'sessions:move-to-project': {
     args: [sessionId: SessionId, projectPath: string]
@@ -81,7 +81,7 @@ export interface IpcSessionInvokeChannelMap {
   }
   /**
    * The Chat folder the Session owns and how many files it holds, which the delete dialog names,
-   * or null when the Session owns none (ADR 0075).
+   * or null when the Session owns none (ADR 0076).
    */
   'sessions:chat-folder-contents': {
     args: [id: SessionId]
@@ -89,7 +89,7 @@ export interface IpcSessionInvokeChannelMap {
   }
   /**
    * How many of the Sessions own a Chat folder, which deleting them moves to the Trash, for the
-   * confirmation of a delete of several Sessions or of a project's (ADR 0075).
+   * confirmation of a delete of several Sessions or of a project's (ADR 0076).
    */
   'sessions:owned-chat-folder-count': {
     args: [ids: readonly SessionId[]]
@@ -97,7 +97,7 @@ export interface IpcSessionInvokeChannelMap {
   }
   /**
    * The files in the Chat folder the Session works in, or else the one it owns, for the header's
-   * Files button; null when it has none (ADR 0075).
+   * Files button; null when it has none (ADR 0076).
    */
   'sessions:chat-folder-files': {
     args: [id: SessionId]

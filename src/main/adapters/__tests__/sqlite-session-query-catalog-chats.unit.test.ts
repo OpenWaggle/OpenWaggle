@@ -9,7 +9,7 @@ import {
   makeSessionQueryRuntime as makeRuntime,
 } from './sqlite-session-query-test-layer'
 
-// The sidebar's search reads this list with only a search text; Chats have no project (ADR 0075).
+// The sidebar's search reads this list with only a search text; Chats have no project (ADR 0076).
 describe('SQLite Session catalog search over Chats', () => {
   let temporaryRoot = ''
   let runtime: ReturnType<typeof makeRuntime> | null = null

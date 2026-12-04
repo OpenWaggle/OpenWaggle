@@ -26,7 +26,7 @@ const { useSendMessage } = await import('../useSendMessage')
 type SendOptions = Parameters<typeof useSendMessage>[0]
 
 /**
- * New chat clears the saved open project in the background (ADR 0075). Until that write lands,
+ * New chat clears the saved open project in the background (ADR 0076). Until that write lands,
  * or when it fails, the preference still names the project the person was in before.
  */
 const PREVIOUS_PROJECT = '/repo/previous'

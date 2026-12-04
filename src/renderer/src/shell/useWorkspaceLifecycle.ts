@@ -251,7 +251,7 @@ export function useWorkspaceLifecycle() {
       'filePicker.toggle': () =>
         commandSurface === 'files' ? closeCommandSurface() : openCommandSurface('files'),
       'chat.new': () => startDraftSessionRoute(),
-      // A draft with no project is a new Chat (ADR 0075).
+      // A draft with no project is a new Chat (ADR 0076).
       'chats.new': () => startDraftSessionRoute(null),
       'terminal.toggle': terminalCommands.toggleTerminal,
       'terminal.new': terminalCommands.newTerminal,

@@ -24,7 +24,7 @@ import type { PiRuntimeServicesOptions } from '../pi-provider-resources'
 
 /**
  * The agent in a Chat gets OpenWaggle's opening in place of Pi's coding one, and keeps
- * everything Pi writes after it (ADR 0075). These run the real OpenWaggle runtime against a faux
+ * everything Pi writes after it (ADR 0076). These run the real OpenWaggle runtime against a faux
  * model and read the system prompt of the request it receives.
  */
 
@@ -195,7 +195,7 @@ describe('the system prompt of a Chat', () => {
     expect(chat).toBe(project.replace(PI_OPENING, chatOpening(folder)))
   })
 
-  it('still tells the agent how to load web search, which every Run has (ADR 0076)', async () => {
+  it('still tells the agent how to load web search, which every Run has (ADR 0077)', async () => {
     const folder = temporaryDirectory('openwaggle-chat-folder-')
 
     const prompt = await firstRequestPrompt(folder, {

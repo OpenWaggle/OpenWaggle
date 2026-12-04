@@ -31,7 +31,7 @@ export const ATTACHMENT_TEST_SCHEMA_STATEMENTS = [
   ...CHAT_FOLDER_ATTACHMENT_MIGRATION.statements,
 ] as const
 
-/** Binds `sessionId` to a Chat folder at `folderPath`, as creating a Chat does (ADR 0075). */
+/** Binds `sessionId` to a Chat folder at `folderPath`, as creating a Chat does (ADR 0076). */
 export function bindChatFolder(sql: SqlClient.SqlClient, sessionId: string, folderPath: string) {
   const workspaceId = `chat-folder-${sessionId}`
   return Effect.gen(function* () {

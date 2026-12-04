@@ -195,7 +195,7 @@ export function useChatRouteEffects({
   useRouteWorkspace(routeSessionTreeId, routeBranchId, routeNodeId)
 
   const routeProjectPath = routeSessionDetail?.projectPath ?? null
-  // A Chat belongs to no project (ADR 0075): opening one, or a new one, leaves the open project.
+  // A Chat belongs to no project (ADR 0076): opening one, or a new one, leaves the open project.
   const chatOpen = draftSession
     ? draftSession.projectPath === null
     : routeSessionDetail !== null && isChatSession(routeSessionDetail)

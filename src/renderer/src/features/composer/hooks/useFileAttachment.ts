@@ -72,7 +72,7 @@ function reportAttachmentError(
   onToast?.(message)
 }
 
-/** A composer with no project is a Chat's, which takes files of any type (ADR 0075). */
+/** A composer with no project is a Chat's, which takes files of any type (ADR 0076). */
 function prepareSelectedFiles(projectPath: string | null, files: readonly File[]) {
   return projectPath === null
     ? api.prepareChatAttachments(files)

@@ -17,7 +17,7 @@ function isChatPath(pathname: string) {
 
 /**
  * Whether a Chat's Scheduled surface shows `view`: its list, a new task with no project, a
- * Heartbeat into the Chat, or a task that starts a new chat each time (ADR 0075).
+ * Heartbeat into the Chat, or a task that starts a new chat each time (ADR 0076).
  */
 function chatPanelShows(
   view: ScheduledTasksView,

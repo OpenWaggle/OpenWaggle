@@ -23,7 +23,7 @@ import {
 } from './chat-folder-host.test-support'
 
 /**
- * A Chat owns the folder it was created in (ADR 0075). Deleting it moves that folder to the
+ * A Chat owns the folder it was created in (ADR 0076). Deleting it moves that folder to the
  * operating system's Trash, never deletes it for good, and still deletes the Chat when the Trash
  * refuses.
  */

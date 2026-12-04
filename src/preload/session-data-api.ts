@@ -1,7 +1,7 @@
 import { invoke } from './electron-transport'
 
 /**
- * Bounded Session reads (v1 performance, B5), the capped Chat folder reads (ADR 0075) and the
+ * Bounded Session reads (v1 performance, B5), the capped Chat folder reads (ADR 0076) and the
  * batched account read, kept beside api.ts for its line budget.
  */
 export const sessionDataApi = {

@@ -12,7 +12,7 @@ const entries = new Map<string, WatchEntry>()
  * Watches `root` for changes while anyone holds it, calling `onChange` on each one. Main keeps one
  * watch per window and folder, so the window asks once for every view of a folder and stops only
  * when the last lets go: the Files panel closing must not stop the header's Files button hearing a
- * Chat folder change (ADR 0075).
+ * Chat folder change (ADR 0076).
  */
 export function retainWorkspaceFileWatch(root: string, onChange: () => void) {
   let entry = entries.get(root)

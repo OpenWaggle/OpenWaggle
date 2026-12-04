@@ -54,7 +54,7 @@ export interface SessionWorkspaceResourceRepositoryShape {
   ) => Effect.Effect<number, Error>
   readonly getBound: (sessionId: SessionId) => Effect.Effect<SessionWorkspaceResource | null, Error>
   /**
-   * Where the Chat folder `sessionId` owns is, or null when it owns none (ADR 0075). Ownership is
+   * Where the Chat folder `sessionId` owns is, or null when it owns none (ADR 0076). Ownership is
    * not the binding: a Chat moved to a project still owns its folder, and a Worker working in its
    * Queen's folder owns none.
    */

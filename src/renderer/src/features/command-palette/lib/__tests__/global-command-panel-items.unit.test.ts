@@ -80,7 +80,7 @@ describe('createPanelCommandItems', () => {
     expect(items.at(-1)).toMatchObject({ description: 'Acme Notes', trailingBadge: 'Global' })
   })
 
-  it('leaves out the surfaces a Chat does not offer (ADR 0075)', () => {
+  it('leaves out the surfaces a Chat does not offer (ADR 0076)', () => {
     const items = createPanelCommandItems({
       settings: SETTINGS,
       extensionPanels: PANELS,

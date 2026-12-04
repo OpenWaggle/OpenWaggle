@@ -34,7 +34,7 @@ export interface SidebarProjectGroup {
 
 export interface SidebarProjectGroups {
   readonly projects: readonly SidebarProjectGroup[]
-  /** Chats, which belong to no project (ADR 0075), unpinned and in the sort order. */
+  /** Chats, which belong to no project (ADR 0076), unpinned and in the sort order. */
   readonly chats: readonly SessionSummary[]
   /** Chats listed under Pinned instead, so an empty Chats section can say where they went. */
   readonly pinnedChatCount: number

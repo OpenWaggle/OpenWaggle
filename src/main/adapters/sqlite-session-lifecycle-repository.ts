@@ -85,7 +85,7 @@ function resolveAuthorityOrigin(
 /**
  * The scope a new Session keeps: a Worker's is narrowed to its project. Only the person, or a
  * Scheduled task acting for them, makes a Chat, and a client profile's scope names projects, so a
- * Session with no project never carries one (ADR 0075). A Chat a Scheduled task launches within
+ * Session with no project never carries one (ADR 0076). A Chat a Scheduled task launches within
  * limits that reach every project has nothing to narrow; its ceiling and capabilities are stored
  * apart. A Worker of a Chat acting for the person keeps none either: the scope its parent's agent
  * was given is the Host's own, not the person's policy, and a Worker's reach comes from its Hive
