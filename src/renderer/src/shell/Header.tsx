@@ -135,12 +135,14 @@ function useHeaderGit(activeSessionId: SessionId | null) {
  */
 function headerTitle(input: {
   readonly activeSessionId: SessionId | null
+  /** A draft with no project is a new Chat (ADR 0075). */
+  readonly projectPath: string | null
   readonly activeSession: { readonly id: SessionId; readonly title: string } | null
   readonly activeSessionTree: { readonly session: SessionSummary } | null
   readonly sessions: readonly SessionSummary[]
 }) {
   const { activeSessionId } = input
-  if (!activeSessionId) return 'New session'
+  if (!activeSessionId) return input.projectPath === null ? 'New chat' : 'New session'
   if (input.activeSessionTree?.session.id === activeSessionId) {
     return input.activeSessionTree.session.title
   }
@@ -170,7 +172,13 @@ export function Header() {
   const toggleSessionSummary = useSessionSummaryUIStore((state) => state.togglePanel)
   useSessionSummaryToggleFocus(activeSessionKey, sessionSummaryPanel)
 
-  const title = headerTitle({ activeSessionId, activeSession, activeSessionTree, sessions })
+  const title = headerTitle({
+    activeSessionId,
+    projectPath,
+    activeSession,
+    activeSessionTree,
+    sessions,
+  })
   const currentSessionIdentity = sessionIdentity(
     [...(activeSessionTree ? [activeSessionTree.session] : []), ...sessions, ...archivedSessions],
     activeSessionId,

@@ -265,4 +265,13 @@ describe('Header', () => {
       expect(screen.getByText('release-lead')).toBeInTheDocument()
     }
   })
+
+  it('names a new Chat and shows no project for it (ADR 0075)', async () => {
+    resetWorkspaceShellStores(null)
+    useChatStore.setState({ activeSessionId: null, draftSession: { projectPath: null } })
+    await renderHeader()
+
+    expect(screen.getByText('New chat')).toBeInTheDocument()
+    expect(screen.queryByText('No project')).not.toBeInTheDocument()
+  })
 })

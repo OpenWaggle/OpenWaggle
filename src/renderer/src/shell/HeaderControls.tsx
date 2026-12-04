@@ -166,12 +166,15 @@ export function HeaderLeft({
               / {activeBranchName}
             </span>
           ) : null}
-          <span
-            className="no-drag flex h-5 max-w-36 shrink-0 items-center truncate rounded border border-border bg-bg-tertiary px-2 text-xs text-text-secondary"
-            title={currentProjectName}
-          >
-            <span className="truncate">{currentProjectName}</span>
-          </span>
+          {/* A Chat belongs to no project (ADR 0075), so it shows none. */}
+          {projectPath ? (
+            <span
+              className="no-drag flex h-5 max-w-36 shrink-0 items-center truncate rounded border border-border bg-bg-tertiary px-2 text-xs text-text-secondary"
+              title={currentProjectName}
+            >
+              <span className="truncate">{currentProjectName}</span>
+            </span>
+          ) : null}
         </div>
         {sessionIdentity ? <HeaderSessionIdentity sessionIdentity={sessionIdentity} /> : null}
       </div>
