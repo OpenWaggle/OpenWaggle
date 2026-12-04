@@ -1,10 +1,12 @@
-import { mkdir, rmdir } from 'node:fs/promises'
+import { mkdir, readdir, rmdir } from 'node:fs/promises'
 import path from 'node:path'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { type ChatLifecycleCommand, chatFirstMessage } from '@shared/types/session-lifecycle'
 import { isNodeError } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
-import { chatFolderName } from '../domain/chats/chat-folder-name'
+import { chatFolderName, endsLikeChatFolderOf } from '../domain/chats/chat-folder-name'
 import { SessionLifecyclePreparationError } from '../errors'
+import { createLogger } from '../logger'
 import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-repository'
 import { chatFoldersRoot } from '../services/chat-folder-path'
 
@@ -58,6 +60,47 @@ export function makeChatFolder(
 export function removeEmptyChatFolder(folderPath: string | undefined) {
   if (!folderPath) return Effect.void
   return Effect.promise(() => rmdir(folderPath).catch(() => undefined))
+}
+
+const logger = createLogger('session-lifecycle/chat-folder')
+
+/** The folders in `chatFoldersRoot()` whose names end as `sessionId`'s Chat folder's does. */
+function foldersEndingLikeChatFolderOf(sessionId: string) {
+  const root = chatFoldersRoot()
+  return Effect.promise(() =>
+    readdir(root).then(
+      (names) =>
+        names
+          .filter((name) => endsLikeChatFolderOf(name, sessionId))
+          .map((name) => path.join(root, name)),
+      (error: unknown) => {
+        if (!isNodeError(error, 'ENOENT')) {
+          logger.warn('Could not list the Chat folders to recover an unfinished create.', {
+            sessionId,
+            error: String(error),
+          })
+        }
+        return []
+      },
+    ),
+  )
+}
+
+/**
+ * Removes the empty Chat folder a create made for `sessionId` when the Host stopped before the
+ * commit, which leaves only the Pi file in its attempt. Another Chat's folder can end with the same
+ * short id, so a folder a Workspace names stays, and `rmdir` leaves any folder that holds
+ * something.
+ */
+export function removeUncommittedChatFolder(sql: SqlClient.SqlClient, sessionId: string) {
+  return Effect.gen(function* () {
+    for (const folderPath of yield* foldersEndingLikeChatFolderOf(sessionId)) {
+      const named = yield* sql`
+        SELECT 1 FROM workspace_resources WHERE working_path = ${folderPath} LIMIT 1
+      `
+      if (named.length === 0) yield* removeEmptyChatFolder(folderPath)
+    }
+  })
 }
 
 export function provisionedChatFolder(plan: SessionLifecycleWorkspacePlan) {

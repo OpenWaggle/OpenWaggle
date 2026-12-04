@@ -28,6 +28,7 @@ import {
   makeChatFolder,
   provisionedChatFolder,
   removeEmptyChatFolder,
+  removeUncommittedChatFolder,
 } from './session-lifecycle-chat-folder'
 import {
   prepareForkWhenForking,
@@ -105,19 +106,23 @@ function recoverPendingAttempts(sql: SqlClient.SqlClient) {
   return Effect.gen(function* () {
     const rows = yield* sql<{
       readonly attempt_id: string
+      readonly session_id: string
       readonly committed_session_id: string | null
       readonly pi_session_file: string | null
     }>`
-      SELECT attempts.attempt_id, attempts.pi_session_file,
+      SELECT attempts.attempt_id, attempts.session_id, attempts.pi_session_file,
         sessions.id AS committed_session_id
       FROM session_lifecycle_preparation_attempts AS attempts
       LEFT JOIN sessions ON sessions.id = attempts.session_id
       ORDER BY attempts.created_at
     `
+    // Recovery runs before the Host serves or starts the services that create Sessions, so no
+    // preparation of this Host is in flight while it removes what an unfinished one left.
     for (const row of rows) {
       const file = row.pi_session_file
-      if (file && row.committed_session_id === null) {
-        yield* Effect.promise(() => rm(file, { force: true }))
+      if (row.committed_session_id === null) {
+        if (file) yield* Effect.promise(() => rm(file, { force: true }))
+        yield* removeUncommittedChatFolder(sql, row.session_id)
       }
       yield* deletePreparationAttempt(sql, row.attempt_id)
     }

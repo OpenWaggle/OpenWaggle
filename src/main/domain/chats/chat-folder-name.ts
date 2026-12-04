@@ -36,6 +36,10 @@ function messageWords(message: string) {
   return name || UNNAMED_CHAT_WORDS
 }
 
+function shortId(sessionId: string) {
+  return sessionId.replace(/-/g, '').slice(0, SHORT_ID_LENGTH).toLowerCase()
+}
+
 /**
  * The name of a Chat's folder (ADR 0076): the local date it was started, the first words of its
  * first message and the start of its Session id, so two Chats started the same day with the same
@@ -46,6 +50,13 @@ export function chatFolderName(input: {
   readonly firstMessage: string
   readonly sessionId: string
 }) {
-  const shortId = input.sessionId.replace(/-/g, '').slice(0, SHORT_ID_LENGTH).toLowerCase()
-  return `${localDate(input.createdAt)}-${messageWords(input.firstMessage)}-${shortId}`
+  return `${localDate(input.createdAt)}-${messageWords(input.firstMessage)}-${shortId(input.sessionId)}`
+}
+
+/**
+ * Whether `name` ends as the name of `sessionId`'s Chat folder does. Only the start of the id ends
+ * it, so the folder of another Session whose id starts the same way matches too.
+ */
+export function endsLikeChatFolderOf(name: string, sessionId: string) {
+  return name.endsWith(`-${shortId(sessionId)}`)
 }

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId, WorkspaceId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -128,5 +129,100 @@ describe('Session lifecycle preparation: Chats', () => {
     )
 
     expect(entries).toEqual([])
+  })
+})
+
+/**
+ * A Host that stopped between making a Chat folder and committing the create left an empty folder
+ * nothing removed: the attempt it recovers records only the Pi file.
+ */
+describe('Session lifecycle preparation recovery: Chat folders', () => {
+  let home = ''
+
+  beforeEach(async () => {
+    home = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-lifecycle-chat-recovery-'))
+    vi.stubEnv('HOME', home)
+  })
+
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await fs.rm(home, { recursive: true, force: true })
+  })
+
+  /** Prepares a Chat, runs `beforeRecovery` as the Host stops before the commit, then recovers. */
+  function recoverAfterStop(
+    name: string,
+    beforeRecovery: (
+      sql: SqlClient.SqlClient,
+      folderPath: string,
+    ) => Effect.Effect<void, unknown> = () => Effect.void,
+  ) {
+    const layer = makeLifecyclePreparationLayer(path.join(home, `${name}.sqlite`), [])
+    return Effect.runPromise(
+      Effect.gen(function* () {
+        const service = yield* SessionLifecyclePreparationService
+        const attempt = yield* service.prepare({
+          callerId: 'gui:local-user',
+          identities,
+          request: chatRequest,
+        })
+        const folderPath =
+          attempt.workspacePlan.mode === 'provisioned'
+            ? attempt.workspacePlan.workspace.workingPath
+            : ''
+        yield* beforeRecovery(yield* SqlClient.SqlClient, folderPath)
+        yield* service.recoverPending
+        return folderPath
+      }).pipe(Effect.provide(layer)),
+    )
+  }
+
+  function exists(target: string) {
+    return fs.stat(target).then(
+      () => true,
+      () => false,
+    )
+  }
+
+  it('removes the empty Chat folder of a create that never committed', async () => {
+    const folderPath = await recoverAfterStop('empty')
+
+    expect(await exists(folderPath)).toBe(false)
+    expect(await exists(path.dirname(folderPath))).toBe(true)
+  })
+
+  it('keeps the folder when something was written to it', async () => {
+    const folderPath = await recoverAfterStop('written', (_sql, folder) =>
+      Effect.promise(() => fs.writeFile(path.join(folder, 'notes.md'), 'Rent')),
+    )
+
+    expect(await fs.readdir(folderPath)).toEqual(['notes.md'])
+  })
+
+  it('keeps the Chat folder of a create that committed', async () => {
+    const folderPath = await recoverAfterStop('committed', (sql) =>
+      sql`INSERT INTO sessions (id, project_path) VALUES (${identities.sessionId}, ${''})`.pipe(
+        Effect.asVoid,
+      ),
+    )
+
+    expect(await exists(folderPath)).toBe(true)
+  })
+
+  // Folder names end with only the start of the Session id, which another Chat can share.
+  it("keeps another Chat's empty folder whose name ends the same way", async () => {
+    const chats = path.join(home, '.openwaggle', 'chats')
+    const other = path.join(chats, '2026-11-30-plan-a-trip-5e551011')
+    await recoverAfterStop('shared-short-id', (sql) =>
+      Effect.gen(function* () {
+        yield* Effect.promise(() => fs.mkdir(other))
+        yield* sql`
+          INSERT INTO workspace_resources (id, project_path, kind, working_path)
+          VALUES (${'workspace-other'}, ${''}, ${'chat-folder'}, ${other})
+        `
+      }),
+    )
+
+    expect(await exists(other)).toBe(true)
   })
 })
