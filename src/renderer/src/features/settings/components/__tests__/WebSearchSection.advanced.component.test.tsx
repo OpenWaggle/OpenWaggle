@@ -75,26 +75,35 @@ describe('Settings > Web search > Advanced', () => {
   })
 
   // Only the service rows said why a removal failed: Datalab has none, and Gemini's is up in
-  // Search with, so a failed removal from PDFs re-enabled Remove with no message beside it.
+  // Search with, so a failed removal from PDFs re-enabled Remove with no message beside it. Gemini
+  // is both a service and a PDF reader, so then its message showed twice on the page.
   it.each([
-    ['datalab', 'Datalab'],
-    ['gemini', 'Gemini'],
-  ] as const)('says under PDFs why the %s key could not be removed', async (reader, name) => {
-    useSettings({ pdf: reader }, [reader])
-    mocks.api.removeWebSearchKey.mockRejectedValue(
-      new Error(
-        `OpenWaggle could not remove the ${name} key. The system keychain is locked or not available.`,
-      ),
-    )
-    await openAdvanced()
+    ['PDFs', 'datalab', 'Datalab'],
+    ['PDFs', 'gemini', 'Gemini'],
+    ['Search with', 'gemini', 'Gemini'],
+  ] as const)(
+    'says once, under %s, why the %s key could not be removed',
+    async (where, reader, name) => {
+      useSettings({ pdf: reader }, [reader])
+      mocks.api.removeWebSearchKey.mockRejectedValue(
+        new Error(
+          `OpenWaggle could not remove the ${name} key. The system keychain is locked or not available.`,
+        ),
+      )
+      await openAdvanced()
+      // A service with a saved key is listed in Search with once the saved keys load.
+      await screen.findAllByRole('button', { name: `Remove ${name} key` })
+      const row = () => (where === 'PDFs' ? pdfRow() : serviceRow(name))
 
-    fireEvent.click(await within(pdfRow()).findByRole('button', { name: `Remove ${name} key` }))
+      fireEvent.click(within(row()).getByRole('button', { name: `Remove ${name} key` }))
 
-    expect(await within(pdfRow()).findByRole('alert')).toHaveTextContent(
-      `OpenWaggle could not remove the ${name} key. The system keychain is locked`,
-    )
-    expect(within(pdfRow()).getByText('Key saved')).toBeInTheDocument()
-  })
+      expect(await within(row()).findByRole('alert')).toHaveTextContent(
+        `OpenWaggle could not remove the ${name} key. The system keychain is locked`,
+      )
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+      expect(within(row()).getByText('Key saved')).toBeInTheDocument()
+    },
+  )
 
   it('says video is ready once Gemini can be used', async () => {
     useSettings({ browserSignIn: true })
@@ -156,6 +165,13 @@ describe('Settings > Web search > Advanced', () => {
     expect(saved?.order.at(-1)).toEqual({ service: saved?.customServices[0]?.id, on: true })
   })
 })
+
+function serviceRow(name: string) {
+  const radio = screen.getByRole('radio', { name: new RegExp(`^${name}`, 'u') })
+  const row = radio.closest('[data-web-search-service]')
+  if (!(row instanceof HTMLElement)) throw new Error(`No row for ${name}`)
+  return row
+}
 
 function pdfRow() {
   const row = screen.getByRole('combobox', { name: 'PDFs' }).closest('[data-web-search-setting]')

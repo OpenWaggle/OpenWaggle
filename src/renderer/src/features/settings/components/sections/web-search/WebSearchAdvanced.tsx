@@ -77,7 +77,7 @@ function PdfRow({ model }: { readonly model: WebSearchSettingsModel }) {
       below={
         reader ? (
           <>
-            <KeyRemovalError service={reader} model={model} />
+            <KeyRemovalError service={reader} place="pdf" model={model} />
             {editing ? (
               <KeyEditor
                 service={reader}
@@ -95,6 +95,7 @@ function PdfRow({ model }: { readonly model: WebSearchSettingsModel }) {
           service={reader}
           name={PDF_READER_NAMES[reader]}
           model={model}
+          place="pdf"
           editing={editing}
           onEditingChange={setEditing}
         />

@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
-import type { WebSearchSettingsModel } from './use-web-search-settings'
+import type { KeyPlace, WebSearchSettingsModel } from './use-web-search-settings'
 
 interface KeyControlsProps {
   readonly service: string
@@ -36,7 +36,14 @@ export function Tag({
 }
 
 /** Add key, or Key saved with Remove. A saved key is never shown again. */
-export function KeyButtons({ service, name, model, editing, onEditingChange }: KeyControlsProps) {
+export function KeyButtons({
+  service,
+  name,
+  model,
+  place,
+  editing,
+  onEditingChange,
+}: KeyControlsProps & { readonly place: KeyPlace }) {
   if (model.keys.has(service)) {
     return (
       <>
@@ -46,7 +53,7 @@ export function KeyButtons({ service, name, model, editing, onEditingChange }: K
           size="xs"
           aria-label={`Remove ${name} key`}
           disabled={model.removeKey.isPending}
-          onClick={() => model.removeKey.mutate(service)}
+          onClick={() => model.removeKey.mutate({ service, place })}
         >
           Remove
         </Button>
@@ -66,18 +73,26 @@ export function KeyButtons({ service, name, model, editing, onEditingChange }: K
 }
 
 /**
- * Why removing this service's key failed, under its row; the key is still saved, so the row keeps
- * saying so. Cleared when a removal is tried again.
+ * Why removing this service's key failed, under the row whose Remove was pressed; the key is still
+ * saved, so the row keeps saying so. Cleared when a removal is tried again.
  */
 export function KeyRemovalError({
   service,
+  place,
   model,
 }: {
   readonly service: string
+  readonly place: KeyPlace
   readonly model: WebSearchSettingsModel
 }) {
   const removal = model.removeKey
-  if (!removal.isError || removal.variables !== service) return null
+  if (
+    !removal.isError ||
+    removal.variables.service !== service ||
+    removal.variables.place !== place
+  ) {
+    return null
+  }
   return (
     <p role="alert" className="basis-full pl-7 text-xs text-error-text">
       {ipcErrorMessage(removal.error)}

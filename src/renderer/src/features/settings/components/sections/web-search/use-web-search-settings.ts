@@ -13,6 +13,12 @@ const logger = createRendererLogger('settings/web-search')
 const NO_KEYS: ReadonlySet<string> = new Set()
 
 /**
+ * Where a key's Remove was pressed: a service's row in Search with, or the PDFs row. Gemini is
+ * both, so a failed removal says why in that place only.
+ */
+export type KeyPlace = 'service' | 'pdf'
+
+/**
  * Settings > Web search: the setting, saved whole, and the services with a saved key. A save
  * applies to the next message; a key goes to the encrypted store and is never read back.
  */
@@ -43,8 +49,9 @@ export function useWebSearchSettings() {
   })
 
   const removeKey = useMutation({
-    mutationFn: (service: string) => api.removeWebSearchKey(service),
-    onSuccess: (services, service) => {
+    mutationFn: (input: { readonly service: string; readonly place: KeyPlace }) =>
+      api.removeWebSearchKey(input.service),
+    onSuccess: (services, { service }) => {
       storeKeys(services)
       // A chosen service that cannot search any more hands every search back to Automatic.
       const left = new Set(services)

@@ -101,6 +101,7 @@ function ServiceSide({
           service={row.id}
           name={row.name}
           model={model}
+          place="service"
           editing={editing}
           onEditingChange={onEditingChange}
         />
@@ -157,7 +158,7 @@ function ServiceRow(props: {
           onEditingChange={props.onEditingChange}
         />
       </div>
-      <KeyRemovalError service={row.id} model={model} />
+      <KeyRemovalError service={row.id} place="service" model={model} />
       {props.editing ? (
         <KeyEditor
           service={row.id}
