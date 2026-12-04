@@ -8,6 +8,8 @@ import {
   worktreePlanKey,
 } from '@/features/git'
 import { usePreferencesStore } from '@/features/settings/state'
+import { useChatStore } from '../state/chat-store'
+import { composerProjectPath } from '../state/composer-project-path'
 import { withInlineVisualizationContext } from '../state/inline-visualization-state'
 
 interface UseComposerSendGateInput {
@@ -20,10 +22,13 @@ interface UseComposerSendGateInput {
 
 /**
  * Wires the composer context strip (WS1b) and gates send: a worktree-mode first
- * send is blocked (with a toast) until a Worktree base ref is resolvable.
+ * send is blocked (with a toast) until a Worktree base ref is resolvable. A Chat has
+ * no checkout (ADR 0076), so nothing is planned or blocked for one; what is open says
+ * whether it is a Chat, not the saved project the chat route clears in the background.
  */
 export function useComposerSendGate(input: UseComposerSendGateInput) {
-  const projectPath = usePreferencesStore((s) => s.settings.projectPath)
+  const savedProjectPath = usePreferencesStore((s) => s.settings.projectPath)
+  const projectPath = useChatStore((state) => composerProjectPath(state, savedProjectPath))
   const defaultEnvironmentMode = usePreferencesStore(
     (s) => s.settings.defaultSessionEnvironmentMode,
   )
@@ -37,7 +42,8 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
   // Both blocking outcomes stop a send. 'worktree-missing' additionally offers recover-or-switch
   // actions in the context row, so the user is not stuck.
   const sendBlockedReason =
-    strip.sendPlan.kind === 'blocked' || strip.sendPlan.kind === 'worktree-missing'
+    projectPath !== null &&
+    (strip.sendPlan.kind === 'blocked' || strip.sendPlan.kind === 'worktree-missing')
       ? strip.sendPlan.reason
       : null
   const guardedSend = (payload: AgentSendPayload) => {

@@ -1,5 +1,6 @@
 import type { AgentSendPayload } from '@shared/types/agent'
 import { SessionId } from '@shared/types/brand'
+import type { SessionDetail } from '@shared/types/session'
 import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -28,6 +29,8 @@ vi.mock('@/features/settings/state', () => ({
 }))
 
 const { useComposerSendGate } = await import('../useComposerSendGate')
+const { useChatStore } = await import('../../state/chat-store')
+const initialChat = useChatStore.getState()
 
 const PAYLOAD: AgentSendPayload = {
   text: 'do the thing',
@@ -49,7 +52,10 @@ describe('useComposerSendGate', () => {
     pendingWorktreePlanWriteMock.mockReturnValue(undefined)
   })
 
-  afterEach(clearInlineVisualizationStatesForTests)
+  afterEach(() => {
+    clearInlineVisualizationStatesForTests()
+    useChatStore.setState(initialChat, true)
+  })
 
   it('reports why sending is refused when the session worktree has vanished', () => {
     /*
@@ -173,6 +179,62 @@ describe('useComposerSendGate', () => {
     void result.current.guardedSend(PAYLOAD)
 
     expect(onSend).toHaveBeenCalledOnce()
+  })
+
+  /*
+   * A Chat has no checkout (ADR 0076), and the saved project above ('/repo', in worktree mode) can
+   * still name the project the person left while the chat route clears it. The gate planned that
+   * project's worktree, and with no project at all blocked the Chat for want of a base branch.
+   */
+  it.each([
+    [
+      'a New chat draft',
+      { activeSessionId: null, activeSession: null, draftSession: { projectPath: null } },
+    ],
+    [
+      'an open Chat with no message yet',
+      {
+        activeSessionId: SessionId('chat-1'),
+        activeSession: {
+          id: SessionId('chat-1'),
+          title: 'Split the rent',
+          projectPath: null,
+          chatFolderPath: '/home/me/.openwaggle/chats/2026-12-04-split-the-rent-chat0001',
+          messages: [],
+          createdAt: 1,
+          updatedAt: 1,
+        } satisfies SessionDetail,
+      },
+    ],
+  ])('plans no worktree for %s and never blocks its send', async (_name, open) => {
+    useChatStore.setState(open)
+    useSessionContextRowMock.mockReturnValue(
+      stripWith({
+        kind: 'blocked',
+        reason: 'Select a base branch before sending in worktree mode.',
+      }),
+    )
+    const onSend = vi.fn(async () => {})
+    const onToast = vi.fn()
+    const { result } = renderHook(() =>
+      useComposerSendGate({
+        activeSessionId: open.activeSessionId,
+        session: open.activeSession,
+        isFirstMessage: true,
+        onSend,
+        onToast,
+      }),
+    )
+
+    await result.current.guardedSend(PAYLOAD)
+
+    expect(useSessionContextRowMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ projectPath: null }),
+    )
+    expect(result.current.sendBlockedReason).toBeNull()
+    expect(onToast).not.toHaveBeenCalled()
+    expect(onSend).toHaveBeenCalledOnce()
+    expect(stashDraftWorktreePlanMock).not.toHaveBeenCalled()
   })
 
   it('attaches the latest mounted visualization state to an active-session send', async () => {
