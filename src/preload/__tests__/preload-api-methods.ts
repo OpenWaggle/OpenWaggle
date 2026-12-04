@@ -253,6 +253,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   ...PRELOAD_SOURCE_CONTROL_METHODS,
   // Attachments and voice
   'prepareAttachments',
+  'prepareChatAttachments',
   'prepareAttachmentFromText',
   'prepareImageAttachment',
   'onPrepareAttachmentFromTextProgress',

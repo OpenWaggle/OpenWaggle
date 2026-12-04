@@ -147,6 +147,8 @@ export interface OpenWaggleApi
     projectPath: string,
     files: readonly File[],
   ): Promise<PreparedSelectedAttachment[]>
+  /** Files attached in a Chat, which has no project: any type is taken (ADR 0075). */
+  prepareChatAttachments(files: readonly File[]): Promise<PreparedSelectedAttachment[]>
   prepareAttachmentFromText: IpcInvokeMethod<'attachments:prepare-from-text'>
   /** A pasted image has no file to read, so its bytes become the attachment (ADR 0068). */
   prepareImageAttachment: IpcInvokeMethod<'attachments:prepare-image-from-bytes'>

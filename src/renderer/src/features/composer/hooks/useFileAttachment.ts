@@ -72,8 +72,15 @@ function reportAttachmentError(
   onToast?.(message)
 }
 
+/** A composer with no project is a Chat's, which takes files of any type (ADR 0075). */
+function prepareSelectedFiles(projectPath: string | null, files: readonly File[]) {
+  return projectPath === null
+    ? api.prepareChatAttachments(files)
+    : api.prepareAttachments(projectPath, files)
+}
+
 async function prepareAndAttach(
-  projectPath: string,
+  projectPath: string | null,
   files: readonly File[],
   addAttachments: (attachments: PreparedAttachment[]) => void,
   setAttachmentError: (error: string | null) => void,
@@ -82,7 +89,7 @@ async function prepareAndAttach(
 ) {
   try {
     setAttachmentError(null)
-    const prepared = await trackAttachmentPreparation(api.prepareAttachments(projectPath, files))
+    const prepared = await trackAttachmentPreparation(prepareSelectedFiles(projectPath, files))
     if (!isCurrentDraft()) return
     if (prepared.length === 0) return
     registerAttachmentPreviewUrls(prepared, files)
@@ -165,10 +172,6 @@ export function useFileAttachment({
 
   async function validateAndAttach(files: readonly File[]) {
     if (disabled) return
-    if (!projectPath) {
-      setAttachmentError('Select a project before attaching files.')
-      return
-    }
     if (files.length === 0) return
     if (isAtCapacity) return
 
@@ -205,10 +208,6 @@ export function useFileAttachment({
    */
   function attachClipboardImage() {
     if (disabled || isAtCapacity) return
-    if (!projectPath) {
-      setAttachmentError('Select a project before attaching files.')
-      return
-    }
     void attachClipboardImageFromShell({
       addAttachments,
       isCurrentDraft: captureInputGuard(),

@@ -11,7 +11,7 @@ vi.mock('electron', () => ({
 }))
 
 import { ipcRenderer, webUtils } from 'electron'
-import { prepareSelectedAttachments } from '../electron-transport'
+import { prepareSelectedAttachments, prepareSelectedChatAttachments } from '../electron-transport'
 
 function preparedImage(name: string) {
   return {
@@ -108,5 +108,29 @@ describe('prepareSelectedAttachments', () => {
 
     expect(result).toEqual([])
     expect(ipcRenderer.invoke).not.toHaveBeenCalled()
+  })
+
+  it('prepares files for a Chat, which has no project, through the Chat channel', async () => {
+    vi.mocked(webUtils.getPathForFile).mockImplementation((file) =>
+      file.name === 'budget.xlsx' ? '/Users/me/budget.xlsx' : '',
+    )
+    vi.mocked(ipcRenderer.invoke).mockImplementation((channel) =>
+      Promise.resolve(
+        channel === 'attachments:prepare-for-chat'
+          ? [preparedImage('budget.xlsx')]
+          : preparedImage('image.png'),
+      ),
+    )
+    const workbook = new File(['cells'], 'budget.xlsx')
+
+    const result = await prepareSelectedChatAttachments([workbook, screenshotFile()])
+
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('attachments:prepare-for-chat', [
+      '/Users/me/budget.xlsx',
+    ])
+    expect(result).toEqual([
+      { attachment: preparedImage('budget.xlsx'), fileIndex: 0 },
+      { attachment: preparedImage('image.png'), fileIndex: 1 },
+    ])
   })
 })

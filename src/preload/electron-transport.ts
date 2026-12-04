@@ -8,6 +8,7 @@ import type {
   IpcSendChannel,
 } from '@shared/types/ipc'
 import { contextBridge, type IpcRendererEvent, ipcRenderer, webUtils } from 'electron'
+import type { PreparedAttachment } from '@shared/types/agent'
 
 /**
  * The preload's only link to the desktop shell (ADR 0064): the typed channel contract of
@@ -50,6 +51,7 @@ export function on<C extends IpcEventChannel>(channel: C) {
 }
 
 const invokePrepareAttachments = invoke('attachments:prepare')
+const invokePrepareChatAttachments = invoke('attachments:prepare-for-chat')
 const invokePrepareImageFromBytes = invoke('attachments:prepare-image-from-bytes')
 
 // A file with no path, such as an image pasted from the clipboard, exists only in memory, so its
@@ -57,20 +59,19 @@ const invokePrepareImageFromBytes = invoke('attachments:prepare-image-from-bytes
 // taken by its name, and main reads its type from that name.
 const PATHLESS_IMAGE_NAME = /\.(?:gif|heic|heif|jpe?g|png|webp)$/iu
 
+type PrepareByPath = (paths: string[]) => Promise<PreparedAttachment[]>
+
 async function preparePathlessImage(file: File, fileIndex: number) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   return { attachment: await invokePrepareImageFromBytes(bytes, file.name, file.type), fileIndex }
 }
 
 async function prepareAttachmentsByPath(
-  projectPath: string,
+  prepareByPath: PrepareByPath,
   selected: readonly { readonly path: string; readonly fileIndex: number }[],
 ) {
   if (selected.length === 0) return []
-  const attachments = await invokePrepareAttachments(
-    projectPath,
-    selected.map(({ path }) => path),
-  )
+  const attachments = await prepareByPath(selected.map(({ path }) => path))
   if (attachments.length !== selected.length) {
     throw new Error('Attachment preparation returned an unexpected result count.')
   }
@@ -80,7 +81,7 @@ async function prepareAttachmentsByPath(
   }))
 }
 
-export async function prepareSelectedAttachments(projectPath: string, files: readonly File[]) {
+async function prepareSelectedFiles(prepareByPath: PrepareByPath, files: readonly File[]) {
   const selectedByPath = new Map<string, { readonly path: string; readonly fileIndex: number }>()
   const pathless: { readonly file: File; readonly fileIndex: number }[] = []
   files.forEach((file, fileIndex) => {
@@ -97,8 +98,17 @@ export async function prepareSelectedAttachments(projectPath: string, files: rea
 
   // A preparation that fails rejects, so a pathless image shows the same error a file would.
   const prepared = await Promise.all([
-    prepareAttachmentsByPath(projectPath, [...selectedByPath.values()]),
+    prepareAttachmentsByPath(prepareByPath, [...selectedByPath.values()]),
     Promise.all(pathless.map(({ file, fileIndex }) => preparePathlessImage(file, fileIndex))),
   ])
   return prepared.flat().sort((left, right) => left.fileIndex - right.fileIndex)
+}
+
+export function prepareSelectedAttachments(projectPath: string, files: readonly File[]) {
+  return prepareSelectedFiles((paths) => invokePrepareAttachments(projectPath, paths), files)
+}
+
+/** Files attached in a Chat, which has no project and takes any type (ADR 0075). */
+export function prepareSelectedChatAttachments(files: readonly File[]) {
+  return prepareSelectedFiles(invokePrepareChatAttachments, files)
 }
