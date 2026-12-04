@@ -13,10 +13,15 @@ const IDLE_GRACE_PERIOD_MS = 60_000
  * `host_draining`. `stop` stops the Host as a real one stops instead.
  */
 export async function installSessionHostTestRuntime() {
-  const { installSessionHostEventRuntime } = await import('../session-host/session-host-events')
-  const { SessionHostEventHub } = await import('../application/session-host-event-hub')
-  const { SessionHostLiveness, SESSION_HOST_LIVENESS_KINDS } =
-    await import('../application/session-host-liveness')
+  const [
+    { installSessionHostEventRuntime },
+    { SessionHostEventHub },
+    { SessionHostLiveness, SESSION_HOST_LIVENESS_KINDS },
+  ] = await Promise.all([
+    import('../session-host/session-host-events'),
+    import('../application/session-host-event-hub'),
+    import('../application/session-host-liveness'),
+  ])
   const drained = Promise.withResolvers<void>()
   const eventHub = new SessionHostEventHub()
   const liveness = new SessionHostLiveness({
