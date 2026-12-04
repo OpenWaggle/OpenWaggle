@@ -280,6 +280,8 @@ The `hive` tool's `schedule_list`, `schedule_read` and `schedule_runs` need `sch
 
 A top-level session's agent has both, unless its agent definition, or the agent or access profile that created the session, did not. A session created before scheduled tasks existed, or created from one, gets both the first time the Session Host starts after the update, under the same rule. A worker never gets either. When a session lacks one, `help` lists it under `Not available to this Session` with the reason, and `help` with a schedule action as `topic` explains why instead of saying the action does not exist.
 
+In a chat, `schedule_create` with `scheduleKind: "heartbeat"` and no `sessionId` wakes this chat, to continue the conversation. With `scheduleKind: "launch"` and no `projectPath` it starts a new chat each time, in a chat folder of its own, for a fresh run. That kind takes no `workspace`, and its `agent` must be an app-wide agent definition. Each refusal says what to change. Name `projectPath` to launch in a project instead. A `projectPath` that names the chat's own folder fails, because that folder is not a project.
+
 The [scheduled tasks reference](/docs/using-openwaggle/scheduled-tasks-reference) lists their commands, options and limits.
 
 ## Follow-up queue rules
