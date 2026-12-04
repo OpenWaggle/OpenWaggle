@@ -14,7 +14,11 @@ import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-
 
 const decodeStoredWebSearchSettings = Schema.decodeUnknownOption(webSearchSettingsSchema)
 
-/** The stored `webSearch` value; one that does not decode reads as the default. */
+/**
+ * The stored `webSearch` value, or the default when none is stored. Validation has already
+ * rejected a stored value that does not decode, so only a caller that skips it gets the default
+ * for one.
+ */
 export function resolveStoredWebSearchSettings(storedSettings: {
   readonly [SETTINGS_KEY_WEB_SEARCH]?: unknown
 }) {
