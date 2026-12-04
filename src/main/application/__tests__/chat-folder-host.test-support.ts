@@ -6,7 +6,8 @@ import type { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
 import * as SqlClient from 'effect/sql/SqlClient'
-import { afterEach, beforeEach, vi } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
+import { installSessionHostTestRuntime } from '../../test-support/session-host-test-runtime'
 
 /**
  * A Session Host in this process for Chat folder tests: the real runtime, store and Host UI
@@ -14,28 +15,25 @@ import { afterEach, beforeEach, vi } from 'vitest'
  */
 export function installChatFolderHost(state: { userDataDir: string }) {
   const host = { root: '' }
-  let releaseEventRuntime: (() => void) | undefined
+  let hostRuntime: Awaited<ReturnType<typeof installSessionHostTestRuntime>> | undefined
   beforeEach(async () => {
     host.root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-chat-folder-')))
     state.userDataDir = path.join(host.root, 'user-data')
     await fs.mkdir(state.userDataDir)
     const { resetAppRuntimeForTests } = await import('../../runtime')
     await resetAppRuntimeForTests()
-    const { installSessionHostEventRuntime } =
-      await import('../../session-host/session-host-events')
-    const { SessionHostEventHub } = await import('../session-host-event-hub')
-    const { SessionHostLiveness } = await import('../session-host-liveness')
-    releaseEventRuntime = installSessionHostEventRuntime({
-      eventHub: new SessionHostEventHub(),
-      liveness: new SessionHostLiveness({ idleGracePeriodMs: 60_000, requestShutdown: vi.fn() }),
-    })
+    hostRuntime = await installSessionHostTestRuntime()
   })
   afterEach(async () => {
-    releaseEventRuntime?.()
-    releaseEventRuntime = undefined
     const { resetAppRuntimeForTests } = await import('../../runtime')
-    await resetAppRuntimeForTests()
-    await fs.rm(host.root, { recursive: true, force: true })
+    const runtime = hostRuntime
+    hostRuntime = undefined
+    try {
+      // The Host drains whatever a test left running before its database closes.
+      await (runtime ? runtime.stop(resetAppRuntimeForTests) : resetAppRuntimeForTests())
+    } finally {
+      await fs.rm(host.root, { recursive: true, force: true })
+    }
   })
   return host
 }
