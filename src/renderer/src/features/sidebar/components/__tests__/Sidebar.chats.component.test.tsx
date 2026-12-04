@@ -171,20 +171,24 @@ describe('Sidebar Chats (ADR 0076)', () => {
     expect(within(chatsSection()).getByRole('button', { name: 'Draft chat' })).toBeInTheDocument()
   })
 
-  // Decided in #577: while a Chat is open no project is open, so New session starts a Chat too.
-  it('opens an empty Chat from New session while a Chat is open', async () => {
-    usePreferencesStore.setState((state) => ({
-      settings: { ...state.settings, projectPath: null },
-    }))
-    useChatStore.setState({ activeSessionId: CHAT.id, activeSession: { ...CHAT, messages: [] } })
-    await renderSidebar()
+  // Decided in #577: while a Chat is open no project is open, so New session starts a Chat too,
+  // also while the saved project still names the project the person left (`composerProjectPath`).
+  it.each([null, PROJECT])(
+    'opens an empty Chat from New session while a Chat is open, with the saved project %s',
+    async (savedProjectPath) => {
+      usePreferencesStore.setState((state) => ({
+        settings: { ...state.settings, projectPath: savedProjectPath },
+      }))
+      useChatStore.setState({ activeSessionId: CHAT.id, activeSession: { ...CHAT, messages: [] } })
+      await renderSidebar()
 
-    await userEvent.click(screen.getByRole('button', { name: 'New session' }))
+      await userEvent.click(screen.getByRole('button', { name: 'New session' }))
 
-    expect(useChatStore.getState().draftSession).toEqual(
-      expect.objectContaining({ projectPath: null }),
-    )
-  })
+      expect(useChatStore.getState().draftSession).toEqual(
+        expect.objectContaining({ projectPath: null }),
+      )
+    },
+  )
 
   it('says when there are no Chats', async () => {
     resetStores([PROJECT_SESSION])
