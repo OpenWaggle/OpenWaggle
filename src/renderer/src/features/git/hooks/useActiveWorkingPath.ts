@@ -1,6 +1,6 @@
 import { RepositoryPath } from '@shared/types/brand'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
-import { composerProjectPath, useChatStore } from '@/features/chat/state'
+import { useChatStore, useComposerProjectPathFrom } from '@/features/chat/state'
 import { usePreferencesStore } from '@/features/settings/state'
 
 /**
@@ -10,7 +10,7 @@ import { usePreferencesStore } from '@/features/settings/state'
  */
 function useSavedProjectOutsideChats() {
   const projectPath = usePreferencesStore((s) => s.settings.projectPath)
-  const chatOpen = useChatStore((state) => composerProjectPath(state, projectPath) === null)
+  const chatOpen = useComposerProjectPathFrom(projectPath) === null
   return chatOpen ? null : projectPath
 }
 

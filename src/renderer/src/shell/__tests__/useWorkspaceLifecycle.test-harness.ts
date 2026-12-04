@@ -200,7 +200,7 @@ vi.mock('@/features/sessions/hooks', async () => {
   const { composerProjectPath, useChatStore } = await import('@/features/chat/state')
   return {
     useOpenProjectPath: () =>
-      useChatStore((state) => composerProjectPath(state, lifecycleMocks.projectPath)),
+      useChatStore((state) => composerProjectPath(state, lifecycleMocks.projectPath, null)),
     useSessionProjectPath: () => lifecycleMocks.sessionProjectPath,
     useViewedSessionId: () => lifecycleMocks.viewedSessionId,
     useSessions: () => ({

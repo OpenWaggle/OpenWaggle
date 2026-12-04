@@ -1,5 +1,5 @@
 import { isChatSession } from '@shared/domain/chat-session'
-import { composerProjectPath, useChatStore } from '@/features/chat/state'
+import { useChatStore, useComposerProjectPathFrom } from '@/features/chat/state'
 import { useSessionProjectPath } from '@/features/sessions/hooks'
 
 /**
@@ -15,7 +15,7 @@ export function useScheduledTasksPanelScope() {
   const sessionProjectPath = useSessionProjectPath()
   return {
     sessionId: activeSessionId === null ? null : String(activeSessionId),
-    projectPath: useChatStore((state) => composerProjectPath(state, sessionProjectPath)),
+    projectPath: useComposerProjectPathFrom(sessionProjectPath),
     chat,
   }
 }

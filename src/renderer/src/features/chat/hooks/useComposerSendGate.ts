@@ -8,8 +8,7 @@ import {
   worktreePlanKey,
 } from '@/features/git'
 import { usePreferencesStore } from '@/features/settings/state'
-import { useChatStore } from '../state/chat-store'
-import { composerProjectPath } from '../state/composer-project-path'
+import { useComposerProjectPathFrom } from '../state/composer-project-path'
 import { withInlineVisualizationContext } from '../state/inline-visualization-state'
 
 interface UseComposerSendGateInput {
@@ -28,7 +27,7 @@ interface UseComposerSendGateInput {
  */
 export function useComposerSendGate(input: UseComposerSendGateInput) {
   const savedProjectPath = usePreferencesStore((s) => s.settings.projectPath)
-  const projectPath = useChatStore((state) => composerProjectPath(state, savedProjectPath))
+  const projectPath = useComposerProjectPathFrom(savedProjectPath)
   const defaultEnvironmentMode = usePreferencesStore(
     (s) => s.settings.defaultSessionEnvironmentMode,
   )

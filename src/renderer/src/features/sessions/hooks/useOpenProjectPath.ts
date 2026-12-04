@@ -1,4 +1,4 @@
-import { composerProjectPath, useChatStore } from '@/features/chat/state'
+import { useComposerProjectPathFrom } from '@/features/chat/state'
 import { useProject } from './useProject'
 
 /**
@@ -8,5 +8,5 @@ import { useProject } from './useProject'
  */
 export function useOpenProjectPath() {
   const { projectPath } = useProject()
-  return useChatStore((state) => composerProjectPath(state, projectPath))
+  return useComposerProjectPathFrom(projectPath)
 }

@@ -5,7 +5,7 @@ import type { GitCommitSuccess } from '@shared/types/git'
 import type { SessionDetail, SessionSummary } from '@shared/types/session'
 import { lazy, Suspense, useLayoutEffect, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
-import { composerProjectPath, useChatStore } from '@/features/chat/state'
+import { useComposerProjectPathFrom } from '@/features/chat/state'
 import { useDiffRouteNavigation } from '@/features/diff-panel/hooks'
 import { useGit } from '@/features/git/hooks'
 import {
@@ -176,7 +176,7 @@ export function Header() {
   const { activeSessionTree, archivedSessions, sessions } = useSessions()
   const { projectPath: openProjectPath } = useProject()
   // A New chat draft is a Chat while the saved project still names the previous one (ADR 0076).
-  const projectPath = useChatStore((state) => composerProjectPath(state, openProjectPath))
+  const projectPath = useComposerProjectPathFrom(openProjectPath)
 
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
 

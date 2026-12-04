@@ -8,7 +8,7 @@ import { FirstSendFailed, MessageNotDelivered } from '@/features/chat/lib'
 import { createOptimisticUserMessage } from '@/features/chat/lib/useAgentChat.utils'
 import { useBackgroundRunStore } from '@/features/chat/state/background-run-store'
 import { useChatStore } from '@/features/chat/state/chat-store'
-import { composerProjectPath } from '@/features/chat/state/composer-project-path'
+import { useComposerProjectPathFrom } from '@/features/chat/state/composer-project-path'
 import { flushDraftAuthorizationModeToSession } from '@/features/chat/state/draft-authorization-mode-store'
 import { lockDraftForFirstSend } from '@/features/chat/state/draft-first-send-lock'
 import { useFirstSendPendingStore } from '@/features/chat/state/first-send-pending-store'
@@ -296,7 +296,7 @@ async function sendFirstMessageToSession(
 export function useSendMessage(options: UseSendMessageOptions) {
   const { activeSessionId, model, openProjectPath, sendMessage, sendWaggleMessage, ...rest } =
     options
-  const projectPath = useChatStore((state) => composerProjectPath(state, openProjectPath))
+  const projectPath = useComposerProjectPathFrom(openProjectPath)
   const startWaggleCollaboration = useWaggleStore((state) => state.startCollaboration)
 
   return createSendHandlers({

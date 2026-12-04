@@ -18,7 +18,8 @@ export function useWorkspaceSearchFolder() {
   const savedProjectPath = usePreferencesStore((state) => state.settings.projectPath)
   const newChat = useChatStore(
     (state) =>
-      state.activeSessionId === null && composerProjectPath(state, savedProjectPath) === null,
+      // With no Session selected there is no catalog summary to read.
+      state.activeSessionId === null && composerProjectPath(state, savedProjectPath, null) === null,
   )
   if (chatFolder !== null) return { path: chatFolder, chat: true }
   if (newChat) return { path: null, chat: true }
