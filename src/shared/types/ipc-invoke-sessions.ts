@@ -59,6 +59,14 @@ export interface IpcSessionInvokeChannelMap {
     args: [firstMessage: string, model?: SupportedModelId, thinkingLevel?: ThinkingLevel]
     return: SessionDetail
   }
+  /**
+   * Moves a Chat the person started to a project, once: the same Session, now in the project's
+   * opened checkout, with its Chat folder kept (ADR 0075).
+   */
+  'sessions:move-to-project': {
+    args: [sessionId: SessionId, projectPath: string]
+    return: SessionDetail
+  }
   'sessions:fork-to-new': {
     args: [sessionId: SessionId, model: SupportedModelId, targetNodeId: SessionNodeId]
     return: SessionCopyToNewResult

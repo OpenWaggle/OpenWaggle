@@ -4,12 +4,13 @@ import type { IpcInvokeChannel } from './ipc'
 
 export const HOST_UI_CONTRACT_VERSION = 1 as const
 /**
- * Chats ship with revision 33: creating a Session with no project, and reading the Chat folder a
- * Session owns before deleting it (ADR 0075).
+ * Chats ship with revision 33: creating a Session with no project, reading the Chat folder a
+ * Session owns before deleting it, and moving a Chat to a project (ADR 0075).
  */
 export const HOST_UI_REVISION_33_REQUIRED_CHANNELS = [
   'sessions:create-chat',
   'sessions:chat-folder-contents',
+  'sessions:move-to-project',
 ] as const satisfies readonly IpcInvokeChannel[]
 /** Desktop notifications ship with revision 31: the ones still outstanding (ADR 0062). */
 export const HOST_UI_REVISION_31_REQUIRED_CHANNELS = [
