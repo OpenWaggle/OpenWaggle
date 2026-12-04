@@ -134,6 +134,19 @@ export class TranscriptViewportController {
     this.applyLayout()
   }
 
+  /** Puts a mounted row at an offset from the viewport top: the reader navigated to it. */
+  showRow(position: ReadingPosition) {
+    this.holding = false
+    this.restingAtEnd = false
+    this.currentMode = { kind: 'anchored', key: position.key, top: position.top }
+    this.applyLayout()
+  }
+
+  /** Top of the mounted row with this key relative to the viewport top, or `null`. */
+  rowTop(key: string) {
+    return this.geometry.getRowTop(key)
+  }
+
   /** Ends a disclosure hold; a reader left at the live end resumes following it. */
   releaseHold() {
     this.holding = false

@@ -4,6 +4,7 @@ import {
   type SavedReadingPosition,
   saveReadingPositions,
 } from './transcript-reading-positions'
+import { navigateToRow } from './transcript-navigation'
 import type { TranscriptRowIndex } from './transcript-sent-turn'
 import { NEAR_BOTTOM_PX, TranscriptViewportController } from './transcript-viewport-controller'
 import {
@@ -64,7 +65,12 @@ export class TranscriptViewportSession {
   scroller: HTMLElement | null = null
   content: HTMLElement | null = null
   endSpace: HTMLElement | null = null
-  private pendingRestore: { position: SavedReadingPosition; deadline: number } | null = null
+  /** `navigated`: a row the reader asked for, shown without ending a held sent turn. */
+  private pendingRestore: {
+    position: SavedReadingPosition
+    deadline: number
+    navigated?: true
+  } | null = null
   private restoreArmed = false
   private skipNextLayout = false
   /*
@@ -226,6 +232,15 @@ export class TranscriptViewportSession {
     this.syncButton()
   }
 
+  /** Takes the reader to a row, mounted or not yet (the prompt rail, ADR 0075). */
+  navigateTo(key: string, smooth: boolean) {
+    this.interrupt()
+    this.pendingRestore = navigateToRow(this.controller, this.scroller, key, smooth)
+    // An unmounted row is shown once the window built around it mounts it.
+    if (this.pendingRestore) this.view.setPendingRestoreKey(key)
+    this.syncButton()
+  }
+
   anchorNewTurn(key: string, precedingKey: string | null) {
     this.interrupt()
     this.controller.anchorNewTurn(key, precedingKey)
@@ -269,7 +284,8 @@ export class TranscriptViewportSession {
     }
     if (this.controller.hasMountedRow(pending.position.key)) {
       this.settleRestore()
-      this.controller.restore(pending.position)
+      if (pending.navigated) this.controller.showRow(pending.position)
+      else this.controller.restore(pending.position)
     }
   }
 

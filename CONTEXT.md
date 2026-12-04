@@ -1470,6 +1470,10 @@ _Avoid_: run completion, turn end (reads as lifecycle only, not presentation)
 The single quiet transcript row that stands in for a settled turn's work — expandable back to the full turn. A turn that produced no work gets no fold row. It never stands in for an Authorization history entry, a pending interaction, an error, the Worktree launch trace, or a compaction row; those stay visible. A Waggle invocation folds per agent turn, each fold carrying its agent colour, with the Turn divider pill remaining the turn header above it.
 _Avoid_: run summary, "Completed in" (replaced phrasing), phase breakdown (deleted with the run summary), interrupted-run notice (replaced by the fold's You-stopped label), collapse row, turn divider
 
+**Prompt rail**:
+The column of markers in the transcript's left gutter, one per message the user wrote on the displayed path, that shows which turns are in view and takes the reader to a prompt. It lists prompts the Host still holds as well as loaded ones, and is shown only for four prompts or more and where the gutter has room (ADR 0075).
+_Avoid_: minimap (markers are evenly spaced, not placed by scroll position), timeline, message index, user message navigation
+
 **Changed files card**:
 The card under a settled turn's terminal message listing that Turn diff's changed files with per-file and total insertions and deletions; it auto-expands for the most recently settled turn when small and otherwise stays collapsed, and opens the Turn diff from its rows.
 _Avoid_: diff button (the hover affordance it replaces), diff card

@@ -14,6 +14,7 @@ import type { ChatRow } from '../lib/types-chat-row'
 import type { PendingSend } from '../model'
 import type { ChatRowRenderContext } from './ChatRowRenderContext'
 import { ScrollToBottomButton } from './ScrollToBottomButton'
+import { TranscriptPromptRailSlot } from './TranscriptPromptRailSlot'
 import { TranscriptRows } from './TranscriptRows'
 import { TranscriptLoadEdge, TranscriptTopEdge } from './TranscriptWindowEdges'
 
@@ -153,6 +154,7 @@ export function TranscriptViewport({
         </div>
       </div>
 
+      <TranscriptPromptRailSlot input={input} keys={keys} session={session} />
       <ScrollToBottomButton
         visible={showScrollToBottom || transcriptWindow.hasLater}
         working={isLoading}
