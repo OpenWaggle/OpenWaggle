@@ -10,12 +10,20 @@ vi.mock('@pierre/diffs/react', () => ({
 }))
 
 /** A web_search result as Pi records it: the text the model reads and the fork's details. */
-function searchResult(queryProviders: readonly { query: string; providers: string[] }[]) {
+function searchResult(
+  queryProviders: readonly { query: string; providers: string[]; limitReached?: string[] }[],
+  more: Record<string, unknown> = {},
+) {
   return {
-    content: { content: [{ type: 'text', text: 'Results' }], details: { queryProviders } },
+    content: {
+      content: [{ type: 'text', text: 'Results' }],
+      details: { queryProviders, ...more },
+    },
     state: 'success',
   }
 }
+
+const EXA_AT_FREE_LIMIT = { limitReached: [{ service: 'exa', name: 'Exa', free: true }] }
 
 describe('ToolCallBlock for web search', () => {
   it('names the service that answered the search', () => {
@@ -46,6 +54,43 @@ describe('ToolCallBlock for web search', () => {
     )
 
     expect(screen.getByText('Searched the web with OpenAI and Exa · 2 queries')).toBeInTheDocument()
+  })
+
+  it('warns that a service reached its limit when none was left to answer', () => {
+    const { container } = render(
+      <ToolCallBlock
+        name="web_search"
+        args='{"query":"electricity price spain"}'
+        state="input-complete"
+        result={searchResult(
+          [{ query: 'electricity price spain', providers: [], limitReached: ['exa'] }],
+          EXA_AT_FREE_LIMIT,
+        )}
+      />,
+    )
+
+    const row = screen.getByRole('button', { name: /^Exa reached its free limit/u })
+    expect(row).toHaveTextContent('Exa reached its free limit')
+    expect(row.querySelector('[data-tool-row-limit]')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: 'Failed' })).not.toBeInTheDocument()
+    expect(container.querySelector('[data-tool-limit-notice]')).toBeNull()
+  })
+
+  it('names the service that answered, under a line for the one at its limit', () => {
+    render(
+      <ToolCallBlock
+        name="web_search"
+        args='{"query":"q"}'
+        state="input-complete"
+        result={searchResult(
+          [{ query: 'q', providers: ['brave'], limitReached: ['exa'] }],
+          EXA_AT_FREE_LIMIT,
+        )}
+      />,
+    )
+
+    expect(screen.getByText('Exa reached its free limit')).toBeInTheDocument()
+    expect(screen.getByText('Searched the web with Brave Search · q')).toBeInTheDocument()
   })
 
   it('shows a running search before any service has answered', () => {

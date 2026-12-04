@@ -1,25 +1,35 @@
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import type { JsonObject } from '@shared/types/json'
+import { webSearchService } from '@shared/types/web-search'
 import { arrayLength, label, plural, stringArg, type ToolLabel } from './tool-label-parts'
 
 /**
  * Labels for the tools of OpenWaggle's web search fork (`@openwaggle/web-access`). A search names
  * the services that answered it, which only its result knows: the fork's `details.queryProviders`
- * lists each query's.
+ * lists each query's, with the ones it found at their limit. OpenWaggle adds `serviceNames` (your
+ * own services' names) and `limitReached` (each service at its limit, and whether that was its
+ * free limit) to the details (`web-search-limit.ts` in the main process).
  */
 
-/** Service names by the fork's provider id; another id shows as it is. */
-const SERVICE_NAMES: ReadonlyMap<string, string> = new Map([
-  ['exa', 'Exa'],
-  ['openai', 'OpenAI'],
-])
+const queriesPattern = {
+  queryProviders: P.array({
+    providers: P.array(P.string),
+    limitReached: P.optional(P.array(P.string)),
+  }),
+  serviceNames: P.optional(P.record(P.string, P.string)),
+}
 
-const answeredPattern = { queryProviders: P.array({ providers: P.array(P.string) }) }
+const limitPattern = { limitReached: P.array({ name: P.string, free: P.boolean }) }
 
+/** The names of the services that answered: a service at its limit never answers. */
 function answeringServices(details: unknown) {
-  if (!isMatching(answeredPattern, details)) return []
-  const ids = new Set(details.queryProviders.flatMap((query) => query.providers))
-  return [...ids].map((id) => SERVICE_NAMES.get(id) ?? id)
+  if (!isMatching(queriesPattern, details)) return []
+  const ids = new Set(
+    details.queryProviders.flatMap((query) =>
+      query.providers.filter((id) => !query.limitReached?.includes(id)),
+    ),
+  )
+  return [...ids].map((id) => details.serviceNames?.[id] ?? webSearchService(id)?.name ?? id)
 }
 
 /** `A`, `A and B`, `A, B and C`. */
@@ -28,9 +38,42 @@ function listed(names: readonly string[]) {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${last}` : (last ?? null)
 }
 
+/** `Exa reached its free limit`, `Exa and Brave Search reached their limit`. */
+function limitText(services: readonly { readonly name: string; readonly free: boolean }[]) {
+  const sentence = (group: readonly { readonly name: string }[], free: boolean) => {
+    const limit = free ? 'free limit' : 'limit'
+    const names = listed(group.map(({ name }) => name)) ?? ''
+    return `${names} reached ${group.length > 1 ? 'their' : 'its'} ${limit}`
+  }
+  const free = services.filter((service) => service.free)
+  const keyed = services.filter((service) => !service.free)
+  return [
+    free.length > 0 ? sentence(free, true) : null,
+    keyed.length > 0 ? sentence(keyed, false) : null,
+  ]
+    .filter((part) => part !== null)
+    .join(', and ')
+}
+
+/**
+ * The services a search found at their limit, and whether another service answered all the same.
+ * With none left, the search's own row says so; otherwise a line above it does.
+ */
+export function webSearchLimit(details: unknown) {
+  if (!isMatching(limitPattern, details) || details.limitReached.length === 0) return null
+  return {
+    text: limitText(details.limitReached),
+    answered: answeringServices(details).length > 0,
+  }
+}
+
 function searchLabel(args: JsonObject, details: unknown) {
   const queries = arrayLength(args, 'queries') ?? 0
   const services = listed(answeringServices(details))
+  const limit = webSearchLimit(details)
+  if (limit && !limit.answered) {
+    return label({ running: 'Searching the web', done: limit.text }, null, 'web search')
+  }
   return label(
     {
       running: 'Searching the web',

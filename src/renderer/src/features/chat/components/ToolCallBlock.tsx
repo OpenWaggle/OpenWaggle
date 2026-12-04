@@ -18,6 +18,7 @@ import {
 import { resolveActionText } from '@/features/chat/lib/tool-display'
 import { type ToolKind, toolKind } from '@/features/chat/lib/tool-kind'
 import type { SessionsToolTarget } from '@/features/chat/lib/tool-labels-sessions'
+import { webSearchLimit } from '@/features/chat/lib/tool-labels-web'
 import { EditRowDiff } from './EditRowDiff'
 import { CollapsedToolPreview, ToolCallHeader } from './ToolCallBlockChrome'
 import { CopyButton, ToolArgs, ToolResult } from './ToolCallBlockParts'
@@ -59,6 +60,8 @@ export interface ToolCallViewModel {
   readonly isError: boolean
   readonly isRunning: boolean
   readonly kind: ToolKind
+  /** A web search that found a service at its limit. */
+  readonly limit: ReturnType<typeof webSearchLimit>
   readonly liveOutputPreview: string
   readonly parsedArgs: JsonObject
   readonly path: string | null
@@ -118,6 +121,7 @@ function buildToolCallViewModel({
   const parsedArgs = parseToolArgs(args)
   const diff = result && !isError ? getEditDiff(result.content, name) : null
   const resultText = readableResultText(result, expanded, isRunning, isError)
+  const resultDetails = result ? getToolResultDetails(result.content) : undefined
 
   return {
     actionText: resolveActionText({
@@ -126,7 +130,7 @@ function buildToolCallViewModel({
       awaitingResult,
       isRunning,
       sessionTarget,
-      resultDetails: result ? getToolResultDetails(result.content) : undefined,
+      resultDetails,
     }),
     awaitingResult,
     command: getStringArg(parsedArgs, 'command'),
@@ -136,6 +140,7 @@ function buildToolCallViewModel({
     isError,
     isRunning,
     kind: toolKind(name),
+    limit: name === 'web_search' && !isRunning ? webSearchLimit(resultDetails) : null,
     parsedArgs,
     path: getStringArg(parsedArgs, 'path'),
     resultError,

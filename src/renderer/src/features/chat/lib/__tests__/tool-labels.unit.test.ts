@@ -99,6 +99,62 @@ describe('openWaggleToolLabel', () => {
     )
   })
 
+  it('names every service by its Settings name, or the name the result gives', () => {
+    const details = {
+      queryProviders: [
+        { query: 'a', providers: ['brave'] },
+        { query: 'b', providers: ['custom-intranet'] },
+      ],
+      serviceNames: { 'custom-intranet': 'Intranet' },
+    }
+    expect(openWaggleToolLabel('web_search', { queries: ['a', 'b'] }, null, details)?.done).toBe(
+      'Searched the web with Brave Search and Intranet · 2 queries',
+    )
+  })
+
+  it('names the service that answered, not the one at its limit', () => {
+    const details = {
+      queryProviders: [{ query: 'q', providers: ['brave'], limitReached: ['exa'] }],
+      limitReached: [{ service: 'exa', name: 'Exa', free: true }],
+    }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, details)?.done).toBe(
+      'Searched the web with Brave Search · q',
+    )
+  })
+
+  it('says which service reached its limit when none was left to answer', () => {
+    const details = {
+      queryProviders: [{ query: 'q', providers: [], limitReached: ['exa'] }],
+      limitReached: [{ service: 'exa', name: 'Exa', free: true }],
+    }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, details)?.done).toBe(
+      'Exa reached its free limit',
+    )
+    const keyed = {
+      queryProviders: [{ query: 'q', providers: ['brave'], limitReached: ['exa', 'brave'] }],
+      limitReached: [
+        { service: 'exa', name: 'Exa', free: false },
+        { service: 'brave', name: 'Brave Search', free: false },
+      ],
+    }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, keyed)?.done).toBe(
+      'Exa and Brave Search reached their limit',
+    )
+  })
+
+  it('says a browser preview visit to a search page is a search in the browser', () => {
+    expect(
+      labelOf('preview_navigate', { url: 'https://duckduckgo.com/?q=electricity%20price' }).done,
+    ).toBe('Searched in the browser on duckduckgo.com')
+    expect(
+      labelOf('preview_open', { target: { kind: 'url', url: 'https://duckduckgo.com/?q=a' } })
+        .running,
+    ).toBe('Searching in the browser on duckduckgo.com...')
+    expect(labelOf('preview_navigate', { url: 'https://duckduckgo.com/about' }).done).toBe(
+      'Navigated to https://duckduckgo.com/about',
+    )
+  })
+
   it('leaves Pi-native and unknown tools to their Pi names', () => {
     expect(openWaggleToolLabel('my_extension_tool', {})).toBeNull()
     expect(openWaggleToolLabel('preview_unknown', {})).toBeNull()
