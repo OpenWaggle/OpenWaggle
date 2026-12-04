@@ -4,13 +4,12 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { createRegistryClient, type RegistryClient } from './check-provenance-downgrade'
+import { DEPENDENCIES_FILE, parseDependencyLines } from './dependency-pins/lines'
 import {
   changedPins,
-  DEPENDENCIES_FILE,
   formatPinFinding,
   type ManifestPin,
   manifestPins,
-  parseDependencyLines,
   pinViolations,
 } from './dependency-pins/pins'
 import { parseBaseArgument, resolveBase } from './support/git-base'
