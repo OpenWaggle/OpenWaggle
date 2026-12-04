@@ -35,6 +35,7 @@ import {
   type QaContext,
   screenshot,
   setViewport,
+  smoothScrollAnimates,
   STEP_TIMEOUT_MS,
   WIDE_WINDOW,
 } from './page'
@@ -127,6 +128,7 @@ interface Report {
   readonly platform: string
   readonly frameMs: number
   readonly reducedMotion: boolean
+  readonly smoothScroll: boolean
   readonly viewportOverride: boolean
   readonly checks: readonly CheckResult[]
   readonly rendererErrors: readonly string[]
@@ -138,7 +140,7 @@ function markdown(report: Report) {
   return [
     `### Prompt rail QA on ${report.platform}`,
     '',
-    `Production build, hidden window. Frame interval ${report.frameMs.toFixed(1)} ms, system reduced motion ${String(report.reducedMotion)}, layout by device-metrics override ${String(report.viewportOverride)}.`,
+    `Production build, hidden window. Frame interval ${report.frameMs.toFixed(1)} ms, system reduced motion ${String(report.reducedMotion)}, Chromium animates a smooth scroll ${String(report.smoothScroll)}, layout by device-metrics override ${String(report.viewportOverride)}.`,
     '',
     '| Check | Result | Detail |',
     '| --- | --- | --- |',
@@ -173,7 +175,13 @@ async function qa(outputDir: string, profile: string, overCdp: boolean) {
     })
     await seed(page, profile, projectPath)
     const base = { app, page, cdp: await page.context().newCDPSession(page), outputDir }
-    const sizing: QaContext = { ...base, viewportOverride: false, frameMs: 0, reducedMotion: false }
+    const sizing: QaContext = {
+      ...base,
+      viewportOverride: false,
+      frameMs: 0,
+      reducedMotion: false,
+      smoothScroll: true,
+    }
     await setViewport(sizing, WIDE_WINDOW)
     const reducedMotion = await page.evaluate(
       () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -184,6 +192,7 @@ async function qa(outputDir: string, profile: string, overCdp: boolean) {
       viewportOverride: sizing.viewportOverride,
       frameMs: await frames(app, page),
       reducedMotion,
+      smoothScroll: await smoothScrollAnimates(page),
     }
     const checks = await runChecks(context)
     const measurements = await measureRail(context).catch((error: unknown) => {
@@ -194,6 +203,7 @@ async function qa(outputDir: string, profile: string, overCdp: boolean) {
       platform: `${process.platform}-${process.arch}`,
       frameMs: context.frameMs,
       reducedMotion: context.reducedMotion,
+      smoothScroll: context.smoothScroll,
       viewportOverride: context.viewportOverride,
       checks,
       rendererErrors,

@@ -128,11 +128,12 @@ export async function checkNearJump(context: QaContext) {
   await pressMarker(context, from - 1)
   const jump = await pressMarker(context, from)
   await parkPointer(context.page)
-  const cannotGlide = context.reducedMotion || context.frameMs > SLOW_FRAME_MS
+  const cannotGlide =
+    context.reducedMotion || !context.smoothScroll || context.frameMs > SLOW_FRAME_MS
   return {
     name: 'A press on a prompt within one screen glides to it and lands at 24px',
     pass: jump.landed && (cannotGlide || jump.positions >= GLIDE_MIN_POSITIONS),
-    detail: describeJump(jump),
+    detail: `${describeJump(jump)}${context.smoothScroll ? '' : '; Chromium applies a smooth scroll at once on this system'}`,
   }
 }
 

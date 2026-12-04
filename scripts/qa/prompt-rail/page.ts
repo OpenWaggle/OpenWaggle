@@ -17,6 +17,8 @@ export interface QaContext {
    * animates everywhere, but Chromium still skips a smooth scroll's animation on such a system.
    */
   readonly reducedMotion: boolean
+  /** Whether Chromium animates a smooth scroll here at all (`smoothScrollAnimates`). */
+  readonly smoothScroll: boolean
 }
 
 export const WIDE_WINDOW = { width: 1720, height: 1000 } as const
@@ -26,6 +28,7 @@ const POLL_MS = 25
 const RESIZE_TIMEOUT_MS = 2000
 const SETTLE_MS = 400
 const SHOT_TIMEOUT_MS = 10_000
+const SMOOTH_PROBE_PX = 100
 /** A hidden window under Xvfb paints about once a second, so every wait allows for that. */
 export const STEP_TIMEOUT_MS = 30_000
 const MARKER_POINT_INSET_PX = 10
@@ -189,4 +192,24 @@ export function frameIntervalMs(page: Page, frames: number) {
     }
     return (performance.now() - started) / count
   }, frames)
+}
+
+/**
+ * Whether Chromium animates `scrollBy({ behavior: 'smooth' })` here. On a system without rich
+ * animation, such as a remote Windows session, it applies the whole scroll at once, and then a
+ * near jump cannot glide whatever the rail asks for.
+ */
+export function smoothScrollAnimates(page: Page) {
+  return page.evaluate((distance) => {
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:10px;height:10px;overflow:auto'
+    const content = document.createElement('div')
+    content.style.height = `${String(distance * distance)}px`
+    probe.append(content)
+    document.body.append(probe)
+    probe.scrollBy({ top: distance, behavior: 'smooth' })
+    const appliedAtOnce = probe.scrollTop >= distance
+    probe.remove()
+    return !appliedAtOnce
+  }, SMOOTH_PROBE_PX)
 }
