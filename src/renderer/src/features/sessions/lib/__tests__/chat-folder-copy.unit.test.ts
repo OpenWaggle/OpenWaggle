@@ -69,9 +69,10 @@ describe('What the delete dialog says happens to the Chat folder of a Session mo
 })
 
 describe('What the person is told when a Chat folder stayed', () => {
+  // One sentence for a Chat and for a Session moved out of Chats, which is no longer a chat.
   it('says where the one folder is', () => {
     expect(keptChatFoldersNotice([{ sessionId: SessionId('chat-1'), path: FOLDER }])).toBe(
-      `The chat was deleted, but its folder could not be moved to the Trash. It is still at ${FOLDER}.`,
+      `Deleted, but the chat folder could not be moved to the Trash. It is still at ${FOLDER}.`,
     )
   })
 

@@ -52,12 +52,15 @@ export function movedChatFolderFate(folder: OwnedChatFolder | undefined) {
   return `${named} with ${files}, moves to the Trash. ${projectStays}`
 }
 
-/** Where the Chat folders a deletion could not move to the Trash are, or null when none stayed. */
+/**
+ * Where the Chat folders a deletion could not move to the Trash are, or null when none stayed. The
+ * deleted Session may have moved out of Chats (ADR 0075), so the sentence does not call it a chat.
+ */
 export function keptChatFoldersNotice(kept: readonly KeptChatFolder[]) {
   const [first] = kept
   if (!first) return null
   if (kept.length === 1) {
-    return `The chat was deleted, but its folder could not be moved to the Trash. It is still at ${first.path}.`
+    return `Deleted, but the chat folder could not be moved to the Trash. It is still at ${first.path}.`
   }
   return `${String(kept.length)} chat folders could not be moved to the Trash and stayed where they were, such as ${first.path}.`
 }

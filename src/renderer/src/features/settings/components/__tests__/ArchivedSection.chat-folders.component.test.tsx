@@ -107,7 +107,7 @@ describe('ArchivedSection Chat folders', () => {
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The chat was deleted, but its folder could not be moved to the Trash. It is still at /chats/settings.',
+      'Deleted, but the chat folder could not be moved to the Trash. It is still at /chats/settings.',
     )
   })
 })

@@ -276,7 +276,7 @@ describe('Sidebar Chats (ADR 0075)', () => {
     await vi.waitFor(() =>
       expect(useUIStore.getState().toastData).toEqual(
         expect.objectContaining({
-          message: `The chat was deleted, but its folder could not be moved to the Trash. It is still at ${folder}.`,
+          message: `Deleted, but the chat folder could not be moved to the Trash. It is still at ${folder}.`,
           persistent: true,
           action: expect.objectContaining({ label: 'Reveal in Finder' }),
         }),
