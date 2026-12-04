@@ -37,6 +37,13 @@ function runsSetupAction(preparation: WorkspacePreparation | null) {
   )
 }
 
+function failRunOnThrow<A>(evaluate: () => A) {
+  return Effect.try({
+    try: evaluate,
+    catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+  })
+}
+
 export function prepareActionWorkspace(
   input: AgentKernelRunInput,
   services: {
@@ -47,14 +54,12 @@ export function prepareActionWorkspace(
   return Effect.gen(function* () {
     // A Chat runs in its own folder (ADR 0075): no worktree to birth, no project setup to gate on.
     if (isChatSession(input.session)) {
-      const chatFolder = yield* Effect.try({
-        try: () => resolveSessionWorkingPath(input.session),
-        catch: (error) => (error instanceof Error ? error : new Error(String(error))),
-      })
+      const chatFolder = yield* failRunOnThrow(() => resolveSessionWorkingPath(input.session))
       const preparedEnvironment: PreparedEnvironment = {}
       return { projectPath: chatFolder, executionPath: chatFolder, preparedEnvironment }
     }
-    const projectPath = requireSessionProjectPath(input.session)
+    // A failure, not a throw: a defect here ended Run coordination and drained the Session Host.
+    const projectPath = yield* failRunOnThrow(() => requireSessionProjectPath(input.session))
     const resolveWorkspace = () =>
       services.workspaces.getBound(input.session.id).pipe(
         Effect.flatMap((workspace) =>
