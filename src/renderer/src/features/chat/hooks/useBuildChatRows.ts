@@ -140,6 +140,8 @@ export function buildChatRows(params: BuildChatRowsParams) {
   const hasPlacedCards = cards.afterMessageIndex.size > 0
   const movedDivider = movedToProjectDivider(params)
   const appendCardsAfter = (index: number) => {
+    // Rows are rebuilt on every streamed delta: a transcript with neither allocates nothing here.
+    if (!hasPlacedCards && movedDivider === null) return
     const divider = movedDivider?.index === index ? [movedDivider.row] : []
     const placed = hasPlacedCards ? (cards.afterMessageIndex.get(index) ?? []) : []
     // Cards after a message came before the move; before the first message, after it.
