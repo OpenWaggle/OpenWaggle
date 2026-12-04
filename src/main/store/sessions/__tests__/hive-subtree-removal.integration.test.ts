@@ -1,5 +1,7 @@
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { describe, expect, it, vi } from 'vitest'
 import * as Effect from 'effect/Effect'
+import * as Result from 'effect/Result'
 import {
   archiveStates,
   organizeAlone,
@@ -29,6 +31,18 @@ vi.mock('../../../utils/stream-bridge', () => ({
 
 const { archiveSessionWithHive, deleteSessionWithHive, unarchiveSessionWithHive } =
   await import('../../../application/host-ui-hive-removal-operations')
+
+/** `workerId` finished its task: its Delegation waits for review. */
+function settle(sql: SqlClient.SqlClient, workerId: string) {
+  return sql`
+    UPDATE delegation_contracts SET state = ${'ready_for_review'} WHERE child_session_id = ${workerId}
+  `
+}
+
+/** `sessionId`'s Run is still going. */
+function running(sql: SqlClient.SqlClient, sessionId: string) {
+  return sql`UPDATE session_runs SET status = ${'active'} WHERE session_id = ${sessionId}`
+}
 
 describe('Archiving and deleting a Session with the Hive under it', () => {
   const { log, runInHive } = useHiveRemovalHost(
@@ -146,8 +160,10 @@ describe('Archiving and deleting a Session with the Hive under it', () => {
   // under one are outside the project: a moved Chat's earlier Workers, left in its Chat folder.
   // Deleting the Chat alone was refused, and the removal failed (ADR 0076).
   it('deletes the Workers still under a Session a project removal deletes, each as part of it', async () => {
-    await runInHive('project-removal', () =>
-      deleteSessionWithHive(QUEEN, { removingProject: true }),
+    await runInHive('project-removal', (sql) =>
+      settle(sql, 'worker-b').pipe(
+        Effect.andThen(deleteSessionWithHive(QUEEN, { removingProject: true })),
+      ),
     )
 
     expect(log.commands).toEqual([
@@ -162,4 +178,52 @@ describe('Archiving and deleting a Session with the Hive under it', () => {
     ])
     expect(log.removingProject).toEqual(['grandchild', 'worker-a', 'worker-b', 'queen'])
   })
+
+  // The person confirms Remove project before any deletion starts. A Worker spawned after that,
+  // by a Run still going or a Hive wake, was archived, stopped and deleted with the Session
+  // without being confirmed; the removal now fails as the confirmation would have (PR #580).
+  it.each([
+    {
+      busy: 'a Worker under it works on its Delegation, its Run over',
+      seed: (_sql: SqlClient.SqlClient) => Effect.void,
+      refusal: 'A Worker under this session is still working',
+    },
+    {
+      busy: 'the session itself is running',
+      seed: (sql: SqlClient.SqlClient) =>
+        settle(sql, 'worker-b').pipe(Effect.andThen(running(sql, 'queen'))),
+      refusal: 'This session is still running',
+    },
+    {
+      busy: 'a Worker under it is running, its Delegation settled',
+      seed: (sql: SqlClient.SqlClient) =>
+        settle(sql, 'worker-b').pipe(Effect.andThen(running(sql, 'grandchild'))),
+      refusal: 'A Worker under this session is still working',
+    },
+  ])(
+    'keeps the whole Hive, archiving nothing, when a project removal finds $busy',
+    async ({ seed, refusal }) => {
+      const result = await runInHive('project-removal-busy', (sql) =>
+        Effect.gen(function* () {
+          yield* seed(sql)
+          const outcome = yield* Effect.result(
+            deleteSessionWithHive(QUEEN, { removingProject: true }),
+          )
+          return {
+            refusal: Result.isFailure(outcome) ? String(outcome.failure) : 'The Hive was deleted.',
+            states: yield* archiveStates(sql),
+          }
+        }),
+      )
+
+      expect(result.refusal).toContain(refusal)
+      expect(log.commands).toEqual([])
+      expect(result.states).toEqual({
+        queen: false,
+        'worker-a': false,
+        'worker-b': false,
+        grandchild: false,
+      })
+    },
+  )
 })

@@ -21,6 +21,7 @@ import type {
   SessionTreeUiStatePatch,
   SessionWorkspaceSelection,
 } from '@shared/types/session'
+import type { DelegationState } from '@shared/types/session-collaboration'
 import type {
   HiveSessionCatalogPage,
   HiveTreeSessionCatalogPage,
@@ -269,6 +270,12 @@ export interface HiveSubtreeMember {
    * subtree's root was archived (`hiveArchiveIdempotencyPrefix`).
    */
   readonly archivedWithRoot: boolean
+  /** The Session has a Run that has not settled (`LIVE_RUN_STATUSES`). */
+  readonly liveRun: boolean
+  /** The state of the Delegation the Session works on; null when it has none. */
+  readonly delegationState: DelegationState | null
+  /** Under its parent only through retired task-runner lineage. */
+  readonly historical: boolean
 }
 
 export class SessionRepository extends Context.Service<SessionRepository, SessionRepositoryShape>()(

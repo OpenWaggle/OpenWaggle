@@ -1,7 +1,17 @@
+import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import { SessionId } from '@shared/types/brand'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import { describe, expect, it, vi } from 'vitest'
-import { createChat, run, sessionDetail, setUpChatHiveHost } from './chat-hive.test-harness'
+import { createdSessionId, type HiveToolResult } from './chat-hive-tool-results'
+import {
+  createChat,
+  eventually,
+  run,
+  runSql,
+  sessionDetail,
+  setUpChatHiveHost,
+  startPayload,
+} from './chat-hive.test-harness'
 import { chatMoveAgents, moveWhenIdle } from './chat-move.test-support'
 
 /**
@@ -82,6 +92,23 @@ async function sessionsLeft(sessionIds: readonly string[]) {
   return sessions.map((session) => String(session.id))
 }
 
+/** The Sessions among `sessionIds` that are archived. */
+async function archivedAmong(sessionIds: readonly string[]) {
+  const { listSessionsByIds } = await import('../../store/sessions')
+  const sessions = await listSessionsByIds(sessionIds.map((id) => SessionId(id)))
+  return sessions.filter((session) => session.archived === true).map((session) => session.id)
+}
+
+async function hasLiveRun(sessionId: string) {
+  const rows = await runSql(
+    (sql) => sql`
+      SELECT 1 FROM session_runs
+      WHERE session_id = ${sessionId} AND status IN ${sql.in([...LIVE_RUN_STATUSES])}
+    `,
+  )
+  return rows.length > 0
+}
+
 describe('Removing the project a Chat with Workers moved to', () => {
   it('deletes the moved Chat with the Workers it left in its Chat folder, then trashes the folder', async () => {
     trash.items = []
@@ -98,5 +125,42 @@ describe('Removing the project a Chat with Workers moved to', () => {
 
     expect(await sessionsLeft([chatId, earlierWorker])).toEqual([])
     expect(trash.items).toEqual([chatFolder])
+  })
+
+  // The person confirms the Sessions Remove project deletes before it deletes any. Deleting the
+  // moved Chat archived, stopped and deleted a Worker its Run spawned after that (PR #580).
+  it('keeps the moved Chat and its Workers while a Worker it spawned since is running', async () => {
+    const project = await knownProject('gosafe')
+    const chatId = await createChat('Plan the trip to Porto')
+    const earlierWorker = await spawnWorkerOf(chatId)
+    await moveWhenIdle(chatId, project)
+    const spawned = Promise.withResolvers<HiveToolResult>()
+    const finish = Promise.withResolvers<void>()
+    await chatHive.asPerson(startPayload(chatId, 'Book the hotel.'), async (turn) => {
+      // The Worker works until the test is done with it.
+      if (turn.sessionId !== chatId) {
+        await finish.promise
+        return 'Done.'
+      }
+      if (!turn.intent.hiveWake) {
+        spawned.resolve(await turn.hive({ action: 'spawn', objective: 'Book the hotel.' }))
+      }
+      return 'Done.'
+    })
+    const laterWorker = createdSessionId(await spawned.promise)
+
+    try {
+      await eventually(
+        async () => !(await hasLiveRun(chatId)) && (await hasLiveRun(laterWorker)),
+        `the Run of Chat ${chatId} to end, with Worker ${laterWorker} running`,
+      )
+      await expect(deleteAsProjectRemoval(chatId)).rejects.toThrow(
+        'A Worker under this session is still working',
+      )
+      expect(await sessionsLeft([chatId, earlierWorker, laterWorker])).toHaveLength(3)
+      expect(await archivedAmong([chatId, earlierWorker, laterWorker])).toEqual([])
+    } finally {
+      finish.resolve()
+    }
   })
 })

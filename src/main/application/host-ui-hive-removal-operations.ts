@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { isActiveWorkerTask } from '@shared/domain/active-worker-task'
 import { sessionDeleteRequestOptionsSchema } from '@shared/schemas/session-operation-requests'
 import {
   SESSION_ALREADY_DELETED_MESSAGE,
@@ -178,6 +179,30 @@ function requireArchivedHive(members: readonly HiveSubtreeMember[]) {
     : Effect.void
 }
 
+/**
+ * Remove project lists the Sessions it deletes when the person confirms, and refuses if a Worker
+ * among them is on an active task (`isActiveWorkerTask`). The Host checks that again when it
+ * deletes, and the Runs too: a Run of the Session still going, or a Hive wake, can spawn a Worker
+ * after the listing, which archiving the Hive would stop and delete unconfirmed.
+ */
+function refuseBusyHive(members: readonly HiveSubtreeMember[]) {
+  const [root] = members
+  if (root?.liveRun === true) {
+    return Effect.fail(
+      new Error(
+        'This session is still running, so it was kept with its Workers. Stop it, then try again.',
+      ),
+    )
+  }
+  return workersOf(members).some((member) => member.liveRun || isActiveWorkerTask(member))
+    ? Effect.fail(
+        new Error(
+          'A Worker under this session is still working, so the session and its Workers were kept. Stop that Worker or wait for it to finish, then try again.',
+        ),
+      )
+    : Effect.void
+}
+
 function alreadyDeleted(error: unknown) {
   return causeMessages(error).some((message) => message.includes(SESSION_ALREADY_DELETED_MESSAGE))
 }
@@ -192,7 +217,8 @@ function alreadyDeleted(error: unknown) {
  * deleted the Session is kept (`HiveDeletionIncompleteError`). A project removal deletes its
  * Sessions leaves first itself, one at a time, so the Workers still under one when it is deleted
  * are those outside the project: a moved Chat's earlier Workers, left in its Chat folder (ADR
- * 0076). They go with it, each deletion still made as part of removing the project.
+ * 0076). They go with it, each deletion still made as part of removing the project, unless the
+ * Session or one of them is still at work (`refuseBusyHive`): then nothing is archived or deleted.
  *
  * Returns every Session it deleted, and the Chat folders they owned that stayed on disk instead
  * of moving to the Trash (ADR 0076).
@@ -214,6 +240,7 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
       yield* deleteOne(sessionId)
       return { sessionIds: [sessionId], keptChatFolders }
     }
+    if (options.removingProject) yield* refuseBusyHive(before)
     if (!options.requireArchived) {
       if (before[0]?.archived !== true) {
         yield* organizeSession({ operation: 'archive', sessionId }, 'session-archived')

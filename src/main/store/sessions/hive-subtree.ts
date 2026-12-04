@@ -1,5 +1,7 @@
 import * as SqlClient from 'effect/sql/SqlClient'
+import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import { SessionId } from '@shared/types/brand'
+import type { DelegationState } from '@shared/types/session-collaboration'
 import * as Effect from 'effect/Effect'
 import {
   type HiveSubtreeMember,
@@ -21,12 +23,16 @@ interface HiveSubtreeRow {
   readonly archived: number
   readonly latest_operation: string | null
   readonly latest_idempotency_key: string | null
+  readonly live_run: number
+  readonly delegation_state: DelegationState | null
+  readonly historical: number
 }
 
 /**
  * The Session and every Worker under it. Spawn lineage is the Hive; retired task-runner lineage
  * (`session_lineage`) is read too, because it blocks deleting its parent just the same. A Session
- * reached at two depths keeps the deeper one, so each Worker stays deeper than its parent.
+ * reached at two depths keeps the deeper one, so each Worker stays deeper than its parent. Its
+ * Delegation state and whether it is historical are read as the Session list reads them.
  */
 export function hiveSubtreeEffect(sessionId: SessionId) {
   return Effect.gen(function* () {
@@ -53,9 +59,20 @@ export function hiveSubtreeEffect(sessionId: SessionId) {
         GROUP BY session_id
       )
       SELECT members.session_id, members.parent_session_id, members.depth, sessions.archived,
-        latest.operation AS latest_operation, latest.idempotency_key AS latest_idempotency_key
+        latest.operation AS latest_operation, latest.idempotency_key AS latest_idempotency_key,
+        EXISTS (
+          SELECT 1 FROM session_runs AS runs
+          WHERE runs.session_id = members.session_id
+            AND runs.status IN ${sql.in([...LIVE_RUN_STATUSES])}
+        ) AS live_run,
+        COALESCE(delegations.state, legacy.delegation_state) AS delegation_state,
+        (legacy.session_id IS NOT NULL AND spawn.child_session_id IS NULL) AS historical
       FROM members
       JOIN sessions ON sessions.id = members.session_id
+      LEFT JOIN session_spawn_lineage AS spawn ON spawn.child_session_id = members.session_id
+      LEFT JOIN session_lineage AS legacy ON legacy.session_id = members.session_id
+      LEFT JOIN delegation_contracts AS delegations
+        ON delegations.child_session_id = members.session_id
       LEFT JOIN session_operations AS latest ON latest.id = (
         SELECT operations.id FROM session_operations AS operations
         WHERE operations.target_scope = members.session_id
@@ -79,6 +96,9 @@ export function hiveSubtreeEffect(sessionId: SessionId) {
             row.archived === 1 &&
             row.latest_operation === 'archive' &&
             row.latest_idempotency_key?.startsWith(prefix) === true,
+          liveRun: row.live_run === 1,
+          delegationState: row.delegation_state,
+          historical: row.historical === 1,
         }) satisfies HiveSubtreeMember,
     )
   })
