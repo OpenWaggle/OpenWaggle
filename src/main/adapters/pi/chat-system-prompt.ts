@@ -105,7 +105,8 @@ function piDocs() {
  * keeps its text. The tools are the live loadout, which an earlier handler may have narrowed.
  */
 function takePiSectionsAfterOpening(pi: ExtensionAPI, options: NormalizedBuildSystemPromptOptions) {
-  const declaredTools = pi.getActiveTools().filter((name) => !options.hiddenTools.includes(name))
+  const hiddenTools = new Set(options.hiddenTools)
+  const declaredTools = pi.getActiveTools().filter((name) => !hiddenTools.has(name))
   const { tools, rules, docs, ...rest } = options.sections
   options.sections = rest
   return [
