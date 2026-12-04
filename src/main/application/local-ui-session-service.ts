@@ -282,6 +282,7 @@ export function prepareLocalGuiAttachments(input: {
       entries: input.payload.request.entries.map(attachmentPreparationEntry),
       ownerCallerId: input.caller.callerId,
       requestId: input.payload.request.requestId,
+      ...(input.payload.request.forChat ? { forChat: true } : {}),
     })
     return {
       contract: 'local-attachments-v1',

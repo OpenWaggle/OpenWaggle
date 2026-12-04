@@ -106,7 +106,9 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * `chat-folder`, which a revision-32 client decodes exactly and would reject. Deleting a Session
  * moves the Chat folder it owns to the Trash: `sessions:chat-folder-contents` names that folder
  * and its file count for the delete dialog, and a local-ui `delete` names a folder that stayed
- * (`keptChatFolderPath`).
+ * (`keptChatFolderPath`). Attachment preparation may be `forChat`, which takes a type the reader
+ * refuses as the new `file` attachment kind, and every attachment delivered to a Chat is copied
+ * into its Chat folder.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

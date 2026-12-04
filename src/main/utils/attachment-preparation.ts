@@ -2,15 +2,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { FileHandle } from 'node:fs/promises'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { match } from '@diegogbrisa/ts-match'
 import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import type { AttachmentOrigin, PreparedAttachment } from '@shared/types/agent'
-import {
-  DOCX_MIME_TYPE,
-  extractAttachmentText,
-  ODT_MIME_TYPE,
-  RTF_MIME_TYPE,
-} from './attachment-text-extraction'
+import { attachmentReadPlan, attachmentSizeLimitError } from './attachment-read-plan'
+import { extractAttachmentText } from './attachment-text-extraction'
 import {
   browserAttachmentMetadataJson,
   parseBrowserAttachmentMetadata,
@@ -62,16 +57,6 @@ function sameFile(
   return left.dev === right.dev && left.ino === right.ino
 }
 
-function attachmentLimitBytes(kind: PreparedAttachment['kind']) {
-  return kind === 'image' ? ATTACHMENT.MAX_IMAGE_SIZE_BYTES : ATTACHMENT.MAX_SIZE_BYTES
-}
-
-function attachmentSizeLimitError(filePath: string, maxBytes: number) {
-  return new Error(
-    `Attachment exceeds ${String(maxBytes / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))} MB: ${path.basename(filePath)}`,
-  )
-}
-
 /** Chunked, so the memory held is the file read, not `maxBytes` per attachment (ADR 0068). */
 async function readBoundedAttachment(handle: FileHandle, filePath: string, maxBytes: number) {
   const chunks: Buffer[] = []
@@ -85,56 +70,6 @@ async function readBoundedAttachment(handle: FileHandle, filePath: string, maxBy
     chunks.push(Buffer.from(chunk.subarray(0, readBytes)))
   }
   return Buffer.concat(chunks, offset)
-}
-
-function resolveAttachmentKind(mimeType: string) {
-  if (mimeType === 'application/pdf') return 'pdf' as const
-  if (mimeType.startsWith('image/')) return 'image' as const
-  return 'text' as const
-}
-
-function guessMimeType(filePath: string) {
-  return match(path.extname(filePath).toLowerCase())
-    .with('.pdf', () => 'application/pdf')
-    .with('.png', () => 'image/png')
-    .with('.jpg', '.jpeg', () => 'image/jpeg')
-    .with('.webp', () => 'image/webp')
-    .with('.gif', () => 'image/gif')
-    .with('.heic', '.heif', () => 'image/heic')
-    .with('.bmp', () => 'image/bmp')
-    .with('.svg', () => 'image/svg+xml')
-    .with('.md', () => 'text/markdown')
-    .with('.json', () => 'application/json')
-    .with('.yaml', '.yml', () => 'application/yaml')
-    .with('.xml', () => 'application/xml')
-    .with('.csv', () => 'text/csv')
-    .with('.docx', () => DOCX_MIME_TYPE)
-    .with('.rtf', () => RTF_MIME_TYPE)
-    .with('.odt', () => ODT_MIME_TYPE)
-    .with(
-      '.log',
-      '.ts',
-      '.tsx',
-      '.js',
-      '.jsx',
-      '.mjs',
-      '.cjs',
-      '.py',
-      '.java',
-      '.go',
-      '.rs',
-      '.swift',
-      '.kt',
-      '.css',
-      '.scss',
-      '.sass',
-      '.less',
-      '.html',
-      '.htm',
-      '.txt',
-      () => 'text/plain',
-    )
-    .otherwise(() => null)
 }
 
 interface AttachmentSnapshot {
@@ -168,23 +103,11 @@ async function convertedHeicSnapshot(input: {
   }
 }
 
-/** The kind, read limit and MIME type an authorized attachment path is read under. */
-function attachmentReadPlan(canonicalPath: string, requestedPath: string) {
-  const mimeType = guessMimeType(canonicalPath)
-  if (!mimeType) {
-    throw new Error(
-      `Unsupported attachment type: ${path.basename(requestedPath)}. Supported: text files, images (PNG, JPEG, WebP, GIF, HEIC, HEIF), and PDFs.`,
-    )
-  }
-  const kind = resolveAttachmentKind(mimeType)
-  return { kind, maxBytes: attachmentLimitBytes(kind), mimeType }
-}
-
 async function readAttachmentSnapshot(
   filePath: string,
   origin: AttachmentOrigin,
   allowedRoots: readonly string[] | undefined,
-  beforeRead?: (filePath: string) => Promise<void>,
+  options: AttachmentReadOptions,
 ) {
   if (allowedRoots && !allowedRoots.some((root) => isPathInsideDirectory(root, filePath))) {
     throw new Error('Attachment path is outside the caller-authorized workspace.')
@@ -211,9 +134,13 @@ async function readAttachmentSnapshot(
     if (!sameFile(stats, linkedStats)) {
       throw new Error('Attachment source changed while it was being authorized.')
     }
-    const { kind, maxBytes, mimeType } = attachmentReadPlan(canonicalPath, filePath)
+    const { kind, maxBytes, mimeType } = attachmentReadPlan(
+      canonicalPath,
+      filePath,
+      options.forChat === true,
+    )
     if (stats.size > maxBytes) throw attachmentSizeLimitError(filePath, maxBytes)
-    await beforeRead?.(canonicalPath)
+    await options.beforeRead?.(canonicalPath)
     const buffer = await readBoundedAttachment(handle, canonicalPath, maxBytes)
     const name = path.basename(canonicalPath)
 
@@ -258,12 +185,19 @@ async function extractAttachmentSnapshot(snapshot: AttachmentSnapshot) {
   }
 }
 
-export async function prepareAttachmentFiles(input: {
-  readonly baseDirectory: string
-  readonly entries: readonly AttachmentPreparationEntry[]
-  readonly allowedRoots?: readonly string[]
+interface AttachmentReadOptions {
   readonly beforeRead?: (filePath: string) => Promise<void>
-}) {
+  /** For a Chat: a type the reader refuses becomes a copy-only `file` (ADR 0075). */
+  readonly forChat?: boolean
+}
+
+export async function prepareAttachmentFiles(
+  input: AttachmentReadOptions & {
+    readonly baseDirectory: string
+    readonly entries: readonly AttachmentPreparationEntry[]
+    readonly allowedRoots?: readonly string[]
+  },
+) {
   if (input.entries.length > ATTACHMENT.MAX_COUNT) {
     throw new Error(`A maximum of ${String(ATTACHMENT.MAX_COUNT)} attachments is supported.`)
   }
@@ -298,7 +232,7 @@ export async function prepareAttachmentFiles(input: {
     : undefined
   const snapshots = await Promise.all(
     unique.map(async ({ path: entryPath, origin, ...browserContext }) => ({
-      ...(await readAttachmentSnapshot(entryPath, origin, roots, input.beforeRead)),
+      ...(await readAttachmentSnapshot(entryPath, origin, roots, input)),
       ...browserContext,
     })),
   )
