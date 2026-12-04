@@ -10,7 +10,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import type { WebSearchSettingsModel } from './use-web-search-settings'
-import { KeyButtons, KeyEditor, Tag } from './WebSearchKeyControls'
+import { KeyButtons, KeyEditor, KeyRemovalError, Tag } from './WebSearchKeyControls'
 
 interface ServiceRowView {
   readonly id: string
@@ -157,6 +157,7 @@ function ServiceRow(props: {
           onEditingChange={props.onEditingChange}
         />
       </div>
+      <KeyRemovalError service={row.id} model={model} />
       {props.editing ? (
         <KeyEditor
           service={row.id}

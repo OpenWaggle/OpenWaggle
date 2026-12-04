@@ -174,6 +174,27 @@ describe('Settings > Web search', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The system keychain is locked')
   })
 
+  it('says why a key could not be removed, and that it is still saved', async () => {
+    useSettings({}, ['brave'])
+    mocks.api.removeWebSearchKey.mockRejectedValue(
+      new Error(
+        'OpenWaggle could not remove the Brave Search key. The system keychain is locked or not available.',
+      ),
+    )
+    renderWithQueryClient(<WebSearchSection />)
+
+    fireEvent.click(
+      await within(serviceRow('Brave Search')).findByRole('button', {
+        name: 'Remove Brave Search key',
+      }),
+    )
+
+    expect(await within(serviceRow('Brave Search')).findByRole('alert')).toHaveTextContent(
+      'OpenWaggle could not remove the Brave Search key. The system keychain is locked',
+    )
+    expect(within(serviceRow('Brave Search')).getByText('Key saved')).toBeInTheDocument()
+  })
+
   it('keeps the other services behind N more services', () => {
     renderWithQueryClient(<WebSearchSection />)
     expect(screen.queryByRole('radio', { name: /^DuckDuckGo/u })).not.toBeInTheDocument()

@@ -65,6 +65,26 @@ export function KeyButtons({ service, name, model, editing, onEditingChange }: K
   )
 }
 
+/**
+ * Why removing this service's key failed, under its row; the key is still saved, so the row keeps
+ * saying so. Cleared when a removal is tried again.
+ */
+export function KeyRemovalError({
+  service,
+  model,
+}: {
+  readonly service: string
+  readonly model: WebSearchSettingsModel
+}) {
+  const removal = model.removeKey
+  if (!removal.isError || removal.variables !== service) return null
+  return (
+    <p role="alert" className="basis-full pl-7 text-xs text-error-text">
+      {ipcErrorMessage(removal.error)}
+    </p>
+  )
+}
+
 /** The key field: a password field, cleared once saved, and the reason a save failed. */
 export function KeyEditor({
   service,
