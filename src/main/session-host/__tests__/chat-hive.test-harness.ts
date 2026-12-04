@@ -25,7 +25,13 @@ import type { HiveToolCall } from './chat-hive-tool-results'
 type PiExtensionApi = Parameters<SynchronousExtensionFactory>[0]
 type PiToolDefinition = Parameters<PiExtensionApi['registerTool']>[0]
 
-export function setUpChatHiveHost(state: { userDataDir: string }) {
+export function setUpChatHiveHost(
+  state: { userDataDir: string },
+  options: {
+    /** Also runs the Host's Scheduled task scheduler, whose firings use the scripted agent. */
+    readonly scheduler?: boolean
+  } = {},
+) {
   const host = { root: '' }
   let gatewayScope: Scope.Closeable | undefined
   let releaseEventRuntime: (() => void) | undefined
@@ -86,10 +92,12 @@ export function setUpChatHiveHost(state: { userDataDir: string }) {
     const { installHiveParentWake } = await import('../hive-parent-wake-installer')
     const scope = await Effect.runPromise(Scope.make())
     gatewayScope = scope
+    const { runScheduledTaskSchedulerBackground } = await import('../scheduled-task-scheduler')
     await run(
       Effect.gen(function* () {
         yield* installAppSessionToolGateway
         yield* installHiveParentWake
+        if (options.scheduler) yield* runScheduledTaskSchedulerBackground
       }).pipe(Scope.provide(scope), Effect.provideService(SessionControlRunExecutor, executor)),
     )
   }
