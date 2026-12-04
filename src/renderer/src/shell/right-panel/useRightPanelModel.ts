@@ -1,3 +1,4 @@
+import { chatFolderOf } from '@shared/domain/chat-session'
 import type { ExtensionContributionIconView } from '@shared/types/extensions'
 import type { LucideIcon } from 'lucide-react'
 import { useChat } from '@/features/chat/hooks'
@@ -12,6 +13,7 @@ import { terminalOwnerContext } from '@/features/terminal'
 import { hiveTreeNeedsYou, useSessionHiveTreeQuery } from '@/queries/session-hive-tree'
 import {
   BUILT_IN_RIGHT_PANEL_SURFACES,
+  rightPanelSurfaceOffered,
   RIGHT_PANEL_NEEDS_A_HIVE,
   RIGHT_PANEL_NEEDS_FIRST_MESSAGE,
 } from '@/shared/lib/right-panel-catalog'
@@ -71,6 +73,11 @@ export interface RightPanelModel {
   readonly ownerKey: string
   readonly sessionKey: string | null
   readonly projectPath: string | null
+  /**
+   * The open Chat's folder, where Files opens; a Chat offers no project surfaces (ADR 0075). Null
+   * for a Session in a project.
+   */
+  readonly chatFolder: string | null
   readonly shown: RightPanelShownSurface
   /** Every surface: built-ins in catalog order, then extension panels in install order. */
   readonly surfaces: readonly RightPanelSurfaceEntry[]
@@ -86,20 +93,32 @@ export interface RightPanelModel {
   readonly extensionRegistryLoaded: boolean
 }
 
-function builtInDisabledReason(
-  id: RightPanelSurfaceId,
-  context: {
-    readonly ownerKey: string
-    readonly projectPath: string | null
-    /** The open Session's own project, which Project Actions follow (not the preference). */
-    readonly sessionProjectPath: string | null
-    readonly sessionId: string | null
-    readonly sessionInHive: boolean
-  },
+interface BuiltInSurfaceContext {
+  readonly ownerKey: string
+  /** The open Session's own project, which Project Actions follow (not the preference). */
+  readonly sessionProjectPath: string | null
+  readonly sessionId: string | null
+  readonly sessionInHive: boolean
+  /** The open project, or a Chat's folder in its place (ADR 0075). */
+  readonly folder: string | null
+  /** The Session's project, or a Chat's folder: a Chat lists the Heartbeats into it. */
+  readonly scheduledOwner: string | null
+}
+
+function builtInSurfaceContext(
+  context: Omit<BuiltInSurfaceContext, 'folder' | 'scheduledOwner'>,
+  folders: { readonly projectPath: string | null | undefined; readonly chatFolder: string | null },
 ) {
-  if (id === 'project-actions' || id === 'scheduled-tasks') {
-    return context.sessionProjectPath ? null : NEEDS_PROJECT
-  }
+  return {
+    ...context,
+    folder: folders.projectPath || folders.chatFolder,
+    scheduledOwner: context.sessionProjectPath || folders.chatFolder,
+  } satisfies BuiltInSurfaceContext
+}
+
+function builtInDisabledReason(id: RightPanelSurfaceId, context: BuiltInSurfaceContext) {
+  if (id === 'project-actions') return context.sessionProjectPath ? null : NEEDS_PROJECT
+  if (id === 'scheduled-tasks') return context.scheduledOwner ? null : NEEDS_PROJECT
   if (id === 'all-panels') return context.ownerKey.length > 0 ? null : NEEDS_PROJECT
   // A Session has a tree from its first message; the panel shows its own loading state until
   // the routed Session's arrives, so the rail never reads a tree another Session left behind.
@@ -108,7 +127,7 @@ function builtInDisabledReason(
   }
   if (id === 'hive') return context.sessionInHive ? null : RIGHT_PANEL_NEEDS_A_HIVE
   if (id === 'browser') return context.ownerKey.length > 0 ? null : NEEDS_PROJECT
-  return context.projectPath ? null : NEEDS_PROJECT
+  return context.folder ? null : NEEDS_PROJECT
 }
 
 /** The Right panel's surfaces, rail and current state for the active chat context (ADR 0043). */
@@ -152,17 +171,18 @@ export function useRightPanelModel(enabled = true) {
     workspaceSurface: group?.activeSurface ?? null,
     workspacePanelOpen: group?.panelOpen === true,
   })
-  const context = {
-    ownerKey: owner.ownerKey,
-    projectPath: projectPath ?? null,
-    sessionProjectPath,
-    sessionId,
-    sessionInHive,
-  }
+  const chatFolder = chatFolderOf(activeSession)
+  const context = builtInSurfaceContext(
+    { ownerKey: owner.ownerKey, sessionProjectPath, sessionId, sessionInHive },
+    { projectPath, chatFolder },
+  )
 
   const hiddenIds = new Set(hidden)
   const acknowledgedIds = new Set(acknowledged)
-  const builtIns: RightPanelSurfaceEntry[] = BUILT_IN_RIGHT_PANEL_SURFACES.map((surface) => ({
+  const offered = BUILT_IN_RIGHT_PANEL_SURFACES.filter((surface) =>
+    rightPanelSurfaceOffered(surface.id, { chat: chatFolder !== null }),
+  )
+  const builtIns: RightPanelSurfaceEntry[] = offered.map((surface) => ({
     id: surface.id,
     title: surface.title,
     description: surface.description,
@@ -215,6 +235,7 @@ export function useRightPanelModel(enabled = true) {
     ownerKey: owner.ownerKey,
     sessionKey: owner.ownerKey.length > 0 ? owner.ownerKey : null,
     projectPath: projectPath ?? null,
+    chatFolder,
     shown,
     surfaces,
     railSurfaces,

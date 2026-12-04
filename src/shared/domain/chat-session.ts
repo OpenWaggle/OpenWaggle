@@ -11,3 +11,17 @@ export function isChatSession(session: {
 }) {
   return session.projectPath === null && session.chatFolderPath !== undefined
 }
+
+/**
+ * The folder a Chat works in, or null for a Session in a project (ADR 0075). The panels that open
+ * a folder, Files and the Terminal, and the composer's `@` file search start there.
+ */
+export function chatFolderOf(
+  session:
+    | { readonly projectPath: string | null; readonly chatFolderPath?: string }
+    | null
+    | undefined,
+) {
+  if (!session || !isChatSession(session)) return null
+  return session.chatFolderPath ?? null
+}

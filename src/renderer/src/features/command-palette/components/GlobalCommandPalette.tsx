@@ -75,6 +75,8 @@ function handlePaletteKeyDown(
 interface GlobalCommandPaletteProps {
   /** Why a Right panel surface cannot be shown now; supplied by the Right panel owner. */
   readonly panelDisabledReason?: RightPanelSurfaceDisabledReason
+  /** The open Session is a Chat, which offers no project surfaces (ADR 0075). */
+  readonly chat?: boolean
   /**
    * The checkout the Panel rail asks about (a worktree Session's working path), so the palette
    * lists the same extension panels as the rail. Defaults to the project path.
@@ -85,6 +87,7 @@ interface GlobalCommandPaletteProps {
 export function GlobalCommandPalette({
   panelDisabledReason,
   panelProjectPath,
+  chat = false,
 }: GlobalCommandPaletteProps = {}) {
   const { actions, close, projectPath, sessionId, sessions, settings, viewedSessionId } =
     useGlobalCommandActions()
@@ -115,6 +118,7 @@ export function GlobalCommandPalette({
       (panel) => panel.openable || panel.cannotRunYet,
     ),
     ...(panelDisabledReason === undefined ? {} : { disabledReason: panelDisabledReason }),
+    chat,
     showSurface: (id: RightPanelSurfaceId, panel) => {
       close()
       showPanelSurface(id, panel, {

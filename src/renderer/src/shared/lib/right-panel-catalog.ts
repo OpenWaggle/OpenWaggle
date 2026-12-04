@@ -107,6 +107,17 @@ export const BUILT_IN_RIGHT_PANEL_SURFACES = [
   },
 ] as const satisfies readonly BuiltInRightPanelSurfaceDefinition[]
 
+/**
+ * Surfaces that act on a project, so a Chat does not offer them anywhere: not on the rail, in All
+ * panels, by shortcut or in the command palette (ADR 0075).
+ */
+const PROJECT_ONLY_SURFACES: ReadonlySet<string> = new Set(['changes', 'project-actions'])
+
+/** Whether a Session offers a Right panel surface: a Chat offers every one but the project's. */
+export function rightPanelSurfaceOffered(id: string, context: { readonly chat: boolean }) {
+  return !context.chat || !PROJECT_ONLY_SURFACES.has(id)
+}
+
 export function builtInRightPanelSurface(id: BuiltInRightPanelSurfaceId) {
   const surface = BUILT_IN_RIGHT_PANEL_SURFACES.find((candidate) => candidate.id === id)
   if (surface === undefined) throw new Error(`Unknown Right panel surface: ${id}`)

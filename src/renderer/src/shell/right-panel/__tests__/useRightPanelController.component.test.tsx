@@ -78,6 +78,7 @@ function model(overrides: Partial<RightPanelModel> = {}) {
     ownerKey: SESSION,
     sessionKey: SESSION,
     projectPath: '/repo',
+    chatFolder: null,
     shown: { open: false, shown: null, highlight: null, kind: null },
     surfaces,
     railSurfaces: surfaces.slice(1),

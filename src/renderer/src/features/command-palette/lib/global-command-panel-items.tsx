@@ -2,7 +2,10 @@ import type { ExtensionContributionRegistryEntry } from '@shared/types/extension
 import type { Settings } from '@shared/types/settings'
 import { ExtensionPanelIcon, type ExtensionSidePanelSurfaceEntry } from '@/features/extensions'
 import { rightPanelSurfaceShortcut } from '@/features/settings'
-import { BUILT_IN_RIGHT_PANEL_SURFACES } from '@/shared/lib/right-panel-catalog'
+import {
+  BUILT_IN_RIGHT_PANEL_SURFACES,
+  rightPanelSurfaceOffered,
+} from '@/shared/lib/right-panel-catalog'
 import {
   hasRightPanelController,
   type RightPanelSurfaceId,
@@ -30,6 +33,8 @@ interface PanelCommandItemsInput {
   readonly extensionPanels: readonly ExtensionSidePanelSurfaceEntry[]
   readonly showSurface: (id: RightPanelSurfaceId, panel?: ExtensionSidePanelSurfaceEntry) => void
   readonly disabledReason?: RightPanelSurfaceDisabledReason
+  /** In a Chat, which leaves out the surfaces that act on a project (ADR 0075). */
+  readonly chat?: boolean
 }
 
 function panelItem(
@@ -60,7 +65,11 @@ function panelItem(
  * one shows that surface and never closes the Right panel.
  */
 export function createPanelCommandItems(input: PanelCommandItemsInput) {
-  const builtIns = BUILT_IN_RIGHT_PANEL_SURFACES.map((surface) => {
+  const chat = input.chat === true
+  const offered = BUILT_IN_RIGHT_PANEL_SURFACES.filter((surface) =>
+    rightPanelSurfaceOffered(surface.id, { chat }),
+  )
+  const builtIns = offered.map((surface) => {
     const Icon = surface.icon
     return panelItem(input, {
       id: `panel:${surface.id}`,

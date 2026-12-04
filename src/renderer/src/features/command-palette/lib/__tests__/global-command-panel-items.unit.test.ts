@@ -80,6 +80,20 @@ describe('createPanelCommandItems', () => {
     expect(items.at(-1)).toMatchObject({ description: 'Acme Notes', trailingBadge: 'Global' })
   })
 
+  it('leaves out the surfaces a Chat does not offer (ADR 0075)', () => {
+    const items = createPanelCommandItems({
+      settings: SETTINGS,
+      extensionPanels: PANELS,
+      showSurface: vi.fn(),
+      chat: true,
+    })
+
+    const labels = items.map((item) => item.label)
+    expect(labels).not.toContain('Changes')
+    expect(labels).not.toContain('Project Actions')
+    expect(labels).toContain('Files')
+  })
+
   it('shows the chosen surface with its extension panel', () => {
     const showSurface = vi.fn()
     const items = createPanelCommandItems({
