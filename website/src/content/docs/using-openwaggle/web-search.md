@@ -10,7 +10,7 @@ Web search lets the agent look something up and read the pages it finds. It is o
 
 ## Know where your question goes
 
-Each search sends the agent's question to a search service. The agent writes that question from your conversation, so it can contain details you gave it. With **Automatic**, the default, the service is OpenAI's own search when the session's model is an OpenAI GPT model, through the same ChatGPT sign-in or key the model uses. Otherwise it is Exa. The line in the conversation names the service that answered, for example **Searched the web with Exa**.
+Each search sends the agent's question to a search service. The agent writes that question from your conversation, so it can contain details you gave it. With **Automatic**, the default, the service is OpenAI's own search when the session's model runs on a ChatGPT sign-in. Otherwise it is Exa. An OpenAI model on an API key or on Azure uses Exa too, since on those accounts each OpenAI search costs extra. If you add a key for OpenAI, **OpenAI** joins **Order for Automatic**, and **Automatic** then tries it only at its place in that order, whatever the model. The line in the conversation names the service that answered, for example **Searched the web with Exa**.
 
 Your computer fetches the pages the agent reads, so those sites see your IP address, as they would in your browser. Some settings under **Advanced** send more to other services. They are described in [Change the advanced settings](#change-the-advanced-settings).
 

@@ -69,7 +69,7 @@ The zoom steps are 25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250
 | **Browser sign-in for Gemini** | On, off | Off | Uses the Google sign-in in your browser. Reads that browser's cookies. |
 | **Summaries** | On, off | Off | Has a small model summarize results first, on your model's credits. |
 
-With **Automatic**, OpenAI's own search comes first when the session's model is an OpenAI GPT model. **Add key** beside a service saves its key, encrypted, in `web-search-keys.json` in the app data folder. **Order for Automatic** and the settings below it are under **Advanced**. See [Web search](/docs/using-openwaggle/web-search).
+With **Automatic**, OpenAI's own search comes first when the session's model runs on a ChatGPT sign-in. Any other model, including one on an OpenAI API key or on Azure, starts with the first checked service in **Order for Automatic**. Once **OpenAI** is checked there, **Automatic** tries it only at its place, for every model, with any OpenAI sign-in or key. **Add key** beside a service saves its key, encrypted, in `web-search-keys.json` in the app data folder. **Order for Automatic** and the settings below it are under **Advanced**. See [Web search](/docs/using-openwaggle/web-search).
 
 ## Project actions
 
