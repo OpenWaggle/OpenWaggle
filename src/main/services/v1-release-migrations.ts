@@ -1,3 +1,4 @@
+import { CHAT_FOLDER_ATTACHMENT_MIGRATION } from './chat-folder-attachment-migration'
 import { CHAT_FOLDER_DELETION_MIGRATION } from './chat-folder-deletion-migration'
 import { CHAT_FOLDER_WORKSPACE_MIGRATION } from './chat-folder-workspace-migration'
 import type { AppMigration } from './database-migrations'
@@ -19,4 +20,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   SESSION_RUN_AGENT_WORK_MIGRATION,
   CHAT_FOLDER_WORKSPACE_MIGRATION,
   CHAT_FOLDER_DELETION_MIGRATION,
+  CHAT_FOLDER_ATTACHMENT_MIGRATION,
 ]

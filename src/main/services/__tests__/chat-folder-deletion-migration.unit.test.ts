@@ -5,10 +5,12 @@ import { APP_MIGRATIONS } from '../database-migrations'
 import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../session-host-schema-identity'
 
 describe('Chat folder deletion migration', () => {
-  it('is the newest migration this binary supports, after 90', () => {
+  it('is migration 91, which this binary supports', () => {
     expect(CHAT_FOLDER_DELETION_MIGRATION.id).toBe(91)
-    expect(APP_MIGRATIONS.at(-1)).toBe(CHAT_FOLDER_DELETION_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(CHAT_FOLDER_DELETION_MIGRATION.id)
+    expect(APP_MIGRATIONS).toContain(CHAT_FOLDER_DELETION_MIGRATION)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      CHAT_FOLDER_DELETION_MIGRATION.id,
+    )
   })
 
   // A deletion journaled before it belongs to a project Session, which owns no Chat folder.

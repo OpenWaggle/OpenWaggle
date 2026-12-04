@@ -65,34 +65,38 @@ export async function extractAttachmentText(input: {
   readonly buffer: Buffer
   readonly attachmentName: string
 }) {
-  return match(input.kind)
-    .with('pdf', () =>
-      withExtractionFallback(input.attachmentName, 'pdf', (signal) =>
-        extractTextFromPdf(input.buffer, signal),
-      ),
-    )
-    .with('image', () =>
-      withExtractionFallback(input.attachmentName, 'image-ocr', (signal) =>
-        extractTextFromImage(input.buffer, signal),
-      ),
-    )
-    .otherwise(() =>
-      match(input.mimeType)
-        .with(DOCX_MIME_TYPE, () =>
-          withExtractionFallback(input.attachmentName, 'docx', (signal) =>
-            extractTextFromDocx(input.buffer, signal),
-          ),
-        )
-        .with(ODT_MIME_TYPE, () =>
-          withExtractionFallback(input.attachmentName, 'odt', (signal) =>
-            extractTextFromOdt(input.buffer, signal),
-          ),
-        )
-        .with(RTF_MIME_TYPE, () =>
-          withExtractionFallback(input.attachmentName, 'rtf', (signal) =>
-            extractTextFromRtf(input.buffer, signal),
-          ),
-        )
-        .otherwise(() => Promise.resolve(boundedAttachmentText(input.buffer.toString('utf8')))),
-    )
+  return (
+    match(input.kind)
+      // A file the reader refuses reaches the agent only as its copy in a Chat folder (ADR 0075).
+      .with('file', () => Promise.resolve(''))
+      .with('pdf', () =>
+        withExtractionFallback(input.attachmentName, 'pdf', (signal) =>
+          extractTextFromPdf(input.buffer, signal),
+        ),
+      )
+      .with('image', () =>
+        withExtractionFallback(input.attachmentName, 'image-ocr', (signal) =>
+          extractTextFromImage(input.buffer, signal),
+        ),
+      )
+      .otherwise(() =>
+        match(input.mimeType)
+          .with(DOCX_MIME_TYPE, () =>
+            withExtractionFallback(input.attachmentName, 'docx', (signal) =>
+              extractTextFromDocx(input.buffer, signal),
+            ),
+          )
+          .with(ODT_MIME_TYPE, () =>
+            withExtractionFallback(input.attachmentName, 'odt', (signal) =>
+              extractTextFromOdt(input.buffer, signal),
+            ),
+          )
+          .with(RTF_MIME_TYPE, () =>
+            withExtractionFallback(input.attachmentName, 'rtf', (signal) =>
+              extractTextFromRtf(input.buffer, signal),
+            ),
+          )
+          .otherwise(() => Promise.resolve(boundedAttachmentText(input.buffer.toString('utf8')))),
+      )
+  )
 }
