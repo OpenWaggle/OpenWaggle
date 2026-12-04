@@ -5,11 +5,13 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   createChat,
   createdSessionId,
+  eventually,
   type HiveToolResult,
   runSql,
   sessionDetail,
-  startPayload,
   setUpChatHiveHost,
+  spawnedDelegationId,
+  startPayload,
 } from './chat-hive.test-harness'
 
 /** A Chat's agent spawns Workers with the Hive tool (ADR 0075, issue #577 slice 7). */
@@ -67,6 +69,38 @@ describe('Workers in a Chat', () => {
       expect(detail).toMatchObject({ projectPath: null, chatFolderPath: chat.chatFolderPath })
       expect(isChatSession(detail)).toBe(true)
     }
+    expect(await chatFolderOwners()).toEqual([chatId])
+  })
+
+  it("delivers a Worker's result to the Chat, which accepts it, and cleanup leaves the Chat folder", async () => {
+    const chatId = await createChat('Plan the trip to Lisbon')
+    const spawned = Promise.withResolvers<HiveToolResult>()
+    const accepted = Promise.withResolvers<HiveToolResult>()
+
+    await chatHive.asPerson(startPayload(chatId, 'Find flights.'), async (turn) => {
+      if (turn.sessionId !== chatId) {
+        await fs.writeFile(path.join(turn.workingPath, 'flights.md'), 'TAP 1:05 pm\n')
+        return 'Wrote flights.md with one flight.'
+      }
+      if (!turn.intent.hiveWake) {
+        spawned.resolve(await turn.hive({ action: 'spawn', objective: 'Find flights.' }))
+        return 'A Worker is looking.'
+      }
+      const delegationId = spawnedDelegationId(await spawned.promise)
+      accepted.resolve(
+        await turn.hive({ action: 'delegation_accept', delegationId, submissionRevision: 1 }),
+      )
+      return 'Accepted the flights.'
+    })
+
+    const workerId = createdSessionId(await spawned.promise)
+    expect((await accepted.promise).isError).toBe(false)
+    await eventually(async () => (await sessionDetail(workerId)).archived)
+    const chat = await sessionDetail(chatId)
+    expect(chat.chatFolderPath).toBeDefined()
+    expect(await fs.readFile(path.join(chat.chatFolderPath ?? '', 'flights.md'), 'utf8')).toBe(
+      'TAP 1:05 pm\n',
+    )
     expect(await chatFolderOwners()).toEqual([chatId])
   })
 

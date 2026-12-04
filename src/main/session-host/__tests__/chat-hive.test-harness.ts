@@ -27,7 +27,16 @@ type PiToolDefinition = Parameters<PiExtensionApi['registerTool']>[0]
 export function setUpChatHiveHost(state: { userDataDir: string }) {
   const host = { root: '' }
   let gatewayScope: Scope.Closeable | undefined
+  let releaseEventRuntime: (() => void) | undefined
   beforeEach(async () => {
+    // Archiving a Worker takes the Host's desktop fences, which a running Session Host provides.
+    const { installSessionHostEventRuntime } = await import('../session-host-events')
+    const { SessionHostEventHub } = await import('../../application/session-host-event-hub')
+    const { SessionHostLiveness } = await import('../../application/session-host-liveness')
+    releaseEventRuntime = installSessionHostEventRuntime({
+      eventHub: new SessionHostEventHub(),
+      liveness: new SessionHostLiveness({ idleGracePeriodMs: 60_000, requestShutdown: vi.fn() }),
+    })
     host.root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-chat-hive-')))
     state.userDataDir = path.join(host.root, 'user-data')
     vi.stubEnv('HOME', path.join(host.root, 'home'))
@@ -44,6 +53,8 @@ export function setUpChatHiveHost(state: { userDataDir: string }) {
   afterEach(async () => {
     if (gatewayScope) await Effect.runPromise(Scope.close(gatewayScope, Exit.void))
     gatewayScope = undefined
+    releaseEventRuntime?.()
+    releaseEventRuntime = undefined
     const { resetAppRuntimeForTests } = await import('../../runtime')
     await resetAppRuntimeForTests()
     vi.unstubAllEnvs()
@@ -63,7 +74,7 @@ export function setUpChatHiveHost(state: { userDataDir: string }) {
         Effect.tryPromise({
           try: async () => ({
             terminalStatus: 'completed' as const,
-            finalResponse: await agent({ ...input, hive: await hiveTool(input) }),
+            finalResponse: await agent({ ...input, ...(await hiveTool(input)) }),
           }),
           catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
         }),
@@ -113,7 +124,11 @@ export interface HiveToolResult {
 export type HiveToolCall = (params: Record<string, unknown>) => Promise<HiveToolResult>
 
 export type ScriptedAgent = (
-  turn: SessionControlRunExecutionInput & { readonly hive: HiveToolCall },
+  turn: SessionControlRunExecutionInput & {
+    readonly hive: HiveToolCall
+    /** Where Pi runs the agent's tools, as `prepareActionWorkspace` resolves it. */
+    readonly workingPath: string
+  },
 ) => Promise<string>
 
 export async function sessionDetail(sessionId: string) {
@@ -146,7 +161,7 @@ async function hiveTool(input: SessionControlRunExecutionInput) {
   )
   if (!tool) throw new Error('The hive tool was not registered.')
   const registered = tool
-  const call: HiveToolCall = async (params) => {
+  const hive: HiveToolCall = async (params) => {
     const result = await registered.execute(
       `call-${String(Math.random())}`,
       params,
@@ -161,7 +176,7 @@ async function hiveTool(input: SessionControlRunExecutionInput) {
       details: result.details,
     }
   }
-  return call
+  return { hive, workingPath }
 }
 
 /** The person creates a Chat, as the desktop app's New chat does. */
@@ -217,8 +232,7 @@ export function startPayload(sessionId: string, text: string) {
   } satisfies LocalSessionCommandPayload
 }
 
-/** The Session a spawn, launch or create in a Hive tool result made. */
-export function createdSessionId(result: HiveToolResult) {
+function lifecycleOutcome(result: HiveToolResult) {
   const details = result.details
   if (
     typeof details === 'object' &&
@@ -228,13 +242,27 @@ export function createdSessionId(result: HiveToolResult) {
     details.response !== null &&
     'outcome' in details.response &&
     typeof details.response.outcome === 'object' &&
-    details.response.outcome !== null &&
-    'sessionId' in details.response.outcome &&
-    typeof details.response.outcome.sessionId === 'string'
+    details.response.outcome !== null
   ) {
-    return details.response.outcome.sessionId
+    return details.response.outcome
   }
+  throw new Error(`The Hive tool returned no outcome: ${result.text}`)
+}
+
+/** The Session a spawn, launch or create in a Hive tool result made. */
+export function createdSessionId(result: HiveToolResult) {
+  const outcome = lifecycleOutcome(result)
+  if ('sessionId' in outcome && typeof outcome.sessionId === 'string') return outcome.sessionId
   throw new Error(`No Session was created: ${result.text}`)
+}
+
+/** The Delegation a spawn in a Hive tool result made. */
+export function spawnedDelegationId(result: HiveToolResult) {
+  const outcome = lifecycleOutcome(result)
+  if ('delegationId' in outcome && typeof outcome.delegationId === 'string') {
+    return outcome.delegationId
+  }
+  throw new Error(`No Worker was spawned: ${result.text}`)
 }
 
 /** Waits until `condition` holds, for what the Host does after a command returns. */
