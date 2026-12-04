@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const ipc = vi.hoisted(() => ({
@@ -75,6 +76,41 @@ describe('ChatInstructionsSetting', () => {
         chatInstructions: 'Answer in French.',
       }),
     )
+  })
+
+  it('saves what the user typed when the view closes while the box still has focus', async () => {
+    const view = render(<ChatInstructionsSetting />)
+
+    await userEvent.type(chatInstructionsBox(), ' Keep it short.')
+    expect(chatInstructionsBox()).toHaveFocus()
+    view.unmount()
+
+    await waitFor(() =>
+      expect(ipc.updateSettings).toHaveBeenCalledWith({
+        chatInstructions: 'Answer in Portuguese. Keep it short.',
+      }),
+    )
+  })
+
+  it('saves once when the box loses focus and the view closes before the save lands', async () => {
+    let finishSave = () => {}
+    ipc.updateSettings.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSave = () => resolve({ ok: true })
+        }),
+    )
+    const view = render(<ChatInstructionsSetting />)
+
+    fireEvent.change(chatInstructionsBox(), { target: { value: 'Answer in Spanish.' } })
+    fireEvent.blur(chatInstructionsBox())
+    view.unmount()
+    finishSave()
+
+    await waitFor(() =>
+      expect(usePreferencesStore.getState().settings.chatInstructions).toBe('Answer in Spanish.'),
+    )
+    expect(ipc.updateSettings).toHaveBeenCalledOnce()
   })
 
   it('saves nothing when the text did not change', () => {
