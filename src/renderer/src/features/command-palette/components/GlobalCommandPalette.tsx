@@ -72,6 +72,20 @@ function handlePaletteKeyDown(
   }
 }
 
+/** The open Session's project actions, each a command that runs it (not the preference's). */
+function useProjectActionItems(
+  shortcutRules: Parameters<typeof createProjectActionCommandItems>[1],
+  close: () => void,
+) {
+  const actionProjectPath = useSessionProjectPath()
+  const projectActions = useProjectActions(actionProjectPath).data ?? []
+  const runProjectAction = useRunProjectAction(actionProjectPath)
+  return createProjectActionCommandItems(projectActions, shortcutRules, (action) => {
+    close()
+    void runProjectAction(action)
+  })
+}
+
 interface GlobalCommandPaletteProps {
   /** Why a Right panel surface cannot be shown now; supplied by the Right panel owner. */
   readonly panelDisabledReason?: RightPanelSurfaceDisabledReason
@@ -92,9 +106,7 @@ export function GlobalCommandPalette({
   const { actions, close, projectPath, sessionId, sessions, settings, viewedSessionId } =
     useGlobalCommandActions()
   const extensionActions = useGlobalExtensionActions({ projectPath, sessionId })
-  const actionProjectPath = useSessionProjectPath()
-  const projectActions = useProjectActions(actionProjectPath).data ?? []
-  const runProjectAction = useRunProjectAction(actionProjectPath)
+  const projectActionItems = useProjectActionItems(settings.shortcutRules, close)
   const runningTerminalCounts = useRunningTerminalCounts()
   const [query, setQuery] = useState('')
   const { data: extensionContributions = null } = useQuery(
@@ -127,19 +139,17 @@ export function GlobalCommandPalette({
       })
     },
   })
-  const projectActionItems = createProjectActionCommandItems(
-    projectActions,
-    settings.shortcutRules,
-    (action) => {
-      close()
-      void runProjectAction(action)
-    },
-  )
   const items = [
-    ...createCoreCommandItems(projectPath, settings, actions, {
-      sessionId: viewedSessionId,
-      openablePanelIds: openableExtensionSidePanelSurfaceIds(panelContributions),
-    }),
+    ...createCoreCommandItems(
+      projectPath,
+      settings,
+      actions,
+      {
+        sessionId: viewedSessionId,
+        openablePanelIds: openableExtensionSidePanelSurfaceIds(panelContributions),
+      },
+      { chat },
+    ),
     ...panelItems,
     ...projectActionItems,
     ...createRecentProjectItems(settings, sessions, actions),

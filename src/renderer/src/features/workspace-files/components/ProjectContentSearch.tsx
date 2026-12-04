@@ -2,7 +2,6 @@ import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
 import { useQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { useActiveWorkingPath } from '@/features/git/hooks'
 import { workspaceContentQueryOptions } from '@/queries/workspace-files'
 import { projectName } from '@/shared/lib/format'
 import { api } from '@/shared/lib/ipc'
@@ -10,6 +9,7 @@ import { CommandDialog } from '@/shared/ui/CommandDialog'
 import { TextInput } from '@/shared/ui/TextInput'
 import { useUIStore } from '@/shell/ui-store'
 import { useOpenWorkspaceFile } from '../hooks'
+import { useWorkspaceSearchFolder } from '../hooks/useWorkspaceSearchFolder'
 import { ContentMatchRow } from './ProjectContentMatchRow'
 
 const CONTENT_SEARCH_DEBOUNCE_MS = 200
@@ -57,6 +57,8 @@ function chooseContentMatch(
 /** The notice the results area shows instead of matches, or null when there are matches. */
 function contentSearchNotice(input: {
   readonly projectPath: string | null
+  /** A Chat searches its own folder (ADR 0075). */
+  readonly chat: boolean
   readonly query: string
   readonly searching: boolean
   readonly error: Error | null
@@ -69,13 +71,19 @@ function contentSearchNotice(input: {
     }
   }
   if (input.query.trim().length === 0) {
-    return { text: 'Type to search text across indexed project files.' } satisfies {
+    return {
+      text: input.chat
+        ? "Type to search text across this chat's files."
+        : 'Type to search text across indexed project files.',
+    } satisfies {
       readonly text: string
       readonly error?: boolean
     }
   }
   if (input.searching) {
-    return { text: 'Searching project contents…' } satisfies {
+    return {
+      text: input.chat ? "Searching this chat's files…" : 'Searching project contents…',
+    } satisfies {
       readonly text: string
       readonly error?: boolean
     }
@@ -127,8 +135,9 @@ function handleContentSearchKey(
   }
 }
 
+/** Searches the text of the open project's files, or of a Chat's own (ADR 0075). */
 export function ProjectContentSearch() {
-  const projectPath = useActiveWorkingPath()
+  const { path: projectPath, chat } = useWorkspaceSearchFolder()
   const close = useUIStore((state) => state.closeCommandSurface)
   const openWorkspaceFile = useOpenWorkspaceFile()
   const [query, setQuery] = useState('')
@@ -150,6 +159,7 @@ export function ProjectContentSearch() {
 
   const notice = contentSearchNotice({
     projectPath,
+    chat,
     query,
     searching: !queryIsSettled || matchesQuery.isLoading,
     error: matchesQuery.error,
@@ -172,8 +182,10 @@ export function ProjectContentSearch() {
 
   return (
     <CommandDialog
-      title="Search project contents"
-      description={projectPath ? projectName(projectPath) : 'No active project'}
+      title={chat ? 'Search chat contents' : 'Search project contents'}
+      description={
+        chat ? "This chat's folder" : projectPath ? projectName(projectPath) : 'No active project'
+      }
       onClose={close}
       footer={CONTENT_SEARCH_FOOTER}
     >
@@ -188,8 +200,10 @@ export function ProjectContentSearch() {
             setSelectedIndex(0)
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search text across the project…"
-          aria-label="Search project contents"
+          placeholder={
+            chat ? "Search text across this chat's files…" : 'Search text across the project…'
+          }
+          aria-label={chat ? 'Search chat contents' : 'Search project contents'}
           className="h-12 px-0 text-sm"
         />
       </div>

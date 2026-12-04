@@ -1,7 +1,9 @@
+import { SessionId } from '@shared/types/brand'
 import type { OpenWaggleWorkspaceFilesApi } from '@shared/types/openwaggle-workspace-files-api'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { useChatStore } from '@/features/chat/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { setWorkspaceLanguageAssociation } from '@/features/workspace-files/lib/workspace-language-associations'
 import { installModalDialogStub } from '@/test-utils/modal-dialog'
@@ -50,6 +52,7 @@ describe('ProjectContentSearch query scheduling', () => {
     vi.clearAllMocks()
     window.localStorage.clear()
     mocks.workingPath = '/project'
+    useChatStore.setState({ activeSessionId: null, activeSession: null })
     usePreferencesStore.setState((state) => ({
       ...state,
       settings: { ...DEFAULT_SETTINGS, projectPath: '/project' },
@@ -102,6 +105,44 @@ describe('ProjectContentSearch query scheduling', () => {
     await vi.waitFor(() => expect(screen.getByText('new.ts')).toBeInTheDocument())
     expect(mocks.searchWorkspaceContent).toHaveBeenCalledTimes(2)
     expect(mocks.searchWorkspaceContent).toHaveBeenLastCalledWith('/project', 'new', 200)
+  })
+
+  it("searches a Chat's own folder, which has no project (ADR 0075)", async () => {
+    const folder = '/home/me/.openwaggle/chats/2026-12-04-split-the-rent-chat0001'
+    mocks.workingPath = null
+    useChatStore.setState({
+      activeSessionId: SessionId('chat-1'),
+      activeSession: {
+        id: SessionId('chat-1'),
+        title: 'Split the rent',
+        messages: [],
+        projectPath: null,
+        chatFolderPath: folder,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    })
+    mocks.searchWorkspaceContent.mockResolvedValue([
+      {
+        path: 'notes.md',
+        basename: 'notes.md',
+        lineNumber: 3,
+        lineText: 'rent is due',
+        matchStart: 0,
+        matchLength: 4,
+      },
+    ])
+    renderWithQueryClient(<ProjectContentSearch />)
+    const dialog = screen.getByRole('dialog')
+    const input = screen.getByRole('textbox', { name: 'Search chat contents' })
+    expect(dialog).toHaveTextContent("Type to search text across this chat's files.")
+
+    fireEvent.change(input, { target: { value: 'rent' } })
+
+    await vi.waitFor(() => expect(screen.getByText('notes.md')).toBeInTheDocument())
+    expect(mocks.searchWorkspaceContent).toHaveBeenLastCalledWith(folder, 'rent', 200)
+    expect(input).toHaveAttribute('placeholder', "Search text across this chat's files…")
+    expect(dialog).not.toHaveTextContent(/project/i)
   })
 
   it('cancels project content work when the query is cleared and when the search closes', () => {

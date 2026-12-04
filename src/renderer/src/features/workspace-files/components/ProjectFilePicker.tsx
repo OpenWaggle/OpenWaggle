@@ -2,7 +2,6 @@ import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
 import { useQuery } from '@tanstack/react-query'
 import { File, Search } from 'lucide-react'
 import { type KeyboardEvent, useDeferredValue, useEffect, useRef, useState } from 'react'
-import { useActiveWorkingPath } from '@/features/git/hooks'
 import { workspaceFilesQueryOptions } from '@/queries/workspace-files'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -10,9 +9,11 @@ import { CommandDialog } from '@/shared/ui/CommandDialog'
 import { TextInput } from '@/shared/ui/TextInput'
 import { useUIStore } from '@/shell/ui-store'
 import { useOpenWorkspaceFile } from '../hooks'
+import { useWorkspaceSearchFolder } from '../hooks/useWorkspaceSearchFolder'
 
+/** Go to file: the open project's files, or a Chat's own (ADR 0075). */
 export function ProjectFilePicker() {
-  const projectPath = useActiveWorkingPath()
+  const { path: projectPath, chat } = useWorkspaceSearchFolder()
   const close = useUIStore((state) => state.closeCommandSurface)
   const openWorkspaceFile = useOpenWorkspaceFile()
   const [query, setQuery] = useState('')
@@ -63,7 +64,9 @@ export function ProjectFilePicker() {
   return (
     <CommandDialog
       title="Go to file"
-      description={projectPath ? projectName(projectPath) : 'No active project'}
+      description={
+        chat ? "This chat's folder" : projectPath ? projectName(projectPath) : 'No active project'
+      }
       onClose={close}
       footer={
         <>
@@ -84,8 +87,8 @@ export function ProjectFilePicker() {
             setSelectedIndex(0)
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search project files…"
-          aria-label="Search project files"
+          placeholder={chat ? "Search this chat's files…" : 'Search project files…'}
+          aria-label={chat ? "Search this chat's files" : 'Search project files'}
           className="h-12 px-0 text-sm"
         />
       </div>
@@ -93,7 +96,7 @@ export function ProjectFilePicker() {
         {!projectPath ? (
           <EmptyState text="Open a project to search its files." />
         ) : filesQuery.isLoading ? (
-          <EmptyState text="Indexing project files…" />
+          <EmptyState text={chat ? "Indexing this chat's files…" : 'Indexing project files…'} />
         ) : filesQuery.error ? (
           <EmptyState text={filesQuery.error.message} error />
         ) : files.length === 0 ? (

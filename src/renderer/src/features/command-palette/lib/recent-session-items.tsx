@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import type { SessionSummary } from '@shared/types/session'
 import { Command } from 'lucide-react'
 import { projectName } from '@/shared/lib/format'
@@ -24,7 +25,8 @@ export function createRecentSessionItems(
       return {
         id: `session:${String(session.id)}`,
         label: session.title || 'Untitled session',
-        description: projectName(session.projectPath),
+        // A Chat has no project (ADR 0075); "No project" would read as a Session missing one.
+        description: isChatSession(session) ? 'Chat' : projectName(session.projectPath),
         icon: <Command className="size-3.5" />,
         section: 'Recent sessions',
         ...(runningTerminalCount > 0
