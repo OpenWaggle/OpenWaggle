@@ -10,7 +10,8 @@ import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-r
 import { resolveWorkspaceWorktreePath } from '../services/git/session-worktree-path'
 
 interface ParentRow {
-  readonly project_path: string
+  /** Null for a Chat, which belongs to no project (ADR 0075). */
+  readonly project_path: string | null
 }
 
 interface WorkspaceRow {
@@ -36,6 +37,14 @@ export function projectPathForLifecycleCommand(
     `
     if (!rows[0]) {
       return yield* Effect.fail(preparationError('resolve-source-project', { sourceSessionId }))
+    }
+    // A Session with no project, such as a Chat, has no Workspace to fork or spawn into. Forking a
+    // Chat and its Workers come with later slices of ADR 0075; until then the command is refused
+    // here rather than given a project it does not have.
+    if (rows[0].project_path === null) {
+      return yield* Effect.fail(
+        preparationError('source-session-has-no-project', { sourceSessionId }),
+      )
     }
     return rows[0].project_path
   })
