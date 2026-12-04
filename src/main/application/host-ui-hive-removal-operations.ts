@@ -190,7 +190,9 @@ function alreadyDeleted(error: unknown) {
  * the Session and every Worker under it are still archived, so restoring the Session or one of its
  * Workers elsewhere keeps the Hive; the Host checks each deletion again. When a Worker cannot be
  * deleted the Session is kept (`HiveDeletionIncompleteError`). A project removal deletes its
- * Sessions leaves first itself, one at a time.
+ * Sessions leaves first itself, one at a time, so the Workers still under one when it is deleted
+ * are those outside the project: a moved Chat's earlier Workers, left in its Chat folder (ADR
+ * 0076). They go with it, each deletion still made as part of removing the project.
  *
  * Returns every Session it deleted, and the Chat folders they owned that stayed on disk instead
  * of moving to the Trash (ADR 0076).
@@ -207,7 +209,7 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
           }),
         ),
       )
-    const before = options.removingProject ? [] : yield* repository.listHiveSubtree(sessionId)
+    const before = yield* repository.listHiveSubtree(sessionId)
     if (workersOf(before).length === 0) {
       yield* deleteOne(sessionId)
       return { sessionIds: [sessionId], keptChatFolders }

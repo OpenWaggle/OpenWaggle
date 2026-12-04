@@ -142,11 +142,24 @@ describe('Archiving and deleting a Session with the Hive under it', () => {
     expect(log.commands).toContain('delete:grandchild')
   })
 
-  it('leaves a project removal to delete Sessions one at a time, leaves first', async () => {
+  // A project removal deletes the project's Sessions leaves first itself, so the Workers still
+  // under one are outside the project: a moved Chat's earlier Workers, left in its Chat folder.
+  // Deleting the Chat alone was refused, and the removal failed (ADR 0076).
+  it('deletes the Workers still under a Session a project removal deletes, each as part of it', async () => {
     await runInHive('project-removal', () =>
       deleteSessionWithHive(QUEEN, { removingProject: true }),
     )
 
-    expect(log.commands).toEqual(['delete:queen'])
+    expect(log.commands).toEqual([
+      'archive:queen',
+      'archive:worker-a',
+      'archive:worker-b',
+      'archive:grandchild',
+      'delete:grandchild',
+      'delete:worker-a',
+      'delete:worker-b',
+      'delete:queen',
+    ])
+    expect(log.removingProject).toEqual(['grandchild', 'worker-a', 'worker-b', 'queen'])
   })
 })
