@@ -9,9 +9,8 @@ import {
   resolveNextBrowserSettings,
   resolveStoredBrowserSettings,
 } from './browser-settings-snapshot'
-import * as chatInstructionsSettings from './chat-instructions-settings'
+import * as chatAndWebSearchSettings from './chat-and-web-search-settings-snapshot'
 import { resolveNextDiffAndAppearanceSettings } from './diff-appearance-settings-snapshot'
-import { resolveNextWebSearchSettings, resolveStoredWebSearchSettings } from './web-search-settings'
 import { sanitizeExtensionPanelShortcutBindings } from './extension-panel-shortcut-sanitizer'
 import {
   SETTINGS_KEY_AGENT_DEFINITION_TOGGLES_BY_PROJECT,
@@ -193,10 +192,9 @@ export function buildSettingsSnapshot(storedSettings: Readonly<Record<string, un
       compactionThresholdPercent,
       ...resolveStoredPiRuntimeSettings(storedSettings),
       ...resolveStoredSessionTitleSettings(storedSettings),
-      ...chatInstructionsSettings.resolveStoredChatInstructionsSettings(storedSettings),
+      ...chatAndWebSearchSettings.resolveStoredSettings(storedSettings),
       appearancePreferences,
       ...browserSettings,
-      ...resolveStoredWebSearchSettings(storedSettings),
       ...resolveStoredSourceControlSettings(storedSettings),
     } satisfies Settings,
   }
@@ -215,13 +213,12 @@ export function buildNextSettingsSnapshot(current: Settings, partial: Partial<Se
         : current.compactionThresholdPercent,
     ...resolveNextPiRuntimeSettings(current, partial),
     ...resolveNextSessionTitleSettings(current, partial),
-    ...chatInstructionsSettings.resolveNextChatInstructionsSettings(current, partial),
+    ...chatAndWebSearchSettings.resolveNextSettings(current, partial),
     ...resolveNextDiffAndAppearanceSettings(current, partial),
     ...resolveNextSelectedModels(current, partial),
     ...providerRestrictionSettings.resolveNextProviderRestrictionSettings(current, partial),
     ...resolveNextProjectPathAliases(current, partial),
     ...resolveNextBrowserSettings(current, partial),
-    ...resolveNextWebSearchSettings(current, partial),
     ...usageStatisticsSettings.resolveNextUsageStatisticsSettings(current, partial),
     ...resolveNextSourceControlSettings(current, partial),
   } satisfies Settings
