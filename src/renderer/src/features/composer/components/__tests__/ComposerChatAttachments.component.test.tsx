@@ -1,9 +1,17 @@
+import { SessionId } from '@shared/types/brand'
+import type { SessionDetail } from '@shared/types/session'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useChatStore } from '@/features/chat/state'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { useComposerStore } from '../../state/composer-store'
 import { Composer } from '../Composer'
 
+/** The saved open project, which the chat route clears for a Chat in the background. */
+const openProject = vi.hoisted(() => {
+  const project: { projectPath: string | null } = { projectPath: null }
+  return project
+})
 const apiMock = vi.hoisted(() => ({
   prepareAttachments: vi.fn(),
   prepareChatAttachments: vi.fn(),
@@ -27,7 +35,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 // A Chat, or a new one, leaves the open project: the composer has none (ADR 0075).
-vi.mock('@/features/sessions/hooks', () => ({ useProject: () => ({ projectPath: null }) }))
+vi.mock('@/features/sessions/hooks', () => ({ useProject: () => openProject }))
 
 function prepared(name: string, kind: 'file' | 'image') {
   return {
@@ -66,17 +74,17 @@ function renderComposer() {
   )
 }
 
-describe('attaching files in a Chat', () => {
-  beforeAll(() => {
-    Range.prototype.getBoundingClientRect = () => new DOMRect()
-    if (typeof globalThis.ClipboardEvent === 'undefined') {
-      Object.defineProperty(globalThis, 'ClipboardEvent', {
-        configurable: true,
-        value: class extends Event {},
-      })
-    }
-  })
+beforeAll(() => {
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
+  if (typeof globalThis.ClipboardEvent === 'undefined') {
+    Object.defineProperty(globalThis, 'ClipboardEvent', {
+      configurable: true,
+      value: class extends Event {},
+    })
+  }
+})
 
+describe('attaching files in a Chat', () => {
   beforeEach(() => {
     useComposerStore.setState(useComposerStore.getInitialState())
     vi.clearAllMocks()
@@ -137,5 +145,58 @@ describe('attaching files in a Chat', () => {
       'Apply an enabled skill',
     )
     expect(screen.getByRole('menu')).not.toHaveTextContent(/project/i)
+  })
+})
+
+describe('attaching files in a Chat while the saved project still names the previous one', () => {
+  const CHAT = {
+    id: SessionId('chat-1'),
+    title: 'Lisbon weekend',
+    projectPath: null,
+    chatFolderPath: '/Users/me/.openwaggle/chats/2026-12-04-lisbon-weekend-chat0001',
+    messages: [],
+    createdAt: 1,
+    updatedAt: 1,
+  } satisfies SessionDetail
+
+  beforeEach(() => {
+    useComposerStore.setState(useComposerStore.getInitialState())
+    vi.clearAllMocks()
+    openProject.projectPath = '/repo/previous'
+    apiMock.prepareChatAttachments.mockResolvedValue([
+      { attachment: prepared('lease.pdf', 'file'), fileIndex: 0 },
+    ])
+  })
+
+  afterEach(() => {
+    openProject.projectPath = null
+    useChatStore.setState(useChatStore.getInitialState(), true)
+  })
+
+  it('attaches into a New chat draft, with the add menu of a Chat', async () => {
+    useChatStore.setState({ draftSession: { projectPath: null } })
+    renderComposer()
+    const lease = new File(['%PDF'], 'lease.pdf')
+
+    pasteIntoComposer([lease])
+
+    await waitFor(() => expect(attachedNames()).toEqual(['lease.pdf']))
+    expect(apiMock.prepareChatAttachments).toHaveBeenCalledWith([lease])
+    expect(apiMock.prepareAttachments).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
+    expect(screen.queryByRole('menuitem', { name: /Reference project file/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /Start Waggle/ })).toBeNull()
+  })
+
+  it('attaches into an open Chat', async () => {
+    useChatStore.setState({ activeSessionId: CHAT.id, activeSession: CHAT })
+    renderComposer()
+    const lease = new File(['%PDF'], 'lease.pdf')
+
+    pasteIntoComposer([lease])
+
+    await waitFor(() => expect(attachedNames()).toEqual(['lease.pdf']))
+    expect(apiMock.prepareChatAttachments).toHaveBeenCalledWith([lease])
+    expect(apiMock.prepareAttachments).not.toHaveBeenCalled()
   })
 })

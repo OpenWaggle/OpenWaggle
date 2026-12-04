@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { useChatStore } from '@/features/chat/state'
 import { insertComposerInvocation } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state/composer-store'
-import { useProject } from '@/features/sessions/hooks'
 import { Button } from '@/shared/ui/Button'
 import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
 import { Popover } from '@/shared/ui/Popover'
+import { useComposerProjectPath } from '../hooks/useComposerProjectPath'
 import { ComposerSessionMcpSwitch } from './ComposerSessionMcpSwitch'
 
 interface ComposerAttachButtonProps {
@@ -48,7 +48,7 @@ export function ComposerAttachButton({
   disabled: contextDisabled,
 }: ComposerAttachButtonProps) {
   const [open, setOpen] = useState(false)
-  const { projectPath } = useProject()
+  const projectPath = useComposerProjectPath()
   const setSlashMenuFilter = useComposerStore((state) => state.setSlashMenuFilter)
   const activeSessionId = useChatStore((state) => state.activeSessionId)
   const disabled = contextDisabled === true

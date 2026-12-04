@@ -3,12 +3,12 @@ import type { SessionId } from '@shared/types/brand'
 import type { LexicalEditor } from 'lexical'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
-import { useProject } from '@/features/sessions/hooks'
 import { useComposerAttachments } from '../hooks/useComposerAttachments'
 import { useComposerQueuedEditMode } from '../hooks/useComposerQueuedEditMode'
 import type { SendFailureDisposition } from '../hooks/useComposerSubmission'
 import { useComposerSubmission } from '../hooks/useComposerSubmission'
 import { useComposerVoiceControls } from '../hooks/useComposerVoiceControls'
+import { useComposerProjectPath } from '../hooks/useComposerProjectPath'
 import { useComposerHintOffers } from '../hooks/useMentionFileRoot'
 import { useSessionScopedFilePicker } from '../hooks/useSessionScopedFilePicker'
 import type { QueuedMessageEdit } from '../state/queued-message-edit-store'
@@ -112,7 +112,7 @@ export function Composer({
   const editorRef = useRef<LexicalEditor | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   useSessionScopedFilePicker(sessionId, fileInputRef)
-  const { projectPath } = useProject()
+  const projectPath = useComposerProjectPath()
   const hintOffers = useComposerHintOffers()
   const attachments = useComposerAttachments({ projectPath, onToast, disabled })
   const submission = useComposerSubmission({
