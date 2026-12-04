@@ -26,15 +26,13 @@ function titled(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]
   return refs.map((ref) => ({ ref, title: titles.get(archivedItemKey(ref)) ?? '' }))
 }
 
-/** The Chats among the selected sessions that are loaded: sessions with no project (ADR 0075). */
-function chatsAmong(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]) {
-  const selected = new Set(refs.map(archivedItemKey))
-  return items.filter(
-    (item) =>
-      item.ref.kind === 'session' &&
-      item.projectPath === null &&
-      selected.has(archivedItemKey(item.ref)),
-  ).length
+/** Whether the one session among `refs` is a loaded Chat: a session with no project (ADR 0075). */
+function onlySessionIsChat(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]) {
+  const sessions = refs.filter((ref) => ref.kind === 'session')
+  const [only] = sessions
+  if (sessions.length !== 1 || !only) return false
+  const key = archivedItemKey(only)
+  return items.some((item) => archivedItemKey(item.ref) === key && item.projectPath === null)
 }
 
 function NoMatches({ list }: { readonly list: ArchivedItemsList }) {
@@ -78,7 +76,8 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
             toggle: selection.toggle,
             restore: (item) => actions.restore([item]),
             open: (item) => actions.open(item.ref),
-            remove: (item) => void actions.remove([item.ref], chatsAmong([item.ref], list.items)),
+            remove: (item) =>
+              void actions.remove([item.ref], onlySessionIsChat([item.ref], list.items)),
           }}
         />
       ) : null}
@@ -87,7 +86,7 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
         pending={actions.pending}
         onRestore={() => actions.restore(titled(selection.selected, list.items))}
         onDelete={() =>
-          void actions.remove(selection.selected, chatsAmong(selection.selected, list.items))
+          void actions.remove(selection.selected, onlySessionIsChat(selection.selected, list.items))
         }
       />
     </>

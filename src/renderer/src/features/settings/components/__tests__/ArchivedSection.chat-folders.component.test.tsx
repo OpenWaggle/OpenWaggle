@@ -1,8 +1,8 @@
 import { SessionId } from '@shared/types/brand'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
-import { archivedPage, sessionItem } from './archived-section.test-utils'
+import { archivedPage, sessionItem, transcriptItem } from './archived-section.test-utils'
 
 const api = vi.hoisted(() => ({
   queryArchivedItems: vi.fn(),
@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   setArchivedItems: vi.fn(),
   deleteArchivedSessions: vi.fn(),
   getChatFolderContents: vi.fn(),
+  countOwnedChatFolders: vi.fn(),
   showConfirm: vi.fn(),
   closeBrowserPreview: vi.fn(async () => undefined),
   unregisterBrowserPreviewOwner: vi.fn(async () => undefined),
@@ -110,4 +111,37 @@ describe('ArchivedSection Chat folders', () => {
       'Deleted, but the chat folder could not be moved to the Trash. It is still at /chats/settings.',
     )
   })
+
+  it.each([
+    [2, ' 2 chat folders move to the Trash with them.'],
+    [1, ' 1 chat folder moves to the Trash with them.'],
+    [0, ' This cannot be undone.'],
+  ])(
+    'counts the chat folders several sessions own, a Chat or a Session moved out of Chats (%i)',
+    async (owned, fate) => {
+      api.queryArchivedItems.mockResolvedValue(archivedPage([chatItem, transcriptItem]))
+      api.countOwnedChatFolders.mockResolvedValue(owned)
+      renderWithQueryClient(<ArchivedSection />)
+      await screen.findByText('Migrate settings to Effect Schema')
+
+      fireEvent.click(
+        screen.getByRole('checkbox', { name: 'Select Migrate settings to Effect Schema' }),
+      )
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select Fix MCP OAuth refresh flake' }))
+      const selection = screen.getByRole('group', { name: 'Selected archived items' })
+      fireEvent.click(within(selection).getByRole('button', { name: 'Delete' }))
+
+      await waitFor(() =>
+        expect(api.showConfirm).toHaveBeenCalledWith(
+          'Delete 2 sessions permanently?',
+          `This permanently deletes these 2 sessions and the archived Workers under them.${fate}`,
+        ),
+      )
+      expect(api.countOwnedChatFolders).toHaveBeenCalledWith([
+        SessionId('session-settings'),
+        SessionId('session-oauth'),
+      ])
+      expect(api.getChatFolderContents).not.toHaveBeenCalled()
+    },
+  )
 })
