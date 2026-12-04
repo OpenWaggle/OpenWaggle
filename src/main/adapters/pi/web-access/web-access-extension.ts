@@ -2,7 +2,7 @@ import type { ExtensionAPI, InlineExtension } from '@earendil-works/pi-coding-ag
 import { lazyModule } from '../../../utils/lazy-module'
 import { boundMember } from '../mcp/mcp-openwaggle-surface'
 import { announceOnDemandTools, onDemandToolRegistration } from '../openwaggle-on-demand-tools'
-import { openWaggleWebSearchConfig } from './web-access-config'
+import { webSearchRuntime } from './web-search-runtime'
 
 /** The name OpenWaggle gives a web service that asks which integration calls it, such as Exa. */
 export const OPENWAGGLE_WEB_ACCESS_INTEGRATION_NAME = 'openwaggle'
@@ -28,8 +28,8 @@ function withOnDemandTools(pi: ExtensionAPI) {
 
 /**
  * Web search and page reading in every Session: OpenWaggle's fork of `pi-web-access`, with
- * OpenWaggle's settings (`openWaggleWebSearchConfig`) in place of `web-search.json` and the
- * environment. Its four tools are on-demand tools, so the first request carries one rule instead
+ * Settings > Web search and its keys (`webSearchRuntime`, read again on every use) in place of
+ * `web-search.json` and the environment. Its four tools are on-demand tools, so the first request carries one rule instead
  * of their schemas. Replaceable, like Pi's built-in extensions: another extension that registers
  * `web_search` takes over instead of conflicting.
  */
@@ -40,7 +40,7 @@ export function openWaggleWebAccessExtension() {
       const { createWebAccessExtension } = await loadWebAccess()
       const webAccess = createWebAccessExtension({
         integrationName: OPENWAGGLE_WEB_ACCESS_INTEGRATION_NAME,
-        config: () => openWaggleWebSearchConfig(),
+        config: () => webSearchRuntime().config,
       })
       webAccess(withOnDemandTools(pi))
       announceOnDemandTools(pi, { rule: WEB_ACCESS_RULE })

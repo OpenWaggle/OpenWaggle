@@ -1,14 +1,31 @@
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai'
+import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from '@shared/types/web-search'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { createPiProjectModelRuntime, createPiRuntimeServices } from '../pi-provider-catalog'
+import { applyWebSearchSettings } from '../web-access/web-search-runtime'
 import {
   cleanupOpenWagglePiSessions,
   createOpenWagglePiSession,
 } from './openwaggle-pi-session.test-support'
 import { writeProviderExtension } from './pi-provider-catalog.test-utils'
 
-afterEach(cleanupOpenWagglePiSessions)
+afterEach(async () => {
+  useWebSearchSettings({})
+  await cleanupOpenWagglePiSessions()
+})
+
+function useWebSearchSettings(
+  change: Partial<WebSearchSettings>,
+  keys: Readonly<Record<string, string>> = {},
+  browserPreview = true,
+) {
+  applyWebSearchSettings({
+    settings: { ...DEFAULT_WEB_SEARCH_SETTINGS, ...change },
+    keys,
+    browserPreview,
+  })
+}
 
 const WEB_ACCESS_EXTENSION = '<inline:web-access>'
 
@@ -33,6 +50,18 @@ describe('where OpenWaggle loads web search', () => {
     })
 
     expect(loadedExtensions(services)).toContain(WEB_ACCESS_EXTENSION)
+  })
+
+  it('leaves it out of the next Run once web search is turned off, tools and rule alike', async () => {
+    const projectPath = await projectWithModel()
+    useWebSearchSettings({ enabled: false })
+
+    const { services } = await createPiProjectModelRuntime({
+      projectPath,
+      modelReference: 'local-provider/offline-model',
+    })
+
+    expect(loadedExtensions(services)).not.toContain(WEB_ACCESS_EXTENSION)
   })
 
   it('leaves it out of services that run no agent, such as the provider catalog and titles', async () => {
@@ -99,6 +128,36 @@ describe('web search in an OpenWaggle Pi session', () => {
   })
 })
 
+describe('Settings > Web search in an OpenWaggle Pi session', () => {
+  it('uses a key saved after an earlier search on the next search, without a restart', async () => {
+    const requests = exaRequests()
+    await searchOnce('first')
+    useWebSearchSettings({}, { exa: 'exa-key' })
+
+    await searchOnce('second')
+
+    expect(requests.map((request) => [request.url, request.apiKey])).toEqual([
+      ['https://mcp.exa.ai/mcp', null],
+      ['https://api.exa.ai/search', 'exa-key'],
+    ])
+  })
+})
+
+async function searchOnce(query: string) {
+  const { session, faux } = await createOpenWagglePiSession()
+  faux.setResponses([
+    fauxAssistantMessage(fauxToolCall('tool_search', { query: 'web search' }, { id: 'find' }), {
+      stopReason: 'toolUse',
+    }),
+    fauxAssistantMessage(fauxToolCall('web_search', { query }, { id: 'search' }), {
+      stopReason: 'toolUse',
+    }),
+    fauxAssistantMessage('done'),
+  ])
+  await session.prompt(`Search for ${query}`)
+  return { messages: session.messages }
+}
+
 const EXA_REPLY = `event: message\ndata: ${JSON.stringify({
   result: {
     content: [{ type: 'text', text: 'Title: Bun 1.4\nURL: https://bun.sh/blog\nText: released' }],
@@ -118,6 +177,11 @@ function exaRequests() {
       source: headers.get('x-exa-source'),
       apiKey: headers.get('x-api-key'),
     })
+    if (url.origin === 'https://api.exa.ai') {
+      return Response.json({
+        results: [{ title: 'Bun 1.4', url: 'https://bun.sh/blog', highlights: ['released'] }],
+      })
+    }
     return new Response(EXA_REPLY, { headers: { 'content-type': 'text/event-stream' } })
   })
   onTestFinished(() => {
@@ -128,7 +192,15 @@ function exaRequests() {
 
 /** The `details` of the first result of `toolName` in a session's messages. */
 function toolResultDetails(messages: readonly unknown[], toolName: string) {
-  const result = messages.find(
+  const result = toolResult(messages, toolName)
+  return typeof result === 'object' && result !== null && 'details' in result
+    ? result.details
+    : undefined
+}
+
+/** The first result of `toolName` in a session's messages. */
+function toolResult(messages: readonly unknown[], toolName: string) {
+  return messages.find(
     (message) =>
       typeof message === 'object' &&
       message !== null &&
@@ -137,7 +209,4 @@ function toolResultDetails(messages: readonly unknown[], toolName: string) {
       'toolName' in message &&
       message.toolName === toolName,
   )
-  return typeof result === 'object' && result !== null && 'details' in result
-    ? result.details
-    : undefined
 }
