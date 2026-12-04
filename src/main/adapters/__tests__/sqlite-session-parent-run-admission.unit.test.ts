@@ -44,6 +44,53 @@ describe('SQLite direct Worker Run admission', () => {
     ).rejects.toThrow()
   })
 
+  it("holds a Chat's Worker, which has no project, to the app-wide parent limit", async () => {
+    const layer = makeSessionControlTestLayer(path.join(temporaryRoot, 'chat-admission.sqlite'))
+    const admission = await Effect.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        yield* sql.unsafe(`CREATE TABLE settings_store (
+          key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at INTEGER NOT NULL
+        )`)
+        yield* sql`
+          INSERT INTO settings_store (key, value_json, updated_at)
+          VALUES (${'sessionHostParentConcurrencyLimit'}, ${'1'}, ${1})
+        `
+        yield* sql`UPDATE sessions SET project_path = NULL WHERE id = ${'session-target'}`
+        yield* sql`
+          INSERT INTO sessions (id, project_path) VALUES (${'chat'}, NULL), (${'worker'}, NULL)
+        `
+        yield* sql`
+          INSERT INTO session_runs (id, session_id, status, intent_json, created_at, updated_at)
+          VALUES
+            (${'run-chat'}, ${'chat'}, ${'completed'}, ${null}, ${1}, ${1}),
+            (${'run-worker'}, ${'worker'}, ${'active'}, ${null}, ${1}, ${1})
+        `
+        yield* sql`
+          INSERT INTO session_control_states (
+            session_id, state_revision, active_run_id, queue_state, queue_revision, updated_at
+          ) VALUES (${'worker'}, ${1}, ${'run-worker'}, ${'running'}, ${0}, ${1})
+        `
+        yield* sql`
+          INSERT INTO session_spawn_lineage (
+            child_session_id, parent_session_id, parent_run_id,
+            hive_root_session_id, depth, created_at
+          ) VALUES
+            (${'session-target'}, ${'chat'}, ${'run-chat'}, ${'chat'}, ${1}, ${1}),
+            (${'worker'}, ${'chat'}, ${'run-chat'}, ${'chat'}, ${1}, ${2})
+        `
+        return yield* directWorkerRunAdmission(sql, 'session-target')
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(admission).toEqual({
+      admitted: false,
+      parentSessionId: 'chat',
+      parentConcurrencyLimit: 1,
+      parentActiveRuns: 1,
+    })
+  })
+
   it('enforces the parent limit when an agent starts an existing idle Worker again', async () => {
     const layer = makeSessionControlTestLayer(path.join(temporaryRoot, 'parent-admission.sqlite'))
     const result = await Effect.runPromise(

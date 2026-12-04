@@ -6,7 +6,8 @@ import { loadProjectConfigStrict } from '../config/project-config'
 
 interface LineageRow {
   readonly parent_session_id: string
-  readonly project_path: string
+  /** NULL for a Chat's Worker, which has no project policy (ADR 0075). */
+  readonly project_path: string | null
 }
 
 interface SettingRow {
@@ -39,10 +40,14 @@ export function directWorkerRunAdmission(sql: SqlClient.SqlClient, sessionId: st
     `
     const lineage = lineageRows[0]
     if (!lineage) return { admitted: true } as const
-    const projectConfig = yield* Effect.tryPromise({
-      try: () => loadProjectConfigStrict(lineage.project_path),
-      catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
-    })
+    const projectPath = lineage.project_path
+    const projectConfig =
+      projectPath === null
+        ? {}
+        : yield* Effect.tryPromise({
+            try: () => loadProjectConfigStrict(projectPath),
+            catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+          })
 
     const [activeRows, settingRows] = yield* Effect.all([
       sql<{ readonly count: number }>`
@@ -69,7 +74,9 @@ export function directWorkerRunAdmission(sql: SqlClient.SqlClient, sessionId: st
       DEFAULT_SETTINGS.sessionHostParentConcurrencyLimit
     const limits = projectLimits(settings.get('sessionHostParentConcurrencyLimitsByProject'))
     const limit =
-      projectConfig.sessionHost?.parentConcurrencyLimit ?? limits[lineage.project_path] ?? fallback
+      projectConfig.sessionHost?.parentConcurrencyLimit ??
+      (projectPath === null ? undefined : limits[projectPath]) ??
+      fallback
     const activeRuns = activeRows[0]?.count ?? 0
     return {
       admitted: activeRuns < limit,
