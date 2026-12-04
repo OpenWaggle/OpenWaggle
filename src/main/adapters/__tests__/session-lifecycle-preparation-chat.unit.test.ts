@@ -75,11 +75,22 @@ describe('Session lifecycle preparation: Chats', () => {
     ])
   })
 
-  // Review of PR #580: the folder took the default mode, so other local users could read it.
-  it('makes the Chat folder private to its owner, leaving the folder it is made in as it was', async () => {
-    const chats = path.join(home, '.openwaggle', 'chats')
-    await fs.mkdir(chats, { recursive: true, mode: 0o755 })
-    await fs.chmod(chats, 0o755)
+  // Review of PR #580: the Chat folder, then the `chats` folder whose names hold the first words
+  // of each Chat, took the default mode, so other local users could read or list them. POSIX
+  // only: Windows has no file mode bits.
+  it.skipIf(process.platform === 'win32').each([
+    ['leaving a chats folder that is there as it was', 'there', 0o755],
+    ['making the chats folder private when it is not there yet', 'missing', 0o700],
+  ])('makes the Chat folder private to its owner, %s', async (_case, chatsFolder, chatsMode) => {
+    const openwaggle = path.join(home, '.openwaggle')
+    const chats = path.join(openwaggle, 'chats')
+    const defaultMode = path.join(home, 'made-with-the-default-mode')
+    await fs.mkdir(defaultMode)
+    if (chatsFolder === 'there') {
+      await fs.mkdir(openwaggle)
+      await fs.mkdir(chats)
+      await fs.chmod(chats, 0o755)
+    }
     const layer = makeLifecyclePreparationLayer(path.join(home, 'private.sqlite'), [])
     const attempt = await Effect.runPromise(
       Effect.gen(function* () {
@@ -97,7 +108,8 @@ describe('Session lifecycle preparation: Chats', () => {
         ? attempt.workspacePlan.workspace.workingPath
         : ''
     expect((await fs.stat(folderPath)).mode & 0o777).toBe(0o700)
-    expect((await fs.stat(chats)).mode & 0o777).toBe(0o755)
+    expect((await fs.stat(chats)).mode & 0o777).toBe(chatsMode)
+    expect((await fs.stat(openwaggle)).mode & 0o777).toBe((await fs.stat(defaultMode)).mode & 0o777)
   })
 
   it('removes the still-empty Chat folder when the create is discarded', async () => {

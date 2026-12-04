@@ -1,19 +1,33 @@
 import { mkdir, rmdir } from 'node:fs/promises'
 import path from 'node:path'
 import { type ChatLifecycleCommand, chatFirstMessage } from '@shared/types/session-lifecycle'
+import { isNodeError } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import { chatFolderName } from '../domain/chats/chat-folder-name'
 import { SessionLifecyclePreparationError } from '../errors'
 import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-repository'
 import { chatFoldersRoot } from '../services/chat-folder-path'
 
-/** A Chat folder is its owner's alone, with what is copied and written into it. */
+/**
+ * A Chat folder is its owner's alone, with what is copied and written into it, and so is the
+ * folder Chat folders are made in, whose names hold the first words of each Chat.
+ */
 const CHAT_FOLDER_MODE = 0o700
+
+/** Makes `chatFoldersRoot()` its owner's alone, in a `~/.openwaggle` made with the default mode. */
+async function makeChatFoldersRoot() {
+  const root = chatFoldersRoot()
+  await mkdir(path.dirname(root), { recursive: true })
+  await mkdir(root, { mode: CHAT_FOLDER_MODE }).catch((error: unknown) => {
+    if (!isNodeError(error, 'EEXIST')) throw error
+  })
+}
 
 /**
  * Makes the folder a new Chat works in (ADR 0076), named from the message it starts with, readable
  * by its owner alone. The name ends with the Session's id, so a folder that is already there is
- * never adopted, and the folder Chat folders are made in keeps the mode it has.
+ * never adopted. The folder Chat folders are made in is made readable by its owner alone too when
+ * it is not there yet; one that is there keeps the mode it has.
  */
 export function makeChatFolder(
   command: ChatLifecycleCommand,
@@ -30,7 +44,7 @@ export function makeChatFolder(
   )
   return Effect.tryPromise({
     try: async () => {
-      await mkdir(chatFoldersRoot(), { recursive: true })
+      await makeChatFoldersRoot()
       await mkdir(folderPath, { mode: CHAT_FOLDER_MODE })
       onFolder(folderPath)
       return folderPath
