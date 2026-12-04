@@ -32,6 +32,7 @@ type BrowserAndScalarActions = Pick<
   | 'setBrowserRecordingFrameRate'
   | 'setBrowserAutoShowFloatingPreview'
   | 'setEnableAgentBrowserAccess'
+  | 'setWebSearch'
 >
 
 function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
@@ -100,5 +101,6 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setBrowserAutoShowFloatingPreview: (value) =>
       persistSetting('browserAutoShowFloatingPreview', value, set),
     setEnableAgentBrowserAccess: (value) => persistSetting('enableAgentBrowserAccess', value, set),
+    setWebSearch: (value) => persistSetting('webSearch', value, set),
   } satisfies BrowserAndScalarActions
 }

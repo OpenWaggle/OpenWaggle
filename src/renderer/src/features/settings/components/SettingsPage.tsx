@@ -22,6 +22,7 @@ import { NotificationsSection } from './sections/NotificationsSection'
 import { PermissionsSection } from './sections/PermissionsSection'
 import { ShortcutsSection } from './sections/ShortcutsSection'
 import { WaggleSection } from './sections/WaggleSection'
+import { WebSearchSection } from './sections/WebSearchSection'
 import { WorktreesSection } from './sections/WorktreesSection'
 
 interface SettingsPageProps {
@@ -73,6 +74,7 @@ function SettingsTabContent({ tab }: { readonly tab: SettingsTab }) {
     .with('general', () => <GeneralSection />)
     .with('notifications', () => <NotificationsSection />)
     .with('browser', () => <BrowserProfilesSection />)
+    .with('web-search', () => <WebSearchSection />)
     .with('actions', () => <ProjectActionsSettings />)
     .with('shortcuts', () => <ShortcutsSection />)
     .with('appearance', () => <AppearanceSection />)
