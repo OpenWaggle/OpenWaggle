@@ -1,11 +1,48 @@
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
+import { createPiProjectModelRuntime, createPiRuntimeServices } from '../pi-provider-catalog'
 import {
   cleanupOpenWagglePiSessions,
   createOpenWagglePiSession,
 } from './openwaggle-pi-session.test-support'
+import { writeProviderExtension } from './pi-provider-catalog.test-utils'
 
 afterEach(cleanupOpenWagglePiSessions)
+
+const WEB_ACCESS_EXTENSION = '<inline:web-access>'
+
+async function projectWithModel() {
+  vi.stubEnv('PI_CODING_AGENT_DIR', await temporaryTestDirectory('openwaggle-pi-agent-'))
+  const projectPath = await temporaryTestDirectory('openwaggle-web-access-')
+  await writeProviderExtension(projectPath, 'local-provider')
+  return projectPath
+}
+
+function loadedExtensions(services: Awaited<ReturnType<typeof createPiRuntimeServices>>) {
+  return services.resourceLoader.getExtensions().extensions.map((extension) => extension.path)
+}
+
+describe('where OpenWaggle loads web search', () => {
+  it("loads it for a Run's model runtime", async () => {
+    const projectPath = await projectWithModel()
+
+    const { services } = await createPiProjectModelRuntime({
+      projectPath,
+      modelReference: 'local-provider/offline-model',
+    })
+
+    expect(loadedExtensions(services)).toContain(WEB_ACCESS_EXTENSION)
+  })
+
+  it('leaves it out of services that run no agent, such as the provider catalog and titles', async () => {
+    const projectPath = await projectWithModel()
+
+    const services = await createPiRuntimeServices(projectPath)
+
+    expect(loadedExtensions(services)).not.toContain(WEB_ACCESS_EXTENSION)
+  })
+})
 
 describe('web search in an OpenWaggle Pi session', () => {
   it('lets the agent search the web and read pages in a fresh Session with no key or setup', async () => {

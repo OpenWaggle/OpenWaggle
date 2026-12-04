@@ -286,6 +286,7 @@ export async function createPiProjectModelRuntime(input: {
   readonly visualizationDirectory?: string
 }) {
   const services = await createPiRuntimeServices(input.projectPath, {
+    webAccess: true,
     ...(input.compactionThresholdPercent !== undefined
       ? { compactionThresholdPercent: input.compactionThresholdPercent }
       : {}),

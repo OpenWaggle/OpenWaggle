@@ -30,6 +30,12 @@ export interface PiRuntimeServicesOptions {
   readonly trustedExtensionFactories?: readonly ExtensionFactory[]
   readonly systemPromptAppendices?: readonly string[]
   readonly visualizationDirectory?: string
+  /**
+   * Loads web search and page reading (`openWaggleWebAccessExtension`). Only a Run's model runtime
+   * sets it: the provider catalog, title generation and probes load every extension to find
+   * providers, and loading the web search fork there cost each process its memory for no tool.
+   */
+  readonly webAccess?: boolean
   /** OpenWaggle settings with a Pi equivalent; the current Settings when absent. */
   readonly appSettings?: OpenWagglePiAppSettings
 }
@@ -194,7 +200,7 @@ function configuredExtensionFactories(
 ) {
   const extension: InlineExtension[] = [
     ...openWagglePiBuiltInExtensions(),
-    openWaggleWebAccessExtension(),
+    ...(options.webAccess === true ? [openWaggleWebAccessExtension()] : []),
     skillPromptListingExtension(),
     ...(appendices.length > 0 ? [sessionDirectoriesSectionExtension(appendices)] : []),
     ...(!disableExtensions || allowFirstPartyExtensionFactoriesForAutomation()

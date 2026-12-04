@@ -87,7 +87,9 @@ export async function createOpenWagglePiSession(options: OpenWagglePiSessionOpti
     ],
   })
   const appSettings = options.appSettings ?? resolvedAppSettings(options.openWaggleSettings)
+  // A Run's services, so with web search like `createPiProjectModelRuntime`.
   const services = await createPiRuntimeServices(projectPath, {
+    webAccess: true,
     ...(options.extensionFactories ? { extensionFactories: options.extensionFactories } : {}),
     ...(appSettings ? { appSettings } : {}),
   })
