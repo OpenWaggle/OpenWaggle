@@ -102,8 +102,7 @@ export function Sidebar() {
               pinnedChatCount={controller.sessionGroups.pinnedChatCount}
               draftChat={controller.draftChat}
               narrowed={controller.narrowed}
-              activeSessionId={activeSessionId}
-              activeHiveRootId={controller.activeHiveRootId}
+              active={{ sessionId: activeSessionId, hiveRootId: controller.activeHiveRootId }}
               workerAttentionOf={renderState.workerAttentionOf}
               sessionActions={actions.session}
               onNewChat={controller.handleNewChat}
