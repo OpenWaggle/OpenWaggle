@@ -214,10 +214,7 @@ interface UseSendMessageOptions {
   readonly sendWaggleMessage: (payload: AgentSendPayload, config: WaggleConfig) => Promise<void>
 }
 
-/**
- * Sends a new Session's first message and reads the report. It stays outside `useSendMessage`: a
- * `throw` inside `try`/`catch` stops the React Compiler from compiling the hook that holds it.
- */
+/** A new Session's first message. A hook holding this `throw` in `try`/`catch` does not compile. */
 async function sendFirstMessageToSession(
   model: SupportedModelId | undefined,
   sessionId: SessionId,
