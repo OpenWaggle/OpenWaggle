@@ -17,7 +17,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { SessionStatus } from '@shared/types/session-status'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useSessionNotificationMute } from '@/features/desktop-notifications'
 import { useSessionTitleRegeneration } from '@/features/session-title'
 import { copySessionLink } from '@/features/sessions/commands'
@@ -166,21 +166,29 @@ function SessionMenuButton({
   readonly label: string
   readonly danger?: boolean
   readonly disabled?: boolean
-  /** Why the item is disabled, read with it and shown on hover. */
+  /** Why the item is disabled, shown under its label and read as its description. */
   readonly description?: string
   readonly onClick: () => void
 }) {
+  const descriptionId = useId()
   return (
     <Button
       variant="unstyled"
       type="button"
       disabled={disabled}
       onClick={onClick}
-      {...(description ? { title: description, 'aria-description': description } : {})}
-      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-text-secondary transition-colors enabled:hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-50${danger ? ' hover:text-error' : ''}`}
+      {...(description ? { 'aria-label': label, 'aria-describedby': descriptionId } : {})}
+      className={`flex w-full items-start gap-2 px-3 py-1.5 text-left text-xs text-text-secondary transition-colors enabled:hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-50${danger ? ' hover:text-error' : ''}`}
     >
-      <Icon className="size-3 shrink-0" />
-      <span>{label}</span>
+      <Icon className="mt-0.5 size-3 shrink-0" />
+      <span className="flex flex-col gap-0.5">
+        <span>{label}</span>
+        {description ? (
+          <span id={descriptionId} className="text-text-tertiary">
+            {description}
+          </span>
+        ) : null}
+      </span>
     </Button>
   )
 }

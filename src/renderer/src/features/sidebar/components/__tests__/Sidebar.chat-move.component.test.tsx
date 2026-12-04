@@ -180,7 +180,9 @@ describe('Moving a Chat to a project from the sidebar', () => {
 
     const item = offeredMoveItem()
     expect(item).toBeDisabled()
+    expect(item).toHaveAccessibleName('Move to project…')
     expect(item).toHaveAccessibleDescription('Available once this chat finishes its run.')
+    expect(within(item).getByText('Available once this chat finishes its run.')).toBeVisible()
   })
 
   it('never offers it for a Session in a project', async () => {
