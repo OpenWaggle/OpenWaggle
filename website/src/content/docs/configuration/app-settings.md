@@ -36,6 +36,10 @@ A project's `.openwaggle/settings.json` can set its own values for **Agent-creat
 
 Below the limits, pick a project to read its agent definitions, and turn each one on or off for new sessions. OpenWaggle has no built-in roles and no editor for them. You write the Markdown files in your project. See [Agent definitions](/docs/extending/agent-definitions).
 
+## Give every chat the same instructions
+
+**General > Chats > Chat instructions** is text that the agent of every [chat](/docs/using-openwaggle/chats) reads after OpenWaggle's own instructions, such as the language to answer in. Sessions in a project don't get it. OpenWaggle saves it when you click away from the box.
+
 ## Control compaction and the agent's tools
 
 **General > Context compaction** sets when OpenWaggle shrinks the older part of a long conversation so it can continue. **Automatic compaction threshold** starts at 80% of the model's context window, and compaction runs by 400,000 tokens at the latest, whatever the percentage. The setting covers every model, project and session. The model decides whether compaction uses the provider's own method or a portable summary. There is no switch for that. See [Context and compaction](/docs/using-openwaggle/context-management).
@@ -90,6 +94,10 @@ The `openwaggle` command comes with the app. On macOS and Linux, opening the pac
 In **Browser**, **Let agents open and drive the preview browser** decides whether agents get the browser tools at all. It is separate from where links open.
 
 **New preview tabs use** picks the browser profile new tabs start with. **Default** and the profiles you add keep cookies and site data. **Incognito** keeps them only in memory. Before you let an agent use a profile, check what the logins you imported into it allow. The other defaults are **Viewport**, **Zoom**, **Appearance**, **Recording** and **Show agent-opened previews**. See [Browser preview](/docs/developer-workflow/browser-preview) and [Security and privacy](/docs/configuration/security-privacy).
+
+## Set up web search
+
+**Web search** turns the agent's web search on or off for every session, and chooses where searches go. Under **Search with**, **Automatic** uses OpenAI's search when the session's model is an OpenAI GPT model, and Exa otherwise. Pick another service, or add a key with **Add key**. **Advanced** holds the order **Automatic** tries services in, your own search service, PDFs, GitHub links, video and summaries. See [Web search](/docs/using-openwaggle/web-search).
 
 ## Save project commands and shortcuts
 

@@ -30,12 +30,15 @@ flowchart LR
   title -->|"sent when a title is generated"| titleProvider
 ```
 
-A local model endpoint can keep the model requests on your machine. Tools, extensions, browser pages and MCP servers can still reach the network, so a local model alone does not make your work offline. OpenWaggle itself also contacts the network, as described in [Usage statistics and update checks](#usage-statistics-and-update-checks) and [The session search model](#the-session-search-model).
+[Web search](/docs/using-openwaggle/web-search) sends each question the agent writes to a search service. With **Automatic**, that is OpenAI's own search when the session's model is an OpenAI GPT model, and Exa otherwise. Your computer fetches the pages the agent reads. **Settings > Web search** shows the service in use, and turns web search off.
+
+A local model endpoint can keep the model requests on your machine. Tools, web search, extensions, browser pages and MCP servers can still reach the network, so a local model alone does not make your work offline. OpenWaggle itself also contacts the network, as described in [Usage statistics and update checks](#usage-statistics-and-update-checks) and [The session search model](#the-session-search-model).
 
 ## Before you work on sensitive code
 
 - Check which provider you selected, and whether your organization allows sending this code to it.
 - Choose **Ask for Approval** in **Settings > Permissions** if you want to review protected actions. It does not ask before every edit, and it does not make the session read-only.
+- Turn off **Settings > Web search** if the agent's search questions could contain what you must keep private. Each search goes to an outside service.
 - Review MCP servers, extensions, browser profiles and saved approvals before you use them with the project.
 - Keep secrets out of messages, committed configuration and shared logs.
 - Review the diff before you commit.
@@ -83,6 +86,10 @@ Cmd-click on macOS, or Ctrl-click on Windows and Linux, follows a terminal link.
 A file inside the session's working folder can open inside OpenWaggle. A file outside it opens only in the external editor you chose before. Opening a file this way does not give the agent access to that location.
 
 **Add selection to chat** puts the selected terminal output beside your draft, as an item you can remove. It includes the working path and checkout details, and marks the text as untrusted output. Nothing goes to the model until you send the draft. Command output can be misleading or hostile even when a local command produced it.
+
+## Chats
+
+A [chat](/docs/using-openwaggle/chats) has no project, but it is not a sandbox. Its agent can read and change files anywhere your user account can, run commands and reach the network, exactly like a session in a project. Its folder in `~/.openwaggle/chats/` is where the agent puts the files it makes and where OpenWaggle copies the files you attach. It is not a limit. Deleting the chat moves that folder to the Trash.
 
 ## Browser previews
 
