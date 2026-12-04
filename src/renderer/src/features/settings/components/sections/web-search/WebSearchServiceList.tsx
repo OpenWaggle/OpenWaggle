@@ -22,11 +22,11 @@ interface ServiceRowView {
 
 const MORE_SERVICES = WEB_SEARCH_SERVICES.filter((service) => service.more === true).length
 
-/** The checked services of Order for Automatic, by name. */
-function automaticNames(settings: WebSearchSettings, keys: ReadonlySet<string>) {
+/** The checked services of Order for Automatic. */
+function automaticServices(settings: WebSearchSettings, keys: ReadonlySet<string>) {
   return automaticOrder(settings, keys)
     .filter((entry) => entry.on)
-    .map((entry) => serviceName(settings, entry.service))
+    .map((entry) => entry.service)
 }
 
 export function serviceName(settings: WebSearchSettings, id: string) {
@@ -35,12 +35,13 @@ export function serviceName(settings: WebSearchSettings, id: string) {
 }
 
 function automaticDescription(settings: WebSearchSettings, keys: ReadonlySet<string>) {
-  const names = automaticNames(settings, keys)
+  const services = automaticServices(settings, keys)
+  const names = services.map((id) => serviceName(settings, id))
   const tried = names.join(', then ')
-  const first =
-    settings.order.some((entry) => entry.service === 'openai') || names.includes('OpenAI')
-      ? `Tries ${tried}.`
-      : `OpenAI when your model runs on a ChatGPT sign-in. Otherwise ${tried}.`
+  // OpenAI leads on a ChatGPT sign-in unless it is checked, which tries it at its place instead.
+  const first = services.includes('openai')
+    ? `Tries ${tried}.`
+    : `OpenAI when your model runs on a ChatGPT sign-in. Otherwise ${tried}.`
   return settings.service === AUTOMATIC_WEB_SEARCH
     ? `${first} Using ${names[0] ?? 'Exa'} now.`
     : first

@@ -69,6 +69,32 @@ describe('Settings > Web search', () => {
     expect(await screen.findAllByRole('button', { name: 'Add key' })).toHaveLength(5)
   })
 
+  it.each([
+    ['checked', true, 'Tries Exa, then OpenAI. Using Exa now.'],
+    [
+      'unchecked',
+      false,
+      'OpenAI when your model runs on a ChatGPT sign-in. Otherwise Exa. Using Exa now.',
+    ],
+  ])(
+    'says where Automatic searches with an OpenAI key and OpenAI %s in the order',
+    async (_label, checked, description) => {
+      useSettings(
+        {
+          order: [
+            { service: 'exa', on: true },
+            { service: 'openai', on: checked },
+          ],
+        },
+        ['openai'],
+      )
+      renderWithQueryClient(<WebSearchSection />)
+
+      await waitFor(() => expect(screen.getByRole('radio', { name: /^OpenAI/u })).toBeEnabled())
+      expect(screen.getByText(description)).toBeInTheDocument()
+    },
+  )
+
   it('turns web search off for the next message', () => {
     renderWithQueryClient(<WebSearchSection />)
 
