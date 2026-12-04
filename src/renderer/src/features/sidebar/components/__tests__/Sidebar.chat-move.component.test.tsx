@@ -71,8 +71,7 @@ const CHAT_WORKER = {
   },
 } satisfies SessionSummary
 
-function resetStores() {
-  const sessions = [PROJECT_SESSION, CHAT, CHAT_WORKER]
+function resetStores(sessions: readonly SessionSummary[] = [PROJECT_SESSION, CHAT, CHAT_WORKER]) {
   usePreferencesStore.setState({
     ...usePreferencesStore.getInitialState(),
     settings: {
@@ -89,7 +88,7 @@ function resetStores() {
     providerModels: [],
   })
   useChatStore.setState({
-    sessions,
+    sessions: [...sessions],
     sessionById: new Map(),
     missingSessionIds: new Set(),
     draftSession: null,
@@ -99,7 +98,7 @@ function resetStores() {
   })
   useSessionStore.setState({
     ...useSessionStore.getInitialState(),
-    sessions,
+    sessions: [...sessions],
     activeSessionTree: null,
     activeWorkspace: null,
     draftBranch: null,
@@ -116,12 +115,16 @@ function resetStores() {
   useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
 }
 
-async function openRowMenu(title: string) {
+async function renderSidebar() {
   await renderInMemoryRouter(
     <QueryClientProvider client={createRendererQueryClient()}>
       <Sidebar />
     </QueryClientProvider>,
   )
+}
+
+async function openRowMenu(title: string) {
+  await renderSidebar()
   await userEvent.click(screen.getByRole('button', { name: `Open session actions for ${title}` }))
 }
 
@@ -191,5 +194,26 @@ describe('Moving a Chat to a project from the sidebar', () => {
     await openRowMenu(CHAT_WORKER.title)
     expect(screen.getByText('Rename session')).toBeInTheDocument()
     expect(moveItem()).toBeNull()
+  })
+})
+
+describe('A Chat moved to a project, in the sidebar', () => {
+  it('leaves Chats for its project, and keeps its earlier Workers with it', async () => {
+    const moved = { ...CHAT, projectPath: GOSAFE, chatFolderPath: undefined }
+    const waiting = {
+      ...CHAT_WORKER,
+      lineage: { ...CHAT_WORKER.lineage, delegationState: 'ready_for_review' },
+    } satisfies SessionSummary
+    resetStores([PROJECT_SESSION, moved, waiting])
+    await renderSidebar()
+
+    const chats = screen.getByRole('region', { name: 'Chats' })
+    expect(within(chats).queryByText(CHAT.title)).toBeNull()
+    expect(within(chats).queryByText(CHAT_WORKER.title)).toBeNull()
+    const row = screen.getByText(CHAT.title).closest('li')
+    expect(row?.querySelector('[data-qa="sidebar-row-worker-waiting"]')?.textContent).toBe(
+      `1 waiting for ${CHAT.title}`,
+    )
+    expect(row?.closest('section')?.getAttribute('aria-label')).not.toBe('Chats')
   })
 })

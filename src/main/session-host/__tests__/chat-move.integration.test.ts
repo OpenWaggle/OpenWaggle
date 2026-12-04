@@ -1,6 +1,9 @@
+import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import { isChatSession } from '@shared/domain/chat-session'
+import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -38,8 +41,24 @@ vi.mock('electron', () => ({
   },
 }))
 
+const execFileAsync = promisify(execFile)
 const chatHive = setUpChatHiveHost(state)
 const { knownProject, workingPathOfNextRun, spawnWorkerOf } = chatMoveAgents(chatHive)
+
+async function initializeGitRepository(directory: string) {
+  const git = (args: readonly string[]) =>
+    execFileAsync(
+      'git',
+      ['-c', 'user.name=Tests', '-c', 'user.email=tests@openwaggle.ai', ...args],
+      {
+        cwd: directory,
+      },
+    )
+  await git(['init', '-b', 'main'])
+  await fs.writeFile(path.join(directory, 'README.md'), 'gosafe\n')
+  await git(['add', 'README.md'])
+  await git(['commit', '-m', 'chore: baseline'])
+}
 
 /** Session nodes up to `createdOrder`, a user message then the agent's answer and so on. */
 function recordTranscriptNodes(sessionId: string, createdOrder: number) {
@@ -154,6 +173,42 @@ describe('Moving a Chat to a project', () => {
       before.projectPath,
       before.chatFolderPath,
     ])
+  })
+
+  it('can then hand off to a new worktree of the project, as a Session in it can', async () => {
+    const project = await knownProject('gosafe')
+    await initializeGitRepository(project)
+    const chatId = await createChat('Why is gosafe login slow')
+    await moveAsPerson(chatId, project)
+    const { dispatchLocalSessionCommand } =
+      await import('../../application/local-session-command-dispatcher')
+
+    const handedOff = await run(
+      dispatchLocalSessionCommand({
+        caller: { callerId: 'gui:local-user' },
+        payload: {
+          contract: 'session-control-v2',
+          request: {
+            contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
+            requestId: `handoff-${chatId}`,
+            idempotencyKey: `handoff-${chatId}`,
+            command: {
+              operation: 'handoff',
+              sessionId: chatId,
+              workspace: { mode: 'new-worktree' },
+            },
+          },
+        },
+      }),
+    )
+
+    expect(handedOff).toMatchObject({
+      response: { outcome: { effect: 'session-handed-off' } },
+    })
+    expect(await sessionDetail(chatId)).toMatchObject({
+      projectPath: project,
+      environmentMode: 'worktree',
+    })
   })
 
   it('refuses a project OpenWaggle does not know', async () => {
