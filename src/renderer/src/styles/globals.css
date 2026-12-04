@@ -836,16 +836,21 @@
     height: calc(var(--spacing) * 0.5);
     background-color: currentColor;
     content: "";
-    opacity: 0.4;
+    /*
+     * Codex draws a marker at rest at 40%, which is 2.05:1 on --color-bg. 70% is 3.67:1, over the
+     * 3:1 floor a control's graphics need (ADR 0024); prompt-rail-contrast.unit.test.ts holds it.
+     */
+    opacity: 0.7;
     transform: scaleX(calc(0.2308 + 0.7692 * var(--prompt-rail-reach)));
     transform-origin: left;
     transition: transform 160ms
       linear(0, 0.398 10%, 0.682 20%, 0.843 30%, 0.925 40%, 0.972 50%, 1.004 60%, 1.008 70%, 1.003 80%, 1);
   }
 
+  /* Codex's 60% moved up with the marker at rest, so a turn in view still stands out from it. */
   .prompt-rail-item[aria-current="true"]::before {
     color: var(--color-text-primary);
-    opacity: 0.6;
+    opacity: 0.9;
   }
 
   .prompt-rail-item[data-near="1"] {
