@@ -10,7 +10,10 @@ export function WebSearchSettingRow(props: {
 }) {
   const Name = props.labelFor ? 'label' : 'span'
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-3 last:border-b-0">
+    <div
+      data-web-search-setting={props.name}
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-3 last:border-b-0"
+    >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Name htmlFor={props.labelFor} className="text-xs font-medium text-text-primary">
           {props.name}

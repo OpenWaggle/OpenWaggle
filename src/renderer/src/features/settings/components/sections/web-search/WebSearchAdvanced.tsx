@@ -8,7 +8,7 @@ import { Select } from '@/shared/ui/Select'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import type { WebSearchSettingsModel } from './use-web-search-settings'
 import { WebSearchCustomServiceForm } from './WebSearchCustomServiceForm'
-import { KeyButtons, KeyEditor, Tag } from './WebSearchKeyControls'
+import { KeyButtons, KeyEditor, KeyRemovalError, Tag } from './WebSearchKeyControls'
 import { WebSearchOrderList } from './WebSearchOrderList'
 import { WebSearchSettingRow } from './WebSearchSettingRow'
 
@@ -75,13 +75,18 @@ function PdfRow({ model }: { readonly model: WebSearchSettingsModel }) {
       description="Where a PDF is turned into text."
       labelFor={id}
       below={
-        reader && editing ? (
-          <KeyEditor
-            service={reader}
-            name={PDF_READER_NAMES[reader]}
-            model={model}
-            onEditingChange={setEditing}
-          />
+        reader ? (
+          <>
+            <KeyRemovalError service={reader} model={model} />
+            {editing ? (
+              <KeyEditor
+                service={reader}
+                name={PDF_READER_NAMES[reader]}
+                model={model}
+                onEditingChange={setEditing}
+              />
+            ) : null}
+          </>
         ) : null
       }
     >
