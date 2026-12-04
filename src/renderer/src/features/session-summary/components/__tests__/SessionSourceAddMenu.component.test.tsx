@@ -22,4 +22,23 @@ describe('SessionSourceAddMenu', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /Reference project file/ }))
     expect(onReferenceProjectFile).toHaveBeenCalledOnce()
   })
+
+  it("references a file in a Chat's own folder, which has no project", () => {
+    const onReferenceProjectFile = vi.fn()
+    render(
+      <SessionSourceAddMenu
+        inChat
+        onAttachFiles={vi.fn()}
+        onReferenceProjectFile={onReferenceProjectFile}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a source' }))
+    const reference = screen.getByRole('menuitem', { name: /Reference a file/ })
+
+    expect(reference).toHaveTextContent("Insert an @ reference to a file in this chat's folder")
+    expect(screen.getByRole('menu')).not.toHaveTextContent(/project/i)
+    fireEvent.click(reference)
+    expect(onReferenceProjectFile).toHaveBeenCalledOnce()
+  })
 })

@@ -1,5 +1,5 @@
 import { SessionId } from '@shared/types/brand'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { api } from '@/shared/lib/ipc'
@@ -12,7 +12,11 @@ vi.mock('@/shared/lib/ipc', () => ({
     setSessionMcpEnabled: vi.fn(),
   },
 }))
-vi.mock('@/features/sessions/hooks', () => ({ useProject: () => ({ projectPath: '/repo' }) }))
+const project = vi.hoisted(() => {
+  const state: { projectPath: string | null } = { projectPath: '/repo' }
+  return state
+})
+vi.mock('@/features/sessions/hooks', () => ({ useProject: () => project }))
 
 const getSessionMcpEnabled = vi.mocked(api.getSessionMcpEnabled)
 const setSessionMcpEnabled = vi.mocked(api.setSessionMcpEnabled)
@@ -28,6 +32,7 @@ describe("the composer's per-Session MCP switch", () => {
     getSessionMcpEnabled.mockReset()
     setSessionMcpEnabled.mockReset()
     useChatStore.setState({ activeSessionId: SessionId('session-1') })
+    project.projectPath = '/repo'
   })
 
   it('turns a migrated MCP-off Session back on', async () => {
@@ -69,6 +74,25 @@ describe("the composer's per-Session MCP switch", () => {
         sessionId: 'session-1',
         enabled: false,
       }),
+    )
+  })
+
+  it("names the project's servers in a project Session, and the user's own in a Chat", async () => {
+    getSessionMcpEnabled.mockResolvedValue(true)
+    openMenu()
+    expect(
+      await screen.findByText("This Session uses the project's MCP servers.", { exact: false }),
+    ).toBeInTheDocument()
+    cleanup()
+
+    // A Chat has no project (ADR 0075).
+    project.projectPath = null
+    openMenu()
+    const toggle = await screen.findByRole('menuitemcheckbox', { name: /Use MCP servers/ })
+    await waitFor(() =>
+      expect(toggle).toHaveTextContent(
+        'This Session uses your MCP servers. Turning it off stops them at once.',
+      ),
     )
   })
 

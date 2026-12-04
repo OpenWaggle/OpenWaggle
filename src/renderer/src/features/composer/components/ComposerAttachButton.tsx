@@ -104,7 +104,7 @@ export function ComposerAttachButton({
       <div className="my-1 border-t border-border-light" />
       <div className={MENU_SECTION_LABEL_CLASS}>OpenWaggle</div>
       <AddMenuItem
-        description="Apply an enabled project skill"
+        description={inChat ? 'Apply an enabled skill' : 'Apply an enabled project skill'}
         icon={<Sparkles aria-hidden="true" className="size-4" />}
         label="Use a skill"
         onSelect={() => invoke('/', 'skills')}
@@ -117,7 +117,9 @@ export function ComposerAttachButton({
           onSelect={() => invoke('/', 'waggle')}
         />
       )}
-      {activeSessionId ? <ComposerSessionMcpSwitch sessionId={activeSessionId} /> : null}
+      {activeSessionId ? (
+        <ComposerSessionMcpSwitch sessionId={activeSessionId} inChat={inChat} />
+      ) : null}
       <p className="mx-1 mt-1 border-t border-border-light px-2 pb-1 pt-2 text-xs text-text-muted">
         {inChat
           ? 'Drop files here, or type / for skills.'

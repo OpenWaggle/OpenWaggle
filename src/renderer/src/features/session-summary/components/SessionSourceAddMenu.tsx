@@ -5,6 +5,8 @@ import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/men
 import { Popover } from '@/shared/ui/Popover'
 
 interface SessionSourceAddMenuProps {
+  /** A Chat references files in its own folder; it has no project (ADR 0075). */
+  readonly inChat?: boolean
   readonly onAttachFiles: () => void
   readonly onReferenceProjectFile: () => void
 }
@@ -38,6 +40,7 @@ function SourceMenuItem({
 }
 
 export function SessionSourceAddMenu({
+  inChat = false,
   onAttachFiles,
   onReferenceProjectFile,
 }: SessionSourceAddMenuProps) {
@@ -76,9 +79,13 @@ export function SessionSourceAddMenu({
         onSelect={() => select(onAttachFiles)}
       />
       <SourceMenuItem
-        description="Insert an @ reference to a project file"
+        description={
+          inChat
+            ? "Insert an @ reference to a file in this chat's folder"
+            : 'Insert an @ reference to a project file'
+        }
         icon={<FileCode2 aria-hidden="true" className="size-4" />}
-        label="Reference project file"
+        label={inChat ? 'Reference a file' : 'Reference project file'}
         onSelect={() => select(onReferenceProjectFile)}
       />
     </Popover>

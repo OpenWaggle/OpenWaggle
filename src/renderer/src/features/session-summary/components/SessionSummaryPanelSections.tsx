@@ -141,6 +141,7 @@ export function createSessionSummaryPanelSections(context: SessionSummarySection
           onOpenImage: resources.openImage,
           onAttachSource: resources.attachSource,
           onReferenceSource: resources.referenceSource,
+          inChat: isChatSession(session),
         }}
       />
     ),

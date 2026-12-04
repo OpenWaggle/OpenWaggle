@@ -132,5 +132,10 @@ describe('attaching files in a Chat', () => {
     expect(screen.getByRole('menuitem', { name: /Attach files/ })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /Reference project file/ })).toBeNull()
     expect(screen.queryByRole('menuitem', { name: /Start Waggle/ })).toBeNull()
+    // A Chat has no project, so its skills are the user's own.
+    expect(screen.getByRole('menuitem', { name: /Use a skill/ })).toHaveTextContent(
+      'Apply an enabled skill',
+    )
+    expect(screen.getByRole('menu')).not.toHaveTextContent(/project/i)
   })
 })
