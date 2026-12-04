@@ -80,6 +80,7 @@ Composer:
 - Type normal text and submit.
 - Type `/` for command behavior when relevant.
 - Type `@` for mention behavior when relevant.
+- Attach files with paths: Playwright `setInputFiles` over `connectOverCDP` sends contents without a path, and the preload skips a pathless file unless it is an image; CDP `DOM.setFileInputFiles` on the file input, or `Input.dispatchDragEvent` (`dragEnter`, `dragOver`, `drop` with `data.files`) on the drop zone, attaches by path.
 - Use `Shift+Enter` for newline behavior.
 - Check that failed preload/API availability degrades visibly instead of crashing the composer.
 
