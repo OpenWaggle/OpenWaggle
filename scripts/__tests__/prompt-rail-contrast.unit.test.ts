@@ -7,6 +7,9 @@ import { contrastRatio, parseHexColor, parseThemeStaticVariables } from '../chec
  * each state clears the 3:1 floor ADR 0024 sets for a control's graphics. A marker is drawn with
  * an opacity over the transcript's surface, which `check:contrast` cannot see: it compares solid
  * colour roles.
+ *
+ * It reads the default theme's values, which are the dark Appearance, the only one the app ships.
+ * A second Appearance needs its values checked here as well.
  */
 
 const GLOBALS_CSS = readFileSync(

@@ -110,7 +110,7 @@ Open the Session Tree from **Session Tree** on the panel rail, with `Cmd/Ctrl+Sh
 
 ## Message line keys
 
-A long session shows a column of lines to the left of the conversation, one for each message you sent. See [Jump between your messages](/docs/using-openwaggle/chat-and-tools#jump-between-your-messages). Press `Tab` until a line has focus. Focus starts at the first message on screen. These keys work while a line has focus:
+A long session shows a column of lines to the left of the conversation, one for each message you sent. See [Jump between your messages](/docs/using-openwaggle/chat-and-tools#jump-between-your-messages). Press `Tab` until a line has focus. Focus starts at the first message on screen, or at the last line when none of your messages is on screen. These keys work while a line has focus:
 
 | Key | What it does |
 | --- | --- |
