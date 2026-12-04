@@ -39,7 +39,7 @@ Each line names a topic file and when to load it:
 - [`performance`](.agents/memory/performance.md): measuring or budgeting performance: first-turn prefix, startup, benchmarks, probes.
 - [`website-and-docs`](.agents/memory/website-and-docs.md): touching `website/`, docs routing, screenshots, diagrams, schemas or SEO.
 - [`telemetry`](.agents/memory/telemetry.md): touching usage statistics, Sentry error reports, provider attribution or Usage & Cost.
-- [`product-and-ux`](.agents/memory/product-and-ux.md): making product or UX decisions: Summary default, Projects-only sidebar, naming Pi, Waggle scope.
+- [`product-and-ux`](.agents/memory/product-and-ux.md): making product or UX decisions: Summary default, sidebar sections (Projects, and Chats per ADR 0075), naming Pi, Waggle scope.
 - [`archive`](.agents/memory/archive.md): never by default; only for history of removed code paths.
 
 ## Adding memory
