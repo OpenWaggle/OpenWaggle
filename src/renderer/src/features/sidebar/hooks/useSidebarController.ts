@@ -124,7 +124,7 @@ function buildControllerOutput(
     draftBranch: state.sessions.draftBranch,
     draftSessionProjectPath: state.chat.draftSession?.projectPath ?? null,
     /** A new Chat is open: a draft with no project (ADR 0076). */
-    draftChat: state.chat.draftSession !== null && state.chat.draftSession.projectPath === null,
+    draftChat: state.chat.draftSession?.projectPath === null,
     handleArchiveBranch: actions.branch.archive,
     handleArchiveProjectSessions: actions.project.archiveSessions,
     handleArchiveSession: actions.session.archive,
