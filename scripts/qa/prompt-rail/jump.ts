@@ -53,10 +53,12 @@ export interface Jump {
 /** Waits for prompt `promptNumber` to land, noting whether its bubble lit up on the way. */
 export async function awaitLanding(page: Page, promptNumber: number, timeoutMs?: number) {
   let flashed = false
+  const polled = new Set<number>()
   const result = await waitForState(
     page,
     async () => {
       const state = await railState(page)
+      polled.add(state.scrollTop)
       flashed ||= state.bubbles.some(
         (bubble) => bubble.animated && bubble.text.includes(promptText(promptNumber)),
       )
@@ -68,7 +70,8 @@ export async function awaitLanding(page: Page, promptNumber: number, timeoutMs?:
   const jump: Jump = {
     landed: result.accepted,
     elapsedMs: result.elapsedMs,
-    positions: await scrollPositions(page),
+    // A busy page can coalesce a glide's scroll events into one, so the polls count as well.
+    positions: Math.max(await scrollPositions(page), polled.size),
     flashed,
     state: result.value,
   }

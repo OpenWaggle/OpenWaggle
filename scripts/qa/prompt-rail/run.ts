@@ -4,7 +4,7 @@
  * wheel, keyboard), measures what it costs in a production build, and writes a report and
  * screenshots. Run `bun run build` first.
  *
- *   bun scripts/qa/prompt-rail/run.ts [--out <dir>]
+ *   bun scripts/qa/prompt-rail/run.ts [--out <dir>] [--cdp]
  */
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -13,7 +13,6 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { stopElectronQaSessionHost } from '../../electron-qa-shutdown'
-import { launchOpenWaggleElectron } from '../../playwright-electron-launcher'
 import {
   checkContrast,
   checkFarJump,
@@ -29,6 +28,7 @@ import {
   checkShortSession,
   checkWheel,
 } from './checks'
+import { launchQaApp } from './launch'
 import { measureRail, type RailMeasurements } from './measure'
 import {
   frameIntervalMs,
@@ -61,20 +61,14 @@ const CHECKS = [
   checkReducedMotion,
 ] as const
 
-async function launch(profile: string, projectPath: string) {
-  const app = await launchOpenWaggleElectron({
-    cwd: projectPath,
-    appPath: ROOT_DIR,
-    userDataDir: path.join(profile, 'user-data'),
-    homeDir: path.join(profile, 'home'),
-    hidden: true,
-  })
-  const page = await app.firstWindow()
-  await page
+async function launch(profile: string, projectPath: string, overCdp: boolean) {
+  console.info('[rail-qa] launching the built app, hidden')
+  const launched = await launchQaApp({ rootDir: ROOT_DIR, profile, projectPath, overCdp })
+  await launched.page
     .getByRole('button', { name: 'New session' })
     .first()
     .waitFor({ timeout: STEP_TIMEOUT_MS })
-  return { app, page }
+  return launched
 }
 
 async function seed(page: Page, profile: string, projectPath: string) {
@@ -88,6 +82,7 @@ async function seed(page: Page, profile: string, projectPath: string) {
     },
     { nextProjectPath: projectPath, projectName: PROJECT_NAME },
   )
+  console.info('[rail-qa] seeding sessions')
   await seedQaSessions(path.join(profile, 'user-data'), projectPath)
   await page.reload()
   await page
@@ -101,9 +96,10 @@ async function seed(page: Page, profile: string, projectPath: string) {
  * The page's frame interval. A hidden window under Xvfb paints about once a second; subscribing
  * to its frames makes the compositor produce them at the usual rate.
  */
-async function frames(app: ElectronApplication, page: Page) {
+async function frames(app: ElectronApplication | null, page: Page) {
   const hidden = await frameIntervalMs(page, FRAME_SAMPLE)
-  if (hidden <= SLOW_FRAME_MS) return hidden
+  console.info(`[rail-qa] frame interval ${hidden.toFixed(1)} ms`)
+  if (hidden <= SLOW_FRAME_MS || !app) return hidden
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.webContents.beginFrameSubscription(() => undefined)
   })
@@ -164,11 +160,11 @@ function markdown(report: Report) {
   ].join('\n')
 }
 
-async function qa(outputDir: string, profile: string) {
+async function qa(outputDir: string, profile: string, overCdp: boolean) {
   const projectPath = path.join(profile, PROJECT_NAME)
   await fs.mkdir(projectPath, { recursive: true })
   await fs.writeFile(path.join(projectPath, 'README.md'), '# rail-qa\n', 'utf8')
-  const { app, page } = await launch(profile, projectPath)
+  const { app, page, close } = await launch(profile, projectPath, overCdp)
   try {
     const rendererErrors: string[] = []
     page.on('pageerror', (error) => rendererErrors.push(error.message))
@@ -203,20 +199,20 @@ async function qa(outputDir: string, profile: string) {
     }
     return report
   } finally {
-    await app.close().catch(() => undefined)
+    await close().catch(() => undefined)
   }
 }
 
 async function main() {
   const { values } = parseArgs({
     args: process.argv.slice(FIRST_ARGUMENT),
-    options: { out: { type: 'string' } },
+    options: { out: { type: 'string' }, cdp: { type: 'boolean', default: false } },
   })
   const outputDir = path.resolve(values.out ?? path.join(ROOT_DIR, 'out', 'prompt-rail-qa'))
   await fs.mkdir(outputDir, { recursive: true })
   const profile = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-rail-qa-')))
   try {
-    const report = await qa(outputDir, profile)
+    const report = await qa(outputDir, profile, values.cdp)
     await fs.writeFile(
       path.join(outputDir, 'report.json'),
       JSON.stringify(report, null, JSON_INDENT),
@@ -234,6 +230,7 @@ async function main() {
 }
 
 void main().catch((error: unknown) => {
-  console.error(error instanceof Error ? (error.stack ?? error.message) : String(error))
+  console.error('[rail-qa] failed:', error instanceof Error ? error.message : String(error))
+  if (error instanceof Error && error.stack) console.error(error.stack)
   process.exitCode = 1
 })

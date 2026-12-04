@@ -3,7 +3,8 @@ import { QA_SESSIONS, type QaSessionName } from './seed'
 
 /** What the prompt rail QA drives: the hidden app's window and a debugger session on it. */
 export interface QaContext {
-  readonly app: ElectronApplication
+  /** The Electron main process, or null where the app is driven over CDP alone. */
+  readonly app: ElectronApplication | null
   readonly page: Page
   readonly cdp: CDPSession
   readonly outputDir: string
@@ -138,7 +139,8 @@ export async function setViewport(
   size: { readonly width: number; readonly height: number },
 ) {
   const { app, page, cdp } = context
-  if (!context.viewportOverride) {
+  if (!app) context.viewportOverride = true
+  if (app && !context.viewportOverride) {
     await app.evaluate(({ BrowserWindow }, bounds) => {
       BrowserWindow.getAllWindows()[0]?.setBounds(bounds)
     }, size)
