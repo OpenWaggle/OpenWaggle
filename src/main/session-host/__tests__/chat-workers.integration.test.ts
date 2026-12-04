@@ -7,6 +7,7 @@ import {
   createdSessionId,
   eventually,
   type HiveToolResult,
+  run,
   runSql,
   sessionDetail,
   setUpChatHiveHost,
@@ -41,6 +42,22 @@ function chatFolderOwners() {
   ).then((rows) => rows.map((row) => row.session_id))
 }
 
+/** The person deletes a Session from the sidebar's menu. */
+async function deleteAsPerson(sessionId: string) {
+  const { dispatchLocalSessionCommand } =
+    await import('../../application/local-session-command-dispatcher')
+  await run(
+    dispatchLocalSessionCommand({
+      caller: { callerId: 'gui:local-user' },
+      payload: {
+        contract: 'local-ui-v1',
+        request: { requestId: `delete-${sessionId}`, command: { operation: 'delete', sessionId } },
+      },
+    }),
+  )
+  await expect(sessionDetail(sessionId)).rejects.toThrow(`No Session ${sessionId}.`)
+}
+
 describe('Workers in a Chat', () => {
   it('spawns Workers, and Workers of Workers, with no project in the Chat folder they do not own', async () => {
     const chatId = await createChat('Plan the trip to Lisbon')
@@ -72,7 +89,7 @@ describe('Workers in a Chat', () => {
     expect(await chatFolderOwners()).toEqual([chatId])
   })
 
-  it("delivers a Worker's result to the Chat, which accepts it, and cleanup leaves the Chat folder", async () => {
+  it("delivers a Worker's result to the Chat, which accepts it, and cleanup and deletion leave the Chat folder", async () => {
     const chatId = await createChat('Plan the trip to Lisbon')
     const spawned = Promise.withResolvers<HiveToolResult>()
     const accepted = Promise.withResolvers<HiveToolResult>()
@@ -102,6 +119,12 @@ describe('Workers in a Chat', () => {
       'TAP 1:05 pm\n',
     )
     expect(await chatFolderOwners()).toEqual([chatId])
+
+    await deleteAsPerson(workerId)
+    expect(await sessionDetail(chatId)).toMatchObject({ chatFolderPath: chat.chatFolderPath })
+    expect(await fs.readFile(path.join(chat.chatFolderPath ?? '', 'flights.md'), 'utf8')).toBe(
+      'TAP 1:05 pm\n',
+    )
   })
 
   it.each(['new-worktree', 'local'])(
