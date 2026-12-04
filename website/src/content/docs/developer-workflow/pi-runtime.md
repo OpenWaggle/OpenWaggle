@@ -100,6 +100,7 @@ An on-demand tool is not declared to the model until Pi's `tool_search` loads it
 
 A few more details:
 
+- A chat has no project, so its agent gets neither `project_actions` nor `source_control`. The other tools stay.
 - `openwaggle_docs` also replaces Pi's list of its own documentation paths, so the agent answers questions about OpenWaggle without guessing file paths.
 - The web tools come from OpenWaggle's fork of [pi-web-access](https://github.com/nicobailon/pi-web-access). By default a search goes to OpenAI's hosted search when the session's model runs on a ChatGPT sign-in, and to Exa otherwise, which receives the query text. In **Settings > Web search** you pick another service, add its key, and set the order OpenWaggle tries when a service reaches its limit. A change applies to the next message. OpenWaggle ignores `web-search.json`, and does not load a copy of `pi-web-access` installed for the `pi` command.
 - The `hive` tool declares the actions agents use most. `hive({ action: "help" })` lists every action with its parameters and the full Hive rules. OpenWaggle cuts a result longer than 32 KB to one page and saves the whole result to the session's scratch directory.
