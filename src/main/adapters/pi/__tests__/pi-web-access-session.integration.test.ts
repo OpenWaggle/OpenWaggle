@@ -165,7 +165,7 @@ describe('Settings > Web search in an OpenWaggle Pi session', () => {
     },
   )
 
-  it('tries the next service in the user order when one reaches its limit, and names the one that answered', async () => {
+  it('tries the next service in the user order when one reaches its limit, and names both', async () => {
     useWebSearchSettings(
       {
         order: [
@@ -185,9 +185,15 @@ describe('Settings > Web search in an OpenWaggle Pi session', () => {
 
     const { messages } = await searchOnce('electricity price spain')
 
-    expect(toolResult(messages, 'web_search')).toMatchObject({
-      details: { queryProviders: [{ providers: ['brave'] }] },
+    const result = toolResult(messages, 'web_search')
+    expect(result).toMatchObject({
+      details: {
+        queryProviders: [{ providers: ['brave'], limitReached: ['exa'] }],
+        serviceNames: { brave: 'Brave Search', exa: 'Exa' },
+        limitReached: [{ service: 'exa', name: 'Exa', free: true }],
+      },
     })
+    expect(resultText(result)).not.toContain('duckduckgo.com')
   })
 })
 

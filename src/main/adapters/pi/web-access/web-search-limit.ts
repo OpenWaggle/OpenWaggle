@@ -23,6 +23,11 @@ const detailsPattern = {
 
 const SETTINGS = 'Settings > Web search'
 
+/** A service at its limit never answers, so the query was answered by any other it names. */
+function answered(providers: readonly string[], limitReached: readonly string[] = []) {
+  return providers.some((provider) => !limitReached.includes(provider))
+}
+
 function listed(names: readonly string[]) {
   const last = names.at(-1) ?? ''
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${last}` : last
@@ -83,18 +88,35 @@ export function createSearchLimitFallback(runtime: () => LimitRuntime) {
   return (result: AgentToolResult<unknown>) => {
     const { details } = result
     if (!isMatching(detailsPattern, details)) return result
-    const limited = details.queryProviders.filter((query) => (query.limitReached?.length ?? 0) > 0)
-    if (limited.length === 0) return result
     const { keyless, browserPreview, serviceNames } = runtime()
-    const ids = [...new Set(limited.flatMap((query) => query.limitReached ?? []))]
-    const services = ids.map((id) => ({
-      service: id,
-      name: serviceNames[id] ?? webSearchService(id)?.name ?? id,
-      free: keyless.has(id),
-    }))
+    const nameOf = (id: string) => serviceNames[id] ?? webSearchService(id)?.name ?? id
+    const queries = details.queryProviders
+    // The search line names each service as it was called then, your own services included.
+    const named = {
+      ...details,
+      serviceNames: Object.fromEntries(
+        [
+          ...new Set(
+            queries.flatMap((query) => [...query.providers, ...(query.limitReached ?? [])]),
+          ),
+        ].map((id) => [id, nameOf(id)]),
+      ),
+    }
+    const ids = [...new Set(queries.flatMap((query) => query.limitReached ?? []))]
+    if (ids.length === 0) return { ...result, details: named }
+    const services = ids.map((id) => ({ service: id, name: nameOf(id), free: keyless.has(id) }))
+    const unanswered = queries.filter(
+      (query) =>
+        (query.limitReached?.length ?? 0) > 0 && !answered(query.providers, query.limitReached),
+    )
+    // Another service answered every query: the search line names the one at its limit.
+    if (unanswered.length === 0) return { ...result, details: { ...named, limitReached: services } }
+    const stopped = services.filter(({ service }) =>
+      unanswered.some((query) => query.limitReached?.includes(service)),
+    )
     const text = advice({
-      services,
-      queries: limited.map((query) => query.query),
+      services: stopped,
+      queries: unanswered.map((query) => query.query),
       browserPreview,
       toldUser,
     })
@@ -107,7 +129,7 @@ export function createSearchLimitFallback(runtime: () => LimitRuntime) {
       content: nothingFound
         ? [{ type: 'text', text }]
         : [...result.content, { type: 'text', text: `---\n${text}` }],
-      details: { ...details, limitReached: services },
+      details: { ...named, limitReached: services },
     }
     return advised
   }

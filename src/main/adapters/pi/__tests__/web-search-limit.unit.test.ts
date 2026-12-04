@@ -78,13 +78,66 @@ describe('a search with no service left', () => {
     expect(text(result)).not.toContain('?q=a')
   })
 
-  it('leaves every other result alone', () => {
+  it('names the service at its limit when the next one answered, and gives no advice', () => {
     const fallback = createSearchLimitFallback(() => runtime)
-    const answered = {
+    const handedOn = {
       content: [{ type: 'text' as const, text: 'results' }],
-      details: { queryProviders: [{ query: 'a', providers: ['exa'] }] },
+      details: {
+        successfulQueries: 1,
+        queryProviders: [{ query: 'a', providers: ['brave'], limitReached: ['exa'] }],
+      },
     }
 
-    expect(fallback(answered)).toBe(answered)
+    const result = fallback(handedOn)
+
+    expect(result.content).toEqual(handedOn.content)
+    expect(result.details).toMatchObject({
+      limitReached: [{ service: 'exa', name: 'Exa', free: true }],
+    })
+  })
+
+  it('treats a chosen service at its limit as no service left', () => {
+    const fallback = createSearchLimitFallback(() => runtime)
+    const chosen = {
+      content: [{ type: 'text' as const, text: 'Error: rate limit' }],
+      details: {
+        successfulQueries: 0,
+        queryProviders: [{ query: 'a', providers: ['exa'], limitReached: ['exa'] }],
+      },
+      isError: true,
+    }
+
+    expect(text(fallback(chosen))).toContain('https://duckduckgo.com/?q=a')
+  })
+
+  it('only names the services of a search that found no limit, your own services included', () => {
+    const fallback = createSearchLimitFallback(() => ({
+      ...runtime,
+      serviceNames: { 'custom-intranet': 'Intranet' },
+    }))
+    const answered = {
+      content: [{ type: 'text' as const, text: 'results' }],
+      details: {
+        queryProviders: [
+          { query: 'a', providers: ['exa'] },
+          { query: 'b', providers: ['custom-intranet'] },
+        ],
+      },
+    }
+
+    const result = fallback(answered)
+
+    expect(result.content).toBe(answered.content)
+    expect(result.details).toEqual({
+      ...answered.details,
+      serviceNames: { exa: 'Exa', 'custom-intranet': 'Intranet' },
+    })
+  })
+
+  it('leaves a result that is not a search alone', () => {
+    const fallback = createSearchLimitFallback(() => runtime)
+    const other = { content: [{ type: 'text' as const, text: 'x' }], details: { url: 'a' } }
+
+    expect(fallback(other)).toBe(other)
   })
 })
