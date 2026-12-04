@@ -21,7 +21,7 @@ OpenWaggle tells the agent in a chat to say what it changed outside the chat's f
 1. Choose **New chat** at the top of the sidebar, under **New session**, or press `Cmd+Option+N` on macOS or `Ctrl+Alt+N` on Windows and Linux.
 2. Type your message and send it.
 
-OpenWaggle doesn't ask for a folder. When you send the first message, it creates one for the chat in `~/.openwaggle/chats/`, named from the date, the first words of your message and a short code, such as `2026-12-04-split-the-rent-bill-3f9a2c1d`. The folder keeps that name when you rename the chat.
+OpenWaggle doesn't ask for a folder. When you send the first message, it creates one for the chat in `~/.openwaggle/chats/`, named from the date, the first words of your message and a short code, such as `2026-12-04-split-the-rent-bill-3f9a2c1d`. A message with no Latin letters or digits gets the word `chat` instead. [Data locations](/docs/reference/data-locations#chat-folders) has the exact rule. The folder keeps that name when you rename the chat.
 
 The sidebar lists chats under **Chats**, above **Projects**. A chat you pin moves to **Pinned**, like any session. When no project is open, OpenWaggle starts on a new chat.
 
