@@ -11,6 +11,7 @@ export function registerSessionDetailsHandlers() {
   hostHandle('sessions:pins:unpin')
   hostHandle('sessions:pins:move')
   hostHandle('sessions:create')
+  hostHandle('sessions:create-chat')
   hostHandle('sessions:fork-to-new')
   hostHandle('sessions:clone-to-new')
   hostHandle('sessions:dismiss-interrupted-run')

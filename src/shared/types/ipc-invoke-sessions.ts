@@ -50,6 +50,14 @@ export interface IpcSessionInvokeChannelMap {
     ]
     return: SessionDetail
   }
+  /**
+   * Creates a Chat, a Session with no project, in a Chat folder named from `firstMessage`, which
+   * the caller sends next as the Chat's first message (ADR 0075).
+   */
+  'sessions:create-chat': {
+    args: [firstMessage: string, model?: SupportedModelId, thinkingLevel?: ThinkingLevel]
+    return: SessionDetail
+  }
   'sessions:fork-to-new': {
     args: [sessionId: SessionId, model: SupportedModelId, targetNodeId: SessionNodeId]
     return: SessionCopyToNewResult

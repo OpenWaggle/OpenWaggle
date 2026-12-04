@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 32 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 33 as const
+export const LOCAL_SESSION_CHATS_REVISION = 33 as const
 export const LOCAL_SESSION_DESKTOP_NOTIFICATIONS_REVISION = 31 as const
 export const LOCAL_SESSION_WORKTREE_INVENTORY_REVISION = 30 as const
 export const LOCAL_SESSION_SESSION_DATA_REVISION = 29 as const
@@ -99,6 +100,10 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 32 settles machine output for 1.0 (ADR 0063): every refusal names its error `kind`
  * (`kind` on rejected outcomes and query errors, `errorKind` on error frames), which a
  * revision-31 client decodes exactly and would reject.
+ * Revision 33 adds Chats (ADR 0075): `sessions:create-chat` creates a Session with no project in
+ * a Chat folder of its own, a lifecycle `create` may name a Chat instead of a project, Session
+ * summaries and details name the Chat folder (`chatFolderPath`), and a Workspace may be a
+ * `chat-folder`, which a revision-32 client decodes exactly and would reject.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
@@ -264,4 +269,9 @@ export const LOCAL_SESSION_REVISION_32_CAPABILITIES = [
   'sessions:refusal-kinds-v1',
 ] as const
 
-export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_32_CAPABILITIES
+export const LOCAL_SESSION_REVISION_33_CAPABILITIES = [
+  ...LOCAL_SESSION_REVISION_32_CAPABILITIES,
+  'host-ui:chats-v1',
+] as const
+
+export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_33_CAPABILITIES

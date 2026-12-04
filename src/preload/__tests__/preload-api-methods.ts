@@ -132,6 +132,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'unpinSession',
   'movePinnedSession',
   'createSession',
+  'createChat',
   'forkSessionToNew',
   'cloneSessionToNew',
   'deleteSession',

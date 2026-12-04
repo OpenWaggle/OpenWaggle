@@ -106,6 +106,8 @@ export interface OpenWaggleApi
   /** Reposition one pin between the neighbours it should land between. */
   movePinnedSession: IpcInvokeMethod<'sessions:pins:move'>
   createSession: IpcInvokeMethod<'sessions:create'>
+  /** Creates a Chat, a Session with no project, named from its first message (ADR 0075). */
+  createChat: IpcInvokeMethod<'sessions:create-chat'>
   forkSessionToNew: IpcInvokeMethod<'sessions:fork-to-new'>
   cloneSessionToNew: IpcInvokeMethod<'sessions:clone-to-new'>
   /** `removingProject` keeps a discovered Pi session listable if its folder is added back. */

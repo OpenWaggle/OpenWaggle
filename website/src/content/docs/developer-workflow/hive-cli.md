@@ -491,10 +491,11 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 32, and the Session Host accepts only revision 32. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 33, and the Session Host accepts only revision 33. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
+| 33 | Chats: sessions with no project |
 | 32 | Refusal kinds: every refusal names its error kind |
 | 31 | Desktop notifications |
 | 30 | **Settings > Worktrees** across every project |
@@ -521,6 +522,8 @@ The current local session protocol revision is 32, and the Session Host accepts 
 | 9 | Workspace authorization and preparing visualization sources. |
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
+
+Revision 33 added chats. A chat is a session with no project that works in a folder of its own under `~/.openwaggle/chats/`. The desktop app creates one with `sessions:create-chat`, and session summaries and details name the chat's folder in `chatFolderPath`.
 
 Revision 32 added refusal kinds. Every rejected outcome, query error and error frame carries the error kind the Session Host assigns to its code, so clients no longer guess it. See [Error kinds and exit codes](#error-kinds-and-exit-codes).
 

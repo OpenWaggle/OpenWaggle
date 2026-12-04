@@ -38,6 +38,7 @@ import {
   listTurnDiffFiles,
   searchSessionTree,
 } from './host-ui-session-data-operations'
+import { createChat } from './host-ui-chat-operations'
 import {
   archiveSessionWithHive,
   deleteSession,
@@ -118,6 +119,7 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
   return match(channel)
     .with('sessions:get-detail', () => getSessionDetail(args))
     .with('sessions:create', () => createSession(args))
+    .with('sessions:create-chat', () => createChat(args))
     .with('sessions:fork-to-new', () => forkSession(args, 'before'))
     .with('sessions:clone-to-new', () => forkSession(args, 'at'))
     .with('sessions:dismiss-interrupted-run', () => dismissInterruptedRun(args))

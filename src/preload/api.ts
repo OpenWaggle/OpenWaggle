@@ -5,6 +5,7 @@ import { browserPreviewApi } from './browser-preview-api'
 import { desktopNotificationsApi } from './desktop-notifications-api'
 import { invoke, on, send } from './electron-transport'
 import { scheduledTasksApi } from './scheduled-tasks-api'
+import { sessionCreationApi } from './session-creation-api'
 import { sessionDataApi } from './session-data-api'
 import { startupApi } from './startup-api'
 import { worktreesApi } from './worktrees-api'
@@ -145,9 +146,7 @@ export const api: OpenWaggleApi = {
   pinSession: invoke('sessions:pins:pin'),
   unpinSession: invoke('sessions:pins:unpin'),
   movePinnedSession: invoke('sessions:pins:move'),
-  createSession: invoke('sessions:create'),
-  forkSessionToNew: invoke('sessions:fork-to-new'),
-  cloneSessionToNew: invoke('sessions:clone-to-new'),
+  ...sessionCreationApi,
   deleteSession: invoke('sessions:delete'),
   beginProjectRemoval: invoke('sessions:begin-project-removal'),
   archiveSession: invoke('sessions:archive'),
