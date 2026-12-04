@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { connectRenderer } from '../../bench/app-proof'
@@ -19,6 +20,7 @@ export interface LaunchedApp {
 }
 
 const LAUNCH_TIMEOUT_MS = 120_000
+const WINDOWS_APP_DATA_FOLDERS = ['Roaming', 'Local'] as const
 
 /**
  * Playwright's Electron launch gives a handle on the main process, to size the window and ask for
@@ -49,9 +51,14 @@ export async function launchQaApp(input: {
     }
     return launched
   }
+  // Windows resolves the app's default data folder under the home it is given, and since #534
+  // the app asks for that default even when OPENWAGGLE_USER_DATA_DIR names another: a scratch home
+  // without these folders fails the launch with "Failed to get 'userData' path".
+  for (const folder of WINDOWS_APP_DATA_FOLDERS) {
+    await fs.mkdir(path.join(homeDir, 'AppData', folder), { recursive: true })
+  }
   const started = startElectronApp({
     app: unpackagedApp(input.rootDir),
-    // It creates the home directory: without one Windows cannot resolve the app's data paths.
     profile: createScratchProfile(input.profile),
     cdpPort: await freePort(),
   })
