@@ -13,7 +13,14 @@ function renderActions() {
   render(<SidebarPrimaryActions onNewSession={vi.fn()} onNewChat={vi.fn()} />)
 }
 
-/** The New session and New chat rows show the keys their commands are bound to now. */
+function onPlatform(userAgent: string) {
+  vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+}
+
+/**
+ * New chat shows the keys its command is bound to now. New session keeps showing its default
+ * Mod+N, spelled for the platform, as it always has.
+ */
 describe('SidebarPrimaryActions', () => {
   beforeEach(() => {
     usePreferencesStore.setState({
@@ -25,17 +32,24 @@ describe('SidebarPrimaryActions', () => {
     vi.restoreAllMocks()
   })
 
-  it('names the keys as Windows and Linux spell them, as the command palette does', () => {
-    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Linux')
+  it('names the default keys as macOS spells them', () => {
+    onPlatform('Macintosh')
     renderActions()
 
-    // New session has two default rules, Mod+N and Mod+Shift+O; the binding names the last.
-    expect(shortcutHint('New session')).toBe('Ctrl + Shift + O')
+    expect(shortcutHint('New session')).toBe('⌘N')
+    expect(shortcutHint('New chat')).toBe('⌘⌥N')
+  })
+
+  it('names the default keys as Windows and Linux spell them', () => {
+    onPlatform('Linux')
+    renderActions()
+
+    expect(shortcutHint('New session')).toBe('Ctrl + N')
     expect(shortcutHint('New chat')).toBe('Ctrl + Alt + N')
   })
 
-  it('shows a rebound shortcut', () => {
-    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Macintosh')
+  it('follows a rebound New chat, and keeps Mod+N on New session', () => {
+    onPlatform('Macintosh')
     usePreferencesStore.setState({
       settings: {
         ...DEFAULT_SETTINGS,
@@ -48,12 +62,12 @@ describe('SidebarPrimaryActions', () => {
     })
     renderActions()
 
-    expect(shortcutHint('New session')).toBe('⌘T')
+    expect(shortcutHint('New session')).toBe('⌘N')
     expect(shortcutHint('New chat')).toBe('⌘⇧K')
     expect(within(screen.getByRole('button', { name: 'New chat' })).queryByText('⌥⌘N')).toBeNull()
   })
 
-  it('shows no keys for a command with no shortcut', () => {
+  it('shows no keys for New chat when it has no shortcut', () => {
     usePreferencesStore.setState({
       settings: {
         ...DEFAULT_SETTINGS,

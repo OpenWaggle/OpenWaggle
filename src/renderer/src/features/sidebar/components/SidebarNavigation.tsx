@@ -1,5 +1,5 @@
 import { ChartColumn, Edit3, FolderPlus, MessageSquarePlus, Settings } from 'lucide-react'
-import type { ShortcutBinding } from '@shared/types/shortcuts'
+import { DEFAULT_SHORTCUT_BINDINGS, type ShortcutBinding } from '@shared/types/shortcuts'
 import openwaggleLockup from '@/assets/openwaggle-lockup.png'
 import { usePreferencesStore } from '@/features/settings/state'
 import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
@@ -80,7 +80,7 @@ function SidebarPrimaryAction({
 
 /**
  * Keep the new-session and new-chat actions aligned with the sidebar's compact row rhythm. A
- * new Chat belongs to no project (ADR 0075). Each row names the keys its command is bound to now,
+ * new Chat belongs to no project (ADR 0075). New chat names the keys its command is bound to now,
  * as the command palette does, so a rebinding and Windows or Linux show the right ones.
  */
 export function SidebarPrimaryActions({
@@ -93,9 +93,10 @@ export function SidebarPrimaryActions({
   const bindings = usePreferencesStore((state) => state.settings.shortcutBindings)
   return (
     <div className="flex shrink-0 flex-col gap-px px-1.5 pt-0.5 pb-1.5">
+      {/* Always the default Mod+N, spelled for the platform: it does not follow a rebinding. */}
       <SidebarPrimaryAction
         label="New session"
-        shortcut={bindings['chat.new']}
+        shortcut={DEFAULT_SHORTCUT_BINDINGS['chat.new']}
         icon={Edit3}
         onClick={onNewSession}
       />
