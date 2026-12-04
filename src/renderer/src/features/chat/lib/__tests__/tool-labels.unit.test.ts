@@ -99,22 +99,30 @@ describe('openWaggleToolLabel', () => {
     )
   })
 
-  it('names every service by its Settings name, or the name the result gives', () => {
+  it('names every service as the result names it', () => {
     const details = {
       queryProviders: [
         { query: 'a', providers: ['brave'] },
         { query: 'b', providers: ['custom-intranet'] },
       ],
-      serviceNames: { 'custom-intranet': 'Intranet' },
+      serviceNames: { brave: 'Brave Search', 'custom-intranet': 'Intranet' },
     }
     expect(openWaggleToolLabel('web_search', { queries: ['a', 'b'] }, null, details)?.done).toBe(
       'Searched the web with Brave Search and Intranet · 2 queries',
     )
   })
 
+  it('names Exa and OpenAI in a result recorded before results named their services', () => {
+    const details = { queryProviders: [{ query: 'q', providers: ['openai', 'exa', 'brave'] }] }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, details)?.done).toBe(
+      'Searched the web with OpenAI, Exa and brave · q',
+    )
+  })
+
   it('names the service that answered, not the one at its limit', () => {
     const details = {
       queryProviders: [{ query: 'q', providers: ['brave'], limitReached: ['exa'] }],
+      serviceNames: { brave: 'Brave Search', exa: 'Exa' },
       limitReached: [{ service: 'exa', name: 'Exa', free: true }],
     }
     expect(openWaggleToolLabel('web_search', { query: 'q' }, null, details)?.done).toBe(

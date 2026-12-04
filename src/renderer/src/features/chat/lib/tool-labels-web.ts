@@ -1,15 +1,23 @@
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import type { JsonObject } from '@shared/types/json'
-import { webSearchService } from '@shared/types/web-search'
 import { arrayLength, label, plural, stringArg, type ToolLabel } from './tool-label-parts'
 
 /**
  * Labels for the tools of OpenWaggle's web search fork (`@openwaggle/web-access`). A search names
  * the services that answered it, which only its result knows: the fork's `details.queryProviders`
- * lists each query's, with the ones it found at their limit. OpenWaggle adds `serviceNames` (your
- * own services' names) and `limitReached` (each service at its limit, and whether that was its
- * free limit) to the details (`web-search-limit.ts` in the main process).
+ * lists each query's, with the ones it found at their limit. OpenWaggle adds `serviceNames` (the
+ * name of every service the result lists) and `limitReached` (each service at its limit, and
+ * whether that was its free limit) to the details (`web-search-limit.ts` in the main process).
  */
+
+/**
+ * Names for a result recorded before results named their services, when Exa and OpenAI were the
+ * only ones; the service catalog stays out of the chat surface's chunks.
+ */
+const RECORDED_SERVICE_NAMES: ReadonlyMap<string, string> = new Map([
+  ['exa', 'Exa'],
+  ['openai', 'OpenAI'],
+])
 
 const queriesPattern = {
   queryProviders: P.array({
@@ -29,7 +37,7 @@ function answeringServices(details: unknown) {
       query.providers.filter((id) => !query.limitReached?.includes(id)),
     ),
   )
-  return [...ids].map((id) => details.serviceNames?.[id] ?? webSearchService(id)?.name ?? id)
+  return [...ids].map((id) => details.serviceNames?.[id] ?? RECORDED_SERVICE_NAMES.get(id) ?? id)
 }
 
 /** `A`, `A and B`, `A, B and C`. */

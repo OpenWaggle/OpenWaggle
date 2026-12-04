@@ -9,10 +9,19 @@ vi.mock('@pierre/diffs/react', () => ({
   WorkerPoolContextProvider: ({ children }: { readonly children: ReactNode }) => children,
 }))
 
+interface ServiceAtLimit {
+  readonly service: string
+  readonly name: string
+  readonly free: boolean
+}
+
 /** A web_search result as Pi records it: the text the model reads and the fork's details. */
 function searchResult(
   queryProviders: readonly { query: string; providers: string[]; limitReached?: string[] }[],
-  more: Record<string, unknown> = {},
+  more: {
+    readonly serviceNames?: Readonly<Record<string, string>>
+    readonly limitReached?: readonly ServiceAtLimit[]
+  } = {},
 ) {
   return {
     content: {
@@ -23,7 +32,10 @@ function searchResult(
   }
 }
 
-const EXA_AT_FREE_LIMIT = { limitReached: [{ service: 'exa', name: 'Exa', free: true }] }
+const EXA_AT_FREE_LIMIT = {
+  serviceNames: { exa: 'Exa', brave: 'Brave Search' },
+  limitReached: [{ service: 'exa', name: 'Exa', free: true }],
+}
 
 describe('ToolCallBlock for web search', () => {
   it('names the service that answered the search', () => {
