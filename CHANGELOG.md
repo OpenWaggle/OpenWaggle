@@ -201,6 +201,10 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ## [1.0.0-beta.52] - 2026-12-04
 
+### Features
+
+- **chat:** add a prompt rail to jump between your messages in a session ([#578](https://github.com/OpenWaggle/OpenWaggle/pull/578))
+
 ### Fixes
 
 - **hive:** wake the Queen for an accepted worker's reports and let its heartbeat report outcomes ([#576](https://github.com/OpenWaggle/OpenWaggle/pull/576))
