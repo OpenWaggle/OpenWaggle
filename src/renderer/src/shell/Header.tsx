@@ -16,6 +16,7 @@ import { useProject, useSessions } from '@/features/sessions/hooks'
 import { terminalOwnerContext, useTerminalCommands } from '@/features/terminal'
 import { ChatFolderFilesButton } from '@/features/workspace-files'
 import { cn } from '@/shared/lib/cn'
+import { RIGHT_PANEL_NEEDS_FIRST_MESSAGE } from '@/shared/lib/right-panel-catalog'
 import { toggleRightPanelSurface } from '@/shared/lib/right-panel-surfaces'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { useUIStore } from '@/shell/ui-store'
@@ -152,14 +153,20 @@ function headerTitle(input: {
   return input.sessions.find((session) => session.id === activeSessionId)?.title ?? 'New session'
 }
 
-/** A Chat's terminal opens in its folder; it has no Git to commit or diff (ADR 0075). */
+/**
+ * A Chat's terminal opens in its folder; it has no Git to commit or diff (ADR 0075). A new Chat
+ * gets its folder with the first message, so its terminal waits for that.
+ */
 function headerWorkspace(
+  activeSessionId: SessionId | null,
   activeSession: SessionDetail | null | undefined,
   projectPath: string | null,
 ) {
+  const newChat = activeSessionId === null && projectPath === null
   return {
-    chat: chatFolderOf(activeSession) !== null,
+    chat: newChat || chatFolderOf(activeSession) !== null,
     terminalFolder: terminalOwnerContext(activeSession ?? null, projectPath).defaultCwd,
+    terminalUnavailable: newChat ? RIGHT_PANEL_NEEDS_FIRST_MESSAGE : 'No project selected',
   }
 }
 
@@ -176,7 +183,7 @@ export function Header() {
   const { git, commitOpen, setCommitOpen, handleRefreshGit, handleCommitGit } =
     useHeaderGit(activeSessionId)
   const { panelOpen: terminalOpen, toggleTerminal } = useTerminalCommands()
-  const { chat, terminalFolder } = headerWorkspace(activeSession, projectPath)
+  const workspace = headerWorkspace(activeSessionId, activeSession, projectPath)
   const { diffOpen, isChatRoute } = useDiffRouteNavigation()
   const rightPanelOpen = useRightSidebarClaim().claim !== null
   const activeSessionKey = activeSession ? String(activeSession.id) : null
@@ -232,10 +239,11 @@ export function Header() {
           <ChatFolderFilesButton key={String(activeSessionId)} />
           <TerminalButton
             open={terminalOpen}
-            projectPath={terminalFolder}
+            projectPath={workspace.terminalFolder}
+            unavailableTitle={workspace.terminalUnavailable}
             onToggle={toggleTerminal}
           />
-          {chat ? null : (
+          {workspace.chat ? null : (
             <CommitButton
               isCommitting={git.isCommitting}
               projectPath={projectPath}
@@ -252,7 +260,7 @@ export function Header() {
             />
           ) : null}
           <div className="w-px h-5 bg-border" />
-          {chat ? null : (
+          {workspace.chat ? null : (
             <DiffToggleButton
               error={git.error}
               isChatRoute={isChatRoute}

@@ -67,6 +67,19 @@ describe('ProjectFilePicker keyboard behavior', () => {
     expect(screen.getByRole('dialog')).not.toHaveTextContent(/project/i)
   })
 
+  it('tells a new Chat its files appear after the first message', () => {
+    usePreferencesStore.setState((state) => ({
+      ...state,
+      settings: { ...DEFAULT_SETTINGS, projectPath: null },
+    }))
+    renderWithQueryClient(<ProjectFilePicker />)
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent("This chat's files appear after its first message.")
+    expect(dialog).not.toHaveTextContent(/project/i)
+    expect(mocks.searchWorkspaceFiles).not.toHaveBeenCalled()
+  })
+
   it('does not select or open a file while the project index is loading', async () => {
     let resolveSearch: ((entries: WorkspaceFileEntry[]) => void) | undefined
     mocks.searchWorkspaceFiles.mockReturnValue(

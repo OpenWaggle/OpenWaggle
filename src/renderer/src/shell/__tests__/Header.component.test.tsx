@@ -275,6 +275,18 @@ describe('Header', () => {
     expect(screen.queryByText('No project')).not.toBeInTheDocument()
   })
 
+  it('tells a new Chat its terminal opens after the first message, with no Commit button', async () => {
+    resetWorkspaceShellStores(null)
+    useChatStore.setState({ activeSessionId: null, draftSession: { projectPath: null } })
+    await renderHeader()
+
+    const terminal = screen.getByRole('button', { name: 'Open terminal' })
+    expect(terminal).toBeDisabled()
+    expect(terminal).toHaveAttribute('title', 'Available after the first message')
+    expect(screen.queryByRole('button', { name: 'Open commit dialog' })).toBeNull()
+    expect(screen.queryByTitle('No project selected')).toBeNull()
+  })
+
   it('offers a Chat its terminal, but no Commit button or diff summary (ADR 0075)', async () => {
     resetWorkspaceShellStores(null)
     const chat: SessionDetail = {

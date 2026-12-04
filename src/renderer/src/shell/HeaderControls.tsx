@@ -46,6 +46,8 @@ interface HeaderLeftProps {
 interface TerminalButtonProps {
   readonly open: boolean
   readonly projectPath: string | null
+  /** Why there is no terminal yet; a new Chat has its folder only after the first message. */
+  readonly unavailableTitle?: string
   readonly onToggle: () => void
 }
 
@@ -184,20 +186,26 @@ export function HeaderLeft({
 
 function terminalTitle(
   projectPath: string | null,
+  unavailableTitle: string,
   terminalOpen: boolean,
   shortcut: ReturnType<
     typeof usePreferencesStore.getState
   >['settings']['shortcutBindings']['terminal.toggle'],
 ) {
   if (!projectPath) {
-    return 'No project selected'
+    return unavailableTitle
   }
 
   const action = terminalOpen ? 'Hide session terminal' : 'Open session terminal'
   return `${action} (${formatShortcutBinding(shortcut)})`
 }
 
-export function TerminalButton({ open, projectPath, onToggle }: TerminalButtonProps) {
+export function TerminalButton({
+  open,
+  projectPath,
+  unavailableTitle = 'No project selected',
+  onToggle,
+}: TerminalButtonProps) {
   const shortcutRules = usePreferencesStore((state) => state.settings.shortcutRules)
   const shortcut =
     activeShortcutRuleForCommand(
@@ -226,7 +234,7 @@ export function TerminalButton({ open, projectPath, onToggle }: TerminalButtonPr
         !projectPath && 'pointer-events-none opacity-30',
       )}
       disabled={!projectPath}
-      title={terminalTitle(projectPath, open, shortcut)}
+      title={terminalTitle(projectPath, unavailableTitle, open, shortcut)}
     >
       <SquareTerminal className="size-3.5 text-text-secondary" />
       {open ? (

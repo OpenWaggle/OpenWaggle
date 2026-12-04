@@ -145,6 +145,20 @@ describe('ProjectContentSearch query scheduling', () => {
     expect(dialog).not.toHaveTextContent(/project/i)
   })
 
+  it('tells a new Chat its files appear after the first message', () => {
+    mocks.workingPath = null
+    usePreferencesStore.setState((state) => ({
+      ...state,
+      settings: { ...DEFAULT_SETTINGS, projectPath: null },
+    }))
+    renderWithQueryClient(<ProjectContentSearch />)
+
+    const dialog = screen.getByRole('dialog')
+    expect(screen.getByRole('textbox', { name: 'Search chat contents' })).toBeInTheDocument()
+    expect(dialog).toHaveTextContent("This chat's files appear after its first message.")
+    expect(dialog).not.toHaveTextContent(/project/i)
+  })
+
   it('cancels project content work when the query is cleared and when the search closes', () => {
     const view = renderWithQueryClient(<ProjectContentSearch />)
     const input = screen.getByRole('textbox', { name: 'Search project contents' })

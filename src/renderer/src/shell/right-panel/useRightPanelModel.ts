@@ -78,6 +78,8 @@ export interface RightPanelModel {
    * for a Session in a project.
    */
   readonly chatFolder: string | null
+  /** A Chat, or a draft with no project, which is a new Chat: no project surfaces or wording. */
+  readonly chat: boolean
   readonly shown: RightPanelShownSurface
   /** Every surface: built-ins in catalog order, then extension panels in install order. */
   readonly surfaces: readonly RightPanelSurfaceEntry[]
@@ -103,31 +105,48 @@ interface BuiltInSurfaceContext {
   readonly folder: string | null
   /** The Session's project, or a Chat's folder: a Chat lists the Heartbeats into it. */
   readonly scheduledOwner: string | null
+  /** Why a surface that needs a folder cannot open: a new Chat gets its folder with the first message. */
+  readonly needsFolder: string
 }
 
 function builtInSurfaceContext(
-  context: Omit<BuiltInSurfaceContext, 'folder' | 'scheduledOwner'>,
-  folders: { readonly projectPath: string | null | undefined; readonly chatFolder: string | null },
+  context: Omit<BuiltInSurfaceContext, 'folder' | 'scheduledOwner' | 'needsFolder'>,
+  folders: {
+    readonly projectPath: string | null | undefined
+    readonly chatFolder: string | null
+    readonly newChat: boolean
+  },
 ) {
   return {
     ...context,
     folder: folders.projectPath || folders.chatFolder,
     scheduledOwner: context.sessionProjectPath || folders.chatFolder,
+    needsFolder: folders.newChat ? RIGHT_PANEL_NEEDS_FIRST_MESSAGE : NEEDS_PROJECT,
   } satisfies BuiltInSurfaceContext
+}
+
+/** A Chat, or a draft with no project, which is a new Chat (ADR 0075). */
+function chatKind(
+  activeSessionId: unknown,
+  projectPath: string | null | undefined,
+  chatFolder: string | null,
+) {
+  const newChat = activeSessionId === null && !projectPath
+  return { newChat, chat: newChat || chatFolder !== null }
 }
 
 function builtInDisabledReason(id: RightPanelSurfaceId, context: BuiltInSurfaceContext) {
   if (id === 'project-actions') return context.sessionProjectPath ? null : NEEDS_PROJECT
   if (id === 'scheduled-tasks') return context.scheduledOwner ? null : NEEDS_PROJECT
-  if (id === 'all-panels') return context.ownerKey.length > 0 ? null : NEEDS_PROJECT
+  if (id === 'all-panels') return context.ownerKey.length > 0 ? null : context.needsFolder
   // A Session has a tree from its first message; the panel shows its own loading state until
   // the routed Session's arrives, so the rail never reads a tree another Session left behind.
   if (id === 'session-tree' || id === 'resources') {
     return context.sessionId ? null : RIGHT_PANEL_NEEDS_FIRST_MESSAGE
   }
   if (id === 'hive') return context.sessionInHive ? null : RIGHT_PANEL_NEEDS_A_HIVE
-  if (id === 'browser') return context.ownerKey.length > 0 ? null : NEEDS_PROJECT
-  return context.folder ? null : NEEDS_PROJECT
+  if (id === 'browser') return context.ownerKey.length > 0 ? null : context.needsFolder
+  return context.folder ? null : context.needsFolder
 }
 
 /** The Right panel's surfaces, rail and current state for the active chat context (ADR 0043). */
@@ -172,15 +191,16 @@ export function useRightPanelModel(enabled = true) {
     workspacePanelOpen: group?.panelOpen === true,
   })
   const chatFolder = chatFolderOf(activeSession)
+  const { newChat, chat } = chatKind(chatActiveSessionId, projectPath, chatFolder)
   const context = builtInSurfaceContext(
     { ownerKey: owner.ownerKey, sessionProjectPath, sessionId, sessionInHive },
-    { projectPath, chatFolder },
+    { projectPath, chatFolder, newChat },
   )
 
   const hiddenIds = new Set(hidden)
   const acknowledgedIds = new Set(acknowledged)
   const offered = BUILT_IN_RIGHT_PANEL_SURFACES.filter((surface) =>
-    rightPanelSurfaceOffered(surface.id, { chat: chatFolder !== null }),
+    rightPanelSurfaceOffered(surface.id, { chat }),
   )
   const builtIns: RightPanelSurfaceEntry[] = offered.map((surface) => ({
     id: surface.id,
@@ -236,6 +256,7 @@ export function useRightPanelModel(enabled = true) {
     sessionKey: owner.ownerKey.length > 0 ? owner.ownerKey : null,
     projectPath: projectPath ?? null,
     chatFolder,
+    chat,
     shown,
     surfaces,
     railSurfaces,

@@ -9,7 +9,7 @@ import { CommandDialog } from '@/shared/ui/CommandDialog'
 import { TextInput } from '@/shared/ui/TextInput'
 import { useUIStore } from '@/shell/ui-store'
 import { useOpenWorkspaceFile } from '../hooks'
-import { useWorkspaceSearchFolder } from '../hooks/useWorkspaceSearchFolder'
+import { NEW_CHAT_FILES_NOTICE, useWorkspaceSearchFolder } from '../hooks/useWorkspaceSearchFolder'
 import { ContentMatchRow } from './ProjectContentMatchRow'
 
 const CONTENT_SEARCH_DEBOUNCE_MS = 200
@@ -65,7 +65,9 @@ function contentSearchNotice(input: {
   readonly matchCount: number
 }) {
   if (!input.projectPath) {
-    return { text: 'Open a project to search its contents.' } satisfies {
+    return {
+      text: input.chat ? NEW_CHAT_FILES_NOTICE : 'Open a project to search its contents.',
+    } satisfies {
       readonly text: string
       readonly error?: boolean
     }

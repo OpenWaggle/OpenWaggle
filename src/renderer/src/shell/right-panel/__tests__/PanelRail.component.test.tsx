@@ -41,6 +41,7 @@ function model(overrides: Partial<RightPanelModel> = {}) {
     sessionKey: 'session-1',
     projectPath: '/repo',
     chatFolder: null,
+    chat: false,
     shown: { open: true, shown: 'changes', highlight: 'changes', kind: 'route' },
     surfaces: [allPanels, changes, actions, browser],
     railSurfaces: [changes, actions, browser],

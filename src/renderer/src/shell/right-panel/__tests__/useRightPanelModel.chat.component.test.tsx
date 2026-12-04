@@ -53,6 +53,7 @@ function reasons(session: SessionDetail) {
 describe('The Right panel in a Chat (ADR 0075)', () => {
   it('offers neither Changes nor Project Actions, which act on a project', () => {
     const model = modelFor(CHAT)
+    expect(model.chat).toBe(true)
 
     const ids = model.surfaces.map((surface) => surface.id)
     expect(ids).not.toContain('changes')
@@ -71,6 +72,25 @@ describe('The Right panel in a Chat (ADR 0075)', () => {
     })
   })
 
+  it('tells a new Chat its panels open after the first message, and offers no project panels', () => {
+    useChatStore.setState({ activeSessionId: null, activeSession: null })
+    const model = renderHookWithQueryClient(() => useRightPanelModel(false)).result.current
+
+    const ids = model.surfaces.map((surface) => surface.id)
+    expect(model.chat).toBe(true)
+    expect(ids).not.toContain('changes')
+    expect(ids).not.toContain('project-actions')
+    expect(
+      Object.fromEntries(model.surfaces.map((surface) => [surface.id, surface.disabledReason])),
+    ).toMatchObject({
+      'all-panels': 'Available after the first message',
+      files: 'Available after the first message',
+      browser: 'Available after the first message',
+      'session-tree': 'Available after the first message',
+      resources: 'Available after the first message',
+    })
+  })
+
   it('keeps every panel in a project Session', () => {
     const session = fromPartial<SessionDetail>({
       id: SessionId('project-session'),
@@ -79,7 +99,9 @@ describe('The Right panel in a Chat (ADR 0075)', () => {
       messages: [],
     })
 
-    const ids = modelFor(session).surfaces.map((surface) => surface.id)
+    const model = modelFor(session)
+    const ids = model.surfaces.map((surface) => surface.id)
+    expect(model.chat).toBe(false)
     expect(ids).toContain('changes')
     expect(ids).toContain('project-actions')
   })

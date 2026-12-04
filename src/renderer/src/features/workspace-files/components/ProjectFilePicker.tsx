@@ -9,7 +9,7 @@ import { CommandDialog } from '@/shared/ui/CommandDialog'
 import { TextInput } from '@/shared/ui/TextInput'
 import { useUIStore } from '@/shell/ui-store'
 import { useOpenWorkspaceFile } from '../hooks'
-import { useWorkspaceSearchFolder } from '../hooks/useWorkspaceSearchFolder'
+import { NEW_CHAT_FILES_NOTICE, useWorkspaceSearchFolder } from '../hooks/useWorkspaceSearchFolder'
 
 /** Go to file: the open project's files, or a Chat's own (ADR 0075). */
 export function ProjectFilePicker() {
@@ -94,7 +94,7 @@ export function ProjectFilePicker() {
       </div>
       <div className="max-h-(--workspace-results-height) overflow-y-auto p-1.5 [--workspace-results-height:52vh]">
         {!projectPath ? (
-          <EmptyState text="Open a project to search its files." />
+          <EmptyState text={chat ? NEW_CHAT_FILES_NOTICE : 'Open a project to search its files.'} />
         ) : filesQuery.isLoading ? (
           <EmptyState text={chat ? "Indexing this chat's files…" : 'Indexing project files…'} />
         ) : filesQuery.error ? (
