@@ -27,9 +27,13 @@ two apps settle it. The findings below are from the Codex desktop app's renderer
   the 48px in that both apps ask for. A narrow window or a docked Session Summary closes the
   gutter and the rail hides. The markers never overlap the conversation or take width from it.
 - **How it looks.** Codex's marker: 2px tall, 6px long at rest and 26px when pointed at, with its
-  three neighbours on each side growing toward it (0.7, 0.4, 0.2 of the way), at 40% opacity, or
-  60% in the primary text colour for a turn in view. A rail taller than its space scrolls, with a
-  fade at the edge it can still scroll toward.
+  three neighbours on each side growing toward it (0.7, 0.4, 0.2 of the way). A rail taller than
+  its space scrolls, with a fade at the edge it can still scroll toward.
+- **How bright it is.** Not Codex's values. Codex draws a marker at rest at 40% opacity, which is
+  2.05:1 against the transcript's surface, and the markers are all a reader sees of the rail until
+  they point at it. ADR 0024 sets 3:1 as the floor for a control's graphics, so a marker at rest is
+  70% of the tertiary text colour (3.67:1), a turn in view 90% of the primary (12.1:1, where Codex
+  uses 60%) and the marker pointed at 100% (14.8:1).
 - **Which markers are lit.** Those of the turns the viewport shows. A turn runs from its prompt to
   the next one, as in t3code, so a long reply keeps its marker lit after the prompt scrolled away.
 - **Going to a prompt.** A press takes the prompt to the line a sent message is held on, 24px
@@ -86,11 +90,32 @@ A rail file that imports code from the chat surface fails
 `scripts/__tests__/renderer-prompt-rail-chunk-imports.unit.test.ts`, and would otherwise show up
 only as more chat-ready requests in the perf budgets.
 
-Measured on a dev build with a seeded 1,500-prompt Session: the rail's own script time is 0.01 ms
-per scrolled frame and about 0.4 ms per pointer move, and a jump to a prompt the Host still held
-landed in about 350 ms. Writing the neighbours' growth with sibling selectors
-(`:has(+ [data-active])`) instead of from the rail made each pointer move restyle every marker,
-8 ms a move at that size.
+`scripts/__tests__/prompt-rail-contrast.unit.test.ts` reads the markers' colours and opacities
+from the stylesheet and fails a state under 3:1 on the transcript's surface. `check:contrast`
+compares solid colour roles and cannot see an opacity.
+
+Measured in the production build, in a hidden window, on a seeded Session of 1,500 prompts. The
+rail's cost is the self time of its chunk in a sampling CPU profile:
+
+| | macOS (M-series laptop) | Linux (`ubuntu-24.04` runner) | Windows (`windows-2025` runner) |
+| --- | --- | --- | --- |
+| Rail script time over 300 scrolled frames | 0.5 to 1.3 ms | 0.8 to 1.6 ms | 0.6 to 2.7 ms |
+| Rail script time per pointer move across the rail | 0.4 to 0.6 ms | 0.5 to 0.8 ms | 0.9 to 1.2 ms |
+| Jump from the live end to prompt 3, not loaded yet | about 150 ms | 320 to 470 ms | 390 to 410 ms |
+
+Writing the neighbours' growth with sibling selectors (`:has(+ [data-active])`) instead of from
+the rail made each pointer move restyle every marker, 8 ms a move at that size in a dev build.
 
 The production build's budgets are unchanged: the same 161 chat-ready requests and 155 chunks, one
-more lazy file, and 1.9 kB more in the chat surface.
+more lazy file, and 1.9 kB more in the chat surface. The Performance Gate's A/B run of the built
+app on Linux, 10 pairs against the merge base, put a cold start's chat-ready 15 ms later (1.0%) and
+idle memory 1.4 MiB higher (0.1%), both inside its noise limits.
+
+A QA script checked the rail on the three systems, in the built app with pointer, wheel and
+keyboard input: no rail under four prompts, one marker a prompt with the turns in view lit, the
+painted contrast of each marker state, the preview, a glide to a near prompt and a jump to a far
+one landing at 24px, a scrub, the keyboard, a wheel over the rail, 1,500 prompts with a prompt not
+loaded yet, a window with no gutter, and reduced motion. Every check passed on the three. On the
+Windows runner Chromium applies `scrollBy({ behavior: 'smooth' })` at once, on a plain element as
+well, so there the near prompt landed without a glide; the glide was seen on macOS and Linux. Pull
+request #578 holds the reports.
