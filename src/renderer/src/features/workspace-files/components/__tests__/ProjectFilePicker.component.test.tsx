@@ -30,7 +30,7 @@ describe('ProjectFilePicker keyboard behavior', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    useChatStore.setState({ activeSessionId: null, activeSession: null })
+    useChatStore.setState({ activeSessionId: null, activeSession: null, draftSession: null })
     usePreferencesStore.setState((state) => ({
       ...state,
       settings: { ...DEFAULT_SETTINGS, projectPath: '/project' },
@@ -72,6 +72,18 @@ describe('ProjectFilePicker keyboard behavior', () => {
       ...state,
       settings: { ...DEFAULT_SETTINGS, projectPath: null },
     }))
+    renderWithQueryClient(<ProjectFilePicker />)
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent("This chat's files appear after its first message.")
+    expect(dialog).not.toHaveTextContent(/project/i)
+    expect(mocks.searchWorkspaceFiles).not.toHaveBeenCalled()
+  })
+
+  // The chat route clears the saved project for a Chat in the background and only logs a failed
+  // write: a New chat draft searched the project the person left while it still named it.
+  it('tells a New chat draft its files appear after the first message while the saved project lags', () => {
+    useChatStore.setState({ draftSession: { projectPath: null } })
     renderWithQueryClient(<ProjectFilePicker />)
 
     const dialog = screen.getByRole('dialog')

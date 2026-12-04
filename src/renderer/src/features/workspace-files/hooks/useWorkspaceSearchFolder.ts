@@ -1,5 +1,5 @@
 import { chatFolderOf } from '@shared/domain/chat-session'
-import { useChatStore } from '@/features/chat/state'
+import { composerProjectPath, useChatStore } from '@/features/chat/state'
 import { useActiveWorkingPath } from '@/features/git/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
 
@@ -9,14 +9,18 @@ export const NEW_CHAT_FILES_NOTICE = "This chat's files appear after its first m
 /**
  * The folder Go to file and the content search look in: a Chat's own folder, which has no project
  * (ADR 0076), or the working tree of the open Session's project. `chat` says which, for the words
- * the dialogs use. A draft with no project is a new Chat, with no folder yet.
+ * the dialogs use. A draft with no project is a new Chat, with no folder yet, whatever the saved
+ * open project still names while the chat route clears it (`composerProjectPath`).
  */
 export function useWorkspaceSearchFolder() {
   const workingPath = useActiveWorkingPath()
   const chatFolder = useChatStore((state) => chatFolderOf(state.activeSession))
-  const draft = useChatStore((state) => state.activeSessionId === null)
-  const projectPath = usePreferencesStore((state) => state.settings.projectPath)
+  const savedProjectPath = usePreferencesStore((state) => state.settings.projectPath)
+  const newChat = useChatStore(
+    (state) =>
+      state.activeSessionId === null && composerProjectPath(state, savedProjectPath) === null,
+  )
   if (chatFolder !== null) return { path: chatFolder, chat: true }
-  if (draft && !projectPath) return { path: null, chat: true }
+  if (newChat) return { path: null, chat: true }
   return { path: workingPath, chat: false }
 }
