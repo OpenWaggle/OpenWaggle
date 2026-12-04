@@ -83,6 +83,22 @@ describe('openWaggleToolLabel', () => {
     })
   })
 
+  it('describes the web search tools, naming a search by the services in its result', () => {
+    const details = { queryProviders: [{ query: 'q', providers: ['exa', 'searxng'] }] }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, details)?.done).toBe(
+      'Searched the web with Exa and searxng · q',
+    )
+    expect(labelOf('web_search', { query: 'q' }).done).toBe('Searched the web · q')
+    expect(labelOf('web_search', { queries: ['a', 'b', 'c'] }).running).toBe(
+      'Searching the web · 3 queries...',
+    )
+    expect(labelOf('fetch_content', { urls: ['a', 'b'] }).done).toBe('Read 2 pages')
+    expect(labelOf('get_search_content', { responseId: 'r' }).done).toBe('Read saved results')
+    expect(labelOf('source_check', { claim: 'Bun is fast' }).requested).toBe(
+      'Requested source check · Bun is fast',
+    )
+  })
+
   it('leaves Pi-native and unknown tools to their Pi names', () => {
     expect(openWaggleToolLabel('my_extension_tool', {})).toBeNull()
     expect(openWaggleToolLabel('preview_unknown', {})).toBeNull()

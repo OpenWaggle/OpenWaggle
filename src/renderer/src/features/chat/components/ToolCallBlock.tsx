@@ -11,6 +11,7 @@ import {
   buildTailPreview,
   getResultError,
   getStringArg,
+  getToolResultDetails,
   getToolResultText,
   type ToolCallResultPayload,
 } from '@/features/chat/lib/tool-call-block'
@@ -125,6 +126,7 @@ function buildToolCallViewModel({
       awaitingResult,
       isRunning,
       sessionTarget,
+      resultDetails: result ? getToolResultDetails(result.content) : undefined,
     }),
     awaitingResult,
     command: getStringArg(parsedArgs, 'command'),
