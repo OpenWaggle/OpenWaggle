@@ -18,9 +18,9 @@ interface SessionProjectSources {
  * and stays stale when the write fails. Reading it showed and saved another project's Project
  * Actions in an open Session. Before the Session's detail loads its catalog summary names the
  * project; a selected Session whose project is not known yet has no project rather than the
- * previous one. Without a Session (a draft, or no Session at all) this is the preference. A
- * draft's composer reads the draft's own project instead (`composerProjectPath`), so a New chat
- * draft makes a Chat while the preference still names the project the person left.
+ * previous one. Without a Session (a draft, or no Session at all) this is the preference, except in
+ * a New chat draft, which has no project while the preference still names the project the person
+ * left (`composerProjectPath`, ADR 0076).
  */
 export function resolveSessionProjectPath(sources: SessionProjectSources) {
   if (sources.activeSessionId === null) return sources.preferredProjectPath
@@ -43,11 +43,14 @@ export function useSessionProjectPath() {
       state.hiveSessions.find(isActive)
     return summary?.projectPath ?? null
   })
-  const preferredProjectPath = usePreferencesStore((state) => state.settings.projectPath ?? null)
+  const savedProjectPath = usePreferencesStore((state) => state.settings.projectPath ?? null)
+  const newChatDraft = useChatStore(
+    (state) => state.activeSessionId === null && state.draftSession?.projectPath === null,
+  )
   return resolveSessionProjectPath({
     activeSessionId,
     activeSessionProjectPath,
     activeSummaryProjectPath,
-    preferredProjectPath,
+    preferredProjectPath: newChatDraft ? null : savedProjectPath,
   })
 }
