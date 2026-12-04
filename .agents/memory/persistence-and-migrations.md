@@ -68,3 +68,7 @@ causes false duplicate-table failures as new non-idempotent migrations are added
   `node:sqlite` inside the Host process. It now reads through the Host's connection, and
   `check:repository-standards` rejects `node:sqlite` outside browser import (see the
   one-SQLite-library entry under Renderer And Session Memory).
+
+## A foreign-keys-off rebuild fails only on new broken references (December 2026)
+
+Migration 90 (`chat-folder-workspaces`) rebuilds `workspace_resources` to make `project_path` nullable. A rebuild runs with `withForeignKeysOff: { rebuiltTable }` (`database-migration-types.ts`); the runner (`database-migration-runner.ts`) compares `PRAGMA foreign_key_check` rows that reference the rebuilt table before and after, and fails only when they grew. A database that already had broken references elsewhere still migrates; one the rebuild broke does not. SQLite cannot widen a CHECK or drop NOT NULL in place, so this is the pattern for the next such change.
