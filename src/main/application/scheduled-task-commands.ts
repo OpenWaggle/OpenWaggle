@@ -29,7 +29,13 @@ const DEFAULT_RUN_PAGE = 20
 
 type Command = ScheduledTasksRequest['command']
 
+/**
+ * The schedule capability an operation needs. A Heartbeat Run reports its own outcome with none:
+ * `reportHeartbeatOutcome` accepts it only from that Run's Session (ADR 0057), and a Worker, which
+ * never gets a schedule capability, may be the Session a Heartbeat fires into.
+ */
 function requiredCapability(command: Command) {
+  if (command.operation === 'report-outcome') return undefined
   return command.operation === 'list' ||
     command.operation === 'read' ||
     command.operation === 'runs'
@@ -179,16 +185,12 @@ export function executeScheduledTasksRequest(input: {
       operation: request.command.operation,
       outcome,
     })
-    const capability = authorizeSessionCapabilities(input.caller.profileAuthority, [
-      requiredCapability(request.command),
-    ])
-    if (!capability.authorized) {
-      return respond(
-        rejectedOutcome(
-          'capability_denied',
-          `This caller lacks ${requiredCapability(request.command)}.`,
-        ),
-      )
+    const required = requiredCapability(request.command)
+    if (
+      required &&
+      !authorizeSessionCapabilities(input.caller.profileAuthority, [required]).authorized
+    ) {
+      return respond(rejectedOutcome('capability_denied', `This caller lacks ${required}.`))
     }
     const resolution = yield* resolveScheduledTaskPrincipal(input.caller)
     if (!resolution.supported) {

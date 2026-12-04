@@ -2797,7 +2797,7 @@ _Avoid_: auto-disable, expiry, stop (the user's own pause)
 - A **Scheduled task run** uses its target's **Effective authorization mode** and carries no **Run authorization override**; an **Authorization request** it raises parks for the user like any other.
 - A **Scheduled task run**'s input carries **Message provenance** naming the **Scheduled task** as its origin, and is never presented as the user's own message.
 - A **Scheduled task** is private to the user who created it and is stored only by the **Session Host**; no file creates one, and a project cannot share one.
-- Managing **Scheduled tasks** requires `schedules:manage` and reading them requires `schedules:read`; a derived spawn grant never carries either.
+- Managing **Scheduled tasks** requires `schedules:manage` and reading them requires `schedules:read`; a derived spawn grant never carries either. A Heartbeat Run reports its own **Run outcome** with neither, so a **Worker Session** a Heartbeat fires into can still end it.
 - Creating a **Heartbeat** also requires `sessions:message` on its target Session, and creating a **Launch schedule** requires `sessions:create` and `sessions:start` in its project, so a **Scheduled task** never does more than its creator could do by hand.
 - An agent creates a **Scheduled task** through the **Hive tool** only when the user asks directly or a project or skill instruction authorizes it; work already in progress is finished in the current Run, not scheduled.
 - An MCP client cannot create, read or change a **Scheduled task** in v1: an `openwaggle mcp serve` process's grants end with the process, so no later **Scheduled task run** could revalidate them. MCP-driven agents ask the user, or use the **Hive CLI** under a **CLI client profile**.

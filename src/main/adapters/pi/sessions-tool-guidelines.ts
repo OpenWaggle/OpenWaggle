@@ -4,7 +4,10 @@ import {
   type SessionsToolActionGrant,
 } from './sessions-tool-capability-schema'
 import { REVISION_STARTS_WORKER_RUN, reviewGuidelines } from './sessions-tool-revision-guidelines'
-import { SCHEDULED_TASK_GUIDELINES } from './sessions-tool-schedule-guidelines'
+import {
+  heartbeatOutcomeOnlyGuideline,
+  SCHEDULED_TASK_GUIDELINES,
+} from './sessions-tool-schedule-guidelines'
 import { SELF_ARCHIVE_GUIDELINE } from './sessions-tool-self-archive-guideline'
 
 type Permits = (action: string) => boolean
@@ -268,14 +271,13 @@ function offersScheduledTasks(capabilities: readonly SessionCapability[] | undef
  * Model guidance for the hive tool. Each line names only actions the Session's grant can use, so
  * a Worker is not told about launch, create, start, or unarchive it would be refused.
  */
-export function sessionsToolPromptGuidelines(
-  capabilities: readonly SessionCapability[] | undefined,
-  modelMultiAgentEnabled = true,
-) {
-  const grant: SessionsToolActionGrant = { capabilities, modelMultiAgentEnabled }
+export function sessionsToolPromptGuidelines(grant: SessionsToolActionGrant) {
+  const permits: Permits = (action) => permitsSessionsToolAction(action, grant)
+  const outcomeOnly = heartbeatOutcomeOnlyGuideline(permits)
   return [
-    ...sessionsToolGuidelines((action) => permitsSessionsToolAction(action, grant)),
-    ...(offersScheduledTasks(capabilities) ? SCHEDULED_TASK_GUIDELINES : []),
+    ...sessionsToolGuidelines(permits),
+    ...(offersScheduledTasks(grant.capabilities) ? SCHEDULED_TASK_GUIDELINES : []),
+    ...(outcomeOnly ? [outcomeOnly] : []),
   ]
 }
 
@@ -306,11 +308,7 @@ const HELP_ESSENTIAL =
  * (`sessionsToolPromptGuidelines`) is what `help` returns (C6 of the v1 performance research: the
  * full set was 1.0–1.3k tokens per request). Like the full set, it names only permitted actions.
  */
-export function sessionsToolEssentialGuidelines(
-  capabilities: readonly SessionCapability[] | undefined,
-  modelMultiAgentEnabled = true,
-) {
-  const grant: SessionsToolActionGrant = { capabilities, modelMultiAgentEnabled }
+export function sessionsToolEssentialGuidelines(grant: SessionsToolActionGrant) {
   const permits: Permits = (action) => permitsSessionsToolAction(action, grant)
   return [
     permits('spawn')
@@ -323,6 +321,7 @@ export function sessionsToolEssentialGuidelines(
     permits('schedule_create')
       ? 'Create a Scheduled task only when the user asks for recurring or scheduled work, or an instruction authorizes it.'
       : undefined,
+    heartbeatOutcomeOnlyGuideline(permits),
     HELP_ESSENTIAL,
   ].filter((guideline): guideline is string => guideline !== undefined)
 }
