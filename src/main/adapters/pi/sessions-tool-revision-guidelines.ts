@@ -66,7 +66,7 @@ function acceptedWorkerGuideline(permits: (action: string) => boolean) {
       ? `After delegation_accept, a ${listed} that starts a Run on that Worker reopens its Delegation (working): its reply or submission reaches you as a Worker update that wakes you when idle, and you review it again. A Run anyone else starts there (a scheduled task, the user) leaves it accepted: a report that Run sends you wakes you once it ends.`
       : '',
     permits('delegation_submit')
-      ? 'When your parent sends you new work after accepting your Delegation, it is working again: give the result with delegation_submit or as your final reply. A report alone never wakes your parent then. In a Run anyone else starts after acceptance (a scheduled task, the user), report to your parent or Queen instead: the report wakes them once your Run ends.'
+      ? 'When your parent sends you new work after accepting your Delegation, it is working again: give the result with delegation_submit or as your final reply. A report alone never wakes your parent then. When your Run identity shows delegationState accepted or ready_for_review (a scheduled task or the user started the Run), your result is in: report news to your parent or Queen instead, and the report wakes them once your Run ends.'
       : '',
   ]
     .filter(Boolean)
