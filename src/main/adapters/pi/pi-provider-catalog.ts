@@ -284,6 +284,7 @@ export async function createPiProjectModelRuntime(input: {
   readonly trustedExtensionFactories?: readonly ExtensionFactory[]
   readonly systemPromptAppendices?: readonly string[]
   readonly visualizationDirectory?: string
+  readonly chat?: PiRuntimeServicesOptions['chat']
 }) {
   const services = await createPiRuntimeServices(input.projectPath, {
     webAccess: true,
@@ -308,6 +309,7 @@ export async function createPiProjectModelRuntime(input: {
     ...(input.visualizationDirectory
       ? { visualizationDirectory: input.visualizationDirectory }
       : {}),
+    ...(input.chat ? { chat: input.chat } : {}),
   })
   const selected = findPiToolCapableModel(services.modelRuntime, input.modelReference)
   if (selected) return { model: selected, services }

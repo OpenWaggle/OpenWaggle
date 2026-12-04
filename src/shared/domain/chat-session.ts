@@ -5,10 +5,9 @@
  * with no project that is not bound to a Chat folder is not a Chat, and a Chat moved to a project
  * stops being one even though it still owns its folder.
  */
-export function isChatSession(session: {
-  readonly projectPath: string | null
-  readonly chatFolderPath?: string
-}) {
+export function isChatSession<
+  T extends { readonly projectPath: string | null; readonly chatFolderPath?: string },
+>(session: T): session is T & { readonly projectPath: null; readonly chatFolderPath: string } {
   return session.projectPath === null && session.chatFolderPath !== undefined
 }
 

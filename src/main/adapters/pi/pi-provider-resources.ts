@@ -10,6 +10,7 @@ import { normalizeSkillId } from '@shared/utils/skill-id'
 import { env } from '../../env'
 import { isPathInside } from '../../utils/paths'
 import { preparedSessionEvidenceDirectory } from '../../utils/session-evidence-directory'
+import { createChatSystemPromptExtension, type PiChatPromptOptions } from './chat-system-prompt'
 import type { OpenWagglePiAppSettings } from './openwaggle-pi-settings-app-overlay'
 import type { OpenWaggleExtensionPiResourceRoot } from './openwaggle-pi-settings-resources'
 import {
@@ -36,6 +37,8 @@ export interface PiRuntimeServicesOptions {
    * providers, and loading the web search fork there cost each process its memory for no tool.
    */
   readonly webAccess?: boolean
+  /** Present when the runtime runs a Chat, whose agent gets OpenWaggle's opening (ADR 0075). */
+  readonly chat?: PiChatPromptOptions
   /** OpenWaggle settings with a Pi equivalent; the current Settings when absent. */
   readonly appSettings?: OpenWagglePiAppSettings
 }
@@ -207,6 +210,8 @@ function configuredExtensionFactories(
       ? (options.extensionFactories ?? [])
       : []),
     ...(options.trustedExtensionFactories ?? []),
+    // Last, so it reads the prompt options every other extension has finished with.
+    ...(options.chat ? [createChatSystemPromptExtension(options.chat)] : []),
   ]
   return extension
 }
@@ -296,8 +301,9 @@ export function createOpenWagglePiResourceLoaderOptions(
     skillsOverride: (base) =>
       filterDisabledCatalogSkills(projectPath, skillToggles, base, options.skillAllowlist),
     // An explicit empty list keeps Pi from adding an APPEND_SYSTEM.md, as passing the
-    // appendices here used to; they now travel in their own section.
-    ...(appendices.length > 0 ? { appendSystemPrompt: [] } : {}),
+    // appendices here used to; they now travel in their own section. A Chat keeps the user's
+    // APPEND_SYSTEM.md, which ADR 0075 says applies in every Chat.
+    ...(appendices.length > 0 && !options.chat ? { appendSystemPrompt: [] } : {}),
     ...(disableExtensions ? { noExtensions: true } : {}),
     extensionFactories,
     extensionsOverride: withoutInstalledOpenWagglePackages,

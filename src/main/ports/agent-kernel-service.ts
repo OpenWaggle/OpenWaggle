@@ -76,6 +76,8 @@ export interface AgentKernelRunInput {
   readonly sessionCapabilities?: readonly SessionCapability[]
   readonly modelMultiAgentEnabled?: boolean
   readonly compactionThresholdPercent?: number
+  /** The user's Chat instructions; a Chat's agent gets them after its opening (ADR 0075). */
+  readonly chatInstructions?: string
   readonly skillToggles?: Readonly<Record<string, boolean>>
   readonly agentDefinitionToggles?: Readonly<Record<string, boolean>>
   readonly enabledOpenWaggleExtensionPackagePaths?: readonly string[]
