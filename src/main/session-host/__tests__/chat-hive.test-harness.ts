@@ -125,7 +125,16 @@ export interface HiveToolResult {
   readonly details: unknown
 }
 
-export type HiveToolCall = (params: Record<string, unknown>) => Promise<HiveToolResult>
+/** A value a test passes to the `hive` tool: a scalar, a list of ids, or a target such as `{ type, sessionId }`. */
+type HiveToolParam =
+  | string
+  | number
+  | boolean
+  | readonly string[]
+  | Readonly<Record<string, string>>
+  | undefined
+
+export type HiveToolCall = (params: Record<string, HiveToolParam>) => Promise<HiveToolResult>
 
 export type ScriptedAgent = (
   turn: SessionControlRunExecutionInput & {

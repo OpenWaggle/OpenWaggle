@@ -11,9 +11,9 @@ function resolveChatInstructions(raw: unknown) {
   return typeof raw === 'string' ? raw : DEFAULT_SETTINGS.chatInstructions
 }
 
-export function resolveStoredChatInstructionsSettings(
-  storedSettings: Readonly<Record<string, unknown>>,
-) {
+export function resolveStoredChatInstructionsSettings(storedSettings: {
+  readonly [SETTINGS_KEY_CHAT_INSTRUCTIONS]?: unknown
+}) {
   return {
     chatInstructions: resolveChatInstructions(
       Object.hasOwn(storedSettings, SETTINGS_KEY_CHAT_INSTRUCTIONS)
