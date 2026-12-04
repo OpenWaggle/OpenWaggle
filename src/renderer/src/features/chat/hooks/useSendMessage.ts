@@ -214,96 +214,102 @@ interface UseSendMessageOptions {
   readonly sendWaggleMessage: (payload: AgentSendPayload, config: WaggleConfig) => Promise<void>
 }
 
+/**
+ * Sends a new Session's first message and reads the report. It stays outside `useSendMessage`: a
+ * `throw` inside `try`/`catch` stops the React Compiler from compiling the hook that holds it.
+ */
+async function sendFirstMessageToSession(
+  model: SupportedModelId | undefined,
+  sessionId: SessionId,
+  payload: AgentSendPayload,
+  config: WaggleConfig | null,
+) {
+  const executionModel = useChatStore.getState().sessionById.get(sessionId)?.executionModel ?? model
+  if (!executionModel) {
+    throw new FirstSendFailed(
+      new Error('Created Session has no execution model.'),
+      String(sessionId),
+    )
+  }
+  // The draft's pending send moves with it, so the new Session's transcript holds this message.
+  usePendingSendStore.getState().adoptDraft(sessionId)
+  const optimisticUserMessage = createOptimisticUserMessage(payload)
+  useOptimisticUserMessageStore.getState().add(sessionId, optimisticUserMessage)
+  useBackgroundRunStore.getState().setRunRenderMessages(sessionId, [optimisticUserMessage])
+  useFirstSendPendingStore.getState().mark(sessionId)
+  useBackgroundRunStore.getState().setFirstSendRecovery(sessionId, {
+    payload,
+    waggleConfig: config,
+    model: executionModel,
+  })
+
+  try {
+    // The Host starts the Run with the Session's model and thinking level: let any write land.
+    await settledSessionSettingWrites(sessionId)
+    /*
+     * The report is read, not just awaited. Main recovers every run failure into a value rather than
+     * failing the Effect, so this invoke resolves whether the turn ran or was refused - an unresolvable
+     * base ref, a foreign directory on the worktree path, a failed `worktree add`, an invalid model. There
+     * was therefore no rejection for the caller to react to, and a review submitted as a session's first
+     * message was cleared on a failure that looked exactly like success.
+     */
+    requestDesktopNotificationPermissionOnce()
+    const report = config
+      ? await api.sendWaggleMessage(sessionId, payload, executionModel, config)
+      : await api.sendMessage(sessionId, payload, executionModel)
+    if (report.outcome === 'delivered') {
+      /*
+       * Session Host reports command acceptance before its supervised Run performs worktree birth or
+       * reaches Pi. Keep the exact payload until terminal reconciliation sees durable transcript history;
+       * otherwise an asynchronous launch failure leaves the recovery controls with nothing to replay.
+       */
+      return
+    }
+    if (report.outcome === 'queued') {
+      /*
+       * Kept as a Follow-up, not run: no Run will report back, so nothing may keep waiting for one. A
+       * brand-new Session has no queue for this to join, but the contract allows it.
+       */
+      useFirstSendPendingStore.getState().clear(sessionId)
+      useBackgroundRunStore.getState().setFirstSendRecovery(sessionId, null)
+      useBackgroundRunStore.getState().clearRunRenderSnapshot(sessionId)
+      useOptimisticUserMessageStore.getState().remove(sessionId, optimisticUserMessage.id)
+      return
+    }
+    /*
+     * A cancellation is reported too, so work the user may still want is not discarded - but it carries its
+     * outcome, because a caller must not tell the user their turn "could not start" when they stopped it.
+     */
+    throw new MessageNotDelivered(report.outcome, report.message, report.code)
+  } catch (error) {
+    endFailedFirstSend(sessionId, config, optimisticUserMessage.id, error)
+    /*
+     * Rethrown so the caller can react - a submitted review has to be restored, not silently lost - and
+     * named with the session just created, because that is where the caller's work now belongs and it
+     * cannot be inferred reliably from the panel's own state.
+     */
+    throw new FirstSendFailed(
+      error instanceof Error ? error : new Error(String(error)),
+      String(sessionId),
+    )
+  }
+}
+
 /** Hook wrapper — binds first-message sends to the concrete created session id. */
 export function useSendMessage(options: UseSendMessageOptions) {
   const { activeSessionId, model, openProjectPath, sendMessage, sendWaggleMessage, ...rest } =
     options
   const projectPath = useChatStore((state) => composerProjectPath(state, openProjectPath))
-
-  async function sendMessageToSession(
-    sessionId: SessionId,
-    payload: AgentSendPayload,
-    config: WaggleConfig | null,
-  ) {
-    const executionModel =
-      useChatStore.getState().sessionById.get(sessionId)?.executionModel ?? model
-    if (!executionModel) {
-      throw new FirstSendFailed(
-        new Error('Created Session has no execution model.'),
-        String(sessionId),
-      )
-    }
-    // The draft's pending send moves with it, so the new Session's transcript holds this message.
-    usePendingSendStore.getState().adoptDraft(sessionId)
-    const optimisticUserMessage = createOptimisticUserMessage(payload)
-    useOptimisticUserMessageStore.getState().add(sessionId, optimisticUserMessage)
-    useBackgroundRunStore.getState().setRunRenderMessages(sessionId, [optimisticUserMessage])
-    useFirstSendPendingStore.getState().mark(sessionId)
-    useBackgroundRunStore.getState().setFirstSendRecovery(sessionId, {
-      payload,
-      waggleConfig: config,
-      model: executionModel,
-    })
-
-    try {
-      // The Host starts the Run with the Session's model and thinking level: let any write land.
-      await settledSessionSettingWrites(sessionId)
-      /*
-       * The report is read, not just awaited. Main recovers every run failure into a value rather than
-       * failing the Effect, so this invoke resolves whether the turn ran or was refused - an unresolvable
-       * base ref, a foreign directory on the worktree path, a failed `worktree add`, an invalid model. There
-       * was therefore no rejection for the caller to react to, and a review submitted as a session's first
-       * message was cleared on a failure that looked exactly like success.
-       */
-      requestDesktopNotificationPermissionOnce()
-      const report = config
-        ? await api.sendWaggleMessage(sessionId, payload, executionModel, config)
-        : await api.sendMessage(sessionId, payload, executionModel)
-      if (report.outcome === 'delivered') {
-        /*
-         * Session Host reports command acceptance before its supervised Run performs worktree birth or
-         * reaches Pi. Keep the exact payload until terminal reconciliation sees durable transcript history;
-         * otherwise an asynchronous launch failure leaves the recovery controls with nothing to replay.
-         */
-        return
-      }
-      if (report.outcome === 'queued') {
-        /*
-         * Kept as a Follow-up, not run: no Run will report back, so nothing may keep waiting for one. A
-         * brand-new Session has no queue for this to join, but the contract allows it.
-         */
-        useFirstSendPendingStore.getState().clear(sessionId)
-        useBackgroundRunStore.getState().setFirstSendRecovery(sessionId, null)
-        useBackgroundRunStore.getState().clearRunRenderSnapshot(sessionId)
-        useOptimisticUserMessageStore.getState().remove(sessionId, optimisticUserMessage.id)
-        return
-      }
-      /*
-       * A cancellation is reported too, so work the user may still want is not discarded - but it carries its
-       * outcome, because a caller must not tell the user their turn "could not start" when they stopped it.
-       */
-      throw new MessageNotDelivered(report.outcome, report.message, report.code)
-    } catch (error) {
-      endFailedFirstSend(sessionId, config, optimisticUserMessage.id, error)
-      /*
-       * Rethrown so the caller can react - a submitted review has to be restored, not silently lost - and
-       * named with the session just created, because that is where the caller's work now belongs and it
-       * cannot be inferred reliably from the panel's own state.
-       */
-      throw new FirstSendFailed(
-        error instanceof Error ? error : new Error(String(error)),
-        String(sessionId),
-      )
-    }
-  }
+  const startWaggleCollaboration = useWaggleStore((state) => state.startCollaboration)
 
   return createSendHandlers({
     ...rest,
     activeSessionId,
     projectPath,
     sendMessage,
-    sendMessageToSession,
+    sendMessageToSession: (sessionId, payload, config) =>
+      sendFirstMessageToSession(model, sessionId, payload, config),
     sendWaggleMessage,
-    startWaggleCollaboration: useWaggleStore.getState().startCollaboration,
+    startWaggleCollaboration,
   })
 }
