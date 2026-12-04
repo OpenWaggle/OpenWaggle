@@ -1,9 +1,20 @@
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import { webSearchService } from '@shared/types/web-search'
 import * as Effect from 'effect/Effect'
-import { webSearchKeyStore } from '../adapters/web-search/web-search-key-store'
 import { McpVaultError } from '../ports/mcp-errors'
+import { lazyModule } from '../utils/lazy-module'
 import { typedHandle } from './typed-ipc'
+
+/**
+ * The key store brings the encrypted MCP vault, which the desktop window never loads at start
+ * (gui-composition-root.unit.test.ts): Settings > Web search loads it on its first key request.
+ */
+const loadKeyStore = lazyModule(() => import('../adapters/web-search/web-search-key-store'))
+
+async function keyStore() {
+  const module = await loadKeyStore()
+  return module.webSearchKeyStore()
+}
 
 const saveKeyPattern = { service: P.string, key: P.string }
 
@@ -38,21 +49,21 @@ function refused(message: string) {
 export function registerWebSearchHandlers() {
   typedHandle('web-search:list-keys', () =>
     Effect.tryPromise({
-      try: () => webSearchKeyStore().savedServices(),
+      try: async () => (await keyStore()).savedServices(),
       catch: (cause) => new Error('OpenWaggle could not read the web search keys.', { cause }),
     }),
   )
   typedHandle('web-search:save-key', (_event, input: unknown) => {
     if (!isMatching(saveKeyPattern, input)) return refused('A web search key needs a service.')
     return Effect.tryPromise({
-      try: () => webSearchKeyStore().save({ service: input.service, key: input.key }),
+      try: async () => (await keyStore()).save({ service: input.service, key: input.key }),
       catch: keyStoreFailure('save', input.service),
     })
   })
   typedHandle('web-search:remove-key', (_event, service: unknown) => {
     if (typeof service !== 'string') return refused('Name the service whose key to remove.')
     return Effect.tryPromise({
-      try: () => webSearchKeyStore().remove(service),
+      try: async () => (await keyStore()).remove(service),
       catch: keyStoreFailure('remove', service),
     })
   })
