@@ -1,4 +1,4 @@
-import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import path, { basename, dirname, join, resolve } from 'node:path'
 import { getAgentDir, SessionManager } from '@earendil-works/pi-coding-agent'
 import { SESSION_WORKTREE_MISSING_MESSAGE } from '@shared/domain/session-worktree-messages'
@@ -8,6 +8,7 @@ import { resolvePiSessionDirectory } from '../pi-session-directory'
 import { isInsideProjectLocation, physicalPath } from '../pi-session-project-paths'
 import { logger, REUSE_PARSED_PI_FILE } from './constants'
 import { loggedErrorCode } from './logged-error-code'
+import { piFileCwd } from './pi-file-header-cwd'
 import {
   assertNoPiSessionFileToReplace,
   isReadablePiSessionFile,
@@ -33,40 +34,14 @@ export function requireSessionProjectPath(session: SessionDetail) {
   return projectPath
 }
 
-/** Enough of a Pi file for its header line. */
-const HEADER_READ_BYTES = 64 * 1024
-/** Header working directories by file; a Pi session's header never changes. */
-const headerCwdByFile = new Map<string, string | null>()
-
-function readHeaderCwd(file: string) {
-  let descriptor: number | undefined
-  try {
-    descriptor = openSync(file, 'r')
-    const buffer = Buffer.alloc(HEADER_READ_BYTES)
-    const bytesRead = readSync(descriptor, buffer, 0, HEADER_READ_BYTES, 0)
-    for (const line of buffer.subarray(0, bytesRead).toString('utf8').split('\n')) {
-      if (!line.trim()) continue
-      const header: unknown = JSON.parse(line)
-      if (typeof header !== 'object' || header === null || !('cwd' in header)) return null
-      return typeof header.cwd === 'string' ? header.cwd : null
-    }
-    return null
-  } catch {
-    // A missing or unreadable file has no folder to offer; the checkout is used.
-    return null
-  } finally {
-    if (descriptor !== undefined) closeSync(descriptor)
-  }
-}
-
-/** The working directory a Session's Pi file records in its header. */
-function piFileCwd(piSessionFile: string | undefined) {
-  if (!piSessionFile) return null
-  const cached = headerCwdByFile.get(piSessionFile)
-  if (cached !== undefined) return cached
-  const cwd = readHeaderCwd(piSessionFile)
-  if (cwd !== null) headerCwdByFile.set(piSessionFile, cwd)
-  return cwd
+/**
+ * Where a Session's agent is rooted: the opened checkout, or a Chat's own folder, which belongs
+ * to no project (ADR 0075). Project resources and settings are read from here.
+ */
+export function sessionRootPath(session: SessionDetail) {
+  return session.projectPath === null && session.chatFolderPath
+    ? session.chatFolderPath
+    : requireSessionProjectPath(session)
 }
 
 /**
@@ -97,6 +72,10 @@ export function resolveLocalWorkingPath(session: SessionDetail, projectPath: str
  * who hits this has a way forward that does not involve guessing.
  */
 export function resolveSessionWorkingPath(session: SessionDetail) {
+  if (session.projectPath === null && session.chatFolderPath) {
+    if (existsSync(session.chatFolderPath)) return session.chatFolderPath
+    throw new Error(`The Chat folder ${session.chatFolderPath} is missing.`)
+  }
   const projectPath = requireSessionProjectPath(session)
   if (session.environmentMode !== 'worktree') return resolveLocalWorkingPath(session, projectPath)
 

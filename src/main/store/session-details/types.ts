@@ -36,6 +36,8 @@ export const sessionRowSchema = Schema.Struct({
   pi_adopted: Schema.optionalKey(sqliteIntegerSchema),
   /** The working directory a discovered Pi session ran in (ADR 0051). */
   pi_cwd: Schema.optionalKey(nullableStringSchema),
+  /** The Chat folder the Session is bound to; null for a Session in a project (ADR 0075). */
+  chat_folder_path: Schema.optionalKey(nullableStringSchema),
 })
 export type SessionRow = SchemaType<typeof sessionRowSchema>
 

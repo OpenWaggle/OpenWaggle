@@ -11,6 +11,7 @@ import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import * as Effect from 'effect/Effect'
 import { attentionCauseSql, parentWillActSql } from '../../adapters/sqlite-hive-next-actor-facts'
 import { runStoreEffect } from '../store-runtime'
+import { chatFolderPathColumn } from './chat-folder-path-column'
 import {
   attachArchivedBranchState,
   attachSessionNavigationState,
@@ -157,6 +158,7 @@ export function loadSessionLineageRows(sql: SqlClient.SqlClient, sessionIds: rea
       , source_sessions.title AS source_title
       , session_derivations.source_node_id
       , session_derivations.position AS derivation_position
+      , ${chatFolderPathColumn(sql)} AS chat_folder_path
     FROM sessions
     LEFT JOIN session_spawn_lineage ON session_spawn_lineage.child_session_id = sessions.id
     LEFT JOIN session_lineage AS legacy_lineage ON legacy_lineage.session_id = sessions.id

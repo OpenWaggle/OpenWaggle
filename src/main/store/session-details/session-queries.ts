@@ -15,6 +15,7 @@ import { attachSessionLineage, loadSessionLineageRows } from '../sessions/sessio
 import { runStoreEffect } from '../store-runtime'
 import { EMPTY_INDEX, MESSAGE_ENTRY_TYPE } from './constants'
 import { discoveredPiEntryNodeIdPrefix } from './discovered-pi-entry-node-ids'
+import { chatFolderPathColumn } from '../sessions/chat-folder-path-column'
 import { hydrateWaggleConfig, parseJsonValue } from './json'
 import {
   getActivePathRows,
@@ -103,6 +104,7 @@ function hydrateSessionDetail(sessionRow: SessionRow, nodeRows: readonly Session
         ? { piEntryNodeIdPrefix: discoveredPiEntryNodeIdPrefix(sessionRow.id) }
         : {}),
       ...(sessionRow.pi_cwd ? { piSessionCwd: sessionRow.pi_cwd } : {}),
+      ...(sessionRow.chat_folder_path ? { chatFolderPath: sessionRow.chat_folder_path } : {}),
     }
     return detail
   } catch (error) {
@@ -139,7 +141,8 @@ function selectSessionRow(sql: SqlClient.SqlClient, id: SessionId) {
       json_extract(session_execution_profiles.profile_json, '$.thinkingLevel')
         AS execution_thinking_level,
       EXISTS (SELECT 1 FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_adopted,
-      (SELECT cwd FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_cwd
+      (SELECT cwd FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_cwd,
+      ${chatFolderPathColumn(sql)} AS chat_folder_path
     FROM sessions
     LEFT JOIN session_execution_profiles
       ON session_execution_profiles.session_id = sessions.id

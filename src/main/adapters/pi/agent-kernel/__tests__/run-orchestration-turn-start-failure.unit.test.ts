@@ -38,6 +38,7 @@ vi.mock('../session-manager', () => ({
   createSessionManagerForSession: runMocks.createSessionManagerForSession,
   resolveSessionWorkingPath: runMocks.resolveSessionWorkingPath,
   requireSessionProjectPath: runMocks.resolveSessionWorkingPath,
+  sessionRootPath: runMocks.resolveSessionWorkingPath,
 }))
 describe('a Waggle Run whose next turn cannot start', () => {
   beforeEach(() => {

@@ -92,6 +92,8 @@ export interface SessionSummary {
   /** Resolves this session's working path, so per-session git state can be shown in lists. */
   readonly environmentMode?: SessionEnvironmentMode
   readonly worktreePath?: string | null
+  /** The Chat folder this Session works in; present only for a Chat (ADR 0075). */
+  readonly chatFolderPath?: string
   readonly lineage?: SessionLineageSummary
   readonly derivation?: SessionDerivationSummary
   /** Persisted Run settlement used to rebuild renderer status after reconnect. */
@@ -147,6 +149,8 @@ export interface SessionDetail extends SessionDetailReadWindow {
   readonly environmentMode?: SessionEnvironmentMode
   /** Path of this session's Session worktree when in worktree mode. */
   readonly worktreePath?: string | null
+  /** The Chat folder this Session works in; present only for a Chat (ADR 0075). */
+  readonly chatFolderPath?: string
   /** Chosen Worktree base ref for birth (ADR 0010); defaults to current branch. */
   readonly worktreeBaseRef?: string | null
   /** When true, the Session worktree is forked from origin/<baseRef>. */
