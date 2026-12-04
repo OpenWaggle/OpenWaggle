@@ -16,7 +16,8 @@ type SessionHostEventHandler = (event: SessionHostEventEnvelope) => void
 type SessionHostResyncHandler = (payload: { readonly reason: 'slow-consumer' }) => void
 
 interface WorkspaceLifecycleMocks {
-  projectPath: string
+  /** The saved open project, null while a Chat is open (ADR 0076). */
+  projectPath: string | null
   /** The open Session's own project; the project preference above can lag behind it. */
   sessionProjectPath: string
   readonly projectActionsProject: Mock
@@ -24,6 +25,8 @@ interface WorkspaceLifecycleMocks {
   workingPath: string
   /** The chat store's Session: null on a draft, and on the first commit after a reload. */
   activeSessionId: string | null
+  /** The open Session's Chat folder: set, the Session is a Chat with no project (ADR 0076). */
+  chatFolderPath: string | null
   /** The Session the route shows; null on a draft or Settings. */
   viewedSessionId: string | null
   readonly copySessionLink: Mock
@@ -66,6 +69,7 @@ const lifecycleMocks: WorkspaceLifecycleMocks = vi.hoisted(() => {
     runProjectActionProject: vi.fn(),
     workingPath: '/repo/.worktrees/session-1',
     activeSessionId: 'session-1',
+    chatFolderPath: null,
     viewedSessionId: 'session-1',
     copySessionLink: vi.fn(),
     extensionRegistry: null,
@@ -143,11 +147,14 @@ vi.mock('@/features/chat/hooks', () => ({
     activeSession: lifecycleMocks.activeSessionId
       ? {
           id: SessionId(lifecycleMocks.activeSessionId),
-          projectPath: lifecycleMocks.projectPath,
+          ...(lifecycleMocks.chatFolderPath === null
+            ? { projectPath: lifecycleMocks.projectPath }
+            : { projectPath: null, chatFolderPath: lifecycleMocks.chatFolderPath }),
           environmentMode: 'worktree',
           worktreePath: lifecycleMocks.workingPath,
         }
       : null,
+    draftSession: null,
     startDraftSession: lifecycleMocks.startDraftSession,
     loadSessions: lifecycleMocks.loadChatSessions,
     refreshSession: lifecycleMocks.refreshSession,
@@ -297,6 +304,7 @@ export function resetWorkspaceLifecycleMocks() {
   lifecycleMocks.runProjectActionProject.mockClear()
   lifecycleMocks.workingPath = '/repo/.worktrees/session-1'
   lifecycleMocks.activeSessionId = 'session-1'
+  lifecycleMocks.chatFolderPath = null
   lifecycleMocks.viewedSessionId = 'session-1'
   lifecycleMocks.copySessionLink.mockClear()
   lifecycleMocks.extensionRegistry = null
