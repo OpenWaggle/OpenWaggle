@@ -15,6 +15,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import type { SynchronousExtensionFactory } from '../../adapters/pi/synchronous-extension-factory'
 import type { SessionControlRunExecutionInput } from '../../ports/session-control-run-executor'
 import type { AppServices } from '../../runtime'
+import type { HiveToolCall } from './chat-hive-tool-results'
 
 /**
  * A Session Host on a temporary profile, run for real, where only the agent is replaced: each
@@ -126,23 +127,6 @@ export async function run<A, E>(effect: Effect.Effect<A, E, AppServices>) {
 export function runSql<A>(query: (sql: SqlClient.SqlClient) => Effect.Effect<A, unknown>) {
   return run(Effect.flatMap(SqlClient.SqlClient, query))
 }
-
-export interface HiveToolResult {
-  readonly text: string
-  readonly isError: boolean
-  readonly details: unknown
-}
-
-/** A value a test passes to the `hive` tool: a scalar, a list of ids, or a target such as `{ type, sessionId }`. */
-type HiveToolParam =
-  | string
-  | number
-  | boolean
-  | readonly string[]
-  | Readonly<Record<string, string>>
-  | undefined
-
-export type HiveToolCall = (params: Record<string, HiveToolParam>) => Promise<HiveToolResult>
 
 export type ScriptedAgent = (
   turn: SessionControlRunExecutionInput & {
@@ -285,39 +269,6 @@ export function startPayload(sessionId: string, text: string) {
       command: { operation: 'start', sessionId, input: { text, attachmentIds: [] } },
     },
   } satisfies LocalSessionCommandPayload
-}
-
-function lifecycleOutcome(result: HiveToolResult) {
-  const details = result.details
-  if (
-    typeof details === 'object' &&
-    details !== null &&
-    'response' in details &&
-    typeof details.response === 'object' &&
-    details.response !== null &&
-    'outcome' in details.response &&
-    typeof details.response.outcome === 'object' &&
-    details.response.outcome !== null
-  ) {
-    return details.response.outcome
-  }
-  throw new Error(`The Hive tool returned no outcome: ${result.text}`)
-}
-
-/** The Session a spawn, launch or create in a Hive tool result made. */
-export function createdSessionId(result: HiveToolResult) {
-  const outcome = lifecycleOutcome(result)
-  if ('sessionId' in outcome && typeof outcome.sessionId === 'string') return outcome.sessionId
-  throw new Error(`No Session was created: ${result.text}`)
-}
-
-/** The Delegation a spawn in a Hive tool result made. */
-export function spawnedDelegationId(result: HiveToolResult) {
-  const outcome = lifecycleOutcome(result)
-  if ('delegationId' in outcome && typeof outcome.delegationId === 'string') {
-    return outcome.delegationId
-  }
-  throw new Error(`No Worker was spawned: ${result.text}`)
 }
 
 /** Waits until `condition` holds, for what the Host does after a command returns. */

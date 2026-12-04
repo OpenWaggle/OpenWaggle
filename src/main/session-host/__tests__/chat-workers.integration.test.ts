@@ -3,15 +3,17 @@ import path from 'node:path'
 import { isChatSession } from '@shared/domain/chat-session'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  createChat,
   createdSessionId,
-  eventually,
   type HiveToolResult,
+  spawnedDelegationId,
+} from './chat-hive-tool-results'
+import {
+  createChat,
+  eventually,
   run,
   runSql,
   sessionDetail,
   setUpChatHiveHost,
-  spawnedDelegationId,
   startPayload,
 } from './chat-hive.test-harness'
 

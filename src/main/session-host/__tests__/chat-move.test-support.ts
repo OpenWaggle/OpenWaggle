@@ -2,11 +2,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { SessionId } from '@shared/types/brand'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
+import { createdSessionId, type HiveToolResult } from './chat-hive-tool-results'
 import {
-  createdSessionId,
   createProjectSession,
   eventually,
-  type HiveToolResult,
   run,
   type setUpChatHiveHost,
   startPayload,

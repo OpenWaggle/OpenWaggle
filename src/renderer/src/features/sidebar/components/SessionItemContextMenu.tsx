@@ -8,7 +8,6 @@ import {
   Copy,
   Edit3,
   Eye,
-  FolderInput,
   Link,
   Pin,
   PinOff,
@@ -16,19 +15,17 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import type { SessionStatus } from '@shared/types/session-status'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useSessionNotificationMute } from '@/features/desktop-notifications'
 import { useSessionTitleRegeneration } from '@/features/session-title'
 import { copySessionLink } from '@/features/sessions/commands'
-import { useSessionStatusStore } from '@/features/sessions/state'
 import { api } from '@/shared/lib/ipc'
-import { Button } from '@/shared/ui/Button'
 import { ContextMenu } from '@/shared/ui/ContextMenu'
 import { useUIStore } from '@/shell/ui-store'
 import type { SidebarSessionActions } from '../model'
 import { ChatDeleteDialog } from './ChatDeleteDialog'
-import { MoveChatToProjectDialog } from './MoveChatToProjectDialog'
+import { ChatMoveDialog, MoveToProjectItem, useChatMove } from './SessionChatMoveMenu'
+import { SessionMenuButton } from './SessionMenuButton'
 
 interface SessionItemContextMenuProps {
   readonly open: boolean
@@ -67,16 +64,6 @@ interface SessionRowMenuState {
    */
   readonly movableChat?: { readonly title: string }
 }
-
-/** The statuses of a Session with a Run the Host still holds: the move waits for it to end. */
-const RUN_ACTIVE_STATUSES: ReadonlySet<SessionStatus> = new Set([
-  'connecting',
-  'working',
-  'awaiting-input',
-  'waggle-running',
-])
-
-const MOVE_WHILE_RUNNING_REASON = 'Available once this chat finishes its run.'
 
 /** The confirmation Delete asks for: a Queen's or parent's names the Workers it takes along. */
 function sessionDeleteConfirmation(directWorkerCount: number) {
@@ -152,90 +139,6 @@ export interface SessionRowMenuCommands {
    * 0051). The caller owns the mutation, so a menu without one simply has no Unarchive item.
    */
   readonly restore?: (() => void) | null
-}
-
-function SessionMenuButton({
-  icon: Icon,
-  label,
-  danger = false,
-  disabled = false,
-  description,
-  onClick,
-}: {
-  readonly icon: typeof Eye
-  readonly label: string
-  readonly danger?: boolean
-  readonly disabled?: boolean
-  /** Why the item is disabled, shown under its label and read as its description. */
-  readonly description?: string
-  readonly onClick: () => void
-}) {
-  const descriptionId = useId()
-  return (
-    <Button
-      variant="unstyled"
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      {...(description ? { 'aria-label': label, 'aria-describedby': descriptionId } : {})}
-      className={`flex w-full items-start gap-2 px-3 py-1.5 text-left text-xs text-text-secondary transition-colors enabled:hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-50${danger ? ' hover:text-error' : ''}`}
-    >
-      <Icon className="mt-0.5 size-3 shrink-0" />
-      <span className="flex flex-col gap-0.5">
-        <span>{label}</span>
-        {description ? (
-          <span id={descriptionId} className="text-text-tertiary">
-            {description}
-          </span>
-        ) : null}
-      </span>
-    </Button>
-  )
-}
-
-/** The row's Move to project… item, and the dialog it opens (ADR 0075). */
-function useChatMove(sessionId: SessionId, onClose: () => void) {
-  const [moving, setMoving] = useState(false)
-  const status = useSessionStatusStore((store) => store.statuses.get(sessionId) ?? 'idle')
-  return {
-    running: RUN_ACTIVE_STATUSES.has(status),
-    open: moving,
-    start: () => {
-      onClose()
-      setMoving(true)
-    },
-    close: () => setMoving(false),
-  }
-}
-
-type ChatMove = ReturnType<typeof useChatMove>
-
-function MoveToProjectItem({ chatMove }: { readonly chatMove: ChatMove }) {
-  return (
-    <SessionMenuButton
-      icon={FolderInput}
-      label="Move to project…"
-      disabled={chatMove.running}
-      {...(chatMove.running ? { description: MOVE_WHILE_RUNNING_REASON } : {})}
-      onClick={chatMove.start}
-    />
-  )
-}
-
-/** Rendered beside the menu, not in it: the menu closes as the dialog opens. */
-function ChatMoveDialog(props: {
-  readonly sessionId: SessionId
-  readonly chat: SessionRowMenuState['movableChat']
-  readonly chatMove: ChatMove
-}) {
-  if (!props.chatMove.open || !props.chat) return null
-  return (
-    <MoveChatToProjectDialog
-      sessionId={props.sessionId}
-      title={props.chat.title}
-      onClose={props.chatMove.close}
-    />
-  )
 }
 
 export function SessionItemContextMenu({
