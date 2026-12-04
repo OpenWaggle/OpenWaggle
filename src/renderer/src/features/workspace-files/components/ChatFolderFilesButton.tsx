@@ -12,15 +12,29 @@ import { useUIStore } from '@/shell/ui-store'
 import { useOpenWorkspaceFile } from '../hooks/useOpenWorkspaceFile'
 import { retainWorkspaceFileWatch } from '../lib/workspace-file-watch-registry'
 
-/** Refreshes the listing whenever a file in the folder changes, while the button is shown. */
+/**
+ * Refreshes the listing whenever a file in the folder changes, while the button is shown. It reads
+ * the folder once more when the watch is ready: a new Chat's first message copies its attachments
+ * while the first read and the watch are both on their way, and a copy that lands in between sends
+ * no change.
+ */
 function useChatFolderWatch(folder: string | null, refresh: () => void) {
   const onChange = useEffectEvent(refresh)
   useEffect(() => {
     if (folder === null) return
+    let held = true
     const watch = retainWorkspaceFileWatch(folder, () => onChange())
     // A folder that cannot be watched still lists; the next open of the popover reads it again.
-    watch.ready.catch(() => undefined)
-    return watch.release
+    watch.ready.then(
+      () => {
+        if (held) onChange()
+      },
+      () => undefined,
+    )
+    return () => {
+      held = false
+      watch.release()
+    }
   }, [folder])
 }
 

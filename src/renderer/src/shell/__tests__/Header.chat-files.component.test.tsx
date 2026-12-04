@@ -182,6 +182,29 @@ describe('The header Files button in a Chat', () => {
     expect(await screen.findByRole('button', { name: 'Files 2' })).toBeInTheDocument()
   })
 
+  // A new Chat's first message copies its attachments while the button is reading the folder and
+  // starting the watch; a copy that lands before the watch is ready sends no change.
+  it('reads the folder again once the watch is ready, so no change before it is lost', async () => {
+    let watchReady: (root: string) => void = () => undefined
+    mocks.watchWorkspaceFiles.mockImplementationOnce(
+      (root: string) =>
+        new Promise<string>((resolve) => {
+          watchReady = () => resolve(root)
+        }),
+    )
+    mocks.getChatFolderFiles.mockResolvedValue(folderFiles({}))
+    openSession(CHAT)
+    await renderAtRoute(<Header />)
+    await screen.findByRole('button', { name: 'Files' })
+
+    mocks.getChatFolderFiles.mockResolvedValue(
+      folderFiles({ addedByYou: ['lease.pdf', 'rent-budget.txt'], fileCount: 2 }),
+    )
+    await act(async () => watchReady(FOLDER))
+
+    expect(await screen.findByRole('button', { name: 'Files 2' })).toBeInTheDocument()
+  })
+
   it('names the files of a Chat that moved to a project as the files from the chat', async () => {
     mocks.getChatFolderFiles.mockResolvedValue(
       folderFiles({ workingHere: false, madeHere: ['trace.txt'], fileCount: 1 }),
