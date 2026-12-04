@@ -25,7 +25,8 @@ const SETTINGS = 'Settings > Web search'
 
 /** A service at its limit never answers, so the query was answered by any other it names. */
 function answered(providers: readonly string[], limitReached: readonly string[] = []) {
-  return providers.some((provider) => !limitReached.includes(provider))
+  const atLimit = new Set(limitReached)
+  return providers.some((provider) => !atLimit.has(provider))
 }
 
 function listed(names: readonly string[]) {

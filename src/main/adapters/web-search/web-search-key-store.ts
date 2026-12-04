@@ -43,16 +43,19 @@ export function createWebSearchKeyStore(
     /** Every saved key by service id, reading from the keychain only the ones saved since. */
     async keys() {
       const saved = await vault.list()
+      const read = await Promise.all(
+        saved.map(async (entry) => {
+          const known = opened.get(entry.name)
+          const value =
+            known?.savedAt === entry.updatedAt ? known.value : await vault.resolve(entry.name)
+          return { service: entry.name, savedAt: entry.updatedAt, value }
+        }),
+      )
+      opened.clear()
       const keys: Record<string, string> = {}
-      for (const entry of saved) {
-        const known = opened.get(entry.name)
-        const value =
-          known?.savedAt === entry.updatedAt ? known.value : await vault.resolve(entry.name)
-        opened.set(entry.name, { savedAt: entry.updatedAt, value })
-        keys[entry.name] = value
-      }
-      for (const service of opened.keys()) {
-        if (!(service in keys)) opened.delete(service)
+      for (const entry of read) {
+        opened.set(entry.service, { savedAt: entry.savedAt, value: entry.value })
+        keys[entry.service] = entry.value
       }
       return keys
     },
