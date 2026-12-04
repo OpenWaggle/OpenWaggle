@@ -108,6 +108,16 @@ Open the Session Tree from **Session Tree** on the panel rail, with `Cmd/Ctrl+Sh
 | `Enter` | Selects the focused node |
 | `Escape` | Closes the Session Tree |
 
+## Message line keys
+
+A long session shows a column of lines to the left of the conversation, one for each message you sent. See [Jump between your messages](/docs/using-openwaggle/chat-and-tools#jump-between-your-messages). Press `Tab` until a line has focus. Focus starts at the first message on screen. These keys work while a line has focus:
+
+| Key | What it does |
+| --- | --- |
+| `ArrowUp`, `ArrowDown` | Moves to the line above or below and previews its message |
+| `Home`, `End` | Moves to the first or the last line |
+| `Enter`, `Space` | Goes to the message |
+
 ## How bindings combine
 
 **Settings > Shortcuts** lists built-in commands and project action shortcuts together, with a search field. A command can have several bindings, in order. You record a key combination, then use the condition builder or its expression field to say where it applies. Settings highlights conflicts, but you can save one on purpose. You can edit and reset default bindings, and remove custom ones.

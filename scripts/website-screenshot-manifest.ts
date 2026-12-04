@@ -74,6 +74,9 @@ export const WEBSITE_SCREENSHOTS = [
   // A pi CLI session in jotter, written last: its sidebar row and its Pi file (which the Usage &
   // Cost page would read) change no earlier image.
   'pi-session-continue-prompt.png',
+  // One more jotter session, cropped to its conversation, so the sidebar rows before it do not
+  // show and it changes no earlier image.
+  'prompt-rail.png',
 ] as const
 
 export type WebsiteScreenshot = (typeof WEBSITE_SCREENSHOTS)[number]

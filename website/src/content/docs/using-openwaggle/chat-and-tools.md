@@ -150,10 +150,12 @@ If the agent asks for approval, check what it wants to do and to what. Choose **
 
 In a long session, a column of short lines appears to the left of the conversation. Each line is one message you sent, oldest at the top. The lines for the part of the conversation on screen are brighter.
 
+![The lines to the left of a jotter conversation, outlined, with the third one longer and a preview of that message and its answer beside it](/screenshots/prompt-rail.png)
+
 - Point at a line to preview that message and the end of the agent's answer to it.
 - Click a line to go to that message. OpenWaggle scrolls there when the message is less than one screen away and jumps when it is farther. The message lights up for a moment so you can find it.
 - Drag along the lines to move through the conversation quickly.
-- From the keyboard, press **Tab** until a line has focus. Move with the arrow keys, **Home** and **End**, and press **Enter** to go to the message.
+- From the keyboard, press `Tab` until a line has focus. Move with the arrow keys, `Home` and `End`, and press `Enter` to go to the message. [Keyboard shortcuts](/docs/getting-started/keyboard-shortcuts#message-line-keys) lists the keys.
 
 The lines appear once a session has 4 of your messages. They need 48 pixels of empty space beside the conversation, so they hide in a narrow window or when a panel leaves no room. Messages from the start of a long session have lines too, and OpenWaggle loads that part of the conversation when you go to one. With **Reduce motion** on, every jump is instant and nothing lights up.
 
