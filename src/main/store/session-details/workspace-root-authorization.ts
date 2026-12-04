@@ -3,6 +3,21 @@ import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { runStoreEffect } from '../store-runtime'
 
+/**
+ * A Workspace a Session works in, or a Chat folder a Session owns: a Chat moved to a project keeps
+ * its folder, whose files the header still lists (ADR 0075).
+ */
+const BELONGS_TO_A_SESSION = `(
+  EXISTS (
+    SELECT 1 FROM session_workspace_bindings
+    WHERE workspace_id = workspace_resources.id
+  )
+  OR EXISTS (
+    SELECT 1 FROM session_chat_folders
+    WHERE workspace_id = workspace_resources.id
+  )
+)`
+
 /** Exact indexed roots only. Workspace resources must still belong to a Session. */
 export function findSessionWorkspaceRoot(requestedPath: string, canonicalPath: string) {
   const candidates = [...new Set([path.resolve(requestedPath), canonicalPath])]
@@ -17,10 +32,7 @@ export function findSessionWorkspaceRoot(requestedPath: string, canonicalPath: s
       const workspaces = yield* sql<{ readonly root: string }>`
         SELECT working_path AS root FROM workspace_resources
         WHERE working_path IN ${sql.in(candidates)} AND lifecycle_state = ${'ready'}
-          AND EXISTS (
-            SELECT 1 FROM session_workspace_bindings
-            WHERE workspace_id = workspace_resources.id
-          )
+          AND ${sql.literal(BELONGS_TO_A_SESSION)}
         LIMIT 1
       `
       return workspaces[0]?.root ?? null
@@ -84,10 +96,7 @@ export function listSessionWorkspaceRootPage(afterRoot?: string) {
           SELECT root FROM (
             SELECT DISTINCT working_path AS root FROM workspace_resources
             WHERE working_path > ${afterRoot ?? ''} AND lifecycle_state = ${'ready'}
-              AND EXISTS (
-                SELECT 1 FROM session_workspace_bindings
-                WHERE workspace_id = workspace_resources.id
-              )
+              AND ${sql.literal(BELONGS_TO_A_SESSION)}
             ORDER BY working_path LIMIT ${ROOT_PAGE_SIZE}
           )
         ) ORDER BY root LIMIT ${ROOT_PAGE_SIZE}
