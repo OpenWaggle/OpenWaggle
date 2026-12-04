@@ -146,7 +146,7 @@
     "@openwaggle/extension-sdk": "workspace:*",
     "@openwaggle/pi-waggle": "workspace:*",
     "@openwaggle/waggle-core": "workspace:*",
-    "@openwaggle/web-access": "github:OpenWaggle/web-access#e4d9b62effcfde22d48d2b1aec1d6477b88e1c8e",
+    "@openwaggle/web-access": "github:OpenWaggle/web-access#72e5e3eba6b9cd474961b03d35ba59e2fff142ed",
     "@silvia-odwyer/photon-node": "0.3.4",
     "better-sqlite3": "13.2.0",
     "chokidar": "6.0.0",
