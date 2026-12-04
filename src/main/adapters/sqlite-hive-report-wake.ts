@@ -31,6 +31,7 @@ export function reportWakeTargets(sql: SqlClient.SqlClient, input: { readonly se
     WHERE reports.source_session_id = ${input.sessionId}
       AND reports.source_run_id IS NOT NULL
       AND deliveries.status = ${'pending'}
+      AND deliveries.may_wake = ${1}
       AND deliveries.target_session_id IN (
         lineage.parent_session_id, lineage.hive_root_session_id
       )

@@ -30,10 +30,18 @@ function setWorker(
   })
 }
 
-/** The Worker's agent in `run-worker` reports to `target`, as `hive report` records it. */
+/**
+ * The Worker's agent in `run-worker` reports to `target`, as `hive report` records it; `before`
+ * records it as a delivery from before reports could wake (migration 90).
+ */
 function report(
   sql: SqlClient.SqlClient,
-  input: { readonly id: string; readonly target?: string; readonly at?: number },
+  input: {
+    readonly id: string
+    readonly target?: string
+    readonly at?: number
+    readonly before?: true
+  },
 ) {
   return Effect.gen(function* () {
     yield* sql`
@@ -46,8 +54,12 @@ function report(
       )
     `
     yield* sql`
-      INSERT INTO cross_session_report_deliveries (report_id, target_session_id, status, created_at)
-      VALUES (${input.id}, ${input.target ?? 'session-parent'}, ${'pending'}, ${input.at ?? 3000})
+      INSERT INTO cross_session_report_deliveries (
+        report_id, target_session_id, status, created_at, may_wake
+      ) VALUES (
+        ${input.id}, ${input.target ?? 'session-parent'}, ${'pending'}, ${input.at ?? 3000},
+        ${input.before ? 0 : 1}
+      )
     `
   })
 }
@@ -131,6 +143,24 @@ describe('Hive wake: a report from a Worker whose result is in', () => {
       expect(result).toEqual({ candidate: undefined, targets: [] })
     },
   )
+
+  it('never wakes for a report recorded before reports could wake', async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        yield* settleParentRun(sql)
+        yield* setWorker(sql, { delegation: 'accepted' })
+        // Left pending for weeks, such as "PR 435 is ready to merge": news too old to act on.
+        yield* report(sql, { id: 'report-old', before: true })
+        return {
+          candidate: yield* candidate(),
+          targets: yield* reportWakeTargets(sql, { sessionId: 'session-worker' }),
+        }
+      }),
+    )
+
+    expect(result).toEqual({ candidate: undefined, targets: [] })
+  })
 
   it('wakes only for a report no Run read, and only once', async () => {
     const result = await run(

@@ -227,8 +227,8 @@ function executeReport(sql: SqlClient.SqlClient, input: ExecuteSessionReportInpu
       for (const targetSessionId of targetIds) {
         yield* sql`
           INSERT INTO cross_session_report_deliveries (
-            report_id, target_session_id, status, created_at
-          ) VALUES (${input.reportId}, ${targetSessionId}, ${'pending'}, ${input.now})
+            report_id, target_session_id, status, created_at, may_wake
+          ) VALUES (${input.reportId}, ${targetSessionId}, ${'pending'}, ${input.now}, ${1})
         `
       }
       const outcome = {

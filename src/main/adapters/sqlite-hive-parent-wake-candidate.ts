@@ -40,7 +40,8 @@ function runAuthorizationOverride(value: string | null) {
  *
  * A report counts like an update once the Run that sent it has ended, when it comes from a Worker
  * whose result is already in (`sqlite-hive-report-wake.ts`) and is addressed to that Worker's
- * parent or Queen. A Worker still on its task answers with its result, so its reports never wake.
+ * parent or Queen. A Worker still on its task answers with its result, so its reports never wake,
+ * and neither does a delivery recorded before reports could wake (`may_wake`, migration 90).
  */
 export function selectHiveParentWakeCandidate(
   sql: SqlClient.SqlClient,
@@ -81,6 +82,7 @@ export function selectHiveParentWakeCandidate(
             ON source_lineage.child_session_id = reports.source_session_id
           WHERE deliveries.target_session_id = sessions.id
             AND deliveries.status = ${'pending'}
+            AND deliveries.may_wake = ${1}
             AND sessions.id IN (
               source_lineage.parent_session_id, source_lineage.hive_root_session_id
             )
