@@ -18,7 +18,8 @@ Each line names a topic file and when to load it:
 - [`session-host`](.agents/memory/session-host.md): touching `src/main/session-host/`, the Local Session protocol, Host database, connections or Host performance.
 - [`sessions`](.agents/memory/sessions.md): touching Session Control, Follow-ups, steering, Run lifecycle, fork/clone, titles, notifications, or archiving/deleting a Session with its Hive.
 - [`session-search-and-discovery`](.agents/memory/session-search-and-discovery.md): touching Session search, FTS/semantic discovery, archived-items search or Pi session discovery.
-- [`hive`](.agents/memory/hive.md): touching the `hive` tool, Workers, Delegations, Agent definitions, Hive wake or the Hive panel.
+- [`hive`](.agents/memory/hive.md): touching the `hive` tool, Workers, Delegations, Agent definitions or the Hive panel.
+- [`hive-wake`](.agents/memory/hive-wake.md): touching how an idle parent is woken for Worker updates or reports, Worker settlement or report delivery.
 - [`hive-delegation-revisions`](.agents/memory/hive-delegation-revisions.md): touching how a revision request, reopen or task change reaches the Worker (#454).
 - [`scheduled-tasks`](.agents/memory/scheduled-tasks.md): touching Heartbeats, Launch schedules or `openwaggle schedules`.
 - [`licensing`](.agents/memory/licensing.md): before changing license fields, publishing packages, accepting code PRs, adding a package, answering licensing questions, or editing `main`'s ruleset and `CODEOWNERS`: the MIT/GPL-3.0 split, the CLA, the trademark notice, and the merge gate (ADR 0067).

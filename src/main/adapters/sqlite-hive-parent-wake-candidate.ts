@@ -1,8 +1,10 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
+import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import { parseJsonUnknown } from '@shared/schema'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
 import * as Effect from 'effect/Effect'
 import type { HiveParentWakeQuery } from '../ports/session-orchestration-update-repository'
+import { REPORT_WAKE_DELEGATION_STATES } from './sqlite-hive-report-wake'
 import { localUserFollowUpSql } from './sqlite-local-user-follow-up'
 
 interface WakeCandidateRow {
@@ -11,6 +13,7 @@ interface WakeCandidateRow {
   readonly run_authorization_override: string | null
   readonly pi_session_file: string | null
   readonly trigger_caller_ids: string
+  readonly report_trigger_caller_ids: string
 }
 
 /** The decoded causes; anything unreadable counts as one no wake may act on. */
@@ -34,6 +37,10 @@ function runAuthorizationOverride(value: string | null) {
  * without it: a Run the Host did not start for it, which no wake has answered yet. Every wake Run
  * that starts after an update ends that update's claim, so a wake whose Run fails is not retried
  * until another update arrives or someone sends the parent a message.
+ *
+ * A report counts like an update once the Run that sent it has ended, when it comes from a Worker
+ * whose result is already in (`sqlite-hive-report-wake.ts`) and is addressed to that Worker's
+ * parent or Queen. A Worker still on its task answers with its result, so its reports never wake.
  */
 export function selectHiveParentWakeCandidate(
   sql: SqlClient.SqlClient,
@@ -60,7 +67,37 @@ export function selectHiveParentWakeCandidate(
                 AND json_extract(latest.intent_json, '$.hiveWake') IS NULL
               )
             )
-        ) AS trigger_caller_ids
+        ) AS trigger_caller_ids,
+        -- Reports from a Worker whose result is in, sent here as its parent or Queen by a Run
+        -- that has ended, claimed like updates; each names its author as the cause.
+        (
+          SELECT json_group_array(reports.authored_by)
+          FROM cross_session_report_deliveries AS deliveries
+          JOIN cross_session_reports AS reports ON reports.id = deliveries.report_id
+          JOIN session_runs AS source_runs
+            ON source_runs.id = reports.source_run_id
+            AND source_runs.session_id = reports.source_session_id
+          JOIN session_spawn_lineage AS source_lineage
+            ON source_lineage.child_session_id = reports.source_session_id
+          WHERE deliveries.target_session_id = sessions.id
+            AND deliveries.status = ${'pending'}
+            AND sessions.id IN (
+              source_lineage.parent_session_id, source_lineage.hive_root_session_id
+            )
+            AND source_runs.status NOT IN ${sql.in([...LIVE_RUN_STATUSES])}
+            AND EXISTS (
+              SELECT 1 FROM delegation_contracts AS source_delegation
+              WHERE source_delegation.child_session_id = reports.source_session_id
+                AND source_delegation.state IN ${sql.in([...REPORT_WAKE_DELEGATION_STATES])}
+            )
+            AND (
+              deliveries.created_at > latest.created_at
+              OR (
+                latest.status = ${'completed'}
+                AND json_extract(latest.intent_json, '$.hiveWake') IS NULL
+              )
+            )
+        ) AS report_trigger_caller_ids
       FROM sessions
       JOIN session_control_states AS states ON states.session_id = sessions.id
       JOIN session_runs AS latest ON latest.id = (
@@ -87,7 +124,7 @@ export function selectHiveParentWakeCandidate(
         )
         AND latest.status IN (${'completed'}, ${'failed'})
     )
-    WHERE json_array_length(trigger_caller_ids) > 0
+    WHERE json_array_length(trigger_caller_ids) + json_array_length(report_trigger_caller_ids) > 0
     LIMIT 1
   `.pipe(
     Effect.map((rows) => {
@@ -100,7 +137,10 @@ export function selectHiveParentWakeCandidate(
         callerId: row.caller_id,
         ...(override ? { runAuthorizationOverride: override } : {}),
         piSessionFile: row.pi_session_file,
-        triggerCallerIds: triggerCallerIds(row.trigger_caller_ids),
+        triggerCallerIds: [
+          ...triggerCallerIds(row.trigger_caller_ids),
+          ...triggerCallerIds(row.report_trigger_caller_ids),
+        ],
       }
     }),
   )
