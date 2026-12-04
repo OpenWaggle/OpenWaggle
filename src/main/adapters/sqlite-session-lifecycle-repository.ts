@@ -4,6 +4,7 @@ import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import { isCreateChatCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import { isLocalUserCallerId } from '../domain/session-control/root-session-project-reach'
 import { SessionLifecycleRepositoryError } from '../errors'
 import {
   SessionLifecycleRepository,
@@ -84,18 +85,27 @@ function resolveAuthorityOrigin(
 /**
  * The scope a new Session keeps: a Worker's is narrowed to its project. Only the person creates a
  * Chat in this release, and a client profile's scope names projects, so a Session with no project
- * never carries one (ADR 0075).
+ * never carries one (ADR 0075). A Worker of a Chat acting for the person keeps none either: the
+ * scope its parent's agent was given is the Host's own, not the person's policy, and a Worker's
+ * reach comes from its Hive whatever it stores. A Worker a client profile spawns in a Chat's Hive
+ * is refused, since its stored scope would have no project to name.
  */
 function storedLifecycleAuthorityScope(
   input: Parameters<SessionLifecycleRepositoryShape['execute']>[0],
   target: LifecycleTarget,
   scope: Parameters<SessionLifecycleRepositoryShape['execute']>[0]['callerAuthorityScope'],
+  authorityOriginCallerId: string,
 ) {
   if (!scope) return Effect.succeed(undefined)
   if (target.projectPath === null) {
-    return Effect.fail(
-      repositoryError('chat-authority-scope-unsupported', { sessionId: input.session.sessionId }),
-    )
+    return input.request.command.operation === 'spawn' &&
+      isLocalUserCallerId(authorityOriginCallerId)
+      ? Effect.succeed(undefined)
+      : Effect.fail(
+          repositoryError('chat-authority-scope-unsupported', {
+            sessionId: input.session.sessionId,
+          }),
+        )
   }
   return Effect.succeed(
     input.request.command.operation === 'spawn'
@@ -167,6 +177,7 @@ function execute(
           input,
           target,
           admittedAuthorityScope,
+          authorityOrigin.callerId,
         )
 
         const runId = yield* persistLifecycleSession(

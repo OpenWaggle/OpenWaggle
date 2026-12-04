@@ -46,7 +46,12 @@ function plan(workingDirectory: string | undefined) {
           (${'worktree-1'}, ${PROJECT}, ${'managed-worktree'}, ${WORKTREE}, ${'ready'}),
           (${'pending-1'}, ${PROJECT}, ${'managed-worktree'}, ${'/worktrees/app/w-2'}, ${'pending'})
       `
-      return yield* prepareLifecycleWorkspacePlan(sql, input(workingDirectory), PROJECT, undefined)
+      return yield* prepareLifecycleWorkspacePlan(
+        sql,
+        input(workingDirectory),
+        { rootPath: PROJECT, chat: false },
+        undefined,
+      )
     }).pipe(
       Effect.provide(
         SqliteClient.layer({

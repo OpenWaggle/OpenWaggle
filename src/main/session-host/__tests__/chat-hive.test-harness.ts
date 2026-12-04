@@ -1,0 +1,248 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import * as SqlClient from 'effect/sql/SqlClient'
+import { SessionId, SupportedModelId } from '@shared/types/brand'
+import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
+import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
+import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
+import { fromPartial } from '@total-typescript/shoehorn'
+import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import * as Schedule from 'effect/Schedule'
+import * as Scope from 'effect/Scope'
+import { afterEach, beforeEach, vi } from 'vitest'
+import type { SynchronousExtensionFactory } from '../../adapters/pi/synchronous-extension-factory'
+import type { SessionControlRunExecutionInput } from '../../ports/session-control-run-executor'
+import type { AppServices } from '../../runtime'
+
+/**
+ * A Session Host on a temporary profile, run for real, where only the agent is replaced: each
+ * Run's agent is a script that calls the Hive tool `createRunSessionsExtension` registers, the
+ * way Pi's agent loop calls it. The test file mocks `electron` with `state.userDataDir`.
+ */
+type PiExtensionApi = Parameters<SynchronousExtensionFactory>[0]
+type PiToolDefinition = Parameters<PiExtensionApi['registerTool']>[0]
+
+export function setUpChatHiveHost(state: { userDataDir: string }) {
+  const host = { root: '' }
+  let gatewayScope: Scope.Closeable | undefined
+  beforeEach(async () => {
+    host.root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-chat-hive-')))
+    state.userDataDir = path.join(host.root, 'user-data')
+    vi.stubEnv('HOME', path.join(host.root, 'home'))
+    vi.stubEnv('PI_CODING_AGENT_DIR', path.join(host.root, 'pi-agent'))
+    const { resetAppRuntimeForTests } = await import('../../runtime')
+    await resetAppRuntimeForTests()
+    const { SettingsService } = await import('../../services/settings-service')
+    await run(
+      Effect.flatMap(SettingsService, (settings) =>
+        settings.update({ selectedModel: SupportedModelId('test/test-model') }),
+      ),
+    )
+  })
+  afterEach(async () => {
+    if (gatewayScope) await Effect.runPromise(Scope.close(gatewayScope, Exit.void))
+    gatewayScope = undefined
+    const { resetAppRuntimeForTests } = await import('../../runtime')
+    await resetAppRuntimeForTests()
+    vi.unstubAllEnvs()
+    await fs.rm(host.root, { recursive: true, force: true })
+  })
+
+  /**
+   * Installs the Hive tool gateway and the Hive wake with `agent` standing in for every Run's
+   * agent. They stay installed until the test ends, while the Runs it starts keep running.
+   */
+  async function installAgent(agent: ScriptedAgent) {
+    const { SessionControlRunExecutor } = await import('../../ports/session-control-run-executor')
+    const { installAppSessionToolGateway } = await import('../session-tool-gateway-installer')
+    const { installHiveParentWake } = await import('../hive-parent-wake-installer')
+    const executor = {
+      execute: (input: SessionControlRunExecutionInput) =>
+        Effect.tryPromise({
+          try: async () => ({
+            terminalStatus: 'completed' as const,
+            finalResponse: await agent({ ...input, hive: await hiveTool(input) }),
+          }),
+          catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+        }),
+    }
+    gatewayScope ??= await Effect.runPromise(Scope.make())
+    const scope = gatewayScope
+    await run(
+      Effect.gen(function* () {
+        yield* installAppSessionToolGateway
+        yield* installHiveParentWake
+      }).pipe(Scope.provide(scope), Effect.provideService(SessionControlRunExecutor, executor)),
+    )
+    return executor
+  }
+
+  /** Sends `payload` as the person, with `agent` running every Run it starts. */
+  async function asPerson(payload: LocalSessionCommandPayload, agent: ScriptedAgent) {
+    const executor = await installAgent(agent)
+    const { dispatchLocalSessionCommand } =
+      await import('../../application/local-session-command-dispatcher')
+    const { SessionControlRunExecutor } = await import('../../ports/session-control-run-executor')
+    return run(
+      dispatchLocalSessionCommand({ caller: { callerId: 'gui:local-user' }, payload }).pipe(
+        Effect.provideService(SessionControlRunExecutor, executor),
+      ),
+    )
+  }
+
+  return { host, installAgent, asPerson }
+}
+
+export async function run<A, E>(effect: Effect.Effect<A, E, AppServices>) {
+  const { runAppEffect } = await import('../../runtime')
+  return runAppEffect(effect)
+}
+
+export function runSql<A>(query: (sql: SqlClient.SqlClient) => Effect.Effect<A, unknown>) {
+  return run(Effect.flatMap(SqlClient.SqlClient, query))
+}
+
+export interface HiveToolResult {
+  readonly text: string
+  readonly isError: boolean
+  readonly details: unknown
+}
+
+export type HiveToolCall = (params: Record<string, unknown>) => Promise<HiveToolResult>
+
+export type ScriptedAgent = (
+  turn: SessionControlRunExecutionInput & { readonly hive: HiveToolCall },
+) => Promise<string>
+
+export async function sessionDetail(sessionId: string) {
+  const { getSessionDetail } = await import('../../store/session-details')
+  const detail = await getSessionDetail(SessionId(sessionId))
+  if (!detail) throw new Error(`No Session ${sessionId}.`)
+  return detail
+}
+
+/** The Run's Hive tool, registered as `createRunSessionsExtension` registers it for Pi. */
+async function hiveTool(input: SessionControlRunExecutionInput) {
+  const { createRunSessionsExtension } = await import('../../adapters/pi/pi-agent-kernel-run')
+  const { resolveSessionWorkingPath } =
+    await import('../../adapters/pi/agent-kernel/session-manager')
+  const detail = await sessionDetail(input.sessionId)
+  const workingPath = resolveSessionWorkingPath(detail)
+  let tool: PiToolDefinition | undefined
+  createRunSessionsExtension(
+    { runId: input.runId, session: detail },
+    workingPath,
+    detail.projectPath ?? workingPath,
+    undefined,
+  )(
+    fromPartial<PiExtensionApi>({
+      registerTool: (registered: PiToolDefinition) => {
+        tool = registered
+      },
+      on: () => undefined,
+    }),
+  )
+  if (!tool) throw new Error('The hive tool was not registered.')
+  const registered = tool
+  const call: HiveToolCall = async (params) => {
+    const result = await registered.execute(
+      `call-${String(Math.random())}`,
+      params,
+      undefined,
+      () => undefined,
+      fromPartial({}),
+    )
+    const [content] = result.content
+    return {
+      text: content?.type === 'text' ? content.text : '',
+      isError: 'isError' in result && result.isError,
+      details: result.details,
+    }
+  }
+  return call
+}
+
+/** The person creates a Chat, as the desktop app's New chat does. */
+export async function createChat(firstMessage: string) {
+  const { dispatchLocalSessionCommand } =
+    await import('../../application/local-session-command-dispatcher')
+  const result = await run(
+    dispatchLocalSessionCommand({
+      caller: { callerId: 'gui:local-user' },
+      payload: lifecyclePayload(`create-${firstMessage}`, {
+        operation: 'create',
+        chat: { firstMessage },
+      }),
+    }),
+  )
+  if (
+    result.contract !== 'session-lifecycle-v2' ||
+    result.response.outcome.effect !== 'created-root'
+  ) {
+    throw new Error(`The Chat was not created: ${JSON.stringify(result)}`)
+  }
+  return result.response.outcome.sessionId
+}
+
+function lifecyclePayload(
+  key: string,
+  command: Extract<
+    LocalSessionCommandPayload,
+    { contract: 'session-lifecycle-v2' }
+  >['request']['command'],
+) {
+  return {
+    contract: 'session-lifecycle-v2',
+    request: {
+      contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
+      requestId: key,
+      idempotencyKey: key,
+      command,
+    },
+  } satisfies LocalSessionCommandPayload
+}
+
+/** The person's message that starts a Run in an idle Session. */
+export function startPayload(sessionId: string, text: string) {
+  return {
+    contract: 'session-control-v2',
+    request: {
+      contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
+      requestId: `start-${sessionId}-${text}`,
+      idempotencyKey: `start-${sessionId}-${text}`,
+      command: { operation: 'start', sessionId, input: { text, attachmentIds: [] } },
+    },
+  } satisfies LocalSessionCommandPayload
+}
+
+/** The Session a spawn, launch or create in a Hive tool result made. */
+export function createdSessionId(result: HiveToolResult) {
+  const details = result.details
+  if (
+    typeof details === 'object' &&
+    details !== null &&
+    'response' in details &&
+    typeof details.response === 'object' &&
+    details.response !== null &&
+    'outcome' in details.response &&
+    typeof details.response.outcome === 'object' &&
+    details.response.outcome !== null &&
+    'sessionId' in details.response.outcome &&
+    typeof details.response.outcome.sessionId === 'string'
+  ) {
+    return details.response.outcome.sessionId
+  }
+  throw new Error(`No Session was created: ${result.text}`)
+}
+
+/** Waits until `condition` holds, for what the Host does after a command returns. */
+export function eventually(condition: () => Promise<boolean>) {
+  return Effect.runPromise(
+    Effect.tryPromise(condition).pipe(
+      Effect.flatMap((met) => (met ? Effect.void : Effect.fail('pending' as const))),
+      Effect.retry(Schedule.spaced('25 millis').pipe(Schedule.upTo({ duration: '10 seconds' }))),
+    ),
+  )
+}

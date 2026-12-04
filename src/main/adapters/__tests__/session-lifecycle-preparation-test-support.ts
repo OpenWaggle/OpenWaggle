@@ -63,6 +63,13 @@ export function makeLifecyclePreparationLayer(
           working_path TEXT NOT NULL
         )
       `)
+      // A spawn or fork reads where its source works: a Chat's Workers share its Chat folder.
+      yield* sql.unsafe(`
+        CREATE TABLE session_workspace_bindings (
+          session_id TEXT PRIMARY KEY,
+          workspace_id TEXT NOT NULL
+        )
+      `)
       yield* sql.unsafe(`
         CREATE TABLE session_execution_profiles (
           session_id TEXT PRIMARY KEY,

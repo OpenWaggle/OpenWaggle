@@ -44,8 +44,8 @@ import {
 } from './session-lifecycle-preparation-policy'
 import { lifecyclePreparationError } from './session-lifecycle-refusal'
 import {
+  lifecycleRootForCommand,
   prepareLifecycleWorkspacePlan,
-  projectPathForLifecycleCommand,
 } from './session-lifecycle-workspace-plan'
 
 function preparationError(operation: string, cause: unknown) {
@@ -168,11 +168,16 @@ function prepareLifecycleAttempt(
         createdAt: attemptCreatedAt,
       })
       const command = input.request.command
-      const projectPath = yield* isCreateChatCommand(command)
-        ? makeChatFolder(command, input.identities.sessionId, (folder) => {
-            chatFolder = folder
-          })
-        : projectPathForLifecycleCommand(sql, command)
+      // A Chat, and a Worker joining a Chat's Hive, read settings at the Chat folder (ADR 0075).
+      const root = isCreateChatCommand(command)
+        ? {
+            rootPath: yield* makeChatFolder(command, input.identities.sessionId, (folder) => {
+              chatFolder = folder
+            }),
+            chat: true,
+          }
+        : yield* lifecycleRootForCommand(sql, command)
+      const projectPath = root.rootPath
       const settings = yield* settingsService.get()
       const { policy, ...projectDefaults } = yield* loadLifecyclePolicy(settings, projectPath)
       const { parent, definition } = yield* resolveLifecycleExecutionContext(
@@ -184,7 +189,7 @@ function prepareLifecycleAttempt(
       )
       const plan = isCreateChatCommand(command)
         ? chatFolderWorkspacePlan(input.identities.workspaceId, projectPath)
-        : yield* prepareLifecycleWorkspacePlan(sql, input, projectPath, definition)
+        : yield* prepareLifecycleWorkspacePlan(sql, input, root, definition)
       const { profile, forkModelId } = yield* resolveSessionModels({
         command,
         parent,
