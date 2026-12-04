@@ -1,3 +1,4 @@
+import { SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import { SessionId } from '@shared/types/brand'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
@@ -63,8 +64,34 @@ describe('creating a Chat from the desktop app', () => {
     })
   })
 
-  it('refuses a first message that is not text', async () => {
-    await expect(run([42])).rejects.toThrow('First message must be a non-empty string.')
+  // A first message of attachments alone, or text the composer kept as text, was refused before
+  // any Chat existed, while a project Session took it.
+  it.each([
+    ['blank, as a message of attachments alone is', ''],
+    ['longer than a path', 'a'.repeat(5_000)],
+    ['as long as the composer keeps as text', 'a'.repeat(12_000)],
+  ])('creates a Chat from a first message %s', async (_case, firstMessage) => {
+    await expect(run([firstMessage])).resolves.toEqual(chat)
+    expect(dispatchNestedMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          request: expect.objectContaining({
+            command: { operation: 'create', chat: { firstMessage } },
+          }),
+        }),
+      }),
+    )
+  })
+
+  it.each([
+    ['that is not text', 42, 'First message must be a string.'],
+    [
+      'longer than a Session message may be',
+      'a'.repeat(SESSION_INPUT_LIMITS.persistedTextBytes + 1),
+      'First message exceeds the input limit.',
+    ],
+  ])('refuses a first message %s', async (_case, firstMessage, refusal) => {
+    await expect(run([firstMessage])).rejects.toThrow(refusal)
     expect(dispatchNestedMock).not.toHaveBeenCalled()
   })
 })

@@ -12,14 +12,14 @@ let temporaryRoot = ''
 
 const CHAT_FOLDER = '/home/.openwaggle/chats/2026-11-12-split-the-rent-chat0001'
 
-function chatLifecycleInput() {
+function chatLifecycleInput(firstMessage = 'Split the rent') {
   return {
     callerId: 'local-user',
     request: {
       contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
       requestId: 'request-chat',
       idempotencyKey: 'idempotency-chat',
-      command: { operation: 'create' as const, chat: { firstMessage: 'Split the rent' } },
+      command: { operation: 'create' as const, chat: { firstMessage } },
     },
     session: {
       sessionId: 'session-chat',
@@ -104,12 +104,23 @@ describe('SQLite Session lifecycle repository: Chats', () => {
     })
   })
 
-  it('titles a Chat from its first message until the Title model names it', async () => {
+  // A first message of attachments alone has no words: the Chat shows what a project Session
+  // started by one does until the Title model names it, not a title made from nothing.
+  it.each([
+    ['titles a Chat from its first message', 'Split the rent', 'Split the rent', 'provisional'],
+    ['gives a Chat with a blank first message the default title', '', 'New session', 'default'],
+    [
+      'gives a Chat with a first message of spaces the default title',
+      ' \n ',
+      'New session',
+      'default',
+    ],
+  ])('%s until the Title model names it', async (_case, firstMessage, title, titleSource) => {
     const layer = makeSessionLifecycleTestLayer(path.join(temporaryRoot, 'title.sqlite'))
     const row = await Effect.runPromise(
       Effect.gen(function* () {
         const repository = yield* SessionLifecycleRepository
-        yield* repository.execute(chatLifecycleInput())
+        yield* repository.execute(chatLifecycleInput(firstMessage))
         const sql = yield* SqlClient.SqlClient
         const rows = yield* sql<{ readonly title: string; readonly title_source: string }>`
           SELECT title, title_source FROM sessions WHERE id = ${'session-chat'}
@@ -118,6 +129,6 @@ describe('SQLite Session lifecycle repository: Chats', () => {
       }).pipe(Effect.provide(layer)),
     )
 
-    expect(row).toEqual({ title: 'Split the rent', title_source: 'provisional' })
+    expect(row).toEqual({ title, title_source: titleSource })
   })
 })

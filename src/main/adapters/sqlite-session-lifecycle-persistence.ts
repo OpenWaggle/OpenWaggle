@@ -4,7 +4,7 @@ import { DEFAULT_SESSION_TITLE, type SessionTitleSource } from '@shared/session-
 import { SessionId } from '@shared/types/brand'
 import { isCreateChatCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
-import { buildDeterministicTitle } from '../agent/title-generator'
+import { buildDeterministicTitle, provisionalTitleFromFirstMessage } from '../agent/title-generator'
 import { isAgentWorkRun } from '../domain/session-control/person-started-run'
 import { SessionLifecycleRepositoryError } from '../errors'
 import type { SessionLifecycleRepositoryShape } from '../ports/session-lifecycle-repository'
@@ -215,7 +215,7 @@ function lifecycleTitleFromCommand(command: ExecuteInput['request']['command']) 
   }
   // So does a Chat, created with the message its folder is named from (ADR 0076).
   if (isCreateChatCommand(command) && command.title === undefined) {
-    return { title: buildDeterministicTitle(command.chat.firstMessage), source: 'provisional' }
+    return provisionalTitleFromFirstMessage(command.chat.firstMessage)
   }
   return command.title === undefined
     ? null

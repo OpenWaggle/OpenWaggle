@@ -7,11 +7,11 @@ import * as Effect from 'effect/Effect'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import { countChatFolderFiles } from './chat-folder-file-count'
+import { sessionInputTextArgumentSchema } from './host-ui-argument-schemas'
 import {
   decodeSessionOperationArgument,
   invalid,
   requireArgCount,
-  requiredString,
   requireOptionalArgCount,
   validateOptionalModel,
   validateOptionalThinkingLevel,
@@ -26,13 +26,17 @@ const MAX_ARGUMENTS = 3
 /**
  * Creates a Chat for the person: `[firstMessage, model?, thinkingLevel?]`. The Chat has no
  * project and works in a Chat folder named from its first message, which the desktop app sends
- * next (ADR 0076). Like a draft Session's, the model and thinking level are stored on the new
+ * next (ADR 0076). The first message is any text a Session takes, blank for a message of
+ * attachments alone. Like a draft Session's, the model and thinking level are stored on the new
  * Chat alone.
  */
 export function createChat(args: readonly unknown[]) {
   return Effect.gen(function* () {
     yield* requireOptionalArgCount(args, 1, MAX_ARGUMENTS)
-    const firstMessage = yield* requiredString(args[0], 'First message')
+    const firstMessage = yield* decodeSessionOperationArgument(
+      sessionInputTextArgumentSchema('First message'),
+      args[0],
+    )
     const model = yield* validateOptionalModel(args[MODEL_ARGUMENT])
     const thinkingLevel = yield* validateOptionalThinkingLevel(args[THINKING_LEVEL_ARGUMENT])
     const result = yield* dispatchNestedLocalSessionCommand({

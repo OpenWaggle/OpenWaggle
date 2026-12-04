@@ -1,8 +1,9 @@
-import type { AgentSendPayload } from '@shared/types/agent'
+import type { AgentSendPayload, PreparedAttachment } from '@shared/types/agent'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { WaggleConfig } from '@shared/types/waggle'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '@/shared/lib/ipc'
 import { useChatStore } from '../../state/chat-store'
 
 vi.mock('@/features/project-actions', () => ({
@@ -76,6 +77,28 @@ describe("a draft's first message", () => {
     expect(send.createChat).toHaveBeenCalledOnce()
     expect(send.createChat.mock.calls[0]?.[0]).toBe('Plan a weekend in Lisbon')
     expect(send.createSession).not.toHaveBeenCalled()
+  })
+
+  // A first message of attachments alone has no text; the Host refused it before any Chat existed.
+  it('creates a Chat from a New chat draft whose first message is attachments alone, and delivers them', async () => {
+    useChatStore.setState({ draftSession: { projectPath: null } })
+    const send = renderFirstSend(null)
+    const lease: PreparedAttachment = {
+      id: 'attachment-lease',
+      kind: 'file',
+      origin: 'user-file',
+      name: 'lease.pdf',
+      path: '/Users/me/Downloads/lease.pdf',
+      mimeType: 'application/octet-stream',
+      sizeBytes: 11,
+      extractedText: '',
+    }
+    const payload: AgentSendPayload = { text: '', attachments: [lease] }
+
+    await act(() => send.handlers().handleSend(payload))
+
+    expect(send.createChat.mock.calls[0]?.[0]).toBe('')
+    expect(api.sendMessage).toHaveBeenCalledWith(SessionId('new-chat'), payload, MODEL)
   })
 
   it('refuses Waggle in a New chat draft instead of starting it in the previous project', async () => {
