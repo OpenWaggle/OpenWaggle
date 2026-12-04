@@ -74,7 +74,7 @@ The move is one way. A session in a project cannot become a chat.
 
 **Delete session** asks first. The dialog says that the chat's folder moves to the Trash, the Recycle Bin on Windows, and how many files are in it. A worker of a chat shares its parent's folder, so deleting the worker leaves the folder alone. Deleting a chat also deletes the workers under it. If the folder cannot be moved to the Trash, OpenWaggle still deletes the chat, leaves the folder where it is and tells you the path.
 
-A session you moved out of **Chats** still owns the chat's folder, so deleting it moves that folder to the Trash too. Its confirmation reads like any session's and does not mention the folder.
+A session you moved out of **Chats** still owns the chat's folder, so deleting it moves that folder to the Trash too. Its confirmation names the folder it started in and how many files it holds, and says that the project's files stay. The confirmation for deleting several archived sessions at once, or for removing a project, does not mention these folders.
 
 ## Schedule a chat, or give it workers
 
