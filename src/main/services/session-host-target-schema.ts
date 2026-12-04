@@ -18,6 +18,10 @@ import {
   SESSION_HOST_FRESH_REVISION,
   SESSION_HOST_SCHEMA_REVISION,
 } from './session-host-schema-identity'
+import {
+  SESSION_CHAT_FOLDER_SCHEMA_STATEMENTS,
+  WORKSPACE_RESOURCE_SCHEMA_STATEMENTS,
+} from './session-host-workspace-schema'
 
 export const SESSION_CONTROL_TARGET_SCHEMA_STATEMENTS = [
   `
@@ -37,33 +41,7 @@ export const SESSION_CONTROL_TARGET_SCHEMA_STATEMENTS = [
     CAST(strftime('%s', 'now') AS INTEGER) * 1000
   )
   `,
-  `
-  CREATE TABLE workspace_resources (
-    id TEXT PRIMARY KEY,
-    project_path TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('local', 'managed-worktree')),
-    working_path TEXT NOT NULL,
-    lifecycle_state TEXT NOT NULL CHECK (
-      lifecycle_state IN ('pending', 'materializing', 'ready', 'missing', 'releasing', 'failed')
-    ),
-    worktree_branch TEXT,
-    worktree_base_ref TEXT,
-    handoff_seed_ref TEXT,
-    handoff_seed_base_ref TEXT,
-    handoff_seed_state TEXT NOT NULL DEFAULT 'none' CHECK (
-      handoff_seed_state IN ('none', 'pending', 'applied', 'failed')
-    ),
-    worktree_start_from_origin INTEGER NOT NULL DEFAULT 0 CHECK (
-      worktree_start_from_origin IN (0, 1)
-    ),
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL,
-    UNIQUE (project_path, working_path)
-  )
-  `,
-  `CREATE INDEX idx_workspace_resources_project_kind
-   ON workspace_resources (project_path, kind, lifecycle_state, id)`,
-  `CREATE INDEX idx_workspace_resources_working_path ON workspace_resources (working_path, id)`,
+  ...WORKSPACE_RESOURCE_SCHEMA_STATEMENTS,
   `
   CREATE TABLE session_workspace_bindings (
     session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
@@ -75,6 +53,7 @@ export const SESSION_CONTROL_TARGET_SCHEMA_STATEMENTS = [
   CREATE INDEX idx_session_workspace_bindings_workspace
   ON session_workspace_bindings (workspace_id, session_id)
   `,
+  ...SESSION_CHAT_FOLDER_SCHEMA_STATEMENTS,
   `
   CREATE TABLE session_derivations (
     derived_session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,

@@ -64,11 +64,16 @@ export function runMigrations(migrations: readonly AppMigration[] = APP_MIGRATIO
         }
       }
 
-      yield* sql.withTransaction(
+      const rebuiltTable = migration.withForeignKeysOff?.rebuiltTable
+      const apply = sql.withTransaction(
         Effect.gen(function* () {
+          const brokenBefore = rebuiltTable ? yield* brokenReferences(sql, rebuiltTable) : 0
           if (migration.run) yield* migration.run(sql)
           for (const statement of migration.statements) {
             yield* sql.unsafe(statement)
+          }
+          if (rebuiltTable) {
+            yield* failOnNewBrokenReferences(sql, migration, rebuiltTable, brokenBefore)
           }
           yield* sql`
           INSERT INTO _migrations (id, name, applied_at)
@@ -76,6 +81,57 @@ export function runMigrations(migrations: readonly AppMigration[] = APP_MIGRATIO
         `
         }),
       )
+      yield* migration.withForeignKeysOff ? withForeignKeysOff(sql, apply) : apply
     }
+  })
+}
+
+/** Turns foreign keys off around `effect` and back to what they were; SQLite ignores it mid-transaction. */
+function withForeignKeysOff<A, E, R>(sql: SqlClient.SqlClient, effect: Effect.Effect<A, E, R>) {
+  return Effect.gen(function* () {
+    const [state] = yield* sql<{ readonly foreign_keys: number }>`PRAGMA foreign_keys`
+    const enabled = state?.foreign_keys === 1
+    yield* sql.unsafe('PRAGMA foreign_keys = OFF')
+    return yield* effect.pipe(
+      Effect.ensuring(
+        enabled ? sql.unsafe('PRAGMA foreign_keys = ON').pipe(Effect.orDie) : Effect.void,
+      ),
+    )
+  })
+}
+
+/** How many rows refer to a row of `parent` that does not exist. */
+function brokenReferences(sql: SqlClient.SqlClient, parent: string) {
+  return Effect.gen(function* () {
+    const referring = yield* sql<{ readonly name: string }>`
+      SELECT DISTINCT tables.name
+      FROM sqlite_master AS tables, pragma_foreign_key_list(tables.name) AS foreign_keys
+      WHERE tables.type = 'table' AND foreign_keys."table" = ${parent}
+    `
+    let broken = 0
+    for (const { name } of referring) {
+      const rows = yield* sql.unsafe<{ readonly parent: string }>(
+        `PRAGMA foreign_key_check("${name.replaceAll('"', '""')}")`,
+      )
+      broken += rows.filter((row) => row.parent === parent).length
+    }
+    return broken
+  })
+}
+
+function failOnNewBrokenReferences(
+  sql: SqlClient.SqlClient,
+  migration: AppMigration,
+  parent: string,
+  brokenBefore: number,
+) {
+  return Effect.gen(function* () {
+    const brokenAfter = yield* brokenReferences(sql, parent)
+    if (brokenAfter <= brokenBefore) return
+    return yield* Effect.fail(
+      new Error(
+        `Migration ${migration.id} (${migration.name}) left ${brokenAfter - brokenBefore} rows that refer to missing rows of ${parent}.`,
+      ),
+    )
   })
 }
