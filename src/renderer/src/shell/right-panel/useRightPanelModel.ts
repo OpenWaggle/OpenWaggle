@@ -2,6 +2,7 @@ import { chatFolderOf } from '@shared/domain/chat-session'
 import type { ExtensionContributionIconView } from '@shared/types/extensions'
 import type { LucideIcon } from 'lucide-react'
 import { useChat } from '@/features/chat/hooks'
+import { composerProjectPath, useChatStore } from '@/features/chat/state'
 import { useExtensionSidePanelContributions } from '@/features/extensions'
 import { useGit } from '@/features/git/hooks'
 import { useHasActiveProjectActionRun } from '@/features/project-actions'
@@ -113,25 +114,23 @@ interface BuiltInSurfaceContext {
 function builtInSurfaceContext(
   context: Omit<BuiltInSurfaceContext, 'folder' | 'scheduledOwner' | 'needsFolder'>,
   folders: {
-    readonly projectPath: string | null | undefined
+    readonly projectPath: string | null
     readonly chatFolder: string | null
     readonly newChat: boolean
+    /** The project the Scheduled surface lists, none in a Chat or a New chat draft. */
+    readonly scheduledProjectPath: string | null
   },
 ) {
   return {
     ...context,
     folder: folders.projectPath || folders.chatFolder,
-    scheduledOwner: context.sessionProjectPath || folders.chatFolder,
+    scheduledOwner: folders.scheduledProjectPath || folders.chatFolder,
     needsFolder: folders.newChat ? RIGHT_PANEL_NEEDS_FIRST_MESSAGE : NEEDS_PROJECT,
   } satisfies BuiltInSurfaceContext
 }
 
 /** A Chat, or a draft with no project, which is a new Chat (ADR 0075). */
-function chatKind(
-  activeSessionId: unknown,
-  projectPath: string | null | undefined,
-  chatFolder: string | null,
-) {
+function chatKind(activeSessionId: unknown, projectPath: string | null, chatFolder: string | null) {
   const newChat = activeSessionId === null && !projectPath
   return { newChat, chat: newChat || chatFolder !== null }
 }
@@ -150,14 +149,24 @@ function builtInDisabledReason(id: RightPanelSurfaceId, context: BuiltInSurfaceC
   return context.folder ? null : context.needsFolder
 }
 
+/**
+ * The open project, the composer's: none in a Chat, nor in a New chat draft while the saved project
+ * still names the previous one (ADR 0075).
+ */
+function useOpenProjectPath() {
+  const { projectPath } = useProject()
+  return useChatStore((state) => composerProjectPath(state, projectPath))
+}
+
 /** The Right panel's surfaces, rail and current state for the active chat context (ADR 0043). */
 export function useRightPanelModel(enabled = true) {
   const { activeSession, activeSessionId: chatActiveSessionId } = useChat()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const git = useGit()
-  const workingPath = git.workingPath ?? projectPath ?? null
+  // The git working path follows the saved project, so it has none to give a Chat.
+  const workingPath = projectPath === null ? null : (git.workingPath ?? projectPath)
   const sessionId = activeSession ? String(activeSession.id) : null
-  const owner = terminalOwnerContext(activeSession ?? null, projectPath ?? null)
+  const owner = terminalOwnerContext(activeSession ?? null, projectPath)
   const { claim } = useRightSidebarClaim()
   const group = useWorkspacePanelStore((state) => state.groups[owner.ownerKey])
   const shortcutBindings = usePreferencesStore((state) => state.settings.shortcutBindings)
@@ -179,7 +188,8 @@ export function useRightPanelModel(enabled = true) {
   const runningWorkers = useActiveSessionRunningWorkerCount()
   const hiveRunning = sessionInHive && runningWorkers > 0
   // The tasks the Scheduled surface lists, a Chat's included (ADR 0075).
-  const scheduledAttention = useScheduledTasksPanelNeedsAttention(useScheduledTasksPanelScope())
+  const scheduledScope = useScheduledTasksPanelScope()
+  const scheduledAttention = useScheduledTasksPanelNeedsAttention(scheduledScope)
   const sidePanels = useExtensionSidePanelContributions({
     enabled,
     projectPath: workingPath,
@@ -196,7 +206,7 @@ export function useRightPanelModel(enabled = true) {
   const { newChat, chat } = chatKind(chatActiveSessionId, projectPath, chatFolder)
   const context = builtInSurfaceContext(
     { ownerKey: owner.ownerKey, sessionProjectPath, sessionId, sessionInHive },
-    { projectPath, chatFolder, newChat },
+    { projectPath, chatFolder, newChat, scheduledProjectPath: scheduledScope.projectPath },
   )
 
   const hiddenIds = new Set(hidden)
@@ -256,7 +266,7 @@ export function useRightPanelModel(enabled = true) {
   const model: RightPanelModel = {
     ownerKey: owner.ownerKey,
     sessionKey: owner.ownerKey.length > 0 ? owner.ownerKey : null,
-    projectPath: projectPath ?? null,
+    projectPath,
     chatFolder,
     chat,
     shown,

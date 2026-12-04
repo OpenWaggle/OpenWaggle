@@ -7,6 +7,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { useScheduledTasksMonitor } from '@/features/scheduled-tasks'
+import { usePreferencesStore } from '@/features/settings/state'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { scheduledTasksQueryKeys } from '@/queries/scheduled-tasks'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
@@ -19,24 +20,30 @@ vi.mock('@/shared/lib/ipc', () => ({
     listHiveTreeSessionCatalogPage: vi.fn(() => new Promise(() => undefined)),
   },
 }))
-vi.mock('@/features/git/hooks', () => ({ useGit: () => ({ workingPath: null }) }))
+/** The git working path, which follows the saved project in a draft, and the panels' inputs. */
+const workspace = vi.hoisted(() => {
+  const git: { workingPath: string | null } = { workingPath: null }
+  return { git, sidePanelInputs: vi.fn() }
+})
+vi.mock('@/features/git/hooks', () => ({ useGit: () => workspace.git }))
 vi.mock('@/features/extensions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/extensions')>()),
-  useExtensionSidePanelContributions: () => ({
-    error: null,
-    loading: false,
-    projectPaths: [],
-    refetch: vi.fn(),
-    registry: null,
-  }),
+  useExtensionSidePanelContributions: (input: unknown) => {
+    workspace.sidePanelInputs(input)
+    return { error: null, loading: false, projectPaths: [], refetch: vi.fn(), registry: null }
+  },
 }))
 
 import { useRightPanelModel } from '../useRightPanelModel'
 
 const initialChat = useChatStore.getState()
+const initialPreferences = usePreferencesStore.getState()
 
 afterEach(() => {
+  workspace.git.workingPath = null
+  workspace.sidePanelInputs.mockClear()
   useChatStore.setState(initialChat, true)
+  usePreferencesStore.setState(initialPreferences, true)
 })
 
 const CHAT = fromPartial<SessionDetail>({
@@ -100,6 +107,52 @@ describe('The Right panel in a Chat (ADR 0075)', () => {
     })
   })
 
+  // The chat route clears the saved project for a Chat in the background, so it can still name the
+  // project the person left: the draft decides that this is a Chat.
+  it('treats a New chat draft as a new Chat while the saved project is still the previous one', () => {
+    usePreferencesStore.setState({
+      settings: { ...initialPreferences.settings, projectPath: '/repo/previous' },
+    })
+    workspace.git.workingPath = '/repo/previous'
+    useChatStore.setState({
+      activeSessionId: null,
+      activeSession: null,
+      draftSession: { projectPath: null },
+    })
+    const model = renderHookWithQueryClient(() => useRightPanelModel(false)).result.current
+
+    expect(model.chat).toBe(true)
+    expect(model.projectPath).toBeNull()
+    expect(workspace.sidePanelInputs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ projectPath: null }),
+    )
+    expect(model.surfaces.map((surface) => surface.id)).not.toContain('changes')
+    expect(
+      Object.fromEntries(model.surfaces.map((surface) => [surface.id, surface.disabledReason])),
+    ).toMatchObject({
+      'all-panels': 'Available after the first message',
+      files: 'Available after the first message',
+      browser: 'Available after the first message',
+      'scheduled-tasks': 'Available after the first message',
+    })
+  })
+
+  it('keeps a project draft on the saved project', () => {
+    usePreferencesStore.setState({
+      settings: { ...initialPreferences.settings, projectPath: '/repo/previous' },
+    })
+    useChatStore.setState({
+      activeSessionId: null,
+      activeSession: null,
+      draftSession: { projectPath: '/repo/previous' },
+    })
+    const model = renderHookWithQueryClient(() => useRightPanelModel(false)).result.current
+
+    expect(model.chat).toBe(false)
+    expect(model.projectPath).toBe('/repo/previous')
+    expect(model.surfaces.map((surface) => surface.id)).toContain('changes')
+  })
+
   it('keeps every panel in a project Session', () => {
     const session = fromPartial<SessionDetail>({
       id: SessionId('project-session'),
@@ -153,9 +206,16 @@ describe('The Scheduled rail marker in a Chat (ADR 0075)', () => {
     return <output data-testid="scheduled-marker">{scheduled?.attention ? 'lit' : 'dark'}</output>
   }
 
-  /** Whether the marker lights once the monitor has read `tasks`. */
-  async function scheduledAttention(session: SessionDetail, tasks: readonly ScheduledTask[]) {
-    useChatStore.setState({ activeSessionId: session.id, activeSession: session })
+  /** Whether the marker lights once the monitor has read `tasks`; no Session is a New chat draft. */
+  async function scheduledAttention(
+    session: SessionDetail | null,
+    tasks: readonly ScheduledTask[],
+  ) {
+    useChatStore.setState(
+      session === null
+        ? { activeSessionId: null, activeSession: null, draftSession: { projectPath: null } }
+        : { activeSessionId: session.id, activeSession: session },
+    )
     const client = createRendererQueryClient()
     client.setQueryData(scheduledTasksQueryKeys.list(), tasks)
     const view = await renderInMemoryRouter(
@@ -178,6 +238,13 @@ describe('The Scheduled rail marker in a Chat (ADR 0075)', () => {
 
   it("stays dark for another chat's Heartbeat or a project's task, which the panel does not list", async () => {
     expect(await scheduledAttention(CHAT, [intoChat('other-chat'), IN_PROJECT])).toBe(false)
+  })
+
+  it('stays dark in a New chat draft for the project the saved preference still names', async () => {
+    usePreferencesStore.setState({
+      settings: { ...initialPreferences.settings, projectPath: PROJECT },
+    })
+    expect(await scheduledAttention(null, [IN_PROJECT])).toBe(false)
   })
 
   it('still lights in a project Session for a task of its project, and only those', async () => {
