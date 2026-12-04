@@ -2,7 +2,7 @@ import {
   WEB_SEARCH_PDF_READERS,
   type WebSearchPdfReader,
   type WebSearchSettings,
-} from '@shared/types/web-search'
+} from '@shared/types/web-search-settings'
 import { useId, useState } from 'react'
 import { Select } from '@/shared/ui/Select'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'

@@ -14,7 +14,7 @@ import { DEFAULT_DESKTOP_NOTIFICATION_SETTINGS } from './desktop-notification'
 import { DEFAULT_SHORTCUT_RULES, shortcutBindingsFromRules } from './shortcuts'
 import { DEFAULT_SYNTAX_THEME_SELECTIONS } from './syntax'
 import { DEFAULT_UPDATE_CHANNEL } from './update-channel'
-import { DEFAULT_WEB_SEARCH_SETTINGS } from './web-search'
+import { DEFAULT_WEB_SEARCH_SETTINGS } from './web-search-settings'
 import { DEFAULT_AUTOMATIC_WORKTREE_REMOVAL } from './worktree-inventory'
 
 export type Provider = string

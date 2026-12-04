@@ -1,5 +1,5 @@
 import { Schema } from '@shared/schema'
-import { WEB_SEARCH_PDF_READERS } from '@shared/types/web-search'
+import { WEB_SEARCH_PDF_READERS } from '@shared/types/web-search-settings'
 
 /** Settings > Web search, as saved (ADR 0076); its reader drops unknown services. */
 export const webSearchSettingsSchema = Schema.Struct({

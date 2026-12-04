@@ -1,5 +1,8 @@
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai'
-import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from '@shared/types/web-search'
+import {
+  DEFAULT_WEB_SEARCH_SETTINGS,
+  type WebSearchSettings,
+} from '@shared/types/web-search-settings'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { createPiProjectModelRuntime, createPiRuntimeServices } from '../pi-provider-catalog'

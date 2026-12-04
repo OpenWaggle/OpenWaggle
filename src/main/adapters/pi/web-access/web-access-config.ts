@@ -1,11 +1,9 @@
+import { searchServicesInUse, webSearchKeyField, webSearchService } from '@shared/types/web-search'
 import {
   AUTOMATIC_WEB_SEARCH,
   DEFAULT_WEB_SEARCH_SETTINGS,
-  searchServicesInUse,
   type WebSearchSettings,
-  webSearchKeyField,
-  webSearchService,
-} from '@shared/types/web-search'
+} from '@shared/types/web-search-settings'
 
 /**
  * The settings OpenWaggle gives its web search fork, `@openwaggle/web-access` (ADR 0076), in place

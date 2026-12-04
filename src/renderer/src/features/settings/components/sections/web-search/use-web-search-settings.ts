@@ -1,8 +1,5 @@
-import {
-  AUTOMATIC_WEB_SEARCH,
-  type WebSearchSettings,
-  webSearchServiceUsable,
-} from '@shared/types/web-search'
+import { webSearchServiceUsable } from '@shared/types/web-search'
+import { AUTOMATIC_WEB_SEARCH, type WebSearchSettings } from '@shared/types/web-search-settings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'

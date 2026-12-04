@@ -29,7 +29,7 @@ import type { ShortcutBinding, ShortcutCommand, ShortcutRules } from '@shared/ty
 import type { SyntaxAppearanceVariant, SyntaxThemeId } from '@shared/types/syntax'
 import type { UpdateChannel } from '@shared/types/update-channel'
 import type { AutomaticWorktreeRemovalSettings } from '@shared/types/worktree-inventory'
-import type { WebSearchSettings } from '@shared/types/web-search'
+import type { WebSearchSettings } from '@shared/types/web-search-settings'
 
 export interface PreferencesState {
   settings: Settings

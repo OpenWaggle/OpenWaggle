@@ -1,10 +1,9 @@
 import type { Settings } from '@shared/types/settings'
+import { searchServicesInUse, webSearchService } from '@shared/types/web-search'
 import {
   DEFAULT_WEB_SEARCH_SETTINGS,
-  searchServicesInUse,
   type WebSearchSettings,
-  webSearchService,
-} from '@shared/types/web-search'
+} from '@shared/types/web-search-settings'
 import { Effect } from 'effect'
 import { createLogger } from '../../../logger'
 import { openWaggleWebSearchConfig } from './web-access-config'
@@ -19,7 +18,7 @@ export interface WebSearchRuntime {
   /** Off: Sessions are not offered the web tools. */
   readonly enabled: boolean
   /** The fork's settings, keys included. */
-  readonly config: Readonly<Record<string, unknown>>
+  readonly config: ReturnType<typeof openWaggleWebSearchConfig>
   /** Free services that search without a key, so their limit is their free limit. */
   readonly keyless: ReadonlySet<string>
   /** Whether the agent may use the Browser preview when no search service is left. */

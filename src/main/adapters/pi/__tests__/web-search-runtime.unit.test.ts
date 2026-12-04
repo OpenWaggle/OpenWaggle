@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { DEFAULT_WEB_SEARCH_SETTINGS } from '@shared/types/web-search'
+import { DEFAULT_WEB_SEARCH_SETTINGS } from '@shared/types/web-search-settings'
 import { Effect } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {

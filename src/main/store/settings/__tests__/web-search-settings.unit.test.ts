@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { DEFAULT_WEB_SEARCH_SETTINGS } from '@shared/types/web-search'
+import { DEFAULT_WEB_SEARCH_SETTINGS } from '@shared/types/web-search-settings'
 import { describe, expect, it } from 'vitest'
 import { CURRENT_SETTINGS_KEYS, SETTINGS_KEY_WEB_SEARCH } from '../keys'
 import { validatePersistedSettings } from '../persisted-validation'
@@ -19,6 +19,30 @@ describe('web search settings', () => {
     expect(buildSettingsSnapshot({ [SETTINGS_KEY_WEB_SEARCH]: saved }).settings.webSearch).toEqual(
       saved,
     )
+  })
+
+  it('reads a saved value that is not whole as the default', () => {
+    const partial = { enabled: false, service: 'brave' }
+
+    expect(
+      buildSettingsSnapshot({ [SETTINGS_KEY_WEB_SEARCH]: partial }).settings.webSearch,
+    ).toEqual(DEFAULT_WEB_SEARCH_SETTINGS)
+  })
+
+  it('drops from a saved value a service this build does not know', () => {
+    const saved = {
+      ...DEFAULT_WEB_SEARCH_SETTINGS,
+      service: 'gone',
+      order: [
+        { service: 'gone', on: true },
+        { service: 'exa', on: true },
+      ],
+    }
+
+    expect(buildSettingsSnapshot({ [SETTINGS_KEY_WEB_SEARCH]: saved }).settings.webSearch).toEqual({
+      ...DEFAULT_WEB_SEARCH_SETTINGS,
+      order: [{ service: 'exa', on: true }],
+    })
   })
 
   it('persists a change and nothing else', () => {

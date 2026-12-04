@@ -1,4 +1,7 @@
-import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from '@shared/types/web-search'
+import {
+  DEFAULT_WEB_SEARCH_SETTINGS,
+  type WebSearchSettings,
+} from '@shared/types/web-search-settings'
 import { describe, expect, it } from 'vitest'
 import { openWaggleWebSearchConfig } from '../web-access/web-access-config'
 

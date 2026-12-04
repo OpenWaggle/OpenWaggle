@@ -1,10 +1,14 @@
-import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from '@shared/types/web-search'
+import {
+  DEFAULT_WEB_SEARCH_SETTINGS,
+  type WebSearchSettings,
+} from '@shared/types/web-search-settings'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 
 const mocks = await vi.hoisted(async () => {
-  const { DEFAULT_WEB_SEARCH_SETTINGS: defaults } = await import('@shared/types/web-search')
+  const { DEFAULT_WEB_SEARCH_SETTINGS: defaults } =
+    await import('@shared/types/web-search-settings')
   return {
     api: {
       listWebSearchKeys: vi.fn<() => Promise<readonly string[]>>(),

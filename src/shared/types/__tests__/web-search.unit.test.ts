@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   automaticOrder,
-  DEFAULT_WEB_SEARCH_SETTINGS,
   resolveWebSearchSettings,
   searchServicesInUse,
   WEB_SEARCH_SERVICES,
   webSearchServiceUsable,
 } from '../web-search'
+import { DEFAULT_WEB_SEARCH_SETTINGS } from '../web-search-settings'
 
 const noKeys = new Set<string>()
 
@@ -26,16 +26,21 @@ describe('Web search settings', () => {
     })
   })
 
-  it('keep what they can read of a stored value and take the default for the rest', () => {
+  it('drop the services this build does not know, repeated order entries and plain-HTTP services', () => {
     const settings = resolveWebSearchSettings({
+      ...DEFAULT_WEB_SEARCH_SETTINGS,
       enabled: false,
       service: 'brave',
-      order: [{ service: 'brave', on: true }, { service: 'not-a-service', on: true }, 'exa'],
-      pdf: 'somewhere',
+      order: [
+        { service: 'brave', on: true },
+        { service: 'not-a-service', on: true },
+        { service: 'brave', on: false },
+      ],
       summaries: true,
       customServices: [
         { id: 'custom-mine', name: 'Mine', url: 'https://search.example.com/api' },
         { id: 'custom-http', name: 'Plain', url: 'http://search.example.com/api' },
+        { id: 'mine', name: 'No prefix', url: 'https://search.example.com/api' },
       ],
     })
 
@@ -43,14 +48,15 @@ describe('Web search settings', () => {
       enabled: false,
       service: 'brave',
       order: [{ service: 'brave', on: true }],
-      pdf: 'local',
       summaries: true,
       customServices: [{ id: 'custom-mine', name: 'Mine', url: 'https://search.example.com/api' }],
     })
   })
 
   it('read an unknown service as Automatic', () => {
-    expect(resolveWebSearchSettings({ service: 'nowhere' }).service).toBe('auto')
+    const settings = { ...DEFAULT_WEB_SEARCH_SETTINGS, service: 'nowhere' }
+
+    expect(resolveWebSearchSettings(settings).service).toBe('auto')
   })
 })
 

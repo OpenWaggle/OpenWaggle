@@ -1,8 +1,15 @@
 /**
- * Settings > Web search (ADR 0076): one app-wide setting that OpenWaggle turns into the settings of
- * its web search fork, `@openwaggle/web-access`. Keys are not here: they live in the encrypted
- * web search key store, by service id.
+ * The search services Settings > Web search (ADR 0076) offers, and the rules that read its value
+ * (web-search-settings.ts) before OpenWaggle turns it into the settings of its web search fork,
+ * `@openwaggle/web-access`. Keys are not here: they live in the encrypted web search key store, by
+ * service id.
  */
+import {
+  AUTOMATIC_WEB_SEARCH,
+  DEFAULT_WEB_SEARCH_SETTINGS,
+  type WebSearchCustomService,
+  type WebSearchSettings,
+} from './web-search-settings'
 
 /** A service Search with offers, as the fork names it. */
 export interface WebSearchServiceInfo {
@@ -80,65 +87,13 @@ export const WEB_SEARCH_PDF_KEY_FIELDS: Readonly<Record<string, string>> = {
   datalab: 'datalabApiKey',
 }
 
-export const WEB_SEARCH_PDF_READERS = ['local', 'datalab', 'gemini'] as const
-export type WebSearchPdfReader = (typeof WEB_SEARCH_PDF_READERS)[number]
-
 /** A key to save for a search service or a PDF reader; the store keeps it encrypted. */
 export interface SaveWebSearchKeyInput {
   readonly service: string
   readonly key: string
 }
 
-export const AUTOMATIC_WEB_SEARCH = 'auto'
 export const CUSTOM_WEB_SEARCH_PREFIX = 'custom-'
-
-export interface WebSearchOrderEntry {
-  readonly service: string
-  /** Off keeps the service listed under Order for Automatic without trying it. */
-  readonly on: boolean
-}
-
-/** A service the user added: it takes a question at `url` and returns a list of results. */
-export interface WebSearchCustomService {
-  readonly id: string
-  readonly name: string
-  readonly url: string
-}
-
-export interface WebSearchSettings {
-  /** Off: no Session is offered the web tools. */
-  readonly enabled: boolean
-  /** Automatic, or the one service every search uses. */
-  readonly service: string
-  /** Order for Automatic, as the user left it; `automaticOrder` adds the services not in it yet. */
-  readonly order: readonly WebSearchOrderEntry[]
-  readonly customServices: readonly WebSearchCustomService[]
-  /** Where a PDF is turned into text. */
-  readonly pdf: WebSearchPdfReader
-  /** Pages that refuse a visit: a hosted reader may fetch them, and receives their address. */
-  readonly hostedReaders: boolean
-  /** GitHub links: clone the repository to read its files. */
-  readonly githubClone: boolean
-  /** YouTube and video: a model answers questions about a video. It needs Gemini. */
-  readonly video: boolean
-  /** Browser sign-in for Gemini: reads the browser's cookies. */
-  readonly browserSignIn: boolean
-  /** Summaries: a small model summarizes results first, on the user's credits. */
-  readonly summaries: boolean
-}
-
-export const DEFAULT_WEB_SEARCH_SETTINGS: WebSearchSettings = {
-  enabled: true,
-  service: AUTOMATIC_WEB_SEARCH,
-  order: [{ service: 'exa', on: true }],
-  customServices: [],
-  pdf: 'local',
-  hostedReaders: false,
-  githubClone: true,
-  video: true,
-  browserSignIn: false,
-  summaries: false,
-}
 
 const SERVICES_BY_ID = new Map(WEB_SEARCH_SERVICES.map((service) => [service.id, service]))
 
@@ -151,63 +106,35 @@ export function webSearchKeyField(id: string) {
   return SERVICES_BY_ID.get(id)?.keyField ?? WEB_SEARCH_PDF_KEY_FIELDS[id]
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function boolean(raw: Readonly<Record<string, unknown>>, key: keyof WebSearchSettings) {
-  const value = raw[key]
-  const fallback = DEFAULT_WEB_SEARCH_SETTINGS[key]
-  return typeof value === 'boolean' ? value : fallback === true
-}
-
 /** A custom service's address: HTTPS, as the fork requires, with no query string. */
 export function isCustomWebSearchUrl(url: string) {
   return /^https:\/\/[^\s/?#]+\.[^\s?#]+$/.test(url)
 }
 
-function customServices(raw: unknown) {
-  if (!Array.isArray(raw)) return []
-  return raw.flatMap((entry: unknown) => {
-    if (!isRecord(entry)) return []
-    const { id, name, url } = entry
-    if (typeof id !== 'string' || typeof name !== 'string' || typeof url !== 'string') return []
-    if (!id.startsWith(CUSTOM_WEB_SEARCH_PREFIX) || !isCustomWebSearchUrl(url)) return []
-    return [{ id, name, url }]
-  })
+function usableCustomService(service: WebSearchCustomService) {
+  return service.id.startsWith(CUSTOM_WEB_SEARCH_PREFIX) && isCustomWebSearchUrl(service.url)
 }
 
-function order(raw: unknown, known: (id: string) => boolean) {
-  if (!Array.isArray(raw)) return DEFAULT_WEB_SEARCH_SETTINGS.order
+/**
+ * A decoded setting with what this build cannot use dropped: services it does not know, a service
+ * listed twice in the order, and custom services that are not HTTPS. Nothing stored is the default.
+ */
+export function resolveWebSearchSettings(stored: WebSearchSettings | undefined) {
+  if (stored === undefined) return DEFAULT_WEB_SEARCH_SETTINGS
+  const customServices = stored.customServices.filter(usableCustomService)
+  const known = (id: string) =>
+    SERVICES_BY_ID.has(id) || customServices.some((entry) => entry.id === id)
   const seen = new Set<string>()
-  return raw.flatMap((entry: unknown) => {
-    if (!isRecord(entry) || typeof entry.service !== 'string' || typeof entry.on !== 'boolean') {
-      return []
-    }
-    if (!known(entry.service) || seen.has(entry.service)) return []
+  const order = stored.order.filter((entry) => {
+    if (!known(entry.service) || seen.has(entry.service)) return false
     seen.add(entry.service)
-    return [{ service: entry.service, on: entry.on }]
+    return true
   })
-}
-
-/** The stored setting, with the default for anything that does not read. */
-export function resolveWebSearchSettings(raw: unknown) {
-  if (!isRecord(raw)) return DEFAULT_WEB_SEARCH_SETTINGS
-  const custom = customServices(raw.customServices)
-  const known = (id: string) => SERVICES_BY_ID.has(id) || custom.some((entry) => entry.id === id)
-  const service = typeof raw.service === 'string' ? raw.service : AUTOMATIC_WEB_SEARCH
-  const pdf = WEB_SEARCH_PDF_READERS.find((reader) => reader === raw.pdf)
   const settings: WebSearchSettings = {
-    enabled: boolean(raw, 'enabled'),
-    service: known(service) ? service : AUTOMATIC_WEB_SEARCH,
-    order: order(raw.order, known),
-    customServices: custom,
-    pdf: pdf ?? DEFAULT_WEB_SEARCH_SETTINGS.pdf,
-    hostedReaders: boolean(raw, 'hostedReaders'),
-    githubClone: boolean(raw, 'githubClone'),
-    video: boolean(raw, 'video'),
-    browserSignIn: boolean(raw, 'browserSignIn'),
-    summaries: boolean(raw, 'summaries'),
+    ...stored,
+    service: known(stored.service) ? stored.service : AUTOMATIC_WEB_SEARCH,
+    order,
+    customServices,
   }
   return settings
 }

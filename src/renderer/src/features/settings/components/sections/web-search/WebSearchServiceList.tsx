@@ -1,12 +1,11 @@
 import {
-  AUTOMATIC_WEB_SEARCH,
   automaticOrder,
   WEB_SEARCH_SERVICES,
-  type WebSearchSettings,
   webSearchKeyField,
   webSearchService,
   webSearchServiceUsable,
 } from '@shared/types/web-search'
+import { AUTOMATIC_WEB_SEARCH, type WebSearchSettings } from '@shared/types/web-search-settings'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button } from '@/shared/ui/Button'

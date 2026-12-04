@@ -4,17 +4,26 @@
  * default; unknown services inside a valid value are dropped. Keys are kept in the web search key
  * store, never here.
  */
+import { Schema } from '@shared/schema'
+import { webSearchSettingsSchema } from '@shared/schemas/web-search'
 import type { Settings } from '@shared/types/settings'
 import { resolveWebSearchSettings } from '@shared/types/web-search'
+import { Option } from 'effect'
 import { SETTINGS_KEY_WEB_SEARCH } from './keys'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
 
-export function resolveStoredWebSearchSettings(storedSettings: Readonly<Record<string, unknown>>) {
+const decodeStoredWebSearchSettings = Schema.decodeUnknownOption(webSearchSettingsSchema)
+
+/** The stored `webSearch` value; one that does not decode reads as the default. */
+export function resolveStoredWebSearchSettings(storedSettings: {
+  readonly [SETTINGS_KEY_WEB_SEARCH]?: unknown
+}) {
+  const stored = Object.hasOwn(storedSettings, SETTINGS_KEY_WEB_SEARCH)
+    ? storedSettings[SETTINGS_KEY_WEB_SEARCH]
+    : undefined
   return {
     webSearch: resolveWebSearchSettings(
-      Object.hasOwn(storedSettings, SETTINGS_KEY_WEB_SEARCH)
-        ? storedSettings[SETTINGS_KEY_WEB_SEARCH]
-        : undefined,
+      Option.getOrUndefined(decodeStoredWebSearchSettings(stored)),
     ),
   }
 }

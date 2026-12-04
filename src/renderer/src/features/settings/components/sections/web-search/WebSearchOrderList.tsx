@@ -1,4 +1,5 @@
-import { automaticOrder, type WebSearchOrderEntry } from '@shared/types/web-search'
+import { automaticOrder } from '@shared/types/web-search'
+import type { WebSearchOrderEntry } from '@shared/types/web-search-settings'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
