@@ -35,7 +35,9 @@ vi.mock('electron', () => ({
 const chatHive = setUpChatHiveHost(state)
 
 describe("A Chat's Hive reach", () => {
-  it('lists, reads, waits on, reports to, follows up and steers its Workers from a Chat', async () => {
+  // The steer is covered as far as the Host admitting it for the Worker's running Run: the harness
+  // runs a scripted agent in place of Pi, so there is no live Pi Run for the steer to reach.
+  it('lists, reads, waits on, reports to and follows up its Workers from a Chat, and has a steer admitted', async () => {
     const chatId = await createChat('Plan the trip to Lisbon')
     const steerable = Promise.withResolvers<void>()
     const steered = Promise.withResolvers<void>()
@@ -90,7 +92,7 @@ describe("A Chat's Hive reach", () => {
     expect(results.listed.text).toContain(chatId)
     expect(results.listed.text).toContain(workerId)
     expect(results.followUp.text).toContain('"effect":"started-run"')
-    // The Host admitted the steer; a scripted agent has no live Pi Run to hand it to.
+    // Admitted: the Host checked the Chat's reach and the Run, then found no Pi Run to hand it to.
     expect(results.steer.text).toContain('"code":"run_not_live"')
   })
 
