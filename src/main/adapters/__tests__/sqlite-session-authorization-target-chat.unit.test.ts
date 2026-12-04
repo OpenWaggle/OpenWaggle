@@ -6,6 +6,7 @@ import * as SqliteClient from '../../services/sqlite-client'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { authorizeSessionTarget } from '../../domain/session-control/session-capability-authorization'
 import { SessionAuthorizationTargetRepository } from '../../ports/session-authorization-target-repository'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../../services/database-constants'
 import { SESSION_CONTROL_TARGET_SCHEMA_STATEMENTS } from '../../services/session-host-target-schema'
@@ -32,7 +33,7 @@ function makeLayer(filename: string) {
       for (const statement of SESSION_CONTROL_TARGET_SCHEMA_STATEMENTS) {
         yield* sql.unsafe(statement)
       }
-      for (const id of ['chat', 'cutover']) {
+      for (const id of ['chat', 'chat-worker', 'cutover']) {
         yield* sql`
           INSERT INTO sessions (id, pi_session_id, project_path, title, created_at, updated_at)
           VALUES (${id}, ${`pi-${id}`}, ${null}, ${id}, ${1}, ${1})
@@ -51,7 +52,14 @@ function makeLayer(filename: string) {
       `
       yield* sql`
         INSERT INTO session_workspace_bindings (session_id, workspace_id, bound_at)
-        VALUES (${'chat'}, ${'workspace-chat'}, 1)
+        VALUES (${'chat'}, ${'workspace-chat'}, 1), (${'chat-worker'}, ${'workspace-chat'}, 1)
+      `
+      yield* sql`PRAGMA foreign_keys = OFF`
+      yield* sql`
+        INSERT INTO session_spawn_lineage (
+          child_session_id, parent_session_id, parent_run_id,
+          hive_root_session_id, depth, created_at
+        ) VALUES (${'chat-worker'}, ${'chat'}, ${'run-chat'}, ${'chat'}, ${1}, ${1})
       `
     }).pipe(Effect.provide(sqlite)),
   )
@@ -87,6 +95,41 @@ describe('the authorization target of a Chat (ADR 0075)', () => {
       hiveRootSessionId: 'chat',
       authorizationCeiling: 'yolo',
     })
+  })
+
+  it("reaches a Chat's Worker through the Chat's Hive, and never through a project scope", async () => {
+    const targets = await Effect.runPromise(
+      Effect.gen(function* () {
+        const repository = yield* SessionAuthorizationTargetRepository
+        return [yield* repository.resolve('chat'), yield* repository.resolve('chat-worker')]
+      }).pipe(Effect.provide(makeLayer(path.join(root, 'chat-worker.sqlite')))),
+    )
+    const authority = (scope: Record<string, readonly string[]>) => ({
+      profileId: 'cli',
+      profileName: 'cli',
+      capabilities: [],
+      scope,
+      authorizationCeiling: 'ask-for-approval' as const,
+    })
+
+    expect(targets[1]).toEqual({
+      sessionId: 'chat-worker',
+      workingPath: CHAT_FOLDER,
+      hiveRootSessionId: 'chat',
+      authorizationCeiling: 'yolo',
+    })
+    for (const target of targets) {
+      // The Chat folder is not a project, so naming it as one reaches nothing.
+      for (const projectPaths of [[CHAT_FOLDER], [path.dirname(CHAT_FOLDER)]]) {
+        expect(authorizeSessionTarget(authority({ projectPaths }), target)).toEqual({
+          authorized: false,
+          code: 'target_scope_denied',
+        })
+      }
+      expect(authorizeSessionTarget(authority({ hiveRootSessionIds: ['chat'] }), target)).toEqual({
+        authorized: true,
+      })
+    }
   })
 
   it('still refuses a Session with no project that is not a Chat', async () => {

@@ -62,37 +62,41 @@ export function setUpChatHiveHost(state: { userDataDir: string }) {
   })
 
   /**
-   * Installs the Hive tool gateway and the Hive wake with `agent` standing in for every Run's
-   * agent. They stay installed until the test ends, while the Runs it starts keep running.
+   * The agent of every Run, whichever command started it: the latest `asPerson` sets it. The Hive
+   * tool gateway and the Hive wake are installed once per test, with the executor that calls it,
+   * and stay installed while the Runs they start keep running.
    */
-  async function installAgent(agent: ScriptedAgent) {
+  let currentAgent: ScriptedAgent = async () => 'Done.'
+  const executor = {
+    execute: (input: SessionControlRunExecutionInput) =>
+      Effect.tryPromise({
+        try: async () => ({
+          terminalStatus: 'completed' as const,
+          finalResponse: await currentAgent({ ...input, ...(await hiveTool(input)) }),
+        }),
+        catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+      }),
+  }
+
+  async function installGateway() {
+    if (gatewayScope) return
     const { SessionControlRunExecutor } = await import('../../ports/session-control-run-executor')
     const { installAppSessionToolGateway } = await import('../session-tool-gateway-installer')
     const { installHiveParentWake } = await import('../hive-parent-wake-installer')
-    const executor = {
-      execute: (input: SessionControlRunExecutionInput) =>
-        Effect.tryPromise({
-          try: async () => ({
-            terminalStatus: 'completed' as const,
-            finalResponse: await agent({ ...input, ...(await hiveTool(input)) }),
-          }),
-          catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
-        }),
-    }
-    gatewayScope ??= await Effect.runPromise(Scope.make())
-    const scope = gatewayScope
+    const scope = await Effect.runPromise(Scope.make())
+    gatewayScope = scope
     await run(
       Effect.gen(function* () {
         yield* installAppSessionToolGateway
         yield* installHiveParentWake
       }).pipe(Scope.provide(scope), Effect.provideService(SessionControlRunExecutor, executor)),
     )
-    return executor
   }
 
-  /** Sends `payload` as the person, with `agent` running every Run it starts. */
+  /** Sends `payload` as the person, with `agent` running every Run from now on. */
   async function asPerson(payload: LocalSessionCommandPayload, agent: ScriptedAgent) {
-    const executor = await installAgent(agent)
+    currentAgent = agent
+    await installGateway()
     const { dispatchLocalSessionCommand } =
       await import('../../application/local-session-command-dispatcher')
     const { SessionControlRunExecutor } = await import('../../ports/session-control-run-executor')
@@ -103,7 +107,7 @@ export function setUpChatHiveHost(state: { userDataDir: string }) {
     )
   }
 
-  return { host, installAgent, asPerson }
+  return { host, asPerson }
 }
 
 export async function run<A, E>(effect: Effect.Effect<A, E, AppServices>) {

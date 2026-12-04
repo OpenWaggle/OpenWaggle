@@ -221,6 +221,60 @@ describe('Workers in a Chat', () => {
     expect(launchedSession.chatFolderPath).toBeUndefined()
   })
 
+  it("keeps a Chat's Hive out of another Hive's reach, and its Workers inside their own", async () => {
+    const project = path.join(chatHive.host.root, 'projects', 'site')
+    await fs.mkdir(project, { recursive: true })
+    const projectSession = await createProjectSession(project)
+    const chatId = await createChat('Plan the trip to Lisbon')
+    const chatWorker = Promise.withResolvers<{ id: string; reads: HiveToolResult[] }>()
+    const projectWorkerReads = Promise.withResolvers<HiveToolResult[]>()
+    const workerOf = async (sessionId: string, parentId: string) =>
+      (
+        await runSql(
+          (sql) => sql`
+            SELECT 1 FROM session_spawn_lineage
+            WHERE child_session_id = ${sessionId} AND parent_session_id = ${parentId}
+          `,
+        )
+      ).length === 1
+
+    await chatHive.asPerson(startPayload(chatId, 'Find flights.'), async (turn) => {
+      if (turn.sessionId === chatId && !turn.intent.hiveWake) {
+        await turn.hive({ action: 'spawn', objective: 'Find flights.' })
+      } else if (await workerOf(turn.sessionId, chatId)) {
+        chatWorker.resolve({
+          id: turn.sessionId,
+          reads: [
+            await turn.hive({ action: 'read', sessionId: projectSession }),
+            await turn.hive({ action: 'list', catalogScope: 'all' }),
+          ],
+        })
+      }
+      return 'Done.'
+    })
+    const { id: chatWorkerId, reads: chatWorkerReads } = await chatWorker.promise
+    await chatHive.asPerson(startPayload(projectSession, 'Fix the footer.'), async (turn) => {
+      if (turn.sessionId === projectSession && !turn.intent.hiveWake) {
+        await turn.hive({ action: 'spawn', objective: 'Fix the footer.' })
+      } else if (await workerOf(turn.sessionId, projectSession)) {
+        projectWorkerReads.resolve([
+          await turn.hive({ action: 'read', sessionId: chatWorkerId }),
+          await turn.hive({ action: 'read', sessionId: chatId }),
+          await turn.hive({ action: 'follow_up', sessionId: chatWorkerId, text: 'Stop.' }),
+        ])
+      }
+      return 'Done.'
+    })
+
+    for (const refused of [...(await projectWorkerReads.promise), chatWorkerReads[0]]) {
+      expect(refused).toMatchObject({ isError: true })
+      expect(refused?.text).toContain('target_scope_denied')
+    }
+    // A Chat's Worker sees its own Hive, not the Sessions of any project.
+    expect(chatWorkerReads[1]?.text).toContain(chatWorkerId)
+    expect(chatWorkerReads[1]?.text).not.toContain(projectSession)
+  })
+
   it.each([
     { action: 'launch', objective: 'Fix the footer.' },
     { action: 'create', title: 'Footer' },
