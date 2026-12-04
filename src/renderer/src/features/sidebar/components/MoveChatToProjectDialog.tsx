@@ -1,7 +1,6 @@
 import type { SessionId } from '@shared/types/brand'
 import { type RegisteredRouter, useRouter } from '@tanstack/react-router'
 import { useId, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
@@ -11,6 +10,7 @@ import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { Select } from '@/shared/ui/Select'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
+import { RowMenuDialogPortal } from './RowMenuDialogPortal'
 
 /**
  * The projects OpenWaggle knows, as the sidebar lists them: the recent ones first, then any other
@@ -83,9 +83,8 @@ export function MoveChatToProjectDialog(props: {
     }
   }
 
-  return createPortal(
-    // The row it opens from has its own context menu; a right-click here is the dialog's.
-    <div onContextMenu={(event) => event.stopPropagation()}>
+  return (
+    <RowMenuDialogPortal>
       <ModalDialog
         labelledBy={titleId}
         onClose={props.onClose}
@@ -150,7 +149,6 @@ export function MoveChatToProjectDialog(props: {
           </div>
         </form>
       </ModalDialog>
-    </div>,
-    document.body,
+    </RowMenuDialogPortal>
   )
 }

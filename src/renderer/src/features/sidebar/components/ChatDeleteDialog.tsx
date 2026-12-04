@@ -5,6 +5,7 @@ import { chatFolderFate, movedChatFolderFate } from '@/features/sessions/lib'
 import { api } from '@/shared/lib/ipc'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
+import { RowMenuDialogPortal } from './RowMenuDialogPortal'
 
 function chatFolderContentsQueryOptions(sessionId: SessionId) {
   return queryOptions({
@@ -34,7 +35,7 @@ interface ChatDeleteDialogProps {
 /**
  * Confirms deleting a Chat, or a Session moved out of Chats (ADR 0075): the Session goes, and the
  * Chat folder it owns moves to the Trash with the files in it, which the dialog counts while it is
- * open.
+ * open. It opens from a row's menu, so it renders outside the row (`RowMenuDialogPortal`).
  */
 export function ChatDeleteDialog({
   sessionId,
@@ -54,21 +55,23 @@ export function ChatDeleteDialog({
   const workers = directWorkerCount > 0 ? ' Every Worker under it is deleted with it.' : ''
 
   return (
-    <ModalDialog labelledBy={headingId} onClose={onCancel} className="max-w-95">
-      <div className="p-5">
-        <h2 id={headingId} className="text-sm font-semibold break-words text-text-primary">
-          {`Delete “${title}”?`}
-        </h2>
-        <p className="mt-1.5 text-xs leading-5 text-text-secondary">{`${fate}${workers}`}</p>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button size="sm" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button variant="danger" size="sm" onClick={onDelete}>
-            Delete
-          </Button>
+    <RowMenuDialogPortal>
+      <ModalDialog labelledBy={headingId} onClose={onCancel} className="max-w-95">
+        <div className="p-5">
+          <h2 id={headingId} className="text-sm font-semibold break-words text-text-primary">
+            {`Delete “${title}”?`}
+          </h2>
+          <p className="mt-1.5 text-xs leading-5 text-text-secondary">{`${fate}${workers}`}</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button size="sm" onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button variant="danger" size="sm" onClick={onDelete}>
+              Delete
+            </Button>
+          </div>
         </div>
-      </div>
-    </ModalDialog>
+      </ModalDialog>
+    </RowMenuDialogPortal>
   )
 }
