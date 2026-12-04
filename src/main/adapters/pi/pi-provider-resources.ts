@@ -18,6 +18,7 @@ import {
 } from './pi-built-in-extensions'
 import { skillPromptListingExtension } from './pi-skill-prompt-listing'
 import { withoutInstalledPiWaggle } from './pi-waggle-package-dedupe'
+import { openWaggleWebAccessExtension } from './web-access/web-access-extension'
 
 export interface PiRuntimeServicesOptions {
   readonly skillToggles?: Readonly<Record<string, boolean>>
@@ -193,6 +194,7 @@ function configuredExtensionFactories(
 ) {
   const extension: InlineExtension[] = [
     ...openWagglePiBuiltInExtensions(),
+    openWaggleWebAccessExtension(),
     skillPromptListingExtension(),
     ...(appendices.length > 0 ? [sessionDirectoriesSectionExtension(appendices)] : []),
     ...(!disableExtensions || allowFirstPartyExtensionFactoriesForAutomation()

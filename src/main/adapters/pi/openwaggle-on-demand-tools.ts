@@ -11,7 +11,7 @@ export const TOOL_SEARCH_TOOL_NAME = 'tool_search'
 export const OPENWAGGLE_ON_DEMAND_TOOL_NAMESPACE: ToolNamespace = {
   name: 'openwaggle',
   description:
-    'OpenWaggle tools: browser preview, project actions, source control host setup, and docs.',
+    'OpenWaggle tools: browser preview, project actions, source control host setup, docs, and web search and page reading.',
 }
 
 type ToolRegistration = Pick<ExtensionAPI, 'registerTool'>
