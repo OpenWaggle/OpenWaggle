@@ -186,7 +186,15 @@ function requiredSessionControlRevision(payload: LocalSessionCommandPayload) {
   return undefined
 }
 
+/** Moving a Chat to a project ships with Chats (ADR 0075). */
+function isChatMoveCommand(payload: LocalSessionCommandPayload) {
+  return (
+    payload.contract === 'local-ui-v1' && payload.request.command.operation === 'move-to-project'
+  )
+}
+
 export function requiredLocalSessionCommandRevision(payload: LocalSessionCommandPayload) {
+  if (isChatMoveCommand(payload)) return LOCAL_SESSION_CHATS_REVISION
   const sessionControlRevision = requiredSessionControlRevision(payload)
   if (sessionControlRevision !== undefined) return sessionControlRevision
   if (payload.contract === 'host-ui-v1') return requiredHostUiRevision(payload.request)

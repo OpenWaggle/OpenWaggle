@@ -16,6 +16,7 @@ import type { SessionEnvironmentMode } from './git'
 import type { HivePendingRequest } from './hive-next-actor'
 import type { SupportedModelId } from './llm'
 import type { DelegationState } from './session-collaboration'
+import type { SessionMovedFromChat } from './session-moved-from-chat'
 import type {
   SessionNode,
   SessionNodeKind,
@@ -152,6 +153,8 @@ export interface SessionDetail extends SessionDetailReadWindow {
   readonly worktreePath?: string | null
   /** The Chat folder this Session works in; present only for a Chat (ADR 0075). */
   readonly chatFolderPath?: string
+  /** Set when this Session was a Chat the person moved to a project (ADR 0075). */
+  readonly movedFromChat?: SessionMovedFromChat
   /** Chosen Worktree base ref for birth (ADR 0010); defaults to current branch. */
   readonly worktreeBaseRef?: string | null
   /** When true, the Session worktree is forked from origin/<baseRef>. */

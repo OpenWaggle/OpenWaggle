@@ -17,6 +17,7 @@ import { EMPTY_INDEX, MESSAGE_ENTRY_TYPE } from './constants'
 import { discoveredPiEntryNodeIdPrefix } from './discovered-pi-entry-node-ids'
 import { chatFolderPathColumn } from '../sessions/chat-folder-path-column'
 import { hydrateWaggleConfig, parseJsonValue } from './json'
+import { movedFromChat, movedFromChatColumns, movedFromChatJoin } from './session-moved-from-chat'
 import {
   getActivePathRows,
   hydrateSessionMessages,
@@ -105,6 +106,7 @@ function hydrateSessionDetail(sessionRow: SessionRow, nodeRows: readonly Session
         : {}),
       ...(sessionRow.pi_cwd ? { piSessionCwd: sessionRow.pi_cwd } : {}),
       ...(sessionRow.chat_folder_path ? { chatFolderPath: sessionRow.chat_folder_path } : {}),
+      ...movedFromChat(sessionRow),
     }
     return detail
   } catch (error) {
@@ -142,10 +144,12 @@ function selectSessionRow(sql: SqlClient.SqlClient, id: SessionId) {
         AS execution_thinking_level,
       EXISTS (SELECT 1 FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_adopted,
       (SELECT cwd FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_cwd,
-      ${chatFolderPathColumn(sql)} AS chat_folder_path
+      ${chatFolderPathColumn(sql)} AS chat_folder_path,
+      ${movedFromChatColumns(sql)}
     FROM sessions
     LEFT JOIN session_execution_profiles
       ON session_execution_profiles.session_id = sessions.id
+    ${movedFromChatJoin(sql)}
     WHERE sessions.id = ${id}
     LIMIT 1
   `.pipe(Effect.flatMap(decodeSqlRows(sessionRowSchema, 'sessions')))

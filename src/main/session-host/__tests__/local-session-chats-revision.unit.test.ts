@@ -20,6 +20,14 @@ const CREATE_CHAT = decodeLocalSessionCommandPayload({
   },
 })
 
+const MOVE_CHAT = decodeLocalSessionCommandPayload({
+  contract: 'local-ui-v1',
+  request: {
+    requestId: 'request-move',
+    command: { operation: 'move-to-project', sessionId: 'chat-1', projectPath: '/projects/gosafe' },
+  },
+})
+
 describe('Local Session Chats protocol revision', () => {
   it('ships creating a Chat and reading its folder before deleting it (ADR 0075)', () => {
     expect(HOST_UI_REVISION_33_REQUIRED_CHANNELS).toEqual([
@@ -34,6 +42,11 @@ describe('Local Session Chats protocol revision', () => {
       /revision 33/,
     )
     expect(decodeLocalSessionCommandPayloadForRevision(CREATE_CHAT, 33)).toEqual(CREATE_CHAT)
+  })
+
+  it('sends a move of a Chat to a project only to a revision-33 Host', () => {
+    expect(supportedRevisionsForCommand(MOVE_CHAT)).toEqual([33])
+    expect(() => decodeLocalSessionCommandPayloadForRevision(MOVE_CHAT, 32)).toThrow(/revision 33/)
   })
 
   it('advertises the Chats capability from revision 33', () => {

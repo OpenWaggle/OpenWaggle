@@ -4,6 +4,7 @@ import { SessionNodeId } from '@shared/types/brand'
 import {
   sessionInputIdSchema,
   sessionInputItemTextSchema,
+  sessionInputPathSchema,
   sessionInputTextSchema,
 } from './session-input'
 import { sessionDeleteOptionsSchema } from './session-operation-requests'
@@ -87,5 +88,11 @@ export const localUiCommandSchema = Schema.Union([
     operation: Schema.Literal('update-tree-ui-state'),
     sessionId: sessionInputIdSchema,
     patch: treeUiStatePatchSchema,
+  }),
+  Schema.Struct({
+    /** Moves a Chat to a project the person picked, once (ADR 0075). */
+    operation: Schema.Literal('move-to-project'),
+    sessionId: sessionInputIdSchema,
+    projectPath: sessionInputPathSchema,
   }),
 ])

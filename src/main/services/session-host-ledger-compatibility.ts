@@ -48,6 +48,7 @@ import {
   CHAT_FOLDER_ATTACHMENT_MIGRATION_ID,
   CHAT_FOLDER_DELETION_MIGRATION_ID,
   CHAT_FOLDER_WORKSPACE_MIGRATION_ID,
+  SESSION_PROJECT_MOVE_MIGRATION_ID,
   SESSION_TITLE_PROVENANCE_MIGRATION_ID,
 } from './session-host-schema-identity'
 
@@ -150,6 +151,7 @@ const currentIdentities = [
   { id: CHAT_FOLDER_WORKSPACE_MIGRATION_ID, name: 'chat-folder-workspaces' },
   { id: CHAT_FOLDER_DELETION_MIGRATION_ID, name: 'chat-folder-deletion' },
   { id: CHAT_FOLDER_ATTACHMENT_MIGRATION_ID, name: 'chat-folder-attachments' },
+  { id: SESSION_PROJECT_MOVE_MIGRATION_ID, name: 'session-project-moves' },
 ]
 
 export interface MigrationIdentity {

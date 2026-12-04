@@ -34,6 +34,7 @@ const LOCAL_UI_EFFECTS = [
   'session-deleted',
   'follow-up-edit-hold-renewed',
   'follow-up-edit-hold-lost',
+  'moved-to-project',
 ] as const
 
 export const localAttachmentsResponseSchema = Schema.Struct({

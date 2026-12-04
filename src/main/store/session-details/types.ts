@@ -38,6 +38,12 @@ export const sessionRowSchema = Schema.Struct({
   pi_cwd: Schema.optionalKey(nullableStringSchema),
   /** The Chat folder the Session is bound to; null for a Session in a project (ADR 0075). */
   chat_folder_path: Schema.optionalKey(nullableStringSchema),
+  /** For a Chat moved to a project (ADR 0075): the project, when, and where in its transcript. */
+  moved_to_project_path: Schema.optionalKey(nullableStringSchema),
+  moved_at: Schema.optionalKey(Schema.NullOr(sqliteIntegerSchema)),
+  moved_after_node_created_order: Schema.optionalKey(Schema.NullOr(sqliteIntegerSchema)),
+  /** The Chat folder the Session owns, wherever it works now (ADR 0075). */
+  owned_chat_folder_path: Schema.optionalKey(nullableStringSchema),
 })
 export type SessionRow = SchemaType<typeof sessionRowSchema>
 

@@ -24,10 +24,14 @@ function insertAttachment(sql: SqlClient.SqlClient, id: string, kind: string) {
 }
 
 describe('Chat folder attachment migration', () => {
-  it('is the newest migration this binary supports', () => {
+  it('is migration 92, which this binary supports', () => {
     expect(CHAT_FOLDER_ATTACHMENT_MIGRATION_ID).toBe(92)
-    expect(APP_MIGRATIONS.at(-1)?.id).toBe(CHAT_FOLDER_ATTACHMENT_MIGRATION_ID)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(CHAT_FOLDER_ATTACHMENT_MIGRATION_ID)
+    expect(APP_MIGRATIONS.map((migration) => migration.id)).toContain(
+      CHAT_FOLDER_ATTACHMENT_MIGRATION_ID,
+    )
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      CHAT_FOLDER_ATTACHMENT_MIGRATION_ID,
+    )
   })
 
   it('keeps prepared attachments, accepts a copy-only file, and records Chat folder copies', async () => {
