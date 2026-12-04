@@ -21,6 +21,7 @@ import { resolveLegacyMcpServerAllowlist } from './mcp/legacy-mcp-server-allowli
 import { getOpenWaggleMcpConfigurationService } from './mcp/openwaggle-mcp-configuration'
 import { createOpenWaggleMcpExtensions } from './mcp/openwaggle-mcp-extensions'
 import { migrateOpenWaggleMcpFilesOnce } from './mcp/openwaggle-mcp-migration'
+import { movedChatFolderSystemPrompt } from './moved-chat-folder-prompt'
 import {
   createOpenWaggleDocsToolExtension,
   type OpenWaggleDocsToolServices,
@@ -269,6 +270,10 @@ function runPiAgentKernelTurn(
       docs: dependencies.docs,
       docsBundlePath,
     })
+    const systemPromptAppendices = [
+      ...browserPreviewResources.systemPromptAppendices,
+      ...movedChatFolderSystemPrompt(input.session),
+    ]
     launchReporter.reportTaskStarting(executionPath)
     return yield* Effect.tryPromise({
       try: () =>
@@ -283,6 +288,7 @@ function runPiAgentKernelTurn(
               ...(visualizationDirectory ? { visualizationDirectory } : {}),
               ...(scratchDirectory ? { scratchDirectory } : {}),
               ...browserPreviewResources,
+              systemPromptAppendices,
               trustedExtensionFactories,
             })
           : runPiSession({
@@ -295,6 +301,7 @@ function runPiAgentKernelTurn(
               ...(visualizationDirectory ? { visualizationDirectory } : {}),
               ...(scratchDirectory ? { scratchDirectory } : {}),
               ...browserPreviewResources,
+              systemPromptAppendices,
               trustedExtensionFactories,
             }),
       catch: toAgentKernelError,
