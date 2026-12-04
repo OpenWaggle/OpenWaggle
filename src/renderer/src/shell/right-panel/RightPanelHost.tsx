@@ -15,7 +15,10 @@ import { useRightPanelModel } from './useRightPanelModel'
 export function RightPanelHost() {
   const model = useRightPanelModel()
   const git = useGit()
-  const controller = useRightPanelController(model, git.workingPath ?? model.projectPath)
+  const controller = useRightPanelController(
+    model,
+    git.workingPath ?? model.projectPath ?? model.chatFolder,
+  )
   const railVisibleWhenClosed = usePreferencesStore(
     (state) => state.settings.rightPanelRailVisibleWhenClosed,
   )

@@ -1,4 +1,5 @@
 import { match } from '@diegogbrisa/ts-match'
+import { chatFolderOf } from '@shared/domain/chat-session'
 import { type ComponentProps, lazy, Suspense } from 'react'
 import { loadChatDiffPane } from '@/features/chat/components'
 import type { useChatPanelSections } from '@/features/chat/hooks'
@@ -83,6 +84,8 @@ export function ChatRouteSidebar({ input }: { readonly input: ChatRouteSidebarIn
 
 function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean | null) {
   const { handlers, panel, rightSidebar, sections, workspace } = input
+  // Files shows the Session's working tree, or a Chat's own folder (ADR 0075).
+  const filesRoot = sections.diff.workingPath ?? chatFolderOf(sections.diff.session)
   const renderDiff = () => (
     <LazyChatDiffPane
       section={sections.diff}
@@ -129,9 +132,9 @@ function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean
     .with('file', () =>
       rightSidebar.workspaceFile?.path === '' ? (
         <SessionFileNavigator
-          key={sections.diff.workingPath ?? 'no-project'}
+          key={filesRoot ?? 'no-project'}
           sessionId={workspace.sessionId}
-          projectPath={sections.diff.workingPath}
+          projectPath={filesRoot}
           onClose={() => handlers.handleWorkspaceFileOpenChange(false)}
           onOpenFile={(path, line) =>
             handlers.handleWorkspaceFileOpenChange(true, {
@@ -142,8 +145,8 @@ function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean
         />
       ) : rightSidebar.workspaceFile ? (
         <WorkspaceFilePanel
-          key={sections.diff.workingPath ?? 'no-project'}
-          projectPath={sections.diff.workingPath}
+          key={filesRoot ?? 'no-project'}
+          projectPath={filesRoot}
           relativePath={rightSidebar.workspaceFile.path}
           line={rightSidebar.workspaceFile.line}
           onClose={() => handlers.handleWorkspaceFileOpenChange(false)}
