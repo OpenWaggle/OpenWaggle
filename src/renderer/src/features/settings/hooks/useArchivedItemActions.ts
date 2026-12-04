@@ -9,7 +9,7 @@ import type { OwnedChatFolder } from '@shared/types/chat-folder'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useComposerStore } from '@/features/composer/state'
-import { chatFolderFate, keptChatFoldersNotice } from '@/features/sessions/lib'
+import { chatFolderFate, keptChatFoldersNotice, movedChatFolderFate } from '@/features/sessions/lib'
 import { useSessionStore } from '@/features/sessions/state'
 import {
   type ArchivedSessionsDeletion,
@@ -52,13 +52,22 @@ function chatsAmongLabel(chatCount: number) {
 
 /**
  * What a delete does beyond the sessions, for the confirmation. One Chat names its folder and
- * files; several name how many Chats' folders go (ADR 0075).
+ * files, as does one Session moved out of Chats, which still owns its folder; several name how
+ * many Chats' folders go (ADR 0075).
  */
 interface DeletedChatFolders {
   /** The Chat folder of the one session deleted, or null when it owns none. */
   readonly folder: OwnedChatFolder | null
-  /** Chats among several sessions deleted at once. */
+  /** Chats among the sessions deleted: for one session, whether it is a Chat. */
   readonly chatCount: number
+}
+
+/** The one session's Chat folder: a Chat's own, or the one a Session moved to a project owns. */
+function oneChatFolder(chats: DeletedChatFolders) {
+  if (!chats.folder) return null
+  return chats.chatCount > 0
+    ? { subject: 'this chat', fate: chatFolderFate(chats.folder) }
+    : { subject: 'this session', fate: movedChatFolderFate(chats.folder) }
 }
 
 function deleteConfirmation(
@@ -66,18 +75,17 @@ function deleteConfirmation(
   skippedBranches: number,
   chats: DeletedChatFolders,
 ) {
+  const chatFolder = sessionCount === 1 ? oneChatFolder(chats) : null
   const subject =
     sessionCount === 1
-      ? chats.folder
-        ? 'this chat'
-        : 'this session'
+      ? (chatFolder?.subject ?? 'this session')
       : `these ${sessionsLabel(sessionCount)}`
-  const folders = chats.folder
-    ? ` ${chatFolderFate(chats.folder)}`
+  const folders = chatFolder
+    ? ` ${chatFolder.fate}`
     : sessionCount > 1 && chats.chatCount > 0
       ? chatsAmongLabel(chats.chatCount)
       : ''
-  const undone = chats.folder ? '' : ' This cannot be undone.'
+  const undone = chatFolder ? '' : ' This cannot be undone.'
   const branches =
     skippedBranches > 0
       ? ` The ${branchesLabel(skippedBranches)} in the selection ${skippedBranches === 1 ? 'stays' : 'stay'} archived: branches can only be restored.`
@@ -172,7 +180,7 @@ export function useArchivedItemActions(onRemoved: (refs: readonly ArchivedItemRe
       .catch((error: unknown) => setActionError(describeError(error, 'Restore failed.')))
   }
 
-  /** `chatCount`: the Chats among several sessions, which the confirmation names. */
+  /** `chatCount`: the Chats among the sessions, which the confirmation names. */
   const remove = async (refs: readonly ArchivedItemRef[], chatCount = 0) => {
     const sessionIds: SessionId[] = refs.flatMap((ref) =>
       ref.kind === 'session' ? [ref.sessionId] : [],

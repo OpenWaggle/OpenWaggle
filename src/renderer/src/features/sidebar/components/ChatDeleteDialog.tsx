@@ -1,7 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useId } from 'react'
-import { chatFolderFate } from '@/features/sessions/lib'
+import { chatFolderFate, movedChatFolderFate } from '@/features/sessions/lib'
 import { api } from '@/shared/lib/ipc'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
@@ -22,25 +22,35 @@ interface ChatDeleteDialogProps {
   readonly title: string
   /** Deleting a Session deletes every Worker under it, so the dialog says so. */
   readonly directWorkerCount: number
+  /**
+   * A Session moved out of Chats to a project: it still owns its Chat folder, which delete moves
+   * to the Trash, but it is a project Session now, so the dialog names the folder.
+   */
+  readonly movedToProject?: boolean
   readonly onCancel: () => void
   readonly onDelete: () => void
 }
 
 /**
- * Confirms deleting a Chat (ADR 0075): the Chat goes, and its folder moves to the Trash with the
- * files in it, which the dialog counts while it is open.
+ * Confirms deleting a Chat, or a Session moved out of Chats (ADR 0075): the Session goes, and the
+ * Chat folder it owns moves to the Trash with the files in it, which the dialog counts while it is
+ * open.
  */
 export function ChatDeleteDialog({
   sessionId,
   title,
   directWorkerCount,
+  movedToProject = false,
   onCancel,
   onDelete,
 }: ChatDeleteDialogProps) {
   const headingId = useId()
   const folder = useQuery(chatFolderContentsQueryOptions(sessionId))
   // A count that failed says what happens without one.
-  const fate = chatFolderFate(folder.isSuccess ? folder.data : undefined)
+  const counted = folder.isSuccess ? folder.data : undefined
+  const fate = movedToProject
+    ? `The session is deleted. ${movedChatFolderFate(counted ?? undefined)}`
+    : `The chat is deleted. ${chatFolderFate(counted)}`
   const workers = directWorkerCount > 0 ? ' Every Worker under it is deleted with it.' : ''
 
   return (
@@ -49,9 +59,7 @@ export function ChatDeleteDialog({
         <h2 id={headingId} className="text-sm font-semibold break-words text-text-primary">
           {`Delete “${title}”?`}
         </h2>
-        <p className="mt-1.5 text-xs leading-5 text-text-secondary">
-          {`The chat is deleted. ${fate}${workers}`}
-        </p>
+        <p className="mt-1.5 text-xs leading-5 text-text-secondary">{`${fate}${workers}`}</p>
         <div className="mt-5 flex justify-end gap-2">
           <Button size="sm" onClick={onCancel}>
             Cancel

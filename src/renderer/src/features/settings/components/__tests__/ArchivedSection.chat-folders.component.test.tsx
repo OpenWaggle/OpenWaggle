@@ -28,6 +28,9 @@ vi.mock('@/features/sessions/state', async (importOriginal) => ({
 
 import { ArchivedSection } from '../sections/ArchivedSection'
 
+/** An archived Chat: a Session with no project (ADR 0075). */
+const chatItem = { ...sessionItem, projectPath: null }
+
 /** Deleting an archived Chat from Settings > Archived items moves its folder to the Trash (ADR 0075). */
 describe('ArchivedSection Chat folders', () => {
   beforeEach(() => {
@@ -45,6 +48,7 @@ describe('ArchivedSection Chat folders', () => {
   })
 
   it('says a Chat folder moves to the Trash, with its files, before deleting the Chat', async () => {
+    api.queryArchivedItems.mockResolvedValue(archivedPage([chatItem]))
     api.getChatFolderContents.mockResolvedValue({
       path: '/home/.openwaggle/chats/settings-chat',
       fileCount: 2,
@@ -64,6 +68,27 @@ describe('ArchivedSection Chat folders', () => {
       ),
     )
     expect(api.getChatFolderContents).toHaveBeenCalledWith(SessionId('session-settings'))
+  })
+
+  it('names the Chat folder a Session moved to a project still owns, and calls it a session', async () => {
+    api.getChatFolderContents.mockResolvedValue({
+      path: '/home/.openwaggle/chats/settings-chat',
+      fileCount: 2,
+      fileCountCapped: false,
+    })
+    renderWithQueryClient(<ArchivedSection />)
+    await screen.findByText('Migrate settings to Effect Schema')
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Migrate settings to Effect Schema permanently' }),
+    )
+
+    await waitFor(() =>
+      expect(api.showConfirm).toHaveBeenCalledWith(
+        'Delete permanently?',
+        "This permanently deletes this session and the archived Workers under it. The chat folder it started in, \u201csettings-chat\u201d, with 2 files, moves to the Trash. The project's files stay.",
+      ),
+    )
   })
 
   it('says where a Chat folder stayed when the Trash refused it', async () => {

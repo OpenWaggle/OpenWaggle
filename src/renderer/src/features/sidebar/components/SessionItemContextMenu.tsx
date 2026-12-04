@@ -76,8 +76,21 @@ function sessionDeleteConfirmation(directWorkerCount: number) {
 }
 
 /**
- * Delete asks first. A Chat's dialog says its folder moves to the Trash (ADR 0075); it is the app's
- * own, outside the menu, so it stays open after the menu closes. Any other Session asks natively.
+ * Whether the Session owns a Chat folder that deleting it moves to the Trash. A Chat moved to a
+ * project is no longer a Chat but still owns its folder, so the Host is asked, which answers by
+ * ownership (ADR 0075). A failed answer leaves the ordinary confirmation.
+ */
+function ownsChatFolder(sessionId: SessionId) {
+  return api.getChatFolderContents(sessionId).then(
+    (folder) => folder !== null,
+    () => false,
+  )
+}
+
+/**
+ * Delete asks first. A Chat's dialog says its folder moves to the Trash (ADR 0075), as does a
+ * moved Session's, which names the folder; it is the app's own, outside the menu, so it stays open
+ * after the menu closes. Any other Session asks natively.
  */
 function useSessionDeleteConfirmation(input: {
   readonly sessionId: SessionId
@@ -87,33 +100,35 @@ function useSessionDeleteConfirmation(input: {
 }) {
   const { sessionId, state, actions, onClose } = input
   const showToast = useUIStore((store) => store.showToast)
-  const [chatDeleteOpen, setChatDeleteOpen] = useState(false)
+  const [folderDelete, setFolderDelete] = useState<'chat' | 'moved-to-project' | null>(null)
+
+  async function confirmNatively() {
+    const confirmation = sessionDeleteConfirmation(state.directWorkerCount ?? 0)
+    if (await api.showConfirm(confirmation.title, confirmation.detail)) actions.delete(sessionId)
+  }
 
   function confirm() {
     onClose()
     if (state.chat === true) {
-      setChatDeleteOpen(true)
+      setFolderDelete('chat')
       return
     }
-    const confirmation = sessionDeleteConfirmation(state.directWorkerCount ?? 0)
-    void api
-      .showConfirm(confirmation.title, confirmation.detail)
-      .then((confirmed) => {
-        if (confirmed) actions.delete(sessionId)
-      })
+    void ownsChatFolder(sessionId)
+      .then((owns) => (owns ? setFolderDelete('moved-to-project') : confirmNatively()))
       .catch((error: unknown) => {
         showToast(error instanceof Error ? error.message : String(error), 'error')
       })
   }
 
-  const dialog = chatDeleteOpen ? (
+  const dialog = folderDelete ? (
     <ChatDeleteDialog
       sessionId={sessionId}
       title={state.title ?? ''}
       directWorkerCount={state.directWorkerCount ?? 0}
-      onCancel={() => setChatDeleteOpen(false)}
+      movedToProject={folderDelete === 'moved-to-project'}
+      onCancel={() => setFolderDelete(null)}
       onDelete={() => {
-        setChatDeleteOpen(false)
+        setFolderDelete(null)
         actions.delete(sessionId)
       }}
     />

@@ -1,6 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import { describe, expect, it } from 'vitest'
-import { chatFolderFate, keptChatFoldersNotice } from '../chat-folder-copy'
+import { chatFolderFate, keptChatFoldersNotice, movedChatFolderFate } from '../chat-folder-copy'
 
 const FOLDER = '/Users/me/.openwaggle/chats/2026-11-12-split-the-rent-chat0001'
 
@@ -34,6 +34,37 @@ describe('What the delete dialog says happens to a Chat folder', () => {
 
   it('says the folder stays when the Session owns none', () => {
     expect(chatFolderFate(null)).toBe('The folder it works in belongs to another chat and stays.')
+  })
+})
+
+describe('What the delete dialog says happens to the Chat folder of a Session moved to a project', () => {
+  const NAME = '“2026-11-12-split-the-rent-chat0001”'
+
+  it('names the folder, its files, and that the project keeps its own', () => {
+    expect(movedChatFolderFate(contents(3))).toBe(
+      `The chat folder it started in, ${NAME}, with 3 files, moves to the Trash. The project's files stay.`,
+    )
+    expect(movedChatFolderFate(contents(1))).toBe(
+      `The chat folder it started in, ${NAME}, with 1 file, moves to the Trash. The project's files stay.`,
+    )
+    expect(movedChatFolderFate(contents(10_000, true))).toBe(
+      `The chat folder it started in, ${NAME}, with more than 10,000 files, moves to the Trash. The project's files stay.`,
+    )
+  })
+
+  it('says an empty or gone folder as it is', () => {
+    expect(movedChatFolderFate(contents(0))).toBe(
+      `The chat folder it started in, ${NAME}, is empty and moves to the Trash. The project's files stay.`,
+    )
+    expect(movedChatFolderFate(contents(null))).toBe(
+      `The chat folder it started in, ${NAME}, is already gone. The project's files stay.`,
+    )
+  })
+
+  it('still says a chat folder moves to the Trash before the count arrives', () => {
+    expect(movedChatFolderFate(undefined)).toBe(
+      "The chat folder it started in moves to the Trash. The project's files stay.",
+    )
   })
 })
 

@@ -78,7 +78,7 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
             toggle: selection.toggle,
             restore: (item) => actions.restore([item]),
             open: (item) => actions.open(item.ref),
-            remove: (item) => void actions.remove([item.ref]),
+            remove: (item) => void actions.remove([item.ref], chatsAmong([item.ref], list.items)),
           }}
         />
       ) : null}

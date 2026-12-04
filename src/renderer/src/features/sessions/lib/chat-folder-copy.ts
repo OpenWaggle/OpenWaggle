@@ -21,6 +21,37 @@ export function chatFolderFate(folder: OwnedChatFolder | null | undefined) {
   return `Its folder, with ${files}, moves to the Trash.`
 }
 
+/** The folder's own name, the last part of its path. */
+function folderName(path: string) {
+  return (
+    path
+      .split(/[\\/]/u)
+      .filter((part) => part.length > 0)
+      .at(-1) ?? path
+  )
+}
+
+/**
+ * What deleting a Session moved out of Chats does to the Chat folder it still owns (ADR 0075). Its
+ * working folder is now the project's, so "its folder" would read as the project: the folder is
+ * named, and the project's files are said to stay. `undefined` is a count still on its way.
+ */
+export function movedChatFolderFate(folder: OwnedChatFolder | undefined) {
+  const projectStays = "The project's files stay."
+  if (folder === undefined) {
+    return `The chat folder it started in moves to the Trash. ${projectStays}`
+  }
+  const named = `The chat folder it started in, “${folderName(folder.path)}”,`
+  if (folder.fileCount === null) return `${named} is already gone. ${projectStays}`
+  if (folder.fileCount === 0 && !folder.fileCountCapped) {
+    return `${named} is empty and moves to the Trash. ${projectStays}`
+  }
+  const files = folder.fileCountCapped
+    ? `more than ${filesLabel(folder.fileCount)}`
+    : filesLabel(folder.fileCount)
+  return `${named} with ${files}, moves to the Trash. ${projectStays}`
+}
+
 /** Where the Chat folders a deletion could not move to the Trash are, or null when none stayed. */
 export function keptChatFoldersNotice(kept: readonly KeptChatFolder[]) {
   const [first] = kept

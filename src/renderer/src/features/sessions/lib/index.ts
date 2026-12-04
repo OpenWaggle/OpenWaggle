@@ -1,1 +1,1 @@
-export { chatFolderFate, keptChatFoldersNotice } from './chat-folder-copy'
+export { chatFolderFate, keptChatFoldersNotice, movedChatFolderFate } from './chat-folder-copy'

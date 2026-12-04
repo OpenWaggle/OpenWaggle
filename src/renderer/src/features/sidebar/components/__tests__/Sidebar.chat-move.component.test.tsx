@@ -1,4 +1,5 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
+import type { OwnedChatFolder } from '@shared/types/chat-folder'
 import type { SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -18,6 +19,9 @@ import { useSidebarViewStore } from '../../state/sidebar-view-store'
 
 const ipc = vi.hoisted(() => ({
   getGitStatus: vi.fn(),
+  getChatFolderContents: vi.fn<() => Promise<OwnedChatFolder | null>>(async () => null),
+  deleteSession: vi.fn(async () => ({ keptChatFolders: [] })),
+  showConfirm: vi.fn(async () => true),
   listPinnedSessions: vi.fn(async () => []),
   listSessions: vi.fn(async () => []),
   moveChatToProject: vi.fn(),
@@ -217,5 +221,53 @@ describe('A Chat moved to a project, in the sidebar', () => {
       `1 waiting for ${CHAT.title}`,
     )
     expect(row?.closest('section')?.getAttribute('aria-label')).not.toBe('Chats')
+  })
+})
+
+describe('Deleting a Session moved out of Chats', () => {
+  const MOVED = { ...CHAT, projectPath: GOSAFE, chatFolderPath: undefined }
+  const FOLDER = '/home/.openwaggle/chats/2026-12-04-why-gosafe-login-is-slow-chat0001'
+
+  beforeEach(() => {
+    resetStores([PROJECT_SESSION, MOVED])
+    ipc.deleteSession.mockClear()
+    ipc.showConfirm.mockClear()
+    ipc.getChatFolderContents.mockReset().mockResolvedValue(null)
+  })
+
+  it('says the Chat folder it still owns moves to the Trash, naming it and its files', async () => {
+    ipc.getChatFolderContents.mockResolvedValue({
+      path: FOLDER,
+      fileCount: 3,
+      fileCountCapped: false,
+    })
+    await openRowMenu(CHAT.title)
+    await userEvent.click(screen.getByText('Delete session'))
+
+    const dialog = await screen.findByRole('dialog', { name: `Delete \u201c${CHAT.title}\u201d?` })
+    expect(
+      await within(dialog).findByText(
+        "The session is deleted. The chat folder it started in, \u201c2026-12-04-why-gosafe-login-is-slow-chat0001\u201d, with 3 files, moves to the Trash. The project's files stay. Every Worker under it is deleted with it.",
+      ),
+    ).toBeInTheDocument()
+    expect(ipc.getChatFolderContents).toHaveBeenCalledWith(CHAT.id)
+    expect(ipc.showConfirm).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    expect(ipc.deleteSession).toHaveBeenCalledWith(CHAT.id)
+  })
+
+  it('keeps the ordinary confirmation for a project Session that never was a Chat', async () => {
+    await openRowMenu(PROJECT_SESSION.title)
+    await userEvent.click(screen.getByText('Delete session'))
+
+    await vi.waitFor(() =>
+      expect(ipc.showConfirm).toHaveBeenCalledWith(
+        'Delete this session?',
+        'This cannot be undone.',
+      ),
+    )
+    expect(ipc.getChatFolderContents).toHaveBeenCalledWith(PROJECT_SESSION.id)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await vi.waitFor(() => expect(ipc.deleteSession).toHaveBeenCalledWith(PROJECT_SESSION.id))
   })
 })
