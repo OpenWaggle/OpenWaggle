@@ -1,5 +1,6 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
-import type { SessionSummary } from '@shared/types/session'
+import type { SessionDeletionResult } from '@shared/types/chat-folder'
+import type { PinnedSession, SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -18,7 +19,13 @@ import { useSidebarViewStore } from '../../state/sidebar-view-store'
 
 const ipc = vi.hoisted(() => ({
   getGitStatus: vi.fn(),
-  listPinnedSessions: vi.fn(async () => []),
+  getChatFolderContents: vi.fn(async () => ({
+    path: '/home/.openwaggle/chats/2026-11-12-gift-ideas-for-dad-chat0001',
+    fileCount: 3,
+    fileCountCapped: false,
+  })),
+  deleteSession: vi.fn<() => Promise<SessionDeletionResult>>(async () => ({ keptChatFolders: [] })),
+  listPinnedSessions: vi.fn<() => Promise<PinnedSession[]>>(async () => []),
   querySessionControl: vi.fn(async () => ({
     contractVersion: 2,
     requestId: 'interrupted-count',
@@ -126,8 +133,23 @@ async function renderSidebar() {
 
 const chatsSection = () => screen.getByRole('region', { name: 'Chats' })
 
+async function chooseDeleteOnTheChat() {
+  await userEvent.click(
+    within(chatsSection()).getByRole('button', {
+      name: 'Open session actions for Gift ideas for dad',
+    }),
+  )
+  await userEvent.click(screen.getByText('Delete session'))
+  return screen.findByRole('dialog', { name: 'Delete “Gift ideas for dad”?' })
+}
+
 describe('Sidebar Chats (ADR 0075)', () => {
-  beforeEach(() => resetStores([PROJECT_SESSION, CHAT]))
+  beforeEach(() => {
+    resetStores([PROJECT_SESSION, CHAT])
+    ipc.deleteSession.mockClear()
+    ipc.getChatFolderContents.mockClear()
+    ipc.listPinnedSessions.mockResolvedValue([])
+  })
 
   it('lists Chats under Chats, above Projects', async () => {
     await renderSidebar()
@@ -203,5 +225,62 @@ describe('Sidebar Chats (ADR 0075)', () => {
       expect(screen.getByText(item)).toBeInTheDocument()
     }
     expect(screen.queryByText('Clone to new session')).toBeNull()
+  })
+
+  it('says the Chats are pinned above when every Chat is pinned', async () => {
+    const pin = { sessionId: CHAT.id, pinnedAt: 1, sortKey: 'a' }
+    ipc.listPinnedSessions.mockResolvedValue([pin])
+    usePinnedSessionsStore.setState({ pins: [pin], sortMode: 'manual' })
+    await renderSidebar()
+
+    expect(await within(chatsSection()).findByText('1 chat pinned above')).toBeInTheDocument()
+    expect(within(chatsSection()).queryByText('No chats yet')).toBeNull()
+  })
+
+  it('asks before deleting a Chat, saying its folder and its files move to the Trash', async () => {
+    await renderSidebar()
+
+    const dialog = await chooseDeleteOnTheChat()
+
+    expect(
+      await within(dialog).findByText(
+        'The chat is deleted. Its folder, with 3 files, moves to the Trash.',
+      ),
+    ).toBeInTheDocument()
+    expect(ipc.getChatFolderContents).toHaveBeenCalledWith(CHAT.id)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    expect(ipc.deleteSession).toHaveBeenCalledWith(CHAT.id)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('keeps the Chat when the person cancels', async () => {
+    await renderSidebar()
+
+    const dialog = await chooseDeleteOnTheChat()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    expect(ipc.deleteSession).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('says where the folder is when the Trash refused it', async () => {
+    const folder = CHAT.chatFolderPath
+    ipc.deleteSession.mockResolvedValueOnce({
+      keptChatFolders: [{ sessionId: CHAT.id, path: folder }],
+    })
+    await renderSidebar()
+
+    const dialog = await chooseDeleteOnTheChat()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+
+    await vi.waitFor(() =>
+      expect(useUIStore.getState().toastData).toEqual(
+        expect.objectContaining({
+          message: `The chat was deleted, but its folder could not be moved to the Trash. It is still at ${folder}.`,
+          persistent: true,
+          action: expect.objectContaining({ label: 'Reveal in Finder' }),
+        }),
+      ),
+    )
   })
 })

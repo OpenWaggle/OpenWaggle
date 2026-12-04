@@ -56,6 +56,7 @@ function resolveActiveSessionState(
 export function useSidebarState() {
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const showToast = useUIStore((s) => s.showToast)
+  const showPersistentToast = useUIStore((s) => s.showPersistentToast)
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const project = useProject()
@@ -241,6 +242,7 @@ export function useSidebarState() {
     setSortMenuOpen,
     setSortMode,
     showToast,
+    showPersistentToast,
     sidebarOpen,
     sortMenuOpen,
     sortMode,

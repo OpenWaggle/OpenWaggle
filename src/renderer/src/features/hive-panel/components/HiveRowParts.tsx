@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import { SessionId } from '@shared/types/brand'
 import { IDLE_ROW_COLOR_VAR } from '@shared/types/session-status'
 import { Bot, ChessQueen, Pickaxe } from 'lucide-react'
@@ -281,6 +282,8 @@ export function HiveRowMenu({
           isPinned: view.isPinned,
           archived: session.archived === true,
           directWorkerCount: session.lineage?.directWorkerCount ?? 0,
+          chat: isChatSession(session),
+          title: session.title,
         }}
         actions={actions}
         commands={{ rename: onRename, moveUp: null, moveDown: null, restore: unarchiveSession }}

@@ -1,5 +1,6 @@
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
+import type { SessionDeletionResult } from '@shared/types/chat-folder'
 import type { SupportedModelId } from '@shared/types/llm'
 import type { SessionDetail, SessionSummary, SessionWorktreePlan } from '@shared/types/session'
 import type { ThinkingLevel } from '@shared/types/settings'
@@ -56,7 +57,8 @@ export interface ChatState {
    */
   setSessionModel: (id: SessionId, model: SupportedModelId) => Promise<void>
   upsertSession: (session: SessionDetail) => void
-  deleteSession: (id: SessionId) => Promise<void>
+  /** Deletes the Session, with the Workers under it, and says which Chat folders stayed. */
+  deleteSession: (id: SessionId) => Promise<SessionDeletionResult>
   /** Patch the title locally without reloading, so an optimistic rename can be reverted. */
   applySessionTitle: (id: SessionId, title: string) => void
   /** Apply a committed title, then refresh the Session catalog from the Host. */

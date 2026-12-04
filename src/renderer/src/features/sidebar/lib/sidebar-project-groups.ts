@@ -36,6 +36,8 @@ export interface SidebarProjectGroups {
   readonly projects: readonly SidebarProjectGroup[]
   /** Chats, which belong to no project (ADR 0075), unpinned and in the sort order. */
   readonly chats: readonly SessionSummary[]
+  /** Chats listed under Pinned instead, so an empty Chats section can say where they went. */
+  readonly pinnedChatCount: number
 }
 
 interface BuildSidebarProjectGroupsInput {
@@ -178,6 +180,9 @@ export function buildSidebarProjectGroups({
 
   return {
     chats: sortSessions(sessions.filter(isChatSession).filter(listed), sortMode),
+    pinnedChatCount: sessions.filter(
+      (session) => isChatSession(session) && pinned.has(String(session.id)),
+    ).length,
     projects: projectPaths.map((projectPath) => {
       const projectSessions = sessionsByProject.get(projectPath) ?? []
       const unpinnedSessions = projectSessions.filter(listed)

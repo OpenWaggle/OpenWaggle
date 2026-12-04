@@ -246,7 +246,7 @@ async function deleteSession(id: SessionId, set: ChatSet, get: ChatGet) {
   removeMissingSession(id, set)
 
   try {
-    await api.deleteSession(id)
+    const result = await api.deleteSession(id)
     useBackgroundRunStore.getState().clearRunRenderSnapshot(id)
     useComposerStore.getState().clearScopedDraftsForSession(String(id))
     useDiffScopeStore.getState().removeThread(String(id))
@@ -255,6 +255,7 @@ async function deleteSession(id: SessionId, set: ChatSet, get: ChatGet) {
     // The open Session reloads with the catalog; with none open there is no tree to read.
     if (activeSessionId) void sessions.refreshSessionsAndTree(toSessionId(activeSessionId))
     else void sessions.loadSessions()
+    return result
   } catch (err) {
     set({
       sessions: previous.sessions,

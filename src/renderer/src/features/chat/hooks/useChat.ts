@@ -3,6 +3,7 @@ import { useSessionStore } from '@/features/sessions/state'
 import type { SessionWorktreePlan, SessionSummary, SessionDetail } from '@shared/types/session'
 import type { ThinkingLevel } from '@shared/types/settings'
 import type { SessionId } from '@shared/types/brand'
+import type { SessionDeletionResult } from '@shared/types/chat-folder'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 
 export interface ChatReturn {
@@ -25,7 +26,7 @@ export interface ChatReturn {
     id: SessionId,
     authorizationMode: AgentAuthorizationMode | null,
   ) => Promise<void>
-  deleteSession: (id: SessionId) => Promise<void>
+  deleteSession: (id: SessionId) => Promise<SessionDeletionResult>
   updateSessionTitle: (id: SessionId, title: string) => void
   loadSessions: () => Promise<void>
 }

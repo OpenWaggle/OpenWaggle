@@ -5,9 +5,11 @@ import {
   archivedItemKey,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
+import type { OwnedChatFolder } from '@shared/types/chat-folder'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useComposerStore } from '@/features/composer/state'
+import { chatFolderFate, keptChatFoldersNotice } from '@/features/sessions/lib'
 import { useSessionStore } from '@/features/sessions/state'
 import {
   type ArchivedSessionsDeletion,
@@ -42,8 +44,40 @@ function restoredMessage(changed: readonly ArchivedItemRef[], titles: ReadonlyMa
   return title ? `Restored “${title}”` : `Restored ${itemsLabel(changed.length)}`
 }
 
-function deleteConfirmation(sessionCount: number, skippedBranches: number) {
-  const subject = sessionCount === 1 ? 'this session' : `these ${sessionsLabel(sessionCount)}`
+function chatsAmongLabel(chatCount: number) {
+  return chatCount === 1
+    ? ' The folder of the chat among them moves to the Trash.'
+    : ` The folders of the ${chatCount.toLocaleString()} chats among them move to the Trash.`
+}
+
+/**
+ * What a delete does beyond the sessions, for the confirmation. One Chat names its folder and
+ * files; several name how many Chats' folders go (ADR 0075).
+ */
+interface DeletedChatFolders {
+  /** The Chat folder of the one session deleted, or null when it owns none. */
+  readonly folder: OwnedChatFolder | null
+  /** Chats among several sessions deleted at once. */
+  readonly chatCount: number
+}
+
+function deleteConfirmation(
+  sessionCount: number,
+  skippedBranches: number,
+  chats: DeletedChatFolders,
+) {
+  const subject =
+    sessionCount === 1
+      ? chats.folder
+        ? 'this chat'
+        : 'this session'
+      : `these ${sessionsLabel(sessionCount)}`
+  const folders = chats.folder
+    ? ` ${chatFolderFate(chats.folder)}`
+    : sessionCount > 1 && chats.chatCount > 0
+      ? chatsAmongLabel(chats.chatCount)
+      : ''
+  const undone = chats.folder ? '' : ' This cannot be undone.'
   const branches =
     skippedBranches > 0
       ? ` The ${branchesLabel(skippedBranches)} in the selection ${skippedBranches === 1 ? 'stays' : 'stay'} archived: branches can only be restored.`
@@ -54,7 +88,7 @@ function deleteConfirmation(sessionCount: number, skippedBranches: number) {
         ? 'Delete permanently?'
         : `Delete ${sessionsLabel(sessionCount)} permanently?`,
     // Deleting a Queen deletes the archived Workers under her, selected or not (#563).
-    detail: `This permanently deletes ${subject} and the archived Workers under ${sessionCount === 1 ? 'it' : 'them'}. This cannot be undone.${branches}`,
+    detail: `This permanently deletes ${subject} and the archived Workers under ${sessionCount === 1 ? 'it' : 'them'}.${folders}${undone}${branches}`,
   }
 }
 
@@ -72,6 +106,7 @@ function deletionProblem(result: ArchivedSessionsDeletion) {
     firstCleanup
       ? `Deleted, but could not clean up the local layout of ${sessionsLabel(result.cleanupFailed.length)}: ${firstCleanup.message}`
       : null,
+    keptChatFoldersNotice(result.keptChatFolders),
   ].filter((part) => part !== null)
   return parts.length === 0 ? null : parts.join(' ')
 }
@@ -137,13 +172,21 @@ export function useArchivedItemActions(onRemoved: (refs: readonly ArchivedItemRe
       .catch((error: unknown) => setActionError(describeError(error, 'Restore failed.')))
   }
 
-  const remove = async (refs: readonly ArchivedItemRef[]) => {
+  /** `chatCount`: the Chats among several sessions, which the confirmation names. */
+  const remove = async (refs: readonly ArchivedItemRef[], chatCount = 0) => {
     const sessionIds: SessionId[] = refs.flatMap((ref) =>
       ref.kind === 'session' ? [ref.sessionId] : [],
     )
-    if (sessionIds.length === 0) return
+    const [only] = sessionIds
+    if (only === undefined) return
     setActionError(null)
-    const confirmation = deleteConfirmation(sessionIds.length, refs.length - sessionIds.length)
+    // One session names its own Chat folder; a count that fails leaves it out.
+    const folder =
+      sessionIds.length === 1 ? await api.getChatFolderContents(only).catch(() => null) : null
+    const confirmation = deleteConfirmation(sessionIds.length, refs.length - sessionIds.length, {
+      folder,
+      chatCount,
+    })
     const confirmed = await api
       .showConfirm(confirmation.message, confirmation.detail)
       .catch((error: unknown) => {

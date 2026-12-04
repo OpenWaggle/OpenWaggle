@@ -8,6 +8,8 @@ import { SidebarSectionHead } from './SidebarSectionHead'
 
 interface SidebarChatsSectionProps {
   readonly chats: readonly SessionSummary[]
+  /** Chats listed under Pinned instead of here. */
+  readonly pinnedChatCount: number
   /** A new Chat is open and not yet sent. */
   readonly draftChat: boolean
   /** A status filter or search is narrowing the list. */
@@ -30,12 +32,25 @@ function chatHighlight(
 }
 
 /**
+ * Why the section is empty. Every Chat pinned says so, as a project group does: "No chats yet"
+ * right after pinning the last one would read as losing them.
+ */
+function emptyLabel(narrowed: boolean, pinnedChatCount: number) {
+  if (narrowed) return 'No chats match'
+  if (pinnedChatCount > 0) {
+    return `${String(pinnedChatCount)} chat${pinnedChatCount === 1 ? '' : 's'} pinned above`
+  }
+  return 'No chats yet'
+}
+
+/**
  * Chats, the Sessions that belong to no project, listed above Projects (ADR 0075). A Chat's
  * Workers share its Chat folder and are Chats too; like a project Queen's, they live in the Hive
  * panel, and the Chat's row reports the ones that need you.
  */
 export function SidebarChatsSection({
   chats,
+  pinnedChatCount,
   draftChat,
   narrowed,
   activeSessionId,
@@ -51,7 +66,7 @@ export function SidebarChatsSection({
       {empty ? (
         <div className="flex items-center gap-2 px-6 py-1.5 text-xs text-text-muted">
           <MessageSquare className="size-3.5 shrink-0 text-text-muted/75" />
-          {narrowed ? 'No chats match' : 'No chats yet'}
+          {emptyLabel(narrowed, pinnedChatCount)}
         </div>
       ) : (
         <ul className="space-y-0.5">

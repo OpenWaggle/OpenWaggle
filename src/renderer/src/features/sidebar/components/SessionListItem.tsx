@@ -155,6 +155,7 @@ function sessionRowMenuState(session: SessionSummary, isPinned: boolean) {
     isPinned,
     directWorkerCount: directWorkerCount(session),
     chat: isChatSession(session),
+    title: session.title,
   }
 }
 

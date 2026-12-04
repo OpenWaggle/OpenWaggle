@@ -65,6 +65,7 @@ function createDomainActions(
     refreshSessionWorkspace: state.sessions.refreshSessionWorkspace,
     selectedModel: state.preferences.selectedModel,
     showToast: state.showToast,
+    showPersistentToast: state.showPersistentToast,
     togglePin: (sessionId: SessionId) => {
       const store = usePinnedSessionsStore.getState()
       const isPinned = store.pins.some((pin) => String(pin.sessionId) === String(sessionId))

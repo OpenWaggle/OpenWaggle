@@ -99,6 +99,7 @@ export function Sidebar() {
             />
             <SidebarChatsSection
               chats={controller.sessionGroups.chats}
+              pinnedChatCount={controller.sessionGroups.pinnedChatCount}
               draftChat={controller.draftChat}
               narrowed={controller.narrowed}
               activeSessionId={activeSessionId}

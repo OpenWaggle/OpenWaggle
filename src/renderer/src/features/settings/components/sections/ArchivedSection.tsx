@@ -26,6 +26,17 @@ function titled(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]
   return refs.map((ref) => ({ ref, title: titles.get(archivedItemKey(ref)) ?? '' }))
 }
 
+/** The Chats among the selected sessions that are loaded: sessions with no project (ADR 0075). */
+function chatsAmong(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]) {
+  const selected = new Set(refs.map(archivedItemKey))
+  return items.filter(
+    (item) =>
+      item.ref.kind === 'session' &&
+      item.projectPath === null &&
+      selected.has(archivedItemKey(item.ref)),
+  ).length
+}
+
 function NoMatches({ list }: { readonly list: ArchivedItemsList }) {
   return (
     <div className="flex flex-col items-center gap-2 py-16 text-center text-xs text-text-muted">
@@ -75,7 +86,9 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
         selection={selection}
         pending={actions.pending}
         onRestore={() => actions.restore(titled(selection.selected, list.items))}
-        onDelete={() => void actions.remove(selection.selected)}
+        onDelete={() =>
+          void actions.remove(selection.selected, chatsAmong(selection.selected, list.items))
+        }
       />
     </>
   )
