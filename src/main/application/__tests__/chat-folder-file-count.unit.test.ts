@@ -45,6 +45,20 @@ describe('Counting the files in a Chat folder', () => {
     }
   })
 
+  // Review of PR #580: one unreadable subfolder failed the whole count.
+  it('counts the rest when a subfolder cannot be read', async () => {
+    await writeFiles(folder, 2)
+    await writeFiles(path.join(folder, 'open'), 1)
+    const locked = path.join(folder, 'locked')
+    await writeFiles(locked, 3)
+    await fs.chmod(locked, 0o000)
+    try {
+      expect(await countChatFolderFiles(folder)).toEqual({ fileCount: 3, fileCountCapped: false })
+    } finally {
+      await fs.chmod(locked, 0o700)
+    }
+  })
+
   it('is null when the folder is gone', async () => {
     expect(await countChatFolderFiles(path.join(folder, 'gone'))).toBeNull()
   })

@@ -210,6 +210,18 @@ describe('What the delete dialog is told about a Chat folder', () => {
     })
   })
 
+  it('fails as a count of the Chat folder, not as a defect, when the folder cannot be read', async () => {
+    const chat = await chatWithFiles(['notes.md'])
+    await fs.chmod(chat.folder, 0o000)
+    try {
+      await expect(chatFolderContentsThroughHost(chat.id)).rejects.toThrow(
+        'Failed to count the files in the Chat folder.',
+      )
+    } finally {
+      await fs.chmod(chat.folder, 0o700)
+    }
+  })
+
   it('names the folder the Session owns, not the one it works in', async () => {
     const queen = await chatWithFiles(['shared.csv'])
     const worker = await chatWithFiles([])

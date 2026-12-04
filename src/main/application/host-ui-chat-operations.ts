@@ -83,7 +83,10 @@ export function readChatFolderContents(args: readonly unknown[]) {
       sessionId,
     )
     if (folder === null) return null
-    const count = yield* Effect.promise(() => countChatFolderFiles(folder))
+    const count = yield* Effect.tryPromise({
+      try: () => countChatFolderFiles(folder),
+      catch: (cause) => new Error('Failed to count the files in the Chat folder.', { cause }),
+    })
     return {
       path: folder,
       fileCount: count?.fileCount ?? null,
