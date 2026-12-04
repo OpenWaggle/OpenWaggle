@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Textarea } from '@/shared/ui/Textarea'
@@ -16,16 +15,13 @@ const CHAT_INSTRUCTIONS_ROWS = 4
 export function ChatInstructionsSetting() {
   const saved = usePreferencesStore((state) => state.settings.chatInstructions)
   const setChatInstructions = usePreferencesStore((state) => state.setChatInstructions)
-  const [saving, setSaving] = useState(false)
 
+  // Each change is saved, in order: an edit made while the one before is saving is not dropped.
   const save = (next: string) => {
-    if (saving || next === saved) return
-    setSaving(true)
-    void setChatInstructions(next)
-      .catch((error: unknown) => {
-        logger.warn('Failed to save the Chat instructions', { error: String(error) })
-      })
-      .finally(() => setSaving(false))
+    if (next === saved) return
+    void setChatInstructions(next).catch((error: unknown) => {
+      logger.warn('Failed to save the Chat instructions', { error: String(error) })
+    })
   }
 
   return (

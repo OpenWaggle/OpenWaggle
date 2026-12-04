@@ -54,6 +54,29 @@ describe('ChatInstructionsSetting', () => {
     )
   })
 
+  it('saves an edit made while the one before is still saving', async () => {
+    let finishFirstSave = () => {}
+    ipc.updateSettings.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishFirstSave = () => resolve({ ok: true })
+        }),
+    )
+    render(<ChatInstructionsSetting />)
+
+    fireEvent.change(chatInstructionsBox(), { target: { value: 'Answer in Spanish.' } })
+    fireEvent.blur(chatInstructionsBox())
+    fireEvent.change(chatInstructionsBox(), { target: { value: 'Answer in French.' } })
+    fireEvent.blur(chatInstructionsBox())
+    finishFirstSave()
+
+    await waitFor(() =>
+      expect(ipc.updateSettings).toHaveBeenLastCalledWith({
+        chatInstructions: 'Answer in French.',
+      }),
+    )
+  })
+
   it('saves nothing when the text did not change', () => {
     render(<ChatInstructionsSetting />)
 
