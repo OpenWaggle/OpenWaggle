@@ -523,7 +523,7 @@ The current local session protocol revision is 33, and the Session Host accepts 
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
 
-Revision 33 added chats. A chat is a session with no project that works in a folder of its own under `~/.openwaggle/chats/`. The desktop app creates one with `sessions:create-chat`, and session summaries and details name the chat's folder in `chatFolderPath`.
+Revision 33 added chats. A chat is a session with no project that works in a folder of its own under `~/.openwaggle/chats/`. The desktop app creates one with `sessions:create-chat`, and session summaries and details name the chat's folder in `chatFolderPath`. Before it deletes a chat, the app reads the folder the chat owns, with its file count, through `sessions:chat-folder-contents`.
 
 Revision 32 added refusal kinds. Every rejected outcome, query error and error frame carries the error kind the Session Host assigns to its code, so clients no longer guess it. See [Error kinds and exit codes](#error-kinds-and-exit-codes).
 
