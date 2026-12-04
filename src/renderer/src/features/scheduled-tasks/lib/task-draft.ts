@@ -33,6 +33,11 @@ export interface TaskEditorDraft extends HeartbeatDraftFields {
   readonly enabled: boolean
   /** Heartbeat target. */
   readonly sessionId: string
+  /**
+   * Made in a Chat, or a Launch schedule with no project: it runs into this chat or starts a new
+   * chat each time, so it has no project or workspace to choose (ADR 0075).
+   */
+  readonly chat: boolean
   /** Launch schedule target. */
   readonly projectPath: string
   readonly workspace: LaunchScheduleWorkspace
@@ -63,12 +68,14 @@ export function newTaskDraft(input: {
   readonly timeZone: string
   readonly sessionId?: string
   readonly projectPath?: string
+  readonly chat?: boolean
 }) {
   const draft: TaskEditorDraft = {
     name: '',
     prompt: '',
     kind: input.kind,
     enabled: true,
+    chat: input.chat ?? false,
     sessionId: input.sessionId ?? '',
     projectPath: input.projectPath ?? '',
     workspace: 'new-worktree',
@@ -117,8 +124,9 @@ function launchDraftFields(target: ScheduledTaskTarget) {
   if (target.kind !== 'launch') return model
   return {
     ...model,
-    projectPath: target.projectPath ?? '',
-    ...(target.projectPath === null ? {} : { workspace: target.workspace }),
+    ...(target.projectPath === null
+      ? { chat: true }
+      : { projectPath: target.projectPath, workspace: target.workspace }),
     agentDefinitionName: target.agentDefinitionName ?? '',
     archiveFinishedSessions: target.archiveFinishedSessions,
   }
@@ -163,21 +171,27 @@ function targetFromDraft(draft: TaskEditorDraft) {
     }
     return result
   }
-  if (draft.projectPath === '') {
+  if (!draft.chat && draft.projectPath === '') {
     const result: TaskDraftResult<ScheduledTaskTarget> = { ok: false, error: 'Choose a project.' }
     return result
   }
   const agentDefinitionName = draft.agentDefinitionName.trim()
+  const settings = {
+    ...modelChoiceFromDraft(draft),
+    ...(agentDefinitionName ? { agentDefinitionName } : {}),
+    archiveFinishedSessions: draft.archiveFinishedSessions,
+  }
   const result: TaskDraftResult<ScheduledTaskTarget> = {
     ok: true,
-    value: {
-      kind: 'launch',
-      projectPath: draft.projectPath,
-      workspace: draft.workspace,
-      ...modelChoiceFromDraft(draft),
-      ...(agentDefinitionName ? { agentDefinitionName } : {}),
-      archiveFinishedSessions: draft.archiveFinishedSessions,
-    },
+    // In a Chat, each run starts a new chat in a Chat folder of its own (ADR 0075).
+    value: draft.chat
+      ? { kind: 'launch', projectPath: null, ...settings }
+      : {
+          kind: 'launch',
+          projectPath: draft.projectPath,
+          workspace: draft.workspace,
+          ...settings,
+        },
   }
   return result
 }

@@ -1,6 +1,6 @@
 import type { ScheduledTask } from '@shared/types/scheduled-task'
 import { create } from 'zustand'
-import { type ScheduledTaskProjects, scheduledTaskProjects } from '../lib/scheduled-tasks-view'
+import { type ScheduledTaskPlaces, scheduledTaskPlaces } from '../lib/scheduled-tasks-view'
 import { launchedSessionNames } from '../lib/task-groups'
 
 interface ScheduledTaskIndexState {
@@ -11,8 +11,8 @@ interface ScheduledTaskIndexState {
   readonly attentionProjectPaths: readonly string[]
   /** Task id → name, for titles that render where no QueryClient observer is wanted. */
   readonly names: Readonly<Record<string, string>>
-  /** Task id → project, or null until the list first loads, for the Right panel title. */
-  readonly projects: ScheduledTaskProjects | null
+  /** Task id → where it belongs, or null until the list first loads, for the panel title. */
+  readonly places: ScheduledTaskPlaces | null
   /** Sessions a Heartbeat runs in or a Launch schedule started, for the Session Summary. */
   readonly scheduledSessionIds: readonly string[]
   readonly index: (tasks: readonly ScheduledTask[]) => void
@@ -30,14 +30,14 @@ export const useScheduledTaskIndexStore = create<ScheduledTaskIndexState>((set) 
   attentionCount: 0,
   attentionProjectPaths: [],
   names: {},
-  projects: null,
+  places: null,
   scheduledSessionIds: [],
   index: (tasks) => {
     const needing = tasks.filter((task) => task.attention !== null)
     set({
       launchedBy: launchedSessionNames(tasks),
       names: Object.fromEntries(tasks.map((task) => [task.id, task.name])),
-      projects: scheduledTaskProjects(tasks),
+      places: scheduledTaskPlaces(tasks),
       scheduledSessionIds: [
         ...new Set(
           tasks.flatMap((task) =>

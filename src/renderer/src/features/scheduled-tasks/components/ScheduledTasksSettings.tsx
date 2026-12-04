@@ -7,7 +7,7 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { scheduledTasksListQueryOptions } from '@/queries/scheduled-tasks'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
-import { scheduledTaskProjects, shownScheduledTasksView } from '../lib/scheduled-tasks-view'
+import { scheduledTaskPlaces, shownScheduledTasksView } from '../lib/scheduled-tasks-view'
 import { groupTasksByProject } from '../lib/task-groups'
 import {
   type ScheduledTasksView,
@@ -19,6 +19,19 @@ import { ScheduledTaskRows } from './ScheduledTaskRows'
 import { ScheduledTasksViewBody } from './ScheduledTasksViewBody'
 
 const ALL_PROJECTS = ''
+/** The filter for tasks with no project; never a project path, which is absolute. */
+const CHATS = 'chats'
+
+function filterValue(projectPath: string | null) {
+  return projectPath ?? CHATS
+}
+
+/** What a New task opened from the filter starts with: a Chat's task, or one in a project. */
+function newTaskDefaults(project: string, openProjectPath: string | null) {
+  if (project === CHATS) return { kind: 'launch', chat: true } as const
+  const projectPath = project === ALL_PROJECTS ? openProjectPath : project
+  return projectPath ? { projectPath } : {}
+}
 
 function show(view: ScheduledTasksView) {
   showScheduledTasksView('settings', view)
@@ -44,8 +57,8 @@ function Header({
       <div className="min-w-0 flex-1">
         <h2 className="text-sm font-semibold text-text-primary">Scheduled tasks</h2>
         <p className="text-xs text-text-tertiary">
-          Prompts the Session Host sends on a schedule, in every project. Inside a Session, the
-          Scheduled panel shows that project’s tasks.
+          Prompts the Session Host sends on a schedule, in every project and chat. Inside a Session,
+          the Scheduled panel shows that project’s tasks.
         </p>
       </div>
       {groups.length > 1 ? (
@@ -56,7 +69,7 @@ function Header({
         >
           <option value={ALL_PROJECTS}>All projects</option>
           {groups.map((group) => (
-            <option key={group.projectPath ?? 'none'} value={group.projectPath ?? ''}>
+            <option key={filterValue(group.projectPath)} value={filterValue(group.projectPath)}>
               {group.label}
             </option>
           ))}
@@ -66,10 +79,7 @@ function Header({
         variant="primary"
         size="xs"
         leftIcon={<Plus className="size-3" />}
-        onClick={() => {
-          const projectPath = project === ALL_PROJECTS ? openProjectPath : project
-          show({ kind: 'new', defaults: projectPath ? { projectPath } : {} })
-        }}
+        onClick={() => show({ kind: 'new', defaults: newTaskDefaults(project, openProjectPath) })}
       >
         New task
       </Button>
@@ -98,13 +108,15 @@ export function ScheduledTasksSettings() {
   const tasks = tasksQuery.data ?? []
   const view = shownScheduledTasksView(
     storedView,
-    tasksQuery.data && scheduledTaskProjects(tasksQuery.data),
+    tasksQuery.data && scheduledTaskPlaces(tasksQuery.data),
     null,
   )
   const visible =
-    project === ALL_PROJECTS ? tasks : tasks.filter((task) => task.projectPath === project)
+    project === ALL_PROJECTS
+      ? tasks
+      : tasks.filter((task) => filterValue(task.projectPath) === project)
   const groups = groupTasksByProject(visible).map((group) => ({
-    id: group.projectPath ?? 'none',
+    id: filterValue(group.projectPath),
     label: group.label,
     ...(group.projectPath === null ? {} : { title: group.projectPath }),
     tasks: group.tasks,
