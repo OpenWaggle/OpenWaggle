@@ -14,6 +14,7 @@ import {
 } from '@/features/session-summary'
 import { useProject, useSessions } from '@/features/sessions/hooks'
 import { terminalOwnerContext, useTerminalCommands } from '@/features/terminal'
+import { ChatFolderFilesButton } from '@/features/workspace-files'
 import { cn } from '@/shared/lib/cn'
 import { toggleRightPanelSurface } from '@/shared/lib/right-panel-surfaces'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
@@ -227,6 +228,8 @@ export function Header() {
           data-qa="header-actions"
           className="flex shrink-0 items-center gap-2 @max-[720px]/header:gap-1"
         >
+          {/* Keyed by Session, so a popover left open never shows another Session's files. */}
+          <ChatFolderFilesButton key={String(activeSessionId)} />
           <TerminalButton
             open={terminalOpen}
             projectPath={terminalFolder}
