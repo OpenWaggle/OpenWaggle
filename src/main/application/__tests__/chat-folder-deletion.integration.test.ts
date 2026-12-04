@@ -7,10 +7,12 @@ import {
   chatFolderContentsThroughHost,
   chatFolderOf,
   createChatThroughHost,
+  createProjectSessionThroughHost,
   deleteThroughHost,
   exists,
   interruptDeletionAfterCommit,
   moveChatToProject,
+  ownedChatFolderCountThroughHost,
   recoverPendingDeletions,
   sessionDetail,
   shareWorkspace,
@@ -196,5 +198,23 @@ describe('What the delete dialog is told about a Chat folder', () => {
       path: moved.folder,
       fileCount: 1,
     })
+  })
+})
+
+describe('How many Chat folders deleting several Sessions moves to the Trash', () => {
+  it('counts the Sessions that own one, a Chat or a Session moved out of Chats', async () => {
+    const chat = await chatWithFiles(['notes.md'])
+    const moved = await chatWithFiles(['plan.md'])
+    const project = path.join(host.root, 'project')
+    await fs.mkdir(project)
+    await promisify(execFile)('git', ['init', project])
+    await moveChatToProject(moved.id, project)
+    const projectSession = await createProjectSessionThroughHost(project)
+
+    expect(
+      await ownedChatFolderCountThroughHost([chat.id, moved.id, projectSession.id, chat.id]),
+    ).toBe(2)
+    expect(await ownedChatFolderCountThroughHost([projectSession.id])).toBe(0)
+    expect(await ownedChatFolderCountThroughHost([])).toBe(0)
   })
 })

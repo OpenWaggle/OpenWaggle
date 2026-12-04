@@ -88,6 +88,14 @@ export interface IpcSessionInvokeChannelMap {
     return: OwnedChatFolder | null
   }
   /**
+   * How many of the Sessions own a Chat folder, which deleting them moves to the Trash, for the
+   * confirmation of a delete of several Sessions or of a project's (ADR 0075).
+   */
+  'sessions:owned-chat-folder-count': {
+    args: [ids: readonly SessionId[]]
+    return: number
+  }
+  /**
    * The files in the Chat folder the Session works in, or else the one it owns, for the header's
    * Files button; null when it has none (ADR 0075).
    */

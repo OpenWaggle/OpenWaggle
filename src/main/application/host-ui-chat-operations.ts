@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { SessionId } from '@shared/types/brand'
+import { Schema } from '@shared/schema'
+import { SessionId, sessionIdSchema } from '@shared/types/brand'
 import type { OwnedChatFolder } from '@shared/types/chat-folder'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
@@ -7,6 +8,7 @@ import { SessionProjectionRepository } from '../ports/session-projection-reposit
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import { countChatFolderFiles } from './chat-folder-file-count'
 import {
+  decodeSessionOperationArgument,
   invalid,
   requireArgCount,
   requiredString,
@@ -87,5 +89,19 @@ export function readChatFolderContents(args: readonly unknown[]) {
       fileCount: count?.fileCount ?? null,
       fileCountCapped: count?.fileCountCapped ?? false,
     } satisfies OwnedChatFolder
+  })
+}
+
+const sessionIdsSchema = Schema.Array(sessionIdSchema)
+
+/**
+ * `[sessionIds]`: how many of the Sessions own a Chat folder, which deleting them moves to the
+ * Trash, for the confirmation of a delete of several Sessions or of a project's (ADR 0075).
+ */
+export function countOwnedChatFolders(args: readonly unknown[]) {
+  return Effect.gen(function* () {
+    yield* requireArgCount(args, 1)
+    const sessionIds = yield* decodeSessionOperationArgument(sessionIdsSchema, args[0])
+    return yield* (yield* SessionWorkspaceResourceRepository).countOwnedChatFolders(sessionIds)
   })
 }

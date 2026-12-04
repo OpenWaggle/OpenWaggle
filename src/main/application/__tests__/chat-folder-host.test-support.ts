@@ -71,6 +71,12 @@ export async function chatFolderContentsThroughHost(sessionId: SessionId) {
   return runAppEffect(dispatch('sessions:chat-folder-contents', [sessionId]))
 }
 
+/** `sessions:owned-chat-folder-count`, as the desktop app asks before deleting several Sessions. */
+export async function ownedChatFolderCountThroughHost(sessionIds: readonly SessionId[]) {
+  const { runAppEffect, dispatch } = await hostUiModules()
+  return runAppEffect(dispatch('sessions:owned-chat-folder-count', [sessionIds]))
+}
+
 /** `sessions:chat-folder-files`, as the header's Files button asks. */
 export async function chatFolderFilesThroughHost(sessionId: SessionId) {
   const { runAppEffect, dispatch } = await hostUiModules()

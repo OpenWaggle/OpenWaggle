@@ -18,6 +18,7 @@ export function registerSessionDetailsHandlers() {
   hostHandle('sessions:dismiss-interrupted-run')
   hostHandle('sessions:chat-folder-contents')
   hostHandle('sessions:chat-folder-files')
+  hostHandle('sessions:owned-chat-folder-count')
   hostHandle('sessions:delete')
   hostHandle('sessions:begin-project-removal')
   hostHandle('sessions:archive')

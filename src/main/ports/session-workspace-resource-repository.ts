@@ -59,6 +59,8 @@ export interface SessionWorkspaceResourceRepositoryShape {
    * Queen's folder owns none.
    */
   readonly getOwnedChatFolderPath: (sessionId: SessionId) => Effect.Effect<string | null, Error>
+  /** How many of `sessionIds` own a Chat folder, which deleting them moves to the Trash. */
+  readonly countOwnedChatFolders: (sessionIds: readonly SessionId[]) => Effect.Effect<number, Error>
   readonly countManagedWorktreeBindings: (input: {
     readonly projectPath: string
     readonly workingPath: string

@@ -62,6 +62,7 @@ function workspaceRepository(input: {
     getById: () => Effect.succeed(null),
     getBound: () => Effect.succeed(input.boundWorkspace ?? null),
     getOwnedChatFolderPath: () => Effect.succeed(null),
+    countOwnedChatFolders: () => Effect.succeed(0),
     listWorkspaceOccupants: () => Effect.succeed([]),
   })
 }

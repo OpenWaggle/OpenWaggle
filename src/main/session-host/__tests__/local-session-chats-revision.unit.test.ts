@@ -34,6 +34,7 @@ describe('Local Session Chats protocol revision', () => {
       'sessions:create-chat',
       'sessions:chat-folder-contents',
       'sessions:chat-folder-files',
+      'sessions:owned-chat-folder-count',
       'sessions:move-to-project',
     ])
   })

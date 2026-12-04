@@ -9,5 +9,6 @@ export const sessionDataApi = {
   searchSessionTree: invoke('sessions:search-tree'),
   getChatFolderContents: invoke('sessions:chat-folder-contents'),
   getChatFolderFiles: invoke('sessions:chat-folder-files'),
+  countOwnedChatFolders: invoke('sessions:owned-chat-folder-count'),
   getAuthAccountInfos: invoke('auth:get-account-infos'),
 }

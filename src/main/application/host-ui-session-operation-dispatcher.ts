@@ -40,7 +40,11 @@ import {
 } from './host-ui-session-data-operations'
 import { readChatFolderFiles } from './host-ui-chat-folder-files'
 import { moveChatToProjectFromDesktop } from './host-ui-chat-move-operation'
-import { createChat, readChatFolderContents } from './host-ui-chat-operations'
+import {
+  countOwnedChatFolders,
+  createChat,
+  readChatFolderContents,
+} from './host-ui-chat-operations'
 import {
   archiveSessionWithHive,
   deleteSession,
@@ -128,6 +132,7 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
     .with('sessions:dismiss-interrupted-run', () => dismissInterruptedRun(args))
     .with('sessions:chat-folder-contents', () => readChatFolderContents(args))
     .with('sessions:chat-folder-files', () => readChatFolderFiles(args))
+    .with('sessions:owned-chat-folder-count', () => countOwnedChatFolders(args))
     .with('sessions:delete', () => deleteSession(args))
     .with('sessions:begin-project-removal', () => beginProjectRemoval(args))
     .with('sessions:archive', () => organizeFromArgs(args, 'archive'))

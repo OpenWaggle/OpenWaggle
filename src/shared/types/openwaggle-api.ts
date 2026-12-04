@@ -118,6 +118,8 @@ export interface OpenWaggleApi
   getChatFolderContents: IpcInvokeMethod<'sessions:chat-folder-contents'>
   /** The files in a Session's Chat folder, for the header's Files button (ADR 0075). */
   getChatFolderFiles: IpcInvokeMethod<'sessions:chat-folder-files'>
+  /** How many of the Sessions own a Chat folder, for a delete of several (ADR 0075). */
+  countOwnedChatFolders: IpcInvokeMethod<'sessions:owned-chat-folder-count'>
   deleteSession: IpcInvokeMethod<'sessions:delete'>
   /** Stops Pi session discovery for a project the user is removing, before its Sessions are read. */
   beginProjectRemoval: IpcInvokeMethod<'sessions:begin-project-removal'>
