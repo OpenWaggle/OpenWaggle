@@ -1,4 +1,5 @@
 import { SESSION_DELETE_BLOCKED_ACTIVE_WORKER_MESSAGE } from '@shared/constants/session-lifecycle'
+import { isActiveWorkerTask } from '@shared/domain/active-worker-task'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { forgoRemovedSessionDraft } from '@/features/composer/state'
@@ -20,11 +21,7 @@ export async function deleteProjectSessionsChildrenFirst(
   const confirmed = [...sessions, ...workersOutsideProject]
   if (
     confirmed.some(
-      (session) =>
-        session.lineage?.role === 'worker' &&
-        session.lineage.historical !== true &&
-        (session.lineage.delegationState === 'working' ||
-          session.lineage.delegationState === 'waiting'),
+      (session) => session.lineage?.role === 'worker' && isActiveWorkerTask(session.lineage),
     )
   ) {
     throw new Error(SESSION_DELETE_BLOCKED_ACTIVE_WORKER_MESSAGE)
