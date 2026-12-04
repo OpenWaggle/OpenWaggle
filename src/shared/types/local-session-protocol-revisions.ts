@@ -101,15 +101,17 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * (`kind` on rejected outcomes and query errors, `errorKind` on error frames), which a
  * revision-31 client decodes exactly and would reject.
  * Revision 33 adds Chats (ADR 0075): `sessions:create-chat` creates a Session with no project in
- * a Chat folder of its own, a lifecycle `create` may name a Chat instead of a project, Session
- * summaries and details name the Chat folder (`chatFolderPath`), and a Workspace may be a
- * `chat-folder`, which a revision-32 client decodes exactly and would reject. Deleting a Session
- * moves the Chat folder it owns to the Trash: `sessions:chat-folder-contents` names that folder
- * and its file count for the delete dialog, and a local-ui `delete` names a folder that stayed
- * (`keptChatFolderPath`). Attachment preparation may be `forChat`, which takes a type the reader
- * refuses as the new `file` attachment kind, and every attachment delivered to a Chat is copied
- * into its Chat folder. The person moves a Chat to a project with `sessions:move-to-project`
- * (local-ui-v1 `move-to-project`), and a moved Session's details say so (`movedFromChat`).
+ * a Chat folder of its own, a lifecycle `create` or `launch` may name a Chat instead of a
+ * project, Session summaries and details name the Chat folder (`chatFolderPath`), a Workspace
+ * may be a `chat-folder`, and a Scheduled task's Launch target may have `projectPath: null` (a
+ * new chat each run, with no `workspace`), which a revision-32 client decodes exactly and would
+ * reject. Deleting a Session moves the Chat folder it owns to the Trash:
+ * `sessions:chat-folder-contents` names that folder and its file count for the delete dialog,
+ * and a local-ui `delete` names a folder that stayed (`keptChatFolderPath`). Attachment
+ * preparation may be `forChat`, which takes a type the reader refuses as the new `file`
+ * attachment kind, and every attachment delivered to a Chat is copied into its Chat folder. The
+ * person moves a Chat to a project with `sessions:move-to-project` (local-ui-v1
+ * `move-to-project`), and a moved Session's details say so (`movedFromChat`).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
