@@ -30,7 +30,7 @@ describe('Heartbeat commands (#388)', () => {
     expect(get).not.toHaveBeenCalled()
   })
 
-  it('lets only the Heartbeat Run own Session report its outcome', async () => {
+  it('lets only the agent of the Heartbeat Run itself report its outcome', async () => {
     const recordRunOutcome = vi.fn()
     const repository = fromPartial<ScheduledTaskRepositoryShape>({
       runOfSessionRun: () =>
@@ -38,18 +38,19 @@ describe('Heartbeat commands (#388)', () => {
       get: () => Effect.succeed({ id: 'task', kind: 'heartbeat', ownerKey: 'owner' }),
       recordRunOutcome,
     })
-    const outcome = await Effect.runPromise(
-      reportHeartbeatOutcome(principal('session-agent:session-b:run'), {
-        operation: 'report-outcome',
-        runId: 'run-a',
-        outcome: 'done',
-      }).pipe(Effect.provideService(ScheduledTaskRepository, repository)),
-    )
-    expect(outcome).toMatchObject({
-      effect: 'rejected',
-      code: 'run_not_scheduled',
-      kind: 'conflict',
-    })
+    const reportAs = (callerId: string) =>
+      Effect.runPromise(
+        reportHeartbeatOutcome(principal(callerId), {
+          operation: 'report-outcome',
+          runId: 'run-a',
+          outcome: 'done',
+        }).pipe(Effect.provideService(ScheduledTaskRepository, repository)),
+      )
+    const refused = { effect: 'rejected', code: 'run_not_scheduled', kind: 'conflict' }
+
+    // Another Session's agent, and an agent of the same Session in another Run.
+    expect(await reportAs('session-agent:session-b:run-a')).toMatchObject(refused)
+    expect(await reportAs('session-agent:session-a:run-b')).toMatchObject(refused)
     expect(recordRunOutcome).not.toHaveBeenCalled()
   })
 })

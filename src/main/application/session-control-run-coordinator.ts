@@ -15,6 +15,7 @@ import {
 import {
   notifyParentOfOrchestrationUpdates,
   requestHiveParentWake,
+  requestHiveWakesForReports,
 } from './hive-parent-wake-request'
 import { requestHiveWorkerCleanup } from './hive-worker-cleanup-request'
 import { publishHostDelegationChange } from './session-control-event-projection'
@@ -148,6 +149,7 @@ function coordinateLiveSessionRuns(input: CoordinateSessionRunsInput) {
         if (settlement.orchestrationUpdate) {
           yield* notifyParentOfOrchestrationUpdates(settlement.orchestrationUpdate.parentSessionId)
         }
+        yield* requestHiveWakesForReports(settlement.reportWakeTargets)
       }
       if (!settlement.accepted) return results
       if (!settlement.scheduled) {

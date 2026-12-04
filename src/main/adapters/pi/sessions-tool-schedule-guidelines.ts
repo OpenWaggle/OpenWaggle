@@ -10,6 +10,17 @@ export const SCHEDULED_TASK_GUIDELINES = [
 ]
 
 /**
+ * For a Heartbeat Run whose Session cannot change Scheduled tasks, such as a Worker's: its Run
+ * identity asks it to pause the task with schedule_update, which it would be refused, and a done
+ * outcome pauses the Heartbeat anyway (`applyHeartbeatOutcome`).
+ */
+export function heartbeatOutcomeOnlyGuideline(permits: (action: string) => boolean) {
+  return permits('schedule_outcome') && !permits('schedule_update')
+    ? 'This Heartbeat Run cannot change Scheduled tasks, so skip schedule_update: end it with schedule_outcome done (it pauses the Heartbeat; say why in note), idle or acted.'
+    : undefined
+}
+
+/**
  * Why a Session can lack the schedule capabilities, and what the user can do instead. It names no
  * other hive action, so a Worker is not pointed at actions it would be refused.
  */
