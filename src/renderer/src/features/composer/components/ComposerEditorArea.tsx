@@ -37,8 +37,11 @@ export function ComposerEditorArea({
   )
 }
 
-/** A Chat has no project files to mention (ADR 0075), so its hint leaves `@ files` out. */
+/**
+ * A Chat has no project files to mention and no project to run Waggle in (ADR 0075), so its hint
+ * names skills only.
+ */
 export function defaultComposerPlaceholder(isLoading: boolean, inChat: boolean) {
-  const hint = inChat ? '/ skills & Waggle' : '/ skills & Waggle · @ files'
+  const hint = inChat ? '/ skills' : '/ skills & Waggle · @ files'
   return `${isLoading ? 'Add a message' : 'Ask anything'} · ${hint}`
 }

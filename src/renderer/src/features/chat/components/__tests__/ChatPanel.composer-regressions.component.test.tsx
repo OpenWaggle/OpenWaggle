@@ -185,8 +185,8 @@ describe('ChatPanel composer regressions', () => {
     )
 
     expect(screen.getByRole('button', { name: 'Project: Chat' })).toBeEnabled()
-    // No project files to mention in a Chat.
-    expect(screen.getByText('Ask anything · / skills & Waggle')).toBeInTheDocument()
+    // No project files to mention, nor a project to run Waggle in.
+    expect(screen.getByText('Ask anything · / skills')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Session environment mode/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Run target/ })).toBeNull()
 

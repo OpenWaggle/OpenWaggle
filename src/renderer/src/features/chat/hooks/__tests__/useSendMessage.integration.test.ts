@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import type { AgentSendPayload } from '@shared/types/agent'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { WaggleConfig } from '@shared/types/waggle'
@@ -161,6 +162,18 @@ describe('createSendHandlers', () => {
       expect(deps.sendMessageToSession).toHaveBeenCalledWith('new-session', payload, config)
       expect(deps.startWaggleCollaboration).toHaveBeenCalledWith('new-session', config)
       expect(deps.sendWaggleMessage).not.toHaveBeenCalled()
+    })
+
+    it('refuses Waggle in a new Chat before creating one, since Waggle needs a project', async () => {
+      const createChat = vi.fn<NonNullable<SendDeps['createChat']>>()
+      const deps = makeDeps({ activeSessionId: null, projectPath: null, createChat })
+      const payload: AgentSendPayload = { text: 'waggle', attachments: [] }
+      const config = fromPartial<WaggleConfig>({ mode: 'sequential' })
+
+      await expect(createSendHandlers(deps).handleSendWaggle(payload, config)).rejects.toThrow(
+        'Waggle needs a project. Choose one to start Waggle.',
+      )
+      expect(createChat).not.toHaveBeenCalled()
     })
   })
 })

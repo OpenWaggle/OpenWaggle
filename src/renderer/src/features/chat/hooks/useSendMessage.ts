@@ -169,17 +169,9 @@ export function createSendHandlers(deps: SendMessageDeps) {
   }
 
   async function handleSendWaggle(payload: AgentSendPayload, config: WaggleConfig) {
-    if (!activeSessionId && !projectPath && createChat) {
-      await sendFirstChatMessage(deps, createChat, payload.text, async (sessionId) => {
-        startWaggleCollaboration(sessionId, config)
-        await sendMessageToSession(sessionId, payload, config)
-      })
-      return
-    }
     if (!activeSessionId) {
-      if (!projectPath) {
-        throw new Error('Select a project before sending.')
-      }
+      // A new Chat has no project, which Waggle runs in (ADR 0075): refuse before creating one.
+      if (!projectPath) throw new Error('Waggle needs a project. Choose one to start Waggle.')
       /*
        * Awaited, and its failure propagates - the same reason the classic path does it. Dispatched
        * fire-and-forget the caller was told the send had succeeded, so a review submitted as a waggle session's
