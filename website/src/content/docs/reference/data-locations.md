@@ -90,11 +90,18 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | `mcp/` | The MCP Registry cache, backups of `mcp.json`, and `mcp.log` |
 | `agents/` | Your agent definitions |
 | `worktrees/` | Managed worktrees. See [Managed worktrees](#managed-worktrees) |
+| `chats/` | One folder for each chat. See [Chat folders](#chat-folders) |
 | `cache/tesseract/` | The text-recognition cache for image attachments |
 
 ## Managed worktrees
 
 OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle/worktrees/<project folder name>/<workspace ID>`. A new worktree's branch is `ow/session-<workspace ID>`, the same ID as its folder. It can differ from the session ID. Sessions that share a workspace use the same checkout. Worktrees made by older versions keep the names they were created with, so check **Session Summary > Environment** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
+
+## Chat folders
+
+OpenWaggle creates a folder for each [chat](/docs/using-openwaggle/chats) when you send its first message, at `~/.openwaggle/chats/<date>-<first words>-<code>`, such as `2026-12-04-split-the-rent-bill-3f9a2c1d`. The date is the local date, the words are up to six from the first message, and the code is the start of the session ID. The name never changes. The folder holds copies of the files you attach in the chat and the files the agent makes there.
+
+Archiving a chat keeps its folder. Deleting the chat moves the folder to the Trash, or the Recycle Bin on Windows, and so does deleting a session you moved from a chat to a project. A chat's workers work in the same folder and never delete it. Pi's session file for a chat is in Pi's `sessions/` folder, under the chat's folder as its working directory.
 
 ## Temporary files
 
@@ -108,6 +115,8 @@ Each session gets a private scratch folder for temporary files, and an evidence 
 `<temp>` is your temporary folder. On macOS and Linux it is `/tmp` when a path under your own temporary folder would be too long for a Unix socket, which is usual on macOS. On Windows it is `%TEMP%`, and the folder is named `ow-scratch` without a user ID. `<profile>` is a short code for the app data folder, so two profiles never share these folders. `<session>` is a short code for the session.
 
 OpenWaggle points `TMPDIR`, `TMP` and `TEMP` at the scratch folder for the agent's shell tools, and `OPENWAGGLE_EVIDENCE_DIR` at the evidence folder. It deletes the scratch folder when you archive or delete the session. It keeps the evidence folder after archiving, and removes it once nothing has been added to it for a week. See [Hives and sessions](/docs/using-openwaggle/hives-and-sessions).
+
+[Web search](/docs/using-openwaggle/web-search) writes the text of PDFs it reads to `pi-web-pdf/`, and clones GitHub repositories into `pi-github-repos/`, both in the Session Host's temporary folder: `$TMPDIR` or `/tmp` on macOS and Linux, `%TEMP%` on Windows.
 
 ## The Session Host's socket
 

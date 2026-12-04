@@ -39,7 +39,7 @@ For an agent, `current` is its own workspace, which can be a worktree. For the C
 
 To start a session in another project, `create` and `launch` take its `projectPath`. Leaving `workspace` out there means `current`, which from outside that project is its main checkout.
 
-A chat has no project, so its workers work in the chat's folder. A `spawn` from a chat, or from one of its workers, takes only `share-parent`. `local` and `new-worktree` fail and say that a chat has no repository. A `create` or `launch` from a chat must name `projectPath`, and `fork` does not work on a chat or its workers.
+A [chat](/docs/using-openwaggle/chats) has no project, so its workers work in the chat's folder. A `spawn` from a chat, or from one of its workers, takes only `share-parent`. `local` and `new-worktree` fail and say that a chat has no repository. A `create` or `launch` from a chat must name `projectPath`, and `fork` does not work on a chat or its workers.
 
 ## Send messages and control runs
 

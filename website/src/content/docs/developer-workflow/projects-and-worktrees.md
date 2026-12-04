@@ -6,7 +6,7 @@ section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-A project is a folder you open in OpenWaggle, and a session is a conversation about work in that project. Before a session's first message, you choose where it works: in the folder you opened, or in a separate Git worktree that OpenWaggle creates for it. Use your current checkout for a small change on the branch you already have. Use a worktree when you want the agent's edits kept apart from your own, or several agents working at once without touching each other's files.
+A project is a folder you open in OpenWaggle, and a session is a conversation about work in that project. Before a session's first message, you choose where it works: in the folder you opened, or in a separate Git worktree that OpenWaggle creates for it. Use your current checkout for a small change on the branch you already have. Use a worktree when you want the agent's edits kept apart from your own, or several agents working at once without touching each other's files. A [chat](/docs/using-openwaggle/chats) belongs to no project and works in its own folder, so it has no checkout or worktree to choose.
 
 ## Choose where a session works
 
