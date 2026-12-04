@@ -2,14 +2,14 @@ import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
-import { isCreateChatCommand } from '@shared/types/session-lifecycle'
+import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 
 function lifecycleTarget(payload: LocalSessionCommandPayload) {
   if (payload.contract !== 'session-lifecycle-v2') return undefined
   const command = payload.request.command
   if (command.operation !== 'launch' && command.operation !== 'create') return undefined
-  return isCreateChatCommand(command)
+  return isChatLifecycleCommand(command)
     ? undefined
     : { operation: command.operation, projectPath: command.projectPath }
 }
@@ -53,7 +53,7 @@ type SessionLifecyclePayload = Extract<
 function normalizedLifecyclePayload(payload: SessionLifecyclePayload) {
   const command = payload.request.command
   if (command.operation !== 'launch' && command.operation !== 'create') return payload
-  if (isCreateChatCommand(command)) return payload
+  if (isChatLifecycleCommand(command)) return payload
   if (!path.isAbsolute(command.projectPath)) return payload
   const projectPath = path.resolve(command.projectPath)
   if (projectPath === command.projectPath) return payload

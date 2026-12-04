@@ -117,8 +117,8 @@ function launchDraftFields(target: ScheduledTaskTarget) {
   if (target.kind !== 'launch') return model
   return {
     ...model,
-    projectPath: target.projectPath,
-    workspace: target.workspace,
+    projectPath: target.projectPath ?? '',
+    ...(target.projectPath === null ? {} : { workspace: target.workspace }),
     agentDefinitionName: target.agentDefinitionName ?? '',
     archiveFinishedSessions: target.archiveFinishedSessions,
   }

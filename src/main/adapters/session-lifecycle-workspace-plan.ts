@@ -1,7 +1,10 @@
 import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { ResolvedAgentDefinitionSnapshot } from '@shared/types/agent-definition'
-import { isCreateChatCommand, type ProjectLifecycleCommand } from '@shared/types/session-lifecycle'
+import {
+  isChatLifecycleCommand,
+  type ProjectLifecycleCommand,
+} from '@shared/types/session-lifecycle'
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
 import { SessionLifecyclePreparationError } from '../errors'
@@ -209,7 +212,7 @@ export function prepareLifecycleWorkspacePlan(
   const command = input.request.command
   const projectPath = root.rootPath
   // A Chat's Workspace is the Chat folder its preparation makes, never one of a project's.
-  if (isCreateChatCommand(command)) {
+  if (isChatLifecycleCommand(command)) {
     return Effect.fail(preparationError('chat-has-no-project-workspace', { projectPath }))
   }
   const selection = selectedWorkspace(command, definition)

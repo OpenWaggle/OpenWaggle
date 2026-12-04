@@ -4,6 +4,7 @@ import type {
   delegationSpecificationSchema,
   forkCommandSchema,
   forkWorkspaceSchema,
+  launchChatCommandSchema,
   launchWorkspaceSchema,
   sessionLifecycleCommandSchema,
   sessionLifecycleOutcomeSchema,
@@ -45,13 +46,30 @@ export type SessionLifecycleCommand = SchemaType<typeof sessionLifecycleCommandS
 /** A `create` that makes a Chat, with no project (ADR 0075). */
 export type CreateChatCommand = SchemaType<typeof createChatCommandSchema>
 
-/** Every lifecycle command but the one that creates a Chat: each names or inherits a project. */
-export type ProjectLifecycleCommand = Exclude<SessionLifecycleCommand, CreateChatCommand>
+/** A `launch` that makes a Chat and starts its first Run, for a Launch schedule (ADR 0075). */
+export type LaunchChatCommand = SchemaType<typeof launchChatCommandSchema>
+
+/** A lifecycle command that makes a Chat, which belongs to no project. */
+export type ChatLifecycleCommand = CreateChatCommand | LaunchChatCommand
+
+/** Every lifecycle command but those that make a Chat: each names or inherits a project. */
+export type ProjectLifecycleCommand = Exclude<SessionLifecycleCommand, ChatLifecycleCommand>
 
 export function isCreateChatCommand(
   command: SessionLifecycleCommand,
 ): command is CreateChatCommand {
   return command.operation === 'create' && 'chat' in command
+}
+
+export function isChatLifecycleCommand(
+  command: SessionLifecycleCommand,
+): command is ChatLifecycleCommand {
+  return 'chat' in command
+}
+
+/** The message a new Chat's folder is named from: the one it starts with. */
+export function chatFirstMessage(command: ChatLifecycleCommand) {
+  return command.operation === 'create' ? command.chat.firstMessage : command.objective
 }
 
 export type SessionLifecycleRequest = SchemaType<typeof sessionLifecycleRequestSchema>

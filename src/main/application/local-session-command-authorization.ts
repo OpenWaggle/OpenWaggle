@@ -1,5 +1,5 @@
 import { matchBy } from '@diegogbrisa/ts-match'
-import { isCreateChatCommand } from '@shared/types/session-lifecycle'
+import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import * as Effect from 'effect/Effect'
@@ -188,7 +188,7 @@ function resolveAuthorizationTarget(payload: AuthorizedLocalSessionCommandPayloa
     }
     const command = payload.request.command
     return projectAuthorizationTarget(
-      isCreateChatCommand(command) ? undefined : command.projectPath,
+      isChatLifecycleCommand(command) ? undefined : command.projectPath,
     )
   })
 }

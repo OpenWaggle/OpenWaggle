@@ -126,7 +126,8 @@ async function launchPayload(invocation: RunInvocation, dependencies: RunCliDepe
   const payload = resolved.payload ?? buildSessionsCliPayload('launch', resolved.arguments)
   if (
     payload.contract !== 'session-lifecycle-v2' ||
-    payload.request.command.operation !== 'launch'
+    payload.request.command.operation !== 'launch' ||
+    'chat' in payload.request.command
   ) {
     throw new Error('openwaggle run could not build a launch request.')
   }

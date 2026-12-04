@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import * as SqlClient from 'effect/sql/SqlClient'
-import { isCreateChatCommand } from '@shared/types/session-lifecycle'
+import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { SessionLifecyclePreparationError } from '../errors'
@@ -169,7 +169,7 @@ function prepareLifecycleAttempt(
       })
       const command = input.request.command
       // A Chat, and a Worker joining a Chat's Hive, read settings at the Chat folder (ADR 0075).
-      const root = isCreateChatCommand(command)
+      const root = isChatLifecycleCommand(command)
         ? {
             rootPath: yield* makeChatFolder(command, input.identities.sessionId, (folder) => {
               chatFolder = folder
@@ -187,7 +187,7 @@ function prepareLifecycleAttempt(
         input.callerId,
         yield* lifecycleAgentToggles(settings.agentDefinitionTogglesByProject, projectPath),
       )
-      const plan = isCreateChatCommand(command)
+      const plan = isChatLifecycleCommand(command)
         ? chatFolderWorkspacePlan(input.identities.workspaceId, projectPath)
         : yield* prepareLifecycleWorkspacePlan(sql, input, root, definition)
       const { profile, forkModelId } = yield* resolveSessionModels({

@@ -1,5 +1,5 @@
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
-import { isCreateChatCommand } from '@shared/types/session-lifecycle'
+import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import { mcpLocalRefusal } from './openwaggle-mcp-refusal-message'
 import type { OpenWaggleMcpServeOptions } from './openwaggle-mcp-server-policy'
 import { assertProjectAllowed } from './openwaggle-mcp-workspace-policy'
@@ -23,7 +23,7 @@ export async function prepareMcpSessionFilesystemScope(
       payload.request.command.operation === 'launch')
   ) {
     // A Chat belongs to no project, so no workspace grant reaches one (ADR 0075).
-    if (isCreateChatCommand(payload.request.command)) {
+    if (isChatLifecycleCommand(payload.request.command)) {
       throw mcpLocalRefusal('target_scope_denied', 'Creating a Chat is not available over MCP.')
     }
     if (options.workspaceRoots.length === 0) {

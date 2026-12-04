@@ -128,7 +128,10 @@ function launchTarget(
   return {
     kind: 'launch',
     projectPath,
-    workspace: launchWorkspace(fields.workspace) ?? base?.workspace ?? 'new-worktree',
+    workspace:
+      launchWorkspace(fields.workspace) ??
+      (base?.projectPath ? base.workspace : undefined) ??
+      'new-worktree',
     ...launchSpecialization(fields, base),
     archiveFinishedSessions:
       fields.archiveFinishedSessions ?? base?.archiveFinishedSessions ?? false,

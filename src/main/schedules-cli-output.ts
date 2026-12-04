@@ -40,9 +40,11 @@ function time(value: number | null, timeZone?: string) {
 }
 
 function taskTarget(task: ScheduledTask) {
-  return task.target.kind === 'heartbeat'
-    ? `Heartbeat into ${task.target.sessionId}`
-    : `Launch schedule in ${task.target.projectPath} (${task.target.workspace})`
+  const { target } = task
+  if (target.kind === 'heartbeat') return `Heartbeat into ${target.sessionId}`
+  return target.projectPath === null
+    ? 'Launch schedule starting a new chat each run'
+    : `Launch schedule in ${target.projectPath} (${target.workspace})`
 }
 
 /** Hourly-or-slower tasks fire within ±5 minutes of their time (ADR 0057). */

@@ -1,6 +1,7 @@
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
-import { isCreateChatCommand } from '@shared/types/session-lifecycle'
+import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
+import { isLocalUserCallerId } from '@shared/utils/local-user-caller'
 import * as Effect from 'effect/Effect'
 import { LocalSessionCommandAuthorizationError } from '../errors'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
@@ -65,6 +66,16 @@ export function scopeNamedProfileExport(
   })
 }
 
+/**
+ * A Chat is made by the person, or by a Scheduled task that acts for the person: the local user
+ * held to the limits of the agent that created it, when those reach every project. A client
+ * profile's scope, or any scope that names projects, never makes one (ADR 0075).
+ */
+function makesChatForThePerson(caller: LocalSessionCallerIdentity) {
+  const scope = caller.baseProfileScope ?? caller.profileAuthority?.scope
+  return isLocalUserCallerId(caller.callerId) && (scope === undefined || scope.all === true)
+}
+
 export function canonicalizeNamedProfileProjectPayload(
   caller: LocalSessionCallerIdentity,
   payload: LocalSessionCommandPayload,
@@ -75,9 +86,10 @@ export function canonicalizeNamedProfileProjectPayload(
     if (command.operation !== 'create' && command.operation !== 'launch') {
       return Effect.succeed(payload)
     }
-    // A client profile's scope names projects; only the person creates a Chat (ADR 0075).
-    if (isCreateChatCommand(command)) {
-      return Effect.fail(new LocalSessionCommandAuthorizationError({ code: 'target_scope_denied' }))
+    if (isChatLifecycleCommand(command)) {
+      return makesChatForThePerson(caller)
+        ? Effect.succeed(payload)
+        : Effect.fail(new LocalSessionCommandAuthorizationError({ code: 'target_scope_denied' }))
     }
     return validateRequiredProjectPath(command.projectPath).pipe(
       Effect.map(

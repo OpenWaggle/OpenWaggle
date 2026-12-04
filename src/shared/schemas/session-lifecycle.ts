@@ -92,6 +92,26 @@ export const launchCommandSchema = Schema.Struct({
   ),
 })
 
+/**
+ * Launches a Chat: creates it in a Chat folder of its own, named from the objective, and starts its
+ * first Run with the objective (ADR 0075). A Launch schedule with no project sends it at each run.
+ */
+export const launchChatCommandSchema = Schema.Struct({
+  operation: Schema.Literal('launch'),
+  chat: Schema.Struct({}),
+  title: Schema.optionalKey(sessionTitleSchema),
+  specialization: Schema.optionalKey(specializationSchema),
+  runAuthorizationOverride: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
+  objective: sessionInputTextSchema,
+  attachmentIds: sessionAttachmentIdsSchema,
+  interactionTimeoutMs: Schema.optionalKey(
+    Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.between(0, MAX_NODE_TIMER_DELAY_MS)),
+    ),
+  ),
+})
+
 const uniqueSpecificationStringsSchema = Schema.Array(sessionInputItemTextSchema).pipe(
   Schema.check(SchemaCheck.maxItems(SESSION_COLLABORATION_COLLECTION_LIMIT)),
   Schema.check(
@@ -160,6 +180,7 @@ export const sessionLifecycleCommandSchema = Schema.Union([
   createChatCommandSchema,
   forkCommandSchema,
   launchCommandSchema,
+  launchChatCommandSchema,
   spawnCommandSchema,
 ])
 

@@ -1,6 +1,6 @@
 import { mkdir, rmdir } from 'node:fs/promises'
 import path from 'node:path'
-import type { CreateChatCommand } from '@shared/types/session-lifecycle'
+import { type ChatLifecycleCommand, chatFirstMessage } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import { chatFolderName } from '../domain/chats/chat-folder-name'
 import { SessionLifecyclePreparationError } from '../errors'
@@ -8,17 +8,21 @@ import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-r
 import { chatFoldersRoot } from '../services/chat-folder-path'
 
 /**
- * Makes the folder a new Chat works in (ADR 0075). The name ends with the Session's id, so a
- * folder that is already there is never adopted.
+ * Makes the folder a new Chat works in (ADR 0075), named from the message it starts with. The name
+ * ends with the Session's id, so a folder that is already there is never adopted.
  */
 export function makeChatFolder(
-  command: CreateChatCommand,
+  command: ChatLifecycleCommand,
   sessionId: string,
   onFolder: (folderPath: string) => void,
 ) {
   const folderPath = path.join(
     chatFoldersRoot(),
-    chatFolderName({ createdAt: new Date(), firstMessage: command.chat.firstMessage, sessionId }),
+    chatFolderName({
+      createdAt: new Date(),
+      firstMessage: chatFirstMessage(command),
+      sessionId,
+    }),
   )
   return Effect.tryPromise({
     try: async () => {

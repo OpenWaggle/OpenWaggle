@@ -4,6 +4,7 @@ import {
   SCHEDULED_TASKS_CONTRACT_VERSION,
   type ScheduledTasksCommand,
 } from '@shared/types/scheduled-task'
+import { isChatSession } from '@shared/domain/chat-session'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createChat,
@@ -81,6 +82,44 @@ function recordingAgent() {
   return { turns, agent }
 }
 
+/** Fires a task now and waits until that run started its Run and the Run ended. */
+async function runNowAndSettle(taskId: string, agent: ScriptedAgent) {
+  const before = (await runsOf(taskId, agent)).length
+  await schedules({ operation: 'run-now', taskId }, agent)
+  // A run still being sent reads as started, with no Session yet.
+  const settled = async () => {
+    const runs = await runsOf(taskId, agent)
+    return runs.length === before + 1 && (runs[0]?.status !== 'started' || runs[0].sessionId)
+  }
+  await eventually(async () => Boolean(await settled()))
+  const [latest] = await runsOf(taskId, agent)
+  if (latest?.status !== 'started' || !latest.sessionId) throw new Error(JSON.stringify(latest))
+  const sessionId = latest.sessionId
+  await eventually(async () => (await latestRunStatus(sessionId)) === 'completed')
+  return sessionId
+}
+
+/** The Session's latest Run status, as the sidebar lists it. */
+async function latestRunStatus(sessionId: string) {
+  const { listSessions } = await import('../../store/sessions')
+  const sessions = await listSessions()
+  return sessions.find((session) => session.id === sessionId)?.latestRun?.status
+}
+
+function newChatEachTime(name: string, prompt: string) {
+  return {
+    operation: 'create',
+    input: {
+      name,
+      prompt,
+      enabled: true,
+      schedule: { kind: 'daily', at: '08:00' },
+      timeZone: 'UTC',
+      target: { kind: 'launch', projectPath: null, archiveFinishedSessions: false },
+    },
+  } satisfies ScheduledTasksCommand
+}
+
 describe('Scheduled tasks in a Chat', () => {
   it('wakes a Chat with a Heartbeat, whose Run works in the Chat folder', async () => {
     const chatId = await createChat('Track the parcel from Lisbon')
@@ -152,5 +191,38 @@ describe('Scheduled tasks in a Chat', () => {
       wakeCheck: 'idle',
     })
     expect(turns).toEqual([])
+  })
+
+  it('starts a new Chat, in a Chat folder of its own, at each run of a Launch schedule with no project', async () => {
+    const { turns, agent } = recordingAgent()
+    const task = await createdTask(
+      newChatEachTime('Morning brief', 'Summarize the news for today.'),
+      agent,
+    )
+    expect(task).toMatchObject({ kind: 'launch', projectPath: null })
+
+    const first = await runNowAndSettle(task.id, agent)
+    const second = await runNowAndSettle(task.id, agent)
+
+    expect(first).not.toBe(second)
+    const chats = [await sessionDetail(first), await sessionDetail(second)]
+    const folders = chats.map((chat) => chat.chatFolderPath ?? '')
+    expect(new Set(folders).size).toBe(2)
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(new Date())
+    for (const chat of chats) {
+      expect(isChatSession(chat)).toBe(true)
+      expect(chat).toMatchObject({ projectPath: null, title: `Morning brief · ${date}` })
+      expect(path.dirname(chat.chatFolderPath ?? '')).toBe(
+        path.join(chatHive.host.root, 'home', '.openwaggle', 'chats'),
+      )
+      expect((await fs.stat(chat.chatFolderPath ?? '')).isDirectory()).toBe(true)
+    }
+    expect(turns).toEqual(
+      chats.map((chat) => ({
+        sessionId: chat.id,
+        text: 'Summarize the news for today.',
+        workingPath: chat.chatFolderPath,
+      })),
+    )
   })
 })

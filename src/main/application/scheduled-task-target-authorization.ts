@@ -11,7 +11,7 @@ const PROBE_TEXT = 'Scheduled task authorization probe.'
 
 /**
  * The Session Control request a Scheduled task run sends: a Run start for a Heartbeat, a Session
- * launch for a Launch schedule. A task never does more than its creator could do by hand, so
+ * launch for a Launch schedule, which launches a new Chat when it has no project. A task never does more than its creator could do by hand, so
  * creating one is authorized as that request would be (ADR 0057), and each run sends it.
  */
 export function scheduledTaskRunPayload(input: {
@@ -57,9 +57,15 @@ export function scheduledTaskRunPayload(input: {
       idempotencyKey: input.idempotencyKey,
       command: {
         operation: 'launch',
-        projectPath: target.projectPath,
+        // With no project, each run starts a new Chat in a Chat folder of its own (ADR 0075).
+        ...(target.projectPath === null
+          ? { chat: {} }
+          : {
+              projectPath: target.projectPath,
+              workspace:
+                target.workspace === 'local' ? { mode: 'local' } : { mode: 'new-worktree' },
+            }),
         ...(input.title ? { title: input.title } : {}),
-        workspace: target.workspace === 'local' ? { mode: 'local' } : { mode: 'new-worktree' },
         ...(Object.keys(specialization).length > 0 ? { specialization } : {}),
         objective: input.text,
         attachmentIds: [],

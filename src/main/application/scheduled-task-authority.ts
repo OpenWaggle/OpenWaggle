@@ -116,7 +116,9 @@ function agentTargetRefusal(principal: ScheduledTaskPrincipal, target: Scheduled
     const repository = yield* ScheduledTaskRepository
     if (target.kind === 'launch') {
       const scope = principal.caller.baseProfileScope ?? principal.caller.profileAuthority?.scope
-      if (!launchNeedsKnownProject(principal.creator, scope)) return null
+      if (target.projectPath === null || !launchNeedsKnownProject(principal.creator, scope)) {
+        return null
+      }
       if (yield* repository.projectKnown(target.projectPath)) return null
       return { code: 'target_not_found', message: UNKNOWN_LAUNCH_PROJECT_MESSAGE } as const
     }
