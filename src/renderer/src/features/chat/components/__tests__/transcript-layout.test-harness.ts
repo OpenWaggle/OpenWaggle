@@ -13,9 +13,12 @@ const OVERRIDDEN = ['scrollHeight', 'clientHeight', 'offsetHeight', 'scrollTop']
  * space takes its inline height, and the scroller clamps `scrollTop` like a browser does. Like a
  * browser, a write or a clamp queues one `scroll` event, which `flushScroll` delivers.
  *
+ * `rowLeft` is where the conversation frames start from the scroller's left edge: the gutter the
+ * prompt rail needs (ADR 0075). The default leaves none.
+ *
  * Returns a `restore` that puts jsdom's own property descriptors back.
  */
-export function installLayout() {
+export function installLayout(options: { readonly rowLeft?: number } = {}) {
   const heights = new Map<string, number>()
   let rawScrollTop = 0
   let scrollPending = false
@@ -38,7 +41,7 @@ export function installLayout() {
     }
     return rawScrollTop
   }
-  const rect = (top: number, height: number) => new DOMRect(0, top, 800, height)
+  const rect = (top: number, height: number, left = 0) => new DOMRect(left, top, 800, height)
 
   const originals = OVERRIDDEN.map(
     (property) =>
@@ -51,10 +54,14 @@ export function installLayout() {
       if (this.hasAttribute(ROW_KEY_ATTRIBUTE)) {
         let offset = 0
         for (const element of rowElements()) {
-          if (element === this) return rect(offset - scrollTop(), rowHeight(element))
+          if (element === this) {
+            return rect(offset - scrollTop(), rowHeight(element), options.rowLeft)
+          }
           offset += rowHeight(element)
         }
       }
+      // The transcript's other frames (its top edge, extension surfaces) start where rows do.
+      if (this.hasAttribute('data-chat-content-frame')) return rect(0, 0, options.rowLeft)
       return rect(0, 0)
     })
   function define(property: (typeof OVERRIDDEN)[number], descriptor: PropertyDescriptor) {
