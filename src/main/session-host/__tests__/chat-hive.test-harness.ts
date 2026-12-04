@@ -205,6 +205,40 @@ export async function createChat(firstMessage: string) {
   return result.response.outcome.sessionId
 }
 
+/** The person's Session in a project, which makes the project one OpenWaggle knows. */
+export async function createProjectSession(projectPath: string) {
+  const { dispatchLocalSessionCommand } =
+    await import('../../application/local-session-command-dispatcher')
+  const result = await run(
+    dispatchLocalSessionCommand({
+      caller: { callerId: 'gui:local-user' },
+      payload: lifecyclePayload(`create-${projectPath}`, {
+        operation: 'create',
+        projectPath,
+        workspace: { mode: 'local' },
+      }),
+    }),
+  )
+  if (
+    result.contract !== 'session-lifecycle-v2' ||
+    result.response.outcome.effect !== 'created-root'
+  ) {
+    throw new Error(`The project Session was not created: ${JSON.stringify(result)}`)
+  }
+  return result.response.outcome.sessionId
+}
+
+/** Whether `sessionId` is a Worker `parentId` spawned. */
+export async function isWorkerOf(sessionId: string, parentId: string) {
+  const rows = await runSql(
+    (sql) => sql`
+      SELECT 1 FROM session_spawn_lineage
+      WHERE child_session_id = ${sessionId} AND parent_session_id = ${parentId}
+    `,
+  )
+  return rows.length === 1
+}
+
 function lifecyclePayload(
   key: string,
   command: Extract<
