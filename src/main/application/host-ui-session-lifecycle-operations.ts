@@ -249,7 +249,10 @@ export function beginProjectRemoval(args: readonly unknown[]) {
   })
 }
 
-/** Deletes one session through the Host and forgets its local run state. */
+/**
+ * Deletes one session through the Host and forgets its local run state. Returns the Chat folder
+ * the Session owned when it stayed on disk instead of moving to the Trash (ADR 0075).
+ */
 export function deleteSessionWithOptions(sessionId: SessionId, options: SessionDeleteOptions) {
   return Effect.gen(function* () {
     const deletion = mutateLocalUiSession({
@@ -258,12 +261,15 @@ export function deleteSessionWithOptions(sessionId: SessionId, options: SessionD
       ...(options.removingProject ? { removingProject: true } : {}),
       ...(options.requireArchived ? { requireArchived: true } : {}),
     })
-    yield* options.removingProject ? deleteSessionForProjectRemoval(sessionId, deletion) : deletion
+    const response = yield* options.removingProject
+      ? deleteSessionForProjectRemoval(sessionId, deletion)
+      : deletion
     yield* Effect.sync(() => {
       clearAgentPhase(sessionId)
       clearStreamBuffer(sessionId)
       cleanupSessionRun(sessionId)
       emitRunCompleted(sessionId)
     })
+    return response.keptChatFolderPath ?? null
   })
 }

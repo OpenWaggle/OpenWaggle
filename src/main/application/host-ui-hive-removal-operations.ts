@@ -5,7 +5,11 @@ import {
   SESSION_NOT_ARCHIVED_MESSAGE,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
-import type { SessionDeleteOptions } from '@shared/types/session'
+import type {
+  KeptChatFolder,
+  SessionDeleteOptions,
+  SessionDeletionResult,
+} from '@shared/types/session'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 import {
@@ -191,15 +195,25 @@ function alreadyDeleted(error: unknown) {
  * deleted the Session is kept (`HiveDeletionIncompleteError`). A project removal deletes its
  * Sessions leaves first itself, one at a time.
  *
- * Returns every Session it deleted.
+ * Returns every Session it deleted, and the Chat folders they owned that stayed on disk instead
+ * of moving to the Trash (ADR 0075).
  */
 export function deleteSessionWithHive(sessionId: SessionId, options: SessionDeleteOptions) {
   return Effect.gen(function* () {
     const repository = yield* SessionRepository
+    const keptChatFolders: KeptChatFolder[] = []
+    const deleteOne = (id: SessionId) =>
+      deleteSessionWithOptions(id, options).pipe(
+        Effect.tap((path) =>
+          Effect.sync(() => {
+            if (path !== null) keptChatFolders.push({ sessionId: id, path })
+          }),
+        ),
+      )
     const before = options.removingProject ? [] : yield* repository.listHiveSubtree(sessionId)
     if (workersOf(before).length === 0) {
-      yield* deleteSessionWithOptions(sessionId, options)
-      return [sessionId]
+      yield* deleteOne(sessionId)
+      return { sessionIds: [sessionId], keptChatFolders }
     }
     if (!options.requireArchived) {
       if (before[0]?.archived !== true) {
@@ -213,7 +227,7 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
     const deleted: SessionId[] = []
     const failures: unknown[] = []
     for (const worker of workers) {
-      const outcome = yield* Effect.result(deleteSessionWithOptions(worker.sessionId, options))
+      const outcome = yield* Effect.result(deleteOne(worker.sessionId))
       if (Result.isSuccess(outcome)) {
         deleted.push(worker.sessionId)
         continue
@@ -233,7 +247,7 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
         ),
       )
     }
-    yield* deleteSessionWithOptions(sessionId, options).pipe(
+    yield* deleteOne(sessionId).pipe(
       // Every Worker went, so the Workers stay deleted whatever kept the Session itself.
       Effect.mapError(
         (error) =>
@@ -243,7 +257,7 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
           ),
       ),
     )
-    return [...deleted, sessionId]
+    return { sessionIds: [...deleted, sessionId], keptChatFolders }
   })
 }
 
@@ -266,6 +280,7 @@ export function deleteSession(args: readonly unknown[]) {
     yield* requireOptionalArgCount(args, 1, TWO_ARGUMENTS)
     const sessionId = yield* validateSessionId(args[0])
     const options = yield* validateDeleteOptions(args[1])
-    yield* deleteSessionWithHive(sessionId, options)
+    const { keptChatFolders } = yield* deleteSessionWithHive(sessionId, options)
+    return { keptChatFolders } satisfies SessionDeletionResult
   })
 }

@@ -45,6 +45,7 @@ import {
   SESSION_NODE_MUTATION_REVISION_COLUMNS_MIGRATION_ID,
   SESSION_RESOURCE_DOCS_IMAGE_MIGRATION_ID,
   SESSION_RUN_AGENT_WORK_MIGRATION_ID,
+  CHAT_FOLDER_DELETION_MIGRATION_ID,
   CHAT_FOLDER_WORKSPACE_MIGRATION_ID,
   SESSION_TITLE_PROVENANCE_MIGRATION_ID,
 } from './session-host-schema-identity'
@@ -146,6 +147,7 @@ const currentIdentities = [
   { id: SESSION_AGENT_ORIGIN_MIGRATION_ID, name: 'session-agent-origins' },
   { id: SESSION_RUN_AGENT_WORK_MIGRATION_ID, name: 'session-run-agent-work' },
   { id: CHAT_FOLDER_WORKSPACE_MIGRATION_ID, name: 'chat-folder-workspaces' },
+  { id: CHAT_FOLDER_DELETION_MIGRATION_ID, name: 'chat-folder-deletion' },
 ]
 
 export interface MigrationIdentity {

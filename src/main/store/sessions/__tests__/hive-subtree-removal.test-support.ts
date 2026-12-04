@@ -85,15 +85,21 @@ export function withArchivedItemStates<A, E, R>(
 /**
  * Routes `dispatchMock`, the mocked Local Session dispatcher, to the real organization service,
  * and records each Host command (`archive:worker-a`, `delete:queen`) in order. A deletion of a
- * Session in `refused` fails as the Host refuses a fork source.
+ * Session in `refused` fails as the Host refuses a fork source; one in `keptChatFolders` reports
+ * that the Chat folder it owned stayed at that path.
  */
 export function useHiveRemovalHost(prefix: string, dispatchMock: Mock) {
   const host = useHiveHostTestContext(prefix)
-  const log: { commands: string[]; refused: Set<string> } = { commands: [], refused: new Set() }
+  const log: {
+    commands: string[]
+    refused: Set<string>
+    keptChatFolders: Map<string, string>
+  } = { commands: [], refused: new Set(), keptChatFolders: new Map() }
 
   beforeEach(() => {
     log.commands = []
     log.refused = new Set()
+    log.keptChatFolders = new Map()
     dispatchMock.mockImplementation((input) => {
       const { payload } = input
       const { command } = payload.request
@@ -109,7 +115,13 @@ export function useHiveRemovalHost(prefix: string, dispatchMock: Mock) {
           )
         : Effect.succeed({
             contract: 'local-ui-v1',
-            response: { requestId: payload.request.requestId, effect: 'session-deleted' },
+            response: {
+              requestId: payload.request.requestId,
+              effect: 'session-deleted',
+              ...(log.keptChatFolders.has(command.sessionId)
+                ? { keptChatFolderPath: log.keptChatFolders.get(command.sessionId) }
+                : {}),
+            },
           })
     })
   })

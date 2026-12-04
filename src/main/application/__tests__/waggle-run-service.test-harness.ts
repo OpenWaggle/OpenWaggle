@@ -15,7 +15,10 @@ import {
   AgentKernelService,
 } from '../../ports/agent-kernel-service'
 import { ProviderService } from '../../ports/provider-service'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { type PersistSessionSnapshotInput, SessionRepository } from '../../ports/session-repository'
 import { SettingsService } from '../../services/settings-service'
 import { EmptyExtensionRuntimeLayer } from './extension-runtime-test-layer'
@@ -84,7 +87,7 @@ const TestSessionProjectionLayer = Layer.succeed(SessionProjectionRepository, {
   list: () => Effect.succeed([]),
   listDetails: () => Effect.succeed([]),
   create: () => Effect.succeed(session),
-  delete: () => Effect.void,
+  delete: () => Effect.succeed(NOTHING_KEPT),
   archive: () => Effect.void,
   unarchive: () => Effect.void,
   listArchived: () => Effect.succeed([]),

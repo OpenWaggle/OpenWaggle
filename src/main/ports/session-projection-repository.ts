@@ -26,6 +26,17 @@ import type { SessionProjectionRepositoryError } from '../errors'
  */
 export type SessionDeletionOptions = SessionDeleteOptions
 
+/**
+ * What a deletion left on disk. The Chat folder the Session owned moves to the Trash (ADR 0075);
+ * when the Trash refused it, or another Session still works in it, it stays where it was.
+ */
+export interface SessionDeletionOutcome {
+  readonly keptChatFolderPath: string | null
+}
+
+/** A deletion that left nothing behind. */
+export const NOTHING_KEPT: SessionDeletionOutcome = { keptChatFolderPath: null }
+
 export interface SessionProjectionRepositoryShape {
   readonly get: (id: SessionId) => Effect.Effect<SessionDetail, SessionProjectionRepositoryError>
   readonly getOptional: (
@@ -50,7 +61,7 @@ export interface SessionProjectionRepositoryShape {
   readonly delete: (
     id: SessionId,
     options?: SessionDeletionOptions,
-  ) => Effect.Effect<void, SessionProjectionRepositoryError>
+  ) => Effect.Effect<SessionDeletionOutcome, SessionProjectionRepositoryError>
   /** Resume crash-interrupted Session deletions before the Host starts accepting clients. */
   readonly recoverPendingDeletions?: () => Effect.Effect<void>
   readonly archive: (id: SessionId) => Effect.Effect<void, SessionProjectionRepositoryError>

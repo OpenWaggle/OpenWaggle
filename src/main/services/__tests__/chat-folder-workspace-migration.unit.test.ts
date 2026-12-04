@@ -119,10 +119,12 @@ function insertWorkspace(
 }
 
 describe('Chat folder Workspace migration', () => {
-  it('is the newest migration this binary supports, after 89', () => {
+  it('is migration 90, which this binary supports', () => {
     expect(CHAT_FOLDER_WORKSPACE_MIGRATION.id).toBe(90)
-    expect(APP_MIGRATIONS.at(-1)).toBe(CHAT_FOLDER_WORKSPACE_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(CHAT_FOLDER_WORKSPACE_MIGRATION.id)
+    expect(APP_MIGRATIONS).toContain(CHAT_FOLDER_WORKSPACE_MIGRATION)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      CHAT_FOLDER_WORKSPACE_MIGRATION.id,
+    )
   })
 
   it('keeps every Workspace resource and what refers to it', async () => {

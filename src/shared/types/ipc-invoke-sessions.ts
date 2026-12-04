@@ -14,6 +14,7 @@ import type {
   SessionCatalogPage,
   SessionCopyToNewResult,
   SessionDeleteOptions,
+  SessionDeletionResult,
   SessionDetail,
   SessionNavigateTreeOptions,
   SessionProjectPage,
@@ -76,7 +77,7 @@ export interface IpcSessionInvokeChannelMap {
    */
   'sessions:delete': {
     args: [id: SessionId, options?: SessionDeleteOptions]
-    return: undefined
+    return: SessionDeletionResult
   }
   /**
    * The desktop app is about to remove a project and read the Sessions it deletes: Pi session

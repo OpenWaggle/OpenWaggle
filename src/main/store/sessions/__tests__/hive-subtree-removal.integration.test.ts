@@ -112,7 +112,22 @@ describe('Archiving and deleting a Session with the Hive under it', () => {
       'delete:worker-b',
       'delete:queen',
     ])
-    expect(result.deleted).toEqual(['grandchild', 'worker-a', 'worker-b', 'queen'])
+    expect(result.deleted).toEqual({
+      sessionIds: ['grandchild', 'worker-a', 'worker-b', 'queen'],
+      keptChatFolders: [],
+    })
+  })
+
+  it('reports each Chat folder a Session in the Hive kept instead of moving it to the Trash', async () => {
+    log.keptChatFolders.set('worker-b', '/chats/worker-b')
+    log.keptChatFolders.set('queen', '/chats/queen')
+
+    const result = await runInHive('delete-kept-folders', () => deleteSessionWithHive(QUEEN, {}))
+
+    expect(result.keptChatFolders).toEqual([
+      { sessionId: 'worker-b', path: '/chats/worker-b' },
+      { sessionId: 'queen', path: '/chats/queen' },
+    ])
   })
 
   it('keeps the Queen when one of her Workers cannot be deleted', async () => {

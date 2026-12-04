@@ -12,6 +12,7 @@ export const SESSION_LIFECYCLE_RESOURCE_SCHEMA_STATEMENTS = [
     checkpoint_refs_json TEXT,
     pi_session_file TEXT,
     staged_pi_session_file TEXT,
+    chat_folder_workspace_id TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )

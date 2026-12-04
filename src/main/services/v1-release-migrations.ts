@@ -1,3 +1,4 @@
+import { CHAT_FOLDER_DELETION_MIGRATION } from './chat-folder-deletion-migration'
 import { CHAT_FOLDER_WORKSPACE_MIGRATION } from './chat-folder-workspace-migration'
 import type { AppMigration } from './database-migrations'
 import { HIVE_WAKE_CAUSE_MIGRATION } from './hive-wake-cause-migration'
@@ -17,4 +18,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   SESSION_AGENT_ORIGIN_MIGRATION,
   SESSION_RUN_AGENT_WORK_MIGRATION,
   CHAT_FOLDER_WORKSPACE_MIGRATION,
+  CHAT_FOLDER_DELETION_MIGRATION,
 ]
