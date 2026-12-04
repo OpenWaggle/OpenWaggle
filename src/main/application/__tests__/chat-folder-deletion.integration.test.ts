@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { chatFoldersRoot } from '../../services/chat-folder-path'
 import {
   chatFolderContentsThroughHost,
   chatFolderOf,
@@ -13,6 +14,7 @@ import {
   interruptDeletionAfterCommit,
   moveChatToProject,
   ownedChatFolderCountThroughHost,
+  pointChatFolderRecordAt,
   recoverPendingDeletions,
   sessionDetail,
   shareWorkspace,
@@ -51,6 +53,8 @@ vi.mock('electron', () => ({
 }))
 
 const host = installChatFolderHost(state)
+/** Where a test puts a link to a folder outside the Chat folders. */
+const linkAmongChatFolders = path.join(chatFoldersRoot(), 'linked')
 
 beforeEach(async () => {
   trash.directory = path.join(host.root, 'Trash')
@@ -59,8 +63,9 @@ beforeEach(async () => {
   await fs.mkdir(trash.directory, { recursive: true })
 })
 
-afterEach(() => {
+afterEach(async () => {
   trash.calls = []
+  await fs.rm(linkAmongChatFolders, { force: true })
 })
 
 async function chatWithFiles(names: readonly string[]) {
@@ -145,6 +150,27 @@ describe('Which Chat folder a deletion moves to the Trash', () => {
 
     expect(await exists(queen.folder)).toBe(true)
     expect(trash.calls).toEqual([worker.folder])
+  })
+
+  // Review of PR #580: the stored path went to the Trash unchecked.
+  it.each([
+    ['a folder outside the Chat folders', (outside: string) => outside],
+    ['the folder every Chat folder is made in', () => chatFoldersRoot()],
+    ['a link among the Chat folders to a folder outside them', () => linkAmongChatFolders],
+  ])('is never %s, which a damaged record names', async (_name, recorded) => {
+    const chat = await chatWithFiles([])
+    const outside = path.join(host.root, 'Documents')
+    await fs.mkdir(outside)
+    await fs.writeFile(path.join(outside, 'taxes.pdf'), 'pdf')
+    await fs.symlink(outside, linkAmongChatFolders)
+    await pointChatFolderRecordAt(chat.id, recorded(outside))
+
+    const result = await deleteThroughHost(chat.id)
+
+    expect(result).toEqual({ keptChatFolders: [{ sessionId: chat.id, path: recorded(outside) }] })
+    expect(await sessionDetail(chat.id)).toBeNull()
+    expect(trash.calls).toEqual([])
+    expect(await fs.readdir(outside)).toEqual(['taxes.pdf'])
   })
 
   it('stays where it is while another Session still works in it', async () => {

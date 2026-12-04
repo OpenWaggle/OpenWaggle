@@ -1,6 +1,8 @@
-import { lstat } from 'node:fs/promises'
+import { lstat, realpath } from 'node:fs/promises'
+import path from 'node:path'
 import type { SessionId } from '@shared/types/brand'
 import { createLogger } from '../logger'
+import { chatFoldersRoot } from '../services/chat-folder-path'
 import type {
   forgetChatFolderWorkspace,
   readDeletedSessionChatFolder,
@@ -29,10 +31,51 @@ async function folderExists(folderPath: string) {
 }
 
 /**
+ * Whether `folderPath` is in the folder every Chat folder is made in, comparing real paths, so a
+ * link there to a folder elsewhere is not. That folder itself is not.
+ */
+async function isAmongChatFolders(folderPath: string) {
+  try {
+    const [root, folder] = await Promise.all([realpath(chatFoldersRoot()), realpath(folderPath)])
+    const relative = path.relative(root, folder)
+    return (
+      relative !== '' &&
+      relative !== '..' &&
+      !relative.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relative)
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Moves `folderPath` to the Trash, or answers false when it stays where it is: a path its record
+ * names outside the Chat folders is never trashed, as a damaged record could name any folder.
+ */
+async function trashChatFolderIfAmongChatFolders(
+  input: ChatFolderDisposalDependencies,
+  folderPath: string,
+  sessionId: SessionId,
+) {
+  if (!(await isAmongChatFolders(folderPath))) {
+    logger.warn('Kept a deleted Session’s Chat folder its record places outside the Chat folders', {
+      sessionId: String(sessionId),
+      folderPath,
+      chatFoldersRoot: chatFoldersRoot(),
+    })
+    return false
+  }
+  await input.trashChatFolder(folderPath)
+  return true
+}
+
+/**
  * The deleted Session's own Chat folder goes to the Trash, never away for good (ADR 0075), and its
  * Workspace record goes with it. A folder already gone needs nothing. A folder the Trash refuses,
- * or one another Session still works in, stays where it is, and its path is returned so the
- * person can be told; the Session is deleted either way.
+ * one another Session still works in, or one its record places outside the Chat folders stays
+ * where it is, and its path is returned so the person can be told; the Session is deleted either
+ * way.
  */
 export async function disposeDeletedSessionChatFolder(
   input: ChatFolderDisposalDependencies,
@@ -52,7 +95,9 @@ export async function disposeDeletedSessionChatFolder(
   }
   let kept = false
   try {
-    if (await folderExists(folder.path)) await input.trashChatFolder(folder.path)
+    if (await folderExists(folder.path)) {
+      kept = !(await trashChatFolderIfAmongChatFolders(input, folder.path, sessionId))
+    }
   } catch (error) {
     kept = true
     logger.warn('Kept a deleted Session’s Chat folder the Trash refused', {

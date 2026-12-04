@@ -188,6 +188,17 @@ export async function moveChatToProject(sessionId: SessionId, projectPath: strin
   )
 }
 
+/** Points the Workspace record of `sessionId`'s Chat folder at `workingPath`, as a damaged row would. */
+export async function pointChatFolderRecordAt(sessionId: SessionId, workingPath: string) {
+  const workspace = await workspaceRecord({ sessionId })
+  if (!workspace) throw new Error('The Session has no Workspace.')
+  await runSql(
+    (sql) => sql`
+      UPDATE workspace_resources SET working_path = ${workingPath} WHERE id = ${workspace.id}
+    `,
+  )
+}
+
 /** A deletion the Host stopped in, after the Session row went and before its files were cleaned. */
 export async function interruptDeletionAfterCommit(sessionId: SessionId) {
   const store = await import('../../store/session-details')
