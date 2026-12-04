@@ -1,7 +1,12 @@
 import path from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { connectRenderer } from '../../bench/app-proof'
-import { freePort, startElectronApp, stopElectronApp } from '../../bench/electron-installed-app'
+import {
+  createScratchProfile,
+  freePort,
+  startElectronApp,
+  stopElectronApp,
+} from '../../bench/electron-installed-app'
 import { unpackagedApp } from '../../perf-gate/ab-run'
 import { launchOpenWaggleElectron } from '../../playwright-electron-launcher'
 
@@ -46,12 +51,8 @@ export async function launchQaApp(input: {
   }
   const started = startElectronApp({
     app: unpackagedApp(input.rootDir),
-    profile: {
-      root: input.profile,
-      userData: userDataDir,
-      home: homeDir,
-      piAgentDir: path.join(homeDir, '.pi', 'agent'),
-    },
+    // It creates the home directory: without one Windows cannot resolve the app's data paths.
+    profile: createScratchProfile(input.profile),
     cdpPort: await freePort(),
   })
   try {

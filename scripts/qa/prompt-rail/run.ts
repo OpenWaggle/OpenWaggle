@@ -175,13 +175,15 @@ async function qa(outputDir: string, profile: string, overCdp: boolean) {
     const base = { app, page, cdp: await page.context().newCDPSession(page), outputDir }
     const sizing: QaContext = { ...base, viewportOverride: false, frameMs: 0, reducedMotion: false }
     await setViewport(sizing, WIDE_WINDOW)
+    const reducedMotion = await page.evaluate(
+      () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    )
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     const context: QaContext = {
       ...base,
       viewportOverride: sizing.viewportOverride,
       frameMs: await frames(app, page),
-      reducedMotion: await page.evaluate(
-        () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-      ),
+      reducedMotion,
     }
     const checks = await runChecks(context)
     const measurements = await measureRail(context).catch((error: unknown) => {

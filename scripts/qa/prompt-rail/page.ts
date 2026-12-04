@@ -10,8 +10,12 @@ export interface QaContext {
   readonly outputDir: string
   /** True once the window could not take the asked size and the page is laid out by override. */
   viewportOverride: boolean
-  /** The frame interval the page gets, and whether the system asks for reduced motion. */
+  /** The frame interval the page gets. */
   readonly frameMs: number
+  /**
+   * Whether the system asks for reduced motion. The QA tells the page it does not, so the rail
+   * animates everywhere, but Chromium still skips a smooth scroll's animation on such a system.
+   */
   readonly reducedMotion: boolean
 }
 

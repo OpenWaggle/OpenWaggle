@@ -143,7 +143,7 @@ export async function checkFarJump(context: QaContext) {
   await parkPointer(context.page)
   return {
     name: 'A press on a prompt outside the mounted rows lands at 24px and lights its bubble',
-    pass: jump.landed && (jump.flashed || context.reducedMotion),
+    pass: jump.landed && jump.flashed,
     detail: describeJump(jump),
   }
 }
@@ -298,7 +298,7 @@ export async function checkReducedMotion(context: QaContext) {
       detail: describeJump(jump),
     }
   } finally {
-    await page.emulateMedia({ reducedMotion: null })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await parkPointer(page)
   }
 }
