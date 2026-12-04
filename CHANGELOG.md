@@ -52,7 +52,7 @@ No `openwaggle hive` or `openwaggle access` flag takes inline JSON any more. The
 From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`, `agents`, `mcp`, `recovery`, `status` and `host` commands, and of `update --check --json`, is covered by semver, and so are the error kinds, exit codes and watch records. A few parts of it change once now, so scripts written against the betas may need an update.
 
 - The envelope's `command` is the whole command after `openwaggle`, for example `"command":"hive list"`, `"schedules list"`, `"host stop"` or `"access profiles list"`. Before, `hive` and `schedules` printed only the action, such as `"list"`, `host` printed `"host-stop"` and `"host-start"`, `host status` printed `"status"`, and `mcp registry search`, `get` and `add` printed `"mcp registry"`.
-- `openwaggle schedules export` prints `{"schemaVersion":1,"type":"scheduled-tasks","tasks":[…]}` instead of a bare array, with or without `--json`. `schedules import` reads both, for all of 1.x, and refuses an export from a newer OpenWaggle with a message to update. `schedules import --json` always answers with an array, also for one task.
+- `openwaggle schedules export` prints `{"schemaVersion":2,"type":"scheduled-tasks","tasks":[…]}` instead of a bare array, with or without `--json`. Version 2 added Launch schedules that start a new chat. `schedules import` reads the bare array and both versions, for all of 1.x, and refuses an export from a newer OpenWaggle with a message to update. `schedules import --json` always answers with an array, also for one task.
 - A `hive watch --jsonl` or `hive exports-watch --jsonl` event record is now `{"kind":"event","cursor":…,"timestamp":…,"event":{"kind":…,"sessionId":…}}`, beside the `cursor` and `resync-required` records. Before, an event record had no `kind` and carried the event in `payload`, and a resync record named itself in `status` instead of `kind`. `openwaggle run --jsonl` prints its events as the same `event` records. Skip record kinds you do not know. The bodies of `session-transport` and `session-waggle-transport` events follow Pi and can change in any release, so read stable state with `hive read` or `hive status`.
 - A watch that ends with a `resync-required` record exits with 9, the new `resync_required` error kind, instead of 1.
 - The Session Host now names the kind of every refusal. Rejected outcomes and query errors carry `kind` beside `code`, the CLI exits with that kind's code, and every `openwaggle_hive` MCP tool error for a refusal, by the Session Host or by the server's own grants and scope, starts with the code and its kind, such as `target_scope_denied (authorization): …`. Some refusals exit differently than in the betas. For example, a missing delegation `reason` or an empty report is now a usage error (exit 2) instead of a conflict (6), and `parent_required` and `worker_required` are authorization errors (4). The full list is in [Hive CLI](https://openwaggle.ai/docs/developer-workflow/hive-cli#exit-codes-that-changed-before-10).
@@ -113,6 +113,17 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - An agent in a top-level session you started from the app can now find, read, message, steer, interrupt, archive and start sessions in your other OpenWaggle projects. Workers, and runs started by a project-scoped CLI profile or MCP client, stay in their own project.
 - Each session gets its own scratch folder, so agents in two sessions no longer overwrite each other's temporary files.
 - Agents can look up and read the OpenWaggle documentation installed with the app.
+
+### Chats and web search
+
+[Chats](https://openwaggle.ai/docs/using-openwaggle/chats) are new. New chat in the sidebar starts a session with no project, for questions and tasks that are not about a codebase.
+
+- A chat is not a sandbox. Its agent has the same access to your computer as a session in a project: it can read and change files, run commands and reach the network. The access pill in the composer shows that access and changes it.
+- Each chat works in a folder of its own under `~/.openwaggle/chats/`. Files you attach are copied there, and the Files button in the header lists what is in it. Deleting a chat moves that folder to the Trash. Archiving keeps it.
+- Move to project… turns a chat into a session of a project, once. Its files stay in the chat's folder.
+- A chat can have Workers and Scheduled tasks. A Launch schedule can start a new chat each time instead of a session in a project.
+- [Web search](https://openwaggle.ai/docs/using-openwaggle/web-search) is on by default, in chats and in project sessions. The agent can search the web and read pages from the first message. Each search sends your question to a search service: OpenAI when your model runs on a ChatGPT sign-in, otherwise Exa. Turn it off, choose another service or add a key in Settings > Web search.
+- OpenWaggle ships its own web search, so a `pi-web-access` package you installed for the `pi` command is not loaded in OpenWaggle, and its `web-search.json` is not read.
 
 ### Scheduled tasks
 
