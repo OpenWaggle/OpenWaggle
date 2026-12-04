@@ -4,6 +4,7 @@ import { ModelSelector } from '@/features/providers/components'
 import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useComposerModel } from '../hooks/useComposerModel'
+import { useComposerProjectPath } from '../hooks/useComposerProjectPath'
 import { useRoutedModelName } from '../hooks/useRoutedModelName'
 import { useSessionSettingsLock } from '../hooks/useSessionSettingsLock'
 
@@ -24,7 +25,11 @@ function catalogModelName(
 }
 
 export function ComposerModelPicker() {
-  const settings = usePreferencesStore((s) => s.settings)
+  const savedSettings = usePreferencesStore((s) => s.settings)
+  // A Chat lists every provider: the saved project, which the chat route clears for a Chat in the
+  // background, can still name the project the person left with its restriction (ADR 0076).
+  const chat = useComposerProjectPath() === null
+  const settings = chat ? { ...savedSettings, projectPath: null } : savedSettings
   const setDraftSelectedModel = useChatStore((s) => s.setDraftSelectedModel)
   const setSessionModel = useChatStore((s) => s.setSessionModel)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
