@@ -22,3 +22,16 @@ it('follows copiesBlocked as a Run starts and settles, keeping its callbacks', (
   rerender({ copiesBlocked: false })
   expect(result.current.actions.copiesBlocked).toBe(false)
 })
+
+it('offers no fork in a Chat, whose section has no fork actions (ADR 0075)', () => {
+  const {
+    onForkFromMessage: _message,
+    onForkFromResponse: _response,
+    ...chat
+  } = transcriptSection([])
+  const { result } = renderHook(() => useStableRowContext(chat))
+
+  expect(result.current.actions.onForkFromMessage).toBeUndefined()
+  expect(result.current.actions.onForkFromResponse).toBeUndefined()
+  expect(result.current.actions.onBranchFromMessage).toBeDefined()
+})

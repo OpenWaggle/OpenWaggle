@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import type { SessionBranchId, SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { ExtensionContributionRegistryView } from '@shared/types/extensions'
@@ -46,6 +47,15 @@ function resolveTranscriptState(
   if (!session || String(session.id) !== String(sessionId)) return 'loading' as const
   if (session.messages.length > 0 && transcriptMessages.length === 0) return 'loading' as const
   return 'ready' as const
+}
+
+/** A Chat has no project to fork into yet (ADR 0075), so its transcript offers no fork. */
+function transcriptForkActions(
+  session: SessionDetail | null,
+  onForkFromMessage: (messageId: string) => void,
+  onForkFromResponse: (messageId: string) => void,
+) {
+  return session && isChatSession(session) ? {} : { onForkFromMessage, onForkFromResponse }
 }
 
 function displayedWorkspaceSelection(
@@ -264,8 +274,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     onDismissError: setDismissedError,
     onDismissInterruptedRun: handleDismissInterruptedRun,
     onBranchFromMessage: handleBranchFromMessage,
-    onForkFromMessage: handleForkFromMessage,
-    onForkFromResponse: handleForkFromResponse,
+    ...transcriptForkActions(activeSession, handleForkFromMessage, handleForkFromResponse),
     copiesBlocked: areCopiesBlocked({ isLoading, isFinishing, compactionStatus }),
     onViewTurnDiff: params.handleViewTurnDiff,
     turnAnchorMessageIds: params.turnAnchorMessageIds,

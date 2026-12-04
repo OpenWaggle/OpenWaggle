@@ -59,9 +59,10 @@ export interface ChatTranscriptSectionState {
   onDismissError: (errorId: string | null) => void
   onDismissInterruptedRun: (runId: string, branchId: SessionBranchId) => void
   onBranchFromMessage: (messageId: string) => void
-  onForkFromMessage: (messageId: string) => void
-  /** Copies the conversation through a turn's reply into a new Session. */
-  onForkFromResponse: (messageId: string) => void
+  /** Absent in a Chat, which has no project to fork into yet (ADR 0075). */
+  onForkFromMessage?: (messageId: string) => void
+  /** Copies the conversation through a turn's reply into a new Session. Absent in a Chat. */
+  onForkFromResponse?: (messageId: string) => void
   /**
    * The Host holds the Session, from a send until its Run settles (which outlasts the transcript's
    * own loading state) or while a compaction runs, so no branch or copy is offered.
