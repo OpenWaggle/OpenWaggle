@@ -71,6 +71,8 @@ export interface OpenWagglePiSessionOptions {
   readonly promptCacheSeconds?: number
   /** The model the Session selects, such as a virtual model; the first faux model by default. */
   readonly selectedModel?: { readonly provider: string; readonly id: string }
+  /** Load web search, as every Run does; on by default. */
+  readonly webAccess?: boolean
 }
 
 /**
@@ -89,7 +91,7 @@ export async function createOpenWagglePiSession(options: OpenWagglePiSessionOpti
   const appSettings = options.appSettings ?? resolvedAppSettings(options.openWaggleSettings)
   // A Run's services, so with web search like `createPiProjectModelRuntime`.
   const services = await createPiRuntimeServices(projectPath, {
-    webAccess: true,
+    webAccess: options.webAccess ?? true,
     ...(options.extensionFactories ? { extensionFactories: options.extensionFactories } : {}),
     ...(appSettings ? { appSettings } : {}),
   })
