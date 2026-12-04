@@ -256,6 +256,7 @@ export function UserMessageBubble({
               : 'border-border-light bg-bg-hover',
           )}
           data-steer-delivery={steerDelivery}
+          data-user-message-bubble
         >
           <SessionMessageImages messageId={messageNodeId} attachmentNames={attachmentNames} />
           {capturedImages.length === 0 ? <OptimisticMessageImages message={message} /> : null}
