@@ -4,6 +4,7 @@ import type {
   SessionLifecycleRequest,
   SessionLifecycleResponse,
 } from '@shared/types/session-lifecycle'
+import type { ProjectWorkspaceResourceKind } from '@shared/types/workspace-resource'
 import { Context, type Effect } from 'effect'
 import type { SessionLifecycleRepositoryError } from '../errors'
 import type { AgentKernelSessionSnapshot } from './agent-kernel-service'
@@ -14,21 +15,32 @@ export interface ProvisionedSessionIdentity {
   readonly piSessionFile?: string
 }
 
+export interface ProvisionedProjectWorkspace {
+  readonly id: string
+  readonly projectPath: string
+  readonly kind: ProjectWorkspaceResourceKind
+  readonly workingPath: string
+  readonly lifecycleState: 'pending' | 'ready'
+  readonly worktreeBranch?: string
+  readonly worktreeBaseRef?: string
+  readonly worktreeStartFromOrigin?: boolean
+}
+
+/** A Chat's own folder, made before the Chat is persisted; it belongs to no project (ADR 0075). */
+export interface ProvisionedChatFolderWorkspace {
+  readonly id: string
+  readonly projectPath: null
+  readonly kind: 'chat-folder'
+  readonly workingPath: string
+  readonly lifecycleState: 'ready'
+}
+
 export type SessionLifecycleWorkspacePlan =
   | { readonly mode: 'parent' }
   | { readonly mode: 'existing'; readonly workspaceId: string }
   | {
       readonly mode: 'provisioned'
-      readonly workspace: {
-        readonly id: string
-        readonly projectPath: string
-        readonly kind: 'local' | 'managed-worktree'
-        readonly workingPath: string
-        readonly lifecycleState: 'pending' | 'ready'
-        readonly worktreeBranch?: string
-        readonly worktreeBaseRef?: string
-        readonly worktreeStartFromOrigin?: boolean
-      }
+      readonly workspace: ProvisionedProjectWorkspace | ProvisionedChatFolderWorkspace
     }
 
 export interface SessionLifecycleExecutionSnapshot {

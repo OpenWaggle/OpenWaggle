@@ -1,6 +1,8 @@
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
+import { isCreateChatCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
+import { LocalSessionCommandAuthorizationError } from '../errors'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
 import { assertCanonicalDirectoryRoots } from '../utils/canonical-directory-roots'
 import { assertFilesystemReadDirectoryScope } from '../utils/filesystem-read-directory-scope'
@@ -71,6 +73,10 @@ export function canonicalizeNamedProfileProjectPayload(
     const command = payload.request.command
     if (command.operation !== 'create' && command.operation !== 'launch') {
       return Effect.succeed(payload)
+    }
+    // A client profile's scope names projects; only the person creates a Chat (ADR 0075).
+    if (isCreateChatCommand(command)) {
+      return Effect.fail(new LocalSessionCommandAuthorizationError({ code: 'target_scope_denied' }))
     }
     return validateRequiredProjectPath(command.projectPath).pipe(
       Effect.map(

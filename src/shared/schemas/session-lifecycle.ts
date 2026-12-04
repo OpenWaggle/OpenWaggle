@@ -63,6 +63,18 @@ export const createCommandSchema = Schema.Struct({
   specialization: Schema.optionalKey(specializationSchema),
 })
 
+/**
+ * Creates a Chat: a Session that belongs to no project and works in a Chat folder of its own
+ * (ADR 0075). The folder is named from the first message, which this command only carries for
+ * that; sending it is a separate message once the Chat exists.
+ */
+export const createChatCommandSchema = Schema.Struct({
+  operation: Schema.Literal('create'),
+  chat: Schema.Struct({ firstMessage: sessionInputTextSchema }),
+  title: Schema.optionalKey(sessionTitleSchema),
+  specialization: Schema.optionalKey(specializationSchema),
+})
+
 export const launchCommandSchema = Schema.Struct({
   operation: Schema.Literal('launch'),
   projectPath: projectPathSchema,
@@ -145,6 +157,7 @@ export const forkCommandSchema = Schema.Struct({
 
 export const sessionLifecycleCommandSchema = Schema.Union([
   createCommandSchema,
+  createChatCommandSchema,
   forkCommandSchema,
   launchCommandSchema,
   spawnCommandSchema,

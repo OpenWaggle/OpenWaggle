@@ -3,23 +3,22 @@ import {
   SESSION_LIFECYCLE_CONTRACT_VERSION,
   type SessionLifecycleOutcome,
 } from '@shared/types/session-lifecycle'
+import type { WorkspaceResourceKind } from '@shared/types/workspace-resource'
 import * as Effect from 'effect/Effect'
 import { SessionLifecycleRepositoryError } from '../errors'
 import type {
+  ProvisionedChatFolderWorkspace,
+  ProvisionedProjectWorkspace,
   SessionLifecycleRepositoryShape,
   SessionLifecycleWorkspacePlan,
 } from '../ports/session-lifecycle-repository'
 
 type ExecuteInput = Parameters<SessionLifecycleRepositoryShape['execute']>[0]
-type ProvisionedWorkspace = Extract<
-  SessionLifecycleWorkspacePlan,
-  { readonly mode: 'provisioned' }
->['workspace']
-
 export interface LifecycleWorkspaceRow {
   readonly id: string
-  readonly project_path: string
-  readonly kind: 'local' | 'managed-worktree'
+  /** Null only for a Chat folder, which belongs to no project (ADR 0075). */
+  readonly project_path: string | null
+  readonly kind: WorkspaceResourceKind
   readonly working_path: string
   readonly lifecycle_state: string
   readonly worktree_base_ref: string | null
@@ -32,7 +31,7 @@ function lifecycleSupportError(operation: string, cause: unknown) {
 
 function resolveProvisionedLocalWorkspace(
   sql: SqlClient.SqlClient,
-  workspace: ProvisionedWorkspace,
+  workspace: ProvisionedProjectWorkspace,
   now: number,
 ) {
   return Effect.gen(function* () {
@@ -126,14 +125,26 @@ export function resolveLifecycleWorkspace(
     if (workspace.kind === 'local') {
       return yield* resolveProvisionedLocalWorkspace(sql, workspace, now)
     }
+    return yield* insertProvisionedWorkspace(sql, workspace, now)
+  })
+}
+
+/** A new managed worktree or Chat folder: each has a Workspace resource of its own. */
+function insertProvisionedWorkspace(
+  sql: SqlClient.SqlClient,
+  workspace: ProvisionedProjectWorkspace | ProvisionedChatFolderWorkspace,
+  now: number,
+) {
+  return Effect.gen(function* () {
+    const worktree = workspace.kind === 'managed-worktree' ? workspace : undefined
     yield* sql`
       INSERT INTO workspace_resources (
         id, project_path, kind, working_path, lifecycle_state, worktree_branch,
         worktree_base_ref, worktree_start_from_origin, created_at, updated_at
       ) VALUES (
         ${workspace.id}, ${workspace.projectPath}, ${workspace.kind}, ${workspace.workingPath},
-        ${workspace.lifecycleState}, ${workspace.worktreeBranch ?? null},
-        ${workspace.worktreeBaseRef ?? null}, ${workspace.worktreeStartFromOrigin ? 1 : 0},
+        ${workspace.lifecycleState}, ${worktree?.worktreeBranch ?? null},
+        ${worktree?.worktreeBaseRef ?? null}, ${worktree?.worktreeStartFromOrigin ? 1 : 0},
         ${now}, ${now}
       )
     `
@@ -143,8 +154,8 @@ export function resolveLifecycleWorkspace(
       kind: workspace.kind,
       working_path: workspace.workingPath,
       lifecycle_state: workspace.lifecycleState,
-      worktree_base_ref: workspace.worktreeBaseRef ?? null,
-      worktree_start_from_origin: workspace.worktreeStartFromOrigin ? 1 : 0,
+      worktree_base_ref: worktree?.worktreeBaseRef ?? null,
+      worktree_start_from_origin: worktree?.worktreeStartFromOrigin ? 1 : 0,
     } satisfies LifecycleWorkspaceRow
   })
 }

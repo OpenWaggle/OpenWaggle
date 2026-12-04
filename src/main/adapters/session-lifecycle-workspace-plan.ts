@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { ResolvedAgentDefinitionSnapshot } from '@shared/types/agent-definition'
-import type { SessionLifecycleCommand } from '@shared/types/session-lifecycle'
+import { isCreateChatCommand, type ProjectLifecycleCommand } from '@shared/types/session-lifecycle'
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
 import { SessionLifecyclePreparationError } from '../errors'
@@ -23,7 +23,7 @@ function preparationError(operation: string, cause: unknown) {
 
 export function projectPathForLifecycleCommand(
   sql: SqlClient.SqlClient,
-  command: SessionLifecycleCommand,
+  command: ProjectLifecycleCommand,
 ) {
   if (command.operation !== 'spawn' && command.operation !== 'fork') {
     return Effect.succeed(command.projectPath)
@@ -129,7 +129,7 @@ function currentWorkspacePlan(
 }
 
 function selectedWorkspace(
-  command: SessionLifecycleCommand,
+  command: ProjectLifecycleCommand,
   definition: ResolvedAgentDefinitionSnapshot | undefined,
 ) {
   if (command.workspace) return command.workspace
@@ -149,10 +149,15 @@ export function prepareLifecycleWorkspacePlan(
   projectPath: string,
   definition: ResolvedAgentDefinitionSnapshot | undefined,
 ) {
-  const selection = selectedWorkspace(input.request.command, definition)
+  const command = input.request.command
+  // A Chat's Workspace is the Chat folder its preparation makes, never one of a project's.
+  if (isCreateChatCommand(command)) {
+    return Effect.fail(preparationError('chat-has-no-project-workspace', { projectPath }))
+  }
+  const selection = selectedWorkspace(command, definition)
   if (
-    (input.request.command.operation === 'spawn' && selection.mode === 'share-parent') ||
-    (input.request.command.operation === 'fork' && selection.mode === 'share-source')
+    (command.operation === 'spawn' && selection.mode === 'share-parent') ||
+    (command.operation === 'fork' && selection.mode === 'share-source')
   ) {
     return Effect.succeed<SessionLifecycleWorkspacePlan>({ mode: 'parent' })
   }

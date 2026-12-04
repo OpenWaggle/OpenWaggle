@@ -1,29 +1,34 @@
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import * as SqlClient from 'effect/sql/SqlClient'
+import { isCreateChatCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { agentDefinitionTogglesForProject } from '../agents/agent-definition-toggle-settings'
-import { loadProjectConfigStrict } from '../config/project-config'
-import { resolveSessionHostProjectPolicy } from '../domain/session-control/session-host-policy'
 import { SessionLifecyclePreparationError } from '../errors'
-import { AgentKernelService } from '../ports/agent-kernel-service'
-import { ProviderService } from '../ports/provider-service'
+import { AgentKernelService, type AgentKernelServiceShape } from '../ports/agent-kernel-service'
+import { ProviderService, type ProviderServiceShape } from '../ports/provider-service'
 import {
   type PreparedSessionLifecycleAttempt,
+  type PrepareSessionLifecycleInput,
   SessionLifecyclePreparationService,
 } from '../ports/session-lifecycle-preparation-service'
 import {
   ThinkingLevelDefaultService,
   type ThinkingLevelDefaultServiceShape,
 } from '../ports/thinking-level-default-service'
-import { SettingsService } from '../services/settings-service'
+import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
 import {
   deriveChildCapabilities,
   reduceAuthorizationCeiling,
   resolveLifecycleExecutionContext,
   resolveLifecycleSessionCapabilities,
 } from './session-lifecycle-execution-profile'
+import {
+  chatFolderWorkspacePlan,
+  makeChatFolder,
+  provisionedChatFolder,
+  removeEmptyChatFolder,
+} from './session-lifecycle-chat-folder'
 import {
   prepareForkWhenForking,
   recordPreparedSessionFile,
@@ -32,6 +37,11 @@ import {
   projectModelAvailability,
   resolveSessionModels,
 } from './session-lifecycle-model-enforcement'
+import {
+  defaultThinkingLevel,
+  lifecycleAgentToggles,
+  loadLifecyclePolicy,
+} from './session-lifecycle-preparation-policy'
 import { lifecyclePreparationError } from './session-lifecycle-refusal'
 import {
   prepareLifecycleWorkspacePlan,
@@ -86,6 +96,7 @@ function discardAttempt(sql: SqlClient.SqlClient, attempt: PreparedSessionLifecy
   return Effect.gen(function* () {
     const file = attempt.session.piSessionFile
     if (file) yield* Effect.promise(() => rm(file, { force: true }))
+    yield* removeEmptyChatFolder(provisionedChatFolder(attempt.workspacePlan))
     yield* deletePreparationAttempt(sql, attempt.attemptId)
   })
 }
@@ -132,45 +143,123 @@ function forkAttemptFields(
   }
 }
 
-function lifecycleAgentToggles(
-  byProject: Parameters<typeof agentDefinitionTogglesForProject>[0],
-  projectPath: string,
-) {
-  return Effect.promise(() => agentDefinitionTogglesForProject(byProject, projectPath))
+interface PreparationDependencies {
+  readonly sql: SqlClient.SqlClient
+  readonly kernel: AgentKernelServiceShape
+  readonly settingsService: SettingsServiceShape
+  readonly thinkingLevelDefaults: ThinkingLevelDefaultServiceShape
+  readonly providerService: ProviderServiceShape
 }
 
-function loadLifecyclePolicy(
-  settings: Parameters<typeof resolveSessionHostProjectPolicy>[0],
-  projectPath: string,
+function prepareLifecycleAttempt(
+  dependencies: PreparationDependencies,
+  input: PrepareSessionLifecycleInput,
 ) {
-  return Effect.tryPromise({
-    try: () => loadProjectConfigStrict(projectPath),
-    catch: (cause) =>
-      new SessionLifecyclePreparationError({
-        operation: 'load-project-session-host-policy',
-        cause,
-      }),
-  }).pipe(
-    Effect.map((projectConfig) => ({
-      policy: resolveSessionHostProjectPolicy(settings, projectPath, projectConfig.sessionHost),
-      projectProviders: projectConfig.providers,
-      ...(projectConfig.defaultModel === undefined
-        ? {}
-        : { projectDefaultModel: projectConfig.defaultModel }),
-    })),
-  )
-}
-
-/** A new Session starts from Pi's global default thinking level, never a project-level one. */
-function defaultThinkingLevel(defaults: ThinkingLevelDefaultServiceShape) {
-  return defaults
-    .getDefault()
-    .pipe(
-      Effect.mapError(
-        (cause) =>
-          new SessionLifecyclePreparationError({ operation: 'read-default-thinking-level', cause }),
+  const { sql, kernel, settingsService, thinkingLevelDefaults, providerService } = dependencies
+  return Effect.suspend(() => {
+    const attemptId = randomUUID()
+    let piSessionFile: string | undefined
+    let chatFolder: string | undefined
+    return Effect.gen(function* () {
+      const attemptCreatedAt = Date.now()
+      yield* recordPreparationAttempt(sql, {
+        attemptId,
+        sessionId: input.identities.sessionId,
+        createdAt: attemptCreatedAt,
+      })
+      const command = input.request.command
+      const projectPath = yield* isCreateChatCommand(command)
+        ? makeChatFolder(command, input.identities.sessionId, (folder) => {
+            chatFolder = folder
+          })
+        : projectPathForLifecycleCommand(sql, command)
+      const settings = yield* settingsService.get()
+      const { policy, ...projectDefaults } = yield* loadLifecyclePolicy(settings, projectPath)
+      const { parent, definition } = yield* resolveLifecycleExecutionContext(
+        sql,
+        projectPath,
+        input.request.command,
+        input.callerId,
+        yield* lifecycleAgentToggles(settings.agentDefinitionTogglesByProject, projectPath),
+      )
+      const plan = isCreateChatCommand(command)
+        ? chatFolderWorkspacePlan(input.identities.workspaceId, projectPath)
+        : yield* prepareLifecycleWorkspacePlan(sql, input, projectPath, definition)
+      const { profile, forkModelId } = yield* resolveSessionModels({
+        command,
+        parent,
+        definition,
+        thinkingLevel: yield* defaultThinkingLevel(thinkingLevelDefaults),
+        settings,
+        projectPath,
+        ...projectDefaults,
+        isModelAvailable: projectModelAvailability(providerService, projectPath),
+      })
+      const forked = yield* prepareForkWhenForking({
+        sql,
+        kernel,
+        command,
+        callerId: input.callerId,
+        forkModelId,
+        attemptId,
+        onForkFile: (file) => {
+          piSessionFile = file
+        },
+      })
+      const piSession = forked?.result ?? (yield* kernel.createSession({ projectPath }))
+      piSessionFile = piSession.piSessionFile
+      yield* recordPreparedSessionFile(sql, attemptId, piSession.piSessionFile)
+      const derivedCapabilities = deriveChildCapabilities(input, profile)
+      const sessionCapabilities = resolveLifecycleSessionCapabilities({
+        command,
+        profile,
+        ...(input.callerCapabilities ? { callerCapabilities: input.callerCapabilities } : {}),
+      })
+      // The resolved restriction replaces any the profile inherited; none means the default.
+      const { sessionCapabilities: _inherited, ...unrestrictedProfile } = profile
+      return {
+        attemptId,
+        session: {
+          sessionId: input.identities.sessionId,
+          piSessionId: piSession.piSessionId,
+          ...(piSession.piSessionFile ? { piSessionFile: piSession.piSessionFile } : {}),
+        },
+        workspacePlan: plan,
+        executionSnapshot: {
+          profile: {
+            ...unrestrictedProfile,
+            ...(sessionCapabilities ? { sessionCapabilities } : {}),
+          },
+          ...(definition ? { resolvedAgentSnapshot: definition } : {}),
+          authorizationCeiling: reduceAuthorizationCeiling(
+            'yolo',
+            input.callerAuthorizationCeiling,
+            parent?.authorizationCeiling,
+            definition?.authorizationMode,
+          ),
+        },
+        ...(derivedCapabilities ? { derivedCapabilities } : {}),
+        parentConcurrencyLimit: policy.parentConcurrencyLimit,
+        hostRunCeiling: policy.hostRunCeiling,
+        ...forkAttemptFields(forked),
+      } satisfies PreparedSessionLifecycleAttempt
+    }).pipe(
+      Effect.onExit((exit) =>
+        exit._tag === 'Success'
+          ? Effect.void
+          : cleanupFailedPreparation(sql, attemptId, piSessionFile).pipe(
+              Effect.andThen(removeEmptyChatFolder(chatFolder)),
+              Effect.catch(() => Effect.void),
+            ),
       ),
     )
+  }).pipe(
+    Effect.mapError((cause) =>
+      cause instanceof SessionLifecyclePreparationError
+        ? cause
+        : lifecyclePreparationError('prepare-session-lifecycle', cause),
+    ),
+  )
 }
 
 export const SessionLifecyclePreparationServiceLive = Layer.effect(
@@ -183,101 +272,9 @@ export const SessionLifecyclePreparationServiceLive = Layer.effect(
     const providerService = yield* ProviderService
     return SessionLifecyclePreparationService.of({
       prepare: (input) =>
-        Effect.suspend(() => {
-          const attemptId = randomUUID()
-          let piSessionFile: string | undefined
-          return Effect.gen(function* () {
-            const attemptCreatedAt = Date.now()
-            yield* recordPreparationAttempt(sql, {
-              attemptId,
-              sessionId: input.identities.sessionId,
-              createdAt: attemptCreatedAt,
-            })
-            const projectPath = yield* projectPathForLifecycleCommand(sql, input.request.command)
-            const settings = yield* settingsService.get()
-            const { policy, ...projectDefaults } = yield* loadLifecyclePolicy(settings, projectPath)
-            const { parent, definition } = yield* resolveLifecycleExecutionContext(
-              sql,
-              projectPath,
-              input.request.command,
-              input.callerId,
-              yield* lifecycleAgentToggles(settings.agentDefinitionTogglesByProject, projectPath),
-            )
-            const plan = yield* prepareLifecycleWorkspacePlan(sql, input, projectPath, definition)
-            const command = input.request.command
-            const { profile, forkModelId } = yield* resolveSessionModels({
-              command,
-              parent,
-              definition,
-              thinkingLevel: yield* defaultThinkingLevel(thinkingLevelDefaults),
-              settings,
-              projectPath,
-              ...projectDefaults,
-              isModelAvailable: projectModelAvailability(providerService, projectPath),
-            })
-            const forked = yield* prepareForkWhenForking({
-              sql,
-              kernel,
-              command,
-              callerId: input.callerId,
-              forkModelId,
-              attemptId,
-              onForkFile: (file) => {
-                piSessionFile = file
-              },
-            })
-            const piSession = forked?.result ?? (yield* kernel.createSession({ projectPath }))
-            piSessionFile = piSession.piSessionFile
-            yield* recordPreparedSessionFile(sql, attemptId, piSession.piSessionFile)
-            const derivedCapabilities = deriveChildCapabilities(input, profile)
-            const sessionCapabilities = resolveLifecycleSessionCapabilities({
-              command,
-              profile,
-              ...(input.callerCapabilities ? { callerCapabilities: input.callerCapabilities } : {}),
-            })
-            // The resolved restriction replaces any the profile inherited; none means the default.
-            const { sessionCapabilities: _inherited, ...unrestrictedProfile } = profile
-            return {
-              attemptId,
-              session: {
-                sessionId: input.identities.sessionId,
-                piSessionId: piSession.piSessionId,
-                ...(piSession.piSessionFile ? { piSessionFile: piSession.piSessionFile } : {}),
-              },
-              workspacePlan: plan,
-              executionSnapshot: {
-                profile: {
-                  ...unrestrictedProfile,
-                  ...(sessionCapabilities ? { sessionCapabilities } : {}),
-                },
-                ...(definition ? { resolvedAgentSnapshot: definition } : {}),
-                authorizationCeiling: reduceAuthorizationCeiling(
-                  'yolo',
-                  input.callerAuthorizationCeiling,
-                  parent?.authorizationCeiling,
-                  definition?.authorizationMode,
-                ),
-              },
-              ...(derivedCapabilities ? { derivedCapabilities } : {}),
-              parentConcurrencyLimit: policy.parentConcurrencyLimit,
-              hostRunCeiling: policy.hostRunCeiling,
-              ...forkAttemptFields(forked),
-            } satisfies PreparedSessionLifecycleAttempt
-          }).pipe(
-            Effect.onExit((exit) =>
-              exit._tag === 'Success'
-                ? Effect.void
-                : cleanupFailedPreparation(sql, attemptId, piSessionFile).pipe(
-                    Effect.catch(() => Effect.void),
-                  ),
-            ),
-          )
-        }).pipe(
-          Effect.mapError((cause) =>
-            cause instanceof SessionLifecyclePreparationError
-              ? cause
-              : lifecyclePreparationError('prepare-session-lifecycle', cause),
-          ),
+        prepareLifecycleAttempt(
+          { sql, kernel, settingsService, thinkingLevelDefaults, providerService },
+          input,
         ),
       discard: ({ attempt }) =>
         discardAttempt(sql, attempt).pipe(

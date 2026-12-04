@@ -1,6 +1,7 @@
 import * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
+import { isCreateChatCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { SessionLifecycleRepositoryError } from '../errors'
@@ -39,6 +40,7 @@ function targetScopeForRequest(
   const command = request.command
   if (command.operation === 'spawn') return `parent:${command.parentSessionId}`
   if (command.operation === 'fork') return `source:${command.sourceSessionId}`
+  if (isCreateChatCommand(command)) return 'chat'
   return `project:${command.projectPath}`
 }
 
@@ -77,6 +79,29 @@ function resolveAuthorityOrigin(
       scope: snapshot?.scope ?? callerAuthorityScope,
     }
   })
+}
+
+/**
+ * The scope a new Session keeps: a Worker's is narrowed to its project. Only the person creates a
+ * Chat in this release, and a client profile's scope names projects, so a Session with no project
+ * never carries one (ADR 0075).
+ */
+function storedLifecycleAuthorityScope(
+  input: Parameters<SessionLifecycleRepositoryShape['execute']>[0],
+  target: LifecycleTarget,
+  scope: Parameters<SessionLifecycleRepositoryShape['execute']>[0]['callerAuthorityScope'],
+) {
+  if (!scope) return Effect.succeed(undefined)
+  if (target.projectPath === null) {
+    return Effect.fail(
+      repositoryError('chat-authority-scope-unsupported', { sessionId: input.session.sessionId }),
+    )
+  }
+  return Effect.succeed(
+    input.request.command.operation === 'spawn'
+      ? workerAuthorityScope(scope, target.projectPath)
+      : scope,
+  )
 }
 
 function execute(
@@ -138,10 +163,11 @@ function execute(
                 authorityOrigin.callerId,
               )
             : authorityOrigin.scope
-        const storedAuthorityScope =
-          admittedAuthorityScope && input.request.command.operation === 'spawn'
-            ? workerAuthorityScope(admittedAuthorityScope, target.projectPath)
-            : admittedAuthorityScope
+        const storedAuthorityScope = yield* storedLifecycleAuthorityScope(
+          input,
+          target,
+          admittedAuthorityScope,
+        )
 
         const runId = yield* persistLifecycleSession(
           sql,

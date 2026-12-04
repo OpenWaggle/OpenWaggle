@@ -20,6 +20,7 @@ import {
 import { persistSessionSnapshotWithSql } from '../store/session-details/persist-snapshot'
 import { copySessionMcpSwitch } from '../store/session-details/session-creation'
 import { sessionAgentSourceId } from './session-lifecycle-execution-profile'
+import { recordChatFolderOwnership } from './sqlite-session-chat-folder-ownership'
 import type { LifecycleWorkspaceRow } from './sqlite-session-lifecycle-support'
 import { persistSessionReportReferences } from './sqlite-session-report-reference-catalog'
 
@@ -76,7 +77,7 @@ function mcpSwitchSourceSessionId(command: ExecuteInput['request']['command'], c
 function persistSessionMetadata(
   sql: SqlClient.SqlClient,
   input: ExecuteInput,
-  projectPath: string,
+  projectPath: string | null,
   workspace: LifecycleWorkspaceRow,
   authorityOriginCallerId: string,
   authorityScope: ExecuteInput['callerAuthorityScope'],
@@ -136,6 +137,7 @@ function persistSessionMetadata(
       INSERT INTO session_workspace_bindings (session_id, workspace_id, bound_at)
       VALUES (${input.session.sessionId}, ${workspace.id}, ${input.now})
     `
+    yield* recordChatFolderOwnership(sql, input, workspace)
     yield* sql`
       INSERT INTO session_execution_profiles (
         session_id, profile_json, resolved_agent_snapshot_json,
@@ -150,7 +152,7 @@ function persistSessionMetadata(
         },
         ${authorityOriginCallerId},
         ${
-          authorityScope
+          authorityScope && projectPath !== null
             ? encodeSessionAuthoritySnapshot({
                 scope: authorityScope,
                 projectPath,
@@ -245,7 +247,7 @@ function defaultLifecycleTitle(
 export function persistLifecycleSession(
   sql: SqlClient.SqlClient,
   input: ExecuteInput,
-  projectPath: string,
+  projectPath: string | null,
   workspace: LifecycleWorkspaceRow,
   authorityOriginCallerId: string,
   authorityScope?: ExecuteInput['callerAuthorityScope'],

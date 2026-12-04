@@ -1,5 +1,6 @@
 import type { SchemaType } from '@shared/schema'
 import type {
+  createChatCommandSchema,
   delegationSpecificationSchema,
   forkCommandSchema,
   forkWorkspaceSchema,
@@ -40,6 +41,18 @@ export type DelegationSpecificationInput = SchemaType<typeof delegationSpecifica
 export type ForkSessionCommand = SchemaType<typeof forkCommandSchema>
 
 export type SessionLifecycleCommand = SchemaType<typeof sessionLifecycleCommandSchema>
+
+/** A `create` that makes a Chat, with no project (ADR 0075). */
+export type CreateChatCommand = SchemaType<typeof createChatCommandSchema>
+
+/** Every lifecycle command but the one that creates a Chat: each names or inherits a project. */
+export type ProjectLifecycleCommand = Exclude<SessionLifecycleCommand, CreateChatCommand>
+
+export function isCreateChatCommand(
+  command: SessionLifecycleCommand,
+): command is CreateChatCommand {
+  return command.operation === 'create' && 'chat' in command
+}
 
 export type SessionLifecycleRequest = SchemaType<typeof sessionLifecycleRequestSchema>
 

@@ -1,4 +1,5 @@
 import { HIVE_MCP_TOOL_NAME } from '@shared/constants/hive'
+import { isCreateChatCommand } from '@shared/types/session-lifecycle'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import type { SessionCapability } from '@shared/types/session-capability'
@@ -95,9 +96,8 @@ export { assertSuccessfulMcpSessionResult, prepareMcpSessionFilesystemScope }
 function payloadProjectPath(payload: LocalSessionCommandPayload) {
   if (payload.contract === 'session-lifecycle-v2') {
     const command = payload.request.command
-    return command.operation === 'create' || command.operation === 'launch'
-      ? command.projectPath
-      : undefined
+    if (command.operation !== 'create' && command.operation !== 'launch') return undefined
+    return isCreateChatCommand(command) ? undefined : command.projectPath
   }
   if (payload.contract !== 'session-query-v2') return
   const query = payload.request.query
