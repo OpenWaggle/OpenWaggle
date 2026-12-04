@@ -18,8 +18,9 @@ import path from 'node:path'
 import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '../src/shared/schema'
 
 /**
- * Bundled packages the attachment parser worker loads from `node_modules` on first use
- * (src/main/utils/attachment-parser.ts), so a package without them fails to parse.
+ * Packages loaded from `node_modules` on first use, so a package without them fails to parse: the
+ * attachment parser worker's (src/main/utils/attachment-parser.ts), and `unpdf` for the web search
+ * fork's PDF reading too (EXTERNAL_SUBPATHS in scripts/vite/main-externals.ts).
  */
 export const RUNTIME_RESOLVED_PACKAGES = ['jszip', 'mammoth', 'unpdf'] as const
 

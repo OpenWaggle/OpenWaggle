@@ -50,36 +50,20 @@ const SENTRY_MAIN_BUNDLE_DEFINE = {
   __SENTRY_CHANNEL_INJECTION__: 'false',
 }
 
-const UNPDF_DIST_PATH = 'unpdf/dist/index.mjs'
-const UNPDF_IMPORT_META_RESOLVE_LINE = 'import.meta.resolve("pdfjs-dist/package.json")'
-const UNPDF_CJS_RESOLVE_LINE = 'require.resolve("pdfjs-dist/package.json")'
+/**
+ * Packages the web search fork (`@openwaggle/web-access`) takes from the app's own copies. Bun's
+ * isolated linker gives the fork its own variant of each Pi peer, the same version under another
+ * path, which the main bundle would otherwise carry twice (about 3 MB).
+ */
+const WEB_ACCESS_SHARED_PACKAGES = [
+  '@earendil-works/pi-ai',
+  '@earendil-works/pi-coding-agent',
+  '@earendil-works/pi-tui',
+  'typebox',
+]
 const MCP_CONFIG_WATCH_IGNORES = ['**/.mcp.json', '**/.openwaggle/mcp.json']
 // One set of Shiki grammars, themes and WASM for the renderer and both syntax workers.
 const SHARED_SHIKI = sharedShikiResources()
-
-/**
- * `unpdf` is bundled into the Electron main CJS output. Its Node defaults use
- * `import.meta.resolve`, which Rolldown correctly warns about for non-ESM
- * output and would otherwise erase to `{}`. Keep the transform scoped to the
- * known package metadata lookup instead of disabling import.meta diagnostics.
- */
-function unpdfCjsResolvePlugin() {
-  return {
-    name: 'openwaggle:unpdf-cjs-resolve',
-    enforce: 'pre',
-    transform(code, id) {
-      if (!id.includes(UNPDF_DIST_PATH)) {
-        return null
-      }
-
-      if (!code.includes(UNPDF_IMPORT_META_RESOLVE_LINE)) {
-        throw new Error('unpdf bundle shape changed; update OpenWaggle bundler transform.')
-      }
-
-      return code.replace(UNPDF_IMPORT_META_RESOLVE_LINE, UNPDF_CJS_RESOLVE_LINE)
-    },
-  } satisfies Plugin
-}
 
 function disablePluginTimingWarningsPlugin() {
   return {
@@ -115,7 +99,6 @@ export default defineConfig({
     plugins: [
       lazyExternalRequiresPlugin(isLazyMainExternal),
       frameRuntimeImportPlugin(),
-      unpdfCjsResolvePlugin(),
       rolldownExternalFixPlugin(),
       piWorkerBundlesPlugin(),
       mainBootEntryPlugin(),
@@ -157,6 +140,7 @@ export default defineConfig({
         '@openwaggle/pi-waggle': resolve('packages/pi-waggle/src'),
         '@openwaggle/waggle-core': resolve('packages/waggle-core/src'),
       },
+      dedupe: WEB_ACCESS_SHARED_PACKAGES,
     },
   },
   preload: {
