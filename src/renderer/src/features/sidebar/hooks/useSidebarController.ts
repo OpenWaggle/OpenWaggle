@@ -102,6 +102,7 @@ function createDomainActions(
     setProjectDisplayName: state.preferences.setProjectDisplayName,
     setProjectPath: state.project.setProjectPath,
     showToast: state.showToast,
+    showPersistentToast: state.showPersistentToast,
     startDraftSession: state.chat.startDraftSession,
     clearActiveSession: () => useChatStore.getState().setActiveSession(null),
     getActiveSessionId: () => {

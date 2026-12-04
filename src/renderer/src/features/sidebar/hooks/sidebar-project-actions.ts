@@ -1,12 +1,15 @@
 import type { RepositoryPath } from '@shared/types/brand'
+import type { KeptChatFolder } from '@shared/types/chat-folder'
 import type { SessionSummary } from '@shared/types/session'
 import type { QueryClient } from '@tanstack/react-query'
 import type { useNavigate } from '@tanstack/react-router'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
 import { api } from '@/shared/lib/ipc'
+import type { ToastData } from '@/shell/ui-store'
 import { archiveWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { openProjectInDraft } from './open-project-in-draft'
 import { clearComposerDraftsForSessions, errorMessage } from './sidebar-action-utils'
+import { announceKeptChatFolders } from './sidebar-kept-chat-folders'
 import {
   listProjectRemovalSessions,
   listProjectSessionSummaries,
@@ -57,6 +60,8 @@ export interface SidebarProjectActionDeps {
   readonly setProjectDisplayName: (path: string, name: string) => Promise<void>
   readonly setProjectPath: (path: string) => Promise<void>
   readonly showToast: (message: string) => void
+  /** A toast that stays until dismissed, with one action. */
+  readonly showPersistentToast: (data: ToastData) => void
   readonly startDraftSession: (projectPath: string | null) => void
   /** Leave every session without creating a new draft session. */
   readonly clearActiveSession: () => void
@@ -151,13 +156,24 @@ async function archiveProjectSessions(deps: SidebarProjectActionDeps, path: stri
   }
 }
 
-/** Once the removal is done, the drafts it would not carry are forgotten, carried or not. */
+/** What the removal's deletions leave to do once it is over, whether it finished or not. */
+interface RemovalAftermath {
+  readonly releaseDrafts: (() => void)[]
+  /** Chat folders the Trash refused, which stayed where they were (ADR 0076). */
+  readonly keptChatFolders: KeptChatFolder[]
+}
+
+/**
+ * Once the removal is done, the drafts it would not carry are forgotten, carried or not, and the
+ * Chat folders its deletions kept are named, as the row Delete names them.
+ */
 async function removeProject(deps: SidebarProjectActionDeps, path: string) {
-  const releaseDrafts: (() => void)[] = []
+  const aftermath: RemovalAftermath = { releaseDrafts: [], keptChatFolders: [] }
   try {
-    await removeProjectWith(deps, path, releaseDrafts)
+    await removeProjectWith(deps, path, aftermath)
   } finally {
-    for (const releaseDraft of releaseDrafts) releaseDraft()
+    for (const releaseDraft of aftermath.releaseDrafts) releaseDraft()
+    announceKeptChatFolders(deps, aftermath.keptChatFolders)
   }
 }
 
@@ -179,7 +195,7 @@ async function movedChatFoldersSentence(sessions: readonly SessionSummary[]) {
 async function removeProjectWith(
   deps: SidebarProjectActionDeps,
   path: string,
-  releaseDrafts: (() => void)[],
+  aftermath: RemovalAftermath,
 ) {
   // A Chat moved here counts the Workers it left in its Chat folder, which go with it.
   const removal = await listProjectRemovalSessions(path)
@@ -214,7 +230,10 @@ async function removeProjectWith(
     )
     await deleteProjectSessionsChildrenFirst(
       current.projectSessions,
-      (id) => deleteRemovedProjectSession(id, releaseDrafts),
+      async (id) => {
+        const kept = await deleteRemovedProjectSession(id, aftermath.releaseDrafts)
+        aftermath.keptChatFolders.push(...kept)
+      },
       current.workersOutsideProject,
     )
     // A Session created in the project meanwhile was not confirmed for deletion; keep the project.

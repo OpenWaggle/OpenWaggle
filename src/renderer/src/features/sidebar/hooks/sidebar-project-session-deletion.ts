@@ -79,15 +79,19 @@ async function sessionStillExists(id: SessionId) {
 /**
  * Deletes one of a removed project's Sessions, with its draft, which is not carried to the
  * project's New session meanwhile. A Session the Host still has after a failed deletion keeps its
- * draft, carried as any other's if the Host removes it later.
+ * draft, carried as any other's if the Host removes it later. Returns the Chat folders the
+ * deletion left on disk instead of moving them to the Trash (ADR 0076).
  */
 export async function deleteRemovedProjectSession(id: SessionId, releaseDrafts: (() => void)[]) {
   const releaseDraft = forgoRemovedSessionDraft(id)
   releaseDrafts.push(releaseDraft)
-  await api.deleteSession(id, { removingProject: true }).catch(async (error: unknown) => {
-    if (await sessionStillExists(id)) releaseDraft()
-    throw error
-  })
+  const { keptChatFolders } = await api
+    .deleteSession(id, { removingProject: true })
+    .catch(async (error: unknown) => {
+      if (await sessionStillExists(id)) releaseDraft()
+      throw error
+    })
   clearComposerDraftForSession(id)
   await deleteWorkspaceOwner(String(id))
+  return keptChatFolders
 }

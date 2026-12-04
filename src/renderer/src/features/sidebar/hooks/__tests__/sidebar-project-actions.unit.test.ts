@@ -68,7 +68,7 @@ describe('sidebar project actions over paged catalogs', () => {
     apiMocks.cancelAgent.mockResolvedValue(undefined)
     apiMocks.closeBrowserPreview.mockResolvedValue(undefined)
     apiMocks.unregisterBrowserPreviewOwner.mockResolvedValue(undefined)
-    apiMocks.deleteSession.mockResolvedValue(undefined)
+    apiMocks.deleteSession.mockResolvedValue({ keptChatFolders: [] })
     apiMocks.listActiveRuns.mockResolvedValue([])
     apiMocks.showConfirm.mockResolvedValue(true)
   })
@@ -169,6 +169,7 @@ describe('sidebar project actions over paged catalogs', () => {
     const deleted = new Set<SessionId>()
     apiMocks.deleteSession.mockImplementation(async (id: SessionId) => {
       deleted.add(id)
+      return { keptChatFolders: [] }
     })
     apiMocks.querySessionControl.mockImplementation(
       async (request: { query: { archived?: boolean } }) => ({

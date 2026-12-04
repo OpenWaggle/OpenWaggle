@@ -133,10 +133,10 @@ describe('Removing a project', () => {
     apiMocks.beginProjectRemoval.mockResolvedValue(undefined)
     apiMocks.listActiveRuns.mockResolvedValue([])
     apiMocks.showConfirm.mockResolvedValue(true)
-    apiMocks.deleteSession.mockResolvedValue(undefined)
     let deleted = false
     apiMocks.deleteSession.mockImplementation(async () => {
       deleted = true
+      return { keptChatFolders: [] }
     })
     apiMocks.querySessionControl.mockImplementation(
       async (request: { readonly query: { readonly archived?: boolean } }) => ({

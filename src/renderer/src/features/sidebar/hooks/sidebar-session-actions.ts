@@ -1,6 +1,6 @@
 import type { SupportedModelId, SessionId } from '@shared/types/brand'
 import { SessionNodeId } from '@shared/types/brand'
-import type { KeptChatFolder, SessionDeletionResult } from '@shared/types/chat-folder'
+import type { SessionDeletionResult } from '@shared/types/chat-folder'
 import type { SessionTree, SessionWorkspace } from '@shared/types/session'
 import type { QueryClient } from '@tanstack/react-query'
 import type { useNavigate } from '@tanstack/react-router'
@@ -8,7 +8,6 @@ import { resolveCurrentConversationNode, runSessionCopyOnce } from '@/features/c
 import { useChatStore } from '@/features/chat/state'
 import { buildPendingSessionDraftContextKey } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state'
-import { keptChatFoldersNotice } from '@/features/sessions/lib'
 import { useSessionStore } from '@/features/sessions/state'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
 import { refreshAfterCommittedSessionMutation } from '@/queries/committed-session-refresh'
@@ -17,6 +16,7 @@ import { sessionOperationFailureMessage } from '@/shared/lib/session-operation-f
 import type { ToastData } from '@/shell/ui-store'
 import { archiveWorkspaceOwner, deleteWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { clearComposerDraftForSession, errorMessage } from './sidebar-action-utils'
+import { announceKeptChatFolders } from './sidebar-kept-chat-folders'
 
 type Navigate = ReturnType<typeof useNavigate>
 
@@ -73,29 +73,6 @@ export function adjacentSessionId(
   const after = visibleSessionIds.slice(index + 1).find(candidate)
   if (after) return after
   return [...visibleSessionIds.slice(0, index)].reverse().find(candidate) ?? null
-}
-
-/**
- * A Chat folder the Trash refused stays where it was (ADR 0076): say where, until dismissed, with
- * a way to find it.
- */
-function announceKeptChatFolders(deps: SidebarSessionActionDeps, kept: readonly KeptChatFolder[]) {
-  const message = keptChatFoldersNotice(kept)
-  const [first] = kept
-  if (message === null || !first) return
-  deps.showPersistentToast({
-    message,
-    variant: 'error',
-    persistent: true,
-    action: {
-      label: 'Reveal in Finder',
-      onClick: () => {
-        api.revealPath(first.path).catch((error: unknown) => {
-          deps.showToast(`Failed to reveal the folder: ${errorMessage(error)}`)
-        })
-      },
-    },
-  })
 }
 
 interface RemovalStart {
