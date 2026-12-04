@@ -4,8 +4,9 @@ import type { ExtensionContributionRegistryEntry } from '@shared/types/extension
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import type { SkillDiscoveryItem } from '@shared/types/standards'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useChatStore } from '@/features/chat/state'
 import { useComposerStore } from '@/features/composer/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { CommandPalette } from '../CommandPalette'
@@ -85,6 +86,8 @@ function sampleEntry(
 
 describe('composer slash extension contributions', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
+    useChatStore.setState(useChatStore.getInitialState(), true)
     useComposerStore.setState(useComposerStore.getInitialState())
     useComposerStore.setState({
       input: '/',
@@ -155,5 +158,30 @@ describe('composer slash extension contributions', () => {
     expect(
       screen.queryByRole('menuitem', { name: /an extension handoff/i }),
     ).not.toBeInTheDocument()
+  })
+
+  // A New chat draft has no project (ADR 0076). The saved project can still name the one the person
+  // left while the chat route clears it, and the palette offered that project's presets and commands.
+  it("offers a New chat draft none of the saved project's presets or Pi commands", async () => {
+    apiMock.listExtensionCommands.mockResolvedValue([
+      { name: 'qa-probe', description: 'A control command' },
+    ])
+    usePreferencesStore.setState({
+      settings: {
+        ...usePreferencesStore.getState().settings,
+        selectedModel: SupportedModelId('anthropic/claude-sonnet-4-5'),
+      },
+    })
+    useChatStore.getState().startDraftChat()
+
+    renderPalette()
+
+    await waitFor(() => expect(apiMock.listWagglePresets).toHaveBeenCalledWith(null))
+    expect(apiMock.listWagglePresets).not.toHaveBeenCalledWith(PROJECT_PATH)
+    expect(apiMock.listExtensionContributions).not.toHaveBeenCalledWith(
+      expect.objectContaining({ projectPaths: [PROJECT_PATH] }),
+    )
+    expect(apiMock.listExtensionCommands).not.toHaveBeenCalled()
+    expect(screen.queryByRole('menuitem', { name: /a control command/i })).not.toBeInTheDocument()
   })
 })
