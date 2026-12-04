@@ -5,6 +5,7 @@ import { promptText } from './seed'
 /** Where a prompt lands: the line a sent message is held on, below the transcript's top. */
 export const LANDING_TOP_PX = 24
 const LANDING_TOLERANCE_PX = 1
+const FLASH_WAIT_MS = 2500
 /** The end of a prompt's text names it: "(prompt 7)". */
 const TEXT_TAIL = -12
 
@@ -52,27 +53,32 @@ export interface Jump {
 
 /** Waits for prompt `promptNumber` to land, noting whether its bubble lit up on the way. */
 export async function awaitLanding(page: Page, promptNumber: number, timeoutMs?: number) {
-  let flashed = false
-  const polled = new Set<number>()
+  const seen = { flash: false, positions: new Set<number>() }
+  const lit = (state: RailState) =>
+    state.bubbles.some(
+      (bubble) => bubble.animated && bubble.text.includes(promptText(promptNumber)),
+    )
   const result = await waitForState(
     page,
     async () => {
       const state = await railState(page)
-      polled.add(state.scrollTop)
-      flashed ||= state.bubbles.some(
-        (bubble) => bubble.animated && bubble.text.includes(promptText(promptNumber)),
-      )
+      seen.positions.add(state.scrollTop)
+      seen.flash ||= lit(state)
       return state
     },
     (state) => landedAt(state, promptNumber),
     timeoutMs,
   )
+  // A prompt that had to be mounted first lights up a frame or two after it landed.
+  if (result.accepted && !seen.flash) {
+    seen.flash = (await waitForState(page, () => railState(page), lit, FLASH_WAIT_MS)).accepted
+  }
   const jump: Jump = {
     landed: result.accepted,
     elapsedMs: result.elapsedMs,
     // A busy page can coalesce a glide's scroll events into one, so the polls count as well.
-    positions: Math.max(await scrollPositions(page), polled.size),
-    flashed,
+    positions: Math.max(await scrollPositions(page), seen.positions.size),
+    flashed: seen.flash,
     state: result.value,
   }
   return jump

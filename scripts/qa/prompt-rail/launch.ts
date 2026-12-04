@@ -24,19 +24,26 @@ const WINDOWS_APP_DATA_FOLDERS = ['Roaming', 'Local'] as const
 
 /**
  * Playwright's Electron launch gives a handle on the main process, to size the window and ask for
- * its frames. On Windows the app is started the way the Electron bench and the Performance Gate
- * start it there: spawned with a DevTools port and attached to over CDP.
+ * its frames. `overCdp` starts the app the way the Electron bench and the Performance Gate do
+ * instead: spawned with a DevTools port and attached to over CDP, with no such handle.
  */
 export async function launchQaApp(input: {
   readonly rootDir: string
   readonly profile: string
   readonly projectPath: string
-  /** Attach over CDP on any platform, to try the Windows path elsewhere. */
   readonly overCdp: boolean
 }) {
   const userDataDir = path.join(input.profile, 'user-data')
   const homeDir = path.join(input.profile, 'home')
-  if (process.platform !== 'win32' && !input.overCdp) {
+  if (process.platform === 'win32') {
+    // Windows resolves the app's default data folder under the home it is given, and since #534
+    // the app asks for that default even when OPENWAGGLE_USER_DATA_DIR names another: a scratch
+    // home without these folders fails the launch with "Failed to get 'userData' path".
+    for (const folder of WINDOWS_APP_DATA_FOLDERS) {
+      await fs.mkdir(path.join(homeDir, 'AppData', folder), { recursive: true })
+    }
+  }
+  if (!input.overCdp) {
     const app = await launchOpenWaggleElectron({
       cwd: input.projectPath,
       appPath: input.rootDir,
@@ -50,12 +57,6 @@ export async function launchQaApp(input: {
       close: () => app.close(),
     }
     return launched
-  }
-  // Windows resolves the app's default data folder under the home it is given, and since #534
-  // the app asks for that default even when OPENWAGGLE_USER_DATA_DIR names another: a scratch home
-  // without these folders fails the launch with "Failed to get 'userData' path".
-  for (const folder of WINDOWS_APP_DATA_FOLDERS) {
-    await fs.mkdir(path.join(homeDir, 'AppData', folder), { recursive: true })
   }
   const started = startElectronApp({
     app: unpackagedApp(input.rootDir),

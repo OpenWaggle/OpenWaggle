@@ -25,6 +25,7 @@ export const NARROW_WINDOW = { width: 1000, height: 1000 } as const
 const POLL_MS = 25
 const RESIZE_TIMEOUT_MS = 2000
 const SETTLE_MS = 400
+const SHOT_TIMEOUT_MS = 10_000
 /** A hidden window under Xvfb paints about once a second, so every wait allows for that. */
 export const STEP_TIMEOUT_MS = 30_000
 const MARKER_POINT_INSET_PX = 10
@@ -166,8 +167,17 @@ export async function setViewport(
   await page.waitForTimeout(SETTLE_MS)
 }
 
+/** Evidence only: a hidden window that paints once a second can time a screenshot out. */
 export async function screenshot(context: QaContext, name: string) {
-  await context.page.screenshot({ path: `${context.outputDir}/${name}.png`, scale: 'css' })
+  await context.page
+    .screenshot({
+      path: `${context.outputDir}/${name}.png`,
+      scale: 'css',
+      timeout: SHOT_TIMEOUT_MS,
+    })
+    .catch((error: unknown) => {
+      console.warn(`[rail-qa] no screenshot ${name}: ${String(error).split('\n')[0] ?? ''}`)
+    })
 }
 
 /** The frame interval the page really gets, which decides how long a frame-bound step takes. */
