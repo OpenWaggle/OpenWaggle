@@ -15,8 +15,9 @@ type KnownSession = Pick<SessionSummary, 'projectPath' | 'chatFolderPath'>
  * sent its first message and its files to the project the person had left.
  *
  * A selected Session whose detail is still loading is known by its catalog summary
- * (`selectedSummary`), as `resolveSessionProjectPath` does; with neither it has no project yet,
- * never the saved one, which can still name the project the person left.
+ * (`selectedSummary`), as `resolveSessionProjectPath` does. With neither, on a cold start before
+ * the catalog loads, nothing says it is a Chat and it keeps the saved project: the header, git
+ * status and New session read this, and a project Session would lose its project for a moment.
  *
  * A project draft still starts in the saved project when there is one: the draft composer keys its
  * worktree plan, branch row and preparation choice on it, and a Session made elsewhere would lose
@@ -31,7 +32,7 @@ export function composerProjectPath(
   if (session !== null) {
     return isChatSession(session) ? null : (session.projectPath ?? openProjectPath)
   }
-  if (state.activeSessionId !== null) return null
+  if (state.activeSessionId !== null) return openProjectPath
   const draft = state.draftSession
   if (draft === null) return openProjectPath
   return draft.projectPath === null ? null : (openProjectPath ?? draft.projectPath)

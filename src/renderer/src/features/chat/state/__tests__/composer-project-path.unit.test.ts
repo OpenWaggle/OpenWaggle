@@ -72,7 +72,10 @@ describe('composerProjectPath', () => {
       projectSummary,
       PROJECT_B,
     ],
-    ['a Session selected with no summary yet', selectedNotLoaded, SAVED, null, null],
+    // On a cold start the route can select a Session before the catalog loads. Nothing says it is a
+    // Chat, so it keeps the saved project: every project Session would otherwise lose its project
+    // for a moment, and New session pressed then would start a Chat.
+    ['a Session selected with no summary yet', selectedNotLoaded, SAVED, null, SAVED],
     // The chat route clears the saved project for a Chat in the background, and a New chat draft
     // that read it sent its first message and files to the project the person left.
     ['a New chat draft with a stale saved project', draft(null), SAVED, null, null],
