@@ -55,7 +55,7 @@ A run is one turn of the agent working in a session, from your message to its fi
 | `promote` | `sessions:queue`, `sessions:steer` | Takes one queued follow-up out of the queue and delivers it as steering to the current run. |
 | `interrupt` | `sessions:interrupt` | Stops the current run without starting another. Needs the run's ID. |
 | `interrupt_descendants` | `sessions:interrupt` | Stops the runs of every worker below a session. |
-| `report` | `sessions:report` | Passes a note to the parent (`upstream`), the Queen, or named sessions. It never starts or steers a run, so an idle target reads it at its next run. |
+| `report` | `sessions:report` | Passes a note to the parent (`upstream`), the Queen, or named sessions. It never steers a run, and an idle target reads it at its next run. A report from a worker whose result is already in starts that run on its parent or Queen once the worker's run ends ([details](#when-a-worker-reports-to-an-idle-parent)). |
 
 `steer`, `replace`, `promote` and `interrupt` need the ID of the run they act on (`expectedRunId`, or `--expected-run` in the CLI). If that run has already ended, the call fails instead of reaching the wrong run. Steering does not cancel a tool that is already running.
 
@@ -186,7 +186,7 @@ stateDiagram-v2
 
 A worker whose run ends normally with a reply, without submitting, gets that reply captured as a submission, so its result is not lost. A worker that set `needs_attention` itself keeps that state when its run ends, even if it replied. The reply explains what it needs and is not a result. Once the parent answers, OpenWaggle captures the next run that ends with a reply as usual.
 
-A run that the parent's agent starts on a worker whose delegation is `accepted` reopens it as `working`. That covers `message`, `start`, `follow_up` and `replace`, and a follow-up the parent's agent queued that you later sent as yourself. The run's end then counts like any other worker run. A reply or a `delegation_submit` gives a new `ready_for_review` result, and a failed run sets `needs_attention`. Either one is an update that wakes an idle parent. A run that you, another session or a Hive wake starts leaves the delegation `accepted`, and a `cancelled` delegation stays cancelled.
+A run that the parent's agent starts on a worker whose delegation is `accepted` reopens it as `working`. That covers `message`, `start`, `follow_up` and `replace`, and a follow-up the parent's agent queued that you later sent as yourself. The run's end then counts like any other worker run. A reply or a `delegation_submit` gives a new `ready_for_review` result, and a failed run sets `needs_attention`. Either one is an update that wakes an idle parent. A run that you, another session, a scheduled task or a Hive wake starts leaves the delegation `accepted`, and a `cancelled` delegation stays cancelled. A `report` from such a run still reaches an idle parent, as [When a worker reports to an idle parent](#when-a-worker-reports-to-an-idle-parent) describes.
 
 A `needs_attention` that OpenWaggle set for a failed run goes back to `working` (or `revision_requested`) when a new run starts on the worker. One the worker set itself goes back to `working` when its parent's agent sends it anything. The history keeps both changes, by `session-host` and by the parent.
 
@@ -229,7 +229,15 @@ The parent hears about every result and every request for help as an update from
 | `ready_for_review` | The worker submits, or its run ends with a reply. That includes a run the parent sent after accepting the worker's result. |
 | `needs_attention` | The worker's run fails, is interrupted, or ends without a reply, or the worker sets `needs_attention` itself. |
 
-A `report` is not an update. It never starts a run, even from a worker to its parent, so an idle parent reads it at its next run. To answer new work the parent sent after accepting a result, the worker submits or replies, as [delegation states](#delegation-states) describes.
+A `report` is not an update. A report from a worker that is still on its task never starts a run, even to its parent, so an idle parent reads it at its next run. That worker sends its answer as its result. To answer new work the parent sent after accepting a result, the worker submits or replies, as [delegation states](#delegation-states) describes.
+
+A worker whose result is already in has no result left to send. Its delegation is `accepted`, or `ready_for_review` while the parent has not reviewed it yet. A run on that worker ends without an update when the parent's agent did not send it, such as a Heartbeat or a message from you. A run that the parent's agent sends while the result still waits for review also ends without one, because only an `accepted` delegation reopens. So a `report` that such a run sends to the worker's parent or its Queen counts like an update once the run ends:
+
+- It never starts a run on the parent while the worker's run goes on.
+- When the worker's run ends, an idle parent or Queen that has not read the report gets a new run, under the same rules as an update.
+- A report from a `cancelled` worker, or to any other session, never starts a run.
+
+A session reads a report at a model request, as it reads an update. One that arrives while it writes its last answer waits for its next run.
 
 OpenWaggle starts that run only when all of these hold:
 
@@ -245,7 +253,7 @@ The run acts for whoever started the parent's last run, in the parent's own acce
 
 OpenWaggle checks these rules again just before the run starts, so a parent that got a run, a follow-up or was archived in the meantime is left alone, and so is one whose last caller lost the right to message it. When the parent is itself a worker that asked its own parent for help, the run does not count as that parent's answer, and its reply does not count as the worker's result. The request stays open. When the parent is itself a worker whose result waits for review, a result the run submits replaces that result, and its own parent hears about it. The run's reply replaces it only when that result was a reply too, not one the worker submitted. A run that fails, is stopped or ends without a reply leaves that result for its parent to review.
 
-Each update starts at most one run. If that run fails, OpenWaggle waits for the next update, or for you to send the parent a message, which also delivers the update. In the parent's transcript, the run starts with a **Hive · Worker updates arrived** line instead of a message from you. Several updates that arrive close together go into the same run.
+Each update, or report that counts as one, starts at most one run. If that run fails, OpenWaggle waits for the next update, or for you to send the parent a message, which also delivers the update. In the parent's transcript, the run starts with a **Hive · Worker updates arrived** line instead of a message from you. Several updates that arrive close together go into the same run.
 
 ### Who acts next
 
@@ -276,9 +284,9 @@ OpenWaggle works out `nextActor` each time you read, by the same rule the Hive p
 
 ## Scheduled tasks
 
-The `hive` tool's `schedule_list`, `schedule_read` and `schedule_runs` need `schedules:read`. `schedule_create`, `schedule_update`, `schedule_delete`, `schedule_run_now` and `schedule_outcome` need `schedules:manage`.
+The `hive` tool's `schedule_list`, `schedule_read` and `schedule_runs` need `schedules:read`. `schedule_create`, `schedule_update`, `schedule_delete` and `schedule_run_now` need `schedules:manage`. So does `schedule_outcome`, except in a Heartbeat run, where the agent can always report that run's outcome.
 
-A top-level session's agent has both, unless its agent definition, or the agent or access profile that created the session, did not. A session created before scheduled tasks existed, or created from one, gets both the first time the Session Host starts after the update, under the same rule. A worker never gets either. When a session lacks one, `help` lists it under `Not available to this Session` with the reason, and `help` with a schedule action as `topic` explains why instead of saying the action does not exist.
+A top-level session's agent has both, unless its agent definition, or the agent or access profile that created the session, did not. A session created before scheduled tasks existed, or created from one, gets both the first time the Session Host starts after the update, under the same rule. A worker never gets either. A worker in a Heartbeat run still has `schedule_outcome`, and **done** pauses the Heartbeat, since the worker can't use `schedule_update`. When a session lacks one, `help` lists it under `Not available to this Session` with the reason, and `help` with a schedule action as `topic` explains why instead of saying the action does not exist.
 
 In a chat, `schedule_create` with `scheduleKind: "heartbeat"` and no `sessionId` wakes this chat, to continue the conversation. With `scheduleKind: "launch"` and no `projectPath` it starts a new chat each time, in a chat folder of its own, for a fresh run. That kind takes no `workspace`, and its `agent` must be an app-wide agent definition. Each refusal says what to change. Name `projectPath` to launch in a project instead. A `projectPath` that names the chat's own folder fails, because that folder is not a project.
 

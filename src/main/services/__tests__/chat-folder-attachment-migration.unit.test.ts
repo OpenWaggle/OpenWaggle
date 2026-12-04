@@ -24,8 +24,8 @@ function insertAttachment(sql: SqlClient.SqlClient, id: string, kind: string) {
 }
 
 describe('Chat folder attachment migration', () => {
-  it('is migration 92, which this binary supports', () => {
-    expect(CHAT_FOLDER_ATTACHMENT_MIGRATION_ID).toBe(92)
+  it('is migration 93, which this binary supports', () => {
+    expect(CHAT_FOLDER_ATTACHMENT_MIGRATION_ID).toBe(93)
     expect(APP_MIGRATIONS.map((migration) => migration.id)).toContain(
       CHAT_FOLDER_ATTACHMENT_MIGRATION_ID,
     )

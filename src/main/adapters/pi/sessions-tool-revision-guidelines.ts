@@ -53,7 +53,9 @@ const PARENT_WORK_ACTIONS = ['message', 'start', 'follow_up', 'replace']
 /**
  * New work for a Worker the parent accepted reopens its Delegation (`sqlite-delegation-attention.ts`),
  * so the answer reaches the parent as a Worker update and wakes it. Agents used to answer with
- * `report` instead, which never starts a Run, and the idle parent waited for the person.
+ * `report` instead, which never starts a Run, and the idle parent waited for the person. A Run
+ * someone else starts there leaves it accepted, so its report up the Hive is what wakes the parent
+ * (`sqlite-hive-report-wake.ts`).
  */
 function acceptedWorkerGuideline(permits: (action: string) => boolean) {
   const sends = PARENT_WORK_ACTIONS.filter(permits)
@@ -61,10 +63,10 @@ function acceptedWorkerGuideline(permits: (action: string) => boolean) {
     sends.length > 1 ? `${sends.slice(0, -1).join(', ')}, or ${sends.at(-1) ?? ''}` : sends[0]
   return [
     permits('delegation_accept') && listed
-      ? `After delegation_accept, a ${listed} that starts a Run on that Worker reopens its Delegation (working): its reply or submission reaches you as a Worker update that wakes you when idle, and you review it again. A report never wakes you.`
+      ? `After delegation_accept, a ${listed} that starts a Run on that Worker reopens its Delegation (working): its reply or submission reaches you as a Worker update that wakes you when idle, and you review it again. A Run anyone else starts there (a scheduled task, the user) leaves it accepted: a report that Run sends you wakes you once it ends.`
       : '',
     permits('delegation_submit')
-      ? 'When your parent sends you new work after accepting your Delegation, it is working again: give the result with delegation_submit or as your final reply. A report alone never wakes your parent.'
+      ? 'When your parent sends you new work after accepting your Delegation, it is working again: give the result with delegation_submit or as your final reply. A report alone never wakes your parent then. When your Run identity shows delegationState accepted or ready_for_review (a scheduled task or the user started the Run), your result is in: report news to your parent or Queen instead, and the report wakes them once your Run ends.'
       : '',
   ]
     .filter(Boolean)

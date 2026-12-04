@@ -82,6 +82,7 @@ export function createRunSessionsExtension(
     | 'modelMultiAgentEnabled'
     | 'toolAllowlist'
     | 'mcpServerAllowlist'
+    | 'scheduledTask'
   > & {
     readonly session: Pick<AgentKernelRunInput['session'], 'id' | 'projectPath' | 'chatFolderPath'>
   },
@@ -103,6 +104,8 @@ export function createRunSessionsExtension(
     ...(input.modelMultiAgentEnabled !== undefined
       ? { modelMultiAgentEnabled: input.modelMultiAgentEnabled }
       : {}),
+    // The kind comes from the Host's Scheduled task run record, never from the prompt.
+    ...(input.scheduledTask?.kind === 'heartbeat' ? { heartbeatRun: true } : {}),
   })
   // The project's Agent definitions, listed for a Session that can start one (available_agents).
   const availableAgents = createAvailableAgentsPromptExtension({

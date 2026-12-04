@@ -71,8 +71,8 @@ causes false duplicate-table failures as new non-idempotent migrations are added
 
 ## A foreign-keys-off rebuild fails only on new broken references (December 2026)
 
-Migration 90 (`chat-folder-workspaces`) rebuilds `workspace_resources` to make `project_path` nullable. A rebuild runs with `withForeignKeysOff: { rebuiltTable }` (`database-migration-types.ts`); the runner (`database-migration-runner.ts`) compares `PRAGMA foreign_key_check` rows that reference the rebuilt table before and after, and fails only when they grew. A database that already had broken references elsewhere still migrates; one the rebuild broke does not. SQLite cannot widen a CHECK or drop NOT NULL in place, so this is the pattern for the next such change.
+Migration 91 (`chat-folder-workspaces`) rebuilds `workspace_resources` to make `project_path` nullable. A rebuild runs with `withForeignKeysOff: { rebuiltTable }` (`database-migration-types.ts`); the runner (`database-migration-runner.ts`) compares `PRAGMA foreign_key_check` rows that reference the rebuilt table before and after, and fails only when they grew. A database that already had broken references elsewhere still migrates; one the rebuild broke does not. SQLite cannot widen a CHECK or drop NOT NULL in place, so this is the pattern for the next such change.
 
 ## Migration ids of issue #577 (December 2026)
 
-91 is Chat folder deletion, 92 Chat folder attachments and 93 `session-project-moves` (`SESSION_PROJECT_MOVE_MIGRATION_ID`). Scheduled tasks with no project needed no migration. A table added by a migration also goes into `session-host-target-schema.ts` and the ledger list in `session-host-ledger-compatibility.ts`.
+92 is Chat folder deletion, 93 Chat folder attachments and 94 `session-project-moves` (`SESSION_PROJECT_MOVE_MIGRATION_ID`). Scheduled tasks with no project needed no migration. A table added by a migration also goes into `session-host-target-schema.ts` and the ledger list in `session-host-ledger-compatibility.ts`.

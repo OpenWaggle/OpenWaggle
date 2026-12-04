@@ -5,8 +5,8 @@ import { APP_MIGRATIONS } from '../database-migrations'
 import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../session-host-schema-identity'
 
 describe('Chat folder deletion migration', () => {
-  it('is migration 91, which this binary supports', () => {
-    expect(CHAT_FOLDER_DELETION_MIGRATION.id).toBe(91)
+  it('is migration 92, which this binary supports', () => {
+    expect(CHAT_FOLDER_DELETION_MIGRATION.id).toBe(92)
     expect(APP_MIGRATIONS).toContain(CHAT_FOLDER_DELETION_MIGRATION)
     expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
       CHAT_FOLDER_DELETION_MIGRATION.id,

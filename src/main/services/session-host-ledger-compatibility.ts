@@ -49,6 +49,7 @@ import {
   CHAT_FOLDER_DELETION_MIGRATION_ID,
   CHAT_FOLDER_WORKSPACE_MIGRATION_ID,
   SESSION_PROJECT_MOVE_MIGRATION_ID,
+  REPORT_DELIVERY_WAKE_MIGRATION_ID,
   SESSION_TITLE_PROVENANCE_MIGRATION_ID,
 } from './session-host-schema-identity'
 
@@ -148,6 +149,7 @@ const currentIdentities = [
   { id: HIVE_WAKE_CAUSE_MIGRATION_ID, name: 'hive-wake-cause' },
   { id: SESSION_AGENT_ORIGIN_MIGRATION_ID, name: 'session-agent-origins' },
   { id: SESSION_RUN_AGENT_WORK_MIGRATION_ID, name: 'session-run-agent-work' },
+  { id: REPORT_DELIVERY_WAKE_MIGRATION_ID, name: 'report-delivery-wake' },
   { id: CHAT_FOLDER_WORKSPACE_MIGRATION_ID, name: 'chat-folder-workspaces' },
   { id: CHAT_FOLDER_DELETION_MIGRATION_ID, name: 'chat-folder-deletion' },
   { id: CHAT_FOLDER_ATTACHMENT_MIGRATION_ID, name: 'chat-folder-attachments' },

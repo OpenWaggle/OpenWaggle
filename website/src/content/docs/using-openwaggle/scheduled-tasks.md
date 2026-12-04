@@ -90,7 +90,7 @@ If the Heartbeat's session uses **Ask for Approval**, a wake check that someone 
 
 ### Let it pause itself
 
-Each Heartbeat run ends as **acted**, **idle** or **done**. The agent reports this with `schedule_outcome`. If it reports nothing, the run counts as acted when it used any tool other than a read-only one (reading or searching files, Hive queries, the docs), and as idle otherwise. A shell command always counts as acting.
+Each Heartbeat run ends as **acted**, **idle** or **done**. The agent reports this with `schedule_outcome`, even in a worker session, which can't change scheduled tasks. If it reports nothing, the run counts as acted when it used any tool other than a read-only one (reading or searching files, Hive queries, the docs), and as idle otherwise. A shell command always counts as acting.
 
 **done** pauses the Heartbeat at once. So do 3 idle runs in a row by default. To change the number, from 1 to 20, use **Pause after idle runs**. A firing the wake check skipped counts as idle. Either way, the task records why, such as `auto-paused: 3 idle runs`, and OpenWaggle tells you once, with **Resume**.
 
