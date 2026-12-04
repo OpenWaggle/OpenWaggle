@@ -29,6 +29,7 @@ import {
 } from '@/features/project-actions'
 import { useWaggleStore } from '@/features/waggle/state'
 import { api } from '@/shared/lib/ipc'
+import { type CreateChat, sendFirstChatMessage } from './useSendMessage.first-chat'
 import { endFailedFirstSend } from './useSendMessage.first-send-failure'
 
 interface SendMessageDeps {
@@ -39,6 +40,8 @@ interface SendMessageDeps {
     worktreePlan?: SessionWorktreePlan,
     thinkingLevel?: ThinkingLevel,
   ) => Promise<SessionId>
+  /** Creates a new Chat, a draft with no project, its folder named from the first message. */
+  readonly createChat?: CreateChat
   /** Pi's default thinking level as last read, which a draft shows without a pick; unknown: undefined. */
   readonly defaultThinkingLevel?: ThinkingLevel
   /**
@@ -81,6 +84,7 @@ export function createSendHandlers(deps: SendMessageDeps) {
     activeSessionId,
     projectPath,
     createSession,
+    createChat,
     defaultThinkingLevel,
     readDefaultThinkingLevel,
     sendMessage,
@@ -137,6 +141,12 @@ export function createSendHandlers(deps: SendMessageDeps) {
   }
 
   async function handleSend(payload: AgentSendPayload) {
+    if (!activeSessionId && !projectPath && createChat) {
+      await sendFirstChatMessage(deps, createChat, payload.text, (sessionId) =>
+        sendMessageToSession(sessionId, payload, null),
+      )
+      return
+    }
     if (!activeSessionId) {
       if (!projectPath) {
         throw new Error('Select a project before sending.')
@@ -159,6 +169,13 @@ export function createSendHandlers(deps: SendMessageDeps) {
   }
 
   async function handleSendWaggle(payload: AgentSendPayload, config: WaggleConfig) {
+    if (!activeSessionId && !projectPath && createChat) {
+      await sendFirstChatMessage(deps, createChat, payload.text, async (sessionId) => {
+        startWaggleCollaboration(sessionId, config)
+        await sendMessageToSession(sessionId, payload, config)
+      })
+      return
+    }
     if (!activeSessionId) {
       if (!projectPath) {
         throw new Error('Select a project before sending.')
@@ -185,6 +202,7 @@ interface UseSendMessageOptions {
   readonly activeSessionId: SessionId | null
   readonly model: SupportedModelId | undefined
   readonly projectPath: string | null
+  readonly createChat?: CreateChat
   readonly createSession: (
     projectPath: string,
     worktreePlan?: SessionWorktreePlan,

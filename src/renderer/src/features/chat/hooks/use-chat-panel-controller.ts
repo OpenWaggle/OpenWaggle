@@ -35,6 +35,7 @@ export function useChatPanelSections() {
     activeSessionId,
     activeSession,
     createSession,
+    createChat,
     setActiveSession,
     refreshSession,
     setSessionAuthorizationMode,
@@ -89,6 +90,7 @@ export function useChatPanelSections() {
     model,
     projectPath,
     createSession,
+    createChat,
     ...(defaultThinkingLevel === undefined ? {} : { defaultThinkingLevel }),
     readDefaultThinkingLevel: () =>
       queryClient.getQueryData(defaultThinkingLevelQueryOptions().queryKey),

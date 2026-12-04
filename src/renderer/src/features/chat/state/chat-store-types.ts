@@ -5,6 +5,7 @@ import type { SessionDetail, SessionSummary, SessionWorktreePlan } from '@shared
 import type { ThinkingLevel } from '@shared/types/settings'
 
 export interface DraftSessionState {
+  /** The draft's project; with none it is a new Chat, which belongs to no project (ADR 0075). */
   readonly projectPath: string | null
   readonly selectedModel?: SupportedModelId
   readonly isMaterializing?: boolean
@@ -27,6 +28,10 @@ export interface ChatState {
     thinkingLevel?: ThinkingLevel,
   ) => Promise<SessionId>
   startDraftSession: (projectPath?: string | null) => void
+  /** Opens an empty Chat that asks for no project folder (ADR 0075). */
+  startDraftChat: () => void
+  /** Creates the Chat draft's Chat, its folder named from its first message. */
+  createChat: (firstMessage: string, thinkingLevel?: ThinkingLevel) => Promise<SessionId>
   /**
    * Picks the upcoming Session's model. With no Session or draft open it starts the draft for
    * `projectPath`, so the pick never becomes a default (ADR 0074).

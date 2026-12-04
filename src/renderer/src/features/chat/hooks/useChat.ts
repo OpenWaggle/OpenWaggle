@@ -16,6 +16,8 @@ export interface ChatReturn {
     thinkingLevel?: ThinkingLevel,
   ) => Promise<SessionId>
   startDraftSession: (projectPath?: string | null) => void
+  /** Creates a new Chat, named from its first message (ADR 0075). */
+  createChat: (firstMessage: string, thinkingLevel?: ThinkingLevel) => Promise<SessionId>
   setActiveSession: (id: SessionId | null) => void
   refreshSession: (id: SessionId) => Promise<void>
   /** `null` clears the session override so the session inherits again. */
@@ -42,6 +44,7 @@ export function useChat() {
   const draftSession = useChatStore((s) => s.draftSession)
   const createSession = useChatStore((s) => s.createSession)
   const startDraftSession = useChatStore((s) => s.startDraftSession)
+  const createChat = useChatStore((s) => s.createChat)
   const setActiveSession = useChatStore((s) => s.setActiveSession)
   const refreshSession = useChatStore((s) => s.refreshSession)
   const setSessionAuthorizationMode = useChatStore((s) => s.setSessionAuthorizationMode)
@@ -56,6 +59,7 @@ export function useChat() {
     draftSession,
     createSession,
     startDraftSession,
+    createChat,
     setActiveSession,
     refreshSession,
     setSessionAuthorizationMode,

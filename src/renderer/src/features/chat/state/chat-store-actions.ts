@@ -32,6 +32,7 @@ import {
 import { beginSessionRead, markSessionMutation } from './chat-store-session-reads'
 import { revalidateCachedSession } from './chat-store-session-revalidation'
 import { applySessionTitle } from './chat-store-title-actions'
+import type { createChatDraftActions } from './chat-store-chat-draft'
 import type { ChatActions, ChatState } from './chat-store-types'
 import {
   draftMaterializationGeneration,
@@ -298,5 +299,5 @@ export function createChatActions(set: ChatSet, get: ChatGet) {
     applySessionTitle: (id, title) => applySessionTitle(id, title, set),
     updateSessionTitle: (id, title) => updateSessionTitle(id, title, set, get),
     clearError: () => set({ error: null }),
-  } satisfies ChatActions
+  } satisfies Omit<ChatActions, keyof ReturnType<typeof createChatDraftActions>>
 }

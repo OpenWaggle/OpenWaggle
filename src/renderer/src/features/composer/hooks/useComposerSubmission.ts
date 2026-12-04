@@ -151,7 +151,7 @@ export function useComposerSubmission({
   }
 
   function dispatchPayload(payload: AgentSendPayload) {
-    const block = getSubmitBlock({ payload, disabled, requiresText, projectPath, selectedModel })
+    const block = getSubmitBlock({ payload, disabled, requiresText, selectedModel })
     if (block) {
       if (block.type === 'toast') onToast?.(block.message)
       return { type: 'blocked' } satisfies DispatchResult
@@ -304,7 +304,6 @@ export function useComposerSubmission({
       attachments,
       disabled,
       hasPreparingTextAttachment,
-      projectPath,
       selectedModel,
       requiresText,
     }),

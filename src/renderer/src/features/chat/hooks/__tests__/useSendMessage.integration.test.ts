@@ -63,6 +63,19 @@ describe('createSendHandlers', () => {
       expect(deps.sendMessage).not.toHaveBeenCalled()
     })
 
+    it('with no project: creates a Chat named from the message and sends it there', async () => {
+      const createChat = vi.fn<NonNullable<SendDeps['createChat']>>()
+      createChat.mockResolvedValue(SessionId('new-chat'))
+      const deps = makeDeps({ activeSessionId: null, projectPath: null, createChat })
+      const payload: AgentSendPayload = { text: 'Split the rent', attachments: [] }
+
+      await createSendHandlers(deps).handleSend(payload)
+
+      expect(createChat).toHaveBeenCalledWith('Split the rent', 'medium')
+      expect(deps.sendMessageToSession).toHaveBeenCalledWith('new-chat', payload, null)
+      expect(deps.createSession).not.toHaveBeenCalled()
+    })
+
     it('rejects first-message sends when no project is selected', async () => {
       const deps = makeDeps({
         activeSessionId: null,
