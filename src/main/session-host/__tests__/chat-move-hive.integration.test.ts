@@ -8,13 +8,19 @@ import { describe, expect, it, vi } from 'vitest'
 import { authorizeSessionTarget } from '../../domain/session-control/session-capability-authorization'
 import {
   createChat,
+  eventually,
   isWorkerOf,
   run,
   runSql,
   sessionDetail,
   setUpChatHiveHost,
 } from './chat-hive.test-harness'
-import { chatMoveAgents, moveAsPerson, moveWhenIdle } from './chat-move.test-support'
+import {
+  chatMoveAgents,
+  latestRunStatus,
+  moveAsPerson,
+  moveWhenIdle,
+} from './chat-move.test-support'
 
 /** A moved Chat's Hive, authority and Heartbeats (ADR 0076, issue #577 slice 6). */
 
@@ -138,6 +144,11 @@ describe("A moved Chat's Hive", () => {
     const laterWorker = await spawnWorkerOf(chatId, 'Find hotels.')
     expect(await isWorkerOf(laterWorker, chatId)).toBe(true)
     expect(await sessionDetail(laterWorker)).toMatchObject({ projectPath: project })
+    // The Worker's first Run, on its objective, ends before the person sends it a message.
+    await eventually(
+      async () => (await latestRunStatus(laterWorker)) === 'completed',
+      "the later Worker's first Run to complete",
+    )
     expect(await workingPathOfNextRun(laterWorker, 'Book it.')).toBe(project)
   })
 

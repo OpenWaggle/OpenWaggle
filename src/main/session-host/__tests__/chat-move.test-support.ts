@@ -1,7 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import * as SqlClient from 'effect/sql/SqlClient'
+import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import { SessionId } from '@shared/types/brand'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
+import * as Effect from 'effect/Effect'
 import { createdSessionId, type HiveToolResult } from './chat-hive-tool-results'
 import {
   createProjectSession,
@@ -34,18 +37,50 @@ export async function moveAsPerson(sessionId: string, projectPath: string) {
   )
 }
 
-/** Moves the Chat once its Runs, a Hive wake by its Worker's result included, have ended. */
-export function moveWhenIdle(chatId: string, projectPath: string) {
-  return eventually(() =>
-    moveAsPerson(chatId, projectPath).then(
-      () => true,
-      (error: unknown) => {
-        if (error instanceof Error && 'code' in error && error.code === 'session_not_idle') {
-          return false
-        }
-        throw error
-      },
-    ),
+/**
+ * Moves the Chat once its Runs, a Hive wake by its Worker's result included, have ended. An idle
+ * Chat is not enough: its Worker's Run can still be going, or have ended with the wake it asks for
+ * not started yet.
+ */
+export async function moveWhenIdle(chatId: string, projectPath: string) {
+  await eventually(
+    () => hiveIsIdle(chatId),
+    `the Runs of Chat ${chatId} and its Workers, and the Hive wake after them, to end`,
+  )
+  return moveAsPerson(chatId, projectPath)
+}
+
+/**
+ * Neither the Session nor a Worker of it has a live Run, and the Host has no wake due for it. One
+ * transaction holds the Host's only connection, so no Run starts or settles between the reads.
+ */
+async function hiveIsIdle(sessionId: string) {
+  const { SessionOrchestrationUpdateRepository } =
+    await import('../../ports/session-orchestration-update-repository')
+  return run(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const updates = yield* SessionOrchestrationUpdateRepository
+      return yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const live = yield* sql`
+            SELECT 1 FROM session_runs
+            WHERE status IN ${sql.in([...LIVE_RUN_STATUSES])} AND (session_id = ${sessionId}
+              OR session_id IN (
+                SELECT child_session_id FROM session_spawn_lineage
+                WHERE parent_session_id = ${sessionId}
+              ))
+            LIMIT 1
+          `
+          if (live.length > 0) return false
+          const wakeDue = yield* (
+            updates.parentWakeCandidate?.({ parentSessionId: sessionId }) ??
+            Effect.succeed(undefined)
+          )
+          return wakeDue === undefined
+        }),
+      )
+    }),
   )
 }
 
