@@ -15,6 +15,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import type { SynchronousExtensionFactory } from '../../adapters/pi/synchronous-extension-factory'
 import type { SessionControlRunExecutionInput } from '../../ports/session-control-run-executor'
 import type { AppServices } from '../../runtime'
+import { installSessionHostTestRuntime } from '../../test-support/session-host-test-runtime'
 import type { HiveToolCall } from './chat-hive-tool-results'
 
 /**
@@ -34,16 +35,10 @@ export function setUpChatHiveHost(
 ) {
   const host = { root: '' }
   let gatewayScope: Scope.Closeable | undefined
-  let releaseEventRuntime: (() => void) | undefined
+  let hostRuntime: Awaited<ReturnType<typeof installSessionHostTestRuntime>> | undefined
   beforeEach(async () => {
     // Archiving a Worker takes the Host's desktop fences, which a running Session Host provides.
-    const { installSessionHostEventRuntime } = await import('../session-host-events')
-    const { SessionHostEventHub } = await import('../../application/session-host-event-hub')
-    const { SessionHostLiveness } = await import('../../application/session-host-liveness')
-    releaseEventRuntime = installSessionHostEventRuntime({
-      eventHub: new SessionHostEventHub(),
-      liveness: new SessionHostLiveness({ idleGracePeriodMs: 60_000, requestShutdown: vi.fn() }),
-    })
+    hostRuntime = await installSessionHostTestRuntime()
     host.root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-chat-hive-')))
     state.userDataDir = path.join(host.root, 'user-data')
     vi.stubEnv('HOME', path.join(host.root, 'home'))
@@ -58,14 +53,21 @@ export function setUpChatHiveHost(
     )
   })
   afterEach(async () => {
-    if (gatewayScope) await Effect.runPromise(Scope.close(gatewayScope, Exit.void))
-    gatewayScope = undefined
-    releaseEventRuntime?.()
-    releaseEventRuntime = undefined
-    const { resetAppRuntimeForTests } = await import('../../runtime')
-    await resetAppRuntimeForTests()
-    vi.unstubAllEnvs()
-    await fs.rm(host.root, { recursive: true, force: true })
+    const dispose = async () => {
+      if (gatewayScope) await Effect.runPromise(Scope.close(gatewayScope, Exit.void))
+      gatewayScope = undefined
+      const { resetAppRuntimeForTests } = await import('../../runtime')
+      await resetAppRuntimeForTests()
+    }
+    const runtime = hostRuntime
+    hostRuntime = undefined
+    try {
+      // A test may return while Runs it started still go: the Host drains before it closes.
+      await (runtime ? runtime.stop(dispose) : dispose())
+    } finally {
+      vi.unstubAllEnvs()
+      await fs.rm(host.root, { recursive: true, force: true })
+    }
   })
 
   /**
