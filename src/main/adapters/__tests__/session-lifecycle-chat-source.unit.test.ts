@@ -15,7 +15,10 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const CHAT_FOLDER = '/home/.openwaggle/chats/2026-11-12-split-the-rent-chat0001'
 
-/** A Chat bound to its Chat folder, and a Session with no project bound to nothing (a Pi CLI one). */
+/**
+ * A Chat and its Worker bound to the Chat folder, and a Session with no project bound to nothing
+ * (a Pi CLI one).
+ */
 function sourceRoot(command: Parameters<typeof lifecycleRootForCommand>[1]) {
   return Effect.runPromise(
     Effect.gen(function* () {
@@ -28,6 +31,7 @@ function sourceRoot(command: Parameters<typeof lifecycleRootForCommand>[1]) {
         `CREATE TABLE session_workspace_bindings (session_id TEXT PRIMARY KEY, workspace_id TEXT)`,
       )
       yield* sql`INSERT INTO sessions (id, project_path) VALUES (${'chat-1'}, ${null})`
+      yield* sql`INSERT INTO sessions (id, project_path) VALUES (${'chat-worker'}, ${null})`
       yield* sql`INSERT INTO sessions (id, project_path) VALUES (${'pi-cli'}, ${null})`
       yield* sql`
         INSERT INTO workspace_resources (id, kind, working_path)
@@ -35,7 +39,7 @@ function sourceRoot(command: Parameters<typeof lifecycleRootForCommand>[1]) {
       `
       yield* sql`
         INSERT INTO session_workspace_bindings (session_id, workspace_id)
-        VALUES (${'chat-1'}, ${'workspace-chat'})
+        VALUES (${'chat-1'}, ${'workspace-chat'}), (${'chat-worker'}, ${'workspace-chat'})
       `
       return yield* lifecycleRootForCommand(sql, command)
     }).pipe(
@@ -57,6 +61,21 @@ describe('a lifecycle command from a Session with no project (ADR 0075)', () => 
     }).catch((error: unknown) => error)
 
     expect(describeLocalSessionServerError(failure)).toContain('source-session-has-no-project')
+  })
+
+  it("refuses to fork a Chat's Worker, which would make a second root in the Chat folder", async () => {
+    const failure = await sourceRoot({
+      operation: 'fork',
+      sourceSessionId: 'chat-worker',
+    }).catch((error: unknown) => error)
+
+    expect(describeLocalSessionServerError(failure)).toContain('source-session-has-no-project')
+  })
+
+  it("roots a Worker of a Chat's Worker in the same Chat folder", async () => {
+    await expect(
+      sourceRoot(fromPartial({ operation: 'spawn', parentSessionId: 'chat-worker' })),
+    ).resolves.toEqual({ rootPath: CHAT_FOLDER, chat: true })
   })
 
   it('refuses to spawn from a Session with no project that is not a Chat', async () => {

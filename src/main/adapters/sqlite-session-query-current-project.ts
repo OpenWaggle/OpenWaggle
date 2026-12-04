@@ -76,17 +76,18 @@ export function resolveCurrentProjectQuery(sql: SqlClient.SqlClient, request: Se
     })
     return effect
   }
-  const effect: Effect.Effect<SessionQueryRequest, unknown> = chatFolderOfWorkingPath(
-    sql,
-    workingPath,
-  ).pipe(
-    Effect.flatMap((chatFolder) =>
-      chatFolder === undefined
-        ? projectOfWorkingPath(sql, workingPath).pipe(
-            Effect.map((projectPath) => ({ ...request, query: { ...rest, projectPath } })),
-          )
-        : Effect.succeed({ ...request, query: { ...rest, workingPath: chatFolder } }),
-    ),
-  )
+  const effect: Effect.Effect<SessionQueryRequest, unknown> = Effect.gen(function* () {
+    const chatFolder = yield* chatFolderOfWorkingPath(sql, workingPath)
+    if (chatFolder !== undefined) {
+      const inChat: SessionQueryRequest = {
+        ...request,
+        query: { ...rest, workingPath: chatFolder },
+      }
+      return inChat
+    }
+    const projectPath = yield* projectOfWorkingPath(sql, workingPath)
+    const inProject: SessionQueryRequest = { ...request, query: { ...rest, projectPath } }
+    return inProject
+  })
   return effect
 }

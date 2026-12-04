@@ -123,7 +123,7 @@ describe('Workers in a Chat', () => {
 
     const workerId = createdSessionId(await spawned.promise)
     expect((await accepted.promise).isError).toBe(false)
-    await eventually(async () => (await sessionDetail(workerId)).archived)
+    await eventually(async () => (await sessionDetail(workerId)).archived === true)
     const chat = await sessionDetail(chatId)
     expect(chat.chatFolderPath).toBeDefined()
     expect(await fs.readFile(path.join(chat.chatFolderPath ?? '', 'flights.md'), 'utf8')).toBe(
