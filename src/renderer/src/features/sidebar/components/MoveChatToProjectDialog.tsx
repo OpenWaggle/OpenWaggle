@@ -1,4 +1,5 @@
 import type { SessionId } from '@shared/types/brand'
+import { type RegisteredRouter, useRouter } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSessionStore } from '@/features/sessions/state'
@@ -30,6 +31,22 @@ function useKnownProjects() {
 }
 
 /**
+ * A file open in the Files panel without a root is read from the Session's folder, which the move
+ * makes the project's. Naming the Chat folder keeps a Chat file open across the move (ADR 0075).
+ */
+function keepChatFileOpen(router: RegisteredRouter, sessionId: SessionId, chatFolderPath: string) {
+  const { pathname, search } = router.state.location
+  if (pathname !== `/sessions/${String(sessionId)}`) return
+  if (search.panel !== 'file' || !search.filePath || search.fileRoot) return
+  void router.navigate({
+    to: '/sessions/$sessionId',
+    params: { sessionId: String(sessionId) },
+    search: (previous) => ({ ...previous, fileRoot: chatFolderPath }),
+    replace: true,
+  })
+}
+
+/**
  * Asks which project a Chat moves to (ADR 0075). The move is one way and copies nothing, so the
  * dialog says where the next message runs and where the Chat's files stay.
  */
@@ -45,13 +62,18 @@ export function MoveChatToProjectDialog(props: {
   const [moving, setMoving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const projectPath = chosen ?? projects[0]?.path ?? null
+  const router = useRouter()
 
   async function move() {
     if (projectPath === null) return
     setMoving(true)
     setError(null)
+    const chatFolderPath = useSessionStore
+      .getState()
+      .sessions.find((session) => session.id === props.sessionId)?.chatFolderPath
     try {
       await api.moveChatToProject(props.sessionId, projectPath)
+      if (chatFolderPath) keepChatFileOpen(router, props.sessionId, chatFolderPath)
       useSidebarViewStore.getState().setProjectExpanded(projectPath, true)
       void useSessionStore.getState().loadSessions()
       props.onClose()

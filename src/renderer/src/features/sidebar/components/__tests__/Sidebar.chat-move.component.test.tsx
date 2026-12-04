@@ -119,17 +119,19 @@ function resetStores(sessions: readonly SessionSummary[] = [PROJECT_SESSION, CHA
   useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
 }
 
-async function renderSidebar() {
-  await renderInMemoryRouter(
+function renderSidebar(initialPath?: string) {
+  return renderInMemoryRouter(
     <QueryClientProvider client={createRendererQueryClient()}>
       <Sidebar />
     </QueryClientProvider>,
+    initialPath,
   )
 }
 
-async function openRowMenu(title: string) {
-  await renderSidebar()
+async function openRowMenu(title: string, initialPath?: string) {
+  const view = await renderSidebar(initialPath)
   await userEvent.click(screen.getByRole('button', { name: `Open session actions for ${title}` }))
+  return view
 }
 
 const moveItem = () => screen.queryByRole('button', { name: /Move to project…/ })
@@ -162,6 +164,23 @@ describe('Moving a Chat to a project from the sidebar', () => {
 
     expect(ipc.moveChatToProject).toHaveBeenCalledWith(CHAT.id, GOSAFE)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('keeps a file from the Chat folder open in the Files panel once the folder is the project', async () => {
+    const { router } = await openRowMenu(
+      CHAT.title,
+      `/sessions/${CHAT.id}?panel=file&filePath=notes.md`,
+    )
+    await userEvent.click(offeredMoveItem())
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move' }))
+
+    await vi.waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        panel: 'file',
+        filePath: 'notes.md',
+        fileRoot: CHAT.chatFolderPath,
+      }),
+    )
   })
 
   it('says why the Host refused, and keeps the dialog open', async () => {
