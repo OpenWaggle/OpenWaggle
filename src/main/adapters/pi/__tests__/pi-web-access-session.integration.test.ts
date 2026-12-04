@@ -141,6 +141,54 @@ describe('Settings > Web search in an OpenWaggle Pi session', () => {
       ['https://api.exa.ai/search', 'exa-key'],
     ])
   })
+
+  it.each([
+    ['HTTP 429', () => new Response('Too Many Requests', { status: 429 })],
+    [
+      'an HTTP 200 that says so',
+      () => exaEvent({ content: [], _meta: { 'ai.exa/rateLimited': true } }),
+    ],
+  ])(
+    'sends the agent to the browser preview when Exa reaches its free limit with %s',
+    async (_signal, reply) => {
+      stubFetch(reply)
+
+      const { messages } = await searchOnce('electricity price spain')
+
+      const result = toolResult(messages, 'web_search')
+      expect(result).toMatchObject({
+        isError: false,
+        details: { limitReached: [{ service: 'exa', name: 'Exa', free: true }] },
+      })
+      expect(resultText(result)).toContain('https://duckduckgo.com/?q=electricity%20price%20spain')
+      expect(resultText(result)).toContain('Settings > Web search')
+    },
+  )
+
+  it('tries the next service in the user order when one reaches its limit, and names the one that answered', async () => {
+    useWebSearchSettings(
+      {
+        order: [
+          { service: 'exa', on: true },
+          { service: 'brave', on: true },
+        ],
+      },
+      { brave: 'brave-key' },
+    )
+    stubFetch((url) =>
+      url.startsWith('https://mcp.exa.ai')
+        ? new Response('Too Many Requests', { status: 429 })
+        : Response.json({
+            web: { results: [{ title: 'B', url: 'https://b.example', description: 'b' }] },
+          }),
+    )
+
+    const { messages } = await searchOnce('electricity price spain')
+
+    expect(toolResult(messages, 'web_search')).toMatchObject({
+      details: { queryProviders: [{ providers: ['brave'] }] },
+    })
+  })
 })
 
 async function searchOnce(query: string) {
@@ -156,6 +204,36 @@ async function searchOnce(query: string) {
   ])
   await session.prompt(`Search for ${query}`)
   return { messages: session.messages }
+}
+
+function exaEvent(result: unknown) {
+  return new Response(
+    `event: message\ndata: ${JSON.stringify({ result, jsonrpc: '2.0', id: 1 })}\n`,
+    {
+      headers: { 'content-type': 'text/event-stream' },
+    },
+  )
+}
+
+function stubFetch(reply: (url: string) => Response) {
+  vi.stubGlobal('fetch', async (input: string | URL | Request) =>
+    reply(input instanceof Request ? input.url : String(input)),
+  )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+}
+
+function resultText(result: unknown) {
+  if (typeof result !== 'object' || result === null || !('content' in result)) return ''
+  const content = result.content
+  return Array.isArray(content)
+    ? content
+        .map((part: unknown) =>
+          typeof part === 'object' && part !== null && 'text' in part ? String(part.text) : '',
+        )
+        .join('\n')
+    : ''
 }
 
 const EXA_REPLY = `event: message\ndata: ${JSON.stringify({
