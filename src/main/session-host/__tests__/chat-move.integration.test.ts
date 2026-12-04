@@ -94,6 +94,11 @@ describe('Moving a Chat to a project', () => {
       return 'Wrote notes.md.'
     })
     const chatFolder = await notes.promise
+    // The agent has answered; a Chat moves once the Run it answered in has ended.
+    await eventually(
+      async () => (await latestRunStatus(chatId)) === 'completed',
+      "the Chat's Run to complete",
+    )
     // The transcript so far, as Pi's projection would record it; a scripted agent writes none.
     await recordTranscriptNodes(chatId, 2)
     const before = await sessionDetail(chatId)
