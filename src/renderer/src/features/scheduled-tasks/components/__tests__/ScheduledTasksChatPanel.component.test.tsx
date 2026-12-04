@@ -89,6 +89,10 @@ describe('Scheduled panel in a Chat', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Parcel check/ }))
     expect(await screen.findByRole('region', { name: 'Run history' })).toBeInTheDocument()
+    // The detail names the chat, as the panel and the editor do, in Settings too.
+    expect(screen.getByText('Runs').nextElementSibling?.textContent).toBe(
+      'Into its chat when it is idle',
+    )
   })
 
   it('creates a Heartbeat into this chat, with no Session to choose', async () => {
