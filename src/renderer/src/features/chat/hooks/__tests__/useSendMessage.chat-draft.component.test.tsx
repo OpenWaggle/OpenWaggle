@@ -88,14 +88,24 @@ describe("a draft's first message", () => {
     expect(send.createSession).not.toHaveBeenCalled()
   })
 
-  it("creates a project draft's Session in the draft's project, not the saved one", async () => {
+  it('creates a project Session from a project draft while the saved project is still empty', async () => {
     useChatStore.setState({ draftSession: { projectPath: '/repo/next' } })
-    const send = renderFirstSend(PREVIOUS_PROJECT)
+    const send = renderFirstSend(null)
 
     await act(() => send.handlers().handleSend(PAYLOAD))
 
     expect(send.createSession.mock.calls[0]?.[0]).toBe('/repo/next')
     expect(send.createChat).not.toHaveBeenCalled()
+  })
+
+  // The draft composer keys its worktree plan and preparation choice on the saved project.
+  it('starts a project draft in the saved project, where its composer keeps its choices', async () => {
+    useChatStore.setState({ draftSession: { projectPath: '/repo/next' } })
+    const send = renderFirstSend(PREVIOUS_PROJECT)
+
+    await act(() => send.handlers().handleSend(PAYLOAD))
+
+    expect(send.createSession.mock.calls[0]?.[0]).toBe(PREVIOUS_PROJECT)
   })
 
   it('starts in the saved project when no draft is open', async () => {
