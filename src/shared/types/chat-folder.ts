@@ -21,6 +21,27 @@ export interface OwnedChatFolder {
   readonly fileCountCapped: boolean
 }
 
+/**
+ * The files in the Chat folder a Session works in or owns, for the header's Files button (ADR
+ * 0075). Each file is named by its `/`-separated path inside the folder.
+ */
+export interface ChatFolderFiles {
+  readonly path: string
+  /**
+   * The Session works in the folder: a Chat, or a Worker sharing its Queen's. False for a Chat
+   * moved to a project, which still owns its folder.
+   */
+  readonly workingHere: boolean
+  /** The copies of files the user attached that are still in the folder. */
+  readonly addedByYou: readonly string[]
+  /** The other files in the folder, as far as the listing goes. */
+  readonly madeHere: readonly string[]
+  /** Files in the folder, in every folder down, up to a limit. */
+  readonly fileCount: number
+  /** The folder holds more files than `fileCount`, where counting stopped. */
+  readonly fileCountCapped: boolean
+}
+
 /** What deleting a Session, with the Workers under it, left on disk. */
 export interface SessionDeletionResult {
   readonly keptChatFolders: readonly KeptChatFolder[]

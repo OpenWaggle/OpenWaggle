@@ -116,6 +116,8 @@ export interface OpenWaggleApi
   cloneSessionToNew: IpcInvokeMethod<'sessions:clone-to-new'>
   /** `removingProject` keeps a discovered Pi session listable if its folder is added back. */
   getChatFolderContents: IpcInvokeMethod<'sessions:chat-folder-contents'>
+  /** The files in a Session's Chat folder, for the header's Files button (ADR 0075). */
+  getChatFolderFiles: IpcInvokeMethod<'sessions:chat-folder-files'>
   deleteSession: IpcInvokeMethod<'sessions:delete'>
   /** Stops Pi session discovery for a project the user is removing, before its Sessions are read. */
   beginProjectRemoval: IpcInvokeMethod<'sessions:begin-project-removal'>

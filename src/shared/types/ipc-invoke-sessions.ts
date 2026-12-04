@@ -9,7 +9,7 @@ import type {
   ArchivedSessionsDeletionResult,
 } from './archived-items'
 import type { SessionBranchId, SessionId, SessionNodeId } from './brand'
-import type { OwnedChatFolder, SessionDeletionResult } from './chat-folder'
+import type { ChatFolderFiles, OwnedChatFolder, SessionDeletionResult } from './chat-folder'
 import type { SupportedModelId } from './llm'
 import type {
   SessionCatalogPage,
@@ -86,6 +86,14 @@ export interface IpcSessionInvokeChannelMap {
   'sessions:chat-folder-contents': {
     args: [id: SessionId]
     return: OwnedChatFolder | null
+  }
+  /**
+   * The files in the Chat folder the Session works in, or else the one it owns, for the header's
+   * Files button; null when it has none (ADR 0075).
+   */
+  'sessions:chat-folder-files': {
+    args: [id: SessionId]
+    return: ChatFolderFiles | null
   }
   /**
    * `removingProject` deletes the Session as part of removing its project: a Pi session discovered

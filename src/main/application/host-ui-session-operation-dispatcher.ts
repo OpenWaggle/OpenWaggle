@@ -38,6 +38,7 @@ import {
   listTurnDiffFiles,
   searchSessionTree,
 } from './host-ui-session-data-operations'
+import { readChatFolderFiles } from './host-ui-chat-folder-files'
 import { moveChatToProjectFromDesktop } from './host-ui-chat-move-operation'
 import { createChat, readChatFolderContents } from './host-ui-chat-operations'
 import {
@@ -126,6 +127,7 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
     .with('sessions:clone-to-new', () => forkSession(args, 'at'))
     .with('sessions:dismiss-interrupted-run', () => dismissInterruptedRun(args))
     .with('sessions:chat-folder-contents', () => readChatFolderContents(args))
+    .with('sessions:chat-folder-files', () => readChatFolderFiles(args))
     .with('sessions:delete', () => deleteSession(args))
     .with('sessions:begin-project-removal', () => beginProjectRemoval(args))
     .with('sessions:archive', () => organizeFromArgs(args, 'archive'))

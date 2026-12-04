@@ -141,7 +141,6 @@ export const api: OpenWaggleApi = {
   unpinSession: invoke('sessions:pins:unpin'),
   movePinnedSession: invoke('sessions:pins:move'),
   ...sessionCreationApi,
-  getChatFolderContents: invoke('sessions:chat-folder-contents'),
   deleteSession: invoke('sessions:delete'),
   beginProjectRemoval: invoke('sessions:begin-project-removal'),
   archiveSession: invoke('sessions:archive'),

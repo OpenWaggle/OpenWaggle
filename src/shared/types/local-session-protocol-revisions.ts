@@ -111,7 +111,8 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * preparation may be `forChat`, which takes a type the reader refuses as the new `file`
  * attachment kind, and every attachment delivered to a Chat is copied into its Chat folder. The
  * person moves a Chat to a project with `sessions:move-to-project` (local-ui-v1
- * `move-to-project`), and a moved Session's details say so (`movedFromChat`).
+ * `move-to-project`), and a moved Session's details say so (`movedFromChat`). `sessions:chat-folder-files` lists
+ * the files in the Chat folder a Session works in, or else owns, for the header's Files button.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

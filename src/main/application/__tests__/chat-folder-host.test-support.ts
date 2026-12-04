@@ -54,10 +54,55 @@ export async function createChatThroughHost(firstMessage: string) {
   return runAppEffect(dispatch('sessions:create-chat', [firstMessage]))
 }
 
+/** `sessions:create` in the local checkout of `projectPath`, as the desktop app sends it. */
+export async function createProjectSessionThroughHost(projectPath: string) {
+  const { runAppEffect, dispatch } = await hostUiModules()
+  return runAppEffect(
+    dispatch('sessions:create', [
+      projectPath,
+      { environmentMode: 'local', baseRef: null, startFromOrigin: false },
+    ]),
+  )
+}
+
 /** `sessions:chat-folder-contents`, as the desktop app asks before deleting. */
 export async function chatFolderContentsThroughHost(sessionId: SessionId) {
   const { runAppEffect, dispatch } = await hostUiModules()
   return runAppEffect(dispatch('sessions:chat-folder-contents', [sessionId]))
+}
+
+/** `sessions:chat-folder-files`, as the header's Files button asks. */
+export async function chatFolderFilesThroughHost(sessionId: SessionId) {
+  const { runAppEffect, dispatch } = await hostUiModules()
+  return runAppEffect(dispatch('sessions:chat-folder-files', [sessionId]))
+}
+
+/**
+ * Attaches the file at `filePath` to a message to `sessionId` and delivers it, as the Host does
+ * when the user sends a message with an attachment.
+ */
+export async function attachThroughHost(sessionId: SessionId, filePath: string) {
+  const [{ runAppEffect }, { SessionControlAttachmentService }] = await Promise.all([
+    import('../../runtime'),
+    import('../../ports/session-control-attachment-service'),
+  ])
+  return runAppEffect(
+    Effect.gen(function* () {
+      const service = yield* SessionControlAttachmentService
+      const prepared = yield* service.prepare({
+        baseDirectory: path.dirname(filePath),
+        entries: [{ path: filePath }],
+        ownerCallerId: 'gui:local-user',
+        requestId: randomUUID(),
+        forChat: true,
+      })
+      return yield* service.resolve({
+        attachmentIds: prepared.map((attachment) => attachment.id),
+        sessionId,
+        ownerCallerId: 'gui:local-user',
+      })
+    }),
+  )
 }
 
 /** `sessions:delete`, as the desktop app sends it. */

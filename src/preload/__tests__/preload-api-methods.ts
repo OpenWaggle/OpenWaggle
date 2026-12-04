@@ -129,6 +129,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'movePinnedSession',
   ...PRELOAD_SESSION_CREATION_METHODS,
   'getChatFolderContents',
+  'getChatFolderFiles',
   'deleteSession',
   'beginProjectRemoval',
   'archiveSession',
