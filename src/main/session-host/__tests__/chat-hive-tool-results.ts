@@ -8,13 +8,16 @@ export interface HiveToolResult {
   readonly details: unknown
 }
 
-/** A value a test passes to the `hive` tool: a scalar, a list of ids, or a target such as `{ type, sessionId }`. */
+/**
+ * A value a test passes to the `hive` tool: a scalar, a list of ids, or an object such as a target
+ * (`{ type, sessionId }`) or a schedule (`{ kind, everyMinutes }`).
+ */
 type HiveToolParam =
   | string
   | number
   | boolean
   | readonly string[]
-  | Readonly<Record<string, string>>
+  | Readonly<Record<string, string | number>>
   | undefined
 
 export type HiveToolCall = (params: Record<string, HiveToolParam>) => Promise<HiveToolResult>

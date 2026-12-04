@@ -2,10 +2,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { isChatSession } from '@shared/domain/chat-session'
 import { describe, expect, it, vi } from 'vitest'
+import type { HiveToolResult } from './chat-hive-tool-results'
 import {
   createChat,
   createProjectSession,
-  type HiveToolResult,
   sessionDetail,
   setUpChatHiveHost,
   startPayload,
