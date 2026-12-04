@@ -1,7 +1,11 @@
 import type { ScheduledTask } from '@shared/types/scheduled-task'
 import { describe, expect, it } from 'vitest'
 import { parseMcpCliArguments } from '../mcp-cli-arguments'
-import { exportedTasks, formatSchedulesCliResponse } from '../schedules-cli-output'
+import {
+  exportedTasks,
+  formatSchedulesCliResponse,
+  scheduledTasksExport,
+} from '../schedules-cli-output'
 import { buildSchedulesCliCommands } from '../schedules-cli-payload'
 
 /** `openwaggle schedules` and Launch schedules that start a new chat each run (ADR 0075). */
@@ -95,5 +99,17 @@ describe('openwaggle schedules and a new chat each run', () => {
         outcome: { effect: 'listed', tasks: [newChatTask] },
       }),
     ).toMatchObject([{ target: { kind: 'launch', projectPath: null } }])
+  })
+
+  it('exports it as schemaVersion 2, which an older import refuses with a message to update', () => {
+    const exported = scheduledTasksExport([
+      {
+        contractVersion: 1,
+        requestId: 'r',
+        operation: 'list',
+        outcome: { effect: 'listed', tasks: [newChatTask] },
+      },
+    ])
+    expect(exported).toMatchObject({ schemaVersion: 2, type: 'scheduled-tasks' })
   })
 })

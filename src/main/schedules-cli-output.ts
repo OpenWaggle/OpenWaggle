@@ -198,8 +198,10 @@ export function exportedTasks(response: ScheduledTasksResponse) {
  * envelope and the bare task array that betas before 1.0 printed. `import` decodes it exactly,
  * so any change to its shape, even an added field, must raise the schema version: an older
  * `import` then refuses the file with an "update OpenWaggle" message instead of a decode error.
+ * Version 2 adds a Launch schedule with no project, which starts a new chat each run (ADR 0075):
+ * its `target` has `projectPath: null` and no `workspace`.
  */
-export const SCHEDULED_TASKS_EXPORT_SCHEMA_VERSION = 1 as const
+export const SCHEDULED_TASKS_EXPORT_SCHEMA_VERSION = 2 as const
 export const SCHEDULED_TASKS_EXPORT_TYPE = 'scheduled-tasks' as const
 
 export function scheduledTasksExport(responses: readonly ScheduledTasksResponse[]) {
