@@ -28,7 +28,7 @@ If you sign in another way or the connection fails, see [Providers and models](/
 
 ## Open your project
 
-On the welcome screen, click **Select a project folder to get started** and choose your repository. Later, you can add more projects by hovering over **Projects** in the sidebar and clicking **Open project folder**.
+OpenWaggle opens on a new chat, a conversation that belongs to no project. To work on your code, hover over **Projects** in the sidebar, click **Open project folder** and choose your repository. Add more projects the same way.
 
 ## Start a session
 
