@@ -33,7 +33,7 @@ A chat uses your app-wide settings: the default model and access mode, and your 
 
 The agent in a chat gets OpenWaggle's own opening instructions for a general assistant, in place of Pi's instructions for a coding agent. They name the chat's folder, say that attached files are copied there, and ask for plain answers. A session in a project keeps Pi's instructions.
 
-To add your own, open **Settings > General** and write them in **Chat instructions**, under **Chats**. Put there what every chat should know, such as the language to answer in. OpenWaggle saves the text when you click away from the box, and each chat's agent reads it after OpenWaggle's instructions from its next message. Sessions in a project don't get it.
+To add your own, open **Settings > General** and write them in **Chat instructions**, under **Chats**. Put there what every chat should know, such as the language to answer in. OpenWaggle saves the text when you click away from the box or leave Settings, and each chat's agent reads it after OpenWaggle's instructions from its next message. Sessions in a project don't get it.
 
 If you wrote your own `SYSTEM.md` in Pi's agent folder, it replaces OpenWaggle's opening in a chat, as it replaces Pi's in a project. The agent is still told the chat's folder, and your chat instructions still follow.
 

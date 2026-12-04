@@ -38,7 +38,7 @@ Below the limits, pick a project to read its agent definitions, and turn each on
 
 ## Give every chat the same instructions
 
-**General > Chats > Chat instructions** is text that the agent of every [chat](/docs/using-openwaggle/chats) reads after OpenWaggle's own instructions, such as the language to answer in. Sessions in a project don't get it. OpenWaggle saves it when you click away from the box.
+**General > Chats > Chat instructions** is text that the agent of every [chat](/docs/using-openwaggle/chats) reads after OpenWaggle's own instructions, such as the language to answer in. Sessions in a project don't get it. OpenWaggle saves it when you click away from the box or leave Settings.
 
 ## Control compaction and the agent's tools
 
