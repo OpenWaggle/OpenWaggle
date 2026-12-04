@@ -8,6 +8,7 @@ import { FirstSendFailed, MessageNotDelivered } from '@/features/chat/lib'
 import { createOptimisticUserMessage } from '@/features/chat/lib/useAgentChat.utils'
 import { useBackgroundRunStore } from '@/features/chat/state/background-run-store'
 import { useChatStore } from '@/features/chat/state/chat-store'
+import { composerProjectPath } from '@/features/chat/state/composer-project-path'
 import { flushDraftAuthorizationModeToSession } from '@/features/chat/state/draft-authorization-mode-store'
 import { lockDraftForFirstSend } from '@/features/chat/state/draft-first-send-lock'
 import { useFirstSendPendingStore } from '@/features/chat/state/first-send-pending-store'
@@ -34,6 +35,7 @@ import { endFailedFirstSend } from './useSendMessage.first-send-failure'
 
 interface SendMessageDeps {
   readonly activeSessionId: SessionId | null
+  /** The project a draft's first message starts in; null makes a Chat (`composerProjectPath`). */
   readonly projectPath: string | null
   readonly createSession: (
     projectPath: string,
@@ -193,7 +195,11 @@ export function createSendHandlers(deps: SendMessageDeps) {
 interface UseSendMessageOptions {
   readonly activeSessionId: SessionId | null
   readonly model: SupportedModelId | undefined
-  readonly projectPath: string | null
+  /**
+   * The saved open project. A draft's first message starts in the draft's own project, or makes a
+   * Chat for a New chat draft, whatever this says (`composerProjectPath`).
+   */
+  readonly openProjectPath: string | null
   readonly createChat?: CreateChat
   readonly createSession: (
     projectPath: string,
@@ -210,7 +216,9 @@ interface UseSendMessageOptions {
 
 /** Hook wrapper — binds first-message sends to the concrete created session id. */
 export function useSendMessage(options: UseSendMessageOptions) {
-  const { activeSessionId, model, sendMessage, sendWaggleMessage, ...rest } = options
+  const { activeSessionId, model, openProjectPath, sendMessage, sendWaggleMessage, ...rest } =
+    options
+  const projectPath = useChatStore((state) => composerProjectPath(state, openProjectPath))
 
   async function sendMessageToSession(
     sessionId: SessionId,
@@ -292,6 +300,7 @@ export function useSendMessage(options: UseSendMessageOptions) {
   return createSendHandlers({
     ...rest,
     activeSessionId,
+    projectPath,
     sendMessage,
     sendMessageToSession,
     sendWaggleMessage,

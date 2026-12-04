@@ -265,7 +265,7 @@ describe("a session's first send", () => {
       useSendMessage({
         activeSessionId: null,
         model: staleRenderModel,
-        projectPath: '/repo',
+        openProjectPath: '/repo',
         createSession: vi.fn(async () => {
           useChatStore.setState({ sessionById: new Map([[sessionId, createdSession]]) })
           return sessionId

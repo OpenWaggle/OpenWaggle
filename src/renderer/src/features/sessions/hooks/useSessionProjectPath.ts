@@ -18,8 +18,9 @@ interface SessionProjectSources {
  * and stays stale when the write fails. Reading it showed and saved another project's Project
  * Actions in an open Session. Before the Session's detail loads its catalog summary names the
  * project; a selected Session whose project is not known yet has no project rather than the
- * previous one. Without a Session (a draft, or no Session at all) this is the preference, which is
- * also the project a draft's composer creates its Session in.
+ * previous one. Without a Session (a draft, or no Session at all) this is the preference. A
+ * draft's composer reads the draft's own project instead (`composerProjectPath`), so a New chat
+ * draft makes a Chat while the preference still names the project the person left.
  */
 export function resolveSessionProjectPath(sources: SessionProjectSources) {
   if (sources.activeSessionId === null) return sources.preferredProjectPath

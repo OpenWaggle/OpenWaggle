@@ -88,7 +88,7 @@ export function useChatPanelSections() {
   const { handleSend, handleSendText, handleSendWaggle } = useSendMessage({
     activeSessionId,
     model,
-    projectPath,
+    openProjectPath: projectPath,
     createSession,
     createChat,
     ...(defaultThinkingLevel === undefined ? {} : { defaultThinkingLevel }),
