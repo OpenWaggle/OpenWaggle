@@ -17,7 +17,7 @@
         "@openwaggle/extension-sdk": "workspace:*",
         "@openwaggle/pi-waggle": "workspace:*",
         "@openwaggle/waggle-core": "workspace:*",
-        "@openwaggle/web-access": "github:OpenWaggle/web-access#024c94fc928717f86fccc9d4974a46fb3f468b2e",
+        "@openwaggle/web-access": "github:OpenWaggle/web-access#9ad805f790f016169802db684ae0f0f02f0ce51b",
         "@silvia-odwyer/photon-node": "0.3.4",
         "better-sqlite3": "13.2.0",
         "chokidar": "6.0.0",
@@ -825,7 +825,7 @@
 
     "@openwaggle/waggle-core": ["@openwaggle/waggle-core@workspace:packages/waggle-core"],
 
-    "@openwaggle/web-access": ["@openwaggle/web-access@github:OpenWaggle/web-access#024c94f", { "dependencies": { "@modelcontextprotocol/sdk": "1.32.1", "@mozilla/readability": "^0.6.0", "defuddle": "0.19.3", "linkedom": "^0.16.0", "p-limit": "^6.1.0", "promise.try": "^2.0.1", "turndown": "^7.2.0", "undici": "^8.11.2", "unpdf": "^1.6.2" }, "peerDependencies": { "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*", "@earendil-works/pi-tui": "*", "typebox": "*" }, "optionalPeers": ["@earendil-works/pi-ai", "@earendil-works/pi-coding-agent", "@earendil-works/pi-tui"], "bin": { "pi-web-access-mcp": "dist/mcp-cli.js" } }, "OpenWaggle-web-access-024c94f", "sha512-U1svl6XtE8F//aXjYXUkTEhU6p5j0YA7KpCOhz7GR+qhOnqcYThJzEoaulXgNxhBr5WAqfKTd2gyx2kVareSZw=="],
+    "@openwaggle/web-access": ["@openwaggle/web-access@github:OpenWaggle/web-access#9ad805f", { "dependencies": { "@modelcontextprotocol/sdk": "1.32.1", "@mozilla/readability": "^0.6.0", "defuddle": "0.19.3", "linkedom": "^0.16.0", "p-limit": "^6.1.0", "promise.try": "^2.0.1", "turndown": "^7.2.0", "undici": "^8.11.2", "unpdf": "^1.6.2" }, "peerDependencies": { "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*", "@earendil-works/pi-tui": "*", "typebox": "*" }, "optionalPeers": ["@earendil-works/pi-ai", "@earendil-works/pi-coding-agent", "@earendil-works/pi-tui"], "bin": { "pi-web-access-mcp": "dist/mcp-cli.js" } }, "OpenWaggle-web-access-9ad805f", "sha512-vLQqa9zR1PdIDQQxTGK5Vhl2igEL/GIgcuq9tWsmgfO5iGjB1nXX1xV+5VWbDMsp+1ONMfeu9vt/psgtbbuXrQ=="],
 
     "@openwaggle/website": ["@openwaggle/website@workspace:website"],
 
