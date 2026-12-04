@@ -97,7 +97,6 @@ export function changedHeartbeatBoundaryRefusal(
   })
 }
 
-/** The refusal for a Launch schedule a catalog-wide agent aims at a project OpenWaggle does not know. */
 /**
  * A Launch schedule with no project starts each Chat in a new, empty Chat folder, so only an
  * app-wide Agent definition can specialize it (ADR 0076). It is checked when the task is saved, as
@@ -118,6 +117,7 @@ function newChatAgentDefinitionRefusal(target: ScheduledTaskTarget) {
   )
 }
 
+/** The refusal for a Launch schedule a catalog-wide agent aims at a project OpenWaggle does not know. */
 export const UNKNOWN_LAUNCH_PROJECT_MESSAGE =
   'An agent can only schedule launches in a project that already has a Session or Workspace in OpenWaggle.'
 
