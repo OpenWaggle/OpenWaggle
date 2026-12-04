@@ -71,7 +71,12 @@ export interface ChatRightSidebarRouteState {
   readonly resourcesTarget: SessionResourceBrowserTarget | null
   readonly sessionTreeOpen: boolean
   readonly hiveOpen: boolean
-  readonly workspaceFile: { readonly path: string; readonly line: number | null } | null
+  readonly workspaceFile: {
+    readonly path: string
+    readonly line: number | null
+    /** The folder the file is in when it is not the Session's own (a moved Chat's, ADR 0075). */
+    readonly root?: string | null
+  } | null
 }
 
 export interface ChatRightSidebarRouteActions {

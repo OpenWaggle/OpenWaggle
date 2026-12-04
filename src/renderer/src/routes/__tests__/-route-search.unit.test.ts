@@ -41,6 +41,15 @@ describe('parseChatRouteSearch', () => {
     })
   })
 
+  it('keeps the folder a file is in only beside the file, for a Chat moved to a project (ADR 0075)', () => {
+    const chatFolder = '/home/me/.openwaggle/chats/2026-12-04-login-chat0001'
+    expect(
+      parseChatRouteSearch({ panel: 'file', filePath: 'trace.txt', fileRoot: chatFolder }),
+    ).toEqual({ panel: 'file', filePath: 'trace.txt', fileRoot: chatFolder })
+    expect(parseChatRouteSearch({ panel: 'file', fileRoot: chatFolder })).toEqual({ panel: 'file' })
+    expect(parseChatRouteSearch({ panel: 'diff', fileRoot: chatFolder })).toEqual({ panel: 'diff' })
+  })
+
   it('binds a change-request route to the Session that opened it', () => {
     const search = parseChatRouteSearch({
       panel: 'change-request',

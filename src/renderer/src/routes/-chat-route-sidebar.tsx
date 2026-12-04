@@ -145,8 +145,8 @@ function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean
         />
       ) : rightSidebar.workspaceFile ? (
         <WorkspaceFilePanel
-          key={filesRoot ?? 'no-project'}
-          projectPath={filesRoot}
+          key={rightSidebar.workspaceFile.root ?? filesRoot ?? 'no-project'}
+          projectPath={rightSidebar.workspaceFile.root ?? filesRoot}
           relativePath={rightSidebar.workspaceFile.path}
           line={rightSidebar.workspaceFile.line}
           onClose={() => handlers.handleWorkspaceFileOpenChange(false)}

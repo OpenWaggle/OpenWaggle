@@ -113,7 +113,11 @@ export function chatRightSidebarFromSearch(search: ChatRouteSearch, sessionId: s
     // Files without a path is the navigator on its own (ADR 0043).
     workspaceFile:
       search.panel === 'file'
-        ? { path: search.filePath ?? '', line: search.fileLine ?? null }
+        ? {
+            path: search.filePath ?? '',
+            line: search.fileLine ?? null,
+            root: search.fileRoot ?? null,
+          }
         : null,
   }
 }
