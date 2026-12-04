@@ -34,6 +34,34 @@ vi.mock('electron', () => ({
 
 const chatHive = setUpChatHiveHost(state)
 
+/** The person's Session in a project, which makes the project one OpenWaggle knows. */
+async function createProjectSession(projectPath: string) {
+  const { dispatchLocalSessionCommand } =
+    await import('../../application/local-session-command-dispatcher')
+  const { run } = await import('./chat-hive.test-harness')
+  const result = await run(
+    dispatchLocalSessionCommand({
+      caller: { callerId: 'gui:local-user' },
+      payload: {
+        contract: 'session-lifecycle-v2',
+        request: {
+          contractVersion: 2,
+          requestId: 'create-project-session',
+          idempotencyKey: 'create-project-session',
+          command: { operation: 'create', projectPath, workspace: { mode: 'local' } },
+        },
+      },
+    }),
+  )
+  if (
+    result.contract !== 'session-lifecycle-v2' ||
+    result.response.outcome.effect !== 'created-root'
+  ) {
+    throw new Error(`The project Session was not created: ${JSON.stringify(result)}`)
+  }
+  return result.response.outcome.sessionId
+}
+
 /** Which Sessions own a Chat folder; no Session interface shows ownership yet (slice 4 reads it). */
 function chatFolderOwners() {
   return runSql(
@@ -102,6 +130,114 @@ describe('Workers in a Chat', () => {
       'TAP 1:05 pm\n',
     )
     expect(await chatFolderOwners()).toEqual([chatId])
+  })
+
+  it('lists, reads, waits on, reports to, follows up and steers its Workers from a Chat', async () => {
+    const chatId = await createChat('Plan the trip to Lisbon')
+    const steerable = Promise.withResolvers<void>()
+    const steered = Promise.withResolvers<void>()
+    type Coordination = 'spawned' | 'status' | 'steer' | 'waited' | 'listed' | 'read' | 'report'
+    const calls = Promise.withResolvers<Record<Coordination | 'followUp', HiveToolResult>>()
+
+    await chatHive.asPerson(startPayload(chatId, 'Find flights.'), async (turn) => {
+      if (turn.sessionId !== chatId) {
+        if (turn.intent.text === 'And hotels?') return 'Hotels.'
+        steerable.resolve()
+        await steered.promise
+        return 'Three flights.'
+      }
+      const spawned = await turn.hive({ action: 'spawn', objective: 'Find flights.' })
+      const sessionId = createdSessionId(spawned)
+      await steerable.promise
+      const status = await turn.hive({ action: 'status', sessionId })
+      const expectedRunId = /"activeRunId":"([^"]+)"/.exec(status.text)?.[1]
+      const steer = await turn.hive({
+        action: 'steer',
+        sessionId,
+        expectedRunId,
+        text: 'Only direct flights.',
+      })
+      steered.resolve()
+      const waited = await turn.hive({
+        action: 'wait',
+        sessionIds: [sessionId],
+        condition: 'idle',
+        timeoutMs: 10_000,
+      })
+      const listed = await turn.hive({ action: 'list' })
+      const read = await turn.hive({ action: 'read', sessionId })
+      const report = await turn.hive({
+        action: 'report',
+        target: { type: 'session', sessionId },
+        text: 'Budget is 300 euros.',
+      })
+      const followUp = await turn.hive({ action: 'follow_up', sessionId, text: 'And hotels?' })
+      calls.resolve({ spawned, status, steer, waited, listed, read, report, followUp })
+      return 'Coordinated.'
+    })
+
+    const results = await calls.promise
+    const workerId = createdSessionId(results.spawned)
+    for (const [action, result] of Object.entries(results)) {
+      expect({ action, isError: result.isError, text: result.text }).toMatchObject({
+        action,
+        isError: false,
+      })
+    }
+    expect(results.listed.text).toContain(chatId)
+    expect(results.listed.text).toContain(workerId)
+    expect(results.followUp.text).toContain('"effect":"started-run"')
+    // The Host admitted the steer; a scripted agent has no live Pi Run to hand it to.
+    expect(results.steer.text).toContain('"code":"run_not_live"')
+  })
+
+  it('starts and messages Sessions in a project the Chat names, as a root Session can (ADR 0042)', async () => {
+    const project = path.join(chatHive.host.root, 'projects', 'site')
+    await fs.mkdir(project, { recursive: true })
+    const projectSession = await createProjectSession(project)
+    const chatId = await createChat('Ask the site agent about the footer')
+    const calls = Promise.withResolvers<Record<'launched' | 'followUp', HiveToolResult>>()
+
+    await chatHive.asPerson(startPayload(chatId, 'Ask the site.'), async (turn) => {
+      if (turn.sessionId !== chatId) return 'Footer fixed.'
+      const launched = await turn.hive({
+        action: 'launch',
+        projectPath: project,
+        objective: 'Fix the footer.',
+      })
+      const followUp = await turn.hive({
+        action: 'follow_up',
+        sessionId: projectSession,
+        text: 'Is the footer done?',
+      })
+      calls.resolve({ launched, followUp })
+      return 'Asked.'
+    })
+
+    const { launched, followUp } = await calls.promise
+    expect(followUp.isError).toBe(false)
+    const launchedSession = await sessionDetail(createdSessionId(launched))
+    expect(launchedSession.projectPath).toBe(project)
+    expect(launchedSession.chatFolderPath).toBeUndefined()
+  })
+
+  it.each([
+    { action: 'launch', objective: 'Fix the footer.' },
+    { action: 'create', title: 'Footer' },
+  ])('refuses a $action that leaves the project out, and says to name one', async (call) => {
+    const chatId = await createChat('Fix the footer')
+    const refused = Promise.withResolvers<HiveToolResult>()
+
+    await chatHive.asPerson(startPayload(chatId, 'Fix it.'), async (turn) => {
+      refused.resolve(await turn.hive(call))
+      return 'Could not start it.'
+    })
+
+    const result = await refused.promise
+    expect(result.isError).toBe(true)
+    expect(result.text).toBe(
+      `Session command refused: this Session is a Chat, and a Chat belongs to no project. Name the project to ${call.action} the Session in with projectPath, its absolute path; list with catalogScope all shows the projects.`,
+    )
   })
 
   it.each(['new-worktree', 'local'])(
