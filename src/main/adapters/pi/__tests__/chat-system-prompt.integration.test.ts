@@ -157,6 +157,18 @@ describe('the system prompt of a Chat', () => {
     expect(chat).toBe(project.replace(PI_OPENING, chatOpening(folder)))
   })
 
+  it('still tells the agent how to load web search, which every Run has (ADR 0076)', async () => {
+    const folder = temporaryDirectory('openwaggle-chat-folder-')
+
+    const prompt = await firstRequestPrompt(folder, {
+      chat: { folderPath: folder },
+      webAccess: true,
+    })
+
+    expect(prompt.startsWith(`${chatOpening(folder)}\n\n<tools>\n`)).toBe(true)
+    expect(prompt).toContain('- Web search and page reading (web_search, fetch_content')
+  })
+
   it("keeps OpenWaggle's Session sections and the global APPEND_SYSTEM.md, which a project Run leaves out", async () => {
     const folder = temporaryDirectory('openwaggle-chat-folder-')
     writeUserPiResources()
