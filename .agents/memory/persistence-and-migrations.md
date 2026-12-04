@@ -75,4 +75,4 @@ Migration 90 (`chat-folder-workspaces`) rebuilds `workspace_resources` to make `
 
 ## Migration ids of issue #577 (December 2026)
 
-91 is Chat folder deletion, 92 Chat folder attachments, 93 Scheduled tasks with no project and 94 `session-project-moves` (`SESSION_PROJECT_MOVE_MIGRATION_ID`), assigned up front because the slices were built on separate branches. A table added by a migration also goes into `session-host-target-schema.ts` and the ledger list in `session-host-ledger-compatibility.ts`.
+91 is Chat folder deletion, 92 Chat folder attachments and 93 `session-project-moves` (`SESSION_PROJECT_MOVE_MIGRATION_ID`). Scheduled tasks with no project needed no migration. A table added by a migration also goes into `session-host-target-schema.ts` and the ledger list in `session-host-ledger-compatibility.ts`.

@@ -49,8 +49,7 @@ export const SESSION_RUN_AGENT_WORK_MIGRATION_ID = 89
 export const CHAT_FOLDER_WORKSPACE_MIGRATION_ID = 90
 export const CHAT_FOLDER_DELETION_MIGRATION_ID = 91
 export const CHAT_FOLDER_ATTACHMENT_MIGRATION_ID = 92
-// 93 is reserved for Scheduled tasks with no project (issue #577 slice 8).
-export const SESSION_PROJECT_MOVE_MIGRATION_ID = 94
+export const SESSION_PROJECT_MOVE_MIGRATION_ID = 93
 export const SESSION_HOST_FRESH_REVISION = 'fresh-v16'
 export const SESSION_HOST_CUTOVER_REVISION = 'session-host-v2'
 
