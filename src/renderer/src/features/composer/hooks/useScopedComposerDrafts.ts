@@ -1,6 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import { useEffect, useLayoutEffect } from 'react'
-import { useBranchSummaryStore } from '@/features/chat/state'
+import { composerProjectPath, useBranchSummaryStore, useChatStore } from '@/features/chat/state'
 import { useComposerStore } from '@/features/composer/state/composer-store'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -37,7 +37,10 @@ function currentDraftOverride() {
 }
 
 export function useScopedComposerDrafts(activeSessionId: SessionId | null) {
-  const projectPath = usePreferencesStore((state) => state.settings.projectPath)
+  // A New chat draft keeps its text with the new Chats while the saved project still names the
+  // project the person left (ADR 0075); a project draft keeps it with the saved project.
+  const savedProjectPath = usePreferencesStore((state) => state.settings.projectPath)
+  const projectPath = useChatStore((state) => composerProjectPath(state, savedProjectPath))
   const activeWorkspace = useSessionStore((state) => state.activeWorkspace)
   const draftBranch = useSessionStore((state) => state.draftBranch)
   const activeDraftContextKey = useComposerStore((state) => state.activeDraftContextKey)
