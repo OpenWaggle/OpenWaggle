@@ -28,7 +28,7 @@ If you sign in another way or the connection fails, see [Providers and models](/
 
 ## Open your project
 
-OpenWaggle opens on a new chat, a conversation that belongs to no project. To work on your code, hover over **Projects** in the sidebar, click **Open project folder** and choose your repository. Add more projects the same way.
+OpenWaggle opens on a new [chat](/docs/using-openwaggle/chats), a conversation that belongs to no project. To work on your code, hover over **Projects** in the sidebar, click **Open project folder** and choose your repository. Add more projects the same way.
 
 ## Start a session
 
@@ -88,5 +88,7 @@ Review the diff again. When you are happy with it, commit with your usual Git to
 
 - [How OpenWaggle works](/docs/getting-started/how-openwaggle-works) explains projects, sessions, runs and the background process that keeps the agent working.
 - [Conversations and tools](/docs/using-openwaggle/chat-and-tools) covers longer work with the agent.
+- [Chats](/docs/using-openwaggle/chats) covers conversations outside a project, and what the agent can reach there.
+- [Web search](/docs/using-openwaggle/web-search) explains how the agent looks things up and where your questions go.
 - [Browser preview](/docs/developer-workflow/browser-preview) shows how to look at a running web app and send visual feedback.
 - [Project instructions](/docs/extending/agents-md) tells the agent your conventions once, for every session.

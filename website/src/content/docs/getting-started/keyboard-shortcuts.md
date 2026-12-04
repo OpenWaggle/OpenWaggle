@@ -40,9 +40,9 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 | **Zoom preview out** | `Cmd+-` | `Ctrl+-` | In the browser preview |
 | **Reset preview zoom** | `Cmd+0` | `Ctrl+0` | In the browser preview |
 
-**Toggle diff** shows the **Changes** panel. **Split terminal vertically** adds a pane below the active one. **Close terminal** closes the active pane. **Close right panel** closes the panel that is showing. When no panel is open, OpenWaggle passes the key on to whatever has focus.
+**Toggle diff** shows the **Changes** panel. **Split terminal vertically** adds a pane below the active one. **Close terminal** closes the active pane. **Close right panel** closes the panel that is showing. When no panel is open, OpenWaggle passes the key on to whatever has focus. A chat has no **Changes** or **Project Actions** panel, so **Toggle diff** and **Toggle Project Actions** do nothing there.
 
-**New session** starts a session in the open project. **New chat** starts a chat, which belongs to no project.
+**New session** starts a session in the open project. **New chat** starts a [chat](/docs/using-openwaggle/chats), which belongs to no project. While a chat is open, no project is open, so **New session** starts a chat too.
 
 **Go to pending request** moves focus to a request waiting for you, without moving your cursor in the message box. It never answers the request. Press `Escape` to go back to your message.
 
