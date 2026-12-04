@@ -17,7 +17,7 @@ import {
   openWagglePiBuiltInExtensions,
 } from './pi-built-in-extensions'
 import { skillPromptListingExtension } from './pi-skill-prompt-listing'
-import { withoutInstalledPiWaggle } from './pi-waggle-package-dedupe'
+import { withoutInstalledOpenWagglePackages } from './pi-waggle-package-dedupe'
 import { openWaggleWebAccessExtension } from './web-access/web-access-extension'
 
 export interface PiRuntimeServicesOptions {
@@ -264,7 +264,7 @@ export function createOpenWaggleGlobalPiResourceLoaderOptions() {
   return {
     ...(automation ? { noExtensions: true } : {}),
     ...(qaExtensionPaths.length > 0 ? { additionalExtensionPaths: qaExtensionPaths } : {}),
-    extensionsOverride: withoutInstalledPiWaggle,
+    extensionsOverride: withoutInstalledOpenWagglePackages,
   } satisfies PiResourceLoaderOptions
 }
 
@@ -294,6 +294,6 @@ export function createOpenWagglePiResourceLoaderOptions(
     ...(appendices.length > 0 ? { appendSystemPrompt: [] } : {}),
     ...(disableExtensions ? { noExtensions: true } : {}),
     extensionFactories,
-    extensionsOverride: withoutInstalledPiWaggle,
+    extensionsOverride: withoutInstalledOpenWagglePackages,
   } satisfies PiResourceLoaderOptions
 }
