@@ -151,11 +151,16 @@ function useRowContextMenu() {
 }
 
 function sessionRowMenuState(session: SessionSummary, isPinned: boolean) {
+  const chat = isChatSession(session)
   return {
     isPinned,
     directWorkerCount: directWorkerCount(session),
-    chat: isChatSession(session),
+    chat,
     title: session.title,
+    // A Chat's Worker shares its folder and stays there; only the Chat itself moves (ADR 0075).
+    ...(chat && session.lineage?.role !== 'worker'
+      ? { movableChat: { title: session.title } }
+      : {}),
   }
 }
 

@@ -8,6 +8,7 @@ import {
   Copy,
   Edit3,
   Eye,
+  FolderInput,
   Link,
   Pin,
   PinOff,
@@ -15,16 +16,19 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
+import type { SessionStatus } from '@shared/types/session-status'
 import { useState } from 'react'
 import { useSessionNotificationMute } from '@/features/desktop-notifications'
 import { useSessionTitleRegeneration } from '@/features/session-title'
 import { copySessionLink } from '@/features/sessions/commands'
+import { useSessionStatusStore } from '@/features/sessions/state'
 import { api } from '@/shared/lib/ipc'
 import { Button } from '@/shared/ui/Button'
 import { ContextMenu } from '@/shared/ui/ContextMenu'
 import { useUIStore } from '@/shell/ui-store'
 import type { SidebarSessionActions } from '../model'
 import { ChatDeleteDialog } from './ChatDeleteDialog'
+import { MoveChatToProjectDialog } from './MoveChatToProjectDialog'
 
 interface SessionItemContextMenuProps {
   readonly open: boolean
@@ -57,7 +61,22 @@ interface SessionRowMenuState {
   readonly chat?: boolean
   /** The Session's title, which the Chat delete dialog names. */
   readonly title?: string
+  /**
+   * A Chat the person started, not a Worker of one: it can move to a project, once (ADR 0075).
+   * Absent for every other Session, so their menus never offer the move.
+   */
+  readonly movableChat?: { readonly title: string }
 }
+
+/** The statuses of a Session with a Run the Host still holds: the move waits for it to end. */
+const RUN_ACTIVE_STATUSES: ReadonlySet<SessionStatus> = new Set([
+  'connecting',
+  'working',
+  'awaiting-input',
+  'waggle-running',
+])
+
+const MOVE_WHILE_RUNNING_REASON = 'Available once this chat finishes its run.'
 
 /** The confirmation Delete asks for: a Queen's or parent's names the Workers it takes along. */
 function sessionDeleteConfirmation(directWorkerCount: number) {
@@ -140,12 +159,15 @@ function SessionMenuButton({
   label,
   danger = false,
   disabled = false,
+  description,
   onClick,
 }: {
   readonly icon: typeof Eye
   readonly label: string
   readonly danger?: boolean
   readonly disabled?: boolean
+  /** Why the item is disabled, read with it and shown on hover. */
+  readonly description?: string
   readonly onClick: () => void
 }) {
   return (
@@ -154,11 +176,57 @@ function SessionMenuButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
+      {...(description ? { title: description, 'aria-description': description } : {})}
       className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-text-secondary transition-colors enabled:hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-50${danger ? ' hover:text-error' : ''}`}
     >
       <Icon className="size-3 shrink-0" />
       <span>{label}</span>
     </Button>
+  )
+}
+
+/** The row's Move to project… item, and the dialog it opens (ADR 0075). */
+function useChatMove(sessionId: SessionId, onClose: () => void) {
+  const [moving, setMoving] = useState(false)
+  const status = useSessionStatusStore((store) => store.statuses.get(sessionId) ?? 'idle')
+  return {
+    running: RUN_ACTIVE_STATUSES.has(status),
+    open: moving,
+    start: () => {
+      onClose()
+      setMoving(true)
+    },
+    close: () => setMoving(false),
+  }
+}
+
+type ChatMove = ReturnType<typeof useChatMove>
+
+function MoveToProjectItem({ chatMove }: { readonly chatMove: ChatMove }) {
+  return (
+    <SessionMenuButton
+      icon={FolderInput}
+      label="Move to project…"
+      disabled={chatMove.running}
+      {...(chatMove.running ? { description: MOVE_WHILE_RUNNING_REASON } : {})}
+      onClick={chatMove.start}
+    />
+  )
+}
+
+/** Rendered beside the menu, not in it: the menu closes as the dialog opens. */
+function ChatMoveDialog(props: {
+  readonly sessionId: SessionId
+  readonly chat: SessionRowMenuState['movableChat']
+  readonly chatMove: ChatMove
+}) {
+  if (!props.chatMove.open || !props.chat) return null
+  return (
+    <MoveChatToProjectDialog
+      sessionId={props.sessionId}
+      title={props.chat.title}
+      onClose={props.chatMove.close}
+    />
   )
 }
 
@@ -176,6 +244,7 @@ export function SessionItemContextMenu({
   const titleRegeneration = useSessionTitleRegeneration(sessionId)
   const notificationMute = useSessionNotificationMute(String(sessionId))
   const deletion = useSessionDeleteConfirmation({ sessionId, state, actions, onClose })
+  const chatMove = useChatMove(sessionId, onClose)
 
   function closeAfter(action: () => void) {
     action()
@@ -231,6 +300,7 @@ export function SessionItemContextMenu({
             onClick={() => closeAfter(() => actions.clone(sessionId))}
           />
         )}
+        {state.movableChat ? <MoveToProjectItem chatMove={chatMove} /> : null}
         <SessionMenuButton
           icon={Link}
           label="Copy session link"
@@ -247,6 +317,7 @@ export function SessionItemContextMenu({
         )}
         <SessionMenuButton icon={Trash2} label="Delete session" danger onClick={deletion.confirm} />
       </ContextMenu>
+      <ChatMoveDialog sessionId={sessionId} chat={state.movableChat} chatMove={chatMove} />
     </>
   )
 }
