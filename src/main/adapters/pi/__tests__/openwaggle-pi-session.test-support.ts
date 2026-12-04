@@ -85,13 +85,8 @@ export interface OpenWagglePiSessionOptions {
   readonly webAccess?: boolean
 }
 
-/**
- * A real Pi session built the way OpenWaggle builds one for a Run: OpenWaggle's runtime services,
- * settings and resource loader, an offline faux provider, and OpenWaggle's UI context.
- */
-export async function createOpenWagglePiSession(options: OpenWagglePiSessionOptions = {}) {
-  const agentDir = isolatePiAgentDirectory(options.piGlobalSettings)
-  const projectPath = temporaryDirectory('pi-project')
+/** The offline provider a test session's models run on, and the provider to register for it. */
+function createTestProvider(options: OpenWagglePiSessionOptions) {
   const identity = options.fauxIdentity
   const faux = fauxProvider({
     provider: identity?.provider ?? 'test-provider',
@@ -100,7 +95,24 @@ export async function createOpenWagglePiSession(options: OpenWagglePiSessionOpti
       ...(options.models ?? [{ id: 'test-model', contextWindow: 100_000, maxTokens: 10_000 }]),
     ],
   })
-  if (identity) for (const model of faux.models) model.baseUrl = identity.baseUrl
+  if (options.promptCacheSeconds !== undefined) {
+    for (const model of faux.models) model.promptCache = { short: options.promptCacheSeconds }
+  }
+  if (!identity) return { faux, provider: faux.provider }
+  for (const model of faux.models) model.baseUrl = identity.baseUrl
+  // A faux provider resolves no key; standing in for a real one, it resolves the key it is given.
+  const auth = { apiKey: envApiKeyAuth(`${identity.provider} key`, []) }
+  return { faux, provider: { ...faux.provider, auth } }
+}
+
+/**
+ * A real Pi session built the way OpenWaggle builds one for a Run: OpenWaggle's runtime services,
+ * settings and resource loader, an offline faux provider, and OpenWaggle's UI context.
+ */
+export async function createOpenWagglePiSession(options: OpenWagglePiSessionOptions = {}) {
+  const agentDir = isolatePiAgentDirectory(options.piGlobalSettings)
+  const projectPath = temporaryDirectory('pi-project')
+  const { faux, provider } = createTestProvider(options)
   const appSettings = options.appSettings ?? resolvedAppSettings(options.openWaggleSettings)
   // A Run's services, so with web search like `createPiProjectModelRuntime`.
   const services = await createPiRuntimeServices(projectPath, {
@@ -108,13 +120,6 @@ export async function createOpenWagglePiSession(options: OpenWagglePiSessionOpti
     ...(options.extensionFactories ? { extensionFactories: options.extensionFactories } : {}),
     ...(appSettings ? { appSettings } : {}),
   })
-  if (options.promptCacheSeconds !== undefined) {
-    for (const model of faux.models) model.promptCache = { short: options.promptCacheSeconds }
-  }
-  // A faux provider resolves no key; standing in for a real one, it resolves the key it is given.
-  const provider = identity
-    ? { ...faux.provider, auth: { apiKey: envApiKeyAuth(`${identity.provider} key`, []) } }
-    : faux.provider
   services.modelRuntime.registerNativeProvider(provider)
   await services.modelRuntime.setRuntimeApiKey(provider.id, 'test-key')
   const events: AgentTransportEvent[] = []
