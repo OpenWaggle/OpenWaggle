@@ -2,6 +2,7 @@ import type * as SqlClient from 'effect/sql/SqlClient'
 import { assertSessionTitle, SESSION_TITLE_MAX_LENGTH } from '@shared/session-title'
 import { DEFAULT_SESSION_TITLE, type SessionTitleSource } from '@shared/session-title-source'
 import { SessionId } from '@shared/types/brand'
+import { isCreateChatCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import { buildDeterministicTitle } from '../agent/title-generator'
 import { isAgentWorkRun } from '../domain/session-control/person-started-run'
@@ -211,6 +212,10 @@ function lifecycleTitleFromCommand(command: ExecuteInput['request']['command']) 
   // A launched root already has its first message; show it while its first Run is still queued.
   if (command.operation === 'launch' && command.title === undefined) {
     return { title: buildDeterministicTitle(command.objective), source: 'provisional' }
+  }
+  // So does a Chat, created with the message its folder is named from (ADR 0075).
+  if (isCreateChatCommand(command) && command.title === undefined) {
+    return { title: buildDeterministicTitle(command.chat.firstMessage), source: 'provisional' }
   }
   return command.title === undefined
     ? null

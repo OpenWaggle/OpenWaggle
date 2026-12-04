@@ -103,4 +103,21 @@ describe('SQLite Session lifecycle repository: Chats', () => {
       owned_workspace_id: 'workspace-chat',
     })
   })
+
+  it('titles a Chat from its first message until the Title model names it', async () => {
+    const layer = makeSessionLifecycleTestLayer(path.join(temporaryRoot, 'title.sqlite'))
+    const row = await Effect.runPromise(
+      Effect.gen(function* () {
+        const repository = yield* SessionLifecycleRepository
+        yield* repository.execute(chatLifecycleInput())
+        const sql = yield* SqlClient.SqlClient
+        const rows = yield* sql<{ readonly title: string; readonly title_source: string }>`
+          SELECT title, title_source FROM sessions WHERE id = ${'session-chat'}
+        `
+        return rows[0]
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(row).toEqual({ title: 'Split the rent', title_source: 'provisional' })
+  })
 })
