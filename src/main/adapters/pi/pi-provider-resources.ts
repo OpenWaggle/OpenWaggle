@@ -252,9 +252,16 @@ function configuredResourcePaths(
   }
 }
 
+/**
+ * The app-wide resource loader, which a Chat reads as it has no project (ADR 0075). Automation
+ * loads only the QA extension files a run names, as for a project.
+ */
 export function createOpenWaggleGlobalPiResourceLoaderOptions() {
+  const automation = disableExecutableExtensionsForAutomation()
+  const qaExtensionPaths = automation ? automationQaExtensionPaths() : []
   return {
-    ...(disableExecutableExtensionsForAutomation() ? { noExtensions: true } : {}),
+    ...(automation ? { noExtensions: true } : {}),
+    ...(qaExtensionPaths.length > 0 ? { additionalExtensionPaths: qaExtensionPaths } : {}),
     extensionsOverride: withoutInstalledPiWaggle,
   } satisfies PiResourceLoaderOptions
 }
