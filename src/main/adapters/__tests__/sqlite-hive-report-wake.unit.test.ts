@@ -94,10 +94,7 @@ describe('Hive wake: a report from a Worker whose result is in', () => {
           return {
             whileRunning,
             ended: yield* candidate(),
-            targets: yield* reportWakeTargets(sql, {
-              sessionId: 'session-worker',
-              runId: 'run-worker',
-            }),
+            targets: yield* reportWakeTargets(sql, { sessionId: 'session-worker' }),
           }
         }),
       )
@@ -125,10 +122,7 @@ describe('Hive wake: a report from a Worker whose result is in', () => {
           yield* report(sql, { id: 'report-progress' })
           return {
             candidate: yield* candidate(),
-            targets: yield* reportWakeTargets(sql, {
-              sessionId: 'session-worker',
-              runId: 'run-worker',
-            }),
+            targets: yield* reportWakeTargets(sql, { sessionId: 'session-worker' }),
           }
         }),
       )
@@ -160,6 +154,32 @@ describe('Hive wake: a report from a Worker whose result is in', () => {
     expect(result).toEqual({ afterStop: undefined, afterWake: undefined, afterRead: undefined })
   })
 
+  it('asks for a wake at the end of a later Run for a report an unsettled Run sent', async () => {
+    const result = await run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        yield* settleParentRun(sql)
+        // `run-worker` reported, then a replace displaced it, so its end asked for no wake.
+        yield* setWorker(sql, { delegation: 'accepted', run: 'interrupted' })
+        yield* report(sql, { id: 'report-news' })
+        yield* sql`
+          INSERT INTO session_runs (id, session_id, status, intent_json, created_at, updated_at)
+          VALUES (
+            ${'run-worker-next'}, ${'session-worker'}, ${'completed'},
+            ${JSON.stringify({ callerId: 'local-user' })}, ${3100}, ${3200}
+          )
+        `
+        return {
+          candidate: yield* candidate(),
+          targets: yield* reportWakeTargets(sql, { sessionId: 'session-worker' }),
+        }
+      }),
+    )
+
+    expect(result.candidate).toMatchObject({ triggerCallerIds: [WORKER_AGENT] })
+    expect(result.targets).toEqual(['session-parent'])
+  })
+
   it('wakes only the Worker’s own parent or Queen', async () => {
     const result = await run(
       Effect.gen(function* () {
@@ -172,7 +192,7 @@ describe('Hive wake: a report from a Worker whose result is in', () => {
           VALUES (${'session-peer'}, ${'pi-peer'}, ${'/project'}, ${'Peer'}, ${1000}, ${1000})
         `
         yield* report(sql, { id: 'report-peer', target: 'session-peer' })
-        return yield* reportWakeTargets(sql, { sessionId: 'session-worker', runId: 'run-worker' })
+        return yield* reportWakeTargets(sql, { sessionId: 'session-worker' })
       }),
     )
 

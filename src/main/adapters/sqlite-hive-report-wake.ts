@@ -12,14 +12,13 @@ import * as Effect from 'effect/Effect'
 export const REPORT_WAKE_DELEGATION_STATES = ['accepted', 'ready_for_review'] as const
 
 /**
- * The parent and Queen to ask for a wake now that Run `runId` of Worker `sessionId` has ended:
- * those its reports reached that no Run has read yet. The wake candidate
+ * The parent and Queen to ask for a wake now that a Run of Worker `sessionId` has ended: those its
+ * Runs' reports reached that no Run has read yet. That covers the Run that just ended and any
+ * earlier one that ended without settling, such as a Run a replace displaced, which asked for no
+ * wake itself. The Worker has no other Run, so each source Run has ended. The wake candidate
  * (`sqlite-hive-parent-wake-candidate.ts`) decides whether each one wakes.
  */
-export function reportWakeTargets(
-  sql: SqlClient.SqlClient,
-  input: { readonly sessionId: string; readonly runId: string },
-) {
+export function reportWakeTargets(sql: SqlClient.SqlClient, input: { readonly sessionId: string }) {
   return sql<{ readonly target_session_id: string }>`
     SELECT DISTINCT deliveries.target_session_id
     FROM cross_session_reports AS reports
@@ -27,8 +26,8 @@ export function reportWakeTargets(
     JOIN session_spawn_lineage AS lineage ON lineage.child_session_id = reports.source_session_id
     JOIN delegation_contracts AS delegation
       ON delegation.child_session_id = reports.source_session_id
-    WHERE reports.source_run_id = ${input.runId}
-      AND reports.source_session_id = ${input.sessionId}
+    WHERE reports.source_session_id = ${input.sessionId}
+      AND reports.source_run_id IS NOT NULL
       AND deliveries.status = ${'pending'}
       AND deliveries.target_session_id IN (
         lineage.parent_session_id, lineage.hive_root_session_id
