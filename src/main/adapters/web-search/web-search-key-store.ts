@@ -3,10 +3,28 @@ import { type SaveWebSearchKeyInput, webSearchKeyField } from '@shared/types/web
 import { appPaths } from '../../desktop-shell/app-paths'
 import { secureStorage } from '../../desktop-shell/secure-storage'
 import { createLogger } from '../../logger'
+import { keychainAnswer } from '../mcp/credentials/mcp-oauth-keychain'
 import { createEncryptedMcpSecretVault } from '../mcp/encrypted-mcp-secret-vault-service'
 import type { McpVaultEncryption } from '../mcp/mcp-vault-encryption'
 
 const logger = createLogger('web-search/keys')
+
+/**
+ * The keychain as a Run's start reads it: once a call has not answered in time, later calls fail at
+ * once until it answers, as MCP sign-ins do and with their record of such a call, since it is the
+ * same keychain (mcp-oauth-keychain.ts). A keychain that does not answer then holds up one Run's
+ * start rather than each. Saving a key still waits for it.
+ */
+function keychainForRunStart(encryption: McpVaultEncryption) {
+  return {
+    isAsyncEncryptionAvailable: () =>
+      keychainAnswer(encryption, (keychain) => keychain.isAsyncEncryptionAvailable()),
+    encryptStringAsync: (value) =>
+      keychainAnswer(encryption, (keychain) => keychain.encryptStringAsync(value)),
+    decryptStringAsync: (value) =>
+      keychainAnswer(encryption, (keychain) => keychain.decryptStringAsync(value)),
+  } satisfies McpVaultEncryption
+}
 
 /**
  * Settings > Web search keys (ADR 0076), by service id: OpenWaggle's encrypted secret store, the
@@ -19,6 +37,8 @@ export function createWebSearchKeyStore(
   encryption: McpVaultEncryption = secureStorage,
 ) {
   const vault = createEncryptedMcpSecretVault(filePath, encryption)
+  /** The same file, read for a Run's start; resolving a key keeps no state. */
+  const runStartVault = createEncryptedMcpSecretVault(filePath, keychainForRunStart(encryption))
   /** Keys read from the keychain, kept until the key is saved again or removed. */
   const opened = new Map<string, { readonly savedAt: number; readonly value: string }>()
 
@@ -54,7 +74,7 @@ export function createWebSearchKeyStore(
           const known = opened.get(entry.name)
           if (known?.savedAt === entry.updatedAt) return { service: entry.name, ...known }
           try {
-            const value = await vault.resolve(entry.name)
+            const value = await runStartVault.resolve(entry.name)
             return { service: entry.name, savedAt: entry.updatedAt, value }
           } catch (error) {
             logger.warn('Could not read a web search key; searching without it', {
