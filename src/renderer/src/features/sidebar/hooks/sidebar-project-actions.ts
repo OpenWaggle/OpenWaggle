@@ -190,6 +190,21 @@ async function removeProject(deps: SidebarProjectActionDeps, path: string) {
   }
 }
 
+/**
+ * The Chat folders that deleting the project's Sessions moves to the Trash: those of Sessions moved
+ * here from Chats, which keep the folder they started in, outside the project (ADR 0075). A count
+ * that fails leaves the sentence out.
+ */
+async function movedChatFoldersSentence(sessions: readonly SessionSummary[]) {
+  const owned = await api
+    .countOwnedChatFolders(sessions.map((session) => session.id))
+    .catch(() => 0)
+  if (owned === 0) return ''
+  return owned === 1
+    ? ' The chat folder of 1 session moved here from Chats moves to the Trash.'
+    : ` The chat folders of ${owned.toLocaleString()} sessions moved here from Chats move to the Trash.`
+}
+
 async function removeProjectWith(
   deps: SidebarProjectActionDeps,
   path: string,
@@ -197,9 +212,10 @@ async function removeProjectWith(
 ) {
   const projectSessions = await listProjectSessionSummaries(path)
   const sessionCount = projectSessions.length
+  const chatFolders = sessionCount > 0 ? await movedChatFoldersSentence(projectSessions) : ''
   const confirmed = await api.showConfirm(
     `Remove ${deps.displayProjectName(path)} and delete its ${sessionCount} session${sessionCount === 1 ? '' : 's'}?`,
-    `Project: ${deps.displayProjectName(path)}\nSessions started in OpenWaggle are deleted permanently. Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.`,
+    `Project: ${deps.displayProjectName(path)}\nSessions started in OpenWaggle are deleted permanently.${chatFolders} Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.`,
   )
   if (!confirmed) return
 

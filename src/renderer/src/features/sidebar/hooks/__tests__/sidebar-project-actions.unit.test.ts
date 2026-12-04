@@ -14,6 +14,7 @@ const apiMocks = vi.hoisted(() => ({
   beginProjectRemoval: vi.fn(),
   cancelAgent: vi.fn(),
   closeBrowserPreview: vi.fn(),
+  countOwnedChatFolders: vi.fn(async () => 0),
   deleteSession: vi.fn(),
   listActiveRuns: vi.fn(),
   listSessionsByIds: vi.fn(),
