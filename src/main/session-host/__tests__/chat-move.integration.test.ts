@@ -1,20 +1,24 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { isChatSession } from '@shared/domain/chat-session'
-import { SessionId } from '@shared/types/brand'
-import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
+import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createChat,
-  createdSessionId,
   createProjectSession,
   eventually,
-  type HiveToolResult,
   run,
+  runSql,
   sessionDetail,
   setUpChatHiveHost,
   startPayload,
 } from './chat-hive.test-harness'
+import {
+  chatMoveAgents,
+  latestRunStatus,
+  moveAsPerson,
+  movePayload,
+} from './chat-move.test-support'
 
 /** The person moves a Chat to a project (ADR 0075, issue #577 slice 6). */
 
@@ -35,52 +39,29 @@ vi.mock('electron', () => ({
 }))
 
 const chatHive = setUpChatHiveHost(state)
+const { knownProject, workingPathOfNextRun, spawnWorkerOf } = chatMoveAgents(chatHive)
 
-function movePayload(sessionId: string, projectPath: string) {
-  return {
-    contract: 'local-ui-v1',
-    request: {
-      requestId: `move-${sessionId}`,
-      command: { operation: 'move-to-project', sessionId, projectPath },
-    },
-  } satisfies LocalSessionCommandPayload
-}
-
-/** The person picks a project in the Chat's Move to project dialog. */
-async function moveAsPerson(sessionId: string, projectPath: string) {
-  const { dispatchLocalSessionCommand } =
-    await import('../../application/local-session-command-dispatcher')
-  return run(
-    dispatchLocalSessionCommand({
-      caller: { callerId: 'gui:local-user' },
-      payload: movePayload(sessionId, projectPath),
-    }),
+/** Session nodes up to `createdOrder`, a user message then the agent's answer and so on. */
+function recordTranscriptNodes(sessionId: string, createdOrder: number) {
+  return runSql((sql) =>
+    Effect.forEach(
+      Array.from({ length: createdOrder }, (_, index) => index + 1),
+      (order) =>
+        sql`
+        INSERT INTO session_nodes (
+          id, session_id, parent_id, pi_entry_type, kind, role, timestamp_ms, content_json,
+          metadata_json, branch_hint_id, path_depth, created_order
+        ) VALUES (
+          ${`${sessionId}-node-${String(order)}`}, ${sessionId},
+          ${order === 1 ? null : `${sessionId}-node-${String(order - 1)}`}, ${'message'},
+          ${order % 2 === 1 ? 'user_message' : 'assistant_message'},
+          ${order % 2 === 1 ? 'user' : 'assistant'}, ${order},
+          ${JSON.stringify({ parts: [{ type: 'text', text: `Message ${String(order)}` }] })}, ${'{}'},
+          ${null}, ${order - 1}, ${order}
+        )
+      `,
+    ),
   )
-}
-
-/** A project OpenWaggle knows: it has a Session. */
-async function knownProject(name: string) {
-  const projectPath = path.join(chatHive.host.root, 'projects', name)
-  await fs.mkdir(projectPath, { recursive: true })
-  await createProjectSession(projectPath)
-  return projectPath
-}
-
-/** The status of the Session's latest Run, as the sidebar reads it. */
-async function latestRunStatus(sessionId: string) {
-  const { listSessionsByIds } = await import('../../store/sessions')
-  const [summary] = await listSessionsByIds([SessionId(sessionId)])
-  return summary?.latestRun?.status
-}
-
-/** Runs one message in `sessionId` and resolves with the folder its agent worked in. */
-async function workingPathOfNextRun(sessionId: string, text: string) {
-  const worked = Promise.withResolvers<string>()
-  await chatHive.asPerson(startPayload(sessionId, text), async (turn) => {
-    if (turn.sessionId === sessionId) worked.resolve(turn.workingPath)
-    return 'Done.'
-  })
-  return worked.promise
 }
 
 describe('Moving a Chat to a project', () => {
@@ -94,6 +75,8 @@ describe('Moving a Chat to a project', () => {
       return 'Wrote notes.md.'
     })
     const chatFolder = await notes.promise
+    // The transcript so far, as Pi's projection would record it; a scripted agent writes none.
+    await recordTranscriptNodes(chatId, 2)
     const before = await sessionDetail(chatId)
 
     const result = await moveAsPerson(chatId, project)
@@ -112,6 +95,11 @@ describe('Moving a Chat to a project', () => {
       movedFromChat: { chatFolderPath: chatFolder, projectPath: project },
     })
     expect(moved.chatFolderPath).toBeUndefined()
+    // The move, and where it happened in the transcript, outlive a Session Host restart.
+    const { resetAppRuntimeForTests } = await import('../../runtime')
+    await resetAppRuntimeForTests()
+    expect((await sessionDetail(chatId)).movedFromChat).toEqual(moved.movedFromChat)
+    expect(moved.movedFromChat?.afterNodeCreatedOrder).toBe(2)
     expect(await workingPathOfNextRun(chatId, 'Fix it.')).toBe(project)
     // Nothing is copied: the Chat's files stay in its folder.
     expect(await fs.readFile(path.join(chatFolder, 'notes.md'), 'utf8')).toBe(
@@ -196,15 +184,3 @@ describe('Moving a Chat to a project', () => {
     expect(isChatSession(await sessionDetail(chatId))).toBe(true)
   })
 })
-
-/** The Chat's agent spawns a Worker, which shares its Chat folder. */
-async function spawnWorkerOf(chatId: string) {
-  const spawned = Promise.withResolvers<HiveToolResult>()
-  await chatHive.asPerson(startPayload(chatId, 'Find flights.'), async (turn) => {
-    if (turn.sessionId === chatId && !turn.intent.hiveWake) {
-      spawned.resolve(await turn.hive({ action: 'spawn', objective: 'Find flights.' }))
-    }
-    return 'Done.'
-  })
-  return createdSessionId(await spawned.promise)
-}

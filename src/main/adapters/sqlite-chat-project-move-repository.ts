@@ -90,6 +90,11 @@ function moveChat(
         (SELECT MAX(created_order) FROM session_nodes WHERE session_id = ${input.sessionId})
       )
     `
+    // The Session's Heartbeats go with it: they target the Session, wherever it works.
+    yield* sql`
+      UPDATE scheduled_tasks SET project_path = ${input.projectPath}, updated_at = ${input.now}
+      WHERE target_session_id = ${input.sessionId} AND kind = ${'heartbeat'}
+    `
     return { status: 'moved' } satisfies ChatProjectMoveOutcome
   })
 }

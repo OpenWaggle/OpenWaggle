@@ -107,7 +107,15 @@ export function setUpChatHiveHost(state: { userDataDir: string }) {
     )
   }
 
-  return { host, asPerson }
+  /** Runs `effect` as the Host does, a Scheduled task firing say, with `agent` running every Run. */
+  async function asHost<A, E>(effect: Effect.Effect<A, E, AppServices>, agent: ScriptedAgent) {
+    currentAgent = agent
+    await installGateway()
+    const { SessionControlRunExecutor } = await import('../../ports/session-control-run-executor')
+    return run(effect.pipe(Effect.provideService(SessionControlRunExecutor, executor)))
+  }
+
+  return { host, asPerson, asHost }
 }
 
 export async function run<A, E>(effect: Effect.Effect<A, E, AppServices>) {
