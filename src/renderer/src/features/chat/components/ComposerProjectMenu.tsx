@@ -1,4 +1,4 @@
-import { Check, ChevronDown, FolderGit2, FolderOpen } from 'lucide-react'
+import { Check, ChevronDown, FolderGit2, FolderOpen, MessageSquare } from 'lucide-react'
 import { useState } from 'react'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -26,7 +26,9 @@ export function ComposerProjectMenu({
 }: ComposerProjectMenuProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const selectedProjectName = projectPath ? projectName(projectPath) : 'Select project'
+  // With no project the draft is a new Chat (ADR 0075); choosing a project starts a session there.
+  const selectedProjectName = projectPath ? projectName(projectPath) : 'Chat'
+  const TriggerIcon = projectPath ? FolderGit2 : MessageSquare
   const projects = projectPath
     ? [projectPath, ...recentProjects.filter((path) => path !== projectPath)]
     : recentProjects
@@ -60,7 +62,7 @@ export function ComposerProjectMenu({
           title={selectedProjectName}
           variant="unstyled"
         >
-          <FolderGit2 aria-hidden="true" className="size-4 shrink-0 text-accent" />
+          <TriggerIcon aria-hidden="true" className="size-4 shrink-0 text-accent" />
           <span className="max-w-36 truncate font-medium @max-xl/session-dock:max-w-24">
             {selectedProjectName}
           </span>

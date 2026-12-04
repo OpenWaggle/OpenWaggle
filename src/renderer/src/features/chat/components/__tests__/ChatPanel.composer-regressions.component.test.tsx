@@ -172,7 +172,7 @@ describe('ChatPanel composer regressions', () => {
     expect(durableLabel?.closest('div')).not.toHaveAttribute('aria-hidden')
   })
 
-  it('keeps the full project-first setup dock usable when no project is selected', () => {
+  it('keeps project choice usable from a new Chat, which has no checkout or branch', () => {
     usePreferencesStore.setState({
       settings: { ...DEFAULT_SETTINGS, projectPath: null },
       isLoaded: true,
@@ -184,13 +184,13 @@ describe('ChatPanel composer regressions', () => {
       ),
     )
 
-    expect(screen.getByRole('button', { name: 'Project: Select project' })).toBeEnabled()
-    expect(
-      screen.getByRole('button', { name: 'Session environment mode: Current checkout' }),
-    ).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Run target: Select project first' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Project: Chat' })).toBeEnabled()
+    // No project files to mention in a Chat.
+    expect(screen.getByText('Ask anything · / skills & Waggle')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Session environment mode/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Run target/ })).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Project: Select project' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Project: Chat' }))
 
     expect(screen.getByRole('searchbox', { name: 'Search projects' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'other-project' })).toBeInTheDocument()

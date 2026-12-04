@@ -7,8 +7,7 @@ interface ComposerEditorAreaProps {
   /** Escape in the input, when the composer has something to back out of. */
   readonly onEscape?: () => void
   readonly disabled?: boolean
-  readonly placeholder?: string
-  readonly isLoading: boolean
+  readonly placeholder: string
   readonly editorRef: RefObject<LexicalEditor | null>
   readonly checkAndConvertPaste: (pastedText: string, currentEditorText: string) => boolean
   readonly onPaste?: (event: ClipboardEvent) => boolean
@@ -19,7 +18,6 @@ export function ComposerEditorArea({
   onEscape,
   disabled,
   placeholder,
-  isLoading,
   editorRef,
   checkAndConvertPaste,
   onPaste,
@@ -30,7 +28,7 @@ export function ComposerEditorArea({
         onSubmit={onSubmit}
         {...(onEscape === undefined ? {} : { onEscape })}
         {...(disabled === undefined ? {} : { disabled })}
-        placeholder={placeholder ?? getDefaultPlaceholder(isLoading)}
+        placeholder={placeholder}
         editorRef={editorRef}
         checkAndConvertPaste={checkAndConvertPaste}
         {...(onPaste === undefined ? {} : { onPaste })}
@@ -39,8 +37,8 @@ export function ComposerEditorArea({
   )
 }
 
-function getDefaultPlaceholder(isLoading: boolean) {
-  return isLoading
-    ? 'Add a message · / skills & Waggle · @ files'
-    : 'Ask anything · / skills & Waggle · @ files'
+/** A Chat has no project files to mention (ADR 0075), so its hint leaves `@ files` out. */
+export function defaultComposerPlaceholder(isLoading: boolean, inChat: boolean) {
+  const hint = inChat ? '/ skills & Waggle' : '/ skills & Waggle · @ files'
+  return `${isLoading ? 'Add a message' : 'Ask anything'} · ${hint}`
 }

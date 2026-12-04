@@ -12,7 +12,7 @@ import { useComposerVoiceControls } from '../hooks/useComposerVoiceControls'
 import { useSessionScopedFilePicker } from '../hooks/useSessionScopedFilePicker'
 import type { QueuedMessageEdit } from '../state/queued-message-edit-store'
 import { ComposerDropZone } from './ComposerDropZone'
-import { ComposerEditorArea } from './ComposerEditorArea'
+import { ComposerEditorArea, defaultComposerPlaceholder } from './ComposerEditorArea'
 import { ComposerHeader } from './ComposerHeader'
 import { ComposerHiddenFileInput } from './ComposerHiddenFileInput'
 import { ComposerModeControls } from './ComposerModeControls'
@@ -177,8 +177,7 @@ export function Composer({
           onSubmit={submit}
           {...(editHere ? { onEscape: queuedEdit.onEscape } : {})}
           disabled={disabled}
-          {...(placeholder === undefined ? {} : { placeholder })}
-          isLoading={isLoading}
+          placeholder={placeholder ?? defaultComposerPlaceholder(isLoading, projectPath === null)}
           editorRef={editorRef}
           checkAndConvertPaste={attachments.checkAndConvertPaste}
           onPaste={attachments.fileAttachment.handlePaste}

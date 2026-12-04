@@ -75,4 +75,12 @@ describe('ChatPanel session setup dock', () => {
     rerender(chatPanelElement())
     expect(screen.queryByRole('group', { name: 'Session setup' })).not.toBeInTheDocument()
   })
+
+  it('shows a new Chat as Chat, with no checkout or branch to choose (ADR 0075)', () => {
+    renderPanel({}, { isFirstMessage: true, projectPath: null })
+
+    expect(screen.getByRole('button', { name: 'Project: Chat' })).toBeInTheDocument()
+    expect(screen.queryByTestId('session-setup-branch')).not.toBeInTheDocument()
+    expect(screen.queryByText('Select project first')).not.toBeInTheDocument()
+  })
 })
