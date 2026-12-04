@@ -139,6 +139,31 @@ describe('useGlobalCommandActions', () => {
     expect(useUIStore.getState().commandSurface).toBe('commands')
   })
 
+  // The saved project ('/repo' here) can still name the project the person left while the chat
+  // route clears it for a Chat: the palette's New session, extension commands and their scope read it.
+  it.each([
+    [
+      'an open Chat',
+      {
+        activeSessionId: SESSION_ID,
+        activeSession: {
+          ...session('Split the rent'),
+          projectPath: null,
+          chatFolderPath: '/home/me/.openwaggle/chats/2026-12-04-split-the-rent-chat0001',
+        },
+      },
+    ],
+    [
+      'a New chat draft',
+      { activeSessionId: null, activeSession: null, draftSession: { projectPath: null } },
+    ],
+  ])('names no project in %s while the saved project lags', (_name, open) => {
+    useChatStore.setState(open)
+    const { result } = renderHook(() => useGlobalCommandActions())
+
+    expect(result.current.projectPath).toBeNull()
+  })
+
   it('explains why a draft session cannot open Session Summary', () => {
     const { result } = renderHook(() => useGlobalCommandActions())
 

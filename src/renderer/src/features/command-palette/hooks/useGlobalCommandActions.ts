@@ -2,6 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import { useNavigate } from '@tanstack/react-router'
 import { useChat } from '@/features/chat/hooks'
 import { isSessionModelActionable, prefetchSession } from '@/features/chat/lib'
+import { composerProjectPath, useChatStore } from '@/features/chat/state'
 import { useSessionSummaryUIStore } from '@/features/session-summary'
 import { copySessionLink } from '@/features/sessions/commands'
 import { useProject, useSessions, useViewedSessionId } from '@/features/sessions/hooks'
@@ -15,7 +16,10 @@ import type { CoreCommandActions } from '../lib/global-command-core-items'
 
 export function useGlobalCommandActions() {
   const navigate = useNavigate()
-  const { projectPath, selectFolder, setProjectPath } = useProject()
+  const { projectPath: savedProjectPath, selectFolder, setProjectPath } = useProject()
+  // What is open decides Chat or project: the chat route clears the saved project for a Chat in
+  // the background, so it can still name the project the person left (ADR 0076).
+  const projectPath = useChatStore((state) => composerProjectPath(state, savedProjectPath))
   const { refreshSessionWorkspace } = useSessions()
   const {
     sessions,
