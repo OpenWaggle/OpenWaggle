@@ -30,6 +30,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `session-host/` | Also the Session Host's ownership files and access profile credentials, and its socket. See [The Session Host's socket](#the-session-hosts-socket) |
 | `logs/` | Log files on Windows and Linux, and on macOS when `OPENWAGGLE_USER_DATA_DIR` is set. See [Logs](#logs) |
 | `mcp/` | MCP secrets and sign-ins, encrypted, and the tool catalogs of your MCP servers. Each build keeps its own, because builds encrypt with different keys |
+| `web-search-keys.json` | The keys you added in **Settings > Web search**, encrypted like MCP secrets. Each build keeps its own |
 | `extensions/<extension ID>/` | Global extension packages. See [Build an extension](/docs/extending/openwaggle-extensions) |
 | `visualizations/<session ID>/` | The HTML of each session's inline visualizations |
 | `session-resources/` | Copies of files and images listed in a session's **Sources & outputs** |
