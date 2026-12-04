@@ -26,6 +26,7 @@ export function useChatRows(inputs: {
   worktreeLaunch?: WorktreeLaunchSnapshot | null
   firstSendPending?: boolean
   compactionStatus?: AgentCompactionStatus | null
+  compactionAnchorMessages?: readonly UIMessage[]
   turnDurationsByAnchorMessageId: ReadonlyMap<string, number> | undefined
   expandedTurnKeys?: ReadonlySet<string>
   extensionStatus?: Parameters<typeof buildChatRows>[0]['extensionStatus']
@@ -49,6 +50,9 @@ export function useChatRows(inputs: {
     ...(inputs.worktreeLaunch === undefined ? {} : { worktreeLaunch: inputs.worktreeLaunch }),
     ...(inputs.firstSendPending === undefined ? {} : { firstSendPending: inputs.firstSendPending }),
     ...(inputs.compactionStatus === undefined ? {} : { compactionStatus: inputs.compactionStatus }),
+    ...(inputs.compactionAnchorMessages === undefined
+      ? {}
+      : { compactionAnchorMessages: inputs.compactionAnchorMessages }),
     ...(inputs.turnDurationsByAnchorMessageId === undefined
       ? {}
       : { turnDurationsByAnchorMessageId: inputs.turnDurationsByAnchorMessageId }),

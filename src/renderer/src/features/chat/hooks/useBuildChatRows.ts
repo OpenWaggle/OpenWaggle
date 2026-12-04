@@ -42,6 +42,11 @@ interface BuildChatRowsParams {
   /** A first send is on its way to a Session that has not started running yet. */
   firstSendPending?: boolean
   compactionStatus?: AgentCompactionStatus | null
+  /**
+   * The messages `compactionStatus` anchors count: the chat's own, when the transcript shows a
+   * window of the Session's path instead (ADR 0036). Defaults to `messages`.
+   */
+  compactionAnchorMessages?: readonly UIMessage[]
   /** Durable per-turn durations keyed by terminal assistant message id (turn checkpoints). */
   turnDurationsByAnchorMessageId?: ReadonlyMap<string, number>
   /** Turn keys the user expanded in this session (fold state is in-memory). */
@@ -101,9 +106,8 @@ export function buildChatRows(params: BuildChatRowsParams) {
   const rows: ChatRow[] = []
   const compactionRows = createCompactionStatusRows(
     params.compactionStatus,
-    params.messages.flatMap((message) =>
-      message.metadata?.compactionSummary === undefined ? [] : [message.id],
-    ),
+    params.messages,
+    params.compactionAnchorMessages,
   )
   const appendCompactionRowsAt = createCompactionRowAppender(rows, compactionRows)
   const launchRows = createWorktreeLaunchRows({
