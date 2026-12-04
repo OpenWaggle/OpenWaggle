@@ -188,6 +188,10 @@ describe('global command core items', () => {
     })
     // A Chat is not in a project, so there is no other project to start in.
     expect(byId('new-session-other-project')?.label).toBe('New session in a project')
+    // Decided in #577: with no project open, New session starts a Chat.
+    expect(byId('new-session')?.description).toBe('Start a chat')
+    byId('new-session')?.action()
+    expect(commandActions.newSession).toHaveBeenCalledWith(null)
     byId('search-project-contents')?.action()
     expect(commandActions.openCommandSurface).toHaveBeenCalledWith('content')
   })

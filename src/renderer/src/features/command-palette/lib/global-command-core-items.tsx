@@ -99,7 +99,8 @@ function createProjectItems(
     {
       id: 'new-session',
       label: 'New session',
-      description: projectPath ? 'Start in the active project' : 'Start a draft session',
+      // With no project open, New session starts a Chat (ADR 0076).
+      description: projectPath ? 'Start in the active project' : 'Start a chat',
       icon: <MessageSquarePlus className="size-3.5" />,
       section: 'Create',
       trailing: formatShortcutBinding(settings.shortcutBindings['chat.new']),
