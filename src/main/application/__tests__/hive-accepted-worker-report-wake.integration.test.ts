@@ -7,7 +7,10 @@ import {
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { seedHiveWorker } from '../../adapters/__tests__/hive-worker-cleanup-fixture'
+import {
+  QUEEN_CALLER_ID,
+  seedHiveWorker,
+} from '../../adapters/__tests__/hive-worker-cleanup-fixture'
 import { selectHiveParentWakeCandidate } from '../../adapters/sqlite-hive-parent-wake-candidate'
 import { wakeCandidateMayWake } from '../../adapters/sqlite-hive-wake-trigger-authority'
 import { SqliteSessionReportRepositoryLive } from '../../adapters/sqlite-session-report-repository'
@@ -29,7 +32,7 @@ import {
 
 const NEWS = 'Jira news: Herbert accepted Test 2.'
 
-type Delegation = 'accepted' | 'cancelled' | 'working'
+type Delegation = 'accepted' | 'cancelled' | 'ready_for_review' | 'working'
 
 /** The full command path, with the real report store so the Worker's report is recorded. */
 function reportingHostLayer(databasePath: string, executor: SessionControlRunExecutorShape) {
@@ -46,14 +49,14 @@ function reportingHostLayer(databasePath: string, executor: SessionControlRunExe
 
 type HostContext = Layer.Success<ReturnType<typeof reportingHostLayer>>
 
-/** A Run the person or a Heartbeat starts on the Worker, not the Queen's agent. */
-function personFollowUp(text: string) {
+/** A Run on the Worker: by default one the person or a Heartbeat starts, not the Queen's agent. */
+function followUpAs(callerId: string, text: string) {
   const command: SessionControlMutationRequest['command'] = {
     operation: 'follow-up',
     sessionId: 'worker',
     input: { text, attachmentIds: [] },
   }
-  return controlCommandAs('local-user', 'heartbeat-run', command)
+  return controlCommandAs(callerId, 'worker-run', command)
 }
 
 function reportToQueen(runId: string) {
@@ -100,7 +103,7 @@ describe('a report from a Worker whose result is already in', () => {
   afterEach(() => releaseWakeHandler?.())
 
   /** Runs one Worker Run that reports to the Queen; `whileRunning` reads state before it ends. */
-  function reportFromWorkerRun(name: string, state: Delegation) {
+  function reportFromWorkerRun(name: string, state: Delegation, callerId = 'local-user') {
     const runs: SessionControlRunExecutionInput[] = []
     let duringRun: (runId: string) => Effect.Effect<unknown> = () => Effect.void
     let candidateWhileRunning: unknown = 'not read'
@@ -130,7 +133,7 @@ describe('a report from a Worker whose result is already in', () => {
             yield* reportToQueen(runId)
             return yield* selectHiveParentWakeCandidate(sql, { parentSessionId: 'queen' })
           }).pipe(Effect.provide(context), Effect.orDie)
-        yield* personFollowUp('The Jira watch found news.')
+        yield* followUpAs(callerId, 'The Jira watch found news.')
         yield* waitFor(() => runs.length === 1)
         yield* waitForSessionIdle('worker')
         const candidate = yield* selectHiveParentWakeCandidate(sql, { parentSessionId: 'queen' })
@@ -161,6 +164,25 @@ describe('a report from a Worker whose result is already in', () => {
       callerId: 'gui:local-user',
       triggerCallerIds: [`session-agent:worker:${String(result.workerRunId)}`],
     })
+    expect(result.mayWake).toBe(true)
+  })
+
+  it('wakes the Queen for a Run it sent while the Worker’s result waits for review', async () => {
+    // Only an accepted Delegation reopens, and settlement captures no reply on ready_for_review,
+    // so the report is the only word the Queen gets for the work its agent sent.
+    const result = await reportFromWorkerRun(
+      'ready-for-review.sqlite',
+      'ready_for_review',
+      QUEEN_CALLER_ID,
+    )
+
+    expect(result.delegation.state).toBe('ready_for_review')
+    expect(result.updates).toEqual([])
+    expect(result.candidateWhileRunning).toBeUndefined()
+    expect(wakeRequests).toContain('queen')
+    expect(result.candidate?.triggerCallerIds).toEqual([
+      `session-agent:worker:${String(result.workerRunId)}`,
+    ])
     expect(result.mayWake).toBe(true)
   })
 

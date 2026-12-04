@@ -229,7 +229,7 @@ The parent hears about every result and every request for help as an update from
 
 A `report` is not an update. A report from a worker that is still on its task never starts a run, even to its parent, so an idle parent reads it at its next run. That worker sends its answer as its result. To answer new work the parent sent after accepting a result, the worker submits or replies, as [delegation states](#delegation-states) describes.
 
-A worker whose result is already in has no result left to send. Its delegation is `accepted`, or `ready_for_review` while the parent has not reviewed it yet. A run that the parent's agent did not send, such as a Heartbeat on the worker or a message from you, ends without an update. So a `report` that run sends to the worker's parent or its Queen counts like an update once the run ends:
+A worker whose result is already in has no result left to send. Its delegation is `accepted`, or `ready_for_review` while the parent has not reviewed it yet. A run on that worker ends without an update when the parent's agent did not send it, such as a Heartbeat or a message from you. A run that the parent's agent sends while the result still waits for review also ends without one, because only an `accepted` delegation reopens. So a `report` that such a run sends to the worker's parent or its Queen counts like an update once the run ends:
 
 - It never starts a run on the parent while the worker's run goes on.
 - When the worker's run ends, an idle parent or Queen that has not read the report gets a new run, under the same rules as an update.

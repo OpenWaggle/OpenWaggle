@@ -5,8 +5,10 @@ import * as Effect from 'effect/Effect'
 /**
  * Delegation states of a Worker whose result is already in: its parent accepted it, or has yet to
  * review it. A Run on such a Worker that its parent's agent did not send (a Heartbeat, the person,
- * another Session) records no Worker update when it ends, so a report it sends up the Hive is the
- * only word its parent gets, and it wakes an idle parent or Queen (ADR 0030, amended 2026-12-04).
+ * another Session) records no Worker update when it ends, and neither does one the parent's agent
+ * sends while the result waits for review, since only an accepted Delegation reopens. A report
+ * such a Run sends up the Hive is the only word its parent gets, and it wakes an idle parent or
+ * Queen (ADR 0030, amended 2026-12-04).
  * A Worker still on its task answers with its result instead, and a cancelled one is closed.
  */
 export const REPORT_WAKE_DELEGATION_STATES = ['accepted', 'ready_for_review'] as const
