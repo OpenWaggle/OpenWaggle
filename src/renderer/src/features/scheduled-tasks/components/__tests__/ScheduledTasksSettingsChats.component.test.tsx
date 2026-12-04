@@ -55,6 +55,16 @@ describe('Settings › Scheduled tasks with Chats', () => {
     useScheduledTasksNavigationStore.setState({ settings: { kind: 'list' } })
   })
 
+  it('says what the Scheduled panel shows in a project Session and in a chat', async () => {
+    renderWithQueryClient(<ScheduledTasksSettings />)
+
+    expect(
+      await screen.findByText(
+        'Prompts the Session Host sends on a schedule, in every project and chat. In a project Session, the Scheduled panel shows that project’s tasks; in a chat, its Heartbeats and the tasks that start a new chat.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('groups the tasks with no project under Chats, and filters to them', async () => {
     renderWithQueryClient(<ScheduledTasksSettings />)
 

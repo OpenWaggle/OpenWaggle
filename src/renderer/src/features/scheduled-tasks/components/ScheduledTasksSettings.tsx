@@ -57,8 +57,9 @@ function Header({
       <div className="min-w-0 flex-1">
         <h2 className="text-sm font-semibold text-text-primary">Scheduled tasks</h2>
         <p className="text-xs text-text-tertiary">
-          Prompts the Session Host sends on a schedule, in every project and chat. Inside a Session,
-          the Scheduled panel shows that project’s tasks.
+          Prompts the Session Host sends on a schedule, in every project and chat. In a project
+          Session, the Scheduled panel shows that project’s tasks; in a chat, its Heartbeats and the
+          tasks that start a new chat.
         </p>
       </div>
       {groups.length > 1 ? (
