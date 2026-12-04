@@ -1,14 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { SessionId } from '@shared/types/brand'
+import type { OwnedChatFolder } from '@shared/types/chat-folder'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
+import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
+import { countChatFolderFiles } from './chat-folder-file-count'
 import {
   invalid,
+  requireArgCount,
   requiredString,
   requireOptionalArgCount,
   validateOptionalModel,
   validateOptionalThinkingLevel,
+  validateSessionId,
 } from './host-ui-session-operation-validation'
 import { dispatchNestedLocalSessionCommand } from './local-session-nested-command'
 
@@ -61,5 +66,26 @@ export function createChat(args: readonly unknown[]) {
       SessionId(result.response.outcome.sessionId),
     )
     return chat ?? (yield* invalid('Created Chat projection is missing.'))
+  })
+}
+
+/**
+ * `[sessionId]`: the Chat folder the Session owns and how many files it holds, for the delete
+ * dialog, or null when it owns none (ADR 0075).
+ */
+export function readChatFolderContents(args: readonly unknown[]) {
+  return Effect.gen(function* () {
+    yield* requireArgCount(args, 1)
+    const sessionId = yield* validateSessionId(args[0])
+    const folder = yield* (yield* SessionWorkspaceResourceRepository).getOwnedChatFolderPath(
+      sessionId,
+    )
+    if (folder === null) return null
+    const count = yield* Effect.promise(() => countChatFolderFiles(folder))
+    return {
+      path: folder,
+      fileCount: count?.fileCount ?? null,
+      fileCountCapped: count?.fileCountCapped ?? false,
+    } satisfies OwnedChatFolder
   })
 }

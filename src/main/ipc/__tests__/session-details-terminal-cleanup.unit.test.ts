@@ -9,7 +9,10 @@ import { DesktopServiceBroker } from '../../ports/desktop-service-broker'
 import { InlineVisualizationService } from '../../ports/inline-visualization-service'
 import type { SessionOrganizationRequest } from '../../ports/session-organization-repository'
 import { SessionOrganizationRepository } from '../../ports/session-organization-repository'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { SessionRepository } from '../../ports/session-repository'
 import { type TerminalMutationScope, TerminalService } from '../../ports/terminal-service'
 
@@ -98,6 +101,7 @@ function testLayer() {
               )
             }
             ownerDeleted = true
+            return NOTHING_KEPT
           }),
       }),
     ),

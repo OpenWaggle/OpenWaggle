@@ -54,6 +54,12 @@ export async function createChatThroughHost(firstMessage: string) {
   return runAppEffect(dispatch('sessions:create-chat', [firstMessage]))
 }
 
+/** `sessions:chat-folder-contents`, as the desktop app asks before deleting. */
+export async function chatFolderContentsThroughHost(sessionId: SessionId) {
+  const { runAppEffect, dispatch } = await hostUiModules()
+  return runAppEffect(dispatch('sessions:chat-folder-contents', [sessionId]))
+}
+
 /** `sessions:delete`, as the desktop app sends it. */
 export async function deleteThroughHost(sessionId: SessionId) {
   const { runAppEffect, dispatch } = await hostUiModules()

@@ -38,19 +38,6 @@ export type SessionWorkspaceSelection = SchemaType<typeof sessionWorkspaceSelect
 /** How the desktop user deletes a Session. */
 export type SessionDeleteOptions = SchemaType<typeof sessionDeleteOptionsSchema>
 
-/**
- * A deleted Session's Chat folder that stayed where it was instead of moving to the Trash: the
- * Trash refused it, or another Session still works in it (ADR 0075).
- */
-export interface KeptChatFolder {
-  readonly sessionId: SessionId
-  readonly path: string
-}
-
-/** What deleting a Session, with the Workers under it, left on disk. */
-export interface SessionDeletionResult {
-  readonly keptChatFolders: readonly KeptChatFolder[]
-}
 export type SessionNavigateTreeOptions = SchemaType<typeof sessionNavigateTreeOptionsSchema>
 
 export type SessionFutureMode = 'standard' | 'waggle'

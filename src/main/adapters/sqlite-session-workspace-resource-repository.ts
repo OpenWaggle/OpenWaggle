@@ -148,6 +148,20 @@ function finalizeManagedWorktreeRemoval(
   )
 }
 
+/** The Chat folder a Session owns, from `session_chat_folders` rather than its binding. */
+function readOwnedChatFolderPath(sql: SqlClient.SqlClient, sessionId: string) {
+  return Effect.gen(function* () {
+    const rows = yield* sql<{ readonly working_path: string }>`
+      SELECT resources.working_path
+      FROM session_chat_folders AS owners
+      JOIN workspace_resources AS resources ON resources.id = owners.workspace_id
+      WHERE owners.session_id = ${sessionId}
+      LIMIT 1
+    `
+    return rows[0]?.working_path ?? null
+  }).pipe(Effect.mapError((cause) => new Error('Failed to read Chat folder.', { cause })))
+}
+
 export const SqliteSessionWorkspaceResourceRepositoryLive = Layer.effect(
   SessionWorkspaceResourceRepository,
   Effect.gen(function* () {
@@ -241,6 +255,7 @@ export const SqliteSessionWorkspaceResourceRepositoryLive = Layer.effect(
               }
             : null
         }).pipe(Effect.mapError((cause) => new Error('Failed to read Workspace.', { cause }))),
+      getOwnedChatFolderPath: (sessionId) => readOwnedChatFolderPath(sql, sessionId),
       getBound: (sessionId) =>
         Effect.gen(function* () {
           const rows = yield* sql<WorkspaceRow>`

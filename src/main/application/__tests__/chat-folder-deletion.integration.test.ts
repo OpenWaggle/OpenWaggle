@@ -4,6 +4,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  chatFolderContentsThroughHost,
   chatFolderOf,
   createChatThroughHost,
   deleteThroughHost,
@@ -154,5 +155,46 @@ describe('Which Chat folder a deletion moves to the Trash', () => {
     expect(result).toEqual({ keptChatFolders: [{ sessionId: queen.id, path: queen.folder }] })
     expect(await exists(queen.folder)).toBe(true)
     expect(trash.calls).toEqual([])
+  })
+})
+
+describe('What the delete dialog is told about a Chat folder', () => {
+  it('counts the files the folder the Session owns holds, in every folder down', async () => {
+    const chat = await chatWithFiles(['flat-costs.csv', 'rent-split.xlsx'])
+    await fs.mkdir(path.join(chat.folder, 'receipts', 'march'), { recursive: true })
+    await fs.writeFile(path.join(chat.folder, 'receipts', 'march', 'power.pdf'), 'pdf')
+
+    expect(await chatFolderContentsThroughHost(chat.id)).toEqual({
+      path: chat.folder,
+      fileCount: 3,
+      fileCountCapped: false,
+    })
+  })
+
+  it('says the folder is gone when it is', async () => {
+    const chat = await chatWithFiles([])
+    await fs.rm(chat.folder, { recursive: true })
+
+    expect(await chatFolderContentsThroughHost(chat.id)).toEqual({
+      path: chat.folder,
+      fileCount: null,
+      fileCountCapped: false,
+    })
+  })
+
+  it('names the folder the Session owns, not the one it works in', async () => {
+    const queen = await chatWithFiles(['shared.csv'])
+    const worker = await chatWithFiles([])
+    await shareWorkspace(worker.id, queen.id)
+    const moved = await chatWithFiles(['plan.md'])
+    const project = path.join(host.root, 'project')
+    await fs.mkdir(project)
+    await moveChatToProject(moved.id, project)
+
+    expect(await chatFolderContentsThroughHost(worker.id)).toMatchObject({ path: worker.folder })
+    expect(await chatFolderContentsThroughHost(moved.id)).toMatchObject({
+      path: moved.folder,
+      fileCount: 1,
+    })
   })
 })

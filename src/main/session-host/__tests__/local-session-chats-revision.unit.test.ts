@@ -21,8 +21,11 @@ const CREATE_CHAT = decodeLocalSessionCommandPayload({
 })
 
 describe('Local Session Chats protocol revision', () => {
-  it('ships creating a Chat (ADR 0075)', () => {
-    expect(HOST_UI_REVISION_33_REQUIRED_CHANNELS).toEqual(['sessions:create-chat'])
+  it('ships creating a Chat and reading its folder before deleting it (ADR 0075)', () => {
+    expect(HOST_UI_REVISION_33_REQUIRED_CHANNELS).toEqual([
+      'sessions:create-chat',
+      'sessions:chat-folder-contents',
+    ])
   })
 
   it('sends sessions:create-chat only to a revision-33 Host', () => {

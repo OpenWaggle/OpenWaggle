@@ -15,6 +15,7 @@ export function registerSessionDetailsHandlers() {
   hostHandle('sessions:fork-to-new')
   hostHandle('sessions:clone-to-new')
   hostHandle('sessions:dismiss-interrupted-run')
+  hostHandle('sessions:chat-folder-contents')
   hostHandle('sessions:delete')
   hostHandle('sessions:begin-project-removal')
   hostHandle('sessions:archive')

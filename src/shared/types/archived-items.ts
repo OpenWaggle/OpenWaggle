@@ -8,7 +8,7 @@ import type {
   archivedItemsRefsQuerySchema,
 } from '@shared/schemas/archived-items'
 import type { SessionId } from './brand'
-import type { KeptChatFolder } from './session'
+import type { KeptChatFolder } from './chat-folder'
 
 /**
  * Archived items (CONTEXT.md): the archived sessions and archived branches of active sessions that

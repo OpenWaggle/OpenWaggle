@@ -9,12 +9,12 @@ import type {
   ArchivedSessionsDeletionResult,
 } from './archived-items'
 import type { SessionBranchId, SessionId, SessionNodeId } from './brand'
+import type { OwnedChatFolder, SessionDeletionResult } from './chat-folder'
 import type { SupportedModelId } from './llm'
 import type {
   SessionCatalogPage,
   SessionCopyToNewResult,
   SessionDeleteOptions,
-  SessionDeletionResult,
   SessionDetail,
   SessionNavigateTreeOptions,
   SessionProjectPage,
@@ -70,6 +70,14 @@ export interface IpcSessionInvokeChannelMap {
   'sessions:dismiss-interrupted-run': {
     args: [sessionId: SessionId, runId: string]
     return: undefined
+  }
+  /**
+   * The Chat folder the Session owns and how many files it holds, which the delete dialog names,
+   * or null when the Session owns none (ADR 0075).
+   */
+  'sessions:chat-folder-contents': {
+    args: [id: SessionId]
+    return: OwnedChatFolder | null
   }
   /**
    * `removingProject` deletes the Session as part of removing its project: a Pi session discovered

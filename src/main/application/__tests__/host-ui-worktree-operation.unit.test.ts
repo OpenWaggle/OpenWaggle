@@ -61,6 +61,7 @@ function workspaceRepository(input: {
       Effect.sync(() => mocks.finalizeRemoval(finalization)),
     getById: () => Effect.succeed(null),
     getBound: () => Effect.succeed(input.boundWorkspace ?? null),
+    getOwnedChatFolderPath: () => Effect.succeed(null),
     listWorkspaceOccupants: () => Effect.succeed([]),
   })
 }

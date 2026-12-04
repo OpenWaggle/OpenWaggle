@@ -17,7 +17,7 @@ import {
   SESSION_NOT_ARCHIVED_MESSAGE,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
-import type { KeptChatFolder } from '@shared/types/session'
+import type { KeptChatFolder } from '@shared/types/chat-folder'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 import { SessionRepository } from '../ports/session-repository'

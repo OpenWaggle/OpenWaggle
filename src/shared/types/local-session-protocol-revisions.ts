@@ -103,7 +103,10 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 33 adds Chats (ADR 0075): `sessions:create-chat` creates a Session with no project in
  * a Chat folder of its own, a lifecycle `create` may name a Chat instead of a project, Session
  * summaries and details name the Chat folder (`chatFolderPath`), and a Workspace may be a
- * `chat-folder`, which a revision-32 client decodes exactly and would reject.
+ * `chat-folder`, which a revision-32 client decodes exactly and would reject. Deleting a Session
+ * moves the Chat folder it owns to the Trash: `sessions:chat-folder-contents` names that folder
+ * and its file count for the delete dialog, and a local-ui `delete` names a folder that stayed
+ * (`keptChatFolderPath`).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

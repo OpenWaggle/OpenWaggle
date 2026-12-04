@@ -34,6 +34,7 @@ import {
 
 const EXPECTED_SESSION_CHANNELS = [
   'sessions:create-chat',
+  'sessions:chat-folder-contents',
   'sessions:search-tree',
   'sessions:turn-diff-files:list',
   'sessions:query-archived-items',
