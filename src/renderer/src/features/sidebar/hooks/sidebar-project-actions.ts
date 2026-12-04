@@ -1,11 +1,5 @@
 import type { RepositoryPath } from '@shared/types/brand'
-import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
-import {
-  SESSION_QUERY_CONTRACT_VERSION,
-  SESSION_QUERY_DISCOVERY_LIMIT,
-} from '@shared/types/session-query'
-import { loadInBatches } from '@shared/utils/batches'
 import type { QueryClient } from '@tanstack/react-query'
 import type { useNavigate } from '@tanstack/react-router'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
@@ -14,12 +8,15 @@ import { archiveWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { openProjectInDraft } from './open-project-in-draft'
 import { clearComposerDraftsForSessions, errorMessage } from './sidebar-action-utils'
 import {
+  listProjectRemovalSessions,
+  listProjectSessionSummaries,
+} from './sidebar-project-removal-sessions'
+import {
   deleteProjectSessionsChildrenFirst,
   deleteRemovedProjectSession,
 } from './sidebar-project-session-deletion'
 
 type Navigate = ReturnType<typeof useNavigate>
-const SESSION_HYDRATION_BATCH_SIZE = 100
 const SESSION_MUTATION_CONCURRENCY = 8
 
 async function runWithConcurrency<T>(
@@ -43,32 +40,6 @@ async function runWithConcurrency<T>(
       { cause: failures[0] },
     )
   }
-}
-
-async function listProjectSessionSummaries(path: string) {
-  const ids: SessionId[] = []
-  for (const archived of [false, true]) {
-    let cursor: string | undefined
-    do {
-      const response = await api.querySessionControl({
-        contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-        requestId: crypto.randomUUID(),
-        query: {
-          operation: 'list',
-          projectPath: path,
-          archived,
-          limit: SESSION_QUERY_DISCOVERY_LIMIT,
-          ...(cursor ? { cursor } : {}),
-        },
-      })
-      if (response.outcome.operation !== 'list' || !('sessions' in response.outcome)) {
-        throw new Error('Project Session listing returned an unexpected response.')
-      }
-      ids.push(...response.outcome.sessions.map((session) => SessionId(session.sessionId)))
-      cursor = response.outcome.nextCursor
-    } while (cursor)
-  }
-  return loadInBatches(ids, SESSION_HYDRATION_BATCH_SIZE, (batch) => api.listSessionsByIds(batch))
 }
 
 export interface SidebarProjectActionDeps {
@@ -210,9 +181,12 @@ async function removeProjectWith(
   path: string,
   releaseDrafts: (() => void)[],
 ) {
-  const projectSessions = await listProjectSessionSummaries(path)
+  // A Chat moved here counts the Workers it left in its Chat folder, which go with it.
+  const removal = await listProjectRemovalSessions(path)
+  const projectSessions = removal.all
   const sessionCount = projectSessions.length
-  const chatFolders = sessionCount > 0 ? await movedChatFoldersSentence(projectSessions) : ''
+  const chatFolders =
+    sessionCount > 0 ? await movedChatFoldersSentence(removal.projectSessions) : ''
   const confirmed = await api.showConfirm(
     `Remove ${deps.displayProjectName(path)} and delete its ${sessionCount} session${sessionCount === 1 ? '' : 's'}?`,
     `Project: ${deps.displayProjectName(path)}\nSessions started in OpenWaggle are deleted permanently.${chatFolders} Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.`,
@@ -223,7 +197,8 @@ async function removeProjectWith(
   try {
     // Discovery stops listing the project's `pi` sessions before the Sessions to delete are read.
     await api.beginProjectRemoval(path)
-    const currentSessions = await listProjectSessionSummaries(path)
+    const current = await listProjectRemovalSessions(path)
+    const currentSessions = current.all
     if (
       currentSessions.length !== projectSessionIds.size ||
       currentSessions.some((session) => !projectSessionIds.has(String(session.id)))
@@ -237,8 +212,10 @@ async function removeProjectWith(
       activeRuns.filter((run) => projectSessionIds.has(String(run.sessionId))),
       (run) => api.cancelAgent(run.sessionId),
     )
-    await deleteProjectSessionsChildrenFirst(currentSessions, (id) =>
-      deleteRemovedProjectSession(id, releaseDrafts),
+    await deleteProjectSessionsChildrenFirst(
+      current.projectSessions,
+      (id) => deleteRemovedProjectSession(id, releaseDrafts),
+      current.workersOutsideProject,
     )
     // A Session created in the project meanwhile was not confirmed for deletion; keep the project.
     if ((await listProjectSessionSummaries(path)).length > 0) {

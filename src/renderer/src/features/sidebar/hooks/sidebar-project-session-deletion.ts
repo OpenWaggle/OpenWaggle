@@ -6,13 +6,20 @@ import { api } from '@/shared/lib/ipc'
 import { deleteWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { clearComposerDraftForSession } from './sidebar-action-utils'
 
-/** Validate the whole Hive before deleting anything, then remove Workers before their parents. */
+/**
+ * Validate the whole Hive before deleting anything, then remove Workers before their parents.
+ * `workersOutsideProject` are Workers under the project's Sessions that are not in it, a moved
+ * Chat's earlier Workers in its Chat folder (ADR 0076): they are checked with the rest, and the
+ * Host deletes them with their Session.
+ */
 export async function deleteProjectSessionsChildrenFirst(
   sessions: readonly SessionSummary[],
   deleteSession: (sessionId: SessionId) => Promise<void>,
+  workersOutsideProject: readonly SessionSummary[] = [],
 ) {
+  const confirmed = [...sessions, ...workersOutsideProject]
   if (
-    sessions.some(
+    confirmed.some(
       (session) =>
         session.lineage?.role === 'worker' &&
         session.lineage.historical !== true &&
@@ -23,12 +30,12 @@ export async function deleteProjectSessionsChildrenFirst(
     throw new Error(SESSION_DELETE_BLOCKED_ACTIVE_WORKER_MESSAGE)
   }
   const childCounts = new Map<string, number>()
-  for (const session of sessions) {
+  for (const session of confirmed) {
     const parent = session.lineage?.parentSessionId
     if (parent) childCounts.set(String(parent), (childCounts.get(String(parent)) ?? 0) + 1)
   }
   if (
-    sessions.some(
+    confirmed.some(
       (session) =>
         (session.lineage?.directWorkerCount ?? 0) > (childCounts.get(String(session.id)) ?? 0),
     )

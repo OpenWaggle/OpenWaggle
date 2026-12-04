@@ -23,6 +23,11 @@ vi.mock('@/shell/workspace-panel-cleanup', () => ({
   archiveWorkspaceOwner: vi.fn(async () => undefined),
 }))
 
+/** Sessions that are not plain project Sessions, by id: a moved Chat and its Workers. */
+let summaryOverrides: Map<string, Partial<SessionSummary>>
+/** The Workers the catalog lists under a parent, archived ones included. */
+let workerIdsByParent: Map<string, string[]>
+
 function session(id: string) {
   return {
     id: SessionId(id),
@@ -30,6 +35,7 @@ function session(id: string) {
     projectPath: '/project',
     createdAt: 1,
     updatedAt: 1,
+    ...summaryOverrides.get(id),
   } satisfies SessionSummary
 }
 
@@ -60,13 +66,19 @@ function setup() {
 let listedIds: string[]
 
 function installSessionCatalog() {
+  summaryOverrides = new Map()
+  workerIdsByParent = new Map()
   api.querySessionControl.mockImplementation(
-    async (request: { query: { archived?: boolean } }) => ({
-      outcome: {
-        operation: 'list',
-        sessions: request.query.archived ? [] : listedIds.map((id) => ({ sessionId: id })),
-      },
-    }),
+    async (request: { query: { archived?: boolean; parentSessionId?: string } }) => {
+      const { parentSessionId } = request.query
+      const ids =
+        parentSessionId === undefined
+          ? request.query.archived
+            ? []
+            : listedIds
+          : (workerIdsByParent.get(parentSessionId) ?? [])
+      return { outcome: { operation: 'list', sessions: ids.map((id) => ({ sessionId: id })) } }
+    },
   )
   api.listSessionsByIds.mockImplementation(async (ids: readonly SessionId[]) =>
     ids.map((id) => session(String(id))),
@@ -223,5 +235,67 @@ describe('what the removal confirmation says about Chat folders', () => {
         `Project: Project\nSessions started in OpenWaggle are deleted permanently. ${EVERY_REMOVAL}`,
       ),
     )
+  })
+})
+
+/**
+ * A Chat moved to the project keeps the Workers it had in its Chat folder, in no project (ADR
+ * 0076). Remove project failed on it: it left those Workers out, and the Host refuses to delete a
+ * Session with Workers.
+ */
+describe('removing a project that holds a Chat moved there with its Workers', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    listedIds = ['first', 'moved-chat']
+    installSessionCatalog()
+    summaryOverrides.set('moved-chat', {
+      lineage: { role: 'queen', directWorkerCount: 1, activeDirectWorkerCount: 0 },
+    })
+    summaryOverrides.set('chat-worker', {
+      projectPath: null,
+      lineage: {
+        role: 'worker',
+        parentSessionId: SessionId('moved-chat'),
+        directWorkerCount: 1,
+        activeDirectWorkerCount: 0,
+        delegationState: 'accepted',
+      },
+    })
+    summaryOverrides.set('chat-grandworker', {
+      projectPath: null,
+      lineage: {
+        role: 'worker',
+        parentSessionId: SessionId('chat-worker'),
+        directWorkerCount: 0,
+        activeDirectWorkerCount: 0,
+        delegationState: 'accepted',
+      },
+    })
+    workerIdsByParent.set('moved-chat', ['chat-worker'])
+    workerIdsByParent.set('chat-worker', ['chat-grandworker'])
+    api.listActiveRuns.mockResolvedValue([])
+    api.deleteSession.mockImplementation(async (id: SessionId) => {
+      listedIds = listedIds.filter((listed) => listed !== String(id))
+      return { keptChatFolders: [] }
+    })
+    api.beginProjectRemoval.mockResolvedValue(undefined)
+    api.countOwnedChatFolders.mockResolvedValue(1)
+    api.showConfirm.mockResolvedValue(true)
+  })
+
+  it("counts the Chat's Workers and deletes the Chat, whose Hive goes with it", async () => {
+    const { deps, actions } = setup()
+    actions.remove('/project')
+    await vi.waitFor(() => expect(deps.removeProjectReferences).toHaveBeenCalledWith('/project'))
+
+    expect(api.showConfirm).toHaveBeenCalledWith(
+      'Remove Project and delete its 4 sessions?',
+      expect.stringContaining('The chat folder of 1 session moved here from Chats moves'),
+    )
+    expect(api.deleteSession.mock.calls).toEqual([
+      [SessionId('first'), REMOVING_PROJECT],
+      [SessionId('moved-chat'), REMOVING_PROJECT],
+    ])
+    expect(deps.showToast).not.toHaveBeenCalled()
   })
 })
