@@ -39,10 +39,27 @@ function projectOfWorkingPath(sql: SqlClient.SqlClient, workingPath: string) {
 }
 
 /**
+ * The Chat folder a working path is, or is inside. A Chat and its Workers have no project and
+ * work there (ADR 0075), so for them the current scope is the Sessions bound to that folder.
+ */
+function chatFolderOfWorkingPath(sql: SqlClient.SqlClient, workingPath: string) {
+  return sql<{ readonly working_path: string }>`
+    SELECT working_path FROM workspace_resources
+    WHERE kind = ${'chat-folder'}
+      AND (working_path = ${workingPath}
+        OR substr(${workingPath}, 1, length(working_path) + 1)
+          IN (working_path || '/', working_path || '\\'))
+    ORDER BY length(working_path) DESC
+    LIMIT 1
+  `.pipe(Effect.map((rows) => rows[0]?.working_path))
+}
+
+/**
  * A catalog query's `workingPath` means the caller's current project, with every worktree of it
  * (issue #352): rewrite it to that project before the catalog filters by `projectPath`. This runs
  * after authorization, which treats a query without `projectPath` as discovery bounded by the
- * caller's scope, so a Worker sees the Sessions of its Hive in its project. An explicit
+ * caller's scope, so a Worker sees the Sessions of its Hive in its project. In a Chat folder it
+ * stays a `workingPath`, which the catalog reads as the Sessions bound there. An explicit
  * `projectPath` wins over `workingPath`.
  */
 export function resolveCurrentProjectQuery(sql: SqlClient.SqlClient, request: SessionQueryRequest) {
@@ -59,9 +76,17 @@ export function resolveCurrentProjectQuery(sql: SqlClient.SqlClient, request: Se
     })
     return effect
   }
-  const effect: Effect.Effect<SessionQueryRequest, unknown> = projectOfWorkingPath(
+  const effect: Effect.Effect<SessionQueryRequest, unknown> = chatFolderOfWorkingPath(
     sql,
     workingPath,
-  ).pipe(Effect.map((projectPath) => ({ ...request, query: { ...rest, projectPath } })))
+  ).pipe(
+    Effect.flatMap((chatFolder) =>
+      chatFolder === undefined
+        ? projectOfWorkingPath(sql, workingPath).pipe(
+            Effect.map((projectPath) => ({ ...request, query: { ...rest, projectPath } })),
+          )
+        : Effect.succeed({ ...request, query: { ...rest, workingPath: chatFolder } }),
+    ),
+  )
   return effect
 }

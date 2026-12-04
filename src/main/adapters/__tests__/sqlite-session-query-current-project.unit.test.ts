@@ -64,6 +64,40 @@ function addWorktreeWorker(runtime: ReturnType<typeof makeRuntime>) {
   )
 }
 
+const CHAT_FOLDER = '/home/.openwaggle/chats/2026-05-01-lisbon-chat'
+
+/** A Chat and its Worker, which have no project and work in the Chat folder (ADR 0075). */
+function addChatHive(runtime: ReturnType<typeof makeRuntime>) {
+  return runtime.runPromise(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      yield* sql`
+        INSERT INTO sessions (id, pi_session_id, project_path, title, created_at, updated_at)
+        VALUES
+          (${'chat'}, ${'pi-chat'}, NULL, ${'Lisbon'}, ${1}, ${6}),
+          (${'chat-worker'}, ${'pi-chat-worker'}, NULL, ${'Flights'}, ${1}, ${7})
+      `
+      yield* sql`
+        INSERT INTO workspace_resources (
+          id, project_path, kind, working_path, lifecycle_state, created_at, updated_at
+        ) VALUES (
+          ${'workspace-chat'}, NULL, ${'chat-folder'}, ${CHAT_FOLDER}, ${'ready'}, ${1}, ${1}
+        )
+      `
+      yield* sql`
+        INSERT INTO session_workspace_bindings (session_id, workspace_id, bound_at)
+        VALUES (${'chat'}, ${'workspace-chat'}, ${1}), (${'chat-worker'}, ${'workspace-chat'}, ${1})
+      `
+      yield* sql`
+        INSERT INTO session_spawn_lineage (
+          child_session_id, parent_session_id, parent_run_id,
+          hive_root_session_id, depth, created_at
+        ) VALUES (${'chat-worker'}, ${'chat'}, ${'run-queen'}, ${'chat'}, ${1}, ${1})
+      `
+    }),
+  )
+}
+
 function sessionIds(outcome: unknown) {
   if (typeof outcome !== 'object' || outcome === null || !('sessions' in outcome)) return []
   const sessions: unknown = outcome.sessions
@@ -104,6 +138,27 @@ describe('SQLite Session query current project scope', () => {
     const result = await executeQuery(runtime, { operation: 'list', limit: 10, workingPath })
 
     expect(sessionIds(result.outcome)).toEqual(['worktree-worker', 'queen', 'worker'])
+  })
+
+  it('lists the Chat and its Workers from the Chat folder, which belongs to no project', async () => {
+    const runtime = await runtimeWithWorktreeWorker('chat')
+    await addChatHive(runtime)
+
+    const listed = await executeQuery(runtime, {
+      operation: 'list',
+      limit: 10,
+      workingPath: CHAT_FOLDER,
+    })
+    const searched = await executeQuery(runtime, {
+      operation: 'search',
+      query: 'Flights',
+      limit: 10,
+      mode: 'lexical',
+      workingPath: CHAT_FOLDER,
+    })
+
+    expect(sessionIds(listed.outcome)).toEqual(['chat-worker', 'chat'])
+    expect(sessionIds(searched.outcome)).toEqual(['chat-worker'])
   })
 
   it('maps only a ready worktree to its project, as the Host does elsewhere', async () => {
