@@ -20,7 +20,7 @@ Web search is not a protected action. The agent searches and reads pages without
 
 Open **Settings > Web search**. Under **Search with**, keep **Automatic** or pick one service. The list starts with the common ones, and the button below it, such as **22 more services**, shows the rest.
 
-A service that needs a key can't be picked until you add one. Exa works without a key, up to a limit, and DuckDuckGo, AnySearch and Keenable take no key. To add a key, choose **Add key** beside the service, paste the key and choose **Save**. The row then shows **Key saved**, and **Remove** deletes the key. OpenWaggle never shows a saved key again. It keeps keys encrypted, like MCP secrets, in `web-search-keys.json` in the [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder).
+A service that needs a key can't be picked until you add one. Exa works without a key, up to a limit, and DuckDuckGo, AnySearch and Keenable take no key. DuckDuckGo can answer a program with a robot check instead of results, which is why **Automatic** does not use it unless you check it under **Order for Automatic**. To add a key, choose **Add key** beside the service, paste the key and choose **Save**. The row then shows **Key saved**, and **Remove** deletes the key. OpenWaggle never shows a saved key again. It keeps keys encrypted, like MCP secrets, in `web-search-keys.json` in the [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder).
 
 A change applies from the next message, in every session.
 
