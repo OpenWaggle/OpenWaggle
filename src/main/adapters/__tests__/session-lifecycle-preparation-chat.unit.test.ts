@@ -75,6 +75,31 @@ describe('Session lifecycle preparation: Chats', () => {
     ])
   })
 
+  // Review of PR #580: the folder took the default mode, so other local users could read it.
+  it('makes the Chat folder private to its owner, leaving the folder it is made in as it was', async () => {
+    const chats = path.join(home, '.openwaggle', 'chats')
+    await fs.mkdir(chats, { recursive: true, mode: 0o755 })
+    await fs.chmod(chats, 0o755)
+    const layer = makeLifecyclePreparationLayer(path.join(home, 'private.sqlite'), [])
+    const attempt = await Effect.runPromise(
+      Effect.gen(function* () {
+        const service = yield* SessionLifecyclePreparationService
+        return yield* service.prepare({
+          callerId: 'gui:local-user',
+          identities,
+          request: chatRequest,
+        })
+      }).pipe(Effect.provide(layer)),
+    )
+
+    const folderPath =
+      attempt.workspacePlan.mode === 'provisioned'
+        ? attempt.workspacePlan.workspace.workingPath
+        : ''
+    expect((await fs.stat(folderPath)).mode & 0o777).toBe(0o700)
+    expect((await fs.stat(chats)).mode & 0o777).toBe(0o755)
+  })
+
   it('removes the still-empty Chat folder when the create is discarded', async () => {
     const layer = makeLifecyclePreparationLayer(path.join(home, 'discard.sqlite'), [])
     const entries = await Effect.runPromise(

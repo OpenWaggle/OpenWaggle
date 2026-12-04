@@ -7,9 +7,13 @@ import { SessionLifecyclePreparationError } from '../errors'
 import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-repository'
 import { chatFoldersRoot } from '../services/chat-folder-path'
 
+/** A Chat folder is its owner's alone, with what is copied and written into it. */
+const CHAT_FOLDER_MODE = 0o700
+
 /**
- * Makes the folder a new Chat works in (ADR 0075), named from the message it starts with. The name
- * ends with the Session's id, so a folder that is already there is never adopted.
+ * Makes the folder a new Chat works in (ADR 0075), named from the message it starts with, readable
+ * by its owner alone. The name ends with the Session's id, so a folder that is already there is
+ * never adopted, and the folder Chat folders are made in keeps the mode it has.
  */
 export function makeChatFolder(
   command: ChatLifecycleCommand,
@@ -27,7 +31,7 @@ export function makeChatFolder(
   return Effect.tryPromise({
     try: async () => {
       await mkdir(chatFoldersRoot(), { recursive: true })
-      await mkdir(folderPath)
+      await mkdir(folderPath, { mode: CHAT_FOLDER_MODE })
       onFolder(folderPath)
       return folderPath
     },

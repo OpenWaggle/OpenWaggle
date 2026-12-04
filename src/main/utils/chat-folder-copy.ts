@@ -4,6 +4,8 @@ import path from 'node:path'
 /** How many names a copy tries, its own and then numbered ones, before it gives up. */
 const MAX_COPY_NAME_ATTEMPTS = 1000
 const UNNAMED_COPY = 'attachment'
+/** A copy is its owner's alone, whatever the original allowed: other local users read none. */
+const PRIVATE_COPY_MODE = 0o600
 /** What Windows refuses in a file name, and control characters everywhere. */
 const NON_PORTABLE_NAME_CHARACTERS = /[<>:"/\\|?*\p{Cc}]/gu
 
@@ -26,7 +28,7 @@ function isTaken(error: unknown) {
 async function createWith(filePath: string, bytes: Uint8Array) {
   let handle: fs.FileHandle
   try {
-    handle = await fs.open(filePath, 'wx')
+    handle = await fs.open(filePath, 'wx', PRIVATE_COPY_MODE)
   } catch (error) {
     if (isTaken(error)) return false
     throw error

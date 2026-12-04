@@ -80,6 +80,24 @@ describe('attachments delivered to a Chat', () => {
     expect(await fs.readFile(input.source, 'utf8')).toBe('immutable evidence')
   })
 
+  // Review of PR #580: a private original (0600) became a copy other local users could read.
+  it('makes each copy readable by its owner alone, as a private original is', async () => {
+    const input = await chatFixture()
+    await fs.chmod(input.source, 0o600)
+    const resolved = await inChat(
+      input,
+      prepareAndResolve({
+        root: input.root,
+        paths: [input.source],
+        sessionId: 'session-a',
+        requestId: 'chat-private-copy',
+      }),
+    )
+
+    const copyPath = resolved[0]?.chatFolderCopyPath ?? ''
+    expect((await fs.stat(copyPath)).mode & 0o777).toBe(0o600)
+  })
+
   it('never overwrites a file in the Chat folder, taking the next numbered name instead', async () => {
     const input = await chatFixture()
     await fs.writeFile(path.join(input.chatFolder, 'evidence.txt'), 'the agent notes')
