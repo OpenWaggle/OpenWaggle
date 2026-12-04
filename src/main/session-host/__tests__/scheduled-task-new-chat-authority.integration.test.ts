@@ -98,7 +98,12 @@ describe('who a new chat each run acts for', () => {
 
     expect(
       await scheduledTasks({ operation: 'create', input: newChatEachRun }, caller),
-    ).toMatchObject({ effect: 'rejected', code: 'target_scope_denied', kind: 'authorization' })
+    ).toMatchObject({
+      effect: 'rejected',
+      code: 'target_scope_denied',
+      kind: 'authorization',
+      message: NEW_CHAT_REFUSAL,
+    })
   })
 
   it('refuses it to a client profile, even one that reaches every project', async () => {
@@ -125,6 +130,14 @@ describe('who a new chat each run acts for', () => {
           },
         },
       ),
-    ).toMatchObject({ effect: 'rejected', code: 'target_scope_denied', kind: 'authorization' })
+    ).toMatchObject({
+      effect: 'rejected',
+      code: 'target_scope_denied',
+      kind: 'authorization',
+      message: NEW_CHAT_REFUSAL,
+    })
   })
 })
+
+const NEW_CHAT_REFUSAL =
+  'Only the person, or a Scheduled task acting for them, starts a new chat. This task would act for a client profile or for an agent limited to one project. Name projectPath to launch in a project instead, or ask the person to create the task.'

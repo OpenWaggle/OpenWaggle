@@ -1,6 +1,6 @@
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
-import type { ScheduledTaskTarget } from '@shared/types/scheduled-task'
+import { isNewChatLaunchTarget, type ScheduledTaskTarget } from '@shared/types/scheduled-task'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
@@ -83,6 +83,10 @@ export type ScheduledTaskTargetAuthorization =
       readonly message: string
     }
 
+/** A new chat each run acts only for the person (ADR 0075), so say how to schedule it instead. */
+const NEW_CHAT_SCOPE_REFUSAL =
+  'Only the person, or a Scheduled task acting for them, starts a new chat. This task would act for a client profile or for an agent limited to one project. Name projectPath to launch in a project instead, or ask the person to create the task.'
+
 function refusal(error: unknown) {
   if (error instanceof LocalSessionCommandAuthorizationError) {
     return (
@@ -119,6 +123,13 @@ export function authorizeScheduledTaskTarget(
   })
   return authorizeLocalSessionCommand({ caller, payload }).pipe(
     Effect.as<ScheduledTaskTargetAuthorization>({ authorized: true }),
-    Effect.catch((error) => Effect.succeed(refusal(error))),
+    Effect.catch((error) => {
+      const refused = refusal(error)
+      return Effect.succeed(
+        refused.code === 'target_scope_denied' && isNewChatLaunchTarget(target)
+          ? { ...refused, message: NEW_CHAT_SCOPE_REFUSAL }
+          : refused,
+      )
+    }),
   )
 }
