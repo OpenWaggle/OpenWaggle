@@ -8,6 +8,7 @@ import { assertCanonicalDirectoryRoots } from '../utils/canonical-directory-root
 import { assertFilesystemReadDirectoryScope } from '../utils/filesystem-read-directory-scope'
 import { assertFilesystemWriteScope } from '../utils/filesystem-write-scope'
 import { validateRequiredProjectPath } from '../utils/project-path-validation'
+import { exportResourceRoot } from './session-export-resource-root'
 
 export function scopeNamedProfileExport(
   caller: LocalSessionCallerIdentity,
@@ -39,7 +40,7 @@ export function scopeNamedProfileExport(
     if ((command.resources?.length ?? 0) > 0) {
       const repository = yield* SessionAuthorizationTargetRepository
       const target = yield* repository.resolve(command.sessionId)
-      const resourceRoot = target.workingPath ?? target.projectPath
+      const resourceRoot = yield* exportResourceRoot(target)
       yield* Effect.tryPromise({
         try: () =>
           assertFilesystemReadDirectoryScope({

@@ -228,7 +228,8 @@ export function admitTarget(principal: ScheduledTaskPrincipal, target: Scheduled
       if (resolved._tag === 'None') {
         return rejectedOutcome('target_not_found', 'That Session was not found.')
       }
-      projectPath = resolved.value.projectPath
+      // A Chat has no project (ADR 0075).
+      projectPath = resolved.value.projectPath ?? null
     }
     const authorization = yield* authorizeScheduledTaskTarget(principal.caller, target)
     if (!authorization.authorized) {

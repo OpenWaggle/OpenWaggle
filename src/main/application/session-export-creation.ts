@@ -9,6 +9,7 @@ import { SessionExportOperationRepository } from '../ports/session-export-operat
 import { assertCanonicalDirectoryRoots } from '../utils/canonical-directory-roots'
 import { assertFilesystemReadDirectoryScope } from '../utils/filesystem-read-directory-scope'
 import { resolveExportCallerOriginProfileId } from './session-export-live-authority'
+import { exportResourceRoot } from './session-export-resource-root'
 import { dispatchSessionExport } from './session-export-operation-service'
 import { acquireSessionHostRunLease } from './session-host-run-admission'
 
@@ -25,7 +26,7 @@ export function createSessionExport(input: {
     if (input.request.command.resources?.length) {
       const targetRepository = yield* SessionAuthorizationTargetRepository
       const target = yield* targetRepository.resolve(input.request.command.sessionId)
-      const sourceRoot = target.workingPath ?? target.projectPath
+      const sourceRoot = yield* exportResourceRoot(target)
       resourceSourceRoot = yield* Effect.tryPromise({
         try: async () => {
           if (!input.authority) {
