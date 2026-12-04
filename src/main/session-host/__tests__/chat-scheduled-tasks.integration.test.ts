@@ -1,8 +1,16 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { isChatSession } from '@shared/domain/chat-session'
+import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
-import { createChat, eventually, sessionDetail, setUpChatHiveHost } from './chat-hive.test-harness'
+import {
+  createChat,
+  createProjectSession,
+  eventually,
+  runSql,
+  sessionDetail,
+  setUpChatHiveHost,
+} from './chat-hive.test-harness'
 import { chatScheduledTasks } from './chat-scheduled-tasks.test-support'
 
 /**
@@ -156,4 +164,60 @@ describe('Scheduled tasks in a Chat', () => {
     const chat = await sessionDetail(chatId)
     expect((await fs.stat(chat.chatFolderPath ?? '')).isDirectory()).toBe(true)
   })
+
+  it('keeps firing a Heartbeat into a Chat after the Chat moves to a project', async () => {
+    const project = path.join(chatHive.host.root, 'garden')
+    await fs.mkdir(project, { recursive: true })
+    const projectSession = await createProjectSession(project)
+    const chatId = await createChat('Plan the garden beds')
+    const { turns, agent } = recordingAgent()
+    const task = await createdTask(
+      {
+        operation: 'create',
+        input: {
+          name: 'Water check',
+          prompt: 'Check whether the beds need water.',
+          enabled: true,
+          schedule: { kind: 'interval', everyMinutes: 60 },
+          timeZone: 'UTC',
+          target: { kind: 'heartbeat', sessionId: chatId },
+          heartbeat: { stopWhen: 'Autumn came.' },
+        },
+      },
+      agent,
+    )
+    await moveToProject(chatId, projectSession, project)
+
+    await runNowAndSettle(task.id, agent)
+    expect(
+      await schedules(
+        { operation: 'update', taskId: task.id, patch: { prompt: 'Check the soil.' } },
+        agent,
+      ),
+    ).toMatchObject({ effect: 'updated' })
+    await runNowAndSettle(task.id, agent)
+
+    expect(turns).toEqual([
+      { sessionId: chatId, text: 'Check whether the beds need water.', workingPath: project },
+      { sessionId: chatId, text: 'Check the soil.', workingPath: project },
+    ])
+    // It is listed by the project it was created in: none, with the Chats' tasks.
+    const listed = await schedules({ operation: 'list', sessionId: chatId }, agent)
+    expect(listed).toMatchObject({ effect: 'listed', tasks: [{ id: task.id, projectPath: null }] })
+  })
 })
+
+/**
+ * Moves a Chat to a project the way Move to project does (issue #577 slice 6): the same Session,
+ * bound to the project's local Workspace. Its Chat folder ownership stays.
+ */
+async function moveToProject(chatId: string, projectSession: string, project: string) {
+  await runSql((sql) =>
+    sql`
+      UPDATE session_workspace_bindings SET workspace_id = (
+        SELECT workspace_id FROM session_workspace_bindings WHERE session_id = ${projectSession}
+      ) WHERE session_id = ${chatId}
+    `.pipe(Effect.andThen(sql`UPDATE sessions SET project_path = ${project} WHERE id = ${chatId}`)),
+  )
+  expect(isChatSession(await sessionDetail(chatId))).toBe(false)
+}
