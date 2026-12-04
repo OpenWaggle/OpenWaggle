@@ -144,6 +144,12 @@ Linux terminal integration and E2E jobs explicitly install zsh. Shell-specific P
 
 GitHub's Linux runner completion directories can fail `compaudit`, leaving interactive zsh blocked on a trust question. Repair ownership/write permissions only on audited paths in disposable CI runners, then require a clean audit. Do not bypass the user's completion security check in production.
 
+## Hidden Electron QA with a faux model (December 2026, #577)
+
+- A faux router that finds the prompt by a marker must skip the Host's run-identity message: it carries the Session title, which is the first prompt, so a later prompt matched the first one. Match only text that starts with the marker; a prompt with attachments is still one `user` text block with `[Attachment: …]` lines after it.
+- Stop the QA app by the `launcherPid` in `$TMPDIR/openwaggle-qa-<port>.lease/metadata.json`: `pgrep -f start-electron-qa.ts` also matches the `bash -c` wrapper, and killing that leaves the app on the port, so the next launch fails with "port already occupied".
+- Seed Host data (a Chat moved to a project) with `sqlite3` on `<profile>/session-host/session-host.sqlite` while the app runs, then reload the page.
+
 ## A test's child process or worker runs a typed fixture by path
 
 No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: true })`, a `data:` URL, `node:vm` source of its own). What a test starts in another process or thread is a typed module under `tests/fixtures/` (`child-process/`, `mcp-stdio-server/`, `package-runner/`, `session-host/`), named through `src/main/test-support/script-fixtures.ts` and given its values as arguments, environment or `workerData`. The stub stdio MCP server is one module whose first argument names a scenario (`mcpStdioServerArgs('whoami')`); add a scenario there rather than a new server.

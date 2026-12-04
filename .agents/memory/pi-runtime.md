@@ -50,6 +50,8 @@ Load `.agents/skills/pi-integration/SKILL.md` for details.
 - A project Run never loads the global `APPEND_SYSTEM.md` (the empty `appendSystemPrompt` that keeps the Session directories out of `addendum`); a Chat Run does.
 - A changed opening (a moved Chat, edited instructions) reaches a continuing Session as a later system message patching `preamble` (and adding `tools`, `rules`, `docs`); most models get it collapsed into one leading prompt with the added sections last, so one cache miss. `chat-system-prompt.integration.test.ts` pins all of this and fails if Pi changes how it writes the three sections.
 
+- `project_actions` and `source_control` act on a project, so `createRunTrustedExtensionFactories({ chat })` leaves both tools and their rule lines out of a Chat's Run (`isChatSession`); docs, web access and browser preview stay. The perf budget composes a project Run (`chat: false`).
+
 ## Bedrock models ahead of Pi's catalog (Amazon Ergo, December 2026)
 
 - A Bedrock model Pi does not list yet goes into the pi-ai patch's `amazon-bedrock.models.js` (`withMissingBedrockModels`), not into `models.json` or an OpenWaggle registry: that file already carries the Bedrock prompt-cache patch, the entry reaches the picker, Usage & Cost and the usage-statistics catalog (regenerate it), and it yields to Pi's own entry once a release ships the ID. TODO on each Pi bump (upgrade procedure step 7): the `Pi does not list Amazon Ergo yet` test fails once Pi ships it; then delete the workaround and use Pi's model. Pi's remote pi.dev overlay is no shortcut: OpenWaggle creates its `ModelRuntime` without network refresh, and pi.dev did not list Ergo either.
