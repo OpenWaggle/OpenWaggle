@@ -20,6 +20,8 @@ function visibleSectionSessionIds(state: ReturnType<typeof useSidebarState>) {
   const activeId = String(useChatStore.getState().activeSessionId ?? '')
   const pinned = state.pinnedRows.map((row) => row.session.id)
   if (pinned.some((id) => String(id) === activeId)) return pinned
+  const chats = state.sessionGroups.chats.map((session) => session.id)
+  if (chats.some((id) => String(id) === activeId)) return chats
   const group = state.sessionGroups.projects.find((candidate) =>
     candidate.sessions.some((session) => String(session.id) === activeId),
   )
@@ -119,6 +121,8 @@ function buildControllerOutput(
     ...state,
     draftBranch: state.sessions.draftBranch,
     draftSessionProjectPath: state.chat.draftSession?.projectPath ?? null,
+    /** A new Chat is open: a draft with no project (ADR 0075). */
+    draftChat: state.chat.draftSession !== null && state.chat.draftSession.projectPath === null,
     handleArchiveBranch: actions.branch.archive,
     handleArchiveProjectSessions: actions.project.archiveSessions,
     handleArchiveSession: actions.session.archive,
@@ -127,6 +131,11 @@ function buildControllerOutput(
     handleNewSession: () => {
       clearTransientDraftContext()
       state.chat.startDraftSession(state.project.projectPath)
+      void state.navigate({ to: '/' })
+    },
+    handleNewChat: () => {
+      clearTransientDraftContext()
+      state.chat.startDraftSession(null)
       void state.navigate({ to: '/' })
     },
     handleOpenProject: actions.project.openProject,

@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import type { SessionSummary } from '@shared/types/session'
 import { projectName } from '@/shared/lib/format'
 import {
@@ -33,6 +34,8 @@ export interface SidebarProjectGroup {
 
 export interface SidebarProjectGroups {
   readonly projects: readonly SidebarProjectGroup[]
+  /** Chats, which belong to no project (ADR 0075), unpinned and in the sort order. */
+  readonly chats: readonly SessionSummary[]
 }
 
 interface BuildSidebarProjectGroupsInput {
@@ -168,15 +171,16 @@ export function buildSidebarProjectGroups({
     else bucket.push(session)
   }
 
+  // Pinned Chats are hoisted, and Workers left to the Hive panel, as in a project group.
+  const listed = (session: SessionSummary) =>
+    !pinned.has(String(session.id)) &&
+    !(excludeUnpinnedWorkers && session.lineage?.role === 'worker')
+
   return {
+    chats: sortSessions(sessions.filter(isChatSession).filter(listed), sortMode),
     projects: projectPaths.map((projectPath) => {
       const projectSessions = sessionsByProject.get(projectPath) ?? []
-      const unpinnedSessions = projectSessions.filter(
-        (session) =>
-          !pinned.has(String(session.id)) &&
-          // Workers belong to the Hive panel; only a narrowed sidebar lists them flat.
-          !(excludeUnpinnedWorkers && session.lineage?.role === 'worker'),
-      )
+      const unpinnedSessions = projectSessions.filter(listed)
       return {
         projectPath,
         sessions: sortSessions(unpinnedSessions, sortMode),

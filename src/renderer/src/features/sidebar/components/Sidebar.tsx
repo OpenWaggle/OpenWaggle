@@ -12,6 +12,7 @@ import {
   SidebarProjectsHeader,
   SidebarSettingsButton,
 } from './SidebarNavigation'
+import { SidebarChatsSection } from './SidebarChatsSection'
 import { SidebarPinnedSection } from './SidebarPinnedSection'
 import { SidebarProjectList } from './SidebarProjectList'
 import { SidebarSearchBox } from './SidebarSearchBox'
@@ -25,6 +26,7 @@ export function Sidebar() {
   // working path (de-duplicated: local-mode sessions in one project share a tree).
   useSessionGitIndicators([
     ...controller.sessionGroups.projects.flatMap((group) => group.sessions),
+    ...controller.sessionGroups.chats,
     ...controller.pinnedRows.map((row) => row.session),
   ])
   const markUnread = useSessionStatusStore((state) => state.markUnread)
@@ -65,29 +67,17 @@ export function Sidebar() {
       >
         <div className="flex flex-1 flex-col overflow-hidden">
           <SidebarBrandArea isFullscreen={controller.isFullscreen} />
-          <SidebarPrimaryActions onNewSession={controller.handleNewSession} />
+          <SidebarPrimaryActions
+            onNewSession={controller.handleNewSession}
+            onNewChat={controller.handleNewChat}
+          />
           <SidebarSearchBox value={controller.searchQuery} onChange={controller.setSearchQuery} />
           <SidebarStatusChips
             counts={controller.chipCounts}
             activeState={controller.filterState}
             onToggle={controller.toggleFilterState}
           />
-          {/*
-           * Pinned and Projects share one scroll area. They were separate, with only the
-           * project list scrolling, so nine Pinned rows pushed the projects out of reach in
-           * a windowed sidebar: the list below could not be scrolled to.
-           */}
-          <div
-            data-qa="sidebar-scroll"
-            className="no-drag sidebar-scroll flex-1 pb-3"
-            onScroll={(event) => {
-              const element = event.currentTarget
-              const remaining = element.scrollHeight - element.scrollTop - element.clientHeight
-              if (remaining < SESSION_LOAD_MORE_THRESHOLD_PX) {
-                controller.loadMoreVisibleSessions()
-              }
-            }}
-          >
+          <SidebarScrollArea onNearEnd={controller.loadMoreVisibleSessions}>
             <SidebarPinnedSection
               rows={controller.pinnedRows}
               activeSessionId={
@@ -107,6 +97,16 @@ export function Sidebar() {
               sessionActions={actions.session}
               workerAttentionOf={renderState.workerAttentionOf}
               onReorder={controller.handleReorderPinnedSession}
+            />
+            <SidebarChatsSection
+              chats={controller.sessionGroups.chats}
+              draftChat={controller.draftChat}
+              narrowed={controller.narrowed}
+              activeSessionId={
+                controller.activeSessionId ? String(controller.activeSessionId) : null
+              }
+              sessionActions={actions.session}
+              onNewChat={controller.handleNewChat}
             />
             <SidebarProjectsHeader
               projectCount={controller.sessionGroups.projects.length}
@@ -130,13 +130,40 @@ export function Sidebar() {
             {controller.hasMoreVisibleSessions ? (
               <SidebarLoadMoreButton loadMore={controller.loadMoreVisibleSessions} />
             ) : null}
-          </div>
+          </SidebarScrollArea>
         </div>
         <SidebarSettingsButton
           onOpenSettings={controller.handleOpenSettings}
           onOpenUsageCost={controller.handleOpenUsageCost}
         />
       </nav>
+    </div>
+  )
+}
+
+/**
+ * Pinned, Chats and Projects share one scroll area. They were separate, with only the project
+ * list scrolling, so nine Pinned rows pushed the projects out of reach in a windowed sidebar: the
+ * list below could not be scrolled to.
+ */
+function SidebarScrollArea({
+  onNearEnd,
+  children,
+}: {
+  readonly onNearEnd: () => void
+  readonly children: React.ReactNode
+}) {
+  return (
+    <div
+      data-qa="sidebar-scroll"
+      className="no-drag sidebar-scroll flex-1 pb-3"
+      onScroll={(event) => {
+        const element = event.currentTarget
+        const remaining = element.scrollHeight - element.scrollTop - element.clientHeight
+        if (remaining < SESSION_LOAD_MORE_THRESHOLD_PX) onNearEnd()
+      }}
+    >
+      {children}
     </div>
   )
 }

@@ -48,6 +48,8 @@ interface SessionRowMenuState {
    * Worker under it, so the confirmation says so.
    */
   readonly directWorkerCount?: number
+  /** A Chat belongs to no project (ADR 0075), so it has nothing to clone into yet. */
+  readonly chat?: boolean
 }
 
 /** The confirmation Delete asks for: a Queen's or parent's names the Workers it takes along. */
@@ -180,11 +182,13 @@ export function SessionItemContextMenu({
         label={notificationMute.muted ? 'Unmute notifications' : 'Mute notifications'}
         onClick={() => closeAfter(notificationMute.toggle)}
       />
-      <SessionMenuButton
-        icon={Copy}
-        label="Clone to new session"
-        onClick={() => closeAfter(() => actions.clone(sessionId))}
-      />
+      {state.chat === true ? null : (
+        <SessionMenuButton
+          icon={Copy}
+          label="Clone to new session"
+          onClick={() => closeAfter(() => actions.clone(sessionId))}
+        />
+      )}
       <SessionMenuButton
         icon={Link}
         label="Copy session link"
