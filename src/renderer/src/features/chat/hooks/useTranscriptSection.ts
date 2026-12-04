@@ -217,6 +217,8 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     worktreeLaunch,
     firstSendPending,
     compactionStatus,
+    // Compaction anchors count the chat's messages, not the transcript window's.
+    compactionAnchorMessages: messages,
     expandedTurnKeys,
     turnDurationsByAnchorMessageId: params.turnDurationsByAnchorMessageId,
     extensionStatus,
