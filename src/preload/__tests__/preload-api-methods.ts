@@ -8,6 +8,7 @@ import { PRELOAD_AGENT_DEFINITION_METHODS } from './preload-agent-definition-met
 import { PRELOAD_ARCHIVED_ITEMS_METHODS } from './preload-archived-items-methods'
 import { PRELOAD_DESKTOP_NOTIFICATIONS_METHODS } from './preload-desktop-notifications-methods'
 import { PRELOAD_MCP_METHODS } from './preload-mcp-methods'
+import { PRELOAD_SESSION_CREATION_METHODS } from './preload-session-creation-methods'
 import { PRELOAD_SESSION_DATA_METHODS } from './preload-session-data-methods'
 import { PRELOAD_SOURCE_CONTROL_METHODS } from './preload-source-control-methods'
 import { PRELOAD_APP_LIFECYCLE_METHODS } from './preload-startup-methods'
@@ -131,10 +132,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'pinSession',
   'unpinSession',
   'movePinnedSession',
-  'createSession',
-  'createChat',
-  'forkSessionToNew',
-  'cloneSessionToNew',
+  ...PRELOAD_SESSION_CREATION_METHODS,
   'deleteSession',
   'beginProjectRemoval',
   'archiveSession',
