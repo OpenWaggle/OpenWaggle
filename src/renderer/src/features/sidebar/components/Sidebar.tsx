@@ -31,6 +31,7 @@ export function Sidebar() {
   ])
   const markUnread = useSessionStatusStore((state) => state.markUnread)
   const sidebarHidden = !controller.sidebarOpen || controller.activeView === 'settings'
+  const activeSessionId = controller.activeSessionId ? String(controller.activeSessionId) : null
   const renderState = {
     activeBranchId: controller.activeBranchId,
     activeSessionId: controller.activeSessionId,
@@ -80,9 +81,7 @@ export function Sidebar() {
           <SidebarScrollArea onNearEnd={controller.loadMoreVisibleSessions}>
             <SidebarPinnedSection
               rows={controller.pinnedRows}
-              activeSessionId={
-                controller.activeSessionId ? String(controller.activeSessionId) : null
-              }
+              activeSessionId={activeSessionId}
               activeHiveRootId={controller.activeHiveRootId}
               sort={{
                 mode: controller.pinnedSortMode,
@@ -102,9 +101,9 @@ export function Sidebar() {
               chats={controller.sessionGroups.chats}
               draftChat={controller.draftChat}
               narrowed={controller.narrowed}
-              activeSessionId={
-                controller.activeSessionId ? String(controller.activeSessionId) : null
-              }
+              activeSessionId={activeSessionId}
+              activeHiveRootId={controller.activeHiveRootId}
+              workerAttentionOf={renderState.workerAttentionOf}
               sessionActions={actions.session}
               onNewChat={controller.handleNewChat}
             />

@@ -1,5 +1,6 @@
 import type { SessionSummary } from '@shared/types/session'
 import { MessageSquare } from 'lucide-react'
+import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
 import { SessionListItem } from './SessionListItem'
 import { SidebarDraftRow } from './SidebarDraftRow'
@@ -12,20 +13,34 @@ interface SidebarChatsSectionProps {
   /** A status filter or search is narrowing the list. */
   readonly narrowed: boolean
   readonly activeSessionId: string | null
+  /** The Chat whose Worker is open, kept highlighted as a project's Queen is (ADR 0051). */
+  readonly activeHiveRootId: string | null
+  readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
   readonly sessionActions: SidebarSessionActions
   readonly onNewChat: () => void
 }
 
-function chatHighlight(chat: SessionSummary, activeSessionId: string | null) {
-  return String(chat.id) === activeSessionId ? 'active' : 'none'
+function chatHighlight(
+  chat: SessionSummary,
+  activeSessionId: string | null,
+  activeHiveRootId: string | null,
+) {
+  if (String(chat.id) === activeSessionId) return 'active'
+  return String(chat.id) === activeHiveRootId ? 'hive-home' : 'none'
 }
 
-/** Chats, the Sessions that belong to no project, listed above Projects (ADR 0075). */
+/**
+ * Chats, the Sessions that belong to no project, listed above Projects (ADR 0075). A Chat's
+ * Workers share its Chat folder and are Chats too; like a project Queen's, they live in the Hive
+ * panel, and the Chat's row reports the ones that need you.
+ */
 export function SidebarChatsSection({
   chats,
   draftChat,
   narrowed,
   activeSessionId,
+  activeHiveRootId,
+  workerAttentionOf,
   sessionActions,
   onNewChat,
 }: SidebarChatsSectionProps) {
@@ -49,9 +64,11 @@ export function SidebarChatsSection({
             <SessionListItem
               key={String(chat.id)}
               session={chat}
-              highlight={chatHighlight(chat, activeSessionId)}
+              highlight={chatHighlight(chat, activeSessionId, activeHiveRootId)}
               variant="project"
               actions={sessionActions}
+              workerAttention={workerAttentionOf(String(chat.id))}
+              showLineageParent={narrowed && chat.lineage?.role === 'worker'}
             />
           ))}
         </ul>

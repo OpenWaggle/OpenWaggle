@@ -49,6 +49,29 @@ const CHAT = {
   updatedAt: 4,
 } satisfies SessionSummary
 
+/** A Chat with a Worker that shares its Chat folder and waits for the Chat to review it. */
+const QUEEN_CHAT = {
+  ...CHAT,
+  lineage: { role: 'queen', directWorkerCount: 1, activeDirectWorkerCount: 0 },
+} satisfies SessionSummary
+const CHAT_WORKER = {
+  id: SessionId('chat-worker'),
+  title: 'Compare flight prices',
+  projectPath: null,
+  chatFolderPath: CHAT.chatFolderPath,
+  createdAt: 5,
+  updatedAt: 6,
+  lineage: {
+    role: 'worker',
+    parentSessionId: CHAT.id,
+    parentTitle: CHAT.title,
+    hiveRootSessionId: CHAT.id,
+    directWorkerCount: 0,
+    activeDirectWorkerCount: 0,
+    delegationState: 'ready_for_review',
+  },
+} satisfies SessionSummary
+
 function resetStores(sessions: readonly SessionSummary[]) {
   usePreferencesStore.setState({
     ...usePreferencesStore.getInitialState(),
@@ -136,6 +159,35 @@ describe('Sidebar Chats (ADR 0075)', () => {
     useSidebarFilterStore.setState({ query: 'provider' })
     await renderSidebar()
     expect(within(chatsSection()).getByText('No chats match')).toBeInTheDocument()
+  })
+
+  it("shows a Chat's Workers with their Chat, as a project shows a Queen's", async () => {
+    resetStores([PROJECT_SESSION, QUEEN_CHAT, CHAT_WORKER])
+    await renderSidebar()
+
+    const chats = chatsSection()
+    expect(within(chats).queryByText('Compare flight prices')).toBeNull()
+    expect(within(chats).getByText('Gift ideas for dad')).toBeInTheDocument()
+    expect(chats.querySelector('[data-qa="sidebar-row-worker-waiting"]')?.textContent).toBe(
+      '1 waiting for Gift ideas for dad',
+    )
+  })
+
+  it('keeps the Chat highlighted while one of its Workers is open', async () => {
+    resetStores([PROJECT_SESSION, QUEEN_CHAT, CHAT_WORKER])
+    useChatStore.setState({ activeSessionId: CHAT_WORKER.id })
+    await renderSidebar()
+
+    const home = chatsSection().querySelector('[data-qa="sidebar-session-row-hive-home"]')
+    expect(home?.textContent).toContain('Gift ideas for dad')
+  })
+
+  it('names the Chat that spawned a Worker a search lists', async () => {
+    resetStores([PROJECT_SESSION, QUEEN_CHAT, CHAT_WORKER])
+    useSidebarFilterStore.setState({ query: 'flight' })
+    await renderSidebar()
+
+    expect(within(chatsSection()).getByText('Spawned by Gift ideas for dad')).toBeInTheDocument()
   })
 
   it('offers rename, pin and the session link on a Chat, but not clone, which needs a project', async () => {
