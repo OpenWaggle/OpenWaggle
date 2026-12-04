@@ -11,6 +11,7 @@ import {
 } from './browser-settings-snapshot'
 import * as chatInstructionsSettings from './chat-instructions-settings'
 import { resolveNextDiffAndAppearanceSettings } from './diff-appearance-settings-snapshot'
+import { resolveNextWebSearchSettings, resolveStoredWebSearchSettings } from './web-search-settings'
 import { sanitizeExtensionPanelShortcutBindings } from './extension-panel-shortcut-sanitizer'
 import {
   SETTINGS_KEY_AGENT_DEFINITION_TOGGLES_BY_PROJECT,
@@ -195,6 +196,7 @@ export function buildSettingsSnapshot(storedSettings: Readonly<Record<string, un
       ...chatInstructionsSettings.resolveStoredChatInstructionsSettings(storedSettings),
       appearancePreferences,
       ...browserSettings,
+      ...resolveStoredWebSearchSettings(storedSettings),
       ...resolveStoredSourceControlSettings(storedSettings),
     } satisfies Settings,
   }
@@ -219,6 +221,7 @@ export function buildNextSettingsSnapshot(current: Settings, partial: Partial<Se
     ...providerRestrictionSettings.resolveNextProviderRestrictionSettings(current, partial),
     ...resolveNextProjectPathAliases(current, partial),
     ...resolveNextBrowserSettings(current, partial),
+    ...resolveNextWebSearchSettings(current, partial),
     ...usageStatisticsSettings.resolveNextUsageStatisticsSettings(current, partial),
     ...resolveNextSourceControlSettings(current, partial),
   } satisfies Settings

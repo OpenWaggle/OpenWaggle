@@ -44,6 +44,7 @@ import { appendSessionTitleSettingsWrites } from './session-title-settings'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
 import { appendSourceControlSettingsWrites } from './source-control-settings'
 import { appendUsageStatisticsSettingsWrites } from './usage-statistics-settings'
+import { appendWebSearchSettingsWrites } from './web-search-settings'
 import { appendWorktreeRemovalSettingsWrites } from './worktree-removal-settings'
 
 export type { SettingsPatchWrite } from './settings-patch-writes'
@@ -274,6 +275,7 @@ export function collectSettingsPatchWrites(partial: Partial<Settings>, next: Set
   appendDiffSettingsWrites(writes, partial, next)
   appendSessionHostSettingsWrites(writes, partial, next)
   appendBrowserSettingsWrites(writes, partial, next)
+  appendWebSearchSettingsWrites(writes, partial, next)
   appendUsageStatisticsSettingsWrites(writes, partial, next)
   appendWorktreeRemovalSettingsWrites(writes, partial, next)
   appendDesktopNotificationSettingsWrites(writes, partial, next)

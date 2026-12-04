@@ -99,6 +99,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.enableAgentBrowserAccess,
       partial.enableAgentBrowserAccess,
     ),
+    webSearch: nextSetting(current.webSearch, partial.webSearch),
   }
 }
 
