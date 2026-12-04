@@ -105,6 +105,18 @@ describe('Order for Automatic', () => {
     expect(automaticOrder(settings, noKeys)[0]).toEqual({ service: 'exa', on: true })
   })
 
+  it('always tries one service: the first is checked again when none is', () => {
+    const settings = {
+      ...DEFAULT_WEB_SEARCH_SETTINGS,
+      order: [
+        { service: 'brave', on: true },
+        { service: 'exa', on: false },
+      ],
+    }
+
+    expect(automaticOrder(settings, noKeys)[0]).toEqual({ service: 'exa', on: true })
+  })
+
   it('tries the user own services too', () => {
     const settings = {
       ...DEFAULT_WEB_SEARCH_SETTINGS,

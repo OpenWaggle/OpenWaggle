@@ -83,6 +83,12 @@ export const WEB_SEARCH_PDF_KEY_FIELDS: Readonly<Record<string, string>> = {
 export const WEB_SEARCH_PDF_READERS = ['local', 'datalab', 'gemini'] as const
 export type WebSearchPdfReader = (typeof WEB_SEARCH_PDF_READERS)[number]
 
+/** A key to save for a search service or a PDF reader; the store keeps it encrypted. */
+export interface SaveWebSearchKeyInput {
+  readonly service: string
+  readonly key: string
+}
+
 export const AUTOMATIC_WEB_SEARCH = 'auto'
 export const CUSTOM_WEB_SEARCH_PREFIX = 'custom-'
 
@@ -138,6 +144,11 @@ const SERVICES_BY_ID = new Map(WEB_SEARCH_SERVICES.map((service) => [service.id,
 
 export function webSearchService(id: string) {
   return SERVICES_BY_ID.get(id)
+}
+
+/** The fork's setting for the key saved under `id`, a search service or a PDF reader. */
+export function webSearchKeyField(id: string) {
+  return SERVICES_BY_ID.get(id)?.keyField ?? WEB_SEARCH_PDF_KEY_FIELDS[id]
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -226,7 +237,10 @@ export function automaticOrder(settings: WebSearchSettings, keys: ReadonlySet<st
   ]
     .filter((id) => usable(id) && !listed.some((entry) => entry.service === id))
     .map((id) => ({ service: id, on: SERVICES_BY_ID.get(id)?.free !== true }))
-  return [...listed, ...added]
+  const entries = [...listed, ...added]
+  // A key removed can leave nothing checked; Automatic always has a service to try.
+  if (entries.some((entry) => entry.on)) return entries
+  return entries.map((entry, index) => (index === 0 ? { ...entry, on: true } : entry))
 }
 
 /** The services a search tries, in order: the chosen one, or the checked ones under Automatic. */
