@@ -43,11 +43,11 @@ function sessionSummaries(ids: readonly SessionId[]) {
 
 /** The Sessions in the project, archived ones included. */
 export async function listProjectSessionSummaries(path: string) {
-  const ids: SessionId[] = []
-  for (const archived of [false, true]) {
-    ids.push(...(await listSessionIds({ projectPath: path, archived })))
-  }
-  return sessionSummaries(ids)
+  const [active, archived] = await Promise.all([
+    listSessionIds({ projectPath: path, archived: false }),
+    listSessionIds({ projectPath: path, archived: true }),
+  ])
+  return sessionSummaries([...active, ...archived])
 }
 
 /** How many of `sessions` are Workers of each Session. */
@@ -72,16 +72,19 @@ async function listWorkersOutsideProject(projectSessions: readonly SessionSummar
   let parents: readonly SessionSummary[] = projectSessions
   while (parents.length > 0) {
     const counts = listedWorkerCounts(listed)
+    const listings = await Promise.all(
+      parents
+        .filter(
+          (parent) =>
+            (parent.lineage?.directWorkerCount ?? 0) > (counts.get(String(parent.id)) ?? 0),
+        )
+        .map((parent) => listSessionIds({ parentSessionId: parent.id })),
+    )
     const workerIds: SessionId[] = []
-    for (const parent of parents) {
-      if ((parent.lineage?.directWorkerCount ?? 0) <= (counts.get(String(parent.id)) ?? 0)) {
-        continue
-      }
-      for (const id of await listSessionIds({ parentSessionId: parent.id })) {
-        if (known.has(String(id))) continue
-        known.add(String(id))
-        workerIds.push(id)
-      }
+    for (const id of listings.flat()) {
+      if (known.has(String(id))) continue
+      known.add(String(id))
+      workerIds.push(id)
     }
     const workers = await sessionSummaries(workerIds)
     outside.push(...workers)
