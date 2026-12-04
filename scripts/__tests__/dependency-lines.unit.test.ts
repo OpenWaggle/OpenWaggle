@@ -61,4 +61,14 @@ describe('parseDependencyLines', () => {
       },
     ])
   })
+
+  it('reads a GitHub commit pin line, whose pin is the whole spec', () => {
+    const NAME = '@openwaggle/web-access'
+    const SPEC = 'github:OpenWaggle/web-access#40f52630c7c013a1b5784101681414d6d959f9ff'
+    const result = parseDependencyLines(
+      dependencies(`- \`${NAME}@${SPEC}\`. Held: OpenWaggle's fork. Unblocked by: an npm release.`),
+    )
+    expect(result.findings).toEqual([])
+    expect(result.lines.map((entry) => [entry.package, entry.pin])).toEqual([[NAME, SPEC]])
+  })
 })

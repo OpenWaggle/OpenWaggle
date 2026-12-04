@@ -150,6 +150,81 @@ describe('pinViolations', () => {
   })
 })
 
+describe('GitHub commit pins', () => {
+  const SHA = '40f52630c7c013a1b5784101681414d6d959f9ff'
+  const SPEC = `github:OpenWaggle/web-access#${SHA}`
+  const NAME = '@openwaggle/web-access'
+  const noRegistry = () => Promise.reject(new Error('a GitHub pin has no registry release'))
+
+  it('passes a GitHub commit pin that has its line, without asking the registry', async () => {
+    const changed = [pin(NAME, SPEC)]
+    const violations = await pinViolations({
+      changed,
+      all: changed,
+      lines: [line(NAME, SPEC)],
+      latest: noRegistry,
+    })
+    expect(violations).toEqual([])
+  })
+
+  it('needs a line for a GitHub commit pin whether or not it changed', async () => {
+    const unchanged = await pinViolations({
+      changed: [],
+      all: [pin(NAME, SPEC)],
+      lines: [],
+      latest: noRegistry,
+    })
+    const added = await pinViolations({
+      changed: [pin(NAME, SPEC)],
+      all: [pin(NAME, SPEC)],
+      lines: [],
+      latest: noRegistry,
+    })
+    const finding = {
+      package: NAME,
+      manifest: 'package.json',
+      line: 1,
+      kind: 'missing-line',
+      message: `\`${NAME}\` \`${SPEC}\` in dependencies is a GitHub commit pin; add a DEPENDENCIES.md line for \`${NAME}@${SPEC}\` (docs/dependency-updates.md)`,
+    }
+    expect(unchanged).toEqual([finding])
+    expect(added).toEqual([finding])
+  })
+
+  it('reports a line left behind when the pin moves to another commit', async () => {
+    const moved = `github:OpenWaggle/web-access#${'1'.repeat(40)}`
+    const violations = await pinViolations({
+      changed: [pin(NAME, moved)],
+      all: [pin(NAME, moved)],
+      lines: [line(NAME, SPEC, 7)],
+      latest: noRegistry,
+    })
+    expect(violations.map((entry) => [entry.kind, entry.manifest, entry.line])).toEqual([
+      ['stale-line', 'DEPENDENCIES.md', 7],
+      ['missing-line', 'package.json', 1],
+    ])
+  })
+
+  it('reports GitHub branches, tags, short SHAs and ranges as not exact', async () => {
+    const changed = [
+      pin('branch', 'github:OpenWaggle/web-access#openwaggle'),
+      pin('tag', 'github:OpenWaggle/web-access#v0.48.0'),
+      pin('short-sha', 'github:OpenWaggle/web-access#40f5263'),
+      pin('range', 'github:OpenWaggle/web-access#semver:^0.48.0'),
+      pin('git-url', `git+https://github.com/OpenWaggle/web-access.git#${SHA}`),
+    ]
+    const violations = await pinViolations({
+      changed,
+      all: changed,
+      lines: changed.map((entry) => line(entry.package, entry.spec)),
+      latest: noRegistry,
+    })
+    expect(violations.map((entry) => [entry.kind, entry.package])).toEqual(
+      changed.map((entry) => ['not-exact', entry.package]),
+    )
+  })
+})
+
 describe('cachedLatest', () => {
   const NOW = 1_800_000_000_000
 

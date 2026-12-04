@@ -3,6 +3,8 @@
  * holds where it is, has one line there:
  *
  *   - `name@version`. Held: why it stays. Unblocked by: what lets it move.
+ *
+ * A GitHub commit pin's line names its whole spec: `name@github:<owner>/<repo>#<sha>`.
  */
 
 export const DEPENDENCIES_FILE = 'DEPENDENCIES.md'

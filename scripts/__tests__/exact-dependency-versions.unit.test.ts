@@ -20,6 +20,41 @@ describe('exact dependency versions', () => {
     ).toEqual([])
   })
 
+  it('accepts a GitHub dependency pinned to a full commit SHA', () => {
+    const contents = manifest({
+      dependencies: {
+        '@openwaggle/web-access':
+          'github:OpenWaggle/web-access#40f52630c7c013a1b5784101681414d6d959f9ff',
+      },
+    })
+
+    expect(collectExactDependencyVersionViolations('package.json', contents)).toEqual([])
+  })
+
+  it('reports GitHub branches, tags, short SHAs, ranges and every other git spec', () => {
+    const sha = '40f52630c7c013a1b5784101681414d6d959f9ff'
+    const specs = {
+      branch: 'github:OpenWaggle/web-access#openwaggle',
+      tag: 'github:OpenWaggle/web-access#v0.48.0',
+      'short-sha': 'github:OpenWaggle/web-access#40f5263',
+      'long-sha': `github:OpenWaggle/web-access#${sha}0`,
+      'upper-sha': `github:OpenWaggle/web-access#${sha.toUpperCase()}`,
+      range: 'github:OpenWaggle/web-access#semver:^0.48.0',
+      'default-branch': 'github:OpenWaggle/web-access',
+      shorthand: `OpenWaggle/web-access#${sha}`,
+      'git-url': `git+https://github.com/OpenWaggle/web-access.git#${sha}`,
+      'other-host': `gitlab:OpenWaggle/web-access#${sha}`,
+      tarball: `https://github.com/OpenWaggle/web-access/archive/${sha}.tar.gz`,
+    }
+
+    expect(
+      collectExactDependencyVersionViolations(
+        'package.json',
+        manifest({ dependencies: specs }),
+      ).map((violation) => violation.detail),
+    ).toEqual(Object.entries(specs).map(([name, spec]) => `${name}: ${spec}`))
+  })
+
   it('reports caret, tilde, and open ranges in every installed section', () => {
     const contents = manifest({
       dependencies: { lexical: '^0.30.0' },

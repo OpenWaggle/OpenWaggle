@@ -1,5 +1,6 @@
 import { safeDecodeUnknown, Schema } from '@shared/schema'
 import { lenientOptional, lenientRecord, lenientStringRecordSchema } from '@shared/schemas/lenient'
+import { isGitHubCommitPin } from '../support/github-commit-pin'
 import { code, DEPENDENCIES_FILE, type DependencyLine } from './lines'
 /**
  * The manifest pins DEPENDENCIES.md explains (./lines.ts reads its lines), and what is wrong with
@@ -171,6 +172,30 @@ function lineViolations(lines: readonly DependencyLine[], all: readonly Manifest
   })
 }
 
+function hasLine(pin: ManifestPin, lines: readonly DependencyLine[]) {
+  return lines.some((entry) => entry.package === pin.package && entry.pin === pin.spec)
+}
+
+/**
+ * A GitHub commit pin has no npm release to compare with, so every one, changed or not, needs its
+ * line, written with its whole spec: `name@github:<owner>/<repo>#<sha>`.
+ */
+function gitHubPinViolations(all: readonly ManifestPin[], lines: readonly DependencyLine[]) {
+  return all.flatMap<PinViolation>((pin) =>
+    isGitHubCommitPin(pin.spec) && !hasLine(pin, lines)
+      ? [
+          {
+            package: pin.package,
+            manifest: pin.manifest,
+            line: MANIFEST_LINE,
+            kind: 'missing-line',
+            message: `${code(pin.package)} ${code(pin.spec)} in ${pin.section} is a GitHub commit pin; add a ${DEPENDENCIES_FILE} line for ${code(`${pin.package}@${pin.spec}`)} (docs/dependency-updates.md)`,
+          },
+        ]
+      : [],
+  )
+}
+
 async function changedPinViolation(
   pin: ManifestPin,
   lines: readonly DependencyLine[],
@@ -186,9 +211,7 @@ async function changedPinViolation(
     }
     return violation
   }
-  if (lines.some((entry) => entry.package === pin.package && entry.pin === pin.spec)) {
-    return undefined
-  }
+  if (hasLine(pin, lines)) return undefined
   const newest = await latest(pin.package)
   if (newest === pin.spec) return undefined
   if (newest === undefined) {
@@ -208,9 +231,10 @@ async function changedPinViolation(
 }
 
 /**
- * Changed pins that are ranges, changed pins behind `latest` without a line, lines whose version
- * no manifest pins any more, and lines for packages no manifest pins. `latest` is asked only about
- * changed exact pins without a line, so line findings need no network.
+ * Changed pins that are ranges, changed pins behind `latest` without a line, GitHub commit pins
+ * without a line, lines whose version no manifest pins any more, and lines for packages no
+ * manifest pins. `latest` is asked only about changed exact pins without a line, so line findings
+ * need no network.
  */
 export async function pinViolations(input: {
   readonly changed: readonly ManifestPin[]
@@ -220,11 +244,12 @@ export async function pinViolations(input: {
 }) {
   const changed = await Promise.all(
     input.changed
-      .filter((pin) => !REFERENCE_SPEC.test(pin.spec))
+      .filter((pin) => !REFERENCE_SPEC.test(pin.spec) && !isGitHubCommitPin(pin.spec))
       .map((pin) => changedPinViolation(pin, input.lines, input.latest)),
   )
   const result: readonly PinViolation[] = [
     ...lineViolations(input.lines, input.all),
+    ...gitHubPinViolations(input.all, input.lines),
     ...changed.filter((violation) => violation !== undefined),
   ]
   return result
