@@ -7,6 +7,7 @@ import { invoke, on, send } from './electron-transport'
 import { scheduledTasksApi } from './scheduled-tasks-api'
 import { sessionCreationApi } from './session-creation-api'
 import { sessionDataApi } from './session-data-api'
+import { settingsApi } from './settings-api'
 import { startupApi } from './startup-api'
 import { worktreesApi } from './worktrees-api'
 
@@ -43,14 +44,7 @@ export const api: OpenWaggleApi = {
   onSessionHostResyncRequired: on('session-host:resync-required'),
   onWorktreeLaunch: on('agent:worktree-launch'),
 
-  // Settings
-  getSettings: invoke('settings:get'),
-  updateSettings: invoke('settings:update'),
-  setEnabledModels: invoke('settings:set-enabled-models'),
-  getPiTreeFilterMode: invoke('pi-settings:get-tree-filter-mode'),
-  setPiTreeFilterMode: invoke('pi-settings:set-tree-filter-mode'),
-  getPiBranchSummarySkipPrompt: invoke('pi-settings:get-branch-summary-skip-prompt'),
-  testApiKey: invoke('settings:test-api-key'),
+  ...settingsApi,
   getMcpConfiguration: invoke('mcp:get-configuration'),
   setMcpServerEnabled: invoke('mcp:set-server-enabled'),
   setMcpServerExposure: invoke('mcp:set-server-exposure'),
