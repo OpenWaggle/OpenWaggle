@@ -281,12 +281,18 @@ export function startPayload(sessionId: string, text: string) {
   } satisfies LocalSessionCommandPayload
 }
 
-/** Waits until `condition` holds, for what the Host does after a command returns. */
-export function eventually(condition: () => Promise<boolean>) {
+/**
+ * Waits until `condition` holds, for what the Host does after a command returns, and fails naming
+ * `awaited` when it has not held within 10 seconds.
+ */
+export function eventually(condition: () => Promise<boolean>, awaited = 'the condition') {
   return Effect.runPromise(
     Effect.tryPromise(condition).pipe(
       Effect.flatMap((met) => (met ? Effect.void : Effect.fail('pending' as const))),
       Effect.retry(Schedule.spaced('25 millis').pipe(Schedule.upTo({ duration: '10 seconds' }))),
+      Effect.mapError(
+        (cause) => new Error(`Waited 10 seconds for ${awaited}, which never held.`, { cause }),
+      ),
     ),
   )
 }
