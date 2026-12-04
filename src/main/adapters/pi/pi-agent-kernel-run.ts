@@ -16,14 +16,12 @@ import { refreshFirstRunBranch } from './agent-kernel/session-branch-freshness'
 import { runPiWaggle } from './agent-kernel/waggle-run'
 import { createAvailableAgentsPromptExtension } from './available-agents-prompt'
 import { createBrowserPreviewAutomationExtension } from './browser-preview-automation-extension'
-import { resolveLegacyMcpServerAllowlist } from './mcp/legacy-mcp-server-allowlist'
-import { migrateOpenWaggleMcpFilesOnce } from './mcp/openwaggle-mcp-migration'
-import { prepareRunMcpExtensions } from './mcp/run-mcp-extensions'
 import { movedChatFolderSystemPrompt } from './moved-chat-folder-prompt'
 import {
   createOpenWaggleDocsToolExtension,
   type OpenWaggleDocsToolServices,
 } from './openwaggle-docs-tool-extension'
+import { prepareMcpExtensions, withLegacyMcpServerNames } from './pi-agent-kernel-mcp'
 import {
   createWorktreeLaunchReporter,
   prepareScratchDirectory,
@@ -130,18 +128,16 @@ export function createRunSessionsExtension(
   ) satisfies SynchronousExtensionFactory
 }
 
-/** The Run's trusted first-party tools: browser preview, project actions, source control, docs. */
-export function createRunTrustedExtensionFactories(input: {
-  readonly sessionId: AgentKernelRunInput['session']['id']
-  readonly runId: string
-  readonly projectPath: string
-  readonly browserPreview: ReturnType<typeof createBrowserPreviewRuntimeResources>
-  readonly projectActions: ProjectActionToolServices
-  readonly docs: OpenWaggleDocsToolServices
-  readonly docsBundlePath: string | null
-}) {
+/**
+ * The Run's tools that act on a project: its saved actions and dev servers, and how OpenWaggle
+ * reaches its Git host. A Chat has no project, so it gets neither the tools nor their rule lines
+ * (ADR 0075); a Chat moved to a project gets them from its next Run.
+ */
+function projectToolExtensionFactories(
+  input: Parameters<typeof createRunTrustedExtensionFactories>[0],
+) {
+  if (input.chat) return []
   return [
-    ...input.browserPreview.trustedExtensionFactories,
     createProjectActionsToolExtension({
       ...input.projectActions,
       sessionId: input.sessionId,
@@ -151,6 +147,27 @@ export function createRunTrustedExtensionFactories(input: {
       sessionId: input.sessionId,
       workspaces: input.projectActions.workspaces,
     }),
+  ]
+}
+
+/**
+ * The Run's trusted first-party tools: browser preview, docs, and in a project Session its project
+ * actions and source control.
+ */
+export function createRunTrustedExtensionFactories(input: {
+  readonly sessionId: AgentKernelRunInput['session']['id']
+  readonly runId: string
+  readonly projectPath: string
+  /** Whether the Session is a Chat, which works in a Chat folder and has no project. */
+  readonly chat: boolean
+  readonly browserPreview: ReturnType<typeof createBrowserPreviewRuntimeResources>
+  readonly projectActions: ProjectActionToolServices
+  readonly docs: OpenWaggleDocsToolServices
+  readonly docsBundlePath: string | null
+}) {
+  return [
+    ...input.browserPreview.trustedExtensionFactories,
+    ...projectToolExtensionFactories(input),
     createOpenWaggleDocsToolExtension({
       services: input.docs,
       projectPath: input.projectPath,
@@ -183,19 +200,6 @@ export function runPiAgentKernel(
   )
 }
 
-/**
- * The Run's input with old MCP instance IDs in its server allowlist replaced by server names. The
- * migration records those names, so it runs first; the allowlist is kept as is when it fails.
- */
-function withLegacyMcpServerNames(input: AgentKernelRunInput, projectPath: string) {
-  if (!input.mcpServerAllowlist?.length) return Effect.succeed(input)
-  return Effect.tryPromise(async () => {
-    await migrateOpenWaggleMcpFilesOnce(projectPath)
-    const mcpServerAllowlist = await resolveLegacyMcpServerAllowlist(input.mcpServerAllowlist)
-    return { ...input, ...(mcpServerAllowlist ? { mcpServerAllowlist } : {}) }
-  }).pipe(Effect.orElseSucceed(() => input))
-}
-
 function runPiAgentKernelTurn(
   originalInput: AgentKernelRunInput,
   dependencies: Parameters<typeof runPiAgentKernel>[1],
@@ -213,7 +217,7 @@ function runPiAgentKernelTurn(
           refreshFirstRunBranch(input, executionPath, launchReporter.report),
           prepareVisualizationDirectory(dependencies.inlineVisualization, input.session.id),
           prepareScratchDirectory(input.session.id),
-          prepareRunMcpExtensions(input, projectPath, dependencies.mcpPool),
+          prepareMcpExtensions(input, projectPath, dependencies.mcpPool),
           dependencies.docs.availableBundlePath(),
         ],
         { concurrency: 'unbounded' },
@@ -234,6 +238,7 @@ function runPiAgentKernelTurn(
       sessionId: input.session.id,
       runId: input.runId,
       projectPath,
+      chat: isChatSession(input.session),
       browserPreview: browserPreviewResources,
       projectActions: dependencies.projectActions,
       docs: dependencies.docs,

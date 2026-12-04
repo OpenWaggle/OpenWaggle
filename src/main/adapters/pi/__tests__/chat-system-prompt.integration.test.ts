@@ -14,8 +14,11 @@ import {
   type ExtensionFactory,
   SessionManager,
 } from '@earendil-works/pi-coding-agent'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SessionId } from '@shared/types/brand'
 import { chatOpening } from '../chat-system-prompt'
+import { createRunTrustedExtensionFactories } from '../pi-agent-kernel-run'
 import { createPiRuntimeServices, getPiAgentDir } from '../pi-provider-catalog'
 import type { PiRuntimeServicesOptions } from '../pi-provider-resources'
 
@@ -50,6 +53,20 @@ function writeAgentFile(relativePath: string, content: string) {
   mkdirSync(path.dirname(file), { recursive: true })
   writeFileSync(file, content)
   agentFiles.push(path.join(getPiAgentDir(), relativePath.split('/')[0] ?? relativePath))
+}
+
+/** The tools OpenWaggle gives every Run, built as the Host builds them; none is executed here. */
+function runTrustedTools(cwd: string, chat: boolean) {
+  return createRunTrustedExtensionFactories({
+    sessionId: SessionId('7c9e6679-7425-40de-944b-e07fc1f90ae7'),
+    runId: '0d8bec21-9e09-4ace-bb66-66b1677cc926',
+    projectPath: cwd,
+    chat,
+    browserPreview: { trustedExtensionFactories: [], systemPromptAppendices: [] },
+    projectActions: fromPartial({}),
+    docs: fromPartial({}),
+    docsBundlePath: null,
+  })
 }
 
 /** The leading system message of the first request a Run in `cwd` sends its model. */
@@ -139,6 +156,27 @@ describe('the system prompt of a Chat', () => {
     expect(prompt.startsWith(`${chatOpening(folder)}\n\n<tools>\n`)).toBe(true)
     expect(prompt).not.toContain(PI_OPENING)
     expect(prompt).toContain(`Its folder is ${folder}. Put files you make`)
+  })
+
+  it('offers no project actions or source control, which act on a project', async () => {
+    const folder = temporaryDirectory('openwaggle-chat-folder-')
+    const projectActionsRule = "This Workspace's saved project actions and dev servers"
+    const sourceControlRule = 'How OpenWaggle reaches GitHub or GitLab for this remote'
+
+    const project = await firstRequestPrompt(folder, {
+      trustedExtensionFactories: runTrustedTools(folder, false),
+    })
+    const chat = await firstRequestPrompt(folder, {
+      chat: { folderPath: folder },
+      trustedExtensionFactories: runTrustedTools(folder, true),
+    })
+
+    expect(project).toContain(projectActionsRule)
+    expect(project).toContain(sourceControlRule)
+    expect(chat).not.toContain(projectActionsRule)
+    expect(chat).not.toContain(sourceControlRule)
+    // The rest of OpenWaggle's tools stay: a Chat reads the docs as a project Session does.
+    expect(chat).toContain('openwaggle_docs')
   })
 
   it('keeps everything Pi writes after its opening, in its order and byte for byte', async () => {
