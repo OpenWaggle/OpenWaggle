@@ -195,19 +195,23 @@ vi.mock('@/features/git/hooks', () => ({
   useGitRefresh: lifecycleMocks.useGitRefresh,
 }))
 
-// Catalog and tree refreshes the consumers count per Host event, and the project they bind.
-vi.mock('@/features/sessions/hooks', () => ({
-  useProject: () => ({ projectPath: lifecycleMocks.projectPath }),
-  useSessionProjectPath: () => lifecycleMocks.sessionProjectPath,
-  useViewedSessionId: () => lifecycleMocks.viewedSessionId,
-  useSessions: () => ({
-    loadSessions: lifecycleMocks.loadSessionTrees,
-    refreshCatalogSessions: lifecycleMocks.refreshCatalogSessions,
-    refreshSessionTree: lifecycleMocks.refreshSessionTree,
-    sessions: [],
-  }),
-  useSessionStatusMonitor: lifecycleMocks.useSessionStatusMonitor,
-}))
+// Catalog and tree refreshes per Host event, and the project they bind (real composerProjectPath).
+vi.mock('@/features/sessions/hooks', async () => {
+  const { composerProjectPath, useChatStore } = await import('@/features/chat/state')
+  return {
+    useOpenProjectPath: () =>
+      useChatStore((state) => composerProjectPath(state, lifecycleMocks.projectPath)),
+    useSessionProjectPath: () => lifecycleMocks.sessionProjectPath,
+    useViewedSessionId: () => lifecycleMocks.viewedSessionId,
+    useSessions: () => ({
+      loadSessions: lifecycleMocks.loadSessionTrees,
+      refreshCatalogSessions: lifecycleMocks.refreshCatalogSessions,
+      refreshSessionTree: lifecycleMocks.refreshSessionTree,
+      sessions: [],
+    }),
+    useSessionStatusMonitor: lifecycleMocks.useSessionStatusMonitor,
+  }
+})
 
 // The consumers assert which project the Project Action shortcuts are bound to.
 vi.mock('@/features/project-actions', () => ({

@@ -2,12 +2,11 @@ import { chatFolderOf } from '@shared/domain/chat-session'
 import type { ExtensionContributionIconView } from '@shared/types/extensions'
 import type { LucideIcon } from 'lucide-react'
 import { useChat } from '@/features/chat/hooks'
-import { composerProjectPath, useChatStore } from '@/features/chat/state'
 import { useExtensionSidePanelContributions } from '@/features/extensions'
 import { useGit } from '@/features/git/hooks'
 import { useHasActiveProjectActionRun } from '@/features/project-actions'
 import { useScheduledTasksPanelNeedsAttention } from '@/features/scheduled-tasks'
-import { useProject, useSessionProjectPath } from '@/features/sessions/hooks'
+import { useOpenProjectPath, useSessionProjectPath } from '@/features/sessions/hooks'
 import { rightPanelSurfaceShortcut } from '@/features/settings'
 import { usePreferencesStore } from '@/features/settings/state'
 import { terminalOwnerContext } from '@/features/terminal'
@@ -147,15 +146,6 @@ function builtInDisabledReason(id: RightPanelSurfaceId, context: BuiltInSurfaceC
   if (id === 'hive') return context.sessionInHive ? null : RIGHT_PANEL_NEEDS_A_HIVE
   if (id === 'browser') return context.ownerKey.length > 0 ? null : context.needsFolder
   return context.folder ? null : context.needsFolder
-}
-
-/**
- * The open project, the composer's: none in a Chat, nor in a New chat draft while the saved project
- * still names the previous one (ADR 0076).
- */
-function useOpenProjectPath() {
-  const { projectPath } = useProject()
-  return useChatStore((state) => composerProjectPath(state, projectPath))
 }
 
 /** The Right panel's surfaces, rail and current state for the active chat context (ADR 0043). */

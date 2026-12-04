@@ -1,7 +1,7 @@
 import { useMatches } from '@tanstack/react-router'
 import { createContext, type ReactNode, use } from 'react'
 import { useChat } from '@/features/chat/hooks'
-import { useProject } from '@/features/sessions/hooks'
+import { useOpenProjectPath } from '@/features/sessions/hooks'
 import { terminalOwnerContext } from '@/features/terminal'
 import {
   effectiveRightSidebarClaimWithWorkspace,
@@ -65,7 +65,7 @@ function useRoutePanelRequest(draftOwnerKey: string) {
  */
 export function RightSidebarClaimProvider({ children }: { readonly children: ReactNode }) {
   const { activeSession } = useChat()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const ownerKey = terminalOwnerContext(activeSession, projectPath).ownerKey
   const route = useRoutePanelRequest(terminalOwnerContext(null, projectPath).ownerKey)
   const { requestedSurface } = useWorkspacePanelRequest(ownerKey)

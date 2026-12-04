@@ -5,7 +5,6 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { focusPendingRequest } from '@/features/chat/lib'
-import { composerProjectPath, useChatStore } from '@/features/chat/state'
 import { useDiffRouteNavigation } from '@/features/diff-panel/hooks'
 import { useGit, useGitRefresh } from '@/features/git/hooks'
 import { useProjectActions, useRunProjectAction } from '@/features/project-actions'
@@ -15,7 +14,7 @@ import {
 } from '@/features/session-summary'
 import { copySessionLink } from '@/features/sessions/commands'
 import {
-  useProject,
+  useOpenProjectPath,
   useSessionProjectPath,
   useSessionStatusMonitor,
   useSessions,
@@ -152,18 +151,10 @@ function previewShortcutHandlers(
   return handlers
 }
 
-/**
- * Where New session starts: the open project. With a Chat open there is none, so it starts a Chat,
- * whatever the saved project still names while the chat route clears it (`composerProjectPath`).
- */
-function newSessionProjectPath(savedProjectPath: string | null) {
-  return composerProjectPath(useChatStore.getState(), savedProjectPath)
-}
-
 export function useWorkspaceLifecycle() {
   useSessionResourceInvalidation()
   useSessionHiveInvalidation()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const {
     activeSessionId,
     activeSession,
@@ -259,7 +250,7 @@ export function useWorkspaceLifecycle() {
         commandSurface === 'commands' ? closeCommandSurface() : openCommandSurface('commands'),
       'filePicker.toggle': () =>
         commandSurface === 'files' ? closeCommandSurface() : openCommandSurface('files'),
-      'chat.new': () => startDraftSessionRoute(newSessionProjectPath(projectPath)),
+      'chat.new': () => startDraftSessionRoute(projectPath),
       // A draft with no project is a new Chat (ADR 0076).
       'chats.new': () => startDraftSessionRoute(null),
       'terminal.toggle': terminalCommands.toggleTerminal,

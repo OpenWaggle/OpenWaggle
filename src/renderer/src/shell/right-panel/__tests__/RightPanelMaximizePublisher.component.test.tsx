@@ -6,7 +6,7 @@ import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinat
 const mocks = vi.hoisted(() => ({ narrow: false }))
 
 vi.mock('@/features/chat/hooks', () => ({ useChat: () => ({ activeSession: null }) }))
-vi.mock('@/features/sessions/hooks', () => ({ useProject: () => ({ projectPath: '/repo' }) }))
+vi.mock('@/features/sessions/hooks', () => ({ useOpenProjectPath: () => '/repo' }))
 vi.mock('@/shared/hooks/useMediaQuery', () => ({ useMediaQuery: () => mocks.narrow }))
 
 import { useWorkspacePanelStore } from '../../workspace-panel-store'

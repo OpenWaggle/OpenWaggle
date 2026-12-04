@@ -1,5 +1,5 @@
 import { useChatStore } from '@/features/chat/state'
-import { useProject } from '@/features/sessions/hooks'
+import { useOpenProjectPath } from '@/features/sessions/hooks'
 import { useUIStore } from '@/shell/ui-store'
 import {
   hideWorkspaceSideTerminal,
@@ -46,7 +46,7 @@ export function createSidePanelTerminal(runtimeOwnerKey: string, cwd: string | n
  */
 export function useTerminalCommands() {
   const activeSession = useChatStore((state) => state.activeSession)
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const owner = terminalOwnerContext(activeSession ?? null, projectPath ?? null)
   const drawerOpen = useTerminalStore((state) => state.groups[owner.ownerKey]?.panelOpen ?? false)
   const sideTerminalVisible = useWorkspaceSideTerminalVisible(owner.ownerKey)

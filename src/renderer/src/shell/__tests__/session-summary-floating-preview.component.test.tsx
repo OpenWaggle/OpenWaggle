@@ -24,7 +24,7 @@ vi.mock('@/features/chat/hooks', () => ({
           },
   }),
 }))
-vi.mock('@/features/sessions/hooks', () => ({ useProject: () => ({ projectPath: '/repo' }) }))
+vi.mock('@/features/sessions/hooks', () => ({ useOpenProjectPath: () => '/repo' }))
 vi.mock('@/features/browser-preview/components', () => ({
   BrowserPreviewFloatingPanel: ({ suspended }: { readonly suspended: boolean }) => (
     <div data-testid="floating-preview" data-suspended={suspended} />
