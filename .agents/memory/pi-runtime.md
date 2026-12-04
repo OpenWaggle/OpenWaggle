@@ -126,3 +126,7 @@ so OpenWaggle repairs MCP input schemas in its transport layer instead: `tools/l
 rewritten with `providerToolParameters` before Pi's MCP client sees them (the server still
 validates the arguments; the old call-time re-validation in `provider-tool-parameter-relaxation.ts`
 is gone). `providerToolParameters` also repairs MCP sampling tools, which Pi does not validate.
+
+## A moved Chat's Pi file (December 2026, issue #577 slice 6)
+
+After a Chat moves to a project, `resolveSessionWorkingPath` returns the project (the file header's cwd is the Chat folder, outside the project, so `resolveLocalWorkingPath` falls back to the checkout), and `createSessionManagerForSession` opens the recorded file with `SessionManager.open(file, undefined, projectPath)`. Pi keeps the same file, session id and entries, so the agent sees the earlier conversation; it appends to that file in the Chat folder's Pi directory and never rewrites its header, so `pi --resume` lists it from the Chat folder, not the project. Each Run builds a fresh runtime, so the project's context files, skills, extensions and MCP load from the next Run. Pinned by `agent-kernel/__tests__/pi-session-moved-chat.integration.test.ts`. The Run tells the agent where the earlier files are in the `openwaggle_session_directories` section (`moved-chat-folder-prompt.ts`), every Run after the move.
