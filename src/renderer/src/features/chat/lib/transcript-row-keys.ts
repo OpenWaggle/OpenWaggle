@@ -18,6 +18,7 @@ function keyForRow(row: ChatRow) {
       (value) => `interaction:${value.item.request.interaction.interactionId}`,
     )
     .with('branch-summary', (value) => `branch-summary:${value.id}`)
+    .with('moved-to-project', (value) => value.id)
     .with('compaction-summary', (value) => `compaction:${value.id}`)
     .with('compaction-status', (value) => `compaction-status:${value.id}`)
     .with('phase-indicator', (value) => `phase:${value.label}`)

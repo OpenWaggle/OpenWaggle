@@ -99,6 +99,8 @@ export type ChatRow =
   | { type: 'agent-loop-custom-message'; event: AgentTransportCustomEvent }
   | { type: 'agent-loop-interaction'; item: AgentInteractionTranscriptItem }
   | { type: 'branch-summary'; id: string; summary: string }
+  /** Where a Chat moved to a project, in its transcript (ADR 0075). */
+  | { type: 'moved-to-project'; id: string; projectPath: string }
   | {
       type: 'compaction-summary'
       id: string

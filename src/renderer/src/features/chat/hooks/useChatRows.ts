@@ -30,6 +30,7 @@ export function useChatRows(inputs: {
   turnDurationsByAnchorMessageId: ReadonlyMap<string, number> | undefined
   expandedTurnKeys?: ReadonlySet<string>
   extensionStatus?: Parameters<typeof buildChatRows>[0]['extensionStatus']
+  movedFromChat?: Parameters<typeof buildChatRows>[0]['movedFromChat']
 }) {
   return buildChatRows({
     messages: inputs.messages,
@@ -58,5 +59,6 @@ export function useChatRows(inputs: {
       : { turnDurationsByAnchorMessageId: inputs.turnDurationsByAnchorMessageId }),
     ...(inputs.expandedTurnKeys === undefined ? {} : { expandedTurnKeys: inputs.expandedTurnKeys }),
     ...(inputs.extensionStatus === undefined ? {} : { extensionStatus: inputs.extensionStatus }),
+    ...(inputs.movedFromChat === undefined ? {} : { movedFromChat: inputs.movedFromChat }),
   })
 }

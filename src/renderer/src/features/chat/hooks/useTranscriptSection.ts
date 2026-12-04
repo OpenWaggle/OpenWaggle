@@ -106,6 +106,12 @@ export interface TranscriptSectionParams {
   readonly compactionStatus: AgentCompactionStatus | null
 }
 
+/** The move of the open Session from Chats to a project, which its transcript marks (ADR 0075). */
+function movedFromChatOf(session: SessionDetail | null, sessionId: SessionId | null) {
+  const moved = session?.id === sessionId ? session?.movedFromChat : undefined
+  return moved ? { movedFromChat: moved } : {}
+}
+
 function isTranscriptLoading(flags: {
   readonly isLoading: boolean
   readonly isFinishing: boolean
@@ -232,6 +238,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     expandedTurnKeys,
     turnDurationsByAnchorMessageId: params.turnDurationsByAnchorMessageId,
     extensionStatus,
+    ...movedFromChatOf(activeSession, activeSessionId),
   })
 
   function handleToggleTurnFold(turnKey: string) {
