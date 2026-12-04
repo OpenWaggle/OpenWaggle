@@ -5,7 +5,7 @@ import { useChat } from '@/features/chat/hooks'
 import { useExtensionSidePanelContributions } from '@/features/extensions'
 import { useGit } from '@/features/git/hooks'
 import { useHasActiveProjectActionRun } from '@/features/project-actions'
-import { useProjectScheduledTasksNeedAttention } from '@/features/scheduled-tasks'
+import { useScheduledTasksPanelNeedsAttention } from '@/features/scheduled-tasks'
 import { useProject, useSessionProjectPath } from '@/features/sessions/hooks'
 import { rightPanelSurfaceShortcut } from '@/features/settings'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -29,6 +29,7 @@ import {
 import { visibleRailOrder } from './right-panel-rail-order'
 import { useRightPanelRailStore } from './right-panel-rail-store'
 import { type RightPanelShownSurface, resolveShownSurface } from './right-panel-shown-surface'
+import { useScheduledTasksPanelScope } from './scheduled-tasks-panel-scope'
 import { useSessionHiveMembership } from './session-in-hive'
 
 const NEEDS_PROJECT = 'Open a project first'
@@ -177,7 +178,8 @@ export function useRightPanelModel(enabled = true) {
   // Workers below the open Session still run (ADR 0065); the header line says the same.
   const runningWorkers = useActiveSessionRunningWorkerCount()
   const hiveRunning = sessionInHive && runningWorkers > 0
-  const scheduledAttention = useProjectScheduledTasksNeedAttention(sessionProjectPath)
+  // The tasks the Scheduled surface lists, a Chat's included (ADR 0075).
+  const scheduledAttention = useScheduledTasksPanelNeedsAttention(useScheduledTasksPanelScope())
   const sidePanels = useExtensionSidePanelContributions({
     enabled,
     projectPath: workingPath,
