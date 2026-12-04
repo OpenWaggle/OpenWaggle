@@ -12,21 +12,23 @@ export function useScheduledTasksNeedAttention() {
 }
 
 /**
- * Whether a task the Right panel's Scheduled surface lists needs attention, for its rail marker.
- * In a project, a task of that project. In a Chat, a task the Chat's panel lists by the same rule
- * (`placeInScope`): a Heartbeat into this Chat, or a Launch schedule that starts a new chat.
+ * Whether a task the Right panel's Scheduled surface lists needs attention, for its rail marker,
+ * by the rule the panel lists them with (`placeInScope`): a Heartbeat into this Session, wherever it
+ * was created, so one a moved Chat kept counts; a task of the project; in a Chat, a Launch schedule
+ * that starts a new chat. With neither a Chat nor a project the panel lists nothing.
  */
 export function useScheduledTasksPanelNeedsAttention(scope: {
   readonly sessionId: string | null
   readonly projectPath: string | null
   readonly chat: boolean
 }) {
-  return useScheduledTaskIndexStore((state) =>
-    state.attentionPlaces.some((place) =>
-      scope.chat
-        ? placeInScope(place, { projectPath: null, sessionId: scope.sessionId })
-        : scope.projectPath !== null && place.projectPath === scope.projectPath,
-    ),
+  const projectPath = scope.chat ? null : scope.projectPath
+  return useScheduledTaskIndexStore(
+    (state) =>
+      (scope.chat || projectPath !== null) &&
+      state.attentionPlaces.some((place) =>
+        placeInScope(place, { projectPath, sessionId: scope.sessionId }),
+      ),
   )
 }
 

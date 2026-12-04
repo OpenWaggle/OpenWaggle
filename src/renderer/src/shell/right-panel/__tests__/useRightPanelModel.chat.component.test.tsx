@@ -247,6 +247,14 @@ describe('The Scheduled rail marker in a Chat (ADR 0076)', () => {
     expect(await scheduledAttention(null, [IN_PROJECT])).toBe(false)
   })
 
+  // The panel lists a Heartbeat by its Session (`placeInScope`), so one a moved Chat kept with no
+  // project shows under Into this Session; the marker read only the task's project and stayed dark.
+  it('lights in a Chat moved to a project for its own Heartbeat, as the panel lists it', async () => {
+    expect(await scheduledAttention(PROJECT_SESSION, [intoChat(String(PROJECT_SESSION.id))])).toBe(
+      true,
+    )
+  })
+
   it('still lights in a project Session for a task of its project, and only those', async () => {
     expect(await scheduledAttention(PROJECT_SESSION, [IN_PROJECT])).toBe(true)
     expect(await scheduledAttention(PROJECT_SESSION, [NEW_CHAT_EACH_TIME])).toBe(false)
