@@ -1,7 +1,8 @@
 import { match } from '@diegogbrisa/ts-match'
+import { chatFolderOf } from '@shared/domain/chat-session'
 import type { SessionId } from '@shared/types/brand'
 import type { GitCommitSuccess } from '@shared/types/git'
-import type { SessionSummary } from '@shared/types/session'
+import type { SessionDetail, SessionSummary } from '@shared/types/session'
 import { lazy, Suspense, useLayoutEffect, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { useDiffRouteNavigation } from '@/features/diff-panel/hooks'
@@ -12,7 +13,7 @@ import {
   useSessionSummaryUIStore,
 } from '@/features/session-summary'
 import { useProject, useSessions } from '@/features/sessions/hooks'
-import { useTerminalCommands } from '@/features/terminal'
+import { terminalOwnerContext, useTerminalCommands } from '@/features/terminal'
 import { cn } from '@/shared/lib/cn'
 import { toggleRightPanelSurface } from '@/shared/lib/right-panel-surfaces'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
@@ -150,6 +151,17 @@ function headerTitle(input: {
   return input.sessions.find((session) => session.id === activeSessionId)?.title ?? 'New session'
 }
 
+/** A Chat's terminal opens in its folder; it has no Git to commit or diff (ADR 0075). */
+function headerWorkspace(
+  activeSession: SessionDetail | null | undefined,
+  projectPath: string | null,
+) {
+  return {
+    chat: chatFolderOf(activeSession) !== null,
+    terminalFolder: terminalOwnerContext(activeSession ?? null, projectPath).defaultCwd,
+  }
+}
+
 export function Header() {
   const { activeSession, activeSessionId } = useChat()
   const { activeSessionTree, archivedSessions, sessions } = useSessions()
@@ -163,6 +175,7 @@ export function Header() {
   const { git, commitOpen, setCommitOpen, handleRefreshGit, handleCommitGit } =
     useHeaderGit(activeSessionId)
   const { panelOpen: terminalOpen, toggleTerminal } = useTerminalCommands()
+  const { chat, terminalFolder } = headerWorkspace(activeSession, projectPath)
   const { diffOpen, isChatRoute } = useDiffRouteNavigation()
   const rightPanelOpen = useRightSidebarClaim().claim !== null
   const activeSessionKey = activeSession ? String(activeSession.id) : null
@@ -214,12 +227,18 @@ export function Header() {
           data-qa="header-actions"
           className="flex shrink-0 items-center gap-2 @max-[720px]/header:gap-1"
         >
-          <TerminalButton open={terminalOpen} projectPath={projectPath} onToggle={toggleTerminal} />
-          <CommitButton
-            isCommitting={git.isCommitting}
-            projectPath={projectPath}
-            onOpen={() => setCommitOpen(true)}
+          <TerminalButton
+            open={terminalOpen}
+            projectPath={terminalFolder}
+            onToggle={toggleTerminal}
           />
+          {chat ? null : (
+            <CommitButton
+              isCommitting={git.isCommitting}
+              projectPath={projectPath}
+              onOpen={() => setCommitOpen(true)}
+            />
+          )}
           <FeedbackButton onOpen={openFeedbackModal} />
           {activeSessionKey && isChatRoute && sessionSummaryPanel?.available ? (
             <SessionSummaryButton
@@ -230,15 +249,17 @@ export function Header() {
             />
           ) : null}
           <div className="w-px h-5 bg-border" />
-          <DiffToggleButton
-            error={git.error}
-            isChatRoute={isChatRoute}
-            isLoading={git.isLoading}
-            open={diffOpen}
-            projectPath={projectPath}
-            status={git.status}
-            onToggle={() => toggleRightPanelSurface('changes')}
-          />
+          {chat ? null : (
+            <DiffToggleButton
+              error={git.error}
+              isChatRoute={isChatRoute}
+              isLoading={git.isLoading}
+              open={diffOpen}
+              projectPath={projectPath}
+              status={git.status}
+              onToggle={() => toggleRightPanelSurface('changes')}
+            />
+          )}
           <RightPanelToggleButton open={rightPanelOpen} disabled={!isChatRoute} />
         </div>
       </header>

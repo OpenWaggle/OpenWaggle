@@ -13,6 +13,8 @@ export type TerminalContextProvenance =
   | 'original-checkout'
   | 'opened-checkout'
   | 'draft-checkout'
+  /** A Chat's own folder (ADR 0075). */
+  | 'chat-folder'
 
 export interface TerminalContextRange {
   readonly startLine: number

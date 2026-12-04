@@ -1,3 +1,4 @@
+import { chatFolderOf } from '@shared/domain/chat-session'
 import type { SessionDetail } from '@shared/types/session'
 import type { TerminalOwnerKey } from '@shared/types/terminal'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
@@ -7,8 +8,8 @@ import type { TerminalContextProvenance } from './terminal-context'
 /**
  * Which session (or pre-send draft) a terminal group belongs to, and the
  * Working path new terminals start in (ADR 0030): the Session worktree in
- * worktree mode, the opened checkout in local mode, the project path for a
- * draft that has not sent yet.
+ * worktree mode, the opened checkout in local mode, the Chat folder in a Chat
+ * (ADR 0075), the project path for a draft that has not sent yet.
  */
 export interface TerminalOwnerContext {
   readonly ownerKey: TerminalOwnerKey
@@ -31,10 +32,18 @@ export function terminalSidePanelLayoutKey(ownerKey: TerminalOwnerKey) {
 export function terminalOwnerContext(
   activeSession: Pick<
     SessionDetail,
-    'id' | 'environmentMode' | 'worktreePath' | 'projectPath'
+    'id' | 'environmentMode' | 'worktreePath' | 'projectPath' | 'chatFolderPath'
   > | null,
   projectPath: string | null,
 ) {
+  const chatFolder = chatFolderOf(activeSession)
+  if (activeSession !== null && chatFolder !== null) {
+    return {
+      ownerKey: String(activeSession.id),
+      defaultCwd: chatFolder,
+      defaultProvenance: 'chat-folder',
+    } satisfies TerminalOwnerContext
+  }
   if (activeSession !== null) {
     const openedCheckout = activeSession.projectPath ?? projectPath
     const workingPath = resolveSessionWorkingDir(activeSession, openedCheckout)
