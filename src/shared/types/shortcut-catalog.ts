@@ -51,6 +51,13 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     scope: 'application',
   },
   {
+    command: 'chats.new',
+    label: 'New chat',
+    description: 'Start a Chat that belongs to no project',
+    group: 'Navigation',
+    scope: 'application',
+  },
+  {
     command: 'sidebar.toggle',
     label: 'Toggle sidebar',
     description: 'Show or hide project navigation',

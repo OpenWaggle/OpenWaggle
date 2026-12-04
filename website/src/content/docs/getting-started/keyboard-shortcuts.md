@@ -19,6 +19,7 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 | **Command palette** | `Cmd+K` | `Ctrl+K` | Outside a terminal |
 | **Go to file** | `Cmd+P` | `Ctrl+P` | Outside a terminal |
 | **New session** | `Cmd+N` or `Cmd+Shift+O` | `Ctrl+N` or `Ctrl+Shift+O` | Outside a terminal |
+| **New chat** | `Cmd+Option+N` | `Ctrl+Alt+N` | Outside a terminal |
 | **Toggle sidebar** | `Cmd+B` | `Ctrl+B` | Anywhere |
 | **Toggle terminal** | `Cmd+J` | `Ctrl+J` | Anywhere |
 | **Toggle right panel** | `Cmd+Option+B` | `Ctrl+Alt+B` | Anywhere |
@@ -40,6 +41,8 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 | **Reset preview zoom** | `Cmd+0` | `Ctrl+0` | In the browser preview |
 
 **Toggle diff** shows the **Changes** panel. **Split terminal vertically** adds a pane below the active one. **Close terminal** closes the active pane. **Close right panel** closes the panel that is showing. When no panel is open, OpenWaggle passes the key on to whatever has focus.
+
+**New session** starts a session in the open project. **New chat** starts a chat, which belongs to no project.
 
 **Go to pending request** moves focus to a request waiting for you, without moving your cursor in the message box. It never answers the request. Press `Escape` to go back to your message.
 
