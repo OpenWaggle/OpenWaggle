@@ -10,13 +10,17 @@ import {
   type ScheduledTaskTarget,
 } from '@shared/types/scheduled-task'
 import * as Effect from 'effect/Effect'
+import { isLocalUserCallerId } from '@shared/utils/local-user-caller'
 import { listAppWideAgentDefinitions } from '../agents/agent-definition-catalog'
 import {
   type ScheduledTaskRecord,
   ScheduledTaskRepository,
 } from '../ports/scheduled-task-repository'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
-import { intersectReachableAuthorityLimits } from './local-session-authority-limits'
+import {
+  intersectReachableAuthorityLimits,
+  localUserWithinLimits,
+} from './local-session-authority-limits'
 import { rejectedOutcome } from './scheduled-task-heartbeat-settings'
 import { LOCAL_USER_TASK_OWNER, type ScheduledTaskPrincipal } from './scheduled-task-principal'
 import { authorizeScheduledTaskTarget } from './scheduled-task-target-authorization'
@@ -242,6 +246,25 @@ export function runsAsAfterUpdate(
   })
 }
 
+/**
+ * Who must be able to send the target's run request by hand. A Session agent never makes a Chat
+ * itself, but a task it creates runs as the person it acts for, held to the agent's own limits,
+ * and may start one for them: that caller is checked for a new chat each run (ADR 0075).
+ */
+function probeCaller(principal: ScheduledTaskPrincipal, target: ScheduledTaskTarget) {
+  if (!isNewChatLaunchTarget(target) || principal.creator.kind !== 'session-agent') {
+    return principal.caller
+  }
+  if (!isLocalUserCallerId(principal.creatorCallerId)) return principal.caller
+  return localUserWithinLimits(
+    {
+      callerId: principal.creatorCallerId,
+      ...(principal.workingDirectory ? { workingDirectory: principal.workingDirectory } : {}),
+    },
+    principal.authorityLimits,
+  )
+}
+
 /** The target's project, after checking the caller could send its run request by hand. */
 export function admitTarget(principal: ScheduledTaskPrincipal, target: ScheduledTaskTarget) {
   return Effect.gen(function* () {
@@ -255,7 +278,10 @@ export function admitTarget(principal: ScheduledTaskPrincipal, target: Scheduled
       // A Chat has no project (ADR 0075).
       projectPath = resolved.value.projectPath ?? null
     }
-    const authorization = yield* authorizeScheduledTaskTarget(principal.caller, target)
+    const authorization = yield* authorizeScheduledTaskTarget(
+      probeCaller(principal, target),
+      target,
+    )
     if (!authorization.authorized) {
       return rejectedOutcome(authorization.code, authorization.message)
     }

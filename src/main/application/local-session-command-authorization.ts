@@ -8,6 +8,7 @@ import {
   requiredSessionLifecycleCapabilities,
   requiredSessionQueryCapabilities,
 } from '../domain/session-control/session-capability-authorization'
+import { makesChatForThePerson } from '../domain/session-control/chat-creation'
 import { LocalSessionCommandAuthorizationError } from '../errors'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
 import { SettingsService } from '../services/settings-service'
@@ -172,6 +173,18 @@ function authorizeCeiling(
   })
 }
 
+/** Only the person, or a Scheduled task acting for them, makes a Chat (ADR 0075). */
+function authorizeChatCreation(
+  caller: LocalSessionCallerIdentity,
+  payload: AuthorizedLocalSessionCommandPayload,
+) {
+  return payload.contract === 'session-lifecycle-v2' &&
+    isChatLifecycleCommand(payload.request.command) &&
+    !makesChatForThePerson(caller)
+    ? Effect.fail(new LocalSessionCommandAuthorizationError({ code: 'target_scope_denied' }))
+    : Effect.void
+}
+
 function resolveAuthorizationTarget(payload: AuthorizedLocalSessionCommandPayload) {
   if (payload.contract === 'local-access-v1') return Effect.succeed({})
   if (payload.contract === 'session-query-v2') return resolveQueryAuthorizationTarget(payload)
@@ -274,6 +287,7 @@ export function authorizeLocalSessionCommand(input: {
       })
       return
     }
+    yield* authorizeChatCreation(input.caller, payload)
     const target = yield* resolveAuthorizationTarget(payload)
     yield* authorizeCeiling(input.caller, payload, target)
     const authorization = authorizeTargetForCaller(

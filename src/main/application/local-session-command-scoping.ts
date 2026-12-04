@@ -1,8 +1,8 @@
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
-import { isLocalUserCallerId } from '@shared/utils/local-user-caller'
 import * as Effect from 'effect/Effect'
+import { makesChatForThePerson } from '../domain/session-control/chat-creation'
 import { LocalSessionCommandAuthorizationError } from '../errors'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
 import { assertCanonicalDirectoryRoots } from '../utils/canonical-directory-roots'
@@ -64,16 +64,6 @@ export function scopeNamedProfileExport(
       },
     } satisfies LocalSessionCommandPayload
   })
-}
-
-/**
- * A Chat is made by the person, or by a Scheduled task that acts for the person: the local user
- * held to the limits of the agent that created it, when those reach every project. A client
- * profile's scope, or any scope that names projects, never makes one (ADR 0075).
- */
-function makesChatForThePerson(caller: LocalSessionCallerIdentity) {
-  const scope = caller.baseProfileScope ?? caller.profileAuthority?.scope
-  return isLocalUserCallerId(caller.callerId) && (scope === undefined || scope.all === true)
 }
 
 export function canonicalizeNamedProfileProjectPayload(
