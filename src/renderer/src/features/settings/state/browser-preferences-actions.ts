@@ -22,6 +22,7 @@ type BrowserAndScalarActions = Pick<
   | 'setCodemodeEnabled'
   | 'setCacheWarming'
   | 'setSessionTitleModel'
+  | 'setChatInstructions'
   | 'setBrowserLinkTarget'
   | 'setBrowserProfiles'
   | 'setBrowserDefaultProfileId'
@@ -87,6 +88,7 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setCodemodeEnabled: (value) => persistSetting('codemodeEnabled', value, set),
     setCacheWarming: (value) => persistSetting('cacheWarming', value, set),
     setSessionTitleModel: (value) => persistSetting('sessionTitleModel', value, set),
+    setChatInstructions: (value) => persistSetting('chatInstructions', value, set),
     setBrowserLinkTarget: (value) => persistSetting('browserLinkTarget', value, set),
     setBrowserProfiles: (profiles) => persistBrowserProfiles(profiles, set),
     setBrowserDefaultProfileId: (value) => persistSetting('browserDefaultProfileId', value, set),

@@ -34,6 +34,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       partial.compactionThresholdPercent,
     ),
     sessionTitleModel: nextSetting(current.sessionTitleModel, partial.sessionTitleModel),
+    chatInstructions: nextSetting(current.chatInstructions, partial.chatInstructions),
     recentProjects: nextSetting(current.recentProjects, partial.recentProjects),
     skillTogglesByProject: nextSetting(
       current.skillTogglesByProject,

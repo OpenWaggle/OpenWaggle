@@ -90,6 +90,8 @@ export const settingsWireFields = {
   ),
   /** Title model: Automatic, Off, or the model that generates Session titles. */
   sessionTitleModel: sessionTitleModelInputSchema,
+  /** Chat instructions (ADR 0075): added after the opening in every Chat; empty adds nothing. */
+  chatInstructions: Schema.String,
   recentProjects: Schema.Array(Schema.String),
   skillTogglesByProject: togglesByProjectSchema,
   /** Named Agent definitions are enabled by default; false disables that name for one project. */

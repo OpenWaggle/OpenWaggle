@@ -1,4 +1,5 @@
 import type { Settings } from '@shared/types/settings'
+import { appendChatInstructionsSettingsWrites } from './chat-instructions-settings'
 import { appendDesktopNotificationSettingsWrites } from './desktop-notification-settings'
 import { appendDiffSettingsWrites } from './diff-appearance-settings-snapshot'
 import {
@@ -278,6 +279,7 @@ export function collectSettingsPatchWrites(partial: Partial<Settings>, next: Set
   appendDesktopNotificationSettingsWrites(writes, partial, next)
   appendPiRuntimeSettingsWrites(writes, partial, next)
   appendSessionTitleSettingsWrites(writes, partial, next)
+  appendChatInstructionsSettingsWrites(writes, partial, next)
   appendProviderRestrictionSettingsWrites(writes, partial, next)
   appendPiSessionContinuationSettingsWrites(writes, partial, next)
   appendSourceControlSettingsWrites(writes, partial, next)

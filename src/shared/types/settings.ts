@@ -122,6 +122,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cacheWarming: 'streaming',
   piRuntimeSettingsChosen: { codemodeEnabled: false, cacheWarming: false },
   sessionTitleModel: DEFAULT_SESSION_TITLE_MODEL,
+  chatInstructions: '',
   appearancePreferences: DEFAULT_APPEARANCE_PREFERENCES,
   changeRequestOpenDestination: null,
   changeRequestOpenDestinationByProject: {},

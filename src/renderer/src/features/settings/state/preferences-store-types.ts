@@ -89,6 +89,7 @@ export interface PreferencesState {
   setCodemodeEnabled: (enabled: boolean) => Promise<void>
   setCacheWarming: (mode: PiCacheWarmingMode) => Promise<void>
   setSessionTitleModel: (model: SessionTitleModelSetting) => Promise<void>
+  setChatInstructions: (instructions: string) => Promise<void>
   setAppearanceTypography: (typography: Partial<AppearanceTypographyPreferences>) => Promise<void>
   setAppearanceTerminalPalette: (
     palette: Partial<AppearanceTerminalPalettePreferences>,

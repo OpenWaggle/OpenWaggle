@@ -202,6 +202,12 @@ describe('GeneralSection', () => {
     expect(setCompactionThresholdPercentMock).toHaveBeenNthCalledWith(2, 81)
   })
 
+  it('offers the Chat instructions under a group titled Chats', () => {
+    renderWithQueryClient(<GeneralSection />)
+
+    expect(screen.getByRole('textbox', { name: 'Chat instructions' })).toBeInTheDocument()
+  })
+
   it('renders the "About & Updates" section heading', () => {
     renderWithQueryClient(<GeneralSection />)
     expect(screen.getByText('About & Updates')).toBeInTheDocument()
