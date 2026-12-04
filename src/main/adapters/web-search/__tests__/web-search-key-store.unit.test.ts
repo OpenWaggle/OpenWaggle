@@ -55,6 +55,21 @@ describe('the web search key store', () => {
     await expect(store.keys()).resolves.toEqual({ exa: 'exa-2', datalab: 'datalab-1' })
   })
 
+  // Review of PR #580: one key the keychain could not open dropped every key.
+  it('drops only a key the keychain cannot open', async () => {
+    const store = createWebSearchKeyStore(file, {
+      ...keychain,
+      decryptStringAsync: async (value: Buffer) =>
+        value.toString().endsWith(Buffer.from('exa-1').toString('hex'))
+          ? Promise.reject(new Error('Sealed for another account.'))
+          : keychain.decryptStringAsync(value),
+    })
+    await store.save({ service: 'exa', key: 'exa-1' })
+    await store.save({ service: 'brave', key: 'brave-1' })
+
+    await expect(store.keys()).resolves.toEqual({ brave: 'brave-1' })
+  })
+
   it('removes a key', async () => {
     const store = createWebSearchKeyStore(file, keychain)
     await store.save({ service: 'tavily', key: 't' })

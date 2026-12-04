@@ -52,6 +52,8 @@ function runtimeFor(input: WebSearchRuntimeInput) {
 }
 
 let current = runtimeFor({ settings: DEFAULT_WEB_SEARCH_SETTINGS, keys: {}, browserPreview: true })
+/** The keys `current` was made with, which a failed read keeps. */
+let currentKeys: WebSearchRuntimeInput['keys'] = {}
 
 export function webSearchRuntime() {
   return current
@@ -59,6 +61,7 @@ export function webSearchRuntime() {
 
 export function applyWebSearchSettings(input: WebSearchRuntimeInput) {
   current = runtimeFor(input)
+  currentKeys = input.keys
 }
 
 interface WebSearchSettingsSource {
@@ -72,14 +75,15 @@ interface WebSearchKeySource {
   readonly keys: () => Promise<Readonly<Record<string, string>>>
 }
 
+/** The saved keys, or when they cannot be read, the keys web search has now. */
 function savedKeys(source: WebSearchKeySource) {
   return Effect.tryPromise(() => source.keys()).pipe(
     Effect.catchCause((cause) =>
       Effect.sync(() => {
-        logger.warn('Could not read the web search keys; searching without them', {
+        logger.warn('Could not read the web search keys; keeping the last ones', {
           cause: String(cause),
         })
-        return {}
+        return currentKeys
       }),
     ),
   )
@@ -87,7 +91,8 @@ function savedKeys(source: WebSearchKeySource) {
 
 /**
  * Reads Settings > Web search and the saved keys when a Run starts, so a change applies to the
- * next message without a restart. A failed read leaves the last settings in place.
+ * next message without a restart. A failed read leaves the last settings, or the last keys, in
+ * place.
  */
 export function refreshWebSearchRuntime(
   settings: WebSearchSettingsSource,

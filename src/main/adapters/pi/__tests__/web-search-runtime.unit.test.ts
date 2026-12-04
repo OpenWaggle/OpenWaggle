@@ -74,4 +74,19 @@ describe('the web search a Run gets', () => {
     expect(webSearchRuntime()).toMatchObject({ enabled: true })
     expect(webSearchRuntime().config).not.toHaveProperty('exaApiKey')
   })
+
+  // Review of PR #580: a failed read dropped every key for every Session.
+  it('keeps the keys it read last when the keys cannot be read', async () => {
+    await Effect.runPromise(
+      refreshWebSearchRuntime(settingsService({}), { keys: async () => ({ exa: 'exa-key' }) }),
+    )
+
+    await Effect.runPromise(
+      refreshWebSearchRuntime(settingsService({}), {
+        keys: async () => Promise.reject(new Error('keys file unreadable')),
+      }),
+    )
+
+    expect(webSearchRuntime().config).toMatchObject({ exaApiKey: 'exa-key' })
+  })
 })

@@ -2,8 +2,11 @@ import path from 'node:path'
 import { type SaveWebSearchKeyInput, webSearchKeyField } from '@shared/types/web-search'
 import { appPaths } from '../../desktop-shell/app-paths'
 import { secureStorage } from '../../desktop-shell/secure-storage'
+import { createLogger } from '../../logger'
 import { createEncryptedMcpSecretVault } from '../mcp/encrypted-mcp-secret-vault-service'
 import type { McpVaultEncryption } from '../mcp/mcp-vault-encryption'
+
+const logger = createLogger('web-search/keys')
 
 /**
  * Settings > Web search keys (ADR 0076), by service id: OpenWaggle's encrypted secret store, the
@@ -40,20 +43,32 @@ export function createWebSearchKeyStore(
       opened.delete(service)
       return savedServices()
     },
-    /** Every saved key by service id, reading from the keychain only the ones saved since. */
+    /**
+     * Every saved key by service id, reading from the keychain only the ones saved since. A key the
+     * keychain does not open is left out, and the others are still handed over.
+     */
     async keys() {
       const saved = await vault.list()
       const read = await Promise.all(
         saved.map(async (entry) => {
           const known = opened.get(entry.name)
-          const value =
-            known?.savedAt === entry.updatedAt ? known.value : await vault.resolve(entry.name)
-          return { service: entry.name, savedAt: entry.updatedAt, value }
+          if (known?.savedAt === entry.updatedAt) return { service: entry.name, ...known }
+          try {
+            const value = await vault.resolve(entry.name)
+            return { service: entry.name, savedAt: entry.updatedAt, value }
+          } catch (error) {
+            logger.warn('Could not read a web search key; searching without it', {
+              service: entry.name,
+              error: String(error),
+            })
+            return null
+          }
         }),
       )
       opened.clear()
       const keys: Record<string, string> = {}
       for (const entry of read) {
+        if (entry === null) continue
         opened.set(entry.service, { savedAt: entry.savedAt, value: entry.value })
         keys[entry.service] = entry.value
       }
