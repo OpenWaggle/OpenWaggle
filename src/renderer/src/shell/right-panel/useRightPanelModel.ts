@@ -137,7 +137,7 @@ function chatKind(
 
 function builtInDisabledReason(id: RightPanelSurfaceId, context: BuiltInSurfaceContext) {
   if (id === 'project-actions') return context.sessionProjectPath ? null : NEEDS_PROJECT
-  if (id === 'scheduled-tasks') return context.scheduledOwner ? null : NEEDS_PROJECT
+  if (id === 'scheduled-tasks') return context.scheduledOwner ? null : context.needsFolder
   if (id === 'all-panels') return context.ownerKey.length > 0 ? null : context.needsFolder
   // A Session has a tree from its first message; the panel shows its own loading state until
   // the routed Session's arrives, so the rail never reads a tree another Session left behind.

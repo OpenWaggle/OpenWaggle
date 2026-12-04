@@ -86,6 +86,7 @@ describe('The Right panel in a Chat (ADR 0075)', () => {
       'all-panels': 'Available after the first message',
       files: 'Available after the first message',
       browser: 'Available after the first message',
+      'scheduled-tasks': 'Available after the first message',
       'session-tree': 'Available after the first message',
       resources: 'Available after the first message',
     })
