@@ -79,7 +79,7 @@ export function chatScheduledTasks(chatHive: ReturnType<typeof setUpChatHiveHost
     return sessions.find((session) => session.id === sessionId)?.latestRun?.status
   }
 
-  function newChatEachTime(name: string, prompt: string) {
+  function newChatEachTime(name: string, prompt: string, archiveFinishedSessions = false) {
     return {
       operation: 'create',
       input: {
@@ -88,7 +88,7 @@ export function chatScheduledTasks(chatHive: ReturnType<typeof setUpChatHiveHost
         enabled: true,
         schedule: { kind: 'daily', at: '08:00' },
         timeZone: 'UTC',
-        target: { kind: 'launch', projectPath: null, archiveFinishedSessions: false },
+        target: { kind: 'launch', projectPath: null, archiveFinishedSessions },
       },
     } satisfies ScheduledTasksCommand
   }

@@ -137,4 +137,23 @@ describe('Scheduled tasks in a Chat', () => {
       })),
     )
   })
+
+  it('archives a finished Chat its Launch schedule started, and leaves its Chat folder on disk', async () => {
+    const { agent } = recordingAgent()
+    const task = await createdTask(
+      newChatEachTime('Evening digest', 'Digest the day.', true),
+      agent,
+    )
+
+    const chatId = await runNowAndSettle(task.id, agent)
+    // A saved change wakes the scheduler, whose sweep archives finished launches.
+    await schedules(
+      { operation: 'update', taskId: task.id, patch: { name: 'Evening digest' } },
+      agent,
+    )
+
+    await eventually(async () => (await sessionDetail(chatId)).archived === true)
+    const chat = await sessionDetail(chatId)
+    expect((await fs.stat(chat.chatFolderPath ?? '')).isDirectory()).toBe(true)
+  })
 })
