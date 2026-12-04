@@ -60,6 +60,41 @@ describe('PromptRail input', () => {
     })
   })
 
+  describe('hiding', () => {
+    it('forgets a pointer that was over the rail when it hid', () => {
+      const world = railWorld({ prompts: 20, listHeight: 50 })
+      world.rail.handlers.onPointerMove(world.pointer(2))
+
+      // The gutter closed under the pointer: the list unmounts and sends no pointerleave.
+      world.rail.attach(null)
+      world.rail.attach(world.list)
+      world.scrollTo(12 * TURN_HEIGHT + 300)
+
+      expect(world.list.scrollTop).toBe(80)
+    })
+
+    it('ends a scrub the rail hid under', () => {
+      const world = railWorld({ prompts: 12 })
+      world.rail.handlers.onPointerDown(world.pointer(3, 1))
+
+      world.rail.attach(null)
+
+      expect(world.list).not.toHaveAttribute('data-scrubbing')
+    })
+
+    it('keeps its markers lit when React attaches the same list again', () => {
+      const world = railWorld({ prompts: 12 })
+      world.scrollTo(700)
+
+      world.rail.attach(null)
+      world.rail.attach(world.list)
+      world.scrollTo(2 * TURN_HEIGHT + 300)
+
+      // A reset would have left the first two markers lit beside the third.
+      expect(world.lit()).toEqual([2])
+    })
+  })
+
   describe('pressing', () => {
     it('goes to the prompt of the marker pressed, smoothly', () => {
       const world = railWorld({ prompts: 12 })
@@ -190,17 +225,30 @@ describe('PromptRail input', () => {
     it('scrolls the transcript from a rail that has nothing to scroll itself', () => {
       const world = railWorld({ prompts: 12 })
 
-      world.rail.handlers.onWheel({ deltaY: 120 })
+      world.rail.handlers.onWheel({ deltaY: 120, deltaMode: 0 })
 
       // The transcript hears the reader's intent first, as from a wheel over itself.
       expect(world.transcript.wheel).toHaveBeenCalledWith(120)
       expect(world.scroller.scrollTop).toBe(120)
     })
 
+    it.each([
+      ['lines', 1, 120],
+      ['pages', 2, 1500],
+    ])('scrolls by pixels when the wheel reports %s', (_unit, deltaMode, pixels) => {
+      const world = railWorld({ prompts: 12 })
+
+      // Three lines or three pages of the 500px viewport, not 3px.
+      world.rail.handlers.onWheel({ deltaY: 3, deltaMode })
+
+      expect(world.transcript.wheel).toHaveBeenCalledWith(pixels)
+      expect(world.scroller.scrollTop).toBe(pixels)
+    })
+
     it('keeps the wheel when the rail is longer than its height', () => {
       const world = railWorld({ prompts: 20, listHeight: 50 })
 
-      world.rail.handlers.onWheel({ deltaY: 120 })
+      world.rail.handlers.onWheel({ deltaY: 120, deltaMode: 0 })
 
       expect(world.transcript.wheel).not.toHaveBeenCalled()
       expect(world.scroller.scrollTop).toBe(0)

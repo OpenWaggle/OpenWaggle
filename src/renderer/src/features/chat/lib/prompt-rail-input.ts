@@ -65,3 +65,23 @@ export interface PromptRailTranscript {
   navigateTo(key: string, smooth: boolean): void
   wheel(deltaY: number): void
 }
+
+/** The parts of the DOM events the rail reads, so its tests can send them without a browser. */
+export interface PointerInput {
+  readonly pointerId: number
+  readonly button: number
+  readonly buttons: number
+  readonly clientY: number
+}
+
+export interface KeyInput {
+  readonly key: string
+  readonly target: EventTarget
+  preventDefault(): void
+}
+
+export interface WheelInput {
+  readonly deltaY: number
+  /** `WheelEvent.deltaMode`: 0 for pixels, 1 for lines, 2 for pages. */
+  readonly deltaMode: number
+}

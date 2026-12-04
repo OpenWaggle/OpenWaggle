@@ -1,9 +1,15 @@
 import type { PromptRange } from './prompt-rail-geometry'
+import type { WheelInput } from './prompt-rail-input'
 
 const CURRENT_ATTRIBUTE = 'aria-current'
 const ACTIVE_ATTRIBUTE = 'data-active'
 const NEAR_ATTRIBUTE = 'data-near'
 const NEAR_REACH = 3
+/** `WheelEvent.DOM_DELTA_LINE` and `DOM_DELTA_PAGE`. */
+const WHEEL_DELTA_LINE = 1
+const WHEEL_DELTA_PAGE = 2
+/** What Chromium scrolls for one line of a line-mode wheel. */
+const WHEEL_LINE_PX = 40
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const BUBBLE_SELECTOR = '[data-user-message-bubble]'
 /** The bubble a marker jumped to lights up, holds, then settles back to its own colour. */
@@ -62,6 +68,15 @@ export function markerForKey(key: string, index: number, count: number) {
   if (key === 'Home') return 0
   if (key === 'End') return count - 1
   return null
+}
+
+/**
+ * A wheel's vertical delta in pixels. Most wheels report pixels; one that reports lines or pages
+ * (`deltaMode` 1 or 2) would otherwise move the transcript 3px a notch.
+ */
+export function wheelPixels(wheel: WheelInput, pageHeight: number) {
+  if (wheel.deltaMode === WHEEL_DELTA_LINE) return wheel.deltaY * WHEEL_LINE_PX
+  return wheel.deltaMode === WHEEL_DELTA_PAGE ? wheel.deltaY * pageHeight : wheel.deltaY
 }
 
 /** The app's own Reduced motion setting (`data-motion`), or the system's. */

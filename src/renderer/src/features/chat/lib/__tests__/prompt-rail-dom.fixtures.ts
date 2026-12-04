@@ -38,10 +38,13 @@ export function railWorld(options: WorldOptions) {
   scroller.append(content)
   document.body.append(scroller, list)
   place(scroller, () => new DOMRect(0, 0, 1200, VIEWPORT_HEIGHT))
-  Object.defineProperty(scroller, 'scrollTop', {
-    get: () => state.scrollTop,
-    set: (value: number) => {
-      state.scrollTop = value
+  Object.defineProperties(scroller, {
+    clientHeight: { get: () => VIEWPORT_HEIGHT },
+    scrollTop: {
+      get: () => state.scrollTop,
+      set: (value: number) => {
+        state.scrollTop = value
+      },
     },
   })
 

@@ -14,25 +14,20 @@ import {
   prefersReducedMotion,
   promptRailPreviewId,
   relight,
+  wheelPixels,
 } from './prompt-rail-marks'
-import type { PromptRailHost, PromptRailTranscript, PromptRailView } from './prompt-rail-input'
+import type {
+  KeyInput,
+  PointerInput,
+  PromptRailHost,
+  PromptRailTranscript,
+  PromptRailView,
+  WheelInput,
+} from './prompt-rail-input'
 
 const SCRUBBING_ATTRIBUTE = 'data-scrubbing'
 const PRIMARY_BUTTON = 0
 const PRIMARY_BUTTON_PRESSED = 1
-
-interface PointerInput {
-  readonly pointerId: number
-  readonly button: number
-  readonly buttons: number
-  readonly clientY: number
-}
-
-interface KeyInput {
-  readonly key: string
-  readonly target: EventTarget
-  preventDefault(): void
-}
 
 /**
  * One transcript's prompt rail (ADR 0075): which markers are lit, which one is pointed at, and
@@ -45,6 +40,8 @@ interface KeyInput {
  */
 export class PromptRail {
   private list: HTMLElement | null = null
+  /** The list whose markers carry the state below. */
+  private marked: HTMLElement | null = null
   private keys: readonly string[] = []
   /** Which marker each prompt's row key has. */
   indexByKey: ReadonlyMap<string, number> = new Map()
@@ -85,18 +82,23 @@ export class PromptRail {
     onKeyDown: (event: KeyInput) => this.keyDown(event),
     onClick: (event: { readonly detail: number; readonly target: EventTarget }) =>
       this.clicked(event.detail, event.target),
-    onWheel: (event: { readonly deltaY: number }) => this.wheel(event.deltaY),
+    onWheel: (event: WheelInput) => this.wheel(event),
   }
 
   /** The mounted list of markers, one child per prompt; `null` while the rail is hidden. */
   attach(list: HTMLElement | null) {
+    // An unmounted list sends no pointerleave and no pointerup.
+    this.hovered = false
+    this.endScrub()
     this.list = list
-    // A new list's markers carry no state yet.
+    if (!list || list === this.marked) return
+    // A new list's markers carry no state yet. The same list again (React re-ran the ref) does.
+    this.marked = list
     this.lit = null
     this.tabStop = null
     this.activeIndex = null
     this.markerHeight = 0
-    if (list) this.refresh()
+    this.refresh()
   }
 
   /** The prompts' row keys, in marker order. Called after the markers for them are mounted. */
@@ -312,10 +314,11 @@ export class PromptRail {
   }
 
   /** A rail that scrolls keeps the wheel; one that fits hands it to the transcript beside it. */
-  private wheel(deltaY: number) {
+  private wheel(event: WheelInput) {
     const list = this.list
     const scroller = this.transcript.scroller
     if (!list || !scroller || list.scrollHeight > list.clientHeight) return
+    const deltaY = wheelPixels(event, scroller.clientHeight)
     this.transcript.wheel(deltaY)
     scroller.scrollTop += deltaY
   }
