@@ -2,8 +2,10 @@ import {
   DEFAULT_WEB_SEARCH_SETTINGS,
   type WebSearchSettings,
 } from '@shared/types/web-search-settings'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRendererQueryClient } from '@/queries/query-client'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 
 const mocks = await vi.hoisted(async () => {
@@ -157,6 +159,38 @@ describe('Settings > Web search', () => {
     expect(
       await within(serviceRow('Brave Search')).findByRole('button', { name: 'Add key' }),
     ).toBeInTheDocument()
+  })
+
+  // removeKey's onSuccess reads the settings of the latest render, not of the click: TanStack Query
+  // hands a pending mutation each render's options. A callback given to mutate() would not see it.
+  it('keeps a setting changed while the removal was in flight when it goes back to Automatic', async () => {
+    useSettings({ service: 'brave' }, ['brave'])
+    let finishRemoval: (services: readonly string[]) => void = () => undefined
+    mocks.api.removeWebSearchKey.mockReturnValue(
+      new Promise((resolve) => {
+        finishRemoval = resolve
+      }),
+    )
+    const client = createRendererQueryClient()
+    const section = () => (
+      <QueryClientProvider client={client}>
+        <WebSearchSection />
+      </QueryClientProvider>
+    )
+    const view = render(section())
+    fireEvent.click(
+      await within(serviceRow('Brave Search')).findByRole('button', {
+        name: 'Remove Brave Search key',
+      }),
+    )
+    await waitFor(() => expect(mocks.api.removeWebSearchKey).toHaveBeenCalledWith('brave'))
+
+    // The store changes after the save lands, and the section renders again.
+    useSettings({ service: 'brave', summaries: true }, ['brave'])
+    view.rerender(section())
+    finishRemoval([])
+
+    await waitFor(() => expect(lastSaved()).toMatchObject({ service: 'auto', summaries: true }))
   })
 
   it('says why a key could not be saved', async () => {
