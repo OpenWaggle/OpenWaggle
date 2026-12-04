@@ -190,6 +190,23 @@ describe('Sidebar Chats (ADR 0076)', () => {
     },
   )
 
+  // The saved project (PROJECT) can still name the project the person left while the chat route
+  // clears it for a Chat (ADR 0076).
+  it.each([
+    [PROJECT_SESSION, true],
+    [CHAT, false],
+  ])(
+    'marks the project current only while one of its Sessions is open: %o',
+    async (open, current) => {
+      useChatStore.setState({ activeSessionId: open.id, activeSession: { ...open, messages: [] } })
+      await renderSidebar()
+
+      const name = document.querySelector('[data-qa="sidebar-project-name"]')
+      expect(name?.textContent).toBe('openwaggle')
+      expect(name?.classList.contains('text-text-primary')).toBe(current)
+    },
+  )
+
   it('says when there are no Chats', async () => {
     resetStores([PROJECT_SESSION])
     await renderSidebar()

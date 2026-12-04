@@ -2,7 +2,7 @@ import type { RepositoryPath, SessionId } from '@shared/types/brand'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { composerProjectPath, useBranchSummaryStore, useChatStore } from '@/features/chat/state'
+import { useBranchSummaryStore, useChatStore } from '@/features/chat/state'
 import { resolvePinnedDropNeighbours } from '../lib/pinned-sessions'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { createSidebarBranchActions } from './sidebar-branch-actions'
@@ -94,7 +94,7 @@ function createDomainActions(
     loadChatSessions: state.chat.loadSessions,
     loadSessionTrees: state.sessions.loadSessions,
     navigate: state.navigate,
-    projectPath: state.project.projectPath,
+    projectPath: state.openProjectPath,
     queryClient,
     refreshGit,
     removeProjectReferences: state.preferences.removeProjectReferences,
@@ -132,11 +132,8 @@ function buildControllerOutput(
     handleDeleteSession: actions.session.delete,
     handleNewSession: () => {
       clearTransientDraftContext()
-      // In the open project; with a Chat open there is none, so it starts a Chat, whatever the
-      // saved project still names while the chat route clears it (`composerProjectPath`).
-      state.chat.startDraftSession(
-        composerProjectPath(useChatStore.getState(), state.project.projectPath),
-      )
+      // In the open project; with a Chat open there is none, so it starts a Chat.
+      state.chat.startDraftSession(state.openProjectPath)
       void state.navigate({ to: '/' })
     },
     handleNewChat: () => {
@@ -176,7 +173,7 @@ function buildControllerOutput(
       )
       void usePinnedSessionsStore.getState().movePin(sessionId, neighbours)
     },
-    projectPath: state.project.projectPath,
+    projectPath: state.openProjectPath,
   }
 }
 
