@@ -783,6 +783,138 @@
       animation: none;
     }
   }
+
+  /*
+   * The prompt rail (ADR 0075): one marker per message the user wrote, in the transcript's left
+   * gutter. Sizes and motion follow the Codex desktop app's rail.
+   *
+   * A marker is its button's ::before, so a long Session costs one element per prompt. Its length
+   * follows --prompt-rail-reach: 0 at rest (6px), 1 for the marker pointed at (26px), and less for
+   * its three neighbours on each side. The rail writes all of it to the DOM directly
+   * (prompt-rail.ts): [data-active] for a hover, keyboard focus and a scrub alike, [data-near] on
+   * the neighbours, and aria-current on the turns in view.
+   */
+  .prompt-rail {
+    max-height: min(70%, 40rem);
+    animation: prompt-rail-enter 150ms ease-out both;
+  }
+
+  .prompt-rail-list {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    /* A rail longer than its height fades at the edge it can still scroll toward. */
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--prompt-rail-fade-top),
+      black calc(100% - var(--prompt-rail-fade-bottom)),
+      transparent
+    );
+    animation-name: prompt-rail-edge-fade;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self y);
+  }
+
+  .prompt-rail-item {
+    --prompt-rail-reach: 0;
+    display: flex;
+    width: calc(var(--spacing) * 9);
+    height: calc(var(--spacing) * 2.5);
+    flex-shrink: 0;
+    align-items: center;
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+  }
+
+  .prompt-rail-item::before {
+    width: calc(var(--spacing) * 6.5);
+    height: calc(var(--spacing) * 0.5);
+    background-color: currentColor;
+    content: "";
+    opacity: 0.4;
+    transform: scaleX(calc(0.2308 + 0.7692 * var(--prompt-rail-reach)));
+    transform-origin: left;
+    transition: transform 160ms
+      linear(0, 0.398 10%, 0.682 20%, 0.843 30%, 0.925 40%, 0.972 50%, 1.004 60%, 1.008 70%, 1.003 80%, 1);
+  }
+
+  .prompt-rail-item[aria-current="true"]::before {
+    color: var(--color-text-primary);
+    opacity: 0.6;
+  }
+
+  .prompt-rail-item[data-near="1"] {
+    --prompt-rail-reach: 0.7;
+  }
+
+  .prompt-rail-item[data-near="2"] {
+    --prompt-rail-reach: 0.4;
+  }
+
+  .prompt-rail-item[data-near="3"] {
+    --prompt-rail-reach: 0.2;
+  }
+
+  .prompt-rail-item[data-active] {
+    --prompt-rail-reach: 1;
+  }
+
+  .prompt-rail-item[data-active]::before {
+    color: var(--color-text-primary);
+    opacity: 1;
+  }
+
+  /* A scrub moves faster than the markers could ease. */
+  .prompt-rail-list[data-scrubbing] .prompt-rail-item::before {
+    transition-duration: 0s;
+  }
+
+  @keyframes prompt-rail-enter {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes prompt-rail-edge-fade {
+    0%,
+    1% {
+      --prompt-rail-fade-top: 0px;
+      --prompt-rail-fade-bottom: 2.5rem;
+    }
+    99%,
+    100% {
+      --prompt-rail-fade-top: 2.5rem;
+      --prompt-rail-fade-bottom: 0px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .prompt-rail {
+      animation: none;
+    }
+
+    .prompt-rail-item::before {
+      transition: none;
+    }
+  }
+}
+
+/* Lengths, so the prompt rail's edge fade can animate with its scroll position. */
+@property --prompt-rail-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --prompt-rail-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 /*
