@@ -133,7 +133,8 @@ function HeartbeatTargetField({ editor }: { readonly editor: ScheduledTaskEditor
         <ThinkingField editor={editor} />
       </div>
       <p className="text-xs text-text-tertiary">
-        A cheaper model here applies only to this Heartbeat’s Runs; the Session keeps its own.
+        A cheaper model here applies only to this Heartbeat’s Runs; the{' '}
+        {intoChat ? 'chat' : 'Session'} keeps its own.
       </p>
     </>
   )

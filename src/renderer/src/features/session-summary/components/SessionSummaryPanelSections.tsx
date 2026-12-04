@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import type { SessionDetail } from '@shared/types/session'
 import type { ReactNode } from 'react'
 import { WorkspacePreparationStatus } from '@/features/project-actions/components'
@@ -85,7 +86,9 @@ export function createSessionSummaryPanelSections(context: SessionSummarySection
       />
     ) : null,
     actions: <ActionRunsSummarySection sessionId={session.id} projectPath={session.projectPath} />,
-    scheduled: <ScheduledSummarySection sessionId={String(session.id)} />,
+    scheduled: (
+      <ScheduledSummarySection sessionId={String(session.id)} chat={isChatSession(session)} />
+    ),
     environment: (
       <EnvironmentSummarySection
         input={{

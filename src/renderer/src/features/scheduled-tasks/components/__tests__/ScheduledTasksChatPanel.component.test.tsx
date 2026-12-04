@@ -98,6 +98,11 @@ describe('Scheduled panel in a Chat', () => {
     const form = await screen.findByRole('form', { name: 'New Scheduled task' })
     expect(within(form).getByRole('radio', { name: 'Into this chat' })).toBeChecked()
     expect(within(form).queryByLabelText('Session')).toBeNull()
+    expect(
+      within(form).getByText(
+        'A cheaper model here applies only to this Heartbeat’s Runs; the chat keeps its own.',
+      ),
+    ).toBeInTheDocument()
     fireEvent.change(within(form).getByLabelText('Prompt'), {
       target: { value: 'Check where the parcel is.' },
     })

@@ -1,16 +1,6 @@
 import type { ScheduledTask } from '@shared/types/scheduled-task'
 import { useQuery } from '@tanstack/react-query'
-import {
-  CalendarClock,
-  CirclePlay,
-  Ellipsis,
-  HeartPulse,
-  Pause,
-  Pencil,
-  Play,
-  Plus,
-  Trash2,
-} from 'lucide-react'
+import { CalendarClock, Ellipsis, HeartPulse, Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import {
   describeSchedule,
@@ -20,16 +10,13 @@ import {
   launchScheduleForSession,
   nextRunAbsoluteText,
   nextRunText,
-  useDeleteScheduledTask,
   useOpenScheduledTask,
-  useRunScheduledTaskNow,
-  useSetScheduledTaskEnabled,
   useShowScheduledTasks,
 } from '@/features/scheduled-tasks'
 import { scheduledTasksListQueryOptions } from '@/queries/scheduled-tasks'
 import { Button } from '@/shared/ui/Button'
-import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
 import { Popover } from '@/shared/ui/Popover'
+import { DeleteConfirmation, TaskMenuItems } from './ScheduledSummaryTaskMenu'
 import { SessionSummarySection } from './SessionSummaryPrimitives'
 
 const MENU_POPOVER_CLASS = 'w-56 overflow-hidden p-1.5'
@@ -42,112 +29,6 @@ function nextRunTooltip(task: ScheduledTask) {
     return nextRunText(task, Date.now())
   }
   return `Next run: ${next}`
-}
-
-function MenuItem({
-  icon,
-  children,
-  danger = false,
-  onSelect,
-}: {
-  readonly icon: ReactNode
-  readonly children: ReactNode
-  readonly danger?: boolean
-  readonly onSelect: () => void
-}) {
-  return (
-    <Button
-      variant="unstyled"
-      role="menuitem"
-      className={danger ? `${DENSE_MENU_ITEM_CLASS} text-error-text` : DENSE_MENU_ITEM_CLASS}
-      onClick={onSelect}
-    >
-      <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center">
-        {icon}
-      </span>
-      {children}
-    </Button>
-  )
-}
-
-/** The row's quick actions, inside the Summary so its outside-click dismissal leaves it alone. */
-function TaskMenuItems({
-  task,
-  close,
-  onDelete,
-}: {
-  readonly task: ScheduledTask
-  readonly close: () => void
-  readonly onDelete: (task: ScheduledTask) => void
-}) {
-  const openTask = useOpenScheduledTask()
-  const show = useShowScheduledTasks()
-  const runNow = useRunScheduledTaskNow()
-  const enabled = useSetScheduledTaskEnabled()
-  const select = (action: () => void) => () => {
-    close()
-    action()
-  }
-  return (
-    <>
-      <div className={MENU_SECTION_LABEL_CLASS}>{task.name}</div>
-      <MenuItem
-        icon={<CalendarClock className="size-4" />}
-        onSelect={select(() => openTask(task.id))}
-      >
-        Open
-      </MenuItem>
-      <MenuItem icon={<Play className="size-4" />} onSelect={select(() => runNow.mutate(task.id))}>
-        Run now
-      </MenuItem>
-      <MenuItem
-        icon={task.enabled ? <Pause className="size-4" /> : <CirclePlay className="size-4" />}
-        onSelect={select(() => enabled.setEnabled(task.id, !task.enabled))}
-      >
-        {task.enabled ? 'Pause' : 'Resume'}
-      </MenuItem>
-      <MenuItem
-        icon={<Pencil className="size-4" />}
-        onSelect={select(() => show({ kind: 'edit', taskId: task.id }))}
-      >
-        Edit
-      </MenuItem>
-      <MenuItem danger icon={<Trash2 className="size-4" />} onSelect={select(() => onDelete(task))}>
-        Delete…
-      </MenuItem>
-    </>
-  )
-}
-
-function DeleteConfirmation({
-  task,
-  onDone,
-}: {
-  readonly task: ScheduledTask
-  readonly onDone: () => void
-}) {
-  const remove = useDeleteScheduledTask()
-  return (
-    <div role="alert" className="flex items-center gap-2 px-2 py-1 text-xs text-text-secondary">
-      <span className="min-w-0 flex-1 truncate">Delete {task.name}?</span>
-      <Button
-        variant="danger"
-        size="xs"
-        disabled={remove.isPending}
-        onClick={() => remove.mutate(task.id, { onSuccess: onDone })}
-      >
-        Delete
-      </Button>
-      <Button variant="ghost" size="xs" onClick={onDone}>
-        Cancel
-      </Button>
-      {remove.error ? (
-        <span className="min-w-0 truncate text-error-text" title={remove.error.message}>
-          {remove.error.message}
-        </span>
-      ) : null}
-    </div>
-  )
 }
 
 function TaskRow({
@@ -230,26 +111,43 @@ function TaskRow({
 /**
  * The Session Summary's Scheduled section (CONTEXT.md, Scheduled tasks): the Heartbeats that
  * run in this Session, or the Launch schedule that started it, as Codex's thread summary lists
- * them. A row opens the task where the user is; its menu holds the quick actions.
+ * them. A row opens the task where the user is; its menu holds the quick actions. In a Chat,
+ * a new task runs into this chat or starts a new chat each time (ADR 0075).
  */
-export function ScheduledSummarySection({ sessionId }: { readonly sessionId: string }) {
+export function ScheduledSummarySection({
+  sessionId,
+  chat = false,
+}: {
+  readonly sessionId: string
+  readonly chat?: boolean
+}) {
   const { data: tasks } = useQuery(scheduledTasksListQueryOptions())
   if (!tasks) return null
   const heartbeats = heartbeatsForSession(tasks, sessionId)
   const launchedBy = launchScheduleForSession(tasks, sessionId)
   if (heartbeats.length === 0 && launchedBy === null) return null
-  return <ScheduledRows sessionId={sessionId} heartbeats={heartbeats} launchedBy={launchedBy} />
+  return (
+    <ScheduledRows
+      sessionId={sessionId}
+      chat={chat}
+      heartbeats={heartbeats}
+      launchedBy={launchedBy}
+    />
+  )
 }
 
 function ScheduledRows({
   sessionId,
+  chat,
   heartbeats,
   launchedBy,
 }: {
   readonly sessionId: string
+  readonly chat: boolean
   readonly heartbeats: readonly ScheduledTask[]
   readonly launchedBy: ScheduledTask | null
 }) {
+  const newTaskLabel = chat ? 'New Heartbeat for this chat' : 'New Heartbeat for this Session'
   const show = useShowScheduledTasks()
   const [expanded, setExpanded] = useState(true)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -265,9 +163,14 @@ function ScheduledRows({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="New Heartbeat for this Session"
-          title="New Heartbeat for this Session"
-          onClick={() => show({ kind: 'new', defaults: { kind: 'heartbeat', sessionId } })}
+          aria-label={newTaskLabel}
+          title={newTaskLabel}
+          onClick={() =>
+            show({
+              kind: 'new',
+              defaults: { kind: 'heartbeat', sessionId, ...(chat ? { chat } : {}) },
+            })
+          }
         >
           <Plus className="size-3.5" />
         </Button>
