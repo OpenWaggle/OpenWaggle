@@ -10,6 +10,7 @@ import { applyWebSearchSettings } from '../web-access/web-search-runtime'
 import {
   cleanupOpenWagglePiSessions,
   createOpenWagglePiSession,
+  type OpenWagglePiSessionOptions,
 } from './openwaggle-pi-session.test-support'
 import { writeProviderExtension } from './pi-provider-catalog.test-utils'
 
@@ -200,8 +201,48 @@ describe('Settings > Web search in an OpenWaggle Pi session', () => {
   })
 })
 
-async function searchOnce(query: string) {
-  const { session, faux } = await createOpenWagglePiSession()
+describe('Automatic web search and the Session model', () => {
+  const GPT_MODEL = [{ id: 'gpt-5.5', contextWindow: 100_000, maxTokens: 10_000 }]
+
+  it('searches with Exa when a GPT model runs on an OpenAI API key, so no search is billed to it', async () => {
+    const requests = hostedSearchRequests()
+
+    const { messages } = await searchOnce('bun 1.4', {
+      models: GPT_MODEL,
+      fauxIdentity: {
+        provider: 'openai',
+        api: 'openai-responses',
+        baseUrl: 'https://api.openai.com/v1',
+      },
+    })
+
+    expect(requests).toEqual(['https://mcp.exa.ai/mcp'])
+    expect(toolResultDetails(messages, 'web_search')).toMatchObject({
+      queryProviders: [{ query: 'bun 1.4', providers: ['exa'] }],
+    })
+  })
+
+  it("searches with OpenAI's hosted search when the model runs on a ChatGPT sign-in", async () => {
+    const requests = hostedSearchRequests()
+
+    const { messages } = await searchOnce('bun 1.4', {
+      models: GPT_MODEL,
+      fauxIdentity: {
+        provider: 'openai-codex',
+        api: 'openai-codex-responses',
+        baseUrl: 'https://chatgpt.com/backend-api',
+      },
+    })
+
+    expect(requests).toEqual(['https://chatgpt.com/backend-api/codex/responses'])
+    expect(toolResultDetails(messages, 'web_search')).toMatchObject({
+      queryProviders: [{ query: 'bun 1.4', providers: ['openai'] }],
+    })
+  })
+})
+
+async function searchOnce(query: string, options: OpenWagglePiSessionOptions = {}) {
+  const { session, faux } = await createOpenWagglePiSession(options)
   faux.setResponses([
     fauxAssistantMessage(fauxToolCall('tool_search', { query: 'web search' }, { id: 'find' }), {
       stopReason: 'toolUse',
@@ -273,6 +314,31 @@ function exaRequests() {
   })
   onTestFinished(() => {
     vi.unstubAllGlobals()
+  })
+  return requests
+}
+
+/**
+ * Answers OpenAI's hosted search, at api.openai.com or the ChatGPT endpoint, and Exa's keyless
+ * endpoint, and records the address of every request.
+ */
+function hostedSearchRequests() {
+  const requests: string[] = []
+  stubFetch((address) => {
+    const url = new URL(address)
+    requests.push(`${url.origin}${url.pathname}`)
+    if (url.origin === 'https://mcp.exa.ai') {
+      return new Response(EXA_REPLY, { headers: { 'content-type': 'text/event-stream' } })
+    }
+    return Response.json({
+      output: [
+        {
+          type: 'web_search_call',
+          action: { sources: [{ title: 'Bun 1.4', url: 'https://bun.sh/blog' }] },
+        },
+        { type: 'message', content: [{ type: 'output_text', text: 'Bun 1.4 was released.' }] },
+      ],
+    })
   })
   return requests
 }

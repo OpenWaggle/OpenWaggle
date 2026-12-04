@@ -18,7 +18,7 @@ function configFor(
 }
 
 describe('openWaggleWebSearchConfig', () => {
-  it('searches automatically with no key, OpenAI first on an OpenAI model, and makes no other model call', () => {
+  it('searches automatically with no key, OpenAI first on a ChatGPT sign-in, and makes no other model call', () => {
     const config = openWaggleWebSearchConfig()
 
     expect(config).toMatchObject({
@@ -26,6 +26,7 @@ describe('openWaggleWebSearchConfig', () => {
       searchRouting: {
         providers: ['openai', 'exa'],
         useCurrentModel: true,
+        currentModelSubscriptionOnly: true,
         fallbackOn: FALLBACK_ON,
       },
       retrievalOnly: { allowSearchProviders: ['openai'], allowRoutes: [] },
@@ -57,6 +58,19 @@ describe('openWaggleWebSearchConfig', () => {
       braveApiKey: 'b',
       openaiApiKey: 'o',
     })
+    expect(config).not.toHaveProperty(['searchRouting', 'currentModelSubscriptionOnly'])
+  })
+
+  it('sends every search to OpenAI when the user picks it, with any OpenAI sign-in or key', () => {
+    const config = configFor({ service: 'openai' }, { openai: 'o' })
+
+    expect(config).toMatchObject({
+      provider: 'openai',
+      webSearch: { allowedProviders: ['openai'] },
+      retrievalOnly: { allowSearchProviders: ['openai'] },
+      openaiApiKey: 'o',
+    })
+    expect(config).not.toHaveProperty('searchRouting')
   })
 
   it('sends every search to a chosen service alone, and lets a model service through only when chosen', () => {

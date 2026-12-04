@@ -47,8 +47,10 @@ function keyFields(keys: Readonly<Record<string, string>>) {
 
 /**
  * Where searches go. A chosen service takes every search alone. Automatic tries the checked
- * services in the user's order; OpenAI leads when the Session's model runs on OpenAI, unless the
- * user put OpenAI in the order, which then tries it there with any OpenAI sign-in or key.
+ * services in the user's order. OpenAI leads only when the Session's model runs on a ChatGPT
+ * sign-in (`currentModelSubscriptionOnly`): a GPT model on an OpenAI key or on Azure starts at the
+ * next service, so Automatic adds no per-search charge to that account. When the user checks
+ * OpenAI in the order, Automatic tries it there instead, with any OpenAI sign-in or key.
  */
 function searchRoute(settings: WebSearchSettings, saved: ReadonlySet<string>) {
   const services = searchServicesInUse(settings, saved)
@@ -59,7 +61,14 @@ function searchRoute(settings: WebSearchSettings, saved: ReadonlySet<string>) {
   const providers = ordered ? services : [OPENAI, ...services]
   return {
     services: providers,
-    config: { searchRouting: { providers, useCurrentModel: !ordered, fallbackOn: FALLBACK_ON } },
+    config: {
+      searchRouting: {
+        providers,
+        useCurrentModel: !ordered,
+        ...(ordered ? {} : { currentModelSubscriptionOnly: true }),
+        fallbackOn: FALLBACK_ON,
+      },
+    },
   }
 }
 

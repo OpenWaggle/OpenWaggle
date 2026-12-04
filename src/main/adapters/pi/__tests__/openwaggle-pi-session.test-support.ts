@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { type FauxModelDefinition, fauxProvider } from '@earendil-works/pi-ai'
+import { envApiKeyAuth, type FauxModelDefinition, fauxProvider } from '@earendil-works/pi-ai'
 import { type ExtensionFactory, SessionManager } from '@earendil-works/pi-coding-agent'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { SessionId } from '@shared/types/brand'
@@ -64,6 +64,16 @@ export interface OpenWagglePiSessionOptions {
   readonly piGlobalSettings?: object
   readonly authorizationMode?: AgentAuthorizationMode
   readonly models?: readonly FauxModelDefinition[]
+  /**
+   * The provider, API and address the faux models claim, such as `openai-codex` on
+   * `https://chatgpt.com/backend-api`, for code that reads the Session's model. The faux provider
+   * still answers every request, under an API key. `test-provider` by default.
+   */
+  readonly fauxIdentity?: {
+    readonly provider: string
+    readonly api: string
+    readonly baseUrl: string
+  }
   readonly onEvent?: (event: AgentTransportEvent) => void
   /** Write the session to a Pi session file, as a Run does, instead of keeping it in memory. */
   readonly persistSessionFile?: boolean
@@ -82,12 +92,15 @@ export interface OpenWagglePiSessionOptions {
 export async function createOpenWagglePiSession(options: OpenWagglePiSessionOptions = {}) {
   const agentDir = isolatePiAgentDirectory(options.piGlobalSettings)
   const projectPath = temporaryDirectory('pi-project')
+  const identity = options.fauxIdentity
   const faux = fauxProvider({
-    provider: 'test-provider',
+    provider: identity?.provider ?? 'test-provider',
+    ...(identity ? { api: identity.api } : {}),
     models: [
       ...(options.models ?? [{ id: 'test-model', contextWindow: 100_000, maxTokens: 10_000 }]),
     ],
   })
+  if (identity) for (const model of faux.models) model.baseUrl = identity.baseUrl
   const appSettings = options.appSettings ?? resolvedAppSettings(options.openWaggleSettings)
   // A Run's services, so with web search like `createPiProjectModelRuntime`.
   const services = await createPiRuntimeServices(projectPath, {
@@ -98,8 +111,12 @@ export async function createOpenWagglePiSession(options: OpenWagglePiSessionOpti
   if (options.promptCacheSeconds !== undefined) {
     for (const model of faux.models) model.promptCache = { short: options.promptCacheSeconds }
   }
-  services.modelRuntime.registerNativeProvider(faux.provider)
-  await services.modelRuntime.setRuntimeApiKey(faux.provider.id, 'test-key')
+  // A faux provider resolves no key; standing in for a real one, it resolves the key it is given.
+  const provider = identity
+    ? { ...faux.provider, auth: { apiKey: envApiKeyAuth(`${identity.provider} key`, []) } }
+    : faux.provider
+  services.modelRuntime.registerNativeProvider(provider)
+  await services.modelRuntime.setRuntimeApiKey(provider.id, 'test-key')
   const events: AgentTransportEvent[] = []
   const openWaggleUi: PiInteractionUiContextInput = {
     sessionId: SessionId('openwaggle-test-session'),
