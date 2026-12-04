@@ -6,6 +6,7 @@
 import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 import { PRELOAD_AGENT_DEFINITION_METHODS } from './preload-agent-definition-methods'
 import { PRELOAD_ARCHIVED_ITEMS_METHODS } from './preload-archived-items-methods'
+import { PRELOAD_ATTACHMENT_METHODS } from './preload-attachment-methods'
 import { PRELOAD_DESKTOP_NOTIFICATIONS_METHODS } from './preload-desktop-notifications-methods'
 import { PRELOAD_MCP_METHODS } from './preload-mcp-methods'
 import { PRELOAD_SESSION_CREATION_METHODS } from './preload-session-creation-methods'
@@ -251,13 +252,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'runStackedGitAction',
   'cancelStackedGitAction',
   ...PRELOAD_SOURCE_CONTROL_METHODS,
-  // Attachments and voice
-  'prepareAttachments',
-  'prepareChatAttachments',
-  'prepareAttachmentFromText',
-  'prepareImageAttachment',
-  'onPrepareAttachmentFromTextProgress',
-  'transcribeVoiceLocal',
+  ...PRELOAD_ATTACHMENT_METHODS,
   // Standards & Skills
   'getStandardsStatus',
   'getEffectiveAgents',
