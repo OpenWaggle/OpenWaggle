@@ -3,12 +3,14 @@ import type {
   LocalSessionAuthorityLimits,
   LocalSessionProfileScope,
 } from '@shared/types/local-session-profile'
-import type {
-  HeartbeatSettingsInput,
-  ScheduledTaskPatch,
-  ScheduledTaskTarget,
+import {
+  type HeartbeatSettingsInput,
+  isNewChatLaunchTarget,
+  type ScheduledTaskPatch,
+  type ScheduledTaskTarget,
 } from '@shared/types/scheduled-task'
 import * as Effect from 'effect/Effect'
+import { listAppWideAgentDefinitions } from '../agents/agent-definition-catalog'
 import {
   type ScheduledTaskRecord,
   ScheduledTaskRepository,
@@ -92,6 +94,26 @@ export function changedHeartbeatBoundaryRefusal(
 }
 
 /** The refusal for a Launch schedule a catalog-wide agent aims at a project OpenWaggle does not know. */
+/**
+ * A Launch schedule with no project starts each Chat in a new, empty Chat folder, so only an
+ * app-wide Agent definition can specialize it (ADR 0075). It is checked when the task is saved, as
+ * a run would otherwise fail on it each time.
+ */
+function newChatAgentDefinitionRefusal(target: ScheduledTaskTarget) {
+  if (!isNewChatLaunchTarget(target) || !target.agentDefinitionName) return Effect.succeed(null)
+  const name = target.agentDefinitionName
+  return Effect.tryPromise(() => listAppWideAgentDefinitions()).pipe(
+    Effect.orElseSucceed(() => []),
+    Effect.map((definitions) =>
+      definitions.some((definition) => definition.name === name && !definition.loadError)
+        ? null
+        : `A new chat each run can use only an app-wide Agent definition, and ${JSON.stringify(
+            name,
+          )} is not one. Choose an app-wide Agent definition, leave it out, or launch in a project that has it.`,
+    ),
+  )
+}
+
 export const UNKNOWN_LAUNCH_PROJECT_MESSAGE =
   'An agent can only schedule launches in a project that already has a Session or Workspace in OpenWaggle.'
 
@@ -239,6 +261,8 @@ export function admitTarget(principal: ScheduledTaskPrincipal, target: Scheduled
     }
     const refusal = yield* agentTargetRefusal(principal, target)
     if (refusal) return rejectedOutcome(refusal.code, refusal.message)
+    const definitionRefusal = yield* newChatAgentDefinitionRefusal(target)
+    if (definitionRefusal) return rejectedOutcome('invalid_target', definitionRefusal)
     return { effect: 'admitted', projectPath } as const
   })
 }

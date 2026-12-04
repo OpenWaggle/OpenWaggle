@@ -2,6 +2,7 @@
 export const SCHEDULED_TASK_GUIDELINES = [
   'Create a Scheduled task (schedule_create) only when the user directly asks for recurring or scheduled work, or a project or skill instruction authorizes it. Finish monitoring already in progress within the current Run instead of scheduling it.',
   'A Heartbeat (scheduleKind heartbeat) delivers its prompt into one existing Session, this Session when sessionId is omitted; a Launch schedule (scheduleKind launch) starts a new root Session in projectPath each run. A Heartbeat fires at most every 5 minutes, a Launch schedule every 15.',
+  'In a Chat, a Heartbeat into this Chat continues this conversation each run; a Launch schedule that names no projectPath starts a new chat each time, in a Chat folder of its own, for a fresh run. A new chat has no workspace and uses only app-wide Agent definitions; name projectPath to launch in a project instead.',
   'schedule times (daily at, rrule) are wall-clock times in the task timeZone, the machine zone by default; never convert them to UTC.',
   'Every Heartbeat needs a way to finish: give stopWhen (the outcome after which it stops, in plain words), endsAt or maxRuns; indefinite true only when the user wants it never to end.',
   'When a cheap shell command can tell whether there is anything to do (new CI failures, a changed file), give it as wakeIf: the Host runs it before each firing and skips the Run, with no model call, unless it exits non-zero or prints something on standard output.',

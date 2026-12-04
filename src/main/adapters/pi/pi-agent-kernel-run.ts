@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import * as Effect from 'effect/Effect'
 import { withRetainedScratchDirectory } from '../../application/session-scratch-retention'
 import { createLogger } from '../../logger'
@@ -119,7 +120,9 @@ export function createRunSessionsExtension(
     | 'modelMultiAgentEnabled'
     | 'toolAllowlist'
     | 'mcpServerAllowlist'
-  > & { readonly session: Pick<AgentKernelRunInput['session'], 'id'> },
+  > & {
+    readonly session: Pick<AgentKernelRunInput['session'], 'id' | 'projectPath' | 'chatFolderPath'>
+  },
   workingDirectory: string,
   projectPath: string,
   scratchDirectory: string | undefined,
@@ -130,6 +133,7 @@ export function createRunSessionsExtension(
     runId: input.runId,
     workingDirectory,
     projectPath,
+    ...(isChatSession(input.session) ? { chat: true } : {}),
     ...(input.agentDefinitionToggles
       ? { agentDefinitionToggles: input.agentDefinitionToggles }
       : {}),

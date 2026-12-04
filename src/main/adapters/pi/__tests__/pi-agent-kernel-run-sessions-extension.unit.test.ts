@@ -29,7 +29,7 @@ function events(pi: ReturnType<typeof api>) {
 }
 
 describe('createRunSessionsExtension', () => {
-  const run = { runId: 'run-1', session: { id: SessionId('session-1') } }
+  const run = { runId: 'run-1', session: { id: SessionId('session-1'), projectPath: '/project' } }
 
   it('adds the available_agents section beside the hive tool for a Session that can spawn', () => {
     const pi = api()

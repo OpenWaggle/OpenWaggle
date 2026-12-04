@@ -45,6 +45,8 @@ export interface SessionsToolSource {
   readonly runId: string
   readonly workingDirectory?: string
   readonly projectPath?: string
+  /** The calling Session is a Chat, whose Launch schedules start a new Chat each run (ADR 0075). */
+  readonly chat?: boolean
   /** The Pi tool call, which keys a retried Scheduled task create. */
   readonly toolCallId?: string
 }

@@ -19,6 +19,14 @@ interface DefinitionRoot {
   readonly directory: string
 }
 
+function appWideRoot(userHome: string) {
+  return {
+    scope: 'user',
+    root: userHome,
+    directory: path.join(userHome, '.openwaggle', 'agents'),
+  } satisfies DefinitionRoot
+}
+
 function roots(projectPath: string, userHome: string) {
   return [
     {
@@ -31,11 +39,7 @@ function roots(projectPath: string, userHome: string) {
       root: projectPath,
       directory: path.join(projectPath, '.agents', 'agents'),
     },
-    {
-      scope: 'user',
-      root: userHome,
-      directory: path.join(userHome, '.openwaggle', 'agents'),
-    },
+    appWideRoot(userHome),
   ] satisfies readonly DefinitionRoot[]
 }
 
@@ -87,6 +91,11 @@ export async function listAgentDefinitions(input: {
     }
   }
   return [...selected.values()].sort((left, right) => left.name.localeCompare(right.name))
+}
+
+/** The app-wide Agent definitions: the only ones a Chat made with no folder of its own yet sees. */
+export function listAppWideAgentDefinitions(input: { readonly userHome?: string } = {}) {
+  return loadRoot(appWideRoot(input.userHome ?? os.homedir()))
 }
 
 export async function listAllAgentDefinitions(input: {

@@ -67,7 +67,7 @@ export async function composeFirstTurnRun(input: FirstTurnRunInput) {
     sessionsExtensionFactory: createRunSessionsExtension(
       {
         runId: input.runId,
-        session: { id: sessionId },
+        session: { id: sessionId, projectPath: input.projectPath },
         sessionCapabilities: execution.sessionCapabilities,
       },
       input.projectPath,
