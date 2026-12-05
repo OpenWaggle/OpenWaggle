@@ -77,6 +77,10 @@ Pi, the agent engine inside OpenWaggle, keeps its files in `~/.pi/agent/`, or in
 | `mcp.json` | Pi's MCP servers for all projects |
 | `waggle-presets.json` | Your Waggle presets |
 | `sessions/` | Pi session files, one folder per working directory |
+| `web-search-cache/` | The pages [web search](/docs/using-openwaggle/web-search) read, so the agent can go back to a long page. It uses a page for an hour, and deletes older pages when a session starts or when it reads another page. Only your user account can read them |
+| `duckduckgo-cooldown.json` | The time until which web search leaves DuckDuckGo alone after a robot check. Only your user account can read it |
+
+Without `PI_CODING_AGENT_DIR`, two things move the last two rows. If `XDG_CONFIG_HOME` is set in the Session Host's environment, they are in `$XDG_CONFIG_HOME/pi/`. If the only `web-search.json` you have for the `pi-web-access` package is in `~/.pi/`, they are in `~/.pi/`.
 
 Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by the `sessionDir` setting in the project's `.pi/settings.json` or Pi's global `settings.json`. OpenWaggle stores its new sessions there too, so `pi --resume` finds them. See [Pi runtime](/docs/developer-workflow/pi-runtime).
 
@@ -117,8 +121,6 @@ Each session gets a private scratch folder for temporary files, and an evidence 
 OpenWaggle points `TMPDIR`, `TMP` and `TEMP` at the scratch folder for the agent's shell tools, and `OPENWAGGLE_EVIDENCE_DIR` at the evidence folder. It deletes the scratch folder when you archive or delete the session. It keeps the evidence folder after archiving, and removes it once nothing has been added to it for a week. See [Hives and sessions](/docs/using-openwaggle/hives-and-sessions).
 
 [Web search](/docs/using-openwaggle/web-search) writes the text of PDFs it reads to `pi-web-pdf/`, and clones GitHub repositories into `pi-github-repos/`, both in the Session Host's temporary folder: `$TMPDIR` or `/tmp` on macOS and Linux, `%TEMP%` on Windows. Only your user account can read the PDF text and the clones. If another user of the computer already has a `pi-web-pdf` folder there, OpenWaggle writes the PDF text to a folder named `pi-web-pdf-` and a random ending instead. If another user already has a `pi-github-repos` folder there, OpenWaggle does not clone, and reads the repository from GitHub without a local copy.
-
-Web search keeps two more things in `~/.pi/agent/`, whatever `PI_CODING_AGENT_DIR` names. `web-search-cache/` holds the pages it read, so the agent can go back to a long page. It uses them for an hour and deletes them the next time it reads a page after that. `duckduckgo-cooldown.json` holds the time until which it leaves DuckDuckGo alone after a robot check. Only your user account can read either.
 
 ## The Session Host's socket
 

@@ -28,7 +28,7 @@ If you use `pi-web-access` with the `pi` command, OpenWaggle ignores its `web-se
 
 ## When a service reaches its limit
 
-Exa's free use has a limit, and Exa does not publish the number. With **Automatic**, when a service reaches its limit, is down or can't be reached, OpenWaggle tries the next one in **Order for Automatic**, under **Advanced**. At first that order is Exa, then DuckDuckGo. A service that refuses the search, for example because its key is wrong, ends the search with its error. A service you picked yourself under **Search with** has no next one.
+Exa's free use has a limit, and Exa does not publish the number. With **Automatic**, when a service reaches its limit, is down or can't be reached, OpenWaggle tries the next one in **Order for Automatic**, under **Advanced**. At first that order is Exa, then DuckDuckGo. A service that searches without a key hands the search on whatever went wrong. A service you gave a key ends the search with its error when it refuses the search, for example because the key is wrong, so that you can fix the key. A service you picked yourself under **Search with** has no next one.
 
 When no service is left, the search line says so, for example **Exa and DuckDuckGo reached their free limit**. The agent then searches in the [browser preview](/docs/developer-workflow/browser-preview) and tells you once that it did, and that adding a key or another service avoids it. That works, but it is slower. If you turned off **Let agents open and drive the preview browser** in **Settings > Browser**, the agent tells you that the service reached its limit instead.
 
