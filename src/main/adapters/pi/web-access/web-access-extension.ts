@@ -1,10 +1,13 @@
 import type { ExtensionAPI, InlineExtension, ToolDefinition } from '@earendil-works/pi-coding-agent'
+import { createLogger } from '../../../logger'
 import { lazyModule } from '../../../utils/lazy-module'
 import { boundMember } from '../mcp/mcp-openwaggle-surface'
 import { announceOnDemandTools, onDemandToolRegistration } from '../openwaggle-on-demand-tools'
 import { loadWebAccessModule } from './web-access-module'
 import { createSearchLimitFallback } from './web-search-limit'
 import { webSearchRuntime } from './web-search-runtime'
+
+const logger = createLogger('pi/web-access')
 
 /** The name OpenWaggle gives a web service that asks which integration calls it, such as Exa. */
 export const OPENWAGGLE_WEB_ACCESS_INTEGRATION_NAME = 'openwaggle'
@@ -57,11 +60,17 @@ function withOnDemandTools(pi: ExtensionAPI) {
  * of their schemas. Replaceable, like Pi's built-in extensions: another extension that registers
  * `web_search` takes over instead of conflicting.
  */
-export function openWaggleWebAccessExtension() {
+export function openWaggleWebAccessExtension(load: typeof loadWebAccess = loadWebAccess) {
   const extension: InlineExtension = {
     name: 'web-access',
     factory: async (pi) => {
-      const { createWebAccessExtension } = await loadWebAccess()
+      const { createWebAccessExtension } = await load().catch((error: unknown) => {
+        // Pi records a failed inline extension and carries on, and nothing else reports it.
+        logger.warn('Could not load web search; this Session has no web search tools', {
+          error: error instanceof Error ? error.message : String(error),
+        })
+        throw error
+      })
       const webAccess = createWebAccessExtension({
         integrationName: OPENWAGGLE_WEB_ACCESS_INTEGRATION_NAME,
         config: () => webSearchRuntime().config,
