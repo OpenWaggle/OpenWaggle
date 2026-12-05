@@ -124,6 +124,12 @@ export default defineConfig({
           // this one, loaded on first use (scripts/vite/main-lazy-modules.ts).
           codeSplitting: false,
           keepNames: true,
+          // V8 keeps a script's source in memory for lazy compilation, one byte a character
+          // only while every character is Latin-1. Highlight grammars and entity tables put
+          // 39,000 characters above U+00FF into this file, so every process kept its 16.4 million
+          // characters as 33 MB instead of 16.5. Escaped, the file is 1% larger on disk and each
+          // process keeps 15 MiB less. check:main-bundle fails if one such character comes back.
+          charset: 'ascii',
         },
       },
     },
