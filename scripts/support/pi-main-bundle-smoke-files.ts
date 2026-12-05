@@ -15,3 +15,13 @@ export const PI_MAIN_BUNDLE_SMOKE_EXTENSION = {
   fileName: 'pi-main-bundle-smoke-extension.ts',
   toolName: 'typescript_tool',
 } as const
+
+/**
+ * The process whose first use of fetch or undici is the main bundle's undici loader
+ * (pi-main-bundle-undici-first-entry.ts), a script of its own: evaluating the smoke bundle loads
+ * Node's fetch, so its process cannot show which of the two the loader loads first.
+ */
+export const PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST = {
+  entry: 'scripts/support/pi-main-bundle-undici-first-entry.ts',
+  fileName: 'pi-main-bundle-undici-first.js',
+} as const

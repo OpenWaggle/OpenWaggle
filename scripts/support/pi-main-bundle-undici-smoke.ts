@@ -5,13 +5,15 @@
  * use. Only a bundle shows whether that works, so this shows that nothing earlier in the smoke, Pi's
  * import, its sessions and the web search fork included, loaded the file, then sends a request
  * through the MCP secure fetch to a server on loopback and checks the answer, that the request
- * loaded the file, and that the web search fork was handed the same undici
- * (pi-main-bundle-web-access-smoke.ts).
+ * loaded the file, that the web search fork was handed the same undici
+ * (pi-main-bundle-web-access-smoke.ts), and that Node's fetch kept its own dispatcher
+ * (pi-main-bundle-undici-dispatcher-smoke.ts).
  */
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { UNDICI_MODULE_FILE_NAME } from '../../src/main/adapters/undici/undici-module-file'
 import { loadedModuleExports } from './pi-main-bundle-smoke-loaded-modules'
+import { expectNodeDispatchers, globalDispatchers } from './pi-main-bundle-undici-dispatcher-smoke'
 import { checkWebAccessUndici } from './pi-main-bundle-web-access-smoke'
 
 const REQUEST_BODY = 'through-undici-module'
@@ -55,6 +57,7 @@ export async function checkBundledUndici(bundleDirectory: string) {
   if (loadedModuleExports(bundleDirectory, UNDICI_MODULE_FILE_NAME) !== null) {
     throw smokeFailure(`${UNDICI_MODULE_FILE_NAME} loaded before an MCP request needed undici`)
   }
+  const dispatchers = globalDispatchers()
   const { server, origin } = await loopbackEchoServer()
   const fetch = createSecureMcpFetch({ baseUrl: new URL(`${origin}/mcp`), allowPlainHttp: true })
   try {
@@ -70,13 +73,15 @@ export async function checkBundledUndici(bundleDirectory: string) {
         `an MCP request through the secure fetch did not load ${UNDICI_MODULE_FILE_NAME}`,
       )
     }
-    if ((await loadUndici()) !== undici) {
+    const loaded = await loadUndici()
+    if (loaded !== undici) {
       throw smokeFailure(
         `the bundle's undici loader gave another undici than ${UNDICI_MODULE_FILE_NAME}`,
       )
     }
+    expectNodeDispatchers(loaded, dispatchers, 'after an MCP request loaded undici')
     const webAccess = checkWebAccessUndici(undici)
-    return `one MCP request on loopback through ${UNDICI_MODULE_FILE_NAME}, ${webAccess}`
+    return `one MCP request on loopback through ${UNDICI_MODULE_FILE_NAME}, ${webAccess}, Node's fetch kept its dispatcher`
   } finally {
     await fetch.close()
     await closeServer(server)
