@@ -1,5 +1,8 @@
 import { setBedrockProviderLoader } from '@earendil-works/pi-ai/api/bedrock-converse-stream.lazy'
+import { createLogger } from '../../logger'
 import { withExpiredCredentialRetry } from './pi-bedrock-credential-retry'
+
+const logger = createLogger('pi/bedrock')
 
 let registered = false
 let loadedStreams: ReturnType<typeof loadBedrockStreams> | undefined
@@ -38,8 +41,12 @@ async function loadBedrockStreams() {
  * (Pi's own form for Node bundles, `lazy-bedrock-provider`), so the lazy loader uses it and skips
  * the unresolvable import, and no process evaluates the implementation, or loads the AWS SDK,
  * before its first Bedrock request. Pi reads the loader per stream call and never memoizes it, so
- * registering any time before a request is issued is sufficient. Called both at runtime module
- * load and at the ModelRuntime construction chokepoint; the guard makes repeats free.
+ * registering any time before a request is issued is sufficient. Called wherever a ModelRuntime
+ * is made (pi-provider-catalog.ts, pi-session-title-generator.ts); the guard makes repeats free.
+ *
+ * A load that fails, as when aws-sdk-module.js is missing, stays failed for the process: the
+ * bundle keeps the error of a module that threw while it was evaluated. Pi turns it into the
+ * request's error message and logs nothing, so it is logged here, once.
  */
 export function registerPiBundledBedrockProvider() {
   if (registered) {
@@ -47,7 +54,12 @@ export function registerPiBundledBedrockProvider() {
   }
 
   setBedrockProviderLoader(() => {
-    loadedStreams ??= loadBedrockStreams()
+    loadedStreams ??= loadBedrockStreams().catch((error: unknown) => {
+      logger.warn('Could not load Amazon Bedrock; its requests fail in this process', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+      throw error
+    })
     return loadedStreams
   })
   registered = true
