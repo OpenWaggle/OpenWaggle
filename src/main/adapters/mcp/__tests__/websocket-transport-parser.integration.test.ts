@@ -58,6 +58,31 @@ describe('the legacy WebSocket transport and the SDK message parser', () => {
     expect(connections).not.toHaveBeenCalled()
   })
 
+  // With the SDK in the main bundle a refused URL always failed with its own reason. Loaded
+  // alongside the check, an SDK file that could not load would answer first and hide it.
+  it('refuses a URL it may not connect to with that reason, before it loads the SDK', async () => {
+    const { server, port } = await listen()
+    const connections = vi.fn()
+    server.on('connection', connections)
+    // Plain ws:// to a named host on the local network, with neither allowed.
+    const transport = new LegacyWebSocketClientTransport({
+      url: new URL(`ws://lan.example:${String(port)}/mcp`),
+      headers: {},
+      resolveHostname: async () => [{ address: '127.0.0.1', family: 4 }],
+    })
+    transports.push(transport)
+
+    const refusal = await transport.start().then(
+      () => null,
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    )
+
+    expect(refusal).not.toBeNull()
+    expect(refusal).not.toContain('client SDK')
+    expect(parser.load).not.toHaveBeenCalled()
+    expect(connections).not.toHaveBeenCalled()
+  })
+
   // Parsing stays synchronous: what the server sent before it closed arrives before the close.
   it('parses each message the server sends, in order, before the close that follows them', async () => {
     const { server, port } = await listen()
