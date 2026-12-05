@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  lazyModuleStartupFailures,
   MAIN_LAZY_MODULE_FILES,
   mainLazyModuleFailures,
   missingPackagedLazyModules,
@@ -96,6 +97,25 @@ describe('the main lazy modules check', () => {
     expect(mainLazyModuleFailures(build({ modules }))).toEqual([
       expect.stringContaining(`${name} belongs in ${fileName}`),
     ])
+  })
+})
+
+describe('a main bundle start', () => {
+  function start(files: readonly string[]) {
+    return [{ argv: ['host', 'start'], loaded: ['electron'], files, error: null }]
+  }
+
+  it.each(MAIN_LAZY_MODULE_FILES)('fails a start that loads %s', (file) => {
+    expect(lazyModuleStartupFailures(start([file]))).toEqual([
+      expect.stringContaining(
+        `\`openwaggle host start\` loads ${file} while the main bundle starts`,
+      ),
+    ])
+  })
+
+  it('passes a start that loads no lazy module', () => {
+    expect(lazyModuleStartupFailures(start([]))).toEqual([])
+    expect(lazyModuleStartupFailures(start(['codemode-worker.js']))).toEqual([])
   })
 })
 

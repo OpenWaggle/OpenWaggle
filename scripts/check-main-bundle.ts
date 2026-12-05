@@ -8,7 +8,11 @@
 import { readFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { MAIN_LAZY_MODULE_FILES, mainLazyModuleFailures } from './main-bundle-lazy-modules'
+import {
+  lazyModuleStartupFailures,
+  MAIN_LAZY_MODULE_FILES,
+  mainLazyModuleFailures,
+} from './main-bundle-lazy-modules'
 import { MAIN_WORKER_FILES, mainWorkerEntryFailures } from './main-bundle-worker-entries'
 import { MAIN_PROCESSES, parseMainChunkManifest, processStartupChunks } from './main-bundle-graph'
 import { disallowedTopLevelRequires } from './main-bundle-requires'
@@ -103,11 +107,11 @@ async function main() {
   const entry = manifest.find((chunk) => chunk.isEntry)
   if (entry) {
     const probed = probeStartupExternals(path.join(MAIN_OUT_DIRECTORY, entry.file))
-    failures.push(...startupExternalFailures(probed))
+    failures.push(...startupExternalFailures(probed), ...lazyModuleStartupFailures(probed))
     lines.push(
       ...probed.map(
         (result) =>
-          `startup of ${result.argv.join(' ')}: loads ${result.loaded.join(', ') || 'nothing external'}`,
+          `startup of ${result.argv.join(' ')}: loads ${[...result.loaded, ...result.files].join(', ') || 'nothing external'}`,
       ),
     )
   }

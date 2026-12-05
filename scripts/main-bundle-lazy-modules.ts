@@ -1,5 +1,6 @@
 import { dirnameJoinedNames } from './main-bundle-dirname-joins'
 import { disallowedTopLevelRequires } from './main-bundle-requires'
+import type { StartupProbeResult } from './main-bundle-startup-externals'
 import { MAIN_LAZY_MODULES, packageOfModule } from './vite/main-lazy-modules'
 
 /** The main build's output, as `check:main-bundle` reads it from `out/main`. */
@@ -58,6 +59,27 @@ export function mainLazyModuleFailures(build: MainLazyModuleBuild) {
     }
     return failures
   })
+}
+
+/**
+ * Failures for `check:main-bundle`: a lazy module file a process required while the main bundle
+ * started (main-bundle-startup-externals.ts). Its loader ran at startup, so every such process
+ * reads and compiles the megabytes the file was made to keep out of its startup. The file requires
+ * only Node built-ins, so the packages the start loaded cannot show it.
+ */
+export function lazyModuleStartupFailures(
+  results: readonly StartupProbeResult[],
+  files: readonly string[] = MAIN_LAZY_MODULE_FILES,
+) {
+  return results.flatMap((result) =>
+    result.files
+      .filter((file) => files.includes(file))
+      .map(
+        (file) =>
+          `\`${['openwaggle', ...result.argv].join(' ')}\` loads ${file} while the main bundle starts; ` +
+          'its loader must run only on the first use of what it loads (scripts/vite/main-lazy-modules.ts).',
+      ),
+  )
 }
 
 /**

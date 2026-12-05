@@ -31,8 +31,18 @@ describe('main bundle startup externals', () => {
   it('accepts a package whose initializer runs only on use, and passes the argument vector', async () => {
     const file = bundle('lazy-on-use.cts')
     const results = probeStartupExternals(file, [['--version']])
-    expect(results).toEqual([{ argv: ['--version'], loaded: ['electron'], error: null }])
+    expect(results).toEqual([{ argv: ['--version'], loaded: ['electron'], files: [], error: null }])
     expect(startupExternalFailures(results)).toEqual([])
+  })
+
+  // A lazy module's loader that ran at startup would load megabytes no process needs then, and
+  // require nothing but built-ins, so only the files it requires beside the bundle show it.
+  it('reports the files beside the bundle it requires while it starts', () => {
+    const results = probeStartupExternals(bundle('lazy-module-at-startup.cts'), [['--version']])
+
+    expect(results).toEqual([
+      { argv: ['--version'], loaded: ['electron'], files: ['lazy-module.cts'], error: null },
+    ])
   })
 
   it('fails a start the stubs could not complete, since it may hide later loads', async () => {

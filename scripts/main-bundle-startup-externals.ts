@@ -85,6 +85,8 @@ export interface StartupProbeResult {
   readonly argv: readonly string[]
   /** External packages, in the order the bundle first required them. */
   readonly loaded: readonly string[]
+  /** Files beside the bundle it required by path, by name: a lazy module loads on first use. */
+  readonly files: readonly string[]
   /** Whatever the bundle threw while it started under the stubs, if anything. */
   readonly error: string | null
 }
@@ -92,11 +94,15 @@ export interface StartupProbeResult {
 const PROBE_TIMEOUT_MS = 60_000
 const PROBE_MAX_BUFFER_BYTES = 1024 * 1024
 
-/** The probe's last line: the modules the bundle loaded, and its load error if any. */
+/** The probe's last line: the modules and files the bundle loaded, and its load error if any. */
 const startupProbeOutputSchema = Schema.Struct({
   loaded: Schema.Array(Schema.Unknown),
+  files: Schema.Array(Schema.Unknown),
   error: unknownField,
 })
+
+const strings = (values: readonly unknown[]) =>
+  values.filter((entry): entry is string => typeof entry === 'string')
 
 /** Evaluates `bundlePath` once per argument vector, in a throwaway HOME, and reports its loads. */
 export function probeStartupExternals(
@@ -121,11 +127,13 @@ export function probeStartupExternals(
       if (!Schema.is(startupProbeOutputSchema)(parsed)) {
         throw new Error(`The startup probe printed ${line}.`)
       }
-      return {
+      const result: StartupProbeResult = {
         argv,
-        loaded: parsed.loaded.filter((entry): entry is string => typeof entry === 'string'),
+        loaded: strings(parsed.loaded),
+        files: strings(parsed.files),
         error: typeof parsed.error === 'string' ? parsed.error : null,
       }
+      return result
     })
   } finally {
     rmSync(home, { recursive: true, force: true })
