@@ -3,9 +3,10 @@
  * configuration. The main build keeps each SDK in a file of its own beside the main bundle
  * (scripts/vite/main-lazy-modules.ts): Pi's import of the SDK resolves to a stand-in that requires
  * that file when Pi first needs the SDK. Only a bundle shows whether that works, so this sends a
- * prompt through a Pi session to each SDK's API, at a local server that streams the answer back,
- * and checks the answer, the SDK's own request header, and that the SDK's file loaded for that
- * request and not before. Nothing leaves the machine.
+ * prompt through a Pi session to an API of each SDK and of the OpenAI SDK's second class, at a
+ * local server that streams the answer back, and checks the answer, the request header only that
+ * SDK class sends, and that the SDK's file loaded for its first request and not before. Nothing
+ * leaves the machine. Not run: OpenRouter images and Vertex AI, which use the same stand-ins.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -69,6 +70,64 @@ const OPENAI_CASE: ProviderSdkCase = {
   sdkHeader: (request) => request.headers['x-stainless-lang'] === 'js',
 }
 
+/** The server-sent events of a Responses API stream that answers with one message. */
+function responsesStream(answer: string) {
+  const message = { type: 'message', id: 'msg_smoke', role: 'assistant' }
+  const response = { id: 'resp_smoke', output: [] }
+  return [
+    { type: 'response.created', response: { ...response, status: 'in_progress' } },
+    {
+      type: 'response.output_item.added',
+      output_index: 0,
+      item: { ...message, status: 'in_progress', content: [] },
+    },
+    ...answer.split(/(?= )/u).map((delta) => ({
+      type: 'response.output_text.delta',
+      output_index: 0,
+      item_id: message.id,
+      content_index: 0,
+      delta,
+    })),
+    {
+      type: 'response.output_item.done',
+      output_index: 0,
+      item: {
+        ...message,
+        status: 'completed',
+        content: [{ type: 'output_text', text: answer, annotations: [] }],
+      },
+    },
+    {
+      type: 'response.completed',
+      response: {
+        ...response,
+        status: 'completed',
+        usage: { input_tokens: 3, output_tokens: 2, total_tokens: 5 },
+      },
+    },
+  ].map((event) => `data: ${JSON.stringify(event)}\n\n`)
+}
+
+/**
+ * The SDK's second class, `AzureOpenAI`, and the Responses API, which Pi's compaction and its
+ * OpenAI and ChatGPT models use too. The file is loaded by then.
+ */
+const AZURE_OPENAI_CASE: ProviderSdkCase = {
+  fileName: OPENAI_MODULE_FILE_NAME,
+  provider: 'smoke-azure',
+  api: 'azure-openai-responses',
+  basePath: '/azure/openai/v1',
+  answer: 'azure openai sdk streamed from the bundle',
+  handles: (request) => request.url?.startsWith('/azure/openai/v1/responses') === true,
+  stream: (response, answer) => {
+    for (const event of responsesStream(answer)) response.write(event)
+    response.end()
+  },
+  // Only `AzureOpenAI` sends the key in `api-key`; `OpenAI` sends it as a bearer token.
+  sdkHeader: (request) =>
+    request.headers['x-stainless-lang'] === 'js' && request.headers['api-key'] === 'smoke-key',
+}
+
 /** One server-sent event of Gemini's `streamGenerateContent`: the next piece of the answer. */
 function geminiChunk(text: string, finishReason?: string) {
   return `data: ${JSON.stringify({
@@ -105,7 +164,7 @@ const GOOGLE_CASE: ProviderSdkCase = {
     String(request.headers['x-goog-api-client']).startsWith('google-genai-sdk/'),
 }
 
-const PROVIDER_SDK_CASES: readonly ProviderSdkCase[] = [OPENAI_CASE, GOOGLE_CASE]
+const PROVIDER_SDK_CASES: readonly ProviderSdkCase[] = [OPENAI_CASE, AZURE_OPENAI_CASE, GOOGLE_CASE]
 
 function smokeFailure(message: string) {
   return new Error(`Pi main bundle smoke: ${message}`)
@@ -218,12 +277,15 @@ export async function checkBundledProviderSdks(
   const server = await startProviderServer(PROVIDER_SDK_CASES)
   const agentDir = path.join(workDirectory, 'provider-sdk-agent')
   const results: string[] = []
+  const requested = new Set<string>()
   try {
     await writeModels(path.join(agentDir, 'models.json'), server.origin)
     for (const sdk of PROVIDER_SDK_CASES) {
-      if (moduleFileLoaded(bundleDirectory, sdk.fileName)) {
+      // The first case of a file also shows that nothing before it loaded the file.
+      if (!requested.has(sdk.fileName) && moduleFileLoaded(bundleDirectory, sdk.fileName)) {
         throw smokeFailure(`${sdk.fileName} loaded before any ${sdk.api} request`)
       }
+      requested.add(sdk.fileName)
       const { text, failure } = await promptThrough(pi, workDirectory, agentDir, sdk)
       if (text !== sdk.answer) {
         const urls = server.received.map((request) => request.url).join(', ') || 'nothing'
