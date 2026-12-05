@@ -41,7 +41,8 @@ beforeAll(async () => {
   outDir = await mkdtemp(path.resolve('.tmp', 'main-worker-entries-'))
   for (const worker of MAIN_WORKER_ENTRIES) await buildMainWorkerEntry(worker, outDir)
   // The main directory of a build holds the lazy modules too, and the packaged probe requires them.
-  // Built with what the main build hands them: its define, and the aliases of Pi's dependencies.
+  // Built with the lazy modules' define and the aliases of Pi's dependencies, not the main build's
+  // whole `define`, so a file here can differ in bytes from the app's. Each loads as the app's does.
   await buildMainLazyModules(MAIN_LAZY_MODULES, outDir, {
     define: MAIN_LAZY_MODULE_DEFINE,
     alias: PI_AI_DEPENDENCY_ALIAS,
