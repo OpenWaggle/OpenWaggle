@@ -19,16 +19,38 @@ function highlightJsFile(file: string) {
 }
 
 const PI_HIGHLIGHT_IMPORT = /^import \w+ from "highlight\.js\/(?<file>lib\/[^"]+)";$/gmu
+/** Any import statement of highlight.js, however it is written. */
+const ANY_HIGHLIGHT_IMPORT = /^import\b[^\n]*["']highlight\.js(?:\/[^"']*)?["']/gmu
+const HIGHLIGHT_CORE = 'lib/core.js'
 
 /**
- * The highlight.js files Pi's syntax highlighting imports when it loads, as paths inside the
- * package: the core and the languages it registers on it at once. Read from its static imports, so
- * a Pi release that registers other languages at startup changes them with it.
+ * The highlight.js files a built module imports when it loads, as paths inside the package. It
+ * reads imports written as Pi's build writes them, and fails on one written another way or on a
+ * module with no import of the core: a short list would make `check:main-bundle` blame the main
+ * bundle for a file Pi imports at startup.
+ */
+export function highlightFilesImportedBy(source: string) {
+  const files = [...source.matchAll(PI_HIGHLIGHT_IMPORT)].flatMap((match) =>
+    match.groups?.file === undefined ? [] : [match.groups.file],
+  )
+  const statements = source.match(ANY_HIGHLIGHT_IMPORT) ?? []
+  if (files.length !== statements.length || !files.includes(HIGHLIGHT_CORE)) {
+    throw new Error(
+      'scripts/vite/highlight-languages-lazy-module.ts cannot read every highlight.js import of ' +
+        "Pi's dist/utils/syntax-highlight.js, or finds no import of its core. It reads " +
+        '`import name from "highlight.js/lib/<file>";`: teach it how Pi imports highlight.js now.',
+    )
+  }
+  return files
+}
+
+/**
+ * The highlight.js files Pi's syntax highlighting imports when it loads: the core and the
+ * languages it registers on it at once. Read from its static imports, so a Pi release that
+ * registers other languages at startup changes them with it.
  */
 function piStartupHighlightFiles() {
-  return [...readFileSync(piSyntaxHighlightFile(), 'utf8').matchAll(PI_HIGHLIGHT_IMPORT)].flatMap(
-    (match) => (match.groups?.file === undefined ? [] : [match.groups.file]),
-  )
+  return highlightFilesImportedBy(readFileSync(piSyntaxHighlightFile(), 'utf8'))
 }
 
 /**

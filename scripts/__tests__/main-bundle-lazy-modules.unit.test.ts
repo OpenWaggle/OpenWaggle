@@ -7,7 +7,10 @@ import {
   mainLazyModuleFailures,
   missingPackagedLazyModules,
 } from '../main-bundle-lazy-modules'
-import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from '../vite/highlight-languages-lazy-module'
+import {
+  HIGHLIGHT_LANGUAGES_LAZY_MODULE,
+  highlightFilesImportedBy,
+} from '../vite/highlight-languages-lazy-module'
 import {
   JITI_LAZY_MODULE,
   MAIN_LAZY_MODULES,
@@ -263,6 +266,38 @@ describe('a package the main bundle loads from a lazy module', () => {
     expect(shares).toEqual(
       expect.arrayContaining(['lib/languages/bash.js', 'lib/languages/typescript.js']),
     )
+  })
+
+  it('reads the highlight.js files a module imports when it loads', () => {
+    const source = [
+      'import hljs from "highlight.js/lib/core.js";',
+      'import bash from "highlight.js/lib/languages/bash.js";',
+      'import { decode } from "./html.js";',
+      '    void import("highlight.js/lib/index.js").then(() => resolve());',
+    ].join('\n')
+
+    expect(highlightFilesImportedBy(source)).toEqual(['lib/core.js', 'lib/languages/bash.js'])
+  })
+
+  // A file it could not read would leave the list short, and check:main-bundle would then blame the
+  // main bundle for holding a file Pi imports at startup.
+  it.each([
+    ['in single quotes', "import hljs from 'highlight.js/lib/core.js';"],
+    ['with named imports', 'import hljs, { HLJSApi } from "highlight.js/lib/core.js";'],
+    ['for its side effects', 'import "highlight.js/lib/languages/bash.js";'],
+    ['of the package itself', 'import hljs from "highlight.js";'],
+  ])('refuses an import of highlight.js written %s, which it cannot read', (_form, statement) => {
+    const source = `import hljs from "highlight.js/lib/core.js";\n${statement}`
+
+    expect(() => highlightFilesImportedBy(source)).toThrow(
+      'cannot read every highlight.js import of Pi',
+    )
+  })
+
+  it('refuses a module that no longer imports the highlight.js core', () => {
+    expect(() =>
+      highlightFilesImportedBy('import bash from "highlight.js/lib/languages/bash.js";'),
+    ).toThrow('cannot read every highlight.js import of Pi')
   })
 })
 
