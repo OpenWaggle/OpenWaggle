@@ -27,6 +27,7 @@ import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
 import { checkBundledProviderSdks } from './pi-main-bundle-provider-sdk-smoke'
 import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
 import { checkBundledUndici } from './pi-main-bundle-undici-smoke'
+import { checkBundledMcpSdks } from './pi-main-bundle-mcp-sdk-smoke'
 
 const MCP_CONNECT_TIMEOUT_MS = 20_000
 const MCP_POLL_MS = 50
@@ -465,10 +466,11 @@ async function main() {
     const highlightLanguages = await checkBundledHighlightLanguages(
       path.dirname(process.argv[1] ?? ''),
     )
-    // After every other step, so it also shows that nothing before it loaded undici.
+    // After every Session, so each also shows that none of them loaded its file.
     const undici = await checkBundledUndici(path.dirname(process.argv[1] ?? ''))
+    const mcpSdks = await checkBundledMcpSdks(path.dirname(process.argv[1] ?? ''))
     process.stdout.write(
-      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth, undici })}\n`,
+      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth, undici, mcpSdks })}\n`,
     )
   } finally {
     await rm(workDirectory, { recursive: true, force: true })
