@@ -17,7 +17,7 @@ describe('main bundle dependencies', () => {
   })
 
   it('loads the PDF reader from node_modules', () => {
-    // The web search fork imports `unpdf`; bundled, it added 2.7 MB for the copy the attachment
+    // The web search fork imports `unpdf`; bundled, it added 1.7 MB for the copy the attachment
     // worker already loads.
     expect(isLazyMainExternal('unpdf')).toBe(true)
   })

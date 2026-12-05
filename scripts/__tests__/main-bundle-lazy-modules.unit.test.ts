@@ -83,7 +83,7 @@ describe('the main lazy modules check', () => {
   )
 
   // The regression this guards: one static import of the fork from the main bundle's own source
-  // puts its 2.8 MB back into what every process reads at startup.
+  // puts the fork (3.0 MB as its own file) back into what every process reads at startup.
   it.each(
     MAIN_LAZY_MODULES.flatMap((module) =>
       module.owns.map((name) => ({ name, fileName: module.fileName })),
@@ -157,7 +157,7 @@ describe('a lazy module peer', () => {
 
 describe('a package the main bundle loads from a lazy module', () => {
   // Pi imports `jiti/static` once bundled and `jiti` otherwise: either one resolved to the package
-  // puts jiti and its 1.5 MB Babel transform back into what every process reads at startup.
+  // puts jiti and its Babel transform (1.7 MB) back into what every process reads at startup.
   it.each(['jiti', 'jiti/static'])('resolves %s to the typed loader of jiti-module.js', (name) => {
     const loader = mainBundleLoaderOf(name)
 

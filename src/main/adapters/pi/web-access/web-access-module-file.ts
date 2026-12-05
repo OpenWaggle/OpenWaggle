@@ -1,6 +1,6 @@
 /**
  * The web search fork's place in a built app. The main build keeps `@openwaggle/web-access` and the
- * HTML and Markdown readers it brings (about 2.9 MB) out of the main bundle, which the desktop app,
+ * HTML and Markdown readers it brings (3.0 MB) out of the main bundle, which the desktop app,
  * the Session Host and every CLI command read and compile at startup, and emits them to this file
  * beside it (scripts/vite/main-lazy-modules.ts). The process that loads a Session's extensions
  * requires it then (web-access-module.ts).

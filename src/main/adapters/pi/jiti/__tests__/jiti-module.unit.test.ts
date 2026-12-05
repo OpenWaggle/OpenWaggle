@@ -53,7 +53,7 @@ describe('loading the emitted jiti module', () => {
     expect(node.deferred).toEqual([])
   })
 
-  // A Session Host is killed, never exits: without this write it would compile 1.6 MB on every start.
+  // A Session Host is killed, never exits: without this write it would compile 1.7 MB on every start.
   it('writes the compile cache after the load, off the path of the extension load that asked', () => {
     const node = runtime()
 
