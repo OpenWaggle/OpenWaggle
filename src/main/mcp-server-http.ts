@@ -1,16 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { toNodeHandler } from '@modelcontextprotocol/node'
-import {
-  createMcpHandler,
-  hostHeaderValidationResponse,
-  localhostAllowedHostnames,
-  localhostAllowedOrigins,
-  type McpServerFactory,
-  originValidationResponse,
-  validateHostHeader,
-  validateOriginHeader,
-} from '@modelcontextprotocol/server'
+import type { toNodeHandler } from '@modelcontextprotocol/node'
+import type { McpServerFactory } from '@modelcontextprotocol/server'
 import { mcpNodeRequestLike } from './mcp-node-request-like'
 import {
   McpHttpRequestBodyCapacityError,
@@ -21,6 +12,8 @@ import {
   readMcpHttpRequestBody,
   resolveMcpHttpRequestBodyPolicy,
 } from './mcp-server-http-request-body'
+import { loadMcpServerSdk } from './mcp-server-sdk/mcp-server-sdk'
+import type { McpServerSdk } from './mcp-server-sdk/mcp-server-sdk-module'
 
 const LOOPBACK_HOST = '127.0.0.1'
 const MCP_PATH = '/mcp'
@@ -81,11 +74,18 @@ function rejectRawRequest(
 }
 
 function validateRawRequest(
+  sdk: McpServerSdk,
   request: IncomingMessage,
   response: ServerResponse,
   expectedDigest: Buffer,
   maxRequestBodyBytes: number,
 ) {
+  const {
+    localhostAllowedHostnames,
+    localhostAllowedOrigins,
+    validateHostHeader,
+    validateOriginHeader,
+  } = sdk
   const path = requestPath(request)
   if (path === undefined) {
     rejectRawRequest(request, response, HTTP_BAD_REQUEST, 'Invalid request target.')
@@ -171,6 +171,7 @@ function respondToRequestFailure(
 }
 
 function makeLoopbackRequestListener(input: {
+  readonly sdk: McpServerSdk
   readonly expectedDigest: Buffer
   readonly nodeHandler: ReturnType<typeof toNodeHandler>
   readonly bodyPolicy: ReturnType<typeof resolveMcpHttpRequestBodyPolicy>
@@ -182,6 +183,7 @@ function makeLoopbackRequestListener(input: {
   })
   return (request: IncomingMessage, response: ServerResponse) => {
     const validated = validateRawRequest(
+      input.sdk,
       request,
       response,
       input.expectedDigest,
@@ -236,6 +238,15 @@ export async function serveDualEraMcpLoopbackHttp(
   }
   const bodyPolicy = resolveMcpHttpRequestBodyPolicy(input)
   const expectedDigest = digest(input.bearerToken)
+  const sdk = await loadMcpServerSdk()
+  const {
+    createMcpHandler,
+    hostHeaderValidationResponse,
+    localhostAllowedHostnames,
+    localhostAllowedOrigins,
+    originValidationResponse,
+    toNodeHandler,
+  } = sdk
   const handler = createMcpHandler(input.factory, {
     legacy: 'stateless',
     ...(input.maxSubscriptions === undefined ? {} : { maxSubscriptions: input.maxSubscriptions }),
@@ -270,6 +281,7 @@ export async function serveDualEraMcpLoopbackHttp(
   })
   const server = createServer(
     makeLoopbackRequestListener({
+      sdk,
       expectedDigest,
       nodeHandler,
       bodyPolicy,
