@@ -28,6 +28,9 @@
     // The main bundle's lazy module entries: the main build emits each beside the bundle by path
     // (scripts/vite/main-lazy-modules.ts), and the main bundle requires it by file name.
     "src/main/adapters/pi/web-access/web-access-module-entry.ts",
+    // The loader of the jiti lazy module: the main build resolves Pi's `jiti` and `jiti/static`
+    // imports to it (`replaces` in scripts/vite/main-lazy-modules.ts), so no source imports it.
+    "src/main/adapters/pi/jiti/jiti-static.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

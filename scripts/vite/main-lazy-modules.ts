@@ -1,5 +1,8 @@
+import { realpathSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { build, type Plugin, type UserConfig } from 'vite'
+import { JITI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/jiti/jiti-module-file'
 import {
   WEB_ACCESS_MODULE_FILE_NAME,
   WEB_ACCESS_PEER_PACKAGES,
@@ -21,16 +24,30 @@ export interface MainLazyModule {
   readonly external: readonly string[]
   /**
    * Packages the main bundle holds and hands the module when it loads it, so neither is bundled
-   * twice nor loaded twice in one process. Each import of one resolves to a stand-in that reads the
-   * package from `slot`, a source module exporting `slotExport(name)`.
+   * twice nor loaded twice in one process. None when the module imports nothing the bundle holds.
    */
-  readonly peers: {
-    readonly packages: readonly string[]
-    readonly slot: string
-    readonly slotExport: string
-  }
+  readonly peers?: MainLazyModulePeers
   /** Packages whose source must reach a process only through this module, never the main bundle. */
   readonly owns: readonly string[]
+  /**
+   * For a module built from a package's own entry: the package specifiers that, in the main build
+   * only, resolve to `loader` instead, a source module that requires this file by path and exports
+   * what they would. The module's own build still resolves them to the package.
+   */
+  readonly replaces?: {
+    readonly specifiers: readonly string[]
+    readonly loader: string
+  }
+}
+
+/**
+ * Each import of a peer package resolves to a stand-in that reads the package from `slot`, a source
+ * module exporting `slotExport(name)`.
+ */
+export interface MainLazyModulePeers {
+  readonly packages: readonly string[]
+  readonly slot: string
+  readonly slotExport: string
 }
 
 /** OpenWaggle's web search fork (src/main/adapters/pi/web-access/web-access-module-file.ts). */
@@ -47,7 +64,36 @@ export const WEB_ACCESS_LAZY_MODULE: MainLazyModule = {
   owns: ['@openwaggle/web-access'],
 }
 
-export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [WEB_ACCESS_LAZY_MODULE]
+/**
+ * jiti's static entry (`jiti/static`): jiti with its Babel transform imported up front, as Pi's
+ * extension loader imports it once bundled. jiti comes with Pi rather than as the app's own
+ * dependency, so it is found from Pi's directory.
+ */
+function jitiStaticEntry() {
+  const piManifest = realpathSync(
+    path.resolve('node_modules/@earendil-works/pi-coding-agent/package.json'),
+  )
+  const jitiManifest = createRequire(piManifest).resolve('jiti/package.json')
+  return path.join(path.dirname(jitiManifest), 'lib', 'jiti-static.mjs')
+}
+
+/** jiti, which Pi loads extension files with (src/main/adapters/pi/jiti/jiti-module-file.ts). */
+export const JITI_LAZY_MODULE: MainLazyModule = {
+  entry: jitiStaticEntry(),
+  fileName: JITI_MODULE_FILE_NAME,
+  external: [],
+  owns: ['jiti'],
+  replaces: {
+    // Pi imports `jiti/static` once bundled (PI_BUNDLED_NODE) and `jiti` otherwise.
+    specifiers: ['jiti', 'jiti/static'],
+    loader: path.resolve('src/main/adapters/pi/jiti/jiti-static.ts'),
+  },
+}
+
+export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
+  WEB_ACCESS_LAZY_MODULE,
+  JITI_LAZY_MODULE,
+]
 
 /** The `define` that tells the main bundle's source its lazy modules are files beside it. */
 export const MAIN_LAZY_MODULE_DEFINE = { __OW_WEB_ACCESS_MODULE__: 'true' }
@@ -55,7 +101,7 @@ export const MAIN_LAZY_MODULE_DEFINE = { __OW_WEB_ACCESS_MODULE__: 'true' }
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'
 
 /** The CommonJS body of the stand-in for one peer package: the module the main bundle handed over. */
-export function peerModuleSource(peers: MainLazyModule['peers'], specifier: string) {
+export function peerModuleSource(peers: MainLazyModulePeers, specifier: string) {
   return `module.exports = require(${JSON.stringify(peers.slot)}).${peers.slotExport}(${JSON.stringify(specifier)});\n`
 }
 
@@ -76,9 +122,9 @@ function packageRoot(specifier: string) {
  * Resolves the module's peer packages to their stand-ins, and fails the build if a peer package's
  * own source is bundled anyway: through a subpath not listed as a peer, it would be a second copy.
  */
-function lazyModulePeersPlugin(module: MainLazyModule) {
-  const peerPackages = new Set(module.peers.packages)
-  const peerRoots = new Set(module.peers.packages.map(packageRoot))
+function lazyModulePeersPlugin(fileName: string, peers: MainLazyModulePeers) {
+  const peerPackages = new Set(peers.packages)
+  const peerRoots = new Set(peers.packages.map(packageRoot))
   return {
     name: 'openwaggle:main-lazy-module-peers',
     enforce: 'pre',
@@ -91,7 +137,7 @@ function lazyModulePeersPlugin(module: MainLazyModule) {
     load(id) {
       if (!id.startsWith(PEER_MODULE_PREFIX)) return null
       return {
-        code: peerModuleSource(module.peers, id.slice(PEER_MODULE_PREFIX.length)),
+        code: peerModuleSource(peers, id.slice(PEER_MODULE_PREFIX.length)),
         moduleType: 'js',
       }
     },
@@ -104,7 +150,7 @@ function lazyModulePeersPlugin(module: MainLazyModule) {
         })
       if (bundled.length === 0) return
       throw new Error(
-        `${module.fileName} bundles ${bundled.slice(0, 3).join(', ')}: the main bundle already holds ` +
+        `${fileName} bundles ${bundled.slice(0, 3).join(', ')}: the main bundle already holds ` +
           'that package. List the imported specifier as a peer of the lazy module.',
       )
     },
@@ -120,7 +166,7 @@ interface MainLazyModuleBuildOptions {
  * Bundles one lazy module into `outDir`: a CommonJS file with its own code and source
  * dependencies, minified with names kept and a hidden map like the main bundle. It is written in
  * ASCII: V8 keeps a script's source, as two bytes a character once any character is outside
- * Latin-1, which the HTML readers' entity and math tables are.
+ * Latin-1, which the HTML readers' entity and math tables and Babel's identifier tables are.
  */
 export async function buildMainLazyModule(
   module: MainLazyModule,
@@ -133,7 +179,8 @@ export async function buildMainLazyModule(
     define: options.define ?? {},
     resolve: { alias: options.alias ?? [] },
     ssr: { noExternal: true, target: 'node' },
-    plugins: [lazyModulePeersPlugin(module)],
+    plugins:
+      module.peers === undefined ? [] : [lazyModulePeersPlugin(module.fileName, module.peers)],
     build: {
       ssr: module.entry,
       outDir,
@@ -146,6 +193,8 @@ export async function buildMainLazyModule(
         checks: { bundlerTimings: false },
         output: {
           format: 'cjs',
+          // jiti's entry exports `createJiti` and a default; the loaders read named exports only.
+          exports: 'named',
           entryFileNames: module.fileName,
           codeSplitting: false,
           keepNames: true,
@@ -156,9 +205,19 @@ export async function buildMainLazyModule(
   })
 }
 
+/** The source module the main bundle imports in place of `specifier`, or null for the package. */
+export function mainBundleLoaderOf(
+  specifier: string,
+  modules: readonly MainLazyModule[] = MAIN_LAZY_MODULES,
+) {
+  const module = modules.find((candidate) => candidate.replaces?.specifiers.includes(specifier))
+  return module?.replaces?.loader ?? null
+}
+
 /**
  * Emits the main bundle's lazy modules (`MAIN_LAZY_MODULES`) beside it after every main build, with
- * the main build's `define` and aliases. Builds that do not emit the app's `index.js` get none.
+ * the main build's `define` and aliases, and resolves the specifiers a lazy module `replaces` to
+ * its loader. Builds that do not emit the app's `index.js` get no lazy modules.
  */
 export function mainLazyModulesPlugin(modules: readonly MainLazyModule[] = MAIN_LAZY_MODULES) {
   let outDir = ''
@@ -167,6 +226,13 @@ export function mainLazyModulesPlugin(modules: readonly MainLazyModule[] = MAIN_
   return {
     name: 'openwaggle:main-lazy-modules',
     apply: 'build',
+    resolveId: {
+      // Before Vite's resolver, which would find the package and bundle it.
+      order: 'pre',
+      handler(source) {
+        return mainBundleLoaderOf(source, modules)
+      },
+    },
     configResolved(config) {
       outDir = path.resolve(config.root, config.build.outDir)
       define = config.define ?? {}

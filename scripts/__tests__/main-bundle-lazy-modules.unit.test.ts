@@ -1,10 +1,18 @@
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   MAIN_LAZY_MODULE_FILES,
   mainLazyModuleFailures,
   missingPackagedLazyModules,
 } from '../main-bundle-lazy-modules'
-import { MAIN_LAZY_MODULES, packageOfModule, peerModuleSource } from '../vite/main-lazy-modules'
+import {
+  JITI_LAZY_MODULE,
+  MAIN_LAZY_MODULES,
+  mainBundleLoaderOf,
+  packageOfModule,
+  peerModuleSource,
+} from '../vite/main-lazy-modules'
 
 /** A main bundle that loads every lazy module as the app does, minified as Rolldown writes it. */
 function mainBundle(skip?: string) {
@@ -124,5 +132,34 @@ describe('a lazy module peer', () => {
     expect(peerModuleSource(peers, 'typebox')).toBe(
       'module.exports = require("/repo/src/peers.ts").peer("typebox");\n',
     )
+  })
+})
+
+describe('a package the main bundle loads from a lazy module', () => {
+  // Pi imports `jiti/static` once bundled and `jiti` otherwise: either one resolved to the package
+  // puts jiti and its 1.5 MB Babel transform back into what every process reads at startup.
+  it.each(['jiti', 'jiti/static'])('resolves %s to the typed loader of jiti-module.js', (name) => {
+    const loader = mainBundleLoaderOf(name)
+
+    expect(loader).toBe(path.resolve('src/main/adapters/pi/jiti/jiti-static.ts'))
+    expect(existsSync(String(loader))).toBe(true)
+  })
+
+  it.each(['jiti/native', 'jiti/register', 'typebox', '@openwaggle/web-access'])(
+    'leaves %s to the resolver',
+    (name) => {
+      expect(mainBundleLoaderOf(name)).toBeNull()
+    },
+  )
+
+  // A jiti upgrade that moves its static entry would otherwise build the wrong file, or none.
+  it('builds jiti-module.js from the file jiti exports as jiti/static', () => {
+    const jitiRoot = path.dirname(path.dirname(JITI_LAZY_MODULE.entry))
+    const manifest: unknown = JSON.parse(readFileSync(path.join(jitiRoot, 'package.json'), 'utf8'))
+
+    expect(manifest).toMatchObject({
+      name: 'jiti',
+      exports: { './static': { import: `./${path.relative(jitiRoot, JITI_LAZY_MODULE.entry)}` } },
+    })
   })
 })
