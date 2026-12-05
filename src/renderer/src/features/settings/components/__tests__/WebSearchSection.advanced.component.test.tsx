@@ -151,27 +151,47 @@ describe('Settings > Web search > Advanced', () => {
   })
 
   // Saved after the list, a service whose key was removed came back behind DuckDuckGo.
-  it('keeps a service whose key was removed ahead of DuckDuckGo, for when the key comes back', async () => {
-    useSettings({
-      order: [
-        { service: 'exa', on: true },
-        { service: 'brave', on: true },
-        { service: 'duckduckgo', on: true },
-      ],
-    })
-    await openAdvanced()
-    expect(screen.queryByRole('checkbox', { name: /Brave Search/u })).not.toBeInTheDocument()
+  it.each([
+    [
+      'checking AnySearch',
+      () => fireEvent.click(screen.getByRole('checkbox', { name: /AnySearch/u })),
+      ['exa+', 'brave+', 'duckduckgo+', 'anysearch+', 'keenable-'],
+    ],
+    [
+      'unchecking DuckDuckGo',
+      () => fireEvent.click(screen.getByRole('checkbox', { name: /DuckDuckGo/u })),
+      ['exa+', 'brave+', 'duckduckgo-', 'anysearch-', 'keenable-'],
+    ],
+    [
+      'moving DuckDuckGo up',
+      () => fireEvent.click(screen.getByRole('button', { name: 'Move DuckDuckGo up' })),
+      ['duckduckgo+', 'exa+', 'brave+', 'anysearch-', 'keenable-'],
+    ],
+    [
+      'moving Exa down',
+      () => fireEvent.click(screen.getByRole('button', { name: 'Move Exa down' })),
+      ['duckduckgo+', 'exa+', 'brave+', 'anysearch-', 'keenable-'],
+    ],
+  ] satisfies readonly (readonly [string, () => void, readonly string[]])[])(
+    'keeps a service whose key was removed ahead of the no-key services the order ends with, after %s',
+    async (_edit, change, expected) => {
+      useSettings({
+        order: [
+          { service: 'exa', on: true },
+          { service: 'brave', on: true },
+          { service: 'duckduckgo', on: true },
+        ],
+      })
+      await openAdvanced()
+      expect(screen.queryByRole('checkbox', { name: /Brave Search/u })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /AnySearch/u }))
+      change()
 
-    expect(lastSaved()?.order).toEqual([
-      { service: 'exa', on: true },
-      { service: 'brave', on: true },
-      { service: 'duckduckgo', on: true },
-      { service: 'anysearch', on: true },
-      { service: 'keenable', on: false },
-    ])
-  })
+      expect(lastSaved()?.order.map((entry) => `${entry.service}${entry.on ? '+' : '-'}`)).toEqual(
+        expected,
+      )
+    },
+  )
 
   it('never leaves Automatic without a service to try', async () => {
     useSettings({

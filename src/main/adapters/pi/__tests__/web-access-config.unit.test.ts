@@ -84,6 +84,13 @@ describe('openWaggleWebSearchConfig', () => {
     ).not.toHaveProperty('fallbackOnAnyFailureFrom')
   })
 
+  it('gives a free service the user picked no route, so its failure ends the search', () => {
+    const config = configFor({ service: 'exa' })
+
+    expect(config).toMatchObject({ provider: 'exa', webSearch: { allowedProviders: ['exa'] } })
+    expect(config).not.toHaveProperty('searchRouting')
+  })
+
   it('sends every search to OpenAI when the user picks it, with any OpenAI sign-in or key', () => {
     const config = configFor({ service: 'openai' }, { openai: 'o' })
 
