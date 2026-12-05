@@ -64,11 +64,17 @@ export function chatScheduledTasks(chatHive: ReturnType<typeof setUpChatHiveHost
       const runs = await runsOf(taskId, agent)
       return runs.length === before + 1 && (runs[0]?.status !== 'started' || runs[0].sessionId)
     }
-    await eventually(async () => Boolean(await settled()))
+    await eventually(
+      async () => Boolean(await settled()),
+      'the run fired now to start its Session or fail',
+    )
     const [latest] = await runsOf(taskId, agent)
     if (latest?.status !== 'started' || !latest.sessionId) throw new Error(JSON.stringify(latest))
     const sessionId = latest.sessionId
-    await eventually(async () => (await latestRunStatus(sessionId)) === 'completed')
+    await eventually(
+      async () => (await latestRunStatus(sessionId)) === 'completed',
+      'the Run the fired task started to complete',
+    )
     return sessionId
   }
 
