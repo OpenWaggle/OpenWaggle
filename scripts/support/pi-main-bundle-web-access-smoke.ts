@@ -1,13 +1,13 @@
 /**
  * The web search fork inside a bundle built with OpenWaggle's main configuration. The main build
  * keeps it in a file of its own beside the main bundle (scripts/vite/main-lazy-modules.ts), which
- * holds no Pi: the main bundle hands it its own Pi, TypeBox and undici when it loads it. Only a
- * bundle shows whether that works, so this loads the emitted file the way the app does, registers
- * the fork's tools in a Pi session and searches with DuckDuckGo, whose results the fork reads with
- * the HTML reader bundled in the file. The network is not used: `fetch` answers with a results page.
- * undici is handed over unloaded: this shows that loading the fork and searching did not load it,
- * and `checkWebAccessUndici` that what the fork was handed is the undici an MCP request loaded
- * (pi-main-bundle-undici-smoke.ts).
+ * holds no Pi: the main bundle hands it its own Pi and TypeBox when it loads it, and the undici it
+ * loads from another such file when the fork first imports undici. Only a bundle shows whether that
+ * works, so this loads the emitted file the way the app does, registers the fork's tools in a Pi
+ * session and searches with DuckDuckGo, whose results the fork reads with the HTML reader bundled
+ * in the file. The network is not used: `fetch` answers with a results page. It also shows that
+ * loading the fork and searching did not load undici, and `checkWebAccessUndici` that the undici
+ * the fork was handed is the one an MCP request loaded (pi-main-bundle-undici-smoke.ts).
  */
 import path from 'node:path'
 import { DEFAULT_WEB_SEARCH_SETTINGS } from '@shared/types/web-search-settings'
