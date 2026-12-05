@@ -17,7 +17,7 @@ describe("the process's undici", () => {
   // The secure MCP fetch, the web search fork and Pi's dispatcher code share one undici, as they
   // did when each imported the package: one module state, one set of classes for `instanceof`.
   it("is, in a built app, the emitted file's undici, loaded once by whichever asks first", async () => {
-    vi.stubGlobal('__OW_UNDICI_MODULE__', true)
+    vi.stubGlobal('__OW_WEB_ACCESS_MODULE__', true)
     const { loadUndici, undiciModule } = await import('../undici')
     const { loadUndiciModule } = await import('../undici-module')
     expect(loadUndiciModule).not.toHaveBeenCalled()

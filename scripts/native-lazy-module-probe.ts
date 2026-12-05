@@ -13,6 +13,7 @@ import { JITI_MODULE_FILE_NAME } from '../src/main/adapters/pi/jiti/jiti-module-
 import { OPENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/openai/openai-module-file'
 import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { WEB_ACCESS_MODULE_FILE_NAME } from '../src/main/adapters/pi/web-access/web-access-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../src/main/adapters/undici/undici-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
@@ -28,6 +29,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: OPENAI_MODULE_FILE_NAME, exportName: 'default' },
   { fileName: GOOGLE_GENAI_MODULE_FILE_NAME, exportName: 'GoogleGenAI' },
   { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'registerHighlightLanguages' },
+  { fileName: UNDICI_MODULE_FILE_NAME, exportName: 'Agent' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

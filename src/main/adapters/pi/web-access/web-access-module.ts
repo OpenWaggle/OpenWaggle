@@ -4,22 +4,28 @@ import * as piAiCompat from '@earendil-works/pi-ai/compat'
 import * as piCodingAgent from '@earendil-works/pi-coding-agent'
 import { isObjectValue } from '@shared/utils/object-shape'
 import * as typebox from 'typebox'
-import * as undici from 'undici'
 import {
   type MainLazyModuleFileRuntime,
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
+import { undiciModule } from '../../undici/undici'
 import type { WebAccessModule } from './web-access-module-contract'
 import { WEB_ACCESS_MODULE_FILE_NAME, type WebAccessPeers } from './web-access-module-file'
 
-/** The main bundle's own copies of the packages the emitted file leaves out. */
+/**
+ * The main bundle's own copies of the packages the emitted file leaves out. undici is the process's
+ * (src/main/adapters/undici/undici.ts), read when the fork imports it, which only its Gemini Web
+ * reader does, so loading the fork with a Session's extensions does not load undici.
+ */
 const WEB_ACCESS_PEERS: WebAccessPeers = {
   '@earendil-works/pi-ai': piAi,
   '@earendil-works/pi-ai/compat': piAiCompat,
   '@earendil-works/pi-coding-agent': piCodingAgent,
   typebox,
-  undici,
+  get undici() {
+    return undiciModule()
+  },
 }
 
 function isWebAccessModule(value: unknown): value is WebAccessModule {

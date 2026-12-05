@@ -39,6 +39,9 @@
     // `highlight.js/lib/index.js` to (`replaces`, scripts/vite/highlight-languages-lazy-module.ts):
     // no source imports it.
     "src/main/adapters/pi/highlight/highlight-all-languages.ts",
+    // The stand-in for Pi's undici import, which the main build resolves `undici` to
+    // (`replaces`, scripts/vite/undici-lazy-module.ts): no source imports it.
+    "src/main/adapters/pi/undici/pi-undici.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

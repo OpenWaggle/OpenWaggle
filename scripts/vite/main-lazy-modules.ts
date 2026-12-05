@@ -10,6 +10,7 @@ import {
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
+import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
 
 /**
  * A part of the main process's code the main build keeps out of the main bundle, in a CommonJS file
@@ -103,6 +104,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   OPENAI_LAZY_MODULE,
   GOOGLE_GENAI_LAZY_MODULE,
   HIGHLIGHT_LANGUAGES_LAZY_MODULE,
+  UNDICI_LAZY_MODULE,
 ]
 
 /** The `define` that tells the main bundle's source its lazy modules are files beside it. */
