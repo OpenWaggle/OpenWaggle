@@ -7,6 +7,9 @@ import {
   WEB_ACCESS_MODULE_FILE_NAME,
   WEB_ACCESS_PEER_PACKAGES,
 } from '../../src/main/adapters/pi/web-access/web-access-module-file'
+import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
+import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
+import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
 
 /**
  * A part of the main process's code the main build keeps out of the main bundle, in a CommonJS file
@@ -38,6 +41,10 @@ export interface MainLazyModule {
     readonly specifiers: readonly string[]
     readonly loader: string
   }
+  /** Files of the packages it `owns` the main bundle holds too, as paths inside the package. */
+  readonly shares?: readonly string[]
+  /** Package files the main bundle keeps, each with what takes its place in the module's build. */
+  readonly standIns?: readonly lazyModuleStandIns.MainLazyModuleStandIn[]
 }
 
 /**
@@ -93,6 +100,9 @@ export const JITI_LAZY_MODULE: MainLazyModule = {
 export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   WEB_ACCESS_LAZY_MODULE,
   JITI_LAZY_MODULE,
+  OPENAI_LAZY_MODULE,
+  GOOGLE_GENAI_LAZY_MODULE,
+  HIGHLIGHT_LANGUAGES_LAZY_MODULE,
 ]
 
 /** The `define` that tells the main bundle's source its lazy modules are files beside it. */
@@ -108,7 +118,7 @@ export function peerModuleSource(peers: MainLazyModulePeers, specifier: string) 
 /** The package a module id under `node_modules` belongs to, or null for the app's own source. */
 export function packageOfModule(id: string) {
   const match = /^.*node_modules\/(?<name>@[^/]+\/[^/]+|[^/@][^/]*)\//u.exec(
-    id.split(path.sep).join('/'),
+    id.replaceAll('\\', '/'),
   )
   return match?.groups?.name ?? null
 }
@@ -191,8 +201,10 @@ export async function buildMainLazyModule(
     define: options.define ?? {},
     resolve: { alias: options.alias ?? [] },
     ssr: { noExternal: true, target: 'node' },
-    plugins:
-      module.peers === undefined ? [] : [lazyModulePeersPlugin(module.fileName, module.peers)],
+    plugins: [
+      ...(module.peers === undefined ? [] : [lazyModulePeersPlugin(module.fileName, module.peers)]),
+      ...lazyModuleStandIns.lazyModuleStandInsPlugins(module.fileName, module.standIns),
+    ],
     build: {
       ssr: module.entry,
       outDir,
@@ -239,6 +251,7 @@ export function lazyModuleWatchFiles(modules: readonly MainLazyModule[] = MAIN_L
   return modules.flatMap((module) => [
     module.entry,
     ...(module.peers === undefined ? [] : [module.peers.slot]),
+    ...(module.standIns ?? []).map((standIn) => standIn.module),
   ])
 }
 
@@ -275,8 +288,11 @@ export function mainLazyModulesPlugin(modules: readonly MainLazyModule[] = MAIN_
     resolveId: {
       // Before Vite's resolver, which would find the package and bundle it.
       order: 'pre',
-      handler(source) {
-        return mainBundleLoaderOf(source, modules)
+      handler(source, importer) {
+        return (
+          mainBundleLoaderOf(source, modules) ??
+          lazyModuleStandIns.loaderStandInFileOf(source, importer, modules)
+        )
       },
     },
     configResolved(config) {

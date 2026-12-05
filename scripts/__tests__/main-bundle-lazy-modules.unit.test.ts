@@ -7,6 +7,7 @@ import {
   mainLazyModuleFailures,
   missingPackagedLazyModules,
 } from '../main-bundle-lazy-modules'
+import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from '../vite/highlight-languages-lazy-module'
 import {
   JITI_LAZY_MODULE,
   MAIN_LAZY_MODULES,
@@ -14,6 +15,7 @@ import {
   packageOfModule,
   peerModuleSource,
 } from '../vite/main-lazy-modules'
+import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from '../vite/provider-sdk-lazy-modules'
 
 /** A main bundle that loads every lazy module as the app does, minified as Rolldown writes it. */
 function mainBundle(skip?: string) {
@@ -98,6 +100,62 @@ describe('the main lazy modules check', () => {
       expect.stringContaining(`${name} belongs in ${fileName}`),
     ])
   })
+
+  const HIGHLIGHT_JS = 'node_modules/.bun/highlight.js@10.7.3/node_modules/highlight.js'
+
+  // Pi registers these on highlight.js's core when its syntax highlighting loads.
+  it('passes a main chunk that holds the highlight.js files Pi imports at startup', () => {
+    const modules = [
+      'src/main/index.ts',
+      `${HIGHLIGHT_JS}/lib/core.js`,
+      `${HIGHLIGHT_JS}/lib/languages/bash.js`,
+      `${HIGHLIGHT_JS}/lib/languages/typescript.js`,
+    ]
+
+    expect(mainLazyModuleFailures(build({ modules }))).toEqual([])
+  })
+
+  // The chunk manifest writes ids with forward slashes; an id that kept Windows's backslashes
+  // must read as the same package file, not as a file the main bundle may not hold.
+  it('reads the package file of a module id written with backslashes', () => {
+    const windows = (id: string) => id.replaceAll('/', '\\')
+
+    expect(
+      mainLazyModuleFailures(
+        build({
+          modules: ['src\\main\\index.ts', windows(`C:/repo/${HIGHLIGHT_JS}/lib/core.js`)],
+        }),
+      ),
+    ).toEqual([])
+    expect(
+      mainLazyModuleFailures(
+        build({ modules: [windows(`C:/repo/${HIGHLIGHT_JS}/lib/languages/haskell.js`)] }),
+      ),
+    ).toEqual([
+      expect.stringContaining(
+        `highlight.js belongs in ${HIGHLIGHT_LANGUAGES_LAZY_MODULE.fileName}`,
+      ),
+    ])
+  })
+
+  // The regression this guards: Pi's import of lib/index.js resolved to the package again puts
+  // 170 languages (874 KiB) back into what every process reads at startup.
+  it.each(['lib/languages/haskell.js', 'lib/index.js'])(
+    'fails a main chunk that holds highlight.js %s, which Pi loads only for every language',
+    (file) => {
+      const modules = [
+        'src/main/index.ts',
+        `${HIGHLIGHT_JS}/lib/core.js`,
+        `${HIGHLIGHT_JS}/${file}`,
+      ]
+
+      expect(mainLazyModuleFailures(build({ modules }))).toEqual([
+        expect.stringContaining(
+          `holds ${HIGHLIGHT_JS}/${file}: highlight.js belongs in ${HIGHLIGHT_LANGUAGES_LAZY_MODULE.fileName}`,
+        ),
+      ])
+    },
+  )
 })
 
 describe('a main bundle start', () => {
@@ -165,12 +223,25 @@ describe('a package the main bundle loads from a lazy module', () => {
     expect(existsSync(String(loader))).toBe(true)
   })
 
-  it.each(['jiti/native', 'jiti/register', 'typebox', '@openwaggle/web-access'])(
-    'leaves %s to the resolver',
-    (name) => {
-      expect(mainBundleLoaderOf(name)).toBeNull()
-    },
-  )
+  // Pi imports it in loadAllHighlightLanguages(): resolved to the package, it puts highlight.js's
+  // full language set (874 KiB) back into what every process reads at startup.
+  it('resolves highlight.js/lib/index.js to the typed loader of highlight-languages-module.js', () => {
+    const loader = mainBundleLoaderOf('highlight.js/lib/index.js')
+
+    expect(loader).toBe(path.resolve('src/main/adapters/pi/highlight/highlight-all-languages.ts'))
+    expect(existsSync(String(loader))).toBe(true)
+  })
+
+  it.each([
+    'jiti/native',
+    'jiti/register',
+    'typebox',
+    '@openwaggle/web-access',
+    'highlight.js/lib/core.js',
+    'highlight.js/lib/languages/bash.js',
+  ])('leaves %s to the resolver', (name) => {
+    expect(mainBundleLoaderOf(name)).toBeNull()
+  })
 
   // A jiti upgrade that moves its static entry would otherwise build the wrong file, or none.
   it('builds jiti-module.js from the file jiti exports as jiti/static', () => {
@@ -180,6 +251,49 @@ describe('a package the main bundle loads from a lazy module', () => {
     expect(manifest).toMatchObject({
       name: 'jiti',
       exports: { './static': { import: `./${path.relative(jitiRoot, JITI_LAZY_MODULE.entry)}` } },
+    })
+  })
+})
+
+describe('a provider SDK the main bundle loads from a lazy module', () => {
+  // Pi's OpenAI APIs import `openai`: resolved to the package, it puts the SDK (466 KiB) back into
+  // what every process reads at startup.
+  it('resolves openai to the stand-in that loads openai-module.js', () => {
+    const loader = mainBundleLoaderOf('openai')
+
+    expect(loader).toBe(path.resolve('src/main/adapters/pi/openai/openai-sdk.ts'))
+    expect(existsSync(String(loader))).toBe(true)
+  })
+
+  // Pi's Gemini and Vertex AI APIs import `@google/genai`: resolved to the package, it puts the
+  // SDK (504 KiB) and the Google auth library it brings back into what every process reads.
+  it('resolves @google/genai to the stand-in that loads google-genai-module.js', () => {
+    const loader = mainBundleLoaderOf('@google/genai')
+
+    expect(loader).toBe(path.resolve('src/main/adapters/pi/google-genai/google-genai-sdk.ts'))
+    expect(existsSync(String(loader))).toBe(true)
+  })
+
+  // An SDK upgrade that moves its Node ESM entry would otherwise build the wrong file, or none.
+  it('builds google-genai-module.js from the file @google/genai exports to a Node ESM import', () => {
+    const root = path.dirname(path.dirname(path.dirname(GOOGLE_GENAI_LAZY_MODULE.entry)))
+    const manifest: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+
+    expect(manifest).toMatchObject({
+      name: '@google/genai',
+      exports: {
+        '.': { node: { import: `./${path.relative(root, GOOGLE_GENAI_LAZY_MODULE.entry)}` } },
+      },
+    })
+  })
+
+  it('builds openai-module.js from the file openai exports to an ESM import', () => {
+    const root = path.dirname(OPENAI_LAZY_MODULE.entry)
+    const manifest: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+
+    expect(manifest).toMatchObject({
+      name: 'openai',
+      exports: { '.': { default: `./${path.relative(root, OPENAI_LAZY_MODULE.entry)}` } },
     })
   })
 })
