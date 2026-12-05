@@ -1,8 +1,5 @@
 import { setBedrockProviderLoader } from '@earendil-works/pi-ai/api/bedrock-converse-stream.lazy'
-import { createLogger } from '../../logger'
 import { withExpiredCredentialRetry } from './pi-bedrock-credential-retry'
-
-const logger = createLogger('pi/bedrock')
 
 let registered = false
 let loadedStreams: ReturnType<typeof loadBedrockStreams> | undefined
@@ -46,7 +43,7 @@ async function loadBedrockStreams() {
  *
  * A load that fails, as when aws-sdk-module.js is missing, stays failed for the process: the
  * bundle keeps the error of a module that threw while it was evaluated. Pi turns it into the
- * request's error message and logs nothing, so it is logged here, once.
+ * request's error message; the file's loader logs it (main-lazy-module-file.ts).
  */
 export function registerPiBundledBedrockProvider() {
   if (registered) {
@@ -54,12 +51,7 @@ export function registerPiBundledBedrockProvider() {
   }
 
   setBedrockProviderLoader(() => {
-    loadedStreams ??= loadBedrockStreams().catch((error: unknown) => {
-      logger.warn('Could not load Amazon Bedrock; its requests fail in this process', {
-        error: error instanceof Error ? error.message : String(error),
-      })
-      throw error
-    })
+    loadedStreams ??= loadBedrockStreams()
     return loadedStreams
   })
   registered = true

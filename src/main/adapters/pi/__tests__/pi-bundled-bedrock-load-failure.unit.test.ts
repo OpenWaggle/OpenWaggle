@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { registerPiBundledBedrockProvider } from '../pi-bundled-bedrock'
 
-const piBedrock = vi.hoisted<{
-  loaders: unknown[]
-  warnings: { message: string; data: unknown }[]
-}>(() => ({ loaders: [], warnings: [] }))
+const piBedrock = vi.hoisted<{ loaders: unknown[] }>(() => ({ loaders: [] }))
 
 vi.mock('@earendil-works/pi-ai/api/bedrock-converse-stream.lazy', () => ({
   setBedrockProviderLoader: (load: unknown) => {
@@ -19,19 +16,6 @@ vi.mock('@earendil-works/pi-ai/bedrock-provider', () => ({
   },
 }))
 
-vi.mock('../../../logger', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../logger')>()
-  return {
-    ...original,
-    createLogger: (namespace: string) => ({
-      ...original.createLogger(namespace),
-      warn: (message: string, data?: unknown) => {
-        piBedrock.warnings.push({ message, data })
-      },
-    }),
-  }
-})
-
 /** The loader the registration handed Pi. */
 function registeredLoader() {
   const [load] = piBedrock.loaders
@@ -40,18 +24,11 @@ function registeredLoader() {
 }
 
 describe('Pi bundled Bedrock registration when its module cannot load', () => {
-  // Pi turns the rejection into the request's error message and logs nothing itself.
-  it('fails every Bedrock request with the reason and logs it once', async () => {
+  // Pi turns the rejection into the request's error message, so it must carry the reason.
+  it('fails every Bedrock request with the reason the module did not load', async () => {
     registerPiBundledBedrockProvider()
 
     await expect(registeredLoader()()).rejects.toThrow('aws-sdk-module.js')
     await expect(registeredLoader()()).rejects.toThrow('aws-sdk-module.js')
-
-    expect(piBedrock.warnings).toEqual([
-      {
-        message: 'Could not load Amazon Bedrock; its requests fail in this process',
-        data: { error: "Cannot find module '/app/out/main/aws-sdk-module.js'" },
-      },
-    ])
   })
 })
