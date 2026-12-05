@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
+import { isObjectValue } from '@shared/utils/object-shape'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   attachmentParserWorkerFactory,
@@ -19,8 +20,13 @@ import {
   tesseractFixtureRoot,
 } from '../test-support/tesseract-install-fixture'
 import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
-import { buildMainLazyModules, MAIN_LAZY_MODULES } from '../vite/main-lazy-modules'
-import { PI_AI_DEPENDENCY_ALIAS } from '../vite/anthropic-bedrock-lazy-modules'
+import { buildMainLazyModules, MAIN_LAZY_MODULES, packageOfModule } from '../vite/main-lazy-modules'
+import {
+  ANTHROPIC_LAZY_MODULE,
+  AWS_SDK_LAZY_MODULE,
+  LAZY_MODULE_UTILITY_PACKAGES,
+  PI_AI_DEPENDENCY_ALIAS,
+} from '../vite/anthropic-bedrock-lazy-modules'
 import {
   ATTACHMENT_PARSER_WORKER_ENTRY,
   BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY,
@@ -117,6 +123,35 @@ describe('the attachment parser worker entry', () => {
 
     expect(reply).toEqual({ ok: false, error: 'Attachment parser worker received an invalid job.' })
   })
+})
+
+/** The packages whose modules a built lazy module file holds, read from its source map. */
+async function packagesHeld(fileName: string) {
+  const map: unknown = JSON.parse(await readFile(path.join(outDir, `${fileName}.map`), 'utf8'))
+  const sources: unknown = isObjectValue(map) ? Reflect.get(map, 'sources') : null
+  const files: unknown[] = Array.isArray(sources) ? sources : []
+  const packages = files.flatMap((file) => {
+    const owner = typeof file === 'string' ? packageOfModule(file) : null
+    return owner === null ? [] : [owner]
+  })
+  return [...new Set(packages)].toSorted()
+}
+
+// `check:main-bundle` fails when a main chunk holds a package a lazy module owns, so a package the
+// file holds but the module does not own could come back into every process's startup unseen.
+describe('the Anthropic and AWS SDK lazy modules', () => {
+  it.each([ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE])(
+    '$fileName holds no package its module does not own, but small shared utilities',
+    async ({ fileName, owns }) => {
+      const held = await packagesHeld(fileName)
+      const unowned = held.filter(
+        (name) => !owns.includes(name) && !LAZY_MODULE_UTILITY_PACKAGES.includes(name),
+      )
+
+      expect(held).toContain(owns[0])
+      expect(unowned).toEqual([])
+    },
+  )
 })
 
 describe('the OCR worker entry', () => {

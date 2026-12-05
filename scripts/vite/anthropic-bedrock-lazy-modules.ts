@@ -13,13 +13,17 @@ import { piAiDependencyDirectory } from './provider-sdk-lazy-modules'
  * them), the way provider-sdk-lazy-modules.ts keeps the OpenAI and Google SDKs.
  */
 
-/** The Anthropic SDK (src/main/adapters/pi/anthropic/anthropic-module-file.ts). */
+/**
+ * The Anthropic SDK (src/main/adapters/pi/anthropic/anthropic-module-file.ts). It owns every
+ * package its file holds, the SDK and the three its webhook verification brings, so none comes
+ * back into the main bundle unseen (main-worker-entries.integration.test.ts).
+ */
 export const ANTHROPIC_LAZY_MODULE: MainLazyModule = {
   // Its entry for an ESM import, as Pi's Anthropic Messages module imports it.
   entry: path.join(piAiDependencyDirectory('@anthropic-ai/sdk'), 'index.mjs'),
   fileName: ANTHROPIC_MODULE_FILE_NAME,
   external: [],
-  owns: ['@anthropic-ai/sdk'],
+  owns: ['@anthropic-ai/sdk', '@stablelib/base64', 'fast-sha256', 'standardwebhooks'],
   replaces: {
     specifiers: ['@anthropic-ai/sdk'],
     loader: path.resolve('src/main/adapters/pi/anthropic/anthropic-sdk.ts'),
@@ -27,6 +31,49 @@ export const ANTHROPIC_LAZY_MODULE: MainLazyModule = {
 }
 
 const AWS_SDK_PACKAGES = Object.keys(AWS_SDK_IMPORTS)
+
+/**
+ * The packages of AWS and of the proxy agents that the ones Pi imports bring into the file. With
+ * those, the module owns every package its file holds but the small utilities any package may
+ * bring into the main bundle for itself (`LAZY_MODULE_UTILITY_PACKAGES`). An SDK release that
+ * brings another fails main-worker-entries.integration.test.ts until it is listed here.
+ */
+const AWS_SDK_DEPENDENCIES = [
+  '@aws-sdk/core',
+  '@aws-sdk/credential-provider-env',
+  '@aws-sdk/credential-provider-http',
+  '@aws-sdk/credential-provider-ini',
+  '@aws-sdk/credential-provider-login',
+  '@aws-sdk/credential-provider-process',
+  '@aws-sdk/credential-provider-sso',
+  '@aws-sdk/credential-provider-web-identity',
+  '@aws-sdk/eventstream-handler-node',
+  '@aws-sdk/middleware-eventstream',
+  '@aws-sdk/middleware-websocket',
+  '@aws-sdk/nested-clients',
+  '@aws-sdk/signature-v4-multi-region',
+  '@aws-sdk/token-providers',
+  '@aws-sdk/xml-builder',
+  '@aws/lambda-invoke-store',
+  '@smithy/core',
+  '@smithy/credential-provider-imds',
+  '@smithy/signature-v4',
+  '@smithy/types',
+  'proxy-agent-negotiate',
+]
+
+/**
+ * Packages a lazy module's file may hold without owning them: each is a few hundred bytes to a few
+ * KiB that another package could bring into the main bundle for its own use, which is no sign that
+ * the SDK came back.
+ */
+export const LAZY_MODULE_UTILITY_PACKAGES = [
+  'agent-base',
+  'debug',
+  'has-flag',
+  'ms',
+  'supports-color',
+]
 
 /**
  * How the AWS SDK module's entry names a package Pi's Bedrock module imports. The packages are
@@ -58,8 +105,7 @@ export const AWS_SDK_LAZY_MODULE: MainLazyModule = {
   entry: path.resolve('src/main/adapters/pi/aws-sdk/aws-sdk-module-entry.ts'),
   fileName: AWS_SDK_MODULE_FILE_NAME,
   external: [],
-  // The packages Pi imports, and the AWS SDK's core, which every one of its clients holds.
-  owns: [...AWS_SDK_PACKAGES, '@aws-sdk/core', '@aws-sdk/nested-clients', '@smithy/core'],
+  owns: [...AWS_SDK_PACKAGES, ...AWS_SDK_DEPENDENCIES],
   replaces: {
     specifiers: AWS_SDK_PACKAGES,
     loader: path.resolve('src/main/adapters/pi/aws-sdk/aws-sdk.ts'),
