@@ -13,6 +13,7 @@ import {
 } from './openwaggle-pi-session.test-support'
 import { writeProviderExtension } from './pi-provider-catalog.test-utils'
 import {
+  duckDuckGoPage,
   exaEvent,
   exaRequests,
   hostedSearchRequests,
@@ -41,6 +42,11 @@ function useWebSearchSettings(
 }
 
 const WEB_ACCESS_EXTENSION = '<inline:web-access>'
+/** Order for Automatic with DuckDuckGo unchecked, so a search stops at Exa. */
+const EXA_ALONE = [
+  { service: 'exa', on: true },
+  { service: 'duckduckgo', on: false },
+]
 
 async function projectWithModel() {
   vi.stubEnv('PI_CODING_AGENT_DIR', await temporaryTestDirectory('openwaggle-pi-agent-'))
@@ -162,8 +168,9 @@ describe('Settings > Web search in an OpenWaggle Pi session', () => {
       () => exaEvent({ content: [], _meta: { 'ai.exa/rateLimited': true } }),
     ],
   ])(
-    'sends the agent to the browser preview when Exa reaches its free limit with %s',
+    'sends the agent to the browser preview when Exa, the only service checked, reaches its free limit with %s',
     async (_signal, reply) => {
+      useWebSearchSettings({ order: EXA_ALONE })
       stubFetch(reply)
 
       const { messages } = await searchOnce('electricity price spain')
@@ -177,6 +184,31 @@ describe('Settings > Web search in an OpenWaggle Pi session', () => {
       expect(resultText(result)).toContain('Settings > Web search')
     },
   )
+
+  // The one DuckDuckGo search of this file: the fork starts the next one 10 seconds later.
+  it('searches with DuckDuckGo when Exa reaches its free limit, with the settings a new user has', async () => {
+    const requests: string[] = []
+    stubFetch((url) => {
+      requests.push(new URL(url).origin)
+      return url.startsWith('https://mcp.exa.ai')
+        ? new Response('Too Many Requests', { status: 429 })
+        : duckDuckGoPage([{ title: 'Prices today', url: 'https://prices.example/spain' }])
+    })
+
+    const { messages } = await searchOnce('electricity price spain')
+
+    const result = toolResult(messages, 'web_search')
+    expect(requests).toEqual(['https://mcp.exa.ai', 'https://html.duckduckgo.com'])
+    expect(result).toMatchObject({
+      details: {
+        queryProviders: [{ providers: ['duckduckgo'], limitReached: ['exa'] }],
+        serviceNames: { duckduckgo: 'DuckDuckGo', exa: 'Exa' },
+        limitReached: [{ service: 'exa', name: 'Exa', free: true }],
+      },
+    })
+    expect(resultText(result)).toContain('https://prices.example/spain')
+    expect(resultText(result)).not.toContain('browser preview')
+  })
 
   it('tries the next service in the user order when one reaches its limit, and names both', async () => {
     useWebSearchSettings(

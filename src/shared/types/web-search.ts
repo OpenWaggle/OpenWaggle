@@ -43,6 +43,13 @@ export const WEB_SEARCH_SERVICES: readonly WebSearchServiceInfo[] = [
     description: 'Free, with a limit. A key lifts the limit.',
   },
   {
+    id: 'duckduckgo',
+    name: 'DuckDuckGo',
+    free: true,
+    // The fork's own pacing (duckduckgo-rate-limit.ts), which keeps DuckDuckGo's robot check away.
+    description: `${NO_KEY} At most 10 searches in 10 minutes.`,
+  },
+  {
     id: 'openai',
     name: 'OpenAI',
     keyField: 'openaiApiKey',
@@ -56,13 +63,6 @@ export const WEB_SEARCH_SERVICES: readonly WebSearchServiceInfo[] = [
   { id: 'kagi', name: 'Kagi', keyField: 'kagiApiKey', more: true },
   { id: 'jina', name: 'Jina', keyField: 'jinaApiKey', more: true },
   { id: 'parallel', name: 'Parallel', keyField: 'parallelApiKey', more: true },
-  {
-    id: 'duckduckgo',
-    name: 'DuckDuckGo',
-    free: true,
-    more: true,
-    description: `${NO_KEY} Often stopped by a robot check.`,
-  },
   { id: 'anysearch', name: 'AnySearch', free: true, more: true, description: NO_KEY },
   { id: 'keenable', name: 'Keenable', free: true, more: true, description: NO_KEY },
   { id: 'bocha', name: 'Bocha', keyField: 'bochaApiKey', more: true },
@@ -151,9 +151,17 @@ export function webSearchServiceUsable(
   return service !== undefined && (service.free === true || keys.has(id))
 }
 
+/** A service with no key to add, such as DuckDuckGo: nothing the user sets up makes it answer more. */
+function takesNoKey(id: string) {
+  const service = SERVICES_BY_ID.get(id)
+  return service?.free === true && service.keyField === undefined
+}
+
 /**
  * Order for Automatic: the user's order for the services usable now, then the usable ones it does
  * not list yet. A service the user gave a key, or added, joins checked; a free one joins unchecked.
+ * The checked ones join ahead of the no-key services the order ends with, DuckDuckGo by default, so
+ * a search reaches a key the user added before the service that allows the fewest searches.
  */
 export function automaticOrder(settings: WebSearchSettings, keys: ReadonlySet<string>) {
   const usable = (id: string) => webSearchServiceUsable(id, keys, settings)
@@ -164,7 +172,13 @@ export function automaticOrder(settings: WebSearchSettings, keys: ReadonlySet<st
   ]
     .filter((id) => usable(id) && !listed.some((entry) => entry.service === id))
     .map((id) => ({ service: id, on: SERVICES_BY_ID.get(id)?.free !== true }))
-  const entries = [...listed, ...added]
+  const lastResortFrom = listed.findLastIndex((entry) => !takesNoKey(entry.service)) + 1
+  const entries = [
+    ...listed.slice(0, lastResortFrom),
+    ...added.filter((entry) => entry.on),
+    ...listed.slice(lastResortFrom),
+    ...added.filter((entry) => !entry.on),
+  ]
   // A key removed can leave nothing checked; Automatic always has a service to try.
   if (entries.some((entry) => entry.on)) return entries
   return entries.map((entry, index) => (index === 0 ? { ...entry, on: true } : entry))

@@ -18,13 +18,13 @@ function configFor(
 }
 
 describe('openWaggleWebSearchConfig', () => {
-  it('searches automatically with no key, OpenAI first on a ChatGPT sign-in, and makes no other model call', () => {
+  it('searches automatically with no key, OpenAI first on a ChatGPT sign-in, then Exa, then DuckDuckGo, and makes no other model call', () => {
     const config = openWaggleWebSearchConfig()
 
     expect(config).toMatchObject({
-      webSearch: { allowedProviders: ['openai', 'exa'] },
+      webSearch: { allowedProviders: ['openai', 'exa', 'duckduckgo'] },
       searchRouting: {
-        providers: ['openai', 'exa'],
+        providers: ['openai', 'exa', 'duckduckgo'],
         useCurrentModel: true,
         currentModelSubscriptionOnly: true,
         fallbackOn: FALLBACK_ON,
@@ -87,7 +87,7 @@ describe('openWaggleWebSearchConfig', () => {
 
   it('reads a chosen service that lost its key as Automatic', () => {
     expect(configFor({ service: 'brave' })).toMatchObject({
-      searchRouting: { providers: ['openai', 'exa'] },
+      searchRouting: { providers: ['openai', 'exa', 'duckduckgo'] },
     })
   })
 

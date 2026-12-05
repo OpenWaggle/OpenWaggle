@@ -47,7 +47,11 @@ export interface WebSearchSettings {
 export const DEFAULT_WEB_SEARCH_SETTINGS: WebSearchSettings = {
   enabled: true,
   service: AUTOMATIC_WEB_SEARCH,
-  order: [{ service: 'exa', on: true }],
+  // Two services that need no key, so a search still has one to try when Exa fails or is at its limit.
+  order: [
+    { service: 'exa', on: true },
+    { service: 'duckduckgo', on: true },
+  ],
   customServices: [],
   pdf: 'local',
   hostedReaders: false,

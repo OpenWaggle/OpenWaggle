@@ -31,6 +31,19 @@ export function exaEvent(result: unknown) {
   )
 }
 
+/** DuckDuckGo's HTML results page listing `results`, as the fork reads it. */
+export function duckDuckGoPage(
+  results: readonly { readonly title: string; readonly url: string }[],
+) {
+  const rows = results.map(
+    ({ title, url }) =>
+      `<div class="result"><a class="result__a" href="${url}">${title}</a><a class="result__snippet">${title}</a></div>`,
+  )
+  return new Response(`<html><body>${rows.join('')}</body></html>`, {
+    headers: { 'content-type': 'text/html' },
+  })
+}
+
 /** Answers every `fetch` until the test ends with `reply`, given the request's address. */
 export function stubFetch(reply: (url: string) => Response) {
   vi.stubGlobal('fetch', async (input: string | URL | Request) =>

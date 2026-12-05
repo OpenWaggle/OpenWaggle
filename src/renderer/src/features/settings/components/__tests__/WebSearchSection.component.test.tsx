@@ -47,7 +47,7 @@ beforeEach(() => {
 })
 
 describe('Settings > Web search', () => {
-  it('is on, searches automatically with Exa, and says where a search goes', async () => {
+  it('is on, searches automatically with Exa, then DuckDuckGo, and says where a search goes', async () => {
     renderWithQueryClient(<WebSearchSection />)
 
     expect(screen.getByRole('heading', { name: 'Web search' })).toBeInTheDocument()
@@ -60,7 +60,7 @@ describe('Settings > Web search', () => {
     expect(screen.getByRole('radio', { name: /^Automatic/u })).toBeChecked()
     expect(
       screen.getByText(
-        'OpenAI when your model runs on a ChatGPT sign-in. Otherwise Exa. Using Exa now.',
+        'OpenAI when your model runs on a ChatGPT sign-in. Otherwise Exa, then DuckDuckGo. Using Exa now.',
       ),
     ).toBeInTheDocument()
     expect(
@@ -229,13 +229,15 @@ describe('Settings > Web search', () => {
     expect(within(serviceRow('Brave Search')).getByText('Key saved')).toBeInTheDocument()
   })
 
-  it('keeps the other services behind N more services', () => {
+  it('lists DuckDuckGo, which Automatic tries, and keeps the rarer services behind N more services', () => {
     renderWithQueryClient(<WebSearchSection />)
-    expect(screen.queryByRole('radio', { name: /^DuckDuckGo/u })).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: '22 more services' }))
-
     expect(screen.getByRole('radio', { name: /^DuckDuckGo/u })).toBeEnabled()
+    expect(screen.getByText('No key. At most 10 searches in 10 minutes.')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /^AnySearch/u })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '21 more services' }))
+
+    expect(screen.getByRole('radio', { name: /^AnySearch/u })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Fewer services' })).toHaveAttribute(
       'aria-expanded',
       'true',

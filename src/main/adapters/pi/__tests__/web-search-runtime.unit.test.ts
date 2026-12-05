@@ -20,8 +20,9 @@ describe('the web search a Run gets', () => {
   it('is on with the default settings until a Run reads Settings', () => {
     expect(webSearchRuntime()).toMatchObject({ enabled: true, browserPreview: true })
     expect(webSearchRuntime().config).toMatchObject({
-      searchRouting: { providers: ['openai', 'exa'] },
+      searchRouting: { providers: ['openai', 'exa', 'duckduckgo'] },
     })
+    expect([...webSearchRuntime().keyless]).toEqual(['exa', 'duckduckgo'])
   })
 
   it('takes the settings and saved keys a Run read, and says which services search without a key', async () => {

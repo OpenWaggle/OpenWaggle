@@ -112,7 +112,7 @@ describe('Settings > Web search > Advanced', () => {
     expect(screen.getByText('Ready')).toBeInTheDocument()
   })
 
-  it('orders the services Automatic tries, with the free ones that need no key unchecked', async () => {
+  it('orders the services Automatic tries: a service with a key ahead of DuckDuckGo, the other free ones unchecked', async () => {
     useSettings({}, ['brave'])
     await openAdvanced()
     await screen.findByRole('checkbox', { name: /Brave Search/u })
@@ -121,8 +121,9 @@ describe('Settings > Web search > Advanced', () => {
       within(order)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['1Exa', '2Brave Search', 'DuckDuckGo', 'AnySearch', 'Keenable'])
-    expect(within(order).getByRole('checkbox', { name: /DuckDuckGo/u })).not.toBeChecked()
+    ).toEqual(['1Exa', '2Brave Search', '3DuckDuckGo', 'AnySearch', 'Keenable'])
+    expect(within(order).getByRole('checkbox', { name: /DuckDuckGo/u })).toBeChecked()
+    expect(within(order).getByRole('checkbox', { name: /AnySearch/u })).not.toBeChecked()
 
     fireEvent.click(screen.getByRole('button', { name: 'Move Brave Search up' }))
 
@@ -132,7 +133,30 @@ describe('Settings > Web search > Advanced', () => {
     ])
   })
 
+  it('tries Exa, then DuckDuckGo, until you uncheck one', async () => {
+    await openAdvanced()
+    const order = screen.getByRole('list')
+    expect(
+      within(order)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['1Exa', '2DuckDuckGo', 'AnySearch', 'Keenable'])
+
+    fireEvent.click(within(order).getByRole('checkbox', { name: /DuckDuckGo/u }))
+
+    expect(lastSaved()?.order.slice(0, 2)).toEqual([
+      { service: 'exa', on: true },
+      { service: 'duckduckgo', on: false },
+    ])
+  })
+
   it('never leaves Automatic without a service to try', async () => {
+    useSettings({
+      order: [
+        { service: 'exa', on: true },
+        { service: 'duckduckgo', on: false },
+      ],
+    })
     await openAdvanced()
 
     expect(screen.getByRole('checkbox', { name: /Exa/u })).toBeDisabled()

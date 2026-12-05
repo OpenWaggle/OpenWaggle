@@ -11,11 +11,15 @@ import { DEFAULT_WEB_SEARCH_SETTINGS } from '../web-search-settings'
 const noKeys = new Set<string>()
 
 describe('Web search settings', () => {
-  it('start on, with Automatic, PDFs read here, GitHub cloning and video on, and the rest off', () => {
+  it('start on, with Automatic trying Exa then DuckDuckGo, PDFs read here, GitHub cloning and video on, and the rest off', () => {
     expect(resolveWebSearchSettings(undefined)).toEqual(DEFAULT_WEB_SEARCH_SETTINGS)
     expect(DEFAULT_WEB_SEARCH_SETTINGS).toMatchObject({
       enabled: true,
       service: 'auto',
+      order: [
+        { service: 'exa', on: true },
+        { service: 'duckduckgo', on: true },
+      ],
       pdf: 'local',
       hostedReaders: false,
       githubClone: true,
@@ -61,16 +65,17 @@ describe('Web search settings', () => {
 })
 
 describe('Search services', () => {
-  it('list Exa, OpenAI, Brave Search, Tavily and Perplexity first, and the rest behind more', () => {
+  it('list the two Automatic starts with, then OpenAI, Brave Search, Tavily and Perplexity, and the rest behind more', () => {
     expect(WEB_SEARCH_SERVICES.filter((service) => !service.more).map(({ name }) => name)).toEqual([
       'Exa',
+      'DuckDuckGo',
       'OpenAI',
       'Brave Search',
       'Tavily',
       'Perplexity',
     ])
     expect(WEB_SEARCH_SERVICES.filter((service) => service.more).map(({ id }) => id)).toEqual(
-      expect.arrayContaining(['gemini', 'kagi', 'jina', 'parallel', 'duckduckgo']),
+      expect.arrayContaining(['gemini', 'kagi', 'jina', 'parallel', 'anysearch']),
     )
   })
 
@@ -85,13 +90,26 @@ describe('Search services', () => {
 })
 
 describe('Order for Automatic', () => {
-  it('tries Exa alone by default and lists the other free services unchecked', () => {
+  it('tries Exa, then DuckDuckGo, by default and lists the other free services unchecked', () => {
     expect(automaticOrder(DEFAULT_WEB_SEARCH_SETTINGS, noKeys)).toEqual([
       { service: 'exa', on: true },
-      { service: 'duckduckgo', on: false },
+      { service: 'duckduckgo', on: true },
       { service: 'anysearch', on: false },
       { service: 'keenable', on: false },
     ])
+    expect(searchServicesInUse(DEFAULT_WEB_SEARCH_SETTINGS, noKeys)).toEqual(['exa', 'duckduckgo'])
+  })
+
+  it('leaves DuckDuckGo out once the user unchecks it', () => {
+    const settings = {
+      ...DEFAULT_WEB_SEARCH_SETTINGS,
+      order: [
+        { service: 'exa', on: true },
+        { service: 'duckduckgo', on: false },
+      ],
+    }
+
+    expect(searchServicesInUse(settings, noKeys)).toEqual(['exa'])
   })
 
   it('adds a service once it has a key, drops it when the key goes, and keeps where the user put it', () => {
@@ -109,6 +127,37 @@ describe('Order for Automatic', () => {
       { service: 'brave', on: true },
     ])
     expect(automaticOrder(settings, noKeys)[0]).toEqual({ service: 'exa', on: true })
+  })
+
+  // DuckDuckGo allows few searches, so a key the user added would otherwise wait behind it.
+  it('puts a service that gets a key, or the user own, ahead of the no-key services the order ends with', () => {
+    const custom = { id: 'custom-mine', name: 'Mine', url: 'https://search.example.com/api' }
+    const settings = { ...DEFAULT_WEB_SEARCH_SETTINGS, customServices: [custom] }
+
+    expect(automaticOrder(settings, new Set(['brave']))).toEqual([
+      { service: 'exa', on: true },
+      { service: 'brave', on: true },
+      { service: 'custom-mine', on: true },
+      { service: 'duckduckgo', on: true },
+      { service: 'anysearch', on: false },
+      { service: 'keenable', on: false },
+    ])
+  })
+
+  it('adds a service with a key at the end when the user moved the no-key services up', () => {
+    const settings = {
+      ...DEFAULT_WEB_SEARCH_SETTINGS,
+      order: [
+        { service: 'duckduckgo', on: true },
+        { service: 'exa', on: true },
+      ],
+    }
+
+    expect(automaticOrder(settings, new Set(['brave'])).slice(0, 3)).toEqual([
+      { service: 'duckduckgo', on: true },
+      { service: 'exa', on: true },
+      { service: 'brave', on: true },
+    ])
   })
 
   it('always tries one service: the first is checked again when none is', () => {
@@ -148,6 +197,6 @@ describe('The services a search uses', () => {
   it('are the one chosen service, or Automatic when that service lost its key', () => {
     const chosen = { ...DEFAULT_WEB_SEARCH_SETTINGS, service: 'brave' }
     expect(searchServicesInUse(chosen, new Set(['brave']))).toEqual(['brave'])
-    expect(searchServicesInUse(chosen, noKeys)).toEqual(['exa'])
+    expect(searchServicesInUse(chosen, noKeys)).toEqual(['exa', 'duckduckgo'])
   })
 })
