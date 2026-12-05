@@ -11,14 +11,14 @@ A scheduled task sends a prompt for you on a schedule. Use one to keep an eye on
 | Kind | Each time it fires |
 | --- | --- |
 | Heartbeat | It sends the prompt into one session you already have. |
-| Launch schedule | It starts a new session in a project, with its own model and workspace. |
+| Launch schedule | It starts a new session in a project, with its own model and workspace, or a new [chat](/docs/using-openwaggle/chats). |
 
 The Session Host runs scheduled tasks. While any task is turned on, the Session Host keeps running, even with every window closed. Nothing runs while your computer sleeps or the Session Host is not running. Exact limits, the command-line options and the export format are in the [scheduled tasks reference](/docs/using-openwaggle/scheduled-tasks-reference).
 
 ## Find your tasks
 
-- **Scheduled** on the right panel rail lists the tasks of the project you are in, with Heartbeats into the open session first.
-- **Settings > Scheduled tasks** lists every task in every project, and has **Background start**.
+- **Scheduled** on the right panel rail lists the tasks of the project you are in, with Heartbeats into the open session first. In a chat it lists the Heartbeats into that chat under **Into this chat**, and the tasks that start a new chat under **New chat each time**.
+- **Settings > Scheduled tasks** lists every task in every project, with the tasks that belong to no project under **Chats**, and has **Background start**.
 - **Scheduled** in the [Session Summary](/docs/using-openwaggle/session-summary) lists the Heartbeats that run in this session, or the Launch schedule that started it. Hover over a row for its next run. Right-click it for **Run now**, **Pause**, **Edit** and **Delete**.
 
 ![The Scheduled panel listing two heartbeats into this session, one of them paused, and a weekday launch schedule](/screenshots/scheduled-tasks.png)
@@ -30,7 +30,7 @@ Opening a task shows its settings and run history where you opened it. **Edit**,
 Choose **New task** in the Scheduled panel or in Settings. To add a Heartbeat for one session, choose **+** in the Scheduled section of its Session Summary. Then fill in the editor:
 
 1. Under **Prompt**, write what the agent should do each time. The task is named after the start of the prompt until you give it a name.
-2. Under **Runs**, choose **Into a Session** for a Heartbeat, or **New Session each time** for a Launch schedule.
+2. Under **Runs**, choose **Into a Session** for a Heartbeat, or **New Session each time** for a Launch schedule. In a chat, choose **Into this chat** or **New chat each time**. In a chat, the editor has no project, workspace or agent definition to pick.
 3. Under **When**, pick the schedule and its time zone. The editor shows the next three times the task would fire. For an **Every…** schedule it also shows the shortest interval allowed: 5 minutes for a Heartbeat, 15 for a Launch schedule.
 4. For a Heartbeat, describe under **Stop when…** the outcome after which it should stop, such as "PR #42 is merged and main is green".
 5. For a Heartbeat, you can also add a **Wake check** under **Before each run**, and set in **Pause after idle runs** how many idle runs in a row pause it. See [Keep Heartbeats cheap](#keep-heartbeats-cheap).
@@ -123,7 +123,8 @@ A task an agent created for you runs as you, within what that agent could do whe
 
 An agent cannot use a task to get around its own limits:
 
-- A Launch schedule an agent creates must use a project that already has a session or workspace in OpenWaggle.
+- A Launch schedule an agent creates in a project must use a project that already has a session or workspace in OpenWaggle.
+- An agent limited to one project cannot schedule a new chat each time. Neither can a command-line access profile.
 - An agent that must ask for approval cannot schedule a Heartbeat into a session that can run in YOLO mode.
 - An agent limited to one project cannot schedule a Heartbeat into a session that reaches every project.
 - When an agent changes the prompt of one of your tasks, the task keeps only what both you and that agent may do.
@@ -139,6 +140,8 @@ The agent sees which task started its run, when it fired, and when the task last
 Each session a Launch schedule starts gets a new worktree by default, so unattended edits stay out of the checkout you work in. Choose **Local checkout** to run in the project folder instead. Workspace setup runs only if you turned it on for the project.
 
 Each session is titled with the task's name and the date, and its row in the sidebar has a calendar icon. Its Session Summary names the task that started it. Turn on **Archive finished runs** to archive a session once its one run has completed, with nothing queued or waiting for you, as long as nobody sent it another message and it isn't pinned. It archives only while the task is turned on. Pausing the task leaves its finished sessions in the sidebar.
+
+A Launch schedule made in a chat starts a new chat each time instead, in a chat folder of its own. It has no workspace, and it uses your app-wide settings and only app-wide agent definitions. **Archive finished runs** archives these chats too, and leaves their folders on disk.
 
 The agent can also archive its own session when it finds nothing to do, if your prompt asks it to. OpenWaggle waits for the run to complete before it archives the session, so the agent can still write its last message. See [When an agent archives its own session](/docs/reference/hive#when-an-agent-archives-its-own-session) for when that archive is skipped. Ask this only of a Launch schedule. A Heartbeat keeps one session, so archiving it pauses the Heartbeat. See [When a task cannot fire](#when-a-task-cannot-fire).
 

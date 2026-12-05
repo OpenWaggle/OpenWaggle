@@ -1,0 +1,145 @@
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it } from 'vitest'
+import {
+  buildMainLazyModules,
+  bundledPeerModules,
+  emitsMainLazyModules,
+  lazyModuleWatchFiles,
+  type MainLazyModule,
+  mainLazyModulesPlugin,
+  peerStandInId,
+  WEB_ACCESS_LAZY_MODULE,
+} from '../vite/main-lazy-modules'
+
+const PEERS = {
+  packages: ['typebox', '@earendil-works/pi-ai', '@earendil-works/pi-ai/compat'],
+  slot: '/repo/src/peers.ts',
+  slotExport: 'peer',
+}
+
+const WITH_PEERS: MainLazyModule = {
+  entry: '/repo/src/with-peers-entry.ts',
+  fileName: 'with-peers.js',
+  external: [],
+  peers: PEERS,
+  owns: ['with-peers'],
+}
+
+const WITHOUT_PEERS: MainLazyModule = {
+  entry: '/repo/node_modules/plain/entry.mjs',
+  fileName: 'plain.js',
+  external: [],
+  owns: ['plain'],
+}
+
+describe('a lazy module build', () => {
+  it('resolves a listed peer specifier to its stand-in and leaves every other import alone', () => {
+    expect(peerStandInId(PEERS, 'typebox')).toBe('\0openwaggle-lazy-module-peer:typebox')
+    expect(peerStandInId(PEERS, '@earendil-works/pi-ai/compat')).toBe(
+      '\0openwaggle-lazy-module-peer:@earendil-works/pi-ai/compat',
+    )
+    // A subpath is its own specifier: unlisted, it would be bundled, which the next check fails.
+    expect(peerStandInId(PEERS, 'typebox/value')).toBeNull()
+    expect(peerStandInId(PEERS, 'turndown')).toBeNull()
+    expect(peerStandInId(PEERS, './local')).toBeNull()
+  })
+
+  it('finds the source of a peer package that was bundled anyway', () => {
+    const modules = [
+      '/repo/src/with-peers-entry.ts',
+      '\0openwaggle-lazy-module-peer:typebox',
+      '/repo/node_modules/.bun/typebox@1.0.0/node_modules/typebox/build/value/index.mjs',
+      '/repo/node_modules/@earendil-works/pi-ai/dist/models.js',
+      '/repo/node_modules/@earendil-works/pi-tui/dist/index.js',
+      '/repo/node_modules/turndown/lib/turndown.cjs.js',
+    ]
+
+    expect(bundledPeerModules(PEERS, modules)).toEqual([
+      '/repo/node_modules/.bun/typebox@1.0.0/node_modules/typebox/build/value/index.mjs',
+      '/repo/node_modules/@earendil-works/pi-ai/dist/models.js',
+    ])
+    expect(bundledPeerModules(PEERS, modules.slice(0, 2))).toEqual([])
+  })
+
+  it('lists the web access peers the fork imports, so none is bundled twice', () => {
+    expect(WEB_ACCESS_LAZY_MODULE.peers?.packages).toEqual([
+      '@earendil-works/pi-ai',
+      '@earendil-works/pi-ai/compat',
+      '@earendil-works/pi-coding-agent',
+      'typebox',
+      'undici',
+    ])
+  })
+})
+
+describe('the main build', () => {
+  it('emits lazy modules only beside the app index.js', () => {
+    expect(emitsMainLazyModules(['index.js', 'index.js.map'])).toBe(true)
+    expect(emitsMainLazyModules(['pi-main-bundle-smoke-entry.js'])).toBe(false)
+    expect(emitsMainLazyModules([])).toBe(false)
+  })
+
+  // The nested builds are outside the main build's module graph: unwatched, a dev rebuild would
+  // keep the old lazy file after an edit of its entry or of the peers it reads.
+  it('watches the source files a lazy module is built from', () => {
+    expect(lazyModuleWatchFiles([WITH_PEERS, WITHOUT_PEERS])).toEqual([
+      '/repo/src/with-peers-entry.ts',
+      '/repo/src/peers.ts',
+      '/repo/node_modules/plain/entry.mjs',
+    ])
+  })
+
+  it('adds those files to the watch files of a main build when it starts', () => {
+    const watched: string[] = []
+    const plugin = mainLazyModulesPlugin([WITH_PEERS, WITHOUT_PEERS])
+
+    plugin.buildStart.call(
+      fromPartial<ThisParameterType<typeof plugin.buildStart>>({
+        addWatchFile: (file: string) => {
+          watched.push(file)
+        },
+      }),
+    )
+
+    expect(watched).toEqual(lazyModuleWatchFiles([WITH_PEERS, WITHOUT_PEERS]))
+  })
+
+  it('builds every lazy module into the output directory with the main build settings', async () => {
+    const built: unknown[] = []
+    const options = {
+      define: { __FLAG__: 'true' },
+      alias: [{ find: '@shared', replacement: '/s' }],
+    }
+
+    await buildMainLazyModules([WITH_PEERS, WITHOUT_PEERS], '/out/main', options, (...call) => {
+      built.push(call)
+      return Promise.resolve()
+    })
+
+    expect(built).toEqual([
+      [WITH_PEERS, '/out/main', options],
+      [WITHOUT_PEERS, '/out/main', options],
+    ])
+  })
+
+  it('starts the builds together and reports a failure only once all have settled', async () => {
+    const events: string[] = []
+    const failure = new Error('with-peers.js bundles typebox')
+
+    const outcome = buildMainLazyModules([WITH_PEERS, WITHOUT_PEERS], '/out/main', {}, (module) => {
+      events.push(`start ${module.fileName}`)
+      if (module === WITH_PEERS) return Promise.reject(failure)
+      return new Promise<void>((resolve) => {
+        setTimeout(() => {
+          events.push(`end ${module.fileName}`)
+          resolve()
+        }, 5)
+      })
+    })
+
+    // Both started before either finished: a dev rebuild waits for the slowest, not their sum.
+    expect(events).toEqual(['start with-peers.js', 'start plain.js'])
+    await expect(outcome).rejects.toBe(failure)
+    expect(events).toEqual(['start with-peers.js', 'start plain.js', 'end plain.js'])
+  })
+})

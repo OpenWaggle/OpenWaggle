@@ -38,6 +38,7 @@ type HiveSessionSummaryFields = Pick<
   | 'projectPath'
   | 'archived'
   | 'worktreePath'
+  | 'chatFolderPath'
   | 'pendingInteractionAt'
   | 'pendingInteractionKind'
   | 'followUpEditHeldAt'

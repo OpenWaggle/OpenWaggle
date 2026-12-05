@@ -2,7 +2,7 @@ import { SupportedModelId } from '@shared/types/brand'
 import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { useProviderStore } from '@/features/providers/state'
@@ -146,6 +146,21 @@ describe("ComposerModelPicker on a new Session's default", () => {
     renderDraft({ selectedModelsByProject: { '/repo': 'openai/not-signed-in' } })
 
     expect(screen.getByRole('button', { name: 'Claude Sonnet' })).toBeInTheDocument()
+  })
+
+  // A Chat has no project (ADR 0076), so the Host starts it on the app-wide default with every
+  // provider. The saved project ('/repo') can still name the one the person left while the chat
+  // route clears it.
+  it("shows the app-wide default and every provider in a New chat draft, not the project's", () => {
+    useProviderStore.setState({ projectSharedDefaultModel: NEXT_MODEL })
+    renderDraft({
+      selectedModelsByProject: { '/repo': NEXT_MODEL },
+      providerRestrictionsByPath: { '/repo': { openai: false } },
+    })
+    act(() => useChatStore.getState().startDraftChat())
+
+    fireEvent.click(screen.getByRole('button', { name: 'GPT 5' }))
+    expect(screen.getByRole('option', { name: 'GPT 5' })).toBeInTheDocument()
   })
 
   // The Settings In use column says "No model available" here; the composer asks for a model.

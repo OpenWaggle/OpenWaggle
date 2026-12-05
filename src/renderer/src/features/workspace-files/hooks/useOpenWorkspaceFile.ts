@@ -12,7 +12,11 @@ export function useOpenWorkspaceFile() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const activeSessionId = useChatStore((state) => state.activeSessionId)
 
-  return (relativePath: string, line?: number | null) => {
+  /**
+   * `root` names the folder the file is in when it is not the one the Files panel shows, as for a
+   * Chat moved to a project opening a file from its Chat folder (ADR 0076).
+   */
+  return (relativePath: string, line?: number | null, root?: string) => {
     const sessionId = routeSessionId(pathname) ?? (activeSessionId ? String(activeSessionId) : null)
     const fileLine = line ?? undefined
     if (sessionId) {
@@ -25,6 +29,7 @@ export function useOpenWorkspaceFile() {
           panel: 'file',
           filePath: relativePath,
           fileLine,
+          fileRoot: root,
           sidePanelExtensionId: undefined,
           sidePanelId: undefined,
           sidePanelPackagePath: undefined,
@@ -40,6 +45,7 @@ export function useOpenWorkspaceFile() {
         panel: 'file',
         filePath: relativePath,
         fileLine,
+        fileRoot: root,
       },
     })
   }

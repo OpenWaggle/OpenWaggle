@@ -153,4 +153,30 @@ describe('task editor draft', () => {
       archiveFinishedSessions: false,
     })
   })
+
+  it('keeps a new chat each time, with no project or workspace, through an edit', () => {
+    const task = scheduledTask({
+      projectPath: null,
+      target: {
+        kind: 'launch',
+        projectPath: null,
+        agentDefinitionName: 'briefer',
+        archiveFinishedSessions: true,
+      },
+    })
+    const draft = draftFromTask(task)
+    expect(draft.chat).toBe(true)
+    const patch = taskPatchFromDraft({ ...draft, name: 'Evening brief' }, task)
+    expect(patch.ok && patch.value.target).toEqual(task.target)
+
+    const created = taskInputFromDraft({
+      ...newTaskDraft({ kind: 'launch', timeZone: 'UTC', chat: true }),
+      prompt: 'Summarize the news.',
+    })
+    expect(created.ok && created.value.target).toEqual({
+      kind: 'launch',
+      projectPath: null,
+      archiveFinishedSessions: false,
+    })
+  })
 })

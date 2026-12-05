@@ -1,11 +1,15 @@
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
+import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
+import { makesChatForThePerson } from '../domain/session-control/chat-creation'
+import { LocalSessionCommandAuthorizationError } from '../errors'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
 import { assertCanonicalDirectoryRoots } from '../utils/canonical-directory-roots'
 import { assertFilesystemReadDirectoryScope } from '../utils/filesystem-read-directory-scope'
 import { assertFilesystemWriteScope } from '../utils/filesystem-write-scope'
 import { validateRequiredProjectPath } from '../utils/project-path-validation'
+import { exportResourceRoot } from './session-export-resource-root'
 
 export function scopeNamedProfileExport(
   caller: LocalSessionCallerIdentity,
@@ -37,7 +41,7 @@ export function scopeNamedProfileExport(
     if ((command.resources?.length ?? 0) > 0) {
       const repository = yield* SessionAuthorizationTargetRepository
       const target = yield* repository.resolve(command.sessionId)
-      const resourceRoot = target.workingPath ?? target.projectPath
+      const resourceRoot = yield* exportResourceRoot(target)
       yield* Effect.tryPromise({
         try: () =>
           assertFilesystemReadDirectoryScope({
@@ -71,6 +75,11 @@ export function canonicalizeNamedProfileProjectPayload(
     const command = payload.request.command
     if (command.operation !== 'create' && command.operation !== 'launch') {
       return Effect.succeed(payload)
+    }
+    if (isChatLifecycleCommand(command)) {
+      return makesChatForThePerson(caller)
+        ? Effect.succeed(payload)
+        : Effect.fail(new LocalSessionCommandAuthorizationError({ code: 'target_scope_denied' }))
     }
     return validateRequiredProjectPath(command.projectPath).pipe(
       Effect.map(

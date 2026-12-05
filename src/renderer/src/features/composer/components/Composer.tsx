@@ -3,16 +3,17 @@ import type { SessionId } from '@shared/types/brand'
 import type { LexicalEditor } from 'lexical'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
-import { useProject } from '@/features/sessions/hooks'
 import { useComposerAttachments } from '../hooks/useComposerAttachments'
 import { useComposerQueuedEditMode } from '../hooks/useComposerQueuedEditMode'
 import type { SendFailureDisposition } from '../hooks/useComposerSubmission'
 import { useComposerSubmission } from '../hooks/useComposerSubmission'
 import { useComposerVoiceControls } from '../hooks/useComposerVoiceControls'
+import { useComposerProjectPath } from '../hooks/useComposerProjectPath'
+import { useComposerHintOffers } from '../hooks/useMentionFileRoot'
 import { useSessionScopedFilePicker } from '../hooks/useSessionScopedFilePicker'
 import type { QueuedMessageEdit } from '../state/queued-message-edit-store'
 import { ComposerDropZone } from './ComposerDropZone'
-import { ComposerEditorArea } from './ComposerEditorArea'
+import { ComposerEditorArea, defaultComposerPlaceholder } from './ComposerEditorArea'
 import { ComposerHeader } from './ComposerHeader'
 import { ComposerHiddenFileInput } from './ComposerHiddenFileInput'
 import { ComposerModeControls } from './ComposerModeControls'
@@ -111,7 +112,8 @@ export function Composer({
   const editorRef = useRef<LexicalEditor | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   useSessionScopedFilePicker(sessionId, fileInputRef)
-  const { projectPath } = useProject()
+  const projectPath = useComposerProjectPath()
+  const hintOffers = useComposerHintOffers()
   const attachments = useComposerAttachments({ projectPath, onToast, disabled })
   const submission = useComposerSubmission({
     onSend,
@@ -177,8 +179,7 @@ export function Composer({
           onSubmit={submit}
           {...(editHere ? { onEscape: queuedEdit.onEscape } : {})}
           disabled={disabled}
-          {...(placeholder === undefined ? {} : { placeholder })}
-          isLoading={isLoading}
+          placeholder={placeholder ?? defaultComposerPlaceholder(isLoading, hintOffers)}
           editorRef={editorRef}
           checkAndConvertPaste={attachments.checkAndConvertPaste}
           onPaste={attachments.fileAttachment.handlePaste}

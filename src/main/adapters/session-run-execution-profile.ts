@@ -19,6 +19,7 @@ import {
   scheduledTaskRecord,
   scheduledTaskRunContext,
 } from './session-run-scheduled-task'
+import type { WorkspaceResourceKind } from '@shared/types/workspace-resource'
 
 const JSON_INDENT_SPACES = 2
 
@@ -35,7 +36,7 @@ export interface SessionRunExecutionProfileRow {
   readonly depth: number | null
   readonly direct_worker_count: number
   readonly workspace_id: string
-  readonly workspace_kind: 'local' | 'managed-worktree'
+  readonly workspace_kind: WorkspaceResourceKind
   readonly working_path: string
   readonly capabilities_json: string | null
   readonly delegation_id: string | null

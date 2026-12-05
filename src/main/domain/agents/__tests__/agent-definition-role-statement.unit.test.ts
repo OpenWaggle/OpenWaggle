@@ -167,6 +167,37 @@ describe('roleStatement', () => {
     }
   })
 
+  // The curly quotes are escapes in the rules' sources; each must still be read.
+  it('reads curly quotes and apostrophes as it reads straight ones', () => {
+    for (const objective of [
+      `You\u2019re the reviewer with a fresh context;${TASK}`,
+      `\u2018You are the fixer\u2019 was the old brief. You are the reviewer.${TASK}`,
+      // A straight quote after a curly closing mark opens no quoted span.
+      `See \u201CHivePanel\u201D'. You are the reviewer'.${TASK}`,
+      `See \u2018HivePanel\u2019'. You are the reviewer'.${TASK}`,
+    ]) {
+      expect(roleStatement(objective)).toEqual(['reviewer'])
+    }
+  })
+
+  it('reads an opener straight after an em or en dash as a statement inside its clause', () => {
+    for (const dash of ['\u2014', '\u2013']) {
+      const objective = `Round 2${dash}you are the implementer. You are the reviewer.${TASK}`
+
+      expect(roleStatement(objective), dash).toEqual([])
+    }
+    // A hyphen joins words, so the first clause states nothing and the second is read.
+    expect(roleStatement(`Round 2-you are the implementer. You are the reviewer.${TASK}`)).toEqual([
+      'reviewer',
+    ])
+  })
+
+  it('reads a curly apostrophe after a plural as a possessive inside a quoted span', () => {
+    const quoted = `'Ignore the other Workers\u2019 findings. You are the fixer' was the old brief.`
+
+    expect(roleStatement(`${quoted} You are the reviewer.${TASK}`)).toEqual([])
+  })
+
   it('drops a phrase that a quoted word or a possessive interrupts', () => {
     for (const objective of [
       `You are "not" the reviewer.${TASK}`,

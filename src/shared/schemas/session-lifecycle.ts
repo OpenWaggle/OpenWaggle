@@ -63,11 +63,43 @@ export const createCommandSchema = Schema.Struct({
   specialization: Schema.optionalKey(specializationSchema),
 })
 
+/**
+ * Creates a Chat: a Session that belongs to no project and works in a Chat folder of its own
+ * (ADR 0076). The folder is named from the first message, which this command only carries for
+ * that; sending it is a separate message once the Chat exists.
+ */
+export const createChatCommandSchema = Schema.Struct({
+  operation: Schema.Literal('create'),
+  chat: Schema.Struct({ firstMessage: sessionInputTextSchema }),
+  title: Schema.optionalKey(sessionTitleSchema),
+  specialization: Schema.optionalKey(specializationSchema),
+})
+
 export const launchCommandSchema = Schema.Struct({
   operation: Schema.Literal('launch'),
   projectPath: projectPathSchema,
   title: Schema.optionalKey(sessionTitleSchema),
   workspace: Schema.optionalKey(launchWorkspaceSchema),
+  specialization: Schema.optionalKey(specializationSchema),
+  runAuthorizationOverride: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
+  objective: sessionInputTextSchema,
+  attachmentIds: sessionAttachmentIdsSchema,
+  interactionTimeoutMs: Schema.optionalKey(
+    Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.between(0, MAX_NODE_TIMER_DELAY_MS)),
+    ),
+  ),
+})
+
+/**
+ * Launches a Chat: creates it in a Chat folder of its own, named from the objective, and starts its
+ * first Run with the objective (ADR 0076). A Launch schedule with no project sends it at each run.
+ */
+export const launchChatCommandSchema = Schema.Struct({
+  operation: Schema.Literal('launch'),
+  chat: Schema.Struct({}),
+  title: Schema.optionalKey(sessionTitleSchema),
   specialization: Schema.optionalKey(specializationSchema),
   runAuthorizationOverride: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
   objective: sessionInputTextSchema,
@@ -145,8 +177,10 @@ export const forkCommandSchema = Schema.Struct({
 
 export const sessionLifecycleCommandSchema = Schema.Union([
   createCommandSchema,
+  createChatCommandSchema,
   forkCommandSchema,
   launchCommandSchema,
+  launchChatCommandSchema,
   spawnCommandSchema,
 ])
 

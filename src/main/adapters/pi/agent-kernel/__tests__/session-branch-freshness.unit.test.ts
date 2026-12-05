@@ -216,6 +216,21 @@ describe('refreshFirstRunBranch', () => {
     expect(pullCurrentBranchFastForwardMock).not.toHaveBeenCalled()
   })
 
+  it('never pulls from a Chat, whose folder may sit inside a repository at home (ADR 0076)', async () => {
+    const chat = fromPartial<AgentKernelRunInput>({
+      ...kernelInput({}),
+      session: {
+        id: SessionId('chat-1'),
+        projectPath: null,
+        chatFolderPath: '/home/.openwaggle/chats/2026-11-12-chat-chat0001',
+        messages: [],
+      },
+    })
+    await Effect.runPromise(refreshFirstRunBranch(chat, '/home/.openwaggle/chats/x'))
+    expect(resolveTrackedBranchMock).not.toHaveBeenCalled()
+    expect(pullCurrentBranchFastForwardMock).not.toHaveBeenCalled()
+  })
+
   it('skips runs after the first', async () => {
     await Effect.runPromise(
       refreshFirstRunBranch(

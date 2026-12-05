@@ -1,6 +1,7 @@
 import type { PreparedAttachment } from './agent'
 import type { OpenWaggleAuthorizationGrantApi } from './openwaggle-api-authorization-grants'
 import type { OpenWaggleDesktopNotificationsApi } from './openwaggle-api-desktop-notifications'
+import type { OpenWaggleWebSearchApi } from './openwaggle-api-web-search'
 import type { OpenWaggleFeedbackApi } from './openwaggle-api-feedback'
 import type { OpenWaggleGitApi } from './openwaggle-api-git'
 import type { OpenWaggleProjectConfigApi } from './openwaggle-api-project'
@@ -36,6 +37,7 @@ export interface OpenWaggleApi
     OpenWaggleProjectConfigApi,
     OpenWaggleScheduledTasksApi,
     OpenWaggleDesktopNotificationsApi,
+    OpenWaggleWebSearchApi,
     OpenWaggleUpdaterApi,
     OpenWaggleExtensionApi,
     OpenWaggleMcpApi,
@@ -106,9 +108,18 @@ export interface OpenWaggleApi
   /** Reposition one pin between the neighbours it should land between. */
   movePinnedSession: IpcInvokeMethod<'sessions:pins:move'>
   createSession: IpcInvokeMethod<'sessions:create'>
+  /** Creates a Chat, a Session with no project, named from its first message (ADR 0076). */
+  createChat: IpcInvokeMethod<'sessions:create-chat'>
+  /** Moves a Chat to a project, once, as the same Session (ADR 0076). */
+  moveChatToProject: IpcInvokeMethod<'sessions:move-to-project'>
   forkSessionToNew: IpcInvokeMethod<'sessions:fork-to-new'>
   cloneSessionToNew: IpcInvokeMethod<'sessions:clone-to-new'>
   /** `removingProject` keeps a discovered Pi session listable if its folder is added back. */
+  getChatFolderContents: IpcInvokeMethod<'sessions:chat-folder-contents'>
+  /** The files in a Session's Chat folder, for the header's Files button (ADR 0076). */
+  getChatFolderFiles: IpcInvokeMethod<'sessions:chat-folder-files'>
+  /** How many of the Sessions own a Chat folder, for a delete of several (ADR 0076). */
+  countOwnedChatFolders: IpcInvokeMethod<'sessions:owned-chat-folder-count'>
   deleteSession: IpcInvokeMethod<'sessions:delete'>
   /** Stops Pi session discovery for a project the user is removing, before its Sessions are read. */
   beginProjectRemoval: IpcInvokeMethod<'sessions:begin-project-removal'>
@@ -144,6 +155,8 @@ export interface OpenWaggleApi
     projectPath: string,
     files: readonly File[],
   ): Promise<PreparedSelectedAttachment[]>
+  /** Files attached in a Chat, which has no project: any type is taken (ADR 0076). */
+  prepareChatAttachments(files: readonly File[]): Promise<PreparedSelectedAttachment[]>
   prepareAttachmentFromText: IpcInvokeMethod<'attachments:prepare-from-text'>
   /** A pasted image has no file to read, so its bytes become the attachment (ADR 0068). */
   prepareImageAttachment: IpcInvokeMethod<'attachments:prepare-image-from-bytes'>

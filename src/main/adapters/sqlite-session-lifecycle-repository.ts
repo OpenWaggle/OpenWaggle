@@ -1,8 +1,10 @@
 import * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
+import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import { isLocalUserCallerId } from '../domain/session-control/root-session-project-reach'
 import { SessionLifecycleRepositoryError } from '../errors'
 import {
   SessionLifecycleRepository,
@@ -39,6 +41,7 @@ function targetScopeForRequest(
   const command = request.command
   if (command.operation === 'spawn') return `parent:${command.parentSessionId}`
   if (command.operation === 'fork') return `source:${command.sourceSessionId}`
+  if (isChatLifecycleCommand(command)) return 'chat'
   return `project:${command.projectPath}`
 }
 
@@ -77,6 +80,43 @@ function resolveAuthorityOrigin(
       scope: snapshot?.scope ?? callerAuthorityScope,
     }
   })
+}
+
+/**
+ * The scope a new Session keeps: a Worker's is narrowed to its project. Only the person, or a
+ * Scheduled task acting for them, makes a Chat, and a client profile's scope names projects, so a
+ * Session with no project never carries one (ADR 0076). A Chat a Scheduled task launches within
+ * limits that reach every project has nothing to narrow; its ceiling and capabilities are stored
+ * apart. A Worker of a Chat acting for the person keeps none either: the scope its parent's agent
+ * was given is the Host's own, not the person's policy, and a Worker's reach comes from its Hive
+ * whatever it stores. A Worker a client profile spawns in a Chat's Hive is refused, since its
+ * stored scope would have no project to name.
+ */
+function storedLifecycleAuthorityScope(
+  input: Parameters<SessionLifecycleRepositoryShape['execute']>[0],
+  target: LifecycleTarget,
+  scope: Parameters<SessionLifecycleRepositoryShape['execute']>[0]['callerAuthorityScope'],
+  authorityOriginCallerId: string,
+) {
+  if (!scope) return Effect.succeed(undefined)
+  if (target.projectPath === null) {
+    const command = input.request.command
+    const forThePerson =
+      isLocalUserCallerId(authorityOriginCallerId) &&
+      (command.operation === 'spawn' || (isChatLifecycleCommand(command) && scope.all === true))
+    return forThePerson
+      ? Effect.succeed(undefined)
+      : Effect.fail(
+          repositoryError('chat-authority-scope-unsupported', {
+            sessionId: input.session.sessionId,
+          }),
+        )
+  }
+  return Effect.succeed(
+    input.request.command.operation === 'spawn'
+      ? workerAuthorityScope(scope, target.projectPath)
+      : scope,
+  )
 }
 
 function execute(
@@ -138,10 +178,12 @@ function execute(
                 authorityOrigin.callerId,
               )
             : authorityOrigin.scope
-        const storedAuthorityScope =
-          admittedAuthorityScope && input.request.command.operation === 'spawn'
-            ? workerAuthorityScope(admittedAuthorityScope, target.projectPath)
-            : admittedAuthorityScope
+        const storedAuthorityScope = yield* storedLifecycleAuthorityScope(
+          input,
+          target,
+          admittedAuthorityScope,
+          authorityOrigin.callerId,
+        )
 
         const runId = yield* persistLifecycleSession(
           sql,

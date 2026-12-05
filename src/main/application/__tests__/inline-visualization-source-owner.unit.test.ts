@@ -9,6 +9,7 @@ import {
   type InlineVisualizationServiceShape,
 } from '../../ports/inline-visualization-service'
 import {
+  NOTHING_KEPT,
   SessionProjectionRepository,
   type SessionProjectionRepositoryShape,
 } from '../../ports/session-projection-repository'
@@ -52,7 +53,7 @@ beforeEach(() => {
   stageSessionDeletion.mockReturnValue(
     Effect.succeed({ commit: Effect.void, rollback: Effect.void }),
   )
-  deleteSession.mockReturnValue(Effect.void)
+  deleteSession.mockReturnValue(Effect.succeed(NOTHING_KEPT))
 })
 
 describe('prepareInlineVisualizationSourceOwner', () => {

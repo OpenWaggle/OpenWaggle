@@ -12,6 +12,7 @@ export const SHORTCUT_COMMANDS = [
   'commandPalette.toggle',
   'filePicker.toggle',
   'chat.new',
+  'chats.new',
   'terminal.toggle',
   'terminal.new',
   'terminal.split',

@@ -1,6 +1,7 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
 import { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'
+import { attachmentKindSchema } from '@shared/schemas/validation'
 import { toolCallRequestSchema, toolCallResultSchema } from '@shared/schemas/message'
 import { waggleInvocationMetadataSchema, waggleMetadataSchema } from '@shared/schemas/waggle'
 import type { Message } from '@shared/types/agent'
@@ -23,7 +24,7 @@ const messagePartSchema = Schema.Union([
     type: Schema.Literal('attachment'),
     attachment: Schema.Struct({
       id: Schema.String,
-      kind: Schema.Literals(['text', 'image', 'pdf']),
+      kind: attachmentKindSchema,
       origin: Schema.optionalKey(
         Schema.Literals(['user-file', 'auto-paste-text', 'browser-preview', 'session-resource']),
       ),

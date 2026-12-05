@@ -1,18 +1,22 @@
 import type { ScheduledTask } from '@shared/types/scheduled-task'
 import { create } from 'zustand'
-import { type ScheduledTaskProjects, scheduledTaskProjects } from '../lib/scheduled-tasks-view'
+import {
+  type ScheduledTaskPlace,
+  type ScheduledTaskPlaces,
+  scheduledTaskPlaces,
+} from '../lib/scheduled-tasks-view'
 import { launchedSessionNames } from '../lib/task-groups'
 
 interface ScheduledTaskIndexState {
   /** Session id → the Launch schedule that started it, for the sidebar provenance icon. */
   readonly launchedBy: Readonly<Record<string, string>>
   readonly attentionCount: number
-  /** Projects with a task that needs attention, for the Right panel rail marker. */
-  readonly attentionProjectPaths: readonly string[]
+  /** Where each task that needs attention belongs, for the Right panel rail marker. */
+  readonly attentionPlaces: readonly ScheduledTaskPlace[]
   /** Task id → name, for titles that render where no QueryClient observer is wanted. */
   readonly names: Readonly<Record<string, string>>
-  /** Task id → project, or null until the list first loads, for the Right panel title. */
-  readonly projects: ScheduledTaskProjects | null
+  /** Task id → where it belongs, or null until the list first loads, for the panel title. */
+  readonly places: ScheduledTaskPlaces | null
   /** Sessions a Heartbeat runs in or a Launch schedule started, for the Session Summary. */
   readonly scheduledSessionIds: readonly string[]
   readonly index: (tasks: readonly ScheduledTask[]) => void
@@ -28,16 +32,16 @@ interface ScheduledTaskIndexState {
 export const useScheduledTaskIndexStore = create<ScheduledTaskIndexState>((set) => ({
   launchedBy: {},
   attentionCount: 0,
-  attentionProjectPaths: [],
+  attentionPlaces: [],
   names: {},
-  projects: null,
+  places: null,
   scheduledSessionIds: [],
   index: (tasks) => {
     const needing = tasks.filter((task) => task.attention !== null)
     set({
       launchedBy: launchedSessionNames(tasks),
       names: Object.fromEntries(tasks.map((task) => [task.id, task.name])),
-      projects: scheduledTaskProjects(tasks),
+      places: scheduledTaskPlaces(tasks),
       scheduledSessionIds: [
         ...new Set(
           tasks.flatMap((task) =>
@@ -46,11 +50,7 @@ export const useScheduledTaskIndexStore = create<ScheduledTaskIndexState>((set) 
         ),
       ],
       attentionCount: needing.length,
-      attentionProjectPaths: [
-        ...new Set(
-          needing.flatMap((task) => (task.projectPath === null ? [] : [task.projectPath])),
-        ),
-      ],
+      attentionPlaces: Object.values(scheduledTaskPlaces(needing)),
     })
   },
 }))

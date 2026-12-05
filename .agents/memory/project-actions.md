@@ -32,7 +32,7 @@ Project-scoped Session consumers resolve the project through `useSessionProjectP
 - otherwise the catalog summary's project (active, archived or Hive list);
 - otherwise `null`, never the previous project.
 
-Without a Session it returns the preference.
+Without a Session it returns the preference, except `null` in a New chat draft (ADR 0076).
 
 Its users:
 - the Project Actions right panel surface, background effects, rail entry and running dot;
@@ -40,7 +40,7 @@ Its users:
 - Settings → Shortcuts (action rows only; extension panels mirror the rail);
 - the Settings resource-project default (Session project, then preference, then recents).
 
-Drafts deliberately stay on the preference. The draft composer (send gate, worktree plan stash, branch row, scoped drafts, preparation choice) and first send all key on it. Moving only some of them to `draftSession.projectPath` split the env/base-ref choice from the created Session. A draft whose sidebar project differs from a stale preference, New Session (⌘N) seeding from the preference, the header label and the extension panel rail are known follow-ups.
+Drafts deliberately stay on the preference. The draft composer (send gate, worktree plan stash, branch row, scoped drafts, preparation choice) and first send all key on it, except that the draft decides Chat or project (`composerProjectPath`): a New chat draft makes a Chat whatever the preference says, and a project draft with no saved project starts in its own. Moving only some of them to `draftSession.projectPath` split the env/base-ref choice from the created Session. A draft whose sidebar project differs from a stale preference, the header label and the extension panel rail are known follow-ups for a project draft. A Chat or a New chat draft never reads the preference: New session (sidebar, Mod+N, palette) starts in `composerProjectPath`, and the terminal, browser preview and Right panel owners read `useOpenProjectPath`.
 
 Reproduced in hidden Electron QA by delaying or failing the renderer's settings write.
 

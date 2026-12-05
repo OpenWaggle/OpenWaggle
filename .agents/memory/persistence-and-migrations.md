@@ -68,3 +68,11 @@ causes false duplicate-table failures as new non-idempotent migrations are added
   `node:sqlite` inside the Host process. It now reads through the Host's connection, and
   `check:repository-standards` rejects `node:sqlite` outside browser import (see the
   one-SQLite-library entry under Renderer And Session Memory).
+
+## A foreign-keys-off rebuild fails only on new broken references (December 2026)
+
+Migration 91 (`chat-folder-workspaces`) rebuilds `workspace_resources` to make `project_path` nullable. A rebuild runs with `withForeignKeysOff: { rebuiltTable }` (`database-migration-types.ts`); the runner (`database-migration-runner.ts`) compares `PRAGMA foreign_key_check` rows that reference the rebuilt table before and after, and fails only when they grew. A database that already had broken references elsewhere still migrates; one the rebuild broke does not. SQLite cannot widen a CHECK or drop NOT NULL in place, so this is the pattern for the next such change.
+
+## Migration ids of issue #577 (December 2026)
+
+92 is Chat folder deletion, 93 Chat folder attachments and 94 `session-project-moves` (`SESSION_PROJECT_MOVE_MIGRATION_ID`). Scheduled tasks with no project needed no migration. A table added by a migration also goes into `session-host-target-schema.ts` and the ledger list in `session-host-ledger-compatibility.ts`.

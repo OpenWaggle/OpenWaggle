@@ -1,4 +1,5 @@
 import { matchBy } from '@diegogbrisa/ts-match'
+import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import * as Effect from 'effect/Effect'
@@ -7,6 +8,7 @@ import {
   requiredSessionLifecycleCapabilities,
   requiredSessionQueryCapabilities,
 } from '../domain/session-control/session-capability-authorization'
+import { makesChatForThePerson } from '../domain/session-control/chat-creation'
 import { LocalSessionCommandAuthorizationError } from '../errors'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
 import { SettingsService } from '../services/settings-service'
@@ -17,10 +19,10 @@ import {
   derivedAuthorityForTarget,
   type LocalSessionAuthorizationTarget,
   projectAuthorizationTarget,
-  sessionAuthorizationTarget,
 } from './local-session-derived-authority'
 import { authorizeInterruptDescendantTargets } from './local-session-descendant-authorization'
 import { authorizeRunInputReach } from './local-session-run-input-reach'
+import { resolveQueryAuthorizationTarget } from './local-session-query-authorization-target'
 import { isUnscopedSessionDiscovery } from './local-session-unscoped-discovery'
 
 export {
@@ -171,33 +173,21 @@ function authorizeCeiling(
   })
 }
 
-function resolveQueryTarget(
-  payload: Extract<LocalSessionCommandPayload, { contract: 'session-query-v2' }>,
+/** Only the person, or a Scheduled task acting for them, makes a Chat (ADR 0076). */
+function authorizeChatCreation(
+  caller: LocalSessionCallerIdentity,
+  payload: AuthorizedLocalSessionCommandPayload,
 ) {
-  return Effect.gen(function* () {
-    const query = payload.request.query
-    if (query.operation === 'delegations-list') return projectAuthorizationTarget(query.projectPath)
-    if (query.operation === 'delegations-conflicts') {
-      if (!query.delegationId) return projectAuthorizationTarget(query.projectPath)
-      const repository = yield* SessionAuthorizationTargetRepository
-      return yield* repository.resolveDelegation(query.delegationId)
-    }
-    if (query.operation === 'delegations-read') {
-      const repository = yield* SessionAuthorizationTargetRepository
-      return yield* repository.resolveDelegation(query.delegationId)
-    }
-    if (query.operation === 'list' || query.operation === 'search') {
-      return projectAuthorizationTarget(query.projectPath)
-    }
-    if (query.operation === 'wait') return sessionAuthorizationTarget(query.targets[0]?.sessionId)
-    const repository = yield* SessionAuthorizationTargetRepository
-    return yield* repository.resolve(query.sessionId)
-  })
+  return payload.contract === 'session-lifecycle-v2' &&
+    isChatLifecycleCommand(payload.request.command) &&
+    !makesChatForThePerson(caller)
+    ? Effect.fail(new LocalSessionCommandAuthorizationError({ code: 'target_scope_denied' }))
+    : Effect.void
 }
 
 function resolveAuthorizationTarget(payload: AuthorizedLocalSessionCommandPayload) {
   if (payload.contract === 'local-access-v1') return Effect.succeed({})
-  if (payload.contract === 'session-query-v2') return resolveQueryTarget(payload)
+  if (payload.contract === 'session-query-v2') return resolveQueryAuthorizationTarget(payload)
   return Effect.gen(function* () {
     const repository = yield* SessionAuthorizationTargetRepository
     if (payload.contract === 'session-control-v2') {
@@ -209,7 +199,10 @@ function resolveAuthorizationTarget(payload: AuthorizedLocalSessionCommandPayloa
     if (payload.request.command.operation === 'spawn') {
       return yield* repository.resolve(payload.request.command.parentSessionId)
     }
-    return projectAuthorizationTarget(payload.request.command.projectPath)
+    const command = payload.request.command
+    return projectAuthorizationTarget(
+      isChatLifecycleCommand(command) ? undefined : command.projectPath,
+    )
   })
 }
 
@@ -294,6 +287,7 @@ export function authorizeLocalSessionCommand(input: {
       })
       return
     }
+    yield* authorizeChatCreation(input.caller, payload)
     const target = yield* resolveAuthorizationTarget(payload)
     yield* authorizeCeiling(input.caller, payload, target)
     const authorization = authorizeTargetForCaller(

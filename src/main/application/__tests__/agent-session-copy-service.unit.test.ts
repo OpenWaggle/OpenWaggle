@@ -4,7 +4,10 @@ import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PINNED_SESSION_REPOSITORY_STUB } from '../../ports/__tests__/session-projection-pin-stub'
 import { AgentKernelService } from '../../ports/agent-kernel-service'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { SessionRepository } from '../../ports/session-repository'
 import {
   attributeCopiedVisualizationSources,
@@ -42,7 +45,7 @@ const TestSessionProjectionLayer = Layer.succeed(SessionProjectionRepository, {
       createProjectionMock(input)
       return forkedSession
     }),
-  delete: () => Effect.void,
+  delete: () => Effect.succeed(NOTHING_KEPT),
   archive: () => Effect.void,
   unarchive: () => Effect.void,
   listArchived: () => Effect.succeed([]),

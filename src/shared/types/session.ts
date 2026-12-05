@@ -16,6 +16,7 @@ import type { SessionEnvironmentMode } from './git'
 import type { HivePendingRequest } from './hive-next-actor'
 import type { SupportedModelId } from './llm'
 import type { DelegationState } from './session-collaboration'
+import type { SessionMovedFromChat } from './session-moved-from-chat'
 import type {
   SessionNode,
   SessionNodeKind,
@@ -37,6 +38,7 @@ export type PinnedSessionMove = SchemaType<typeof pinnedSessionMoveSchema>
 export type SessionWorkspaceSelection = SchemaType<typeof sessionWorkspaceSelectionSchema>
 /** How the desktop user deletes a Session. */
 export type SessionDeleteOptions = SchemaType<typeof sessionDeleteOptionsSchema>
+
 export type SessionNavigateTreeOptions = SchemaType<typeof sessionNavigateTreeOptionsSchema>
 
 export type SessionFutureMode = 'standard' | 'waggle'
@@ -92,6 +94,8 @@ export interface SessionSummary {
   /** Resolves this session's working path, so per-session git state can be shown in lists. */
   readonly environmentMode?: SessionEnvironmentMode
   readonly worktreePath?: string | null
+  /** The Chat folder this Session works in; present only for a Chat (ADR 0076). */
+  readonly chatFolderPath?: string
   readonly lineage?: SessionLineageSummary
   readonly derivation?: SessionDerivationSummary
   /** Persisted Run settlement used to rebuild renderer status after reconnect. */
@@ -147,6 +151,10 @@ export interface SessionDetail extends SessionDetailReadWindow {
   readonly environmentMode?: SessionEnvironmentMode
   /** Path of this session's Session worktree when in worktree mode. */
   readonly worktreePath?: string | null
+  /** The Chat folder this Session works in; present only for a Chat (ADR 0076). */
+  readonly chatFolderPath?: string
+  /** Set when this Session was a Chat the person moved to a project (ADR 0076). */
+  readonly movedFromChat?: SessionMovedFromChat
   /** Chosen Worktree base ref for birth (ADR 0010); defaults to current branch. */
   readonly worktreeBaseRef?: string | null
   /** When true, the Session worktree is forked from origin/<baseRef>. */

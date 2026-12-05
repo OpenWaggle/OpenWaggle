@@ -7,7 +7,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PINNED_SESSION_REPOSITORY_STUB } from '../../ports/__tests__/session-projection-pin-stub'
 import { type AgentKernelRunInput, AgentKernelService } from '../../ports/agent-kernel-service'
 import { ProviderService } from '../../ports/provider-service'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import {
   type PersistSessionActiveRunInput,
   type PersistSessionSnapshotInput,
@@ -53,7 +56,7 @@ const TestSessionProjectionLayer = Layer.succeed(SessionProjectionRepository, {
   list: () => Effect.succeed([]),
   listDetails: () => Effect.succeed([]),
   create: () => Effect.succeed(session),
-  delete: () => Effect.void,
+  delete: () => Effect.succeed(NOTHING_KEPT),
   archive: () => Effect.void,
   unarchive: () => Effect.void,
   listArchived: () => Effect.succeed([]),

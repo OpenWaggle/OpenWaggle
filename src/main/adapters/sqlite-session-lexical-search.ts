@@ -17,6 +17,12 @@ import {
 
 const QUOTED_QUERY_DELIMITER_COUNT = 2
 /**
+ * What FTS5 puts between the parts of a snippet. Bound rather than written in the statement: a
+ * character above U+00FF in a tagged template reaches the main bundle unescaped
+ * (scripts/main-bundle-source-width.ts).
+ */
+const SNIPPET_GAP = ' … '
+/**
  * Plain multiword input uses tokenized AND semantics. Wrapping the complete input in quotes is the
  * explicit phrase form. Quoting every term keeps FTS operators out of the generated expression.
  */
@@ -68,7 +74,7 @@ function lexicalCandidateRows(
     SELECT session_id, score, matched_field, snippet, exact_match
     FROM (
       SELECT ranked.session_id, ranked.score, ${'title'} AS matched_field,
-        snippet(session_title_search, 1, '', '', ' … ', 12) AS snippet, 0 AS exact_match
+        snippet(session_title_search, 1, '', '', ${SNIPPET_GAP}, 12) AS snippet, 0 AS exact_match
       FROM (
         SELECT session_title_search.rowid AS search_rowid,
           session_title_search.session_id,
@@ -82,7 +88,7 @@ function lexicalCandidateRows(
       JOIN session_title_search ON session_title_search.rowid = ranked.search_rowid
       UNION ALL
       SELECT ranked.session_id, ranked.score, ${'project'} AS matched_field,
-        snippet(session_project_search, 1, '', '', ' … ', 12) AS snippet, 0 AS exact_match
+        snippet(session_project_search, 1, '', '', ${SNIPPET_GAP}, 12) AS snippet, 0 AS exact_match
       FROM (
         SELECT session_project_search.rowid AS search_rowid,
           session_project_search.session_id,
@@ -96,7 +102,7 @@ function lexicalCandidateRows(
       JOIN session_project_search ON session_project_search.rowid = ranked.search_rowid
       UNION ALL
       SELECT ranked.session_id, ranked.score, ${'objective'} AS matched_field,
-        snippet(session_delegation_search, 2, '', '', ' … ', 12) AS snippet, 0 AS exact_match
+        snippet(session_delegation_search, 2, '', '', ${SNIPPET_GAP}, 12) AS snippet, 0 AS exact_match
       FROM (
         SELECT session_delegation_search.rowid AS search_rowid,
           session_delegation_search.session_id,

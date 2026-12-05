@@ -50,7 +50,7 @@ The **Hive** panel lists every session in the Hive, from the Queen down. Open it
 
 ![The Hive panel beside a Queen session, listing its workers as a tree with each one's workspace and state](/screenshots/hive-sessions.png)
 
-The panel is a table with three columns. **Session** is the title, **Workspace** is the checkout or worktree the session runs in, and **State** says where its work stands. Each worker sits under the session that created it, and a parent shows how many workers it has.
+The panel is a table with three columns. **Session** is the title, **Workspace** is the checkout or worktree the session runs in, or **Chat folder** in a chat, and **State** says where its work stands. Each worker sits under the session that created it, and a parent shows how many workers it has.
 
 - Click a row to open that session. The panel stays open, so you can move around the Hive. While a worker is open, its Queen's row in the sidebar keeps a second highlight.
 - Collapse a parent with its arrow. A collapsed parent still shows how many of its workers need you and, in a muted color, how many wait for an agent. The panel remembers what you collapsed.
@@ -127,6 +127,8 @@ A new worktree can run your project's setup commands before the agent starts. Th
 
 When workers share a checkout, it is harder to tell who changed what. Workers can record which files they plan to change, and OpenWaggle reports overlaps, but nothing locks a file. Review overlapping edits yourself.
 
+A [chat](/docs/using-openwaggle/chats) has no repository, so its workers always work in the chat's folder, with no project, and get the chat instructions. A request for a new worktree or a local checkout fails and says why. Workers the chat started stay in its folder if you move the chat to a project.
+
 ## Limit how many workers run
 
 **Settings > Agents > Hive controls** has three settings:
@@ -172,14 +174,14 @@ Each worker gets its parent's access by default. A spawn or an agent definition 
 
 ## Work with sessions in other projects
 
-An agent is not limited to its own repository. A session you started from the app can find and read sessions in any project that has a session or a workspace in OpenWaggle, report to them, send them follow-ups, steer, stop or archive them, and start a new session there, without sharing a Hive. A project you only opened, without sending a message, does not count yet. Start a session there first.
+An agent is not limited to its own repository. A session you started from the app, including a chat, can find and read sessions in any project that has a session or a workspace in OpenWaggle, report to them, send them follow-ups, steer, stop or archive them, and start a new session there, without sharing a Hive. A project you only opened, without sending a message, does not count yet. Start a session there first.
 
 ```text
 Find the open OpenWaggle session about the release checklist and report this failing check to it.
 If there isn't one, launch a session in ~/Projects/OpenWaggle on a new worktree with this report as its objective.
 ```
 
-To start work in another repository, the agent passes its path and chooses a local checkout or a new worktree. Without a choice, it uses that project's main checkout. The same capabilities and access limits apply there as in the agent's own project.
+To start work in another repository, the agent passes its path and chooses a local checkout or a new worktree. An agent in a chat must always pass the path, because a chat has no project of its own. Without a choice, it uses that project's main checkout. The same capabilities and access limits apply there as in the agent's own project.
 
 Workers stay inside their own Hive. A turn started by a worker's follow-up, or by a restricted CLI profile, stays in the session's own project, and a restricted profile cannot steer a turn that reaches other projects. A session started from a named CLI profile stays in its own project unless the profile covers every project. When OpenWaggle refuses a request, the tool says why, such as a missing capability.
 

@@ -41,6 +41,7 @@ vi.mock('../session-manager', () => ({
   createSessionManagerForSession: runMocks.createSessionManagerForSession,
   resolveSessionWorkingPath: runMocks.resolveSessionWorkingPath,
   requireSessionProjectPath: runMocks.resolveSessionWorkingPath,
+  sessionRootPath: runMocks.resolveSessionWorkingPath,
 }))
 
 function runtimePackage() {

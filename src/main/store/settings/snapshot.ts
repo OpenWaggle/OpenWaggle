@@ -9,6 +9,7 @@ import {
   resolveNextBrowserSettings,
   resolveStoredBrowserSettings,
 } from './browser-settings-snapshot'
+import * as chatAndWebSearchSettings from './chat-and-web-search-settings-snapshot'
 import { resolveNextDiffAndAppearanceSettings } from './diff-appearance-settings-snapshot'
 import { sanitizeExtensionPanelShortcutBindings } from './extension-panel-shortcut-sanitizer'
 import {
@@ -191,6 +192,7 @@ export function buildSettingsSnapshot(storedSettings: Readonly<Record<string, un
       compactionThresholdPercent,
       ...resolveStoredPiRuntimeSettings(storedSettings),
       ...resolveStoredSessionTitleSettings(storedSettings),
+      ...chatAndWebSearchSettings.resolveStoredSettings(storedSettings),
       appearancePreferences,
       ...browserSettings,
       ...resolveStoredSourceControlSettings(storedSettings),
@@ -211,6 +213,7 @@ export function buildNextSettingsSnapshot(current: Settings, partial: Partial<Se
         : current.compactionThresholdPercent,
     ...resolveNextPiRuntimeSettings(current, partial),
     ...resolveNextSessionTitleSettings(current, partial),
+    ...chatAndWebSearchSettings.resolveNextSettings(current, partial),
     ...resolveNextDiffAndAppearanceSettings(current, partial),
     ...resolveNextSelectedModels(current, partial),
     ...providerRestrictionSettings.resolveNextProviderRestrictionSettings(current, partial),

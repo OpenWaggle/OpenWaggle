@@ -111,7 +111,7 @@ Choose **Start preview recording**, go through the interaction, then choose **St
 
 ## Let the agent use the preview
 
-**Settings > Browser > Let agents open and drive the preview browser** turns the agent's access on or off. It is on by default. Turning it off removes the `preview_*` tools and their instructions from new agent turns, and makes a turn that is already running fail its next preview call. Your own preview keeps working. If OpenWaggle cannot read the setting, it turns agent access off.
+**Settings > Browser > Let agents open and drive the preview browser** turns the agent's access on or off. It is on by default. When [web search](/docs/using-openwaggle/web-search) has no search service left, the agent searches here instead. Turning it off removes the `preview_*` tools and their instructions from new agent turns, and makes a turn that is already running fail its next preview call. Your own preview keeps working. If OpenWaggle cannot read the setting, it turns agent access off.
 
 The agent can open or reuse the session's current tab, go to an address or a localhost port, resize the page and change its appearance, and read a screenshot plus some of the page, console and network details. It can click, type, press keys, scroll, run JavaScript on the page, wait for something to happen, and start or stop a recording. Actions that control the page go through OpenWaggle's approval settings. You and the agent share one queue of actions, and any real keyboard or mouse input from you interrupts the agent at once, so you can take over without racing it.
 

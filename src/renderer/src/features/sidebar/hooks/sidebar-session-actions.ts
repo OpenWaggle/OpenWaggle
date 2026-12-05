@@ -1,5 +1,6 @@
 import type { SupportedModelId, SessionId } from '@shared/types/brand'
 import { SessionNodeId } from '@shared/types/brand'
+import type { SessionDeletionResult } from '@shared/types/chat-folder'
 import type { SessionTree, SessionWorkspace } from '@shared/types/session'
 import type { QueryClient } from '@tanstack/react-query'
 import type { useNavigate } from '@tanstack/react-router'
@@ -12,8 +13,10 @@ import { refreshArchivedSessions } from '@/queries/archived-sessions'
 import { refreshAfterCommittedSessionMutation } from '@/queries/committed-session-refresh'
 import { api } from '@/shared/lib/ipc'
 import { sessionOperationFailureMessage } from '@/shared/lib/session-operation-failure'
+import type { ToastData } from '@/shell/ui-store'
 import { archiveWorkspaceOwner, deleteWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { clearComposerDraftForSession, errorMessage } from './sidebar-action-utils'
+import { announceKeptChatFolders } from './sidebar-kept-chat-folders'
 
 type Navigate = ReturnType<typeof useNavigate>
 
@@ -42,8 +45,10 @@ interface SidebarSessionActionDeps {
   readonly queryClient: QueryClient
   readonly selectedModel: SupportedModelId | undefined
   readonly showToast: (message: string) => void
+  /** A toast that stays until dismissed, with one action. */
+  readonly showPersistentToast: (data: ToastData) => void
   readonly clearTransientDraftContext: () => void
-  readonly deleteSession: (sessionId: SessionId) => Promise<void>
+  readonly deleteSession: (sessionId: SessionId) => Promise<SessionDeletionResult>
   readonly loadChatSessions: () => Promise<void>
   readonly loadSessionTrees: () => Promise<void>
   readonly refreshSessionWorkspace: (sessionId: SessionId) => Promise<void>
@@ -261,7 +266,10 @@ export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
           reloadAfterFailedRemoval(deps)
           throw error
         })
-        .then(() => deleteWorkspaceOwner(String(sessionId)))
+        .then(async ({ keptChatFolders }) => {
+          announceKeptChatFolders(deps, keptChatFolders)
+          await deleteWorkspaceOwner(String(sessionId))
+        })
         .then(() => leaveRemovedActiveSession(deps, sessionId, start))
         .catch((error: unknown) => {
           deps.showToast(`Failed to delete session: ${errorMessage(error)}`)

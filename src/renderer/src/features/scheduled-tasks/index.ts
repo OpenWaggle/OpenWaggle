@@ -2,9 +2,9 @@
 // helpers, and re-exporting components here pulled them into the initial renderer graph
 // (renderer-load B8). Import components from `@/features/scheduled-tasks/components`.
 export {
-  useProjectScheduledTasksNeedAttention,
   useScheduledTaskLaunchedBy,
   useScheduledTasksNeedAttention,
+  useScheduledTasksPanelNeedsAttention,
   useSessionHasScheduledTasks,
 } from './hooks/useScheduledTaskIndex'
 export {

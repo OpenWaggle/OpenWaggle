@@ -8,6 +8,7 @@ import type {
   archivedItemsRefsQuerySchema,
 } from '@shared/schemas/archived-items'
 import type { SessionId } from './brand'
+import type { KeptChatFolder } from './chat-folder'
 
 /**
  * Archived items (CONTEXT.md): the archived sessions and archived branches of active sessions that
@@ -119,6 +120,8 @@ export interface ArchivedSessionsDeletionResult {
   /** Already gone, for example deleted in another window. */
   readonly missing: readonly SessionId[]
   readonly failed: readonly { readonly sessionId: SessionId; readonly message: string }[]
+  /** Chat folders of deleted sessions that stayed on disk instead of moving to the Trash. */
+  readonly keptChatFolders: readonly KeptChatFolder[]
 }
 
 /**

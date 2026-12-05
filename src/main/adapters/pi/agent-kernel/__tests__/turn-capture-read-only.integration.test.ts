@@ -125,6 +125,21 @@ describe('turn checkpoint of a Run that changed no files', () => {
     })
   })
 
+  it('never runs git for a Chat, whose folder may sit inside a repository (ADR 0076)', async () => {
+    const repo = await createRepository()
+    const session = await createProjectSession(repo)
+    const chatFolder = path.join(repo, '.openwaggle', 'chats', '2026-11-12-chat-chat0001')
+    await lifecycleFs.mkdir(chatFolder, { recursive: true })
+    await lifecycleFs.writeFile(path.join(chatFolder, 'notes.txt'), 'written\n')
+    const chat = { ...session, projectPath: null, chatFolderPath: chatFolder }
+
+    await capture(chat, chatFolder, 'run-chat', true)
+
+    expect(gitCalls).toEqual([])
+    const [checkpoint] = await listTurnCheckpoints(SessionId(String(session.id)))
+    expect(checkpoint).toMatchObject({ turnId: 'run-chat', insertions: 0, deletions: 0 })
+  })
+
   it('still snapshots a Run that may have changed files', async () => {
     const repo = await createRepository()
     const session = await createProjectSession(repo)

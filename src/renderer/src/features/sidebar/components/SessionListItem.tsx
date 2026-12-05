@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useState } from 'react'
@@ -149,6 +150,20 @@ function useRowContextMenu() {
   }
 }
 
+function sessionRowMenuState(session: SessionSummary, isPinned: boolean) {
+  const chat = isChatSession(session)
+  return {
+    isPinned,
+    directWorkerCount: directWorkerCount(session),
+    chat,
+    title: session.title,
+    // A Chat's Worker shares its folder and stays there; only the Chat itself moves (ADR 0076).
+    ...(chat && session.lineage?.role !== 'worker'
+      ? { movableChat: { title: session.title } }
+      : {}),
+  }
+}
+
 /**
  * A session row: status glyph, then a title line and a detail line.
  *
@@ -272,7 +287,7 @@ export function SessionListItem({
         open={menu.menuOpen}
         position={menu.menuPos}
         sessionId={sessionId}
-        state={{ isPinned, directWorkerCount: directWorkerCount(session) }}
+        state={sessionRowMenuState(session, isPinned)}
         actions={actions}
         commands={{ rename: rename.start, moveUp: pinned.onMoveUp, moveDown: pinned.onMoveDown }}
         onClose={menu.close}

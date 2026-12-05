@@ -8,7 +8,10 @@ import { SessionProjectionRepositoryError } from '../../errors'
 import { AgentKernelService } from '../../ports/agent-kernel-service'
 import { InlineVisualizationService } from '../../ports/inline-visualization-service'
 import { ProviderService } from '../../ports/provider-service'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { SessionRepository } from '../../ports/session-repository'
 import type { TerminalService } from '../../ports/terminal-service'
 import { SettingsService } from '../../services/settings-service'
@@ -67,6 +70,7 @@ const TestSessionProjectionRepoLayer = Layer.succeed(
       Effect.tryPromise({
         try: async () => {
           await deleteSessionMock(id)
+          return NOTHING_KEPT
         },
         catch: (cause) => new SessionProjectionRepositoryError({ operation: 'delete', cause }),
       }),

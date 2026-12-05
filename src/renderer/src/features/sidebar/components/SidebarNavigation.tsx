@@ -1,5 +1,8 @@
-import { ChartColumn, Edit3, FolderPlus, Settings } from 'lucide-react'
+import { ChartColumn, Edit3, FolderPlus, MessageSquarePlus, Settings } from 'lucide-react'
+import { DEFAULT_SHORTCUT_BINDINGS, type ShortcutBinding } from '@shared/types/shortcuts'
 import openwaggleLockup from '@/assets/openwaggle-lockup.png'
+import { usePreferencesStore } from '@/features/settings/state'
+import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
 import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
 import type { SidebarSessionSortMode } from '../lib/sidebar-sort'
@@ -37,30 +40,72 @@ export function SidebarBrandArea({ isFullscreen }: { readonly isFullscreen: bool
   )
 }
 
-/** Keep the new-session action aligned with the sidebar's compact row rhythm. */
-export function SidebarPrimaryActions({ onNewSession }: { readonly onNewSession: () => void }) {
+function SidebarPrimaryAction({
+  label,
+  shortcut,
+  icon: Icon,
+  onClick,
+}: {
+  readonly label: string
+  /** The keys the action's command is bound to; none shows no keys. */
+  readonly shortcut: ShortcutBinding | null
+  readonly icon: typeof Edit3
+  readonly onClick: () => void
+}) {
   return (
-    <div className="flex shrink-0 flex-col gap-px px-1.5 pt-0.5 pb-1.5">
-      <Button
-        variant="row"
-        size="none"
-        radius="md"
-        aria-label="New session"
-        data-qa="sidebar-primary-action"
-        onClick={onNewSession}
-        className="no-drag flex h-7.5 w-full gap-2 px-2 font-normal text-sm text-text-secondary"
-      >
-        <Edit3 className="size-3.5 shrink-0 text-text-tertiary" />
-        <span>New session</span>
-        {/* The prototype advertises the shortcut on the row that uses it. */}
+    <Button
+      variant="row"
+      size="none"
+      radius="md"
+      aria-label={label}
+      data-qa="sidebar-primary-action"
+      onClick={onClick}
+      className="no-drag flex h-7.5 w-full gap-2 px-2 font-normal text-sm text-text-secondary"
+    >
+      <Icon className="size-3.5 shrink-0 text-text-tertiary" />
+      <span>{label}</span>
+      {/* The prototype advertises the shortcut on the row that uses it. */}
+      {shortcut === null ? null : (
         <span
           data-qa="sidebar-kb"
           aria-hidden="true"
           className="ml-auto flex-none rounded border border-border-light bg-bg-tertiary px-1 py-0.5 font-mono text-xs text-text-muted leading-none"
         >
-          ⌘N
+          {formatShortcutBinding(shortcut)}
         </span>
-      </Button>
+      )}
+    </Button>
+  )
+}
+
+/**
+ * Keep the new-session and new-chat actions aligned with the sidebar's compact row rhythm. A
+ * new Chat belongs to no project (ADR 0076). New chat names the keys its command is bound to now,
+ * as the command palette does, so a rebinding and Windows or Linux show the right ones.
+ */
+export function SidebarPrimaryActions({
+  onNewSession,
+  onNewChat,
+}: {
+  readonly onNewSession: () => void
+  readonly onNewChat: () => void
+}) {
+  const bindings = usePreferencesStore((state) => state.settings.shortcutBindings)
+  return (
+    <div className="flex shrink-0 flex-col gap-px px-1.5 pt-0.5 pb-1.5">
+      {/* Always the default Mod+N, spelled for the platform: it does not follow a rebinding. */}
+      <SidebarPrimaryAction
+        label="New session"
+        shortcut={DEFAULT_SHORTCUT_BINDINGS['chat.new']}
+        icon={Edit3}
+        onClick={onNewSession}
+      />
+      <SidebarPrimaryAction
+        label="New chat"
+        shortcut={bindings['chats.new']}
+        icon={MessageSquarePlus}
+        onClick={onNewChat}
+      />
     </div>
   )
 }

@@ -110,3 +110,7 @@ scope may launch or create only in projects already in the catalog (`session-too
 Native Session capabilities constrain OpenWaggle tools and the Session Host API. They are not an
 OS sandbox against arbitrary commands from another process running as the same user. A hostile or
 YOLO shell needs a separate account, container, or operating-system sandbox for containment.
+
+## A moved Chat's reach (December 2026, issue #577 slice 6)
+
+After a move the Session's authorization target is `{projectPath: project, workingPath: project, hiveRootSessionId: self}`, so `{projectPaths: [project]}` reaches it. Its earlier Workers still have no project: only `hiveRootSessionIds`/`sessionIds` reach them. Moving is local-ui-v1, which only `gui:local-user` may send.

@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cachedLatest, latestDistTag } from '../check-dependency-pins'
 import type { RegistryClient } from '../check-provenance-downgrade'
-import {
-  changedPins,
-  type ManifestPin,
-  manifestPins,
-  parseDependencyLines,
-  pinViolations,
-} from '../dependency-pins/pins'
-
-function dependencies(...lines: string[]) {
-  return ['# Dependencies', '', 'Intro.', '', '## Held', '', ...lines, '', 'After.'].join('\n')
-}
+import { changedPins, type ManifestPin, manifestPins, pinViolations } from '../dependency-pins/pins'
 
 function pin(name: string, spec: string, overrides: Partial<ManifestPin> = {}) {
   return {
@@ -35,64 +25,6 @@ function latestOf(versions: Record<string, string>) {
   }
   return { asked, latest }
 }
-
-describe('parseDependencyLines', () => {
-  it('reads scoped and prerelease pins with their reasons and lines', () => {
-    const result = parseDependencyLines(
-      dependencies(
-        '- `node-pty@1.1.0`. Held: patched. See `x`. Unblocked by: re-porting the patch.',
-        '- `@xterm/xterm@6.1.0-beta.303`. Held: stable lacks a protocol. Unblocked by: a release',
-      ),
-    )
-    expect(result.findings).toEqual([])
-    expect(result.lines).toEqual([
-      {
-        package: 'node-pty',
-        pin: '1.1.0',
-        held: 'patched. See `x`',
-        unblockedBy: 're-porting the patch',
-        line: 7,
-      },
-      {
-        package: '@xterm/xterm',
-        pin: '6.1.0-beta.303',
-        held: 'stable lacks a protocol',
-        unblockedBy: 'a release',
-        line: 8,
-      },
-    ])
-  })
-
-  it('reports duplicate and malformed pin lines, and keeps two versions of one package', () => {
-    const result = parseDependencyLines(
-      dependencies(
-        '- `zod@4.6.5`. Held: nothing. Unblocked by: the batch.',
-        '- `zod@4.6.5`. Held: again. Unblocked by: the batch.',
-        '- `zod@4.6.4`. Held: an older copy. Unblocked by: the batch.',
-        '- `ws@8.21.3`. Held: nothing.',
-        '- `@scope`. Held: x. Unblocked by: y.',
-        '- plain bullet without a pin',
-      ),
-    )
-    expect(result.lines.map((entry) => `${entry.package}@${entry.pin}`)).toEqual([
-      'zod@4.6.5',
-      'zod@4.6.4',
-    ])
-    expect(result.findings).toEqual([
-      { line: 8, kind: 'duplicate-line', message: '`zod@4.6.5` already has a line on line 7' },
-      {
-        line: 10,
-        kind: 'bad-line',
-        message: 'a pin line reads `- `name@version`. Held: <why>. Unblocked by: <what>.`',
-      },
-      {
-        line: 11,
-        kind: 'bad-line',
-        message: 'a pin line reads `- `name@version`. Held: <why>. Unblocked by: <what>.`',
-      },
-    ])
-  })
-})
 
 describe('manifestPins', () => {
   it('reads pinned sections, overrides and catalogs, not peers', () => {
@@ -215,6 +147,81 @@ describe('pinViolations', () => {
       latest: () => Promise.reject(new Error('no network')),
     })
     expect(violations).toEqual([])
+  })
+})
+
+describe('GitHub commit pins', () => {
+  const SHA = '40f52630c7c013a1b5784101681414d6d959f9ff'
+  const SPEC = `github:OpenWaggle/web-access#${SHA}`
+  const NAME = '@openwaggle/web-access'
+  const noRegistry = () => Promise.reject(new Error('a GitHub pin has no registry release'))
+
+  it('passes a GitHub commit pin that has its line, without asking the registry', async () => {
+    const changed = [pin(NAME, SPEC)]
+    const violations = await pinViolations({
+      changed,
+      all: changed,
+      lines: [line(NAME, SPEC)],
+      latest: noRegistry,
+    })
+    expect(violations).toEqual([])
+  })
+
+  it('needs a line for a GitHub commit pin whether or not it changed', async () => {
+    const unchanged = await pinViolations({
+      changed: [],
+      all: [pin(NAME, SPEC)],
+      lines: [],
+      latest: noRegistry,
+    })
+    const added = await pinViolations({
+      changed: [pin(NAME, SPEC)],
+      all: [pin(NAME, SPEC)],
+      lines: [],
+      latest: noRegistry,
+    })
+    const finding = {
+      package: NAME,
+      manifest: 'package.json',
+      line: 1,
+      kind: 'missing-line',
+      message: `\`${NAME}\` \`${SPEC}\` in dependencies is a GitHub commit pin; add a DEPENDENCIES.md line for \`${NAME}@${SPEC}\` (docs/dependency-updates.md)`,
+    }
+    expect(unchanged).toEqual([finding])
+    expect(added).toEqual([finding])
+  })
+
+  it('reports a line left behind when the pin moves to another commit', async () => {
+    const moved = `github:OpenWaggle/web-access#${'1'.repeat(40)}`
+    const violations = await pinViolations({
+      changed: [pin(NAME, moved)],
+      all: [pin(NAME, moved)],
+      lines: [line(NAME, SPEC, 7)],
+      latest: noRegistry,
+    })
+    expect(violations.map((entry) => [entry.kind, entry.manifest, entry.line])).toEqual([
+      ['stale-line', 'DEPENDENCIES.md', 7],
+      ['missing-line', 'package.json', 1],
+    ])
+  })
+
+  it('reports GitHub branches, tags, short SHAs and ranges as not exact', async () => {
+    const changed = [
+      pin('branch', 'github:OpenWaggle/web-access#openwaggle'),
+      pin('tag', 'github:OpenWaggle/web-access#v0.48.0'),
+      pin('short-sha', 'github:OpenWaggle/web-access#40f5263'),
+      pin('range', 'github:OpenWaggle/web-access#semver:^0.48.0'),
+      pin('git-url', `git+https://github.com/OpenWaggle/web-access.git#${SHA}`),
+    ]
+    const violations = await pinViolations({
+      changed,
+      all: changed,
+      lines: changed.map((entry) => line(entry.package, entry.spec)),
+      latest: noRegistry,
+    })
+    expect(violations.map((entry) => [entry.kind, entry.package])).toEqual(
+      changed.map((entry) => ['not-exact', entry.package]),
+    )
   })
 })
 

@@ -22,6 +22,7 @@ export const docsNav: NavSection[] = [
     title: 'Using OpenWaggle',
     items: [
       { title: 'Conversations and tools', slug: 'using-openwaggle/chat-and-tools' },
+      { title: 'Chats', slug: 'using-openwaggle/chats' },
       { title: 'Sessions from the Pi CLI', slug: 'using-openwaggle/pi-cli-sessions' },
       { title: 'Files, images, and voice', slug: 'using-openwaggle/attachments-voice' },
       { title: 'Codemode', slug: 'using-openwaggle/codemode' },
@@ -34,6 +35,7 @@ export const docsNav: NavSection[] = [
       { title: 'Reviewing changes and Git', slug: 'developer-workflow/git-integration' },
       { title: 'Pull and merge requests', slug: 'developer-workflow/pull-requests' },
       { title: 'Browser preview', slug: 'developer-workflow/browser-preview' },
+      { title: 'Web search', slug: 'using-openwaggle/web-search' },
       { title: 'Terminal', slug: 'developer-workflow/built-in-terminal' },
       { title: 'Projects and worktrees', slug: 'developer-workflow/projects-and-worktrees' },
       { title: 'Scheduled tasks', slug: 'using-openwaggle/scheduled-tasks' },

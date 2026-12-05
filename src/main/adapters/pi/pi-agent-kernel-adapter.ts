@@ -39,6 +39,8 @@ import {
 } from './openwaggle-pi-extension-selection'
 import { recordRuntimeLoadFailure } from './openwaggle-pi-runtime-failure-recording'
 import { runPiAgentKernel } from './pi-agent-kernel-run'
+import { refreshWebSearchRuntime } from './web-access/web-search-runtime'
+import { webSearchKeyStore } from '../web-search/web-search-key-store'
 
 const logger = createLogger('pi-agent-kernel')
 
@@ -140,6 +142,8 @@ export const piAgentKernelLayer = (mcpPool: McpConnectionPool) =>
             )
             const enableBrowserPreviewAutomation =
               yield* readBrowserPreviewAutomationEnabled(settingsService)
+            // Settings > Web search and its keys, as they are now: a change applies to this Run.
+            yield* refreshWebSearchRuntime(settingsService, webSearchKeyStore())
             return yield* runPiAgentKernel(input, {
               runtimeExtensionIsolation,
               projectActions,

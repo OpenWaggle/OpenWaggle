@@ -1,6 +1,6 @@
 import { PERCENT_BASE } from '@shared/constants/math'
 import type { AttachmentKind, PreparedAttachment } from '@shared/types/agent'
-import { Check, FileDown, FileText, ImageIcon, Loader2, X } from 'lucide-react'
+import { Check, FileDown, FileIcon, FileText, ImageIcon, Loader2, X } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { PendingTextAttachmentChip } from '../hooks/useAutoTextAttachment'
@@ -10,6 +10,7 @@ const KIND_ICON: Record<AttachmentKind, typeof FileText> = {
   image: ImageIcon,
   pdf: FileDown,
   text: FileText,
+  file: FileIcon,
 }
 
 const SIZE_UNITS = ['B', 'KB', 'MB'] as const

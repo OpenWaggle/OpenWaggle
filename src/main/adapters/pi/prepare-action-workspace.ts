@@ -1,12 +1,17 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import type { WorktreeLaunchProgress } from '@shared/types/background-run'
 import type { WorkspacePreparation } from '@shared/types/workspace-preparation'
 import * as Effect from 'effect/Effect'
+import type { PreparedEnvironment } from '../../domain/prepared-environment'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
 import type { AgentKernelRunInput } from '../../ports/agent-kernel-service'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../ports/session-workspace-resource-repository'
 import type { WorkspacePreparationServiceShape } from '../../ports/workspace-preparation-service'
 import { readPreparedWorkspaceEnvironment } from '../project-actions/action-workspace-environment'
-import { requireSessionProjectPath } from './agent-kernel/session-manager'
+import {
+  requireSessionProjectPath,
+  resolveSessionWorkingPath,
+} from './agent-kernel/session-manager'
 import { ensureSessionWorktreeProjectPath } from './agent-kernel/session-worktree-birth'
 
 const SETUP_STARTED: WorktreeLaunchProgress = {
@@ -32,6 +37,13 @@ function runsSetupAction(preparation: WorkspacePreparation | null) {
   )
 }
 
+function failRunOnThrow<A>(evaluate: () => A) {
+  return Effect.try({
+    try: evaluate,
+    catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+  })
+}
+
 export function prepareActionWorkspace(
   input: AgentKernelRunInput,
   services: {
@@ -40,7 +52,14 @@ export function prepareActionWorkspace(
   },
 ) {
   return Effect.gen(function* () {
-    const projectPath = requireSessionProjectPath(input.session)
+    // A Chat runs in its own folder (ADR 0076): no worktree to birth, no project setup to gate on.
+    if (isChatSession(input.session)) {
+      const chatFolder = yield* failRunOnThrow(() => resolveSessionWorkingPath(input.session))
+      const preparedEnvironment: PreparedEnvironment = {}
+      return { projectPath: chatFolder, executionPath: chatFolder, preparedEnvironment }
+    }
+    // A failure, not a throw: a defect here ended Run coordination and drained the Session Host.
+    const projectPath = yield* failRunOnThrow(() => requireSessionProjectPath(input.session))
     const resolveWorkspace = () =>
       services.workspaces.getBound(input.session.id).pipe(
         Effect.flatMap((workspace) =>

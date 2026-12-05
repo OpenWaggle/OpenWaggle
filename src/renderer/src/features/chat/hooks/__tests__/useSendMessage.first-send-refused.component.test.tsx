@@ -61,7 +61,7 @@ async function refusedFirstSend(sessionId: SessionId, beforeSend?: () => void) {
     useSendMessage({
       activeSessionId: null,
       model,
-      projectPath: '/repo',
+      openProjectPath: '/repo',
       createSession: vi.fn(async () => {
         beforeSend?.()
         return sessionId

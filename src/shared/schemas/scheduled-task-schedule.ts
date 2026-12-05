@@ -59,6 +59,19 @@ const modelChoiceFields = {
 
 export const launchScheduleWorkspaceSchema = Schema.Literals(['new-worktree', 'local'])
 
+/** What every Launch schedule may set for the Sessions it starts. */
+const launchFields = {
+  ...modelChoiceFields,
+  agentDefinitionName: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.check(SchemaCheck.minLength(1)),
+      Schema.check(SchemaCheck.maxLength(AGENT_DEFINITION_NAME_MAX_LENGTH)),
+    ),
+  ),
+  /** Archive a launched Session once it finished, nothing needs attention, and no one touched it. */
+  archiveFinishedSessions: Schema.Boolean,
+}
+
 export const scheduledTaskTargetSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('heartbeat'),
@@ -69,15 +82,16 @@ export const scheduledTaskTargetSchema = Schema.Union([
     kind: Schema.Literal('launch'),
     projectPath: sessionInputPathSchema.pipe(Schema.check(SchemaCheck.minLength(1))),
     workspace: launchScheduleWorkspaceSchema,
-    ...modelChoiceFields,
-    agentDefinitionName: Schema.optionalKey(
-      Schema.String.pipe(
-        Schema.check(SchemaCheck.minLength(1)),
-        Schema.check(SchemaCheck.maxLength(AGENT_DEFINITION_NAME_MAX_LENGTH)),
-      ),
-    ),
-    /** Archive a launched Session once it finished, nothing needs attention, and no one touched it. */
-    archiveFinishedSessions: Schema.Boolean,
+    ...launchFields,
+  }),
+  /**
+   * A Launch schedule with no project starts a new Chat at each run, in a Chat folder of its own,
+   * so it has no Workspace placement and uses only app-wide settings (ADR 0076).
+   */
+  Schema.Struct({
+    kind: Schema.Literal('launch'),
+    projectPath: Schema.Null,
+    ...launchFields,
   }),
 ])
 

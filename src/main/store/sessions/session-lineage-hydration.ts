@@ -28,6 +28,8 @@ export interface SessionLineageRow {
   readonly source_title: string | null
   readonly source_node_id: string | null
   readonly derivation_position: 'before' | 'at' | null
+  /** The Chat folder the Session is bound to; null for a Session in a project (ADR 0076). */
+  readonly chat_folder_path: string | null
 }
 
 /** What a Session's execution profile says about the Agent definition it was created from. */
@@ -123,6 +125,7 @@ export function attachSessionLineage(
         : 'independent'
     return {
       ...session,
+      ...(row.chat_folder_path ? { chatFolderPath: row.chat_folder_path } : {}),
       ...(row.source_session_id && row.source_node_id && row.derivation_position
         ? {
             derivation: {

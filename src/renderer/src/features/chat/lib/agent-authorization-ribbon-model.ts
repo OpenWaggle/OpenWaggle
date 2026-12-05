@@ -65,20 +65,24 @@ export interface AllowScopeChoice {
   readonly label: string
 }
 
+/**
+ * `projectName` is null for a Session with no project, such as a Chat (ADR 0076): the Host keeps a
+ * project approval there for the Session alone, so only the session choice is offered.
+ */
 export function allowScopeChoices(
   scopeKey: AgentAuthorizationScopeKey,
   projectName: string | null,
 ) {
+  const session = { scope: 'session', label: 'Allow for this session' } satisfies AllowScopeChoice
+  if (projectName === null) return [session] satisfies readonly AllowScopeChoice[]
   const target = scopeKey.resource ?? scopeKey.requester
   return [
-    { scope: 'session', label: 'Allow for this session' },
+    session,
     {
       scope: 'project',
       // Names the exact requester, capability and destination, so a standing approval can never be
       // given without seeing what it covers.
-      label: projectName
-        ? `Always allow ${target} for ${scopeKey.requester} in ${projectName}`
-        : `Always allow ${target} for ${scopeKey.requester} in this project`,
+      label: `Always allow ${target} for ${scopeKey.requester} in ${projectName}`,
     },
   ] satisfies readonly AllowScopeChoice[]
 }

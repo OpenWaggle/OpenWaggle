@@ -324,3 +324,5 @@ command), native `sample`, and a SQL-timing wrapper patched into the built bundl
   and routing at write time put a 23:59:59.999Z line into the next day's file with the flush time.
   Logger tests must fake `Date` while they assert; one that restored real timers first passed only
   on the day it was written.
+
+A throw inside an `Effect.gen` on the Run path is a defect, and a defect in Run coordination drains the whole Session Host ("Durable Run coordination failed; draining Session Host for recovery"). A Chat's first Run did this from `requireSessionProjectPath` in `prepareActionWorkspace`. Code that can refuse a Run returns a failure (`Effect.try`), so only that Run ends.

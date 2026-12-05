@@ -11,7 +11,10 @@ import { ExtensionLifecycleRepository } from '../../ports/extension-lifecycle-re
 import { ExtensionManagerService } from '../../ports/extension-manager-service'
 import { ExtensionProjectOverridesRepository } from '../../ports/extension-project-overrides-repository'
 import type { ExtensionStorageItem } from '../../ports/extension-storage-repository'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { SessionRepository } from '../../ports/session-repository'
 import type { UpsertSessionResourceInput } from '../../ports/session-resource-repository'
 import type { AppLoggerService } from '../../services/logger-service'
@@ -151,7 +154,7 @@ export function makeBrokerLayer(input: {
       list: () => Effect.succeed([]),
       listDetails: () => Effect.succeed([]),
       create: ({ projectPath }) => Effect.succeed(makeSessionDetail(projectPath)),
-      delete: () => Effect.void,
+      delete: () => Effect.succeed(NOTHING_KEPT),
       archive: () => Effect.void,
       unarchive: () => Effect.void,
       listArchived: () => Effect.succeed([]),

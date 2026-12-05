@@ -39,6 +39,8 @@ For an agent, `current` is its own workspace, which can be a worktree. For the C
 
 To start a session in another project, `create` and `launch` take its `projectPath`. Leaving `workspace` out there means `current`, which from outside that project is its main checkout.
 
+A [chat](/docs/using-openwaggle/chats) has no project, so its workers work in the chat's folder. A `spawn` from a chat, or from one of its workers, takes only `share-parent`. `local` and `new-worktree` fail and say that a chat has no repository. A `create` or `launch` from a chat must name `projectPath`, and `fork` does not work on a chat or its workers.
+
 ## Send messages and control runs
 
 A run is one turn of the agent working in a session, from your message to its final reply.
@@ -285,6 +287,8 @@ OpenWaggle works out `nextActor` each time you read, by the same rule the Hive p
 The `hive` tool's `schedule_list`, `schedule_read` and `schedule_runs` need `schedules:read`. `schedule_create`, `schedule_update`, `schedule_delete` and `schedule_run_now` need `schedules:manage`. So does `schedule_outcome`, except in a Heartbeat run, where the agent can always report that run's outcome.
 
 A top-level session's agent has both, unless its agent definition, or the agent or access profile that created the session, did not. A session created before scheduled tasks existed, or created from one, gets both the first time the Session Host starts after the update, under the same rule. A worker never gets either. A worker in a Heartbeat run still has `schedule_outcome`, and **done** pauses the Heartbeat, since the worker can't use `schedule_update`. When a session lacks one, `help` lists it under `Not available to this Session` with the reason, and `help` with a schedule action as `topic` explains why instead of saying the action does not exist.
+
+In a chat, `schedule_create` with `scheduleKind: "heartbeat"` and no `sessionId` wakes this chat, to continue the conversation. With `scheduleKind: "launch"` and no `projectPath` it starts a new chat each time, in a chat folder of its own, for a fresh run. That kind takes no `workspace`, and its `agent` must be an app-wide agent definition. Each refusal says what to change. Name `projectPath` to launch in a project instead. A `projectPath` that names the chat's own folder fails, because that folder is not a project.
 
 The [scheduled tasks reference](/docs/using-openwaggle/scheduled-tasks-reference) lists their commands, options and limits.
 

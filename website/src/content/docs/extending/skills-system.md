@@ -83,6 +83,7 @@ OpenWaggle looks for project skills in these folders, in this order. When two sk
 
 - Enabled OpenWaggle extension packages can add skill folders between `.openwaggle/skills/` and `.pi/skills/`.
 - Pi also loads your user skills, the ones for every project, and `.agents/skills/` folders above the project.
+- A [chat](/docs/using-openwaggle/chats) has no project, so it gets your user skills and none of a project's.
 
 **Settings > Skills** only scans `.openwaggle/skills/` and the project's root `.agents/skills/`, so it does not list every skill Pi can load. Its switches still reach the others. For skills in those two folders, a switch matches the skill's folder name. For every other skill Pi loads, it matches the skill's name. So turning off `review-change` in a project also turns off a user skill or a `.pi/skills/` skill named `review-change` there.
 

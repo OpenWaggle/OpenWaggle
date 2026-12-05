@@ -4,7 +4,11 @@ import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import { parseJsonUnknown } from '@shared/schema'
 import { decodeSessionLifecycleOutcome } from '@shared/schemas/session-lifecycle'
 import { RunId, SessionId } from '@shared/types/brand'
-import type { SessionLifecycleOutcome } from '@shared/types/session-lifecycle'
+import {
+  isChatLifecycleCommand,
+  isCreateChatCommand,
+  type SessionLifecycleOutcome,
+} from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import { isPersonStartedRun } from '../domain/session-control/person-started-run'
 import { durableSessionRunId } from '../domain/session-control/root-session-project-reach'
@@ -40,7 +44,8 @@ interface ParentLineageRow {
 }
 
 export interface LifecycleTarget {
-  readonly projectPath: string
+  /** Null for a Chat, which belongs to no project (ADR 0076). */
+  readonly projectPath: string | null
   readonly parentSessionId?: string
   readonly parentRunId?: string
   readonly hiveRootSessionId?: string
@@ -242,7 +247,7 @@ function launchTarget(
   return Effect.gen(function* () {
     const accepted = {
       kind: 'accepted',
-      target: { projectPath: command.projectPath },
+      target: { projectPath: isChatLifecycleCommand(command) ? null : command.projectPath },
     } satisfies LifecycleTargetResolution
     const launcher = { callerId: input.callerId, idempotencyKey: input.request.idempotencyKey }
     if (isPersonStartedRun(launcher)) return accepted
@@ -279,7 +284,7 @@ function admittedSpawnTarget(
       .with('create', (command) =>
         Effect.succeed<LifecycleTargetResolution>({
           kind: 'accepted',
-          target: { projectPath: command.projectPath },
+          target: { projectPath: isCreateChatCommand(command) ? null : command.projectPath },
         }),
       )
       .with('launch', (command) => launchTarget(sql, input, scope, requestJson, command))

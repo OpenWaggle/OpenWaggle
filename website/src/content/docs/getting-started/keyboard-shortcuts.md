@@ -19,6 +19,7 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 | **Command palette** | `Cmd+K` | `Ctrl+K` | Outside a terminal |
 | **Go to file** | `Cmd+P` | `Ctrl+P` | Outside a terminal |
 | **New session** | `Cmd+N` or `Cmd+Shift+O` | `Ctrl+N` or `Ctrl+Shift+O` | Outside a terminal |
+| **New chat** | `Cmd+Option+N` | `Ctrl+Alt+N` | Outside a terminal |
 | **Toggle sidebar** | `Cmd+B` | `Ctrl+B` | Anywhere |
 | **Toggle terminal** | `Cmd+J` | `Ctrl+J` | Anywhere |
 | **Toggle right panel** | `Cmd+Option+B` | `Ctrl+Alt+B` | Anywhere |
@@ -39,7 +40,9 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 | **Zoom preview out** | `Cmd+-` | `Ctrl+-` | In the browser preview |
 | **Reset preview zoom** | `Cmd+0` | `Ctrl+0` | In the browser preview |
 
-**Toggle diff** shows the **Changes** panel. **Split terminal vertically** adds a pane below the active one. **Close terminal** closes the active pane. **Close right panel** closes the panel that is showing. When no panel is open, OpenWaggle passes the key on to whatever has focus.
+**Toggle diff** shows the **Changes** panel. **Split terminal vertically** adds a pane below the active one. **Close terminal** closes the active pane. **Close right panel** closes the panel that is showing. When no panel is open, OpenWaggle passes the key on to whatever has focus. A chat has no **Changes** or **Project Actions** panel, so **Toggle diff** and **Toggle Project Actions** do nothing there.
+
+**New session** starts a session in the open project. **New chat** starts a [chat](/docs/using-openwaggle/chats), which belongs to no project. While a chat is open, no project is open, so **New session** starts a chat too.
 
 **Go to pending request** moves focus to a request waiting for you, without moving your cursor in the message box. It never answers the request. Press `Escape` to go back to your message.
 

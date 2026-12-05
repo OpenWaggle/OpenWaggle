@@ -1,6 +1,4 @@
 import type { SessionSummary } from '@shared/types/session'
-import { Edit3 } from 'lucide-react'
-import { Button } from '@/shared/ui/Button'
 import { buildSidebarBranchRows } from '../lib/sidebar-branches'
 import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
 import type { SidebarStateCount } from '../lib/sidebar-row-state'
@@ -12,6 +10,7 @@ import type {
 } from '../model'
 import { SessionListItem } from './SessionListItem'
 import { SidebarBranchRows } from './SidebarBranchRows'
+import { SidebarDraftRow } from './SidebarDraftRow'
 import { SidebarProjectHeader } from './SidebarProjectHeader'
 
 interface ProjectGroupSectionProps {
@@ -22,64 +21,6 @@ interface ProjectGroupSectionProps {
   readonly projectActions: SidebarProjectActions
   readonly sessionActions: SidebarSessionActions
   readonly branchActions: SidebarBranchActions
-}
-
-/**
- * A draft's accent never varies, so the style object is built once rather than per render.
- *
- * text-tertiary rather than text-muted: on the active row background, muted measures
- * 2.58:1, well under the 4.5:1 that AA requires for text, and this row always renders on that
- * background. Nothing in this palette clears 4.5:1 against text-muted, so it should never carry
- * text.
- */
-const DRAFT_ROW_STYLE: React.CSSProperties & { '--row-color': string } = {
-  '--row-color': 'var(--color-text-tertiary)',
-}
-
-/**
- * The unsaved session a project is about to start.
- *
- * Two lines like every other row, from the prototype: the title on line one, and line two
- * saying "Draft" where a state word goes with "unsaved" where a timestamp goes. It was a 34px
- * single line with a pill on the right, which made the one row that is not yet a session look
- * like a different kind of object.
- */
-function DraftSessionRow({
-  projectLabel,
-  onSelect,
-}: {
-  readonly projectLabel: string
-  readonly onSelect: () => void
-}) {
-  return (
-    <Button
-      variant="unstyled"
-      type="button"
-      aria-current="true"
-      aria-label={`Draft session in ${projectLabel}`}
-      onClick={onSelect}
-      data-qa="sidebar-draft-row"
-      style={DRAFT_ROW_STYLE}
-      className="group flex min-h-11 w-full items-start gap-2 bg-bg-active py-1.5 pr-2 pl-6 text-left transition-colors hover:bg-bg-hover"
-    >
-      <span className="grid h-4.5 w-3.5 flex-none place-items-center text-(--row-color)">
-        <Edit3 className="size-3" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex h-4.5 min-w-0 items-center">
-          <span className="block w-full truncate font-medium text-sm text-text-primary leading-normal">
-            New session
-          </span>
-        </span>
-        <span className="flex h-4 min-w-0 items-center gap-1.5 text-xs text-text-tertiary leading-normal">
-          <span className="flex min-w-0 flex-auto items-center gap-1.5 overflow-hidden whitespace-nowrap">
-            <span className="shrink-0 font-bold tracking-wide text-(--row-color)">Draft</span>
-          </span>
-          <span className="flex flex-none items-center">unsaved</span>
-        </span>
-      </span>
-    </Button>
-  )
 }
 
 function sessionBranchDisclosure(session: SessionSummary, state: SidebarProjectRenderState) {
@@ -127,8 +68,9 @@ function ProjectSessionRows({
   return (
     <div className="space-y-0.5">
       {showDraftSession ? (
-        <DraftSessionRow
-          projectLabel={projectLabel}
+        <SidebarDraftRow
+          title="New session"
+          label={`Draft session in ${projectLabel}`}
           onSelect={() => onNewSession(group.projectPath)}
         />
       ) : null}

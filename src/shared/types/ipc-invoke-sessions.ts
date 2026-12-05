@@ -9,6 +9,7 @@ import type {
   ArchivedSessionsDeletionResult,
 } from './archived-items'
 import type { SessionBranchId, SessionId, SessionNodeId } from './brand'
+import type { ChatFolderFiles, OwnedChatFolder, SessionDeletionResult } from './chat-folder'
 import type { SupportedModelId } from './llm'
 import type {
   SessionCatalogPage,
@@ -50,6 +51,22 @@ export interface IpcSessionInvokeChannelMap {
     ]
     return: SessionDetail
   }
+  /**
+   * Creates a Chat, a Session with no project, in a Chat folder named from `firstMessage`, which
+   * the caller sends next as the Chat's first message (ADR 0076).
+   */
+  'sessions:create-chat': {
+    args: [firstMessage: string, model?: SupportedModelId, thinkingLevel?: ThinkingLevel]
+    return: SessionDetail
+  }
+  /**
+   * Moves a Chat the person started to a project, once: the same Session, now in the project's
+   * opened checkout, with its Chat folder kept (ADR 0076).
+   */
+  'sessions:move-to-project': {
+    args: [sessionId: SessionId, projectPath: string]
+    return: SessionDetail
+  }
   'sessions:fork-to-new': {
     args: [sessionId: SessionId, model: SupportedModelId, targetNodeId: SessionNodeId]
     return: SessionCopyToNewResult
@@ -63,12 +80,36 @@ export interface IpcSessionInvokeChannelMap {
     return: undefined
   }
   /**
+   * The Chat folder the Session owns and how many files it holds, which the delete dialog names,
+   * or null when the Session owns none (ADR 0076).
+   */
+  'sessions:chat-folder-contents': {
+    args: [id: SessionId]
+    return: OwnedChatFolder | null
+  }
+  /**
+   * How many of the Sessions own a Chat folder, which deleting them moves to the Trash, for the
+   * confirmation of a delete of several Sessions or of a project's (ADR 0076).
+   */
+  'sessions:owned-chat-folder-count': {
+    args: [ids: readonly SessionId[]]
+    return: number
+  }
+  /**
+   * The files in the Chat folder the Session works in, or else the one it owns, for the header's
+   * Files button; null when it has none (ADR 0076).
+   */
+  'sessions:chat-folder-files': {
+    args: [id: SessionId]
+    return: ChatFolderFiles | null
+  }
+  /**
    * `removingProject` deletes the Session as part of removing its project: a Pi session discovered
    * from the `pi` CLI keeps its file and is listed again if the folder is added back (ADR 0051).
    */
   'sessions:delete': {
     args: [id: SessionId, options?: SessionDeleteOptions]
-    return: undefined
+    return: SessionDeletionResult
   }
   /**
    * The desktop app is about to remove a project and read the Sessions it deletes: Pi session

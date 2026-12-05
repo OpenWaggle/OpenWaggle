@@ -4,6 +4,7 @@ import { parseMcpToolName } from '@shared/utils/mcp-tool-names'
 import { label, stringArg, type ToolLabel, type Verbs, withDetail } from './tool-label-parts'
 import { previewLabel } from './tool-labels-browser-preview'
 import { type SessionsToolTarget, sessionsLabel } from './tool-labels-sessions'
+import { webAccessLabel } from './tool-labels-web'
 
 /** An MCP server's Pi namespace as a name, such as `chrome_devtools` to `Chrome devtools`. */
 function mcpServerName(namespace: string) {
@@ -140,16 +141,18 @@ const LABELS_BY_TOOL: ReadonlyMap<string, LabelBuilder> = new Map<string, LabelB
 ])
 
 /**
- * Labels for the tools OpenWaggle adds to Pi (sessions, browser preview, project actions…) and
- * for MCP tools. Null for any other tool, which keeps its Pi name.
+ * Labels for the tools OpenWaggle adds to Pi (sessions, browser preview, project actions, web
+ * search…) and for MCP tools. Null for any other tool, which keeps its Pi name. `resultDetails`
+ * is the call's result `details`, once it has one.
  */
 export function openWaggleToolLabel(
   name: string,
   args: JsonObject,
   sessionTarget: SessionsToolTarget | null = null,
+  resultDetails?: unknown,
 ) {
   if (name === HIVE_TOOL_NAME) return sessionsLabel(args, sessionTarget)
   const builder = LABELS_BY_TOOL.get(name)
   if (builder) return builder(args)
-  return previewLabel(name, args) ?? mcpLabel(name)
+  return webAccessLabel(name, args, resultDetails) ?? previewLabel(name, args) ?? mcpLabel(name)
 }

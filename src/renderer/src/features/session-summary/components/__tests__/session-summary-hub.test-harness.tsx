@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   useGit: vi.fn<typeof useGitHook>(),
   commitOrPushDialog: vi.fn(() => null),
   openExternal: vi.fn<OpenWaggleApi['openExternal']>(),
+  openPath: vi.fn<OpenWaggleApi['openPath']>(),
   getChangeRequestOpenDestination: vi.fn<OpenWaggleApi['getChangeRequestOpenDestination']>(),
   refreshSourceControlStatus: vi.fn<OpenWaggleApi['refreshSourceControlStatus']>(),
   invalidateVcsStatus: vi.fn<(workingPath: string) => Promise<void>>(),
@@ -47,6 +48,7 @@ export const useGit: Mock<typeof useGitHook> = mocks.useGit
 export const commitOrPushDialog = mocks.commitOrPushDialog
 export const toggleSessionTerminal: Mock<() => void> = mocks.toggleTerminal
 export const openExternal: Mock<OpenWaggleApi['openExternal']> = mocks.openExternal
+export const openPath: Mock<OpenWaggleApi['openPath']> = mocks.openPath
 export const getChangeRequestOpenDestination: Mock<
   OpenWaggleApi['getChangeRequestOpenDestination']
 > = mocks.getChangeRequestOpenDestination
@@ -80,6 +82,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
       .fn()
       .mockResolvedValue({ current: null, parent: null, workers: [] }),
     openExternal: mocks.openExternal,
+    openPath: mocks.openPath,
     getChangeRequestOpenDestination: mocks.getChangeRequestOpenDestination,
     refreshSourceControlStatus: mocks.refreshSourceControlStatus,
   }),
@@ -265,6 +268,7 @@ export function setupSessionSummaryHubHarness() {
   })
   mocks.listArchivedSessions.mockReset().mockResolvedValue([])
   mocks.openExternal.mockReset().mockResolvedValue(undefined)
+  mocks.openPath.mockReset().mockResolvedValue(undefined)
   mocks.getChangeRequestOpenDestination
     .mockReset()
     .mockResolvedValue({ destination: 'inspector', source: 'default' })

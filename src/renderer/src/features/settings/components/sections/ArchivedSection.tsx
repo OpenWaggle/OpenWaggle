@@ -26,6 +26,15 @@ function titled(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]
   return refs.map((ref) => ({ ref, title: titles.get(archivedItemKey(ref)) ?? '' }))
 }
 
+/** Whether the one session among `refs` is a loaded Chat: a session with no project (ADR 0076). */
+function onlySessionIsChat(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]) {
+  const sessions = refs.filter((ref) => ref.kind === 'session')
+  const [only] = sessions
+  if (sessions.length !== 1 || !only) return false
+  const key = archivedItemKey(only)
+  return items.some((item) => archivedItemKey(item.ref) === key && item.projectPath === null)
+}
+
 function NoMatches({ list }: { readonly list: ArchivedItemsList }) {
   return (
     <div className="flex flex-col items-center gap-2 py-16 text-center text-xs text-text-muted">
@@ -67,7 +76,8 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
             toggle: selection.toggle,
             restore: (item) => actions.restore([item]),
             open: (item) => actions.open(item.ref),
-            remove: (item) => void actions.remove([item.ref]),
+            remove: (item) =>
+              void actions.remove([item.ref], onlySessionIsChat([item.ref], list.items)),
           }}
         />
       ) : null}
@@ -75,7 +85,9 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
         selection={selection}
         pending={actions.pending}
         onRestore={() => actions.restore(titled(selection.selected, list.items))}
-        onDelete={() => void actions.remove(selection.selected)}
+        onDelete={() =>
+          void actions.remove(selection.selected, onlySessionIsChat(selection.selected, list.items))
+        }
       />
     </>
   )

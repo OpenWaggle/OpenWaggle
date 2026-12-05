@@ -15,14 +15,17 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
+import { useState } from 'react'
 import { useSessionNotificationMute } from '@/features/desktop-notifications'
 import { useSessionTitleRegeneration } from '@/features/session-title'
 import { copySessionLink } from '@/features/sessions/commands'
 import { api } from '@/shared/lib/ipc'
-import { Button } from '@/shared/ui/Button'
 import { ContextMenu } from '@/shared/ui/ContextMenu'
 import { useUIStore } from '@/shell/ui-store'
 import type { SidebarSessionActions } from '../model'
+import { ChatDeleteDialog } from './ChatDeleteDialog'
+import { ChatMoveDialog, MoveToProjectItem, useChatMove } from './SessionChatMoveMenu'
+import { SessionMenuButton } from './SessionMenuButton'
 
 interface SessionItemContextMenuProps {
   readonly open: boolean
@@ -48,6 +51,18 @@ interface SessionRowMenuState {
    * Worker under it, so the confirmation says so.
    */
   readonly directWorkerCount?: number
+  /**
+   * A Chat belongs to no project (ADR 0076), so it has nothing to clone into yet, and deleting it
+   * moves its folder to the Trash, which its own delete dialog says.
+   */
+  readonly chat?: boolean
+  /** The Session's title, which the Chat delete dialog names. */
+  readonly title?: string
+  /**
+   * A Chat the person started, not a Worker of one: it can move to a project, once (ADR 0076).
+   * Absent for every other Session, so their menus never offer the move.
+   */
+  readonly movableChat?: { readonly title: string }
 }
 
 /** The confirmation Delete asks for: a Queen's or parent's names the Workers it takes along. */
@@ -58,6 +73,67 @@ function sessionDeleteConfirmation(directWorkerCount: number) {
         detail: 'Every Worker under this session is deleted with it. This cannot be undone.',
       }
     : { title: 'Delete this session?', detail: 'This cannot be undone.' }
+}
+
+/**
+ * Whether the Session owns a Chat folder that deleting it moves to the Trash. A Chat moved to a
+ * project is no longer a Chat but still owns its folder, so the Host is asked, which answers by
+ * ownership (ADR 0076). A failed answer leaves the ordinary confirmation.
+ */
+function ownsChatFolder(sessionId: SessionId) {
+  return api.getChatFolderContents(sessionId).then(
+    (folder) => folder !== null,
+    () => false,
+  )
+}
+
+/**
+ * Delete asks first. A Chat's dialog says its folder moves to the Trash (ADR 0076), as does a
+ * moved Session's, which names the folder; it is the app's own, outside the menu, so it stays open
+ * after the menu closes. Any other Session asks natively.
+ */
+function useSessionDeleteConfirmation(input: {
+  readonly sessionId: SessionId
+  readonly state: SessionRowMenuState
+  readonly actions: SidebarSessionActions
+  readonly onClose: () => void
+}) {
+  const { sessionId, state, actions, onClose } = input
+  const showToast = useUIStore((store) => store.showToast)
+  const [folderDelete, setFolderDelete] = useState<'chat' | 'moved-to-project' | null>(null)
+
+  async function confirmNatively() {
+    const confirmation = sessionDeleteConfirmation(state.directWorkerCount ?? 0)
+    if (await api.showConfirm(confirmation.title, confirmation.detail)) actions.delete(sessionId)
+  }
+
+  function confirm() {
+    onClose()
+    if (state.chat === true) {
+      setFolderDelete('chat')
+      return
+    }
+    void ownsChatFolder(sessionId)
+      .then((owns) => (owns ? setFolderDelete('moved-to-project') : confirmNatively()))
+      .catch((error: unknown) => {
+        showToast(error instanceof Error ? error.message : String(error), 'error')
+      })
+  }
+
+  const dialog = folderDelete ? (
+    <ChatDeleteDialog
+      sessionId={sessionId}
+      title={state.title ?? ''}
+      directWorkerCount={state.directWorkerCount ?? 0}
+      movedToProject={folderDelete === 'moved-to-project'}
+      onCancel={() => setFolderDelete(null)}
+      onDelete={() => {
+        setFolderDelete(null)
+        actions.delete(sessionId)
+      }}
+    />
+  ) : null
+  return { confirm, dialog }
 }
 
 /** Commands that act on this row rather than on the Session alone. */
@@ -80,33 +156,6 @@ export interface SessionRowMenuCommands {
   readonly restore?: (() => void) | null
 }
 
-function SessionMenuButton({
-  icon: Icon,
-  label,
-  danger = false,
-  disabled = false,
-  onClick,
-}: {
-  readonly icon: typeof Eye
-  readonly label: string
-  readonly danger?: boolean
-  readonly disabled?: boolean
-  readonly onClick: () => void
-}) {
-  return (
-    <Button
-      variant="unstyled"
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-text-secondary transition-colors enabled:hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-50${danger ? ' hover:text-error' : ''}`}
-    >
-      <Icon className="size-3 shrink-0" />
-      <span>{label}</span>
-    </Button>
-  )
-}
-
 export function SessionItemContextMenu({
   open,
   position,
@@ -120,86 +169,81 @@ export function SessionItemContextMenu({
   const { moveUp, moveDown, restore } = commands
   const titleRegeneration = useSessionTitleRegeneration(sessionId)
   const notificationMute = useSessionNotificationMute(String(sessionId))
-  const showToast = useUIStore((state) => state.showToast)
+  const deletion = useSessionDeleteConfirmation({ sessionId, state, actions, onClose })
+  const chatMove = useChatMove(sessionId, onClose)
 
   function closeAfter(action: () => void) {
     action()
     onClose()
   }
 
-  function confirmDelete() {
-    onClose()
-    const confirmation = sessionDeleteConfirmation(state.directWorkerCount ?? 0)
-    void api
-      .showConfirm(confirmation.title, confirmation.detail)
-      .then((confirmed) => {
-        if (confirmed) actions.delete(sessionId)
-      })
-      .catch((error: unknown) => {
-        showToast(error instanceof Error ? error.message : String(error), 'error')
-      })
-  }
-
   return (
-    <ContextMenu open={open} onClose={onClose} position={position}>
-      <SessionMenuButton
-        icon={isPinned ? PinOff : Pin}
-        label={isPinned ? 'Unpin session' : 'Pin session'}
-        onClick={() => closeAfter(() => actions.togglePin(sessionId))}
-      />
-      {moveUp ? (
-        <SessionMenuButton icon={ArrowUp} label="Move up" onClick={() => closeAfter(moveUp)} />
-      ) : null}
-      {moveDown ? (
+    <>
+      {deletion.dialog}
+      <ContextMenu open={open} onClose={onClose} position={position}>
         <SessionMenuButton
-          icon={ArrowDown}
-          label="Move down"
-          onClick={() => closeAfter(moveDown)}
+          icon={isPinned ? PinOff : Pin}
+          label={isPinned ? 'Unpin session' : 'Pin session'}
+          onClick={() => closeAfter(() => actions.togglePin(sessionId))}
         />
-      ) : null}
-      <SessionMenuButton
-        icon={Edit3}
-        label="Rename session"
-        onClick={() => closeAfter(commands.rename)}
-      />
-      {titleRegeneration.available ? (
+        {moveUp ? (
+          <SessionMenuButton icon={ArrowUp} label="Move up" onClick={() => closeAfter(moveUp)} />
+        ) : null}
+        {moveDown ? (
+          <SessionMenuButton
+            icon={ArrowDown}
+            label="Move down"
+            onClick={() => closeAfter(moveDown)}
+          />
+        ) : null}
         <SessionMenuButton
-          icon={Sparkles}
-          label={titleRegeneration.isRegenerating ? 'Regenerating title…' : 'Regenerate title'}
-          disabled={titleRegeneration.isRegenerating}
-          onClick={() => closeAfter(titleRegeneration.regenerate)}
+          icon={Edit3}
+          label="Rename session"
+          onClick={() => closeAfter(commands.rename)}
         />
-      ) : null}
-      <SessionMenuButton
-        icon={Eye}
-        label="Mark as unread"
-        onClick={() => closeAfter(() => actions.markUnread(sessionId))}
-      />
-      <SessionMenuButton
-        icon={notificationMute.muted ? Bell : BellOff}
-        label={notificationMute.muted ? 'Unmute notifications' : 'Mute notifications'}
-        onClick={() => closeAfter(notificationMute.toggle)}
-      />
-      <SessionMenuButton
-        icon={Copy}
-        label="Clone to new session"
-        onClick={() => closeAfter(() => actions.clone(sessionId))}
-      />
-      <SessionMenuButton
-        icon={Link}
-        label="Copy session link"
-        onClick={() => closeAfter(() => copySessionLink(String(sessionId)))}
-      />
-      {archived && restore ? (
-        <SessionMenuButton icon={RotateCcw} label="Unarchive session" onClick={restore} />
-      ) : archived ? null : (
+        {titleRegeneration.available ? (
+          <SessionMenuButton
+            icon={Sparkles}
+            label={titleRegeneration.isRegenerating ? 'Regenerating title…' : 'Regenerate title'}
+            disabled={titleRegeneration.isRegenerating}
+            onClick={() => closeAfter(titleRegeneration.regenerate)}
+          />
+        ) : null}
         <SessionMenuButton
-          icon={Archive}
-          label="Archive session"
-          onClick={() => closeAfter(() => actions.archive(sessionId))}
+          icon={Eye}
+          label="Mark as unread"
+          onClick={() => closeAfter(() => actions.markUnread(sessionId))}
         />
-      )}
-      <SessionMenuButton icon={Trash2} label="Delete session" danger onClick={confirmDelete} />
-    </ContextMenu>
+        <SessionMenuButton
+          icon={notificationMute.muted ? Bell : BellOff}
+          label={notificationMute.muted ? 'Unmute notifications' : 'Mute notifications'}
+          onClick={() => closeAfter(notificationMute.toggle)}
+        />
+        {state.chat === true ? null : (
+          <SessionMenuButton
+            icon={Copy}
+            label="Clone to new session"
+            onClick={() => closeAfter(() => actions.clone(sessionId))}
+          />
+        )}
+        {state.movableChat ? <MoveToProjectItem chatMove={chatMove} /> : null}
+        <SessionMenuButton
+          icon={Link}
+          label="Copy session link"
+          onClick={() => closeAfter(() => copySessionLink(String(sessionId)))}
+        />
+        {archived && restore ? (
+          <SessionMenuButton icon={RotateCcw} label="Unarchive session" onClick={restore} />
+        ) : archived ? null : (
+          <SessionMenuButton
+            icon={Archive}
+            label="Archive session"
+            onClick={() => closeAfter(() => actions.archive(sessionId))}
+          />
+        )}
+        <SessionMenuButton icon={Trash2} label="Delete session" danger onClick={deletion.confirm} />
+      </ContextMenu>
+      <ChatMoveDialog sessionId={sessionId} chat={state.movableChat} chatMove={chatMove} />
+    </>
   )
 }

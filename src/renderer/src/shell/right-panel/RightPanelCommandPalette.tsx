@@ -37,6 +37,7 @@ export function RightPanelCommandPalette({ chatRoute }: { readonly chatRoute: bo
   return (
     <LazyGlobalCommandPalette
       panelDisabledReason={disabledReason}
+      chat={model.chat}
       panelProjectPath={git.workingPath ?? model.projectPath}
     />
   )

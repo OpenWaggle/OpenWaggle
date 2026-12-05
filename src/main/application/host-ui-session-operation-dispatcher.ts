@@ -38,6 +38,13 @@ import {
   listTurnDiffFiles,
   searchSessionTree,
 } from './host-ui-session-data-operations'
+import { readChatFolderFiles } from './host-ui-chat-folder-files'
+import { moveChatToProjectFromDesktop } from './host-ui-chat-move-operation'
+import {
+  countOwnedChatFolders,
+  createChat,
+  readChatFolderContents,
+} from './host-ui-chat-operations'
 import {
   archiveSessionWithHive,
   deleteSession,
@@ -118,9 +125,14 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
   return match(channel)
     .with('sessions:get-detail', () => getSessionDetail(args))
     .with('sessions:create', () => createSession(args))
+    .with('sessions:create-chat', () => createChat(args))
+    .with('sessions:move-to-project', () => moveChatToProjectFromDesktop(args))
     .with('sessions:fork-to-new', () => forkSession(args, 'before'))
     .with('sessions:clone-to-new', () => forkSession(args, 'at'))
     .with('sessions:dismiss-interrupted-run', () => dismissInterruptedRun(args))
+    .with('sessions:chat-folder-contents', () => readChatFolderContents(args))
+    .with('sessions:chat-folder-files', () => readChatFolderFiles(args))
+    .with('sessions:owned-chat-folder-count', () => countOwnedChatFolders(args))
     .with('sessions:delete', () => deleteSession(args))
     .with('sessions:begin-project-removal', () => beginProjectRemoval(args))
     .with('sessions:archive', () => organizeFromArgs(args, 'archive'))

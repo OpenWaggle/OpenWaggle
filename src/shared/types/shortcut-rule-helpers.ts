@@ -44,6 +44,7 @@ export function shortcutBindingsFromRules(rules: ShortcutRules) {
     'commandPalette.toggle': null,
     'filePicker.toggle': null,
     'chat.new': null,
+    'chats.new': null,
     'terminal.toggle': null,
     'terminal.new': null,
     'terminal.split': null,

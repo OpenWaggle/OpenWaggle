@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import { isActiveWorkerTask } from '@shared/domain/active-worker-task'
 import { sessionDeleteRequestOptionsSchema } from '@shared/schemas/session-operation-requests'
 import {
   SESSION_ALREADY_DELETED_MESSAGE,
   SESSION_NOT_ARCHIVED_MESSAGE,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
+import type { KeptChatFolder, SessionDeletionResult } from '@shared/types/chat-folder'
 import type { SessionDeleteOptions } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
@@ -177,6 +179,30 @@ function requireArchivedHive(members: readonly HiveSubtreeMember[]) {
     : Effect.void
 }
 
+/**
+ * Remove project lists the Sessions it deletes when the person confirms, and refuses if a Worker
+ * among them is on an active task (`isActiveWorkerTask`). The Host checks that again when it
+ * deletes, and the Runs too: a Run of the Session still going, or a Hive wake, can spawn a Worker
+ * after the listing, which archiving the Hive would stop and delete unconfirmed.
+ */
+function refuseBusyHive(members: readonly HiveSubtreeMember[]) {
+  const [root] = members
+  if (root?.liveRun === true) {
+    return Effect.fail(
+      new Error(
+        'This session is still running, so it was kept with its Workers. Stop it, then try again.',
+      ),
+    )
+  }
+  return workersOf(members).some((member) => member.liveRun || isActiveWorkerTask(member))
+    ? Effect.fail(
+        new Error(
+          'A Worker under this session is still working, so the session and its Workers were kept. Stop that Worker or wait for it to finish, then try again.',
+        ),
+      )
+    : Effect.void
+}
+
 function alreadyDeleted(error: unknown) {
   return causeMessages(error).some((message) => message.includes(SESSION_ALREADY_DELETED_MESSAGE))
 }
@@ -189,18 +215,32 @@ function alreadyDeleted(error: unknown) {
  * the Session and every Worker under it are still archived, so restoring the Session or one of its
  * Workers elsewhere keeps the Hive; the Host checks each deletion again. When a Worker cannot be
  * deleted the Session is kept (`HiveDeletionIncompleteError`). A project removal deletes its
- * Sessions leaves first itself, one at a time.
+ * Sessions leaves first itself, one at a time, so the Workers still under one when it is deleted
+ * are those outside the project: a moved Chat's earlier Workers, left in its Chat folder (ADR
+ * 0076). They go with it, each deletion still made as part of removing the project, unless the
+ * Session or one of them is still at work (`refuseBusyHive`): then nothing is archived or deleted.
  *
- * Returns every Session it deleted.
+ * Returns every Session it deleted, and the Chat folders they owned that stayed on disk instead
+ * of moving to the Trash (ADR 0076).
  */
 export function deleteSessionWithHive(sessionId: SessionId, options: SessionDeleteOptions) {
   return Effect.gen(function* () {
     const repository = yield* SessionRepository
-    const before = options.removingProject ? [] : yield* repository.listHiveSubtree(sessionId)
+    const keptChatFolders: KeptChatFolder[] = []
+    const deleteOne = (id: SessionId) =>
+      deleteSessionWithOptions(id, options).pipe(
+        Effect.tap((path) =>
+          Effect.sync(() => {
+            if (path !== null) keptChatFolders.push({ sessionId: id, path })
+          }),
+        ),
+      )
+    const before = yield* repository.listHiveSubtree(sessionId)
     if (workersOf(before).length === 0) {
-      yield* deleteSessionWithOptions(sessionId, options)
-      return [sessionId]
+      yield* deleteOne(sessionId)
+      return { sessionIds: [sessionId], keptChatFolders }
     }
+    if (options.removingProject) yield* refuseBusyHive(before)
     if (!options.requireArchived) {
       if (before[0]?.archived !== true) {
         yield* organizeSession({ operation: 'archive', sessionId }, 'session-archived')
@@ -213,7 +253,7 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
     const deleted: SessionId[] = []
     const failures: unknown[] = []
     for (const worker of workers) {
-      const outcome = yield* Effect.result(deleteSessionWithOptions(worker.sessionId, options))
+      const outcome = yield* Effect.result(deleteOne(worker.sessionId))
       if (Result.isSuccess(outcome)) {
         deleted.push(worker.sessionId)
         continue
@@ -233,7 +273,7 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
         ),
       )
     }
-    yield* deleteSessionWithOptions(sessionId, options).pipe(
+    yield* deleteOne(sessionId).pipe(
       // Every Worker went, so the Workers stay deleted whatever kept the Session itself.
       Effect.mapError(
         (error) =>
@@ -243,7 +283,7 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
           ),
       ),
     )
-    return [...deleted, sessionId]
+    return { sessionIds: [...deleted, sessionId], keptChatFolders }
   })
 }
 
@@ -266,6 +306,7 @@ export function deleteSession(args: readonly unknown[]) {
     yield* requireOptionalArgCount(args, 1, TWO_ARGUMENTS)
     const sessionId = yield* validateSessionId(args[0])
     const options = yield* validateDeleteOptions(args[1])
-    yield* deleteSessionWithHive(sessionId, options)
+    const { keptChatFolders } = yield* deleteSessionWithHive(sessionId, options)
+    return { keptChatFolders } satisfies SessionDeletionResult
   })
 }

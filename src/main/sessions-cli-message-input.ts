@@ -134,7 +134,8 @@ function withResolvedText(arguments_: ParsedArguments, text: string) {
 function requestTargetBinding(payload: LocalSessionCommandPayload, workingDirectory: string) {
   if (payload.contract === 'session-lifecycle-v2') {
     const command = payload.request.command
-    if (command.operation === 'launch') {
+    // The CLI's launch always names a project; only a Launch schedule launches a Chat.
+    if (command.operation === 'launch' && !('chat' in command)) {
       const projectPath = resolveCliProjectPath(command.projectPath, workingDirectory)
       return {
         operation: command.operation,

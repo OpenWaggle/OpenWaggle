@@ -49,11 +49,16 @@ export function buildSessionsToolSchedulePayload(
   const command = buildScheduledTasksCommand({
     operation: SCHEDULE_OPERATIONS[action],
     fields,
-    // An agent's Heartbeat watches its own Session unless it names another one.
+    // An agent's Heartbeat watches its own Session unless it names another one. A Chat's Launch
+    // schedule that names no project starts a new Chat each run; its folder is no project.
     defaults: {
       heartbeatSessionId: source.sessionId,
       runId: source.runId,
-      ...(source.projectPath ? { launchProjectPath: source.projectPath } : {}),
+      ...(source.chat && source.projectPath
+        ? { chatFolder: source.projectPath }
+        : source.projectPath
+          ? { launchProjectPath: source.projectPath }
+          : {}),
     },
     ...(currentTarget ? { currentTarget } : {}),
   })

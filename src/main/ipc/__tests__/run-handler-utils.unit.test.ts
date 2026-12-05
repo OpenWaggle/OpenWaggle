@@ -7,7 +7,10 @@ import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionProjectionRepositoryError } from '../../errors'
 import { PINNED_SESSION_REPOSITORY_STUB } from '../../ports/__tests__/session-projection-pin-stub'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { required } from '../../test-support/required'
 
 const {
@@ -53,7 +56,7 @@ const makeTestSessionProjectionLayer = () =>
     list: () => Effect.succeed([]),
     listDetails: () => Effect.succeed([]),
     create: () => Effect.succeed(makeSessionDetail()),
-    delete: () => Effect.void,
+    delete: () => Effect.succeed(NOTHING_KEPT),
     archive: () => Effect.void,
     unarchive: () => Effect.void,
     listArchived: () => Effect.succeed([]),

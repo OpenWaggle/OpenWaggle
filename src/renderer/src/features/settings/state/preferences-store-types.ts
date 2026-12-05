@@ -29,6 +29,7 @@ import type { ShortcutBinding, ShortcutCommand, ShortcutRules } from '@shared/ty
 import type { SyntaxAppearanceVariant, SyntaxThemeId } from '@shared/types/syntax'
 import type { UpdateChannel } from '@shared/types/update-channel'
 import type { AutomaticWorktreeRemovalSettings } from '@shared/types/worktree-inventory'
+import type { WebSearchSettings } from '@shared/types/web-search-settings'
 
 export interface PreferencesState {
   settings: Settings
@@ -85,10 +86,13 @@ export interface PreferencesState {
   setBrowserRecordingFrameRate: (frameRate: BrowserPreviewRecordingFrameRate) => Promise<void>
   setBrowserAutoShowFloatingPreview: (enabled: boolean) => Promise<void>
   setEnableAgentBrowserAccess: (enabled: boolean) => Promise<void>
+  /** Settings > Web search (ADR 0077), saved whole; its keys are saved apart, encrypted. */
+  setWebSearch: (value: WebSearchSettings) => Promise<void>
   setCompactionThresholdPercent: (percent: number) => Promise<void>
   setCodemodeEnabled: (enabled: boolean) => Promise<void>
   setCacheWarming: (mode: PiCacheWarmingMode) => Promise<void>
   setSessionTitleModel: (model: SessionTitleModelSetting) => Promise<void>
+  setChatInstructions: (instructions: string) => Promise<void>
   setAppearanceTypography: (typography: Partial<AppearanceTypographyPreferences>) => Promise<void>
   setAppearanceTerminalPalette: (
     palette: Partial<AppearanceTerminalPalettePreferences>,

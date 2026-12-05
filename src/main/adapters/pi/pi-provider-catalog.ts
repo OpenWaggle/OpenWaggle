@@ -30,6 +30,7 @@ import { getPiRuntimeExtensionLoadErrors } from './pi-runtime-extension-load-err
 import { isPiVirtualModel } from './pi-virtual-models'
 import { ensurePiVisualizeSkill } from './pi-visualize-skill'
 import { installOpenWaggleProviderAttribution } from './provider-attribution'
+import { webSearchRuntime } from './web-access/web-search-runtime'
 
 export { findPiToolCapableModel } from './pi-model-reference'
 export { getPiModelAvailableThinkingLevels } from './pi-provider-thinking'
@@ -284,8 +285,10 @@ export async function createPiProjectModelRuntime(input: {
   readonly trustedExtensionFactories?: readonly ExtensionFactory[]
   readonly systemPromptAppendices?: readonly string[]
   readonly visualizationDirectory?: string
+  readonly chat?: PiRuntimeServicesOptions['chat']
 }) {
   const services = await createPiRuntimeServices(input.projectPath, {
+    webAccess: webSearchRuntime().enabled,
     ...(input.compactionThresholdPercent !== undefined
       ? { compactionThresholdPercent: input.compactionThresholdPercent }
       : {}),
@@ -307,6 +310,7 @@ export async function createPiProjectModelRuntime(input: {
     ...(input.visualizationDirectory
       ? { visualizationDirectory: input.visualizationDirectory }
       : {}),
+    ...(input.chat ? { chat: input.chat } : {}),
   })
   const selected = findPiToolCapableModel(services.modelRuntime, input.modelReference)
   if (selected) return { model: selected, services }

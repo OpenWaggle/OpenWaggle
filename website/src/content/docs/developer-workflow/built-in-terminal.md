@@ -8,7 +8,7 @@ kind: "guide"
 
 The built-in terminal runs your own shell inside OpenWaggle. Use it for commands you want to run yourself, such as starting a development server, running your project's tests to check the agent's work, or a Git command the diff panel does not offer. It is separate from the commands the agent runs through its tools.
 
-Each session has its own terminal tabs. A new terminal starts in the session's working directory, which is the folder you opened or the session's worktree. Check which one before you run a command that changes files.
+Each session has its own terminal tabs. A new terminal starts in the session's working directory, which is the folder you opened, the session's worktree, or a [chat's](/docs/using-openwaggle/chats) own folder. Check which one before you run a command that changes files.
 
 ## Open the terminal
 

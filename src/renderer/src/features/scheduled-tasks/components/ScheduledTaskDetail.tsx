@@ -30,26 +30,33 @@ function TargetLine({ task }: { readonly task: ScheduledTask }) {
     const model = [target.modelId, target.thinkingLevel ? `thinking ${target.thinkingLevel}` : null]
       .filter((part): part is string => Boolean(part))
       .join(' · ')
+    // A Heartbeat into a Chat records no project; moving the Chat gives it one (ADR 0076).
+    const into = task.projectPath === null ? 'its chat' : 'its Session'
     return (
       <span>
         Into{' '}
         <Button variant="link" size="none" onClick={() => openSession(target.sessionId)}>
-          its Session
+          {into}
         </Button>{' '}
         when it is idle{model ? ` · its Runs use ${model}` : ''}
       </span>
     )
   }
-  const workspace = target.workspace === 'local' ? 'the local checkout' : 'a new worktree'
   const details = [
     target.modelId,
     target.thinkingLevel ? `thinking ${target.thinkingLevel}` : null,
     target.agentDefinitionName ? `agent ${target.agentDefinitionName}` : null,
     target.archiveFinishedSessions ? 'archives finished runs' : null,
   ].filter((part): part is string => part !== null && part !== undefined)
+  const where =
+    target.projectPath === null
+      ? 'A new chat, in a Chat folder of its own'
+      : `A new Session in ${projectName(target.projectPath)}, in ${
+          target.workspace === 'local' ? 'the local checkout' : 'a new worktree'
+        }`
   return (
     <span>
-      A new Session in {projectName(target.projectPath)}, in {workspace}
+      {where}
       {details.length > 0 ? ` · ${details.join(' · ')}` : ''}
     </span>
   )

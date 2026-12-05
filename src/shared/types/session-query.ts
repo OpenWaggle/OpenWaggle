@@ -32,6 +32,7 @@ export {
   SESSION_QUERY_WAIT_TARGET_LIMIT,
   type SessionWaitState,
 } from './session-wait'
+import type { WorkspaceResourceKind } from './workspace-resource'
 
 export const SESSION_QUERY_CONTRACT_VERSION = 2 as const
 // Keep query pages below the Local Session transport's 64 MiB logical-message ceiling.
@@ -75,7 +76,7 @@ export type SessionQueryOutcome =
       readonly session: SessionQuerySummary
       readonly workspace: {
         readonly workspaceId: string
-        readonly kind: 'local' | 'managed-worktree'
+        readonly kind: WorkspaceResourceKind
         readonly workingPath: string
         readonly lifecycleState: string
       }

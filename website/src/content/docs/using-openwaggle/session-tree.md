@@ -53,6 +53,8 @@ To copy history into a separate session from the keyboard, type `/fork` or `/clo
 
 Both leave the original conversation as it was. The new session gets the original's name, marked `(fork)` when it starts before one of your messages and `(copy)` for a clone or a fork from a reply. You can rename it. A copy of a session still called New session stays New session and takes its name from its next message. Forks and clones copy the conversation, not your working files.
 
+A [chat](/docs/using-openwaggle/chats) can't be forked or cloned, and its messages have no **Fork from here** or **Fork from this response**. To copy one, move it to a project first.
+
 ## Read the tree
 
 Each row is a point in the saved conversation, such as a message or a tool event. Dots and lines show how the points connect.

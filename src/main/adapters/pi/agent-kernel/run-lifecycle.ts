@@ -35,7 +35,7 @@ import {
   createIsolatedPiProjectRuntime,
   createPiProjectModelRuntimeWithoutOpenWaggleExtensions,
 } from './runtime-extension-isolation'
-import { createSessionManagerForSession, requireSessionProjectPath } from './session-manager'
+import { createSessionManagerForSession, sessionRootPath } from './session-manager'
 import { projectPiSessionSnapshot } from './session-projection'
 import { piSessionFileField } from './pi-session-file-field'
 import {
@@ -113,7 +113,7 @@ export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntime
       input.session.executionThinkingLevel,
     )
     const { session } = await createPiSessionForRun({
-      projectRoot: requireSessionProjectPath(input.session),
+      projectRoot: sessionRootPath(input.session),
       workspacePath: input.projectPath,
       services: selectedRuntime.runtime.services,
       model: selectedRuntime.runtime.model,
@@ -138,7 +138,7 @@ export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntime
       input.session.executionThinkingLevel,
     )
     const { session } = await createPiSessionForRun({
-      projectRoot: requireSessionProjectPath(input.session),
+      projectRoot: sessionRootPath(input.session),
       workspacePath: input.projectPath,
       services: fallbackRuntime.services,
       model: fallbackRuntime.model,

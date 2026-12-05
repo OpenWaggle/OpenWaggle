@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { takeDraftMaterialization } from '@/features/chat/state'
-import { useProject } from '@/features/sessions/hooks'
+import { useOpenProjectPath } from '@/features/sessions/hooks'
 import {
   MAX_PANEL_HEIGHT,
   MIN_PANEL_HEIGHT,
@@ -168,7 +168,7 @@ function useTerminalResizeRail(ownerKey: string, terminalOpen: boolean) {
 /** Hosts the Session terminal panel while the main process owns its PTYs. */
 export function WorkspaceTerminal() {
   const { activeSession } = useChat()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const owner = terminalOwnerContext(activeSession, projectPath)
   const displayOwner = useDisplayTerminalOwner(owner)
   const group = useTerminalStore((state) => state.groups[displayOwner.ownerKey])

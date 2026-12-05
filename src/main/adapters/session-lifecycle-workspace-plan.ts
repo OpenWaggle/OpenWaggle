@@ -1,7 +1,10 @@
 import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { ResolvedAgentDefinitionSnapshot } from '@shared/types/agent-definition'
-import type { SessionLifecycleCommand } from '@shared/types/session-lifecycle'
+import {
+  isChatLifecycleCommand,
+  type ProjectLifecycleCommand,
+} from '@shared/types/session-lifecycle'
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
 import { SessionLifecyclePreparationError } from '../errors'
@@ -9,8 +12,22 @@ import type { PrepareSessionLifecycleInput } from '../ports/session-lifecycle-pr
 import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-repository'
 import { resolveWorkspaceWorktreePath } from '../services/git/session-worktree-path'
 
-interface ParentRow {
-  readonly project_path: string
+interface SourceRow {
+  /** Null for a Chat, which belongs to no project (ADR 0076). */
+  readonly project_path: string | null
+  readonly workspace_kind: string | null
+  readonly working_path: string | null
+}
+
+/**
+ * Where a lifecycle command's new Session is rooted. `rootPath` is the project, or for a Worker of
+ * a Chat the Chat folder it shares (ADR 0076); settings, Agent definitions and the Pi session are
+ * read there, so a Chat's Worker reads the app-wide ones as its Chat does.
+ */
+export interface LifecycleRoot {
+  readonly rootPath: string
+  /** The new Session joins a Chat's Hive: it has no project and works in the Chat folder. */
+  readonly chat: boolean
 }
 
 interface WorkspaceRow {
@@ -21,23 +38,47 @@ function preparationError(operation: string, cause: unknown) {
   return new SessionLifecyclePreparationError({ operation, cause })
 }
 
-export function projectPathForLifecycleCommand(
+export function lifecycleRootForCommand(
   sql: SqlClient.SqlClient,
-  command: SessionLifecycleCommand,
+  command: ProjectLifecycleCommand,
 ) {
   if (command.operation !== 'spawn' && command.operation !== 'fork') {
-    return Effect.succeed(command.projectPath)
+    return Effect.succeed<LifecycleRoot>({ rootPath: command.projectPath, chat: false })
   }
   const sourceSessionId =
     command.operation === 'spawn' ? command.parentSessionId : command.sourceSessionId
   return Effect.gen(function* () {
-    const rows = yield* sql<ParentRow>`
-      SELECT project_path FROM sessions WHERE id = ${sourceSessionId} LIMIT 1
+    const rows = yield* sql<SourceRow>`
+      SELECT sessions.project_path, workspace_resources.kind AS workspace_kind,
+        workspace_resources.working_path
+      FROM sessions
+      LEFT JOIN session_workspace_bindings
+        ON session_workspace_bindings.session_id = sessions.id
+      LEFT JOIN workspace_resources
+        ON workspace_resources.id = session_workspace_bindings.workspace_id
+      WHERE sessions.id = ${sourceSessionId}
+      LIMIT 1
     `
-    if (!rows[0]) {
+    const source = rows[0]
+    if (!source) {
       return yield* Effect.fail(preparationError('resolve-source-project', { sourceSessionId }))
     }
-    return rows[0].project_path
+    if (source.project_path !== null) {
+      return { rootPath: source.project_path, chat: false } satisfies LifecycleRoot
+    }
+    // A Chat's Workers share its Chat folder (ADR 0076). Forking a Chat is not offered, and any
+    // other Session with no project has no Workspace to fork or spawn into, so both are refused
+    // rather than given a project they do not have.
+    if (
+      command.operation === 'spawn' &&
+      source.workspace_kind === 'chat-folder' &&
+      source.working_path !== null
+    ) {
+      return { rootPath: source.working_path, chat: true } satisfies LifecycleRoot
+    }
+    return yield* Effect.fail(
+      preparationError('source-session-has-no-project', { sourceSessionId }),
+    )
   })
 }
 
@@ -129,7 +170,7 @@ function currentWorkspacePlan(
 }
 
 function selectedWorkspace(
-  command: SessionLifecycleCommand,
+  command: ProjectLifecycleCommand,
   definition: ResolvedAgentDefinitionSnapshot | undefined,
 ) {
   if (command.workspace) return command.workspace
@@ -143,16 +184,42 @@ function selectedWorkspace(
     : { mode: 'current' as const }
 }
 
+/**
+ * A Worker of a Chat works in the Chat folder it shares with its parent; every other Workspace
+ * needs a repository, which a Chat does not have (ADR 0076). The refusal tells the agent why and
+ * what to send instead, since it reads this text in the Hive tool result.
+ */
+function chatWorkerWorkspacePlan(selection: ReturnType<typeof selectedWorkspace>) {
+  if (selection.mode === 'share-parent') {
+    return Effect.succeed<SessionLifecycleWorkspacePlan>({ mode: 'parent' })
+  }
+  return Effect.fail(
+    preparationError(
+      'chat-has-no-repository',
+      new Error(
+        `A Chat has no repository, so its Worker cannot use the ${selection.mode} Workspace. A Worker of a Chat works in the Chat folder: leave workspace out, or pass share-parent.`,
+      ),
+    ),
+  )
+}
+
 export function prepareLifecycleWorkspacePlan(
   sql: SqlClient.SqlClient,
   input: PrepareSessionLifecycleInput,
-  projectPath: string,
+  root: LifecycleRoot,
   definition: ResolvedAgentDefinitionSnapshot | undefined,
 ) {
-  const selection = selectedWorkspace(input.request.command, definition)
+  const command = input.request.command
+  const projectPath = root.rootPath
+  // A Chat's Workspace is the Chat folder its preparation makes, never one of a project's.
+  if (isChatLifecycleCommand(command)) {
+    return Effect.fail(preparationError('chat-has-no-project-workspace', { projectPath }))
+  }
+  const selection = selectedWorkspace(command, definition)
+  if (root.chat) return chatWorkerWorkspacePlan(selection)
   if (
-    (input.request.command.operation === 'spawn' && selection.mode === 'share-parent') ||
-    (input.request.command.operation === 'fork' && selection.mode === 'share-source')
+    (command.operation === 'spawn' && selection.mode === 'share-parent') ||
+    (command.operation === 'fork' && selection.mode === 'share-source')
   ) {
     return Effect.succeed<SessionLifecycleWorkspacePlan>({ mode: 'parent' })
   }

@@ -46,6 +46,7 @@ export const SETTINGS_TABS = [
   'general',
   'notifications',
   'browser',
+  'web-search',
   'actions',
   'shortcuts',
   'appearance',

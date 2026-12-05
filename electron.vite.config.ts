@@ -19,6 +19,7 @@ import {
 } from './scripts/vite/main-externals'
 import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
 import { mainWorkerEntriesPlugin } from './scripts/vite/main-worker-entries'
+import { MAIN_LAZY_MODULE_DEFINE, mainLazyModulesPlugin } from './scripts/vite/main-lazy-modules'
 import { frameRuntimeImportPlugin } from './scripts/vite/frame-runtime-import'
 import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
 import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
@@ -50,36 +51,9 @@ const SENTRY_MAIN_BUNDLE_DEFINE = {
   __SENTRY_CHANNEL_INJECTION__: 'false',
 }
 
-const UNPDF_DIST_PATH = 'unpdf/dist/index.mjs'
-const UNPDF_IMPORT_META_RESOLVE_LINE = 'import.meta.resolve("pdfjs-dist/package.json")'
-const UNPDF_CJS_RESOLVE_LINE = 'require.resolve("pdfjs-dist/package.json")'
 const MCP_CONFIG_WATCH_IGNORES = ['**/.mcp.json', '**/.openwaggle/mcp.json']
 // One set of Shiki grammars, themes and WASM for the renderer and both syntax workers.
 const SHARED_SHIKI = sharedShikiResources()
-
-/**
- * `unpdf` is bundled into the Electron main CJS output. Its Node defaults use
- * `import.meta.resolve`, which Rolldown correctly warns about for non-ESM
- * output and would otherwise erase to `{}`. Keep the transform scoped to the
- * known package metadata lookup instead of disabling import.meta diagnostics.
- */
-function unpdfCjsResolvePlugin() {
-  return {
-    name: 'openwaggle:unpdf-cjs-resolve',
-    enforce: 'pre',
-    transform(code, id) {
-      if (!id.includes(UNPDF_DIST_PATH)) {
-        return null
-      }
-
-      if (!code.includes(UNPDF_IMPORT_META_RESOLVE_LINE)) {
-        throw new Error('unpdf bundle shape changed; update OpenWaggle bundler transform.')
-      }
-
-      return code.replace(UNPDF_IMPORT_META_RESOLVE_LINE, UNPDF_CJS_RESOLVE_LINE)
-    },
-  } satisfies Plugin
-}
 
 function disablePluginTimingWarningsPlugin() {
   return {
@@ -111,15 +85,16 @@ export default defineConfig({
       ...BUILD_DEFINE,
       ...SENTRY_MAIN_BUNDLE_DEFINE,
       PI_BUNDLED_NODE: 'true',
+      ...MAIN_LAZY_MODULE_DEFINE,
     },
     plugins: [
       lazyExternalRequiresPlugin(isLazyMainExternal),
       frameRuntimeImportPlugin(),
-      unpdfCjsResolvePlugin(),
       rolldownExternalFixPlugin(),
       piWorkerBundlesPlugin(),
       mainBootEntryPlugin(),
       mainWorkerEntriesPlugin(),
+      mainLazyModulesPlugin(),
       mainChunkManifestPlugin(),
     ],
     build: {
@@ -145,8 +120,16 @@ export default defineConfig({
           // packaged, interleaved, the split was slower at every milestone (GUI bundle load
           // 302 -> 442 ms, Host listening 588 -> 946 ms, session list 2.99 -> 3.87 s). Lazy
           // `__esmMin` initializers already keep each process from evaluating the others' modules.
+          // What no process needs at startup and is megabytes large is a file of its own beside
+          // this one, loaded on first use (scripts/vite/main-lazy-modules.ts).
           codeSplitting: false,
           keepNames: true,
+          // V8 keeps a script's source in memory for lazy compilation, one byte a character
+          // only while every character is Latin-1. Highlight grammars and entity tables put
+          // 39,000 characters above U+00FF into this file, so every process kept its 16.4 million
+          // characters as 33 MB instead of 16.5. Escaped, the file is 1% larger on disk and each
+          // process keeps 15 MiB less. check:main-bundle fails if one such character comes back.
+          charset: 'ascii',
         },
       },
     },

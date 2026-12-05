@@ -10,10 +10,9 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { expect, it } from 'vitest'
 import { SessionControlAttachmentService } from '../../ports/session-control-attachment-service'
-import { SESSION_ATTACHMENT_TARGET_SCHEMA_STATEMENTS } from '../../services/session-host-attachment-schema'
-import { SESSION_HOST_BROWSER_ATTACHMENT_MIGRATION } from '../../services/session-host-browser-attachment-migration'
 import { decodeLocalSessionCommandResponse } from '../../session-host/local-session-client-response'
 import { sessionControlAttachmentServiceLayer } from '../session-control-attachment-service'
+import { ATTACHMENT_TEST_SCHEMA_STATEMENTS } from './session-control-attachment-test-support'
 
 it('submits a bounded paste preview while resolving the full immutable Host snapshot', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-paste-snapshot-'))
@@ -25,11 +24,7 @@ it('submits a bounded paste preview while resolving the full immutable Host snap
     const result = await Effect.runPromise(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
-        yield* sql.unsafe('CREATE TABLE sessions (id TEXT PRIMARY KEY)')
-        for (const statement of [
-          ...SESSION_ATTACHMENT_TARGET_SCHEMA_STATEMENTS,
-          ...SESSION_HOST_BROWSER_ATTACHMENT_MIGRATION.statements,
-        ]) {
+        for (const statement of ATTACHMENT_TEST_SCHEMA_STATEMENTS) {
           yield* sql.unsafe(statement)
         }
         yield* sql`INSERT INTO sessions (id) VALUES (${'session-a'})`

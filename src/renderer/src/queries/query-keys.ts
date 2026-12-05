@@ -37,6 +37,8 @@ export const queryKeys = {
     ['workspaceContent', projectPath, query, limit] as const,
   workspaceFile: (projectPath: string | null, relativePath: string | null) =>
     ['workspaceFile', projectPath, relativePath] as const,
+  chatFolderFiles: (sessionId: SessionId | null, binding: string | null) =>
+    ['chatFolderFiles', sessionId, binding] as const,
   /** Prefix of every source-control query; a configuration change invalidates all of them. */
   sourceControl: ['sourceControl'] as const,
   sourceControlHosts: ['sourceControl', 'hosts'] as const,

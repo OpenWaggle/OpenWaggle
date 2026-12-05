@@ -3,7 +3,19 @@ import path from 'node:path'
 import type { LoadExtensionsResult } from '@earendil-works/pi-coding-agent'
 import { Schema } from '@shared/schema'
 
-const PI_WAGGLE_PACKAGE_NAME = '@openwaggle/pi-waggle'
+/**
+ * Packages a Pi user installs for the `pi` command whose extension OpenWaggle runs itself.
+ * `@openwaggle/pi-waggle`'s default extension drops every Waggle request and turn message from the
+ * model's context, starts its own Waggle Runs from the Session's Waggle mode, and registers
+ * `/waggle`, so alongside OpenWaggle's Waggle it would take the Run's messages away and run a
+ * second loop. `pi-web-access` and OpenWaggle's fork of it would register a second `web_search`
+ * that reads `web-search.json` and the environment instead of OpenWaggle's settings.
+ */
+const PACKAGES_OPENWAGGLE_RUNS = new Set([
+  '@openwaggle/pi-waggle',
+  'pi-web-access',
+  '@openwaggle/web-access',
+])
 /** A `package.json` with a `name`. */
 const namedPackageSchema = Schema.Struct({ name: Schema.String })
 
@@ -31,18 +43,12 @@ function isFileExtension(extensionPath: string) {
   return path.isAbsolute(extensionPath)
 }
 
-/**
- * The loaded extensions without an installed `@openwaggle/pi-waggle` package's. OpenWaggle runs
- * Waggle itself; that package's default extension, which a Pi user loads for the TUI, drops every
- * Waggle request and turn message from the model's context, starts its own Waggle Runs from the
- * Session's Waggle mode, and registers `/waggle`, so alongside OpenWaggle's Waggle it would take
- * the Run's messages away and run a second loop.
- */
-export function withoutInstalledPiWaggle(base: LoadExtensionsResult) {
-  const extensions = base.extensions.filter(
-    (extension) =>
-      !isFileExtension(extension.resolvedPath) ||
-      owningPackageName(extension.resolvedPath) !== PI_WAGGLE_PACKAGE_NAME,
-  )
+/** The loaded extensions without those of an installed package OpenWaggle runs itself. */
+export function withoutInstalledOpenWagglePackages(base: LoadExtensionsResult) {
+  const extensions = base.extensions.filter((extension) => {
+    if (!isFileExtension(extension.resolvedPath)) return true
+    const name = owningPackageName(extension.resolvedPath)
+    return name === undefined || !PACKAGES_OPENWAGGLE_RUNS.has(name)
+  })
   return extensions.length === base.extensions.length ? base : { ...base, extensions }
 }

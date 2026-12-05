@@ -21,6 +21,7 @@ function withWorkspaceRoots<A>(test: (sql: SqlClient.SqlClient) => Effect.Effect
       yield* sql`CREATE INDEX idx_working_paths ON workspace_resources (working_path, id)`
       yield* sql`CREATE TABLE session_workspace_bindings (session_id TEXT, workspace_id TEXT)`
       yield* sql`CREATE INDEX idx_bindings ON session_workspace_bindings (workspace_id, session_id)`
+      yield* sql`CREATE TABLE session_chat_folders (session_id TEXT, workspace_id TEXT UNIQUE)`
       setStoreEffectRunner((effect) =>
         Effect.runPromise(effect.pipe(Effect.provideService(SqlClient.SqlClient, sql))),
       )

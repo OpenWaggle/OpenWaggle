@@ -3,6 +3,18 @@ import type { hostUiV1RequestSchema, hostUiWireValueSchema } from '@shared/schem
 import type { IpcInvokeChannel } from './ipc'
 
 export const HOST_UI_CONTRACT_VERSION = 1 as const
+/**
+ * Chats ship with revision 33: creating a Session with no project, reading the Chat folder a
+ * Session owns before deleting it, counting the Chat folders several Sessions own before deleting
+ * them, listing a Chat folder's files for the header, and moving a Chat to a project (ADR 0076).
+ */
+export const HOST_UI_REVISION_33_REQUIRED_CHANNELS = [
+  'sessions:create-chat',
+  'sessions:chat-folder-contents',
+  'sessions:chat-folder-files',
+  'sessions:owned-chat-folder-count',
+  'sessions:move-to-project',
+] as const satisfies readonly IpcInvokeChannel[]
 /** Desktop notifications ship with revision 31: the ones still outstanding (ADR 0062). */
 export const HOST_UI_REVISION_31_REQUIRED_CHANNELS = [
   'desktop-notifications:list',
@@ -186,6 +198,7 @@ export const HOST_BACKED_MCP_GUI_CHANNELS = [
  * Adding a channel is a protocol change and must be reviewed alongside its Host dispatcher.
  */
 export const HOST_BACKED_GUI_CHANNELS = [
+  ...HOST_UI_REVISION_33_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_31_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_30_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_29_REQUIRED_CHANNELS,

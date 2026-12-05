@@ -1,6 +1,6 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import * as Effect from 'effect/Effect'
 import { withRetainedScratchDirectory } from '../../application/session-scratch-retention'
-import { createLogger } from '../../logger'
 import type {
   AgentKernelRunInput,
   AgentKernelWaggleRunOptions,
@@ -9,7 +9,6 @@ import type { BrowserPreviewAutomationServiceShape } from '../../ports/browser-p
 import type { InlineVisualizationServiceShape } from '../../ports/inline-visualization-service'
 import type { TerminalServiceShape } from '../../ports/terminal-service'
 import type { WorkspacePreparationServiceShape } from '../../ports/workspace-preparation-service'
-import { isSessionMcpEnabled } from '../../store/session-mcp-switch'
 import type { McpConnectionPool } from '../mcp/pool/mcp-connection-pool-api'
 import { runPiSession } from './agent-kernel/classic-run'
 import type { PiRuntimeExtensionIsolationInput } from './agent-kernel/runtime-extension-isolation'
@@ -17,14 +16,12 @@ import { refreshFirstRunBranch } from './agent-kernel/session-branch-freshness'
 import { runPiWaggle } from './agent-kernel/waggle-run'
 import { createAvailableAgentsPromptExtension } from './available-agents-prompt'
 import { createBrowserPreviewAutomationExtension } from './browser-preview-automation-extension'
-import { resolveLegacyMcpServerAllowlist } from './mcp/legacy-mcp-server-allowlist'
-import { getOpenWaggleMcpConfigurationService } from './mcp/openwaggle-mcp-configuration'
-import { createOpenWaggleMcpExtensions } from './mcp/openwaggle-mcp-extensions'
-import { migrateOpenWaggleMcpFilesOnce } from './mcp/openwaggle-mcp-migration'
+import { movedChatFolderSystemPrompt } from './moved-chat-folder-prompt'
 import {
   createOpenWaggleDocsToolExtension,
   type OpenWaggleDocsToolServices,
 } from './openwaggle-docs-tool-extension'
+import { prepareMcpExtensions, withLegacyMcpServerNames } from './pi-agent-kernel-mcp'
 import {
   createWorktreeLaunchReporter,
   prepareScratchDirectory,
@@ -38,41 +35,6 @@ import {
 import { createSessionsToolExtension } from './sessions-tool-extension'
 import { createSourceControlToolExtension } from './source-control-tool-extension'
 import type { SynchronousExtensionFactory } from './synchronous-extension-factory'
-
-const logger = createLogger('pi-agent-kernel-run')
-
-/**
- * Pi's MCP extension for this Run. A configuration that cannot be prepared is logged and the Run
- * goes ahead without MCP, rather than failing the user's message.
- */
-function prepareMcpExtensions(
-  input: AgentKernelRunInput,
-  projectPath: string,
-  pool: McpConnectionPool,
-) {
-  return Effect.tryPromise(async () => {
-    // The migration carries an old MCP-off Session switch over, so it runs before the switch is read.
-    await migrateOpenWaggleMcpFilesOnce(projectPath)
-    return createOpenWaggleMcpExtensions({
-      pool,
-      sessionId: input.session.id,
-      projectPath,
-      sessionMcpEnabled: await isSessionMcpEnabled(input.session.id),
-      onConfigChanged: (filePath) => getOpenWaggleMcpConfigurationService().changed(filePath),
-      ...(input.mcpServerAllowlist ? { serverAllowlist: input.mcpServerAllowlist } : {}),
-    })
-  }).pipe(
-    Effect.catch((error) =>
-      Effect.sync(() => {
-        logger.error('MCP could not be prepared for the Run', {
-          sessionId: input.session.id,
-          error: error.message,
-        })
-        return []
-      }),
-    ),
-  )
-}
 
 export function createBrowserPreviewRuntimeResources(input: {
   readonly enabled: boolean
@@ -119,7 +81,9 @@ export function createRunSessionsExtension(
     | 'toolAllowlist'
     | 'mcpServerAllowlist'
     | 'scheduledTask'
-  > & { readonly session: Pick<AgentKernelRunInput['session'], 'id'> },
+  > & {
+    readonly session: Pick<AgentKernelRunInput['session'], 'id' | 'projectPath' | 'chatFolderPath'>
+  },
   workingDirectory: string,
   projectPath: string,
   scratchDirectory: string | undefined,
@@ -130,6 +94,7 @@ export function createRunSessionsExtension(
     runId: input.runId,
     workingDirectory,
     projectPath,
+    ...(isChatSession(input.session) ? { chat: true } : {}),
     ...(input.agentDefinitionToggles
       ? { agentDefinitionToggles: input.agentDefinitionToggles }
       : {}),
@@ -163,18 +128,16 @@ export function createRunSessionsExtension(
   ) satisfies SynchronousExtensionFactory
 }
 
-/** The Run's trusted first-party tools: browser preview, project actions, source control, docs. */
-export function createRunTrustedExtensionFactories(input: {
-  readonly sessionId: AgentKernelRunInput['session']['id']
-  readonly runId: string
-  readonly projectPath: string
-  readonly browserPreview: ReturnType<typeof createBrowserPreviewRuntimeResources>
-  readonly projectActions: ProjectActionToolServices
-  readonly docs: OpenWaggleDocsToolServices
-  readonly docsBundlePath: string | null
-}) {
+/**
+ * The Run's tools that act on a project: its saved actions and dev servers, and how OpenWaggle
+ * reaches its Git host. A Chat has no project, so it gets neither the tools nor their rule lines
+ * (ADR 0076); a Chat moved to a project gets them from its next Run.
+ */
+function projectToolExtensionFactories(
+  input: Parameters<typeof createRunTrustedExtensionFactories>[0],
+) {
+  if (input.chat) return []
   return [
-    ...input.browserPreview.trustedExtensionFactories,
     createProjectActionsToolExtension({
       ...input.projectActions,
       sessionId: input.sessionId,
@@ -184,6 +147,27 @@ export function createRunTrustedExtensionFactories(input: {
       sessionId: input.sessionId,
       workspaces: input.projectActions.workspaces,
     }),
+  ]
+}
+
+/**
+ * The Run's trusted first-party tools: browser preview, docs, and in a project Session its project
+ * actions and source control.
+ */
+export function createRunTrustedExtensionFactories(input: {
+  readonly sessionId: AgentKernelRunInput['session']['id']
+  readonly runId: string
+  readonly projectPath: string
+  /** Whether the Session is a Chat, which works in a Chat folder and has no project. */
+  readonly chat: boolean
+  readonly browserPreview: ReturnType<typeof createBrowserPreviewRuntimeResources>
+  readonly projectActions: ProjectActionToolServices
+  readonly docs: OpenWaggleDocsToolServices
+  readonly docsBundlePath: string | null
+}) {
+  return [
+    ...input.browserPreview.trustedExtensionFactories,
+    ...projectToolExtensionFactories(input),
     createOpenWaggleDocsToolExtension({
       services: input.docs,
       projectPath: input.projectPath,
@@ -214,19 +198,6 @@ export function runPiAgentKernel(
     () => withRetainedScratchDirectory(input.session.id, runPiAgentKernelTurn(input, dependencies)),
     (endRun) => Effect.sync(endRun),
   )
-}
-
-/**
- * The Run's input with old MCP instance IDs in its server allowlist replaced by server names. The
- * migration records those names, so it runs first; the allowlist is kept as is when it fails.
- */
-function withLegacyMcpServerNames(input: AgentKernelRunInput, projectPath: string) {
-  if (!input.mcpServerAllowlist?.length) return Effect.succeed(input)
-  return Effect.tryPromise(async () => {
-    await migrateOpenWaggleMcpFilesOnce(projectPath)
-    const mcpServerAllowlist = await resolveLegacyMcpServerAllowlist(input.mcpServerAllowlist)
-    return { ...input, ...(mcpServerAllowlist ? { mcpServerAllowlist } : {}) }
-  }).pipe(Effect.orElseSucceed(() => input))
 }
 
 function runPiAgentKernelTurn(
@@ -267,11 +238,16 @@ function runPiAgentKernelTurn(
       sessionId: input.session.id,
       runId: input.runId,
       projectPath,
+      chat: isChatSession(input.session),
       browserPreview: browserPreviewResources,
       projectActions: dependencies.projectActions,
       docs: dependencies.docs,
       docsBundlePath,
     })
+    const systemPromptAppendices = [
+      ...browserPreviewResources.systemPromptAppendices,
+      ...movedChatFolderSystemPrompt(input.session),
+    ]
     launchReporter.reportTaskStarting(executionPath)
     return yield* Effect.tryPromise({
       try: () =>
@@ -286,6 +262,7 @@ function runPiAgentKernelTurn(
               ...(visualizationDirectory ? { visualizationDirectory } : {}),
               ...(scratchDirectory ? { scratchDirectory } : {}),
               ...browserPreviewResources,
+              systemPromptAppendices,
               trustedExtensionFactories,
             })
           : runPiSession({
@@ -298,6 +275,7 @@ function runPiAgentKernelTurn(
               ...(visualizationDirectory ? { visualizationDirectory } : {}),
               ...(scratchDirectory ? { scratchDirectory } : {}),
               ...browserPreviewResources,
+              systemPromptAppendices,
               trustedExtensionFactories,
             }),
       catch: toAgentKernelError,

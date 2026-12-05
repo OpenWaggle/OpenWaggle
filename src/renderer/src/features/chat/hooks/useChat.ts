@@ -3,6 +3,7 @@ import { useSessionStore } from '@/features/sessions/state'
 import type { SessionWorktreePlan, SessionSummary, SessionDetail } from '@shared/types/session'
 import type { ThinkingLevel } from '@shared/types/settings'
 import type { SessionId } from '@shared/types/brand'
+import type { SessionDeletionResult } from '@shared/types/chat-folder'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 
 export interface ChatReturn {
@@ -16,6 +17,8 @@ export interface ChatReturn {
     thinkingLevel?: ThinkingLevel,
   ) => Promise<SessionId>
   startDraftSession: (projectPath?: string | null) => void
+  /** Creates a new Chat, named from its first message (ADR 0076). */
+  createChat: (firstMessage: string, thinkingLevel?: ThinkingLevel) => Promise<SessionId>
   setActiveSession: (id: SessionId | null) => void
   refreshSession: (id: SessionId) => Promise<void>
   /** `null` clears the session override so the session inherits again. */
@@ -23,7 +26,7 @@ export interface ChatReturn {
     id: SessionId,
     authorizationMode: AgentAuthorizationMode | null,
   ) => Promise<void>
-  deleteSession: (id: SessionId) => Promise<void>
+  deleteSession: (id: SessionId) => Promise<SessionDeletionResult>
   updateSessionTitle: (id: SessionId, title: string) => void
   loadSessions: () => Promise<void>
 }
@@ -42,6 +45,7 @@ export function useChat() {
   const draftSession = useChatStore((s) => s.draftSession)
   const createSession = useChatStore((s) => s.createSession)
   const startDraftSession = useChatStore((s) => s.startDraftSession)
+  const createChat = useChatStore((s) => s.createChat)
   const setActiveSession = useChatStore((s) => s.setActiveSession)
   const refreshSession = useChatStore((s) => s.refreshSession)
   const setSessionAuthorizationMode = useChatStore((s) => s.setSessionAuthorizationMode)
@@ -56,6 +60,7 @@ export function useChat() {
     draftSession,
     createSession,
     startDraftSession,
+    createChat,
     setActiveSession,
     refreshSession,
     setSessionAuthorizationMode,

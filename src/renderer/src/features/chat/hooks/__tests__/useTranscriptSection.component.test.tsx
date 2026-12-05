@@ -8,7 +8,8 @@ import {
   SupportedModelId,
 } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
-import type { SessionNode } from '@shared/types/session'
+import type { SessionDetail, SessionNode } from '@shared/types/session'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/sessions/state'
@@ -253,5 +254,26 @@ describe('useTranscriptSection', () => {
 
     expect(errorRowRetry(new Error('Provider failed'))).toBe('Ask the workers')
     expect(errorRowRetry(hiveWakeRunError(new Error('Provider failed')))).toBeNull()
+  })
+
+  it('offers fork in a project Session and none in a Chat (ADR 0076)', () => {
+    const forkActions = (activeSession: TranscriptSectionParams['activeSession']) => {
+      const { result } = renderHook(() => useTranscriptSection(transcriptParams({ activeSession })))
+      return [result.current.onForkFromMessage, result.current.onForkFromResponse]
+    }
+    const project = fromPartial<SessionDetail>({
+      id: SESSION_ID,
+      projectPath: '/tmp/project',
+      messages: [],
+    })
+    const chat = fromPartial<SessionDetail>({
+      id: SESSION_ID,
+      projectPath: null,
+      chatFolderPath: '/home/.openwaggle/chats/2026-11-12-chat-session1',
+      messages: [],
+    })
+
+    expect(forkActions(project).every((action) => action !== undefined)).toBe(true)
+    expect(forkActions(chat)).toEqual([undefined, undefined])
   })
 })

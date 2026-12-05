@@ -67,7 +67,7 @@ export async function composeFirstTurnRun(input: FirstTurnRunInput) {
     sessionsExtensionFactory: createRunSessionsExtension(
       {
         runId: input.runId,
-        session: { id: sessionId },
+        session: { id: sessionId, projectPath: input.projectPath },
         sessionCapabilities: execution.sessionCapabilities,
       },
       input.projectPath,
@@ -82,6 +82,8 @@ export async function composeFirstTurnRun(input: FirstTurnRunInput) {
     sessionId,
     runId: input.runId,
     projectPath: input.projectPath,
+    // The budget measures a project Session, whose Run has every first-party tool.
+    chat: false,
     browserPreview,
     projectActions: UNAVAILABLE_PROJECT_ACTION_SERVICES,
     docs: installedDocsServices(input.docsBundlePath),

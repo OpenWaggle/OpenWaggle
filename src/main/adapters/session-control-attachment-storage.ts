@@ -14,6 +14,7 @@ import {
 } from '../utils/browser-attachment-metadata'
 import { monotonicNowMs } from '../utils/monotonic-clock'
 import { referencedSessionAttachmentIds } from './session-control-attachment-references'
+import { withChatFolderCopies } from './session-control-chat-attachment-copies'
 import type { AttachmentStoragePolicy } from './session-control-attachment-service'
 import { retainedFollowUpEditAttachmentIds } from './sqlite-follow-up-edit-holds'
 
@@ -218,9 +219,12 @@ function resolveAttachments(
         AND owner_caller_id = ${input.ownerCallerId}
     `
     const byId = new Map(rows.map((row) => [row.id, row]))
-    return input.attachmentIds.map((id) => {
+    const ordered = input.attachmentIds.map((id) => {
       const row = byId.get(id)
       if (!row) throw new Error(`Attachment capability was not found: ${id}`)
+      return row
+    })
+    const hydrated = ordered.map((row) => {
       const attachment = attachmentFromRow(row)
       // Auto-pastes are prompts: their bounded preview must not truncate the model input.
       if (attachment.kind !== 'image' && attachment.kind !== 'pdf') {
@@ -238,6 +242,7 @@ function resolveAttachments(
         source: { type: 'data' as const, value: row.source_base64, mimeType: attachment.mimeType },
       }
     })
+    return yield* withChatFolderCopies(sql, input.sessionId, ordered, hydrated)
   })
 }
 

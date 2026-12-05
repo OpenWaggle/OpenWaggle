@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import type { SessionBranchId, SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { ExtensionContributionRegistryView } from '@shared/types/extensions'
@@ -48,6 +49,15 @@ function resolveTranscriptState(
   return 'ready' as const
 }
 
+/** A Chat has no project to fork into yet (ADR 0076), so its transcript offers no fork. */
+function transcriptForkActions(
+  session: SessionDetail | null,
+  onForkFromMessage: (messageId: string) => void,
+  onForkFromResponse: (messageId: string) => void,
+) {
+  return session && isChatSession(session) ? {} : { onForkFromMessage, onForkFromResponse }
+}
+
 function displayedWorkspaceSelection(
   workspace: SessionWorkspace | null,
   sessionId: SessionId | null,
@@ -94,6 +104,12 @@ export interface TranscriptSectionParams {
   readonly pendingSend: PendingSend | null
   readonly onPendingSendConsumed: () => void
   readonly compactionStatus: AgentCompactionStatus | null
+}
+
+/** The move of the open Session from Chats to a project, which its transcript marks (ADR 0076). */
+function movedFromChatOf(session: SessionDetail | null, sessionId: SessionId | null) {
+  const moved = session?.id === sessionId ? session?.movedFromChat : undefined
+  return moved ? { movedFromChat: moved } : {}
 }
 
 function isTranscriptLoading(flags: {
@@ -222,6 +238,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     expandedTurnKeys,
     turnDurationsByAnchorMessageId: params.turnDurationsByAnchorMessageId,
     extensionStatus,
+    ...movedFromChatOf(activeSession, activeSessionId),
   })
 
   function handleToggleTurnFold(turnKey: string) {
@@ -264,8 +281,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     onDismissError: setDismissedError,
     onDismissInterruptedRun: handleDismissInterruptedRun,
     onBranchFromMessage: handleBranchFromMessage,
-    onForkFromMessage: handleForkFromMessage,
-    onForkFromResponse: handleForkFromResponse,
+    ...transcriptForkActions(activeSession, handleForkFromMessage, handleForkFromResponse),
     copiesBlocked: areCopiesBlocked({ isLoading, isFinishing, compactionStatus }),
     onViewTurnDiff: params.handleViewTurnDiff,
     turnAnchorMessageIds: params.turnAnchorMessageIds,

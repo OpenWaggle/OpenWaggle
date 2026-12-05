@@ -7,6 +7,8 @@ const SNIPPET_OPEN = '\u0002'
 const SNIPPET_CLOSE = '\u0003'
 const SNIPPET_TOKENS = 16
 const SNIPPET_COLUMN = 2
+/** Bound, like the marks: a character above U+00FF in the template itself would reach the main bundle unescaped. */
+const SNIPPET_ELLIPSIS = '…'
 
 interface SnippetSourceRow {
   readonly session_id: string
@@ -74,7 +76,7 @@ function sessionSnippet(sql: SqlClient.SqlClient, sessionId: string, tokens: rea
     const ftsQuery = [...new Set(found.map((match) => `"${match.term}"`))].join(' OR ')
     const rows = yield* sql<{ readonly snippet: string | null }>`
       SELECT snippet(session_node_search, ${SNIPPET_COLUMN}, ${SNIPPET_OPEN}, ${SNIPPET_CLOSE},
-        '…', ${SNIPPET_TOKENS}) AS snippet
+        ${SNIPPET_ELLIPSIS}, ${SNIPPET_TOKENS}) AS snippet
       FROM session_node_search
       WHERE session_node_search MATCH ${ftsQuery}
         AND session_node_search.rowid = ${first.search_rowid}

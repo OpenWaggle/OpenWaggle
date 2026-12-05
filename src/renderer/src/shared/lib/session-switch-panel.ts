@@ -8,6 +8,7 @@ export const ROUTE_PANEL_SEARCH_KEYS = [
   'panel',
   'filePath',
   'fileLine',
+  'fileRoot',
   'sidePanelExtensionId',
   'sidePanelId',
   'sidePanelPackagePath',

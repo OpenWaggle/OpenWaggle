@@ -6,7 +6,7 @@ import {
 import { BrowserPreviewFloatingPanel } from '@/features/browser-preview/components'
 import { useChat } from '@/features/chat/hooks'
 import { isSessionSummaryPanelVisible, useSessionSummaryUIStore } from '@/features/session-summary'
-import { useProject } from '@/features/sessions/hooks'
+import { useOpenProjectPath } from '@/features/sessions/hooks'
 import { terminalOwnerContext } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
 import { useUIStore } from './ui-store'
@@ -60,7 +60,7 @@ function isMaterializedTab(
 /** Renders the active Session's floating preview over chat, never over its duplicate panel view. */
 export function WorkspaceBrowserFloatingPreview() {
   const { activeSession } = useChat()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const ownerKey = terminalOwnerContext(activeSession, projectPath).ownerKey
   const floating = useBrowserPreviewFloatingStore((state) =>
     selectBrowserPreviewFloating(state.byOwnerKey, ownerKey),

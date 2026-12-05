@@ -5,9 +5,11 @@ import {
   archivedItemKey,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
+import type { OwnedChatFolder } from '@shared/types/chat-folder'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useComposerStore } from '@/features/composer/state'
+import { chatFolderFate, keptChatFoldersNotice, movedChatFolderFate } from '@/features/sessions/lib'
 import { useSessionStore } from '@/features/sessions/state'
 import {
   type ArchivedSessionsDeletion,
@@ -42,8 +44,55 @@ function restoredMessage(changed: readonly ArchivedItemRef[], titles: ReadonlyMa
   return title ? `Restored “${title}”` : `Restored ${itemsLabel(changed.length)}`
 }
 
-function deleteConfirmation(sessionCount: number, skippedBranches: number) {
-  const subject = sessionCount === 1 ? 'this session' : `these ${sessionsLabel(sessionCount)}`
+/**
+ * The Chat folders deleting several sessions moves to the Trash. A Chat owns one, and so does a
+ * Session moved out of Chats, so the sentence names neither kind (ADR 0076).
+ */
+function ownedChatFoldersLabel(count: number) {
+  return count === 1
+    ? ' 1 chat folder moves to the Trash with them.'
+    : ` ${count.toLocaleString()} chat folders move to the Trash with them.`
+}
+
+/**
+ * What a delete does beyond the sessions, for the confirmation. One Chat names its folder and
+ * files, as does one Session moved out of Chats, which still owns its folder; several say how
+ * many Chat folders they own (ADR 0076).
+ */
+interface DeletedChatFolders {
+  /** The Chat folder of the one session deleted, or null when it owns none. */
+  readonly folder: OwnedChatFolder | null
+  /** For one session, whether it is a Chat. */
+  readonly isChat: boolean
+  /** For several sessions, how many of them own a Chat folder. */
+  readonly ownedCount: number
+}
+
+/** The one session's Chat folder: a Chat's own, or the one a Session moved to a project owns. */
+function oneChatFolder(chats: DeletedChatFolders) {
+  if (!chats.folder) return null
+  return chats.isChat
+    ? { subject: 'this chat', fate: chatFolderFate(chats.folder) }
+    : { subject: 'this session', fate: movedChatFolderFate(chats.folder) }
+}
+
+function deleteConfirmation(
+  sessionCount: number,
+  skippedBranches: number,
+  chats: DeletedChatFolders,
+) {
+  const chatFolder = sessionCount === 1 ? oneChatFolder(chats) : null
+  const subject =
+    sessionCount === 1
+      ? (chatFolder?.subject ?? 'this session')
+      : `these ${sessionsLabel(sessionCount)}`
+  const folders = chatFolder
+    ? ` ${chatFolder.fate}`
+    : sessionCount > 1 && chats.ownedCount > 0
+      ? ownedChatFoldersLabel(chats.ownedCount)
+      : ''
+  // The Trash gives a folder back, so a delete that names one does not say it cannot be undone.
+  const undone = folders ? '' : ' This cannot be undone.'
   const branches =
     skippedBranches > 0
       ? ` The ${branchesLabel(skippedBranches)} in the selection ${skippedBranches === 1 ? 'stays' : 'stay'} archived: branches can only be restored.`
@@ -54,7 +103,7 @@ function deleteConfirmation(sessionCount: number, skippedBranches: number) {
         ? 'Delete permanently?'
         : `Delete ${sessionsLabel(sessionCount)} permanently?`,
     // Deleting a Queen deletes the archived Workers under her, selected or not (#563).
-    detail: `This permanently deletes ${subject} and the archived Workers under ${sessionCount === 1 ? 'it' : 'them'}. This cannot be undone.${branches}`,
+    detail: `This permanently deletes ${subject} and the archived Workers under ${sessionCount === 1 ? 'it' : 'them'}.${folders}${undone}${branches}`,
   }
 }
 
@@ -72,6 +121,7 @@ function deletionProblem(result: ArchivedSessionsDeletion) {
     firstCleanup
       ? `Deleted, but could not clean up the local layout of ${sessionsLabel(result.cleanupFailed.length)}: ${firstCleanup.message}`
       : null,
+    keptChatFoldersNotice(result.keptChatFolders),
   ].filter((part) => part !== null)
   return parts.length === 0 ? null : parts.join(' ')
 }
@@ -137,13 +187,25 @@ export function useArchivedItemActions(onRemoved: (refs: readonly ArchivedItemRe
       .catch((error: unknown) => setActionError(describeError(error, 'Restore failed.')))
   }
 
-  const remove = async (refs: readonly ArchivedItemRef[]) => {
+  /** `isChat`: whether the one session deleted is a Chat, which the confirmation names. */
+  const remove = async (refs: readonly ArchivedItemRef[], isChat = false) => {
     const sessionIds: SessionId[] = refs.flatMap((ref) =>
       ref.kind === 'session' ? [ref.sessionId] : [],
     )
-    if (sessionIds.length === 0) return
+    const [only] = sessionIds
+    if (only === undefined) return
     setActionError(null)
-    const confirmation = deleteConfirmation(sessionIds.length, refs.length - sessionIds.length)
+    // One session names its own Chat folder, several count theirs; a read that fails leaves it out.
+    const single = sessionIds.length === 1
+    const [folder, ownedCount] = await Promise.all([
+      single ? api.getChatFolderContents(only).catch(() => null) : null,
+      single ? 0 : api.countOwnedChatFolders(sessionIds).catch(() => 0),
+    ])
+    const confirmation = deleteConfirmation(sessionIds.length, refs.length - sessionIds.length, {
+      folder,
+      isChat,
+      ownedCount,
+    })
     const confirmed = await api
       .showConfirm(confirmation.message, confirmation.detail)
       .catch((error: unknown) => {

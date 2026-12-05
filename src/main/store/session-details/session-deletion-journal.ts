@@ -31,6 +31,12 @@ export interface SessionDeletionRecord {
   readonly worktreeProjectPath: string | null
   readonly worktreePath: string | null
   readonly checkpointRefs: readonly SessionDeletionCheckpointRef[]
+  /**
+   * The Chat folder the Session owns, by Workspace id, whatever it works in now (ADR 0076). It
+   * moves to the Trash once the Session is gone; a Session working in a folder it does not own
+   * has none.
+   */
+  readonly chatFolderWorkspaceId: string | null
 }
 
 export interface SessionDeletionCheckpointRef {
@@ -55,6 +61,7 @@ interface SessionDeletionRow {
   readonly worktree_project_path: string | null
   readonly worktree_path: string | null
   readonly checkpoint_refs_json: string | null
+  readonly chat_folder_workspace_id: string | null
 }
 
 function deletionRecord(row: SessionDeletionRow, resumed: boolean) {
@@ -67,6 +74,7 @@ function deletionRecord(row: SessionDeletionRow, resumed: boolean) {
     worktreeProjectPath: row.worktree_project_path,
     worktreePath: row.worktree_path,
     checkpointRefs: checkpointRefs(row.checkpoint_refs_json),
+    chatFolderWorkspaceId: row.chat_folder_workspace_id,
   }
   return record
 }
@@ -74,7 +82,7 @@ function deletionRecord(row: SessionDeletionRow, resumed: boolean) {
 function readDeletion(sql: SqlClient.SqlClient, id: SessionId) {
   return sql<SessionDeletionRow>`
     SELECT phase, pi_session_file, staged_pi_session_file, project_path,
-           worktree_project_path, worktree_path, checkpoint_refs_json
+           worktree_project_path, worktree_path, checkpoint_refs_json, chat_folder_workspace_id
     FROM session_deletion_operations WHERE session_id = ${id} LIMIT 1
   `
 }
@@ -123,11 +131,14 @@ export async function prepareSessionDeletion(
             readonly pi_session_file: string | null
             readonly worktree_project_path: string | null
             readonly worktree_path: string | null
+            readonly chat_folder_workspace_id: string | null
           }>`
             SELECT sessions.project_path, sessions.pi_session_file,
                    COALESCE(workspaces.project_path, sessions.project_path) AS worktree_project_path,
                    CASE WHEN workspaces.kind = 'managed-worktree'
-                        THEN workspaces.working_path ELSE sessions.worktree_path END AS worktree_path
+                        THEN workspaces.working_path ELSE sessions.worktree_path END AS worktree_path,
+                   (SELECT workspace_id FROM session_chat_folders
+                    WHERE session_chat_folders.session_id = sessions.id) AS chat_folder_workspace_id
             FROM sessions
             LEFT JOIN session_workspace_bindings AS bindings ON bindings.session_id = sessions.id
             LEFT JOIN workspace_resources AS workspaces ON workspaces.id = bindings.workspace_id
@@ -147,10 +158,11 @@ export async function prepareSessionDeletion(
           yield* sql`
             INSERT INTO session_deletion_operations (
               session_id, phase, project_path, worktree_project_path, worktree_path,
-              pi_session_file, created_at, updated_at
+              pi_session_file, chat_folder_workspace_id, created_at, updated_at
             ) VALUES (
               ${id}, ${'prepared'}, ${session.project_path}, ${session.worktree_project_path},
-              ${session.worktree_path}, ${piSessionFile}, ${now}, ${now}
+              ${session.worktree_path}, ${piSessionFile}, ${session.chat_folder_workspace_id},
+              ${now}, ${now}
             )
           `
           return {
@@ -162,6 +174,7 @@ export async function prepareSessionDeletion(
             worktreeProjectPath: session.worktree_project_path,
             worktreePath: session.worktree_path,
             checkpointRefs: [],
+            chatFolderWorkspaceId: session.chat_folder_workspace_id,
           } as const
         }),
       )
