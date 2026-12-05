@@ -72,9 +72,9 @@ describe('a lazy module build', () => {
 
 describe('the main build', () => {
   it('emits lazy modules only beside the app index.js', () => {
-    expect(emitsMainLazyModules({ 'index.js': {}, 'index.js.map': {} })).toBe(true)
-    expect(emitsMainLazyModules({ 'pi-main-bundle-smoke-entry.js': {} })).toBe(false)
-    expect(emitsMainLazyModules({})).toBe(false)
+    expect(emitsMainLazyModules(['index.js', 'index.js.map'])).toBe(true)
+    expect(emitsMainLazyModules(['pi-main-bundle-smoke-entry.js'])).toBe(false)
+    expect(emitsMainLazyModules([])).toBe(false)
   })
 
   // The nested builds are outside the main build's module graph: unwatched, a dev rebuild would

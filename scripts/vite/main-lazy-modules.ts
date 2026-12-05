@@ -227,8 +227,8 @@ export function mainBundleLoaderOf(
 }
 
 /** Whether a main build wrote the app's own bundle: a build of something else gets no lazy modules. */
-export function emitsMainLazyModules(bundle: Readonly<Record<string, unknown>>) {
-  return 'index.js' in bundle
+export function emitsMainLazyModules(writtenFiles: readonly string[]) {
+  return writtenFiles.includes('index.js')
 }
 
 /**
@@ -288,7 +288,7 @@ export function mainLazyModulesPlugin(modules: readonly MainLazyModule[] = MAIN_
       for (const file of lazyModuleWatchFiles(modules)) this.addWatchFile(file)
     },
     async writeBundle(_options, bundle) {
-      if (!emitsMainLazyModules(bundle)) return
+      if (!emitsMainLazyModules(Object.keys(bundle))) return
       await buildMainLazyModules(modules, outDir, { define, alias })
     },
   } satisfies Plugin
