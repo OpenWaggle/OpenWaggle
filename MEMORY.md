@@ -38,6 +38,7 @@ Each line names a topic file and when to load it:
 - [`release-and-ci`](.agents/memory/release-and-ci.md): touching `.github/workflows/`, release scripts, signing, updater artifacts or the commit policy.
 - [`tooling`](.agents/memory/tooling.md): touching lint, format, TypeScript config, dependencies, repository standards or scripts.
 - [`testing`](.agents/memory/testing.md): writing or debugging tests: tiers, timeouts, fixtures, temp files, component tests.
+- [`main-bundle`](.agents/memory/main-bundle.md): touching what the main bundle holds: a lazy module file beside it (`scripts/vite/main-lazy-modules.ts`), a stand-in for a package Pi imports, `check:main-bundle`, the bundle smoke, or a large main-process dependency.
 - [`performance`](.agents/memory/performance.md): measuring or budgeting performance: first-turn prefix, startup, benchmarks, probes.
 - [`website-and-docs`](.agents/memory/website-and-docs.md): touching `website/`, docs routing, screenshots, diagrams, schemas or SEO.
 - [`telemetry`](.agents/memory/telemetry.md): touching usage statistics, Sentry error reports, provider attribution or Usage & Cost.
