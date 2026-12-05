@@ -115,6 +115,29 @@ describe('the main lazy modules check', () => {
     expect(mainLazyModuleFailures(build({ modules }))).toEqual([])
   })
 
+  // The chunk manifest writes ids with forward slashes; an id that kept Windows's backslashes
+  // must read as the same package file, not as a file the main bundle may not hold.
+  it('reads the package file of a module id written with backslashes', () => {
+    const windows = (id: string) => id.replaceAll('/', '\\')
+
+    expect(
+      mainLazyModuleFailures(
+        build({
+          modules: ['src\\main\\index.ts', windows(`C:/repo/${HIGHLIGHT_JS}/lib/core.js`)],
+        }),
+      ),
+    ).toEqual([])
+    expect(
+      mainLazyModuleFailures(
+        build({ modules: [windows(`C:/repo/${HIGHLIGHT_JS}/lib/languages/haskell.js`)] }),
+      ),
+    ).toEqual([
+      expect.stringContaining(
+        `highlight.js belongs in ${HIGHLIGHT_LANGUAGES_LAZY_MODULE.fileName}`,
+      ),
+    ])
+  })
+
   // The regression this guards: Pi's import of lib/index.js resolved to the package again puts
   // 170 languages (874 KiB) back into what every process reads at startup.
   it.each(['lib/languages/haskell.js', 'lib/index.js'])(

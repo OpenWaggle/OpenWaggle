@@ -22,12 +22,18 @@ interface LoaderStandIns {
   readonly standIns?: readonly MainLazyModuleStandIn[]
 }
 
+/** An absolute path as text that is the same on every OS: forward slashes, no doubled separator. */
+function comparablePath(file: string) {
+  return path.posix.normalize(file.replaceAll('\\', '/'))
+}
+
 /**
- * Whether a module id names the file at `file`. Vite writes ids its own way (with forward slashes
- * on Windows), not as the build computed the path.
+ * Whether a module id names the file at `file`, both absolute. Vite writes ids its own way (with
+ * forward slashes on Windows), not as the build computed the path, so they are compared as text
+ * the OS has no say in: a unit test on any OS then shows the Windows match.
  */
 function isFile(id: string, file: string) {
-  return path.resolve(id) === path.resolve(file)
+  return comparablePath(id) === comparablePath(file)
 }
 
 /** The source module that takes the place of the resolved file `id` in a lazy module's build. */

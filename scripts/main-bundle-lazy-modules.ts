@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { dirnameJoinedNames } from './main-bundle-dirname-joins'
 import { disallowedTopLevelRequires } from './main-bundle-requires'
 import type { StartupProbeResult } from './main-bundle-startup-externals'
@@ -19,7 +18,7 @@ export const MAIN_LAZY_MODULE_FILES = MAIN_LAZY_MODULES.map((module) => module.f
 /** The path of a module id under `node_modules` inside its package (`lib/core.js`). */
 function packageFileOfModule(id: string) {
   return /^.*node_modules\/(?:@[^/]+\/[^/]+|[^/@][^/]*)\/(?<file>.+)$/u.exec(
-    id.split(path.sep).join('/'),
+    id.replaceAll('\\', '/'),
   )?.groups?.file
 }
 

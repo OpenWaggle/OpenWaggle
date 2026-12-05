@@ -41,6 +41,15 @@ const STAND_INS = [
   },
 ]
 
+/** The same on Windows: the build computes paths with backslashes, Vite writes ids with slashes. */
+const WINDOWS_STAND_INS = [
+  {
+    specifier: 'registry/lib/core.js',
+    file: 'C:\\repo\\node_modules\\registry\\lib\\core.js',
+    module: 'C:\\repo\\src\\registry-list.ts',
+  },
+]
+
 /** Built from a package's own entry: its core stays in the main bundle, its languages do not. */
 const WITH_STAND_INS: MainLazyModule = {
   entry: '/repo/node_modules/registry/lib/index.js',
@@ -90,7 +99,7 @@ describe('a lazy module build', () => {
     const files: Record<string, string> = {
       './core': '/repo/node_modules/registry/lib/core.js',
       'registry/lib/core': '/repo/node_modules/registry/lib/core.js',
-      // Vite writes ids its own way (forward slashes on Windows), not as the build computed them.
+      // An id is not always written as the build computed the path.
       'registry/lib/core.js': '/repo/node_modules/registry//lib/core.js',
       './languages/a': '/repo/node_modules/registry/lib/languages/a.js',
     }
@@ -114,6 +123,39 @@ describe('a lazy module build', () => {
       id: '/repo/node_modules/registry/lib/languages/a.js',
     })
     expect(lazyModuleStandInsPlugins('plain.js', undefined)).toEqual([])
+  })
+
+  // Vite writes an id with forward slashes on Windows, where the build computed the file with
+  // backslashes. Missing the match there bundles a second core, and the Windows build fails.
+  it('resolves an import to its stand-in on Windows, where an id has forward slashes', async () => {
+    const [plugin] = lazyModuleStandInsPlugins('registry-languages.js', WINDOWS_STAND_INS)
+    const files: Record<string, string> = {
+      './core': 'C:/repo/node_modules/registry/lib/core.js',
+      './languages/a': 'C:/repo/node_modules/registry/lib/languages/a.js',
+    }
+    const context = fromPartial<
+      ThisParameterType<NonNullable<typeof plugin>['resolveId']['handler']>
+    >({
+      resolve: (source: string) => Promise.resolve({ id: files[source] ?? source }),
+    })
+    const resolve = (source: string) =>
+      plugin?.resolveId.handler.call(
+        context,
+        source,
+        'C:/repo/node_modules/registry/lib/index.js',
+        fromPartial({}),
+      )
+
+    await expect(resolve('./core')).resolves.toBe('C:\\repo\\src\\registry-list.ts')
+    await expect(resolve('./languages/a')).resolves.toEqual({
+      id: 'C:/repo/node_modules/registry/lib/languages/a.js',
+    })
+    expect(
+      bundledStandInFiles(WINDOWS_STAND_INS, [
+        'C:/repo/node_modules/registry/lib/index.js',
+        'C:/repo/node_modules/registry/lib/core.js',
+      ]),
+    ).toEqual(['C:/repo/node_modules/registry/lib/core.js'])
   })
 
   it('finds a file the main bundle keeps that was bundled anyway', () => {
@@ -172,13 +214,33 @@ describe('the main build', () => {
     expect(resolve('registry/lib/core.js', '/repo/src/registry-all-languages.ts')).toBe(
       '/repo/node_modules/registry/lib/core.js',
     )
-    // Vite writes ids its own way (forward slashes on Windows), not as the build computed them.
+    // An id is not always written as the build computed the path.
     expect(resolve('registry/lib/core.js', '/repo/src//registry-all-languages.ts')).toBe(
       '/repo/node_modules/registry/lib/core.js',
     )
     // Every other import is the resolver's.
     expect(resolve('./registry-module', '/repo/src/registry-all-languages.ts')).toBeNull()
     expect(resolve('registry/lib/core.js', '/repo/node_modules/pi/highlight.js')).toBeNull()
+  })
+
+  it("resolves a loader's import on Windows, where the importer's id has forward slashes", () => {
+    const plugin = mainLazyModulesPlugin([
+      {
+        ...WITH_STAND_INS,
+        replaces: {
+          specifiers: ['registry/lib/index.js'],
+          loader: 'C:\\repo\\src\\registry-all-languages.ts',
+        },
+        standIns: WINDOWS_STAND_INS,
+      },
+    ])
+    const resolve = (source: string, importer: string) =>
+      plugin.resolveId.handler.call(fromPartial({}), source, importer)
+
+    expect(resolve('registry/lib/core.js', 'C:/repo/src/registry-all-languages.ts')).toBe(
+      'C:\\repo\\node_modules\\registry\\lib\\core.js',
+    )
+    expect(resolve('registry/lib/core.js', 'C:/repo/node_modules/pi/highlight.js')).toBeNull()
   })
 
   it('adds those files to the watch files of a main build when it starts', () => {

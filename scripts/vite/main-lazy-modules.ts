@@ -118,7 +118,7 @@ export function peerModuleSource(peers: MainLazyModulePeers, specifier: string) 
 /** The package a module id under `node_modules` belongs to, or null for the app's own source. */
 export function packageOfModule(id: string) {
   const match = /^.*node_modules\/(?<name>@[^/]+\/[^/]+|[^/@][^/]*)\//u.exec(
-    id.split(path.sep).join('/'),
+    id.replaceAll('\\', '/'),
   )
   return match?.groups?.name ?? null
 }
