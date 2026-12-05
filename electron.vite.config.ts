@@ -21,6 +21,7 @@ import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
 import { mainWorkerEntriesPlugin } from './scripts/vite/main-worker-entries'
 import { MAIN_LAZY_MODULE_DEFINE, mainLazyModulesPlugin } from './scripts/vite/main-lazy-modules'
 import { MCP_SDK_LAZY_MODULE_DEFINE } from './scripts/vite/mcp-sdk-lazy-modules'
+import { PI_AI_DEPENDENCY_ALIAS } from './scripts/vite/anthropic-bedrock-lazy-modules'
 import { frameRuntimeImportPlugin } from './scripts/vite/frame-runtime-import'
 import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
 import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
@@ -141,6 +142,8 @@ export default defineConfig({
         '@openwaggle/extension-sdk': resolve('packages/extension-sdk/src'),
         '@openwaggle/pi-waggle': resolve('packages/pi-waggle/src'),
         '@openwaggle/waggle-core': resolve('packages/waggle-core/src'),
+        // Pi's dependencies, as the AWS SDK module's entry names them (main lazy modules).
+        ...PI_AI_DEPENDENCY_ALIAS,
       },
     },
   },

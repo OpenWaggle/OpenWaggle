@@ -12,7 +12,7 @@ import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
 import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
 import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
-import { ANTHROPIC_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
+import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
 
 /**
  * A part of the main process's code the main build keeps out of the main bundle, in a CommonJS file
@@ -109,6 +109,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   UNDICI_LAZY_MODULE,
   ...MCP_SDK_LAZY_MODULES,
   ANTHROPIC_LAZY_MODULE,
+  AWS_SDK_LAZY_MODULE,
 ]
 
 /** The `define` that tells the main bundle's source its lazy modules are files beside it. */

@@ -17,6 +17,7 @@ import { UNDICI_MODULE_FILE_NAME } from '../src/main/adapters/undici/undici-modu
 import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
 import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
 import { ANTHROPIC_MODULE_FILE_NAME } from '../src/main/adapters/pi/anthropic/anthropic-module-file'
+import { AWS_SDK_MODULE_FILE_NAME } from '../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
@@ -36,6 +37,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: MCP_SERVER_SDK_MODULE_FILE_NAME, exportName: 'McpServer' },
   { fileName: MCP_CLIENT_SDK_MODULE_FILE_NAME, exportName: 'parseJSONRPCMessage' },
   { fileName: ANTHROPIC_MODULE_FILE_NAME, exportName: 'default' },
+  { fileName: AWS_SDK_MODULE_FILE_NAME, exportName: 'BedrockRuntimeClient' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

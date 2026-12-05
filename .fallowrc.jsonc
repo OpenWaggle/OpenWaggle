@@ -44,6 +44,10 @@
     "src/main/adapters/pi/undici/pi-undici.ts",
     // The stand-in for the Anthropic SDK: the main build resolves Pi's `@anthropic-ai/sdk` to it.
     "src/main/adapters/pi/anthropic/anthropic-sdk.ts",
+    // The stand-in for the AWS SDK, which the main build resolves Pi's AWS imports to, and the
+    // entry the build makes aws-sdk-module.js from.
+    "src/main/adapters/pi/aws-sdk/aws-sdk.ts",
+    "src/main/adapters/pi/aws-sdk/aws-sdk-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
