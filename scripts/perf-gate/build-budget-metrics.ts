@@ -80,7 +80,7 @@ export const MAIN_BUNDLE_BUDGET_METRICS: readonly PerfBudgetMetric[] = [
   ),
   bundleBytes(
     'main.lazy-modules.bytes',
-    "Main-process modules no process loads at startup (web search, on a Session's first use)",
+    'Main-process modules no process loads at startup (web search, jiti, provider SDKs, highlight.js languages: each on first use)',
     MAIN_STARTUP_BYTES_QUANTUM,
     'A lazy module grew; check what its entry bundles, and whether the main bundle can hand it a package it already holds (scripts/vite/main-lazy-modules.ts).',
   ),
