@@ -5,8 +5,10 @@
  * that file when Pi first needs the SDK. Only a bundle shows whether that works, so this sends a
  * prompt through a Pi session to an API of each SDK and of the OpenAI SDK's second class, at a
  * local server that streams the answer back, and checks the answer, the request header only that
- * SDK class sends, and that the SDK's file loaded for its first request and not before. Nothing
- * leaves the machine. Not run: OpenRouter images and Vertex AI, which use the same stand-ins.
+ * SDK class sends, and that the SDK's file loaded for its first request and not before. One
+ * Anthropic case answers with an API error first, which Pi handles only for the SDK's own error
+ * class. Nothing leaves the machine. Not run: OpenRouter images and Vertex AI, which use the same
+ * stand-ins. Amazon Bedrock has a smoke of its own (pi-main-bundle-bedrock-smoke.ts).
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'

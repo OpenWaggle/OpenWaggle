@@ -2,7 +2,8 @@ import { isObjectValue } from '@shared/utils/object-shape'
 
 /**
  * A provider SDK the main build keeps in a lazy module beside the main bundle (`openai`,
- * `@google/genai`; scripts/vite/main-lazy-modules.ts): what Pi imports from it, by name. A class Pi
+ * `@google/genai`, `@anthropic-ai/sdk`, the AWS SDK; scripts/vite/main-lazy-modules.ts): what Pi
+ * imports from it, by name. A class Pi
  * constructs is a `class`, an enum whose members it reads is an `enum`, a function it calls is a
  * `function`.
  */

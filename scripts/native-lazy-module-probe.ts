@@ -3,8 +3,8 @@
  * the packaged Electron, run as Node, requires each from the main directory inside `app.asar`, as
  * the main bundle does when it first needs one. A file that is in the archive but does not load
  * there would otherwise show only as a Session with no web search, no extension loaded from a
- * file, a Run on an OpenAI or Google model that fails, or highlighting that never learns more
- * than 21 languages.
+ * file, a Run on an OpenAI, Google, Anthropic or Amazon Bedrock model that fails, or highlighting
+ * that never learns more than 21 languages.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'

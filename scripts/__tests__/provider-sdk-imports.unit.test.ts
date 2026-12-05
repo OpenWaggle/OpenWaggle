@@ -8,7 +8,10 @@ import { ANTHROPIC_SDK_IMPORTS } from '../../src/main/adapters/pi/anthropic/anth
 import { AWS_SDK_IMPORTS } from '../../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
 import { lockedDependents, packageImports } from '../provider-sdk-imports'
 
-/** Every module pi-ai ships, the only installed package that depends on a provider SDK. */
+/**
+ * Every module pi-ai ships: of the installed packages that depend on a provider SDK, the only one
+ * the main bundle holds (the lockfile tests below name the others).
+ */
 function piAiModules() {
   const dist = path.join(realpathSync('node_modules/@earendil-works/pi-ai'), 'dist')
   return readdirSync(dist, { recursive: true, encoding: 'utf8' })
