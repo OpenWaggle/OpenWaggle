@@ -4,7 +4,8 @@
  * bundled into one main chunk: the codemode sandbox worker and QuickJS wasm, and the MCP
  * extension's lazily loaded runtime with a real stdio server. It also loads `@openwaggle/pi-waggle`
  * from the bundle: the package's declared Pi extension entry and the loop, mode-state and protocol
- * modules the desktop Waggle run uses. Pi is imported dynamically because the Pi SDK boundary rule
+ * modules the desktop Waggle run uses, and the web search fork from the file the main build emits
+ * beside the bundle (pi-main-bundle-web-access-smoke.ts). Pi is imported dynamically because the Pi SDK boundary rule
  * confines static imports to `src/main/adapters/pi/`; the literal specifier is still inlined into
  * the one main chunk.
  */
@@ -17,6 +18,7 @@ import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { checkBundledOAuthLoaders } from './pi-main-bundle-oauth-smoke'
 import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
+import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
 
 const MCP_CONNECT_TIMEOUT_MS = 20_000
 const MCP_POLL_MS = 50
@@ -439,8 +441,9 @@ async function main() {
       )
     }
     const imageWorker = await resizeThroughImageWorker()
+    const webAccess = await checkBundledWebAccess(pi, workDirectory)
     process.stdout.write(
-      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, packageAssets, oauth })}\n`,
+      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, packageAssets, oauth })}\n`,
     )
   } finally {
     await rm(workDirectory, { recursive: true, force: true })

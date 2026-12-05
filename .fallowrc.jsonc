@@ -25,6 +25,9 @@
     "src/main/session-host/profile-credential-installer-entry.ts",
     "src/main/session-host/profile-credential-owned-file-entry.ts",
     "src/main/utils/pinned-directory-creator-entry.ts",
+    // The main bundle's lazy module entries: the main build emits each beside the bundle by path
+    // (scripts/vite/main-lazy-modules.ts), and the main bundle requires it by file name.
+    "src/main/adapters/pi/web-access/web-access-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

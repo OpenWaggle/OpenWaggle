@@ -9,7 +9,8 @@
  * - the source modules the desktop app evaluates before its window shows: every module of the
  *   chunks its startup reaches (one file today, so the whole main bundle), and how many of them
  *   come from packages;
- * - the main-process workers and the preload script;
+ * - the main-process workers, the main bundle's lazy modules (code no process loads at startup,
+ *   scripts/vite/main-lazy-modules.ts) and the preload script;
  * - the renderer's entry and everything `index.html` preloads, the chat surface's chunks
  *   (renderer-chunk-graph.ts), the syntax worker, the focused editor and its worker;
  * - every renderer asset, and the requests and chunks the window makes before the chat is ready:
@@ -21,6 +22,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseJsonUnknown } from '@shared/schema'
+import { MAIN_LAZY_MODULE_FILES } from '../main-bundle-lazy-modules'
 import {
   MAIN_ENTRY_CHUNK,
   MAIN_PROCESSES,
@@ -94,8 +96,13 @@ function mainMetrics(out: string) {
     .flatMap((entry) => entry.modules)
     .filter((module) => !module.startsWith('\0'))
   const chunkFiles = new Set(manifest.map((entry) => entry.file))
+  const lazyModules = new Set(MAIN_LAZY_MODULE_FILES)
   const workers = files(main).filter(
-    (name) => name.endsWith('.js') && name !== MAIN_BOOT_FILE && !chunkFiles.has(name),
+    (name) =>
+      name.endsWith('.js') &&
+      name !== MAIN_BOOT_FILE &&
+      !chunkFiles.has(name) &&
+      !lazyModules.has(name),
   )
   if (!chunkFiles.has(MAIN_ENTRY_CHUNK)) throw new Error(`out/main has no ${MAIN_ENTRY_CHUNK}.`)
   const preload = path.join(out, 'preload')
@@ -113,6 +120,7 @@ function mainMetrics(out: string) {
     'main.startup.package-modules': modules.filter((module) => module.includes('node_modules/'))
       .length,
     'main.workers.bytes': bytesOf(main, workers),
+    'main.lazy-modules.bytes': bytesOf(main, MAIN_LAZY_MODULE_FILES),
     'preload.bytes': bytesOf(preload, files(preload)),
   }
 }

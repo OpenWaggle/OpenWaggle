@@ -2,18 +2,27 @@ import type { ExtensionAPI, InlineExtension, ToolDefinition } from '@earendil-wo
 import { lazyModule } from '../../../utils/lazy-module'
 import { boundMember } from '../mcp/mcp-openwaggle-surface'
 import { announceOnDemandTools, onDemandToolRegistration } from '../openwaggle-on-demand-tools'
+import { loadWebAccessModule } from './web-access-module'
 import { createSearchLimitFallback } from './web-search-limit'
 import { webSearchRuntime } from './web-search-runtime'
 
 /** The name OpenWaggle gives a web service that asks which integration calls it, such as Exa. */
 export const OPENWAGGLE_WEB_ACCESS_INTEGRATION_NAME = 'openwaggle'
 
+declare const __OW_WEB_ACCESS_MODULE__: boolean | undefined
+
 /**
- * The fork is about 60 modules with their HTML and PDF readers. Every process evaluates the main
- * bundle's static graph at startup (lazy-module.ts), so it loads when a Session loads its
- * extensions instead.
+ * The fork is about 90 modules with their HTML and PDF readers, loaded when a Session loads its
+ * extensions. A built app keeps them in a file of its own beside the main bundle, so no process
+ * reads or compiles them at startup (web-access-module-file.ts); the build sets
+ * `__OW_WEB_ACCESS_MODULE__` and so drops the import of the package from the main bundle.
+ * Anything else that runs this source, such as a test, imports the package.
  */
-const loadWebAccess = lazyModule(() => import('@openwaggle/web-access'))
+const loadWebAccess = lazyModule(() =>
+  typeof __OW_WEB_ACCESS_MODULE__ === 'undefined'
+    ? import('@openwaggle/web-access')
+    : loadWebAccessModule(),
+)
 
 const WEB_ACCESS_RULE =
   'Web search and page reading (web_search, fetch_content, get_search_content, source_check) load with tool_search or run from codemode.'

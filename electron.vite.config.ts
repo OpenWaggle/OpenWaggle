@@ -19,6 +19,7 @@ import {
 } from './scripts/vite/main-externals'
 import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
 import { mainWorkerEntriesPlugin } from './scripts/vite/main-worker-entries'
+import { MAIN_LAZY_MODULE_DEFINE, mainLazyModulesPlugin } from './scripts/vite/main-lazy-modules'
 import { frameRuntimeImportPlugin } from './scripts/vite/frame-runtime-import'
 import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
 import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
@@ -50,17 +51,6 @@ const SENTRY_MAIN_BUNDLE_DEFINE = {
   __SENTRY_CHANNEL_INJECTION__: 'false',
 }
 
-/**
- * Packages the web search fork (`@openwaggle/web-access`) takes from the app's own copies. Bun's
- * isolated linker gives the fork its own variant of each Pi peer, the same version under another
- * path, which the main bundle would otherwise carry twice (about 3 MB).
- */
-const WEB_ACCESS_SHARED_PACKAGES = [
-  '@earendil-works/pi-ai',
-  '@earendil-works/pi-coding-agent',
-  '@earendil-works/pi-tui',
-  'typebox',
-]
 const MCP_CONFIG_WATCH_IGNORES = ['**/.mcp.json', '**/.openwaggle/mcp.json']
 // One set of Shiki grammars, themes and WASM for the renderer and both syntax workers.
 const SHARED_SHIKI = sharedShikiResources()
@@ -95,6 +85,7 @@ export default defineConfig({
       ...BUILD_DEFINE,
       ...SENTRY_MAIN_BUNDLE_DEFINE,
       PI_BUNDLED_NODE: 'true',
+      ...MAIN_LAZY_MODULE_DEFINE,
     },
     plugins: [
       lazyExternalRequiresPlugin(isLazyMainExternal),
@@ -103,6 +94,7 @@ export default defineConfig({
       piWorkerBundlesPlugin(),
       mainBootEntryPlugin(),
       mainWorkerEntriesPlugin(),
+      mainLazyModulesPlugin(),
       mainChunkManifestPlugin(),
     ],
     build: {
@@ -128,6 +120,8 @@ export default defineConfig({
           // packaged, interleaved, the split was slower at every milestone (GUI bundle load
           // 302 -> 442 ms, Host listening 588 -> 946 ms, session list 2.99 -> 3.87 s). Lazy
           // `__esmMin` initializers already keep each process from evaluating the others' modules.
+          // What no process needs at startup and is megabytes large is a file of its own beside
+          // this one, loaded on first use (scripts/vite/main-lazy-modules.ts).
           codeSplitting: false,
           keepNames: true,
         },
@@ -140,7 +134,6 @@ export default defineConfig({
         '@openwaggle/pi-waggle': resolve('packages/pi-waggle/src'),
         '@openwaggle/waggle-core': resolve('packages/waggle-core/src'),
       },
-      dedupe: WEB_ACCESS_SHARED_PACKAGES,
     },
   },
   preload: {

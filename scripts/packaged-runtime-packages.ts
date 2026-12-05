@@ -20,7 +20,7 @@ import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '../src/shared/sc
 /**
  * Packages loaded from `node_modules` on first use, so a package without them fails to parse: the
  * attachment parser worker's (src/main/utils/attachment-parser.ts), and `unpdf` for the web search
- * fork's PDF reading too (EXTERNAL_SUBPATHS in scripts/vite/main-externals.ts).
+ * fork's PDF reading too (WEB_ACCESS_LAZY_MODULE in scripts/vite/main-lazy-modules.ts).
  */
 export const RUNTIME_RESOLVED_PACKAGES = ['jszip', 'mammoth', 'unpdf'] as const
 

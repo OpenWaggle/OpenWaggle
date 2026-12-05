@@ -3,8 +3,9 @@
  * Node and under Electron as Node. Pi 1.0 loads the codemode sandbox worker, the QuickJS wasm,
  * and the MCP runtime through paths that only break once Pi is bundled into one main chunk, so
  * reading the bundle is not enough: this runs a codemode script and loads the MCP extension
- * against a real stdio server inside the bundle. It also loads `@openwaggle/pi-waggle` from the
- * same bundle: the source module its declared Pi extension entry is built from, and the desktop
+ * against a real stdio server inside the bundle, and runs a web search through the fork in the file
+ * the main build emits beside the bundle. It also loads `@openwaggle/pi-waggle` from the same
+ * bundle: the source module its declared Pi extension entry is built from, and the desktop
  * Waggle loop.
  *
  * Usage: bun run pi-main-bundle:smoke
@@ -18,6 +19,7 @@ import { promisify } from 'node:util'
 import { build } from 'electron-vite'
 import { nodeRuntime } from './support/node-runtime'
 import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './support/pi-main-bundle-smoke-files'
+import { buildMainLazyModule, MAIN_LAZY_MODULES } from './vite/main-lazy-modules'
 import { buildMainWorkerEntry } from './vite/main-worker-entries'
 import { PI_WORKER_BUNDLES } from './vite/pi-worker-bundles'
 
@@ -37,9 +39,13 @@ function electronBinary() {
   return binary
 }
 
-/** The smoke bundle, and beside it the stdio MCP server its session starts by path. */
+/**
+ * The smoke bundle, and beside it the main bundle's lazy modules (the main build emits them only
+ * with the app's own `index.js`) and the stdio MCP server its session starts by path.
+ */
 async function buildSmokeBundle() {
   await build({ configFile: SMOKE_CONFIG })
+  for (const module of MAIN_LAZY_MODULES) await buildMainLazyModule(module, SMOKE_OUT_DIR)
   await buildMainWorkerEntry(
     {
       entry: path.resolve(PI_MAIN_BUNDLE_SMOKE_MCP_SERVER.entry),
@@ -86,7 +92,7 @@ async function main() {
       ELECTRON_RUN_AS_NODE: '1',
     })
     console.log(
-      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, every OAuth flow, and the pi-waggle extension and desktop loop.',
+      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, every OAuth flow, and the pi-waggle extension and desktop loop.',
     )
   } finally {
     await rm(SMOKE_OUT_DIR, { recursive: true, force: true })

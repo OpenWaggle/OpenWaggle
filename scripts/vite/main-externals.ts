@@ -10,7 +10,8 @@ export const BUNDLED_DEPS = [
   '@diegogbrisa/ts-match',
   '@openwaggle/extension-sdk',
   '@openwaggle/pi-waggle',
-  // OpenWaggle's web search fork ships TypeScript source and no build, so only the bundle runs it.
+  // OpenWaggle's web search fork ships TypeScript source and no build, so only a bundle runs it:
+  // the main build's lazy module (scripts/vite/main-lazy-modules.ts), never the main bundle.
   '@openwaggle/web-access',
   '@openwaggle/waggle-core',
   '@earendil-works/pi-coding-agent',
@@ -88,37 +89,26 @@ export function isLazyMainExternal(packageName: string) {
   return MAIN_EXTERNAL_PACKAGES.has(packageName) && !EAGER_MAIN_EXTERNALS.includes(packageName)
 }
 
-/**
- * Subpaths the main bundle imports from an external package's installed copy. Rolldown matches
- * `external` ids exactly, so without its entry here a subpath of an external package is bundled.
- * The web search fork (`@openwaggle/web-access`) reads PDFs with `unpdf` and `unpdf/pdfjs`, from
- * the copy the attachment parser worker loads (RUNTIME_RESOLVED_PACKAGES).
- */
-const EXTERNAL_SUBPATHS = ['unpdf/pdfjs']
-
-/** Rolldown's string-only `external` list, from the entries the config resolved with. */
-export function mainRolldownExternals(resolved: unknown) {
-  const external = [...MAIN_EXTERNAL_PACKAGES].filter(
-    (dependency) => !isLazyMainExternal(dependency),
-  )
-  const existing = Array.isArray(resolved)
-    ? resolved.filter(
-        (entry): entry is string => typeof entry === 'string' && !isLazyMainExternal(entry),
-      )
-    : []
-  return [...new Set([...existing, ...external, ...EXTERNAL_SUBPATHS])]
-}
-
 export function rolldownExternalFixPlugin() {
   return {
     name: 'vite:rolldown-external-fix',
     enforce: 'post',
     configResolved(config) {
+      const external = [...MAIN_EXTERNAL_PACKAGES].filter(
+        (dependency) => !isLazyMainExternal(dependency),
+      )
+
       // Strip RegExp entries from the resolved external array and ensure all
       // deps are present as plain strings (Rolldown only accepts string[]).
-      config.build.rolldownOptions.external = mainRolldownExternals(
-        config.build.rolldownOptions.external,
-      )
+      const resolved = config.build.rolldownOptions.external
+      const existing = Array.isArray(resolved)
+        ? resolved.filter(
+            (entry): entry is string => typeof entry === 'string' && !isLazyMainExternal(entry),
+          )
+        : []
+      const merged = [...new Set([...existing, ...external])]
+
+      config.build.rolldownOptions.external = merged
     },
   } satisfies Plugin
 }
