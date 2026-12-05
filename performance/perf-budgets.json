@@ -82,7 +82,7 @@
       "quantum": 1024
     },
     "renderer.assets.files": {
-      "value": 584,
+      "value": 580,
       "quantum": 4
     },
     "renderer.assets.bytes": {
@@ -90,11 +90,11 @@
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
-      "value": 165,
+      "value": 162,
       "quantum": 1
     },
     "renderer.chat-ready.chunks": {
-      "value": 159,
+      "value": 156,
       "quantum": 1
     },
     "host.startup.windows-powershell.first-launch": {
