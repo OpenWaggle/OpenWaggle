@@ -51,6 +51,7 @@ describe('loading the emitted Google GenAI SDK module', () => {
     ['a GoogleGenAI that is not a class', { ...ENUMS, GoogleGenAI: {} }],
     ['no ThinkingLevel', { GoogleGenAI, ...ENUMS, ThinkingLevel: undefined }],
     ['a FinishReason that is not an enum', { GoogleGenAI, ...ENUMS, FinishReason: 'STOP' }],
+    ['a ResourceScope with no members', { GoogleGenAI, ...ENUMS, ResourceScope: {} }],
     ['no exports object', GoogleGenAI],
   ])('refuses a file with %s', (_shape, exports) => {
     const node = runtime(exports)

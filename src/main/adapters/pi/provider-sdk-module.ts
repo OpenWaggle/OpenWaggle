@@ -15,21 +15,31 @@ export type ProviderSdkModule<Imports extends ProviderSdkImports> = {
   readonly [Name in keyof Imports]: Imports[Name] extends 'class' ? ProviderSdkClass : object
 }
 
-/** Whether an emitted provider SDK file exports each name Pi imports, as what Pi uses it as. */
+/**
+ * Whether an emitted provider SDK file exports each name Pi imports, as what Pi uses it as: a
+ * class it can construct, an enum with members to read.
+ */
 export function providerSdkModuleShape<Imports extends ProviderSdkImports>(imports: Imports) {
   return (value: unknown): value is ProviderSdkModule<Imports> =>
     isObjectValue(value) &&
     Object.entries(imports).every(([name, kind]) => {
       const exported: unknown = Reflect.get(value, name)
-      return kind === 'class' ? typeof exported === 'function' : isObjectValue(exported)
+      return kind === 'class'
+        ? typeof exported === 'function'
+        : isObjectValue(exported) && Object.keys(exported).length > 0
     })
 }
 
 /**
- * A provider SDK class that loads the SDK only when Pi first uses the class: constructs it, reads
- * one of its static members or checks an `instanceof`. Pi imports the class as soon as it loads the
- * API module, and pi-coding-agent's compaction imports the OpenAI Responses module up front, so a
- * class read at import would load the SDK for every Session, whatever its provider.
+ * A provider SDK class that loads the SDK only when Pi first uses the class. Pi imports the class
+ * as soon as it loads the API module, and pi-coding-agent's compaction imports the OpenAI
+ * Responses module up front, so a class read at import would load the SDK for every Session,
+ * whatever its provider.
+ *
+ * Constructing it and reading any property of it load the SDK and answer as the SDK's class does:
+ * a static member, `prototype`, and so an `instanceof` against it. Pi only constructs the classes.
+ * `in`, a listing of its own keys and `Object.getPrototypeOf` are answered by the stand-in function
+ * and load nothing; a Pi release that needs one of them needs its trap here.
  */
 export function lazyProviderSdkClass(load: () => ProviderSdkClass) {
   let loaded: ProviderSdkClass | undefined
@@ -49,6 +59,8 @@ export function lazyProviderSdkClass(load: () => ProviderSdkClass) {
         args,
         newTarget === standIn ? sdkClass() : newTarget,
       )
+      // `Reflect.construct` is typed `any` and always returns an object: this only tells the
+      // compiler so.
       if (typeof instance !== 'object' || instance === null) {
         throw new TypeError('A provider SDK class constructed no object.')
       }

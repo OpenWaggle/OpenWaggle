@@ -4,8 +4,11 @@ import { lazyProviderSdkClass } from '../provider-sdk-module'
 class Client {
   static readonly APIError = class APIError extends Error {}
   readonly apiKey: string
+  /** The class the constructor ran for, as the SDK's own code would read `new.target`. */
+  readonly constructedAs: unknown
   constructor(options: { readonly apiKey: string }) {
     this.apiKey = options.apiKey
+    this.constructedAs = new.target
   }
   describe() {
     return `client for ${this.apiKey}`
@@ -37,6 +40,17 @@ describe('a provider SDK class that loads on first use', () => {
     expect(first instanceof Client && first.describe()).toBe('client for sk-1')
     expect(second).toMatchObject({ apiKey: 'sk-2' })
     expect(sdk.load).toHaveBeenCalledTimes(1)
+  })
+
+  it('constructs for the SDK class itself, not for the stand-in Pi holds', () => {
+    const sdk = standIn()
+    class Subclass extends Client {}
+
+    const plain: unknown = Reflect.construct(sdk.Client, [{ apiKey: 'sk-1' }])
+    const subclassed: unknown = Reflect.construct(sdk.Client, [{ apiKey: 'sk-2' }], Subclass)
+
+    expect(plain).toMatchObject({ constructedAs: Client })
+    expect(subclassed).toMatchObject({ constructedAs: Subclass })
   })
 
   it('reads static members and constructs a subclass as the SDK class', () => {
