@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { OPENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/openai/openai-module-file'
 
 const loadPi = () => import('@earendil-works/pi-coding-agent')
@@ -68,7 +69,43 @@ const OPENAI_CASE: ProviderSdkCase = {
   sdkHeader: (request) => request.headers['x-stainless-lang'] === 'js',
 }
 
-const PROVIDER_SDK_CASES: readonly ProviderSdkCase[] = [OPENAI_CASE]
+/** One server-sent event of Gemini's `streamGenerateContent`: the next piece of the answer. */
+function geminiChunk(text: string, finishReason?: string) {
+  return `data: ${JSON.stringify({
+    candidates: [
+      {
+        index: 0,
+        content: { role: 'model', parts: [{ text }] },
+        ...(finishReason ? { finishReason } : {}),
+      },
+    ],
+    ...(finishReason
+      ? { usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2, totalTokenCount: 5 } }
+      : {}),
+  })}\n\n`
+}
+
+const GOOGLE_CASE: ProviderSdkCase = {
+  fileName: GOOGLE_GENAI_MODULE_FILE_NAME,
+  provider: 'smoke-google',
+  api: 'google-generative-ai',
+  basePath: '/google',
+  answer: 'google sdk streamed from the bundle',
+  handles: (request) =>
+    request.url?.startsWith('/google/models/smoke-model:streamGenerateContent') === true,
+  stream: (response, answer) => {
+    const words = answer.split(/(?= )/u)
+    words.forEach((word, index) => {
+      response.write(geminiChunk(word, index === words.length - 1 ? 'STOP' : undefined))
+    })
+    response.end()
+  },
+  // The Google GenAI SDK names itself to Google's API in this header, which Pi does not set.
+  sdkHeader: (request) =>
+    String(request.headers['x-goog-api-client']).startsWith('google-genai-sdk/'),
+}
+
+const PROVIDER_SDK_CASES: readonly ProviderSdkCase[] = [OPENAI_CASE, GOOGLE_CASE]
 
 function smokeFailure(message: string) {
   return new Error(`Pi main bundle smoke: ${message}`)

@@ -4,11 +4,11 @@
  * and the MCP runtime through paths that only break once Pi is bundled into one main chunk, so
  * reading the bundle is not enough: this runs a codemode script and loads the MCP extension
  * against a real stdio server inside the bundle, runs a web search through the fork in the file
- * the main build emits beside the bundle, streams an answer through Pi's OpenAI API from a local
- * server with the SDK in another such file, and loads an extension written in TypeScript from a
- * file through jiti, which the main build emits beside the bundle too. It also loads
- * `@openwaggle/pi-waggle` from the same bundle: the source module its declared Pi extension entry
- * is built from, and the desktop Waggle loop.
+ * the main build emits beside the bundle, streams an answer from a local server through Pi's
+ * OpenAI and Google APIs, each SDK in another such file, and loads an extension written in
+ * TypeScript from a file through jiti, which the main build emits beside the bundle too. It also
+ * loads `@openwaggle/pi-waggle` from the same bundle: the source module its declared Pi extension
+ * entry is built from, and the desktop Waggle loop.
  *
  * Usage: bun run pi-main-bundle:smoke
  */
@@ -107,7 +107,7 @@ async function main() {
       ELECTRON_RUN_AS_NODE: '1',
     })
     console.log(
-      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module, a TypeScript extension file through the jiti module, every OAuth flow, and the pi-waggle extension and desktop loop.',
+      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through each of the OpenAI and Google SDK modules, a TypeScript extension file through the jiti module, every OAuth flow, and the pi-waggle extension and desktop loop.',
     )
   } finally {
     await rm(SMOKE_OUT_DIR, { recursive: true, force: true })
