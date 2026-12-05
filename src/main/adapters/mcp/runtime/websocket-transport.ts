@@ -53,16 +53,19 @@ export class LegacyWebSocketClientTransport implements Transport {
 
   async start() {
     if (this.socket) throw new Error('Legacy MCP WebSocket transport is already started.')
-    // Before the socket exists, so each message parses as it arrives, in order with the close.
-    const { parseJSONRPCMessage } = await loadMcpClientSdk()
-    const target = await validateMcpNetworkTarget({
-      url: this.url,
-      allowedHosts: this.allowedHosts,
-      allowInsecurePrivateNetwork: this.allowInsecurePrivateNetwork,
-      allowPlainHttp: this.allowPlainWebSocket,
-      websocket: true,
-      ...(this.resolveHostname ? { resolveHostname: this.resolveHostname } : {}),
-    })
+    // The SDK's parser loads before the socket exists, so each message parses as it arrives, in
+    // order with the close.
+    const [{ parseJSONRPCMessage }, target] = await Promise.all([
+      loadMcpClientSdk(),
+      validateMcpNetworkTarget({
+        url: this.url,
+        allowedHosts: this.allowedHosts,
+        allowInsecurePrivateNetwork: this.allowInsecurePrivateNetwork,
+        allowPlainHttp: this.allowPlainWebSocket,
+        websocket: true,
+        ...(this.resolveHostname ? { resolveHostname: this.resolveHostname } : {}),
+      }),
+    ])
 
     await new Promise<void>((resolve, reject) => {
       const socket = new WebSocket(this.url, {
