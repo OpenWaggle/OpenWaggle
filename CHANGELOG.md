@@ -122,7 +122,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - Each chat works in a folder of its own under `~/.openwaggle/chats/`. Files you attach are copied there, and the Files button in the header lists what is in it. Deleting a chat moves that folder to the Trash. Archiving keeps it.
 - Move to project… turns a chat into a session of a project, once. Its files stay in the chat's folder.
 - A chat can have Workers and Scheduled tasks. A Launch schedule can start a new chat each time instead of a session in a project.
-- [Web search](https://openwaggle.ai/docs/using-openwaggle/web-search) is on by default, in chats and in project sessions. The agent can search the web and read pages from the first message. Each search sends your question to a search service: OpenAI when your model runs on a ChatGPT sign-in, otherwise Exa. Turn it off, choose another service or add a key in Settings > Web search.
+- [Web search](https://openwaggle.ai/docs/using-openwaggle/web-search) is on by default, in chats and in project sessions. The agent can search the web and read pages from the first message. Each search sends your question to a search service: OpenAI when your model runs on a ChatGPT sign-in, otherwise Exa, then DuckDuckGo when Exa is at its limit or down. Turn it off, choose another service or add a key in Settings > Web search.
 - OpenWaggle ships its own web search, so a `pi-web-access` package you installed for the `pi` command is not loaded in OpenWaggle, and its `web-search.json` is not read.
 
 ### Scheduled tasks

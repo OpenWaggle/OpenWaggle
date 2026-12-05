@@ -97,7 +97,7 @@ In **Browser**, **Let agents open and drive the preview browser** decides whethe
 
 ## Set up web search
 
-**Web search** turns the agent's web search on or off for every session, and chooses where searches go. Under **Search with**, **Automatic** uses OpenAI's search when the session's model runs on a ChatGPT sign-in, and Exa otherwise. Pick another service, or add a key with **Add key**. **Advanced** holds the order **Automatic** tries services in, your own search service, PDFs, GitHub links, video and summaries. See [Web search](/docs/using-openwaggle/web-search).
+**Web search** turns the agent's web search on or off for every session, and chooses where searches go. Under **Search with**, **Automatic** uses OpenAI's search when the session's model runs on a ChatGPT sign-in, and otherwise Exa, then DuckDuckGo when Exa is at its limit or down. Pick another service, or add a key with **Add key**. **Advanced** holds the order **Automatic** tries services in, your own search service, PDFs, GitHub links, video and summaries. See [Web search](/docs/using-openwaggle/web-search).
 
 ## Save project commands and shortcuts
 

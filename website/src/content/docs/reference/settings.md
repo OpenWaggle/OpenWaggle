@@ -60,7 +60,7 @@ The zoom steps are 25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250
 | --- | --- | --- | --- |
 | **Web search** | On, off | On | Gives every chat and session the web search tools, from the next message. |
 | **Search with** | **Automatic**, or one service | **Automatic** | Where every search goes. A service that needs a key can be picked once its key is saved. |
-| **Order for Automatic** | The usable services, each checked or not, in order | Exa checked | The services **Automatic** tries, in order, when one fails or reaches its limit. |
+| **Order for Automatic** | The usable services, each checked or not, in order | Exa, then DuckDuckGo, both checked | The services **Automatic** tries, in order, when one reaches its limit or is down. |
 | **Your own search service** | A name and an `https://` address | None | Adds a search service of your own. |
 | **PDFs** | **Read on this computer**, **Datalab (needs a key)**, **Gemini (needs a key)** | **Read on this computer** | Where a PDF is turned into text. |
 | **Pages that refuse a visit** | On, off | Off | Lets a hosted reader fetch a page that blocks a direct visit. |

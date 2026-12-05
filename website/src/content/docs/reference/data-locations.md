@@ -118,6 +118,8 @@ OpenWaggle points `TMPDIR`, `TMP` and `TEMP` at the scratch folder for the agent
 
 [Web search](/docs/using-openwaggle/web-search) writes the text of PDFs it reads to `pi-web-pdf/`, and clones GitHub repositories into `pi-github-repos/`, both in the Session Host's temporary folder: `$TMPDIR` or `/tmp` on macOS and Linux, `%TEMP%` on Windows. Only your user account can read the PDF text and the clones. If another user of the computer already has a `pi-web-pdf` folder there, OpenWaggle writes the PDF text to a folder named `pi-web-pdf-` and a random ending instead. If another user already has a `pi-github-repos` folder there, OpenWaggle does not clone, and reads the repository from GitHub without a local copy.
 
+Web search keeps two more things in `~/.pi/agent/`, whatever `PI_CODING_AGENT_DIR` names. `web-search-cache/` holds the pages it read, so the agent can go back to a long page. It uses them for an hour and deletes them the next time it reads a page after that. `duckduckgo-cooldown.json` holds the time until which it leaves DuckDuckGo alone after a robot check. Only your user account can read either.
+
 ## The Session Host's socket
 
 The desktop app and the `openwaggle` command reach the Session Host through a local socket.

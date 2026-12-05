@@ -30,7 +30,7 @@ flowchart LR
   title -->|"sent when a title is generated"| titleProvider
 ```
 
-[Web search](/docs/using-openwaggle/web-search) sends each question the agent writes to a search service. With **Automatic**, that is OpenAI's own search when the session's model runs on a ChatGPT sign-in, and Exa otherwise. Your computer fetches the pages the agent reads. **Settings > Web search** shows the service in use, and turns web search off.
+[Web search](/docs/using-openwaggle/web-search) sends each question the agent writes to a search service. With **Automatic**, that is OpenAI's own search when the session's model runs on a ChatGPT sign-in, and otherwise Exa, then DuckDuckGo when Exa is at its limit or down. Your computer fetches the pages the agent reads. **Settings > Web search** shows the service in use, and turns web search off.
 
 A local model endpoint can keep the model requests on your machine. Tools, web search, extensions, browser pages and MCP servers can still reach the network, so a local model alone does not make your work offline. OpenWaggle itself also contacts the network, as described in [Usage statistics and update checks](#usage-statistics-and-update-checks) and [The session search model](#the-session-search-model).
 
