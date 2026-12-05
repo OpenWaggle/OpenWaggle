@@ -9,7 +9,9 @@ import { Button } from '@/shared/ui/Button'
 import { MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
 import { Popover } from '@/shared/ui/Popover'
 import { useUIStore } from '@/shell/ui-store'
-import { useOpenWorkspaceFile } from '../hooks/useOpenWorkspaceFile'
+// Through the hooks index, like every other reader: imported directly, the hook got a chunk
+// apart from the index.
+import { useOpenWorkspaceFile } from '../hooks'
 import { retainWorkspaceFileWatch } from '../lib/workspace-file-watch-registry'
 
 /**
