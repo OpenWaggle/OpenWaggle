@@ -4,7 +4,8 @@ import { LegacyWebSocketClientTransport } from '../runtime/websocket-transport'
 
 const parser = vi.hoisted(() => {
   const parse = vi.fn((value: unknown) => ({ jsonrpc: '2.0', id: 1, result: { value } }))
-  return { parse, load: vi.fn(async () => ({ parseJSONRPCMessage: parse })) }
+  const loaded = async () => ({ parseJSONRPCMessage: parse })
+  return { parse, loaded, load: vi.fn(loaded) }
 })
 
 vi.mock('../sdk/mcp-client-sdk', () => ({ loadMcpClientSdk: parser.load }))
@@ -13,7 +14,9 @@ const servers: WebSocketServer[] = []
 const transports: LegacyWebSocketClientTransport[] = []
 
 beforeEach(() => {
-  parser.load.mockClear()
+  // Reset, not cleared: a test may leave a failure it queued for a load that never happened.
+  parser.load.mockReset()
+  parser.load.mockImplementation(parser.loaded)
   parser.parse.mockClear()
 })
 
@@ -60,25 +63,24 @@ describe('the legacy WebSocket transport and the SDK message parser', () => {
 
   // With the SDK in the main bundle a refused URL always failed with its own reason. Loaded
   // alongside the check, an SDK file that could not load would answer first and hide it.
-  it('refuses a URL it may not connect to with that reason, before it loads the SDK', async () => {
+  it('refuses a URL it may not connect to with that reason, without loading the SDK', async () => {
     const { server, port } = await listen()
     const connections = vi.fn()
     server.on('connection', connections)
-    // Plain ws:// to a named host on the local network, with neither allowed.
+    parser.load.mockRejectedValueOnce(new Error('no client SDK module'))
+    // Plain ws:// to a host that is not loopback, which the protocol check refuses.
     const transport = new LegacyWebSocketClientTransport({
       url: new URL(`ws://lan.example:${String(port)}/mcp`),
       headers: {},
+      // Never asked, as the protocol is refused first: here so no regression reaches real DNS.
       resolveHostname: async () => [{ address: '127.0.0.1', family: 4 }],
     })
     transports.push(transport)
 
-    const refusal = await transport.start().then(
-      () => null,
-      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    await expect(transport.start()).rejects.toThrow(
+      'MCP network connections require wss: except for explicit loopback URLs.',
     )
 
-    expect(refusal).not.toBeNull()
-    expect(refusal).not.toContain('client SDK')
     expect(parser.load).not.toHaveBeenCalled()
     expect(connections).not.toHaveBeenCalled()
   })
