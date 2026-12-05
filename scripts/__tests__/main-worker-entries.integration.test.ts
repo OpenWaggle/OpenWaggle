@@ -23,6 +23,7 @@ import {
   MAIN_LAZY_MODULE_DEFINE,
   MAIN_LAZY_MODULES,
 } from '../vite/main-lazy-modules'
+import { PI_AI_DEPENDENCY_ALIAS } from '../vite/anthropic-bedrock-lazy-modules'
 import {
   ATTACHMENT_PARSER_WORKER_ENTRY,
   BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY,
@@ -43,7 +44,11 @@ beforeAll(async () => {
   outDir = await mkdtemp(path.resolve('.tmp', 'main-worker-entries-'))
   for (const worker of MAIN_WORKER_ENTRIES) await buildMainWorkerEntry(worker, outDir)
   // The main directory of a build holds the lazy modules too, and the packaged probe requires them.
-  await buildMainLazyModules(MAIN_LAZY_MODULES, outDir, { define: MAIN_LAZY_MODULE_DEFINE })
+  // Built with what the main build hands them: its define, and the aliases of Pi's dependencies.
+  await buildMainLazyModules(MAIN_LAZY_MODULES, outDir, {
+    define: MAIN_LAZY_MODULE_DEFINE,
+    alias: PI_AI_DEPENDENCY_ALIAS,
+  })
 }, 120_000)
 
 afterAll(async () => {
