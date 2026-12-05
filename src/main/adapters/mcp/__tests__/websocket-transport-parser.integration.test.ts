@@ -3,7 +3,7 @@ import { WebSocketServer } from 'ws'
 import { LegacyWebSocketClientTransport } from '../runtime/websocket-transport'
 
 const parser = vi.hoisted(() => {
-  const parse = vi.fn((value: unknown) => ({ jsonrpc: '2.0' as const, id: 1, result: { value } }))
+  const parse = vi.fn((value: unknown) => ({ jsonrpc: '2.0', id: 1, result: { value } }))
   return { parse, load: vi.fn(async () => ({ parseJSONRPCMessage: parse })) }
 })
 

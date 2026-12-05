@@ -5,7 +5,7 @@ import { McpSdkTransportAdapter } from '../mcp-sdk-transport-adapter'
 const parser = vi.hoisted(() => {
   const parse = vi.fn((value: unknown) => {
     if (typeof value === 'object' && value !== null && 'method' in value) {
-      return { jsonrpc: '2.0' as const, id: 1, method: `parsed:${String(value.method)}` }
+      return { jsonrpc: '2.0', id: 1, method: `parsed:${String(value.method)}` }
     }
     throw new Error('not a JSON-RPC message')
   })
