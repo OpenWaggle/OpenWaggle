@@ -1,7 +1,7 @@
 /**
  * The main build's shape: no top-level require of a lazy external, every worker entry and lazy
- * module emitted beside the chunks, a hidden source map for every file, and a startup that loads
- * only the externals it may. Its sizes (the boot shim, what each process loads) are budgets in
+ * module emitted beside the chunks, a hidden source map for every file, no character that makes V8
+ * keep a file two bytes a character, and a startup that loads only the externals it may. Its sizes (the boot shim, what each process loads) are budgets in
  * performance/perf-budgets.json, which the `perf-budgets` step checks; this prints them for
  * reference and fails on none.
  */
@@ -12,6 +12,7 @@ import { MAIN_LAZY_MODULE_FILES, mainLazyModuleFailures } from './main-bundle-la
 import { MAIN_WORKER_FILES, mainWorkerEntryFailures } from './main-bundle-worker-entries'
 import { MAIN_PROCESSES, parseMainChunkManifest, processStartupChunks } from './main-bundle-graph'
 import { disallowedTopLevelRequires } from './main-bundle-requires'
+import { wideCharacterFailures } from './main-bundle-source-width'
 import { probeStartupExternals, startupExternalFailures } from './main-bundle-startup-externals'
 import { MAIN_CHUNK_MANIFEST_PATH } from './vite/main-chunk-manifest'
 
@@ -77,6 +78,15 @@ async function main() {
   const presentWorkerFiles = [...MAIN_WORKER_FILES, ...MAIN_LAZY_MODULE_FILES].filter((file) =>
     emittedFiles.has(file),
   )
+  // What a process keeps loaded for its whole life: the main chunks and the lazy modules.
+  for (const file of [
+    ...chunkFiles,
+    ...MAIN_LAZY_MODULE_FILES.filter((f) => emittedFiles.has(f)),
+  ]) {
+    failures.push(
+      ...wideCharacterFailures(file, readFileSync(path.join(MAIN_OUT_DIRECTORY, file), 'utf8')),
+    )
+  }
   failures.push(...(await topLevelRequireFailures([MAIN_BOOT_FILE, ...chunkFiles])))
   failures.push(
     ...(await missingSourceMaps([MAIN_BOOT_FILE, ...chunkFiles, ...presentWorkerFiles])),
