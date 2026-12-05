@@ -63,11 +63,11 @@ function advice(input: {
   readonly toldUser: boolean
 }) {
   const reason = limitSentence(input.services)
-  const reached = listed(input.services.map(({ name }) => name))
+  const reached = `${listed(input.services.map(({ name }) => name))} reached ${input.services.length > 1 ? 'their' : 'its'} limit`
   if (!input.browserPreview) {
     return [
       `${reason} The browser preview is off, so you cannot search another way.`,
-      `Tell the user that ${reached} reached ${input.services.length > 1 ? 'their' : 'its'} limit, and that ${remedy(input.services)}.`,
+      `Tell the user that ${reached}, and that ${remedy(input.services)}.`,
     ].join('\n')
   }
   return [
@@ -76,7 +76,7 @@ function advice(input: {
     ...input.queries.map((query) => `- ${searchUrl(query)}`),
     input.toldUser
       ? 'You have already told the user why you search in the browser; do not say it again.'
-      : `Tell the user once, in your answer, that you searched in the browser because ${reached} reached its limit, and that ${remedy(input.services)}.`,
+      : `Tell the user once, in your answer, that you searched in the browser because ${reached}, and that ${remedy(input.services)}.`,
   ].join('\n')
 }
 

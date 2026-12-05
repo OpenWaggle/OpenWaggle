@@ -41,6 +41,34 @@ describe('a search with no service left', () => {
     })
   })
 
+  it('names every service that reached its limit, as the default order does with Exa and DuckDuckGo', () => {
+    const fallback = createSearchLimitFallback(() => ({
+      ...runtime,
+      keyless: new Set(['exa', 'duckduckgo']),
+    }))
+
+    const result = fallback({
+      ...limitedResult,
+      details: {
+        ...limitedResult.details,
+        queryProviders: [
+          { query: 'electricity price spain', providers: [], limitReached: ['exa', 'duckduckgo'] },
+        ],
+      },
+    })
+
+    expect(text(result)).toContain(
+      'Exa reached its free limit and DuckDuckGo reached its free limit, and no other search service is left to try.',
+    )
+    expect(text(result)).toContain('because Exa and DuckDuckGo reached their limit')
+    expect(result.details).toMatchObject({
+      limitReached: [
+        { service: 'exa', name: 'Exa', free: true },
+        { service: 'duckduckgo', name: 'DuckDuckGo', free: true },
+      ],
+    })
+  })
+
   it('says limit, not free limit, for a service with a key, and suggests another service', () => {
     const fallback = createSearchLimitFallback(() => ({ ...runtime, keyless: new Set<string>() }))
 
