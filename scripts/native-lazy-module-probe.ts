@@ -16,6 +16,7 @@ import { WEB_ACCESS_MODULE_FILE_NAME } from '../src/main/adapters/pi/web-access/
 import { UNDICI_MODULE_FILE_NAME } from '../src/main/adapters/undici/undici-module-file'
 import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
 import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
+import { ANTHROPIC_MODULE_FILE_NAME } from '../src/main/adapters/pi/anthropic/anthropic-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
@@ -34,6 +35,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: UNDICI_MODULE_FILE_NAME, exportName: 'Agent' },
   { fileName: MCP_SERVER_SDK_MODULE_FILE_NAME, exportName: 'McpServer' },
   { fileName: MCP_CLIENT_SDK_MODULE_FILE_NAME, exportName: 'parseJSONRPCMessage' },
+  { fileName: ANTHROPIC_MODULE_FILE_NAME, exportName: 'default' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

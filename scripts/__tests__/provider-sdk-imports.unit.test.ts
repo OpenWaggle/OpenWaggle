@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { GOOGLE_GENAI_SDK_IMPORTS } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { OPENAI_SDK_IMPORTS } from '../../src/main/adapters/pi/openai/openai-module-file'
+import { ANTHROPIC_SDK_IMPORTS } from '../../src/main/adapters/pi/anthropic/anthropic-module-file'
 import { lockedDependents, packageImports } from '../provider-sdk-imports'
 
 /** Every module pi-ai ships, the only installed package that depends on a provider SDK. */
@@ -71,6 +72,7 @@ describe('the provider SDK imports of Pi', () => {
   it.each([
     ['openai', OPENAI_SDK_IMPORTS],
     ['@google/genai', GOOGLE_GENAI_SDK_IMPORTS],
+    ['@anthropic-ai/sdk', ANTHROPIC_SDK_IMPORTS],
   ])('are, from %s, exactly the names its stand-in exports', (packageName, imports) => {
     expect(packageImports(piAiModules(), packageName)).toEqual({
       names: Object.keys(imports).toSorted(),
@@ -81,7 +83,7 @@ describe('the provider SDK imports of Pi', () => {
   // The test above reads pi-ai's modules only. Bun installs a package with the dependencies it
   // declares and no others, so only a package that declares an SDK can import it: another one
   // here needs its modules read above too.
-  it.each(['openai', '@google/genai'])(
+  it.each(['openai', '@google/genai', '@anthropic-ai/sdk'])(
     'are the only imports of %s, which only pi-ai depends on',
     (packageName) => {
       expect(lockedDependents(readFileSync('bun.lock', 'utf8'), packageName)).toEqual([
