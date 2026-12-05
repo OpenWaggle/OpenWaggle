@@ -28,6 +28,7 @@ import { checkBundledProviderSdks } from './pi-main-bundle-provider-sdk-smoke'
 import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
 import { checkBundledUndici } from './pi-main-bundle-undici-smoke'
 import { checkBundledMcpSdks } from './pi-main-bundle-mcp-sdk-smoke'
+import { checkBundledBedrock } from './pi-main-bundle-bedrock-smoke'
 
 const MCP_CONNECT_TIMEOUT_MS = 20_000
 const MCP_POLL_MS = 50
@@ -469,8 +470,9 @@ async function main() {
     // After every Session, so each also shows that none of them loaded its file.
     const undici = await checkBundledUndici(path.dirname(process.argv[1] ?? ''))
     const mcpSdks = await checkBundledMcpSdks(path.dirname(process.argv[1] ?? ''))
+    const bedrock = await checkBundledBedrock(workDirectory, path.dirname(process.argv[1] ?? ''))
     process.stdout.write(
-      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth, undici, mcpSdks })}\n`,
+      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth, undici, mcpSdks, bedrock })}\n`,
     )
   } finally {
     await rm(workDirectory, { recursive: true, force: true })
