@@ -1,0 +1,69 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
+  requireMainLazyModuleFile,
+} from '../main-lazy-module-file'
+
+interface Greeter {
+  readonly greet: (name: string) => string
+}
+
+function isGreeter(value: unknown): value is Greeter {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'greet' in value &&
+    typeof value.greet === 'function'
+  )
+}
+
+const GREETER = { name: 'greeter module', is: isGreeter }
+
+/** The runtime the built app uses, on real files: every other test of a loader injects a fake one. */
+describe('requiring a lazy module file with Node', () => {
+  let directory = ''
+
+  beforeEach(() => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openwaggle-lazy-module-'))
+  })
+
+  afterEach(() => {
+    fs.rmSync(directory, { recursive: true, force: true })
+  })
+
+  function write(fileName: string, source: string) {
+    const file = path.join(directory, fileName)
+    fs.writeFileSync(file, source)
+    return file
+  }
+
+  it('loads a CommonJS file by its full path and returns its exports', () => {
+    const file = write(
+      'greeter.js',
+      'exports.greet = (name) => `hello ${name} from ${__filename}`\n',
+    )
+
+    const loaded = requireMainLazyModuleFile(file, GREETER, NODE_MAIN_LAZY_MODULE_FILE_RUNTIME)
+
+    expect(loaded.greet('lazy')).toBe(`hello lazy from ${fs.realpathSync(file)}`)
+  })
+
+  it('names the file and what it should be when the exports are something else', () => {
+    const file = write('other.js', 'exports.other = 1\n')
+
+    expect(() =>
+      requireMainLazyModuleFile(file, GREETER, NODE_MAIN_LAZY_MODULE_FILE_RUNTIME),
+    ).toThrow(`${file} is not the greeter module the main build emits.`)
+  })
+
+  it('fails on a file that is not there, naming it', () => {
+    const file = path.join(directory, 'missing.js')
+
+    expect(() =>
+      requireMainLazyModuleFile(file, GREETER, NODE_MAIN_LAZY_MODULE_FILE_RUNTIME),
+    ).toThrow(file)
+  })
+})
