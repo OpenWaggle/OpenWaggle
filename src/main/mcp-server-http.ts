@@ -1,6 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import type { toNodeHandler } from '@modelcontextprotocol/node'
 import type { McpServerFactory } from '@modelcontextprotocol/server'
 import { mcpNodeRequestLike } from './mcp-node-request-like'
 import {
@@ -80,12 +79,6 @@ function validateRawRequest(
   expectedDigest: Buffer,
   maxRequestBodyBytes: number,
 ) {
-  const {
-    localhostAllowedHostnames,
-    localhostAllowedOrigins,
-    validateHostHeader,
-    validateOriginHeader,
-  } = sdk
   const path = requestPath(request)
   if (path === undefined) {
     rejectRawRequest(request, response, HTTP_BAD_REQUEST, 'Invalid request target.')
@@ -96,18 +89,18 @@ function validateRawRequest(
     return undefined
   }
 
-  const host = validateHostHeader(
+  const host = sdk.validateHostHeader(
     firstHeaderValue(request.headers.host),
-    localhostAllowedHostnames(),
+    sdk.localhostAllowedHostnames(),
   )
   if (!host.ok) {
     rejectRawRequest(request, response, HTTP_FORBIDDEN, host.message)
     return undefined
   }
 
-  const origin = validateOriginHeader(
+  const origin = sdk.validateOriginHeader(
     firstHeaderValue(request.headers.origin),
-    localhostAllowedOrigins(),
+    sdk.localhostAllowedOrigins(),
   )
   if (!origin.ok) {
     rejectRawRequest(request, response, HTTP_FORBIDDEN, origin.message)
@@ -173,7 +166,7 @@ function respondToRequestFailure(
 function makeLoopbackRequestListener(input: {
   readonly sdk: McpServerSdk
   readonly expectedDigest: Buffer
-  readonly nodeHandler: ReturnType<typeof toNodeHandler>
+  readonly nodeHandler: ReturnType<McpServerSdk['toNodeHandler']>
   readonly bodyPolicy: ReturnType<typeof resolveMcpHttpRequestBodyPolicy>
   readonly onerror?: (error: Error) => void
 }) {
@@ -239,15 +232,7 @@ export async function serveDualEraMcpLoopbackHttp(
   const bodyPolicy = resolveMcpHttpRequestBodyPolicy(input)
   const expectedDigest = digest(input.bearerToken)
   const sdk = await loadMcpServerSdk()
-  const {
-    createMcpHandler,
-    hostHeaderValidationResponse,
-    localhostAllowedHostnames,
-    localhostAllowedOrigins,
-    originValidationResponse,
-    toNodeHandler,
-  } = sdk
-  const handler = createMcpHandler(input.factory, {
+  const handler = sdk.createMcpHandler(input.factory, {
     legacy: 'stateless',
     ...(input.maxSubscriptions === undefined ? {} : { maxSubscriptions: input.maxSubscriptions }),
     ...(input.onerror ? { onerror: input.onerror } : {}),
@@ -258,8 +243,8 @@ export async function serveDualEraMcpLoopbackHttp(
         return new Response('Not found.', { status: HTTP_NOT_FOUND })
       }
       const rejected =
-        hostHeaderValidationResponse(request, localhostAllowedHostnames()) ??
-        originValidationResponse(request, localhostAllowedOrigins())
+        sdk.hostHeaderValidationResponse(request, sdk.localhostAllowedHostnames()) ??
+        sdk.originValidationResponse(request, sdk.localhostAllowedOrigins())
       if (rejected) return rejected
       if (!authorized(request, expectedDigest)) {
         return new Response('Bearer authentication required.', {
@@ -276,7 +261,7 @@ export async function serveDualEraMcpLoopbackHttp(
       })
     },
   }
-  const nodeHandler = toNodeHandler(authenticatedHandler, {
+  const nodeHandler = sdk.toNodeHandler(authenticatedHandler, {
     ...(input.onerror ? { onerror: input.onerror } : {}),
   })
   const server = createServer(
