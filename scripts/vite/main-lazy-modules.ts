@@ -112,9 +112,6 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   AWS_SDK_LAZY_MODULE,
 ]
 
-/** The `define` that tells the main bundle's source its lazy modules are files beside it. */
-export const MAIN_LAZY_MODULE_DEFINE = { __OW_WEB_ACCESS_MODULE__: 'true' }
-
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'
 
 /** The CommonJS body of the stand-in for one peer package: the module the main bundle handed over. */

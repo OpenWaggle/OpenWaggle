@@ -18,11 +18,8 @@ import {
   tesseractFixture,
   tesseractFixtureRoot,
 } from '../test-support/tesseract-install-fixture'
-import {
-  buildMainLazyModules,
-  MAIN_LAZY_MODULE_DEFINE,
-  MAIN_LAZY_MODULES,
-} from '../vite/main-lazy-modules'
+import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
+import { buildMainLazyModules, MAIN_LAZY_MODULES } from '../vite/main-lazy-modules'
 import { PI_AI_DEPENDENCY_ALIAS } from '../vite/anthropic-bedrock-lazy-modules'
 import {
   ATTACHMENT_PARSER_WORKER_ENTRY,

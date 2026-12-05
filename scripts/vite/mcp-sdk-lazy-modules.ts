@@ -8,7 +8,7 @@ import type { MainLazyModule } from './main-lazy-modules'
  * The MCP SDKs, as main lazy modules (`MainLazyModule` in main-lazy-modules.ts, which checks them
  * where `MAIN_LAZY_MODULES` lists them). Only OpenWaggle's own code imports them, so the code that
  * needs one calls a typed loader, which requires the file in a built app and imports the module it
- * is built from anywhere else (`__OW_MCP_SDK_MODULES__`, `MCP_SDK_LAZY_MODULE_DEFINE`).
+ * is built from anywhere else (`__OW_MAIN_LAZY_MODULES__`, `MAIN_LAZY_MODULE_DEFINE`).
  *
  * Two files, as two kinds of process need them: the server SDK `openwaggle mcp serve` only, the
  * client SDK a Session with a legacy SSE or WebSocket MCP server only. Each holds its own zod and
@@ -56,6 +56,3 @@ export const MCP_SDK_LAZY_MODULES: readonly MainLazyModule[] = [
   MCP_SERVER_SDK_LAZY_MODULE,
   MCP_CLIENT_SDK_LAZY_MODULE,
 ]
-
-/** The `define` that tells the main bundle's source the MCP SDK modules are files beside it. */
-export const MCP_SDK_LAZY_MODULE_DEFINE = { __OW_MCP_SDK_MODULES__: 'true' }
