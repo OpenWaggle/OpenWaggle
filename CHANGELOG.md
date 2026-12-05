@@ -224,6 +224,10 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - **renderer:** copy and paste through the desktop clipboard bridge ([#573](https://github.com/OpenWaggle/OpenWaggle/pull/573))
 - **pi:** store only project Pi settings that differ from .pi/settings.json ([#569](https://github.com/OpenWaggle/OpenWaggle/pull/569))
 
+### Performance
+
+- **main:** load the OpenAI and Google SDKs and highlight.js languages on first use ([#588](https://github.com/OpenWaggle/OpenWaggle/pull/588))
+
 ## [1.0.0-beta.51] - 2026-12-02
 
 ### Features
