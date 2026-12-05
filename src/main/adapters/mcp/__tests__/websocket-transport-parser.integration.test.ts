@@ -4,10 +4,10 @@ import { LegacyWebSocketClientTransport } from '../runtime/websocket-transport'
 
 const parser = vi.hoisted(() => {
   const parse = vi.fn((value: unknown) => ({ jsonrpc: '2.0' as const, id: 1, result: { value } }))
-  return { parse, load: vi.fn(async () => parse) }
+  return { parse, load: vi.fn(async () => ({ parseJSONRPCMessage: parse })) }
 })
 
-vi.mock('../sdk/mcp-json-rpc-parser', () => ({ loadJsonRpcMessageParser: parser.load }))
+vi.mock('../sdk/mcp-client-sdk', () => ({ loadMcpClientSdk: parser.load }))
 
 const servers: WebSocketServer[] = []
 const transports: LegacyWebSocketClientTransport[] = []
@@ -44,16 +44,16 @@ function transportTo(port: number) {
 }
 
 describe('the legacy WebSocket transport and the SDK message parser', () => {
-  // The parser is a file of its own in a built app: only a legacy connection that starts loads it.
-  it('loads the parser before it connects, and does not connect when the parser fails to load', async () => {
+  // The SDK is a file of its own in a built app: only a legacy connection that starts loads it.
+  it('loads the parser before it connects, and does not connect when the SDK fails to load', async () => {
     const { server, port } = await listen()
     const connections = vi.fn()
     server.on('connection', connections)
-    parser.load.mockRejectedValueOnce(new Error('no protocol module'))
+    parser.load.mockRejectedValueOnce(new Error('no client SDK module'))
     const transport = transportTo(port)
 
     expect(parser.load).not.toHaveBeenCalled()
-    await expect(transport.start()).rejects.toThrow('no protocol module')
+    await expect(transport.start()).rejects.toThrow('no client SDK module')
 
     expect(connections).not.toHaveBeenCalled()
   })

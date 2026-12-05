@@ -11,10 +11,16 @@ import {
   MCP_CLIENT_SDK_MODULE_FILE_NAME,
 } from './mcp-client-sdk-module-file'
 
-/** The file is built from the package's own entry, so it exports what the package does. */
+/**
+ * The file is built from the package's own entry, so it exports what the package does; this checks
+ * the two exports OpenWaggle reads.
+ */
 function isMcpClientSdkModule(value: unknown): value is typeof McpClientSdk {
   return (
-    isObjectValue(value) && typeof Reflect.get(value, LEGACY_SSE_TRANSPORT_EXPORT) === 'function'
+    isObjectValue(value) &&
+    'parseJSONRPCMessage' in value &&
+    typeof value.parseJSONRPCMessage === 'function' &&
+    typeof Reflect.get(value, LEGACY_SSE_TRANSPORT_EXPORT) === 'function'
   )
 }
 

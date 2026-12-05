@@ -15,6 +15,7 @@ import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/google-ge
 import { WEB_ACCESS_MODULE_FILE_NAME } from '../src/main/adapters/pi/web-access/web-access-module-file'
 import { UNDICI_MODULE_FILE_NAME } from '../src/main/adapters/undici/undici-module-file'
 import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
+import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
@@ -32,6 +33,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'registerHighlightLanguages' },
   { fileName: UNDICI_MODULE_FILE_NAME, exportName: 'Agent' },
   { fileName: MCP_SERVER_SDK_MODULE_FILE_NAME, exportName: 'McpServer' },
+  { fileName: MCP_CLIENT_SDK_MODULE_FILE_NAME, exportName: 'parseJSONRPCMessage' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

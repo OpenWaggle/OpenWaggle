@@ -7,7 +7,8 @@ import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../mcp-client-sdk-module-file'
 const EMITTED_FILE = '/app/out/main/mcp-client-sdk-module.js'
 
 class LegacySseTransport {}
-const EXPORTS = { SSEClientTransport: LegacySseTransport }
+const parseJSONRPCMessage = (value: unknown) => value
+const EXPORTS = { parseJSONRPCMessage, SSEClientTransport: LegacySseTransport }
 
 function runtime(exports: unknown = EXPORTS) {
   const deferred: (() => void)[] = []
@@ -33,16 +34,19 @@ describe('loading the emitted MCP client SDK module', () => {
 
     const sdk = loadMcpClientSdkModule(undefined, node.runtime)
 
+    expect(sdk.parseJSONRPCMessage).toBe(parseJSONRPCMessage)
     expect(Reflect.get(sdk, 'SSEClientTransport')).toBe(LegacySseTransport)
     const [file] = node.requireFile.mock.calls[0] ?? []
     expect(path.basename(String(file))).toBe(MCP_CLIENT_SDK_MODULE_FILE_NAME)
     expect(path.isAbsolute(String(file))).toBe(true)
   })
 
-  // OpenWaggle reads only the legacy SSE transport from it, when a server configured for SSE starts.
+  // OpenWaggle reads these two from it, when a legacy SSE or WebSocket connection starts.
   it.each([
-    ['no SSEClientTransport', {}],
-    ['an SSEClientTransport that is not a class', { SSEClientTransport: {} }],
+    ['no parseJSONRPCMessage', { SSEClientTransport: LegacySseTransport }],
+    ['a parseJSONRPCMessage that is not a function', { ...EXPORTS, parseJSONRPCMessage: {} }],
+    ['no SSEClientTransport', { parseJSONRPCMessage }],
+    ['an SSEClientTransport that is not a class', { ...EXPORTS, SSEClientTransport: {} }],
     ['no exports object', LegacySseTransport],
   ])('refuses a file with %s', (_shape, exports) => {
     const node = runtime(exports)

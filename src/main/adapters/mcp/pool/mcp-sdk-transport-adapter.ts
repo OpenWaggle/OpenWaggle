@@ -1,5 +1,5 @@
 import type { JSONRPCMessage, Transport } from '@modelcontextprotocol/client'
-import { type JsonRpcMessageParser, loadJsonRpcMessageParser } from '../sdk/mcp-json-rpc-parser'
+import { loadMcpClientSdk } from '../sdk/mcp-client-sdk'
 import { type JsonRpcMessage, type McpWireTransport, WireTransportEvents } from './mcp-wire'
 
 /**
@@ -8,7 +8,7 @@ import { type JsonRpcMessage, type McpWireTransport, WireTransportEvents } from 
  */
 export class McpSdkTransportAdapter extends WireTransportEvents implements McpWireTransport {
   private readonly transport: Transport
-  private parse: JsonRpcMessageParser | undefined
+  private parse: ((value: unknown) => JSONRPCMessage) | undefined
 
   constructor(transport: Transport) {
     super()
@@ -20,14 +20,16 @@ export class McpSdkTransportAdapter extends WireTransportEvents implements McpWi
 
   /** Loads the SDK's message parser first, so every message sent once started parses in `send`. */
   async start() {
-    this.parse = await loadJsonRpcMessageParser()
+    this.parse = (await loadMcpClientSdk()).parseJSONRPCMessage
     return this.transport.start()
   }
 
   send(message: JsonRpcMessage) {
     const parse = this.parse
     if (parse) return this.transport.send(parse(message))
-    return loadJsonRpcMessageParser().then((loaded) => this.transport.send(loaded(message)))
+    return loadMcpClientSdk().then(({ parseJSONRPCMessage }) =>
+      this.transport.send(parseJSONRPCMessage(message)),
+    )
   }
 
   async close() {

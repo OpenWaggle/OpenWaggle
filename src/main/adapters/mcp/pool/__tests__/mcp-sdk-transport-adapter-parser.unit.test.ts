@@ -9,10 +9,10 @@ const parser = vi.hoisted(() => {
     }
     throw new Error('not a JSON-RPC message')
   })
-  return { parse, load: vi.fn(async () => parse) }
+  return { parse, load: vi.fn(async () => ({ parseJSONRPCMessage: parse })) }
 })
 
-vi.mock('../../sdk/mcp-json-rpc-parser', () => ({ loadJsonRpcMessageParser: parser.load }))
+vi.mock('../../sdk/mcp-client-sdk', () => ({ loadMcpClientSdk: parser.load }))
 
 class FakeSdkTransport implements Transport {
   readonly events: string[] = []
@@ -40,7 +40,7 @@ beforeEach(() => {
 })
 
 describe('the MCP SDK transport adapter and the SDK message parser', () => {
-  // The parser is a file of its own in a built app: only a legacy connection that starts loads it.
+  // The SDK is a file of its own in a built app: only a legacy connection that starts loads it.
   it('loads the parser when it starts, before the transport starts, and not when it is made', async () => {
     const sdk = new FakeSdkTransport()
     const adapter = new McpSdkTransportAdapter(sdk)
