@@ -5,7 +5,10 @@
  * Pi reads (src/main/adapters/pi/undici/pi-undici.ts). A named import the stand-in lacks fails the
  * main build, but Rolldown leaves a missing member of a namespace undefined, which fails only the
  * Run that reads it. So any other use of the namespace (passed on, read with a computed key), a
- * re-export of all, a dynamic import or a subpath is listed apart, for a test to refuse.
+ * re-export of all, a dynamic import, a subpath, an import for its side effects and a call that is
+ * passed the package's name, as `require` and `createRequire(...)` are, is listed apart, for a test
+ * to refuse. An `import()` or a call whose argument is not a string literal names no package this
+ * can read, so it is not listed.
  */
 import { isObjectValue } from '@shared/utils/object-shape'
 import { parseSync } from 'vite'
@@ -71,6 +74,9 @@ function addImports(file: string, record: ModuleRecord, packageName: string, use
       uses.unlisted.push(`${file}: import of ${moduleRequest.value}`)
       continue
     }
+    if (entries.length === 0) {
+      uses.unlisted.push(`${file}: import of ${packageName} for its side effects`)
+    }
     for (const { importName, localName } of entries) {
       if (importName.kind === 'NamespaceObject') namespaces.add(localName.value)
       else uses.names.add(importName.name ?? 'default')
@@ -103,6 +109,23 @@ function addDynamicImports(
   }
 }
 
+/** The package requests a program passes to a call as a string, as `require("undici")` does. */
+function requestsPassedToCalls(program: object, packageName: string) {
+  const requests: string[] = []
+  walk(program, null, (node) => {
+    const kind = field(node, 'type')
+    if (kind !== 'CallExpression' && kind !== 'NewExpression') return
+    const callArguments: unknown = field(node, 'arguments')
+    const first: unknown = Array.isArray(callArguments) ? callArguments[0] : undefined
+    const request =
+      isSyntaxNode(first) && field(first, 'type') === 'Literal' ? field(first, 'value') : null
+    if (typeof request === 'string' && isPackageRequest(request, packageName)) {
+      requests.push(request)
+    }
+  })
+  return requests
+}
+
 /** The members a program reads of its `namespaces`; false for one it uses another way. */
 function namespaceMembers(program: object, namespaces: ReadonlySet<string>) {
   const members: (string | false)[] = []
@@ -124,6 +147,9 @@ export function packageMembersRead(modules: readonly BuiltModule[], packageName:
     })
     const namespaces = addImports(module.file, record, packageName, uses)
     addDynamicImports(module, record, packageName, uses)
+    for (const request of requestsPassedToCalls(program, packageName)) {
+      uses.unlisted.push(`${module.file}: a call passed ${JSON.stringify(request)}`)
+    }
     const members = namespaceMembers(program, namespaces)
     for (const member of members) if (member !== false) uses.names.add(member)
     if (members.includes(false)) {

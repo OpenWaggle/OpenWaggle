@@ -4,6 +4,7 @@ import * as piAiCompat from '@earendil-works/pi-ai/compat'
 import * as piCodingAgent from '@earendil-works/pi-coding-agent'
 import { isObjectValue } from '@shared/utils/object-shape'
 import * as typebox from 'typebox'
+import { createLogger } from '../../../logger'
 import {
   type MainLazyModuleFileRuntime,
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
@@ -13,10 +14,14 @@ import { undiciModule } from '../../undici/undici'
 import type { WebAccessModule } from './web-access-module-contract'
 import { WEB_ACCESS_MODULE_FILE_NAME, type WebAccessPeers } from './web-access-module-file'
 
+const logger = createLogger('pi/web-access')
+
 /**
  * The main bundle's own copies of the packages the emitted file leaves out. undici is the process's
  * (src/main/adapters/undici/undici.ts), read when the fork imports it, which only its Gemini Web
- * reader does, so loading the fork with a Session's extensions does not load undici.
+ * reader does, so loading the fork with a Session's extensions does not load undici. That reader
+ * falls back to the process's fetch when its import fails and reports nothing, so a failed load is
+ * logged here.
  */
 const WEB_ACCESS_PEERS: WebAccessPeers = {
   '@earendil-works/pi-ai': piAi,
@@ -24,7 +29,14 @@ const WEB_ACCESS_PEERS: WebAccessPeers = {
   '@earendil-works/pi-coding-agent': piCodingAgent,
   typebox,
   get undici() {
-    return undiciModule()
+    try {
+      return undiciModule()
+    } catch (error) {
+      logger.warn('Could not load undici for web search; Gemini Web reads use the default fetch', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+      throw error
+    }
   },
 }
 

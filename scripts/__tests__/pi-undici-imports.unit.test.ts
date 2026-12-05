@@ -60,7 +60,25 @@ describe('what built modules use of a package', () => {
       [],
       ['http.js: import of undici/lib/agent.js'],
     ],
-    ['another package', 'import * as u from "undici-types"; use(u);', [], []],
+    [
+      'an import for its side effects',
+      'import "undici";',
+      [],
+      ['http.js: import of undici for its side effects'],
+    ],
+    ['a require', 'const { Agent } = require("undici");', [], ['http.js: a call passed "undici"']],
+    [
+      'a require made from the module',
+      'import { createRequire } from "node:module"; createRequire(import.meta.url)("undici/lib/agent.js");',
+      [],
+      ['http.js: a call passed "undici/lib/agent.js"'],
+    ],
+    [
+      'another package',
+      'import * as u from "undici-types"; use(u); require("undici-types");',
+      [],
+      [],
+    ],
   ])('lists %s', (_kind, source, names, unlisted) => {
     expect(packageMembersRead([{ file: 'http.js', source }], 'undici')).toEqual({ names, unlisted })
   })

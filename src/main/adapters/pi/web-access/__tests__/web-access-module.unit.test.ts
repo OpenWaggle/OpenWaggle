@@ -13,6 +13,21 @@ import { provideWebAccessPeers, webAccessPeer } from '../web-access-module-peers
 
 const WEB_ACCESS: WebAccessPackage = { createWebAccessExtension: () => () => undefined }
 
+const warnings = vi.hoisted<{ calls: { message: string; data: unknown }[] }>(() => ({ calls: [] }))
+
+vi.mock('../../../../logger', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../../logger')>()
+  return {
+    ...original,
+    createLogger: (namespace: string) => ({
+      ...original.createLogger(namespace),
+      warn: (message: string, data?: unknown) => {
+        warnings.calls.push({ message, data })
+      },
+    }),
+  }
+})
+
 // The emitted undici file, which only a built app has.
 vi.mock('../../../undici/undici', async () => {
   const undici = await import('undici')
@@ -85,6 +100,24 @@ describe('loading the emitted web access module', () => {
     const undici = node.handed[0]?.undici
     expect(undici).toBe(vi.mocked(undiciModule).mock.results[0]?.value)
     expect(undiciModule).toHaveBeenCalledOnce()
+  })
+
+  // The fork's Gemini Web reader catches a failed import of undici and falls back without a word.
+  it('logs an undici that cannot be loaded, and fails the import that asked for it', async () => {
+    const node = runtime()
+    await loadWebAccessModule('/app/out/main/web-access-module.js', node.runtime)
+    vi.mocked(undiciModule).mockImplementationOnce(() => {
+      throw new Error("Cannot find module '/app/out/main/undici-module.js'")
+    })
+
+    expect(() => node.handed[0]?.undici).toThrow('Cannot find module')
+
+    expect(warnings.calls).toEqual([
+      {
+        message: 'Could not load undici for web search; Gemini Web reads use the default fetch',
+        data: { error: "Cannot find module '/app/out/main/undici-module.js'" },
+      },
+    ])
   })
 
   // A Session Host is killed, never exits: without this write it would compile the file on every start.

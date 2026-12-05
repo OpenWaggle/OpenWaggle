@@ -19,10 +19,9 @@ export function undiciModule() {
  * undici for OpenWaggle's own code, loaded on its first use. A built app keeps it in a file of its
  * own beside the main bundle, so no process reads or compiles it at startup. The main build sets
  * `__OW_MAIN_LAZY_MODULES__` and so drops the import of the package from the main bundle. Anything
- * else that runs this source, such as a test, imports the package.
+ * else that runs this source, such as a test, imports the package. A load that fails rejects and
+ * is tried again on the next call.
  */
-export const loadUndici = lazyModule(() =>
-  typeof __OW_MAIN_LAZY_MODULES__ === 'undefined'
-    ? import('undici')
-    : Promise.resolve(undiciModule()),
+export const loadUndici = lazyModule(async () =>
+  typeof __OW_MAIN_LAZY_MODULES__ === 'undefined' ? import('undici') : undiciModule(),
 )
