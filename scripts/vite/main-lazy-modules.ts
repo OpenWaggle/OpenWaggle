@@ -7,6 +7,7 @@ import {
   WEB_ACCESS_MODULE_FILE_NAME,
   WEB_ACCESS_PEER_PACKAGES,
 } from '../../src/main/adapters/pi/web-access/web-access-module-file'
+import { OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
 
 /**
  * A part of the main process's code the main build keeps out of the main bundle, in a CommonJS file
@@ -93,6 +94,7 @@ export const JITI_LAZY_MODULE: MainLazyModule = {
 export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   WEB_ACCESS_LAZY_MODULE,
   JITI_LAZY_MODULE,
+  OPENAI_LAZY_MODULE,
 ]
 
 /** The `define` that tells the main bundle's source its lazy modules are files beside it. */

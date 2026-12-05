@@ -31,6 +31,8 @@
     // The loader of the jiti lazy module: the main build resolves Pi's `jiti` and `jiti/static`
     // imports to it (`replaces` in scripts/vite/main-lazy-modules.ts), so no source imports it.
     "src/main/adapters/pi/jiti/jiti-static.ts",
+    // The stand-in for the OpenAI SDK, which the main build resolves Pi's `openai` imports to.
+    "src/main/adapters/pi/openai/openai-sdk.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

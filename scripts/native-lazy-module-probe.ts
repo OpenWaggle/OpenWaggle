@@ -2,12 +2,13 @@
  * packaged-app:smoke's check of the main bundle's lazy modules (scripts/vite/main-lazy-modules.ts):
  * the packaged Electron, run as Node, requires each from the main directory inside `app.asar`, as
  * the main bundle does when it first needs one. A file that is in the archive but does not load
- * there would otherwise show only as a Session with no web search, or no extension loaded from a
- * file.
+ * there would otherwise show only as a Session with no web search, no extension loaded from a
+ * file, or a Run on an OpenAI model that fails.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { JITI_MODULE_FILE_NAME } from '../src/main/adapters/pi/jiti/jiti-module-file'
+import { OPENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/openai/openai-module-file'
 import { WEB_ACCESS_MODULE_FILE_NAME } from '../src/main/adapters/pi/web-access/web-access-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
@@ -21,6 +22,7 @@ export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
 export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: WEB_ACCESS_MODULE_FILE_NAME, exportName: 'loadWebAccess' },
   { fileName: JITI_MODULE_FILE_NAME, exportName: 'createJiti' },
+  { fileName: OPENAI_MODULE_FILE_NAME, exportName: 'default' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

@@ -14,6 +14,7 @@ import {
   packageOfModule,
   peerModuleSource,
 } from '../vite/main-lazy-modules'
+import { OPENAI_LAZY_MODULE } from '../vite/provider-sdk-lazy-modules'
 
 /** A main bundle that loads every lazy module as the app does, minified as Rolldown writes it. */
 function mainBundle(skip?: string) {
@@ -180,6 +181,28 @@ describe('a package the main bundle loads from a lazy module', () => {
     expect(manifest).toMatchObject({
       name: 'jiti',
       exports: { './static': { import: `./${path.relative(jitiRoot, JITI_LAZY_MODULE.entry)}` } },
+    })
+  })
+})
+
+describe('a provider SDK the main bundle loads from a lazy module', () => {
+  // Pi's OpenAI APIs import `openai`: resolved to the package, it puts the SDK (466 KiB) back into
+  // what every process reads at startup.
+  it('resolves openai to the stand-in that loads openai-module.js', () => {
+    const loader = mainBundleLoaderOf('openai')
+
+    expect(loader).toBe(path.resolve('src/main/adapters/pi/openai/openai-sdk.ts'))
+    expect(existsSync(String(loader))).toBe(true)
+  })
+
+  // An SDK upgrade that moves its Node ESM entry would otherwise build the wrong file, or none.
+  it('builds openai-module.js from the file openai exports to an ESM import', () => {
+    const root = path.dirname(OPENAI_LAZY_MODULE.entry)
+    const manifest: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+
+    expect(manifest).toMatchObject({
+      name: 'openai',
+      exports: { '.': { default: `./${path.relative(root, OPENAI_LAZY_MODULE.entry)}` } },
     })
   })
 })
