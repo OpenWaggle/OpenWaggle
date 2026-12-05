@@ -1,5 +1,5 @@
 import { lazyModule } from '../../../utils/lazy-module'
-import { loadMcpClientSdkModule } from './mcp-client-sdk-module'
+import { loadMcpClientSdkModule, type McpClientSdkModule } from './mcp-client-sdk-module'
 
 declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 
@@ -10,7 +10,7 @@ declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
  * `__OW_MAIN_LAZY_MODULES__` and so drops the import below, and with it the SDK, from the main
  * bundle. Anything else that runs this source, such as a test, imports the package.
  */
-export const loadMcpClientSdk = lazyModule(async () =>
+export const loadMcpClientSdk = lazyModule<McpClientSdkModule>(async () =>
   typeof __OW_MAIN_LAZY_MODULES__ === 'undefined'
     ? import('@modelcontextprotocol/client')
     : loadMcpClientSdkModule(),

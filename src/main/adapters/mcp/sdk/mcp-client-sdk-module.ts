@@ -12,10 +12,13 @@ import {
 } from './mcp-client-sdk-module-file'
 
 /**
- * The file is built from the package's own entry, so it exports what the package does; this checks
- * the two exports OpenWaggle reads.
+ * What OpenWaggle reads of the client SDK: its message parser by name, and its legacy SSE
+ * transport with `Reflect.get` (legacy-sse-client-transport.ts), as that export is deprecated.
  */
-function isMcpClientSdkModule(value: unknown): value is typeof McpClientSdk {
+export type McpClientSdkModule = Pick<typeof McpClientSdk, 'parseJSONRPCMessage'>
+
+/** The file is built from the package's own entry; this checks the two exports OpenWaggle reads. */
+function isMcpClientSdkModule(value: unknown): value is McpClientSdkModule {
   return (
     isObjectValue(value) &&
     'parseJSONRPCMessage' in value &&
