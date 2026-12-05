@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { loadWebAccessModule, type WebAccessModuleRuntime } from '../web-access-module'
+import type { MainLazyModuleFileRuntime } from '../../../../utils/main-lazy-module-file'
+import { loadWebAccessModule } from '../web-access-module'
 import type { WebAccessPackage } from '../web-access-module-contract'
 import {
   WEB_ACCESS_MODULE_FILE_NAME,
@@ -11,7 +12,7 @@ import { provideWebAccessPeers, webAccessPeer } from '../web-access-module-peers
 
 const WEB_ACCESS: WebAccessPackage = { createWebAccessExtension: () => () => undefined }
 
-function runtime(overrides: Partial<WebAccessModuleRuntime> & { exports?: unknown } = {}) {
+function runtime(overrides: Partial<MainLazyModuleFileRuntime> & { exports?: unknown } = {}) {
   const deferred: (() => void)[] = []
   const handed: WebAccessPeers[] = []
   const exports = overrides.exports ?? {
@@ -33,7 +34,7 @@ function runtime(overrides: Partial<WebAccessModuleRuntime> & { exports?: unknow
       defer: (work: () => void) => {
         deferred.push(work)
       },
-    } satisfies WebAccessModuleRuntime,
+    } satisfies MainLazyModuleFileRuntime,
   }
 }
 
