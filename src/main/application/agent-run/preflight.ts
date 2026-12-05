@@ -15,6 +15,7 @@ interface AgentRunPreflightSuccess {
   readonly ok: true
   readonly session: SessionDetail
   readonly compactionThresholdPercent: number
+  readonly chatInstructions?: string
   readonly assignedTitle?: string
   readonly skillToggles?: Record<string, boolean>
   readonly agentDefinitionToggles?: Record<string, boolean>
@@ -74,6 +75,7 @@ export function loadAgentRunPreflight(input: AgentRunInput) {
       ok: true,
       session,
       compactionThresholdPercent: settings.compactionThresholdPercent,
+      ...chatInstructionsOption(settings.chatInstructions),
       ...(assignedTitle ? { assignedTitle } : {}),
       ...(enabledOpenWaggleExtensionPackagePaths ? { enabledOpenWaggleExtensionPackagePaths } : {}),
       ...(session.projectPath && settings.skillTogglesByProject[session.projectPath]
@@ -82,6 +84,11 @@ export function loadAgentRunPreflight(input: AgentRunInput) {
       ...(agentDefinitionToggles ? { agentDefinitionToggles } : {}),
     } satisfies AgentRunPreflightSuccess
   })
+}
+
+/** Only a Chat's opening carries them (ADR 0076); the Pi adapter decides which Run is a Chat. */
+function chatInstructionsOption(chatInstructions: string) {
+  return chatInstructions.trim() ? { chatInstructions } : {}
 }
 
 function sessionNotFound() {

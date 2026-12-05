@@ -129,6 +129,7 @@ describe('Deleting an archived Session with its Hive from Archived items', () =>
       skipped: [],
       missing: [],
       failed: [],
+      keptChatFolders: [],
     })
   })
 })

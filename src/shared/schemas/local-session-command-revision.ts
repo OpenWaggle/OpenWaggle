@@ -21,12 +21,14 @@ import {
   HOST_UI_REVISION_29_REQUIRED_CHANNELS,
   HOST_UI_REVISION_30_REQUIRED_CHANNELS,
   HOST_UI_REVISION_31_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_33_REQUIRED_CHANNELS,
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
 import {
   LOCAL_SESSION_ARCHIVED_ITEMS_REVISION,
   LOCAL_SESSION_AUTHORIZATION_GRANTS_REVISION,
+  LOCAL_SESSION_CHATS_REVISION,
   LOCAL_SESSION_COMPACTION_REVISION,
   LOCAL_SESSION_DESKTOP_NOTIFICATIONS_REVISION,
   LOCAL_SESSION_DESKTOP_SERVICE_REVISION,
@@ -81,6 +83,9 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
  * Settings > Archived items with 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  if (HOST_UI_REVISION_33_REQUIRED_CHANNELS.some((candidate) => candidate === request.channel)) {
+    return LOCAL_SESSION_CHATS_REVISION
+  }
   if (HOST_UI_REVISION_31_REQUIRED_CHANNELS.some((candidate) => candidate === request.channel)) {
     return LOCAL_SESSION_DESKTOP_NOTIFICATIONS_REVISION
   }
@@ -181,7 +186,15 @@ function requiredSessionControlRevision(payload: LocalSessionCommandPayload) {
   return undefined
 }
 
+/** Moving a Chat to a project ships with Chats (ADR 0076). */
+function isChatMoveCommand(payload: LocalSessionCommandPayload) {
+  return (
+    payload.contract === 'local-ui-v1' && payload.request.command.operation === 'move-to-project'
+  )
+}
+
 export function requiredLocalSessionCommandRevision(payload: LocalSessionCommandPayload) {
+  if (isChatMoveCommand(payload)) return LOCAL_SESSION_CHATS_REVISION
   const sessionControlRevision = requiredSessionControlRevision(payload)
   if (sessionControlRevision !== undefined) return sessionControlRevision
   if (payload.contract === 'host-ui-v1') return requiredHostUiRevision(payload.request)

@@ -83,6 +83,86 @@ describe('openWaggleToolLabel', () => {
     })
   })
 
+  it('describes the web search tools, naming a search by the services in its result', () => {
+    const details = { queryProviders: [{ query: 'q', providers: ['exa', 'searxng'] }] }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, details)?.done).toBe(
+      'Searched the web with Exa and searxng · q',
+    )
+    expect(labelOf('web_search', { query: 'q' }).done).toBe('Searched the web · q')
+    expect(labelOf('web_search', { queries: ['a', 'b', 'c'] }).running).toBe(
+      'Searching the web · 3 queries...',
+    )
+    expect(labelOf('fetch_content', { urls: ['a', 'b'] }).done).toBe('Read 2 pages')
+    expect(labelOf('get_search_content', { responseId: 'r' }).done).toBe('Read saved results')
+    expect(labelOf('source_check', { claim: 'Bun is fast' }).requested).toBe(
+      'Requested source check · Bun is fast',
+    )
+  })
+
+  it('names every service as the result names it', () => {
+    const details = {
+      queryProviders: [
+        { query: 'a', providers: ['brave'] },
+        { query: 'b', providers: ['custom-intranet'] },
+      ],
+      serviceNames: { brave: 'Brave Search', 'custom-intranet': 'Intranet' },
+    }
+    expect(openWaggleToolLabel('web_search', { queries: ['a', 'b'] }, null, details)?.done).toBe(
+      'Searched the web with Brave Search and Intranet · 2 queries',
+    )
+  })
+
+  it('names Exa and OpenAI in a result recorded before results named their services', () => {
+    const details = { queryProviders: [{ query: 'q', providers: ['openai', 'exa', 'brave'] }] }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, details)?.done).toBe(
+      'Searched the web with OpenAI, Exa and brave · q',
+    )
+  })
+
+  it('names the service that answered, not the one at its limit', () => {
+    const details = {
+      queryProviders: [{ query: 'q', providers: ['brave'], limitReached: ['exa'] }],
+      serviceNames: { brave: 'Brave Search', exa: 'Exa' },
+      limitReached: [{ service: 'exa', name: 'Exa', free: true }],
+    }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, details)?.done).toBe(
+      'Searched the web with Brave Search · q',
+    )
+  })
+
+  it('says which service reached its limit when none was left to answer', () => {
+    const details = {
+      queryProviders: [{ query: 'q', providers: [], limitReached: ['exa'] }],
+      limitReached: [{ service: 'exa', name: 'Exa', free: true }],
+    }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, details)?.done).toBe(
+      'Exa reached its free limit',
+    )
+    const keyed = {
+      queryProviders: [{ query: 'q', providers: ['brave'], limitReached: ['exa', 'brave'] }],
+      limitReached: [
+        { service: 'exa', name: 'Exa', free: false },
+        { service: 'brave', name: 'Brave Search', free: false },
+      ],
+    }
+    expect(openWaggleToolLabel('web_search', { query: 'q' }, null, keyed)?.done).toBe(
+      'Exa and Brave Search reached their limit',
+    )
+  })
+
+  it('says a browser preview visit to a search page is a search in the browser', () => {
+    expect(
+      labelOf('preview_navigate', { url: 'https://duckduckgo.com/?q=electricity%20price' }).done,
+    ).toBe('Searched in the browser on duckduckgo.com')
+    expect(
+      labelOf('preview_open', { target: { kind: 'url', url: 'https://duckduckgo.com/?q=a' } })
+        .running,
+    ).toBe('Searching in the browser on duckduckgo.com...')
+    expect(labelOf('preview_navigate', { url: 'https://duckduckgo.com/about' }).done).toBe(
+      'Navigated to https://duckduckgo.com/about',
+    )
+  })
+
   it('leaves Pi-native and unknown tools to their Pi names', () => {
     expect(openWaggleToolLabel('my_extension_tool', {})).toBeNull()
     expect(openWaggleToolLabel('preview_unknown', {})).toBeNull()

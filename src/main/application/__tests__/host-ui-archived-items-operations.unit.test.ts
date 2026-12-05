@@ -199,6 +199,7 @@ describe('Archived items Host UI operations', () => {
       skipped: [restored],
       missing: [],
       failed: [],
+      keptChatFolders: [],
     })
     expect(dispatched()).toEqual([
       {
@@ -220,6 +221,7 @@ describe('Archived items Host UI operations', () => {
       skipped: [sessionRef.sessionId],
       missing: [gone],
       failed: [],
+      keptChatFolders: [],
     })
     expect(dispatchLocalSessionCommandMock).toHaveBeenCalledTimes(1)
   })
@@ -243,7 +245,13 @@ describe('Archived items Host UI operations', () => {
 
     const result = await run(deleteArchivedSessions([[queen, worker]]))
 
-    expect(result).toEqual({ deleted: [worker, queen], skipped: [], missing: [], failed: [] })
+    expect(result).toEqual({
+      deleted: [worker, queen],
+      skipped: [],
+      missing: [],
+      failed: [],
+      keptChatFolders: [],
+    })
   })
 
   it('reports a delete that keeps failing, without looping', async () => {
@@ -257,6 +265,7 @@ describe('Archived items Host UI operations', () => {
       skipped: [],
       missing: [],
       failed: [{ sessionId: sessionRef.sessionId, message: 'Session is running' }],
+      keptChatFolders: [],
     })
     expect(dispatchLocalSessionCommandMock).toHaveBeenCalledTimes(1)
   })
@@ -287,6 +296,24 @@ describe('Archived items Host UI operations', () => {
           sessionId: queen,
           message: 'Session deletion was refused because worker w1 still depends on it.',
         },
+      ],
+      keptChatFolders: [],
+    })
+  })
+
+  it('reports the Chat folder of a deleted session that stayed where it was', async () => {
+    dispatchLocalSessionCommandMock.mockImplementation(() =>
+      Effect.succeed({
+        contract: 'local-ui-v1',
+        response: { requestId: 'r', keptChatFolderPath: '/home/me/.openwaggle/chats/rent' },
+      }),
+    )
+    const result = await run(deleteArchivedSessions([[sessionRef.sessionId]]))
+
+    expect(result).toMatchObject({
+      deleted: [sessionRef.sessionId],
+      keptChatFolders: [
+        { sessionId: sessionRef.sessionId, path: '/home/me/.openwaggle/chats/rent' },
       ],
     })
   })

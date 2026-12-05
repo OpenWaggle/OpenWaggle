@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { bundledLanguagesInfo, bundledThemesInfo } from 'shiki'
 import { afterEach, describe, expect, it } from 'vitest'
+import { MAIN_LAZY_MODULE_FILES } from '../../main-bundle-lazy-modules'
 import { measureBuild } from '../build-metrics'
 import { type BuildOutputSizes, writeBuildOutput } from './build-output-fixture'
 
@@ -49,6 +50,18 @@ describe('the build measurement', () => {
     expect(measured['renderer.assets.files']).toBe(
       8 + bundledLanguagesInfo.length + bundledThemesInfo.length + 1,
     )
+  })
+
+  // A lazy module is read on a feature's first use, so it is no process's startup bytes and not a
+  // worker: counted with the workers, the web search module would hide in a 142 KiB budget.
+  it('measures the lazy modules on their own, apart from the startup bundle and the workers', () => {
+    const measured = measureBuild(path.join(fixture(), 'out'))
+
+    expect(measured).toMatchObject({
+      'main.startup.gui.bytes': 1_000,
+      'main.workers.bytes': 100,
+      'main.lazy-modules.bytes': 300 * MAIN_LAZY_MODULE_FILES.length,
+    })
   })
 
   it('refuses a build made without the one dev slug the budgets assume', () => {

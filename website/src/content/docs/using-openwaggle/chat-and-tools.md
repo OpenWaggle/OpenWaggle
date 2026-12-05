@@ -6,11 +6,11 @@ section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-A session is a conversation about work in a project. It keeps your messages, the agent's replies and a record of every tool the agent used, so you can come back to it later instead of explaining the task again. This page covers the everyday work: starting a session, reading what the agent does, and steering it while it works.
+A session is a conversation about work in a project, or in a [chat](/docs/using-openwaggle/chats), which belongs to no project. It keeps your messages, the agent's replies and a record of every tool the agent used, so you can come back to it later instead of explaining the task again. This page covers the everyday work: starting a session, reading what the agent does, and steering it while it works.
 
 ## Start a session
 
-1. Select your project in the sidebar and choose **New session**, or open a session you already have.
+1. Select your project in the sidebar and choose **New session**, or open a session you already have. To talk without a project, choose **New chat** instead. See [Chats](/docs/using-openwaggle/chats).
 2. For a new session, choose **Current checkout** or **New worktree** above the message box. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees) if you're not sure which you want.
 3. Pick a model beside the message box. If a model is listed under several providers, pick the provider you connected.
 4. Describe the result you want, the files or behavior involved, and anything the agent must leave alone.
@@ -82,7 +82,7 @@ Development builds keep their own sessions, so they never answer links opened ou
 
 ## Read the sidebar
 
-The sidebar groups sessions by project. Each row shows a title, the session's state and a timestamp. Hover over a row to see its actions. The timestamp stays visible.
+The sidebar lists your **Pinned** sessions first, when you have any, then **Chats**, then **Projects**, which groups the other sessions by project. Each row shows a title, the session's state and a timestamp. Hover over a row to see its actions. The timestamp stays visible.
 
 ![The sidebar with state chips above the jotter project, and jotter sessions that are in error, working, waiting for input, done and interrupted](/screenshots/sidebar-states.png)
 
@@ -192,7 +192,11 @@ Other tools, such as `grep`, `find` and `ls`, may be there too, depending on you
 
 ### Project actions
 
-The agent can find and run your saved [Project actions](/docs/configuration/project-actions), such as your test command or dev server, within its usual permissions. Saving an action doesn't give the agent extra permission to run it. These runs, with their output and controls, appear in **Session Summary > Actions**, apart from the interactive terminal.
+The agent can find and run your saved [Project actions](/docs/configuration/project-actions), such as your test command or dev server, within its usual permissions. Saving an action doesn't give the agent extra permission to run it. These runs, with their output and controls, appear in **Session Summary > Actions**, apart from the interactive terminal. A chat has no project, so its agent has no project actions.
+
+### Web search
+
+The agent can search the web and read the pages it finds, in every chat and every session, with no key. Each search sends the agent's question to a search service, and the line in the conversation names it, for example **Searched the web with Exa**. Choose the service, add keys or turn it off in **Settings > Web search**. See [Web search](/docs/using-openwaggle/web-search).
 
 ### Browser preview tools
 
@@ -222,9 +226,9 @@ Press `Cmd+K` on macOS or `Ctrl+K` on Windows and Linux to find any app action: 
 
 ![The command palette open, with its search field and commands for new sessions, projects and the open session](/screenshots/command-palette.png)
 
-The **Panels** section lists every panel the right panel can show: All panels, Changes, Project Actions, Scheduled, Browser, Files, Session Tree, Resources, Hive, and each extension side panel that can run, with its extension's name. Each entry shows its shortcut if it has one. Choosing a panel shows it in the right panel and never closes the right panel, even when that panel is already showing. To give a panel a shortcut, see [Panel shortcuts](/docs/getting-started/keyboard-shortcuts#panel-shortcuts).
+The **Panels** section lists every panel the right panel can show: All panels, Changes, Project Actions, Scheduled, Browser, Files, Session Tree, Resources, Hive, and each extension side panel that can run, with its extension's name. A chat has no Changes or Project Actions. Each entry shows its shortcut if it has one. Choosing a panel shows it in the right panel and never closes the right panel, even when that panel is already showing. To give a panel a shortcut, see [Panel shortcuts](/docs/getting-started/keyboard-shortcuts#panel-shortcuts).
 
-Press `Cmd+P` or `Ctrl+P` to search for a project file, and select a result to open it on the right. Text files save as you type and notice changes made outside the editor. Markdown and HTML have safe previews, and images and PDFs show in place. Content search results open at the matching line.
+Press `Cmd+P` or `Ctrl+P` to search for a project file, or a file in a chat's folder, and select a result to open it on the right. Text files save as you type and notice changes made outside the editor. Markdown and HTML have safe previews, and images and PDFs show in place. Content search results open at the matching line.
 
 ## When something fails
 

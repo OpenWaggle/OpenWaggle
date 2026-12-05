@@ -30,6 +30,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `session-host/` | Also the Session Host's ownership files and access profile credentials, and its socket. See [The Session Host's socket](#the-session-hosts-socket) |
 | `logs/` | Log files on Windows and Linux, and on macOS when `OPENWAGGLE_USER_DATA_DIR` is set. See [Logs](#logs) |
 | `mcp/` | MCP secrets and sign-ins, encrypted, and the tool catalogs of your MCP servers. Each build keeps its own, because builds encrypt with different keys |
+| `web-search-keys.json` | The keys you added in **Settings > Web search**, encrypted like MCP secrets. Each build keeps its own |
 | `extensions/<extension ID>/` | Global extension packages. See [Build an extension](/docs/extending/openwaggle-extensions) |
 | `visualizations/<session ID>/` | The HTML of each session's inline visualizations |
 | `session-resources/` | Copies of files and images listed in a session's **Sources & outputs** |
@@ -76,6 +77,10 @@ Pi, the agent engine inside OpenWaggle, keeps its files in `~/.pi/agent/`, or in
 | `mcp.json` | Pi's MCP servers for all projects |
 | `waggle-presets.json` | Your Waggle presets |
 | `sessions/` | Pi session files, one folder per working directory |
+| `web-search-cache/` | The pages [web search](/docs/using-openwaggle/web-search) read, so the agent can go back to a long page. It uses a page for an hour, and deletes older pages when a session starts or when it reads another page. Only your user account can read them |
+| `duckduckgo-cooldown.json` | The time until which web search leaves DuckDuckGo alone after a robot check. Only your user account can read it |
+
+Without `PI_CODING_AGENT_DIR`, two things move the last two rows. If `XDG_CONFIG_HOME` is set in the Session Host's environment, they are in `$XDG_CONFIG_HOME/pi/`. Whichever folder that leaves, if it has no `web-search.json` for the `pi-web-access` package and `~/.pi/` has one, they are in `~/.pi/`. `PI_WEB_ACCESS_CACHE_ROOT` moves `web-search-cache/` alone, into the folder it names.
 
 Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by the `sessionDir` setting in the project's `.pi/settings.json` or Pi's global `settings.json`. OpenWaggle stores its new sessions there too, so `pi --resume` finds them. See [Pi runtime](/docs/developer-workflow/pi-runtime).
 
@@ -89,11 +94,18 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | `mcp/` | The MCP Registry cache, backups of `mcp.json`, and `mcp.log` |
 | `agents/` | Your agent definitions |
 | `worktrees/` | Managed worktrees. See [Managed worktrees](#managed-worktrees) |
+| `chats/` | One folder for each chat. See [Chat folders](#chat-folders) |
 | `cache/tesseract/` | The text-recognition cache for image attachments |
 
 ## Managed worktrees
 
 OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle/worktrees/<project folder name>/<workspace ID>`. A new worktree's branch is `ow/session-<workspace ID>`, the same ID as its folder. It can differ from the session ID. Sessions that share a workspace use the same checkout. Worktrees made by older versions keep the names they were created with, so check **Session Summary > Environment** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
+
+## Chat folders
+
+OpenWaggle creates a folder for each [chat](/docs/using-openwaggle/chats) when you send its first message, at `~/.openwaggle/chats/<date>-<first words>-<code>`, such as `2026-12-04-split-the-rent-bill-3f9a2c1d`. The date is the local date, the words are up to six from the first message, and the code is the start of the session ID. The name never changes. The words keep only the letters a to z, without accents, and the digits. A first message with none of them, such as one that is only attachments or is written in another script, gets `chat` in their place, as in `2026-12-04-chat-3f9a2c1d`. On macOS and Linux, each chat's folder, and the `chats` folder when OpenWaggle creates it, can be opened only by your user account. The folder holds copies of the files you attach in the chat and the files the agent makes there.
+
+Archiving a chat keeps its folder. Deleting the chat moves the folder to the Trash, or the Recycle Bin on Windows, and so does deleting a session you moved from a chat to a project. A chat's workers work in the same folder and never delete it. Pi's session file for a chat is in Pi's `sessions/` folder, under the chat's folder as its working directory.
 
 ## Temporary files
 
@@ -107,6 +119,8 @@ Each session gets a private scratch folder for temporary files, and an evidence 
 `<temp>` is your temporary folder. On macOS and Linux it is `/tmp` when a path under your own temporary folder would be too long for a Unix socket, which is usual on macOS. On Windows it is `%TEMP%`, and the folder is named `ow-scratch` without a user ID. `<profile>` is a short code for the app data folder, so two profiles never share these folders. `<session>` is a short code for the session.
 
 OpenWaggle points `TMPDIR`, `TMP` and `TEMP` at the scratch folder for the agent's shell tools, and `OPENWAGGLE_EVIDENCE_DIR` at the evidence folder. It deletes the scratch folder when you archive or delete the session. It keeps the evidence folder after archiving, and removes it once nothing has been added to it for a week. See [Hives and sessions](/docs/using-openwaggle/hives-and-sessions).
+
+[Web search](/docs/using-openwaggle/web-search) writes the text of PDFs it reads to `pi-web-pdf/`, and clones GitHub repositories into `pi-github-repos/`, both in the Session Host's temporary folder: `$TMPDIR` or `/tmp` on macOS and Linux, `%TEMP%` on Windows. Only your user account can read the PDF text and the clones. If another user of the computer already has a `pi-web-pdf` folder there, OpenWaggle writes the PDF text to a folder named `pi-web-pdf-` and a random ending instead. If another user already has a `pi-github-repos` folder there, OpenWaggle does not clone, and reads the repository from GitHub without a local copy.
 
 ## The Session Host's socket
 

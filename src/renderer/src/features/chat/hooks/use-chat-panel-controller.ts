@@ -16,6 +16,7 @@ import { trackRoutedNode } from '../lib/follow-branch-head'
 import { setComposerSessionAuthorizationMode } from '../lib/session-authorization-mode-action'
 import { sendStarterPrompt } from '../lib/starter-prompt-action'
 import type { ChatPanelSections } from '../model'
+import { useComposerProjectPathFrom } from '../state/composer-project-path'
 import { usePendingSend } from '../state/pending-send-store'
 import { useBranchFromMessage } from './useBranchFromMessage'
 import { useBranchSummaryWorkflow } from './useBranchSummaryWorkflow'
@@ -35,6 +36,7 @@ export function useChatPanelSections() {
     activeSessionId,
     activeSession,
     createSession,
+    createChat,
     setActiveSession,
     refreshSession,
     setSessionAuthorizationMode,
@@ -52,11 +54,14 @@ export function useChatPanelSections() {
     model,
     navigate,
     openSettings,
-    projectPath,
+    projectPath: savedProjectPath,
     recentProjects,
     refreshSessionWorkspace,
     showToast,
   } = env
+  // What is open decides Chat or project, not the saved project, which the chat route clears for a
+  // Chat in the background: a Chat read the project the person left while that write lagged.
+  const projectPath = useComposerProjectPathFrom(savedProjectPath)
   // Reports its own failure in a toast, so the transcript and composer never await it.
   const selectProjectPath = (path: string) => {
     void handleSelectProjectPath(path)
@@ -87,8 +92,9 @@ export function useChatPanelSections() {
   const { handleSend, handleSendText, handleSendWaggle } = useSendMessage({
     activeSessionId,
     model,
-    projectPath,
+    openProjectPath: savedProjectPath,
     createSession,
+    createChat,
     ...(defaultThinkingLevel === undefined ? {} : { defaultThinkingLevel }),
     readDefaultThinkingLevel: () =>
       queryClient.getQueryData(defaultThinkingLevelQueryOptions().queryKey),

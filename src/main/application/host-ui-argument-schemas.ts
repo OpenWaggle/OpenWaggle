@@ -4,7 +4,7 @@
  * the text these checks always gave.
  */
 import { Schema } from '@shared/schema'
-import { SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
+import { isSessionInputTextWithinLimit, SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import { SupportedModelId } from '@shared/types/brand'
 import { PROVIDER_CATALOG_SCOPES, parseModelRef } from '@shared/types/llm'
 import { THINKING_LEVELS } from '@shared/types/settings'
@@ -40,6 +40,20 @@ export function sessionOperationStringSchema(label: string) {
   return hostUiNonBlankStringSchema(label).pipe(
     Schema.check(
       Schema.makeFilter((value) => value.length <= SESSION_INPUT_LIMITS.pathLength, {
+        message: `${label} exceeds the input limit.`,
+      }),
+    ),
+  )
+}
+
+/**
+ * Text a Session takes as a message, blank included: the text a lifecycle command carries
+ * (`sessionInputTextSchema`), so a message of attachments alone or a long one is taken here too.
+ */
+export function sessionInputTextArgumentSchema(label: string) {
+  return hostUiStringSchema(label).pipe(
+    Schema.check(
+      Schema.makeFilter(isSessionInputTextWithinLimit, {
         message: `${label} exceeds the input limit.`,
       }),
     ),

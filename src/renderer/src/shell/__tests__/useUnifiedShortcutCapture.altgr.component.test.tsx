@@ -32,6 +32,7 @@ function handlers() {
     'commandPalette.toggle': vi.fn(),
     'filePicker.toggle': vi.fn(),
     'chat.new': vi.fn(),
+    'chats.new': vi.fn(),
     'terminal.toggle': vi.fn(),
     'terminal.new': vi.fn(),
     'terminal.split': vi.fn(),

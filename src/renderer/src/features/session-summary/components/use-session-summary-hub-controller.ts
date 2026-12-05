@@ -1,3 +1,4 @@
+import { chatFolderOf } from '@shared/domain/chat-session'
 import { useState } from 'react'
 import { insertComposerInvocation } from '@/features/composer/lib'
 import { useComposerActionStore } from '@/features/composer/state'
@@ -244,7 +245,10 @@ export function useSessionSummaryHubController(input: SessionSummaryHubInput) {
   const changeRequests = usePersistedSummaryDisclosure(sessionId, 'change-requests', true)
   const outputs = usePersistedSummaryDisclosure(sessionId, 'outputs', false)
   const sources = usePersistedSummaryDisclosure(sessionId, 'sources', false)
-  const git = useSessionSummaryGitController(input, panel.visible)
+  const sessionGit = useSessionSummaryGitController(input, panel.visible)
+  // A Chat works in its own folder, which has no Git (ADR 0076).
+  const workingPath = sessionGit.environment.workingPath ?? chatFolderOf(input.session)
+  const git = { ...sessionGit, environment: { ...sessionGit.environment, workingPath } }
   const resources = useSessionSummaryResourceController(
     sessionId,
     input.session !== null,

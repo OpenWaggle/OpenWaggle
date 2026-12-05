@@ -169,6 +169,59 @@ describe('global command core items', () => {
     expect(commandActions.routeToSession).not.toHaveBeenCalled()
   })
 
+  it("searches a Chat's own folder, and names it as the chat's (ADR 0076)", () => {
+    const commandActions = actions()
+    const items = createCoreCommandItems(null, DEFAULT_SETTINGS, commandActions, undefined, {
+      chat: true,
+    })
+    const byId = (id: string) => items.find((item) => item.id === id)
+
+    expect(byId('go-to-file')).toMatchObject({
+      label: 'Go to file',
+      description: "Fuzzy search files in this chat's folder",
+      section: 'Chat',
+    })
+    expect(byId('search-project-contents')).toMatchObject({
+      label: 'Search chat contents',
+      description: "Find matching lines across this chat's files",
+      section: 'Chat',
+    })
+    // A Chat is not in a project, so there is no other project to start in.
+    expect(byId('new-session-other-project')?.label).toBe('New session in a project')
+    // Decided in #577: with no project open, New session starts a Chat.
+    expect(byId('new-session')?.description).toBe('Start a chat')
+    byId('new-session')?.action()
+    expect(commandActions.newSession).toHaveBeenCalledWith(null)
+    byId('search-project-contents')?.action()
+    expect(commandActions.openCommandSurface).toHaveBeenCalledWith('content')
+  })
+
+  it('describes a recent Chat as a chat, not as a Session with no project', () => {
+    const [chat, project] = createRecentSessionItems(
+      [
+        {
+          id: SessionId('chat-1'),
+          title: 'Split the rent',
+          projectPath: null,
+          chatFolderPath: '/home/me/.openwaggle/chats/2026-12-04-split-the-rent-chat0001',
+          createdAt: 1,
+          updatedAt: 3,
+        },
+        {
+          id: SessionId('session-1'),
+          title: 'Task',
+          projectPath: '/repo',
+          createdAt: 1,
+          updatedAt: 2,
+        },
+      ],
+      actions(),
+    )
+
+    expect(chat?.description).toBe('Chat')
+    expect(project?.description).toBe('repo')
+  })
+
   it('settles a failed recent-project open instead of floating its rejection', async () => {
     // The palette fires setProjectPath with `void`, so a transient Settings IPC failure used
     // to surface as an unhandled renderer rejection (Sentry issue OPENWAGGLE-6).

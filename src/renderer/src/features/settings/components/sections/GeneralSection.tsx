@@ -10,6 +10,7 @@ import { NumberStepper } from '@/shared/ui/NumberStepper'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { AgentToolsSettings } from './AgentToolsSettings'
+import { ChatInstructionsSetting } from './ChatInstructionsSetting'
 import { CliAvailabilityNotice } from './CliAvailabilityNotice'
 import { PiSessionContinuationSetting } from './PiSessionContinuationSetting'
 import { UpdateChannelSetting } from './UpdateChannelSetting'
@@ -144,6 +145,8 @@ export function GeneralSection() {
   return (
     <SettingsSectionContainer className="space-y-6">
       <CliAvailabilityNotice />
+      <ChatInstructionsSetting />
+
       <BrowserLinkTargetSettings />
 
       <CompactionThresholdSetting />

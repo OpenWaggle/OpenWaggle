@@ -20,7 +20,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 }))
 
 import { useScheduledTasksPanelTitle } from '../../hooks/useScheduledTasksPanelTitle'
-import { scheduledTaskProjects } from '../../lib/scheduled-tasks-view'
+import { scheduledTaskPlaces } from '../../lib/scheduled-tasks-view'
 import { useScheduledTaskIndexStore } from '../../state/scheduled-task-index-store'
 import { useScheduledTasksNavigationStore } from '../../state/scheduled-tasks-navigation-store'
 import { ScheduledTasksPanel } from '../ScheduledTasksPanel'
@@ -135,7 +135,7 @@ describe('Scheduled panel', () => {
   it('titles the panel for the Session it shows, not the one a task was opened from', () => {
     useScheduledTaskIndexStore.setState({
       names: { 'heartbeat-1': 'CI watch' },
-      projects: scheduledTaskProjects(TASKS),
+      places: scheduledTaskPlaces(TASKS),
     })
     useScheduledTasksNavigationStore.setState({ panel: { kind: 'task', taskId: 'heartbeat-1' } })
     const { result, rerender } = renderHook(

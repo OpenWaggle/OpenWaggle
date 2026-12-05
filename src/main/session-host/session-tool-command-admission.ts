@@ -9,12 +9,14 @@ import {
 import {
   assertSessionAgentLifecycleProjectKnown,
   normalizeLifecycleProjectPath,
+  refuseChatOwnProjectLaunch,
 } from './session-tool-project-catalog'
 
 /**
  * Resolve the Session agent calling the Hive tool and apply the checks that come before
- * dispatch: its live authority, and, for a catalog-wide agent, that a launch or create names a
- * project OpenWaggle already knows (ADR 0042). Returns the caller and the payload to dispatch.
+ * dispatch: its live authority, that a Chat's launch or create names a project (ADR 0076), and,
+ * for a catalog-wide agent, that a launch or create names a project OpenWaggle already knows
+ * (ADR 0042). Returns the caller and the payload to dispatch.
  */
 export async function admitSessionToolCommand<Payload extends LocalSessionCommandPayload>(
   sql: SqlClient.SqlClient,
@@ -37,7 +39,11 @@ export async function admitSessionToolCommand<Payload extends LocalSessionComman
   throwIfSessionToolAborted(input.signal)
   const payload = normalizeLifecycleProjectPath(input.payload)
   await Effect.runPromise(
-    assertSessionAgentLifecycleProjectKnown(sql, caller.profileAuthority.scope, payload),
+    refuseChatOwnProjectLaunch(sql, { workingDirectory: input.workingDirectory, payload }).pipe(
+      Effect.andThen(
+        assertSessionAgentLifecycleProjectKnown(sql, caller.profileAuthority.scope, payload),
+      ),
+    ),
   )
   return { caller, payload }
 }

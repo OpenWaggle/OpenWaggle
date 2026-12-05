@@ -4,8 +4,17 @@ import { Button } from '@/shared/ui/Button'
 import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
 import { useSessionMcpSwitch } from '../hooks/useSessionMcpSwitch'
 
-/** The + menu's switch for whether this Session's Runs use the configured MCP servers. */
-export function ComposerSessionMcpSwitch({ sessionId }: { readonly sessionId: string }) {
+/**
+ * The + menu's switch for whether this Session's Runs use the configured MCP servers. A Chat has no
+ * project, so its servers are the user's own (ADR 0076).
+ */
+export function ComposerSessionMcpSwitch({
+  sessionId,
+  inChat,
+}: {
+  readonly sessionId: string
+  readonly inChat: boolean
+}) {
   const mcp = useSessionMcpSwitch(sessionId)
   return (
     <>
@@ -31,7 +40,7 @@ export function ComposerSessionMcpSwitch({ sessionId }: { readonly sessionId: st
           <span className="text-sm font-medium text-text-primary">Use MCP servers</span>
           <span className="text-xs font-normal text-text-tertiary">
             {mcp.enabled
-              ? "This Session uses the project's MCP servers. Turning it off stops them at once."
+              ? `This Session uses ${inChat ? 'your' : "the project's"} MCP servers. Turning it off stops them at once.`
               : 'Off for this Session. Turning it on applies from your next message.'}
           </span>
         </span>

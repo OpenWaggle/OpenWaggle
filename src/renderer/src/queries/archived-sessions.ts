@@ -4,6 +4,7 @@ import type {
   ArchivedItemsSort,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
+import type { KeptChatFolder } from '@shared/types/chat-folder'
 import {
   infiniteQueryOptions,
   keepPreviousData,
@@ -75,6 +76,8 @@ export interface ArchivedSessionsDeletion {
   readonly failed: readonly { readonly sessionId: SessionId; readonly message: string }[]
   /** Deleted, but this window could not clean up its local layout. */
   readonly cleanupFailed: readonly { readonly sessionId: SessionId; readonly message: string }[]
+  /** Deleted, but the Chat folder stayed where it was instead of moving to the Trash. */
+  readonly keptChatFolders: readonly KeptChatFolder[]
 }
 
 /** Storage failures arrive as DOMExceptions, which are not always `instanceof Error`. */

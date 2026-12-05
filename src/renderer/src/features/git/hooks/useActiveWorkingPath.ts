@@ -1,7 +1,18 @@
 import { RepositoryPath } from '@shared/types/brand'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
-import { useChatStore } from '@/features/chat/state'
+import { useChatStore, useComposerProjectPathFrom } from '@/features/chat/state'
 import { usePreferencesStore } from '@/features/settings/state'
+
+/**
+ * The saved open project, or none in a Chat or a New chat draft, which have no repository (ADR
+ * 0076): the chat route clears the saved project for a Chat in the background, so it can still
+ * name the project the person left (`composerProjectPath`).
+ */
+function useSavedProjectOutsideChats() {
+  const projectPath = usePreferencesStore((s) => s.settings.projectPath)
+  const chatOpen = useComposerProjectPathFrom(projectPath) === null
+  return chatOpen ? null : projectPath
+}
 
 /**
  * The working tree the active session's git status and mutations target.
@@ -16,7 +27,7 @@ import { usePreferencesStore } from '@/features/settings/state'
  * checkout, so that data is per-repository, not per session.
  */
 export function useActiveWorkingPath() {
-  const projectPath = usePreferencesStore((s) => s.settings.projectPath)
+  const projectPath = useSavedProjectOutsideChats()
   const environmentMode = useChatStore((s) => s.activeSession?.environmentMode)
   const worktreePath = useChatStore((s) => s.activeSession?.worktreePath ?? null)
 
@@ -28,6 +39,6 @@ export function useActiveWorkingPath() {
 
 /** The repository a session belongs to. Keys branch lists, worktree lists and remotes. */
 export function useRepositoryPath() {
-  const projectPath = usePreferencesStore((s) => s.settings.projectPath)
+  const projectPath = useSavedProjectOutsideChats()
   return projectPath === null ? null : RepositoryPath(projectPath)
 }

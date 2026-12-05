@@ -3,7 +3,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { useGit } from '@/features/git/hooks'
-import { useProject, useSessions } from '@/features/sessions/hooks'
+import { useOpenProjectPath, useProject, useSessions } from '@/features/sessions/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
 import { useUIStore } from '@/shell/ui-store'
@@ -56,9 +56,12 @@ function resolveActiveSessionState(
 export function useSidebarState() {
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const showToast = useUIStore((s) => s.showToast)
+  const showPersistentToast = useUIStore((s) => s.showPersistentToast)
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const project = useProject()
+  // None while a Chat is open, whatever the saved project still names (ADR 0076).
+  const openProjectPath = useOpenProjectPath()
   const recentProjects = usePreferencesStore((s) => s.settings.recentProjects)
   const projectDisplayNames = usePreferencesStore((s) => s.settings.projectDisplayNames)
   const defaultModel = usePreferencesStore((s) => s.settings.selectedModel)
@@ -230,6 +233,7 @@ export function useSidebarState() {
     pinnedSortMode,
     preferences: { removeProjectReferences, selectedModel, defaultModel, setProjectDisplayName },
     project,
+    openProjectPath,
     projectExpandedByPath,
     sessionGroups,
     sessions,
@@ -241,6 +245,7 @@ export function useSidebarState() {
     setSortMenuOpen,
     setSortMode,
     showToast,
+    showPersistentToast,
     sidebarOpen,
     sortMenuOpen,
     sortMode,

@@ -24,7 +24,8 @@ afterEach(cleanupOpenWagglePiSessions)
 
 describe('codemode in an OpenWaggle Pi session', () => {
   it('is active in a fresh Session without MCP servers and can call the built-in tools', async () => {
-    const { session } = await createOpenWagglePiSession()
+    // Without web search's on-demand tools nothing is deferred, so tool search stays off.
+    const { session } = await createOpenWagglePiSession({ webAccess: false })
 
     expect(session.getActiveToolNames()).toContain('codemode')
     expect(session.getActiveToolNames()).not.toContain('tool_search')

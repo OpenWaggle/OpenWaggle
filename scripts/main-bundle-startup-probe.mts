@@ -1,8 +1,9 @@
 /**
  * The process `probeStartupExternals` (main-bundle-startup-externals.ts) starts once per argument
  * vector: `node main-bundle-startup-probe.ts <bundle> <electron exports JSON> ...argv`. It replaces
- * every external package with a stub that records its name, requires the bundle with `argv` as its
- * arguments, and prints `{ loaded, error }` as its last line.
+ * every external package with a stub that records its name, records the files beside the bundle it
+ * requires by path (its lazy modules), requires the bundle with `argv` as its arguments, and prints
+ * `{ loaded, files, error }` as its last line.
  *
  * Node runs this file by path with its types stripped, so it imports only Node built-ins.
  */
@@ -30,6 +31,8 @@ const electronKeys: unknown = JSON.parse(electronExports)
 if (!isStringArray(electronKeys)) throw new Error('The Electron exports are not a string array.')
 
 const loaded: string[] = []
+const files: string[] = []
+const bundleDirectory = path.dirname(bundle)
 
 /** Answers every property read, call and construction with itself, so any use of a stub works. */
 const value: object = new Proxy(function stub() {}, {
@@ -67,6 +70,10 @@ function packageName(request: string) {
 const load: unknown = Reflect.get(Module, '_load')
 if (!isLoader(load)) throw new Error('node:module has no _load.')
 Reflect.set(Module, '_load', function loadOrStub(this: unknown, request: string, ...rest) {
+  if (path.isAbsolute(request) && request !== bundle && path.dirname(request) === bundleDirectory) {
+    const name = path.basename(request)
+    if (!files.includes(name)) files.push(name)
+  }
   if (
     request.startsWith('node:') ||
     builtinModules.includes(request) ||
@@ -89,5 +96,5 @@ try {
   const stack = thrown instanceof Error ? thrown.stack : undefined
   error = (stack === undefined || stack === '' ? String(thrown) : stack).slice(0, ERROR_TEXT_LIMIT)
 }
-process.stdout.write(`${JSON.stringify({ loaded, error })}\n`)
+process.stdout.write(`${JSON.stringify({ loaded, files, error })}\n`)
 process.exit(0)

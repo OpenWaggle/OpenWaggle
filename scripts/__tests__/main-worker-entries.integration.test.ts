@@ -19,6 +19,11 @@ import {
   tesseractFixtureRoot,
 } from '../test-support/tesseract-install-fixture'
 import {
+  buildMainLazyModules,
+  MAIN_LAZY_MODULE_DEFINE,
+  MAIN_LAZY_MODULES,
+} from '../vite/main-lazy-modules'
+import {
   ATTACHMENT_PARSER_WORKER_ENTRY,
   BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY,
   buildMainWorkerEntry,
@@ -37,6 +42,8 @@ beforeAll(async () => {
   await mkdir(path.resolve('.tmp'), { recursive: true })
   outDir = await mkdtemp(path.resolve('.tmp', 'main-worker-entries-'))
   for (const worker of MAIN_WORKER_ENTRIES) await buildMainWorkerEntry(worker, outDir)
+  // The main directory of a build holds the lazy modules too, and the packaged probe requires them.
+  await buildMainLazyModules(MAIN_LAZY_MODULES, outDir, { define: MAIN_LAZY_MODULE_DEFINE })
 }, 120_000)
 
 afterAll(async () => {
@@ -75,7 +82,8 @@ describe('the attachment parser worker entry', () => {
 
   // What packaged-app:smoke runs from app.asar: a document per parser package, OCR's entry started,
   // a WAL checkpoint, a HEIC decode, each bound child script refusing an unbound directory, an
-  // embedding request answered, and the package-runner probe run by plain Node.
+  // embedding request answered, each lazy module required, and the package-runner probe run by
+  // plain Node.
   it("passes the packaged probe: every entry's packages load and work from the entries' directory", async () => {
     await assertMainWorkerEntriesStart({
       mainDirectory: outDir,

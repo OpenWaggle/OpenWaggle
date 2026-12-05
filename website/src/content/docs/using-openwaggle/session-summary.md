@@ -59,6 +59,8 @@ Read **Environment** before you run Git commands yourself. It names the checkout
 - **Commit or push** opens the commit and push panel, described next.
 - The **+** at the top of the section has **Toggle terminal**, **Open working folder** and **Copy working path**.
 
+In a [chat](/docs/using-openwaggle/chats), the working directory is the chat's folder, and **Open working folder** and **Copy working path** use it.
+
 See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees) for choosing between your checkout and a worktree.
 
 ## Commit or push from the Summary

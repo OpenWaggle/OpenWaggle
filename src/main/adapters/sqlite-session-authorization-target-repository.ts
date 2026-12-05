@@ -5,7 +5,10 @@ import type { LocalSessionProfileScope } from '@shared/types/local-session-profi
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { SessionAuthorizationTargetRepositoryError } from '../errors'
-import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
+import {
+  type SessionAuthorizationTarget,
+  SessionAuthorizationTargetRepository,
+} from '../ports/session-authorization-target-repository'
 import { isPathInsideDirectory } from '../utils/project-path-validation'
 import { runInputWidensReach } from './session-agent-run-input-reach'
 import { listLiveScopedDerivedAuthorities } from './sqlite-session-derived-authority'
@@ -15,8 +18,33 @@ interface TargetRow {
   readonly session_id: string
   readonly project_path: string | null
   readonly working_path: string | null
+  readonly workspace_kind: string | null
   readonly hive_root_session_id: string | null
   readonly authorization_ceiling: 'yolo' | 'ask-for-approval'
+}
+
+/**
+ * The target of a Session row. A Chat has no project (ADR 0076): its target is the Chat and its
+ * folder, so only the person, or a scope that names the Chat or its Hive, reaches it. Any other
+ * Session with no project stays refused.
+ */
+function targetFromRow(row: TargetRow) {
+  if (!row.project_path && row.workspace_kind !== 'chat-folder') {
+    return Effect.fail(
+      new SessionAuthorizationTargetRepositoryError({
+        operation: 'session-project-missing',
+        cause: { sessionId: row.session_id },
+      }),
+    )
+  }
+  const target: SessionAuthorizationTarget = {
+    sessionId: row.session_id,
+    ...(row.project_path ? { projectPath: row.project_path } : {}),
+    ...(row.working_path ? { workingPath: row.working_path } : {}),
+    hiveRootSessionId: row.hive_root_session_id ?? row.session_id,
+    authorizationCeiling: row.authorization_ceiling,
+  }
+  return Effect.succeed(target)
 }
 
 function workspaceDescendantPrefix(root: string) {
@@ -27,7 +55,7 @@ function resolveSessionTarget(sql: SqlClient.SqlClient, sessionId: string) {
   return Effect.gen(function* () {
     const rows = yield* sql<TargetRow>`
       SELECT sessions.id AS session_id, sessions.project_path, workspace.working_path,
-        session_spawn_lineage.hive_root_session_id,
+        workspace.kind AS workspace_kind, session_spawn_lineage.hive_root_session_id,
         session_execution_profiles.authorization_ceiling
       FROM sessions
       LEFT JOIN session_spawn_lineage ON session_spawn_lineage.child_session_id = sessions.id
@@ -46,21 +74,7 @@ function resolveSessionTarget(sql: SqlClient.SqlClient, sessionId: string) {
         }),
       )
     }
-    if (!row.project_path) {
-      return yield* Effect.fail(
-        new SessionAuthorizationTargetRepositoryError({
-          operation: 'session-project-missing',
-          cause: { sessionId },
-        }),
-      )
-    }
-    return {
-      sessionId: row.session_id,
-      projectPath: row.project_path,
-      ...(row.working_path ? { workingPath: row.working_path } : {}),
-      hiveRootSessionId: row.hive_root_session_id ?? row.session_id,
-      authorizationCeiling: row.authorization_ceiling,
-    }
+    return yield* targetFromRow(row)
   })
 }
 
@@ -133,7 +147,8 @@ function listActiveDescendantTargets(sql: SqlClient.SqlClient, ancestorSessionId
       JOIN descendants ON lineage.parent_session_id = descendants.session_id
     )
     SELECT sessions.id AS session_id, sessions.project_path, workspace.working_path,
-      lineage.hive_root_session_id, session_execution_profiles.authorization_ceiling
+      workspace.kind AS workspace_kind, lineage.hive_root_session_id,
+      session_execution_profiles.authorization_ceiling
     FROM descendants
     JOIN sessions ON sessions.id = descendants.session_id
     JOIN session_control_states AS states ON states.session_id = descendants.session_id
@@ -146,24 +161,7 @@ function listActiveDescendantTargets(sql: SqlClient.SqlClient, ancestorSessionId
     WHERE runs.status IN ('starting', 'active')
     ORDER BY descendants.depth DESC, descendants.session_id ASC
   `.pipe(
-    Effect.flatMap((rows) =>
-      Effect.forEach(rows, (row) =>
-        row.project_path
-          ? Effect.succeed({
-              sessionId: row.session_id,
-              projectPath: row.project_path,
-              ...(row.working_path ? { workingPath: row.working_path } : {}),
-              hiveRootSessionId: row.hive_root_session_id ?? row.session_id,
-              authorizationCeiling: row.authorization_ceiling,
-            })
-          : Effect.fail(
-              new SessionAuthorizationTargetRepositoryError({
-                operation: 'session-project-missing',
-                cause: { sessionId: row.session_id },
-              }),
-            ),
-      ),
-    ),
+    Effect.flatMap((rows) => Effect.forEach(rows, targetFromRow)),
     Effect.mapError((cause) =>
       cause instanceof SessionAuthorizationTargetRepositoryError
         ? cause

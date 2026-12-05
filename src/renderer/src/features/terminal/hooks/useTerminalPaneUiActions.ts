@@ -1,8 +1,6 @@
 import { useCallback, useState } from 'react'
-import {
-  openAbsoluteFileInPreferredWorkspaceEditor,
-  useOpenWorkspaceFile,
-} from '@/features/workspace-files'
+import { useOpenWorkspaceFile } from '@/features/workspace-files/hooks'
+import { openAbsoluteFileInPreferredWorkspaceEditor } from '@/features/workspace-files/lib'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { openWorkspaceWebLink } from '@/shell/open-workspace-web-link'

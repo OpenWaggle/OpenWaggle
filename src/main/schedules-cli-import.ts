@@ -9,9 +9,18 @@ import {
   SCHEDULED_TASKS_EXPORT_TYPE,
 } from './schedules-cli-output'
 
+const EXPORT_V1 = 1
+/** Version 2 may hold a Launch schedule with no project, which starts a new chat each run. */
+const EXPORT_V2 = SCHEDULED_TASKS_EXPORT_SCHEMA_VERSION
+
 const importedTasksSchema = Schema.Array(scheduledTaskInputSchema)
 const exportV1Schema = Schema.Struct({
-  schemaVersion: Schema.Literal(1),
+  schemaVersion: Schema.Literal(EXPORT_V1),
+  type: Schema.Literal(SCHEDULED_TASKS_EXPORT_TYPE),
+  tasks: importedTasksSchema,
+})
+const exportV2Schema = Schema.Struct({
+  schemaVersion: Schema.Literal(EXPORT_V2),
   type: Schema.Literal(SCHEDULED_TASKS_EXPORT_TYPE),
   tasks: importedTasksSchema,
 })
@@ -24,7 +33,10 @@ const exportV1Schema = Schema.Struct({
 const IMPORTABLE_EXPORT_VERSIONS: ReadonlyMap<
   number,
   (parsed: unknown) => readonly ScheduledTaskInput[]
-> = new Map([[1, (parsed: unknown) => decodeUnknownExactOrThrow(exportV1Schema, parsed).tasks]])
+> = new Map([
+  [EXPORT_V1, (parsed: unknown) => decodeUnknownExactOrThrow(exportV1Schema, parsed).tasks],
+  [EXPORT_V2, (parsed: unknown) => decodeUnknownExactOrThrow(exportV2Schema, parsed).tasks],
+])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

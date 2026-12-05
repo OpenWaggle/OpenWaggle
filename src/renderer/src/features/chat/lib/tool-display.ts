@@ -144,6 +144,8 @@ interface ActionTextParams {
   readonly isRunning: boolean
   /** The Session a hive-tool call acts on, as the Hive knows it. */
   readonly sessionTarget?: SessionsToolTarget | null
+  /** The `details` of the call's result, once it has one. */
+  readonly resultDetails?: unknown
 }
 
 /**
@@ -153,7 +155,12 @@ interface ActionTextParams {
 export function resolveActionText(params: ActionTextParams) {
   const label = isPiNativeToolName(params.name)
     ? null
-    : openWaggleToolLabel(params.name, params.args, params.sessionTarget ?? null)
+    : openWaggleToolLabel(
+        params.name,
+        params.args,
+        params.sessionTarget ?? null,
+        params.resultDetails,
+      )
   if (params.awaitingResult) {
     const result: string =
       label?.requested ?? formatStatusActionText('Requested', params.name, params.args)

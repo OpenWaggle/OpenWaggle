@@ -1253,7 +1253,7 @@ A managed git worktree backing one Workspace resource. One or more sessions may 
 _Avoid_: branch (ambiguous here), session branch, checkout
 
 **Workspace resource**:
-The stable OpenWaggle identity for one execution working tree: either the project's primary local checkout or a managed Session worktree, together with its repository, path, git birth provenance, lifecycle, and session memberships.
+The stable OpenWaggle identity for one execution working tree: the project's primary local checkout, a managed Session worktree, or a Chat folder, together with its path, lifecycle, session memberships and, when it belongs to a project, its repository and git birth provenance.
 _Avoid_: session, project, process cwd, conversation branch
 
 **Workspace binding**:
@@ -1515,6 +1515,26 @@ _Avoid_: sidebar settings (it is not in Settings), layout state (window geometry
 **Sidebar filter**:
 A narrowing of the sidebar that hides sessions: a **State chip** or the text filter. Never persisted, because a filter that subtracts sessions should not outlive the intent behind it, and an app that opened on an unexplained subset would look broken.
 _Avoid_: search (it narrows in place rather than producing results), sidebar view preference (that persists; this does not)
+
+### Chats
+
+**Chat**:
+A Session that belongs to no project and works in a **Chat folder**.
+_Avoid_: scratch session, scratch thread, projectless session, global session, chat (for the conversation of a Session in a project)
+
+**Chat folder**:
+The folder OpenWaggle creates for one **Chat** to work in.
+_Avoid_: scratch folder, scratch directory (that is a Session's temporary one), session folder, sandbox
+
+**Chat instructions**:
+Text the user writes once in Settings that every **Chat** receives after its opening instructions.
+_Avoid_: custom instructions, system prompt, memory, persona
+
+### Web search
+
+**Web search**:
+The agent's built-in ability to search the web and read web pages.
+_Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 
 ## Relationships
 
@@ -2150,6 +2170,22 @@ _Avoid_: search (it narrows in place rather than producing results), sidebar vie
 - Settings > Worktrees can archive every Session bound to a managed **Session worktree** and then remove it, in one confirmed action that names each Session. Removal blockers (an active Run, an open terminal, a running Action) still apply.
 - Each **Automatic worktree removal** run is recorded on Settings > Worktrees with what it removed. A run that removed something also shows one toast the next time the app opens. A worktree past the chosen number of days that the rule kept, because of uncommitted changes or unpushed commits, is listed with the reason it was kept.
 - A launch that uses **Work-locally fallback** or is cancelled leaves no `Worktree created` trace, because no successful worktree creation occurred.
+- A **Chat** is a Session, so its agent has the same access to the computer as in a project; the **Chat folder** is where it works, not a boundary on what it can reach.
+- Each **Chat** has its own **Chat folder**. Archiving the Chat keeps the folder; deleting the Chat moves the folder to the operating system's Trash.
+- The sidebar lists **Chats** in their own section, apart from the project list. A Session in a project is never called a chat.
+- A **Chat folder** is a **Workspace resource** that belongs to no project, so a **Chat** has no **Session environment mode** and uses app-wide settings only.
+- A **Chat** can be moved to a project. From then on it is a Session in that project and no longer a Chat; the conversation is the same one.
+- A moved **Chat** keeps its **Chat folder**: nothing is copied into the project, and deleting the Session still moves that folder to the Trash.
+- A file attached in a **Chat** is also copied into its **Chat folder**, whatever its type, so the agent can work on the copy; attaching never changes the original.
+- The agent in a **Chat** is a general assistant, not a coding agent: OpenWaggle writes its opening instructions, where a Session in a project keeps Pi's.
+- Those instructions tell the agent to ask before it deletes or overwrites anything outside the **Chat folder**; that is an instruction the model can ignore, not a boundary.
+- **Chat instructions** apply to every **Chat** and to no Session in a project; a **Chat** moved to a project stops receiving them.
+- **Web search** is on in every **Chat** and every Session in a project unless the user turns it off in Settings.
+- A search sends the question text to a search service outside the computer, and the conversation names that service.
+- When a search service reaches its limit, **Web search** tries the next service in the user's order; with none left, the agent searches in the **Browser preview** and says so.
+- A **Chat** can be a **Queen Session**: its Worker Sessions belong to no project and work in the same **Chat folder**.
+- A **Chat** can be the target of a **Heartbeat**, as a Session in a project can; the **Heartbeat** stays with the conversation when the **Chat** is moved to a project.
+- Moving a **Chat** to a project moves that one Session: its Worker Sessions stay where they are, and Worker Sessions started afterwards work in the project.
 - A **Failed worktree launch** keeps the submitted user message visible and presents `Retry`, `Work locally`, `Cancel`, and `More details`. Retry and Work locally continue the retained turn exactly once; Cancel removes it and restores its exact pre-send draft.
 - A **Failed worktree launch** does not also restore the retained message into the composer, because representing the same intent as both a transcript turn and a draft invites a duplicate send.
 - The **Session context row** states which project, environment, and ref the next send uses: its **Project picker** chooses the project, its environment control owns the **Session environment mode**, and its **Run target picker** owns the **Run target**, which resolves to the checked-out branch or the **Worktree base ref** depending on the mode. It is distinct from the **Branch-diff base ref** chosen in the diff panel.
@@ -2440,6 +2476,9 @@ _Avoid_: search (it narrows in place rather than producing results), sidebar vie
 > **Dev:** "Are untrusted extension docs hidden from docs discovery?"
 > **Domain expert:** "No — local docs are discoverable; trust and lifecycle are metadata, not visibility gates."
 
+> **Dev:** "Does a **Chat** stop the agent from touching files outside its **Chat folder**?"
+> **Domain expert:** "No — a **Chat** is a Session with no project, not a sandbox. The **Chat folder** is where its files land, and the access mode applies exactly as it does in a project."
+
 ## Flagged ambiguities
 
 - `openwaggle agents` keeps only Agent-definition authoring (`validate`, `import`, `explain`, and the file edits `create`, `update`, `duplicate`, `delete`, `refresh`), which works on definition files rather than coordinating a **Hive**; discovering definitions is the **Hive CLI**'s `agent-definitions-list` and `agent-definitions-search`, so each action has one command.
@@ -2496,6 +2535,7 @@ _Avoid_: search (it narrows in place rather than producing results), sidebar vie
 - "pinned order" conflated two ideas. Resolved: **Manual order** is the sequence the user drags and owns; **Pinned sort** is the rule currently ordering the section. Switching **Pinned sort** away from Manual and back must return the user's **Manual order** unchanged.
 - "green CI" was used to mean both the three enforced merge checks and the whole pipeline including Electron E2E. Resolved: there is one **CI gate** (ADR 0033 removed the merge queue and the Electron E2E suite); it runs on PRs and on the push to `main`, and passing it merges a PR directly.
 - "usage" alone is ambiguous between the anonymous telemetry feature and token/cost aggregates. Resolved: the telemetry feature is **Usage statistics** (see ADRs 0044–0046); the token and cost aggregates surface is the **Usage & Cost view**. Copy never shortens either to bare "usage".
+- "chat" was used for the message box of any Session, in the **Add selection to chat** and **Add image to chat** labels. Resolved: a **Chat** is a Session that belongs to no project, and a Session in a project is a session; those two labels keep their wording as UI labels only.
 
 ### Terminals
 
@@ -2739,7 +2779,7 @@ _Avoid_: cost source, price state, fallback cost
 ### Scheduled tasks
 
 **Scheduled task**:
-A saved prompt, schedule, and target, owned by one project, that OpenWaggle delivers without a person sending it each time.
+A saved prompt, schedule, and target that OpenWaggle delivers without a person sending it each time. It is owned by one project, or by none when it wakes or starts a **Chat**.
 _Avoid_: automation (taken by **Workspace automation enablement** and hidden QA automation), cron job, routine
 
 **Heartbeat**:
@@ -2791,7 +2831,8 @@ The **Session Host** turning a **Heartbeat** off by itself, after a `done` **Run
 _Avoid_: auto-disable, expiry, stop (the user's own pause)
 
 - A **Scheduled task** is exactly one **Heartbeat** or one **Launch schedule**.
-- A **Heartbeat** targets exactly one Session; a **Launch schedule** targets one project and creates a new root Session per **Scheduled task run**, never a Worker.
+- A **Heartbeat** targets exactly one Session; a **Launch schedule** targets one project, or none, and creates a new root Session per **Scheduled task run**, never a Worker.
+- A **Launch schedule** with no project starts a new **Chat** at each **Scheduled task run** and has no Workspace placement.
 - The **Session Host** schedules every **Scheduled task**, and does not idle-exit while at least one is enabled; nothing fires while the Host is not running or the machine is asleep.
 - Firings missed while the **Session Host** was down or the machine was asleep produce at most one catch-up **Scheduled task run**, never one per missed firing.
 - A **Heartbeat** fires only into an idle Session: no active Run, nothing in its **Follow-up queue**, and no parked request. It never steers or queues; it waits, and a firing still waiting at the next fire time is recorded as skipped.
@@ -2805,7 +2846,7 @@ _Avoid_: auto-disable, expiry, stop (the user's own pause)
 - Creating a **Heartbeat** also requires `sessions:message` on its target Session, and creating a **Launch schedule** requires `sessions:create` and `sessions:start` in its project, so a **Scheduled task** never does more than its creator could do by hand.
 - An agent creates a **Scheduled task** through the **Hive tool** only when the user asks directly or a project or skill instruction authorizes it; work already in progress is finished in the current Run, not scheduled.
 - An MCP client cannot create, read or change a **Scheduled task** in v1: an `openwaggle mcp serve` process's grants end with the process, so no later **Scheduled task run** could revalidate them. MCP-driven agents ask the user, or use the **Hive CLI** under a **CLI client profile**.
-- A **Scheduled task** is opened where the user is: in the **Scheduled panel** when a chat in its project is open, otherwise in **Scheduled tasks settings**; its editor replaces the detail in that same place and is never a modal.
+- A **Scheduled task** is opened where the user is: in the **Scheduled panel** when a Session in its project is open, otherwise in **Scheduled tasks settings**; its editor replaces the detail in that same place and is never a modal.
 - A **Launch schedule**'s Sessions are ordinary sidebar Sessions marked with a scheduled provenance icon; there is no separate inbox, and no **Scheduled task run** is required to end its reply in a particular format.
 - A **Heartbeat** notifies only on failure or attention by default and a **Launch schedule** on every run; a **Scheduled task** disabled or skipped for an authority reason always produces an **Agent notification**.
 - Every **Heartbeat** has a way to finish: a **Stop condition**, an end date, a run count, or an explicit indefinite. Creating one without is refused by the Host, the **Hive tool**, the CLI and the editor; a Heartbeat created before this rule is indefinite and says it has no end. A **Launch schedule** has no **Stop condition**, **Wake check** or **Auto-pause**.

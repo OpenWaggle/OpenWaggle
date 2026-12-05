@@ -34,6 +34,12 @@ export interface ChatRouteSearch {
   readonly filePath?: string | undefined
   // explicit undefined: a TanStack Router search update clears this param with undefined
   readonly fileLine?: number | undefined
+  /**
+   * The folder `filePath` is in when it is not the one the Files panel shows: a Chat moved to a
+   * project opens a file from the Chat folder it still owns (ADR 0076).
+   */
+  // explicit undefined: a TanStack Router search update clears this param with undefined
+  readonly fileRoot?: string | undefined
   // explicit undefined: a TanStack Router search update clears this param with undefined
   readonly resourceView?: 'sources' | 'outputs' | undefined
   // explicit undefined: a TanStack Router search update clears this param with undefined
@@ -135,9 +141,16 @@ export function parseChatRouteSearch(rawSearch: object) {
   if (panel === 'file') {
     const filePath = parseSearchToken(search.filePath)
     const fileLine = parseFileLine(search.fileLine)
+    const fileRoot = parseSearchToken(search.fileRoot)
     // Files without a path is the navigator on its own (ADR 0043).
     const result: ChatRouteSearch = filePath
-      ? { ...base, panel, filePath, ...(fileLine ? { fileLine } : {}) }
+      ? {
+          ...base,
+          panel,
+          filePath,
+          ...(fileLine ? { fileLine } : {}),
+          ...(fileRoot ? { fileRoot } : {}),
+        }
       : { ...base, panel }
     return result
   }

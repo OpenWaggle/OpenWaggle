@@ -102,21 +102,8 @@ export function WelcomeScreen({
             </div>
           </div>
         ) : (
-          <div className="mt-5 space-y-2">
-            <h2 className={WELCOME_KICKER_CLASS}>Let&apos;s build</h2>
-            <Button
-              variant="unstyled"
-              type="button"
-              onClick={() => {
-                onOpenProject?.()
-              }}
-              className="inline-flex max-w-sm items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm text-text-tertiary transition-colors hover:border-border-light hover:text-text-secondary"
-              title="Open project picker"
-            >
-              <FolderOpen className="size-4 shrink-0" />
-              <span>Select a project folder to get started</span>
-            </Button>
-          </div>
+          // With no project the draft is a new Chat, which asks for no folder (ADR 0076).
+          <h2 className={`mt-5 ${WELCOME_KICKER_CLASS}`}>What can I help with?</h2>
         )}
       </div>
     </section>

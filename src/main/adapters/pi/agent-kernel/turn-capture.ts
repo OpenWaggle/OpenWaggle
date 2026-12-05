@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import { copyFile, mkdtemp, rm, stat, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -42,6 +43,20 @@ export async function captureTurnCheckpoint(input: {
 }) {
   try {
     const sessionId = SessionId(String(input.session.id))
+    // A Chat has no checkout to snapshot (ADR 0076). Its folder may sit inside a repository, such
+    // as a home folder kept in Git, which git must never stage or write refs into. Its turns are
+    // recorded with no diff, so fold durations still hold.
+    if (isChatSession(input.session)) {
+      await recordTurnCheckpoint({
+        sessionId,
+        turnId: input.runId,
+        diff: '',
+        snapshotRef: null,
+        startedAt: input.startedAt,
+      })
+      await pruneTurnCheckpoints(sessionId, MAX_CHECKPOINTS_PER_SESSION)
+      return
+    }
     const previousRef = await getLatestSnapshotRef(sessionId)
     if (input.workspaceMayHaveChanged === false) {
       // Diagnosable: a wrong skip moves the Run's files into the next changing Run's diff.

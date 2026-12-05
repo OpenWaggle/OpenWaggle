@@ -171,6 +171,8 @@ export interface ResourceSummarySectionInput {
   readonly onOpenImage: (resourceId: string) => void
   readonly onAttachSource?: () => void
   readonly onReferenceSource?: () => void
+  /** The Session is a Chat, whose files are in its own folder (ADR 0076). */
+  readonly inChat?: boolean
 }
 
 export function ResourceSummarySection({
@@ -184,6 +186,7 @@ export function ResourceSummarySection({
     onOpenImage,
     onAttachSource,
     onReferenceSource,
+    inChat = false,
   },
 }: {
   readonly input: ResourceSummarySectionInput
@@ -207,6 +210,7 @@ export function ResourceSummarySection({
       actions={
         title === 'Sources' && onAttachSource && onReferenceSource ? (
           <SessionSourceAddMenu
+            inChat={inChat}
             onAttachFiles={onAttachSource}
             onReferenceProjectFile={onReferenceSource}
           />

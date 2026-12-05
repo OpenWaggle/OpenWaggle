@@ -4,6 +4,8 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { queryKeys } from '@/queries/query-keys'
 import { createSidebarSessionActions } from '../sidebar-session-actions'
 
+const NOTHING_KEPT = { keptChatFolders: [] }
+
 const mocks = vi.hoisted(() => ({
   archiveSession: vi.fn(),
   showConfirm: vi.fn(),
@@ -38,6 +40,7 @@ it('shows the deletion reason without transport details and does not navigate aw
     queryClient: new QueryClient(),
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
+    showPersistentToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
     deleteSession: async () => {
       throw new Error(`Error invoking remote method 'sessions:delete': Error: ${reason}`)
@@ -77,8 +80,9 @@ it('refreshes a committed archive after cleanup fails and preserves that error i
     queryClient,
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
+    showPersistentToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
-    deleteSession: vi.fn(),
+    deleteSession: vi.fn(async () => NOTHING_KEPT),
     loadChatSessions,
     loadSessionTrees,
     refreshSessionWorkspace: vi.fn(),
@@ -119,6 +123,7 @@ it.each(['archive', 'delete'] as const)(
       queryClient: new QueryClient(),
       selectedModel: SupportedModelId('openai/gpt-5'),
       showToast: vi.fn(),
+      showPersistentToast: vi.fn(),
       clearTransientDraftContext: vi.fn(),
       deleteSession: async () => {
         throw new Error('1 Worker could not be deleted.')
@@ -156,7 +161,7 @@ function navigation(input: {
 
 function archiveActions(
   input: Parameters<typeof navigation>[0] & {
-    readonly deleteSession?: (id: SessionId) => Promise<void>
+    readonly deleteSession?: (id: SessionId) => Promise<unknown>
   },
 ) {
   const navigate = vi.fn()
@@ -172,8 +177,12 @@ function archiveActions(
     queryClient: new QueryClient(),
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
+    showPersistentToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
-    deleteSession: input.deleteSession ?? vi.fn(async () => undefined),
+    deleteSession: async (id) => {
+      await input.deleteSession?.(id)
+      return NOTHING_KEPT
+    },
     loadChatSessions: async () => {},
     loadSessionTrees: async () => {},
     refreshSessionWorkspace: async () => {},

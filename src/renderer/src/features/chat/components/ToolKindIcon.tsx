@@ -8,6 +8,7 @@ import {
   FileText,
   FolderOpen,
   GitPullRequest,
+  Globe,
   Goal,
   MousePointerClick,
   PencilLine,
@@ -37,6 +38,7 @@ const TOOL_KIND_ICONS: Record<ToolKind, ToolKindIconComponent> = {
   scm: GitPullRequest,
   goals: Goal,
   waggle: ArrowRightLeft,
+  web: Globe,
   other: Box,
 }
 

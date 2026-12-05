@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { useChatStore } from '@/features/chat/state'
 import { insertComposerInvocation } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state/composer-store'
-import { useProject } from '@/features/sessions/hooks'
 import { Button } from '@/shared/ui/Button'
 import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
 import { Popover } from '@/shared/ui/Popover'
+import { useComposerProjectPath } from '../hooks/useComposerProjectPath'
 import { ComposerSessionMcpSwitch } from './ComposerSessionMcpSwitch'
 
 interface ComposerAttachButtonProps {
@@ -48,10 +48,12 @@ export function ComposerAttachButton({
   disabled: contextDisabled,
 }: ComposerAttachButtonProps) {
   const [open, setOpen] = useState(false)
-  const { projectPath } = useProject()
+  const projectPath = useComposerProjectPath()
   const setSlashMenuFilter = useComposerStore((state) => state.setSlashMenuFilter)
   const activeSessionId = useChatStore((state) => state.activeSessionId)
-  const disabled = contextDisabled || !projectPath
+  const disabled = contextDisabled === true
+  // A composer with no project is a Chat's: it has no project files and no Waggle (ADR 0076).
+  const inChat = projectPath === null
 
   function invoke(invocation: '@' | '/', filter: 'all' | 'skills' | 'waggle' = 'all') {
     if (disabled) return
@@ -73,7 +75,7 @@ export function ComposerAttachButton({
           className="flex size-8 items-center justify-center rounded-lg text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-primary"
           disabled={disabled}
           onClick={toggle}
-          title={projectPath ? 'Add to message' : 'Select a project first'}
+          title="Add to message"
           variant="unstyled"
         >
           <Plus aria-hidden="true" className="size-4" />
@@ -91,29 +93,37 @@ export function ComposerAttachButton({
           fileInputRef.current?.click()
         }}
       />
-      <AddMenuItem
-        description="Insert an @ reference to a project file"
-        icon={<FileCode2 aria-hidden="true" className="size-4" />}
-        label="Reference project file"
-        onSelect={() => invoke('@')}
-      />
+      {inChat ? null : (
+        <AddMenuItem
+          description="Insert an @ reference to a project file"
+          icon={<FileCode2 aria-hidden="true" className="size-4" />}
+          label="Reference project file"
+          onSelect={() => invoke('@')}
+        />
+      )}
       <div className="my-1 border-t border-border-light" />
       <div className={MENU_SECTION_LABEL_CLASS}>OpenWaggle</div>
       <AddMenuItem
-        description="Apply an enabled project skill"
+        description={inChat ? 'Apply an enabled skill' : 'Apply an enabled project skill'}
         icon={<Sparkles aria-hidden="true" className="size-4" />}
         label="Use a skill"
         onSelect={() => invoke('/', 'skills')}
       />
-      <AddMenuItem
-        description="Run with a multi-agent collaboration preset"
-        icon={<Radio aria-hidden="true" className="size-4" />}
-        label="Start Waggle"
-        onSelect={() => invoke('/', 'waggle')}
-      />
-      {activeSessionId ? <ComposerSessionMcpSwitch sessionId={activeSessionId} /> : null}
+      {inChat ? null : (
+        <AddMenuItem
+          description="Run with a multi-agent collaboration preset"
+          icon={<Radio aria-hidden="true" className="size-4" />}
+          label="Start Waggle"
+          onSelect={() => invoke('/', 'waggle')}
+        />
+      )}
+      {activeSessionId ? (
+        <ComposerSessionMcpSwitch sessionId={activeSessionId} inChat={inChat} />
+      ) : null}
       <p className="mx-1 mt-1 border-t border-border-light px-2 pb-1 pt-2 text-xs text-text-muted">
-        Drop files here, or type @ for files and / for skills or Waggle.
+        {inChat
+          ? 'Drop files here, or type / for skills.'
+          : 'Drop files here, or type @ for files and / for skills or Waggle.'}
       </p>
     </Popover>
   )

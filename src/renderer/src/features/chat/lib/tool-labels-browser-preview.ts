@@ -136,10 +136,30 @@ function previewLabels() {
 
 const PREVIEW_LABELS = previewLabels()
 
+/** Search pages the agent opens when web search has no service left (ADR 0077). */
+const SEARCH_SITES: ReadonlySet<string> = new Set([
+  'duckduckgo.com',
+  'www.google.com',
+  'www.bing.com',
+])
+
+/** The site of a search results address, such as `https://duckduckgo.com/?q=…`. */
+function searchSite(args: JsonObject) {
+  const url = URL.parse(previewUrl(args) ?? '')
+  return url && SEARCH_SITES.has(url.hostname) && url.searchParams.has('q') ? url.hostname : null
+}
+
+const BROWSER_SEARCH: Verbs = {
+  running: 'Searching in the browser on',
+  done: 'Searched in the browser on',
+}
+
 /** The `preview_*` tools that drive the Session's browser preview. */
 export function previewLabel(name: string, args: JsonObject) {
   const entry = PREVIEW_LABELS.get(name)
   if (!entry) return null
+  const site = name === 'preview_open' || name === 'preview_navigate' ? searchSite(args) : null
+  if (site) return label(BROWSER_SEARCH, site, BROWSER_TITLE, ' ')
   const target = entry.detail(args)
   if (entry.bare) {
     return target

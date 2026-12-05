@@ -1,6 +1,6 @@
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
-import type { ScheduledTaskTarget } from '@shared/types/scheduled-task'
+import { isNewChatLaunchTarget, type ScheduledTaskTarget } from '@shared/types/scheduled-task'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
@@ -11,7 +11,7 @@ const PROBE_TEXT = 'Scheduled task authorization probe.'
 
 /**
  * The Session Control request a Scheduled task run sends: a Run start for a Heartbeat, a Session
- * launch for a Launch schedule. A task never does more than its creator could do by hand, so
+ * launch for a Launch schedule, which launches a new Chat when it has no project. A task never does more than its creator could do by hand, so
  * creating one is authorized as that request would be (ADR 0057), and each run sends it.
  */
 export function scheduledTaskRunPayload(input: {
@@ -57,9 +57,15 @@ export function scheduledTaskRunPayload(input: {
       idempotencyKey: input.idempotencyKey,
       command: {
         operation: 'launch',
-        projectPath: target.projectPath,
+        // With no project, each run starts a new Chat in a Chat folder of its own (ADR 0076).
+        ...(target.projectPath === null
+          ? { chat: {} }
+          : {
+              projectPath: target.projectPath,
+              workspace:
+                target.workspace === 'local' ? { mode: 'local' } : { mode: 'new-worktree' },
+            }),
         ...(input.title ? { title: input.title } : {}),
-        workspace: target.workspace === 'local' ? { mode: 'local' } : { mode: 'new-worktree' },
         ...(Object.keys(specialization).length > 0 ? { specialization } : {}),
         objective: input.text,
         attachmentIds: [],
@@ -76,6 +82,10 @@ export type ScheduledTaskTargetAuthorization =
       readonly code: 'capability_denied' | 'target_scope_denied' | 'target_not_found'
       readonly message: string
     }
+
+/** A new chat each run acts only for the person (ADR 0076), so say how to schedule it instead. */
+const NEW_CHAT_SCOPE_REFUSAL =
+  'Only the person, or a Scheduled task acting for them, starts a new chat. This task would act for a client profile or for an agent limited to one project. Name projectPath to launch in a project instead, or ask the person to create the task.'
 
 function refusal(error: unknown) {
   if (error instanceof LocalSessionCommandAuthorizationError) {
@@ -113,6 +123,13 @@ export function authorizeScheduledTaskTarget(
   })
   return authorizeLocalSessionCommand({ caller, payload }).pipe(
     Effect.as<ScheduledTaskTargetAuthorization>({ authorized: true }),
-    Effect.catch((error) => Effect.succeed(refusal(error))),
+    Effect.catch((error) => {
+      const refused = refusal(error)
+      return Effect.succeed(
+        refused.code === 'target_scope_denied' && isNewChatLaunchTarget(target)
+          ? { ...refused, message: NEW_CHAT_SCOPE_REFUSAL }
+          : refused,
+      )
+    }),
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useChat } from '@/features/chat/hooks'
-import { useProject } from '@/features/sessions/hooks'
+import { useOpenProjectPath } from '@/features/sessions/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
 import { terminalOwnerContext } from '@/features/terminal'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
@@ -17,7 +17,7 @@ import { useWorkspacePanelStore } from '../workspace-panel-store'
  */
 export function RightPanelMaximizePublisher() {
   const { activeSession } = useChat()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const { ownerKey } = terminalOwnerContext(activeSession ?? null, projectPath ?? null)
   const maximized = useWorkspacePanelStore((state) => state.groups[ownerKey]?.maximized === true)
   const guided = useRightSidebarCoordinator((state) => state.activeClaim?.kind === 'action-panel')

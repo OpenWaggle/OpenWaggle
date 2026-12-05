@@ -102,6 +102,8 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0073-a-repositorys-main-checkout-owns-its-project-actions.md`
 - `docs/adr/0074-default-models-are-chosen-deliberately-and-a-project-can-share-one.md`
 - `docs/adr/0075-a-prompt-rail-navigates-a-transcript-by-its-user-messages.md`
+- `docs/adr/0076-a-chat-is-a-session-with-no-project-and-no-sandbox.md`
+- `docs/adr/0077-web-search-is-an-owned-fork-of-pi-web-access-on-by-default.md`
 
 ## Testing
 

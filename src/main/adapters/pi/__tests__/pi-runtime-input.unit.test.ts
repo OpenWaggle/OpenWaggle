@@ -92,6 +92,36 @@ describe('buildPiPromptInput', () => {
     expect(result.text.length).toBeGreaterThan(0)
   })
 
+  it("tells the agent where each attachment's copy in a Chat folder is", () => {
+    const models = makeModels()
+    const [image, pdf] = makePayload().attachments
+    if (!image || !pdf) throw new Error('Expected two attachments.')
+    const result = buildPiPromptInput(
+      models.text,
+      makePayload({
+        attachments: [
+          { ...image, chatFolderCopyPath: '/chats/rent/diagram.png' },
+          {
+            ...pdf,
+            kind: 'file',
+            name: 'budget.xlsx',
+            mimeType: 'application/octet-stream',
+            extractedText: '',
+            chatFolderCopyPath: '/chats/rent/budget (2).xlsx',
+          },
+        ],
+      }),
+    )
+
+    expect(result.text).toBe(
+      [
+        'Inspect these files',
+        '[Attachment: diagram.png]\nCopied to: /chats/rent/diagram.png\nArchitecture diagram',
+        '[Attachment: budget.xlsx]\nCopied to: /chats/rent/budget (2).xlsx',
+      ].join('\n\n'),
+    )
+  })
+
   it('keeps reported visualization state separate from visible prompt text', () => {
     const models = makeModels()
     const result = buildPiPromptInput(

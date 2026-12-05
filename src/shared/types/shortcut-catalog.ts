@@ -46,7 +46,14 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     command: 'chat.new',
     label: 'New session',
-    description: 'Start a draft session in the active project',
+    description: 'Start a session in the active project, or a chat without one',
+    group: 'Navigation',
+    scope: 'application',
+  },
+  {
+    command: 'chats.new',
+    label: 'New chat',
+    description: 'Start a Chat that belongs to no project',
     group: 'Navigation',
     scope: 'application',
   },

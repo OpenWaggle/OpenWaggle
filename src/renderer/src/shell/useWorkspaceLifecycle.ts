@@ -14,7 +14,7 @@ import {
 } from '@/features/session-summary'
 import { copySessionLink } from '@/features/sessions/commands'
 import {
-  useProject,
+  useOpenProjectPath,
   useSessionProjectPath,
   useSessionStatusMonitor,
   useSessions,
@@ -154,7 +154,7 @@ function previewShortcutHandlers(
 export function useWorkspaceLifecycle() {
   useSessionResourceInvalidation()
   useSessionHiveInvalidation()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const {
     activeSessionId,
     activeSession,
@@ -186,9 +186,9 @@ export function useWorkspaceLifecycle() {
   const { toggleDiff, toggleSessionTree } = useDiffRouteNavigation()
   const viewedSessionId = useViewedSessionId()
   const activeShortcutRules = useActiveShortcutRules(shortcutRules, viewedSessionId)
-  function startDraftSessionRoute() {
+  function startDraftSessionRoute(draftProjectPath: string | null) {
     closeCommandSurface()
-    startDraftSession(projectPath)
+    startDraftSession(draftProjectPath)
     void navigate({ to: '/' })
   }
 
@@ -250,7 +250,9 @@ export function useWorkspaceLifecycle() {
         commandSurface === 'commands' ? closeCommandSurface() : openCommandSurface('commands'),
       'filePicker.toggle': () =>
         commandSurface === 'files' ? closeCommandSurface() : openCommandSurface('files'),
-      'chat.new': startDraftSessionRoute,
+      'chat.new': () => startDraftSessionRoute(projectPath),
+      // A draft with no project is a new Chat (ADR 0076).
+      'chats.new': () => startDraftSessionRoute(null),
       'terminal.toggle': terminalCommands.toggleTerminal,
       'terminal.new': terminalCommands.newTerminal,
       'terminal.split': terminalCommands.splitTerminal,

@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
@@ -115,6 +116,23 @@ function registerPrepareAttachmentHandler() {
   )
 }
 
+/**
+ * A Chat has no project to resolve paths against (ADR 0076); the paths a window sends are the
+ * absolute ones of picked, dropped and pasted files, so the home folder stands in.
+ */
+function registerPrepareChatAttachmentHandler() {
+  typedHandle('attachments:prepare-for-chat', (_event, rawPaths: unknown) =>
+    Effect.gen(function* () {
+      const paths = yield* decodeSessionOperationArgument(attachmentPathsArgumentSchema, rawPaths)
+      return yield* prepareAttachmentsThroughHost(
+        os.homedir(),
+        paths.map((filePath) => ({ path: filePath })),
+        { forChat: true },
+      )
+    }),
+  )
+}
+
 function registerPrepareFromTextAttachmentHandler() {
   typedHandle(
     'attachments:prepare-from-text',
@@ -200,6 +218,7 @@ export function registerAttachmentHandlers() {
   })
 
   registerPrepareAttachmentHandler()
+  registerPrepareChatAttachmentHandler()
   registerPrepareFromTextAttachmentHandler()
   registerPrepareImageFromBytesAttachmentHandler()
   registerDiscardAttachmentHandler()

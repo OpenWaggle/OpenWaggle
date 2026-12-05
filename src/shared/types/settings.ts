@@ -14,6 +14,7 @@ import { DEFAULT_DESKTOP_NOTIFICATION_SETTINGS } from './desktop-notification'
 import { DEFAULT_SHORTCUT_RULES, shortcutBindingsFromRules } from './shortcuts'
 import { DEFAULT_SYNTAX_THEME_SELECTIONS } from './syntax'
 import { DEFAULT_UPDATE_CHANNEL } from './update-channel'
+import { DEFAULT_WEB_SEARCH_SETTINGS } from './web-search-settings'
 import { DEFAULT_AUTOMATIC_WORKTREE_REMOVAL } from './worktree-inventory'
 
 export type Provider = string
@@ -117,11 +118,13 @@ export const DEFAULT_SETTINGS: Settings = {
   browserRecordingFrameRate: DEFAULT_BROWSER_PREVIEW_RECORDING_FRAME_RATE,
   browserAutoShowFloatingPreview: DEFAULT_BROWSER_PREVIEW_AUTO_SHOW_FLOATING,
   enableAgentBrowserAccess: true,
+  webSearch: DEFAULT_WEB_SEARCH_SETTINGS,
   compactionThresholdPercent: DEFAULT_COMPACTION_THRESHOLD_PERCENT,
   codemodeEnabled: true,
   cacheWarming: 'streaming',
   piRuntimeSettingsChosen: { codemodeEnabled: false, cacheWarming: false },
   sessionTitleModel: DEFAULT_SESSION_TITLE_MODEL,
+  chatInstructions: '',
   appearancePreferences: DEFAULT_APPEARANCE_PREFERENCES,
   changeRequestOpenDestination: null,
   changeRequestOpenDestinationByProject: {},

@@ -132,7 +132,7 @@ describe('openwaggle schedules machine output (ADR 0063)', () => {
     expect(await runSchedulesCli(['export', '--json'])).toBe(0)
 
     expect(lastJson()).toEqual(plain)
-    expect(plain).toMatchObject({ schemaVersion: 1, type: 'scheduled-tasks' })
+    expect(plain).toMatchObject({ schemaVersion: 2, type: 'scheduled-tasks' })
     expect(Object.keys(plain)).toEqual(['schemaVersion', 'type', 'tasks'])
     expect(plain.tasks.map((task: { name: string }) => task.name)).toEqual([
       'Morning triage',
@@ -211,7 +211,7 @@ describe('openwaggle schedules machine output (ADR 0063)', () => {
   })
 
   it('refuses an export from a newer schema version without creating anything', async () => {
-    const file = importFile({ schemaVersion: 2, type: 'scheduled-tasks', tasks: [] })
+    const file = importFile({ schemaVersion: 3, type: 'scheduled-tasks', tasks: [] })
 
     expect(await runSchedulesCli(['import', file, '--json'])).toBe(2)
 
@@ -222,7 +222,7 @@ describe('openwaggle schedules machine output (ADR 0063)', () => {
       error: {
         kind: 'usage',
         message:
-          'This export has schemaVersion 2, written by a newer OpenWaggle. This version imports schemaVersion 1 and earlier. Update OpenWaggle, then import the file again.',
+          'This export has schemaVersion 3, written by a newer OpenWaggle. This version imports schemaVersion 2 and earlier. Update OpenWaggle, then import the file again.',
       },
     })
   })

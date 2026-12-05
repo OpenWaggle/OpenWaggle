@@ -18,6 +18,8 @@ export type ScheduledTaskEditorTarget =
       readonly kind?: ScheduledTaskKind
       readonly sessionId?: string
       readonly projectPath?: string
+      /** Opened in a Chat: into this chat, or a new chat each time (ADR 0076). */
+      readonly chat?: boolean
     }
   | { readonly mode: 'edit'; readonly task: ScheduledTask }
 
@@ -28,6 +30,7 @@ function initialDraft(target: ScheduledTaskEditorTarget) {
     timeZone: machineTimeZone(),
     ...(target.sessionId ? { sessionId: target.sessionId } : {}),
     ...(target.projectPath ? { projectPath: target.projectPath } : {}),
+    ...(target.chat ? { chat: true } : {}),
   })
 }
 

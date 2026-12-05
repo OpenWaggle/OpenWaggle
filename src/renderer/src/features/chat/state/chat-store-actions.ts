@@ -32,6 +32,7 @@ import {
 import { beginSessionRead, markSessionMutation } from './chat-store-session-reads'
 import { revalidateCachedSession } from './chat-store-session-revalidation'
 import { applySessionTitle } from './chat-store-title-actions'
+import type { createChatDraftActions } from './chat-store-chat-draft'
 import type { ChatActions, ChatState } from './chat-store-types'
 import {
   draftMaterializationGeneration,
@@ -245,7 +246,7 @@ async function deleteSession(id: SessionId, set: ChatSet, get: ChatGet) {
   removeMissingSession(id, set)
 
   try {
-    await api.deleteSession(id)
+    const result = await api.deleteSession(id)
     useBackgroundRunStore.getState().clearRunRenderSnapshot(id)
     useComposerStore.getState().clearScopedDraftsForSession(String(id))
     useDiffScopeStore.getState().removeThread(String(id))
@@ -254,6 +255,7 @@ async function deleteSession(id: SessionId, set: ChatSet, get: ChatGet) {
     // The open Session reloads with the catalog; with none open there is no tree to read.
     if (activeSessionId) void sessions.refreshSessionsAndTree(toSessionId(activeSessionId))
     else void sessions.loadSessions()
+    return result
   } catch (err) {
     set({
       sessions: previous.sessions,
@@ -298,5 +300,5 @@ export function createChatActions(set: ChatSet, get: ChatGet) {
     applySessionTitle: (id, title) => applySessionTitle(id, title, set),
     updateSessionTitle: (id, title) => updateSessionTitle(id, title, set, get),
     clearError: () => set({ error: null }),
-  } satisfies ChatActions
+  } satisfies Omit<ChatActions, keyof ReturnType<typeof createChatDraftActions>>
 }

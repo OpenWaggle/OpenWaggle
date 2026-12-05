@@ -265,4 +265,47 @@ describe('Header', () => {
       expect(screen.getByText('release-lead')).toBeInTheDocument()
     }
   })
+
+  it('names a new Chat and shows no project for it (ADR 0076)', async () => {
+    resetWorkspaceShellStores(null)
+    useChatStore.setState({ activeSessionId: null, draftSession: { projectPath: null } })
+    await renderHeader()
+
+    expect(screen.getByText('New chat')).toBeInTheDocument()
+    expect(screen.queryByText('No project')).not.toBeInTheDocument()
+  })
+
+  it('tells a new Chat its terminal opens after the first message, with no Commit button', async () => {
+    resetWorkspaceShellStores(null)
+    useChatStore.setState({ activeSessionId: null, draftSession: { projectPath: null } })
+    await renderHeader()
+
+    const terminal = screen.getByRole('button', { name: 'Open terminal' })
+    expect(terminal).toBeDisabled()
+    expect(terminal).toHaveAttribute('title', 'Available after the first message')
+    expect(screen.queryByRole('button', { name: 'Open commit dialog' })).toBeNull()
+    expect(screen.queryByTitle('No project selected')).toBeNull()
+  })
+
+  it('offers a Chat its terminal, but no Commit button or diff summary (ADR 0076)', async () => {
+    resetWorkspaceShellStores(null)
+    const chat: SessionDetail = {
+      id: SessionId('chat-1'),
+      title: 'Split the rent',
+      messages: [],
+      projectPath: null,
+      chatFolderPath: '/home/me/.openwaggle/chats/2026-11-12-split-the-rent-chat0001',
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    useChatStore.setState({ activeSessionId: chat.id, activeSession: chat })
+    await renderHeader()
+
+    expect(screen.getByRole('button', { name: 'Open terminal' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Open commit dialog' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
+    expect(screen.queryByText('Diff unavailable')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open terminal' }))
+    expect(useTerminalStore.getState().groups['chat-1']?.panelOpen).toBe(true)
+  })
 })

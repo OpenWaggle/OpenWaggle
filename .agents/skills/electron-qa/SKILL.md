@@ -35,7 +35,7 @@ The managed hidden profile selects the current worktree but contains no fabricat
 
 Automation disables executable Pi extensions, which also hides OpenWaggle's first-party tools (such as `hive`) from the model. To QA those tools, start the app with `OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS=1 bun run dev:debug`.
 
-To give a QA run a fixture Pi extension, such as a faux provider or a virtual model, name its files in `OPENWAGGLE_AUTOMATION_PI_EXTENSIONS` (separated by the platform path delimiter, `:` on macOS and Linux), for example `OPENWAGGLE_AUTOMATION_PI_EXTENSIONS=$TMPDIR/qa-ext/qa-router.js bun run dev:debug`. Automation loads those files and no other discovered extensions. The variable is ignored outside automation (`OPENWAGGLE_AUTOMATION=1`), so it cannot load code into a normal app. Pi caches the extension module, so restart the QA app after editing a fixture. Keep fixtures outside the repository, for example in the session scratch directory.
+To give a QA run a fixture Pi extension, such as a faux provider or a virtual model, name its files in `OPENWAGGLE_AUTOMATION_PI_EXTENSIONS` (separated by the platform path delimiter, `:` on macOS and Linux), for example `OPENWAGGLE_AUTOMATION_PI_EXTENSIONS=$TMPDIR/qa-ext/qa-router.js bun run dev:debug`. Automation loads those files and no other discovered extensions, in a project's catalog and in the app-wide one a Chat reads. The variable is ignored outside automation (`OPENWAGGLE_AUTOMATION=1`), so it cannot load code into a normal app. Pi caches the extension module, so restart the QA app after editing a fixture. Keep fixtures outside the repository, for example in the session scratch directory.
 
 A fake model for such a fixture is `fauxProvider` from `@earendil-works/pi-ai`, registered with `pi.registerProvider(faux.provider)`. Its scripted responses must find the user's prompt by content, not as the last user message: the Host adds its Run identity message after the prompt. Select the model under **Settings > Connections > Available Models** and set **Session titles** to **Off** first, or the background title request consumes a scripted response. A first send on the current checkout runs the launch step that fast-forward pulls the branch from its upstream (`session-branch-freshness.ts`), so QA on a branch that tracks a remote picks up its new commits.
 
@@ -80,6 +80,7 @@ Composer:
 - Type normal text and submit.
 - Type `/` for command behavior when relevant.
 - Type `@` for mention behavior when relevant.
+- Attach files with paths: Playwright `setInputFiles` over `connectOverCDP` sends contents without a path, and the preload skips a pathless file unless it is an image; CDP `DOM.setFileInputFiles` on the file input, or `Input.dispatchDragEvent` (`dragEnter`, `dragOver`, `drop` with `data.files`) on the drop zone, attaches by path.
 - Use `Shift+Enter` for newline behavior.
 - Check that failed preload/API availability degrades visibly instead of crashing the composer.
 

@@ -44,4 +44,22 @@ describe('a Pi package the user installed', () => {
     expect(commands).toContain('other')
     expect(commands).not.toContain('installed-waggle')
   })
+
+  it('is not loaded when it is pi-web-access or its OpenWaggle fork, so web_search exists once', async () => {
+    const { session } = await createOpenWagglePiSession({
+      piGlobalSettings: {
+        packages: [
+          piPackage('pi-web-access', 'installed-web-access'),
+          piPackage('@openwaggle/web-access', 'installed-fork'),
+          piPackage('some-other-package', 'other'),
+        ],
+      },
+    })
+
+    const commands = session.extensionRunner.getRegisteredCommands().map((command) => command.name)
+    expect(commands).toContain('other')
+    expect(commands).not.toContain('installed-web-access')
+    expect(commands).not.toContain('installed-fork')
+    expect(session.getAllTools().filter((tool) => tool.name === 'web_search')).toHaveLength(1)
+  })
 })

@@ -41,14 +41,19 @@ export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetu
                 recentProjects={section.recentProjects}
               />
             </div>
-            <span aria-hidden="true" className="h-4 w-px bg-border-light" />
-            <div className="min-w-0">
-              <SessionContextRow strip={strip} />
-            </div>
-            <span aria-hidden="true" className="h-4 w-px bg-border-light" />
-            <div className="min-w-0" data-testid="session-setup-branch">
-              <ComposerBranchRow strip={strip} onToast={section.onToast} />
-            </div>
+            {/* A Chat has no checkout or branch to choose (ADR 0076). */}
+            {section.projectPath ? (
+              <>
+                <span aria-hidden="true" className="h-4 w-px bg-border-light" />
+                <div className="min-w-0">
+                  <SessionContextRow strip={strip} />
+                </div>
+                <span aria-hidden="true" className="h-4 w-px bg-border-light" />
+                <div className="min-w-0" data-testid="session-setup-branch">
+                  <ComposerBranchRow strip={strip} onToast={section.onToast} />
+                </div>
+              </>
+            ) : null}
           </div>
           {visible && strip.editable && strip.envMode === 'worktree' && section.projectPath ? (
             <WorktreePreparationChoice projectPath={section.projectPath} />

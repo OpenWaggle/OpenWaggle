@@ -36,6 +36,10 @@ The rest of the **+** menu:
 - **Start Waggle** picks a saved Waggle preset, so two agents work on the message in turns. See [Waggle mode](/docs/using-openwaggle/waggle-mode).
 - **Use MCP servers**, under **This Session**, appears once the session has started. Clear it to stop this session's MCP servers. See [MCP](/docs/configuration/mcp).
 
+### Attach files in a chat
+
+A [chat](/docs/using-openwaggle/chats) has no project, so its **+** menu has no **Reference project file** or **Start Waggle**. Attaching works the same way, and OpenWaggle also copies each file into the chat's folder and tells the agent where the copy is, so the agent can open it with a program. That works for any type of file. A file OpenWaggle cannot read, such as an `.xlsx` spreadsheet, reaches the agent only as that copy and counts as a document toward the limits above. Your original file is never changed.
+
 ## What the agent receives
 
 | File type | What the agent gets |
@@ -43,6 +47,7 @@ The rest of the **+** menu:
 | Text and documents | The extracted text, for files such as `.txt`, `.csv`, `.json`, `.xml`, `.html`, `.docx`, `.rtf` and `.odt`. |
 | PDF | The extracted text with its page structure, not the PDF itself. |
 | Image | The image, if the model accepts images, plus any text read from it by optical character recognition. |
+| Any other file, in a chat | The path of its copy in the chat's folder, and nothing else. |
 
 Images can be PNG, JPEG, WebP or GIF. A HEIC or HEIF photo from an iPhone is converted to JPEG first, so it reaches the model like any other image.
 

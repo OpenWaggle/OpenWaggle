@@ -6,8 +6,11 @@
 import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 import { PRELOAD_AGENT_DEFINITION_METHODS } from './preload-agent-definition-methods'
 import { PRELOAD_ARCHIVED_ITEMS_METHODS } from './preload-archived-items-methods'
+import { PRELOAD_ATTACHMENT_METHODS } from './preload-attachment-methods'
 import { PRELOAD_DESKTOP_NOTIFICATIONS_METHODS } from './preload-desktop-notifications-methods'
+import { PRELOAD_SETTINGS_METHODS } from './preload-settings-methods'
 import { PRELOAD_MCP_METHODS } from './preload-mcp-methods'
+import { PRELOAD_SESSION_CREATION_METHODS } from './preload-session-creation-methods'
 import { PRELOAD_SESSION_DATA_METHODS } from './preload-session-data-methods'
 import { PRELOAD_SOURCE_CONTROL_METHODS } from './preload-source-control-methods'
 import { PRELOAD_APP_LIFECYCLE_METHODS } from './preload-startup-methods'
@@ -49,14 +52,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'onSessionHostEvent',
   'onSessionHostResyncRequired',
   'onWorktreeLaunch',
-  // Settings
-  'getSettings',
-  'updateSettings',
-  'setEnabledModels',
-  'getPiTreeFilterMode',
-  'setPiTreeFilterMode',
-  'getPiBranchSummarySkipPrompt',
-  'testApiKey',
+  ...PRELOAD_SETTINGS_METHODS,
   ...PRELOAD_MCP_METHODS,
   'listExtensionPackages',
   'listExtensionContributions',
@@ -131,9 +127,10 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'pinSession',
   'unpinSession',
   'movePinnedSession',
-  'createSession',
-  'forkSessionToNew',
-  'cloneSessionToNew',
+  ...PRELOAD_SESSION_CREATION_METHODS,
+  'getChatFolderContents',
+  'getChatFolderFiles',
+  'countOwnedChatFolders',
   'deleteSession',
   'beginProjectRemoval',
   'archiveSession',
@@ -251,12 +248,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'runStackedGitAction',
   'cancelStackedGitAction',
   ...PRELOAD_SOURCE_CONTROL_METHODS,
-  // Attachments and voice
-  'prepareAttachments',
-  'prepareAttachmentFromText',
-  'prepareImageAttachment',
-  'onPrepareAttachmentFromTextProgress',
-  'transcribeVoiceLocal',
+  ...PRELOAD_ATTACHMENT_METHODS,
   // Standards & Skills
   'getStandardsStatus',
   'getEffectiveAgents',

@@ -40,7 +40,7 @@ const {
   listPendingSessionDeletionsMock: vi.fn<() => Promise<SessionId[]>>(async () => []),
   markSessionDeletionExternalCleanupCompleteMock: vi.fn(async () => undefined),
   markSessionPiFileCleanupCompleteMock: vi.fn(async () => undefined),
-  prepareSessionPiFileCleanupMock: vi.fn(async () => ({
+  prepareSessionPiFileCleanupMock: vi.fn<() => Promise<SessionDeletionRecord>>(async () => ({
     phase: 'pi-file-cleanup-pending' as const,
     resumed: true,
     piSessionFile: null,
@@ -49,6 +49,7 @@ const {
     worktreeProjectPath: '/project',
     worktreePath: '/project/.worktrees/session-managed',
     checkpointRefs: [],
+    chatFolderWorkspaceId: null,
   })),
   prepareSessionDeletionMock: vi.fn<() => Promise<SessionDeletionRecord>>(async () => ({
     phase: 'prepared' as const,
@@ -59,11 +60,32 @@ const {
     worktreeProjectPath: '/project',
     worktreePath: '/project/.worktrees/session-managed',
     checkpointRefs: [],
+    chatFolderWorkspaceId: null,
   })),
   prepareSessionCheckpointRefCleanupMock: vi.fn(async () => undefined),
   pruneSessionWorktreeMock: vi.fn(),
   restoreTurnCheckpointRefsMock: vi.fn(async () => undefined),
 }))
+
+/** A journaled deletion of the managed-worktree Session these tests delete. */
+function deletionRecord(
+  phase: SessionDeletionRecord['phase'],
+  overrides: Partial<SessionDeletionRecord> = {},
+) {
+  const record: SessionDeletionRecord = {
+    phase,
+    resumed: true,
+    piSessionFile: null,
+    stagedPiSessionFile: null,
+    projectPath: '/project',
+    worktreeProjectPath: '/project',
+    worktreePath: '/project/.worktrees/session-managed',
+    checkpointRefs: [],
+    chatFolderWorkspaceId: null,
+    ...overrides,
+  }
+  return record
+}
 
 vi.mock('../../store/session-details', () => ({
   getSessionDetail: vi.fn(async () => ({
@@ -150,16 +172,9 @@ function recoverPendingDeletions() {
 describe('SQLite Session projection deletion', () => {
   beforeEach(() => {
     commitSessionDeletionMock.mockReset()
-    commitSessionDeletionMock.mockResolvedValue({
-      phase: 'durable-delete-complete',
-      resumed: true,
-      piSessionFile: null,
-      stagedPiSessionFile: null,
-      projectPath: '/project',
-      worktreeProjectPath: '/project',
-      worktreePath: '/project/.worktrees/session-managed',
-      checkpointRefs: [],
-    })
+    commitSessionDeletionMock.mockResolvedValue(
+      deletionRecord('durable-delete-complete', { resumed: true }),
+    )
     deleteTurnCheckpointRefsMock.mockReset()
     deleteTurnCheckpointRefsMock.mockImplementation(
       async (_projectPath, _sessionId, beforeDelete) => {
@@ -181,29 +196,13 @@ describe('SQLite Session projection deletion', () => {
     markSessionPiFileCleanupCompleteMock.mockReset()
     markSessionPiFileCleanupCompleteMock.mockResolvedValue(undefined)
     prepareSessionPiFileCleanupMock.mockReset()
-    prepareSessionPiFileCleanupMock.mockResolvedValue({
-      phase: 'pi-file-cleanup-pending',
-      resumed: true,
-      piSessionFile: null,
-      stagedPiSessionFile: null,
-      projectPath: '/project',
-      worktreeProjectPath: '/project',
-      worktreePath: '/project/.worktrees/session-managed',
-      checkpointRefs: [],
-    })
+    prepareSessionPiFileCleanupMock.mockResolvedValue(
+      deletionRecord('pi-file-cleanup-pending', { resumed: true }),
+    )
     prepareSessionCheckpointRefCleanupMock.mockReset()
     prepareSessionCheckpointRefCleanupMock.mockResolvedValue(undefined)
     prepareSessionDeletionMock.mockReset()
-    prepareSessionDeletionMock.mockResolvedValue({
-      phase: 'prepared',
-      resumed: false,
-      piSessionFile: null,
-      stagedPiSessionFile: null,
-      projectPath: '/project',
-      worktreeProjectPath: '/project',
-      worktreePath: '/project/.worktrees/session-managed',
-      checkpointRefs: [],
-    })
+    prepareSessionDeletionMock.mockResolvedValue(deletionRecord('prepared', { resumed: false }))
   })
 
   it('keeps the Session discoverable when worktree safety validation refuses deletion', async () => {
@@ -260,16 +259,9 @@ describe('SQLite Session projection deletion', () => {
 
   it('resumes a journaled post-cleanup deletion without repeating external mutations', async () => {
     listPendingSessionDeletionsMock.mockResolvedValueOnce([SessionId('session-managed')])
-    prepareSessionDeletionMock.mockResolvedValueOnce({
-      phase: 'external-cleanup-complete',
-      resumed: true,
-      piSessionFile: null,
-      stagedPiSessionFile: null,
-      projectPath: '/project',
-      worktreeProjectPath: '/project',
-      worktreePath: '/project/.worktrees/session-managed',
-      checkpointRefs: [],
-    })
+    prepareSessionDeletionMock.mockResolvedValueOnce(
+      deletionRecord('external-cleanup-complete', { resumed: true }),
+    )
 
     await expect(recoverPendingDeletions()).resolves.toBeUndefined()
 
@@ -280,16 +272,9 @@ describe('SQLite Session projection deletion', () => {
 
   it('resumes journaled Pi file cleanup before deleting the SQLite Session', async () => {
     listPendingSessionDeletionsMock.mockResolvedValueOnce([SessionId('session-managed')])
-    prepareSessionDeletionMock.mockResolvedValueOnce({
-      phase: 'pi-file-cleanup-pending',
-      resumed: true,
-      piSessionFile: null,
-      stagedPiSessionFile: null,
-      projectPath: '/project',
-      worktreeProjectPath: '/project',
-      worktreePath: '/project/.worktrees/session-managed',
-      checkpointRefs: [],
-    })
+    prepareSessionDeletionMock.mockResolvedValueOnce(
+      deletionRecord('pi-file-cleanup-pending', { resumed: true }),
+    )
 
     await expect(recoverPendingDeletions()).resolves.toBeUndefined()
 
@@ -300,16 +285,9 @@ describe('SQLite Session projection deletion', () => {
   it('restores durably journaled checkpoint refs when resumed pruning is refused', async () => {
     const refs = [{ name: 'refs/openwaggle/checkpoint', objectId: 'abc123' }]
     listPendingSessionDeletionsMock.mockResolvedValueOnce([SessionId('session-managed')])
-    prepareSessionDeletionMock.mockResolvedValueOnce({
-      phase: 'checkpoint-ref-cleanup-pending',
-      resumed: true,
-      piSessionFile: null,
-      stagedPiSessionFile: null,
-      projectPath: '/project',
-      worktreeProjectPath: '/project',
-      worktreePath: '/project/.worktrees/session-managed',
-      checkpointRefs: refs,
-    })
+    prepareSessionDeletionMock.mockResolvedValueOnce(
+      deletionRecord('checkpoint-ref-cleanup-pending', { resumed: true, checkpointRefs: refs }),
+    )
     pruneSessionWorktreeMock.mockResolvedValue({
       status: 'retained',
       reason: 'worktree-removal-refused',

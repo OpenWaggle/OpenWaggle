@@ -9,6 +9,7 @@ import { PINNED_SESSION_REPOSITORY_STUB } from '../../../ports/__tests__/session
 import { ActionRunService } from '../../../ports/action-run-service'
 import { GitWorktreeService } from '../../../ports/git-worktree-service'
 import {
+  NOTHING_KEPT,
   SessionProjectionRepository,
   type SessionProjectionRepositoryShape,
 } from '../../../ports/session-projection-repository'
@@ -78,7 +79,7 @@ const SessionProjectionLayer = Layer.succeed(
     list: () => Effect.succeed([]),
     listDetails: () => Effect.succeed([]),
     create: () => Effect.die(new Error('not used')),
-    delete: () => Effect.void,
+    delete: () => Effect.succeed(NOTHING_KEPT),
     archive: () => Effect.void,
     unarchive: () => Effect.void,
     listArchived: () => Effect.succeed([]),

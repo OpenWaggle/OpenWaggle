@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { missingPackagedPiAssets } from './electron-builder-pi-assets'
+import { missingPackagedLazyModules } from './main-bundle-lazy-modules'
 import { runPiPackageAssetsProbe } from './packaged-pi-package-probe'
 import { unusedChromiumFiles } from './electron-builder-after-pack'
 import { unshippedPackageIssues, prunedRuntimeIssues } from './electron-builder-runtime-trim'
@@ -206,6 +207,15 @@ function assertPiPackageAssets(header: AsarNode) {
   }
 }
 
+function assertMainLazyModules(header: AsarNode) {
+  const missing = missingPackagedLazyModules(collectAsarEntries(header))
+  if (missing.length > 0) {
+    throw new Error(
+      `Packaged app asar is missing files the main bundle loads on first use: ${missing.join(', ')}.`,
+    )
+  }
+}
+
 function assertRuntimeTrim(header: AsarNode) {
   const entries = collectAsarEntries(header)
   const { unshipped } = packagedRuntimePackages(process.cwd(), [...mainExternalPackages()])
@@ -275,6 +285,7 @@ async function smokePackagedApp(appPath: string) {
   assertAsarRoots(asarHeader)
   assertAsarEntries(asarHeader)
   assertPiPackageAssets(asarHeader)
+  assertMainLazyModules(asarHeader)
   assertRuntimeTrim(asarHeader)
   await assertRequiredFiles(path.join(resourcesPath, DOCS_DIR), REQUIRED_DOCS_FILES)
   await assertRequiredFiles(resourcesPath, REQUIRED_RESOURCE_FILES)

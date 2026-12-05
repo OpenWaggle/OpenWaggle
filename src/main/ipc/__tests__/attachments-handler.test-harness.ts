@@ -197,6 +197,7 @@ export function resetAttachmentHandlerMocks() {
                 readonly path: string
                 readonly origin?: 'user-file' | 'auto-paste-text'
               }[]
+              readonly forChat?: true
             }
           }
         },
@@ -209,6 +210,7 @@ export function resetAttachmentHandlerMocks() {
       const attachments = await prepareAttachmentFiles({
         baseDirectory: input.caller.workingDirectory,
         entries: input.payload.request.entries,
+        ...(input.payload.request.forChat ? { forChat: true } : {}),
       })
       return decodeLocalSessionCommandResponse(
         {

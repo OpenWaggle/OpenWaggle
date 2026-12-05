@@ -10,6 +10,9 @@ export const BUNDLED_DEPS = [
   '@diegogbrisa/ts-match',
   '@openwaggle/extension-sdk',
   '@openwaggle/pi-waggle',
+  // OpenWaggle's web search fork ships TypeScript source and no build, so only a bundle runs it:
+  // the main build's lazy module (scripts/vite/main-lazy-modules.ts), never the main bundle.
+  '@openwaggle/web-access',
   '@openwaggle/waggle-core',
   '@earendil-works/pi-coding-agent',
   '@earendil-works/pi-agent-core',
@@ -26,7 +29,6 @@ export const BUNDLED_DEPS = [
   'smol-toml',
   'jszip',
   'mammoth',
-  'unpdf',
   // plist 5 is ESM-only (no require/default export condition), so it cannot
   // be externalized into the CJS main bundle; bundle it like the other
   // ESM-only dependencies above.

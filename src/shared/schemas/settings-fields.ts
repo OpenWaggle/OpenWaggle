@@ -27,6 +27,7 @@ import {
   shortcutRulesSchema,
 } from './settings-shortcuts'
 import { sourceControlSettingsFields } from './settings-source-control'
+import { webSearchSettingsSchema } from './web-search'
 import { automaticWorktreeRemovalSettingsSchema } from './worktree-inventory'
 
 const positiveIntegerSchema = Schema.Number.pipe(
@@ -90,6 +91,8 @@ export const settingsWireFields = {
   ),
   /** Title model: Automatic, Off, or the model that generates Session titles. */
   sessionTitleModel: sessionTitleModelInputSchema,
+  /** Chat instructions (ADR 0076): added after the opening in every Chat; empty adds nothing. */
+  chatInstructions: Schema.String,
   recentProjects: Schema.Array(Schema.String),
   skillTogglesByProject: togglesByProjectSchema,
   /** Named Agent definitions are enabled by default; false disables that name for one project. */
@@ -167,6 +170,8 @@ export const settingsWireFields = {
   browserAutoShowFloatingPreview: Schema.Boolean,
   /** Whether Pi sessions receive the collaborative browser tools and instructions. */
   enableAgentBrowserAccess: Schema.Boolean,
+  /** Settings > Web search (ADR 0077): on by default, app-wide. Keys are not here. */
+  webSearch: webSearchSettingsSchema,
   /** User overrides layered above the active Appearance package defaults. */
   appearancePreferences: appearancePreferencesSchema,
   ...sourceControlSettingsFields,

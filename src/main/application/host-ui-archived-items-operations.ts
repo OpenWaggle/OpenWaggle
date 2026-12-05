@@ -17,6 +17,7 @@ import {
   SESSION_NOT_ARCHIVED_MESSAGE,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
+import type { KeptChatFolder } from '@shared/types/chat-folder'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 import { SessionRepository } from '../ports/session-repository'
@@ -162,7 +163,11 @@ function deleteIfStillArchived(sessionId: SessionId) {
   return Effect.result(deleteSessionWithHive(sessionId, { requireArchived: true })).pipe(
     Effect.map((outcome) => {
       if (Result.isSuccess(outcome)) {
-        return { kind: 'deleted', sessionIds: outcome.success } as const
+        return {
+          kind: 'deleted',
+          sessionIds: outcome.success.sessionIds,
+          keptChatFolders: outcome.success.keptChatFolders,
+        } as const
       }
       // Workers a deletion took before it stopped stay deleted, whatever kept the Session.
       const sessionIds =
@@ -206,6 +211,7 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
     const selected = new Set<string>(pending)
     const deletedIds = new Set<string>()
     let failed: { sessionId: SessionId; message: string }[] = []
+    const keptChatFolders: KeptChatFolder[] = []
     while (pending.length > 0) {
       failed = []
       for (const sessionId of pending) {
@@ -216,6 +222,7 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
           deletedIds.add(id)
           if (selected.has(id)) deleted.push(id)
         }
+        if (outcome.kind === 'deleted') keptChatFolders.push(...outcome.keptChatFolders)
         if (outcome.kind === 'kept') skipped.push(sessionId)
         if (outcome.kind === 'missing') missing.push(sessionId)
         if (outcome.kind === 'failed') failed.push({ sessionId, message: outcome.message })
@@ -225,6 +232,12 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
     }
     // A Session that failed before a later Hive deletion in the pass took it is deleted, not failed.
     failed = failed.filter((failure) => !deletedIds.has(failure.sessionId))
-    return { deleted, skipped, missing, failed } satisfies ArchivedSessionsDeletionResult
+    return {
+      deleted,
+      skipped,
+      missing,
+      failed,
+      keptChatFolders,
+    } satisfies ArchivedSessionsDeletionResult
   })
 }

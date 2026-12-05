@@ -199,6 +199,18 @@ describe('useChatSendWorkflow extension slash commands', () => {
     expect(params.handleSend).not.toHaveBeenCalled()
   })
 
+  it('says an extension slash command runs only in a project, in a Chat that has none', async () => {
+    // A Chat (ADR 0076): a Session with no project, which no project can be chosen for.
+    const params = sendWorkflowParams({ projectPath: null })
+    const { result } = renderHook(() => useChatSendWorkflow(params))
+
+    await act(() => result.current.sendWithWaggle(payload('/sample.run')))
+
+    expect(params.showToast).toHaveBeenCalledWith('Extension slash commands run only in a project.')
+    expect(invokeExtensionMock).not.toHaveBeenCalled()
+    expect(params.handleSend).not.toHaveBeenCalled()
+  })
+
   it('releases images consumed by a command but keeps custom-summary draft images', async () => {
     const image = {
       id: 'image-copy',

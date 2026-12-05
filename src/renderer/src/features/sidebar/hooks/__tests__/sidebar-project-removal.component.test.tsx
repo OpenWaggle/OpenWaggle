@@ -6,6 +6,8 @@ import { createSidebarProjectActions } from '../sidebar-project-actions'
 
 /** Removing a project keeps discovered Pi sessions listable if the folder is added back. */
 const REMOVING_PROJECT = { removingProject: true }
+/** What the Host answers a deletion that moved every Chat folder to the Trash. */
+const DELETED = { keptChatFolders: [] }
 
 const api = vi.hoisted(() => ({
   querySessionControl: vi.fn(),
@@ -14,6 +16,7 @@ const api = vi.hoisted(() => ({
   cancelAgent: vi.fn(),
   deleteSession: vi.fn(),
   beginProjectRemoval: vi.fn(),
+  countOwnedChatFolders: vi.fn(),
   showConfirm: vi.fn(),
 }))
 vi.mock('@/shared/lib/ipc', () => ({ api }))
@@ -48,6 +51,7 @@ function setup() {
     setProjectDisplayName: vi.fn(async () => undefined),
     setProjectPath: vi.fn(async () => undefined),
     showToast: vi.fn(),
+    showPersistentToast: vi.fn(),
     startDraftSession: vi.fn(),
     clearActiveSession: vi.fn(),
     getActiveSessionId: () => null,
@@ -80,8 +84,10 @@ describe('project removal preflight and failure recovery', () => {
     api.listActiveRuns.mockResolvedValue([])
     api.deleteSession.mockImplementation(async (id: SessionId) => {
       listedIds = listedIds.filter((listed) => listed !== String(id))
+      return DELETED
     })
     api.beginProjectRemoval.mockResolvedValue(undefined)
+    api.countOwnedChatFolders.mockResolvedValue(0)
     api.showConfirm.mockResolvedValue(true)
   })
 
@@ -102,6 +108,7 @@ describe('project removal preflight and failure recovery', () => {
     api.deleteSession.mockImplementation(async (id: SessionId) => {
       listedIds = [...listedIds.filter((listed) => listed !== String(id)), 'added']
       listedIds = [...new Set(listedIds)]
+      return DELETED
     })
     actions.remove('/project')
     await vi.waitFor(() =>
@@ -156,9 +163,7 @@ describe('project removal preflight and failure recovery', () => {
   it('stops on a late rejection and refreshes stores before reporting it', async () => {
     const { deps, actions } = setup()
     api.deleteSession.mockReset()
-    api.deleteSession
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error('Now active'))
+    api.deleteSession.mockResolvedValueOnce(DELETED).mockRejectedValueOnce(new Error('Now active'))
     actions.remove('/project')
     await vi.waitFor(() =>
       expect(deps.showToast).toHaveBeenCalledWith(expect.stringContaining('Now active')),
@@ -180,6 +185,46 @@ describe('project removal preflight and failure recovery', () => {
     actions.remove('/project')
     await vi.waitFor(() =>
       expect(deps.showToast).toHaveBeenCalledWith(expect.stringContaining('Now active')),
+    )
+  })
+})
+
+/** Sessions moved here from Chats own Chat folders outside the project (ADR 0076). */
+describe('what the removal confirmation says about Chat folders', () => {
+  const EVERY_REMOVAL =
+    'Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.'
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    listedIds = ['first', 'second', 'third']
+    installSessionCatalog()
+    api.showConfirm.mockResolvedValue(false)
+  })
+
+  it('says how many chat folders of sessions moved here from Chats move to the Trash', async () => {
+    api.countOwnedChatFolders.mockResolvedValue(2)
+    setup().actions.remove('/project')
+
+    await vi.waitFor(() =>
+      expect(api.showConfirm).toHaveBeenCalledWith(
+        'Remove Project and delete its 3 sessions?',
+        `Project: Project\nSessions started in OpenWaggle are deleted permanently. The chat folders of 2 sessions moved here from Chats move to the Trash. ${EVERY_REMOVAL}`,
+      ),
+    )
+    expect(api.countOwnedChatFolders).toHaveBeenCalledWith(
+      ['first', 'second', 'third'].map((id) => SessionId(id)),
+    )
+  })
+
+  it('says nothing about chat folders when no session owns one', async () => {
+    api.countOwnedChatFolders.mockResolvedValue(0)
+    setup().actions.remove('/project')
+
+    await vi.waitFor(() =>
+      expect(api.showConfirm).toHaveBeenCalledWith(
+        'Remove Project and delete its 3 sessions?',
+        `Project: Project\nSessions started in OpenWaggle are deleted permanently. ${EVERY_REMOVAL}`,
+      ),
     )
   })
 })

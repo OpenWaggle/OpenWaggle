@@ -5,3 +5,13 @@ export const PI_MAIN_BUNDLE_SMOKE_MCP_SERVER = {
   entry: 'scripts/support/pi-main-bundle-smoke-mcp-server.ts',
   fileName: 'pi-main-bundle-smoke-mcp-server.js',
 } as const
+
+/**
+ * The extension written in TypeScript the smoke loads from a file (copied unchanged), which only
+ * jiti's Babel transform can load (pi-main-bundle-extension-file-smoke.ts).
+ */
+export const PI_MAIN_BUNDLE_SMOKE_EXTENSION = {
+  source: 'tests/fixtures/pi-extensions/typescript-tool.ts',
+  fileName: 'pi-main-bundle-smoke-extension.ts',
+  toolName: 'typescript_tool',
+} as const

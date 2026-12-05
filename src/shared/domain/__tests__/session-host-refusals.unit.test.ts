@@ -70,6 +70,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'follow_up_not_found',
     'interaction-not-found',
     'lineage_target_missing',
+    'project_not_found',
     'session_not_found',
     'session_profile_not_found',
     'source_not_found',
@@ -79,6 +80,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'task_not_found',
   ],
   conflict: [
+    'chat_worker_not_movable',
     'creator_identity_unsupported',
     'cursor_expired',
     'cursor_mismatch',
@@ -143,6 +145,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'schedule_ended',
     'scheduler_unavailable',
     'semantic_not_ready',
+    'session_not_a_chat',
     'session_not_idle',
     'session_run_active',
     'session_worktree_missing',

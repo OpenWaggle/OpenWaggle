@@ -9,6 +9,8 @@ interface RoutedView {
   readonly unmount: () => void
   /** Moves the memory router to `to`, as a link or the address bar would. */
   readonly navigate: (to: string) => Promise<void>
+  /** Where the memory router is now: its path and parsed search. */
+  readonly location: () => { readonly pathname: string; readonly search: object }
 }
 
 /**
@@ -27,6 +29,7 @@ export async function renderAtRoute(element: ReactNode, pathname = '/') {
       act(async () => {
         await router.navigate({ to })
       }),
+    location: () => router.state.location,
   } satisfies RoutedView
 }
 

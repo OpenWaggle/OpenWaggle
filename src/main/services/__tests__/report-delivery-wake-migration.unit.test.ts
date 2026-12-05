@@ -5,10 +5,12 @@ import { REPORT_DELIVERY_WAKE_MIGRATION } from '../report-delivery-wake-migratio
 import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../session-host-schema-identity'
 
 describe('Report delivery wake migration', () => {
-  it('is the newest migration this binary supports, after 89', () => {
+  it('is migration 90, which this binary supports', () => {
     expect(REPORT_DELIVERY_WAKE_MIGRATION.id).toBe(90)
-    expect(APP_MIGRATIONS.at(-1)).toBe(REPORT_DELIVERY_WAKE_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(REPORT_DELIVERY_WAKE_MIGRATION.id)
+    expect(APP_MIGRATIONS).toContain(REPORT_DELIVERY_WAKE_MIGRATION)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      REPORT_DELIVERY_WAKE_MIGRATION.id,
+    )
   })
 
   // A report left pending before reports could wake never starts a Run on news that old.

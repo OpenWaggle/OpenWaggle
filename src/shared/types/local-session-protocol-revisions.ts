@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 32 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 33 as const
+export const LOCAL_SESSION_CHATS_REVISION = 33 as const
 export const LOCAL_SESSION_DESKTOP_NOTIFICATIONS_REVISION = 31 as const
 export const LOCAL_SESSION_WORKTREE_INVENTORY_REVISION = 30 as const
 export const LOCAL_SESSION_SESSION_DATA_REVISION = 29 as const
@@ -99,6 +100,21 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 32 settles machine output for 1.0 (ADR 0063): every refusal names its error `kind`
  * (`kind` on rejected outcomes and query errors, `errorKind` on error frames), which a
  * revision-31 client decodes exactly and would reject.
+ * Revision 33 adds Chats (ADR 0076): `sessions:create-chat` creates a Session with no project in
+ * a Chat folder of its own, a lifecycle `create` or `launch` may name a Chat instead of a
+ * project, Session summaries and details name the Chat folder (`chatFolderPath`), a Workspace
+ * may be a `chat-folder`, and a Scheduled task's Launch target may have `projectPath: null` (a
+ * new chat each run, with no `workspace`), which a revision-32 client decodes exactly and would
+ * reject. Deleting a Session moves the Chat folder it owns to the Trash:
+ * `sessions:chat-folder-contents` names that folder and its file count for the delete dialog,
+ * `sessions:owned-chat-folder-count` counts the Chat folders several Sessions own for the
+ * confirmation of deleting them, and a local-ui `delete` names a folder that stayed
+ * (`keptChatFolderPath`). Attachment
+ * preparation may be `forChat`, which takes a type the reader refuses as the new `file`
+ * attachment kind, and every attachment delivered to a Chat is copied into its Chat folder. The
+ * person moves a Chat to a project with `sessions:move-to-project` (local-ui-v1
+ * `move-to-project`), and a moved Session's details say so (`movedFromChat`). `sessions:chat-folder-files` lists
+ * the files in the Chat folder a Session works in, or else owns, for the header's Files button.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
@@ -264,4 +280,9 @@ export const LOCAL_SESSION_REVISION_32_CAPABILITIES = [
   'sessions:refusal-kinds-v1',
 ] as const
 
-export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_32_CAPABILITIES
+export const LOCAL_SESSION_REVISION_33_CAPABILITIES = [
+  ...LOCAL_SESSION_REVISION_32_CAPABILITIES,
+  'host-ui:chats-v1',
+] as const
+
+export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_33_CAPABILITIES

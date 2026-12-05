@@ -19,6 +19,10 @@ import {
   PACKAGE_RUNNER_PROBE_TIMEOUT_MS,
 } from './native-child-script-probe'
 import { BOUND_ENTRY_PROBE_FILES } from './native-child-script-probe-jobs'
+import {
+  assertMainLazyModulesLoad,
+  LAZY_MODULES_PROBE_TIMEOUT_MS,
+} from './native-lazy-module-probe'
 import { assertOcrWorkerEntryStarts, OCR_WORKER_START_TIMEOUT_MS } from './native-ocr-probe'
 import {
   assertHeicDecodeEntryInMainDirectory,
@@ -207,6 +211,12 @@ export const WORKER_ENTRY_PROBE_STAGES: readonly WorkerEntryProbeStage[] = [
     timeoutMs: EMBEDDING_ENTRY_PROBE_TIMEOUT_MS,
     run: (probe) =>
       assertEmbeddingEntryAnswers(probe.mainDirectory, EMBEDDING_ENTRY_PROBE_TIMEOUT_MS),
+  },
+  {
+    // Not a worker entry, but a file of the main directory the app loads by path all the same.
+    name: 'main lazy modules, each required from the main directory',
+    timeoutMs: LAZY_MODULES_PROBE_TIMEOUT_MS,
+    run: (probe) => Promise.resolve().then(() => assertMainLazyModulesLoad(probe.mainDirectory)),
   },
   {
     name: 'MCP package-runner probe, run by plain Node from outside app.asar',

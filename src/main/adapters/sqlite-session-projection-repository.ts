@@ -98,6 +98,12 @@ function createPreparedWorktreeRemover({
     )
 }
 
+/** Loaded on use: the desktop UI boundary reaches Electron, which this module never needs. */
+async function trashChatFolder(folderPath: string) {
+  const { trashItem } = await import('../desktop-ui')
+  await trashItem(folderPath)
+}
+
 export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
   const actions = yield* ActionRunService
   const preparation = yield* WorkspacePreparationService
@@ -122,6 +128,7 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
       restoreCheckpointRefs: restoreSessionTurnCheckpointRefs,
       listTranscriptFiles: (location: SessionTranscriptLocation) =>
         Effect.runPromise(transcriptFiles.listTranscriptFiles(location)),
+      trashChatFolder,
     }
 
     async function archiveWorkspaceUnlessVisualizationRetained(

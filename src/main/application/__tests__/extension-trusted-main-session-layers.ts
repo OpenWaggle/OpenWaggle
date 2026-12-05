@@ -1,7 +1,10 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { PINNED_SESSION_REPOSITORY_STUB } from '../../ports/__tests__/session-projection-pin-stub'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { SessionRepository } from '../../ports/session-repository'
 import { SessionResourceRepository } from '../../ports/session-resource-repository'
 import { makeSessionDetail } from './extension-capability-broker-session-test-utils'
@@ -18,7 +21,7 @@ export function makeTrustedMainSessionLayers(projectPath: string) {
       listDetails: () => Effect.succeed([]),
       create: ({ projectPath: createdProjectPath }) =>
         Effect.succeed(makeSessionDetail(createdProjectPath)),
-      delete: () => Effect.void,
+      delete: () => Effect.succeed(NOTHING_KEPT),
       archive: () => Effect.void,
       unarchive: () => Effect.void,
       listArchived: () => Effect.succeed([]),

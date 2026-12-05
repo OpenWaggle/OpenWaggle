@@ -1,6 +1,7 @@
 /**
  * A minimal `electron-vite build` output for the bundle measurements and checks: a boot shim, one
- * main chunk holding every startup module, a worker, a preload, and a renderer whose `index.html`
+ * main chunk holding every startup module, a worker, each lazy module, a preload, and a renderer
+ * whose `index.html`
  * loads an entry and one preloaded chunk, two chat surface chunks, the three deferred assets and
  * the shared Shiki files (`assets/shiki/`).
  */
@@ -9,6 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { bundledLanguagesInfo, bundledThemesInfo } from 'shiki'
 import { MAIN_PROCESSES } from '../../main-bundle-graph'
+import { MAIN_LAZY_MODULE_FILES } from '../../main-bundle-lazy-modules'
 
 export interface BuildOutputSizes {
   readonly boot: number
@@ -37,6 +39,7 @@ export function writeBuildOutput(sizes: BuildOutputSizes, mark = PERF_BUILD_MARK
   write(path.join(main, 'boot.js'), `${mark}${bytes(sizes.boot - mark.length)}`)
   write(path.join(main, 'index.js'), bytes(1_000))
   write(path.join(main, 'codemode-worker.js'), bytes(100))
+  for (const file of MAIN_LAZY_MODULE_FILES) write(path.join(main, file), bytes(300))
   const modules = [...new Set(MAIN_PROCESSES.flatMap((startup) => startup.startupModules))]
   write(
     path.join(main, '.vite', 'main-chunks.json'),

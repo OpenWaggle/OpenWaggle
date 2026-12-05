@@ -6,7 +6,7 @@ section: "Customize"
 kind: "guide"
 ---
 
-Most changes belong in Settings: connecting a model, choosing an access mode, changing fonts. Use a project file when a setting should apply to one repository only, such as a lower worker limit for a large monorepo, or a skill that only this project needs. OpenWaggle reads project settings from `.openwaggle/settings.json` in the project's root folder. [Configuration files](/docs/reference/configuration-files) lists every file it reads, with its location and JSON Schema.
+Most changes belong in Settings: connecting a model, choosing an access mode, changing fonts. Use a project file when a setting should apply to one repository only, such as a lower worker limit for a large monorepo, or a skill that only this project needs. OpenWaggle reads project settings from `.openwaggle/settings.json` in the project's root folder. A [chat](/docs/using-openwaggle/chats) has no project, so no project file applies to it, and it uses your app-wide settings. [Configuration files](/docs/reference/configuration-files) lists every file it reads, with its location and JSON Schema.
 
 ## Create a project settings file
 

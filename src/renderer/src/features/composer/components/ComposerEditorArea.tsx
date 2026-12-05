@@ -7,8 +7,7 @@ interface ComposerEditorAreaProps {
   /** Escape in the input, when the composer has something to back out of. */
   readonly onEscape?: () => void
   readonly disabled?: boolean
-  readonly placeholder?: string
-  readonly isLoading: boolean
+  readonly placeholder: string
   readonly editorRef: RefObject<LexicalEditor | null>
   readonly checkAndConvertPaste: (pastedText: string, currentEditorText: string) => boolean
   readonly onPaste?: (event: ClipboardEvent) => boolean
@@ -19,7 +18,6 @@ export function ComposerEditorArea({
   onEscape,
   disabled,
   placeholder,
-  isLoading,
   editorRef,
   checkAndConvertPaste,
   onPaste,
@@ -30,7 +28,7 @@ export function ComposerEditorArea({
         onSubmit={onSubmit}
         {...(onEscape === undefined ? {} : { onEscape })}
         {...(disabled === undefined ? {} : { disabled })}
-        placeholder={placeholder ?? getDefaultPlaceholder(isLoading)}
+        placeholder={placeholder}
         editorRef={editorRef}
         checkAndConvertPaste={checkAndConvertPaste}
         {...(onPaste === undefined ? {} : { onPaste })}
@@ -39,8 +37,15 @@ export function ComposerEditorArea({
   )
 }
 
-function getDefaultPlaceholder(isLoading: boolean) {
-  return isLoading
-    ? 'Add a message · / skills & Waggle · @ files'
-    : 'Ask anything · / skills & Waggle · @ files'
+/**
+ * A Chat has no project to run Waggle in, and `@` finds files in its folder once it has one: a new
+ * Chat's folder is made with its first message (ADR 0076).
+ */
+export function defaultComposerPlaceholder(
+  isLoading: boolean,
+  offers: { readonly waggle: boolean; readonly files: boolean },
+) {
+  const commands = offers.waggle ? '/ skills & Waggle' : '/ skills'
+  const hint = offers.files ? `${commands} · @ files` : commands
+  return `${isLoading ? 'Add a message' : 'Ask anything'} · ${hint}`
 }

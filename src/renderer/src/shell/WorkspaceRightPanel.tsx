@@ -4,7 +4,7 @@ import {
   type ScheduledTasksPanelTitle,
   useScheduledTasksPanelTitle,
 } from '@/features/scheduled-tasks'
-import { useProject } from '@/features/sessions/hooks'
+import { useOpenProjectPath } from '@/features/sessions/hooks'
 import {
   createSidePanelTerminal,
   terminalOwnerContext,
@@ -127,7 +127,7 @@ function surfaceTitle(
 
 function useWorkspaceRightPanelModel() {
   const { activeSession } = useChat()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const owner = terminalOwnerContext(activeSession, projectPath)
   const { browserTabs, hasTerminal, panelGroup, requestedSurface, sidePanelKey } =
     useWorkspacePanelRequest(owner.ownerKey)

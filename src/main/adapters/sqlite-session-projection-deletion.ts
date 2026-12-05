@@ -2,9 +2,11 @@ import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { SessionProjectionRepositoryError } from '../errors'
 import { createLogger } from '../logger'
-import type {
-  SessionDeletionOptions,
-  SessionProjectionRepositoryShape,
+import {
+  NOTHING_KEPT,
+  type SessionDeletionOptions,
+  type SessionDeletionOutcome,
+  type SessionProjectionRepositoryShape,
 } from '../ports/session-projection-repository'
 import type { SessionTranscriptLocation } from '../ports/session-transcript-files'
 import type { pruneSessionWorktree } from '../services/git/session-worktree-prune'
@@ -30,8 +32,15 @@ import {
 import type { SessionDeletionRecord } from '../store/session-details/session-deletion-journal'
 import type { CheckpointRefSnapshot } from './git/turn-checkpoint-refs'
 import type { removeGitWorktree } from './git/worktree'
+import {
+  type ChatFolderDisposalDependencies,
+  disposeDeletedSessionChatFolder,
+} from './sqlite-session-chat-folder-disposal'
 
-interface SessionDeletionStore {
+interface SessionDeletionStore extends Pick<
+  ChatFolderDisposalDependencies['store'],
+  'forgetChatFolderWorkspace' | 'readDeletedSessionChatFolder'
+> {
   readonly abandonSessionDeletion: typeof abandonSessionDeletion
   readonly clearSessionWorktree: typeof clearSessionWorktree
   readonly commitSessionDeletion: typeof commitSessionDeletion
@@ -67,6 +76,7 @@ interface DeletionDependencies {
     refs: readonly CheckpointRefSnapshot[],
   ) => Promise<void>
   readonly listTranscriptFiles: (location: SessionTranscriptLocation) => Promise<readonly string[]>
+  readonly trashChatFolder: ChatFolderDisposalDependencies['trashChatFolder']
 }
 
 type DeletableSession = NonNullable<Awaited<ReturnType<SessionDeletionStore['getSessionDetail']>>>
@@ -178,10 +188,10 @@ async function deleteSessionDurably(
         options,
       )
     : await input.store.getSessionDeletion(id)
-  if (!deletion) return
+  if (!deletion) return NOTHING_KEPT
   if (deletion.phase === 'pi-file-cleanup-complete') {
     await input.store.abandonSessionDeletion(id)
-    return
+    return NOTHING_KEPT
   }
   if (deletion.phase === 'prepared') {
     deletion = await commitPreparedSessionDeletion(input, deletion, id)
@@ -194,6 +204,7 @@ async function deleteSessionDurably(
       : []
     deletion = { ...deletion, phase: 'checkpoint-ref-cleanup-pending', checkpointRefs: removedRefs }
   }
+  let keptChatFolderPath: string | null = null
   if (deletion.phase === 'checkpoint-ref-cleanup-pending') {
     let removed = false
     try {
@@ -219,6 +230,7 @@ async function deleteSessionDurably(
       }
       throw error
     }
+    keptChatFolderPath = await disposeDeletedSessionChatFolder(input, deletion, id)
     await input.store.markSessionDeletionExternalCleanupComplete(id)
   }
   const cleanup =
@@ -229,6 +241,7 @@ async function deleteSessionDurably(
   await removeTranscriptCopies(input, cleanup)
   await input.store.markSessionPiFileCleanupComplete(id)
   await input.store.abandonSessionDeletion(id)
+  return { keptChatFolderPath } satisfies SessionDeletionOutcome
 }
 
 function recoverPendingDeletions(input: DeletionDependencies) {

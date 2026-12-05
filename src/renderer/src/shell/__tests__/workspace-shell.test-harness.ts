@@ -17,7 +17,7 @@ export const DRAFT_OWNER = 'draft:/repo'
  * terminal, panel or toast. Workers are reused across files, so call it before and after each
  * case. The window is wide: the Right panel docks instead of opening as a sheet.
  */
-export function resetWorkspaceShellStores(projectPath = '/repo') {
+export function resetWorkspaceShellStores(projectPath: string | null = '/repo') {
   usePreferencesStore.setState(
     {
       ...usePreferencesStore.getInitialState(),

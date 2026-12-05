@@ -84,20 +84,30 @@ export function withArchivedItemStates<A, E, R>(
 
 /**
  * Routes `dispatchMock`, the mocked Local Session dispatcher, to the real organization service,
- * and records each Host command (`archive:worker-a`, `delete:queen`) in order. A deletion of a
- * Session in `refused` fails as the Host refuses a fork source.
+ * and records each Host command (`archive:worker-a`, `delete:queen`) in order, and in
+ * `removingProject` the Sessions deleted as part of removing their project. A deletion of a
+ * Session in `refused` fails as the Host refuses a fork source; one in `keptChatFolders` reports
+ * that the Chat folder it owned stayed at that path.
  */
 export function useHiveRemovalHost(prefix: string, dispatchMock: Mock) {
   const host = useHiveHostTestContext(prefix)
-  const log: { commands: string[]; refused: Set<string> } = { commands: [], refused: new Set() }
+  const log: {
+    commands: string[]
+    removingProject: string[]
+    refused: Set<string>
+    keptChatFolders: Map<string, string>
+  } = { commands: [], removingProject: [], refused: new Set(), keptChatFolders: new Map() }
 
   beforeEach(() => {
     log.commands = []
+    log.removingProject = []
     log.refused = new Set()
+    log.keptChatFolders = new Map()
     dispatchMock.mockImplementation((input) => {
       const { payload } = input
       const { command } = payload.request
       log.commands.push(`${String(command.operation)}:${String(command.sessionId)}`)
+      if (command.removingProject === true) log.removingProject.push(String(command.sessionId))
       if (payload.contract === 'session-control-v2') {
         return organizeSession({ callerId: input.caller.callerId, request: payload.request }).pipe(
           Effect.map((response) => ({ contract: 'session-control-v2', response })),
@@ -109,7 +119,13 @@ export function useHiveRemovalHost(prefix: string, dispatchMock: Mock) {
           )
         : Effect.succeed({
             contract: 'local-ui-v1',
-            response: { requestId: payload.request.requestId, effect: 'session-deleted' },
+            response: {
+              requestId: payload.request.requestId,
+              effect: 'session-deleted',
+              ...(log.keptChatFolders.has(command.sessionId)
+                ? { keptChatFolderPath: log.keptChatFolders.get(command.sessionId) }
+                : {}),
+            },
           })
     })
   })

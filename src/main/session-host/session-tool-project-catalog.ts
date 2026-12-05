@@ -2,14 +2,47 @@ import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
+import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 
-function lifecycleTargetProjectPath(payload: LocalSessionCommandPayload) {
+function lifecycleTarget(payload: LocalSessionCommandPayload) {
   if (payload.contract !== 'session-lifecycle-v2') return undefined
   const command = payload.request.command
-  return command.operation === 'launch' || command.operation === 'create'
-    ? command.projectPath
-    : undefined
+  if (command.operation !== 'launch' && command.operation !== 'create') return undefined
+  return isChatLifecycleCommand(command)
+    ? undefined
+    : { operation: command.operation, projectPath: command.projectPath }
+}
+
+function lifecycleTargetProjectPath(payload: LocalSessionCommandPayload) {
+  return lifecycleTarget(payload)?.projectPath
+}
+
+/**
+ * A launch or create with no project names the caller's own, and a Chat has none (ADR 0076): the
+ * Hive tool fills in the Chat folder it works in. Refused with what to do instead, for a Chat's
+ * agent and its Workers alike, before any scope or catalog check could word it as a missing project.
+ */
+export function refuseChatOwnProjectLaunch(
+  sql: SqlClient.SqlClient,
+  input: { readonly workingDirectory: string; readonly payload: LocalSessionCommandPayload },
+) {
+  const target = lifecycleTarget(input.payload)
+  if (target === undefined || target.projectPath !== input.workingDirectory) return Effect.void
+  return Effect.gen(function* () {
+    const rows = yield* sql<{ readonly chat: number }>`
+      SELECT EXISTS (
+        SELECT 1 FROM workspace_resources
+        WHERE kind = ${'chat-folder'} AND working_path = ${input.workingDirectory}
+      ) AS chat
+    `
+    if (rows[0]?.chat !== 1) return
+    return yield* Effect.fail(
+      new Error(
+        `Session command refused: this Session is a Chat, and a Chat belongs to no project. Name the project to ${target.operation} the Session in with projectPath, its absolute path; list with catalogScope all shows the projects.`,
+      ),
+    )
+  })
 }
 
 type SessionLifecyclePayload = Extract<
@@ -20,6 +53,7 @@ type SessionLifecyclePayload = Extract<
 function normalizedLifecyclePayload(payload: SessionLifecyclePayload) {
   const command = payload.request.command
   if (command.operation !== 'launch' && command.operation !== 'create') return payload
+  if (isChatLifecycleCommand(command)) return payload
   if (!path.isAbsolute(command.projectPath)) return payload
   const projectPath = path.resolve(command.projectPath)
   if (projectPath === command.projectPath) return payload

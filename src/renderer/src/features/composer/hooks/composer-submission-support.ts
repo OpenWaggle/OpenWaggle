@@ -21,7 +21,6 @@ interface SubmitBlockInput {
   readonly payload: AgentSendPayload
   readonly disabled?: boolean
   readonly requiresText: boolean
-  readonly projectPath: string | null
   readonly selectedModel: string | undefined
 }
 
@@ -91,14 +90,12 @@ export function getSubmitBlock({
   payload,
   disabled,
   requiresText,
-  projectPath,
   selectedModel,
 }: SubmitBlockInput) {
   if (requiresText && !payload.text) return SILENT_SUBMIT_BLOCK
   if (disabled || (!payload.text && payload.attachments.length === 0)) return SILENT_SUBMIT_BLOCK
   const attachmentLimit = attachmentLimitReason(payload.attachments)
   if (attachmentLimit) return toastSubmitBlock(attachmentLimitMessage(attachmentLimit))
-  if (!projectPath) return toastSubmitBlock('Select a project before sending.')
   if (!selectedModel?.trim()) return toastSubmitBlock('Select a model in Settings before sending.')
   return null
 }
@@ -112,7 +109,6 @@ interface CanSendInput {
   readonly attachments: readonly PreparedAttachment[]
   readonly disabled?: boolean
   readonly hasPreparingTextAttachment: boolean
-  readonly projectPath: string | null
   readonly selectedModel: string | undefined
   readonly requiresText: boolean
 }
@@ -122,7 +118,6 @@ export function canSend({
   attachments,
   disabled,
   hasPreparingTextAttachment,
-  projectPath,
   selectedModel,
   requiresText,
 }: CanSendInput) {
@@ -135,7 +130,6 @@ export function canSend({
     !disabled &&
     !hasPreparingTextAttachment &&
     !attachmentLimitReason(attachments) &&
-    Boolean(projectPath) &&
     Boolean(selectedModel?.trim())
   )
 }
