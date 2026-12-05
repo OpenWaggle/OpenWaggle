@@ -7,6 +7,7 @@ import {
   mainLazyModuleFailures,
   missingPackagedLazyModules,
 } from '../main-bundle-lazy-modules'
+import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from '../vite/highlight-languages-lazy-module'
 import {
   JITI_LAZY_MODULE,
   MAIN_LAZY_MODULES,
@@ -99,6 +100,39 @@ describe('the main lazy modules check', () => {
       expect.stringContaining(`${name} belongs in ${fileName}`),
     ])
   })
+
+  const HIGHLIGHT_JS = 'node_modules/.bun/highlight.js@10.7.3/node_modules/highlight.js'
+
+  // Pi registers these on highlight.js's core when its syntax highlighting loads.
+  it('passes a main chunk that holds the highlight.js files Pi imports at startup', () => {
+    const modules = [
+      'src/main/index.ts',
+      `${HIGHLIGHT_JS}/lib/core.js`,
+      `${HIGHLIGHT_JS}/lib/languages/bash.js`,
+      `${HIGHLIGHT_JS}/lib/languages/typescript.js`,
+    ]
+
+    expect(mainLazyModuleFailures(build({ modules }))).toEqual([])
+  })
+
+  // The regression this guards: Pi's import of lib/index.js resolved to the package again puts
+  // 170 languages (874 KiB) back into what every process reads at startup.
+  it.each(['lib/languages/haskell.js', 'lib/index.js'])(
+    'fails a main chunk that holds highlight.js %s, which Pi loads only for every language',
+    (file) => {
+      const modules = [
+        'src/main/index.ts',
+        `${HIGHLIGHT_JS}/lib/core.js`,
+        `${HIGHLIGHT_JS}/${file}`,
+      ]
+
+      expect(mainLazyModuleFailures(build({ modules }))).toEqual([
+        expect.stringContaining(
+          `holds ${HIGHLIGHT_JS}/${file}: highlight.js belongs in ${HIGHLIGHT_LANGUAGES_LAZY_MODULE.fileName}`,
+        ),
+      ])
+    },
+  )
 })
 
 describe('a main bundle start', () => {
@@ -166,12 +200,25 @@ describe('a package the main bundle loads from a lazy module', () => {
     expect(existsSync(String(loader))).toBe(true)
   })
 
-  it.each(['jiti/native', 'jiti/register', 'typebox', '@openwaggle/web-access'])(
-    'leaves %s to the resolver',
-    (name) => {
-      expect(mainBundleLoaderOf(name)).toBeNull()
-    },
-  )
+  // Pi imports it in loadAllHighlightLanguages(): resolved to the package, it puts highlight.js's
+  // full language set (874 KiB) back into what every process reads at startup.
+  it('resolves highlight.js/lib/index.js to the typed loader of highlight-languages-module.js', () => {
+    const loader = mainBundleLoaderOf('highlight.js/lib/index.js')
+
+    expect(loader).toBe(path.resolve('src/main/adapters/pi/highlight/highlight-all-languages.ts'))
+    expect(existsSync(String(loader))).toBe(true)
+  })
+
+  it.each([
+    'jiti/native',
+    'jiti/register',
+    'typebox',
+    '@openwaggle/web-access',
+    'highlight.js/lib/core.js',
+    'highlight.js/lib/languages/bash.js',
+  ])('leaves %s to the resolver', (name) => {
+    expect(mainBundleLoaderOf(name)).toBeNull()
+  })
 
   // A jiti upgrade that moves its static entry would otherwise build the wrong file, or none.
   it('builds jiti-module.js from the file jiti exports as jiti/static', () => {
@@ -182,6 +229,40 @@ describe('a package the main bundle loads from a lazy module', () => {
       name: 'jiti',
       exports: { './static': { import: `./${path.relative(jitiRoot, JITI_LAZY_MODULE.entry)}` } },
     })
+  })
+
+  // The file must register on the main bundle's core, so the core lib/index.js requires is the one
+  // file it carries a stand-in for. A highlight.js upgrade that moves either would otherwise
+  // bundle a second core the languages land on, unseen by Pi.
+  it('builds highlight-languages-module.js from the lib/index.js of the highlight.js Pi imports, with a stand-in for its core', () => {
+    const { entry, standIns } = HIGHLIGHT_LANGUAGES_LAZY_MODULE
+    const highlightRoot = path.dirname(path.dirname(entry))
+    const manifest: unknown = JSON.parse(
+      readFileSync(path.join(highlightRoot, 'package.json'), 'utf8'),
+    )
+
+    expect(manifest).toMatchObject({ name: 'highlight.js', main: './lib/index.js' })
+    expect(path.relative(highlightRoot, entry)).toBe(path.join('lib', 'index.js'))
+    expect(readFileSync(entry, 'utf8')).toMatch(/^var hljs = require\('\.\/core'\);$/mu)
+    expect(standIns).toEqual([
+      {
+        specifier: 'highlight.js/lib/core.js',
+        file: path.join(highlightRoot, 'lib', 'core.js'),
+        module: path.resolve('src/main/adapters/pi/highlight/highlight-language-list.ts'),
+      },
+    ])
+  })
+
+  it('leaves in the main bundle only the highlight.js core and the 21 languages Pi registers at startup', () => {
+    const shares = HIGHLIGHT_LANGUAGES_LAZY_MODULE.shares ?? []
+
+    expect(shares).toHaveLength(22)
+    expect(shares.filter((file) => !/^lib\/languages\/[a-z0-9-]+\.js$/u.test(file))).toEqual([
+      'lib/core.js',
+    ])
+    expect(shares).toEqual(
+      expect.arrayContaining(['lib/languages/bash.js', 'lib/languages/typescript.js']),
+    )
   })
 })
 

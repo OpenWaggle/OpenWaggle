@@ -35,6 +35,12 @@
     "src/main/adapters/pi/openai/openai-sdk.ts",
     // The stand-in for the Google GenAI SDK: the main build resolves Pi's `@google/genai` to it.
     "src/main/adapters/pi/google-genai/google-genai-sdk.ts",
+    // The highlight.js languages module's loader, which the main build resolves Pi's import of
+    // `highlight.js/lib/index.js` to (`replaces`), and the module the lazy module's own build
+    // resolves highlight.js's core to (`standIns`, scripts/vite/highlight-languages-lazy-module.ts):
+    // no source imports either.
+    "src/main/adapters/pi/highlight/highlight-all-languages.ts",
+    "src/main/adapters/pi/highlight/highlight-language-list.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -164,7 +170,11 @@
     "@openwaggle/extension-react",
     // The lazy external fixture imports this fake package by name; the test installs it into the
     // scratch project it bundles (lazy-external-requires.unit.test.ts).
-    "openwaggle-fake-external"
+    "openwaggle-fake-external",
+    // Pi's dependency, not the app's: the highlight.js languages module's loader imports its core,
+    // which the main build resolves to the file Pi's own import of it resolves to (`standIns`,
+    // scripts/vite/highlight-languages-lazy-module.ts).
+    "highlight.js"
   ],
   // Tools a maintainer's machine provides, outside node_modules: the AWS CLI for
   // scripts/evaluate-agent-context-aws.ts and the sqlite3 shell for the perf warm template.

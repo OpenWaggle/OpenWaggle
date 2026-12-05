@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { dirnameJoinedNames } from './main-bundle-dirname-joins'
 import { disallowedTopLevelRequires } from './main-bundle-requires'
 import type { StartupProbeResult } from './main-bundle-startup-externals'
@@ -15,13 +16,21 @@ export interface MainLazyModuleBuild {
 /** The lazy module files, for the checks every main file gets (source maps) and the budgets. */
 export const MAIN_LAZY_MODULE_FILES = MAIN_LAZY_MODULES.map((module) => module.fileName)
 
+/** The path of a module id under `node_modules` inside its package (`lib/core.js`). */
+function packageFileOfModule(id: string) {
+  return /^.*node_modules\/(?:@[^/]+\/[^/]+|[^/@][^/]*)\/(?<file>.+)$/u.exec(
+    id.split(path.sep).join('/'),
+  )?.groups?.file
+}
+
 /**
  * What `check:main-bundle` requires of the main bundle's lazy modules
  * (scripts/vite/main-lazy-modules.ts). Each is emitted. A main chunk loads it from
  * `path.join(__dirname, …)`, where the build put it. It requires nothing but Node built-ins when it
  * loads, so loading it costs only what the feature first uses. And no main chunk holds a module of
- * a package it owns: one import of the package from the main bundle's own source would put all of
- * it back into what every process reads at startup, with every other gate green.
+ * a package it owns, but the files it `shares` with the main bundle: one import of the package from
+ * the main bundle's own source would put all of it back into what every process reads at startup,
+ * with every other gate green.
  */
 export function mainLazyModuleFailures(build: MainLazyModuleBuild) {
   const loaded = new Set(
@@ -46,10 +55,13 @@ export function mainLazyModuleFailures(build: MainLazyModuleBuild) {
       )
     }
     const owned = new Set(module.owns)
+    const shared = new Set(module.shares ?? [])
     for (const chunk of build.chunks) {
       const [held] = chunk.modules.flatMap((id) => {
         const owner = packageOfModule(id)
-        return owner !== null && owned.has(owner) ? [{ id, owner }] : []
+        return owner !== null && owned.has(owner) && !shared.has(packageFileOfModule(id) ?? id)
+          ? [{ id, owner }]
+          : []
       })
       if (held === undefined) continue
       failures.push(

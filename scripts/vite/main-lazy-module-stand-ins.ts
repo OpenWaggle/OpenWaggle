@@ -1,0 +1,87 @@
+import type { Plugin } from 'vite'
+
+/**
+ * A file of the package a lazy module is built from that the main bundle keeps, and acts on, such
+ * as highlight.js's core: the main bundle's languages are registered on its copy, so the lazy
+ * module must register its own there too (scripts/vite/highlight-languages-lazy-module.ts).
+ */
+export interface MainLazyModuleStandIn {
+  /** How the module's loader in the main bundle imports the file, by the package's name. */
+  readonly specifier: string
+  /** The file, as the build resolves it. */
+  readonly file: string
+  /** The source module that takes the file's place in the lazy module's own build. */
+  readonly module: string
+}
+
+/** What the main build reads of a lazy module to resolve its loader's imports. */
+interface LoaderStandIns {
+  readonly replaces?: { readonly loader: string }
+  readonly standIns?: readonly MainLazyModuleStandIn[]
+}
+
+/** The source module that takes the place of the resolved file `id` in a lazy module's build. */
+function standInModuleOf(standIns: readonly MainLazyModuleStandIn[], id: string) {
+  return standIns.find((standIn) => standIn.file === id)?.module ?? null
+}
+
+/** The bundled modules that are a file the main bundle keeps, which the module must not carry. */
+export function bundledStandInFiles(
+  standIns: readonly MainLazyModuleStandIn[],
+  moduleIds: readonly string[],
+) {
+  return moduleIds.filter((id) => standInModuleOf(standIns, id) !== null)
+}
+
+/**
+ * In the main build, the file a loader's import of a file the main bundle keeps resolves to: the
+ * package is Pi's dependency, not the app's, so the app's source cannot resolve it by name, and it
+ * must be the module the main bundle already holds, not a second copy. Null for any other import.
+ */
+export function loaderStandInFileOf(
+  source: string,
+  importer: string | undefined,
+  modules: readonly LoaderStandIns[],
+) {
+  const module = modules.find((candidate) => candidate.replaces?.loader === importer)
+  return module?.standIns?.find((standIn) => standIn.specifier === source)?.file ?? null
+}
+
+/**
+ * The plugins a lazy module's build adds for its stand-ins: each import that resolves to a file the
+ * main bundle keeps, however the package spells it, resolves to the stand-in instead, and a build
+ * that bundles one anyway fails.
+ */
+export function lazyModuleStandInsPlugins(
+  fileName: string,
+  standIns: readonly MainLazyModuleStandIn[] | undefined,
+) {
+  if (standIns === undefined) return []
+  const plugin = {
+    name: 'openwaggle:main-lazy-module-stand-ins',
+    enforce: 'pre',
+    resolveId: {
+      order: 'pre',
+      async handler(source, importer, options) {
+        if (importer === undefined) return null
+        const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+        if (resolved === null) return null
+        return standInModuleOf(standIns, resolved.id) ?? resolved
+      },
+    },
+    generateBundle(_options, bundle) {
+      const bundled = bundledStandInFiles(
+        standIns,
+        Object.values(bundle).flatMap((output) =>
+          output.type === 'chunk' ? Object.keys(output.modules) : [],
+        ),
+      )
+      if (bundled.length === 0) return
+      throw new Error(
+        `${fileName} bundles ${bundled.join(', ')}, which the main bundle keeps: its stand-in ` +
+          'must take its place, or the module acts on a copy of its own.',
+      )
+    },
+  } satisfies Plugin
+  return [plugin]
+}
