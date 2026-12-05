@@ -22,8 +22,12 @@ function isGreeter(value: unknown): value is Greeter {
 
 const GREETER = { name: 'greeter module', is: isGreeter }
 
-/** The runtime the built app uses, on real files: every other test of a loader injects a fake one. */
-describe('requiring a lazy module file with Node', () => {
+/**
+ * The default runtime on real files: every other test of a loader injects a fake one. The unit
+ * tier runs on Bun, so this covers `createRequire` on a full path, not Node or Electron, which the
+ * bundle smoke and the packaged probe run.
+ */
+describe("requiring a lazy module file with the runtime's own require", () => {
   let directory = ''
 
   beforeEach(() => {

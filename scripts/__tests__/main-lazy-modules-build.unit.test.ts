@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 import {
   buildMainLazyModules,
@@ -5,6 +6,7 @@ import {
   emitsMainLazyModules,
   lazyModuleWatchFiles,
   type MainLazyModule,
+  mainLazyModulesPlugin,
   peerStandInId,
   WEB_ACCESS_LAZY_MODULE,
 } from '../vite/main-lazy-modules'
@@ -85,6 +87,21 @@ describe('the main build', () => {
       '/repo/src/peers.ts',
       '/repo/node_modules/plain/entry.mjs',
     ])
+  })
+
+  it('adds those files to the watch files of a main build when it starts', () => {
+    const watched: string[] = []
+    const plugin = mainLazyModulesPlugin([WITH_PEERS, WITHOUT_PEERS])
+
+    plugin.buildStart.call(
+      fromPartial<ThisParameterType<typeof plugin.buildStart>>({
+        addWatchFile: (file: string) => {
+          watched.push(file)
+        },
+      }),
+    )
+
+    expect(watched).toEqual(lazyModuleWatchFiles([WITH_PEERS, WITHOUT_PEERS]))
   })
 
   it('builds every lazy module into the output directory with the main build settings', async () => {
