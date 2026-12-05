@@ -49,7 +49,7 @@ export interface ProviderSdkCase {
   /** A header only the SDK sends, so a request with it was built by the SDK. */
   readonly sdkHeader: (request: IncomingMessage) => boolean
   /** The model's `compat` in `models.json`, for a case that needs one. */
-  readonly compat?: Readonly<Record<string, unknown>>
+  readonly compat?: { readonly supportsStrictTools: boolean }
   /** An error the server answers this request with instead, for a case that needs one. */
   readonly rejects?: (request: IncomingMessage) => ProviderSdkRejection | undefined
   /** How many requests the case's prompt must send through its SDK, for a case that counts them. */

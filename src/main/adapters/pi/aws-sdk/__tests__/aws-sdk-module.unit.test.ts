@@ -2,7 +2,7 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { MainLazyModuleFileRuntime } from '../../../../utils/main-lazy-module-file'
 import { loadAwsSdkModule } from '../aws-sdk-module'
-import { AWS_SDK_MODULE_FILE_NAME } from '../aws-sdk-module-file'
+import { AWS_SDK_MODULE_FILE_NAME, type AWS_SDK_MODULE_IMPORTS } from '../aws-sdk-module-file'
 
 const EMITTED_FILE = '/app/out/main/aws-sdk-module.js'
 
@@ -10,7 +10,9 @@ class BedrockRuntimeClient {}
 const defaultProvider = () => async () => ({ accessKeyId: 'key', secretAccessKey: 'secret' })
 
 /** The emitted file's exports: every name Pi imports from the AWS SDK and the proxy agents. */
-function awsSdkExports(overrides: Record<string, unknown> = {}) {
+function awsSdkExports(
+  overrides: Partial<Record<keyof typeof AWS_SDK_MODULE_IMPORTS, unknown>> = {},
+) {
   const enumOf = (value: string) => ({ VALUE: value })
   return {
     BedrockRuntimeClient,
