@@ -10,6 +10,8 @@
  * Pi load highlight.js's full language set from one more such file and highlight a language
  * outside its startup set. It also loads `@openwaggle/pi-waggle` from the same bundle: the source
  * module its declared Pi extension entry is built from, and the desktop Waggle loop.
+ * Last, it sends a request through the MCP secure fetch to a server on loopback, through undici in
+ * one more such file, which the web search fork is handed too.
  *
  * Usage: bun run pi-main-bundle:smoke
  */
@@ -108,7 +110,7 @@ async function main() {
       ELECTRON_RUN_AS_NODE: '1',
     })
     console.log(
-      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses) and through the Google GenAI SDK module (google-generative-ai), a TypeScript extension file through the jiti module, highlight.js languages through the highlight languages module, every OAuth flow, and the pi-waggle extension and desktop loop.',
+      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses) and through the Google GenAI SDK module (google-generative-ai), a TypeScript extension file through the jiti module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, and an MCP request through the undici module, whose undici the web access module is handed.',
     )
   } finally {
     await rm(SMOKE_OUT_DIR, { recursive: true, force: true })

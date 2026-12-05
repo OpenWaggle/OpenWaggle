@@ -26,6 +26,7 @@ import { checkBundledOAuthLoaders } from './pi-main-bundle-oauth-smoke'
 import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
 import { checkBundledProviderSdks } from './pi-main-bundle-provider-sdk-smoke'
 import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
+import { checkBundledUndici } from './pi-main-bundle-undici-smoke'
 
 const MCP_CONNECT_TIMEOUT_MS = 20_000
 const MCP_POLL_MS = 50
@@ -464,8 +465,10 @@ async function main() {
     const highlightLanguages = await checkBundledHighlightLanguages(
       path.dirname(process.argv[1] ?? ''),
     )
+    // After every other step, so it also shows that nothing before it loaded undici.
+    const undici = await checkBundledUndici(path.dirname(process.argv[1] ?? ''))
     process.stdout.write(
-      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth })}\n`,
+      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth, undici })}\n`,
     )
   } finally {
     await rm(workDirectory, { recursive: true, force: true })

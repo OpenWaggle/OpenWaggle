@@ -5,9 +5,15 @@
  * bundle shows whether that works, so this loads the emitted file the way the app does, registers
  * the fork's tools in a Pi session and searches with DuckDuckGo, whose results the fork reads with
  * the HTML reader bundled in the file. The network is not used: `fetch` answers with a results page.
+ * undici is handed over unloaded: this shows that loading the fork and searching did not load it,
+ * and `checkWebAccessUndici` that what the fork was handed is the undici an MCP request loaded
+ * (pi-main-bundle-undici-smoke.ts).
  */
 import path from 'node:path'
 import { DEFAULT_WEB_SEARCH_SETTINGS } from '@shared/types/web-search-settings'
+import { UNDICI_MODULE_FILE_NAME } from '../../src/main/adapters/undici/undici-module-file'
+import { NODE_MAIN_LAZY_MODULE_FILE_RUNTIME } from '../../src/main/utils/main-lazy-module-file'
+import { loadedModuleExports } from './pi-main-bundle-smoke-loaded-modules'
 
 const WEB_ACCESS_TOOLS = ['fetch_content', 'get_search_content', 'source_check', 'web_search']
 const SEARCH_RESULT_URL = 'https://openwaggle.ai/docs/web-search-smoke'
@@ -53,12 +59,47 @@ function answerDuckDuckGo() {
   }
 }
 
+/** The peer packages the main bundle handed the emitted file, once it has loaded it. */
+let handedPeers: object | null = null
+
+/** Requires the emitted file as the app does, and records the peers its `loadWebAccess` is handed. */
+const recordingRuntime = {
+  ...NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
+  requireFile: (file: string) => {
+    const loaded = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME.requireFile(file)
+    const loadWebAccess: unknown =
+      typeof loaded === 'object' && loaded !== null ? Reflect.get(loaded, 'loadWebAccess') : null
+    if (typeof loadWebAccess !== 'function') return loaded
+    return {
+      loadWebAccess: (peers: object) => {
+        handedPeers = peers
+        const fork: unknown = Reflect.apply(loadWebAccess, loaded, [peers])
+        return fork
+      },
+    }
+  },
+}
+
+/**
+ * Whether the undici the main bundle handed the fork is `undici`: the fork reads it from the peers
+ * when its Gemini Web reader imports undici, which a search does not, so this reads it here.
+ */
+export function checkWebAccessUndici(undici: unknown) {
+  if (handedPeers === null) throw smokeFailure('the web access module was never loaded')
+  if (Reflect.get(handedPeers, 'undici') !== undici) {
+    throw smokeFailure(
+      `the web access module was handed another undici than ${UNDICI_MODULE_FILE_NAME}`,
+    )
+  }
+  return `the web access module handed the same undici`
+}
+
 export async function checkBundledWebAccess(pi: PiSdk, workDirectory: string) {
   const [{ loadWebAccessModule }, { openWaggleWebSearchConfig }] = await Promise.all([
     import('../../src/main/adapters/pi/web-access/web-access-module'),
     import('../../src/main/adapters/pi/web-access/web-access-config'),
   ])
-  const webAccess = await loadWebAccessModule()
+  const webAccess = await loadWebAccessModule(undefined, recordingRuntime)
   const config = openWaggleWebSearchConfig({
     settings: { ...DEFAULT_WEB_SEARCH_SETTINGS, service: 'duckduckgo' },
   })
@@ -109,6 +150,12 @@ export async function checkBundledWebAccess(pi: PiSdk, workDirectory: string) {
     if (!found.includes(SEARCH_RESULT_URL)) {
       throw smokeFailure(
         `web_search returned ${found} after asking ${network.requested.join(', ') || 'nothing'}`,
+      )
+    }
+    // The bundle's directory, where its loaders find the lazy modules.
+    if (loadedModuleExports(__dirname, UNDICI_MODULE_FILE_NAME) !== null) {
+      throw smokeFailure(
+        `loading the web access module and searching loaded ${UNDICI_MODULE_FILE_NAME}`,
       )
     }
     return `${String(WEB_ACCESS_TOOLS.length)} tools, one DuckDuckGo search read`
