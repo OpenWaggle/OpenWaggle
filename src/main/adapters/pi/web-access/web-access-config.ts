@@ -1,4 +1,9 @@
-import { searchServicesInUse, webSearchKeyField, webSearchService } from '@shared/types/web-search'
+import {
+  keylessServicesInUse,
+  searchServicesInUse,
+  webSearchKeyField,
+  webSearchService,
+} from '@shared/types/web-search'
 import {
   AUTOMATIC_WEB_SEARCH,
   DEFAULT_WEB_SEARCH_SETTINGS,
@@ -16,7 +21,11 @@ export interface OpenWaggleWebSearchInput {
   readonly keys?: Readonly<Record<string, string>>
 }
 
-/** A search moves on to the next service when one fails this way or reaches its limit. */
+/**
+ * A search moves on to the next service when one fails this way or reaches its limit. The fork
+ * accepts no kind for a refusal (HTTP 401, 403 or 404, a bad request), which ends the search so the
+ * user can fix a key; a service called without a key moves on from those too (`searchRoute`).
+ */
 const FALLBACK_ON = ['quota', 'transient', 'network', 'invalid-response', 'unsupported']
 /** The fork's commands open its review window or manage its settings files and browser cookies. */
 const COMMANDS = ['websearch', 'curator', 'search', 'google-account']
@@ -51,6 +60,10 @@ function keyFields(keys: Readonly<Record<string, string>>) {
  * sign-in (`currentModelSubscriptionOnly`): a GPT model on an OpenAI key or on Azure starts at the
  * next service, so Automatic adds no per-search charge to that account. When the user checks
  * OpenAI in the order, Automatic tries it there instead, with any OpenAI sign-in or key.
+ *
+ * A service called without a key, Exa and DuckDuckGo by default, hands the search on after any
+ * failure (`fallbackOnAnyFailureFrom`): if Exa closed its keyless endpoint, its refusal would
+ * otherwise end every new user's search with DuckDuckGo untried.
  */
 function searchRoute(settings: WebSearchSettings, saved: ReadonlySet<string>) {
   const services = searchServicesInUse(settings, saved)
@@ -59,6 +72,7 @@ function searchRoute(settings: WebSearchSettings, saved: ReadonlySet<string>) {
   }
   const ordered = services.includes(OPENAI)
   const providers = ordered ? services : [OPENAI, ...services]
+  const keyless = keylessServicesInUse(settings, saved)
   return {
     services: providers,
     config: {
@@ -67,6 +81,7 @@ function searchRoute(settings: WebSearchSettings, saved: ReadonlySet<string>) {
         useCurrentModel: !ordered,
         ...(ordered ? {} : { currentModelSubscriptionOnly: true }),
         fallbackOn: FALLBACK_ON,
+        ...(keyless.length > 0 ? { fallbackOnAnyFailureFrom: keyless } : {}),
       },
     },
   }

@@ -1,5 +1,5 @@
 import type { Settings } from '@shared/types/settings'
-import { searchServicesInUse, webSearchService } from '@shared/types/web-search'
+import { keylessServicesInUse } from '@shared/types/web-search'
 import {
   DEFAULT_WEB_SEARCH_SETTINGS,
   type WebSearchSettings,
@@ -38,11 +38,7 @@ function runtimeFor(input: WebSearchRuntimeInput) {
   const runtime: WebSearchRuntime = {
     enabled: input.settings.enabled,
     config: openWaggleWebSearchConfig({ settings: input.settings, keys: input.keys }),
-    keyless: new Set(
-      searchServicesInUse(input.settings, saved).filter(
-        (id) => webSearchService(id)?.free === true && !saved.has(id),
-      ),
-    ),
+    keyless: new Set(keylessServicesInUse(input.settings, saved)),
     browserPreview: input.browserPreview,
     serviceNames: Object.fromEntries(
       input.settings.customServices.map((service) => [service.id, service.name]),

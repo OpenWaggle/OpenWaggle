@@ -28,6 +28,7 @@ describe('openWaggleWebSearchConfig', () => {
         useCurrentModel: true,
         currentModelSubscriptionOnly: true,
         fallbackOn: FALLBACK_ON,
+        fallbackOnAnyFailureFrom: ['exa', 'duckduckgo'],
       },
       retrievalOnly: { allowSearchProviders: ['openai'], allowRoutes: [] },
       allowBrowserCookies: false,
@@ -59,6 +60,28 @@ describe('openWaggleWebSearchConfig', () => {
       openaiApiKey: 'o',
     })
     expect(config).not.toHaveProperty(['searchRouting', 'currentModelSubscriptionOnly'])
+  })
+
+  // A refusal from a service with a key ends the search, so the user can fix the key. One called
+  // without a key leaves nothing to fix: Exa closing its keyless endpoint must not stop DuckDuckGo.
+  it('moves on from any failure of a service it calls without a key, and from no other', () => {
+    const order = [
+      { service: 'brave', on: true },
+      { service: 'exa', on: true },
+      { service: 'duckduckgo', on: true },
+    ]
+
+    expect(configFor({ order }, { brave: 'b' }).searchRouting).toMatchObject({
+      providers: ['openai', 'brave', 'exa', 'duckduckgo'],
+      fallbackOnAnyFailureFrom: ['exa', 'duckduckgo'],
+    })
+    expect(configFor({ order }, { brave: 'b', exa: 'e' }).searchRouting).toMatchObject({
+      fallbackOnAnyFailureFrom: ['duckduckgo'],
+    })
+    expect(
+      configFor({ order: [{ service: 'brave', on: true }] }, { brave: 'b', exa: 'e' })
+        .searchRouting,
+    ).not.toHaveProperty('fallbackOnAnyFailureFrom')
   })
 
   it('sends every search to OpenAI when the user picks it, with any OpenAI sign-in or key', () => {

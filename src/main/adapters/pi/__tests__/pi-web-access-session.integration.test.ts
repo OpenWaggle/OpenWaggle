@@ -185,13 +185,14 @@ describe('Settings > Web search in an OpenWaggle Pi session', () => {
     },
   )
 
-  // The one DuckDuckGo search of this file: the fork starts the next one 10 seconds later.
-  it('searches with DuckDuckGo when Exa reaches its free limit, with the settings a new user has', async () => {
+  // The one DuckDuckGo search of this file: the fork starts the next one 10 seconds later. A
+  // refusal is the answer to expect if Exa closes its keyless endpoint, and it ended the search.
+  it('searches with DuckDuckGo when Exa refuses a search without a key, with the settings a new user has', async () => {
     const requests: string[] = []
     stubFetch((url) => {
       requests.push(new URL(url).origin)
       return url.startsWith('https://mcp.exa.ai')
-        ? new Response('Too Many Requests', { status: 429 })
+        ? new Response('Forbidden', { status: 403 })
         : duckDuckGoPage([{ title: 'Prices today', url: 'https://prices.example/spain' }])
     })
 
@@ -200,10 +201,10 @@ describe('Settings > Web search in an OpenWaggle Pi session', () => {
     const result = toolResult(messages, 'web_search')
     expect(requests).toEqual(['https://mcp.exa.ai', 'https://html.duckduckgo.com'])
     expect(result).toMatchObject({
+      isError: false,
       details: {
-        queryProviders: [{ providers: ['duckduckgo'], limitReached: ['exa'] }],
-        serviceNames: { duckduckgo: 'DuckDuckGo', exa: 'Exa' },
-        limitReached: [{ service: 'exa', name: 'Exa', free: true }],
+        queryProviders: [{ providers: ['duckduckgo'] }],
+        serviceNames: { duckduckgo: 'DuckDuckGo' },
       },
     })
     expect(resultText(result)).toContain('https://prices.example/spain')

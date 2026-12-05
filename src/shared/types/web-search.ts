@@ -196,3 +196,13 @@ export function searchServicesInUse(settings: WebSearchSettings, keys: ReadonlyS
     .filter((entry) => entry.on)
     .map((entry) => entry.service)
 }
+
+/**
+ * The services in use that search without a key: a free one with none saved. Their limit is their
+ * free limit, and a refusal from one leaves the user no key to fix.
+ */
+export function keylessServicesInUse(settings: WebSearchSettings, keys: ReadonlySet<string>) {
+  return searchServicesInUse(settings, keys).filter(
+    (id) => SERVICES_BY_ID.get(id)?.free === true && !keys.has(id),
+  )
+}
