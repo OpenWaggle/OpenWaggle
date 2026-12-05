@@ -9,6 +9,7 @@ import {
 } from '../../src/main/adapters/pi/web-access/web-access-module-file'
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
+import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
 import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
 
@@ -105,6 +106,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   GOOGLE_GENAI_LAZY_MODULE,
   HIGHLIGHT_LANGUAGES_LAZY_MODULE,
   UNDICI_LAZY_MODULE,
+  ...MCP_SDK_LAZY_MODULES,
 ]
 
 /** The `define` that tells the main bundle's source its lazy modules are files beside it. */

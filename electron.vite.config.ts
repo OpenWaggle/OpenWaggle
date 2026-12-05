@@ -20,6 +20,7 @@ import {
 import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
 import { mainWorkerEntriesPlugin } from './scripts/vite/main-worker-entries'
 import { MAIN_LAZY_MODULE_DEFINE, mainLazyModulesPlugin } from './scripts/vite/main-lazy-modules'
+import { MCP_SDK_LAZY_MODULE_DEFINE } from './scripts/vite/mcp-sdk-lazy-modules'
 import { frameRuntimeImportPlugin } from './scripts/vite/frame-runtime-import'
 import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
 import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
@@ -86,6 +87,7 @@ export default defineConfig({
       ...SENTRY_MAIN_BUNDLE_DEFINE,
       PI_BUNDLED_NODE: 'true',
       ...MAIN_LAZY_MODULE_DEFINE,
+      ...MCP_SDK_LAZY_MODULE_DEFINE,
     },
     plugins: [
       lazyExternalRequiresPlugin(isLazyMainExternal),
