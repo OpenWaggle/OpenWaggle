@@ -11,7 +11,9 @@
  * outside its startup set. It also loads `@openwaggle/pi-waggle` from the same bundle: the source
  * module its declared Pi extension entry is built from, and the desktop Waggle loop.
  * Last, it sends a request through the MCP secure fetch to a server on loopback, through undici in
- * one more such file, which the web search fork is handed too.
+ * one more such file, which the web search fork is handed too; parses MCP messages and serves the
+ * OpenWaggle MCP server through the MCP SDKs, each in a file of its own; and streams answers
+ * through Pi's Anthropic and Amazon Bedrock APIs, whose SDKs are two more.
  *
  * Usage: bun run pi-main-bundle:smoke
  */
@@ -110,7 +112,7 @@ async function main() {
       ELECTRON_RUN_AS_NODE: '1',
     })
     console.log(
-      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses) and through the Google GenAI SDK module (google-generative-ai), a TypeScript extension file through the jiti module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, an MCP request through the undici module, whose undici the web access module is handed, and the MCP SDKs from the MCP client and server SDK modules: messages parsed through the legacy transport adapter and initialize and tools/list served by the OpenWaggle MCP server.',
+      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses) through the Google GenAI SDK module (google-generative-ai) and through the Anthropic SDK module (anthropic-messages, with an API error), Amazon Bedrock requests through the AWS SDK module (bedrock-converse-stream), a TypeScript extension file through the jiti module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, an MCP request through the undici module, whose undici the web access module is handed, and the MCP SDKs from the MCP client and server SDK modules: messages parsed through the legacy transport adapter and initialize and tools/list served by the OpenWaggle MCP server.',
     )
   } finally {
     await rm(SMOKE_OUT_DIR, { recursive: true, force: true })
