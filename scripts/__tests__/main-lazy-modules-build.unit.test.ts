@@ -90,6 +90,8 @@ describe('a lazy module build', () => {
     const files: Record<string, string> = {
       './core': '/repo/node_modules/registry/lib/core.js',
       'registry/lib/core': '/repo/node_modules/registry/lib/core.js',
+      // Vite writes ids its own way (forward slashes on Windows), not as the build computed them.
+      'registry/lib/core.js': '/repo/node_modules/registry//lib/core.js',
       './languages/a': '/repo/node_modules/registry/lib/languages/a.js',
     }
     const context = fromPartial<
@@ -107,6 +109,7 @@ describe('a lazy module build', () => {
 
     await expect(resolve('./core')).resolves.toBe('/repo/src/registry-list.ts')
     await expect(resolve('registry/lib/core')).resolves.toBe('/repo/src/registry-list.ts')
+    await expect(resolve('registry/lib/core.js')).resolves.toBe('/repo/src/registry-list.ts')
     await expect(resolve('./languages/a')).resolves.toEqual({
       id: '/repo/node_modules/registry/lib/languages/a.js',
     })
@@ -122,8 +125,8 @@ describe('a lazy module build', () => {
 
     expect(bundledStandInFiles(STAND_INS, modules)).toEqual([])
     expect(
-      bundledStandInFiles(STAND_INS, [...modules, '/repo/node_modules/registry/lib/core.js']),
-    ).toEqual(['/repo/node_modules/registry/lib/core.js'])
+      bundledStandInFiles(STAND_INS, [...modules, '/repo/node_modules/registry//lib/core.js']),
+    ).toEqual(['/repo/node_modules/registry//lib/core.js'])
   })
 
   it('lists the web access peers the fork imports, so none is bundled twice', () => {
@@ -167,6 +170,10 @@ describe('the main build', () => {
       '/repo/src/registry-all-languages.ts',
     )
     expect(resolve('registry/lib/core.js', '/repo/src/registry-all-languages.ts')).toBe(
+      '/repo/node_modules/registry/lib/core.js',
+    )
+    // Vite writes ids its own way (forward slashes on Windows), not as the build computed them.
+    expect(resolve('registry/lib/core.js', '/repo/src//registry-all-languages.ts')).toBe(
       '/repo/node_modules/registry/lib/core.js',
     )
     // Every other import is the resolver's.

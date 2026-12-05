@@ -1,9 +1,11 @@
+import path from 'node:path'
 import type { Plugin } from 'vite'
 
 /**
- * A file of the package a lazy module is built from that the main bundle keeps, and acts on, such
- * as highlight.js's core: the main bundle's languages are registered on its copy, so the lazy
- * module must register its own there too (scripts/vite/highlight-languages-lazy-module.ts).
+ * A file of the package a lazy module is built from that the main bundle keeps, and that the lazy
+ * module must act on through the main bundle's copy rather than one of its own: highlight.js's
+ * core, on which Pi registered its eager languages
+ * (scripts/vite/highlight-languages-lazy-module.ts).
  */
 export interface MainLazyModuleStandIn {
   /** How the module's loader in the main bundle imports the file, by the package's name. */
@@ -20,9 +22,17 @@ interface LoaderStandIns {
   readonly standIns?: readonly MainLazyModuleStandIn[]
 }
 
+/**
+ * Whether a module id names the file at `file`. Vite writes ids its own way (with forward slashes
+ * on Windows), not as the build computed the path.
+ */
+function isFile(id: string, file: string) {
+  return path.resolve(id) === path.resolve(file)
+}
+
 /** The source module that takes the place of the resolved file `id` in a lazy module's build. */
 function standInModuleOf(standIns: readonly MainLazyModuleStandIn[], id: string) {
-  return standIns.find((standIn) => standIn.file === id)?.module ?? null
+  return standIns.find((standIn) => isFile(id, standIn.file))?.module ?? null
 }
 
 /** The bundled modules that are a file the main bundle keeps, which the module must not carry. */
@@ -43,7 +53,10 @@ export function loaderStandInFileOf(
   importer: string | undefined,
   modules: readonly LoaderStandIns[],
 ) {
-  const module = modules.find((candidate) => candidate.replaces?.loader === importer)
+  if (importer === undefined) return null
+  const module = modules.find(
+    (candidate) => candidate.replaces !== undefined && isFile(importer, candidate.replaces.loader),
+  )
   return module?.standIns?.find((standIn) => standIn.specifier === source)?.file ?? null
 }
 
