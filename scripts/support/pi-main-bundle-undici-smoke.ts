@@ -12,7 +12,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { UNDICI_MODULE_FILE_NAME } from '../../src/main/adapters/undici/undici-module-file'
-import { loadedModuleExports } from './pi-main-bundle-smoke-loaded-modules'
+import { loadedModuleExports, loadedPackageFiles } from './pi-main-bundle-smoke-loaded-modules'
 import { expectNodeDispatchers, globalDispatchers } from './pi-main-bundle-undici-dispatcher-smoke'
 import { checkWebAccessUndici } from './pi-main-bundle-web-access-smoke'
 
@@ -56,6 +56,12 @@ export async function checkBundledUndici(bundleDirectory: string) {
   ])
   if (loadedModuleExports(bundleDirectory, UNDICI_MODULE_FILE_NAME) !== null) {
     throw smokeFailure(`${UNDICI_MODULE_FILE_NAME} loaded before an MCP request needed undici`)
+  }
+  // A build that left Pi's import of undici external (pi-main-bundle-smoke.electron-vite.config.ts)
+  // would load the installed package as the bundle is evaluated: the stand-in would go unused and
+  // that undici's Agent, not Node's, would be the dispatcher every check below starts from.
+  if (loadedPackageFiles(bundleDirectory, 'undici').length > 0) {
+    throw smokeFailure('the bundle required the installed undici, which the main bundle never does')
   }
   const dispatchers = globalDispatchers()
   const { server, origin } = await loopbackEchoServer()

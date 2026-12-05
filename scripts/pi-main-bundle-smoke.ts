@@ -126,7 +126,7 @@ async function main() {
       ...process.env,
       ELECTRON_RUN_AS_NODE: '1',
     })
-    // A process of its own in each: evaluating the smoke bundle has already loaded Node's fetch.
+    // A process of its own in each: the smoke above has used fetch by the time it loads undici.
     await runSmoke(
       'node, undici before fetch',
       nodeRuntime().execPath,

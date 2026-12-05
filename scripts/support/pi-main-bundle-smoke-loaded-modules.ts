@@ -10,3 +10,10 @@ export function loadedModuleExports(bundleDirectory: string, fileName: string) {
   const loaded: unknown = createRequire(file).cache[file]?.exports
   return loaded ?? null
 }
+
+/** The files of the installed package `name` this process required, read from the same cache. */
+export function loadedPackageFiles(bundleDirectory: string, name: string) {
+  const directory = `${path.sep}node_modules${path.sep}${name}${path.sep}`
+  const { cache } = createRequire(path.join(bundleDirectory, 'smoke.js'))
+  return Object.keys(cache).filter((file) => file.includes(directory))
+}
