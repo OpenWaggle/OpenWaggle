@@ -5,8 +5,9 @@
  * or WebSocket MCP connection loads when it starts. Only a bundle shows that its loaders find them
  * and read what they need, so this shows neither file loaded before its first use, parses a valid
  * and an invalid JSON-RPC message through the legacy transport adapter and compares both with the
- * SDK package's own `parseJSONRPCMessage`, makes the legacy SSE transport, and serves `initialize`
- * and `tools/list` through the bundle's OpenWaggle MCP server over an in-process transport.
+ * SDK package's own `parseJSONRPCMessage`, sends a request to a legacy SSE server on loopback and
+ * reads its reply (pi-main-bundle-legacy-sse-smoke.ts), and serves `initialize` and `tools/list`
+ * through the bundle's OpenWaggle MCP server over an in-process transport.
  */
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -21,11 +22,11 @@ import type {
 import { uncheckedFields } from '../../src/shared/utils/object-shape'
 import { McpSdkTransportAdapter } from '../../src/main/adapters/mcp/pool/mcp-sdk-transport-adapter'
 import type { JsonRpcRequest } from '../../src/main/adapters/mcp/pool/mcp-wire'
-import { createLegacySseClientTransport } from '../../src/main/adapters/mcp/runtime/legacy-sse-client-transport'
 import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
 import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
 import { serveDualEraMcpStdio } from '../../src/main/mcp-server-stdio'
 import { createOpenWaggleMcpServer } from '../../src/main/openwaggle-mcp-server'
+import { checkBundledLegacySse } from './pi-main-bundle-legacy-sse-smoke'
 import type { OpenWaggleMcpServeGrant } from '../../src/main/openwaggle-mcp-server-policy'
 
 const REPLY_TIMEOUT_MS = 10_000
@@ -222,8 +223,7 @@ async function checkServer(bundleDirectory: string) {
 
 export async function checkBundledMcpSdks(bundleDirectory: string) {
   const parser = await checkParser(bundleDirectory)
-  const sse = await createLegacySseClientTransport(new URL('http://127.0.0.1:9/sse'), {})
-  if (typeof sse.start !== 'function') throw smokeFailure('the legacy SSE transport cannot start')
+  const sse = await checkBundledLegacySse()
   const server = await checkServer(bundleDirectory)
-  return `${parser} through ${MCP_CLIENT_SDK_MODULE_FILE_NAME}, made the legacy SSE transport, ${server} through ${MCP_SERVER_SDK_MODULE_FILE_NAME}`
+  return `${parser} and ${sse} through ${MCP_CLIENT_SDK_MODULE_FILE_NAME}, ${server} through ${MCP_SERVER_SDK_MODULE_FILE_NAME}`
 }
