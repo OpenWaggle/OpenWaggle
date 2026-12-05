@@ -118,20 +118,32 @@ function packageRoot(specifier: string) {
   return specifier.startsWith('@') && name !== undefined ? `${scope}/${name}` : (scope ?? specifier)
 }
 
+/** The id of the stand-in an import of `specifier` resolves to, or null when it is no peer. */
+export function peerStandInId(peers: MainLazyModulePeers, specifier: string) {
+  return peers.packages.includes(specifier) ? `${PEER_MODULE_PREFIX}${specifier}` : null
+}
+
 /**
- * Resolves the module's peer packages to their stand-ins, and fails the build if a peer package's
- * own source is bundled anyway: through a subpath not listed as a peer, it would be a second copy.
+ * The bundled modules that are a peer package's own source. Through a subpath not listed as a
+ * peer, the package would be in the process twice: the main bundle's copy and this one.
  */
-function lazyModulePeersPlugin(fileName: string, peers: MainLazyModulePeers) {
-  const peerPackages = new Set(peers.packages)
+export function bundledPeerModules(peers: MainLazyModulePeers, moduleIds: readonly string[]) {
   const peerRoots = new Set(peers.packages.map(packageRoot))
+  return moduleIds.filter((id) => {
+    const owner = packageOfModule(id)
+    return owner !== null && peerRoots.has(owner)
+  })
+}
+
+/** Resolves the module's peer packages to their stand-ins, and fails a build that bundles one. */
+function lazyModulePeersPlugin(fileName: string, peers: MainLazyModulePeers) {
   return {
     name: 'openwaggle:main-lazy-module-peers',
     enforce: 'pre',
     resolveId: {
       order: 'pre',
       handler(source) {
-        return peerPackages.has(source) ? `${PEER_MODULE_PREFIX}${source}` : null
+        return peerStandInId(peers, source)
       },
     },
     load(id) {
@@ -142,12 +154,12 @@ function lazyModulePeersPlugin(fileName: string, peers: MainLazyModulePeers) {
       }
     },
     generateBundle(_options, bundle) {
-      const bundled = Object.values(bundle)
-        .flatMap((output) => (output.type === 'chunk' ? Object.keys(output.modules) : []))
-        .filter((id) => {
-          const owner = packageOfModule(id)
-          return owner !== null && peerRoots.has(owner)
-        })
+      const bundled = bundledPeerModules(
+        peers,
+        Object.values(bundle).flatMap((output) =>
+          output.type === 'chunk' ? Object.keys(output.modules) : [],
+        ),
+      )
       if (bundled.length === 0) return
       throw new Error(
         `${fileName} bundles ${bundled.slice(0, 3).join(', ')}: the main bundle already holds ` +
@@ -157,7 +169,7 @@ function lazyModulePeersPlugin(fileName: string, peers: MainLazyModulePeers) {
   } satisfies Plugin
 }
 
-interface MainLazyModuleBuildOptions {
+export interface MainLazyModuleBuildOptions {
   readonly define?: NonNullable<UserConfig['define']>
   readonly alias?: NonNullable<NonNullable<UserConfig['resolve']>['alias']>
 }
@@ -214,6 +226,40 @@ export function mainBundleLoaderOf(
   return module?.replaces?.loader ?? null
 }
 
+/** Whether a main build wrote the app's own bundle: a build of something else gets no lazy modules. */
+export function emitsMainLazyModules(bundle: Readonly<Record<string, unknown>>) {
+  return 'index.js' in bundle
+}
+
+/**
+ * The source files the lazy modules are built from. Their builds are not part of the main build's
+ * module graph, so the main build watches these: a dev rebuild then follows an edit of one.
+ */
+export function lazyModuleWatchFiles(modules: readonly MainLazyModule[] = MAIN_LAZY_MODULES) {
+  return modules.flatMap((module) => [
+    module.entry,
+    ...(module.peers === undefined ? [] : [module.peers.slot]),
+  ])
+}
+
+/**
+ * Builds every lazy module into `outDir`. The builds are independent and run together, so a dev
+ * rebuild waits for the slowest rather than their sum. Every build settles before a failure is
+ * reported, so none is still writing after it.
+ */
+export async function buildMainLazyModules(
+  modules: readonly MainLazyModule[],
+  outDir: string,
+  options: MainLazyModuleBuildOptions,
+  buildModule: typeof buildMainLazyModule = buildMainLazyModule,
+) {
+  const builds = await Promise.allSettled(
+    modules.map((module) => buildModule(module, outDir, options)),
+  )
+  const failed = builds.find((build) => build.status === 'rejected')
+  if (failed !== undefined) throw failed.reason
+}
+
 /**
  * Emits the main bundle's lazy modules (`MAIN_LAZY_MODULES`) beside it after every main build, with
  * the main build's `define` and aliases, and resolves the specifiers a lazy module `replaces` to
@@ -238,9 +284,12 @@ export function mainLazyModulesPlugin(modules: readonly MainLazyModule[] = MAIN_
       define = config.define ?? {}
       alias = config.resolve.alias
     },
+    buildStart() {
+      for (const file of lazyModuleWatchFiles(modules)) this.addWatchFile(file)
+    },
     async writeBundle(_options, bundle) {
-      if (!('index.js' in bundle)) return
-      for (const module of modules) await buildMainLazyModule(module, outDir, { define, alias })
+      if (!emitsMainLazyModules(bundle)) return
+      await buildMainLazyModules(modules, outDir, { define, alias })
     },
   } satisfies Plugin
 }
