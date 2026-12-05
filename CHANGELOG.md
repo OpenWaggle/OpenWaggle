@@ -210,6 +210,24 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.52] - 2026-12-05
+
+### Features
+
+- **chat:** add chats with no project and built-in web search ([#580](https://github.com/OpenWaggle/OpenWaggle/pull/580))
+- **chat:** add a prompt rail to jump between your messages in a session ([#578](https://github.com/OpenWaggle/OpenWaggle/pull/578))
+
+### Fixes
+
+- **hive:** wake the Queen for an accepted worker's reports and let its heartbeat report outcomes ([#576](https://github.com/OpenWaggle/OpenWaggle/pull/576))
+- **chat:** show a running compaction in a long Session's windowed transcript ([#574](https://github.com/OpenWaggle/OpenWaggle/pull/574))
+- **renderer:** copy and paste through the desktop clipboard bridge ([#573](https://github.com/OpenWaggle/OpenWaggle/pull/573))
+- **pi:** store only project Pi settings that differ from .pi/settings.json ([#569](https://github.com/OpenWaggle/OpenWaggle/pull/569))
+
+### Performance
+
+- **main:** load the OpenAI and Google SDKs and highlight.js languages on first use ([#588](https://github.com/OpenWaggle/OpenWaggle/pull/588))
+
 ## [1.0.0-beta.51] - 2026-12-02
 
 ### Features
