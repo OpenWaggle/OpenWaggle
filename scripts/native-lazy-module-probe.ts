@@ -3,12 +3,13 @@
  * the packaged Electron, run as Node, requires each from the main directory inside `app.asar`, as
  * the main bundle does when it first needs one. A file that is in the archive but does not load
  * there would otherwise show only as a Session with no web search, no extension loaded from a
- * file, or a Run on an OpenAI model that fails.
+ * file, or a Run on an OpenAI or Google model that fails.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { JITI_MODULE_FILE_NAME } from '../src/main/adapters/pi/jiti/jiti-module-file'
 import { OPENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/openai/openai-module-file'
+import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { WEB_ACCESS_MODULE_FILE_NAME } from '../src/main/adapters/pi/web-access/web-access-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
@@ -23,6 +24,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: WEB_ACCESS_MODULE_FILE_NAME, exportName: 'loadWebAccess' },
   { fileName: JITI_MODULE_FILE_NAME, exportName: 'createJiti' },
   { fileName: OPENAI_MODULE_FILE_NAME, exportName: 'default' },
+  { fileName: GOOGLE_GENAI_MODULE_FILE_NAME, exportName: 'GoogleGenAI' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

@@ -33,6 +33,8 @@
     "src/main/adapters/pi/jiti/jiti-static.ts",
     // The stand-in for the OpenAI SDK, which the main build resolves Pi's `openai` imports to.
     "src/main/adapters/pi/openai/openai-sdk.ts",
+    // The stand-in for the Google GenAI SDK: the main build resolves Pi's `@google/genai` to it.
+    "src/main/adapters/pi/google-genai/google-genai-sdk.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

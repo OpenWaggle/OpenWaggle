@@ -14,7 +14,7 @@ import {
   packageOfModule,
   peerModuleSource,
 } from '../vite/main-lazy-modules'
-import { OPENAI_LAZY_MODULE } from '../vite/provider-sdk-lazy-modules'
+import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from '../vite/provider-sdk-lazy-modules'
 
 /** A main bundle that loads every lazy module as the app does, minified as Rolldown writes it. */
 function mainBundle(skip?: string) {
@@ -195,7 +195,28 @@ describe('a provider SDK the main bundle loads from a lazy module', () => {
     expect(existsSync(String(loader))).toBe(true)
   })
 
+  // Pi's Gemini and Vertex AI APIs import `@google/genai`: resolved to the package, it puts the
+  // SDK (504 KiB) and the Google auth library it brings back into what every process reads.
+  it('resolves @google/genai to the stand-in that loads google-genai-module.js', () => {
+    const loader = mainBundleLoaderOf('@google/genai')
+
+    expect(loader).toBe(path.resolve('src/main/adapters/pi/google-genai/google-genai-sdk.ts'))
+    expect(existsSync(String(loader))).toBe(true)
+  })
+
   // An SDK upgrade that moves its Node ESM entry would otherwise build the wrong file, or none.
+  it('builds google-genai-module.js from the file @google/genai exports to a Node ESM import', () => {
+    const root = path.dirname(path.dirname(path.dirname(GOOGLE_GENAI_LAZY_MODULE.entry)))
+    const manifest: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+
+    expect(manifest).toMatchObject({
+      name: '@google/genai',
+      exports: {
+        '.': { node: { import: `./${path.relative(root, GOOGLE_GENAI_LAZY_MODULE.entry)}` } },
+      },
+    })
+  })
+
   it('builds openai-module.js from the file openai exports to an ESM import', () => {
     const root = path.dirname(OPENAI_LAZY_MODULE.entry)
     const manifest: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))

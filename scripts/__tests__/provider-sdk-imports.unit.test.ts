@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { GOOGLE_GENAI_SDK_IMPORTS } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { OPENAI_SDK_IMPORTS } from '../../src/main/adapters/pi/openai/openai-module-file'
 import { packageImports } from '../provider-sdk-imports'
 
@@ -40,13 +41,13 @@ describe('what built modules import from a package', () => {
 // A Pi upgrade that imports one more name from an SDK must fail here, not in a Run: the stand-in
 // the main bundle resolves the SDK to exports only these names, from the SDK's lazy module file.
 describe('the provider SDK imports of Pi', () => {
-  it.each([['openai', OPENAI_SDK_IMPORTS]])(
-    'are, from %s, exactly the names its stand-in exports',
-    (packageName, imports) => {
-      expect(packageImports(piAiModules(), packageName)).toEqual({
-        names: Object.keys(imports).toSorted(),
-        unlisted: [],
-      })
-    },
-  )
+  it.each([
+    ['openai', OPENAI_SDK_IMPORTS],
+    ['@google/genai', GOOGLE_GENAI_SDK_IMPORTS],
+  ])('are, from %s, exactly the names its stand-in exports', (packageName, imports) => {
+    expect(packageImports(piAiModules(), packageName)).toEqual({
+      names: Object.keys(imports).toSorted(),
+      unlisted: [],
+    })
+  })
 })

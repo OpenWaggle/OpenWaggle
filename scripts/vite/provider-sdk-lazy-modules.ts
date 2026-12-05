@@ -1,6 +1,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { OPENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/openai/openai-module-file'
 
 /**
@@ -37,5 +38,24 @@ export const OPENAI_LAZY_MODULE = {
   replaces: {
     specifiers: ['openai'],
     loader: path.resolve('src/main/adapters/pi/openai/openai-sdk.ts'),
+  },
+}
+
+/**
+ * The Google GenAI SDK (src/main/adapters/pi/google-genai/google-genai-module-file.ts) and what it
+ * imports. Nothing else in the main bundle imports the Google auth library (106 KiB) and the
+ * packages it brings, so they leave the main bundle with it. It shares no peer: of the packages
+ * the main bundle holds too, only `ws` (48 KiB, OpenWaggle's MCP WebSocket transport) is more than
+ * a few KiB, and none keeps state the SDK and the app must share, so the file holds its own copy.
+ */
+export const GOOGLE_GENAI_LAZY_MODULE = {
+  // Its entry for an ESM import in Node, as Pi's modules import it.
+  entry: path.join(piAiDependencyDirectory('@google/genai'), 'dist', 'node', 'index.mjs'),
+  fileName: GOOGLE_GENAI_MODULE_FILE_NAME,
+  external: [],
+  owns: ['@google/genai', 'google-auth-library'],
+  replaces: {
+    specifiers: ['@google/genai'],
+    loader: path.resolve('src/main/adapters/pi/google-genai/google-genai-sdk.ts'),
   },
 }
