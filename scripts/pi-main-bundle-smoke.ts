@@ -23,7 +23,8 @@ import {
   PI_MAIN_BUNDLE_SMOKE_EXTENSION,
   PI_MAIN_BUNDLE_SMOKE_MCP_SERVER,
 } from './support/pi-main-bundle-smoke-files'
-import { buildMainLazyModule, MAIN_LAZY_MODULES } from './vite/main-lazy-modules'
+import { PI_MAIN_BUNDLE_SMOKE_LAZY_MODULE_OPTIONS } from './support/pi-main-bundle-smoke.electron-vite.config'
+import { buildMainLazyModules, MAIN_LAZY_MODULES } from './vite/main-lazy-modules'
 import { buildMainWorkerEntry } from './vite/main-worker-entries'
 import { PI_WORKER_BUNDLES } from './vite/pi-worker-bundles'
 
@@ -44,13 +45,17 @@ function electronBinary() {
 }
 
 /**
- * The smoke bundle, and beside it the main bundle's lazy modules (the main build emits them only
- * with the app's own `index.js`), the stdio MCP server its session starts by path and the
- * extension file it loads.
+ * The smoke bundle, and beside it the main bundle's lazy modules, built as the main build builds
+ * them (it emits them only with the app's own `index.js`), the stdio MCP server its session starts
+ * by path and the extension file it loads.
  */
 async function buildSmokeBundle() {
   await build({ configFile: SMOKE_CONFIG })
-  for (const module of MAIN_LAZY_MODULES) await buildMainLazyModule(module, SMOKE_OUT_DIR)
+  await buildMainLazyModules(
+    MAIN_LAZY_MODULES,
+    SMOKE_OUT_DIR,
+    PI_MAIN_BUNDLE_SMOKE_LAZY_MODULE_OPTIONS,
+  )
   await buildMainWorkerEntry(
     {
       entry: path.resolve(PI_MAIN_BUNDLE_SMOKE_MCP_SERVER.entry),
