@@ -5,10 +5,13 @@
  * extension's lazily loaded runtime with a real stdio server. It also loads `@openwaggle/pi-waggle`
  * from the bundle: the package's declared Pi extension entry and the loop, mode-state and protocol
  * modules the desktop Waggle run uses, the web search fork from the file the main build emits
- * beside the bundle (pi-main-bundle-web-access-smoke.ts), and an extension written in TypeScript
- * from a file, through jiti in another such file (pi-main-bundle-extension-file-smoke.ts). Pi is
- * imported dynamically because the Pi SDK boundary rule confines static imports to
- * `src/main/adapters/pi/`; the literal specifier is still inlined into the one main chunk.
+ * beside the bundle (pi-main-bundle-web-access-smoke.ts), a prompt answered through the OpenAI
+ * SDK and one through the Google GenAI SDK, each in another such file
+ * (pi-main-bundle-provider-sdk-smoke.ts), an extension written in TypeScript from a file,
+ * through jiti in another such file (pi-main-bundle-extension-file-smoke.ts), and highlight.js's
+ * full language set from one more (pi-main-bundle-highlight-smoke.ts). Pi is imported
+ * dynamically because the Pi SDK boundary rule confines static imports to `src/main/adapters/pi/`;
+ * the literal specifier is still inlined into the one main chunk.
  */
 // Like src/main/index.ts: before any Pi module reads its package.json.
 import '../../src/main/apply-pi-package-directory'
@@ -18,8 +21,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { checkBundledExtensionFile } from './pi-main-bundle-extension-file-smoke'
+import { checkBundledHighlightLanguages } from './pi-main-bundle-highlight-smoke'
 import { checkBundledOAuthLoaders } from './pi-main-bundle-oauth-smoke'
 import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
+import { checkBundledProviderSdks } from './pi-main-bundle-provider-sdk-smoke'
 import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
 
 const MCP_CONNECT_TIMEOUT_MS = 20_000
@@ -444,14 +449,23 @@ async function main() {
     }
     const imageWorker = await resizeThroughImageWorker()
     const webAccess = await checkBundledWebAccess(pi, workDirectory)
-    // Last, so it also shows that nothing before it loaded jiti.
+    const providerSdks = await checkBundledProviderSdks(
+      pi,
+      workDirectory,
+      path.dirname(process.argv[1] ?? ''),
+    )
+    // After every Session, so it also shows that nothing before it loaded jiti.
     const extensionFile = await checkBundledExtensionFile(
       pi,
       workDirectory,
       path.dirname(process.argv[1] ?? ''),
     )
+    // Last, so it also shows that nothing before it loaded highlight.js's full language set.
+    const highlightLanguages = await checkBundledHighlightLanguages(
+      path.dirname(process.argv[1] ?? ''),
+    )
     process.stdout.write(
-      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, extensionFile, packageAssets, oauth })}\n`,
+      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth })}\n`,
     )
   } finally {
     await rm(workDirectory, { recursive: true, force: true })
