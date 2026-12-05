@@ -47,13 +47,13 @@ export function mainLazyModuleFailures(build: MainLazyModuleBuild) {
     }
     const owned = new Set(module.owns)
     for (const chunk of build.chunks) {
-      const held = chunk.modules.find((id) => {
+      const [held] = chunk.modules.flatMap((id) => {
         const owner = packageOfModule(id)
-        return owner !== null && owned.has(owner)
+        return owner !== null && owned.has(owner) ? [{ id, owner }] : []
       })
       if (held === undefined) continue
       failures.push(
-        `out/main/${chunk.file} holds ${held}: ${module.owns.join(', ')} belongs in ${module.fileName}, ` +
+        `out/main/${chunk.file} holds ${held.id}: ${held.owner} belongs in ${module.fileName}, ` +
           'so no process reads it at startup. Import it only through the lazy module.',
       )
     }
