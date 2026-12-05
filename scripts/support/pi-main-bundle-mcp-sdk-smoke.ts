@@ -12,7 +12,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import type { JSONRPCMessage, MessageExtraInfo, Transport } from '@modelcontextprotocol/server'
+import type {
+  JSONRPCMessage,
+  JSONRPCRequest,
+  MessageExtraInfo,
+  Transport,
+} from '@modelcontextprotocol/server'
 import { uncheckedFields } from '../../src/shared/utils/object-shape'
 import { McpSdkTransportAdapter } from '../../src/main/adapters/mcp/pool/mcp-sdk-transport-adapter'
 import type { JsonRpcRequest } from '../../src/main/adapters/mcp/pool/mcp-wire'
@@ -127,17 +132,17 @@ class InProcessClientTransport implements Transport {
     this.onclose?.()
   }
 
-  request(id: number, method: string, params: Record<string, unknown> = {}) {
+  request(request: JSONRPCRequest) {
     return new Promise<JSONRPCMessage>((resolve, reject) => {
       const timeout = setTimeout(
-        () => reject(smokeFailure(`the MCP server did not answer ${method}`)),
+        () => reject(smokeFailure(`the MCP server did not answer ${request.method}`)),
         REPLY_TIMEOUT_MS,
       )
-      this.replies.set(id, (reply) => {
+      this.replies.set(request.id, (reply) => {
         clearTimeout(timeout)
         resolve(reply)
       })
-      this.onmessage?.({ jsonrpc: '2.0', id, method, params })
+      this.onmessage?.(request)
     })
   }
 
@@ -177,10 +182,15 @@ async function checkServer(bundleDirectory: string) {
     try {
       const initialized = uncheckedFields<{ serverInfo: unknown }>(
         resultOf(
-          await client.request(1, 'initialize', {
-            protocolVersion: '2025-11-25',
-            capabilities: {},
-            clientInfo: { name: 'bundle-smoke', version: '1.0.0' },
+          await client.request({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'initialize',
+            params: {
+              protocolVersion: '2025-11-25',
+              capabilities: {},
+              clientInfo: { name: 'bundle-smoke', version: '1.0.0' },
+            },
           }),
         ),
       )
@@ -189,7 +199,7 @@ async function checkServer(bundleDirectory: string) {
       }
       client.notify('notifications/initialized')
       const listed = uncheckedFields<{ tools: unknown }>(
-        resultOf(await client.request(2, 'tools/list')),
+        resultOf(await client.request({ jsonrpc: '2.0', id: 2, method: 'tools/list' })),
       )
       const tools: unknown[] = Array.isArray(listed.tools) ? listed.tools : []
       const names = tools.map((tool) => uncheckedFields<{ name: unknown }>(tool).name)
