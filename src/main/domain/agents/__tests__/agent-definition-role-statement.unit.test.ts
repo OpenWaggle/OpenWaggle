@@ -167,7 +167,7 @@ describe('roleStatement', () => {
     }
   })
 
-  // The curly quotes and dashes are escapes in the rules' sources; each must still be read.
+  // The curly quotes are escapes in the rules' sources; each must still be read.
   it('reads curly quotes and apostrophes as it reads straight ones', () => {
     for (const objective of [
       `You\u2019re the reviewer with a fresh context;${TASK}`,
@@ -178,6 +178,18 @@ describe('roleStatement', () => {
     ]) {
       expect(roleStatement(objective)).toEqual(['reviewer'])
     }
+  })
+
+  it('reads an opener straight after an em or en dash as a statement inside its clause', () => {
+    for (const dash of ['\u2014', '\u2013']) {
+      const objective = `Round 2${dash}you are the implementer. You are the reviewer.${TASK}`
+
+      expect(roleStatement(objective), dash).toEqual([])
+    }
+    // A hyphen joins words, so the first clause states nothing and the second is read.
+    expect(roleStatement(`Round 2-you are the implementer. You are the reviewer.${TASK}`)).toEqual([
+      'reviewer',
+    ])
   })
 
   it('reads a curly apostrophe after a plural as a possessive inside a quoted span', () => {
