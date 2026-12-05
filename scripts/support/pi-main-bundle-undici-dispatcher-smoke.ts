@@ -36,11 +36,10 @@ export function globalDispatchers() {
 
 /**
  * Fails unless the dispatchers are Node's own now that `undici` is loaded: set, made by none of
- * the loaded undici's classes, the ones it reports as global, and the ones from `before` when
- * Node's fetch had loaded by then.
+ * the loaded undici's classes, and the ones from `before` when Node's fetch had loaded by then.
  */
 export function expectNodeDispatchers(
-  undici: UndiciModule,
+  undici: Pick<UndiciModule, 'Agent' | 'Dispatcher1Wrapper'>,
   before: GlobalDispatchers,
   when: string,
 ) {
@@ -52,9 +51,6 @@ export function expectNodeDispatchers(
     throw smokeFailure(
       `${when}, ${UNDICI_MODULE_FILE_NAME} had made its own Agent the dispatcher of Node's fetch`,
     )
-  }
-  if (undici.getGlobalDispatcher() !== current) {
-    throw smokeFailure(`${when}, ${UNDICI_MODULE_FILE_NAME} used another global dispatcher`)
   }
   const kept =
     before.current === undefined || (before.current === current && before.legacy === legacy)

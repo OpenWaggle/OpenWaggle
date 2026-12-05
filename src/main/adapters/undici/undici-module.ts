@@ -9,24 +9,25 @@ import {
 import { PI_UNDICI_IMPORTS } from '../pi/undici/pi-undici-imports'
 import { UNDICI_MODULE_FILE_NAME } from './undici-module-file'
 
-export type UndiciModule = typeof Undici
-
 /**
  * What the main bundle's code reads from undici, each a class or a function: the secure MCP fetch
  * (`Agent`, `Dispatcher1Wrapper`), Pi's HTTP dispatcher code (PI_UNDICI_IMPORTS) and the web search
  * fork's Gemini Web reader (`EnvHttpProxyAgent`, `fetch`).
  */
-const UNDICI_EXPORTS_READ = [
-  'Agent',
-  'Dispatcher1Wrapper',
-  ...Object.keys(PI_UNDICI_IMPORTS),
-  'fetch',
-]
+const UNDICI_EXPORTS_READ = {
+  ...PI_UNDICI_IMPORTS,
+  Agent: 'class',
+  Dispatcher1Wrapper: 'class',
+  fetch: 'function',
+} as const
+
+/** undici as the loader checked it: the exports above, and no other. */
+export type UndiciModule = Pick<typeof Undici, keyof typeof UNDICI_EXPORTS_READ>
 
 function isUndiciModule(value: unknown): value is UndiciModule {
   return (
     isObjectValue(value) &&
-    UNDICI_EXPORTS_READ.every((name) => typeof Reflect.get(value, name) === 'function')
+    Object.keys(UNDICI_EXPORTS_READ).every((name) => typeof Reflect.get(value, name) === 'function')
   )
 }
 

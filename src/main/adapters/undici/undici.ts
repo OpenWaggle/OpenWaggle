@@ -22,6 +22,6 @@ export function undiciModule() {
  * else that runs this source, such as a test, imports the package. A load that fails rejects and
  * is tried again on the next call.
  */
-export const loadUndici = lazyModule(async () =>
+export const loadUndici = lazyModule<UndiciModule>(async () =>
   typeof __OW_MAIN_LAZY_MODULES__ === 'undefined' ? import('undici') : undiciModule(),
 )
