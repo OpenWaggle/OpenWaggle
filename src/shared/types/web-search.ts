@@ -8,6 +8,7 @@ import {
   AUTOMATIC_WEB_SEARCH,
   DEFAULT_WEB_SEARCH_SETTINGS,
   type WebSearchCustomService,
+  type WebSearchOrderEntry,
   type WebSearchSettings,
 } from './web-search-settings'
 
@@ -158,10 +159,22 @@ function takesNoKey(id: string) {
 }
 
 /**
+ * `entries` with `joining` put ahead of the no-key services `entries` ends with, DuckDuckGo by
+ * default, so a search reaches a key the user added before the service that allows the fewest
+ * searches.
+ */
+export function aheadOfLastResort(
+  entries: readonly WebSearchOrderEntry[],
+  joining: readonly WebSearchOrderEntry[],
+) {
+  const lastResortFrom = entries.findLastIndex((entry) => !takesNoKey(entry.service)) + 1
+  return [...entries.slice(0, lastResortFrom), ...joining, ...entries.slice(lastResortFrom)]
+}
+
+/**
  * Order for Automatic: the user's order for the services usable now, then the usable ones it does
- * not list yet. A service the user gave a key, or added, joins checked; a free one joins unchecked.
- * The checked ones join ahead of the no-key services the order ends with, DuckDuckGo by default, so
- * a search reaches a key the user added before the service that allows the fewest searches.
+ * not list yet. A service the user gave a key, or added, joins checked, ahead of the no-key
+ * services the order ends with (`aheadOfLastResort`); a free one joins unchecked, at the end.
  */
 export function automaticOrder(settings: WebSearchSettings, keys: ReadonlySet<string>) {
   const usable = (id: string) => webSearchServiceUsable(id, keys, settings)
@@ -172,11 +185,11 @@ export function automaticOrder(settings: WebSearchSettings, keys: ReadonlySet<st
   ]
     .filter((id) => usable(id) && !listed.some((entry) => entry.service === id))
     .map((id) => ({ service: id, on: SERVICES_BY_ID.get(id)?.free !== true }))
-  const lastResortFrom = listed.findLastIndex((entry) => !takesNoKey(entry.service)) + 1
   const entries = [
-    ...listed.slice(0, lastResortFrom),
-    ...added.filter((entry) => entry.on),
-    ...listed.slice(lastResortFrom),
+    ...aheadOfLastResort(
+      listed,
+      added.filter((entry) => entry.on),
+    ),
     ...added.filter((entry) => !entry.on),
   ]
   // A key removed can leave nothing checked; Automatic always has a service to try.

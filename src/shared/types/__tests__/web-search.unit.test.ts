@@ -144,6 +144,84 @@ describe('Order for Automatic', () => {
     ])
   })
 
+  it.each([
+    [
+      'nothing stored',
+      [],
+      [],
+      [
+        ['exa', true],
+        ['duckduckgo', false],
+      ],
+    ],
+    [
+      'nothing stored and a key',
+      [],
+      ['brave'],
+      [
+        ['brave', true],
+        ['exa', false],
+      ],
+    ],
+    [
+      'DuckDuckGo unchecked',
+      [
+        ['exa', true],
+        ['duckduckgo', false],
+      ],
+      ['brave'],
+      [
+        ['exa', true],
+        ['brave', true],
+        ['duckduckgo', false],
+      ],
+    ],
+    [
+      'two no-key services at the end',
+      [
+        ['exa', true],
+        ['anysearch', true],
+        ['duckduckgo', true],
+      ],
+      ['brave'],
+      [
+        ['exa', true],
+        ['brave', true],
+        ['anysearch', true],
+        ['duckduckgo', true],
+      ],
+    ],
+    [
+      'a no-key service the user put first',
+      [
+        ['anysearch', true],
+        ['exa', true],
+        ['duckduckgo', true],
+      ],
+      ['brave'],
+      [
+        ['anysearch', true],
+        ['exa', true],
+        ['brave', true],
+        ['duckduckgo', true],
+      ],
+    ],
+  ] satisfies readonly (readonly [
+    string,
+    readonly (readonly [string, boolean])[],
+    readonly string[],
+    readonly (readonly [string, boolean])[],
+  ])[])('starts, with %s, with the services in this order', (_name, stored, keyed, expected) => {
+    const settings = {
+      ...DEFAULT_WEB_SEARCH_SETTINGS,
+      order: stored.map(([service, on]) => ({ service, on })),
+    }
+
+    expect(automaticOrder(settings, new Set(keyed)).slice(0, expected.length)).toEqual(
+      expected.map(([service, on]) => ({ service, on })),
+    )
+  })
+
   it('adds a service with a key at the end when the user moved the no-key services up', () => {
     const settings = {
       ...DEFAULT_WEB_SEARCH_SETTINGS,

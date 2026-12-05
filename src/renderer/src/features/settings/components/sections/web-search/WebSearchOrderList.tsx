@@ -1,4 +1,4 @@
-import { automaticOrder } from '@shared/types/web-search'
+import { aheadOfLastResort, automaticOrder } from '@shared/types/web-search'
 import type { WebSearchOrderEntry } from '@shared/types/web-search-settings'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Button } from '@/shared/ui/Button'
@@ -15,7 +15,8 @@ function moved(entries: readonly WebSearchOrderEntry[], index: number, step: -1 
 
 /**
  * Order for Automatic: every service usable now, checked when Automatic tries it. The whole list is
- * saved, so a service whose key is removed keeps its place for when the key comes back.
+ * saved, so a service whose key is removed is still ahead of the no-key services the list ends
+ * with when the key comes back.
  */
 export function WebSearchOrderList({ model }: { readonly model: WebSearchSettingsModel }) {
   const { settings, keys } = model
@@ -24,11 +25,9 @@ export function WebSearchOrderList({ model }: { readonly model: WebSearchSetting
 
   function save(next: readonly WebSearchOrderEntry[]) {
     const shown = new Set(next.map((entry) => entry.service))
-    // Services not usable now (a key removed) stay in the saved order, after the shown ones.
-    model.update({
-      ...settings,
-      order: [...next, ...settings.order.filter((entry) => !shown.has(entry.service))],
-    })
+    // Services not usable now (a key removed) stay in the saved order, where a key joins it.
+    const notShown = settings.order.filter((entry) => !shown.has(entry.service))
+    model.update({ ...settings, order: aheadOfLastResort(next, notShown) })
   }
 
   /** Each checked service's place in the order Automatic tries them. */

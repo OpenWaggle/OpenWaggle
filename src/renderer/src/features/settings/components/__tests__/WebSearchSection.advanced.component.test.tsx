@@ -150,6 +150,29 @@ describe('Settings > Web search > Advanced', () => {
     ])
   })
 
+  // Saved after the list, a service whose key was removed came back behind DuckDuckGo.
+  it('keeps a service whose key was removed ahead of DuckDuckGo, for when the key comes back', async () => {
+    useSettings({
+      order: [
+        { service: 'exa', on: true },
+        { service: 'brave', on: true },
+        { service: 'duckduckgo', on: true },
+      ],
+    })
+    await openAdvanced()
+    expect(screen.queryByRole('checkbox', { name: /Brave Search/u })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /AnySearch/u }))
+
+    expect(lastSaved()?.order).toEqual([
+      { service: 'exa', on: true },
+      { service: 'brave', on: true },
+      { service: 'duckduckgo', on: true },
+      { service: 'anysearch', on: true },
+      { service: 'keenable', on: false },
+    ])
+  })
+
   it('never leaves Automatic without a service to try', async () => {
     useSettings({
       order: [
