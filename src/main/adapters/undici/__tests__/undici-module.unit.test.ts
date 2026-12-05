@@ -19,12 +19,37 @@ function undiciExports() {
   }
 }
 
-function runtime(exports: unknown = undiciExports()) {
+const NODE_FETCH_DISPATCHER = Symbol.for('undici.globalDispatcher.1')
+const NODE_DISPATCHER = { name: "Node's own Agent" }
+const UNDICI_DISPATCHER = { name: "a wrapper of undici 8's Agent" }
+
+interface RuntimeOptions {
+  readonly exports?: unknown
+  /** Whether loading the runtime's fetch sets a dispatcher, as Node's does. Defaults to true. */
+  readonly fetchSetsDispatcher?: boolean
+  /** Whether the file replaces that dispatcher when it loads, as undici 8 does on an older Node. */
+  readonly fileReplacesDispatcher?: boolean
+}
+
+function runtime(options: RuntimeOptions = {}) {
   const steps: string[] = []
   const deferred: (() => void)[] = []
+  const global = {
+    // Node defines `Headers` lazily: its first read loads Node's fetch, which sets its dispatcher.
+    get Headers() {
+      steps.push("load Node's fetch")
+      if (options.fetchSetsDispatcher !== false) {
+        Reflect.set(global, NODE_FETCH_DISPATCHER, NODE_DISPATCHER)
+      }
+      return Headers
+    },
+  }
   const requireFile = vi.fn((_file: string) => {
     steps.push('require the file')
-    return exports
+    if (options.fileReplacesDispatcher === true) {
+      Reflect.set(global, NODE_FETCH_DISPATCHER, UNDICI_DISPATCHER)
+    }
+    return 'exports' in options ? options.exports : undiciExports()
   })
   const flushCompileCache = vi.fn(() => undefined)
   return {
@@ -32,15 +57,17 @@ function runtime(exports: unknown = undiciExports()) {
     deferred,
     requireFile,
     flushCompileCache,
+    dispatcher: () => {
+      const dispatcher: unknown = Reflect.get(global, NODE_FETCH_DISPATCHER)
+      return dispatcher
+    },
     runtime: {
       requireFile,
       flushCompileCache,
       defer: (work: () => void) => {
         deferred.push(work)
       },
-      loadNodeFetch: () => {
-        steps.push("load Node's fetch")
-      },
+      global,
     } satisfies UndiciModuleRuntime,
   }
 }
@@ -48,7 +75,7 @@ function runtime(exports: unknown = undiciExports()) {
 describe('loading the emitted undici module', () => {
   it('requires the file beside the main bundle and returns its exports', () => {
     const exports = undiciExports()
-    const node = runtime(exports)
+    const node = runtime({ exports })
 
     expect(loadUndiciModule(undefined, node.runtime)).toBe(exports)
 
@@ -65,7 +92,7 @@ describe('loading the emitted undici module', () => {
     ['an EnvHttpProxyAgent that is not a class', { ...undiciExports(), EnvHttpProxyAgent: {} }],
     ['a class for its exports', undiciExports().Agent],
   ])('refuses a file with %s', (_shape, exports) => {
-    const node = runtime(exports)
+    const node = runtime({ exports })
 
     expect(() => loadUndiciModule(EMITTED_FILE, node.runtime)).toThrow(
       `${EMITTED_FILE} is not the undici module the main build emits.`,
@@ -73,15 +100,43 @@ describe('loading the emitted undici module', () => {
     expect(node.deferred).toEqual([])
   })
 
-  // undici sets the global dispatcher Node's own fetch reads when it loads, unless one is set
-  // (its lib/global.js). Loaded before Node's fetch, its default Agent (HTTP/2 allowed in undici
-  // 8) would take over every fetch in the process from the moment an MCP server first connects.
-  it("loads Node's own fetch before the file, so the file never replaces Node's fetch dispatcher", () => {
+  // undici 8 makes its own Agent (HTTP/2 allowed) the dispatcher Node's fetch reads when it loads
+  // before Node's fetch does, so every fetch in the process would move to it the moment an MCP
+  // server first connects.
+  it("loads Node's own fetch before the file, so the dispatcher of Node's fetch is set first", () => {
     const node = runtime()
 
     loadUndiciModule(EMITTED_FILE, node.runtime)
 
     expect(node.steps).toEqual(["load Node's fetch", 'require the file'])
+    expect(node.dispatcher()).toBe(NODE_DISPATCHER)
+  })
+
+  // A Node whose bundled undici sets no dispatcher under undici 8's own key (7.21 in Node 24.14,
+  // which CI runs): undici 8 finds none of its kind and replaces the one Node's fetch reads.
+  it("puts the dispatcher of Node's fetch back when the file replaced it", () => {
+    const node = runtime({ fileReplacesDispatcher: true })
+
+    loadUndiciModule(EMITTED_FILE, node.runtime)
+
+    expect(node.dispatcher()).toBe(NODE_DISPATCHER)
+  })
+
+  it('puts it back when the file replaced it and is then refused, too', () => {
+    const node = runtime({ fileReplacesDispatcher: true, exports: {} })
+
+    expect(() => loadUndiciModule(EMITTED_FILE, node.runtime)).toThrow('is not the undici module')
+
+    expect(node.dispatcher()).toBe(NODE_DISPATCHER)
+  })
+
+  // Not Node: nothing sets a dispatcher when `Headers` is read, so there is none to put back.
+  it('leaves the dispatcher the file set where the runtime had set none', () => {
+    const node = runtime({ fetchSetsDispatcher: false, fileReplacesDispatcher: true })
+
+    loadUndiciModule(EMITTED_FILE, node.runtime)
+
+    expect(node.dispatcher()).toBe(UNDICI_DISPATCHER)
   })
 
   // A Session Host is killed, never exits: without this write it would compile undici every start.

@@ -2,13 +2,13 @@
  * Which dispatcher Node's global `fetch` uses once a bundle built with OpenWaggle's main
  * configuration has loaded undici. undici 8 makes its own Agent, which allows HTTP/2, the global
  * dispatcher when it loads and finds none under `Symbol.for('undici.globalDispatcher.2')`, and then
- * replaces the one Node's fetch reads (`.1`) with a wrapper of that Agent. Node's own fetch
- * implementation sets both keys when it first loads, so the bundle's loader loads Node's first
- * (src/main/adapters/undici/undici-module.ts). Only a real Node or Electron shows that its bundled
- * undici sets the key undici 8 checks: this reads both keys around a load of undici, in a process
- * that had already used fetch (`expectNodeDispatchers`, from the undici smoke) and in one whose
- * first use of either is the loader (`checkUndiciBeforeNodeFetch`, a script of its own,
- * pi-main-bundle-undici-first-entry.ts).
+ * replaces the one under `.1`, which the fetch of a Node that bundles undici 7 reads, with a
+ * wrapper of that Agent. The bundle's loader loads Node's fetch first and puts its `.1` dispatcher
+ * back (src/main/adapters/undici/undici-module.ts). Which keys a Node's bundled undici sets differs
+ * by version, so only a real Node or Electron shows the result: this reads both keys around a load
+ * of undici, in a process that had already used fetch (`expectNodeDispatchers`, from the undici
+ * smoke) and in one whose first use of either is the loader (`checkUndiciBeforeNodeFetch`, a
+ * script of its own, pi-main-bundle-undici-first-entry.ts).
  */
 import { loadUndici } from '../../src/main/adapters/undici/undici'
 import { UNDICI_MODULE_FILE_NAME } from '../../src/main/adapters/undici/undici-module-file'
@@ -35,25 +35,32 @@ export function globalDispatchers() {
 }
 
 /**
- * Fails unless the dispatchers are Node's own now that `undici` is loaded: set, made by none of
- * the loaded undici's classes, and the ones from `before` when Node's fetch had loaded by then.
+ * Fails unless Node's fetch has the dispatcher it had before `undici` loaded: the legacy key is
+ * set and holds no wrapper the loaded undici made, and a key that was set at `before` holds the
+ * same object.
+ *
+ * The other key may hold the loaded undici's own Agent: a Node whose bundled undici sets only the
+ * legacy key (7.21 in Node 24.14) does not read it. A Node whose fetch does read it (Node 26)
+ * sets it when its fetch loads, which the loader makes happen first, and the legacy key shows that
+ * it did: undici 8 replaces both keys or neither.
  */
 export function expectNodeDispatchers(
-  undici: Pick<UndiciModule, 'Agent' | 'Dispatcher1Wrapper'>,
+  undici: Pick<UndiciModule, 'Dispatcher1Wrapper'>,
   before: GlobalDispatchers,
   when: string,
 ) {
   const { current, legacy } = globalDispatchers()
-  if (current === undefined || legacy === undefined) {
+  if (legacy === undefined) {
     throw smokeFailure(`${when}, Node's fetch had set no global dispatcher`)
   }
-  if (current instanceof undici.Agent || legacy instanceof undici.Dispatcher1Wrapper) {
+  if (legacy instanceof undici.Dispatcher1Wrapper) {
     throw smokeFailure(
       `${when}, ${UNDICI_MODULE_FILE_NAME} had made its own Agent the dispatcher of Node's fetch`,
     )
   }
   const kept =
-    before.current === undefined || (before.current === current && before.legacy === legacy)
+    (before.current === undefined || before.current === current) &&
+    (before.legacy === undefined || before.legacy === legacy)
   if (!kept) throw smokeFailure(`${when}, the global dispatchers were no longer the same objects`)
 }
 

@@ -31,38 +31,53 @@ function isUndiciModule(value: unknown): value is UndiciModule {
   )
 }
 
+/** The key the fetch of a Node that bundles undici 7 reads its dispatcher from. */
+const NODE_FETCH_DISPATCHER = Symbol.for('undici.globalDispatcher.1')
+
 /** How the main bundle loads the undici file: with Node, or with a test's stand-ins. */
 export interface UndiciModuleRuntime extends MainLazyModuleFileRuntime {
-  /** Loads Node's own fetch implementation, if nothing in the process has yet. */
-  readonly loadNodeFetch: () => void
+  /** The global object: Node's lazily defined `Headers`, and the dispatcher its fetch reads. */
+  readonly global: object
 }
 
 export const NODE_UNDICI_MODULE_RUNTIME: UndiciModuleRuntime = {
   ...NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
-  // `Headers` is one of the globals Node defines lazily: its first read loads Node's fetch
-  // implementation, the bundled undici whose lib/global.js then sets Node's global dispatchers.
-  loadNodeFetch: () => {
-    Reflect.get(globalThis, 'Headers')
-  },
+  global: globalThis,
 }
 
 /**
  * Loads the emitted undici module from beside the main bundle, writing its compile cache entry
- * after the load (main-lazy-module-file.ts), and returns undici.
+ * after the load (main-lazy-module-file.ts), and returns undici, leaving Node's own fetch on the
+ * dispatcher it had.
  *
- * undici 8 makes its own Agent, which allows HTTP/2, the global dispatcher when it loads and finds
- * none under `Symbol.for('undici.globalDispatcher.2')`, and then also replaces the one Node's own
- * fetch reads (`.1`) with a wrapper of that Agent. Node's fetch implementation, its bundled
- * undici, sets both keys when it first loads. Node's is therefore loaded first: undici loads only
- * when an MCP server or a Gemini Web read first needs it, and which of the two came first would
- * otherwise decide what every later fetch in the process runs on. This holds while Node's bundled
- * undici sets the `.2` key, which pi-main-bundle:smoke checks in Node and in Electron
- * (scripts/support/pi-main-bundle-undici-dispatcher-smoke.ts).
+ * undici 8 keeps its global dispatcher under `Symbol.for('undici.globalDispatcher.2')`. When it
+ * loads and finds none there, it makes its own Agent, which allows HTTP/2, that dispatcher, and
+ * replaces the one under `.1` with a wrapper of it. `.1` is the key the fetch of a Node that
+ * bundles undici 7 reads (Node 24, Electron 45), and undici loads only when an MCP server or a
+ * Gemini Web read first needs it, so from that moment every fetch in the process would run on
+ * undici 8. Two steps keep that from happening:
+ *
+ * - Node's fetch is loaded first. Its bundled undici sets `.1`, and one of 7.28 or later (Node
+ *   24.18; Electron 45 has 7.30) sets `.2` as well, so undici 8 leaves both alone. Node 26 bundles
+ *   undici 8 itself: it sets both keys and its fetch reads `.2`.
+ * - The dispatcher under `.1` is put back after the file loaded, for a Node that sets only `.1`
+ *   (7.21 in Node 24.14, which CI runs). undici 8 keeps the Agent it made under `.2`, for its own
+ *   `fetch` when a caller passes no dispatcher.
+ *
+ * pi-main-bundle:smoke checks the result in Node and in Electron, in a process whose first use of
+ * fetch or undici is this function (scripts/support/pi-main-bundle-undici-dispatcher-smoke.ts).
  */
 export function loadUndiciModule(
   file: string = path.join(__dirname, UNDICI_MODULE_FILE_NAME),
   runtime: UndiciModuleRuntime = NODE_UNDICI_MODULE_RUNTIME,
 ) {
-  runtime.loadNodeFetch()
-  return requireMainLazyModuleFile(file, { name: 'undici module', is: isUndiciModule }, runtime)
+  // `Headers` is one of the globals Node defines lazily: its first read loads Node's fetch
+  // implementation, whose bundled undici then sets the dispatcher.
+  Reflect.get(runtime.global, 'Headers')
+  const dispatcher: unknown = Reflect.get(runtime.global, NODE_FETCH_DISPATCHER)
+  try {
+    return requireMainLazyModuleFile(file, { name: 'undici module', is: isUndiciModule }, runtime)
+  } finally {
+    if (dispatcher !== undefined) Reflect.set(runtime.global, NODE_FETCH_DISPATCHER, dispatcher)
+  }
 }
