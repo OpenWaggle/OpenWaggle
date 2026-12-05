@@ -3,7 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { GOOGLE_GENAI_SDK_IMPORTS } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { OPENAI_SDK_IMPORTS } from '../../src/main/adapters/pi/openai/openai-module-file'
-import { packageImports } from '../provider-sdk-imports'
+import { lockedDependents, packageImports } from '../provider-sdk-imports'
 
 /** Every module pi-ai ships, the only installed package that depends on a provider SDK. */
 function piAiModules() {
@@ -38,6 +38,33 @@ describe('what built modules import from a package', () => {
   })
 })
 
+describe('the packages a lockfile says depend on a package', () => {
+  const lockfile = JSON.stringify({
+    workspaces: {
+      '': { name: 'app', dependencies: { effect: '1.0.0' }, devDependencies: { openai: '1.0.0' } },
+      'packages/sdk': { name: '@scope/sdk', peerDependencies: { zod: '4.0.0' } },
+    },
+    packages: {
+      effect: ['effect@1.0.0', '', {}, 'sha512-a'],
+      '@scope/ai': ['@scope/ai@2.0.0', '', { dependencies: { openai: '1.0.0' } }, 'sha512-b'],
+      'nested/agent': [
+        'agent@3.0.0',
+        '',
+        { optionalDependencies: { openai: '1.0.0' } },
+        'sha512-c',
+      ],
+      wrapper: ['wrapper@4.0.0', '', { peerDependencies: { openai: '>=1' } }, 'sha512-d'],
+      openai: ['openai@1.0.0', '', { peerDependencies: { zod: '^4' } }, 'sha512-e'],
+    },
+  })
+
+  it('lists every package and workspace that names it in any dependency field', () => {
+    expect(lockedDependents(lockfile, 'openai')).toEqual(['@scope/ai', 'agent', 'app', 'wrapper'])
+    expect(lockedDependents(lockfile, 'zod')).toEqual(['@scope/sdk', 'openai'])
+    expect(lockedDependents(lockfile, 'undici')).toEqual([])
+  })
+})
+
 // A Pi upgrade that imports one more name from an SDK must fail here, not in a Run: the stand-in
 // the main bundle resolves the SDK to exports only these names, from the SDK's lazy module file.
 describe('the provider SDK imports of Pi', () => {
@@ -50,4 +77,16 @@ describe('the provider SDK imports of Pi', () => {
       unlisted: [],
     })
   })
+
+  // The test above reads pi-ai's modules only. Bun installs a package with the dependencies it
+  // declares and no others, so only a package that declares an SDK can import it: another one
+  // here needs its modules read above too.
+  it.each(['openai', '@google/genai'])(
+    'are the only imports of %s, which only pi-ai depends on',
+    (packageName) => {
+      expect(lockedDependents(readFileSync('bun.lock', 'utf8'), packageName)).toEqual([
+        '@earendil-works/pi-ai',
+      ])
+    },
+  )
 })

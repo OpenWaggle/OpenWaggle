@@ -3,9 +3,12 @@
  * resolves each provider SDK Pi imports (`openai`, `@google/genai`) to a stand-in that exports
  * only the names Pi imports (scripts/vite/main-lazy-modules.ts). A named import the stand-in
  * lacks fails the main build, but a namespace import, a re-export of all, a dynamic import or a
- * subpath gets past it: those are listed apart, so a test can refuse them.
+ * subpath gets past it: those are listed apart, so a test can refuse them. The test reads the
+ * modules of the packages `bun.lock` says depend on the SDK (`lockedDependents`).
  */
+import { isObjectValue } from '@shared/utils/object-shape'
 import { parseSync } from 'vite'
+import { BUN_LOCKFILE, parseJsoncText, splitPackageSpecifier } from './support/bun-workspace'
 
 export interface BuiltModule {
   readonly file: string
@@ -59,4 +62,49 @@ export function packageImports(modules: readonly BuiltModule[], packageName: str
     }
   }
   return { names: [...names].toSorted(), unlisted }
+}
+
+const DEPENDENCY_FIELDS = [
+  'dependencies',
+  'devDependencies',
+  'optionalDependencies',
+  'peerDependencies',
+] as const
+
+function declaresDependency(manifest: unknown, packageName: string) {
+  return (
+    isObjectValue(manifest) &&
+    DEPENDENCY_FIELDS.some((field) => {
+      const dependencies: unknown = Reflect.get(manifest, field)
+      return isObjectValue(dependencies) && packageName in dependencies
+    })
+  )
+}
+
+function entriesOf(lockfile: unknown, field: 'packages' | 'workspaces') {
+  const entries: unknown = isObjectValue(lockfile) ? Reflect.get(lockfile, field) : undefined
+  return isObjectValue(entries) ? Object.entries(entries) : []
+}
+
+/**
+ * The packages and workspaces of a `bun.lock` that name `packageName` in a dependency field, by
+ * name, sorted. Only they can import it: Bun installs a package with the dependencies it declares
+ * and no others.
+ */
+export function lockedDependents(lockfileText: string, packageName: string) {
+  const lockfile = parseJsoncText(lockfileText, BUN_LOCKFILE)
+  const names = new Set<string>()
+  // A package entry is `[resolution, registry, metadata, integrity]`.
+  for (const [, entry] of entriesOf(lockfile, 'packages')) {
+    if (!Array.isArray(entry) || typeof entry[0] !== 'string') continue
+    if (entry.some((part) => declaresDependency(part, packageName))) {
+      names.add(splitPackageSpecifier(entry[0]).name)
+    }
+  }
+  for (const [directory, workspace] of entriesOf(lockfile, 'workspaces')) {
+    if (!declaresDependency(workspace, packageName)) continue
+    const name: unknown = Reflect.get(workspace, 'name')
+    names.add(typeof name === 'string' ? name : directory)
+  }
+  return [...names].toSorted()
 }
