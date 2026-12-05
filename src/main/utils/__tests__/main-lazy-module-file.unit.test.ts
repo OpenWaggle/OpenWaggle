@@ -45,16 +45,17 @@ describe("requiring a lazy module file with the runtime's own require", () => {
   }
 
   it('loads a CommonJS file by its full path and returns its exports', () => {
-    // The directory in the text shows which file answered; `__filename` itself may or may not be
-    // the real path, by runtime and by how the temporary directory is linked.
-    const file = write(
-      'greeter.js',
-      'exports.greet = (name) => `hello ${name} from ${require("node:path").basename(__dirname)}`\n',
-    )
+    // Two files with the same source: the file's own name in the text shows which one answered.
+    // Its full `__filename` may or may not be the real path, by runtime and by how the temporary
+    // directory is linked.
+    const source =
+      'exports.greet = (name) => `hello ${name} from ${require("node:path").basename(__filename)}`\n'
+    write('other.js', source)
+    const file = write('greeter.js', source)
 
     const loaded = requireMainLazyModuleFile(file, GREETER, NODE_MAIN_LAZY_MODULE_FILE_RUNTIME)
 
-    expect(loaded.greet('lazy')).toBe(`hello lazy from ${path.basename(directory)}`)
+    expect(loaded.greet('lazy')).toBe('hello lazy from greeter.js')
   })
 
   it('names the file and what it should be when the exports are something else', () => {
