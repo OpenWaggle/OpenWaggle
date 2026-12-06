@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   appMemory,
   AppProcessTracker,
@@ -149,6 +149,23 @@ describe('an app followed by ancestry', () => {
     table.rows = [{ pid: 12, ppid: 1, rssBytes: 1, command: '/usr/bin/unrelated' }]
 
     expect(pids()).toEqual([])
+  })
+
+  it('gives a cleanup the processes last seen when the process table cannot be read', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const table: { rows: readonly ProcessRow[] | null } = { rows: [window, host, ...others] }
+    const tracker = new AppProcessTracker(() => {
+      if (table.rows === null) throw new Error('ps: spawn failed')
+      return table.rows
+    })
+    tracker.follow(10)
+    tracker.observe()
+    table.rows = null
+
+    expect(() => tracker.observe()).toThrow('ps: spawn failed')
+    expect(tracker.observeOrLast().map((row) => row.pid)).toEqual([10, 12])
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('ps: spawn failed'))
+    logged.mockRestore()
   })
 
   it('follows a second launch beside what is left of the first', () => {

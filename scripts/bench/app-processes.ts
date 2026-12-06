@@ -169,11 +169,17 @@ export function selectAppProcesses(
  *
  * Each `observe` reads the process table once. Call it while the window still runs: the Session
  * Host is the window's child until the window quits, and is not found after that.
+ *
+ * A process id seen with another command line is taken for another process that was given the id,
+ * and is followed again only as the child of a process still followed. So a process that replaces
+ * its command line after its parent exited is no longer followed: leaving it running is the safe
+ * side of that guess, since what is followed is killed.
  */
 export class AppProcessTracker {
   /** Each process of the app with its command line, `null` until it is first seen. */
   private readonly known = new Map<number, string | null>()
   private readonly list: () => readonly ProcessRow[]
+  private last: readonly ProcessRow[] = []
 
   constructor(list: () => readonly ProcessRow[] = listProcesses) {
     this.list = list
@@ -204,7 +210,21 @@ export class AppProcessTracker {
         if (!this.known.has(child)) pending.push(child)
       }
     }
-    return rows.filter((row) => this.known.has(row.pid))
+    this.last = rows.filter((row) => this.known.has(row.pid))
+    return this.last
+  }
+
+  /**
+   * `observe` for a cleanup, which must go on to stop the window and remove its files: the
+   * processes last seen when the process table cannot be read.
+   */
+  observeOrLast() {
+    try {
+      return this.observe()
+    } catch (error) {
+      console.error(`The process table could not be read: ${String(error)}`)
+      return this.last
+    }
   }
 }
 

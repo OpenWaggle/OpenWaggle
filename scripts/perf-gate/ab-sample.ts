@@ -65,7 +65,7 @@ async function stop(
   processes: AppProcessTracker,
 ) {
   // The Host is the window's child only while the window runs: find it before the window quits.
-  processes.observe()
+  processes.observeOrLast()
   launched.inspector.close()
   await launched.browser.close().catch(() => undefined)
   await stopElectronApp(launched.started)
@@ -75,7 +75,7 @@ async function stop(
     HOST_EXIT_TIMEOUT_MS,
     async () => !hostRunning(processes),
   ).catch(() => undefined)
-  killProcesses(processes.observe())
+  killProcesses(processes.observeOrLast())
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -132,7 +132,7 @@ export async function measureSample(input: {
     }
   } finally {
     // What a launch that failed left running: its Host, which the launch found before it quit.
-    killProcesses(processes.observe())
+    killProcesses(processes.observeOrLast())
     await provider.close()
     fs.rmSync(profile.root, { recursive: true, force: true })
   }

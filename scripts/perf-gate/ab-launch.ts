@@ -162,7 +162,7 @@ export async function launchUntilChatReady(
     return { started, browser, page, inspector, timings }
   } catch (error) {
     // The Host is the window's child only while the window runs: find it before the window quits.
-    processes.observe()
+    processes.observeOrLast()
     await stopElectronApp(started)
     throw new Error(`${String(error)}\n${started.logLines.slice(-LOG_TAIL_LINES).join('\n')}`, {
       cause: error,
