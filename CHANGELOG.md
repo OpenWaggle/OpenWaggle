@@ -210,7 +210,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
-## [1.0.0-beta.52] - 2026-12-05
+## [1.0.0-beta.52] - 2026-12-06
 
 ### Features
 
@@ -226,6 +226,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Performance
 
+- **main:** load undici, the MCP, Anthropic and AWS SDKs and Pi's terminal UI on first use ([#589](https://github.com/OpenWaggle/OpenWaggle/pull/589))
 - **main:** load the OpenAI and Google SDKs and highlight.js languages on first use ([#588](https://github.com/OpenWaggle/OpenWaggle/pull/588))
 
 ## [1.0.0-beta.51] - 2026-12-02
