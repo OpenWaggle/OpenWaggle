@@ -25,7 +25,8 @@ async function legacyWebSocketServer() {
   const received: string[] = []
   server.on('connection', (socket) => {
     socket.on('message', (data) => {
-      const text = (Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data)).toString('utf8')
+      const frame = Array.isArray(data) ? Buffer.concat(data) : data
+      const text = (Buffer.isBuffer(frame) ? frame : Buffer.from(frame)).toString('utf8')
       received.push(text)
       const { id, method } = uncheckedFields<{ id: unknown; method: unknown }>(JSON.parse(text))
       socket.send(JSON.stringify({ jsonrpc: '2.0', id, result: { answered: method } }))
