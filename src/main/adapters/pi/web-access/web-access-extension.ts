@@ -12,17 +12,17 @@ const logger = createLogger('pi/web-access')
 /** The name OpenWaggle gives a web service that asks which integration calls it, such as Exa. */
 export const OPENWAGGLE_WEB_ACCESS_INTEGRATION_NAME = 'openwaggle'
 
-declare const __OW_WEB_ACCESS_MODULE__: boolean | undefined
+declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 
 /**
  * The fork is about 90 modules with their HTML and PDF readers, loaded when a Session loads its
  * extensions. A built app keeps them in a file of its own beside the main bundle, so no process
  * reads or compiles them at startup (web-access-module-file.ts); the build sets
- * `__OW_WEB_ACCESS_MODULE__` and so drops the import of the package from the main bundle.
+ * `__OW_MAIN_LAZY_MODULES__` and so drops the import of the package from the main bundle.
  * Anything else that runs this source, such as a test, imports the package.
  */
 const loadWebAccess = lazyModule(() =>
-  typeof __OW_WEB_ACCESS_MODULE__ === 'undefined'
+  typeof __OW_MAIN_LAZY_MODULES__ === 'undefined'
     ? import('@openwaggle/web-access')
     : loadWebAccessModule(),
 )

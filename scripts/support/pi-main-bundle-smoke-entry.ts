@@ -22,10 +22,15 @@ import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { checkBundledExtensionFile } from './pi-main-bundle-extension-file-smoke'
 import { checkBundledHighlightLanguages } from './pi-main-bundle-highlight-smoke'
+import { checkBundledPiInteractive } from './pi-main-bundle-pi-interactive-smoke'
 import { checkBundledOAuthLoaders } from './pi-main-bundle-oauth-smoke'
 import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
+import { expectNoBunReimplementedPackage } from './pi-main-bundle-smoke-loaded-modules'
 import { checkBundledProviderSdks } from './pi-main-bundle-provider-sdk-smoke'
 import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
+import { checkBundledUndici } from './pi-main-bundle-undici-smoke'
+import { checkBundledMcpSdks } from './pi-main-bundle-mcp-sdk-smoke'
+import { checkBundledBedrock } from './pi-main-bundle-bedrock-smoke'
 
 const MCP_CONNECT_TIMEOUT_MS = 20_000
 const MCP_POLL_MS = 50
@@ -460,12 +465,25 @@ async function main() {
       workDirectory,
       path.dirname(process.argv[1] ?? ''),
     )
+    // After the first extension file, which loads jiti, and after every Session and the web
+    // search fork, each of which is handed Pi's index: none of them loaded Pi's terminal UI.
+    const piInteractive = await checkBundledPiInteractive(
+      pi,
+      workDirectory,
+      path.dirname(process.argv[1] ?? ''),
+    )
     // Last, so it also shows that nothing before it loaded highlight.js's full language set.
     const highlightLanguages = await checkBundledHighlightLanguages(
       path.dirname(process.argv[1] ?? ''),
     )
+    // After every Session, so each also shows that none of them loaded its file.
+    const undici = await checkBundledUndici(path.dirname(process.argv[1] ?? ''))
+    const mcpSdks = await checkBundledMcpSdks(path.dirname(process.argv[1] ?? ''))
+    const bedrock = await checkBundledBedrock(workDirectory, path.dirname(process.argv[1] ?? ''))
+    // Last: the WebSocket transport and the Google SDK use their `ws` only in the steps above.
+    expectNoBunReimplementedPackage(path.dirname(process.argv[1] ?? ''), 'after every step')
     process.stdout.write(
-      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth })}\n`,
+      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, piInteractive, highlightLanguages, packageAssets, oauth, undici, mcpSdks, bedrock })}\n`,
     )
   } finally {
     await rm(workDirectory, { recursive: true, force: true })

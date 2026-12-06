@@ -88,19 +88,30 @@ function toReview(node: typeof ReviewSchema.Type) {
   }
 }
 
-function checksOf(commit: typeof HeadCommitSchema.Type | undefined) {
-  const checkRuns = (commit?.checkSuites?.nodes ?? []).flatMap((suite) =>
-    (suite.checkRuns?.nodes ?? []).map((run) => ({
-      appSlug: suite.app?.slug,
-      conclusion: run.conclusion ?? undefined,
-      id: run.databaseId,
-      isRequired: run.isRequired,
-      name: run.name,
-      runId: suite.workflowRun?.databaseId,
-      status: run.status,
-      url: run.detailsUrl ?? undefined,
-      workflowName: suite.workflowRun?.workflow.name,
-    })),
+/**
+ * The head commit's check runs and commit statuses. A check run GitHub lists as null is counted,
+ * not dropped: a snapshot without it would report a commit whose checks all passed.
+ */
+export function headCommitChecks(commit: typeof HeadCommitSchema.Type | undefined) {
+  const listed = (commit?.checkSuites?.nodes ?? []).flatMap((suite) =>
+    (suite.checkRuns?.nodes ?? []).map((run) => ({ run, suite })),
+  )
+  const checkRuns = listed.flatMap(({ run, suite }) =>
+    run === null
+      ? []
+      : [
+          {
+            appSlug: suite.app?.slug,
+            conclusion: run.conclusion ?? undefined,
+            id: run.databaseId,
+            isRequired: run.isRequired,
+            name: run.name,
+            runId: suite.workflowRun?.databaseId,
+            status: run.status,
+            url: run.detailsUrl ?? undefined,
+            workflowName: suite.workflowRun?.workflow.name,
+          },
+        ],
   )
   const statusContexts = (commit?.status?.contexts ?? []).map((context) => ({
     context: context.context,
@@ -108,7 +119,7 @@ function checksOf(commit: typeof HeadCommitSchema.Type | undefined) {
     state: context.state,
     url: context.targetUrl ?? undefined,
   }))
-  return { checkRuns, statusContexts }
+  return { checkRuns, statusContexts, unreadCheckRuns: listed.length - checkRuns.length }
 }
 
 /** The nodes of one PR connection: the first page from the snapshot, then every later page. */
@@ -169,7 +180,7 @@ export function fetchPullRequestState(prNumber: number) {
   })
   const head = pr.commits.nodes.find((node) => node.commit.oid === pr.headRefOid)?.commit
   return {
-    ...checksOf(head),
+    ...headCommitChecks(head),
     comments: comments.map(toComment),
     headSha: pr.headRefOid,
     isDraft: pr.isDraft,

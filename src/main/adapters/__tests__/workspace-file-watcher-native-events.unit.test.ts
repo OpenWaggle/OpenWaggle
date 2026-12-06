@@ -35,6 +35,7 @@ describe('native workspace watcher events (review R5 P3-3)', () => {
       id: 1,
       isDestroyed: () => false,
       once: vi.fn(),
+      removeListener: vi.fn(),
       send: (_channel: string, payload: WorkspaceFilesChangedEvent) => {
         events.push(payload)
       },

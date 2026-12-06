@@ -17,7 +17,7 @@ import { OPENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/openai/opena
  * directory: the SDKs come with pi-ai, not as the app's dependencies, and do not export their
  * package.json.
  */
-function piAiDependencyDirectory(name: string) {
+export function piAiDependencyDirectory(name: string) {
   const piAiManifest = realpathSync(path.resolve('node_modules/@earendil-works/pi-ai/package.json'))
   const directory = (createRequire(piAiManifest).resolve.paths(name) ?? [])
     .map((nodeModules) => path.join(nodeModules, name))

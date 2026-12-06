@@ -8,8 +8,8 @@ import {
   missingPackagedLazyModules,
 } from '../main-bundle-lazy-modules'
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from '../vite/highlight-languages-lazy-module'
+import { JITI_LAZY_MODULE } from '../vite/jiti-lazy-module'
 import {
-  JITI_LAZY_MODULE,
   MAIN_LAZY_MODULES,
   mainBundleLoaderOf,
   packageOfModule,

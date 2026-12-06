@@ -5,8 +5,10 @@
  * that file when Pi first needs the SDK. Only a bundle shows whether that works, so this sends a
  * prompt through a Pi session to an API of each SDK and of the OpenAI SDK's second class, at a
  * local server that streams the answer back, and checks the answer, the request header only that
- * SDK class sends, and that the SDK's file loaded for its first request and not before. Nothing
- * leaves the machine. Not run: OpenRouter images and Vertex AI, which use the same stand-ins.
+ * SDK class sends, and that the SDK's file loaded for its first request and not before. One
+ * Anthropic case answers with an API error first, which Pi handles only for the SDK's own error
+ * class. Nothing leaves the machine. Not run: OpenRouter images and Vertex AI, which use the same
+ * stand-ins. Amazon Bedrock has a smoke of its own (pi-main-bundle-bedrock-smoke.ts).
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -15,6 +17,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { OPENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/openai/openai-module-file'
+import { ANTHROPIC_CASE, ANTHROPIC_STRICT_TOOLS_CASE } from './pi-main-bundle-anthropic-smoke'
 
 const loadPi = () => import('@earendil-works/pi-coding-agent')
 type PiSdk = Awaited<ReturnType<typeof loadPi>>
@@ -25,8 +28,15 @@ const HTTP_NOT_FOUND = 404
 const SMOKE_CONTEXT_WINDOW = 100_000
 const SMOKE_MAX_TOKENS = 1_000
 
+/** An error response the local server sends instead of the answer. */
+export interface ProviderSdkRejection {
+  readonly status: number
+  readonly headers: Readonly<Record<string, string>>
+  readonly body: string
+}
+
 /** One SDK's path through Pi: its API, how the local server answers it, and its request header. */
-interface ProviderSdkCase {
+export interface ProviderSdkCase {
   readonly fileName: string
   readonly provider: string
   readonly api: string
@@ -38,6 +48,12 @@ interface ProviderSdkCase {
   readonly stream: (response: ServerResponse, answer: string) => void
   /** A header only the SDK sends, so a request with it was built by the SDK. */
   readonly sdkHeader: (request: IncomingMessage) => boolean
+  /** The model's `compat` in `models.json`, for a case that needs one. */
+  readonly compat?: { readonly supportsStrictTools: boolean }
+  /** An error the server answers this request with instead, for a case that needs one. */
+  readonly rejects?: (request: IncomingMessage) => ProviderSdkRejection | undefined
+  /** How many requests the case's prompt must send through its SDK, for a case that counts them. */
+  readonly requests?: number
 }
 
 function chatCompletionChunk(delta: object, finishReason: string | null) {
@@ -164,7 +180,13 @@ const GOOGLE_CASE: ProviderSdkCase = {
     String(request.headers['x-goog-api-client']).startsWith('google-genai-sdk/'),
 }
 
-const PROVIDER_SDK_CASES: readonly ProviderSdkCase[] = [OPENAI_CASE, AZURE_OPENAI_CASE, GOOGLE_CASE]
+const PROVIDER_SDK_CASES: readonly ProviderSdkCase[] = [
+  OPENAI_CASE,
+  AZURE_OPENAI_CASE,
+  GOOGLE_CASE,
+  ANTHROPIC_CASE,
+  ANTHROPIC_STRICT_TOOLS_CASE,
+]
 
 function smokeFailure(message: string) {
   return new Error(`Pi main bundle smoke: ${message}`)
@@ -189,6 +211,11 @@ async function startProviderServer(cases: readonly ProviderSdkCase[]) {
       })
       if (!match) {
         response.writeHead(HTTP_NOT_FOUND).end()
+        return
+      }
+      const rejection = match.rejects?.(request)
+      if (rejection) {
+        response.writeHead(rejection.status, rejection.headers).end(rejection.body)
         return
       }
       response.writeHead(HTTP_OK, { 'content-type': 'text/event-stream' })
@@ -216,7 +243,12 @@ async function writeModels(modelsPath: string, origin: string) {
         api: sdk.api,
         apiKey: 'smoke-key',
         models: [
-          { id: 'smoke-model', contextWindow: SMOKE_CONTEXT_WINDOW, maxTokens: SMOKE_MAX_TOKENS },
+          {
+            id: 'smoke-model',
+            contextWindow: SMOKE_CONTEXT_WINDOW,
+            maxTokens: SMOKE_MAX_TOKENS,
+            ...(sdk.compat ? { compat: sdk.compat } : {}),
+          },
         ],
       },
     ]),
@@ -295,6 +327,10 @@ export async function checkBundledProviderSdks(
       }
       if (!server.received.some((request) => request.fromSdk === sdk)) {
         throw smokeFailure(`no ${sdk.api} request carried the SDK's own header`)
+      }
+      const requests = server.received.filter((request) => request.fromSdk === sdk).length
+      if (sdk.requests !== undefined && requests !== sdk.requests) {
+        throw smokeFailure(`${sdk.provider} sent ${String(requests)} requests through its SDK`)
       }
       if (!moduleFileLoaded(bundleDirectory, sdk.fileName)) {
         throw smokeFailure(`Pi answered through ${sdk.api} without ${sdk.fileName}`)

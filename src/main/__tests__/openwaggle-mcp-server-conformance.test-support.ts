@@ -192,7 +192,7 @@ export function createMcpConformanceHost() {
   async function connect(options: ServeOptions, versions: readonly string[] = ['2025-11-25']) {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
     handles.push(
-      serveDualEraMcpStdio(() => createOpenWaggleMcpServer(options), {
+      await serveDualEraMcpStdio(() => createOpenWaggleMcpServer(options), {
         transport: serverTransport,
       }),
     )

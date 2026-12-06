@@ -39,6 +39,18 @@
     // `highlight.js/lib/index.js` to (`replaces`, scripts/vite/highlight-languages-lazy-module.ts):
     // no source imports it.
     "src/main/adapters/pi/highlight/highlight-all-languages.ts",
+    // The stand-in for Pi's undici import, which the main build resolves `undici` to
+    // (`replaces`, scripts/vite/undici-lazy-module.ts): no source imports it.
+    "src/main/adapters/pi/undici/pi-undici.ts",
+    // The stand-in for the Anthropic SDK: the main build resolves Pi's `@anthropic-ai/sdk` to it.
+    "src/main/adapters/pi/anthropic/anthropic-sdk.ts",
+    // The stand-in for the AWS SDK, which the main build resolves Pi's AWS imports to, and the
+    // entry the build makes aws-sdk-module.js from.
+    "src/main/adapters/pi/aws-sdk/aws-sdk.ts",
+    "src/main/adapters/pi/aws-sdk/aws-sdk-module-entry.ts",
+    // The entry the build makes pi-interactive-module.js from
+    // (scripts/vite/pi-interactive-lazy-module.ts).
+    "src/main/adapters/pi/interactive/pi-interactive-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -65,6 +77,7 @@
     "scripts/support/pi-main-bundle-smoke-entry.ts",
     // Built by path beside the smoke bundle (scripts/support/pi-main-bundle-smoke-files.ts).
     "scripts/support/pi-main-bundle-smoke-mcp-server.ts",
+    "scripts/support/pi-main-bundle-undici-first-entry.ts",
     // Vitest globalSetup, referenced by path through TEST_TEMPORARY_ROOT_SETUP.
     "scripts/test-support/vitest-temporary-root.ts",
     // The reused-worker reset, the first setup file, referenced by path through REUSED_WORKER_SETUP.
@@ -172,7 +185,15 @@
     // Pi's dependency, not the app's: the highlight.js languages module's loader imports its core,
     // which the main build resolves to the file Pi's own import of it resolves to (`standIns`,
     // scripts/vite/highlight-languages-lazy-module.ts).
-    "highlight.js"
+    "highlight.js",
+    // Pi's dependencies as the AWS SDK module's entry names them, which the main build's aliases
+    // resolve to the packages Pi's own imports resolve to (PI_AI_DEPENDENCY_ALIAS,
+    // scripts/vite/anthropic-bedrock-lazy-modules.ts); no package has this name.
+    "pi-ai-dependency:*",
+    // What the Pi interactive module's entry imports, a module its build writes
+    // (pi-interactive-roots.d.ts, scripts/vite/pi-interactive-lazy-module.ts); no package has
+    // this name.
+    "openwaggle:pi-interactive-roots"
   ],
   // Tools a maintainer's machine provides, outside node_modules: the AWS CLI for
   // scripts/evaluate-agent-context-aws.ts and the sqlite3 shell for the perf warm template.

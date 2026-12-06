@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import { electronDistribution } from '../bench/app-processes'
 import type { InstalledElectronApp } from '../bench/electron-installed-app'
 import { type AbSample, measureSample } from './ab-sample'
 import { isInvokedDirectly } from '../support/direct-invocation'
@@ -46,7 +47,7 @@ export function unpackagedApp(checkout: string) {
   const app: InstalledElectronApp = {
     launcher: electron,
     leadingArguments: [root],
-    installRoot: root,
+    installRoot: electronDistribution(electron),
     installedBytes: 0,
     downloads: {},
   }

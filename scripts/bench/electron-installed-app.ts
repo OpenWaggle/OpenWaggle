@@ -18,7 +18,10 @@ export interface InstalledElectronApp {
   readonly launcher: string
   /** What precedes the app's own arguments: the app directory of an unpackaged build. */
   readonly leadingArguments?: readonly string[]
-  /** The `.app` bundle, the Windows install directory or the AppImage. */
+  /**
+   * The `.app` bundle, the Windows install directory or the AppImage; for an unpackaged build,
+   * where its Electron runs from (`electronDistribution`).
+   */
   readonly installRoot: string
   readonly installedBytes: number
   /** What a user downloads: the fresh-install artifact, and the update archive where it differs. */
@@ -300,13 +303,23 @@ export async function stopElectronApp(app: StartedApp) {
   if (!hasExited(app.child)) killPid(process.platform === 'win32' ? pid : -pid)
 }
 
-/** Kills every process still running from the install (the Host, helpers), and their children. */
-export function stopProcessesUnder(installPaths: readonly string[]) {
-  const rows = selectAppProcesses(listProcesses(), {
-    rootPids: [],
-    installPaths,
-    excludePids: [process.pid],
-  })
+/** Kills these processes: what an app left running after it was asked to quit. */
+export function killProcesses(rows: readonly { readonly pid: number }[]) {
   for (const row of rows) killPid(row.pid)
   return rows.length
+}
+
+/**
+ * Kills every process still running from the install (the Host, helpers), and their children. Only
+ * for an install the measurement alone uses: it takes every process whose command line names one
+ * of `installPaths` (scripts/bench/app-processes.ts).
+ */
+export function stopProcessesUnder(installPaths: readonly string[]) {
+  return killProcesses(
+    selectAppProcesses(listProcesses(), {
+      rootPids: [],
+      installPaths,
+      excludePids: [process.pid],
+    }),
+  )
 }

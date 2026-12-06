@@ -1,15 +1,18 @@
-import { realpathSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 import { build, type Plugin, type UserConfig } from 'vite'
-import { JITI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/jiti/jiti-module-file'
 import {
   WEB_ACCESS_MODULE_FILE_NAME,
   WEB_ACCESS_PEER_PACKAGES,
 } from '../../src/main/adapters/pi/web-access/web-access-module-file'
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
+import { JITI_LAZY_MODULE } from './jiti-lazy-module'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
+import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
+import { nodeBuiltinsPlugin } from './node-builtins'
+import { PI_INTERACTIVE_LAZY_MODULE } from './pi-interactive-lazy-module'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
+import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
+import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
 
 /**
  * A part of the main process's code the main build keeps out of the main bundle, in a CommonJS file
@@ -45,6 +48,13 @@ export interface MainLazyModule {
   readonly shares?: readonly string[]
   /** Package files the main bundle keeps, each with what takes its place in the module's build. */
   readonly standIns?: readonly lazyModuleStandIns.MainLazyModuleStandIn[]
+  /**
+   * For a module cut out of a package the main bundle keeps the rest of: the files of that package
+   * that must reach a process only through this module, as paths inside the package.
+   */
+  readonly ownsFiles?: { readonly package: string; readonly files: readonly string[] }
+  /** Plugins of the module's own build, before the ones its `peers` and `standIns` add. */
+  readonly plugins?: readonly Plugin[]
 }
 
 /**
@@ -71,42 +81,18 @@ export const WEB_ACCESS_LAZY_MODULE: MainLazyModule = {
   owns: ['@openwaggle/web-access'],
 }
 
-/**
- * jiti's static entry (`jiti/static`): jiti with its Babel transform imported up front, as Pi's
- * extension loader imports it once bundled. jiti comes with Pi rather than as the app's own
- * dependency, so it is found from Pi's directory.
- */
-function jitiStaticEntry() {
-  const piManifest = realpathSync(
-    path.resolve('node_modules/@earendil-works/pi-coding-agent/package.json'),
-  )
-  const jitiManifest = createRequire(piManifest).resolve('jiti/package.json')
-  return path.join(path.dirname(jitiManifest), 'lib', 'jiti-static.mjs')
-}
-
-/** jiti, which Pi loads extension files with (src/main/adapters/pi/jiti/jiti-module-file.ts). */
-export const JITI_LAZY_MODULE: MainLazyModule = {
-  entry: jitiStaticEntry(),
-  fileName: JITI_MODULE_FILE_NAME,
-  external: [],
-  owns: ['jiti'],
-  replaces: {
-    // Pi imports `jiti/static` once bundled (PI_BUNDLED_NODE) and `jiti` otherwise.
-    specifiers: ['jiti', 'jiti/static'],
-    loader: path.resolve('src/main/adapters/pi/jiti/jiti-static.ts'),
-  },
-}
-
 export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   WEB_ACCESS_LAZY_MODULE,
   JITI_LAZY_MODULE,
   OPENAI_LAZY_MODULE,
   GOOGLE_GENAI_LAZY_MODULE,
   HIGHLIGHT_LANGUAGES_LAZY_MODULE,
+  UNDICI_LAZY_MODULE,
+  ...MCP_SDK_LAZY_MODULES,
+  ANTHROPIC_LAZY_MODULE,
+  AWS_SDK_LAZY_MODULE,
+  PI_INTERACTIVE_LAZY_MODULE,
 ]
-
-/** The `define` that tells the main bundle's source its lazy modules are files beside it. */
-export const MAIN_LAZY_MODULE_DEFINE = { __OW_WEB_ACCESS_MODULE__: 'true' }
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'
 
@@ -202,6 +188,8 @@ export async function buildMainLazyModule(
     resolve: { alias: options.alias ?? [] },
     ssr: { noExternal: true, target: 'node' },
     plugins: [
+      nodeBuiltinsPlugin(),
+      ...(module.plugins ?? []),
       ...(module.peers === undefined ? [] : [lazyModulePeersPlugin(module.fileName, module.peers)]),
       ...lazyModuleStandIns.lazyModuleStandInsPlugins(module.fileName, module.standIns),
     ],

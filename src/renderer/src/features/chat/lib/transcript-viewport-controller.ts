@@ -142,6 +142,12 @@ export class TranscriptViewportController {
     this.applyLayout()
   }
 
+  /** The view moved by a scroll that is neither the reader's nor a write of this: a glide's step. */
+  acceptScroll() {
+    this.expectedScrollTop = null
+    this.lastObservedScrollTop = this.geometry.getScrollTop()
+  }
+
   /** Top of the mounted row with this key relative to the viewport top, or `null`. */
   rowTop(key: string) {
     return this.geometry.getRowTop(key)

@@ -6,6 +6,8 @@ import { chatRowKeys } from '../transcript-row-keys'
 import { hasPrompts } from '../transcript-rows'
 import type { ChatRow } from '../types-chat-row'
 import {
+  fileOnlyPromptRow,
+  fileOnlyTreePreview,
   hiveWakeRow,
   type PathNode,
   promptRow,
@@ -129,6 +131,28 @@ describe('promptPreview', () => {
     const row = promptRow('u1', '[Attachment] notes.pdf\nextracted text')
 
     expect(previewOf('message:u1', [], [row]).label).toBe('notes.pdf')
+  })
+
+  it('names the file of a prompt sent as a file alone, loaded or still held by the Host (issue 590)', () => {
+    const path: PathNode[] = [
+      ['u1', 'user_message', fileOnlyTreePreview('u1', 'notes.txt')],
+      ['a1', 'assistant_message', 'read it'],
+      ['u2', 'user_message', 'second prompt'],
+    ]
+    const held = earlierPrompts(
+      remoteTranscriptHistory({
+        workspace: windowedWorkspace(path, 2),
+        sessionId: RAIL_SESSION_ID,
+        loadEarlier: () => Promise.resolve(),
+        loadThrough: () => Promise.resolve(),
+      }),
+    )
+
+    const whileHeld = previewOf('message:u1', held, [promptRow('u2', 'second prompt')])
+    const onceLoaded = previewOf('message:u1', [], [fileOnlyPromptRow('u1', 'notes.txt')])
+
+    expect(whileHeld.label).toBe('notes.txt')
+    expect(onceLoaded.label).toBe(whileHeld.label)
   })
 
   it('shows a prompt the Host still holds from the tree', () => {

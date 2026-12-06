@@ -19,7 +19,11 @@ export const PI_MAIN_BUNDLE_SMOKE_LAZY_MODULE_OPTIONS: MainLazyModuleBuildOption
   alias: main.resolve?.alias ?? [],
 }
 
-/** OpenWaggle's Electron main build, unchanged except for its entry and output directory. */
+/**
+ * OpenWaggle's Electron main build, unchanged except for its entry and output directory. Bun runs
+ * this build and Node the app's; the main build resolves built-ins as Node does under either
+ * (scripts/vite/node-builtins.ts).
+ */
 export default defineConfig({
   main: {
     ...main,

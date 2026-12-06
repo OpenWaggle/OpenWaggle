@@ -10,10 +10,12 @@
 export const WEB_ACCESS_MODULE_FILE_NAME = 'web-access-module.js'
 
 /**
- * The packages the fork imports that the main bundle already holds. The emitted file bundles none
- * of them: the main bundle hands it its own copies when it loads the file, so a process has one Pi
- * runtime, one TypeBox and one undici. `@earendil-works/pi-tui` is not among them: the app does not
- * depend on it by name, so the file bundles the three exports the fork's terminal renderers use.
+ * The packages the fork imports that the main process already has. The emitted file bundles none
+ * of them: the main bundle hands it its own Pi and TypeBox when it loads the file, and the undici
+ * it loads from its own file beside it (src/main/adapters/undici/undici.ts) when the fork first
+ * imports undici, so a process has one Pi runtime, one TypeBox and one undici.
+ * `@earendil-works/pi-tui` is not among them: the app does not depend on it by name, so the file
+ * bundles the three exports the fork's terminal renderers use.
  */
 export const WEB_ACCESS_PEER_PACKAGES = [
   '@earendil-works/pi-ai',

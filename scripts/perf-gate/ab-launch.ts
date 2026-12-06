@@ -14,6 +14,7 @@
  * time, so each is ms after spawn either way.
  */
 import type { Browser, Page } from '@playwright/test'
+import type { AppProcessTracker } from '../bench/app-processes'
 import {
   type InstalledElectronApp,
   type ScratchProfile,
@@ -117,8 +118,15 @@ async function ipcCallsUntil(inspector: CdpClient, chatReadyAt: number | null) {
   return { count: invokes.length, channels }
 }
 
-/** Launches the app on `profile` and waits until its chat is ready. */
-export async function launchUntilChatReady(app: InstalledElectronApp, profile: ScratchProfile) {
+/**
+ * Launches the app on `profile` and waits until its chat is ready. `processes` follows the window
+ * and what it starts, the Session Host included.
+ */
+export async function launchUntilChatReady(
+  app: InstalledElectronApp,
+  profile: ScratchProfile,
+  processes: AppProcessTracker,
+) {
   const cdpPort = await freePort()
   const inspectorPort = await freePort()
   const started = startElectronApp({
@@ -127,6 +135,7 @@ export async function launchUntilChatReady(app: InstalledElectronApp, profile: S
     cdpPort,
     appArguments: [`--inspect=${String(inspectorPort)}`],
   })
+  processes.follow(started.child.pid)
   try {
     const inspector = await connectInspector(inspectorPort, LAUNCH_TIMEOUT_MS)
     await waitForMainModule(inspector)
@@ -152,6 +161,8 @@ export async function launchUntilChatReady(app: InstalledElectronApp, profile: S
     }
     return { started, browser, page, inspector, timings }
   } catch (error) {
+    // The Host is the window's child only while the window runs: find it before the window quits.
+    processes.observeOrLast()
     await stopElectronApp(started)
     throw new Error(`${String(error)}\n${started.logLines.slice(-LOG_TAIL_LINES).join('\n')}`, {
       cause: error,

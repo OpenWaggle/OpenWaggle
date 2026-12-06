@@ -62,7 +62,8 @@ const CheckRunSchema = Schema.Struct({
 })
 const CheckSuiteSchema = Schema.Struct({
   app: Nullish(Schema.Struct({ slug: Schema.String })),
-  checkRuns: Nullish(Schema.Struct({ nodes: Schema.Array(CheckRunSchema) })),
+  // A node is null when GitHub lists a check run it cannot return yet: seen just after a push.
+  checkRuns: Nullish(Schema.Struct({ nodes: Schema.Array(Schema.NullOr(CheckRunSchema)) })),
   workflowRun: Nullish(
     Schema.Struct({ databaseId: Schema.Number, workflow: Schema.Struct({ name: Schema.String }) }),
   ),

@@ -1,11 +1,17 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
+import { parseSync } from 'vite'
 import { describe, expect, it } from 'vitest'
 import { GOOGLE_GENAI_SDK_IMPORTS } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { OPENAI_SDK_IMPORTS } from '../../src/main/adapters/pi/openai/openai-module-file'
+import { ANTHROPIC_SDK_IMPORTS } from '../../src/main/adapters/pi/anthropic/anthropic-module-file'
+import { AWS_SDK_IMPORTS } from '../../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
 import { lockedDependents, packageImports } from '../provider-sdk-imports'
 
-/** Every module pi-ai ships, the only installed package that depends on a provider SDK. */
+/**
+ * Every module pi-ai ships: of the installed packages that depend on a provider SDK, the only one
+ * the main bundle holds (the lockfile tests below name the others).
+ */
 function piAiModules() {
   const dist = path.join(realpathSync('node_modules/@earendil-works/pi-ai'), 'dist')
   return readdirSync(dist, { recursive: true, encoding: 'utf8' })
@@ -71,6 +77,8 @@ describe('the provider SDK imports of Pi', () => {
   it.each([
     ['openai', OPENAI_SDK_IMPORTS],
     ['@google/genai', GOOGLE_GENAI_SDK_IMPORTS],
+    ['@anthropic-ai/sdk', ANTHROPIC_SDK_IMPORTS],
+    ...Object.entries(AWS_SDK_IMPORTS),
   ])('are, from %s, exactly the names its stand-in exports', (packageName, imports) => {
     expect(packageImports(piAiModules(), packageName)).toEqual({
       names: Object.keys(imports).toSorted(),
@@ -81,7 +89,7 @@ describe('the provider SDK imports of Pi', () => {
   // The test above reads pi-ai's modules only. Bun installs a package with the dependencies it
   // declares and no others, so only a package that declares an SDK can import it: another one
   // here needs its modules read above too.
-  it.each(['openai', '@google/genai'])(
+  it.each(['openai', '@google/genai', '@anthropic-ai/sdk'])(
     'are the only imports of %s, which only pi-ai depends on',
     (packageName) => {
       expect(lockedDependents(readFileSync('bun.lock', 'utf8'), packageName)).toEqual([
@@ -89,4 +97,41 @@ describe('the provider SDK imports of Pi', () => {
       ])
     },
   )
+
+  // A package Pi's Bedrock module comes to import that the stand-in does not answer for would be
+  // bundled into the main bundle, with whatever of the AWS SDK it brings.
+  it('are, from the Bedrock module, from the packages the AWS SDK stand-in answers for', () => {
+    const bedrock = piAiModules().filter(({ file }) => file === 'api/bedrock-converse-stream.js')
+    const { module } = parseSync('bedrock.js', bedrock[0]?.source ?? '', { sourceType: 'module' })
+    const packages = module.staticImports
+      .map((statement) => statement.moduleRequest.value)
+      .filter((request) => !request.startsWith('.') && !request.startsWith('node:'))
+
+    expect(bedrock).toHaveLength(1)
+    expect(packages.toSorted()).toEqual(Object.keys(AWS_SDK_IMPORTS).toSorted())
+  })
+
+  // The AWS SDK's own packages import one another, and aws-sdk-module.js holds them with the
+  // packages they import. Of the others, the proxy agents' are build tools the app never bundles,
+  // and gaxios, which google-genai-module.js holds with a proxy agent of its own; openai declares
+  // the credential chain only for its Bedrock client, which openai-module.js does not hold. A new
+  // dependent may be in the main bundle, where its import would load aws-sdk-module.js.
+  it.each([
+    ['@aws-sdk/client-bedrock-runtime', []],
+    ['@aws-sdk/credential-provider-node', ['@aws-sdk/client-bedrock-runtime', 'openai']],
+    [
+      '@smithy/node-http-handler',
+      [
+        '@aws-sdk/client-bedrock-runtime',
+        '@aws-sdk/credential-provider-http',
+        '@aws-sdk/nested-clients',
+      ],
+    ],
+    ['http-proxy-agent', ['builder-util', 'release-please']],
+    ['https-proxy-agent', ['builder-util', 'gaxios', 'release-please']],
+  ])('are the only imports of %s the main bundle holds, beside those of %j', (name, others) => {
+    expect(lockedDependents(readFileSync('bun.lock', 'utf8'), name)).toEqual(
+      ['@earendil-works/pi-ai', ...others].toSorted(),
+    )
+  })
 })

@@ -6,19 +6,23 @@
  * 3. one turn against a local fake provider through `openwaggle run`, shown in the window;
  * 4. idle, then memory again;
  * 5. quit, then a warm launch of the same profile until the chat is ready, and quit.
+ *
+ * The app runs on its checkout's Electron, so its processes are the ones the launch started
+ * (`AppProcessTracker`), never every process that names the checkout or runs that Electron: a
+ * shell working in the checkout, its development app and its tests are not measured or stopped.
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { configureFakeProvider, FAKE_MODEL_REFERENCE } from '../perf/lib/fake-openai-provider'
-import { type AppMemory, listProcesses, sampleAppMemory } from '../bench/app-processes'
+import { type AppMemory, appMemory, AppProcessTracker } from '../bench/app-processes'
 import { proveFakeProviderRun, startBenchFakeProvider, waitUntil } from '../bench/app-proof'
 import {
   createScratchProfile,
   type InstalledElectronApp,
+  killProcesses,
   runAppCli,
   type ScratchProfile,
   stopElectronApp,
-  stopProcessesUnder,
 } from '../bench/electron-installed-app'
 import { type Launched, type LaunchTimings, launchUntilChatReady } from './ab-launch'
 
@@ -42,27 +46,26 @@ export interface AbSample {
   readonly turnMs: number
 }
 
-function memory(app: InstalledElectronApp, launched: Launched) {
-  const pid = launched.started.child.pid
-  const sampled: AppMemory = sampleAppMemory({
-    rootPids: pid === undefined ? [] : [pid],
-    installPaths: [app.installRoot],
-  })
+function memory(app: InstalledElectronApp, processes: AppProcessTracker) {
+  const sampled: AppMemory = appMemory(processes.observe(), [app.installRoot])
   const byRole: Record<string, number> = {}
   for (const [role, total] of Object.entries(sampled.byRole)) byRole[role] = total.rssBytes
   return { rssBytes: sampled.rssBytes, processCount: sampled.processCount, byRole }
 }
 
-function hostRunning(app: InstalledElectronApp) {
-  const root = app.installRoot.toLowerCase()
-  return listProcesses().some(
-    (row) =>
-      row.command.includes('session-host-internal') && row.command.toLowerCase().includes(root),
-  )
+function hostRunning(processes: AppProcessTracker) {
+  return processes.observe().some((row) => row.command.includes('session-host-internal'))
 }
 
-/** Quits the window, stops the Host and waits for it to exit, then kills what is left. */
-async function stop(app: InstalledElectronApp, profile: ScratchProfile, launched: Launched) {
+/** Quits the window, stops the Host and waits for it to exit, then kills what is left of the app. */
+async function stop(
+  app: InstalledElectronApp,
+  profile: ScratchProfile,
+  launched: Launched,
+  processes: AppProcessTracker,
+) {
+  // The Host is the window's child only while the window runs: find it before the window quits.
+  processes.observeOrLast()
   launched.inspector.close()
   await launched.browser.close().catch(() => undefined)
   await stopElectronApp(launched.started)
@@ -70,9 +73,9 @@ async function stop(app: InstalledElectronApp, profile: ScratchProfile, launched
   await waitUntil(
     'the Session Host to exit',
     HOST_EXIT_TIMEOUT_MS,
-    async () => !hostRunning(app),
+    async () => !hostRunning(processes),
   ).catch(() => undefined)
-  stopProcessesUnder([app.installRoot])
+  killProcesses(processes.observeOrLast())
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -94,14 +97,15 @@ export async function measureSample(input: {
   fs.writeFileSync(path.join(project, 'README.md'), '# Performance Gate project\n')
   const provider = await startBenchFakeProvider()
   await configureFakeProvider(profile.piAgentDir, provider.baseUrl)
+  const processes = new AppProcessTracker()
   try {
-    const cold = await launchUntilChatReady(app, profile)
+    const cold = await launchUntilChatReady(app, profile, processes)
     let idle: MemorySample
     let afterTurn: MemorySample
     let turnMs: number
     try {
       await delay(input.idleMs)
-      idle = memory(app, cold)
+      idle = memory(app, processes)
       const turn = await proveFakeProviderRun({
         cli: (args) => runAppCli(app, profile, args, CLI_TIMEOUT_MS),
         page: cold.page,
@@ -111,12 +115,12 @@ export async function measureSample(input: {
       })
       turnMs = turn.runMs
       await delay(input.idleMs)
-      afterTurn = memory(app, cold)
+      afterTurn = memory(app, processes)
     } finally {
-      await stop(app, profile, cold)
+      await stop(app, profile, cold, processes)
     }
-    const warm = await launchUntilChatReady(app, profile)
-    await stop(app, profile, warm)
+    const warm = await launchUntilChatReady(app, profile, processes)
+    await stop(app, profile, warm, processes)
     return {
       build: input.build,
       order: input.order,
@@ -127,6 +131,8 @@ export async function measureSample(input: {
       turnMs,
     }
   } finally {
+    // What a launch that failed left running: its Host, which the launch found before it quit.
+    killProcesses(processes.observeOrLast())
     await provider.close()
     fs.rmSync(profile.root, { recursive: true, force: true })
   }

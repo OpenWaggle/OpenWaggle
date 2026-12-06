@@ -86,6 +86,13 @@ rows by reading the Host's history first; both reuse the reading-position restor
 navigation so it does not end a held sent turn. `TranscriptRemoteHistory` now carries its workspace
 and the node ids above its window.
 
+A smooth move is the browser's own scroll, which the viewport controller must neither write during
+nor read as the reader's: read that way, about one press in three on a near marker left the
+transcript where it was (#591). `TranscriptGlide` holds the row where the browser has it until the
+scroll arrives, puts it at its landing place at once when content above it changes height, and
+holds a row shown at once for 200 ms, because a write stops a smooth scroll only at the browser's
+next frame. A reader's wheel, touch, scrollbar press or scrolling key ends either at once.
+
 A rail file that imports code from the chat surface fails
 `scripts/__tests__/renderer-prompt-rail-chunk-imports.unit.test.ts`, and would otherwise show up
 only as more chat-ready requests in the perf budgets.

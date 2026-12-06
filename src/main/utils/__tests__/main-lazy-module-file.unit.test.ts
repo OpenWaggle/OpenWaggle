@@ -1,11 +1,25 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import {
-  NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
-  requireMainLazyModuleFile,
-} from '../main-lazy-module-file'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const warnings = vi.hoisted<{ calls: { message: string; data: unknown }[] }>(() => ({ calls: [] }))
+
+vi.mock('../../logger', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../logger')>()
+  return {
+    ...original,
+    createLogger: (namespace: string) => ({
+      ...original.createLogger(namespace),
+      warn: (message: string, data?: unknown) => {
+        warnings.calls.push({ message, data })
+      },
+    }),
+  }
+})
+
+const { NODE_MAIN_LAZY_MODULE_FILE_RUNTIME, requireMainLazyModuleFile } =
+  await import('../main-lazy-module-file')
 
 interface Greeter {
   readonly greet: (name: string) => string
@@ -36,6 +50,7 @@ describe("requiring a lazy module file with the runtime's own require", () => {
 
   afterEach(() => {
     fs.rmSync(directory, { recursive: true, force: true })
+    warnings.calls.length = 0
   })
 
   function write(fileName: string, source: string) {
@@ -56,6 +71,7 @@ describe("requiring a lazy module file with the runtime's own require", () => {
     const loaded = requireMainLazyModuleFile(file, GREETER, NODE_MAIN_LAZY_MODULE_FILE_RUNTIME)
 
     expect(loaded.greet('lazy')).toBe('hello lazy from greeter.js')
+    expect(warnings.calls).toEqual([])
   })
 
   it('names the file and what it should be when the exports are something else', () => {
@@ -64,6 +80,13 @@ describe("requiring a lazy module file with the runtime's own require", () => {
     expect(() =>
       requireMainLazyModuleFile(file, GREETER, NODE_MAIN_LAZY_MODULE_FILE_RUNTIME),
     ).toThrow(`${file} is not the greeter module the main build emits.`)
+    // Pi and the web search fork turn a failed load into a request's error or fall back silently.
+    expect(warnings.calls).toEqual([
+      {
+        message: 'Could not load the greeter module',
+        data: { file, error: `${file} is not the greeter module the main build emits.` },
+      },
+    ])
   })
 
   it('fails on a file that is not there, naming it', () => {
@@ -72,5 +95,8 @@ describe("requiring a lazy module file with the runtime's own require", () => {
     expect(() =>
       requireMainLazyModuleFile(file, GREETER, NODE_MAIN_LAZY_MODULE_FILE_RUNTIME),
     ).toThrow(file)
+    expect(warnings.calls).toMatchObject([
+      { message: 'Could not load the greeter module', data: { file } },
+    ])
   })
 })

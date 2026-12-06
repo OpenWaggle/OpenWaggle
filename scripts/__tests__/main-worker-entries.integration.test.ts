@@ -2,11 +2,13 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
+import { isObjectValue } from '@shared/utils/object-shape'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   attachmentParserWorkerFactory,
   runAttachmentParserWorker,
 } from '../../src/main/utils/attachment-parser-worker'
+import { packageFileOfModule } from '../main-bundle-lazy-modules'
 import { assertOcrWorkerEntryStarts } from '../native-ocr-probe'
 import {
   assertMainWorkerEntriesStart,
@@ -18,11 +20,15 @@ import {
   tesseractFixture,
   tesseractFixtureRoot,
 } from '../test-support/tesseract-install-fixture'
+import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
+import { buildMainLazyModules, MAIN_LAZY_MODULES, packageOfModule } from '../vite/main-lazy-modules'
 import {
-  buildMainLazyModules,
-  MAIN_LAZY_MODULE_DEFINE,
-  MAIN_LAZY_MODULES,
-} from '../vite/main-lazy-modules'
+  ANTHROPIC_LAZY_MODULE,
+  AWS_SDK_LAZY_MODULE,
+  LAZY_MODULE_UTILITY_PACKAGES,
+  PI_AI_DEPENDENCY_ALIAS,
+} from '../vite/anthropic-bedrock-lazy-modules'
+import { PI_INTERACTIVE_LAZY_MODULE } from '../vite/pi-interactive-lazy-module'
 import {
   ATTACHMENT_PARSER_WORKER_ENTRY,
   BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY,
@@ -43,7 +49,12 @@ beforeAll(async () => {
   outDir = await mkdtemp(path.resolve('.tmp', 'main-worker-entries-'))
   for (const worker of MAIN_WORKER_ENTRIES) await buildMainWorkerEntry(worker, outDir)
   // The main directory of a build holds the lazy modules too, and the packaged probe requires them.
-  await buildMainLazyModules(MAIN_LAZY_MODULES, outDir, { define: MAIN_LAZY_MODULE_DEFINE })
+  // Built with the lazy modules' define and the aliases of Pi's dependencies, not the main build's
+  // whole `define`, so a file here can differ in bytes from the app's. Each loads as the app's does.
+  await buildMainLazyModules(MAIN_LAZY_MODULES, outDir, {
+    define: MAIN_LAZY_MODULE_DEFINE,
+    alias: PI_AI_DEPENDENCY_ALIAS,
+  })
 }, 120_000)
 
 afterAll(async () => {
@@ -114,6 +125,56 @@ describe('the attachment parser worker entry', () => {
 
     expect(reply).toEqual({ ok: false, error: 'Attachment parser worker received an invalid job.' })
   })
+})
+
+/** The source modules a built lazy module file holds, read from its source map. */
+async function sourcesHeld(fileName: string) {
+  const map: unknown = JSON.parse(await readFile(path.join(outDir, `${fileName}.map`), 'utf8'))
+  const sources: unknown = isObjectValue(map) ? Reflect.get(map, 'sources') : null
+  const files: unknown[] = Array.isArray(sources) ? sources : []
+  return files.flatMap((file) => (typeof file === 'string' ? [file] : []))
+}
+
+/** The packages whose modules a built lazy module file holds. */
+async function packagesHeld(fileName: string) {
+  const packages = (await sourcesHeld(fileName)).flatMap((file) => packageOfModule(file) ?? [])
+  return [...new Set(packages)].toSorted()
+}
+
+// A module of Pi's in this file and in the main bundle would run twice in one process: two themes,
+// two keybinding registries, two classes of one component.
+describe('the Pi interactive lazy module', () => {
+  it('holds the files of Pi its module owns, none the main bundle keeps, and its own package', async () => {
+    const { fileName, owns, ownsFiles } = PI_INTERACTIVE_LAZY_MODULE
+    if (ownsFiles === undefined) throw new Error(`${fileName} owns no file of Pi.`)
+    const held = await sourcesHeld(fileName)
+    const piFiles = held.flatMap((file) =>
+      packageOfModule(file) === ownsFiles.package ? (packageFileOfModule(file) ?? []) : [],
+    )
+
+    expect(piFiles).toEqual(
+      expect.arrayContaining(['dist/main.js', 'dist/modes/interactive/interactive-mode.js']),
+    )
+    expect(piFiles.filter((file) => !ownsFiles.files.includes(file))).toEqual([])
+    expect(await packagesHeld(fileName)).toEqual([ownsFiles.package, ...owns].toSorted())
+  })
+})
+
+// `check:main-bundle` fails when a main chunk holds a package a lazy module owns, so a package the
+// file holds but the module does not own could come back into every process's startup unseen.
+describe('the Anthropic and AWS SDK lazy modules', () => {
+  it.each([ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE])(
+    '$fileName holds no package its module does not own, but small shared utilities',
+    async ({ fileName, owns }) => {
+      const held = await packagesHeld(fileName)
+      const unowned = held.filter(
+        (name) => !owns.includes(name) && !LAZY_MODULE_UTILITY_PACKAGES.includes(name),
+      )
+
+      expect(held).toContain(owns[0])
+      expect(unowned).toEqual([])
+    },
+  )
 })
 
 describe('the OCR worker entry', () => {

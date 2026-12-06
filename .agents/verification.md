@@ -103,7 +103,7 @@ bun run perf:ab                  # build the merge base in .tmp/perf-gate/base, 
 bun run perf:ab --base <ref> --pairs 4
 ```
 
-Local A/B numbers only compare with each other. The thresholds were set on GitHub's runners (`.agents/memory/performance.md`). macOS and Windows timings run nightly against main in `bench-electron.yml` and gate nothing.
+`perf:ab` measures and stops only the processes its own launches started, so shells, an editor and tests can work in the checkout while it runs. It builds the checkout first (`bun run build`), so quit the checkout's development app before it. Local A/B numbers only compare with each other. The thresholds were set on GitHub's runners (`.agents/memory/performance.md`). macOS and Windows timings run nightly against main in `bench-electron.yml` and gate nothing.
 
 ## Baseline Static Checks
 
