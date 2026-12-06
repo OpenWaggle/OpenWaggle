@@ -325,6 +325,18 @@ describe('a glide to a row', () => {
     expect(controller.isFollowing).toBe(true)
   })
 
+  it('is not ended, on its way down, by the end of an earlier scroll', () => {
+    const { controller, glide, navigate, step, scrollEnd } = atLiveEnd()
+    navigate('row-22', false)
+    navigate('row-27', true)
+    step(2300)
+
+    // 200px short of the end of the content: the browser has not stopped.
+    scrollEnd()
+
+    expect(glide.track(controller)).toBe(true)
+  })
+
   it('is over when the browser never reports its end', () => {
     vi.useFakeTimers({ now: 1_000 })
     const { controller, glide, navigate } = atLiveEnd()
