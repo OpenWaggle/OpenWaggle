@@ -3,8 +3,8 @@
  * the packaged Electron, run as Node, requires each from the main directory inside `app.asar`, as
  * the main bundle does when it first needs one. A file that is in the archive but does not load
  * there would otherwise show only as a Session with no web search, no extension loaded from a
- * file, a Run on an OpenAI or Google model that fails, or highlighting that never learns more
- * than 21 languages.
+ * file, a Run on an OpenAI, Google, Anthropic or Amazon Bedrock model that fails, or highlighting
+ * that never learns more than 21 languages.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -13,6 +13,12 @@ import { JITI_MODULE_FILE_NAME } from '../src/main/adapters/pi/jiti/jiti-module-
 import { OPENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/openai/openai-module-file'
 import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { WEB_ACCESS_MODULE_FILE_NAME } from '../src/main/adapters/pi/web-access/web-access-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../src/main/adapters/undici/undici-module-file'
+import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
+import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
+import { ANTHROPIC_MODULE_FILE_NAME } from '../src/main/adapters/pi/anthropic/anthropic-module-file'
+import { AWS_SDK_MODULE_FILE_NAME } from '../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
+import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../src/main/adapters/pi/interactive/pi-interactive-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
@@ -28,6 +34,12 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: OPENAI_MODULE_FILE_NAME, exportName: 'default' },
   { fileName: GOOGLE_GENAI_MODULE_FILE_NAME, exportName: 'GoogleGenAI' },
   { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'registerHighlightLanguages' },
+  { fileName: UNDICI_MODULE_FILE_NAME, exportName: 'Agent' },
+  { fileName: MCP_SERVER_SDK_MODULE_FILE_NAME, exportName: 'McpServer' },
+  { fileName: MCP_CLIENT_SDK_MODULE_FILE_NAME, exportName: 'parseJSONRPCMessage' },
+  { fileName: ANTHROPIC_MODULE_FILE_NAME, exportName: 'default' },
+  { fileName: AWS_SDK_MODULE_FILE_NAME, exportName: 'BedrockRuntimeClient' },
+  { fileName: PI_INTERACTIVE_MODULE_FILE_NAME, exportName: 'loadPiInteractive' },
 ] as const
 
 const requireFile = createRequire(import.meta.url)

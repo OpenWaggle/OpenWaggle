@@ -2,31 +2,40 @@ import { isObjectValue } from '@shared/utils/object-shape'
 
 /**
  * A provider SDK the main build keeps in a lazy module beside the main bundle (`openai`,
- * `@google/genai`; scripts/vite/main-lazy-modules.ts): what Pi imports from it, by name. A class Pi
- * constructs is a `class`, an enum whose members it reads is an `enum`.
+ * `@google/genai`, `@anthropic-ai/sdk`, the AWS SDK; scripts/vite/main-lazy-modules.ts): what Pi
+ * imports from it, by name. A class Pi
+ * constructs is a `class`, an enum whose members it reads is an `enum`, a function it calls is a
+ * `function`.
  */
-export type ProviderSdkImports = Readonly<Record<string, 'class' | 'enum'>>
+export type ProviderSdkImports = Readonly<Record<string, 'class' | 'enum' | 'function'>>
 
 /** A provider SDK's client class, as Pi constructs it. Its own types are not the app's to import. */
 export type ProviderSdkClass = abstract new (...args: never[]) => object
 
+/** A provider SDK's function, as Pi calls it. */
+export type ProviderSdkFunction = (...args: never[]) => unknown
+
 /** The emitted file's exports of the names Pi imports. */
 export type ProviderSdkModule<Imports extends ProviderSdkImports> = {
-  readonly [Name in keyof Imports]: Imports[Name] extends 'class' ? ProviderSdkClass : object
+  readonly [Name in keyof Imports]: Imports[Name] extends 'class'
+    ? ProviderSdkClass
+    : Imports[Name] extends 'function'
+      ? ProviderSdkFunction
+      : object
 }
 
 /**
  * Whether an emitted provider SDK file exports each name Pi imports, as what Pi uses it as: a
- * class it can construct, an enum with members to read.
+ * class it can construct, an enum with members to read, a function to call.
  */
 export function providerSdkModuleShape<Imports extends ProviderSdkImports>(imports: Imports) {
   return (value: unknown): value is ProviderSdkModule<Imports> =>
     isObjectValue(value) &&
     Object.entries(imports).every(([name, kind]) => {
       const exported: unknown = Reflect.get(value, name)
-      return kind === 'class'
-        ? typeof exported === 'function'
-        : isObjectValue(exported) && Object.keys(exported).length > 0
+      return kind === 'enum'
+        ? isObjectValue(exported) && Object.keys(exported).length > 0
+        : typeof exported === 'function'
     })
 }
 

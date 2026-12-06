@@ -29,11 +29,14 @@ const config: DoctorConfig = {
     /*
      * Generated trees and per-session worktrees. Scanning them reports findings for
      * build output and for copies of the repository, neither of which is source.
+     * `.tmp/` is scratch: `bun run perf:ab` keeps a built checkout of the base commit
+     * under `.tmp/perf-gate/base`.
      */
     files: [
       '.codex/worktrees/**',
       '.openwaggle/worktrees/**',
       '.pi/worktrees/**',
+      '.tmp/**',
       '.typecheck/**',
       'dist/**',
       'out/**',

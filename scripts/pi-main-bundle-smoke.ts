@@ -10,6 +10,11 @@
  * Pi load highlight.js's full language set from one more such file and highlight a language
  * outside its startup set. It also loads `@openwaggle/pi-waggle` from the same bundle: the source
  * module its declared Pi extension entry is built from, and the desktop Waggle loop.
+ * Last, it sends a request through the MCP secure fetch to a server on loopback, through undici in
+ * one more such file, which the web search fork is handed too, and shows that Node's fetch kept its
+ * own dispatcher, also in a process that loads undici before anything used fetch; parses MCP messages
+ * and serves the OpenWaggle MCP server through the MCP SDKs, each in a file of its own; and
+ * streams answers through Pi's Anthropic and Amazon Bedrock APIs, whose SDKs are two more.
  *
  * Usage: bun run pi-main-bundle:smoke
  */
@@ -24,6 +29,8 @@ import { nodeRuntime } from './support/node-runtime'
 import {
   PI_MAIN_BUNDLE_SMOKE_EXTENSION,
   PI_MAIN_BUNDLE_SMOKE_MCP_SERVER,
+  PI_MAIN_BUNDLE_SMOKE_TERMINAL_UI_EXTENSION,
+  PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST,
 } from './support/pi-main-bundle-smoke-files'
 import { PI_MAIN_BUNDLE_SMOKE_LAZY_MODULE_OPTIONS } from './support/pi-main-bundle-smoke.electron-vite.config'
 import { buildMainLazyModules, MAIN_LAZY_MODULES } from './vite/main-lazy-modules'
@@ -69,22 +76,37 @@ async function buildSmokeBundle() {
     },
     SMOKE_OUT_DIR,
   )
-  await copyFile(
-    path.resolve(PI_MAIN_BUNDLE_SMOKE_EXTENSION.source),
-    path.join(SMOKE_OUT_DIR, PI_MAIN_BUNDLE_SMOKE_EXTENSION.fileName),
+  for (const extension of [
+    PI_MAIN_BUNDLE_SMOKE_EXTENSION,
+    PI_MAIN_BUNDLE_SMOKE_TERMINAL_UI_EXTENSION,
+  ]) {
+    await copyFile(path.resolve(extension.source), path.join(SMOKE_OUT_DIR, extension.fileName))
+  }
+  await buildMainWorkerEntry(
+    {
+      entry: path.resolve(PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST.entry),
+      fileName: PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST.fileName,
+      external: [],
+      // Run by path, as a process of its own.
+      kind: 'child-script',
+      startedFrom: 'main-directory',
+    },
+    SMOKE_OUT_DIR,
+    PI_MAIN_BUNDLE_SMOKE_LAZY_MODULE_OPTIONS,
   )
 }
 
-async function runSmoke(label: string, command: string, env: NodeJS.ProcessEnv) {
-  const { stdout } = await execFileAsync(
-    command,
-    [path.join(SMOKE_OUT_DIR, SMOKE_BUNDLE_FILE_NAME)],
-    {
-      env,
-      timeout: SMOKE_TIMEOUT_MS,
-      maxBuffer: MAX_OUTPUT_BYTES,
-    },
-  )
+async function runSmoke(
+  label: string,
+  command: string,
+  env: NodeJS.ProcessEnv,
+  fileName: string = SMOKE_BUNDLE_FILE_NAME,
+) {
+  const { stdout } = await execFileAsync(command, [path.join(SMOKE_OUT_DIR, fileName)], {
+    env,
+    timeout: SMOKE_TIMEOUT_MS,
+    maxBuffer: MAX_OUTPUT_BYTES,
+  })
   const line = stdout.trim().split('\n').at(-1) ?? ''
   const result: unknown = JSON.parse(line)
   console.log(`${label}: ${line}`)
@@ -107,8 +129,21 @@ async function main() {
       ...process.env,
       ELECTRON_RUN_AS_NODE: '1',
     })
+    // A process of its own in each: the smoke above has used fetch by the time it loads undici.
+    await runSmoke(
+      'node, undici before fetch',
+      nodeRuntime().execPath,
+      { ...process.env, ELECTRON_RUN_AS_NODE: undefined },
+      PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST.fileName,
+    )
+    await runSmoke(
+      'electron-as-node, undici before fetch',
+      electronBinary(),
+      { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST.fileName,
+    )
     console.log(
-      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses) and through the Google GenAI SDK module (google-generative-ai), a TypeScript extension file through the jiti module, highlight.js languages through the highlight languages module, every OAuth flow, and the pi-waggle extension and desktop loop.',
+      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses), through the Google GenAI SDK module (google-generative-ai) and through the Anthropic SDK module (anthropic-messages, with an API error), Amazon Bedrock requests through the AWS SDK module (bedrock-converse-stream), a TypeScript extension file through the jiti module, an extension that renders components of the Pi terminal UI through the Pi interactive module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, an MCP request through the undici module, whose undici the web access module is handed and whose load did not replace the dispatcher of the global fetch, and the MCP SDKs from the MCP client and server SDK modules: messages parsed through the legacy transport adapter, a request answered by a legacy SSE server and one by a legacy WebSocket server, and initialize and tools/list served by the OpenWaggle MCP server.',
     )
   } finally {
     await rm(SMOKE_OUT_DIR, { recursive: true, force: true })

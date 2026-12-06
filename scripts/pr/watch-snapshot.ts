@@ -99,10 +99,13 @@ export function buildSnapshot(state: PullRequestState, now: number) {
   const checks = summarizeChecks(state.checkRuns, state.statusContexts)
   const bots = botReviews(state, now)
   const { answeredThreads, openItems } = collectComments(state)
-  const running = [
+  const runningChecks = [
     ...checks.running.map((check) => check.name),
-    ...bots.inProgress.map((bot) => `${bot} review`),
+    ...(state.unreadCheckRuns > 0
+      ? [`${String(state.unreadCheckRuns)} check run(s) GitHub listed without their state`]
+      : []),
   ]
+  const running = [...runningChecks, ...bots.inProgress.map((bot) => `${bot} review`)]
   const approvals = checks.needsApproval.map((check) => check.name)
   return {
     actions: deriveActions({
@@ -120,7 +123,7 @@ export function buildSnapshot(state: PullRequestState, now: number) {
       failed: checks.failed,
       maxAttempts: MAX_CHECK_ATTEMPTS,
       needsApproval: approvals,
-      running: checks.running.map((check) => check.name),
+      running: runningChecks,
       total: checks.total,
     },
     openItems,
@@ -140,6 +143,7 @@ export function buildSnapshot(state: PullRequestState, now: number) {
         ...state.checkRuns.map((run) => `${String(run.id)}:${run.status}:${run.conclusion ?? ''}`),
       ].sort(),
       state.statusContexts.map((context) => `${context.context}:${context.state}`).sort(),
+      state.unreadCheckRuns,
       bots.codex.status,
       bots.copilot,
       openItems.map((item) => `${item.url}:${String(item.replies.length)}`),

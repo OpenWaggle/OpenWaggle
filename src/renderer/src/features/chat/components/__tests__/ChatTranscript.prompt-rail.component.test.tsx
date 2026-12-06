@@ -1,4 +1,3 @@
-import { SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +9,7 @@ vi.mock('@/shared/lib/ipc', () => ({ api: {} }))
 vi.mock('@/features/extensions', () => ({ ExtensionAgentLoopSurface: () => null }))
 
 import {
+  fileOnlyTreePreview,
   type PathNode,
   RAIL_SESSION_ID,
   windowedWorkspace,
@@ -21,21 +21,13 @@ import { ChatTranscript } from '../ChatTranscript'
 import {
   assistantMessage,
   installLayout,
-  transcriptSection,
-  userMessage,
+  ownSessionSection as section,
+  turns,
 } from './transcript-layout.test-harness'
 
 /** Where the conversation frame must start for the rail to fit beside it. */
 const GUTTER = 48
 const RAIL = { name: 'User messages' }
-
-/** `count` turns: prompts `u1`… each answered by `a1`…, every row 100px tall. */
-function turns(count: number) {
-  return Array.from({ length: count }, (_, index) => [
-    userMessage(`u${String(index + 1)}`),
-    assistantMessage(`a${String(index + 1)}`, false),
-  ]).flat()
-}
 
 function pathNode(message: UIMessage) {
   const node: PathNode = [
@@ -43,21 +35,6 @@ function pathNode(message: UIMessage) {
     message.role === 'user' ? 'user_message' : 'assistant_message',
   ]
   return node
-}
-
-let sessions = 0
-
-/** A Session of its own for each transcript: reading positions outlive a test, keyed by Session. */
-function section(
-  messages: readonly UIMessage[],
-  overrides: Partial<ChatTranscriptSectionState> = {},
-) {
-  sessions += 1
-  return transcriptSection(messages, {
-    isLoading: false,
-    activeSessionId: SessionId(`prompt-rail-${String(sessions)}`),
-    ...overrides,
-  })
 }
 
 /**
@@ -207,5 +184,25 @@ describe('ChatTranscript prompt rail', () => {
 
     fireEvent.click(markers()[0] ?? document.body, { detail: 0 })
     expect(loadThrough).toHaveBeenCalledWith(RAIL_SESSION_ID, 'old-1')
+  })
+
+  it('previews a prompt the Host still holds, sent as a file alone, by the file’s name (issue 590)', async () => {
+    const path: PathNode[] = [
+      ['old-1', 'user_message', fileOnlyTreePreview('old-1', 'notes.txt')],
+      ['old-a1', 'assistant_message', 'read it'],
+      ...turns(5).map(pathNode),
+    ]
+    const remoteHistory = remoteTranscriptHistory({
+      workspace: windowedWorkspace(path, 2),
+      sessionId: RAIL_SESSION_ID,
+      loadEarlier: () => Promise.resolve(),
+      loadThrough: () => Promise.resolve(),
+    })
+    await renderTranscript(section(turns(5), { remoteHistory }))
+
+    fireEvent.focus(markers()[0] ?? document.body)
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('notes.txt')
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('(No content)')
   })
 })

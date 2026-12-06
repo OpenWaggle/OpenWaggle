@@ -1,6 +1,7 @@
 /**
  * What built ES modules import from one package, read from oxc's module record. The main bundle
- * resolves each provider SDK Pi imports (`openai`, `@google/genai`) to a stand-in that exports
+ * resolves each provider SDK Pi imports (`openai`, `@google/genai`, `@anthropic-ai/sdk`, the AWS
+ * SDK packages) to a stand-in that exports
  * only the names Pi imports (scripts/vite/main-lazy-modules.ts). A named import the stand-in
  * lacks fails the main build, but a namespace import, a re-export of all, a dynamic import or a
  * subpath gets past it: those are listed apart, so a test can refuse them. The test reads the

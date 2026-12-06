@@ -1,0 +1,170 @@
+/**
+ * What built ES modules use of one package, read from oxc's module record and syntax tree: each
+ * name they import from it and each member they read of a namespace import of it. The main bundle
+ * resolves `undici`, which Pi imports as a namespace, to a stand-in that exports only the members
+ * Pi reads (src/main/adapters/pi/undici/pi-undici.ts). A named import the stand-in lacks fails the
+ * main build, but Rolldown leaves a missing member of a namespace undefined, which fails only the
+ * Run that reads it. So any other use of the namespace (passed on, read with a computed key), a
+ * re-export of all, a dynamic import, a subpath, an import for its side effects and a call that is
+ * passed the package's name, as `require` and `createRequire(...)` are, is listed apart, for a test
+ * to refuse. An `import()` or a call whose argument is not a string literal names no package this
+ * can read, so it is not listed.
+ */
+import { isObjectValue } from '@shared/utils/object-shape'
+import { parseSync } from 'vite'
+import type { BuiltModule } from './provider-sdk-imports'
+
+type Visit = (node: object, parent: object | null) => void
+
+function isSyntaxNode(value: unknown): value is object {
+  return isObjectValue(value) && typeof Reflect.get(value, 'type') === 'string'
+}
+
+function walk(node: object, parent: object | null, visit: Visit) {
+  visit(node, parent)
+  for (const value of Object.values(node)) {
+    for (const child of Array.isArray(value) ? value : [value]) {
+      if (isSyntaxNode(child)) walk(child, node, visit)
+    }
+  }
+}
+
+function field(node: object | null, name: string) {
+  const value: unknown = node === null ? undefined : Reflect.get(node, name)
+  return value
+}
+
+/** Whether `node` names a key or a declaration in `parent`, not a reference to a binding. */
+function isNameInDeclaration(node: object, parent: object | null) {
+  const kind = field(parent, 'type')
+  if (field(parent, 'computed') === true) return false
+  if (kind === 'MemberExpression') return field(parent, 'property') === node
+  if (kind === 'Property' || kind === 'MethodDefinition' || kind === 'PropertyDefinition') {
+    return field(parent, 'key') === node
+  }
+  return kind === 'ImportNamespaceSpecifier'
+}
+
+/** The member a reference to a namespace binding reads, or null when it is used another way. */
+function memberRead(node: object, parent: object | null) {
+  if (field(parent, 'type') !== 'MemberExpression' || field(parent, 'object') !== node) return null
+  const property = field(parent, 'property')
+  if (field(parent, 'computed') === true || !isObjectValue(property)) return null
+  const name = field(property, 'name')
+  return typeof name === 'string' ? name : null
+}
+
+function isPackageRequest(request: string, packageName: string) {
+  return request === packageName || request.startsWith(`${packageName}/`)
+}
+
+type ModuleRecord = ReturnType<typeof parseSync>['module']
+
+interface Uses {
+  readonly names: Set<string>
+  readonly unlisted: string[]
+}
+
+/** Adds what one module imports from the package; returns its namespace bindings. */
+function addImports(file: string, record: ModuleRecord, packageName: string, uses: Uses) {
+  const namespaces = new Set<string>()
+  for (const { moduleRequest, entries } of record.staticImports) {
+    if (!isPackageRequest(moduleRequest.value, packageName)) continue
+    if (moduleRequest.value !== packageName) {
+      uses.unlisted.push(`${file}: import of ${moduleRequest.value}`)
+      continue
+    }
+    if (entries.length === 0) {
+      uses.unlisted.push(`${file}: import of ${packageName} for its side effects`)
+    }
+    for (const { importName, localName, isType } of entries) {
+      // A type is erased: TypeScript source imports one without using the package.
+      if (isType) continue
+      if (importName.kind === 'NamespaceObject') namespaces.add(localName.value)
+      else uses.names.add(importName.name ?? 'default')
+    }
+  }
+  return namespaces
+}
+
+/** Adds what one module re-exports from the package. */
+function addReExports(file: string, record: ModuleRecord, packageName: string, uses: Uses) {
+  for (const statement of record.staticExports) {
+    for (const { moduleRequest, importName, isType } of statement.entries) {
+      if (isType) continue
+      if (moduleRequest === null || !isPackageRequest(moduleRequest.value, packageName)) continue
+      if (importName.kind === 'Name' && moduleRequest.value === packageName) {
+        uses.names.add(importName.name ?? 'default')
+      } else uses.unlisted.push(`${file}: export * from ${moduleRequest.value}`)
+    }
+  }
+}
+
+function addDynamicImports(
+  module: BuiltModule,
+  record: ModuleRecord,
+  packageName: string,
+  uses: Uses,
+) {
+  for (const { moduleRequest } of record.dynamicImports) {
+    const request = module.source
+      .slice(moduleRequest.start, moduleRequest.end)
+      .replace(/^["'`]|["'`]$/gu, '')
+    if (isPackageRequest(request, packageName)) {
+      uses.unlisted.push(`${module.file}: import() of ${request}`)
+    }
+  }
+}
+
+/** The package requests a program passes to a call as a string, as `require("undici")` does. */
+function requestsPassedToCalls(program: object, packageName: string) {
+  const requests: string[] = []
+  walk(program, null, (node) => {
+    const kind = field(node, 'type')
+    if (kind !== 'CallExpression' && kind !== 'NewExpression') return
+    const callArguments: unknown = field(node, 'arguments')
+    const first: unknown = Array.isArray(callArguments) ? callArguments[0] : undefined
+    const request =
+      isSyntaxNode(first) && field(first, 'type') === 'Literal' ? field(first, 'value') : null
+    if (typeof request === 'string' && isPackageRequest(request, packageName)) {
+      requests.push(request)
+    }
+  })
+  return requests
+}
+
+/** The members a program reads of its `namespaces`; false for one it uses another way. */
+function namespaceMembers(program: object, namespaces: ReadonlySet<string>) {
+  const members: (string | false)[] = []
+  walk(program, null, (node, parent) => {
+    const name = field(node, 'name')
+    if (field(node, 'type') !== 'Identifier' || typeof name !== 'string') return
+    if (!namespaces.has(name) || isNameInDeclaration(node, parent)) return
+    members.push(memberRead(node, parent) ?? false)
+  })
+  return members
+}
+
+/** The names `modules` import from `packageName` or read of a namespace import of it, sorted. */
+export function packageMembersRead(modules: readonly BuiltModule[], packageName: string) {
+  const uses: Uses = { names: new Set<string>(), unlisted: [] }
+  for (const module of modules) {
+    const { program, module: record } = parseSync(module.file, module.source, {
+      sourceType: 'module',
+    })
+    const namespaces = addImports(module.file, record, packageName, uses)
+    addReExports(module.file, record, packageName, uses)
+    addDynamicImports(module, record, packageName, uses)
+    for (const request of requestsPassedToCalls(program, packageName)) {
+      uses.unlisted.push(`${module.file}: a call passed ${JSON.stringify(request)}`)
+    }
+    const members = namespaceMembers(program, namespaces)
+    for (const member of members) if (member !== false) uses.names.add(member)
+    if (members.includes(false)) {
+      uses.unlisted.push(
+        `${module.file}: the ${packageName} namespace used other than by reading a named member`,
+      )
+    }
+  }
+  return { names: [...uses.names].toSorted(), unlisted: uses.unlisted }
+}

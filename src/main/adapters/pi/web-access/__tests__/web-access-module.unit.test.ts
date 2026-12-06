@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { MainLazyModuleFileRuntime } from '../../../../utils/main-lazy-module-file'
+import { undiciModule } from '../../../undici/undici'
 import { loadWebAccessModule } from '../web-access-module'
 import type { WebAccessPackage } from '../web-access-module-contract'
 import {
@@ -11,6 +12,12 @@ import {
 import { provideWebAccessPeers, webAccessPeer } from '../web-access-module-peers'
 
 const WEB_ACCESS: WebAccessPackage = { createWebAccessExtension: () => () => undefined }
+
+// The emitted undici file, which only a built app has.
+vi.mock('../../../undici/undici', async () => {
+  const undici = await import('undici')
+  return { undiciModule: vi.fn(() => ({ ...undici })) }
+})
 
 function runtime(overrides: Partial<MainLazyModuleFileRuntime> & { exports?: unknown } = {}) {
   const deferred: (() => void)[] = []
@@ -66,6 +73,18 @@ describe('loading the emitted web access module', () => {
     expect(peers?.['@earendil-works/pi-ai/compat']).toHaveProperty('completeSimple')
     expect(peers?.undici).toHaveProperty('EnvHttpProxyAgent')
     expect(peers?.undici).toHaveProperty('fetch')
+  })
+
+  // A Session loads the fork with its extensions; only a Gemini Web read imports undici.
+  it("hands the file the process's undici, loaded when the fork first imports it", async () => {
+    const node = runtime()
+
+    await loadWebAccessModule('/app/out/main/web-access-module.js', node.runtime)
+
+    expect(undiciModule).not.toHaveBeenCalled()
+    const undici = node.handed[0]?.undici
+    expect(undici).toBe(vi.mocked(undiciModule).mock.results[0]?.value)
+    expect(undiciModule).toHaveBeenCalledOnce()
   })
 
   // A Session Host is killed, never exits: without this write it would compile the file on every start.

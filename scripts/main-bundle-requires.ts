@@ -1,7 +1,7 @@
-import { builtinModules } from 'node:module'
 import { parseSync } from 'vite'
 import { Schema, unknownField } from '@shared/schema'
 import { type AstNode, constantString, isAstNode } from './support/estree'
+import { NODE_BUILTIN_MODULES } from './vite/node-builtins'
 
 /**
  * Packages the Electron main bundle may `require()` at its top level, before any OpenWaggle code
@@ -63,14 +63,9 @@ export function topLevelRequires(source: string) {
 }
 
 /*
- * Bun lists its own `bun:` modules and the npm packages it reimplements (`ws`, `undici`) among the
- * built-ins. The main bundle loads those packages from node_modules, so they count as requires.
+ * Node's built-ins, not the running runtime's: Bun lists the npm packages it reimplements (`ws`,
+ * `undici`) among its own, and a bundle that requires one loads it from node_modules.
  */
-const BUN_REIMPLEMENTED_PACKAGES = new Set(['undici', 'ws'])
-const NODE_BUILTIN_MODULES = builtinModules.filter(
-  (name) => name !== 'bun' && !name.startsWith('bun:') && !BUN_REIMPLEMENTED_PACKAGES.has(name),
-)
-
 function isNodeBuiltin(specifier: string) {
   return specifier.startsWith('node:') || NODE_BUILTIN_MODULES.includes(specifier)
 }

@@ -1,4 +1,4 @@
-import { SessionBranchId } from '@shared/types/brand'
+import { SessionBranchId, SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import { vi } from 'vitest'
 import type { ChatRow, MessageChatRow } from '../../lib/types-chat-row'
@@ -6,12 +6,19 @@ import type { ChatTranscriptSectionState } from '../../model'
 
 export const CLIENT_HEIGHT = 500
 const ROW_KEY_ATTRIBUTE = 'data-transcript-row-key'
-const OVERRIDDEN = ['scrollHeight', 'clientHeight', 'offsetHeight', 'scrollTop'] as const
+const OVERRIDDEN = [
+  'scrollHeight',
+  'clientHeight',
+  'offsetHeight',
+  'scrollTop',
+  'scrollBy',
+] as const
 
 /**
  * Block layout for the transcript in jsdom: rows stack in DOM order with known heights, the end
  * space takes its inline height, and the scroller clamps `scrollTop` like a browser does. Like a
- * browser, a write or a clamp queues one `scroll` event, which `flushScroll` delivers.
+ * browser, a write or a clamp queues one `scroll` event, which `flushScroll` delivers. A smooth
+ * `scrollBy` moves nothing by itself: `glideBy` and `finishGlide` are the browser's steps.
  *
  * `rowLeft` is where the conversation frames start from the scroller's left edge: the gutter the
  * prompt rail needs (ADR 0075). The default leaves none.
@@ -22,6 +29,8 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
   const heights = new Map<string, number>()
   let rawScrollTop = 0
   let scrollPending = false
+  /** What is left of the smooth scroll the page asked for, in pixels. */
+  let glideLeft = 0
 
   const scroller = () => document.querySelector<HTMLElement>('[role="log"]')
   const endSpace = () => document.querySelector<HTMLElement>('[data-transcript-end-space]')
@@ -94,6 +103,20 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
     },
   })
 
+  define('scrollBy', {
+    value(this: HTMLElement, options: ScrollToOptions) {
+      if (this === scroller()) glideLeft = options.top ?? 0
+    },
+  })
+
+  /** A move the browser makes and reports, which no write of the page's caused. */
+  function browserScroll(delta: number) {
+    rawScrollTop = scrollTop() + delta
+    scrollTop()
+    scrollPending = false
+    scroller()?.dispatchEvent(new Event('scroll'))
+  }
+
   function rowTop(key: string) {
     let offset = 0
     for (const element of rowElements()) {
@@ -121,10 +144,33 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
     /** A reader scrolling by this delta, with the wheel intent a browser reports first. */
     userScroll: (delta: number) => {
       scroller()?.dispatchEvent(new WheelEvent('wheel', { deltaY: delta, bubbles: true }))
+      browserScroll(delta)
+    },
+    /** What is left of the smooth scroll the page asked for, in pixels. */
+    get glideLeft() {
+      return glideLeft
+    },
+    /** One step of that smooth scroll, as a browser reports it once a frame. */
+    glideBy: (delta: number) => {
+      glideLeft -= delta
+      browserScroll(delta)
+    },
+    /**
+     * A wheel as Chromium delivers it: the view has moved by the time the wheel is reported, and
+     * the scroll event follows.
+     */
+    wheelScroll: (delta: number) => {
       rawScrollTop = scrollTop() + delta
       scrollTop()
+      scroller()?.dispatchEvent(new WheelEvent('wheel', { deltaY: delta, bubbles: true }))
       scrollPending = false
       scroller()?.dispatchEvent(new Event('scroll'))
+    },
+    /** The rest of that smooth scroll, and the browser's report that it ended. */
+    finishGlide: () => {
+      browserScroll(glideLeft)
+      glideLeft = 0
+      scroller()?.dispatchEvent(new Event('scrollend'))
     },
     restore: () => {
       boundingRect.mockRestore()
@@ -225,4 +271,27 @@ export function transcriptSection(
     ...overrides,
   }
   return state
+}
+
+/** `count` turns: prompts `u1`… each answered by `a1`…, every row 100px tall. */
+export function turns(count: number) {
+  return Array.from({ length: count }, (_, index) => [
+    userMessage(`u${String(index + 1)}`),
+    assistantMessage(`a${String(index + 1)}`, false),
+  ]).flat()
+}
+
+let sessions = 0
+
+/** A Session of its own for each transcript: reading positions outlive a test, keyed by Session. */
+export function ownSessionSection(
+  messages: readonly UIMessage[],
+  overrides: Partial<ChatTranscriptSectionState> = {},
+) {
+  sessions += 1
+  return transcriptSection(messages, {
+    isLoading: false,
+    activeSessionId: SessionId(`own-session-${String(sessions)}`),
+    ...overrides,
+  })
 }

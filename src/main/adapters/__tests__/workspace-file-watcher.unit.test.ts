@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -93,13 +94,31 @@ async function watcherAt(index: number) {
   return watcher
 }
 
-function webContents(id: number) {
-  return fromPartial<RendererSurface>({
+/** A page whose `destroyed` listeners can be counted, and which can close. */
+function closableWebContents(id: number) {
+  const events = new EventEmitter()
+  const surface = fromPartial<RendererSurface>({
     id,
     isDestroyed: () => false,
-    once: vi.fn(),
+    once(event: string, listener: () => void) {
+      events.once(event, listener)
+      return surface
+    },
+    removeListener(event: string, listener: () => void) {
+      events.removeListener(event, listener)
+      return surface
+    },
     send: vi.fn(),
   })
+  return {
+    surface,
+    destroyedListeners: () => events.listenerCount('destroyed'),
+    close: () => events.emit('destroyed'),
+  }
+}
+
+function webContents(id: number) {
+  return closableWebContents(id).surface
 }
 
 describe('workspace watcher lifecycle', () => {
@@ -185,6 +204,69 @@ describe('workspace watcher lifecycle', () => {
     expect(watcher.close).not.toHaveBeenCalled()
     await unwatchWorkspaceFiles(root, secondSubscriber.id)
     expect(watcher.close).toHaveBeenCalledOnce()
+  })
+
+  it('leaves no destroyed listener on a page that watched and stopped 20 times (#592)', async () => {
+    const root = '/project/listeners'
+    const page = closableWebContents(20)
+    const rounds = 20
+
+    for (let round = 0; round < rounds; round += 1) {
+      const pending = watchWorkspaceFiles(root, page.surface)
+      const watcher = await watcherAt(round)
+      watcher.emitReady()
+      await pending
+      expect(page.destroyedListeners()).toBe(1)
+      await unwatchWorkspaceFiles(root, page.surface.id)
+    }
+
+    expect(page.destroyedListeners()).toBe(0)
+    expect(watcherMocks.watch).toHaveBeenCalledTimes(rounds)
+  })
+
+  it('adds one destroyed listener for a page that watches the same root twice', async () => {
+    const root = '/project/twice'
+    const page = closableWebContents(21)
+    const first = watchWorkspaceFiles(root, page.surface)
+    const second = watchWorkspaceFiles(root, page.surface)
+    const watcher = await watcherAt(0)
+    watcher.emitReady()
+    await Promise.all([first, second])
+    await watchWorkspaceFiles(root, page.surface)
+
+    expect(page.destroyedListeners()).toBe(1)
+    await unwatchWorkspaceFiles(root, page.surface.id)
+    expect(page.destroyedListeners()).toBe(0)
+    expect(watcher.close).toHaveBeenCalledOnce()
+  })
+
+  it('stops the watches of a page that closes, one listener per root', async () => {
+    const page = closableWebContents(22)
+    const roots = ['/project/closing-a', '/project/closing-b']
+    const watching = roots.map((root) => watchWorkspaceFiles(root, page.surface))
+    const watchers = [await watcherAt(0), await watcherAt(1)]
+    for (const watcher of watchers) watcher.emitReady()
+    await Promise.all(watching)
+    expect(page.destroyedListeners()).toBe(roots.length)
+
+    page.close()
+
+    await vi.waitFor(() => {
+      for (const watcher of watchers) expect(watcher.close).toHaveBeenCalledOnce()
+    })
+    expect(page.destroyedListeners()).toBe(0)
+  })
+
+  it('takes the listener off a page whose watcher failed to start', async () => {
+    const root = '/project/failed-listener'
+    const page = closableWebContents(23)
+    const pending = watchWorkspaceFiles(root, page.surface)
+    const watcher = await watcherAt(0)
+
+    watcher.emitError(new Error('watch startup failed'))
+
+    await expect(pending).rejects.toThrow('watch startup failed')
+    expect(page.destroyedListeners()).toBe(0)
   })
 
   it('watches only info/exclude of .git, a source of the ignore list (review R5 P3-3)', async () => {
