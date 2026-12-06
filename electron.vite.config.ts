@@ -21,6 +21,7 @@ import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
 import { mainWorkerEntriesPlugin } from './scripts/vite/main-worker-entries'
 import { MAIN_LAZY_MODULE_DEFINE } from './scripts/vite/main-lazy-module-define'
 import { mainLazyModulesPlugin } from './scripts/vite/main-lazy-modules'
+import { nodeBuiltinsPlugin } from './scripts/vite/node-builtins'
 import { PI_AI_DEPENDENCY_ALIAS } from './scripts/vite/anthropic-bedrock-lazy-modules'
 import { frameRuntimeImportPlugin } from './scripts/vite/frame-runtime-import'
 import { mainChunkManifestPlugin } from './scripts/vite/main-chunk-manifest'
@@ -90,6 +91,7 @@ export default defineConfig({
       ...MAIN_LAZY_MODULE_DEFINE,
     },
     plugins: [
+      nodeBuiltinsPlugin(),
       lazyExternalRequiresPlugin(isLazyMainExternal),
       frameRuntimeImportPlugin(),
       rolldownExternalFixPlugin(),

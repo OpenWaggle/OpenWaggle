@@ -24,6 +24,7 @@ import { checkBundledExtensionFile } from './pi-main-bundle-extension-file-smoke
 import { checkBundledHighlightLanguages } from './pi-main-bundle-highlight-smoke'
 import { checkBundledOAuthLoaders } from './pi-main-bundle-oauth-smoke'
 import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
+import { expectNoBunReimplementedPackage } from './pi-main-bundle-smoke-loaded-modules'
 import { checkBundledProviderSdks } from './pi-main-bundle-provider-sdk-smoke'
 import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
 import { checkBundledUndici } from './pi-main-bundle-undici-smoke'
@@ -471,6 +472,8 @@ async function main() {
     const undici = await checkBundledUndici(path.dirname(process.argv[1] ?? ''))
     const mcpSdks = await checkBundledMcpSdks(path.dirname(process.argv[1] ?? ''))
     const bedrock = await checkBundledBedrock(workDirectory, path.dirname(process.argv[1] ?? ''))
+    // Last: the WebSocket transport and the Google SDK use their `ws` only in the steps above.
+    expectNoBunReimplementedPackage(path.dirname(process.argv[1] ?? ''), 'after every step')
     process.stdout.write(
       `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth, undici, mcpSdks, bedrock })}\n`,
     )

@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { build, type Plugin, type UserConfig } from 'vite'
+import { nodeBuiltinsPlugin } from './node-builtins'
 import { MCP_PACKAGE_RUNNER_PROBE_FILE_NAME } from '../../src/main/adapters/mcp/runtime/mcp-package-runner-probe-job'
 import { SESSION_EMBEDDING_FILE_NAME } from '../../src/main/adapters/session-embedding-job'
 import { SESSION_EXPORT_COPY_INSTALL_FILE_NAME } from '../../src/main/adapters/session-export-copy-install-job'
@@ -236,6 +237,7 @@ export async function buildMainWorkerEntry(
     define: options.define ?? {},
     resolve: { alias: options.alias ?? [] },
     ssr: { noExternal: true, target: 'node' },
+    plugins: [nodeBuiltinsPlugin()],
     build: {
       ssr: worker.entry,
       outDir,

@@ -10,6 +10,7 @@ import {
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
 import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
+import { nodeBuiltinsPlugin } from './node-builtins'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
 import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
 import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
@@ -206,6 +207,7 @@ export async function buildMainLazyModule(
     resolve: { alias: options.alias ?? [] },
     ssr: { noExternal: true, target: 'node' },
     plugins: [
+      nodeBuiltinsPlugin(),
       ...(module.peers === undefined ? [] : [lazyModulePeersPlugin(module.fileName, module.peers)]),
       ...lazyModuleStandIns.lazyModuleStandInsPlugins(module.fileName, module.standIns),
     ],
