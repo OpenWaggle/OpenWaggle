@@ -283,6 +283,48 @@ describe('ChatTranscript prompt rail', () => {
       expect(layout.mode()).toBe('following')
     })
 
+    it('goes to a far marker pressed during the glide, whatever the browser still scrolled', async () => {
+      await renderTranscript(section(turns(10)))
+      // Ten turns end at scrollTop 1500: u7 is 300px above the viewport top.
+      press(6)
+      act(() => layout.glideBy(-60))
+
+      // u3 is more than a viewport away: it is shown at once, 24px below the top.
+      press(2)
+      expect(layout.scrollTop).toBe(376)
+      // The write stops the smooth scroll at the browser's next frame, which it still ran.
+      act(() => layout.glideBy(-30))
+
+      expect(layout.rowTop('message:u3')).toBe(24)
+      expect(layout.mode()).toBe('anchored:message:u3')
+    })
+
+    it('is not stopped by the end of a scroll made before the press', async () => {
+      await renderTranscript(section(turns(6)))
+      press(3)
+
+      // The last write that followed the live end reports its end a frame after it.
+      fireEvent(screen.getByRole('log'), new Event('scrollend'))
+      act(() => layout.glideBy(-0.6))
+
+      expect(layout.scrollTop).toBe(699.4)
+      act(() => layout.finishGlide())
+      expect(layout.rowTop('message:u4')).toBe(24)
+    })
+
+    it('leaves the view to a reader who presses a key that scrolls down during the glide', async () => {
+      await renderTranscript(section(turns(6)))
+      press(3)
+      act(() => layout.glideBy(-60))
+
+      fireEvent.keyDown(screen.getByRole('log'), { key: 'PageDown' })
+      // The browser scrolls for the key, back to the live end, where the reader follows again.
+      act(() => layout.glideBy(60))
+
+      expect(layout.distanceToBottom()).toBe(0)
+      expect(layout.mode()).toBe('following')
+    })
+
     it('leaves the view to a reader who scrolls during the glide', async () => {
       await renderTranscript(section(turns(6)))
       press(3)

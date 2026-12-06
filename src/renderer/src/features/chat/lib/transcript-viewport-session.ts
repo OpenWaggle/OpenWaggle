@@ -20,6 +20,7 @@ const SCROLLBAR_HIDE_DELAY_MS = 800
 /** How long a saved position may wait for hydration to mount its row. */
 const RESTORE_GRACE_MS = 1500
 const UPWARD_KEYS = new Set(['ArrowUp', 'PageUp', 'Home'])
+const DOWNWARD_KEYS = new Set(['ArrowDown', 'PageDown', 'End', ' '])
 const TOUCH_INTENT_PX = 1
 
 interface TouchPositionEvent {
@@ -109,7 +110,7 @@ export class TranscriptViewportSession {
   readonly scrollerHandlers = {
     onScroll: () => this.scrolled(),
     onScrollEnd: () => {
-      if (this.glide.end(this.controller)) this.layout()
+      if (this.glide.scrollEnded(this.controller)) this.layout()
     },
     onWheel: (event: { readonly deltaY: number }) => this.wheel(event.deltaY),
     onTouchStart: (event: TouchPositionEvent) => this.touchStarted(event.touches[0]?.clientY),
@@ -190,7 +191,7 @@ export class TranscriptViewportSession {
 
   wheel(deltaY: number) {
     if (deltaY < 0) this.leaveLiveEnd()
-    else this.interrupt()
+    if (deltaY > 0) this.interrupt()
   }
 
   touchStarted(clientY: number | undefined) {
@@ -216,6 +217,7 @@ export class TranscriptViewportSession {
 
   keyDown(key: string) {
     if (UPWARD_KEYS.has(key)) this.leaveLiveEnd()
+    if (DOWNWARD_KEYS.has(key)) this.interrupt()
   }
 
   /** Holds the toggled row still while a disclosure changes height (ADR 0036). */
@@ -271,7 +273,7 @@ export class TranscriptViewportSession {
   /** Any reader action supersedes a restore still waiting for its row, and a glide. */
   private interrupt() {
     this.settleRestore()
-    this.glide.end(this.controller)
+    this.glide.end()
   }
 
   private settleRestore() {
@@ -289,7 +291,7 @@ export class TranscriptViewportSession {
     }
     if (this.controller.hasMountedRow(pending.position.key)) {
       this.settleRestore()
-      if (pending.navigated) this.controller.showRow(pending.position)
+      if (pending.navigated) this.glide.land(this.controller, pending.position.key)
       else this.controller.restore(pending.position)
     }
   }

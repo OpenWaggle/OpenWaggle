@@ -34,13 +34,17 @@ function atLiveEnd() {
       viewport.userScrollTo(scrollTop)
       if (!glide.track(controller)) controller.handleScroll()
     },
+    /** The browser reports a move it has already made. */
+    scrollEvent: () => {
+      if (!glide.track(controller)) controller.handleScroll()
+    },
     /** A commit or a resize: the session lays the viewport out again. */
     layout: () => {
       if (!glide.track(controller)) controller.applyLayout()
     },
-    /** The browser reports the end of the scroll. */
+    /** The browser reports the end of a scroll. */
     scrollEnd: () => {
-      if (glide.end(controller)) controller.applyLayout()
+      if (glide.scrollEnded(controller)) controller.applyLayout()
     },
   }
 }
@@ -186,13 +190,54 @@ describe('a glide to a row', () => {
     expect(controller.isFollowing).toBe(true)
   })
 
+  it('is not ended by the end of an earlier scroll, reported after it started', () => {
+    const { viewport, controller, glide, navigate, step, layout, scrollEnd } = atLiveEnd()
+    navigate('row-24', true)
+
+    // The write that followed the live end just before the press reports its end a frame late.
+    scrollEnd()
+    step(2499.3)
+    layout()
+
+    expect(glide.track(controller)).toBe(true)
+    expect(viewport.scrollTop).toBe(2499.3)
+  })
+
+  it('puts the row where it was asked for at once when rows mount above it', () => {
+    const { viewport, controller, navigate, step, layout, scrollEnd } = atLiveEnd()
+    navigate('row-24', true)
+    step(2450)
+
+    // The window grows upward: the position the browser is heading for is no longer the row's.
+    viewport.setRows([['earlier', 1000], ...rows(30)])
+    layout()
+
+    expect(viewport.rowTop('row-24')).toBe(24)
+    // A browser that moved on regardless is brought back: the row is held, not followed.
+    step(viewport.scrollTop - 30)
+    expect(viewport.rowTop('row-24')).toBe(24)
+    scrollEnd()
+    expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-24', top: 24 })
+  })
+
+  it('goes on when the content below the row grows', () => {
+    const { viewport, navigate, step, layout } = atLiveEnd()
+    navigate('row-24', true)
+    step(2450)
+
+    viewport.setRows([...rows(30), ['reply', 900]])
+    layout()
+
+    expect(viewport.scrollTop).toBe(2450)
+  })
+
   it('starts a second glide from where the first has reached', () => {
-    const { viewport, controller, glide, navigate, step, scrollBy, scrollEnd } = atLiveEnd()
+    const { viewport, glide, navigate, step, scrollBy, scrollEnd } = atLiveEnd()
     navigate('row-24', true)
     step(2450)
 
     // The session ends a glide before it starts another.
-    glide.end(controller)
+    glide.end()
     navigate('row-23', true)
 
     // row-23 is 150px above the viewport top by now.
@@ -207,12 +252,79 @@ describe('a glide to a row', () => {
     navigate('row-24', true)
     step(2450)
 
-    glide.end(controller)
+    glide.end()
     step(2000)
 
     // The first row in view, where the reader stopped: the glide's row is no longer held.
     expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-20', top: 0 })
     expect(viewport.scrollTop).toBe(2000)
+  })
+
+  it('measures the reader’s next move from where it left the view', () => {
+    const { controller, glide, navigate, step } = atLiveEnd()
+    // row-25 is at the viewport top and lands 24px below it.
+    navigate('row-25', true)
+    step(2480)
+
+    glide.end()
+    // Down again, toward the live end 10px away. Measured from 2500, the last write, it is a move up.
+    step(2490)
+
+    expect(controller.isFollowing).toBe(true)
+  })
+
+  it('holds a row shown at once against what is left of the glide it interrupted', () => {
+    const { viewport, controller, glide, navigate, step, layout } = atLiveEnd()
+    navigate('row-24', true)
+    step(2450)
+
+    // A press on a far marker: the session ends the glide, then shows the row.
+    glide.end()
+    navigate('row-5', true)
+    // The write stops the smooth scroll at the browser's next frame, which it still ran.
+    step(viewport.scrollTop - 30)
+    layout()
+
+    expect(viewport.rowTop('row-5')).toBe(24)
+    expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-5', top: 24 })
+  })
+
+  it('reads a scroll as the reader’s again a moment after a row was shown at once', () => {
+    vi.useFakeTimers({ now: 1_000 })
+    const { viewport, controller, navigate, step } = atLiveEnd()
+    navigate('row-5', true)
+
+    vi.advanceTimersByTime(250)
+    step(176)
+
+    expect(viewport.scrollTop).toBe(176)
+    expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-1', top: -76 })
+    vi.useRealTimers()
+  })
+
+  it('gives a row shown at once up to a reader who scrolls right after', () => {
+    const { viewport, controller, glide, navigate, step } = atLiveEnd()
+    navigate('row-5', true)
+
+    // A wheel, a touch or a key: the session ends whatever the glide holds.
+    glide.end()
+    step(176)
+
+    expect(viewport.scrollTop).toBe(176)
+    expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-1', top: -76 })
+  })
+
+  it('leaves a wheel’s scroll alone when the browser made it before it reported the wheel', () => {
+    const { viewport, controller, glide, navigate, scrollEvent } = atLiveEnd()
+    navigate('row-5', true)
+
+    viewport.userScrollTo(176)
+    // The wheel, which ends the hold, and then its scroll event.
+    glide.end()
+    scrollEvent()
+
+    expect(viewport.scrollTop).toBe(176)
+    expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-1', top: -76 })
   })
 
   it('is over when the browser never reports its end', () => {
