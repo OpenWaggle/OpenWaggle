@@ -1,6 +1,14 @@
-import { SessionId, SessionNodeId } from '@shared/types/brand'
+import type { MessagePart } from '@shared/types/agent'
+import { MessageId, SessionId, SessionNodeId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
-import type { SessionNodeKind, SessionTreeNode, SessionWorkspace } from '@shared/types/session'
+import type {
+  SessionNode,
+  SessionNodeKind,
+  SessionTreeNode,
+  SessionWorkspace,
+} from '@shared/types/session'
+import { sessionTreeNodeView } from '@shared/utils/session-data-view'
+import { messagePartToUIParts } from '../chat-message-conversion'
 import type { ChatRow } from '../types-chat-row'
 
 export const RAIL_SESSION_ID = SessionId('session-rail')
@@ -77,6 +85,49 @@ export function promptRow(id: string, text = id) {
 
 export function replyRow(id: string, text = id) {
   return messageRow({ id, role: 'assistant', parts: [{ type: 'text', content: text }] })
+}
+
+/** A prompt sent as one file and no text, as the Host stores it. */
+function fileOnlyParts(name: string) {
+  const parts: MessagePart[] = [
+    {
+      type: 'attachment',
+      attachment: {
+        id: `attachment-${name}`,
+        kind: 'text',
+        name,
+        path: `/private/attachments/${name}`,
+        mimeType: 'text/plain',
+        sizeBytes: 12,
+        extractedText: 'the text of the file',
+      },
+    },
+  ]
+  return parts
+}
+
+/** What the Session tree carries as the preview of a prompt sent as one file and no text. */
+export function fileOnlyTreePreview(id: string, name: string) {
+  const node: SessionNode = {
+    id: SessionNodeId(id),
+    sessionId: RAIL_SESSION_ID,
+    parentId: null,
+    piEntryType: 'message',
+    kind: 'user_message',
+    role: 'user',
+    timestampMs: 0,
+    createdOrder: 0,
+    pathDepth: 0,
+    message: { id: MessageId(id), role: 'user', parts: fileOnlyParts(name), createdAt: 0 },
+    contentJson: '{}',
+    metadataJson: '{}',
+  }
+  return sessionTreeNodeView(node).preview ?? ''
+}
+
+/** The loaded row of the same prompt. */
+export function fileOnlyPromptRow(id: string, name: string) {
+  return messageRow({ id, role: 'user', parts: fileOnlyParts(name).flatMap(messagePartToUIParts) })
 }
 
 /** The Host's Hive wake notice: a user row the user did not write. */
