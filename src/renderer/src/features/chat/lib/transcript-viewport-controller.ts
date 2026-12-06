@@ -138,6 +138,8 @@ export class TranscriptViewportController {
   showRow(position: ReadingPosition) {
     this.holding = false
     this.restingAtEnd = false
+    // The reader's next move is measured from here, written or not (a glide writes nothing).
+    this.lastObservedScrollTop = this.geometry.getScrollTop()
     this.currentMode = { kind: 'anchored', key: position.key, top: position.top }
     this.applyLayout()
   }

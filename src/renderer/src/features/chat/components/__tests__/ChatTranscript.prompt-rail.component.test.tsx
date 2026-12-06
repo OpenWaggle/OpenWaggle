@@ -10,6 +10,7 @@ vi.mock('@/shared/lib/ipc', () => ({ api: {} }))
 vi.mock('@/features/extensions', () => ({ ExtensionAgentLoopSurface: () => null }))
 
 import {
+  fileOnlyTreePreview,
   type PathNode,
   RAIL_SESSION_ID,
   windowedWorkspace,
@@ -207,5 +208,90 @@ describe('ChatTranscript prompt rail', () => {
 
     fireEvent.click(markers()[0] ?? document.body, { detail: 0 })
     expect(loadThrough).toHaveBeenCalledWith(RAIL_SESSION_ID, 'old-1')
+  })
+
+  it('previews a prompt the Host still holds, sent as a file alone, by the file’s name (issue 590)', async () => {
+    const path: PathNode[] = [
+      ['old-1', 'user_message', fileOnlyTreePreview('old-1', 'notes.txt')],
+      ['old-a1', 'assistant_message', 'read it'],
+      ...turns(5).map(pathNode),
+    ]
+    const remoteHistory = remoteTranscriptHistory({
+      workspace: windowedWorkspace(path, 2),
+      sessionId: RAIL_SESSION_ID,
+      loadEarlier: () => Promise.resolve(),
+      loadThrough: () => Promise.resolve(),
+    })
+    await renderTranscript(section(turns(5), { remoteHistory }))
+
+    fireEvent.focus(markers()[0] ?? document.body)
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('notes.txt')
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('(No content)')
+  })
+
+  /** Six 200px turns read from the live end of a 500px viewport: scrollTop 700. */
+  describe('a press on a marker within one viewport', () => {
+    beforeEach(() => stubMotionPreference(false))
+
+    const press = (index: number) =>
+      fireEvent.click(markers()[index] ?? document.body, { detail: 0 })
+
+    it('glides to the prompt, however small the browser’s first step (issue 591)', async () => {
+      await renderTranscript(section(turns(6)))
+
+      // u4 is 100px above the viewport top and lands 24px below it.
+      press(3)
+      expect(layout.glideLeft).toBe(-124)
+      // Under a pixel: the controller took such a step for the echo of its own last write.
+      act(() => layout.glideBy(-0.6))
+
+      expect(layout.scrollTop).toBe(699.4)
+      act(() => layout.finishGlide())
+      expect(layout.rowTop('message:u4')).toBe(24)
+      expect(layout.mode()).toBe('anchored:message:u4')
+    })
+
+    it('goes to the second of two markers pressed one after the other', async () => {
+      await renderTranscript(section(turns(6)))
+      press(3)
+      act(() => layout.glideBy(-60))
+
+      // u3 is 240px above the viewport top by now.
+      press(2)
+      expect(layout.glideLeft).toBe(-264)
+      act(() => layout.glideBy(-0.4))
+      act(() => layout.finishGlide())
+
+      expect(layout.rowTop('message:u3')).toBe(24)
+      expect(layout.mode()).toBe('anchored:message:u3')
+    })
+
+    it('follows the live end again after a glide that ends there', async () => {
+      await renderTranscript(section(turns(6)))
+      press(3)
+      act(() => layout.finishGlide())
+
+      // u6 cannot reach the top: 124px of content is left below the viewport.
+      press(5)
+      expect(layout.glideLeft).toBe(124)
+      act(() => layout.glideBy(0.5))
+      expect(layout.mode()).toBe('anchored:message:u6')
+      act(() => layout.finishGlide())
+
+      expect(layout.distanceToBottom()).toBe(0)
+      expect(layout.mode()).toBe('following')
+    })
+
+    it('leaves the view to a reader who scrolls during the glide', async () => {
+      await renderTranscript(section(turns(6)))
+      press(3)
+      act(() => layout.glideBy(-60))
+
+      act(() => layout.userScroll(-300))
+
+      expect(layout.scrollTop).toBe(340)
+      expect(layout.mode()).toBe('anchored:message:a2')
+    })
   })
 })

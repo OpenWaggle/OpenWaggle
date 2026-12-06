@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { NAVIGATION_GRACE_MS, navigateToRow } from '../transcript-navigation'
+import { NAVIGATION_GRACE_MS, navigateToRow, TranscriptGlide } from '../transcript-navigation'
 import { TranscriptViewportController } from '../transcript-viewport-controller'
 import { fakeViewport, rows } from './transcript-viewport.fixtures'
 
@@ -19,22 +19,45 @@ function atLiveEnd() {
     clientHeight: CLIENT_HEIGHT,
     scrollBy,
   })
-  return { viewport, controller, scroller, scrollBy }
+  const glide = new TranscriptGlide()
+  return {
+    viewport,
+    controller,
+    scroller,
+    scrollBy,
+    glide,
+    /** A press on the rail, as the viewport session passes it on. */
+    navigate: (key: string, smooth: boolean) =>
+      navigateToRow(controller, scroller, key, smooth, glide),
+    /** The browser moves the view and reports it, as it does once a frame of a smooth scroll. */
+    step: (scrollTop: number) => {
+      viewport.userScrollTo(scrollTop)
+      if (!glide.track(controller)) controller.handleScroll()
+    },
+    /** A commit or a resize: the session lays the viewport out again. */
+    layout: () => {
+      if (!glide.track(controller)) controller.applyLayout()
+    },
+    /** The browser reports the end of the scroll. */
+    scrollEnd: () => {
+      if (glide.end(controller)) controller.applyLayout()
+    },
+  }
 }
 
 describe('navigateToRow', () => {
   it('shows a row farther than one viewport at once, below the top fade', () => {
-    const { viewport, controller, scroller, scrollBy } = atLiveEnd()
+    const { viewport, navigate, scrollBy } = atLiveEnd()
 
-    expect(navigateToRow(controller, scroller, 'row-5', true)).toBeNull()
+    expect(navigate('row-5', true)).toBeNull()
 
     expect(viewport.rowTop('row-5')).toBe(24)
     expect(scrollBy).not.toHaveBeenCalled()
   })
 
   it('keeps the row it showed in place while a reply streams below', () => {
-    const { viewport, controller, scroller } = atLiveEnd()
-    navigateToRow(controller, scroller, 'row-5', true)
+    const { viewport, controller, navigate } = atLiveEnd()
+    navigate('row-5', true)
 
     viewport.setRows([...rows(30), ['reply', 900]])
     controller.applyLayout()
@@ -44,9 +67,9 @@ describe('navigateToRow', () => {
   })
 
   it('scrolls smoothly to a row within one viewport, and stops following the live end', () => {
-    const { controller, scroller, scrollBy } = atLiveEnd()
+    const { controller, navigate, scrollBy } = atLiveEnd()
 
-    expect(navigateToRow(controller, scroller, 'row-22', true)).toBeNull()
+    expect(navigate('row-22', true)).toBeNull()
 
     // row-22 is 300px above the viewport top and lands 24px below it.
     expect(scrollBy).toHaveBeenCalledWith({ top: -324, behavior: 'smooth' })
@@ -54,19 +77,19 @@ describe('navigateToRow', () => {
   })
 
   it('shows a near row at once when asked not to animate, as a scrub does', () => {
-    const { viewport, controller, scroller, scrollBy } = atLiveEnd()
+    const { viewport, navigate, scrollBy } = atLiveEnd()
 
-    navigateToRow(controller, scroller, 'row-22', false)
+    navigate('row-22', false)
 
     expect(viewport.rowTop('row-22')).toBe(24)
     expect(scrollBy).not.toHaveBeenCalled()
   })
 
   it('leaves a reader at the live end following it when the row cannot move', () => {
-    const { viewport, controller, scroller, scrollBy } = atLiveEnd()
+    const { viewport, controller, navigate, scrollBy } = atLiveEnd()
 
     // The last row is 400px down and nothing below it can scroll it up.
-    expect(navigateToRow(controller, scroller, 'row-29', true)).toBeNull()
+    expect(navigate('row-29', true)).toBeNull()
 
     expect(scrollBy).not.toHaveBeenCalled()
     expect(controller.isFollowing).toBe(true)
@@ -74,21 +97,21 @@ describe('navigateToRow', () => {
   })
 
   it('scrolls only as far as the content allows', () => {
-    const { controller, scroller, scrollBy } = atLiveEnd()
-    navigateToRow(controller, scroller, 'row-22', false)
+    const { navigate, scrollBy } = atLiveEnd()
+    navigate('row-22', false)
 
     // row-27 would need 500px; 324px of content is left below the viewport.
-    navigateToRow(controller, scroller, 'row-27', true)
+    navigate('row-27', true)
 
     expect(scrollBy).toHaveBeenCalledWith({ top: 324, behavior: 'smooth' })
   })
 
   it('returns the navigation to wait for when the row is not mounted', () => {
     vi.useFakeTimers({ now: 1_000 })
-    const { viewport, controller, scroller, scrollBy } = atLiveEnd()
+    const { viewport, navigate, scrollBy } = atLiveEnd()
     const before = viewport.scrollTop
 
-    expect(navigateToRow(controller, scroller, 'older-row', true)).toEqual({
+    expect(navigate('older-row', true)).toEqual({
       position: { key: 'older-row', top: 24 },
       deadline: 1_000 + NAVIGATION_GRACE_MS,
       navigated: true,
@@ -97,5 +120,119 @@ describe('navigateToRow', () => {
     expect(scrollBy).not.toHaveBeenCalled()
     expect(viewport.scrollTop).toBe(before)
     vi.useRealTimers()
+  })
+})
+
+/**
+ * A smooth scroll is the browser's: these stand in for it with the steps it reports, and check that
+ * the controller writes nothing while it runs. A write stops a smooth scroll where it is (issue 591).
+ */
+describe('a glide to a row', () => {
+  /** row-24 is 100px above the viewport top at the live end (scrollTop 2500) and lands at 2376. */
+  const LANDED = 2376
+
+  it('is left alone when its first step is under a pixel, the echo of the last write', () => {
+    const { viewport, controller, navigate, step, layout } = atLiveEnd()
+    navigate('row-24', true)
+    // The press commits before the browser has moved anything.
+    layout()
+
+    step(2499.3)
+    // The commit that first scroll event causes.
+    layout()
+
+    expect(viewport.scrollTop).toBe(2499.3)
+    expect(controller.isFollowing).toBe(false)
+  })
+
+  it('is left alone by a layout that runs before the browser reports a step', () => {
+    const { viewport, navigate, layout } = atLiveEnd()
+    navigate('row-24', true)
+
+    viewport.userScrollTo(2460)
+    layout()
+
+    expect(viewport.scrollTop).toBe(2460)
+  })
+
+  it('anchors the row where it landed, so a reply streaming below does not carry it away', () => {
+    const { viewport, controller, navigate, step, layout, scrollEnd } = atLiveEnd()
+    navigate('row-24', true)
+    for (const scrollTop of [2499.3, 2498.8, 2470, 2400, LANDED]) {
+      step(scrollTop)
+      layout()
+    }
+    scrollEnd()
+
+    expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-24', top: 24 })
+
+    viewport.setRows([...rows(30), ['reply', 900]])
+    controller.applyLayout()
+
+    expect(viewport.rowTop('row-24')).toBe(24)
+  })
+
+  it('follows the live end again when it ends there', () => {
+    const { viewport, controller, navigate, step, scrollEnd } = atLiveEnd()
+    navigate('row-22', false)
+
+    // row-27 cannot reach the top: the glide stops at the end of the content.
+    navigate('row-27', true)
+    step(2300)
+    expect(controller.isFollowing).toBe(false)
+    step(viewport.maxScrollTop())
+    scrollEnd()
+
+    expect(controller.isFollowing).toBe(true)
+  })
+
+  it('starts a second glide from where the first has reached', () => {
+    const { viewport, controller, glide, navigate, step, scrollBy, scrollEnd } = atLiveEnd()
+    navigate('row-24', true)
+    step(2450)
+
+    // The session ends a glide before it starts another.
+    glide.end(controller)
+    navigate('row-23', true)
+
+    // row-23 is 150px above the viewport top by now.
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: -174, behavior: 'smooth' })
+    step(2276)
+    scrollEnd()
+    expect(viewport.rowTop('row-23')).toBe(24)
+  })
+
+  it('hands the view back to the reader who scrolls during it', () => {
+    const { viewport, controller, glide, navigate, step } = atLiveEnd()
+    navigate('row-24', true)
+    step(2450)
+
+    glide.end(controller)
+    step(2000)
+
+    // The first row in view, where the reader stopped: the glide's row is no longer held.
+    expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-20', top: 0 })
+    expect(viewport.scrollTop).toBe(2000)
+  })
+
+  it('is over when the browser never reports its end', () => {
+    vi.useFakeTimers({ now: 1_000 })
+    const { controller, glide, navigate } = atLiveEnd()
+    navigate('row-24', true)
+    expect(glide.track(controller)).toBe(true)
+
+    vi.advanceTimersByTime(2_000)
+
+    expect(glide.track(controller)).toBe(false)
+    vi.useRealTimers()
+  })
+
+  it('is over when its row leaves the transcript', () => {
+    const { viewport, controller, glide, navigate } = atLiveEnd()
+    navigate('row-24', true)
+
+    viewport.setRows(rows(30).filter(([key]) => key !== 'row-24'))
+
+    expect(glide.track(controller)).toBe(false)
   })
 })

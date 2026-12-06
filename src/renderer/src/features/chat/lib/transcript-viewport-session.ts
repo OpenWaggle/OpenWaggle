@@ -4,7 +4,7 @@ import {
   type SavedReadingPosition,
   saveReadingPositions,
 } from './transcript-reading-positions'
-import { navigateToRow } from './transcript-navigation'
+import { navigateToRow, TranscriptGlide } from './transcript-navigation'
 import type { TranscriptRowIndex } from './transcript-sent-turn'
 import { NEAR_BOTTOM_PX, TranscriptViewportController } from './transcript-viewport-controller'
 import {
@@ -72,6 +72,7 @@ export class TranscriptViewportSession {
     navigated?: true
   } | null = null
   private restoreArmed = false
+  private readonly glide = new TranscriptGlide()
   private skipNextLayout = false
   /*
    * The position to save, captured while the DOM is live. Reading it at unmount measured a
@@ -107,6 +108,9 @@ export class TranscriptViewportSession {
   /** DOM handlers for the scroller element. */
   readonly scrollerHandlers = {
     onScroll: () => this.scrolled(),
+    onScrollEnd: () => {
+      if (this.glide.end(this.controller)) this.layout()
+    },
     onWheel: (event: { readonly deltaY: number }) => this.wheel(event.deltaY),
     onTouchStart: (event: TouchPositionEvent) => this.touchStarted(event.touches[0]?.clientY),
     onTouchMove: (event: TouchPositionEvent) => this.touchMoved(event.touches[0]?.clientY),
@@ -155,7 +159,7 @@ export class TranscriptViewportSession {
       return
     }
     this.tryRestore()
-    this.controller.applyLayout()
+    if (!this.glide.track(this.controller)) this.controller.applyLayout()
     this.capturePosition()
     this.syncButton()
   }
@@ -172,7 +176,7 @@ export class TranscriptViewportSession {
   }
 
   scrolled() {
-    this.controller.handleScroll()
+    if (!this.glide.track(this.controller)) this.controller.handleScroll()
     this.capturePosition()
     this.syncButton()
     this.persistSoon()
@@ -235,7 +239,7 @@ export class TranscriptViewportSession {
   /** Takes the reader to a row, mounted or not yet (the prompt rail, ADR 0075). */
   navigateTo(key: string, smooth: boolean) {
     this.interrupt()
-    this.pendingRestore = navigateToRow(this.controller, this.scroller, key, smooth)
+    this.pendingRestore = navigateToRow(this.controller, this.scroller, key, smooth, this.glide)
     // An unmounted row is shown once the window built around it mounts it.
     if (this.pendingRestore) this.view.setPendingRestoreKey(key)
     this.syncButton()
@@ -264,9 +268,10 @@ export class TranscriptViewportSession {
     this.syncButton()
   }
 
-  /** Any reader action supersedes a restore still waiting for its row. */
+  /** Any reader action supersedes a restore still waiting for its row, and a glide. */
   private interrupt() {
     this.settleRestore()
+    this.glide.end(this.controller)
   }
 
   private settleRestore() {

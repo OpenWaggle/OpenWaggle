@@ -6,12 +6,19 @@ import type { ChatTranscriptSectionState } from '../../model'
 
 export const CLIENT_HEIGHT = 500
 const ROW_KEY_ATTRIBUTE = 'data-transcript-row-key'
-const OVERRIDDEN = ['scrollHeight', 'clientHeight', 'offsetHeight', 'scrollTop'] as const
+const OVERRIDDEN = [
+  'scrollHeight',
+  'clientHeight',
+  'offsetHeight',
+  'scrollTop',
+  'scrollBy',
+] as const
 
 /**
  * Block layout for the transcript in jsdom: rows stack in DOM order with known heights, the end
  * space takes its inline height, and the scroller clamps `scrollTop` like a browser does. Like a
- * browser, a write or a clamp queues one `scroll` event, which `flushScroll` delivers.
+ * browser, a write or a clamp queues one `scroll` event, which `flushScroll` delivers. A smooth
+ * `scrollBy` moves nothing by itself: `glideBy` and `finishGlide` are the browser's steps.
  *
  * `rowLeft` is where the conversation frames start from the scroller's left edge: the gutter the
  * prompt rail needs (ADR 0075). The default leaves none.
@@ -22,6 +29,8 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
   const heights = new Map<string, number>()
   let rawScrollTop = 0
   let scrollPending = false
+  /** What is left of the smooth scroll the page asked for, in pixels. */
+  let glideLeft = 0
 
   const scroller = () => document.querySelector<HTMLElement>('[role="log"]')
   const endSpace = () => document.querySelector<HTMLElement>('[data-transcript-end-space]')
@@ -94,6 +103,20 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
     },
   })
 
+  define('scrollBy', {
+    value(this: HTMLElement, options: ScrollToOptions) {
+      if (this === scroller()) glideLeft = options.top ?? 0
+    },
+  })
+
+  /** A move the browser makes and reports, which no write of the page's caused. */
+  function browserScroll(delta: number) {
+    rawScrollTop = scrollTop() + delta
+    scrollTop()
+    scrollPending = false
+    scroller()?.dispatchEvent(new Event('scroll'))
+  }
+
   function rowTop(key: string) {
     let offset = 0
     for (const element of rowElements()) {
@@ -121,10 +144,22 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
     /** A reader scrolling by this delta, with the wheel intent a browser reports first. */
     userScroll: (delta: number) => {
       scroller()?.dispatchEvent(new WheelEvent('wheel', { deltaY: delta, bubbles: true }))
-      rawScrollTop = scrollTop() + delta
-      scrollTop()
-      scrollPending = false
-      scroller()?.dispatchEvent(new Event('scroll'))
+      browserScroll(delta)
+    },
+    /** What is left of the smooth scroll the page asked for, in pixels. */
+    get glideLeft() {
+      return glideLeft
+    },
+    /** One step of that smooth scroll, as a browser reports it once a frame. */
+    glideBy: (delta: number) => {
+      glideLeft -= delta
+      browserScroll(delta)
+    },
+    /** The rest of that smooth scroll, and the browser's report that it ended. */
+    finishGlide: () => {
+      browserScroll(glideLeft)
+      glideLeft = 0
+      scroller()?.dispatchEvent(new Event('scrollend'))
     },
     restore: () => {
       boundingRect.mockRestore()
