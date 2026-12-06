@@ -128,6 +128,20 @@ describe('pr:watch snapshot actions', () => {
     expect(snapshot.canPush).toBe(false)
   })
 
+  // GitHub listed a check run as null just after a push; the poll that read it must not converge.
+  it('waits, and blocks pushes, while GitHub lists a check run without its state', () => {
+    const snapshot = buildSnapshot(prState({ unreadCheckRuns: 1 }), NOW)
+
+    expect(snapshot.actions).toEqual([
+      {
+        reason: 'in progress: 1 check run(s) GitHub listed without their state',
+        type: 'wait',
+      },
+    ])
+    expect(snapshot.canPush).toBe(false)
+    expect(snapshot.signature).not.toBe(buildSnapshot(prState(), NOW).signature)
+  })
+
   it('changes the signature when a check finishes', () => {
     const running = buildSnapshot(
       prState({ checkRuns: [checkRun({ status: 'IN_PROGRESS' })] }),
