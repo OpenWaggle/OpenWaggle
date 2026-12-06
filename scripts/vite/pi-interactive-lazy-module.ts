@@ -60,7 +60,8 @@ export function distFileOf(dist: string, id: string) {
   return file.startsWith(directory) ? file.slice(directory.length).replace(/[?#].*$/u, '') : null
 }
 
-const PI_PACKAGE_DIRECTORY = '/node_modules/@earendil-works/pi-coding-agent/'
+const NODE_MODULES_DIRECTORY = '/node_modules/'
+const PI_PACKAGE_DIRECTORY = `${NODE_MODULES_DIRECTORY}@earendil-works/pi-coding-agent/`
 
 /**
  * Whether `id` is a module of Pi's that is not under the `dist` the plan was read from. Neither
@@ -68,7 +69,10 @@ const PI_PACKAGE_DIRECTORY = '/node_modules/@earendil-works/pi-coding-agent/'
  * in a process twice, and Pi's index would keep the exports the main build removes.
  */
 export function isPiModuleOutsideDist(dist: string, id: string) {
-  return comparablePath(id).includes(PI_PACKAGE_DIRECTORY) && distFileOf(dist, id) === null
+  const file = comparablePath(id)
+  // The last package directory on the path: a dependency installed inside Pi's is not Pi's module.
+  const packageDirectory = file.lastIndexOf(NODE_MODULES_DIRECTORY)
+  return file.startsWith(PI_PACKAGE_DIRECTORY, packageDirectory) && distFileOf(dist, id) === null
 }
 
 function isNodeBuiltin(request: string) {

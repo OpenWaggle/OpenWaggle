@@ -111,6 +111,19 @@ describe("the main build's index of Pi", () => {
     ).toThrow(`The main bundle imports ${other}, a module of Pi's that is not under ${DIST}`)
   })
 
+  it("passes a module under the dist, and a dependency installed inside Pi's directory", () => {
+    const pi = '/repo/node_modules/.bun/pi@1.0.0/node_modules/@earendil-works/pi-coding-agent'
+    const plugin = piInteractiveMainPlugin(PLAN, `${pi}/dist`)
+    const load = (id: string) =>
+      plugin.load.call(fromPartial<ThisParameterType<typeof plugin.load>>(FAILING), id)
+
+    expect(load(`${pi}/dist/config.js`)).toBeNull()
+    expect(load(`${pi}/dist/config.js?v=1`)).toBeNull()
+    expect(load(`${pi}/node_modules/chalk/source/index.js`)).toBeNull()
+    expect(() => load(`${pi}/dist/main.js?v=1`)).toThrow(/imports Pi's main\.js, which/u)
+    expect(() => load(`${pi}/package.json`)).toThrow(/a module of Pi's that is not under/u)
+  })
+
   it('writes the module that hands the file what it shares and names what the index lost', () => {
     const source = mainBundleSource(PLAN, DIST)
 
