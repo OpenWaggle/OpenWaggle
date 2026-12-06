@@ -65,7 +65,7 @@ interface Uses {
   readonly unlisted: string[]
 }
 
-/** Adds what one module imports and re-exports from the package; returns its namespace bindings. */
+/** Adds what one module imports from the package; returns its namespace bindings. */
 function addImports(file: string, record: ModuleRecord, packageName: string, uses: Uses) {
   const namespaces = new Set<string>()
   for (const { moduleRequest, entries } of record.staticImports) {
@@ -77,20 +77,27 @@ function addImports(file: string, record: ModuleRecord, packageName: string, use
     if (entries.length === 0) {
       uses.unlisted.push(`${file}: import of ${packageName} for its side effects`)
     }
-    for (const { importName, localName } of entries) {
+    for (const { importName, localName, isType } of entries) {
+      // A type is erased: TypeScript source imports one without using the package.
+      if (isType) continue
       if (importName.kind === 'NamespaceObject') namespaces.add(localName.value)
       else uses.names.add(importName.name ?? 'default')
     }
   }
+  return namespaces
+}
+
+/** Adds what one module re-exports from the package. */
+function addReExports(file: string, record: ModuleRecord, packageName: string, uses: Uses) {
   for (const statement of record.staticExports) {
-    for (const { moduleRequest, importName } of statement.entries) {
+    for (const { moduleRequest, importName, isType } of statement.entries) {
+      if (isType) continue
       if (moduleRequest === null || !isPackageRequest(moduleRequest.value, packageName)) continue
       if (importName.kind === 'Name' && moduleRequest.value === packageName) {
         uses.names.add(importName.name ?? 'default')
       } else uses.unlisted.push(`${file}: export * from ${moduleRequest.value}`)
     }
   }
-  return namespaces
 }
 
 function addDynamicImports(
@@ -146,6 +153,7 @@ export function packageMembersRead(modules: readonly BuiltModule[], packageName:
       sourceType: 'module',
     })
     const namespaces = addImports(module.file, record, packageName, uses)
+    addReExports(module.file, record, packageName, uses)
     addDynamicImports(module, record, packageName, uses)
     for (const request of requestsPassedToCalls(program, packageName)) {
       uses.unlisted.push(`${module.file}: a call passed ${JSON.stringify(request)}`)
