@@ -45,6 +45,7 @@ describe.skipIf(process.platform === 'linux')('native recursive workspace watche
       id: 1,
       isDestroyed: () => false,
       once: vi.fn(),
+      removeListener: vi.fn(),
       send: (_channel: string, payload: WorkspaceFilesChangedEvent) => {
         events.push(payload)
       },
@@ -82,6 +83,7 @@ function recordingSubscriber(id: number) {
     id,
     isDestroyed: () => false,
     once: vi.fn(),
+    removeListener: vi.fn(),
     send: (_channel: string, payload: WorkspaceFilesChangedEvent) => {
       events.push(payload)
     },

@@ -18,9 +18,17 @@ import { WorkspaceGitIgnoreFilter } from './workspace-git-ignore-filter'
 const WATCH_BATCH_PATH_LIMIT = 1_000
 const logger = createLogger('workspace-file-watcher')
 
+/** A page watching a root, with the one listener that stops its watch when the page closes. */
+interface WorkspaceSubscriber {
+  readonly surface: RendererSurface
+  readonly onDestroyed: () => void
+}
+
+type WorkspaceSubscribers = Map<number, WorkspaceSubscriber>
+
 interface WorkspaceWatcher {
   readonly backend: WatchBackend
-  readonly subscribers: Map<number, RendererSurface>
+  readonly subscribers: WorkspaceSubscribers
   readonly changedPaths: Set<string>
   readonly gitIgnore: WorkspaceGitIgnoreFilter | undefined
   timeout: NodeJS.Timeout | null
@@ -29,7 +37,7 @@ interface WorkspaceWatcher {
 
 const watchers = new Map<string, WorkspaceWatcher>()
 const pendingWatchers = new Map<string, Promise<WorkspaceWatcher>>()
-const subscribersByProject = new Map<string, Map<number, RendererSurface>>()
+const subscribersByProject = new Map<string, WorkspaceSubscribers>()
 
 let watchPlatform: NodeJS.Platform = process.platform
 
@@ -51,11 +59,11 @@ async function flush(projectRoot: string, entry: WorkspaceWatcher) {
   }
   const payload: WorkspaceFilesChangedEvent = { workingPath: projectRoot, paths, overflow }
   invalidateWorkspaceFileIndex(projectRoot)
-  for (const [id, subscriber] of entry.subscribers) {
-    if (subscriber.isDestroyed()) {
+  for (const [id, { surface }] of entry.subscribers) {
+    if (surface.isDestroyed()) {
       entry.subscribers.delete(id)
     } else {
-      subscriber.send('workspace-files:changed', payload)
+      surface.send('workspace-files:changed', payload)
     }
   }
 }
@@ -99,7 +107,7 @@ async function closeWatcher(entry: WorkspaceWatcher) {
   entry.backend.stopErrors()
 }
 
-async function createWatcher(projectRoot: string, subscribers: Map<number, RendererSurface>) {
+async function createWatcher(projectRoot: string, subscribers: WorkspaceSubscribers) {
   const gitIgnore = await WorkspaceGitIgnoreFilter.create(projectRoot)
   const pending: { entry?: WorkspaceWatcher } = {}
   const events: BackendEvents = {
@@ -141,16 +149,38 @@ async function createWatcher(projectRoot: string, subscribers: Map<number, Rende
   return entry
 }
 
+/**
+ * Adds a page to a root's subscribers. A page gets one `destroyed` listener per root it watches,
+ * however often it asks, and `removeSubscriber` takes it off again: a listener per call stayed on
+ * the window until it closed, and Node warned once eleven had piled up (#592).
+ */
+function addSubscriber(
+  projectRoot: string,
+  subscribers: WorkspaceSubscribers,
+  surface: RendererSurface,
+) {
+  if (subscribers.has(surface.id)) return
+  const onDestroyed = () => {
+    void unwatchWorkspaceFiles(projectRoot, surface.id)
+  }
+  surface.once('destroyed', onDestroyed)
+  subscribers.set(surface.id, { surface, onDestroyed })
+}
+
+function removeSubscriber(subscribers: WorkspaceSubscribers, subscriberId: number) {
+  const subscriber = subscribers.get(subscriberId)
+  if (!subscriber) return
+  subscriber.surface.removeListener('destroyed', subscriber.onDestroyed)
+  subscribers.delete(subscriberId)
+}
+
 export async function watchWorkspaceFiles(projectRoot: string, subscriber: RendererSurface) {
   let subscribers = subscribersByProject.get(projectRoot)
   if (!subscribers) {
     subscribers = new Map()
     subscribersByProject.set(projectRoot, subscribers)
   }
-  subscribers.set(subscriber.id, subscriber)
-  subscriber.once('destroyed', () => {
-    void unwatchWorkspaceFiles(projectRoot, subscriber.id)
-  })
+  addSubscriber(projectRoot, subscribers, subscriber)
   if (watchers.has(projectRoot)) return
   let pending = pendingWatchers.get(projectRoot)
   let ownsPending = false
@@ -164,7 +194,7 @@ export async function watchWorkspaceFiles(projectRoot: string, subscriber: Rende
     entry = await pending
   } catch (error) {
     if (ownsPending && subscribersByProject.get(projectRoot) === subscribers) {
-      subscribers.clear()
+      for (const id of [...subscribers.keys()]) removeSubscriber(subscribers, id)
       subscribersByProject.delete(projectRoot)
     }
     throw error
@@ -184,7 +214,7 @@ export async function watchWorkspaceFiles(projectRoot: string, subscriber: Rende
 
 export async function unwatchWorkspaceFiles(projectRoot: string, subscriberId: number) {
   const subscribers = subscribersByProject.get(projectRoot)
-  subscribers?.delete(subscriberId)
+  if (subscribers) removeSubscriber(subscribers, subscriberId)
   const entry = watchers.get(projectRoot)
   if (!entry) {
     if (subscribers?.size === 0 && !pendingWatchers.has(projectRoot)) {
