@@ -77,16 +77,28 @@ describe("the main build's built-in modules", () => {
     expect(externalAfter(undefined)).toBeUndefined()
   })
 
-  // A function cannot be filtered. Under Bun the packages would stay a `require` of the installed
-  // ones, as before this plugin, with nothing said until the bundle smoke ran.
-  it('fails a build whose external modules it cannot read, where the runtime lists a package', () => {
-    const external = () => false
+  // Neither can be filtered by name. Under Bun the package would stay a `require` of the
+  // installed one, as before this plugin, with nothing said until the bundle smoke ran.
+  it.each([
+    ['a function', () => false],
+    ['a pattern that matches one of the packages', ['electron', /^(?:undici|sharp)$/u]],
+    ['one such pattern alone', /^ws/u],
+  ])(
+    'fails a build whose external modules are %s, where the runtime lists a package',
+    (_case, external) => {
+      expect(() => refuseUnreadableExternal(external, ['fs', 'undici'])).toThrow(
+        "The build's external modules are a function, or hold a pattern that matches a package",
+      )
+      // Node lists neither package, so nothing has to be taken out.
+      expect(() => refuseUnreadableExternal(external, ['fs', 'path'])).not.toThrow()
+    },
+  )
 
-    expect(() => refuseUnreadableExternal(external, ['fs', 'undici'])).toThrow(
-      "The build's external modules are a function, not a list",
-    )
-    expect(() => refuseUnreadableExternal(external, ['fs', 'path'])).not.toThrow()
-    expect(() => refuseUnreadableExternal(['undici'], ['fs', 'undici'])).not.toThrow()
+  it('passes external modules it can read', () => {
+    const readable = ['electron', /^electron\/.+/u, /^node:/u, 'undici', 'ws']
+
+    expect(() => refuseUnreadableExternal(readable, ['fs', 'undici', 'ws'])).not.toThrow()
+    expect(() => refuseUnreadableExternal(undefined, ['fs', 'undici'])).not.toThrow()
   })
 
   // Vite's resolver leaves a built-in of the running runtime as a `require`, and electron-vite

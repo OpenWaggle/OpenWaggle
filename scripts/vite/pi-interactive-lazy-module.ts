@@ -62,8 +62,12 @@ export function distFileOf(dist: string, id: string) {
 
 const PI_PACKAGE_DIRECTORY = '/node_modules/@earendil-works/pi-coding-agent/'
 
-/** Whether `id` is a module of Pi's that is not under the `dist` the plan was read from. */
-function isPiModuleOutsideDist(dist: string, id: string) {
+/**
+ * Whether `id` is a module of Pi's that is not under the `dist` the plan was read from. Neither
+ * build can place such a module, so each fails on one: bundled as it is, a module of Pi's would be
+ * in a process twice, and Pi's index would keep the exports the main build removes.
+ */
+export function isPiModuleOutsideDist(dist: string, id: string) {
   return comparablePath(id).includes(PI_PACKAGE_DIRECTORY) && distFileOf(dist, id) === null
 }
 
@@ -136,7 +140,6 @@ export function piInteractiveModulePlugin(plan: PiInteractivePlan, dist: string)
         const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
         if (resolved === null) return null
         if (isPiModuleOutsideDist(dist, resolved.id)) {
-          // Bundled as it is, the file would hold a module the main bundle holds too.
           this.error(
             `${PI_INTERACTIVE_MODULE_FILE_NAME} imports ${resolved.id}, a module of Pi's that is ` +
               `not under ${dist}, where the build read which modules the file owns.`,

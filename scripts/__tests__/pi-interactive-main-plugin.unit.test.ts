@@ -100,6 +100,17 @@ describe("the main build's index of Pi", () => {
     expect(load('/repo/src/modes/index.js')).toBeNull()
   })
 
+  // A path the plugin cannot match (a link the resolver did not follow, another copy of Pi) would
+  // leave the index its exports and both files every shared module.
+  it("fails when the main bundle imports a module of Pi's from outside the dist the plan read", () => {
+    const plugin = piInteractiveMainPlugin(PLAN, DIST)
+    const other = '/repo/node_modules/@earendil-works/pi-coding-agent/dist/index.js'
+
+    expect(() =>
+      plugin.load.call(fromPartial<ThisParameterType<typeof plugin.load>>(FAILING), other),
+    ).toThrow(`The main bundle imports ${other}, a module of Pi's that is not under ${DIST}`)
+  })
+
   it('writes the module that hands the file what it shares and names what the index lost', () => {
     const source = mainBundleSource(PLAN, DIST)
 

@@ -8,6 +8,7 @@ import {
 import {
   comparablePath,
   distFileOf,
+  isPiModuleOutsideDist,
   PI_INTERACTIVE_DIST,
   PI_INTERACTIVE_PLAN,
   PI_INTERACTIVE_SOURCE,
@@ -140,6 +141,12 @@ export function piInteractiveMainPlugin(
       if (id === MAIN_BUNDLE_ID) {
         done.add(MAIN_BUNDLE_STEP)
         return { code: mainBundleSource(plan, dist), moduleType: 'js' }
+      }
+      if (isPiModuleOutsideDist(dist, id)) {
+        this.error(
+          `The main bundle imports ${id}, a module of Pi's that is not under ${dist}, where the ` +
+            `build read which modules ${PI_INTERACTIVE_MODULE_FILE_NAME} owns.`,
+        )
       }
       const file = distFileOf(dist, id)
       if (file !== null && owned.has(file)) {

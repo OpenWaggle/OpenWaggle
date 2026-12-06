@@ -16,20 +16,31 @@ function isBunReimplementedPackage(specifier: string) {
   return BUN_REIMPLEMENTED_PACKAGES.has(specifier.replace(/^node:/u, ''))
 }
 
+/** Whether a build's external modules may hold one of the packages where no name shows it. */
+function mayHideReimplementedPackage(external: unknown) {
+  if (typeof external === 'function') return true
+  const listed: unknown[] = Array.isArray(external) ? external : [external]
+  return listed.some(
+    (module) =>
+      module instanceof RegExp && [...BUN_REIMPLEMENTED_PACKAGES].some((name) => module.test(name)),
+  )
+}
+
 /**
- * Fails a build whose external modules are a function, which cannot be read, under a runtime that
- * lists one of the packages as a built-in: the package would stay a `require` of the installed
- * one, and nothing would say so.
+ * Fails a build whose external modules are a function, which cannot be read, or hold a pattern that
+ * matches one of the packages, under a runtime that lists one as a built-in: the package would
+ * stay a `require` of the installed one, and nothing would say so.
  */
 export function refuseUnreadableExternal(
   external: unknown,
   runtimeBuiltins: readonly string[] = builtinModules,
 ) {
-  if (typeof external !== 'function' || !runtimeBuiltins.some(isBunReimplementedPackage)) return
+  if (!mayHideReimplementedPackage(external)) return
+  if (!runtimeBuiltins.some(isBunReimplementedPackage)) return
   throw new Error(
-    "The build's external modules are a function, not a list, so the packages this runtime " +
-      `lists as built-in (${[...BUN_REIMPLEMENTED_PACKAGES].join(', ')}) cannot be taken out of ` +
-      'them (scripts/vite/node-builtins.ts).',
+    "The build's external modules are a function, or hold a pattern that matches a package this " +
+      `runtime lists as built-in (${[...BUN_REIMPLEMENTED_PACKAGES].join(', ')}), so the package ` +
+      'cannot be taken out of them by name (scripts/vite/node-builtins.ts).',
   )
 }
 
