@@ -29,6 +29,7 @@ import { nodeRuntime } from './support/node-runtime'
 import {
   PI_MAIN_BUNDLE_SMOKE_EXTENSION,
   PI_MAIN_BUNDLE_SMOKE_MCP_SERVER,
+  PI_MAIN_BUNDLE_SMOKE_TERMINAL_UI_EXTENSION,
   PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST,
 } from './support/pi-main-bundle-smoke-files'
 import { PI_MAIN_BUNDLE_SMOKE_LAZY_MODULE_OPTIONS } from './support/pi-main-bundle-smoke.electron-vite.config'
@@ -75,10 +76,12 @@ async function buildSmokeBundle() {
     },
     SMOKE_OUT_DIR,
   )
-  await copyFile(
-    path.resolve(PI_MAIN_BUNDLE_SMOKE_EXTENSION.source),
-    path.join(SMOKE_OUT_DIR, PI_MAIN_BUNDLE_SMOKE_EXTENSION.fileName),
-  )
+  for (const extension of [
+    PI_MAIN_BUNDLE_SMOKE_EXTENSION,
+    PI_MAIN_BUNDLE_SMOKE_TERMINAL_UI_EXTENSION,
+  ]) {
+    await copyFile(path.resolve(extension.source), path.join(SMOKE_OUT_DIR, extension.fileName))
+  }
   await buildMainWorkerEntry(
     {
       entry: path.resolve(PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST.entry),
@@ -140,7 +143,7 @@ async function main() {
       PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST.fileName,
     )
     console.log(
-      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses), through the Google GenAI SDK module (google-generative-ai) and through the Anthropic SDK module (anthropic-messages, with an API error), Amazon Bedrock requests through the AWS SDK module (bedrock-converse-stream), a TypeScript extension file through the jiti module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, an MCP request through the undici module, whose undici the web access module is handed and whose load did not replace the dispatcher of the global fetch, and the MCP SDKs from the MCP client and server SDK modules: messages parsed through the legacy transport adapter, a request answered by a legacy SSE server and one by a legacy WebSocket server, and initialize and tools/list served by the OpenWaggle MCP server.',
+      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses), through the Google GenAI SDK module (google-generative-ai) and through the Anthropic SDK module (anthropic-messages, with an API error), Amazon Bedrock requests through the AWS SDK module (bedrock-converse-stream), a TypeScript extension file through the jiti module, an extension that renders components of the Pi terminal UI through the Pi interactive module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, an MCP request through the undici module, whose undici the web access module is handed and whose load did not replace the dispatcher of the global fetch, and the MCP SDKs from the MCP client and server SDK modules: messages parsed through the legacy transport adapter, a request answered by a legacy SSE server and one by a legacy WebSocket server, and initialize and tools/list served by the OpenWaggle MCP server.',
     )
   } finally {
     await rm(SMOKE_OUT_DIR, { recursive: true, force: true })

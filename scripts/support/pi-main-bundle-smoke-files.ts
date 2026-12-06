@@ -17,6 +17,16 @@ export const PI_MAIN_BUNDLE_SMOKE_EXTENSION = {
 } as const
 
 /**
+ * The extension that uses Pi's terminal UI (copied unchanged), whose modules are in a file of
+ * their own beside the bundle (pi-main-bundle-pi-interactive-smoke.ts).
+ */
+export const PI_MAIN_BUNDLE_SMOKE_TERMINAL_UI_EXTENSION = {
+  source: 'tests/fixtures/pi-extensions/terminal-ui-tool.ts',
+  fileName: 'pi-main-bundle-smoke-terminal-ui-extension.ts',
+  toolName: 'terminal_ui_tool',
+} as const
+
+/**
  * The process whose first use of fetch or undici is the main bundle's undici loader
  * (pi-main-bundle-undici-first-entry.ts), a script of its own: evaluating the smoke bundle loads
  * Node's fetch, so its process cannot show which of the two the loader loads first.

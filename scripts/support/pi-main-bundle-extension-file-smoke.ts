@@ -16,13 +16,13 @@ import { PI_MAIN_BUNDLE_SMOKE_EXTENSION } from './pi-main-bundle-smoke-files'
 const EXPECTED_TEXT = 'typescript-tool greets bundle'
 
 const loadPi = () => import('@earendil-works/pi-coding-agent')
-type PiSdk = Awaited<ReturnType<typeof loadPi>>
+export type PiSdk = Awaited<ReturnType<typeof loadPi>>
 
 function smokeFailure(message: string) {
   return new Error(`Pi main bundle smoke: ${message}`)
 }
 
-function resultText(result: { readonly content: readonly { readonly type: string }[] }) {
+export function resultText(result: { readonly content: readonly { readonly type: string }[] }) {
   return result.content
     .map((block) => ('text' in block && typeof block.text === 'string' ? block.text : ''))
     .join('\n')
@@ -36,8 +36,9 @@ function jitiModuleLoaded(bundleDirectory: string) {
   )
 }
 
-async function loadExtensionFile(pi: PiSdk, workDirectory: string, extensionFile: string) {
-  const agentDir = path.join(workDirectory, 'extension-file-agent')
+/** A Session with the extension in `extensionFile` loaded, as a project's extension is. */
+export async function loadExtensionFile(pi: PiSdk, workDirectory: string, extensionFile: string) {
+  const agentDir = path.join(workDirectory, `${path.basename(extensionFile)}-agent`)
   const settingsManager = pi.SettingsManager.inMemory()
   const resourceLoader = new pi.DefaultResourceLoader({
     cwd: workDirectory,

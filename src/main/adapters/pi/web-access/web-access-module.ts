@@ -1,7 +1,6 @@
 import path from 'node:path'
 import * as piAi from '@earendil-works/pi-ai'
 import * as piAiCompat from '@earendil-works/pi-ai/compat'
-import * as piCodingAgent from '@earendil-works/pi-coding-agent'
 import { isObjectValue } from '@shared/utils/object-shape'
 import * as typebox from 'typebox'
 import {
@@ -10,6 +9,7 @@ import {
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
 import { undiciModule } from '../../undici/undici'
+import { piCodingAgentModule } from '../interactive/pi-coding-agent-module'
 import type { WebAccessModule } from './web-access-module-contract'
 import { WEB_ACCESS_MODULE_FILE_NAME, type WebAccessPeers } from './web-access-module-file'
 
@@ -23,7 +23,7 @@ import { WEB_ACCESS_MODULE_FILE_NAME, type WebAccessPeers } from './web-access-m
 const WEB_ACCESS_PEERS: WebAccessPeers = {
   '@earendil-works/pi-ai': piAi,
   '@earendil-works/pi-ai/compat': piAiCompat,
-  '@earendil-works/pi-coding-agent': piCodingAgent,
+  '@earendil-works/pi-coding-agent': piCodingAgentModule,
   typebox,
   get undici() {
     return undiciModule()

@@ -16,7 +16,7 @@ export interface MainLazyModuleBuild {
 export const MAIN_LAZY_MODULE_FILES = MAIN_LAZY_MODULES.map((module) => module.fileName)
 
 /** The path of a module id under `node_modules` inside its package (`lib/core.js`). */
-function packageFileOfModule(id: string) {
+export function packageFileOfModule(id: string) {
   return /^.*node_modules\/(?:@[^/]+\/[^/]+|[^/@][^/]*)\/(?<file>.+)$/u.exec(
     id.replaceAll('\\', '/'),
   )?.groups?.file
@@ -27,8 +27,9 @@ function packageFileOfModule(id: string) {
  * (scripts/vite/main-lazy-modules.ts). Each is emitted. A main chunk loads it from
  * `path.join(__dirname, …)`, where the build put it. It requires nothing but Node built-ins when it
  * loads, so loading it costs only what the feature first uses. And no main chunk holds a module of
- * a package it owns, but the files it `shares` with the main bundle: one import of the package from
- * the main bundle's own source would put all of it back into what every process reads at startup,
+ * a package it owns, but the files it `shares` with the main bundle, nor one of the files it owns
+ * of a package the main bundle keeps the rest of (`ownsFiles`): one import of the package from the
+ * main bundle's own source would put all of it back into what every process reads at startup,
  * with every other gate green.
  */
 export function mainLazyModuleFailures(build: MainLazyModuleBuild) {
@@ -55,11 +56,16 @@ export function mainLazyModuleFailures(build: MainLazyModuleBuild) {
     }
     const owned = new Set(module.owns)
     const shared = new Set(module.shares ?? [])
+    const ownedFiles = new Set(module.ownsFiles?.files)
     for (const chunk of build.chunks) {
       const [held] = chunk.modules.flatMap((id) => {
         const owner = packageOfModule(id)
-        return owner !== null && owned.has(owner) && !shared.has(packageFileOfModule(id) ?? id)
-          ? [{ id, owner }]
+        const file = packageFileOfModule(id) ?? id
+        if (owner === null) return []
+        const ownsPackage = owned.has(owner) && !shared.has(file)
+        const ownsFile = owner === module.ownsFiles?.package && ownedFiles.has(file)
+        return ownsPackage || ownsFile
+          ? [{ id, owner: ownsFile ? `${owner}'s ${file}` : owner }]
           : []
       })
       if (held === undefined) continue

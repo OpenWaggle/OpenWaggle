@@ -48,6 +48,9 @@
     // entry the build makes aws-sdk-module.js from.
     "src/main/adapters/pi/aws-sdk/aws-sdk.ts",
     "src/main/adapters/pi/aws-sdk/aws-sdk-module-entry.ts",
+    // The entry the build makes pi-interactive-module.js from
+    // (scripts/vite/pi-interactive-lazy-module.ts).
+    "src/main/adapters/pi/interactive/pi-interactive-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -186,7 +189,11 @@
     // Pi's dependencies as the AWS SDK module's entry names them, which the main build's aliases
     // resolve to the packages Pi's own imports resolve to (PI_AI_DEPENDENCY_ALIAS,
     // scripts/vite/anthropic-bedrock-lazy-modules.ts); no package has this name.
-    "pi-ai-dependency:*"
+    "pi-ai-dependency:*",
+    // What the Pi interactive module's entry imports, a module its build writes
+    // (pi-interactive-roots.d.ts, scripts/vite/pi-interactive-lazy-module.ts); no package has
+    // this name.
+    "openwaggle:pi-interactive-roots"
   ],
   // Tools a maintainer's machine provides, outside node_modules: the AWS CLI for
   // scripts/evaluate-agent-context-aws.ts and the sqlite3 shell for the perf warm template.

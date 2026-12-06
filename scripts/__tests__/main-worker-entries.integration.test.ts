@@ -8,6 +8,7 @@ import {
   attachmentParserWorkerFactory,
   runAttachmentParserWorker,
 } from '../../src/main/utils/attachment-parser-worker'
+import { packageFileOfModule } from '../main-bundle-lazy-modules'
 import { assertOcrWorkerEntryStarts } from '../native-ocr-probe'
 import {
   assertMainWorkerEntriesStart,
@@ -27,6 +28,7 @@ import {
   LAZY_MODULE_UTILITY_PACKAGES,
   PI_AI_DEPENDENCY_ALIAS,
 } from '../vite/anthropic-bedrock-lazy-modules'
+import { PI_INTERACTIVE_LAZY_MODULE } from '../vite/pi-interactive-lazy-module'
 import {
   ATTACHMENT_PARSER_WORKER_ENTRY,
   BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY,
@@ -125,17 +127,38 @@ describe('the attachment parser worker entry', () => {
   })
 })
 
-/** The packages whose modules a built lazy module file holds, read from its source map. */
-async function packagesHeld(fileName: string) {
+/** The source modules a built lazy module file holds, read from its source map. */
+async function sourcesHeld(fileName: string) {
   const map: unknown = JSON.parse(await readFile(path.join(outDir, `${fileName}.map`), 'utf8'))
   const sources: unknown = isObjectValue(map) ? Reflect.get(map, 'sources') : null
   const files: unknown[] = Array.isArray(sources) ? sources : []
-  const packages = files.flatMap((file) => {
-    const owner = typeof file === 'string' ? packageOfModule(file) : null
-    return owner === null ? [] : [owner]
-  })
+  return files.flatMap((file) => (typeof file === 'string' ? [file] : []))
+}
+
+/** The packages whose modules a built lazy module file holds. */
+async function packagesHeld(fileName: string) {
+  const packages = (await sourcesHeld(fileName)).flatMap((file) => packageOfModule(file) ?? [])
   return [...new Set(packages)].toSorted()
 }
+
+// A module of Pi's in this file and in the main bundle would run twice in one process: two themes,
+// two keybinding registries, two classes of one component.
+describe('the Pi interactive lazy module', () => {
+  it('holds the files of Pi its module owns, none the main bundle keeps, and its own package', async () => {
+    const { fileName, owns, ownsFiles } = PI_INTERACTIVE_LAZY_MODULE
+    if (ownsFiles === undefined) throw new Error(`${fileName} owns no file of Pi.`)
+    const held = await sourcesHeld(fileName)
+    const piFiles = held.flatMap((file) =>
+      packageOfModule(file) === ownsFiles.package ? (packageFileOfModule(file) ?? []) : [],
+    )
+
+    expect(piFiles).toEqual(
+      expect.arrayContaining(['dist/main.js', 'dist/modes/interactive/interactive-mode.js']),
+    )
+    expect(piFiles.filter((file) => !ownsFiles.files.includes(file))).toEqual([])
+    expect(await packagesHeld(fileName)).toEqual([ownsFiles.package, ...owns].toSorted())
+  })
+})
 
 // `check:main-bundle` fails when a main chunk holds a package a lazy module owns, so a package the
 // file holds but the module does not own could come back into every process's startup unseen.

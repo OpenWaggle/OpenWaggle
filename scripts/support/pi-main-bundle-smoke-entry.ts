@@ -22,6 +22,7 @@ import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { checkBundledExtensionFile } from './pi-main-bundle-extension-file-smoke'
 import { checkBundledHighlightLanguages } from './pi-main-bundle-highlight-smoke'
+import { checkBundledPiInteractive } from './pi-main-bundle-pi-interactive-smoke'
 import { checkBundledOAuthLoaders } from './pi-main-bundle-oauth-smoke'
 import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
 import { expectNoBunReimplementedPackage } from './pi-main-bundle-smoke-loaded-modules'
@@ -464,6 +465,13 @@ async function main() {
       workDirectory,
       path.dirname(process.argv[1] ?? ''),
     )
+    // After the first extension file, which loads jiti, and after every Session and the web
+    // search fork, each of which is handed Pi's index: none of them loaded Pi's terminal UI.
+    const piInteractive = await checkBundledPiInteractive(
+      pi,
+      workDirectory,
+      path.dirname(process.argv[1] ?? ''),
+    )
     // Last, so it also shows that nothing before it loaded highlight.js's full language set.
     const highlightLanguages = await checkBundledHighlightLanguages(
       path.dirname(process.argv[1] ?? ''),
@@ -475,7 +483,7 @@ async function main() {
     // Last: the WebSocket transport and the Google SDK use their `ws` only in the steps above.
     expectNoBunReimplementedPackage(path.dirname(process.argv[1] ?? ''), 'after every step')
     process.stdout.write(
-      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, highlightLanguages, packageAssets, oauth, undici, mcpSdks, bedrock })}\n`,
+      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, piInteractive, highlightLanguages, packageAssets, oauth, undici, mcpSdks, bedrock })}\n`,
     )
   } finally {
     await rm(workDirectory, { recursive: true, force: true })
