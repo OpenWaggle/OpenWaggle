@@ -1,10 +1,15 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { fromAny } from '@total-typescript/shoehorn'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { topLevelRequires } from '../main-bundle-requires'
-import { NODE_BUILTIN_MODULES, nodeBuiltinsPlugin } from '../vite/node-builtins'
+import {
+  NODE_BUILTIN_MODULES,
+  nodeBuiltinsPlugin,
+  refuseUnreadableExternal,
+} from '../vite/node-builtins'
 
 const ENTRY = path.join(import.meta.dirname, '../../tests/fixtures/node-builtins/entry.ts')
 
@@ -51,6 +56,37 @@ describe("the main build's built-in modules", () => {
     expect(
       NODE_BUILTIN_MODULES.filter((name) => name === 'bun' || name.startsWith('bun:')),
     ).toEqual([])
+  })
+
+  it('takes those packages out of the external modules a build lists', () => {
+    const pattern = /^electron\/.+/u
+    const plugin = nodeBuiltinsPlugin()
+    const externalAfter = (external: unknown) => {
+      const config = { build: { rolldownOptions: { external } } }
+      plugin.configResolved.call(fromAny({}), fromAny(config))
+      return config.build.rolldownOptions.external
+    }
+
+    expect(externalAfter(['electron', pattern, 'fs', 'undici', 'node:ws'])).toEqual([
+      'electron',
+      pattern,
+      'fs',
+    ])
+    expect(externalAfter('ws')).toEqual([])
+    expect(externalAfter(pattern)).toEqual([pattern])
+    expect(externalAfter(undefined)).toBeUndefined()
+  })
+
+  // A function cannot be filtered. Under Bun the packages would stay a `require` of the installed
+  // ones, as before this plugin, with nothing said until the bundle smoke ran.
+  it('fails a build whose external modules it cannot read, where the runtime lists a package', () => {
+    const external = () => false
+
+    expect(() => refuseUnreadableExternal(external, ['fs', 'undici'])).toThrow(
+      "The build's external modules are a function, not a list",
+    )
+    expect(() => refuseUnreadableExternal(external, ['fs', 'path'])).not.toThrow()
+    expect(() => refuseUnreadableExternal(['undici'], ['fs', 'undici'])).not.toThrow()
   })
 
   // Vite's resolver leaves a built-in of the running runtime as a `require`, and electron-vite

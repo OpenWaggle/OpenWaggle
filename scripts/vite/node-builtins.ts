@@ -17,6 +17,23 @@ function isBunReimplementedPackage(specifier: string) {
 }
 
 /**
+ * Fails a build whose external modules are a function, which cannot be read, under a runtime that
+ * lists one of the packages as a built-in: the package would stay a `require` of the installed
+ * one, and nothing would say so.
+ */
+export function refuseUnreadableExternal(
+  external: unknown,
+  runtimeBuiltins: readonly string[] = builtinModules,
+) {
+  if (typeof external !== 'function' || !runtimeBuiltins.some(isBunReimplementedPackage)) return
+  throw new Error(
+    "The build's external modules are a function, not a list, so the packages this runtime " +
+      `lists as built-in (${[...BUN_REIMPLEMENTED_PACKAGES].join(', ')}) cannot be taken out of ` +
+      'them (scripts/vite/node-builtins.ts).',
+  )
+}
+
+/**
  * Makes a build of main-process code resolve built-in modules as Node does when Bun runs the build.
  *
  * The app's build runs under Node, but the bundle smoke and the tests build the same code in a Bun
@@ -36,9 +53,11 @@ export function nodeBuiltinsPlugin() {
       return { resolve: { builtins: [...NODE_BUILTIN_MODULES, /^node:/u, /^bun:/u] } }
     },
     configResolved(config) {
-      const { external } = config.build.rolldownOptions
-      if (!Array.isArray(external)) return
-      config.build.rolldownOptions.external = external.filter(
+      const options = config.build.rolldownOptions
+      const { external } = options
+      refuseUnreadableExternal(external)
+      if (external === undefined || typeof external === 'function') return
+      options.external = (Array.isArray(external) ? external : [external]).filter(
         (module) => typeof module !== 'string' || !isBunReimplementedPackage(module),
       )
     },
