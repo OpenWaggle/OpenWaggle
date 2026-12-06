@@ -1,4 +1,4 @@
-import { SessionBranchId } from '@shared/types/brand'
+import { SessionBranchId, SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import { vi } from 'vitest'
 import type { ChatRow, MessageChatRow } from '../../lib/types-chat-row'
@@ -155,6 +155,17 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
       glideLeft -= delta
       browserScroll(delta)
     },
+    /**
+     * A wheel as Chromium delivers it: the view has moved by the time the wheel is reported, and
+     * the scroll event follows.
+     */
+    wheelScroll: (delta: number) => {
+      rawScrollTop = scrollTop() + delta
+      scrollTop()
+      scroller()?.dispatchEvent(new WheelEvent('wheel', { deltaY: delta, bubbles: true }))
+      scrollPending = false
+      scroller()?.dispatchEvent(new Event('scroll'))
+    },
     /** The rest of that smooth scroll, and the browser's report that it ended. */
     finishGlide: () => {
       browserScroll(glideLeft)
@@ -260,4 +271,27 @@ export function transcriptSection(
     ...overrides,
   }
   return state
+}
+
+/** `count` turns: prompts `u1`… each answered by `a1`…, every row 100px tall. */
+export function turns(count: number) {
+  return Array.from({ length: count }, (_, index) => [
+    userMessage(`u${String(index + 1)}`),
+    assistantMessage(`a${String(index + 1)}`, false),
+  ]).flat()
+}
+
+let sessions = 0
+
+/** A Session of its own for each transcript: reading positions outlive a test, keyed by Session. */
+export function ownSessionSection(
+  messages: readonly UIMessage[],
+  overrides: Partial<ChatTranscriptSectionState> = {},
+) {
+  sessions += 1
+  return transcriptSection(messages, {
+    isLoading: false,
+    activeSessionId: SessionId(`own-session-${String(sessions)}`),
+    ...overrides,
+  })
 }

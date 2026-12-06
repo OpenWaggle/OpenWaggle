@@ -1,10 +1,12 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NAVIGATION_GRACE_MS, navigateToRow, TranscriptGlide } from '../transcript-navigation'
 import { TranscriptViewportController } from '../transcript-viewport-controller'
 import { fakeViewport, rows } from './transcript-viewport.fixtures'
 
 const CLIENT_HEIGHT = 500
+
+afterEach(() => vi.useRealTimers())
 
 /** Thirty 100px rows in a 500px viewport, read from the live end: scrollTop 2500. */
 function atLiveEnd() {
@@ -32,10 +34,6 @@ function atLiveEnd() {
     /** The browser moves the view and reports it, as it does once a frame of a smooth scroll. */
     step: (scrollTop: number) => {
       viewport.userScrollTo(scrollTop)
-      if (!glide.track(controller)) controller.handleScroll()
-    },
-    /** The browser reports a move it has already made. */
-    scrollEvent: () => {
       if (!glide.track(controller)) controller.handleScroll()
     },
     /** A commit or a resize: the session lays the viewport out again. */
@@ -123,7 +121,6 @@ describe('navigateToRow', () => {
 
     expect(scrollBy).not.toHaveBeenCalled()
     expect(viewport.scrollTop).toBe(before)
-    vi.useRealTimers()
   })
 })
 
@@ -299,7 +296,6 @@ describe('a glide to a row', () => {
 
     expect(viewport.scrollTop).toBe(176)
     expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-1', top: -76 })
-    vi.useRealTimers()
   })
 
   it('gives a row shown at once up to a reader who scrolls right after', () => {
@@ -314,17 +310,19 @@ describe('a glide to a row', () => {
     expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-1', top: -76 })
   })
 
-  it('leaves a wheel’s scroll alone when the browser made it before it reported the wheel', () => {
-    const { viewport, controller, glide, navigate, scrollEvent } = atLiveEnd()
-    navigate('row-5', true)
+  it('ends at the end of content that shrank short of where it was heading', () => {
+    const { viewport, controller, navigate, step, scrollEnd } = atLiveEnd()
+    navigate('row-22', false)
+    // row-27 cannot reach the top: the glide heads for the end of the content, 324px down.
+    navigate('row-27', true)
+    step(2300)
 
-    viewport.userScrollTo(176)
-    // The wheel, which ends the hold, and then its scroll event.
-    glide.end()
-    scrollEvent()
+    // The last row goes: the browser stops at the new end, 100px short.
+    viewport.setRows(rows(29))
+    step(viewport.maxScrollTop())
+    scrollEnd()
 
-    expect(viewport.scrollTop).toBe(176)
-    expect(controller.mode).toEqual({ kind: 'anchored', key: 'row-1', top: -76 })
+    expect(controller.isFollowing).toBe(true)
   })
 
   it('is over when the browser never reports its end', () => {
@@ -336,7 +334,6 @@ describe('a glide to a row', () => {
     vi.advanceTimersByTime(2_000)
 
     expect(glide.track(controller)).toBe(false)
-    vi.useRealTimers()
   })
 
   it('is over when its row leaves the transcript', () => {

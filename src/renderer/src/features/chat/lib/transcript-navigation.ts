@@ -104,13 +104,16 @@ export class TranscriptGlide {
 
   /**
    * The browser reports the end of a scroll. Returns whether it was the glide's, which is then
-   * over: the view is where the glide was heading. The end of an earlier scroll, such as the write
-   * that followed the live end just before the press, is reported a frame late and is not.
+   * over: the view is where the glide was heading, or at the end of content that shrank short of
+   * it. The end of an earlier scroll, such as the write that followed the live end just before the
+   * press, is reported a frame late and is not.
    */
   scrollEnded(controller: TranscriptViewportController) {
     const glide = this.current
     if (glide?.kind !== 'moving') return false
-    if (Math.abs(glide.scroller.scrollTop - glide.destination) > ARRIVED_PX) return false
+    const left = glide.destination - glide.scroller.scrollTop
+    const stoppedShort = left > ARRIVED_PX && controller.distanceToBottom() <= ARRIVED_PX
+    if (Math.abs(left) > ARRIVED_PX && !stoppedShort) return false
     const underWay = this.track(controller)
     this.current = null
     return underWay
