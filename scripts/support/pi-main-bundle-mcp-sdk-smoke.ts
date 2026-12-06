@@ -5,9 +5,10 @@
  * or WebSocket MCP connection loads when it starts. Only a bundle shows that its loaders find them
  * and read what they need, so this shows neither file loaded before its first use, parses a valid
  * and an invalid JSON-RPC message through the legacy transport adapter and compares both with the
- * SDK package's own `parseJSONRPCMessage`, sends a request to a legacy SSE server on loopback and
- * reads its reply (pi-main-bundle-legacy-sse-smoke.ts), and serves `initialize` and `tools/list`
- * through the bundle's OpenWaggle MCP server over an in-process transport.
+ * SDK package's own `parseJSONRPCMessage`, sends a request to a legacy SSE server and to a legacy
+ * WebSocket server on loopback and reads each reply (pi-main-bundle-legacy-sse-smoke.ts,
+ * pi-main-bundle-legacy-websocket-smoke.ts), and serves `initialize` and `tools/list` through the
+ * bundle's OpenWaggle MCP server over an in-process transport.
  */
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -27,6 +28,7 @@ import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../../src/main/mcp-server-sdk/m
 import { serveDualEraMcpStdio } from '../../src/main/mcp-server-stdio'
 import { createOpenWaggleMcpServer } from '../../src/main/openwaggle-mcp-server'
 import { checkBundledLegacySse } from './pi-main-bundle-legacy-sse-smoke'
+import { checkBundledLegacyWebSocket } from './pi-main-bundle-legacy-websocket-smoke'
 import type { OpenWaggleMcpServeGrant } from '../../src/main/openwaggle-mcp-server-policy'
 
 const REPLY_TIMEOUT_MS = 10_000
@@ -224,6 +226,7 @@ async function checkServer(bundleDirectory: string) {
 export async function checkBundledMcpSdks(bundleDirectory: string) {
   const parser = await checkParser(bundleDirectory)
   const sse = await checkBundledLegacySse()
+  const webSocket = await checkBundledLegacyWebSocket()
   const server = await checkServer(bundleDirectory)
-  return `${parser} and ${sse} through ${MCP_CLIENT_SDK_MODULE_FILE_NAME}, ${server} through ${MCP_SERVER_SDK_MODULE_FILE_NAME}`
+  return `${parser}, ${sse} and ${webSocket} through ${MCP_CLIENT_SDK_MODULE_FILE_NAME}, ${server} through ${MCP_SERVER_SDK_MODULE_FILE_NAME}`
 }
