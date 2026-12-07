@@ -130,6 +130,10 @@ The Homebrew tap picks up every Stable release by itself. winget gets `1.0.0` fr
 - Scheduled tasks (Heartbeats and Launch schedules, ADR 0057 and ADR 0058) shipped in a Beta build:
   their contract, `schedules:*` capabilities, `openwaggle schedules` CLI, agent tool actions,
   and Background start become covered surfaces at `1.0.0`.
+- The standalone Session Host (ADR 0079) shipped in a Beta build: the Host runs with no Electron API, owns
+  git, workspace files, terminals, provider sign-in and attachments, and stored credentials have
+  moved off Electron `safeStorage`. Changing either after `1.0.0` would break user data or the update
+  path.
 - No release blocker is open.
 
 `1.0.0` Stable additionally requires hand-written `CHANGELOG.md` notes for the whole v1 train
@@ -137,7 +141,9 @@ under `## [Unreleased]`; these can be written during the RC window.
 
 Everything else, including open feature, reliability-polish, dependency-pinning, and coverage
 issues, is post-v1. For Scheduled tasks that includes webhook triggers, cloud runs, project-shared
-tasks, importing Codex automations, scheduled Waggles, keep-awake, and a tray icon. A **release blocker** is any known bug that loses user data, prevents launch,
+tasks, importing Codex automations, scheduled Waggles, keep-awake, and a tray icon. Remote access past the
+standalone Session Host (network access, the browser client and OpenWaggle Portal, ADR 0080 and
+ADR 0081) is post-v1 as well. A **release blocker** is any known bug that loses user data, prevents launch,
 or blocks updating, at any stage. An open release blocker prevents entering RC; during RC it cuts a
 new `1.0.0-rc.N` and restarts the validation window. A bug whose persisted data is intact and only
 presents incorrectly is not a release blocker.
