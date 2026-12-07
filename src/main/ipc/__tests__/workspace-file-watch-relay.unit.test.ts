@@ -1,13 +1,14 @@
 import { EventEmitter } from 'node:events'
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RendererSurface } from '../../ports/desktop-shell/renderer-surfaces'
 
 interface FakeMachineConnection {
   readonly requests: [string, unknown[]][]
   streams: number
-  failNextWatch: boolean
+  /** How many of the next watches the Host refuses. */
+  refuseWatches: number
   beforeAnswer: (() => void) | null
   onStream: ((streamId: string, event: unknown) => void) | null
   onReconnected: (() => void) | null
@@ -16,7 +17,7 @@ interface FakeMachineConnection {
 const machine = vi.hoisted<FakeMachineConnection>(() => ({
   requests: [],
   streams: 0,
-  failNextWatch: false,
+  refuseWatches: 0,
   beforeAnswer: null,
   onStream: null,
   onReconnected: null,
@@ -26,8 +27,8 @@ vi.mock('../../session-host/gui-machine-client', () => ({
   requestGuiMachine: async (channel: string, _laneKey: string, args: unknown[]) => {
     machine.requests.push([channel, args])
     if (channel !== 'workspace-files:watch') return undefined
-    if (machine.failNextWatch) {
-      machine.failNextWatch = false
+    if (machine.refuseWatches > 0) {
+      machine.refuseWatches -= 1
       throw new Error('The folder cannot be watched.')
     }
     machine.streams += 1
@@ -50,9 +51,10 @@ installWorkspaceFileWatchRelay()
 function window(id: number) {
   const events = new EventEmitter()
   const sent: WorkspaceFilesChangedEvent[] = []
+  let destroyed = false
   const surface = fromPartial<RendererSurface>({
     id,
-    isDestroyed: () => false,
+    isDestroyed: () => destroyed,
     once(event: string, listener: () => void) {
       events.once(event, listener)
       return surface
@@ -69,7 +71,14 @@ function window(id: number) {
     surface,
     sent,
     destroyedListeners: () => events.listenerCount('destroyed'),
-    close: () => events.emit('destroyed'),
+    close: () => {
+      destroyed = true
+      events.emit('destroyed')
+    },
+    /** Gone without a `destroyed` event reaching the relay, as after a missed listener. */
+    vanish: () => {
+      destroyed = true
+    },
   }
 }
 
@@ -83,8 +92,12 @@ function requests(channel: string) {
 
 beforeEach(() => {
   machine.requests.length = 0
-  machine.failNextWatch = false
+  machine.refuseWatches = 0
   machine.beforeAnswer = null
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('the window half of the Files panel watcher', () => {
@@ -143,7 +156,7 @@ describe('the window half of the Files panel watcher', () => {
 
   it('takes no listener for a watch the Host refused, and asks the Host again next time', async () => {
     const page = window(23)
-    machine.failNextWatch = true
+    machine.refuseWatches = 1
 
     await expect(watchWorkspaceFolder(page.surface, '/project/refused')).rejects.toThrow(
       'The folder cannot be watched.',
@@ -187,5 +200,67 @@ describe('the window half of the Files panel watcher', () => {
     hostChange(`stream-${String(machine.streams)}`, 'fresh.ts')
     expect(page.sent.at(-1)?.paths).toEqual(['fresh.ts'])
     await unwatchWorkspaceFolder(page.surface.id, '/project/resync')
+  })
+
+  it('stops the Host stream when the window closed before the Host answered its watch', async () => {
+    const page = window(26)
+    machine.beforeAnswer = () => page.close()
+
+    await watchWorkspaceFolder(page.surface, '/project/closed-early')
+
+    const stream = `stream-${String(machine.streams)}`
+    expect(requests('workspace-files:unwatch')).toEqual([[stream]])
+    expect(page.destroyedListeners()).toBe(0)
+    machine.onReconnected?.()
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(requests('workspace-files:watch')).toEqual([['/project/closed-early']])
+    hostChange(stream, 'late.ts')
+    expect(page.sent).toEqual([])
+  })
+
+  it('stops the Host stream once a change finds every window of the folder gone', async () => {
+    const page = window(27)
+    await watchWorkspaceFolder(page.surface, '/project/vanished')
+    const stream = `stream-${String(machine.streams)}`
+
+    page.vanish()
+    hostChange(stream, 'a.ts')
+
+    await vi.waitFor(() => expect(requests('workspace-files:unwatch')).toEqual([[stream]]))
+    expect(page.sent).toEqual([])
+  })
+
+  it('retries a watch the Host refuses after a reconnect, then resumes it', async () => {
+    vi.useFakeTimers()
+    const page = window(28)
+    await watchWorkspaceFolder(page.surface, '/project/retried')
+    machine.refuseWatches = 2
+
+    machine.onReconnected?.()
+    await vi.advanceTimersByTimeAsync(1_250)
+
+    expect(requests('workspace-files:watch')).toHaveLength(4)
+    expect(page.sent).toEqual([{ workingPath: '/real/project/retried', paths: [], overflow: true }])
+    hostChange(`stream-${String(machine.streams)}`, 'fresh.ts')
+    expect(page.sent.at(-1)?.paths).toEqual(['fresh.ts'])
+    await unwatchWorkspaceFolder(page.surface.id, '/project/retried')
+  })
+
+  it('forgets a folder the Host keeps refusing, so the next view watches it afresh', async () => {
+    vi.useFakeTimers()
+    const page = window(29)
+    await watchWorkspaceFolder(page.surface, '/project/gone')
+    machine.refuseWatches = 4
+
+    machine.onReconnected?.()
+    await vi.advanceTimersByTimeAsync(5_250)
+
+    expect(requests('workspace-files:watch')).toHaveLength(5)
+    expect(page.sent).toEqual([{ workingPath: '/real/project/gone', paths: [], overflow: true }])
+    expect(page.destroyedListeners()).toBe(0)
+    await watchWorkspaceFolder(page.surface, '/project/gone')
+    expect(requests('workspace-files:watch')).toHaveLength(6)
+    expect(page.destroyedListeners()).toBe(1)
+    await unwatchWorkspaceFolder(page.surface.id, '/project/gone')
   })
 })

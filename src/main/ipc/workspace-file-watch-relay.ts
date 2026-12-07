@@ -22,6 +22,8 @@ const logger = createLogger('workspace-file-watch-relay')
 const LANE_HASH_LENGTH = 16
 /** Stream ids whose first change came before the answer that named them, kept latest only. */
 const MAX_EARLY_STREAMS = 16
+/** Waits between the attempts to watch a folder again after a reconnect the Host refused. */
+const RESUBSCRIBE_RETRY_DELAYS_MS = [250, 1_000, 4_000]
 
 const watchAnswerSchema = Schema.Struct({ workingPath: Schema.String, streamId: Schema.String })
 
@@ -45,6 +47,8 @@ interface WatchedFolder {
 const folders = new Map<string, WatchedFolder>()
 const foldersByStream = new Map<string, WatchedFolder>()
 const earlyEvents = new Map<string, WorkspaceFilesChangedEvent>()
+/** Counts reconnects, so the retries of an older one stop when a newer one starts its own. */
+let reconnects = 0
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error)
@@ -82,11 +86,28 @@ function serialized<T>(folder: WatchedFolder, step: () => Promise<T>) {
   })
 }
 
-function sendToWindows(folder: WatchedFolder, event: WorkspaceFilesChangedEvent) {
+/** Forgets the folder's closed windows; answers whether that left it with none. */
+function pruneClosedWindows(folder: WatchedFolder) {
+  const before = folder.windows.size
   for (const [id, { surface }] of folder.windows) {
     if (surface.isDestroyed()) folder.windows.delete(id)
-    else surface.send('workspace-files:changed', event)
   }
+  return before > 0 && folder.windows.size === 0
+}
+
+/** Stops the Host's stream of a folder whose last window went away without an unwatch. */
+function releaseIfUnwatched(folder: WatchedFolder) {
+  void serialized(folder, async () => {
+    if (folder.windows.size === 0) await unsubscribe(folder)
+  })
+}
+
+function sendToWindows(folder: WatchedFolder, event: WorkspaceFilesChangedEvent) {
+  if (pruneClosedWindows(folder)) {
+    releaseIfUnwatched(folder)
+    return
+  }
+  for (const { surface } of folder.windows.values()) surface.send('workspace-files:changed', event)
 }
 
 function relayChange(streamId: string, event: WorkspaceFilesChangedEvent) {
@@ -152,6 +173,12 @@ export function watchWorkspaceFolder(surface: RendererSurface, requestedPath: st
   const folder = folderFor(requestedPath)
   return serialized(folder, async () => {
     if (folder.streamId === null) await subscribe(folder)
+    // The window closed while the Host started the watch: its `destroyed` already fired.
+    if (surface.isDestroyed()) {
+      pruneClosedWindows(folder)
+      if (folder.windows.size === 0) await unsubscribe(folder)
+      return folder.workingPath ?? requestedPath
+    }
     addWindow(folder, surface)
     const early = folder.streamId === null ? undefined : earlyEvents.get(folder.streamId)
     if (early && folder.streamId !== null) {
@@ -172,11 +199,45 @@ export function unwatchWorkspaceFolder(surfaceId: number, requestedPath: string)
   })
 }
 
+function delay(milliseconds: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
+}
+
+/**
+ * Watches a folder again, retrying a refusal a few times; answers whether the folder has a stream
+ * or no longer needs one. Stops early when a newer reconnect takes over.
+ */
+async function resubscribe(folder: WatchedFolder, reconnect: number) {
+  for (let attempt = 0; ; attempt += 1) {
+    pruneClosedWindows(folder)
+    if (reconnect !== reconnects || folder.windows.size === 0 || folder.streamId !== null) {
+      return true
+    }
+    try {
+      await subscribe(folder)
+      return true
+    } catch (error) {
+      const wait = RESUBSCRIBE_RETRY_DELAYS_MS[attempt]
+      if (wait === undefined) {
+        logger.warn('A folder watch did not resume after the Session Host came back', {
+          error: message(error),
+        })
+        return false
+      }
+      await delay(wait)
+    }
+  }
+}
+
 /**
  * The Host dropped every stream of the old machine connection: watch each folder again and send
- * its windows `overflow`, which the renderer reads as "read the listing again".
+ * its windows `overflow`, which the renderer reads as "read the listing again". A folder the
+ * Host still refuses after the retries is forgotten, windows and all, so the next view that
+ * opens it watches it afresh instead of waiting on a watch that will never come.
  */
 function resubscribeAll() {
+  reconnects += 1
+  const reconnect = reconnects
   for (const folder of folders.values()) {
     if (folder.streamId !== null) {
       foldersByStream.delete(folder.streamId)
@@ -184,18 +245,15 @@ function resubscribeAll() {
     }
     void serialized(folder, async () => {
       if (folder.windows.size === 0 || folder.streamId !== null) return
-      try {
-        await subscribe(folder)
-      } catch (error) {
-        logger.warn('A folder watch did not resume after the Session Host came back', {
-          error: message(error),
-        })
-      }
+      const watched = await resubscribe(folder, reconnect)
+      if (reconnect !== reconnects) return
       sendToWindows(folder, {
         workingPath: folder.workingPath ?? folder.requestedPath,
         paths: [],
         overflow: true,
       })
+      if (watched) return
+      for (const surfaceId of [...folder.windows.keys()]) removeWindow(folder, surfaceId)
     }).catch((error: unknown) => {
       logger.warn('A folder watch did not resume', { error: message(error) })
     })
