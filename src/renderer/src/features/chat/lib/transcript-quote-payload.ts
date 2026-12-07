@@ -1,3 +1,4 @@
+import { ATTACHMENT } from '@shared/constants/resource-limits'
 import {
   escapeXml,
   limitText,
@@ -30,16 +31,21 @@ export interface TranscriptQuoteLimits {
   readonly maxSourceCharacters: number
   readonly maxSourceBytes: number
   readonly maxHighlightedCharacters: number
+  /** The whole XML, escaping included: what the agent reads of an attachment. */
+  readonly maxXmlCharacters: number
 }
 
 /**
  * The terminal context's budget for the agent's source, across a quote's excerpts: 16,384
- * characters and 32 KiB of UTF-8, whichever comes first. The highlight is capped by characters only.
+ * characters and 32 KiB of UTF-8, whichever comes first. The highlight is capped by characters
+ * only. The whole quote must also fit the text the Host keeps of an attachment, which the agent
+ * reads; past it, the source is cut further, then the highlight.
  */
 export const TRANSCRIPT_QUOTE_LIMITS: TranscriptQuoteLimits = {
   maxSourceCharacters: 16_384,
   maxSourceBytes: 32_768,
   maxHighlightedCharacters: 16_384,
+  maxXmlCharacters: ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS,
 }
 
 const NAME_PREFIX = 'Quote · '
@@ -132,23 +138,10 @@ function excerptAttributes(excerpt: TranscriptQuoteExcerpt) {
   return attributes.join(' ')
 }
 
-/**
- * Serializes a Transcript quote as one XML attachment. The source and highlight budgets apply
- * across every excerpt, so a quote over several messages cannot bypass them.
- */
-export function buildTranscriptQuotePayload(
-  excerpts: readonly TranscriptQuoteExcerpt[],
-  limits: TranscriptQuoteLimits = TRANSCRIPT_QUOTE_LIMITS,
-) {
-  const quoted = excerpts.flatMap((excerpt) => {
-    const highlighted = normalizeSelectedText(excerpt.highlighted).trim()
-    return highlighted.length === 0
-      ? []
-      : [{ ...excerpt, highlighted, source: normalizeSelectedText(excerpt.source) }]
-  })
-  const first = quoted[0]
-  if (first === undefined) return null
+type QuotedExcerpt = TranscriptQuoteExcerpt
 
+/** The quote's XML within the source and highlight budgets, shared across every excerpt. */
+function serializeQuote(quoted: readonly QuotedExcerpt[], limits: TranscriptQuoteLimits) {
   const sourceBudget: Budget = {
     characters: limits.maxSourceCharacters,
     bytes: limits.maxSourceBytes,
@@ -171,11 +164,50 @@ export function buildTranscriptQuotePayload(
     ].join('\n')
   })
 
-  const xml = [
+  return [
     `<transcript_context version="1" source="transcript_selection" truncated="${String(truncated)}">`,
     `<note>${NOTE}</note>`,
     ...body,
     '</transcript_context>',
   ].join('\n')
-  return { xml, name: chipName(first.highlighted) }
+}
+
+/**
+ * The quote's XML within `maxXmlCharacters`: each pass takes what is over from the source, and
+ * from the highlight once no source is left. Escaping makes the XML longer than the text it holds,
+ * so it may take a few passes; every pass shrinks a budget, so they end.
+ */
+function fittedQuote(quoted: readonly QuotedExcerpt[], limits: TranscriptQuoteLimits) {
+  let fitted = limits
+  let xml = serializeQuote(quoted, fitted)
+  while (xml.length > limits.maxXmlCharacters) {
+    const over = xml.length - limits.maxXmlCharacters
+    const { maxSourceCharacters, maxHighlightedCharacters } = fitted
+    if (maxSourceCharacters === 0 && maxHighlightedCharacters === 0) break
+    fitted =
+      maxSourceCharacters > 0
+        ? { ...fitted, maxSourceCharacters: Math.max(0, maxSourceCharacters - over) }
+        : { ...fitted, maxHighlightedCharacters: Math.max(0, maxHighlightedCharacters - over) }
+    xml = serializeQuote(quoted, fitted)
+  }
+  return xml
+}
+
+/**
+ * Serializes a Transcript quote as one XML attachment. The source and highlight budgets apply
+ * across every excerpt, so a quote over several messages cannot bypass them.
+ */
+export function buildTranscriptQuotePayload(
+  excerpts: readonly TranscriptQuoteExcerpt[],
+  limits: TranscriptQuoteLimits = TRANSCRIPT_QUOTE_LIMITS,
+) {
+  const quoted = excerpts.flatMap((excerpt) => {
+    const highlighted = normalizeSelectedText(excerpt.highlighted).trim()
+    return highlighted.length === 0
+      ? []
+      : [{ ...excerpt, highlighted, source: normalizeSelectedText(excerpt.source) }]
+  })
+  const first = quoted[0]
+  if (first === undefined) return null
+  return { xml: fittedQuote(quoted, limits), name: chipName(first.highlighted) }
 }
