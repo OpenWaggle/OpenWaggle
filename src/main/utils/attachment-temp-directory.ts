@@ -4,10 +4,11 @@ import path from 'node:path'
 import { appPaths } from '../desktop-shell/app-paths'
 
 /**
- * The directory the app writes copies of attachments it produced itself into: a pasted image or a
- * Session resource copy (the window, `ipc/attachment-preparation.ts`), the JPEG a HEIC is decoded
- * into (the Session Host, `utils/attachment-preparation.ts`), a prompt written from long text. It
- * lives in `utils/` because both processes need it and `utils/` may not import `ipc/`.
+ * The directory the Session Host writes copies of attachments the app produced itself into
+ * (ADR 0079): a pasted image or a Session resource copy
+ * (`application/host-image-attachment-operations.ts`), the JPEG a HEIC is decoded into
+ * (`utils/attachment-preparation.ts`) and a prompt written from long text
+ * (`utils/attachment-temp-files.ts`). The window writes none of them.
  */
 const TEMP_ATTACHMENTS_DIRECTORY_NAME = 'temp-attachments'
 
@@ -17,13 +18,13 @@ export async function ensureTempAttachmentsDirectory() {
   return tempAttachmentsDir
 }
 
-/** Private to the app, like the copies the window writes for the images it produced itself. */
+/** Private to the app, like every copy the Host writes here. */
 const PRIVATE_ATTACHMENT_FILE_MODE = 0o600
 
 /**
  * Writes the JPEG the Host decodes a HEIC into, and answers the path the attachment then owns:
  * hydration re-reads that path and checks it against `sizeBytes`. Its `attachment-` prefix tells
- * it apart in a support log from the window's `resource-<uuid>/` copies.
+ * it apart in a support log from the `resource-<uuid>/` copies of pasted and resource images.
  */
 export async function writeTempAttachment(
   bytes: Uint8Array,
