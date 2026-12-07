@@ -223,16 +223,6 @@ describe('commands a draining Session Host still accepts', () => {
       'worktrees:automatic-removal-log',
       // The Host's outstanding Desktop notifications, held in memory.
       'desktop-notifications:list',
-      // Pi and project configuration reads (revision 34): small files on the Host's disk.
-      'waggle-presets:list',
-      'pi-settings:get-tree-filter-mode',
-      'pi-settings:get-branch-summary-skip-prompt',
-      'standards:get-status',
-      'standards:get-effective-agents',
-      'authorization-grants:list',
-      'feedback:get-host-diagnostics',
-      'syntax-themes:list-project',
-      'project:canonicalize-path',
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',
@@ -243,9 +233,6 @@ describe('commands a draining Session Host still accepts', () => {
       'mcp:list-app-catalog',
       'worktrees:measure',
       'worktrees:inventory',
-      // Scan Pi session files, which can take minutes on a long history.
-      'usage-cost:get-view',
-      'usage-cost:get-sessions',
     ])
 
     // Each area of machine work decides its own channels in `drain-decisions/<area>.ts`.

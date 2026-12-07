@@ -62,10 +62,16 @@ export const MACHINE_V1_CONFIG_READ_ONLY_CHANNELS =
   [] as const satisfies readonly (typeof MACHINE_V1_CONFIG_CHANNELS)[number][]
 
 /**
- * Channels that change state but start no work, such as answering or cancelling work already
- * running: a draining Host still answers them, so a person can end what holds the drain open.
+ * Channels that change state but start no work: a draining Host still answers them. Saving or
+ * deleting a preset and setting the tree filter are one short file write each.
+ * `access-profiles:manage` stays refused: it stages, records and installs a credential, which
+ * `local-access-v1` from the CLI is refused for during a drain as well.
  */
-export const HOST_UI_REVISION_34_CONFIG_SETTLING_CHANNELS = [] as const satisfies readonly Exclude<
+export const HOST_UI_REVISION_34_CONFIG_SETTLING_CHANNELS = [
+  'waggle-presets:save',
+  'waggle-presets:delete',
+  'pi-settings:set-tree-filter-mode',
+] as const satisfies readonly Exclude<
   (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number],
   (typeof HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS)[number]
 >[]
