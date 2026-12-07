@@ -132,8 +132,10 @@ function persistRegistry() {
   if (!filePath) {
     return Promise.reject(new Error('The prepared attachment registry is not configured.'))
   }
-  writeQueue = writeQueue.then(() => writeRegistry(filePath))
-  return writeQueue
+  // One failed write fails its own caller only: the queue goes on, so a later write still runs.
+  const write = writeQueue.then(() => writeRegistry(filePath))
+  writeQueue = write.catch(() => undefined)
+  return write
 }
 
 export function configurePreparedAttachmentRegistry(userDataPath: string) {
