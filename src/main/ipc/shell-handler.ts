@@ -7,6 +7,7 @@ import * as Effect from 'effect/Effect'
 import {
   readDesktopNativeAdmissionIssue,
   recoverDesktopNativeAdmissionWithTerminals,
+  watchDesktopNativeAdmission,
 } from '../desktop-native-admission'
 import { appPaths } from '../desktop-shell/app-paths'
 import { clipboard } from '../desktop-shell/clipboard'
@@ -89,6 +90,7 @@ export function registerShellHandlers() {
 
   typedHandle('app:get-logs-path', () => Effect.sync(() => appPaths.logs()))
   // The window's browser half and the Session Host's terminal half (ADR 0079).
+  watchDesktopNativeAdmission()
   typedHandle('app:get-native-admission-issue', () =>
     Effect.promise(() => readDesktopNativeAdmissionIssue()),
   )

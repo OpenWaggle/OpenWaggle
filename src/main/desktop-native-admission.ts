@@ -2,7 +2,8 @@ import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import type { DesktopNativeRecoveryOutcome } from '@shared/types/openwaggle-desktop-api'
 import type { TerminalsInDoubt } from '@shared/types/terminal'
 import { createLogger } from './logger'
-import { requestGuiMachine } from './session-host/gui-machine-client'
+import { onGuiMachineReconnected, requestGuiMachine } from './session-host/gui-machine-client'
+import { broadcastToWindows } from './utils/broadcast'
 import { userFacingErrorDetail } from './utils/describe-error'
 
 const logger = createLogger('desktop-native-admission')
@@ -116,18 +117,74 @@ function terminalsInDoubtReason(inDoubt: TerminalsInDoubt | null) {
   return inDoubt.legacy ? LEGACY_TERMINALS_IN_DOUBT_REASON : TERMINALS_IN_DOUBT_REASON
 }
 
+/** The refusal code of `TerminalsInDoubtError` on the Session Host. */
+const TERMINALS_IN_DOUBT_CODE = 'terminals_in_doubt'
+/** How long after a failed read of the terminal half the windows read the notice again. */
+const ADMISSION_RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000]
+let admissionRetries = 0
+let admissionRetry: ReturnType<typeof setTimeout> | null = null
+
+/** Asks every window to read the paused-tools notice again. */
+function announceDesktopNativeAdmissionChanged() {
+  broadcastToWindows('app:native-admission-changed', null)
+}
+
+function retryDesktopNativeAdmissionRead() {
+  if (admissionRetry !== null) return
+  const delay = ADMISSION_RETRY_DELAYS_MS[admissionRetries]
+  if (delay === undefined) return
+  admissionRetries += 1
+  admissionRetry = setTimeout(() => {
+    admissionRetry = null
+    announceDesktopNativeAdmissionChanged()
+  }, delay)
+  admissionRetry.unref?.()
+}
+
+/**
+ * Keeps the notice current with the Session Host: a Host that came back may have stopped with
+ * terminals in doubt, so every window reads the notice again (ADR 0079).
+ */
+export function watchDesktopNativeAdmission() {
+  onGuiMachineReconnected(() => {
+    admissionRetries = 0
+    if (admissionRetry !== null) clearTimeout(admissionRetry)
+    admissionRetry = null
+    announceDesktopNativeAdmissionChanged()
+  })
+}
+
+/**
+ * A removal the Session Host refused for terminals in doubt: the notice shows the way out, so the
+ * windows read it again in case they loaded it before the Host had any.
+ */
+export function noticeTerminalsInDoubtRefusal(error: unknown) {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    Reflect.get(error, 'code') === TERMINALS_IN_DOUBT_CODE
+  ) {
+    announceDesktopNativeAdmissionChanged()
+  }
+}
 /**
  * The paused-tools notice (ADR 0049): the window's browser half and the Session Host's terminal
- * half (ADR 0079), or null when neither is paused. A Host the window cannot reach adds nothing.
+ * half (ADR 0079), or null when neither is paused. A Host the window cannot read adds nothing
+ * now; the windows read the notice again a little later, and when the Host comes back.
  */
 export async function readDesktopNativeAdmissionIssue() {
   const browserIssue = getDesktopNativeAdmissionIssue()
   const inDoubt = await requestGuiMachine('terminal:read-in-doubt', ADMISSION_LANE, [])
-    .then((answer) => decodeUnknownOrThrow(terminalsInDoubtSchema, answer))
+    .then((answer) => {
+      const decoded = decodeUnknownOrThrow(terminalsInDoubtSchema, answer)
+      admissionRetries = 0
+      return decoded
+    })
     .catch((error: unknown) => {
       logger.warn('Could not read the terminals the Session Host has in doubt', {
         error: error instanceof Error ? error.message : String(error),
       })
+      retryDesktopNativeAdmissionRead()
       return null
     })
   const terminalIssue = terminalsInDoubtReason(inDoubt)

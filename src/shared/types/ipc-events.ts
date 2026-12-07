@@ -142,6 +142,10 @@ export interface IpcEventChannelMap {
   'desktop-notifications:open-scheduled-task': {
     payload: { readonly taskId: string }
   }
+  /** The paused desktop tools notice may have changed: read `app:get-native-admission-issue`. */
+  'app:native-admission-changed': {
+    payload: null
+  }
   /** A Session link was opened; take it with `app:take-open-session-link-request` (ADR 0056). */
   'app:open-session-link-requested': {
     payload: null

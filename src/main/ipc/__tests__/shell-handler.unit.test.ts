@@ -38,6 +38,7 @@ vi.mock('@shared/build-identity-runtime', () => ({ BUILD_CHANNEL: 'beta' }))
 vi.mock('../../desktop-native-admission', () => ({
   readDesktopNativeAdmissionIssue: async () => mockNativeAdmissionIssue(),
   recoverDesktopNativeAdmissionWithTerminals: () => mockRecoverNativeAdmission(),
+  watchDesktopNativeAdmission: () => undefined,
 }))
 
 vi.mock('electron', () => ({

@@ -3,13 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 const requestGuiMachine = vi.hoisted(() =>
   vi.fn<(channel: string, laneKey: string, args: readonly unknown[]) => Promise<unknown>>(),
 )
-vi.mock('../session-host/gui-machine-client', () => ({ requestGuiMachine }))
+const reconnected = vi.hoisted(() => new Array<() => void>())
+const broadcastToWindows = vi.hoisted(() => vi.fn())
+vi.mock('../session-host/gui-machine-client', () => ({
+  requestGuiMachine,
+  onGuiMachineReconnected: (listener: () => void) => reconnected.push(listener),
+}))
+vi.mock('../utils/broadcast', () => ({ broadcastToWindows }))
 
 import {
   DesktopNativeRecoveryUnavailableError,
   makeDesktopNativeAdmission,
+  noticeTerminalsInDoubtRefusal,
   readDesktopNativeAdmissionIssue,
   recoverDesktopNativeAdmissionWithTerminals,
+  watchDesktopNativeAdmission,
 } from '../desktop-native-admission'
 
 describe('desktop native admission quarantine', () => {
@@ -157,5 +165,41 @@ describe('the Session Host half of the paused-tools notice', () => {
       outcome: 'failed',
       retryable: true,
     })
+  })
+
+  it('asks the windows to read the notice again when the Host comes back or refuses a removal', () => {
+    watchDesktopNativeAdmission()
+    broadcastToWindows.mockClear()
+
+    for (const listener of reconnected) listener()
+    expect(broadcastToWindows).toHaveBeenCalledExactlyOnceWith('app:native-admission-changed', null)
+
+    noticeTerminalsInDoubtRefusal(Object.assign(new Error('refused'), { code: 'conflict' }))
+    noticeTerminalsInDoubtRefusal(
+      Object.assign(new Error('refused'), { code: 'terminals_in_doubt' }),
+    )
+    expect(broadcastToWindows).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the notice again later when the Host could not be read', async () => {
+    vi.useFakeTimers()
+    try {
+      // A reconnect starts the retries over.
+      watchDesktopNativeAdmission()
+      for (const listener of reconnected) listener()
+      broadcastToWindows.mockClear()
+      requestGuiMachine.mockRejectedValueOnce(new Error('timed out'))
+      await readDesktopNativeAdmissionIssue()
+      expect(broadcastToWindows).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      expect(broadcastToWindows).toHaveBeenCalledExactlyOnceWith(
+        'app:native-admission-changed',
+        null,
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

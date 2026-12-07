@@ -234,16 +234,19 @@ export function hostHandle<C extends HostBackedGuiChannel>(
       result: unknown,
       ...args: IpcInvokeArgs<C>
     ) => EffectType<void, unknown, GuiServices>
+    /** Sees the Session Host's refusal before the renderer gets it. */
+    readonly onRemoteFailure?: (error: unknown) => void
   } = {},
 ) {
   if (!HOST_BACKED_GUI_CHANNELS.some((candidate) => candidate === channel)) {
     throw new Error(`Host-backed IPC channel is not declared: ${channel}`)
   }
   rawHandle(channel, async (event, ...args) => {
-    const remoteArgs = options.prepareRemoteArgs
-      ? await options.prepareRemoteArgs(event, ...args)
-      : args
-    const remote = await invokeConfiguredHostUiRaw(channel, remoteArgs)
+    const remoteArgs = (await options.prepareRemoteArgs?.(event, ...args)) ?? args
+    const remote = await invokeConfiguredHostUiRaw(channel, remoteArgs).catch((error: unknown) => {
+      options.onRemoteFailure?.(error)
+      throw error
+    })
     if (!remote.handled) throw new GuiSessionHostNotAttachedError(channel)
     if (options.afterRemote) {
       await runGuiEffect(options.afterRemote(remote.result, ...args)).catch((error: unknown) => {
