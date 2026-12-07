@@ -1,6 +1,7 @@
 import type { OAuthAccountInfo, OAuthFlowStatus, OAuthProvider } from '@shared/types/auth'
 import { isOAuthProvider } from '@shared/types/auth'
 import * as Effect from 'effect/Effect'
+import { rendererWindows } from '../app-windows'
 import { recordUsageStatisticsObservation } from '../application/usage-statistics-recording'
 import {
   cancelOAuth,
@@ -10,7 +11,6 @@ import {
   startOAuth,
   submitCode,
 } from '../auth'
-import { getAllBrowserWindows } from '../desktop-ui'
 import { runGuiEffect } from '../gui-runtime'
 import { ProviderAuthService } from '../ports/provider-auth-service'
 import { ProviderOAuthService } from '../ports/provider-oauth-service'
@@ -23,7 +23,7 @@ function broadcastOAuthStatus(status: OAuthFlowStatus) {
   if (status.type === 'success') {
     void runGuiEffect(recordUsageStatisticsObservation({ kind: 'provider-connected' }))
   }
-  for (const window of getAllBrowserWindows()) {
+  for (const window of rendererWindows()) {
     window.webContents.send('auth:oauth-status', status)
   }
 }

@@ -8,6 +8,8 @@ const mockGetUpdateStatus = vi.fn()
 const mockAppGetVersion = vi.fn((_arg?: string) => '0.1.0')
 const mockListActiveRuns = vi.fn<() => unknown[]>(() => [])
 const mockShowMessageBoxOptions: { readonly message?: string }[] = []
+const mockShowMessageBoxOwners: unknown[] = []
+const focusedRenderer: { window: DesktopWindow | null } = { window: null }
 const mockShowMessageBox = vi.fn(() => Promise.resolve({ response: 2 }))
 const mockInterruptSessionRun = vi.fn((_sessionId: string) => Effect.void)
 const handlers = new Map<string, (...args: unknown[]) => unknown>()
@@ -48,8 +50,9 @@ vi.mock('../../application/host-ui-agent-operation', () => ({
   listHostUiActiveActivities: () => Effect.succeed([]),
 }))
 vi.mock('../../desktop-ui', () => ({
-  getAllBrowserWindows: () => [],
-  showMessageBox: (_window: unknown, options: { readonly message?: string }) => {
+  getFocusedRendererWindow: () => focusedRenderer.window,
+  showMessageBox: (owner: unknown, options: { readonly message?: string }) => {
+    mockShowMessageBoxOwners.push(owner)
     mockShowMessageBoxOptions.push(options)
     return mockShowMessageBox()
   },
@@ -68,6 +71,9 @@ vi.mock('../../logger', () => ({
   }),
 }))
 
+import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
+import { registerMainWindow } from '../../app-windows'
+import type { DesktopWindow } from '../../ports/desktop-shell/desktop-windows'
 import { registerUpdaterHandlers } from '../updater-handler'
 
 describe('updater-handler', () => {
@@ -119,6 +125,7 @@ describe('updater-handler', () => {
       mockListActiveRuns.mockReturnValue([])
       mockShowMessageBox.mockClear()
       mockInterruptSessionRun.mockClear()
+      focusedRenderer.window = null
     })
 
     it('installs without asking when no agent run is active', async () => {
@@ -168,6 +175,24 @@ describe('updater-handler', () => {
 
       expect(mockInterruptSessionRun).toHaveBeenCalledWith('session-1')
       expect(mockInstallUpdate).toHaveBeenCalledOnce()
+    })
+
+    // The dialog used to belong to whichever window Electron listed first, such as a Browser
+    // preview picture-in-picture viewer.
+    it.each([
+      { focused: 'a renderer window', owner: 'that window', rendererFocused: true },
+      { focused: 'no renderer window', owner: 'the main window', rendererFocused: false },
+    ])('gives the dialog to $owner when $focused has focus', async ({ rendererFocused }) => {
+      const main = fakeDesktopWindow()
+      const focused = fakeDesktopWindow()
+      registerMainWindow(main.window)
+      focusedRenderer.window = rendererFocused ? focused.window : null
+      mockListActiveRuns.mockReturnValue([{ activity: 'agent-run', sessionId: 'session-1' }])
+      registerUpdaterHandlers()
+
+      await handlers.get('updater:install')?.({})
+
+      expect(mockShowMessageBoxOwners.at(-1)).toBe(rendererFocused ? focused.window : main.window)
     })
   })
 
