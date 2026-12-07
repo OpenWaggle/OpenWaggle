@@ -31,3 +31,14 @@ The user can lift the quarantine. The notice has a **Recover desktop tools** act
 
 - ADR 0030's sentence that an unclean exit cannot be cleared by waiting or restarting still holds. A user action can now clear it.
 - If the user is wrong, an orphaned process from the old window, or a Git child of a dead Host, may keep running while the new window archives or deletes its Workspace. That is the risk ADR 0030 guarded against. The user now takes it on knowingly instead of losing desktop tools for good.
+
+## Amendment: the terminal half moved to the Session Host (ADR 0079, PR 1 of #597)
+
+Terminals run in the Session Host from Local Session revision 34. The window owns no PTY, so a window that closes uncleanly leaves no terminal in doubt: its shells keep running in the Host. The quarantine this ADR lets the user lift now has two halves, shown in one notice with one **Recover desktop tools** action.
+
+- **Browser half, unchanged.** The window still owns its browser previews. An unclean window exit quarantines them as before, through the reverse bridge, the browser fences and `recoverOwner`. While it holds, browser previews and archiving or deleting any session stay blocked.
+- **Terminal half, new.** The Host keeps a journal of the terminals it runs (`terminal_ownership` and `terminal_roots`, migration 95). A Host that stops without closing its terminals, for example because it was killed, leaves its rows open, and the next Host reads them as terminals in doubt. The migration also reads a revision-33 window that never wrote its closure receipt as terminals in doubt, once, with no owners or paths, because that window never recorded them. While terminals are in doubt the Host refuses only the operations that would remove what they may still use: archiving or deleting a session whose terminal is in doubt, and removing a worktree that holds one (`terminals_in_doubt`, a conflict). The legacy case refuses every such operation. New terminals, runs and everything else keep working.
+- **One attestation.** The notice text names terminals only when the Host has terminals in doubt. Choosing **Recover desktop tools** recovers the browser half first and then sends `terminal:recover-in-doubt`, which marks the rows closed. As before, nothing lifts either half on its own.
+- **Terminal lifetime.** A clean quit asks the Host to close every terminal, with history kept. When the last desktop app disconnects without quitting, the Host keeps its terminals for 10 minutes (`TERMINAL_ORPHAN_GRACE_MS`), holding a `terminal` liveness owner, so a reopened app reattaches with scrollback. Then it closes them, with history kept. Stopping or updating the Host closes them in its drain.
+
+The considered option "Journal PTY root identities and recover when none is alive" is now half done: the journal exists, with each root's PID and birth identity. Recovery still waits for the person, because detached descendants are not recorded.
