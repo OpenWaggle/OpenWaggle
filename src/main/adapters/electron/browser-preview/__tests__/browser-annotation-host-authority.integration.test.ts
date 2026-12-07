@@ -86,7 +86,10 @@ it('sends a browser annotation with a real Host capability and immutable provena
     const annotation = await artifacts.prepareAnnotationAttachment(annotationPayload(), screenshot)
     if (!annotation) throw new Error('Expected a prepared annotation.')
     expect(annotation.id).not.toBe(screenshot.id)
-    await expect(resolvePreparedAttachmentCapability(annotation)).resolves.toEqual(annotation)
+    // The Session Host holds the capability; the window writes no registry entry (ADR 0079).
+    await expect(resolvePreparedAttachmentCapability(annotation)).rejects.toThrow(
+      'Attachment was not prepared by this app',
+    )
     const changed = await artifacts.prepareAnnotationAttachment(
       annotationPayload('Use a different layout.'),
       screenshot,

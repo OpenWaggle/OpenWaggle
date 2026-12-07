@@ -4,17 +4,28 @@ import type {
   InlineVisualizationDownloadInput,
   InlineVisualizationFrameRegisterInput,
   InlineVisualizationFrameUnregisterInput,
+  InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
 
-/** Only the requested owner's working-directory fields may authorize a source read. */
-export const inlineVisualizationSourceOwnerResultSchema = Schema.NullOr(
-  Schema.Struct({
-    id: Schema.String,
-    projectPath: Schema.NullOr(Schema.String),
-    environmentMode: Schema.optionalKey(Schema.Literals(['local', 'worktree'])),
-    worktreePath: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  }),
-)
+/** What the Session Host read for a visualization frame (`inline-visualization:read-source`). */
+export const inlineVisualizationReadResultSchema: Schema.Codec<InlineVisualizationReadResult> =
+  Schema.Union([
+    Schema.Struct({
+      status: Schema.Literal('loaded'),
+      contents: Schema.String,
+      sizeBytes: Schema.Number,
+    }),
+    Schema.Struct({
+      status: Schema.Literal('unavailable'),
+      reason: Schema.Literals([
+        'invalid-path',
+        'missing',
+        'too-large',
+        'read-failed',
+        'session-missing',
+      ]),
+    }),
+  ])
 
 export const inlineVisualizationFrameRegisterInputSchema: Schema.Codec<InlineVisualizationFrameRegisterInput> =
   Schema.Struct({

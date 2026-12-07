@@ -1,23 +1,22 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { PERCENT_BASE } from '@shared/constants/math'
 import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import { TIME_UNIT } from '@shared/constants/time'
+import { appPaths } from '../desktop-shell/app-paths'
+import { createLogger } from '../logger'
+import { configurePreparedAttachmentRegistry } from './attachment-registry'
 import {
   ensureTempAttachmentsDirectory,
   isNamedTempAttachmentDirectory,
-} from '../utils/attachment-temp-directory'
-import { createLogger } from '../logger'
-import { broadcastToWindows } from '../utils/broadcast'
+} from './attachment-temp-directory'
 
-const logger = createLogger('ipc/attachments')
+const logger = createLogger('attachments/temp-files')
 const MILLISECONDS_PER_HOUR =
   TIME_UNIT.SECONDS_PER_MINUTE * TIME_UNIT.SECONDS_PER_MINUTE * TIME_UNIT.MILLISECONDS_PER_SECOND
 const TEMP_ATTACHMENT_RETENTION_MS = TIME_UNIT.HOURS_PER_DAY * MILLISECONDS_PER_HOUR
 const TEMP_PROMPT_FILENAME_PREFIX = 'prompt-'
 const TEMP_PROMPT_FILENAME_EXTENSION = '.md'
-const TEMP_TEXT_ATTACHMENT_WRITE_CHUNK_BYTES = 32 * BYTES_PER_KIBIBYTE
 export const TEXT_ATTACHMENT_MAX_SIZE_MB =
   ATTACHMENT.MAX_SIZE_BYTES / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)
 // Every name the app writes into the directory, so the cleanup below can reach it: a prompt's
@@ -29,6 +28,18 @@ const TEMP_ATTACHMENT_FILENAME_PATTERN =
 /** A directory holding one named prompt file (`createTempPromptPath`). */
 const TEMP_PROMPT_DIRECTORY_PATTERN = /^prompt-\d+-[0-9a-f]{8}$/u
 const TEMP_PROMPT_DIRECTORY_SUFFIX_BYTES = 4
+/** Only the app reads a prompt it wrote, as with the image copies. */
+const PRIVATE_PROMPT_FILE_MODE = 0o600
+const PRIVATE_PROMPT_DIRECTORY_MODE = 0o700
+
+/**
+ * Points the prepared-attachment registry at this profile's file. Only the Session Host writes it
+ * (ADR 0079); it loads the file on first use and is called again before each use, which changes
+ * nothing once it points there.
+ */
+export function configureHostAttachmentRegistry() {
+  configurePreparedAttachmentRegistry(appPaths.userData())
+}
 
 function describeUnknownError(error: unknown) {
   return error instanceof Error ? { message: error.message } : { message: String(error) }
@@ -50,10 +61,24 @@ export async function createTempPromptPath(name: string | undefined, timestamp =
     tempAttachmentsDir,
     `${TEMP_PROMPT_FILENAME_PREFIX}${String(timestamp)}-${randomBytes(TEMP_PROMPT_DIRECTORY_SUFFIX_BYTES).toString('hex')}`,
   )
-  await fs.mkdir(directory, { recursive: true })
+  await fs.mkdir(directory, { recursive: true, mode: PRIVATE_PROMPT_DIRECTORY_MODE })
   return path.join(directory, name)
 }
 
+/**
+ * Writes a long paste as the prompt file the Host prepares. It is written in one piece: 8 MiB,
+ * the most a text attachment holds, takes the Host a few milliseconds, so the window shows its
+ * own progress and no write progress crosses the connection.
+ */
+export async function writePromptTextFile(filePath: string, text: string) {
+  await fs.writeFile(filePath, text, { encoding: 'utf8', mode: PRIVATE_PROMPT_FILE_MODE })
+}
+
+/**
+ * Removes the copies the app wrote more than a day ago. The Session Host runs it at start, the
+ * only process that writes the directory (ADR 0079), so a copy a draft or a queued Follow-up still
+ * points to keeps its file for a day, as before.
+ */
 export async function cleanupTempAttachments() {
   const tempAttachmentsDir = await ensureTempAttachmentsDirectory()
   const entries = await fs.readdir(tempAttachmentsDir)
@@ -79,64 +104,4 @@ export async function cleanupTempAttachments() {
       )
     }
   }
-}
-
-function emitPrepareFromTextProgress(payload: {
-  operationId: string
-  bytesWritten: number
-  totalBytes: number
-  progressPercent: number
-  stage: 'writing' | 'completed'
-}) {
-  broadcastToWindows('attachments:prepare-from-text-progress', payload)
-}
-
-function toProgressPercent(bytesWritten: number, totalBytes: number) {
-  if (totalBytes <= 0) return PERCENT_BASE
-  const percent = Math.round((bytesWritten / totalBytes) * PERCENT_BASE)
-  return Math.max(0, Math.min(PERCENT_BASE, percent))
-}
-
-export async function writePromptTextFileWithProgress(
-  filePath: string,
-  text: string,
-  operationId: string,
-) {
-  const encodedText = Buffer.from(text, 'utf8')
-  const totalBytes = encodedText.byteLength
-  let bytesWritten = 0
-  const fileHandle = await fs.open(filePath, 'w')
-  emitPrepareFromTextProgress({
-    operationId,
-    bytesWritten,
-    totalBytes,
-    progressPercent: toProgressPercent(bytesWritten, totalBytes),
-    stage: 'writing',
-  })
-
-  try {
-    while (bytesWritten < totalBytes) {
-      const remainingBytes = totalBytes - bytesWritten
-      const chunkBytes = Math.min(TEMP_TEXT_ATTACHMENT_WRITE_CHUNK_BYTES, remainingBytes)
-      const result = await fileHandle.write(encodedText, bytesWritten, chunkBytes, bytesWritten)
-      bytesWritten += result.bytesWritten
-      emitPrepareFromTextProgress({
-        operationId,
-        bytesWritten,
-        totalBytes,
-        progressPercent: toProgressPercent(bytesWritten, totalBytes),
-        stage: 'writing',
-      })
-    }
-  } finally {
-    await fileHandle.close()
-  }
-
-  emitPrepareFromTextProgress({
-    operationId,
-    bytesWritten: totalBytes,
-    totalBytes,
-    progressPercent: PERCENT_BASE,
-    stage: 'completed',
-  })
 }

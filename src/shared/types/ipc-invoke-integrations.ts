@@ -57,6 +57,14 @@ export interface IpcIntegrationInvokeChannelMap
     args: [bytes: Uint8Array, fileName: string, mimeType: string]
     return: PreparedAttachment
   }
+  /**
+   * Internal Host UI transport channel; not exposed through the preload API. One part of a pasted
+   * image larger than one Host call carries, as base64, at the offset the Host has received.
+   */
+  'attachments:upload-image-chunk': {
+    args: [uploadId: string, offset: number, bytesBase64: string]
+    return: { readonly receivedBytes: number }
+  }
   'attachments:discard': {
     args: [attachment: PreparedAttachment]
     return: undefined

@@ -3,13 +3,23 @@ import os from 'node:os'
 import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as SqliteClient from '../../services/sqlite-client'
+import { toHostUiJsonValue } from '@shared/host-ui-json'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { decodeLocalSessionCommandPayloadForRevision } from '@shared/schemas/local-session-protocol'
-import { agentSendPayloadSchema } from '@shared/schemas/validation'
+import { agentSendPayloadSchema, preparedAttachmentSchema } from '@shared/schemas/validation'
+import type { PreparedAttachment } from '@shared/types/agent'
+import { ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES } from '@shared/types/host-ui-machine-channels/attachments'
+import { fromAny } from '@total-typescript/shoehorn'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { configureGuiSessionCommandClient } from '../../application/gui-session-command-router'
-import { prepareLocalGuiAttachments } from '../../application/local-ui-session-service'
+import {
+  configureGuiSessionCommandClient,
+  invokeConfiguredHostUiRaw,
+} from '../../application/gui-session-command-router'
+import {
+  dispatchHostUiAttachmentsOperation,
+  isHostUiAttachmentsChannel,
+} from '../../application/host-ui-attachments-dispatcher'
 import { sessionControlAttachmentServiceLayer } from '../../adapters/session-control-attachment-service'
 import { SessionControlAttachmentService } from '../../ports/session-control-attachment-service'
 import { runAppDatabaseMigrations } from '../../services/database-service'
@@ -24,14 +34,10 @@ import {
 } from '../../session-host/local-session-paths'
 import { ensureLocalUserCredential } from '../../session-host/local-user-credential'
 import {
-  configurePreparedAttachmentRegistry,
   resetPreparedAttachmentRegistryForTests,
   resolvePreparedAttachmentCapability,
 } from '../../utils/attachment-registry'
-import {
-  discardRegisteredImageAttachment,
-  prepareRegisteredImageAttachmentFromBytes,
-} from '../attachment-preparation'
+import { relayPastedImageToHost } from '../attachment-image-relay'
 
 const appUserData = vi.hoisted(() => ({ path: '/unused' }))
 
@@ -88,14 +94,38 @@ beforeEach(async () => {
     databasePath: paths.databasePath,
     idleGracePeriodMs: 60_000,
     authenticate: createLocalSessionAuthenticator({ localUserCredential: credential }),
-    dispatch: async ({ caller, payload, negotiatedRevision }) => {
+    // The Session Host answers the attachment area's Host UI channels (ADR 0079).
+    dispatch: async ({ payload, negotiatedRevision }) => {
       const command = decodeLocalSessionCommandPayloadForRevision(payload, negotiatedRevision)
-      if (command.contract !== 'local-attachments-v1') throw new Error('Unexpected Host request.')
-      return database.runPromise(prepareLocalGuiAttachments({ caller, payload: command }))
+      if (
+        command.contract !== 'host-ui-v1' ||
+        !isHostUiAttachmentsChannel(command.request.channel)
+      ) {
+        throw new Error('Unexpected Host request.')
+      }
+      const args = command.request.args.map((argument) =>
+        argument.kind === 'undefined' ? undefined : argument.value,
+      )
+      const result = await database.runPromise(
+        fromAny<Effect.Effect<unknown, unknown, SessionControlAttachmentService>, unknown>(
+          dispatchHostUiAttachmentsOperation(command.request.channel, args, { negotiatedRevision }),
+        ),
+      )
+      return {
+        contract: 'host-ui-v1',
+        response: {
+          contractVersion: command.request.contractVersion,
+          requestId: command.request.requestId,
+          channel: command.request.channel,
+          result:
+            result === undefined
+              ? { kind: 'undefined' }
+              : { kind: 'value', value: toHostUiJsonValue(result) },
+        },
+      }
     },
   })
   configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
-  configurePreparedAttachmentRegistry(appUserData.path)
 })
 
 afterEach(async () => {
@@ -109,6 +139,21 @@ afterEach(async () => {
   }
   await fs.rm(root, { recursive: true, force: true })
 })
+
+/** The window's relay of a pasted image, through the real Local Session client and server. */
+async function prepareRegisteredImageAttachmentFromBytes(input: {
+  readonly bytes: Uint8Array
+  readonly fileName: string
+  readonly mimeType: string
+}) {
+  const result = await relayPastedImageToHost(input.bytes, input.fileName, input.mimeType)
+  return decodeUnknownExactOrThrow(preparedAttachmentSchema, result)
+}
+
+async function discardRegisteredImageAttachment(attachment: PreparedAttachment) {
+  const remote = await invokeConfiguredHostUiRaw('attachments:discard', [attachment])
+  if (!remote.handled) throw new Error('The test window is not attached.')
+}
 
 function resolveThroughHost(attachmentIds: readonly string[]) {
   return database.runPromise(
@@ -221,7 +266,8 @@ it('writes a resource title no platform can name a file after under a portable n
   await expect(resolveThroughHost([attachment.id, reserved.id, device.id])).resolves.toHaveLength(3)
 })
 
-it('removes the copy when the Session Host cannot prepare it', async () => {
+// The window writes no copy of its own any more (ADR 0079): with no Host, nothing is written.
+it('writes nothing when no Session Host is attached', async () => {
   configureGuiSessionCommandClient(null)
 
   await expect(
@@ -232,5 +278,28 @@ it('removes the copy when the Session Host cannot prepare it', async () => {
     }),
   ).rejects.toThrow('not attached to the Session Host')
 
-  await expect(fs.readdir(path.join(appUserData.path, 'temp-attachments'))).resolves.toEqual([])
+  await expect(fs.readdir(path.join(appUserData.path, 'temp-attachments'))).rejects.toThrow(
+    'ENOENT',
+  )
+})
+
+// An image up to 100 MiB is more than one Local Session message holds; it goes in parts.
+it('sends an image larger than one Host call in parts, byte for byte', async () => {
+  const bytes = Buffer.alloc(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES * 2 + 5, 7)
+  PNG_BYTES.copy(bytes)
+
+  const attachment = await prepareRegisteredImageAttachmentFromBytes({
+    bytes,
+    fileName: 'large-screenshot.png',
+    mimeType: 'image/png',
+  })
+
+  expect(attachment).toMatchObject({ name: 'large-screenshot.png', sizeBytes: bytes.byteLength })
+  const [sent] = await resolveThroughHost([attachment.id])
+  expect(Buffer.from(sent?.source?.value ?? '', 'base64').equals(bytes)).toBe(true)
+  const temp = await fs.readdir(path.join(appUserData.path, 'temp-attachments'))
+  expect(temp).toHaveLength(1)
+  await expect(
+    fs.readdir(path.join(appUserData.path, 'temp-attachments', temp[0] ?? '')),
+  ).resolves.toEqual(['large-screenshot.png'])
 })

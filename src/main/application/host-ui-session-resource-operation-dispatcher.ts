@@ -21,6 +21,7 @@ import {
   listPendingSessionOutputs,
   removePendingSessionOutput,
 } from './session-change-request-output-retry'
+import { prepareSessionResourceAttachmentOperation } from './host-session-resource-attachment'
 import { drainPendingSessionOutputs } from './session-output-retry-drain'
 import { captureProjectedSessionResources } from './session-resource-backfill'
 import { advanceSessionResourceBackfillPage } from './session-resource-backfill-page'
@@ -216,19 +217,25 @@ export function dispatchHostUiSessionResourceOperation(
   channel: HostUiSessionResourceChannel,
   args: readonly unknown[],
 ) {
-  return match(channel)
-    .with('sessions:resources:list', () => list(args))
-    .with('sessions:resources:page', () => page(args))
-    .with('sessions:resources:get', () => get(args))
-    .with('sessions:resources:locate-image', () => locateImage(args))
-    .with('sessions:resources:node-page', () => nodePage(args))
-    .with('sessions:resources:list-by-node-ids', () => listByNodeIds(args))
-    .with('sessions:resources:backfill', () => backfill(args))
-    .with('sessions:resources:host-content', () => hostContent(args))
-    .with('sessions:resources:thumbnail', () =>
-      readSessionResourceThumbnail(sessionId(args[0]), resourceId(args[1])),
-    )
-    .with('sessions:resources:retry', () => retry(args))
-    .with('sessions:resources:record-change-request', () => recordChangeRequest(args))
-    .exhaustive()
+  return (
+    match(channel)
+      .with('sessions:resources:list', () => list(args))
+      .with('sessions:resources:page', () => page(args))
+      .with('sessions:resources:get', () => get(args))
+      .with('sessions:resources:locate-image', () => locateImage(args))
+      .with('sessions:resources:node-page', () => nodePage(args))
+      .with('sessions:resources:list-by-node-ids', () => listByNodeIds(args))
+      .with('sessions:resources:backfill', () => backfill(args))
+      .with('sessions:resources:host-content', () => hostContent(args))
+      .with('sessions:resources:thumbnail', () =>
+        readSessionResourceThumbnail(sessionId(args[0]), resourceId(args[1])),
+      )
+      .with('sessions:resources:retry', () => retry(args))
+      .with('sessions:resources:record-change-request', () => recordChangeRequest(args))
+      // Revision 34 routes it through the attachments area first; this keeps one operation.
+      .with('sessions:resources:prepare-attachment', () =>
+        prepareSessionResourceAttachmentOperation(args[0], args[1], args[THIRD_ARGUMENT]),
+      )
+      .exhaustive()
+  )
 }
