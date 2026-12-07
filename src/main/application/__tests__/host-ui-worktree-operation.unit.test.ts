@@ -12,6 +12,7 @@ import {
   SessionWorkspaceResourceRepository,
   type SessionWorkspaceResourceRepositoryShape,
 } from '../../ports/session-workspace-resource-repository'
+import { TerminalOwnershipJournal } from '../../ports/terminal-ownership-journal'
 import { WorkspacePreparationService } from '../../ports/workspace-preparation-service'
 import { NoopActionRunServiceLayer } from './action-run-service-test-layer'
 import { NoopWorkspacePreparationLayer } from './workspace-preparation-test-layer'
@@ -30,6 +31,7 @@ vi.mock('../../services/git-status-cache', () => ({
 }))
 
 import { createHostUiWorktree, removeHostUiWorktree } from '../host-ui-worktree-operation'
+import { TerminalsInDoubtError } from '../terminals-in-doubt'
 import { NoopSessionDesktopLayer } from './desktop-service-test-layer'
 
 function workspaceRepository(input: {
@@ -237,6 +239,41 @@ describe('Host-backed worktree operations', () => {
       createdReservation: true,
       removed: false,
     })
+  })
+
+  it('refuses a worktree with terminals in doubt before it runs any cleanup', async () => {
+    temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-doubt-worktree-'))
+    const worktreePath = path.join(temporaryRoot, 'worktree')
+    await fs.mkdir(worktreePath)
+    const preparation = Layer.succeed(
+      WorkspacePreparationService,
+      fromPartial<WorkspacePreparationService['Service']>({
+        read: () => Effect.sync(() => mocks.preparationRead()),
+      }),
+    )
+    const journal = Layer.succeed(
+      TerminalOwnershipJournal,
+      TerminalOwnershipJournal.of({
+        record: () => Effect.void,
+        readInDoubt: () =>
+          Effect.succeed({ ownerKeys: ['session-1'], workingPaths: [worktreePath], legacy: false }),
+        recover: () => Effect.void,
+      }),
+    )
+    const effect = removeHostUiWorktree(temporaryRoot, { path: worktreePath }).pipe(
+      Effect.provide(
+        Layer.merge(
+          operationLayer(workspaceRepository({ admission: 'reserved' }), preparation),
+          journal,
+        ),
+      ),
+    )
+
+    await expect(Effect.runPromise(effect)).rejects.toBeInstanceOf(TerminalsInDoubtError)
+    expect(mocks.admitRemoval).not.toHaveBeenCalled()
+    expect(mocks.validateRemoval).not.toHaveBeenCalled()
+    expect(mocks.preparationRead).not.toHaveBeenCalled()
+    expect(mocks.remove).not.toHaveBeenCalled()
   })
 
   it('matches tracked worktrees through canonical filesystem identity', async () => {

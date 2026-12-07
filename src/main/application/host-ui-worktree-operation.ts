@@ -207,6 +207,9 @@ export function removeHostUiWorktree(rawPath: unknown, rawPayload: unknown) {
         message: `This worktree is in use. ${blockers.map((blocker) => blocker.message).join(' ')}`,
       } satisfies GitWorktreeMutationResult
     }
+    // Before preparation stops the workspace's Actions and runs its cleanup command. The check
+    // inside the terminal fence stays the one that decides (ADR 0079).
+    yield* refusePathWithTerminalsInDoubt(payload.path)
     const result = yield* removePreparedWorktree(
       projectPath,
       payload,
