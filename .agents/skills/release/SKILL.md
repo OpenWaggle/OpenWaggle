@@ -106,6 +106,16 @@ A **Release blocker** loses user data, prevents launch, or blocks updating. It b
 
 One release line: merges prepare the next Stable version and the maintainer sets cadence by merging the release PR. There is no rolling Beta and no maintenance branch. Open a Beta/Alpha line (for example `1.2.0-beta.1`) only by explicit dispatch for a risky minor or a new major train, and only when it is expected to be promoted within about a week; while it is open, Stable fixes ship through that prerelease and its promotion.
 
+Once `1.0.0` Stable is published, the maintainer submits it to winget by hand with `komac` (signing Microsoft's CLA on that pull request); later Stable versions come from the community bot. The Homebrew tap needs no step. See Package managers below.
+
+## Package managers
+
+ADR 0078; the canonical rules are "Package Managers" in `docs/release-and-versioning.md`.
+
+- Homebrew: one macOS cask, `openwaggle`, in `OpenWaggle/homebrew-tap` (`brew install openwaggle/tap/openwaggle`). An hourly workflow in the tap reads the published releases, checks DMG hashes against `SHA256SUMS.txt`, and commits bumps with the tap's own `GITHUB_TOKEN`. The cask follows `install.sh`'s default channel, sets `auto_updates true`, has no `binary` stanza, and refuses uninstall, reinstall and upgrade while agent runs are active (`status --json`, SIGTERM to the window's Foreground process, then `host stop --update --if-idle`). A reinstall refuses to install a version older than the installed app, naming both; from Homebrew 7.0.17 every `brew upgrade` already skips such an app, and before that the cask refuses it too. Homebrew 6.0.0+ upgrades an `auto_updates` cask on a plain `brew upgrade` when the bundle version is older than the cask's. The checks are a `generated_script` run by `uninstall early_script:` (Homebrew 6.0.13+), not a Ruby `uninstall_preflight`, which Homebrew 7.0.0 deprecated. Its `zap` stanza and the data locations page's "Homebrew uninstall" section change together.
+- winget: from `1.0.0` Stable only, never prereleases. First submission by hand with `komac`, then the community bot; resubmit by hand if the bot lags or stops.
+- Scoop, Homebrew on Linux, the AUR and nixpkgs are not offered.
+
 ## Platform trust
 
 - macOS Developer ID signing and notarization block `1.0.0` and must run before the first RC. Both the apps and the DMGs are signed, notarized and stapled; the DMG notarization lives in `patches/dmg-builder@26.17.0.patch`, so re-create it when dmg-builder changes version. The identity is an individual Apple Developer membership; changing the signing team later can force a manual macOS reinstall.
@@ -168,3 +178,5 @@ Alpha  -> alpha, beta, rc, stable
 - Do not create a side-by-side Canary app without a new decision.
 - Do not require scripts or manual downloads as the primary Beta/Alpha opt-in UX.
 - Do not make a release decision without running `grill-with-docs`.
+- Do not add a job, a step or a cross-repository secret to `release.yml` to publish the Homebrew cask or a winget manifest, and do not add a Scoop manifest (ADR 0078).
+- Do not document winget in user docs before `1.0.0` is in it.

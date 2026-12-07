@@ -6,7 +6,7 @@ section: "Getting started"
 kind: "guide"
 ---
 
-Install OpenWaggle from a download on [GitHub Releases](https://github.com/OpenWaggle/OpenWaggle/releases), or with a one-line script on macOS and Linux. Each release lists its platforms, and GitHub marks prereleases. You don't need Node.js or a copy of the source code to run the app.
+Install OpenWaggle from a download on [GitHub Releases](https://github.com/OpenWaggle/OpenWaggle/releases), with a one-line script on macOS and Linux, or with Homebrew on macOS. Each release lists its platforms, and GitHub marks prereleases. You don't need Node.js or a copy of the source code to run the app.
 
 Released builds send anonymous usage statistics and error reports from the first launch. They never include prompts, code, file paths, or anything that identifies you or your install. [Usage statistics fields](/docs/reference/usage-statistics-fields) lists every field, and [Usage statistics and error reports](/docs/configuration/usage-statistics) shows how to turn them off.
 
@@ -130,6 +130,68 @@ curl -fsSL {{install-url}} | OPENWAGGLE_RELEASE_TAG=v1.0.0 bash
 ```
 
 OpenWaggle doesn't support downgrades, so the script refuses a version older than the one installed. It exits with status 2 before it changes anything, as `openwaggle update --version` does. The version you already have reinstalls.
+
+## Install with Homebrew
+
+On macOS, you can install OpenWaggle with [Homebrew](https://brew.sh). The cask installs on Apple silicon and Intel Macs. OpenWaggle needs macOS 13.4 or later, as in [System requirements](#system-requirements), and Homebrew itself may need a newer macOS. The cask needs Homebrew 6.0.13 or later, which `brew update` gets you. To install, run:
+
+```bash
+brew install openwaggle/tap/openwaggle
+```
+
+The cask is in OpenWaggle's own tap, [OpenWaggle/homebrew-tap](https://github.com/OpenWaggle/homebrew-tap), not in Homebrew's main list, so type the full name. It adds the tap and trusts the OpenWaggle cask in one step. Adding the tap with `brew tap` doesn't trust it, so `brew install openwaggle` would still refuse to load the cask. After the install, other `brew` commands accept the short name `openwaggle`.
+
+Homebrew puts the same signed `OpenWaggle.app` as the DMG in `/Applications`. It installs the newest Stable release, or the newest beta or release candidate until a Stable release is out, the same default as the install script. The tap adds each new release within about an hour of its publication.
+
+Homebrew doesn't open the app. When you open it, OpenWaggle installs the `openwaggle` command in `~/.local/bin`, as described in [Use the openwaggle command](#use-the-openwaggle-command). The command comes from the app, not from Homebrew. Until you choose an update channel, the app follows the one that matches the version it runs: Stable for a Stable release, Beta for a beta or release candidate. So a Homebrew install of a beta moves to Stable once it updates to a Stable release. To pick a channel, see [Change the update channel](#change-the-update-channel).
+
+### Move an existing install to Homebrew
+
+If OpenWaggle is already in `/Applications`, from the DMG or the install script, `brew install` stops instead of replacing it. Add `--adopt` so Homebrew takes over the app you have:
+
+```bash
+brew install --adopt openwaggle/tap/openwaggle
+```
+
+Homebrew keeps the installed app as it is, whatever its version. Your sessions, settings and update channel don't change.
+
+### Update a Homebrew install
+
+OpenWaggle updates itself after a Homebrew install too, from **Settings > General > About & Updates** or with `openwaggle update`. Homebrew leaves most updates to the app, so the version it lists for OpenWaggle can fall behind the one you run.
+
+A plain `brew upgrade` replaces OpenWaggle only when the app in `/Applications` is older than the tap's version. That happens only when the app hasn't updated itself yet, for example while a downloaded update still waits for **Restart to update**. To keep `brew upgrade` away from every app that updates itself, set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` in your shell.
+
+From Homebrew 7.0.17, `brew upgrade --greedy` and `brew upgrade openwaggle` also go by the version you run, so they leave an app that has already updated itself alone. `brew reinstall openwaggle`, and those two commands on older Homebrew versions, go by the version Homebrew recorded when it installed OpenWaggle. They reinstall the tap's version whenever it differs from that record, even after the app has updated itself to it.
+
+OpenWaggle doesn't support downgrades, so Homebrew won't replace your app with an older version. If the app is newer than the version Homebrew would install, as it can be on the Alpha channel or in the hour after a release, `brew reinstall` stops with a message that names both versions, and leaves the app as it is. `brew upgrade` skips OpenWaggle: `brew upgrade openwaggle` says "Not upgrading openwaggle, no newer app version was detected", and a `brew upgrade` that names no cask skips it without a message. On Homebrew versions before 7.0.17, `brew upgrade` stops with the same message as `brew reinstall`. `brew uninstall` still works, with or without `--zap`.
+
+### Uninstall with Homebrew
+
+To remove the app, run:
+
+```bash
+brew uninstall openwaggle
+```
+
+Homebrew first asks OpenWaggle whether any agent runs are active. If some are, Homebrew stops with a message that names them, and leaves the app open and installed. Finish or stop those runs in OpenWaggle, then run the command again. `brew reinstall` and any `brew upgrade` that replaces OpenWaggle check the same way. With no active runs, Homebrew quits OpenWaggle's window, stops its background Session Host, and removes the app.
+
+Run these commands in a terminal app, not in OpenWaggle's built-in terminal. Quitting OpenWaggle would close the terminal Homebrew runs in, so Homebrew refuses there and tells you to use another terminal.
+
+An uninstall keeps your sessions, settings, logs and worktrees, so a later install picks up where you left off. It also leaves the `openwaggle` command in `~/.local/bin`, which can't run without the app.
+
+To also remove the data OpenWaggle keeps for itself, add `--zap`:
+
+```bash
+brew uninstall --zap openwaggle
+```
+
+`--zap` removes the session database, settings, logs, caches, the app's macOS preferences, and the `openwaggle` command when OpenWaggle wrote it. It keeps files that are yours or that another program shares:
+
+- `~/.openwaggle/worktrees/`, because a managed worktree can hold changes you haven't committed.
+- Your chat folders, agent definitions and `mcp.json`, in `~/.openwaggle/`.
+- All of `~/.pi/`, which the `pi` command shares. Pi's session files there keep each session's transcript.
+
+Delete those yourself when you no longer need them. [Data and file locations](/docs/reference/data-locations#homebrew-uninstall) lists every path `--zap` removes and keeps.
 
 ## Use the openwaggle command
 
