@@ -327,9 +327,6 @@
       "file": "src/main/runtime.ts",
       "exports": ["startSessionHostServicesAfterListening"]
     },
-    // The revision-34 machine channel lists start empty (ADR 0079), so no channel can be
-    // registered yet. The first machine channel uses it; remove this entry then.
-    { "file": "src/main/ipc/typed-ipc.ts", "exports": ["machineHandle"] },
     { "file": "scripts/package-release-promotion.ts", "exports": ["verifyPromotionBundle"] },
     {
       "file": "scripts/package-release-artifact-contract.ts",

@@ -22,7 +22,7 @@ import type { GuiStartupStatus } from './gui-startup'
 import type { AgentPhaseEventPayload } from './phase'
 import type { SessionHostEventEnvelope, SessionRunTerminalStatus } from './session-host-event'
 import type { AgentTransportEvent } from './stream'
-import type { TerminalActivitySnapshot, TerminalEventPayload } from './terminal'
+import type { TerminalActivitySnapshot, TerminalPaneEventPayload } from './terminal'
 import type { UpdateStatus } from './updater'
 import type { GitActionProgressEvent } from './vcs'
 import type { WaggleStreamMetadata, WaggleTurnEvent } from './waggle'
@@ -93,7 +93,7 @@ export interface IpcEventChannelMap {
     payload: { sessionId: SessionId; event: AgentTransportEvent }
   }
   'terminal:event': {
-    payload: TerminalEventPayload
+    payload: TerminalPaneEventPayload
   }
   /** Global terminal child-process metadata, including terminals with no mounted pane. */
   'terminal:activity-snapshot': {

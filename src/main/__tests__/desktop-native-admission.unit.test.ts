@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
+
+const requestGuiMachine = vi.hoisted(() =>
+  vi.fn<(channel: string, laneKey: string, args: readonly unknown[]) => Promise<unknown>>(),
+)
+vi.mock('../session-host/gui-machine-client', () => ({ requestGuiMachine }))
+
 import {
   DesktopNativeRecoveryUnavailableError,
   makeDesktopNativeAdmission,
+  readDesktopNativeAdmissionIssue,
+  recoverDesktopNativeAdmissionWithTerminals,
 } from '../desktop-native-admission'
 
 describe('desktop native admission quarantine', () => {
@@ -26,7 +34,9 @@ describe('desktop native admission quarantine', () => {
     const empty = makeDesktopNativeAdmission()
     empty.quarantine({ reason: '  ' })
     expect(empty.getIssue()).toContain('Sessions remain available')
-    expect(empty.getIssue()).toContain('dev server')
+    expect(empty.getIssue()).toContain('Git operation')
+    // Terminals run in the Session Host since revision 34 (ADR 0079): not the window's half.
+    expect(empty.getIssue()).not.toContain('terminals,')
     const oversized = makeDesktopNativeAdmission()
     oversized.quarantine({ reason: 'a'.repeat(5000) })
     expect(oversized.getIssue()).toHaveLength(4096)
@@ -97,5 +107,54 @@ describe('desktop native admission quarantine', () => {
       message: expect.stringContaining('Quit and reopen OpenWaggle'),
     })
     expect(admission.getIssue()).toBe('Uncertain ownership.')
+  })
+})
+
+describe('the Session Host half of the paused-tools notice', () => {
+  const inDoubt = { ownerKeys: ['session-1'], workingPaths: ['/repo'], legacy: false }
+
+  it('adds the terminals a stopped Host left running, naming the dev server attestation', async () => {
+    requestGuiMachine.mockResolvedValueOnce(inDoubt)
+    const issue = await readDesktopNativeAdmissionIssue()
+    expect(requestGuiMachine).toHaveBeenLastCalledWith(
+      'terminal:read-in-doubt',
+      'terminal-admission',
+      [],
+    )
+    expect(issue).toContain('dev server')
+    expect(issue).toContain('new terminals work')
+  })
+
+  it('names the previous version when its terminals are in doubt', async () => {
+    requestGuiMachine.mockResolvedValueOnce({ ...inDoubt, legacy: true })
+    await expect(readDesktopNativeAdmissionIssue()).resolves.toContain(
+      'previous OpenWaggle version',
+    )
+  })
+
+  it('shows nothing when the Host has nothing in doubt or cannot be reached', async () => {
+    requestGuiMachine.mockResolvedValueOnce(null)
+    await expect(readDesktopNativeAdmissionIssue()).resolves.toBeNull()
+    requestGuiMachine.mockRejectedValueOnce(new Error('not connected'))
+    await expect(readDesktopNativeAdmissionIssue()).resolves.toBeNull()
+    requestGuiMachine.mockResolvedValueOnce({ ownerKeys: 'not a list' })
+    await expect(readDesktopNativeAdmissionIssue()).resolves.toBeNull()
+  })
+
+  it('recovers the Host half with the person attestation, and reports its failure', async () => {
+    requestGuiMachine.mockResolvedValueOnce(undefined)
+    await expect(recoverDesktopNativeAdmissionWithTerminals()).resolves.toEqual({
+      outcome: 'recovered',
+    })
+    expect(requestGuiMachine).toHaveBeenLastCalledWith(
+      'terminal:recover-in-doubt',
+      'terminal-admission',
+      [],
+    )
+    requestGuiMachine.mockRejectedValueOnce(new Error('Host refused'))
+    await expect(recoverDesktopNativeAdmissionWithTerminals()).resolves.toMatchObject({
+      outcome: 'failed',
+      retryable: true,
+    })
   })
 })

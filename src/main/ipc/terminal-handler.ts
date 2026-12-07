@@ -1,250 +1,240 @@
-import { Buffer } from 'node:buffer'
-import { TERMINAL } from '@shared/constants/resource-limits'
-import { decodeUnknownOrThrow, safeDecodeUnknown } from '@shared/schema'
+import { decodeUnknownOrThrow } from '@shared/schema'
+import type { MachineStreamEvent } from '@shared/types/local-session-protocol'
 import {
-  terminalInputIdentitySchema,
-  terminalInputIntentSchema,
-} from '@shared/schemas/terminal-requests'
-import type {
-  TerminalInputIdentity,
-  TerminalInputIntent,
-  TerminalOpenInput,
+  type TerminalKey,
+  type TerminalPaneEventPayload,
+  terminalKeyOf,
 } from '@shared/types/terminal'
-import { terminalKeyOf } from '@shared/types/terminal'
 import * as Effect from 'effect/Effect'
-import { recordUsageStatisticsObservation } from '../application/usage-statistics-recording'
-import { runGuiEffect } from '../gui-runtime'
+import { terminalOutputAckSchema } from '../application/host-terminal-schemas'
 import { createLogger } from '../logger'
-import { TerminalService, type TerminalServiceShape } from '../ports/terminal-service'
 import {
-  terminalCloseSchema,
-  terminalInputReleaseSchema,
-  terminalOpenInputSchema,
-  terminalOutputAckSchema,
-  terminalOwnerMigrationSchema,
-  terminalOwnerSchema,
-  terminalResizeSchema,
-  terminalWriteSchema,
-} from './terminal-handler-schemas'
-import { typedHandle, typedOn } from './typed-ipc'
+  acknowledgeGuiMachineStream,
+  onGuiMachineReconnected,
+  onGuiMachineStream,
+  requestGuiMachine,
+} from '../session-host/gui-machine-client'
+import {
+  GuiMachineConnectionLostError,
+  GuiMachineConnectionUnavailableError,
+} from '../session-host/gui-machine-request'
+import { broadcastToWindows } from '../utils/broadcast'
+import {
+  forgetPage,
+  forgetPane,
+  pageSurfaceOf,
+  rememberPane,
+  surfaceOfPage,
+  takeAllPanes,
+  watchTerminalPageLifecycle,
+} from './terminal-page-surfaces'
+import { machineHandle, typedOn } from './typed-ipc'
 
 const logger = createLogger('terminal-handler')
 
-const registeredTerminalSurfaces = new WeakSet<object>()
+/** How long a clean quit waits for the Session Host to close every terminal. */
+const TERMINAL_QUIT_TIMEOUT_MS = 30_000
+const ACTIVITY_LANE = 'terminal-activity'
+const QUIT_LANE = 'terminal-quit'
 
-function registerTerminalSurfaceLifecycle(sender: object, service: TerminalServiceShape) {
-  if (registeredTerminalSurfaces.has(sender)) return
-  const on = 'on' in sender ? sender.on : undefined
-  if (typeof on !== 'function') return
-  registeredTerminalSurfaces.add(sender)
-  const surfaceId = 'id' in sender ? sender.id : undefined
-  if (typeof surfaceId !== 'number') return
-  const detach = () => {
-    void Effect.runPromise(service.detachSurface(surfaceId)).catch((error: unknown) => {
-      logger.warn('Terminal surface cleanup failed', {
-        surfaceId,
-        error: error instanceof Error ? error.message : String(error),
-      })
-    })
-  }
-  Reflect.apply(on, sender, ['did-start-loading', detach])
-  Reflect.apply(on, sender, ['render-process-gone', detach])
-  Reflect.apply(on, sender, ['destroyed', detach])
+/** One terminal's lane, so its input keeps its order while another terminal is slow. */
+function terminalLane(ownerKey: unknown, terminalId: unknown) {
+  return `terminal:${String(ownerKey)}:${String(terminalId)}`
+}
+
+/** The owner and id an open request names, before the Host checks them. */
+function openInputTerminal(input: unknown) {
+  if (typeof input !== 'object' || input === null) return null
+  const ownerKey = 'ownerKey' in input ? input.ownerKey : undefined
+  const terminalId = 'terminalId' in input ? input.terminalId : undefined
+  return typeof ownerKey === 'string' && typeof terminalId === 'string'
+    ? { ownerKey, terminalId }
+    : null
+}
+
+function openInputLane(input: unknown) {
+  const terminal = openInputTerminal(input)
+  return terminalLane(terminal?.ownerKey, terminal?.terminalId)
+}
+
+function describe(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** The stream each terminal's events came on: its output acknowledgements go back on it. */
+const streamByTerminal = new Map<TerminalKey, string>()
+let latestTerminalStream: string | null = null
+
+function requestDetachPage(pageSurface: string) {
+  forgetPage(pageSurface)
+  requestGuiMachine('terminal:detach-surface', `terminal-surface:${pageSurface}`, [
+    pageSurface,
+  ]).catch((error: unknown) => {
+    // A lost connection already detached every page of it on the Host.
+    if (isConnectionGone(error)) return
+    logger.warn('Terminal surface cleanup failed', { pageSurface, error: describe(error) })
+  })
+}
+
+function acknowledgeOutput(
+  streamId: string,
+  ownerKey: string,
+  terminalId: string,
+  outputGeneration: number,
+  endOffset: number,
+) {
+  acknowledgeGuiMachineStream(streamId, {
+    kind: 'terminal-output',
+    ownerKey,
+    terminalId,
+    outputGeneration,
+    endOffset,
+  })
 }
 
 /**
- * Session-bound terminal transport (ADR 0030). Handlers decode, register the
- * calling window as the terminal's event surface, and delegate everything else
- * to the TerminalService.
+ * Hands one Host terminal event to the pages it names. GUI main keeps no output of its own: the
+ * Host sends a terminal's next chunk only after a renderer acknowledged this one, so what waits
+ * here towards a window is at most one chunk per terminal. A chunk no page could take is
+ * acknowledged here, as one delivered to nobody, and the dead pages are detached.
+ */
+function relayTerminalEvent(streamId: string, event: MachineStreamEvent<'terminal-event'>) {
+  const key = terminalKeyOf(event.ownerKey, event.terminalId)
+  streamByTerminal.set(key, streamId)
+  latestTerminalStream = streamId
+  const payload: TerminalPaneEventPayload = {
+    ownerKey: event.ownerKey,
+    terminalId: event.terminalId,
+    event: event.event,
+  }
+  let delivered = 0
+  for (const pageSurface of event.surfaces) {
+    const surface = surfaceOfPage(pageSurface)
+    if (surface === null) {
+      requestDetachPage(pageSurface)
+      continue
+    }
+    try {
+      surface.send('terminal:event', payload)
+      rememberPane(pageSurface, { ownerKey: payload.ownerKey, terminalId: payload.terminalId })
+      delivered += 1
+    } catch (error) {
+      logger.warn('A terminal event could not reach its window', { error: describe(error) })
+      requestDetachPage(pageSurface)
+    }
+  }
+  if (delivered === 0 && event.event.type === 'output') {
+    const { outputGeneration, endOffset } = event.event
+    acknowledgeOutput(streamId, event.ownerKey, event.terminalId, outputGeneration, endOffset)
+  }
+}
+
+/** Reads the Host's activity snapshot again and sends it to every window. */
+function refreshActivitySnapshot() {
+  requestGuiMachine('terminal:get-activity-snapshot', ACTIVITY_LANE, []).then(
+    (snapshot) => broadcastToWindows('terminal:activity-snapshot', snapshot),
+    (error: unknown) => {
+      if (!isConnectionGone(error)) {
+        logger.warn('Terminal activity could not be read again', { error: describe(error) })
+      }
+    },
+  )
+}
+
+/**
+ * The Host dropped every stream and page of the old connection. Each pane that was watching a
+ * terminal opens it again and redraws it from the snapshot.
+ */
+function requestReattach() {
+  streamByTerminal.clear()
+  latestTerminalStream = null
+  for (const { pageSurface, panes } of takeAllPanes()) {
+    const surface = surfaceOfPage(pageSurface)
+    if (surface === null) continue
+    for (const pane of panes) {
+      const reattach: TerminalPaneEventPayload = {
+        ownerKey: pane.ownerKey,
+        terminalId: pane.terminalId,
+        event: { type: 'reattach-required' },
+      }
+      try {
+        surface.send('terminal:event', reattach)
+      } catch (error) {
+        logger.warn('A terminal pane could not be asked to reattach', { error: describe(error) })
+      }
+    }
+  }
+  refreshActivitySnapshot()
+}
+
+function isConnectionGone(error: unknown) {
+  return (
+    error instanceof GuiMachineConnectionUnavailableError ||
+    error instanceof GuiMachineConnectionLostError
+  )
+}
+
+/**
+ * Session-bound terminals (ADR 0030) run in the Session Host (ADR 0079). The window relays each
+ * channel over its persistent machine connection, one lane per terminal, and passes the Host's
+ * terminal events and the renderer's output acknowledgements between the Host and its pages.
  */
 export function registerTerminalHandlers() {
-  registerTerminalLifecycleHandlers()
-  registerTerminalStreamHandlers()
+  registerTerminalRequestHandlers()
+  registerTerminalStreamRelay()
 }
 
-function registerTerminalLifecycleHandlers() {
-  typedHandle('terminal:get-activity-snapshot', () =>
-    Effect.gen(function* () {
-      const service = yield* TerminalService
-      return yield* service.getActivitySnapshot()
-    }),
-  )
-
-  typedHandle('terminal:open', (event, input: TerminalOpenInput) =>
-    Effect.gen(function* () {
-      const decoded = yield* Effect.try(() => decodeUnknownOrThrow(terminalOpenInputSchema, input))
-      const service = yield* TerminalService
-      registerTerminalSurfaceLifecycle(event.sender, service)
-      yield* service.attachSurface(
-        terminalKeyOf(decoded.ownerKey, decoded.terminalId),
-        event.sender.id,
-      )
-      const opened = yield* service.open(decoded)
-      yield* recordUsageStatisticsObservation({ kind: 'feature', flag: 'terminal' })
-      return opened
-    }),
-  )
-
-  typedHandle('terminal:detach', (event, ownerKey: string, terminalId: string) =>
-    Effect.gen(function* () {
-      const decoded = yield* Effect.try(() =>
-        decodeUnknownOrThrow(terminalOwnerSchema, { ownerKey, terminalId }),
-      )
-      const service = yield* TerminalService
-      yield* service.detachTerminal(decoded.ownerKey, decoded.terminalId, event.sender.id)
-    }),
-  )
-
-  typedHandle(
-    'terminal:resize',
-    (_event, ownerKey: string, terminalId: string, cols: number, rows: number) =>
-      Effect.gen(function* () {
-        const decoded = yield* Effect.try(() =>
-          decodeUnknownOrThrow(terminalResizeSchema, { ownerKey, terminalId, cols, rows }),
-        )
-        const service = yield* TerminalService
-        yield* service.resize(decoded.ownerKey, decoded.terminalId, decoded.cols, decoded.rows)
-      }),
-  )
-
-  typedHandle('terminal:clear', (_event, ownerKey: string, terminalId: string) =>
-    Effect.gen(function* () {
-      const decoded = yield* Effect.try(() =>
-        decodeUnknownOrThrow(terminalOwnerSchema, { ownerKey, terminalId }),
-      )
-      const service = yield* TerminalService
-      yield* service.clear(decoded.ownerKey, decoded.terminalId)
-    }),
-  )
-
-  typedHandle('terminal:restart', (event, input: TerminalOpenInput) =>
-    Effect.gen(function* () {
-      const decoded = yield* Effect.try(() => decodeUnknownOrThrow(terminalOpenInputSchema, input))
-      const service = yield* TerminalService
-      registerTerminalSurfaceLifecycle(event.sender, service)
-      yield* service.attachSurface(
-        terminalKeyOf(decoded.ownerKey, decoded.terminalId),
-        event.sender.id,
-      )
-      return yield* service.restart(decoded)
-    }),
-  )
-
-  typedHandle('terminal:assess-close', (_event, ownerKey: string, terminalId: string) =>
-    Effect.gen(function* () {
-      const decoded = yield* Effect.try(() =>
-        decodeUnknownOrThrow(terminalOwnerSchema, { ownerKey, terminalId }),
-      )
-      const service = yield* TerminalService
-      return yield* service.assessClose(decoded.ownerKey, decoded.terminalId)
-    }),
-  )
-
-  typedHandle(
-    'terminal:close',
-    (_event, ownerKey: string, terminalId: string, deleteHistory: boolean) =>
-      Effect.gen(function* () {
-        const decoded = yield* Effect.try(() =>
-          decodeUnknownOrThrow(terminalCloseSchema, { ownerKey, terminalId, deleteHistory }),
-        )
-        const service = yield* TerminalService
-        yield* service.close(decoded.ownerKey, decoded.terminalId, decoded.deleteHistory)
-      }),
-  )
+function registerTerminalRequestHandlers() {
+  machineHandle('terminal:get-activity-snapshot', { laneKey: () => ACTIVITY_LANE })
+  for (const channel of ['terminal:open', 'terminal:restart'] as const) {
+    machineHandle(channel, {
+      laneKey: (_event, input) => openInputLane(input),
+      prepareRemoteArgs: (event, input) => {
+        watchTerminalPageLifecycle(event.sender, requestDetachPage)
+        const pageSurface = pageSurfaceOf(event.sender.id)
+        const terminal = openInputTerminal(input)
+        if (terminal !== null) rememberPane(pageSurface, terminal)
+        return [input, pageSurface]
+      },
+    })
+  }
+  machineHandle('terminal:detach', {
+    laneKey: (_event, ownerKey, terminalId) => terminalLane(ownerKey, terminalId),
+    prepareRemoteArgs: (event, ownerKey, terminalId) => {
+      const pageSurface = pageSurfaceOf(event.sender.id)
+      forgetPane(pageSurface, { ownerKey, terminalId })
+      return [ownerKey, terminalId, pageSurface]
+    },
+  })
+  machineHandle('terminal:resize', {
+    laneKey: (_event, ownerKey, terminalId) => terminalLane(ownerKey, terminalId),
+  })
+  machineHandle('terminal:clear', {
+    laneKey: (_event, ownerKey, terminalId) => terminalLane(ownerKey, terminalId),
+  })
+  machineHandle('terminal:assess-close', {
+    laneKey: (_event, ownerKey, terminalId) => terminalLane(ownerKey, terminalId),
+  })
+  machineHandle('terminal:close', {
+    laneKey: (_event, ownerKey, terminalId) => terminalLane(ownerKey, terminalId),
+  })
+  machineHandle('terminal:write', {
+    laneKey: (_event, ownerKey, terminalId) => terminalLane(ownerKey, terminalId),
+  })
+  machineHandle('terminal:send-input-now', {
+    laneKey: (_event, ownerKey, terminalId) => terminalLane(ownerKey, terminalId),
+  })
+  machineHandle('terminal:migrate-owner', {
+    laneKey: (_event, fromOwnerKey) => `terminal-owner:${fromOwnerKey}`,
+  })
 }
 
-function registerTerminalStreamHandlers() {
-  typedHandle(
-    'terminal:write',
-    (
-      _event,
-      ownerKey: string,
-      terminalId: string,
-      data: string,
-      identity?: TerminalInputIdentity,
-      intent?: TerminalInputIntent,
-    ) =>
-      Effect.gen(function* () {
-        const owner = yield* Effect.try(() =>
-          decodeUnknownOrThrow(terminalOwnerSchema, { ownerKey, terminalId }),
-        )
-        const decodedIdentity =
-          identity === undefined
-            ? undefined
-            : yield* Effect.try(() => decodeUnknownOrThrow(terminalInputIdentitySchema, identity))
-        const decodedIntent =
-          intent === undefined
-            ? undefined
-            : yield* Effect.try(() => decodeUnknownOrThrow(terminalInputIntentSchema, intent))
-        if (decodedIntent !== undefined && decodedIdentity === undefined) {
-          return yield* Effect.fail(
-            new Error('Semantic terminal input requires an idempotency identity.'),
-          )
-        }
-        const parsed = safeDecodeUnknown(terminalWriteSchema, data)
-        const byteLimit =
-          decodedIntent?.kind === 'project-action'
-            ? TERMINAL.MAX_PROJECT_ACTION_INPUT_BYTES
-            : TERMINAL.MAX_INPUT_BYTES
-        if (
-          !parsed.success ||
-          (typeof data === 'string' && Buffer.byteLength(data, 'utf8') > byteLimit)
-        ) {
-          return {
-            status: 'rejected',
-            acceptedBytes: 0,
-            reason: typeof data === 'string' && data.length === 0 ? 'empty' : 'input-too-large',
-            ...(decodedIdentity === undefined ? {} : { identity: decodedIdentity }),
-          } as const
-        }
-        if (parsed.data.length === 0) {
-          return {
-            status: 'rejected',
-            acceptedBytes: 0,
-            reason: 'empty',
-            ...(decodedIdentity === undefined ? {} : { identity: decodedIdentity }),
-          } as const
-        }
-        const service = yield* TerminalService
-        return yield* service.write(
-          owner.ownerKey,
-          owner.terminalId,
-          parsed.data,
-          decodedIdentity,
-          decodedIntent,
-        )
-      }),
-  )
-
-  typedHandle(
-    'terminal:send-input-now',
-    (_event, ownerKey: string, terminalId: string, incarnation?: string) =>
-      Effect.gen(function* () {
-        const decoded = yield* Effect.try(() =>
-          decodeUnknownOrThrow(terminalInputReleaseSchema, {
-            ownerKey,
-            terminalId,
-            ...(incarnation === undefined ? {} : { incarnation }),
-          }),
-        )
-        const service = yield* TerminalService
-        return yield* service.sendInputNow(
-          decoded.ownerKey,
-          decoded.terminalId,
-          decoded.incarnation,
-        )
-      }),
-  )
-
-  typedHandle('terminal:migrate-owner', (_event, fromOwnerKey: string, toOwnerKey: string) =>
-    Effect.gen(function* () {
-      const decoded = yield* Effect.try(() =>
-        decodeUnknownOrThrow(terminalOwnerMigrationSchema, { fromOwnerKey, toOwnerKey }),
-      )
-      const service = yield* TerminalService
-      return yield* service.migrateOwner(decoded.fromOwnerKey, decoded.toOwnerKey)
-    }),
-  )
+function registerTerminalStreamRelay() {
+  onGuiMachineStream('terminal-event', relayTerminalEvent)
+  onGuiMachineStream('terminal-activity', (_streamId, snapshot) => {
+    broadcastToWindows('terminal:activity-snapshot', snapshot)
+  })
+  onGuiMachineReconnected(requestReattach)
 
   typedOn(
     'terminal:ack-output',
@@ -258,8 +248,14 @@ function registerTerminalStreamHandlers() {
             endOffset,
           }),
         )
-        const service = yield* TerminalService
-        yield* service.acknowledgeOutput(
+        // Any terminal stream of the connection reaches the Host's acknowledgement; the
+        // terminal's own one is preferred, as an owner migration can rename it meanwhile.
+        const streamId =
+          streamByTerminal.get(terminalKeyOf(decoded.ownerKey, decoded.terminalId)) ??
+          latestTerminalStream
+        if (streamId === null) return
+        acknowledgeOutput(
+          streamId,
           decoded.ownerKey,
           decoded.terminalId,
           decoded.outputGeneration,
@@ -269,17 +265,24 @@ function registerTerminalStreamHandlers() {
   )
 }
 
-/** Kill every terminal; wired into app shutdown by the IPC module. */
-export function cleanupTerminals() {
-  return runGuiEffect(
-    Effect.gen(function* () {
-      const service = yield* TerminalService
-      yield* service.closeAll()
-    }),
-  ).catch((error: unknown) => {
-    logger.error('Terminal cleanup on shutdown failed', {
-      error: error instanceof Error ? error.message : String(error),
+/**
+ * A clean quit asks the Session Host to close every terminal, keeping their history (ADR 0079).
+ * A Host this window cannot reach owns its terminals alone: it closes them when its reattach
+ * grace ends, so the quit goes on.
+ */
+export async function cleanupTerminals() {
+  try {
+    await requestGuiMachine('terminal:close-all', QUIT_LANE, [], {
+      timeoutMs: TERMINAL_QUIT_TIMEOUT_MS,
     })
+  } catch (error) {
+    if (isConnectionGone(error)) {
+      logger.warn('The Session Host was not reachable to close terminals on quit', {
+        error: describe(error),
+      })
+      return
+    }
+    logger.error('Terminal cleanup on shutdown failed', { error: describe(error) })
     throw error
-  })
+  }
 }

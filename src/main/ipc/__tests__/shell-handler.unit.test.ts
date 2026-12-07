@@ -34,9 +34,10 @@ const mockEnv = vi.hoisted(() => {
 vi.mock('../../env', () => ({ env: mockEnv }))
 vi.mock('@shared/build-identity-runtime', () => ({ BUILD_CHANNEL: 'beta' }))
 
+// The window's browser half joined with the Session Host's terminal half (ADR 0079).
 vi.mock('../../desktop-native-admission', () => ({
-  getDesktopNativeAdmissionIssue: () => mockNativeAdmissionIssue(),
-  recoverDesktopNativeAdmission: () => mockRecoverNativeAdmission(),
+  readDesktopNativeAdmissionIssue: async () => mockNativeAdmissionIssue(),
+  recoverDesktopNativeAdmissionWithTerminals: () => mockRecoverNativeAdmission(),
 }))
 
 vi.mock('electron', () => ({

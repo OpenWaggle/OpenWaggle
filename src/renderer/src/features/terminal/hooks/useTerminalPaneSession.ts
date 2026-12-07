@@ -20,6 +20,7 @@ import { createTerminalOutputDelivery } from '../lib/terminal-output-delivery'
 import { useTerminalPaneActions, type TerminalRestartOptions } from '../lib/terminal-pane-actions'
 import { connectTerminalInput } from '../lib/terminal-replay-input-guard'
 import { acquireTerminalSurfaceLease } from '../lib/terminal-surface-lease'
+import { createTerminalPaneOpener } from '../lib/terminal-pane-open'
 import { resetTerminalOutput } from '../lib/write-terminal-output'
 import { useTerminalStore } from '../state/terminal-store'
 import type { TerminalPaneSessionOptions } from './terminal-pane-session-model'
@@ -109,45 +110,34 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       setReadiness,
     })
 
+    const openAndApply = createTerminalPaneOpener({
+      ownerKey,
+      terminalId,
+      cwd,
+      launchEnv,
+      terminal: term,
+      inputClient,
+      isDisposed: () => cleanedUp,
+      resetOutput: () => outputDelivery.reset(),
+      applySnapshot,
+      setAttached: (attached) => {
+        attachedRef.current = attached
+      },
+      synchronizeGeometry: () => geometry.synchronize(),
+      clearSelection: () => setSelectionText(''),
+      onCwdMissing: () => setStatus('cwd-missing'),
+      onError: (message) => {
+        setErrorMessage(message)
+        setStatus('error')
+      },
+    })
     const startOpen = () => {
       if (openStarted || cleanedUp) return
       openStarted = true
-      const opening = api.openTerminal({
-        ownerKey,
-        terminalId,
-        cwd,
-        cols: term.cols,
-        rows: term.rows,
-        ...(launchEnv ? { env: launchEnv } : {}),
-        inputGeneration: inputClient.generation,
-      })
-      inputClient.markOpening()
-      void opening
-        .then((snapshot: TerminalAttachResult) => {
-          if (cleanedUp) return
-          applySnapshot(snapshot)
-          if (snapshot.cwdMissing === true) {
-            inputClient.markUnavailable()
-            setStatus('cwd-missing')
-            return
-          }
-          attachedRef.current = true
-          geometry.synchronize()
-          if (snapshot.running) attachTerminalInputClient(inputClient, snapshot)
-          else inputClient.markUnavailable()
-          if (!snapshot.running) {
-            useTerminalStore.getState().applyRuntimeEvent(ownerKey, terminalId, {
-              type: 'exited',
-              exitCode: snapshot.exitCode ?? 0,
-            })
-          }
-        })
-        .catch((error: unknown) => {
-          if (cleanedUp) return
-          inputClient.markUnavailable()
-          setErrorMessage(error instanceof Error ? error.message : 'Failed to open terminal.')
-          setStatus('error')
-        })
+      openAndApply(false)
+    }
+    const reattach = () => {
+      if (openStarted && !cleanedUp) openAndApply(true)
     }
 
     const geometry = createTerminalGeometryController({
@@ -188,6 +178,10 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
         return
       }
       const { event } = payload
+      if (event.type === 'reattach-required') {
+        reattach()
+        return
+      }
       if (event.type === 'output') {
         outputDelivery.write(event)
         return
