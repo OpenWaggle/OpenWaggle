@@ -1,13 +1,10 @@
-import type { Root } from 'hast'
+import type { Element } from 'hast'
 import { toJsxRuntime } from 'hast-util-to-jsx-runtime'
 import type { ReactNode } from 'react'
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
-import rehypeSanitize from 'rehype-sanitize'
-import remarkParse from 'remark-parse'
-import remarkRehype from 'remark-rehype'
-import { unified } from 'unified'
+import { parseMarkdownToHast } from '@/features/chat/lib/markdown-hast'
 import { remarkSessionLinks } from '@/features/chat/lib/remark-session-links'
 import { remarkStreamingListTail } from '@/features/chat/lib/streaming-list-tail'
 import {
@@ -16,24 +13,21 @@ import {
   splitStreamingMarkdown,
 } from '@/features/chat/lib/streaming-markdown-blocks'
 import { withReferenceDefinitions } from '@/features/chat/lib/streaming-markdown-definitions'
-import { NonFetchingMarkdownImage, SafeMarkdownLink } from '@/shared/lib/markdown-link-components'
+import { openFenceHast } from '@/features/chat/lib/open-fence-hast'
 import {
-  type RehypePlugins,
-  safeMarkdownSanitizeSchema,
-  safeMarkdownUrlTransform,
-} from '@/shared/lib/markdown-safety'
+  annotateSourceLines,
+  codeBlockSourceProps,
+  countLines,
+  rehypeSourceLines,
+  sourceLinesValue,
+  sourceMapping,
+} from '@/features/chat/lib/transcript-quote-source-lines'
+import { NonFetchingMarkdownImage, SafeMarkdownLink } from '@/shared/lib/markdown-link-components'
+import { type RehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
 import { fencedCodeLanguage } from '@/shared/lib/syntax/markdown-components'
 import { useChatDisplayMarkdown, useChatDisplayMarkdownFormatter } from './ChatDisplayPathContext'
 import { CodeBlock } from './CodeBlock'
 import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
-
-/** Markdown → sanitized HAST for completed blocks, with the same plugins as settled text. */
-const blockProcessor = unified()
-  .use(remarkParse)
-  .use(remarkGfmParse)
-  .use(remarkSessionLinks)
-  .use(remarkRehype)
-  .use(rehypeSanitize, safeMarkdownSanitizeSchema)
 
 const REMARK_PLUGINS = [remarkGfmParse, remarkSessionLinks]
 /**
@@ -48,6 +42,11 @@ interface IncrementalMarkdownProps {
   rehypePlugins: RehypePlugins
   /** Lightweight plugins for the streaming tail (e.g. sanitize-only, no Shiki). */
   tailRehypePlugins?: RehypePlugins
+  /**
+   * The 0-based line `text` starts at in its message part. Given, every rendered block names the
+   * part lines it came from, so a Transcript quote can cite the agent's own Markdown.
+   */
+  sourceLine?: number
 }
 
 /**
@@ -57,9 +56,20 @@ interface IncrementalMarkdownProps {
 const markdownComponents: Components = {
   a: SafeMarkdownLink,
   img: NonFetchingMarkdownImage,
-  pre({ children }: { children?: ReactNode }) {
+  pre({
+    children,
+    node,
+  }: {
+    children?: ReactNode
+    // explicit undefined: react-markdown's ExtraProps types node as Element | undefined
+    node?: Element | undefined
+  }) {
     const language = fencedCodeLanguage(children)
-    return <CodeBlock {...(language === undefined ? {} : { language })}>{children}</CodeBlock>
+    return (
+      <CodeBlock {...(language === undefined ? {} : { language })} {...codeBlockSourceProps(node)}>
+        {children}
+      </CodeBlock>
+    )
   },
   code({
     className,
@@ -81,51 +91,25 @@ const markdownComponents: Components = {
 
 const streamingTailMarkdownComponents: Components = {
   ...markdownComponents,
-  pre({ children }: { children?: ReactNode }) {
+  pre({
+    children,
+    node,
+  }: {
+    children?: ReactNode
+    // explicit undefined: react-markdown's ExtraProps types node as Element | undefined
+    node?: Element | undefined
+  }) {
     const language = fencedCodeLanguage(children)
     return (
-      <CodeBlock {...(language === undefined ? {} : { language })} highlight={false}>
+      <CodeBlock
+        {...(language === undefined ? {} : { language })}
+        {...codeBlockSourceProps(node)}
+        highlight={false}
+      >
         {children}
       </CodeBlock>
     )
   },
-}
-
-/** Parses one completed block to sanitized HAST. */
-function parseBlock(markdown: string) {
-  return blockProcessor.runSync(blockProcessor.parse(markdown))
-}
-
-/** A safe `language-*` class from a fence's info string, as Markdown renders it. */
-const FENCE_LANGUAGE_PATTERN = /^[\w#+.-]+$/u
-
-/**
- * An open fence as Markdown renders it, built without parsing: a `pre` holding a `code` whose
- * text is the fenced lines, without their last line ending, plus the one Markdown adds.
- */
-function openFenceHast(language: string | null, code: string) {
-  const value = code.replace(/\r?\n$/u, '')
-  const className =
-    language && FENCE_LANGUAGE_PATTERN.test(language) ? [`language-${language}`] : []
-  const root: Root = {
-    type: 'root',
-    children: [
-      {
-        type: 'element',
-        tagName: 'pre',
-        properties: {},
-        children: [
-          {
-            type: 'element',
-            tagName: 'code',
-            properties: className.length > 0 ? { className } : {},
-            children: value ? [{ type: 'text', value: `${value}\n` }] : [],
-          },
-        ],
-      },
-    ],
-  }
-  return root
 }
 
 /**
@@ -137,17 +121,26 @@ function openFenceHast(language: string | null, code: string) {
 function StreamingMarkdownBlock({
   text,
   definitions,
+  sourceLine,
 }: {
   readonly text: string
   readonly definitions: string
+  readonly sourceLine: number | null
 }) {
-  const markdown = useChatDisplayMarkdown(withReferenceDefinitions(text, definitions))
+  const withDefinitions = withReferenceDefinitions(text, definitions)
+  const markdown = useChatDisplayMarkdown(withDefinitions)
+  // Completed blocks parse with the same plugins as settled text.
+  const tree = parseMarkdownToHast(markdown)
+  if (sourceLine !== null) {
+    annotateSourceLines(tree, sourceMapping(withDefinitions, text, sourceLine, false))
+  }
   return (
     <>
-      {toJsxRuntime(parseBlock(markdown), {
+      {toJsxRuntime(tree, {
         Fragment,
         jsx,
         jsxs,
+        passNode: true,
         components: markdownComponents,
       })}
     </>
@@ -158,16 +151,19 @@ function StreamingMarkdownBlock({
 function OpenFenceTail({
   language,
   code,
+  sourceLines,
 }: {
   readonly language: string | null
   readonly code: string
+  readonly sourceLines: string | null
 }) {
   return (
     <>
-      {toJsxRuntime(openFenceHast(language, code), {
+      {toJsxRuntime(openFenceHast(language, code, sourceLines), {
         Fragment,
         jsx,
         jsxs,
+        passNode: true,
         components: streamingTailMarkdownComponents,
       })}
     </>
@@ -178,21 +174,44 @@ function LiveTail({
   tail,
   definitions,
   rehypePlugins,
+  sourceLine,
 }: {
   readonly tail: StreamingMarkdownTail
   readonly definitions: string
   readonly rehypePlugins: RehypePlugins
+  /** The part line the tail starts at, when its blocks name their lines. */
+  readonly sourceLine: number | null
 }) {
   const formatDisplayMarkdown = useChatDisplayMarkdownFormatter()
-  if (tail.kind === 'open-fence') return <OpenFenceTail language={tail.language} code={tail.code} />
+  if (tail.kind === 'open-fence') {
+    return (
+      <OpenFenceTail
+        language={tail.language}
+        code={tail.code}
+        sourceLines={
+          sourceLine === null
+            ? null
+            : sourceLinesValue(sourceLine, sourceLine + countLines(tail.code) + 1)
+        }
+      />
+    )
+  }
+  const withDefinitions = withReferenceDefinitions(tail.text, definitions)
   return (
     <ReactMarkdown
       remarkPlugins={LIVE_TAIL_REMARK_PLUGINS}
-      rehypePlugins={rehypePlugins}
+      rehypePlugins={
+        sourceLine === null
+          ? rehypePlugins
+          : [
+              ...rehypePlugins,
+              [rehypeSourceLines, sourceMapping(withDefinitions, tail.text, sourceLine, true)],
+            ]
+      }
       urlTransform={safeMarkdownUrlTransform}
       components={streamingTailMarkdownComponents}
     >
-      {formatDisplayMarkdown(withReferenceDefinitions(tail.text, definitions))}
+      {formatDisplayMarkdown(withDefinitions)}
     </ReactMarkdown>
   )
 }
@@ -206,13 +225,33 @@ function LiveTail({
 function CompletedBlocks({
   prefix,
   definitions,
+  sourceLine,
 }: {
   readonly prefix: string
   readonly definitions: string
+  readonly sourceLine: number | null
 }) {
-  return completedMarkdownBlocks(prefix).map((block) => (
-    <StreamingMarkdownBlock key={block.start} text={block.text} definitions={definitions} />
+  return completedBlocksWithLines(prefix, sourceLine).map(({ block, line }) => (
+    <StreamingMarkdownBlock
+      key={block.start}
+      text={block.text}
+      definitions={definitions}
+      sourceLine={line}
+    />
   ))
+}
+
+/** Each completed block with the part line it starts at, when blocks name their lines. */
+function completedBlocksWithLines(prefix: string, sourceLine: number | null) {
+  let line = sourceLine
+  let lineCountedTo = 0
+  return completedMarkdownBlocks(prefix).map((block) => {
+    if (line !== null) {
+      line += countLines(prefix.slice(lineCountedTo, block.start))
+      lineCountedTo = block.start
+    }
+    return { block, line }
+  })
 }
 
 /**
@@ -225,6 +264,7 @@ export function IncrementalMarkdown({
   isStreaming,
   rehypePlugins,
   tailRehypePlugins,
+  sourceLine,
 }: IncrementalMarkdownProps) {
   const formatDisplayMarkdown = useChatDisplayMarkdownFormatter()
 
@@ -232,7 +272,11 @@ export function IncrementalMarkdown({
     return (
       <ReactMarkdown
         remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={rehypePlugins}
+        rehypePlugins={
+          sourceLine === undefined
+            ? rehypePlugins
+            : [...rehypePlugins, [rehypeSourceLines, sourceMapping(text, text, sourceLine, false)]]
+        }
         urlTransform={safeMarkdownUrlTransform}
         components={markdownComponents}
       >
@@ -242,17 +286,24 @@ export function IncrementalMarkdown({
   }
 
   const { tail, definitions } = splitStreamingMarkdown(text)
+  const prefix = tail ? text.slice(0, tail.start) : text
   return (
     <>
-      <CompletedBlocks prefix={tail ? text.slice(0, tail.start) : text} definitions={definitions} />
+      <CompletedBlocks prefix={prefix} definitions={definitions} sourceLine={sourceLine ?? null} />
       {tail ? (
         <LiveTail
           key={`tail-${String(tail.start)}`}
           tail={tail}
           definitions={definitions}
           rehypePlugins={tailRehypePlugins ?? rehypePlugins}
+          sourceLine={tailSourceLine(prefix, sourceLine)}
         />
       ) : null}
     </>
   )
+}
+
+/** The part line the live tail starts at, after the completed blocks in `prefix`. */
+function tailSourceLine(prefix: string, sourceLine: number | undefined) {
+  return sourceLine === undefined ? null : sourceLine + countLines(prefix)
 }

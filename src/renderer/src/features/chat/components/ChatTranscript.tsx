@@ -8,6 +8,7 @@ import { readingPositionKey } from '../lib/transcript-reading-positions'
 import type { ChatTranscriptSectionState } from '../model'
 import { compactionTimelineLabel } from './CompactionTimelineRow'
 import { TranscriptLoadingState } from './TranscriptLoadingState'
+import { TranscriptSelectionToolbar } from './TranscriptSelectionToolbar'
 import { TranscriptViewport } from './TranscriptViewport'
 import { WelcomeScreen } from './WelcomeScreen'
 
@@ -148,6 +149,7 @@ export function ChatTranscript({ section, renderVisibleMessageRows }: ChatTransc
         }
         {...(renderVisibleMessageRows === undefined ? {} : { renderVisibleMessageRows })}
       />
+      <TranscriptSelectionToolbar />
     </>
   )
 }

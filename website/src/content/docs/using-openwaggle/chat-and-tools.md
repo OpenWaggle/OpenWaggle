@@ -175,6 +175,17 @@ To reorder the queue, drag a message by its grip, the dots at its left edge. The
 
 [Hives and sessions](/docs/using-openwaggle/hives-and-sessions) explains how follow-ups and steering work between sessions.
 
+## Quote part of a reply
+
+To correct the agent, or add to something it said, select that part of its reply or of its reasoning. A small toolbar appears beside the selection.
+
+- **Add to chat** puts the quote in the message box as a chip named after the first words you selected, such as **Quote · Re-ran the failed job.md**. Type what you want changed and send it. While the agent works, the message waits as a follow-up, or you can **Steer** it into the running work.
+- **Copy** copies what you selected as it shows, with bold, lists and code kept, so it pastes cleanly into a chat or document app.
+
+The agent receives the whole paragraph, list item or code block your selection touches, in the Markdown it wrote, and the exact words you selected. It reads the quote as its own earlier words that your message refers to. A quote holds at most 16,384 characters of the agent's text. Past that, OpenWaggle keeps the lines around your selection and tells the agent the quote was cut.
+
+You can quote a reply the agent is still writing. A paragraph it hasn't finished goes in as it was when you selected it, marked as unfinished. When the reply finishes, its text is drawn again and the selection clears, so select again if you hadn't added it yet. Tool output and your own messages can't be quoted, and a selection that crosses them leaves them out of the quote. A message holds at most 5 attachments, quotes included. Removing the chip drops the quote, and nothing reaches the agent until you send.
+
 ## Tools the agent can use
 
 ### Pi's file and shell tools

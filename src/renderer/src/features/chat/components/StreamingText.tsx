@@ -7,6 +7,12 @@ import {
 import rehypeSanitize from 'rehype-sanitize'
 import { cn } from '@/shared/lib/cn'
 import { type RehypePlugins, safeMarkdownSanitizeSchema } from '@/shared/lib/markdown-safety'
+import {
+  QUOTABLE_PART_ATTRIBUTE,
+  registerQuotablePart,
+  type TranscriptQuotablePart,
+} from '../lib/transcript-quote-parts'
+import { countLines } from '../lib/transcript-quote-source-lines'
 import { IncrementalMarkdown } from './IncrementalMarkdown'
 import { InlineVisualization } from './InlineVisualization'
 
@@ -23,6 +29,8 @@ interface StreamingTextProps {
   className?: string
   visualizationSessionId?: SessionId | null
   visualizationInteractionSessionId?: SessionId | null
+  /** Makes the text quotable: a selection in it can become a Transcript quote. */
+  quote?: TranscriptQuotablePart
 }
 
 type StreamingContentSegment =
@@ -92,6 +100,7 @@ export function StreamingText({
   className,
   visualizationSessionId,
   visualizationInteractionSessionId,
+  quote,
 }: StreamingTextProps) {
   if (!text) return null
 
@@ -99,7 +108,7 @@ export function StreamingText({
     ? splitStreamingContent(text, isStreaming)
     : [{ type: 'markdown' as const, text, sourceOffset: 0 }]
 
-  return segments.map((segment) => {
+  const rendered = segments.map((segment) => {
     if (segment.type === 'visualization') {
       if (!visualizationSessionId) return null
       return (
@@ -119,8 +128,24 @@ export function StreamingText({
           isStreaming={isStreaming}
           rehypePlugins={MARKDOWN_PLUGINS}
           {...(isStreaming ? { tailRehypePlugins: TAIL_STREAMING_PLUGINS } : {})}
+          {...(quote === undefined
+            ? {}
+            : { sourceLine: countLines(text.slice(0, segment.sourceOffset)) })}
         />
       </div>
     )
   })
+  if (quote === undefined) return rendered
+
+  const part = { ...quote, text, streaming: isStreaming }
+  return (
+    // `contents` keeps the segments laid out as the message's own children.
+    <div
+      className="contents"
+      {...{ [QUOTABLE_PART_ATTRIBUTE]: '' }}
+      ref={(element) => (element === null ? undefined : registerQuotablePart(element, part))}
+    >
+      {rendered}
+    </div>
+  )
 }
