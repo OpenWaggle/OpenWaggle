@@ -1,121 +1,33 @@
-import { SupportedModelId, WagglePresetId } from '@shared/types/brand'
-import type { WagglePreset } from '@shared/types/waggle'
-import { Layer } from 'effect'
-import * as Effect from 'effect/Effect'
+/**
+ * The window relays the Waggle preset channels and reads no preset file itself (ADR 0079). The
+ * operations the Session Host runs are tested against real files in
+ * `application/__tests__/host-ui-config-dispatcher.unit.test.ts`.
+ */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { WagglePresetsRepository } from '../../ports/waggle-presets-repository'
 
-const { typedHandleMock, listWagglePresetsMock, saveWagglePresetMock, deleteWagglePresetMock } =
-  vi.hoisted(() => ({
-    typedHandleMock: vi.fn(),
-    listWagglePresetsMock: vi.fn(),
-    saveWagglePresetMock: vi.fn(),
-    deleteWagglePresetMock: vi.fn(),
-  }))
+const { hostHandleMock, typedHandleMock } = vi.hoisted(() => ({
+  hostHandleMock: vi.fn(),
+  typedHandleMock: vi.fn(),
+}))
 
-// The window relays the channels; the operation the Session Host runs for each is tested here.
-vi.mock('../typed-ipc', async () => {
-  const { withLegacyHostOperation } = await import('./legacy-host-operations')
-  return { hostHandle: withLegacyHostOperation(typedHandleMock) }
-})
+vi.mock('../typed-ipc', () => ({ hostHandle: hostHandleMock, typedHandle: typedHandleMock }))
 
 import { registerWagglePresetsHandlers } from '../waggle-presets-handler'
 
-function getInvokeHandler(name: string) {
-  const call = typedHandleMock.mock.calls.find(
-    (args: readonly unknown[]) => args[0] === name && typeof args[1] === 'function',
-  )
-  const handler = call?.[1]
-  if (typeof handler !== 'function') {
-    return undefined
-  }
-
-  const TestWagglePresetsLayer = Layer.succeed(WagglePresetsRepository, {
-    list: (projectPath) => Effect.sync(() => listWagglePresetsMock(projectPath)),
-    save: (preset, projectPath) => Effect.sync(() => saveWagglePresetMock(preset, projectPath)),
-    delete: (id, projectPath) => Effect.sync(() => deleteWagglePresetMock(id, projectPath)),
-  })
-
-  return (...args: unknown[]) =>
-    Effect.runPromise(Effect.provide(handler(...args), TestWagglePresetsLayer))
-}
-
-function samplePreset() {
-  return {
-    id: WagglePresetId('preset-1'),
-    name: 'Code Review',
-    description: 'Two-agent code review',
-    config: {
-      mode: 'sequential',
-      agents: [
-        {
-          label: 'Architect',
-          model: SupportedModelId('claude-sonnet-4-5'),
-          roleDescription: 'Senior architect',
-          color: 'blue',
-        },
-        {
-          label: 'Reviewer',
-          model: SupportedModelId('claude-sonnet-4-5'),
-          roleDescription: 'Code reviewer',
-          color: 'amber',
-        },
-      ],
-      stop: { primary: 'consensus', maxTurnsSafety: 8 },
-    },
-    isBuiltIn: false,
-    createdAt: 1000,
-    updatedAt: 1000,
-  } satisfies WagglePreset
-}
-
 describe('registerWagglePresetsHandlers', () => {
   beforeEach(() => {
+    hostHandleMock.mockReset()
     typedHandleMock.mockReset()
-    listWagglePresetsMock.mockReset()
-    saveWagglePresetMock.mockReset()
-    deleteWagglePresetMock.mockReset()
   })
 
-  describe('waggle-presets:list', () => {
-    it('returns the list of Waggle presets', async () => {
-      const presets = [samplePreset()]
-      listWagglePresetsMock.mockReturnValue(presets)
+  it('relays listing, saving and deleting presets to the Session Host', () => {
+    registerWagglePresetsHandlers()
 
-      registerWagglePresetsHandlers()
-      const handler = getInvokeHandler('waggle-presets:list')
-
-      const result = await handler?.({}, '/tmp/project')
-      expect(result).toEqual(presets)
-      expect(listWagglePresetsMock).toHaveBeenCalledWith('/tmp/project')
-    })
-  })
-
-  describe('waggle-presets:save', () => {
-    it('saves a Waggle preset and returns the saved result', async () => {
-      const preset = samplePreset()
-      const savedPreset = { ...preset, updatedAt: 2000 }
-      saveWagglePresetMock.mockReturnValue(savedPreset)
-
-      registerWagglePresetsHandlers()
-      const handler = getInvokeHandler('waggle-presets:save')
-
-      const result = await handler?.({}, preset, '/tmp/project')
-      expect(result).toEqual(savedPreset)
-      expect(saveWagglePresetMock).toHaveBeenCalledWith(preset, '/tmp/project')
-    })
-  })
-
-  describe('waggle-presets:delete', () => {
-    it('deletes a Waggle preset by ID', async () => {
-      registerWagglePresetsHandlers()
-      const handler = getInvokeHandler('waggle-presets:delete')
-
-      await handler?.({}, WagglePresetId('preset-1'), '/tmp/project')
-      expect(deleteWagglePresetMock).toHaveBeenCalledWith(
-        WagglePresetId('preset-1'),
-        '/tmp/project',
-      )
-    })
+    expect(hostHandleMock.mock.calls).toEqual([
+      ['waggle-presets:list'],
+      ['waggle-presets:save'],
+      ['waggle-presets:delete'],
+    ])
+    expect(typedHandleMock).not.toHaveBeenCalled()
   })
 })
