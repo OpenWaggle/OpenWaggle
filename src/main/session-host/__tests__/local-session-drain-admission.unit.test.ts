@@ -223,8 +223,6 @@ describe('commands a draining Session Host still accepts', () => {
       'worktrees:automatic-removal-log',
       // The Host's outstanding Desktop notifications, held in memory.
       'desktop-notifications:list',
-      // A visualization frame keeps rendering while the Host drains (ADR 0079).
-      'inline-visualization:read-source',
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',

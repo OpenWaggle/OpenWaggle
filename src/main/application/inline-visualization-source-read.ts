@@ -29,8 +29,11 @@ const SESSION_MISSING = {
  * the owner Session, as `inline-visualization:prepare-source` does, and reads the file from the
  * Session's own folder or working directory on its own disk.
  *
- * The read stays read-only after the owner check: recovering a deletion tombstone is the owner
- * check's work, under the owner lock, so a read that races a delete cannot restore the folder.
+ * The channel is listed read-only although the owner check calls `prepareSession`, which may
+ * finish recovering the Session's own folder from an abandoned delete. That step is idempotent,
+ * runs under the owner lock and is the same for every read, so a replay or a read while the Host
+ * drains changes nothing more. The read after it is read-only, so a read that races a delete
+ * cannot restore the folder.
  */
 export function readInlineVisualizationSourceOperation(
   rawSessionId: unknown,

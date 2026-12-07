@@ -3,7 +3,8 @@ import type { IpcInvokeChannel } from '../ipc'
 
 /**
  * Attachment and resource attach channels the Session Host answers from revision 34 (ADR 0079,
- * package F). The window relays each with `hostHandle` (a pasted image with `relayingHandle`), and
+ * package F). The window relays each with `hostHandle`, a pasted image through
+ * `attachments:prepare-image-from-bytes` (`ipc/attachment-image-relay.ts`), and
  * `host-ui-attachments-dispatcher.ts` routes it. The Host writes every temporary attachment copy
  * and keeps the prepared-attachment registry; the window writes neither.
  */
@@ -11,14 +12,19 @@ export const HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS = [
   'attachments:prepare',
   'attachments:prepare-for-chat',
   'attachments:prepare-from-text',
-  'attachments:prepare-image-from-bytes',
+  'attachments:prepare-image-from-base64',
   'attachments:upload-image-chunk',
   'attachments:discard',
   'sessions:resources:prepare-attachment',
   'inline-visualization:read-source',
 ] as const satisfies readonly IpcInvokeChannel[]
 
-/** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */
+/**
+ * Those that only read: replayed after an ambiguous failure and answered while the Host drains.
+ * `inline-visualization:read-source` runs the owner check, which may finish recovering the
+ * Session's own visualization folder from an abandoned delete (`prepareSession`). That step is
+ * idempotent and the same for every read, so a replay changes nothing more.
+ */
 export const HOST_UI_REVISION_34_ATTACHMENTS_READ_ONLY_CHANNELS = [
   'inline-visualization:read-source',
 ] as const satisfies readonly (typeof HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS)[number][]
@@ -57,8 +63,14 @@ export const MACHINE_V1_ATTACHMENTS_READ_ONLY_CHANNELS =
  * Channels that change state but start no work, such as answering or cancelling work already
  * running: a draining Host still answers them, so a person can end what holds the drain open.
  */
-export const HOST_UI_REVISION_34_ATTACHMENTS_SETTLING_CHANNELS =
-  [] as const satisfies readonly Exclude<
-    (typeof HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS)[number],
-    (typeof HOST_UI_REVISION_34_ATTACHMENTS_READ_ONLY_CHANNELS)[number]
-  >[]
+export const HOST_UI_REVISION_34_ATTACHMENTS_SETTLING_CHANNELS = [
+  // Letting go of a chip while the Host drains still deletes the copy.
+  'attachments:discard',
+  // Not an upload part (`attachments:upload-image-chunk`) nor its completion: a part at offset 0
+  // starts a new upload and the completion prepares the image (its text, a HEIC decode), which
+  // is work a drain refuses. A paste in flight fails with the drain's message and is pasted again
+  // after the update; its parts expire and the temp sweep removes them.
+] as const satisfies readonly Exclude<
+  (typeof HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS)[number],
+  (typeof HOST_UI_REVISION_34_ATTACHMENTS_READ_ONLY_CHANNELS)[number]
+>[]
