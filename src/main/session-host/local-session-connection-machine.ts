@@ -13,12 +13,16 @@ import {
   LocalSessionMachineLanes,
   MAX_MACHINE_FRAMES_PER_CONNECTION,
 } from './local-session-machine-lanes'
-import { LocalSessionMachineOutbox } from './local-session-machine-outbox'
+import {
+  LocalSessionMachineOutbox,
+  LocalSessionMachineOutboxOverflowError,
+} from './local-session-machine-outbox'
 import {
   LocalSessionMachineStreams,
   MACHINE_STREAM_CREDIT_FRAMES,
 } from './local-session-machine-streams'
 import type { LocalSessionOutboundSendOptions } from './local-session-outbound-writer'
+import { SerializedLocalSessionFrame } from './local-session-serialized-frame'
 import type {
   AuthenticatedLocalSessionCaller,
   LocalSessionServerDependencies,
@@ -35,7 +39,8 @@ type StreamAckFrame = Extract<LocalSessionClientFrame, { kind: 'stream-ack' }>
 const ERROR_FRAME_MAX_BYTES = 64 * 1024
 /**
  * Answers are written bounded by this, so they skip the global budget's large-frame reservation.
- * A larger answer falls back to the reserved path and holds the connection's later frames.
+ * A larger answer falls back to the reserved path, encoded once, and holds the connection's later
+ * frames.
  */
 const MACHINE_ANSWER_MAX_BYTES = 1024 * 1024
 /** Every frame that can wait in the outbox: answers, stream frames and one refusal. */
@@ -141,6 +146,7 @@ export class LocalSessionConnectionMachine {
     this.aborted.abort(new Error('Local Session client disconnected.'))
     this.lanes.close()
     this.streams.close()
+    this.outbox.close()
     for (const listener of [...this.closeListeners]) {
       try {
         listener()
@@ -163,10 +169,13 @@ export class LocalSessionConnectionMachine {
     },
   ) {
     const { code, errorKind, message, retryable } = failure
-    return this.outbox.write(
-      { kind: 'error', requestId, code, errorKind, message, retryable },
-      { maxBytes: ERROR_FRAME_MAX_BYTES },
-    )
+    const json = JSON.stringify({ kind: 'error', requestId, code, errorKind, message, retryable })
+    return this.outbox
+      .write(new SerializedLocalSessionFrame('error', json), { maxBytes: ERROR_FRAME_MAX_BYTES })
+      .catch((error: unknown) => {
+        // An overflow closes the connection, which is the answer then.
+        if (!(error instanceof LocalSessionMachineOutboxOverflowError)) throw error
+      })
   }
 
   private acquireOperation(channel: string) {
@@ -213,12 +222,15 @@ export class LocalSessionConnectionMachine {
         connection: this.connection,
         signal: this.aborted.signal,
       })
-      await this.outbox.write(
-        { kind: 'response', requestId: frame.requestId, payload },
-        { maxBytes: MACHINE_ANSWER_MAX_BYTES },
-      )
+      // Serialized once: its size counts against the outbox, and the writer encodes it as is.
+      const json = JSON.stringify({ kind: 'response', requestId: frame.requestId, payload })
+      await this.outbox.write(new SerializedLocalSessionFrame('response', json), {
+        maxBytes: MACHINE_ANSWER_MAX_BYTES,
+      })
     } catch (error) {
-      if (this.aborted.signal.aborted) return
+      if (this.aborted.signal.aborted || error instanceof LocalSessionMachineOutboxOverflowError) {
+        return
+      }
       await this.writeError(frame.requestId, {
         ...commandFailure(error),
         message: sessionCommandFailureMessage(error),

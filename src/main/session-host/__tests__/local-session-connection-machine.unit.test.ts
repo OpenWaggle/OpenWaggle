@@ -5,6 +5,7 @@ import {
   isDesktopMachineCaller,
   LocalSessionConnectionMachine,
 } from '../local-session-connection-machine'
+import { SerializedLocalSessionFrame } from '../local-session-serialized-frame'
 import type { LocalSessionServerDependencies } from '../local-session-server'
 
 const DRAINING = new Error('The Session Host is stopping.')
@@ -37,8 +38,9 @@ function machine(
     }),
     caller: () => ({ callerId: 'gui:local-user' }),
     negotiatedRevision: () => 34,
+    // Machine frames reach the writer serialized; the test reads them back.
     send: async (value) => {
-      sent.push(value)
+      sent.push(value instanceof SerializedLocalSessionFrame ? JSON.parse(value.json) : value)
     },
     destroy: vi.fn(),
     channels: {
