@@ -3,9 +3,17 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it, vi } from 'vitest'
 import { TerminalService, type TerminalServiceShape } from '../../ports/terminal-service'
+import { WorkspaceFileService } from '../../ports/workspace-file-service'
+import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 import type { HostMachineConnection } from '../host-machine-connection'
 import { dispatchHostMachineRequest } from '../host-ui-machine-work-dispatcher'
 import { NoopTerminalEventSinkLayer, NoopTerminalServiceLayer } from './terminal-service-test-layer'
+
+/** The workspace file services machine work names; no terminal request reaches them. */
+const unusedFileServices = Layer.mergeAll(
+  Layer.succeed(WorkspaceFileService, fromPartial({})),
+  Layer.succeed(WorkspaceProjectAuthorization, fromPartial({})),
+)
 
 const connection = fromPartial<HostMachineConnection>({
   connectionId: 'connection-abort',
@@ -41,7 +49,9 @@ async function abortBetweenSteps(
         value === undefined ? { kind: 'undefined' as const } : { kind: 'value' as const, value },
       ),
       context: { connection, negotiatedRevision: 34, signal: controller.signal },
-    }).pipe(Effect.provide(Layer.merge(service, NoopTerminalEventSinkLayer))),
+    }).pipe(
+      Effect.provide(Layer.mergeAll(service, NoopTerminalEventSinkLayer, unusedFileServices)),
+    ),
   ).then(
     () => 'answered',
     () => 'aborted',

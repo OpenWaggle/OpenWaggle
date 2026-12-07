@@ -1,6 +1,6 @@
 import os from 'node:os'
 import type { FeedbackPayload } from '@shared/types/feedback'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { harness, invoke, markdown, NO_SECTIONS, writeLogs } from './feedback-handler.test-harness'
 
 describe('feedback:generate-markdown', () => {
@@ -122,6 +122,86 @@ describe('feedback:generate-markdown', () => {
     await writeLogs('log line')
 
     await expect(markdown({})).resolves.toBe('## Description\n\nSomething broke')
+  })
+})
+
+describe('feedback reports with the Session Host half (ADR 0079)', () => {
+  const host = {
+    os: 'Linux 6.1.0',
+    appVersion: '2.0.0-host',
+    electronVersion: '45.0.0',
+    nodeVersion: '24.1.0',
+    arch: 'arm64',
+    logName: 'openwaggle-host-2026-12-07.log',
+    recentLogs: 'host line from the Host',
+  }
+
+  it('names the Host version and takes the Host log from the Host', async () => {
+    const asked: unknown[] = []
+    harness.hostDiagnostics = (args) => {
+      asked.push(args)
+      return Promise.resolve({ handled: true, result: host })
+    }
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+    // The Host log beside the window's is not read when the Host answers.
+    await writeLogs('gui line', 'host line read from this disk')
+
+    const body = await markdown({ includeSystemInfo: true, includeLogs: true })
+
+    expect(asked).toEqual([[100]])
+    expect(body).toContain('| Session Host | 2.0.0-host on Linux 6.1.0 arm64, Node.js 24.1.0 |')
+    expect(body).toContain(
+      '```\ngui line\n--- Session Host (openwaggle-host-2026-12-07.log) ---\nhost line from the Host\n```',
+    )
+    expect(body).not.toContain('host line read from this disk')
+  })
+
+  it('reads the Host log beside its own when the Host fails, and leaves the Host row out', async () => {
+    harness.hostDiagnostics = () => Promise.reject(new Error('Session Host is not running'))
+    await writeLogs('gui line', 'host line read from this disk')
+
+    const body = await markdown({ includeSystemInfo: true, includeLogs: true })
+
+    expect(body).not.toContain('| Session Host |')
+    expect(body).toContain('host line read from this disk')
+  })
+
+  it('stops waiting for a Host that does not answer and reads the Host log beside its own', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    harness.hostDiagnostics = () => new Promise(() => undefined)
+    await writeLogs('gui line', 'host line read from this disk')
+
+    const body = markdown({ includeLogs: true })
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    await expect(body).resolves.toContain('host line read from this disk')
+  })
+
+  it('asks the Host for no log lines when the report leaves logs out', async () => {
+    const asked: unknown[] = []
+    harness.hostDiagnostics = (args) => {
+      asked.push(args)
+      return Promise.resolve({ handled: true, result: host })
+    }
+
+    await markdown({ includeSystemInfo: true })
+
+    expect(asked).toEqual([[0]])
+  })
+
+  it('does not ask the Host for a report with neither system info nor logs', async () => {
+    const asked: unknown[] = []
+    harness.hostDiagnostics = (args) => {
+      asked.push(args)
+      return Promise.resolve({ handled: true, result: host })
+    }
+
+    await markdown({})
+
+    expect(asked).toEqual([])
   })
 })
 

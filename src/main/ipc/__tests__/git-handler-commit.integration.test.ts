@@ -199,6 +199,7 @@ describe('registerGitHandlers commit', () => {
       ok: false,
       code: 'nothing-to-commit',
       message: 'No changes available to commit.',
+      treeChanged: true,
     })
     /*
      * #547: the paths were staged before `git commit` failed (a pre-commit hook that rewrites files

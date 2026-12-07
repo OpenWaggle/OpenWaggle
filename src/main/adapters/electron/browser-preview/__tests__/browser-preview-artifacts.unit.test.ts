@@ -15,7 +15,6 @@ import {
   toPublicPreparedAttachment,
 } from '../../../../utils/attachment-preparation'
 import {
-  configurePreparedAttachmentRegistry,
   resetPreparedAttachmentRegistryForTests,
   resolvePreparedAttachmentCapability,
 } from '../../../../utils/attachment-registry'
@@ -38,7 +37,6 @@ let root = ''
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-preview-capture-'))
-  configurePreparedAttachmentRegistry(root)
   vi.clearAllMocks()
 })
 
@@ -282,15 +280,10 @@ describe('BrowserPreviewArtifactStore', () => {
     expect(attachment?.extractedText).toContain('1 selected element, 1 marked region, 1 drawing')
     if (attachment === null) throw new Error('Expected a prepared annotation attachment.')
     expect(attachment.id).not.toBe(screenshot.id)
-    const metadata = attachment.browserPreview
-    if (metadata === undefined) throw new Error('Expected browser preview attachment metadata.')
-    await expect(resolvePreparedAttachmentCapability(attachment)).resolves.toEqual(attachment)
-    await expect(
-      resolvePreparedAttachmentCapability({
-        ...attachment,
-        browserPreview: { ...metadata, role: 'link' },
-      }),
-    ).rejects.toThrow('metadata does not match')
+    // The Session Host holds the capability; the window has no registry to write (ADR 0079).
+    await expect(resolvePreparedAttachmentCapability(attachment)).rejects.toThrow(
+      'The prepared attachment registry is not configured.',
+    )
 
     const baseTarget = payload.elements[0]
     if (baseTarget === undefined) throw new Error('Expected an element target fixture.')

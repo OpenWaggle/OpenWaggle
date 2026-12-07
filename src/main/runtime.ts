@@ -24,6 +24,8 @@ import { ProviderServiceLive } from './adapters/pi/pi-provider-service'
 import { PiSessionOrchestrationUpdateDeliveryServiceLive } from './adapters/pi/pi-session-orchestration-update-delivery-service'
 import { PiSessionReportDeliveryServiceLive } from './adapters/pi/pi-session-report-delivery-service'
 import { PiSessionTreePreferencesLive } from './adapters/pi/pi-session-tree-preferences-service'
+import { LazyPiUsageCostScannerLive } from './adapters/pi/usage-cost/lazy-pi-usage-cost-scanner'
+import { LazyProjectSyntaxCatalogReaderLive } from './adapters/lazy-project-syntax-catalog-reader'
 import { PiThinkingLevelDefaultLive } from './adapters/pi/pi-thinking-level-default-service'
 import { SecureSessionResourceImageFetcherLive } from './adapters/secure-session-resource-image-fetcher'
 import { LiveSessionControlAttachmentService } from './adapters/session-control-attachment-service'
@@ -236,6 +238,8 @@ const AppLayer = Layer.mergeAll(
   PiProviderOAuthLive,
   ProviderServiceWithExtensionSelectionLive,
   PiSessionTreePreferencesLive,
+  LazyPiUsageCostScannerLive,
+  LazyProjectSyntaxCatalogReaderLive,
   PiThinkingLevelDefaultLive,
   SettingsWagglePresetsRepositoryLive,
   FilesystemWorkspaceFileLive,

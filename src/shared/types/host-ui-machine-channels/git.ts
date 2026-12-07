@@ -2,13 +2,56 @@ import type { IpcInvokeChannel } from '../ipc'
 
 /**
  * Git and source-control channels the Session Host answers from revision 34 (ADR 0079, package C).
- * The window relays each with `hostHandle`, and `host-ui-git-dispatcher.ts` routes it.
+ * The window relays each with `hostHandle`, and `host-ui-git-dispatcher.ts` routes it. Revert all
+ * and stacked actions ask the person first, so the window runs them as a candidate or plan, its
+ * own dialog, then the confirmed call.
  */
-export const HOST_UI_REVISION_34_GIT_CHANNELS = [] as const satisfies readonly IpcInvokeChannel[]
+export const HOST_UI_REVISION_34_GIT_CHANNELS = [
+  'git:status',
+  'git:diff',
+  'git:branch-diff',
+  'git:commit',
+  'git:branches:list',
+  'git:branches:validate-name',
+  'git:branches:checkout',
+  'git:branches:create',
+  'git:working-tree:stage-all',
+  'git:working-tree:revert-all-candidate',
+  'git:working-tree:revert-all-confirmed',
+  'git:worktrees:list',
+  'git:worktrees:check',
+  'git:vcs-status:local',
+  'git:vcs-status:remote',
+  'git:stacked-action:plan',
+  'git:stacked-action:run-confirmed',
+  'git:stacked-action:cancel',
+  'git:change-request:preflight',
+  'git:change-request:list',
+  'git:change-request:checkout',
+  'source-control:hosts',
+  'source-control:open-destination',
+  'source-control:refresh-status',
+  'source-control:configure',
+] as const satisfies readonly IpcInvokeChannel[]
 
 /** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */
-export const HOST_UI_REVISION_34_GIT_READ_ONLY_CHANNELS =
-  [] as const satisfies readonly (typeof HOST_UI_REVISION_34_GIT_CHANNELS)[number][]
+export const HOST_UI_REVISION_34_GIT_READ_ONLY_CHANNELS = [
+  'git:status',
+  'git:diff',
+  'git:branch-diff',
+  'git:branches:list',
+  'git:branches:validate-name',
+  'git:working-tree:revert-all-candidate',
+  'git:worktrees:list',
+  'git:worktrees:check',
+  'git:vcs-status:local',
+  'git:vcs-status:remote',
+  'git:stacked-action:plan',
+  'git:change-request:preflight',
+  'git:change-request:list',
+  'source-control:hosts',
+  'source-control:open-destination',
+] as const satisfies readonly (typeof HOST_UI_REVISION_34_GIT_CHANNELS)[number][]
 
 /** Arguments existing channels gain in revision 34, as the argument count that needs it. */
 export const HOST_UI_REVISION_34_GIT_ARGUMENT_COUNTS = {} as const satisfies Partial<
@@ -36,7 +79,9 @@ export const MACHINE_V1_GIT_READ_ONLY_CHANNELS =
  * Channels that change state but start no work, such as answering or cancelling work already
  * running: a draining Host still answers them, so a person can end what holds the drain open.
  */
-export const HOST_UI_REVISION_34_GIT_SETTLING_CHANNELS = [] as const satisfies readonly Exclude<
+export const HOST_UI_REVISION_34_GIT_SETTLING_CHANNELS = [
+  'git:stacked-action:cancel',
+] as const satisfies readonly Exclude<
   (typeof HOST_UI_REVISION_34_GIT_CHANNELS)[number],
   (typeof HOST_UI_REVISION_34_GIT_READ_ONLY_CHANNELS)[number]
 >[]

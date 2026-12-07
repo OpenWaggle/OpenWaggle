@@ -84,7 +84,7 @@ describe('stacked action destination safety gates', () => {
     })
   })
 
-  it('aborts when the effective push URL changes after planning', async () => {
+  it('plans once more when the effective push URL changes after an unconfirmed plan', async () => {
     let pushUrlReads = 0
     const unexpected: string[] = []
     execFileMock.mockImplementation(
@@ -147,13 +147,15 @@ describe('stacked action destination safety gates', () => {
       { action: 'push' },
     )
 
-    expect(pushUrlReads).toBe(2)
+    /*
+     * The Host refused the run because the URL changed after a plan the person never saw, so the
+     * window planned once more (ADR 0079). The new plan asks about the new destination, which
+     * the person declines: nothing is pushed anywhere they did not confirm.
+     */
+    expect(pushUrlReads).toBe(3)
     expect(unexpected).toEqual([])
-    expect(result).toMatchObject({
-      ok: false,
-      code: 'unknown',
-      message: expect.stringContaining('push destination changed'),
-    })
+    expect(showMessageBoxMock).toHaveBeenCalledOnce()
+    expect(result).toMatchObject({ ok: false, code: 'cancelled' })
   })
 
   it('invalidates a default-ref confirmation when the push URL changes while it is open', async () => {
@@ -216,6 +218,7 @@ describe('stacked action destination safety gates', () => {
     )
 
     expect(showMessageBoxMock).toHaveBeenCalledOnce()
+    // The person confirmed the old destination, so the window does not plan again.
     expect(pushUrlReads).toBe(2)
     expect(unexpected).toEqual([])
     expect(result).toMatchObject({
@@ -225,7 +228,7 @@ describe('stacked action destination safety gates', () => {
     })
   })
 
-  it('aborts when destination identity cannot be re-read before mutation', async () => {
+  it('plans once more when destination identity cannot be re-read before mutation', async () => {
     let upstreamReads = 0
     const mutations: string[] = []
     execFileMock.mockImplementation(
@@ -282,13 +285,14 @@ describe('stacked action destination safety gates', () => {
       { action: 'push' },
     )
 
-    expect(upstreamReads).toBe(2)
-    expect(showMessageBoxMock).not.toHaveBeenCalled()
-    expect(result).toMatchObject({
-      ok: false,
-      code: 'unknown',
-      message: expect.stringContaining('push destination changed'),
-    })
+    /*
+     * The destination could not be read again under the lock, so the Host ran nothing and the
+     * window planned once more (ADR 0079); that plan cannot verify it either and asks, and the
+     * person declines.
+     */
+    expect(upstreamReads).toBe(3)
+    expect(showMessageBoxMock).toHaveBeenCalledOnce()
+    expect(result).toMatchObject({ ok: false, code: 'cancelled' })
     expect(mutations).toEqual([])
   })
 })

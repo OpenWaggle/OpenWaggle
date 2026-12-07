@@ -22,7 +22,7 @@ import {
 } from '../../session-host/local-session-paths'
 import { ensureLocalUserCredential } from '../../session-host/local-user-credential'
 import { configureGuiSessionCommandClient } from '../gui-session-command-router'
-import { prepareInlineVisualizationSourceOwner } from '../inline-visualization-source-owner'
+import { readInlineVisualizationSourceOperation } from '../inline-visualization-source-read'
 import { readInlineVisualizationSource } from '../inline-visualization-source-service'
 
 describe('inline visualization Host authority', () => {
@@ -37,7 +37,7 @@ describe('inline visualization Host authority', () => {
     if (temporaryRoot) await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
 
-  it('loads Host-owned sources through an isolated GUI without broadening filesystem access', async () => {
+  it('loads Host-owned sources for a window that reads no file itself, without broadening filesystem access', async () => {
     temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-visualization-host-'))
     const paths = resolveLocalSessionHostPaths({ userDataRoot: temporaryRoot })
     endpointDirectory = paths.endpointDirectory === paths.stateRoot ? null : paths.endpointDirectory
@@ -74,12 +74,13 @@ describe('inline visualization Host authority', () => {
     const ownerDispatch = vi.fn(async ({ payload, negotiatedRevision }) => {
       const command = decodeLocalSessionCommandPayloadForRevision(payload, negotiatedRevision)
       if (command.contract !== 'host-ui-v1') throw new Error('Expected a Host UI request.')
-      expect(command.request.channel).toBe('inline-visualization:prepare-source')
-      expect(command.request.args).toEqual([{ kind: 'value', value: sessionId }])
-      const input = command.request.args[0]
+      expect(command.request.channel).toBe('inline-visualization:read-source')
+      const [sessionInput, sourceInput] = command.request.args
+      expect(sessionInput).toEqual({ kind: 'value', value: sessionId })
       const prepared = await Effect.runPromise(
-        prepareInlineVisualizationSourceOwner(
-          input?.kind === 'value' ? input.value : undefined,
+        readInlineVisualizationSourceOperation(
+          sessionInput?.kind === 'value' ? sessionInput.value : undefined,
+          sourceInput?.kind === 'value' ? sourceInput.value : undefined,
         ).pipe(Effect.provide(ownerLayer)),
       )
       return {
@@ -100,18 +101,9 @@ describe('inline visualization Host authority', () => {
       dispatch: ownerDispatch,
     })
     configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
-    const localGetTree = vi.fn(() => Effect.succeed(null))
-    const layer = Layer.merge(
-      Layer.succeed(
-        SessionRepository,
-        fromPartial<SessionRepositoryShape>({ getTree: localGetTree }),
-      ),
-      Layer.succeed(InlineVisualizationService, filesystem),
-    )
+    // The window reads with no Session store and no file access of its own (ADR 0079).
     const read = (sourcePath: string) =>
-      Effect.runPromise(
-        readInlineVisualizationSource({ sessionId, sourcePath }).pipe(Effect.provide(layer)),
-      )
+      Effect.runPromise(readInlineVisualizationSource({ sessionId, sourcePath }))
     const source = path.join(worktree, 'live-map.html')
     const checkoutSource = path.join(checkout, 'checkout-map.html')
     const ownedDirectory = await Effect.runPromise(filesystem.prepareSession(sessionId))
@@ -160,7 +152,6 @@ describe('inline visualization Host authority', () => {
       status: 'unavailable',
       reason: 'session-missing',
     })
-    expect(localGetTree).not.toHaveBeenCalled()
     expect(ownerDispatch).toHaveBeenCalledTimes(7)
     expect(ownerDispatch).toHaveBeenCalledWith(
       expect.objectContaining({ caller: { callerId: 'gui:local-user' } }),

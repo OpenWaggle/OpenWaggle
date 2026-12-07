@@ -148,6 +148,10 @@ export function createHostUiWorktree(rawPath: unknown, rawPayload: unknown) {
         message: 'This Session is bound to a Workspace in a different repository.',
       } satisfies GitWorktreeMutationResult
     }
+    /*
+     * Runs to the end even when the desktop app that asked goes away (ADR 0079): after `git
+     * worktree add` succeeded, the preparation capture and the cache drop must still run.
+     */
     const create = Effect.gen(function* () {
       const checkoutExists = workspace
         ? yield* Effect.promise(() => filesystemPathExists(workspace.workingPath))
@@ -178,7 +182,7 @@ export function createHostUiWorktree(rawPath: unknown, rawPayload: unknown) {
         invalidateGitStatusCache(projectPath)
       }
       return result
-    })
+    }).pipe(Effect.uninterruptible)
     if (!workspace) return yield* create
     const actions = yield* ActionRunService
     return yield* actions.withWorkspaceMutation(workspace.id, create)

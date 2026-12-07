@@ -42,13 +42,15 @@ vi.mock('../../typed-ipc', async () => {
   }
 })
 
-vi.mock('../worktree-service', () => ({
+vi.mock('../../../services/git/worktree-service', () => ({
   createGitWorktree: vi.fn(),
   listGitWorktrees: vi.fn(),
   removeGitWorktree: mocks.removeGitWorktree,
 }))
 
 vi.mock('../../../services/git-status-cache', () => ({
+  getOrLoadCachedGitStatus: vi.fn(),
+  subscribeGitStatusInvalidation: vi.fn(),
   invalidateGitStatusCache: (path?: string) => {
     mocks.statusInvalidations.push(path)
   },

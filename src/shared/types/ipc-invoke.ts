@@ -1,5 +1,6 @@
 import type { IpcAuthorizationGrantInvokeChannelMap } from './ipc-invoke-authorization-grants'
 import type { IpcBrowserPreviewInvokeChannelMap } from './ipc-invoke-browser-preview'
+import type { IpcConfigInvokeChannelMap } from './ipc-invoke-config'
 import type { IpcCoreInvokeChannelMap } from './ipc-invoke-core'
 import type { IpcDesktopNotificationsInvokeChannelMap } from './ipc-invoke-desktop-notifications'
 import type { IpcGitInvokeChannelMap } from './ipc-invoke-git'
@@ -24,4 +25,5 @@ export type IpcInvokeChannelMap = IpcCoreInvokeChannelMap &
   IpcScheduledTasksInvokeChannelMap &
   IpcWorktreesInvokeChannelMap &
   IpcDesktopNotificationsInvokeChannelMap &
-  IpcWebSearchInvokeChannelMap
+  IpcWebSearchInvokeChannelMap &
+  IpcConfigInvokeChannelMap
