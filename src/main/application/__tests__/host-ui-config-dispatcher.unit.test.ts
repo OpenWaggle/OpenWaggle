@@ -15,6 +15,8 @@ import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
 import { PiSessionTreePreferencesLive } from '../../adapters/pi/pi-session-tree-preferences-service'
 import { SettingsWagglePresetsRepositoryLive } from '../../adapters/settings-waggle-presets-repository'
+import { LazyPiUsageCostScannerLive } from '../../adapters/pi/usage-cost/lazy-pi-usage-cost-scanner'
+import { LazyProjectSyntaxCatalogReaderLive } from '../../adapters/lazy-project-syntax-catalog-reader'
 import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 import { SettingsService } from '../../services/settings-service'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
@@ -51,6 +53,8 @@ function hostLayer(authorizedRoot = '/nowhere') {
     settingsLayer,
     SettingsWagglePresetsRepositoryLive,
     PiSessionTreePreferencesLive,
+    LazyPiUsageCostScannerLive,
+    LazyProjectSyntaxCatalogReaderLive,
     authorizationLayer(authorizedRoot),
   )
 }

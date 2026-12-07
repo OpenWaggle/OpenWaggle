@@ -4,21 +4,13 @@
  * imported resources, which stay in the window's profile.
  */
 import * as Effect from 'effect/Effect'
+import { ProjectSyntaxCatalogReader } from '../ports/project-syntax-catalog-reader'
 import { authorizeHostUiWorkspaceProject } from './workspace-project-authorization'
 
 export function listProjectSyntaxResourcesOperation(rawProjectPath: unknown) {
   return Effect.gen(function* () {
     const projectPath = yield* authorizeHostUiWorkspaceProject(rawProjectPath)
-    return yield* Effect.tryPromise({
-      try: async () => {
-        // The parsers load on the first project that asks, not with the Host.
-        const [{ readProjectSyntaxCatalog }, { parseSyntaxThemeSource }] = await Promise.all([
-          import('../adapters/syntax-resource-project-catalog'),
-          import('../adapters/syntax-theme-import'),
-        ])
-        return readProjectSyntaxCatalog(projectPath, parseSyntaxThemeSource)
-      },
-      catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
-    })
+    const reader = yield* ProjectSyntaxCatalogReader
+    return yield* reader.read(projectPath)
   })
 }

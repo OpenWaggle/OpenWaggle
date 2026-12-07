@@ -5,29 +5,18 @@
 import os from 'node:os'
 import { usageCostQuerySchema, usageCostSessionQuerySchema } from '@shared/schemas/usage-cost'
 import * as Effect from 'effect/Effect'
-import type { UsageCostScanner } from '../ports/usage-cost'
+import { UsageCostScannerService } from '../ports/usage-cost'
 import { SettingsService } from '../services/settings-service'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 import type { UsageCostServiceContext } from './usage-cost-service'
 
-/** One scanner for the process: its per-file `(size, mtime)` cache is instance state. */
-let defaultScanner: Promise<UsageCostScanner> | null = null
-
-/** The Pi scanner loads when the Usage view first opens, not with the Host (A-F5). */
-function scanner() {
-  defaultScanner ??= import('../adapters/pi/usage-cost/pi-usage-cost-scanner').then((module) =>
-    module.createPiUsageCostScanner(),
-  )
-  return defaultScanner
-}
-
-/** The view's service over the process's scanner; its aggregation loads with the first view. */
-async function usageCostService(context: UsageCostServiceContext) {
-  const [{ createUsageCostService }, loadedScanner] = await Promise.all([
-    import('./usage-cost-service'),
-    scanner(),
-  ])
-  return createUsageCostService(loadedScanner, context)
+/** The view's service over the Host's scanner; its aggregation loads with the first view. */
+function usageCostService(context: UsageCostServiceContext) {
+  return Effect.gen(function* () {
+    const scanner = yield* UsageCostScannerService
+    const { createUsageCostService } = yield* Effect.promise(() => import('./usage-cost-service'))
+    return createUsageCostService(scanner, context)
+  })
 }
 
 /**
@@ -56,17 +45,15 @@ function serviceContext() {
 export function getUsageCostViewOperation(rawQuery: unknown) {
   return Effect.gen(function* () {
     const query = yield* decodeSessionOperationArgument(usageCostQuerySchema, rawQuery)
-    const context = yield* serviceContext()
-    return yield* Effect.tryPromise(async () => (await usageCostService(context)).getView(query))
+    const service = yield* usageCostService(yield* serviceContext())
+    return yield* Effect.tryPromise(() => service.getView(query))
   })
 }
 
 export function getUsageCostSessionsOperation(rawQuery: unknown) {
   return Effect.gen(function* () {
     const query = yield* decodeSessionOperationArgument(usageCostSessionQuerySchema, rawQuery)
-    const context = yield* serviceContext()
-    return yield* Effect.tryPromise(async () =>
-      (await usageCostService(context)).getSessions(query),
-    )
+    const service = yield* usageCostService(yield* serviceContext())
+    return yield* Effect.tryPromise(() => service.getSessions(query))
   })
 }
