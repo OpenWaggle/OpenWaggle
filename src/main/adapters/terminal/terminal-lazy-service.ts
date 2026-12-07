@@ -9,19 +9,29 @@ import type { TerminalServiceShape } from '../../ports/terminal-service'
  */
 export function makeLazyTerminalService(input: {
   readonly created: () => TerminalServiceShape | null
-  readonly create: () => TerminalServiceShape
+  readonly create: () => Promise<TerminalServiceShape>
   readonly emptyActivity: TerminalActivitySnapshot
 }) {
-  const { created, create } = input
+  const { created } = input
+  /** Runs `use` on the service, loading and making it first when needed. */
+  const withService = <A, E, R>(use: (service: TerminalServiceShape) => Effect.Effect<A, E, R>) =>
+    Effect.suspend<A, E | Error, R>(() => {
+      const current = created()
+      if (current !== null) return use(current)
+      return Effect.tryPromise({
+        try: input.create,
+        catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+      }).pipe(Effect.flatMap(use))
+    })
   const service: TerminalServiceShape = {
     getActivitySnapshot: () =>
       created()?.getActivitySnapshot() ?? Effect.succeed(input.emptyActivity),
     hasLiveTerminals: () => created()?.hasLiveTerminals() ?? false,
-    open: (openInput) => Effect.suspend(() => create().open(openInput)),
+    open: (openInput) => withService((current) => current.open(openInput)),
     write: (ownerKey, terminalId, data, identity, intent) =>
-      Effect.suspend(() => create().write(ownerKey, terminalId, data, identity, intent)),
+      withService((current) => current.write(ownerKey, terminalId, data, identity, intent)),
     sendInputNow: (ownerKey, terminalId, incarnation) =>
-      Effect.suspend(() => create().sendInputNow(ownerKey, terminalId, incarnation)),
+      withService((current) => current.sendInputNow(ownerKey, terminalId, incarnation)),
     acknowledgeOutput: (ownerKey, terminalId, outputGeneration, endOffset) =>
       Effect.suspend(
         () =>
@@ -29,29 +39,29 @@ export function makeLazyTerminalService(input: {
           Effect.void,
       ),
     migrateOwner: (fromOwnerKey, toOwnerKey) =>
-      Effect.suspend(() => create().migrateOwner(fromOwnerKey, toOwnerKey)),
+      withService((current) => current.migrateOwner(fromOwnerKey, toOwnerKey)),
     resize: (ownerKey, terminalId, cols, rows) =>
-      Effect.suspend(() => create().resize(ownerKey, terminalId, cols, rows)),
-    clear: (ownerKey, terminalId) => Effect.suspend(() => create().clear(ownerKey, terminalId)),
-    restart: (openInput) => Effect.suspend(() => create().restart(openInput)),
+      withService((current) => current.resize(ownerKey, terminalId, cols, rows)),
+    clear: (ownerKey, terminalId) => withService((current) => current.clear(ownerKey, terminalId)),
+    restart: (openInput) => withService((current) => current.restart(openInput)),
     assessClose: (ownerKey, terminalId) =>
-      Effect.suspend(() => create().assessClose(ownerKey, terminalId)),
+      withService((current) => current.assessClose(ownerKey, terminalId)),
     close: (ownerKey, terminalId, deleteHistory) =>
-      Effect.suspend(() => create().close(ownerKey, terminalId, deleteHistory)),
+      withService((current) => current.close(ownerKey, terminalId, deleteHistory)),
     closeAllForOwner: (ownerKey, deleteHistory) =>
-      Effect.suspend(() => {
-        const current = deleteHistory ? create() : created()
-        return current?.closeAllForOwner(ownerKey, deleteHistory) ?? Effect.void
-      }),
+      deleteHistory
+        ? withService((current) => current.closeAllForOwner(ownerKey, deleteHistory))
+        : Effect.suspend(() => created()?.closeAllForOwner(ownerKey, deleteHistory) ?? Effect.void),
     closeAllUnderPath: (directoryPath, deleteHistory) =>
-      Effect.suspend(() => {
-        const current = deleteHistory ? create() : created()
-        return current?.closeAllUnderPath(directoryPath, deleteHistory) ?? Effect.void
-      }),
+      deleteHistory
+        ? withService((current) => current.closeAllUnderPath(directoryPath, deleteHistory))
+        : Effect.suspend(
+            () => created()?.closeAllUnderPath(directoryPath, deleteHistory) ?? Effect.void,
+          ),
     runWithMutationFence: (scope, operation) =>
-      Effect.suspend(() => create().runWithMutationFence(scope, operation)),
+      withService((current) => current.runWithMutationFence(scope, operation)),
     attachSurface: (terminalKey, surfaceId) =>
-      Effect.suspend(() => create().attachSurface(terminalKey, surfaceId)),
+      withService((current) => current.attachSurface(terminalKey, surfaceId)),
     detachTerminal: (ownerKey, terminalId, surfaceId) =>
       Effect.suspend(
         () => created()?.detachTerminal(ownerKey, terminalId, surfaceId) ?? Effect.void,

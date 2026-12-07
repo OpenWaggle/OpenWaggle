@@ -15,7 +15,7 @@ import { terminalSurfaceIdOf } from '../../../ports/terminal-event-sink'
 import {
   makeNodePtyTerminalService,
   type NodePtyTerminalServiceOptions,
-} from '../../node-pty-terminal-service'
+} from '../node-pty-terminal-service-core'
 import type { PtyRunner, PtySpawnOutcome, PtySpawnRequest } from '../terminal-pty-runner'
 import { makeTerminalLifecycleHarness } from './terminal-lifecycle-test-harness'
 import { makeRecordingSink } from './terminal-recording-sink'
