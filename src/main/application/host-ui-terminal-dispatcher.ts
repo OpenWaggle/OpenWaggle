@@ -5,6 +5,8 @@ import {
   MACHINE_V1_TERMINAL_READ_ONLY_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/terminal'
 import * as Effect from 'effect/Effect'
+import type { TerminalEventSink } from '../ports/terminal-event-sink'
+import type { TerminalService } from '../ports/terminal-service'
 import type { HostMachineDispatchContext, HostUiDispatchContext } from './host-machine-connection'
 import {
   closeAllTerminalsOperation,
@@ -45,7 +47,8 @@ export function dispatchTerminalMachineOperation(
   args: readonly unknown[],
   context: HostMachineDispatchContext,
 ) {
-  const operation = terminalMachineOperation(channel, args, context)
+  const operation: Effect.Effect<unknown, Error, TerminalService | TerminalEventSink> =
+    terminalMachineOperation(channel, args, context)
   return isReadOnlyTerminalChannel(channel) ? operation : Effect.uninterruptible(operation)
 }
 
