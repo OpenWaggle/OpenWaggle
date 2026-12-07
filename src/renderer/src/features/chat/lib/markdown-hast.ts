@@ -19,7 +19,7 @@ export function parseMarkdownToHast(markdown: string) {
   return processor.runSync(processor.parse(markdown))
 }
 
-/** The attributes a copy keeps: a link's target and a code block's language. */
+/** The attributes a copy keeps: a link's target and where a numbered list starts. */
 function appendNode(parent: Node, node: RootContent, document: Document) {
   if (node.type === 'text') {
     parent.appendChild(document.createTextNode(node.value))

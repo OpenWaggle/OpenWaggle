@@ -106,12 +106,24 @@ function writeText(node: Node, state: Serializer) {
   state.html += escapeHtml(collapsed)
 }
 
+/** The number a numbered list starts at. */
+function listStart(list: Element) {
+  const start = Number(list.getAttribute('start') ?? '1')
+  return Number.isInteger(start) ? start : 1
+}
+
 function listMarker(item: Element) {
   const list = item.parentElement
   if (list?.tagName !== 'OL') return BULLET
-  const start = Number(list.getAttribute('start') ?? '1')
   const index = [...list.children].filter((child) => child.tagName === 'LI').indexOf(item)
-  return `${String((Number.isFinite(start) ? start : 1) + Math.max(index, 0))}. `
+  return `${String(listStart(list) + Math.max(index, 0))}. `
+}
+
+/** An opening tag, with the start of a numbered list that does not start at 1. */
+function htmlOpeningTag(element: Element, tag: string) {
+  const name = tag.toLowerCase()
+  const start = tag === 'OL' ? listStart(element) : 1
+  return start === 1 ? `<${name}>` : `<${name} start="${String(start)}">`
 }
 
 function writePre(element: Element, state: Serializer) {
@@ -132,7 +144,7 @@ function openTag(element: Element, tag: string, state: Serializer) {
   if (tag === 'TR') breakLines(state, 1)
   if ((tag === 'TD' || tag === 'TH') && element.previousElementSibling !== null) state.text += '\t'
   if (tag === 'BR') state.text += '\n'
-  state.html += `<${tag.toLowerCase()}>`
+  state.html += htmlOpeningTag(element, tag)
   if (list) state.listDepth += 1
 }
 
