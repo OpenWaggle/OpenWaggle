@@ -81,6 +81,8 @@ builds already served as the alpha stage.
 3. `1.0.0-rc.1` starts the release-candidate freeze once v1 work is complete and macOS signing is
    in the release workflow.
 4. `1.0.0` Stable follows the RC validation window.
+5. Once `1.0.0` is published, the maintainer submits it to winget by hand. See
+   [Package Managers](#package-managers).
 
 ### RC freeze and promotion guard
 
@@ -112,6 +114,10 @@ A Beta or Alpha line such as `1.2.0-beta.1` opens only by explicit `target_versi
 risky minor or a new major train. While it is open, Stable cannot receive a separate fix: a fix
 ships as the next prerelease and reaches Stable through promotion. Open a prerelease line only when
 it is expected to be promoted within about a week.
+
+The Homebrew tap picks up every Stable release by itself. winget gets `1.0.0` from a manual
+`komac` submission and later Stable releases from the community bot; see
+[Package Managers](#package-managers).
 
 ### v1 scope and release blockers
 
@@ -369,6 +375,78 @@ app never installs a downloaded update.
 ### Protected release recovery
 
 The failed `0.3.0-alpha.44` direct-push attempt created a remote tag whose commit never reached protected `main`. Recovery intentionally sets the root version on `main` to `0.3.0-alpha.44` in a `chore(release):` reconciliation commit. That subject skips both release-PR generation and tag publication. The existing orphan tag is preserved for auditability; the next release-eligible change increments the reconciled root version and publishes `0.3.0-alpha.45` only after a maintainer merges the version PR that passed exact-head CI. Do not delete, move, or reuse the orphan tag.
+
+## Package Managers
+
+OpenWaggle is in two package managers and no others: its own Homebrew tap on macOS, and winget on
+Windows from `1.0.0` Stable ([ADR 0078](adr/0078-package-managers-are-an-own-homebrew-tap-and-winget-from-1-0.md)).
+Neither changes `release.yml` or its validators, and no OpenWaggle repository holds a secret that
+writes to another repository.
+
+### Homebrew tap
+
+- One cask, `openwaggle`, in [`OpenWaggle/homebrew-tap`](https://github.com/OpenWaggle/homebrew-tap),
+  macOS only (macOS 13 or later, Apple silicon and Intel). Users run
+  `brew install --cask openwaggle/tap/openwaggle`, with `--adopt` over a DMG or `install.sh`
+  install. Every channel ships the same bundle ID (ADR 0032), so there is no `openwaggle@beta`.
+- The cask follows `install.sh`'s first-install default: the newest Stable release, or the newest
+  Beta or RC until a Stable release exists. GitHub's "Latest" release cannot pick it before
+  `1.0.0`, because it points at a package release.
+- The tap updates itself. An hourly scheduled workflow there reads the published releases, checks
+  each DMG's hash against the release's `SHA256SUMS.txt`, and commits the new version and hashes
+  with the tap's own `GITHUB_TOKEN`. The tap's CI runs `brew style` and `brew audit` on every
+  change. A release reaches Homebrew within about an hour; nothing in this repository runs.
+- GitHub turns off a public repository's scheduled workflows after 60 days without activity. Each
+  version bump the tap commits counts, so this happens only when no release ships for 60 days.
+  Turn the workflow back on in the tap's Actions settings.
+- `auto_updates true`: the in-app updater stays in charge. Homebrew 5.1.10 and later still upgrade
+  such a cask on a plain `brew upgrade` when the bundle's `CFBundleShortVersionString` is older
+  than the tap's version, which happens only if the app has not updated itself.
+  `brew upgrade --greedy`, `brew upgrade --cask openwaggle` and `brew reinstall` compare the tap's
+  version with the version Homebrew recorded at install, not with the bundle.
+- The cask refuses to downgrade. Every `brew upgrade` and `brew reinstall` stops, naming both
+  versions, when the installed app is newer than the version the cask would install, as on the
+  Alpha channel or during the tap's hour of lag. Plain `brew uninstall` and `--zap` still work.
+- No `binary` stanza. The app writes `~/.local/bin/openwaggle` on launch, and a second
+  `openwaggle` in Homebrew's `bin` would shadow it.
+- Uninstall, reinstall and upgrade run `OpenWaggle status --json` first, which never starts a
+  Session Host, and refuse with a message naming the active runs. They also refuse when `brew`
+  runs inside OpenWaggle's own terminal, found from the process tree because `bin/brew` drops
+  `TERM_PROGRAM`. Then the cask sends SIGTERM to the window's Foreground process only (as
+  `install.sh`'s `quit_running_mac_app` does; `uninstall quit:` could reach the Session Host,
+  which shares the bundle ID) and runs `OpenWaggle host stop --update --if-idle` from the bundle,
+  the order `install.sh` uses. `--if-idle` never prompts, because Homebrew runs cask scripts in their own
+  process group and a terminal read would suspend `brew`; with runs active it exits 6 and changes
+  nothing.
+- `--zap` removes only what the app owns and keeps managed worktrees, Chat folders, agent
+  definitions, `mcp.json` and all of `~/.pi/`. The user docs' data locations page lists the paths
+  (`website/src/content/docs/reference/data-locations.md`, "Homebrew uninstall"); change it with
+  the cask's `zap` stanza.
+- The official `homebrew-cask` needs 30 forks, 30 watchers or 75 stars, and three times that when
+  the project's owner submits. Once OpenWaggle clears it, the cask moves there and the tap gets a
+  `tap_migrations.json` entry so existing installs follow.
+
+### winget
+
+- winget starts at `1.0.0` Stable and never carries Betas or RCs.
+- After `1.0.0` is published, the maintainer submits the first manifest to
+  `microsoft/winget-pkgs` by hand with `komac`, and signs Microsoft's CLA on that pull request.
+- Later Stable releases come from the community bot (UnownBot) that opens "New version" pull
+  requests for listed packages. If it does not pick OpenWaggle up, lags or stops, submit the next
+  version by hand with `komac` again. No OpenWaggle workflow runs `komac`, because that needs a
+  long-lived personal access token with `public_repo` scope.
+- winget runs the NSIS installer unchanged, so `installer.nsh` still installs `openwaggle.cmd` and
+  its `PATH` entry, and the in-app updater keeps working.
+- The user docs do not mention winget until `1.0.0` is in it.
+
+### Not offered
+
+- Scoop. It unpacks the NSIS installer without running `installer.nsh`, so there is no
+  `openwaggle.cmd` and no `PATH` entry, and the in-app updater would install a second copy outside
+  Scoop's folder.
+- Homebrew on Linux. In-app updates there run `install.sh` into `~/.local/lib/openwaggle/`
+  (ADR 0072), so a Homebrew copy would never update.
+- The AUR and nixpkgs, until ADR 0072 changes the Linux artifact from an AppImage to a tarball.
 
 ## Release Notes
 

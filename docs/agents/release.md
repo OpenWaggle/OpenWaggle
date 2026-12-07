@@ -69,6 +69,14 @@ macOS artifacts are Developer ID signed and notarized. Without the signing secre
 
 Supported platforms are a covered surface with stated minimums: macOS 13.4, Windows 10 x64, and Linux x64 with glibc 2.35. `scripts/supported-platform-floor.ts` holds the thresholds, and `scripts/check-native-platform-floor.ts` runs after every release and nightly build and fails when a packaged native binary needs a newer OS. Keep the Linux build on `ubuntu-22.04` and `LSMinimumSystemVersion` at 12.0. See "Supported platform minimums" in `docs/release-and-versioning.md` for the exception that lets a minimum rise in a minor version.
 
+## Package Managers
+
+OpenWaggle is in two package managers and no others ([ADR 0078](../adr/0078-package-managers-are-an-own-homebrew-tap-and-winget-from-1-0.md); details in "Package Managers" in `docs/release-and-versioning.md`):
+
+- **Homebrew, macOS only.** One cask, `openwaggle`, in [`OpenWaggle/homebrew-tap`](https://github.com/OpenWaggle/homebrew-tap): `brew install --cask openwaggle/tap/openwaggle`, with `--adopt` over an existing install. An hourly workflow in the tap reads the published releases, checks each DMG against `SHA256SUMS.txt`, and commits the bump with the tap's own `GITHUB_TOKEN`. Nothing in `release.yml` or its validators changes for it, and no repository holds a secret that writes to another. The cask follows `install.sh`'s default channel, sets `auto_updates true`, has no `binary` stanza, and refuses uninstall, reinstall and upgrade while agent runs are active (`status --json`, then `host stop --update --if-idle`). It also refuses every upgrade and reinstall that would install a version older than the installed app; uninstall and `--zap` still work. A plain `brew upgrade` (Homebrew 5.1.10+) still replaces the app when its bundle version is older than the cask's; `--greedy`, naming the cask, and `reinstall` follow Homebrew's recorded version.
+- **winget, from `1.0.0` Stable, no prereleases.** At `1.0.0` the maintainer submits the manifest by hand with `komac` and signs Microsoft's CLA on that pull request. After that the community bot opens each new version; if it lags or stops, submit by hand again. Do not add a `komac` workflow: it needs a long-lived personal access token.
+- **Not offered:** Scoop (it never runs `installer.nsh`, so no `openwaggle.cmd` or `PATH` entry), Homebrew on Linux, the AUR and nixpkgs. User docs do not mention winget until `1.0.0` is in it.
+
 ## When To Load The Release Skill
 
 Load `.agents/skills/release/SKILL.md` before changing:
@@ -80,6 +88,7 @@ Load `.agents/skills/release/SKILL.md` before changing:
 - installer packaging
 - alpha/beta/stable channel behavior
 - signing, notarization, or platform distribution
+- package managers (the Homebrew tap, winget)
 
 ## Release Notes
 

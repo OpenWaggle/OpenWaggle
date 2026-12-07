@@ -152,7 +152,40 @@ OpenWaggle keeps compiled code between launches so the app starts faster. AppIma
 | Linux | `~/.local/lib/openwaggle/OpenWaggle.AppImage`, with a desktop entry in `~/.local/share/applications/openwaggle.desktop` | `~/.local/bin/openwaggle` |
 | Windows | Where the installer puts it | Registered by the installer |
 
+A Homebrew install uses the same `/Applications/OpenWaggle.app`. The app writes `~/.local/bin/openwaggle` when it opens, whichever way you installed it, so Homebrew never installs a command of its own. See [Homebrew uninstall](#homebrew-uninstall).
+
 The install script saves an update channel in `install-update-channel`, in `~/Library/Application Support/openwaggle/` on macOS or `$XDG_CONFIG_HOME/openwaggle/` (`~/.config/openwaggle/`) on Linux. It saves the channel `OPENWAGGLE_CHANNEL` names, or the default when there is no installed channel to keep. A re-run that keeps the installed app's channel writes nothing. See [Installation](/docs/getting-started/installation).
+
+## Homebrew uninstall
+
+`brew uninstall --cask openwaggle` removes `/Applications/OpenWaggle.app` and no other file. `brew uninstall --cask --zap openwaggle` also removes these paths:
+
+| Path | Contents |
+| --- | --- |
+| `~/Library/Application Support/openwaggle/` | The [app data folder](#app-data-folder): the session database, settings and the rest of [What is in the app data folder](#what-is-in-the-app-data-folder) |
+| `~/Library/Logs/openwaggle/` | [Logs](#logs) |
+| `~/Library/Caches/OpenWaggle/` | The [startup cache](#startup-cache) |
+| `~/Library/Caches/openwaggle-updater/` | Updates the app downloaded |
+| `~/Library/Caches/com.openwaggle.app/` | The macOS update installer's download cache |
+| `~/Library/Caches/com.openwaggle.app.ShipIt/` | The macOS update installer's state and logs |
+| `~/Library/Preferences/com.openwaggle.app.plist` | The app's macOS preferences |
+| `~/Library/Saved Application State/com.openwaggle.app.savedState/` | Saved window state |
+| `~/Library/HTTPStorages/com.openwaggle.app/` | The app's HTTP storage |
+| `~/.openwaggle/cache/` | The text-recognition cache |
+| `~/.local/bin/openwaggle` | The `openwaggle` command |
+
+`--zap` keeps these:
+
+| Path | Why it stays |
+| --- | --- |
+| `~/.openwaggle/worktrees/` | A managed worktree can hold changes you haven't committed |
+| `~/.openwaggle/chats/` | The files you attached and the agent made in chats |
+| `~/.openwaggle/agents/` | Agent definitions you wrote |
+| `~/.openwaggle/mcp.json` | MCP servers you added |
+| `~/.openwaggle/mcp/` | Backups of `mcp.json` and the MCP log |
+| `~/.pi/` | The `pi` command shares it. Pi's session files keep each session's transcript |
+
+`--zap` removes only the paths in the first table. An app data folder you set with `OPENWAGGLE_USER_DATA_DIR` stays, and so does a Dev build's folder. See [Uninstall with Homebrew](/docs/getting-started/installation#uninstall-with-homebrew).
 
 ## Project folders
 
