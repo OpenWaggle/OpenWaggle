@@ -1,7 +1,7 @@
 import type { SchemaType } from '@shared/schema'
 import type { localSessionCommandResultSchema } from '@shared/schemas/local-session-command-response'
 import type {
-  MACHINE_STREAM_KINDS,
+  MACHINE_STREAM_EVENT_SCHEMAS,
   machineStreamAckSchema,
 } from '@shared/schemas/local-session-machine'
 import type { localSessionNegotiationResultSchema } from '@shared/schemas/local-session-negotiation'
@@ -12,8 +12,6 @@ import type {
 import type { SessionHostErrorKind } from '../domain/session-host-refusals'
 import type { BackgroundRunSnapshot } from './background-run'
 import type { SessionHostEventCursor, SessionHostEventEnvelope } from './session-host-event'
-import type { TerminalEventPayload } from './terminal'
-import type { WorkspaceFilesChangedEvent } from './workspace-files'
 export const LOCAL_SESSION_PROTOCOL_NAME = 'openwaggle-local-session' as const
 export const LOCAL_SESSION_MAX_CLIENT_VERSION_LENGTH = 128
 export const LOCAL_SESSION_MAX_SUPPORTED_REVISIONS = 16
@@ -26,14 +24,15 @@ export type LocalSessionCommandPayload = SchemaType<typeof localSessionCommandPa
 export type LocalSessionCommandResult = SchemaType<typeof localSessionCommandResultSchema>
 export type LocalSessionNegotiationResult = SchemaType<typeof localSessionNegotiationResultSchema>
 
-/** The kinds of machine stream, from the one list the wire schema reads too. */
-export type MachineStreamKind = (typeof MACHINE_STREAM_KINDS)[number]
+type MachineStreamEventSchemas = typeof MACHINE_STREAM_EVENT_SCHEMAS
 
-/** What each kind of machine stream carries; a kind added to the list must be added here. */
-interface MachineStreamEvents extends Record<MachineStreamKind, unknown> {
-  readonly 'terminal-event': TerminalEventPayload
-  readonly 'workspace-files-changed': WorkspaceFilesChangedEvent
-}
+/** The kinds of machine stream, from the areas' declarations the wire schema reads too. */
+export type MachineStreamKind = keyof MachineStreamEventSchemas
+
+/** What a machine stream of `Kind` carries, from its area's schema. */
+export type MachineStreamEvent<Kind extends MachineStreamKind> = SchemaType<
+  MachineStreamEventSchemas[Kind]
+>
 
 /**
  * What a machine stream carries (revision 34, ADR 0079): terminal output and runtime events, and
@@ -42,7 +41,7 @@ interface MachineStreamEvents extends Record<MachineStreamKind, unknown> {
 export type MachineStreamData = {
   readonly [Kind in MachineStreamKind]: {
     readonly kind: Kind
-    readonly event: MachineStreamEvents[Kind]
+    readonly event: MachineStreamEvent<Kind>
   }
 }[MachineStreamKind]
 

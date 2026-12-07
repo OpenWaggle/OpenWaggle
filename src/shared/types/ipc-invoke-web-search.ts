@@ -1,8 +1,8 @@
 import type { SaveWebSearchKeyInput } from './web-search'
 
 /**
- * Settings > Web search keys (ADR 0077). The desktop app reads and writes the encrypted key store
- * itself; a key is sent once, to be saved, and only the services that have one come back.
+ * Settings > Web search keys (ADR 0077). The Session Host reads and writes the encrypted key store
+ * (ADR 0079); a key is sent once, to be saved, and only the services that have one come back.
  */
 export interface IpcWebSearchInvokeChannelMap {
   /** The services with a saved key. */

@@ -270,6 +270,9 @@ export function machineHandle<C extends MachineGuiChannel>(
       event: IpcInvocation,
       ...args: IpcInvokeArgs<C>
     ) => readonly unknown[] | Promise<readonly unknown[]>
+    /** They end the wait for the answer, not the Host's work (`GuiMachineRequestOptions`). */
+    readonly signal?: (event: IpcInvocation, ...args: IpcInvokeArgs<C>) => AbortSignal | undefined
+    readonly timeoutMs?: number
   } = {},
 ) {
   if (!isMachineGuiChannel(channel)) {
@@ -280,7 +283,8 @@ export function machineHandle<C extends MachineGuiChannel>(
       ? await options.prepareRemoteArgs(event, ...args)
       : args
     const laneKey = options.laneKey ? options.laneKey(event, ...args) : channel
-    return requestGuiMachine(channel, laneKey, remoteArgs).catch((error: unknown) => {
+    const wait = { signal: options.signal?.(event, ...args), timeoutMs: options.timeoutMs }
+    return requestGuiMachine(channel, laneKey, remoteArgs, wait).catch((error: unknown) => {
       if (error instanceof GuiMachineConnectionUnavailableError) {
         throw new GuiSessionHostNotAttachedError(channel)
       }

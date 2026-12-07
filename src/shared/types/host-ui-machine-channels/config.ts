@@ -60,3 +60,12 @@ export const MACHINE_V1_CONFIG_INTERACTIVE_CHANNELS =
  */
 export const MACHINE_V1_CONFIG_READ_ONLY_CHANNELS =
   [] as const satisfies readonly (typeof MACHINE_V1_CONFIG_CHANNELS)[number][]
+
+/**
+ * Channels that change state but start no work, such as answering or cancelling work already
+ * running: a draining Host still answers them, so a person can end what holds the drain open.
+ */
+export const HOST_UI_REVISION_34_CONFIG_SETTLING_CHANNELS = [] as const satisfies readonly Exclude<
+  (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number],
+  (typeof HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS)[number]
+>[]
