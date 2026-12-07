@@ -1,0 +1,27 @@
+import type { IpcInvokeChannel } from '../ipc'
+
+/**
+ * Pi and project configuration channels the Session Host answers from revision 34 (ADR 0079,
+ * package G). The window relays each with `hostHandle`, and `host-ui-config-dispatcher.ts` routes
+ * it.
+ */
+export const HOST_UI_REVISION_34_CONFIG_CHANNELS = [] as const satisfies readonly IpcInvokeChannel[]
+
+/** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */
+export const HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS =
+  [] as const satisfies readonly (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number][]
+
+/** Arguments existing channels gain in revision 34, as the argument count that needs it. */
+export const HOST_UI_REVISION_34_CONFIG_ARGUMENT_COUNTS = {} as const satisfies Partial<
+  Record<IpcInvokeChannel, number>
+>
+
+/**
+ * Channels the window sends as `machine` frames on its persistent connection (`machineHandle`):
+ * frames on one lane run in order, lanes run side by side, and a reply may open a machine stream.
+ */
+export const MACHINE_V1_CONFIG_CHANNELS = [] as const satisfies readonly IpcInvokeChannel[]
+
+/** Machine channels a person drives by typing or watching; they never hold background work off. */
+export const MACHINE_V1_CONFIG_INTERACTIVE_CHANNELS =
+  [] as const satisfies readonly (typeof MACHINE_V1_CONFIG_CHANNELS)[number][]

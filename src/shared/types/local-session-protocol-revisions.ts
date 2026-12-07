@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 33 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 34 as const
+export const LOCAL_SESSION_MACHINE_WORK_REVISION = 34 as const
 export const LOCAL_SESSION_CHATS_REVISION = 33 as const
 export const LOCAL_SESSION_DESKTOP_NOTIFICATIONS_REVISION = 31 as const
 export const LOCAL_SESSION_WORKTREE_INVENTORY_REVISION = 30 as const
@@ -115,6 +116,13 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * person moves a Chat to a project with `sessions:move-to-project` (local-ui-v1
  * `move-to-project`), and a moved Session's details say so (`movedFromChat`). `sessions:chat-folder-files` lists
  * the files in the Chat folder a Session works in, or else owns, for the header's Files button.
+ * Revision 34 moves machine work into the Session Host (ADR 0079): the Host answers the
+ * channels each area lists under `host-ui-machine-channels/`, and one persistent desktop
+ * connection carries `machine` frames, which run in lanes, and machine streams, whose frames the
+ * client acknowledges (`stream-ack`). The sessionless `client-request`, `provider-sign-in-status`
+ * and `git-operation-progress` events are new, which a revision-33 client decodes exactly and
+ * would reject. The supported window narrows to this one revision: a revision-34 desktop app owns
+ * no terminal, so it cannot serve an older Host's terminal operations, and an older app is refused.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
@@ -285,4 +293,9 @@ export const LOCAL_SESSION_REVISION_33_CAPABILITIES = [
   'host-ui:chats-v1',
 ] as const
 
-export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_33_CAPABILITIES
+export const LOCAL_SESSION_REVISION_34_CAPABILITIES = [
+  ...LOCAL_SESSION_REVISION_33_CAPABILITIES,
+  'host:machine-work-v1',
+] as const
+
+export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_34_CAPABILITIES
