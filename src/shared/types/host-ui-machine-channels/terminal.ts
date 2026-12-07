@@ -61,3 +61,13 @@ export const MACHINE_V1_TERMINAL_READ_ONLY_CHANNELS = [
   'terminal:assess-close',
   'terminal:read-in-doubt',
 ] as const satisfies readonly (typeof MACHINE_V1_TERMINAL_CHANNELS)[number][]
+
+/**
+ * Channels that change state but start no work, such as answering or cancelling work already
+ * running: a draining Host still answers them, so a person can end what holds the drain open.
+ */
+export const HOST_UI_REVISION_34_TERMINAL_SETTLING_CHANNELS =
+  [] as const satisfies readonly Exclude<
+    (typeof HOST_UI_REVISION_34_TERMINAL_CHANNELS)[number],
+    (typeof HOST_UI_REVISION_34_TERMINAL_READ_ONLY_CHANNELS)[number]
+  >[]
