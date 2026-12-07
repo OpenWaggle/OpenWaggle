@@ -52,6 +52,37 @@ describe('buildTranscriptQuotePayload', () => {
     expect(highlightedOf(xml)?.length).toBeGreaterThan(0)
   })
 
+  it('keeps as much of a long highlight as fits, though escaping makes it longer', () => {
+    const lines = Array.from(
+      { length: 450 },
+      (_, index) => `"key_${String(index)}": "value", "on": true,`,
+    )
+    const xml =
+      buildTranscriptQuotePayload([
+        excerpt({
+          source: lines.join('\n'),
+          highlightedLines: { first: 0, last: 449 },
+          highlighted: lines.join('\n'),
+        }),
+      ])?.xml ?? ''
+
+    expect(boundedAttachmentText(xml)).toBe(xml)
+    // Only the closing tags are left after the highlight: no room was given away.
+    expect(xml.length).toBeGreaterThan(11_900)
+    expect(highlightedOf(xml)?.length).toBeGreaterThan(5_000)
+  })
+
+  it('leaves out the last parts of a quote whose tags alone would not fit', () => {
+    const parts = Array.from({ length: 60 }, (_, index) =>
+      excerpt({ source: `Part ${String(index)}.`, highlighted: `Part ${String(index)}.` }),
+    )
+    const xml = buildTranscriptQuotePayload(parts)?.xml ?? ''
+
+    expect(boundedAttachmentText(xml)).toBe(xml)
+    expect(xml).toContain('<highlighted truncated="false">Part 0.</highlighted>')
+    expect(xml).toMatch(/^<transcript_context [^>]*truncated="true" omitted_excerpts="\d+">/u)
+  })
+
   it('keeps the whole highlight and cuts the source first when the quote is too long', () => {
     const lines = Array.from({ length: 700 }, (_, index) => `Line ${String(index)} of the reply.`)
     const xml =

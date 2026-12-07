@@ -48,6 +48,8 @@ export const TRANSCRIPT_QUOTE_LIMITS: TranscriptQuoteLimits = {
   maxXmlCharacters: ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS,
 }
 
+/** A binary search splits what is left in two. */
+const HALVES = 2
 const NAME_PREFIX = 'Quote · '
 const NAME_FALLBACK = 'selection'
 const NAME_EXTENSION = '.md'
@@ -140,14 +142,21 @@ function excerptAttributes(excerpt: TranscriptQuoteExcerpt) {
 
 type QuotedExcerpt = TranscriptQuoteExcerpt
 
-/** The quote's XML within the source and highlight budgets, shared across every excerpt. */
-function serializeQuote(quoted: readonly QuotedExcerpt[], limits: TranscriptQuoteLimits) {
+/**
+ * The quote's XML within the source and highlight budgets, shared across every excerpt.
+ * `omitted` excerpts after these were left out.
+ */
+function serializeQuote(
+  quoted: readonly QuotedExcerpt[],
+  limits: TranscriptQuoteLimits,
+  omitted: number,
+) {
   const sourceBudget: Budget = {
     characters: limits.maxSourceCharacters,
     bytes: limits.maxSourceBytes,
   }
   let highlightedBudget = limits.maxHighlightedCharacters
-  let truncated = false
+  let truncated = omitted > 0
   const body = quoted.map((excerpt) => {
     const source = trimAroundHighlight(excerpt.source, excerpt.highlightedLines, sourceBudget)
     const sourceMetrics = textMetrics(source.text)
@@ -164,33 +173,68 @@ function serializeQuote(quoted: readonly QuotedExcerpt[], limits: TranscriptQuot
     ].join('\n')
   })
 
+  const omittedAttribute = omitted > 0 ? ` omitted_excerpts="${String(omitted)}"` : ''
   return [
-    `<transcript_context version="1" source="transcript_selection" truncated="${String(truncated)}">`,
+    `<transcript_context version="1" source="transcript_selection" truncated="${String(truncated)}"${omittedAttribute}>`,
     `<note>${NOTE}</note>`,
     ...body,
     '</transcript_context>',
   ].join('\n')
 }
 
+/** The largest cap from 0 to `maximum` that `fits`, which holds for 0 and only shrinks as caps grow. */
+function largestFitting(maximum: number, fits: (cap: number) => boolean) {
+  let low = 0
+  let high = maximum
+  while (low < high) {
+    // Rounded up, so a fitting middle always moves `low` on.
+    const middle = low + Math.ceil((high - low) / HALVES)
+    if (fits(middle)) low = middle
+    else high = middle - 1
+  }
+  return low
+}
+
+function totalCharacters(texts: readonly string[]) {
+  return texts.reduce((total, text) => total + textMetrics(text).characters, 0)
+}
+
 /**
- * The quote's XML within `maxXmlCharacters`: each pass takes what is over from the source, and
- * from the highlight once no source is left. Escaping makes the XML longer than the text it holds,
- * so it may take a few passes; every pass shrinks a budget, so they end.
+ * The quote's XML within `maxXmlCharacters`, which escaping makes longer than the text it holds.
+ * Past it, later excerpts whose tags alone do not fit are left out; then the source is cut, and the
+ * highlight once no source is left, each to the most that fits (a binary search: a few dozen
+ * serializations, however close to the cap).
  */
 function fittedQuote(quoted: readonly QuotedExcerpt[], limits: TranscriptQuoteLimits) {
-  let fitted = limits
-  let xml = serializeQuote(quoted, fitted)
-  while (xml.length > limits.maxXmlCharacters) {
-    const over = xml.length - limits.maxXmlCharacters
-    const { maxSourceCharacters, maxHighlightedCharacters } = fitted
-    if (maxSourceCharacters === 0 && maxHighlightedCharacters === 0) break
-    fitted =
-      maxSourceCharacters > 0
-        ? { ...fitted, maxSourceCharacters: Math.max(0, maxSourceCharacters - over) }
-        : { ...fitted, maxHighlightedCharacters: Math.max(0, maxHighlightedCharacters - over) }
-    xml = serializeQuote(quoted, fitted)
+  const fits = (xml: string) => xml.length <= limits.maxXmlCharacters
+  const full = serializeQuote(quoted, limits, 0)
+  if (fits(full)) return full
+  let kept = quoted
+  const at = (source: number, highlighted: number) =>
+    serializeQuote(
+      kept,
+      { ...limits, maxSourceCharacters: source, maxHighlightedCharacters: highlighted },
+      quoted.length - kept.length,
+    )
+  while (kept.length > 1 && !fits(at(0, 1))) kept = kept.slice(0, -1)
+  const highlightMax = Math.min(
+    limits.maxHighlightedCharacters,
+    totalCharacters(kept.map((excerpt) => excerpt.highlighted)),
+  )
+  if (fits(at(0, highlightMax))) {
+    const sourceMax = Math.min(
+      limits.maxSourceCharacters,
+      totalCharacters(kept.map((excerpt) => excerpt.source)),
+    )
+    return at(
+      largestFitting(sourceMax, (source) => fits(at(source, highlightMax))),
+      highlightMax,
+    )
   }
-  return xml
+  return at(
+    0,
+    largestFitting(highlightMax, (highlighted) => fits(at(0, highlighted))),
+  )
 }
 
 /**
