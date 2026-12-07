@@ -99,14 +99,28 @@ describe('requests the backend gate holds while startup runs (A-F2)', () => {
     expect(handled.mock.calls).toEqual([[unchanged]])
   })
 
-  it('writes the clipboard at once: it needs nothing of the backend', () => {
-    const written = vi.fn()
-    typedOn('clipboard:write-text', (_event, text) => Effect.sync(() => written(text)))
-    const listener = required(ipcMainOnMock.mock.calls[0], 'ipcMainOnMock call 0')[1]
+  it.each([
+    [
+      'clipboard:write-text',
+      (written: (text: string) => void) =>
+        typedOn('clipboard:write-text', (_event, text) => Effect.sync(() => written(text))),
+    ],
+    [
+      'clipboard:write-rich-text',
+      (written: (text: string) => void) =>
+        typedOn('clipboard:write-rich-text', (_event, text) => Effect.sync(() => written(text))),
+    ],
+  ] as const)(
+    'writes the clipboard at once through %s: it needs nothing of the backend',
+    (_channel, listen) => {
+      const written = vi.fn()
+      listen(written)
+      const listener = required(ipcMainOnMock.mock.calls[0], 'ipcMainOnMock call 0')[1]
 
-    listener({ sender: new FakeSender() }, 'copied')
+      listener({ sender: new FakeSender() }, 'copied')
 
-    expect(written).toHaveBeenCalledWith('copied')
-    releaseGuiBackendGate()
-  })
+      expect(written).toHaveBeenCalledWith('copied')
+      releaseGuiBackendGate()
+    },
+  )
 })

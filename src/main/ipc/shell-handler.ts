@@ -104,6 +104,9 @@ export function registerShellHandlers() {
   )
 
   typedOn('clipboard:write-text', (_event, text) => Effect.promise(() => clipboard.writeText(text)))
+  typedOn('clipboard:write-rich-text', (_event, text, html) =>
+    Effect.promise(() => clipboard.writeRichText({ text, html })),
+  )
 
   typedHandle('clipboard:read-text', () => Effect.promise(() => clipboard.readText()))
 
