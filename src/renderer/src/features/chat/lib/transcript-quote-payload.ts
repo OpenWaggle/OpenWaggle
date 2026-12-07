@@ -39,7 +39,8 @@ export interface TranscriptQuoteLimits {
  * The terminal context's budget for the agent's source, across a quote's excerpts: 16,384
  * characters and 32 KiB of UTF-8, whichever comes first. The highlight is capped by characters
  * only. The whole quote must also fit the text the Host keeps of an attachment, which the agent
- * reads; past it, the source is cut further, then the highlight.
+ * reads; past it, later excerpts are left out (`omitted_excerpts`) when their tags alone do not
+ * fit, then the source is cut further, then the highlight.
  */
 export const TRANSCRIPT_QUOTE_LIMITS: TranscriptQuoteLimits = {
   maxSourceCharacters: 16_384,
@@ -182,7 +183,11 @@ function serializeQuote(
   ].join('\n')
 }
 
-/** The largest cap from 0 to `maximum` that `fits`, which holds for 0 and only shrinks as caps grow. */
+/**
+ * The largest cap from 0 to `maximum` that `fits`, which holds for 0. A search: where a larger cap
+ * fits again after a smaller one did not (whole lines shared across excerpts), it may stop short,
+ * never past what fits.
+ */
 function largestFitting(maximum: number, fits: (cap: number) => boolean) {
   let low = 0
   let high = maximum
@@ -202,21 +207,31 @@ function totalCharacters(texts: readonly string[]) {
 /**
  * The quote's XML within `maxXmlCharacters`, which escaping makes longer than the text it holds.
  * Past it, later excerpts whose tags alone do not fit are left out; then the source is cut, and the
- * highlight once no source is left, each to the most that fits (a binary search: a few dozen
- * serializations, however close to the cap).
+ * highlight once no source is left, each to the most that fits. Each is a binary search, so a few
+ * dozen serializations however many parts or how close to the cap.
  */
 function fittedQuote(quoted: readonly QuotedExcerpt[], limits: TranscriptQuoteLimits) {
   const fits = (xml: string) => xml.length <= limits.maxXmlCharacters
   const full = serializeQuote(quoted, limits, 0)
   if (fits(full)) return full
-  let kept = quoted
+  const smallest = (count: number) =>
+    serializeQuote(
+      quoted.slice(0, count),
+      { ...limits, maxSourceCharacters: 0, maxHighlightedCharacters: 1 },
+      quoted.length - count,
+    )
+  // The tags alone grow with every part kept; the first part is always kept.
+  const keptCount = Math.max(
+    1,
+    largestFitting(quoted.length, (count) => count <= 1 || fits(smallest(count))),
+  )
+  const kept = quoted.slice(0, keptCount)
   const at = (source: number, highlighted: number) =>
     serializeQuote(
       kept,
       { ...limits, maxSourceCharacters: source, maxHighlightedCharacters: highlighted },
       quoted.length - kept.length,
     )
-  while (kept.length > 1 && !fits(at(0, 1))) kept = kept.slice(0, -1)
   const highlightMax = Math.min(
     limits.maxHighlightedCharacters,
     totalCharacters(kept.map((excerpt) => excerpt.highlighted)),

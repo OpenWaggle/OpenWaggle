@@ -83,6 +83,20 @@ describe('buildTranscriptQuotePayload', () => {
     expect(xml).toMatch(/^<transcript_context [^>]*truncated="true" omitted_excerpts="\d+">/u)
   })
 
+  it('keeps as many parts of a select-all quote as their tags leave room for', () => {
+    const parts = Array.from({ length: 400 }, (_, index) =>
+      excerpt({ source: 'x'.repeat(4_000), highlighted: `Part ${String(index)}.` }),
+    )
+    const xml = buildTranscriptQuotePayload(parts)?.xml ?? ''
+    const kept = xml.match(/<excerpt /gu)?.length ?? 0
+    const omitted = Number(/omitted_excerpts="(\d+)"/u.exec(xml)?.[1])
+
+    expect(boundedAttachmentText(xml)).toBe(xml)
+    expect(kept + omitted).toBe(400)
+    // One more part's tags would not have fit.
+    expect(xml.length + xml.length / kept).toBeGreaterThan(12_000 - 400)
+  })
+
   it('keeps the whole highlight and cuts the source first when the quote is too long', () => {
     const lines = Array.from({ length: 700 }, (_, index) => `Line ${String(index)} of the reply.`)
     const xml =
