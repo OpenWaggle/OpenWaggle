@@ -159,7 +159,7 @@ Homebrew keeps the installed app as it is, whatever its version. Your sessions, 
 
 OpenWaggle updates itself after a Homebrew install too, from **Settings > General > About & Updates** or with `openwaggle update`. Homebrew leaves most updates to the app, so the version it lists for OpenWaggle can fall behind the one you run.
 
-From Homebrew 6, a plain `brew upgrade` replaces OpenWaggle only when the app in `/Applications` is older than the tap's version. That happens only when the app hasn't updated itself yet, for example while a downloaded update still waits for **Restart to update**. To keep `brew upgrade` away from every app that updates itself, set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` in your shell. Older Homebrew versions leave OpenWaggle out of a plain `brew upgrade`.
+From Homebrew 6, a plain `brew upgrade` replaces OpenWaggle only when the app in `/Applications` is older than the tap's version. That happens only when the app hasn't updated itself yet, for example while a downloaded update still waits for **Restart to update**. To keep `brew upgrade` away from every app that updates itself, set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` in your shell. Older Homebrew versions do so only with `HOMEBREW_UPGRADE_AUTO_UPDATES_CASKS` set.
 
 `brew upgrade --greedy`, `brew upgrade --cask openwaggle` and `brew reinstall --cask openwaggle` go by the version Homebrew recorded when it installed OpenWaggle, not by the version you run. They reinstall the tap's version whenever it differs from that record, even after the app has updated itself to it.
 
