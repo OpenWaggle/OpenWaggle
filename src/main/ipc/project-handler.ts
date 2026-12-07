@@ -1,11 +1,9 @@
 import fs from 'node:fs/promises'
 import * as Effect from 'effect/Effect'
-import { listGrantsForProject } from '../application/agent-authorization-grants'
 import { browserWindowFromWebContents, showMessageBox, showOpenDialog } from '../desktop-ui'
 import { takeOpenProjectRequest } from '../open-project-requests'
 import type { OpenDialogRequest } from '../ports/desktop-shell/dialogs'
 import { takeOpenSessionLinkRequest } from '../session-link-requests'
-import { validateProjectPath } from './project-path-validation'
 import { hostHandle, typedHandle } from './typed-ipc'
 
 function createProjectFolderDialogOptions() {
@@ -43,14 +41,7 @@ export function registerProjectHandlers() {
 
   hostHandle('project-config:remove-project-model')
 
-  typedHandle('authorization-grants:list', (_event, projectPath: string) =>
-    Effect.gen(function* () {
-      const validatedProjectPath = yield* validateProjectPath(projectPath)
-      if (!validatedProjectPath) return []
-      const grants = yield* Effect.promise(() => listGrantsForProject(validatedProjectPath))
-      return [...grants]
-    }),
-  )
+  hostHandle('authorization-grants:list')
 
   hostHandle('authorization-grants:grant')
 

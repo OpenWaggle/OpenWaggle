@@ -45,6 +45,10 @@ import {
 import { optionalHostUiProviderCatalogScope } from '../../application/host-ui-operation-validation'
 import { getHostUiProviderModels } from '../../application/host-ui-provider-operation'
 import {
+  dispatchHostUiRevision34Operation,
+  isHostUiRevision34Channel,
+} from '../../application/host-ui-machine-work-dispatcher'
+import {
   dispatchHostBackedSessionGuiOperation,
   isHostBackedSessionGuiChannel,
 } from '../../application/host-ui-session-operation-dispatcher'
@@ -256,6 +260,13 @@ export function legacyHostOperation<C extends HostBackedGuiChannel>(channel: C) 
     // Settings > Worktrees came after A-F5; its channels run the Host's own operation.
     return ((_event, ...args) =>
       dispatchHostUiWorktreesOperation(channel, args)) satisfies LegacyHostOperation<C>
+  }
+  if (!operation && isHostUiRevision34Channel(channel)) {
+    // Machine work moved to the Host in revision 34 (ADR 0079) runs the Host's own operation.
+    return ((_event, ...args) =>
+      dispatchHostUiRevision34Operation(channel, args, {
+        negotiatedRevision: undefined,
+      })) satisfies LegacyHostOperation<C>
   }
   if (!operation) throw new Error(`No legacy Host operation for ${channel}`)
   return operation

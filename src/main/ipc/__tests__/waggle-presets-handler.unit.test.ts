@@ -13,9 +13,11 @@ const { typedHandleMock, listWagglePresetsMock, saveWagglePresetMock, deleteWagg
     deleteWagglePresetMock: vi.fn(),
   }))
 
-vi.mock('../typed-ipc', () => ({
-  typedHandle: typedHandleMock,
-}))
+// The window relays the channels; the operation the Session Host runs for each is tested here.
+vi.mock('../typed-ipc', async () => {
+  const { withLegacyHostOperation } = await import('./legacy-host-operations')
+  return { hostHandle: withLegacyHostOperation(typedHandleMock) }
+})
 
 import { registerWagglePresetsHandlers } from '../waggle-presets-handler'
 

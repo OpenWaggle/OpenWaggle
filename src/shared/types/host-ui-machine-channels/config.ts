@@ -5,11 +5,31 @@ import type { IpcInvokeChannel } from '../ipc'
  * package G). The window relays each with `hostHandle`, and `host-ui-config-dispatcher.ts` routes
  * it.
  */
-export const HOST_UI_REVISION_34_CONFIG_CHANNELS = [] as const satisfies readonly IpcInvokeChannel[]
+export const HOST_UI_REVISION_34_CONFIG_CHANNELS = [
+  'waggle-presets:list',
+  'waggle-presets:save',
+  'waggle-presets:delete',
+  'pi-settings:get-tree-filter-mode',
+  'pi-settings:set-tree-filter-mode',
+  'pi-settings:get-branch-summary-skip-prompt',
+  'standards:get-status',
+  'standards:get-effective-agents',
+  'authorization-grants:list',
+  'usage-cost:get-view',
+  'usage-cost:get-sessions',
+] as const satisfies readonly IpcInvokeChannel[]
 
 /** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */
-export const HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS =
-  [] as const satisfies readonly (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number][]
+export const HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS = [
+  'waggle-presets:list',
+  'pi-settings:get-tree-filter-mode',
+  'pi-settings:get-branch-summary-skip-prompt',
+  'standards:get-status',
+  'standards:get-effective-agents',
+  'authorization-grants:list',
+  'usage-cost:get-view',
+  'usage-cost:get-sessions',
+] as const satisfies readonly (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number][]
 
 /** Arguments existing channels gain in revision 34, as the argument count that needs it. */
 export const HOST_UI_REVISION_34_CONFIG_ARGUMENT_COUNTS = {} as const satisfies Partial<

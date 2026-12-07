@@ -33,6 +33,9 @@ const WORKING_HOST_UI_READS: ReadonlySet<string> = new Set([
   'worktrees:measure',
   // Runs `git status` in every worktree of every project.
   'worktrees:inventory',
+  // Scan the Pi session files of the chosen range, which can take minutes on a long history.
+  'usage-cost:get-view',
+  'usage-cost:get-sessions',
 ])
 
 function loadsPiResources(channel: string, args: readonly unknown[]) {
