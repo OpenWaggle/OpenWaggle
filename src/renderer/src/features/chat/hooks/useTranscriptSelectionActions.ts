@@ -52,7 +52,7 @@ function selectionEndRect(range: Range) {
   return (end instanceof Element ? end : end.parentElement)?.getBoundingClientRect() ?? null
 }
 
-function toolbarState(range: Range, toolbar: HTMLElement | null) {
+function toolbarState(range: Range, toolbar: HTMLElement | null, canQuote: boolean) {
   const rect = selectionEndRect(range)
   if (rect === null || rect.bottom < 0 || rect.top > window.innerHeight) return null
   const width = toolbar?.offsetWidth || TOOLBAR_WIDTH
@@ -69,7 +69,7 @@ function toolbarState(range: Range, toolbar: HTMLElement | null) {
       window.innerWidth - VIEWPORT_GUTTER - width,
     ),
     top: clamp(top, VIEWPORT_GUTTER, window.innerHeight - VIEWPORT_GUTTER - height),
-    canQuote: transcriptQuoteExcerpts(range).length > 0,
+    canQuote,
   }
   return state
 }
@@ -107,11 +107,15 @@ export function useTranscriptSelectionActions() {
       frame = window.requestAnimationFrame(() => {
         frame = null
         const range = quotableSelection()
-        setToolbar((shown) =>
-          range === null || (onlyWhenShown && shown === null)
-            ? null
-            : toolbarState(range, toolbarRef.current),
-        )
+        setToolbar((shown) => {
+          if (range === null || (onlyWhenShown && shown === null)) return null
+          // Moving the toolbar keeps what it found; only a new selection is read for quotes again.
+          const canQuote =
+            onlyWhenShown && shown !== null
+              ? shown.canQuote
+              : transcriptQuoteExcerpts(range).length > 0
+          return toolbarState(range, toolbarRef.current, canQuote)
+        })
       })
     }
     const fromToolbar = (target: EventTarget | null) =>

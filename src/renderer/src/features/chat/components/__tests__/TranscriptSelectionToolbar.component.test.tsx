@@ -1,7 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useComposerStore } from '@/features/composer/state'
 import { useUIStore } from '@/shell/ui-store'
 import type { MessageChatRow } from '../../lib/types-chat-row'
@@ -97,6 +97,8 @@ function select(from: string, to: string = from) {
 }
 
 describe('TranscriptSelectionToolbar', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   beforeEach(() => {
     vi.clearAllMocks()
     window.getSelection()?.removeAllRanges()
@@ -158,6 +160,37 @@ describe('TranscriptSelectionToolbar', () => {
       '<p><strong>What I did</strong></p><ul><li>Verified the label</li></ul>',
     )
     expect(useUIStore.getState().toastMessage).toBe('Copied the selection.')
+  })
+
+  it('stays beside the selection, still able to quote, while the transcript scrolls', async () => {
+    await renderTranscript()
+    select('failed job')
+    await screen.findByRole('toolbar', { name: 'Transcript selection actions' })
+
+    fireEvent.scroll(document)
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+
+    expect(screen.getByRole('button', { name: 'Add to chat' })).toBeEnabled()
+  })
+
+  it('stops listening to the page once it unmounts', () => {
+    const spies = [document, window].map((target) => ({
+      target,
+      add: vi.spyOn(target, 'addEventListener'),
+      remove: vi.spyOn(target, 'removeEventListener'),
+    }))
+    const { unmount } = render(<TranscriptSelectionToolbar />)
+    const added = spies.flatMap(({ target, add }) =>
+      add.mock.calls.map(([type, listener]) => ({ target, type, listener })),
+    )
+
+    unmount()
+
+    expect(added.length).toBeGreaterThan(0)
+    for (const { target, type, listener } of added) {
+      const spy = spies.find((candidate) => candidate.target === target)
+      expect(spy?.remove.mock.calls.some(([t, l]) => t === type && l === listener)).toBe(true)
+    }
   })
 
   it('closes on Escape and keeps the selection', async () => {
