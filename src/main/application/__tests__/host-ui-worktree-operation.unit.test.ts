@@ -30,7 +30,7 @@ vi.mock('../../services/git-status-cache', () => ({
 }))
 
 import { createHostUiWorktree, removeHostUiWorktree } from '../host-ui-worktree-operation'
-import { NoopTerminalServiceLayer } from './terminal-service-test-layer'
+import { NoopSessionDesktopLayer } from './desktop-service-test-layer'
 
 function workspaceRepository(input: {
   readonly admission?: 'reserved' | 'unavailable'
@@ -72,7 +72,7 @@ function operationLayer(
   preparation = NoopWorkspacePreparationLayer,
 ) {
   return Layer.mergeAll(
-    NoopTerminalServiceLayer,
+    NoopSessionDesktopLayer,
     NoopActionRunServiceLayer,
     preparation,
     Layer.succeed(

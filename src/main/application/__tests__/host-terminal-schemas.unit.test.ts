@@ -1,6 +1,6 @@
 import { safeDecodeUnknown } from '@shared/schema'
 import { describe, expect, it } from 'vitest'
-import { terminalOpenInputSchema } from '../terminal-handler-schemas'
+import { terminalOpenInputSchema } from '../host-terminal-schemas'
 
 /** The shared open input schema, refined in main with the check only Node can make. */
 describe('terminal open input decoding', () => {

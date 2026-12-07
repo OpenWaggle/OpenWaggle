@@ -96,11 +96,9 @@ describe('read-only desktop commands', () => {
     [snapshotCommand, true],
     [{ ...browserCommand, operation: 'waitFor', input: { text: 'Ready' } }, true],
     [{ service: 'browser', operation: 'inspectOwner', ownerKey: 'session-one' }, true],
-    [{ service: 'terminal', operation: 'getActivitySnapshot', input: {} }, true],
     [browserClickCommand, false],
     [evaluateCommand, false],
     [{ service: 'browser', operation: 'deleteOwner', ownerKey: 'session-one' }, false],
-    [{ service: 'terminal', operation: 'closeAll', input: {} }, false],
   ])('classifies %o as read-only: %s', (command, readOnly) => {
     expect(isReadOnlyDesktopCommand(command)).toBe(readOnly)
   })

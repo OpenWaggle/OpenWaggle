@@ -11,6 +11,7 @@ import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { createLogger } from '../logger'
 import { ActionRunService } from '../ports/action-run-service'
+import { DesktopServiceBroker } from '../ports/desktop-service-broker'
 import { GitWorktreeService } from '../ports/git-worktree-service'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
 import {
@@ -23,6 +24,7 @@ import { WorktreeSpaceService } from '../ports/worktree-space-service'
 import { resolveSessionWorktreeBranch } from '../services/git/session-branch-resolution'
 import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { removePreparedWorktree } from './prepared-worktree-removal'
+import { refusePathWithTerminalsInDoubt } from './terminals-in-doubt'
 import { worktreeRemovalBlockers } from './worktree-usage'
 
 /** The shared remove payload, with the absolute path only Node can check here. */
@@ -41,32 +43,42 @@ const worktreeRemovePayloadSchema = gitWorktreeRemovePayloadSchema.pipe(
 const projectPathSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 const logger = createLogger('host-ui-worktree-operation')
 
+/**
+ * The desktop's durable fence covers its browser tabs in the folder, the Host's own fence its
+ * terminals (ADR 0079). Terminals a stopped Host left running there refuse the removal.
+ */
 function removeWorktreeWithTerminals(
   projectPath: string,
   payload: { readonly path: string; readonly force?: boolean },
 ) {
   return Effect.gen(function* () {
     const terminals = yield* TerminalService
+    const desktop = yield* DesktopServiceBroker
     const gitWorktrees = yield* GitWorktreeService
-    return yield* terminals.runWithMutationFence(
-      { kind: 'path', directoryPath: payload.path },
-      Effect.gen(function* () {
-        yield* terminals.closeAllUnderPath(payload.path, false)
-        const result = yield* gitWorktrees.remove(projectPath, payload)
-        if (result.ok || result.code === 'not-found') {
-          yield* terminals.closeAllUnderPath(payload.path, true).pipe(
-            Effect.catch((error) =>
-              Effect.sync(() => {
-                logger.warn('Deferred terminal history cleanup after worktree removal', {
-                  path: payload.path,
-                  error: error.message,
-                })
-              }),
-            ),
-          )
-        }
-        return result
-      }),
+    const scope = { kind: 'path', directoryPath: payload.path } as const
+    return yield* desktop.runWithMutationFence(
+      scope,
+      terminals.runWithMutationFence(
+        scope,
+        Effect.gen(function* () {
+          yield* refusePathWithTerminalsInDoubt(payload.path)
+          yield* terminals.closeAllUnderPath(payload.path, false)
+          const result = yield* gitWorktrees.remove(projectPath, payload)
+          if (result.ok || result.code === 'not-found') {
+            yield* terminals.closeAllUnderPath(payload.path, true).pipe(
+              Effect.catch((error) =>
+                Effect.sync(() => {
+                  logger.warn('Deferred terminal history cleanup after worktree removal', {
+                    path: payload.path,
+                    error: error.message,
+                  })
+                }),
+              ),
+            )
+          }
+          return result
+        }),
+      ),
     )
   })
 }

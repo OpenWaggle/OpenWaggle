@@ -1,19 +1,18 @@
 import { Effect, Layer } from 'effect'
-import { ElectronBrowserPreviewAutomationServiceLive } from './adapters/electron/browser-preview/electron-browser-preview-automation-service'
 import { NodePtyTerminalServiceLive } from './adapters/node-pty-terminal-service'
 import { makeOfflineDesktopCleanupExecutor } from './adapters/offline-desktop-cleanup'
 import { RemoteBrowserPreviewAutomationServiceLive } from './adapters/remote-browser-preview-automation-service'
-import { RemoteTerminalServiceLive } from './adapters/remote-terminal-service'
 import { SqliteDesktopFenceRepositoryLive } from './adapters/sqlite-desktop-fence-repository'
 import { SqliteDesktopOwnerRepositoryLive } from './adapters/sqlite-desktop-owner-repository'
-import { terminalHistoryDirectory } from './adapters/terminal/terminal-history-directory'
+import { SqliteTerminalOwnershipJournalLive } from './adapters/sqlite-terminal-ownership-journal'
 import { makeDesktopServiceBroker } from './application/desktop-service-broker'
 import { DesktopFenceRepository } from './ports/desktop-fence-repository'
 import { DesktopOwnerRepository } from './ports/desktop-owner-repository'
 import { DesktopServiceBroker } from './ports/desktop-service-broker'
-import { AppDatabaseLive, isAppDatabaseClientIsolated } from './services/database-service'
-import { SettingsService } from './services/settings-service'
+import { AppDatabaseLive } from './services/database-service'
 import { getSessionHostEventRuntime } from './session-host/session-host-events'
+
+const hostInstanceId = () => getSessionHostEventRuntime().eventHub.hostInstanceId
 
 const DesktopJournalLive = Layer.mergeAll(
   SqliteDesktopFenceRepositoryLive,
@@ -24,31 +23,29 @@ const DesktopServiceBrokerLive = Layer.effect(
   DesktopServiceBroker,
   Effect.gen(function* () {
     const broker = makeDesktopServiceBroker({
-      getHostInstanceId: () => getSessionHostEventRuntime().eventHub.hostInstanceId,
+      getHostInstanceId: hostInstanceId,
       fences: yield* DesktopFenceRepository,
       owners: yield* DesktopOwnerRepository,
-      offlineExecute: makeOfflineDesktopCleanupExecutor(terminalHistoryDirectory()),
+      offlineExecute: makeOfflineDesktopCleanupExecutor(),
     })
     yield* Effect.addFinalizer(() => Effect.sync(() => broker.close()))
     return broker
   }),
 ).pipe(Layer.provide(DesktopJournalLive))
 
-const DesktopNativeOrProxyLive = Layer.unwrap(
-  Effect.sync(() =>
-    isAppDatabaseClientIsolated()
-      ? Layer.mergeAll(
-          NodePtyTerminalServiceLive,
-          ElectronBrowserPreviewAutomationServiceLive.pipe(Layer.provide(SettingsService.Live)),
-        )
-      : Layer.mergeAll(RemoteTerminalServiceLive, RemoteBrowserPreviewAutomationServiceLive).pipe(
-          Layer.provide(DesktopServiceBrokerLive),
-        ),
+/** PTYs, their history and their journal belong to the Session Host (ADR 0079). */
+const HostTerminalsLive = NodePtyTerminalServiceLive.pipe(
+  Layer.provideMerge(
+    SqliteTerminalOwnershipJournalLive(hostInstanceId).pipe(Layer.provide(AppDatabaseLive)),
   ),
 )
 
-/** The detached Host only receives proxies; native PTYs/WebContents belong to the GUI. */
+/**
+ * The Session Host's desktop services. It owns terminals itself; the desktop app's browser tabs
+ * stay in the window and are reached through the reverse bridge.
+ */
 export const DesktopServicesLive = Layer.mergeAll(
   DesktopServiceBrokerLive,
-  DesktopNativeOrProxyLive,
+  HostTerminalsLive,
+  RemoteBrowserPreviewAutomationServiceLive.pipe(Layer.provide(DesktopServiceBrokerLive)),
 )

@@ -52,6 +52,8 @@ function makeSink() {
     detach: () => Effect.succeed(false),
     move: () => Effect.void,
     detachSurface: () => Effect.succeed([]),
+    bindConnection: () => Effect.void,
+    publishActivity: () => undefined,
   }
   return { shape, events }
 }

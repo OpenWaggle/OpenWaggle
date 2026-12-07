@@ -6,6 +6,7 @@ import type {
   TerminalKey,
   TerminalOpenInput,
   TerminalOwnerKey,
+  TerminalSurfaceId,
 } from '@shared/types/terminal'
 import { terminalKeyOf } from '@shared/types/terminal'
 import * as Effect from 'effect/Effect'
@@ -35,19 +36,25 @@ interface TerminalServiceFacadeOptions {
   readonly pruneInactive: () => void
   readonly getActivitySnapshot: () => TerminalActivitySnapshot
   readonly notifyRecordChanged: () => void
+  readonly hasLiveTerminals: () => boolean
 }
 
 export function makeTerminalServiceFacade(options: TerminalServiceFacadeOptions) {
   const { context } = options
   const shape: TerminalServiceShape = {
     getActivitySnapshot: () => Effect.sync(options.getActivitySnapshot),
+    hasLiveTerminals: options.hasLiveTerminals,
     attachSurface: (terminalKey, surfaceId) =>
       Effect.gen(function* () {
         const key = options.resolveAlias(terminalKey)
         yield* options.sink.attach(key, surfaceId)
         options.attachments.attach(key, surfaceId)
       }),
-    detachTerminal: (ownerKey: TerminalOwnerKey, terminalId: TerminalId, surfaceId: number) =>
+    detachTerminal: (
+      ownerKey: TerminalOwnerKey,
+      terminalId: TerminalId,
+      surfaceId: TerminalSurfaceId,
+    ) =>
       Effect.gen(function* () {
         const key = options.resolveAlias(terminalKeyOf(ownerKey, terminalId))
         const orphaned = yield* options.sink.detach(key, surfaceId)

@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import type { HostMachineConnection } from '../host-machine-connection'
 import { dispatchHostMachineRequest } from '../host-ui-machine-work-dispatcher'
+import { NoopTerminalEventSinkLayer, NoopTerminalServiceLayer } from './terminal-service-test-layer'
 
 const connection = fromPartial<HostMachineConnection>({ connectionId: 'connection-1' })
 
@@ -13,7 +14,7 @@ function dispatch(caller: Parameters<typeof dispatchHostMachineRequest>[0]['call
       channel: 'test:no-such-channel',
       args: [],
       context: { connection, negotiatedRevision: 34 },
-    }),
+    }).pipe(Effect.provide(NoopTerminalServiceLayer), Effect.provide(NoopTerminalEventSinkLayer)),
   )
 }
 

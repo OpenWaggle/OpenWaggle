@@ -48,12 +48,51 @@ const terminalRuntimeEventSchema = Schema.Union([
   }),
 ])
 
-/** Terminal output and runtime events, one stream per attached terminal (plan §4.1). */
+const MAX_PAGE_SURFACE_LENGTH = 32
+/** How many pages of one desktop app may watch one terminal; a terminal has one pane at a time. */
+const MAX_SURFACES_PER_TERMINAL_EVENT = 64
+
+/**
+ * One window page of the desktop app: `<WebContents id>.<page load>`. The page load part changes
+ * on every reload, so a late detach of the old page never detaches the new one.
+ */
+export const terminalPageSurfaceSchema = Schema.String.pipe(
+  Schema.check(SchemaCheck.maxLength(MAX_PAGE_SURFACE_LENGTH)),
+  Schema.check(SchemaCheck.pattern(/^\d+\.\d+$/)),
+)
+
+const terminalActivitySummarySchema = Schema.Struct({
+  ownerKey: terminalOwnerKeySchema,
+  terminalId: terminalIdSchema,
+  activityStatus: Schema.Literals(['unknown', 'idle', 'running']),
+  processName: Schema.NullOr(Schema.String),
+  ports: Schema.Array(Schema.Number),
+  portPreviews: Schema.optionalKey(Schema.Array(terminalPortPreviewSchema)),
+  projectActionPending: Schema.Boolean,
+})
+
+/**
+ * Terminal output and runtime events, one stream per terminal and desktop connection (plan
+ * §4.1). `surfaces` names the pages of that app the event is for.
+ */
 export const TERMINAL_MACHINE_STREAMS = {
   'terminal-event': Schema.Struct({
     ownerKey: terminalOwnerKeySchema,
     terminalId: terminalIdSchema,
     event: terminalRuntimeEventSchema,
+    surfaces: Schema.Array(terminalPageSurfaceSchema).pipe(
+      Schema.check(SchemaCheck.minItems(1)),
+      Schema.check(SchemaCheck.maxItems(MAX_SURFACES_PER_TERMINAL_EVENT)),
+    ),
+  }),
+  /**
+   * The activity of every terminal, as `terminal:get-activity-snapshot` answers it, one stream per
+   * desktop connection. Each event is a full snapshot, so the Host sends only the latest one.
+   */
+  'terminal-activity': Schema.Struct({
+    revision: offsetSchema,
+    summaries: Schema.Array(terminalActivitySummarySchema),
+    truncated: Schema.Boolean,
   }),
 }
 

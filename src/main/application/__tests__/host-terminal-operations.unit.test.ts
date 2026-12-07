@@ -1,25 +1,23 @@
-import { EventEmitter } from 'node:events'
 import { TERMINAL } from '@shared/constants/resource-limits'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { terminalSurfaceIdOf } from '../../ports/terminal-event-sink'
 import {
   FAKE_ATTACH_RESULT,
   FAKE_SURFACE_ID,
-  fakeEvent,
-  getInvokeHandler,
-  registerTerminalHandlers,
-  resetTerminalHandlerTest,
+  hostOperation,
+  PAGE_SURFACE,
+  resetTerminalOperationTest,
   serviceMocks,
   VALID_OPEN_INPUT,
-} from './terminal-handler-test-harness'
+} from './host-terminal-operations-test-harness'
 
-describe('registerTerminalHandlers', () => {
-  beforeEach(resetTerminalHandlerTest)
+describe('Host terminal operations', () => {
+  beforeEach(resetTerminalOperationTest)
 
   it('returns the bounded global terminal activity snapshot', async () => {
-    registerTerminalHandlers()
-    const handler = getInvokeHandler('terminal:get-activity-snapshot')
+    const handler = hostOperation('terminal:get-activity-snapshot')
 
-    await expect(handler?.(fakeEvent)).resolves.toEqual({
+    await expect(handler()).resolves.toEqual({
       revision: 7,
       summaries: [
         {
@@ -51,12 +49,11 @@ describe('registerTerminalHandlers', () => {
     ],
     ['terminal:restart', 'restart', VALID_OPEN_INPUT],
   ] as const)(
-    '%s decodes input, calls %s, and attaches the calling surface',
+    '%s decodes input, calls %s, and attaches the calling page',
     async (channel, method, input) => {
-      registerTerminalHandlers()
-      const handler = getInvokeHandler(channel)
+      const handler = hostOperation(channel)
 
-      const result = await handler?.(fakeEvent, input)
+      const result = await handler(input, PAGE_SURFACE)
 
       expect(result).toEqual(FAKE_ATTACH_RESULT)
       expect(serviceMocks[method]).toHaveBeenCalledExactlyOnceWith(input)
@@ -67,28 +64,29 @@ describe('registerTerminalHandlers', () => {
     },
   )
 
-  it('detaches all watched terminals when a renderer reloads or dies', async () => {
-    registerTerminalHandlers()
-    const handler = getInvokeHandler('terminal:open')
-    const sender = Object.assign(new EventEmitter(), { id: 77 })
-    const event = { sender }
+  it('detaches every terminal a page watched when the page ends', async () => {
+    await hostOperation('terminal:open')(VALID_OPEN_INPUT, '77.3')
+    await hostOperation('terminal:detach-surface')('77.3')
 
-    await handler?.(event, VALID_OPEN_INPUT)
-    await handler?.(event, VALID_OPEN_INPUT)
-    expect(sender.listenerCount('did-start-loading')).toBe(1)
-
-    sender.emit('did-start-loading')
-    await Promise.resolve()
-    expect(serviceMocks.detachSurface).toHaveBeenCalledWith(77)
-
-    sender.emit('render-process-gone')
-    await Promise.resolve()
-    expect(serviceMocks.detachSurface).toHaveBeenCalledTimes(2)
+    expect(serviceMocks.detachSurface).toHaveBeenCalledExactlyOnceWith(
+      terminalSurfaceIdOf('connection-1', '77.3'),
+    )
   })
 
+  it.each([[undefined], ['77'], ['window'], ['1.2.3'], [77], [`${'9'.repeat(40)}.0`]])(
+    'refuses page surface %j before touching a terminal',
+    async (pageSurface) => {
+      await expect(hostOperation('terminal:open')(VALID_OPEN_INPUT, pageSurface)).rejects.toThrow()
+      await expect(hostOperation('terminal:detach-surface')(pageSurface)).rejects.toThrow()
+
+      expect(serviceMocks.open).not.toHaveBeenCalled()
+      expect(serviceMocks.attachSurface).not.toHaveBeenCalled()
+      expect(serviceMocks.detachSurface).not.toHaveBeenCalled()
+    },
+  )
+
   it('terminal:open rejects invalid launch contexts', async () => {
-    registerTerminalHandlers()
-    const handler = getInvokeHandler('terminal:open')
+    const handler = hostOperation('terminal:open')
     const invalidInputs = [
       { ...VALID_OPEN_INPUT, ownerKey: '' },
       { ...VALID_OPEN_INPUT, terminalId: '' },
@@ -113,26 +111,29 @@ describe('registerTerminalHandlers', () => {
     ]
 
     for (const input of invalidInputs) {
-      await expect(handler?.(fakeEvent, input)).rejects.toThrow()
+      await expect(handler(input, PAGE_SURFACE)).rejects.toThrow()
     }
-    await expect(handler?.(fakeEvent, null)).rejects.toThrow()
+    await expect(handler(null, PAGE_SURFACE)).rejects.toThrow()
 
     expect(serviceMocks.open).not.toHaveBeenCalled()
     expect(serviceMocks.attachSurface).not.toHaveBeenCalled()
   })
 
   it.each([
-    ['terminal:restart', [{ ...VALID_OPEN_INPUT, rows: TERMINAL.MAX_ROWS + 1 }], 'restart'],
-    ['terminal:detach', ['', 'main'], 'detachTerminal'],
+    [
+      'terminal:restart',
+      [{ ...VALID_OPEN_INPUT, rows: TERMINAL.MAX_ROWS + 1 }, PAGE_SURFACE],
+      'restart',
+    ],
+    ['terminal:detach', ['', 'main', PAGE_SURFACE], 'detachTerminal'],
     ['terminal:clear', ['', 'main'], 'clear'],
     ['terminal:close', ['session-1', '', true], 'close'],
     ['terminal:close', ['session-1', 'main', 'yes'], 'close'],
     ['terminal:close', ['session-1', 'main', 1], 'close'],
   ] as const)('%s refuses %j before calling %s', async (channel, args, method) => {
-    registerTerminalHandlers()
-    const handler = getInvokeHandler(channel)
+    const handler = hostOperation(channel)
 
-    await expect(handler?.(fakeEvent, ...args)).rejects.toThrow()
+    await expect(handler(...args)).rejects.toThrow()
     expect(serviceMocks[method]).not.toHaveBeenCalled()
     expect(serviceMocks.attachSurface).not.toHaveBeenCalled()
   })
@@ -140,7 +141,7 @@ describe('registerTerminalHandlers', () => {
   it.each([
     [
       'terminal:detach',
-      ['session-1', 'main'],
+      ['session-1', 'main', PAGE_SURFACE],
       'detachTerminal',
       ['session-1', 'main', FAKE_SURFACE_ID],
     ],
@@ -164,10 +165,9 @@ describe('registerTerminalHandlers', () => {
   ] as const)(
     '%s with %j calls %s for that terminal only',
     async (channel, args, method, expected) => {
-      registerTerminalHandlers()
-      const handler = getInvokeHandler(channel)
+      const handler = hostOperation(channel)
 
-      await handler?.(fakeEvent, ...args)
+      await handler(...args)
 
       expect(serviceMocks[method]).toHaveBeenCalledExactlyOnceWith(...expected)
       expect(serviceMocks.detachSurface).not.toHaveBeenCalled()
@@ -175,10 +175,9 @@ describe('registerTerminalHandlers', () => {
   )
 
   it('terminal:assess-close returns the main-process impact assessment', async () => {
-    registerTerminalHandlers()
-    const handler = getInvokeHandler('terminal:assess-close')
+    const handler = hostOperation('terminal:assess-close')
 
-    await expect(handler?.(fakeEvent, 'session-1', 'main')).resolves.toEqual({
+    await expect(handler('session-1', 'main')).resolves.toEqual({
       disposition: 'confirm',
       reason: 'active',
       processNames: ['pnpm'],
@@ -187,8 +186,7 @@ describe('registerTerminalHandlers', () => {
   })
 
   it('terminal:resize rejects invalid dimensions', async () => {
-    registerTerminalHandlers()
-    const handler = getInvokeHandler('terminal:resize')
+    const handler = hostOperation('terminal:resize')
     const invalidDimensions: [number, number][] = [
       [TERMINAL.MIN_COLS - 1, 40],
       [TERMINAL.MAX_COLS + 1, 40],
@@ -198,11 +196,11 @@ describe('registerTerminalHandlers', () => {
     ]
 
     for (const [cols, rows] of invalidDimensions) {
-      await expect(handler?.(fakeEvent, 'session-1', 'main', cols, rows)).rejects.toThrow()
+      await expect(handler('session-1', 'main', cols, rows)).rejects.toThrow()
     }
-    await expect(handler?.(fakeEvent, 'session-1', '', 120, 40)).rejects.toThrow()
+    await expect(handler('session-1', '', 120, 40)).rejects.toThrow()
     await expect(
-      handler?.(fakeEvent, 's'.repeat(TERMINAL.OWNER_KEY_MAX_LENGTH + 1), 'main', 120, 40),
+      handler('s'.repeat(TERMINAL.OWNER_KEY_MAX_LENGTH + 1), 'main', 120, 40),
     ).rejects.toThrow()
 
     expect(serviceMocks.resize).not.toHaveBeenCalled()

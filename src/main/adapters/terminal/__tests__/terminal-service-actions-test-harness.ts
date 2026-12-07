@@ -11,18 +11,21 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import type { IPty } from 'node-pty'
 import { expect, type Mock, vi } from 'vitest'
-import type { TerminalEventSinkShape } from '../../../ports/terminal-event-sink'
+import { terminalSurfaceIdOf } from '../../../ports/terminal-event-sink'
 import {
   makeNodePtyTerminalService,
   type NodePtyTerminalServiceOptions,
 } from '../../node-pty-terminal-service'
 import type { PtyRunner, PtySpawnOutcome, PtySpawnRequest } from '../terminal-pty-runner'
 import { makeTerminalLifecycleHarness } from './terminal-lifecycle-test-harness'
+import { makeRecordingSink } from './terminal-recording-sink'
 
 export const OWNER = 'session-1'
 export const TERMINAL_ID = 'main'
 export const TERMINAL_KEY = `${OWNER}::${TERMINAL_ID}`
 export const OUTPUT_FLUSH_MS = TERMINAL.OUTPUT_FLUSH_MS
+/** A page of one window on one machine connection, as the Host names it. */
+export const testSurface = (page: number) => terminalSurfaceIdOf('connection-1', `${page}.0`)
 const FAKE_PID = 4200
 
 const runnerRef = vi.hoisted(() => {
@@ -171,43 +174,6 @@ export function successfulOutcome(fake: FakePty) {
     pauseOutput: fake.pauseOutput,
     resumeOutput: fake.resumeOutput,
   } satisfies PtySpawnOutcome
-}
-
-function makeRecordingSink() {
-  const recordedEvents: TerminalEventPayload[] = []
-  const recordedMoves: (readonly [string, string])[] = []
-  let nextMoveError: Error | null = null
-  let deliveryCount = 1
-  const sink: TerminalEventSinkShape = {
-    emit: (payload) =>
-      Effect.sync(() => {
-        recordedEvents.push(payload)
-        return deliveryCount
-      }),
-    attach: () => Effect.void,
-    detach: () => Effect.succeed(true),
-    move: (fromKey, toKey) =>
-      Effect.sync(() => {
-        if (nextMoveError !== null) {
-          const error = nextMoveError
-          nextMoveError = null
-          throw error
-        }
-        recordedMoves.push([fromKey, toKey])
-      }),
-    detachSurface: () => Effect.succeed([]),
-  }
-  return {
-    recordedEvents,
-    recordedMoves,
-    sink,
-    failNextMove: (error: Error) => {
-      nextMoveError = error
-    },
-    setDeliveryCount: (count: number) => {
-      deliveryCount = count
-    },
-  }
 }
 
 type Service = ReturnType<typeof makeNodePtyTerminalService>

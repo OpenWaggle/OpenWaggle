@@ -4,14 +4,20 @@ import type {
   TerminalKey,
 } from '@shared/types/terminal'
 import { terminalKeyOf } from '@shared/types/terminal'
+import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
 import { appLifecycle } from '../desktop-shell/app-lifecycle'
 import { TerminalEventSink, type TerminalEventSinkShape } from '../ports/terminal-event-sink'
+import {
+  TerminalOwnershipJournal,
+  type TerminalRootRecord,
+} from '../ports/terminal-ownership-journal'
 import type { TerminalServiceShape } from '../ports/terminal-service'
 import { TerminalService } from '../ports/terminal-service'
-import { broadcastToWindows } from '../utils/broadcast'
-import { RendererSurfaceTerminalEventSinkLive } from './renderer-surface-terminal-event-sink'
+import { makeConnectionTerminalEventSink } from './connection-terminal-event-sink'
+import { makeLazyTerminalService } from './terminal/terminal-lazy-service'
 import {
   makeTerminalActivitySnapshotPublisher,
   terminalEventCanChangeActivitySummary,
@@ -28,6 +34,11 @@ import {
   type TerminalProcessInspector,
 } from './terminal/terminal-process-inspector'
 import { makePtyRunner } from './terminal/terminal-pty-runner'
+import {
+  hasLiveTerminalRecords,
+  makeTerminalJournalWriter,
+  makeTerminalRootTracker,
+} from './terminal/terminal-ownership-roots'
 import type { TerminalRecord } from './terminal/terminal-records'
 import { makeTerminalRuntime } from './terminal/terminal-runtime'
 import type { TerminalActionContext } from './terminal/terminal-service-actions'
@@ -52,6 +63,10 @@ export interface NodePtyTerminalServiceOptions {
   readonly logsDir: string
   readonly appVersion: string
   readonly onRecordChanged?: (snapshot: TerminalActivitySnapshot) => void
+  /** The first activity revision; a Host that restarted starts above the one before it. */
+  readonly initialActivityRevision?: number
+  /** The shells this service owns changed: what it must record so a later Host finds them. */
+  readonly onRootsChanged?: (roots: readonly TerminalRootRecord[]) => void
   readonly maxInactiveRecords?: number
   readonly maxInactiveScrollbackBytes?: number
 }
@@ -93,8 +108,13 @@ export function makeNodePtyTerminalService(
   const activityPublisher = makeTerminalActivitySnapshotPublisher(
     () => runtime.records.values(),
     options.onRecordChanged,
+    options.initialActivityRevision,
   )
-  const notifyRecordChanged = activityPublisher.notify
+  const syncJournal = makeTerminalRootTracker(() => runtime, options.onRootsChanged)
+  const notifyRecordChanged = () => {
+    activityPublisher.notify()
+    syncJournal()
+  }
 
   const resolveAlias = (requestedKey: TerminalKey) =>
     resolveTerminalAlias(terminalKeyAliases, requestedKey)
@@ -185,6 +205,7 @@ export function makeNodePtyTerminalService(
     pruneInactive: () => retention?.prune(),
     getActivitySnapshot: activityPublisher.getSnapshot,
     notifyRecordChanged,
+    hasLiveTerminals: () => hasLiveTerminalRecords(runtime),
   })
   const service: TerminalServiceShape & TerminalServiceInternals = {
     records: runtime.records,
@@ -197,23 +218,58 @@ export function makeNodePtyTerminalService(
   return service
 }
 
-export const NodePtyTerminalServiceLive = Layer.effect(
-  TerminalService,
+/**
+ * The Session Host's terminals (ADR 0079): the PTY service and the sink that streams its events
+ * to desktop connections. The service is made on the first call that needs a terminal, so a
+ * Host that never opens one never makes its history store, runner or process inspector. With a
+ * terminal journal, it records the shells it owns so a later Host can tell they may still run.
+ */
+export const NodePtyTerminalServiceLive = Layer.effectContext(
   Effect.gen(function* () {
-    const sink = yield* TerminalEventSink
-    const service = makeNodePtyTerminalService(sink, {
-      logsDir: terminalHistoryDirectory(),
-      // Electron always supplies getVersion in production. The defensive
-      // fallback keeps the service layer usable in Node-only test harnesses
-      // and degraded Electron startup environments.
-      appVersion: getAppVersion(),
-      onRecordChanged: (snapshot) => {
-        broadcastToWindows('terminal:activity-snapshot', snapshot)
+    let created: (TerminalServiceShape & TerminalServiceInternals) | null = null
+    const sink = makeConnectionTerminalEventSink({
+      acknowledgeOutput: (ack) => {
+        if (created === null) return
+        void Effect.runPromise(
+          created.acknowledgeOutput(
+            ack.ownerKey,
+            ack.terminalId,
+            ack.outputGeneration,
+            ack.endOffset,
+          ),
+        ).catch(() => undefined)
       },
     })
+    const journal = yield* Effect.serviceOption(TerminalOwnershipJournal)
+    const writer = Option.isSome(journal) ? makeTerminalJournalWriter(journal.value) : null
+    const firstRevision = Date.now()
+    const create = () => {
+      created ??= makeNodePtyTerminalService(sink, {
+        logsDir: terminalHistoryDirectory(),
+        // Electron always supplies getVersion in production. The defensive
+        // fallback keeps the service layer usable in Node-only test harnesses
+        // and degraded Electron startup environments.
+        appVersion: getAppVersion(),
+        initialActivityRevision: firstRevision,
+        onRecordChanged: sink.publishActivity,
+        ...(writer === null ? {} : { onRootsChanged: writer.write }),
+      })
+      return created
+    }
     // The inspector interval and pending history writes belong to this
-    // service's lifetime, so they stop when the runtime disposes.
-    yield* Effect.addFinalizer(() => Effect.promise(() => service.dispose()))
-    return TerminalService.of(service)
+    // service's lifetime, so they stop when the runtime disposes, and the
+    // journal records the clean close before the database does.
+    yield* Effect.addFinalizer(() =>
+      Effect.promise(async () => {
+        await created?.dispose()
+        await writer?.drain()
+      }),
+    )
+    const service = makeLazyTerminalService({
+      created: () => created,
+      create,
+      emptyActivity: { revision: firstRevision, summaries: [], truncated: false },
+    })
+    return Context.make(TerminalService, service).pipe(Context.add(TerminalEventSink, sink))
   }),
-).pipe(Layer.provide(RendererSurfaceTerminalEventSinkLive))
+)
