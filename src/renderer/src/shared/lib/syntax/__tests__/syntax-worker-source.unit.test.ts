@@ -45,6 +45,13 @@ async function workerHarness() {
   }
 }
 
+/**
+ * The reference has no per-line time limit. With Shiki's 500 ms default, a loaded test run (lint and
+ * typecheck beside the unit tier) ran out of time on the reference's first, cold line and left the
+ * next one in the comment state, so the test failed against a correct worker (#596).
+ */
+const REFERENCE_OPTIONS = { lang: 'typescript', theme: 'dark-plus', tokenizeTimeLimit: 0 } as const
+
 describe('syntax worker source viewport tokenization', () => {
   let reference: HighlighterCore
 
@@ -103,9 +110,7 @@ describe('syntax worker source viewport tokenization', () => {
         'export { value }',
         '',
       ].join(newline)
-      const expected = syntaxTokens(
-        reference.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens,
-      )
+      const expected = syntaxTokens(reference.codeToTokens(source, REFERENCE_OPTIONS).tokens)
       const input = {
         type: 'highlight',
         language: 'typescript',
@@ -139,9 +144,7 @@ describe('syntax worker source viewport tokenization', () => {
     'preserves empty lines, bare carriage returns, Unicode, and an unterminated long EOF',
     async (source) => {
       const send = await workerHarness()
-      const expected = syntaxTokens(
-        reference.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens,
-      )
+      const expected = syntaxTokens(reference.codeToTokens(source, REFERENCE_OPTIONS).tokens)
       const input = {
         type: 'highlight',
         language: 'typescript',
@@ -206,9 +209,7 @@ describe('syntax worker source viewport tokenization', () => {
 
     tokenization.highlightThrough(reference, 'typescript', 'dark-plus')
     expect(syntaxTokens(tokenization.tokens)).toEqual(
-      syntaxTokens(
-        reference.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens,
-      ),
+      syntaxTokens(reference.codeToTokens(source, REFERENCE_OPTIONS).tokens),
     )
   })
 })
