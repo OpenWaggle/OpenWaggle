@@ -6,7 +6,7 @@ import { TerminalEventSink } from '../ports/terminal-event-sink'
 import { TerminalOwnershipJournal } from '../ports/terminal-ownership-journal'
 import { TerminalService } from '../ports/terminal-service'
 import { makeConnectionTerminalEventSink } from './connection-terminal-event-sink'
-import type { createHostTerminalService } from './terminal/node-pty-terminal-service-core'
+import type { createHostTerminalService } from './terminal/host-terminal-service-factory'
 import { makeLazyTerminalService } from './terminal/terminal-lazy-service'
 import { makeTerminalJournalWriter } from './terminal/terminal-ownership-roots'
 
@@ -40,7 +40,7 @@ export const NodePtyTerminalServiceLive = Layer.effectContext(
     const writer = Option.isSome(journal) ? makeTerminalJournalWriter(journal.value) : null
     const firstRevision = Date.now()
     const create = () => {
-      creating ??= import('./terminal/node-pty-terminal-service-core').then((core) => {
+      creating ??= import('./terminal/host-terminal-service-factory').then((core) => {
         created = core.createHostTerminalService(sink, {
           initialActivityRevision: firstRevision,
           onRecordChanged: sink.publishActivity,

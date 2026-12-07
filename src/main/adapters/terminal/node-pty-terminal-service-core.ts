@@ -5,7 +5,6 @@ import type {
 } from '@shared/types/terminal'
 import { terminalKeyOf } from '@shared/types/terminal'
 import * as Effect from 'effect/Effect'
-import { appLifecycle } from '../../desktop-shell/app-lifecycle'
 import type { TerminalEventSinkShape } from '../../ports/terminal-event-sink'
 import type { TerminalRootRecord } from '../../ports/terminal-ownership-journal'
 import type { TerminalServiceShape } from '../../ports/terminal-service'
@@ -14,7 +13,6 @@ import {
   terminalEventCanChangeActivitySummary,
 } from './terminal-activity-snapshot'
 import { makeTerminalAttachmentTracker } from './terminal-attachment-tracker'
-import { terminalHistoryDirectory } from './terminal-history-directory'
 import { makeTerminalHistoryStore } from './terminal-history-store'
 import { makeTerminalInactiveRecordRetention } from './terminal-inactive-record-retention'
 import type { PendingTerminalInput } from './terminal-input-idempotency'
@@ -34,17 +32,6 @@ import {
   startTerminalActivityInspection,
 } from './terminal-service-coordination'
 import { makeTerminalServiceFacade } from './terminal-service-facade'
-
-const FALLBACK_APP_VERSION = '0.0.0'
-
-function getAppVersion() {
-  try {
-    const version = appLifecycle.version()
-    return version.length > 0 ? version : FALLBACK_APP_VERSION
-  } catch {
-    return FALLBACK_APP_VERSION
-  }
-}
 
 export interface NodePtyTerminalServiceOptions {
   readonly logsDir: string
@@ -203,24 +190,4 @@ export function makeNodePtyTerminalService(
   }
 
   return service
-}
-
-/**
- * The Session Host's PTY service, with its history in the app's terminal history directory. The
- * Host loads this module on the first call that needs a terminal (ADR 0079).
- */
-export function createHostTerminalService(
-  sink: TerminalEventSinkShape,
-  options: Pick<
-    NodePtyTerminalServiceOptions,
-    'initialActivityRevision' | 'onRecordChanged' | 'onRootsChanged'
-  >,
-) {
-  return makeNodePtyTerminalService(sink, {
-    logsDir: terminalHistoryDirectory(),
-    // Electron always supplies getVersion in production. The defensive fallback keeps the
-    // service usable in Node-only test harnesses and degraded startup environments.
-    appVersion: getAppVersion(),
-    ...options,
-  })
 }
