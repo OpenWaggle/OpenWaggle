@@ -1,12 +1,8 @@
-import fs from 'node:fs/promises'
 import * as Effect from 'effect/Effect'
-import * as Layer from 'effect/Layer'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 
 const {
   applySyntaxThemePreviewMock,
-  authorizeMock,
   invokeHostMock,
   listInstalledSyntaxThemesMock,
   parseSyntaxThemeSourceMock,
@@ -14,7 +10,6 @@ const {
   typedHandleMock,
 } = vi.hoisted(() => ({
   applySyntaxThemePreviewMock: vi.fn(),
-  authorizeMock: vi.fn(),
   invokeHostMock: vi.fn(),
   listInstalledSyntaxThemesMock: vi.fn(),
   parseSyntaxThemeSourceMock: vi.fn(),
@@ -23,7 +18,16 @@ const {
 }))
 
 vi.mock('electron', () => ({ app: { getPath: () => '/user-data' } }))
-vi.mock('../typed-ipc', () => ({ typedHandle: typedHandleMock }))
+vi.mock('../typed-ipc', () => {
+  class RelayedHostResult {
+    readonly value: unknown
+
+    constructor(value: unknown) {
+      this.value = value
+    }
+  }
+  return { relayingHandle: typedHandleMock, RelayedHostResult, typedHandle: typedHandleMock }
+})
 vi.mock('../../application/gui-session-command-router', () => ({
   invokeConfiguredHostUi: invokeHostMock,
 }))
@@ -39,11 +43,7 @@ vi.mock('../../adapters/syntax-theme-import', () => ({
 }))
 
 import { registerSyntaxThemeHandlers } from '../syntax-themes-handler'
-
-const authorizationLayer = Layer.succeed(
-  WorkspaceProjectAuthorization,
-  WorkspaceProjectAuthorization.of({ authorize: authorizeMock }),
-)
+import { RelayedHostResult } from '../typed-ipc'
 
 function listHandler() {
   const registration = typedHandleMock.mock.calls.find(
@@ -52,8 +52,10 @@ function listHandler() {
   )
   const handler = registration?.[1]
   if (typeof handler !== 'function') return undefined
-  return (...args: unknown[]) =>
-    Effect.runPromise(Effect.provide(handler(...args), authorizationLayer))
+  return async (...args: unknown[]) => {
+    const result: unknown = await Effect.runPromise(handler(...args))
+    return result instanceof RelayedHostResult ? result.value : result
+  }
 }
 
 function effectHandler(channel: string) {
@@ -78,9 +80,8 @@ function previewToken(value: unknown) {
   throw new Error('Expected a syntax import preview token.')
 }
 
-describe('syntax theme project authorization', () => {
+describe('syntax themes in the window and project resources in the Session Host', () => {
   beforeEach(() => {
-    authorizeMock.mockReset()
     invokeHostMock.mockReset().mockResolvedValue({ handled: false })
     listInstalledSyntaxThemesMock.mockReset()
     typedHandleMock.mockReset()
@@ -89,58 +90,68 @@ describe('syntax theme project authorization', () => {
       languages: [],
       appearances: [],
     })
-    parseSyntaxThemeSourceMock.mockResolvedValue({ themes: [], languages: [], appearances: [] })
+    parseSyntaxThemeSourceMock
+      .mockReset()
+      .mockResolvedValue({ themes: [], languages: [], appearances: [] })
     showOpenDialogMock.mockResolvedValue({ canceled: false, filePaths: ['/tmp/theme.json'] })
     registerSyntaxThemeHandlers()
   })
 
-  it('authorizes the canonical project root before reading project syntax resources', async () => {
-    const canonicalProjectPath = await fs.realpath(process.cwd())
-    authorizeMock.mockReturnValue(Effect.succeed(canonicalProjectPath))
+  it("lays the project's resources from the Session Host over the installed ones", async () => {
+    const installedTheme = { id: 'theme.shared', scope: 'user', label: 'Installed' }
+    const projectTheme = { id: 'theme.shared', scope: 'project', label: 'Project' }
+    const installedLanguage = { id: 'language.shared', scope: 'user' }
+    const projectLanguage = { id: 'language.shared', scope: 'project' }
+    listInstalledSyntaxThemesMock.mockResolvedValue({
+      themes: [installedTheme],
+      languages: [installedLanguage],
+      appearances: [],
+    })
+    invokeHostMock.mockResolvedValue({
+      handled: true,
+      result: { themes: [projectTheme], languages: [projectLanguage], appearances: [] },
+    })
 
-    await listHandler()?.({}, process.cwd())
+    const catalog = await listHandler()?.({}, process.cwd())
 
-    expect(authorizeMock).toHaveBeenCalledWith(canonicalProjectPath)
-    expect(listInstalledSyntaxThemesMock).toHaveBeenCalledWith(
-      '/user-data/syntax-resources',
-      canonicalProjectPath,
-    )
+    expect(invokeHostMock).toHaveBeenCalledWith('syntax-themes:list-project', [process.cwd()])
+    expect(listInstalledSyntaxThemesMock).toHaveBeenCalledWith('/user-data/syntax-resources')
+    expect(catalog).toEqual({
+      themes: [projectTheme],
+      languages: [installedLanguage],
+      appearances: [],
+    })
   })
 
-  it('rejects an unauthorized existing directory before reading its resources', async () => {
-    authorizeMock.mockReturnValue(Effect.fail(new Error('Project path is not authorized.')))
+  it('lists only the installed resources without a project', async () => {
+    await expect(listHandler()?.({}, null)).resolves.toEqual({
+      themes: [],
+      languages: [],
+      appearances: [],
+    })
+    expect(invokeHostMock).not.toHaveBeenCalled()
+  })
+
+  it('fails with the Session Host refusal for a project it does not authorize', async () => {
+    invokeHostMock.mockRejectedValue(new Error('Project path is not authorized.'))
 
     await expect(listHandler()?.({}, process.cwd())).rejects.toThrow(
       'Project path is not authorized.',
     )
-    expect(listInstalledSyntaxThemesMock).not.toHaveBeenCalled()
+    expect(parseSyntaxThemeSourceMock).not.toHaveBeenCalled()
   })
 
-  it('uses Host authorization for project syntax resources in an attached GUI', async () => {
-    const canonicalProjectPath = await fs.realpath(process.cwd())
-    authorizeMock.mockReturnValue(Effect.fail(new Error('GUI has no local Session roots')))
-    invokeHostMock.mockResolvedValue({ handled: true, result: canonicalProjectPath })
+  it('never reads project resources itself when no Session Host answers (A-F5)', async () => {
+    invokeHostMock.mockResolvedValue({ handled: false })
 
-    await listHandler()?.({}, process.cwd())
-
-    expect(invokeHostMock).toHaveBeenCalledWith('workspace-files:authorize-project', [
-      process.cwd(),
-    ])
-    expect(authorizeMock).not.toHaveBeenCalled()
-    expect(listInstalledSyntaxThemesMock).toHaveBeenCalledWith(
-      '/user-data/syntax-resources',
-      canonicalProjectPath,
-    )
+    await expect(listHandler()?.({}, process.cwd())).rejects.toThrow('not attached')
+    expect(parseSyntaxThemeSourceMock).not.toHaveBeenCalled()
   })
 
-  it('does not read syntax resources when the Host rejects a stale GUI root', async () => {
-    authorizeMock.mockReturnValue(Effect.succeed(process.cwd()))
-    invokeHostMock.mockRejectedValue(new Error('Host denied access'))
+  it('refuses a project catalog from the Session Host that it cannot read', async () => {
+    invokeHostMock.mockResolvedValue({ handled: true, result: { themes: 'broken' } })
 
-    await expect(listHandler()?.({}, process.cwd())).rejects.toThrow('Host denied access')
-
-    expect(authorizeMock).not.toHaveBeenCalled()
-    expect(listInstalledSyntaxThemesMock).not.toHaveBeenCalled()
+    await expect(listHandler()?.({}, process.cwd())).rejects.toThrow('invalid syntax catalog')
   })
 
   it('bounds retained previews and supersedes an earlier preview from the same renderer', async () => {

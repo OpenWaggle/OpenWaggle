@@ -285,6 +285,32 @@ describe('Usage & Cost from Pi session files on the Host', () => {
   })
 })
 
+describe('Host halves of the small splits', () => {
+  it("reads a project's syntax resources only for a project the Host authorizes", async () => {
+    const projectPath = await realProject('host-config-syntax-')
+
+    await expect(
+      dispatch('syntax-themes:list-project', [projectPath], { authorizedRoot: projectPath }),
+    ).resolves.toEqual({ themes: [], languages: [], appearances: [] })
+    await expect(dispatch('syntax-themes:list-project', [projectPath])).rejects.toThrow(
+      'not authorized',
+    )
+  })
+
+  it('resolves a picked folder through a symlink, and keeps a path it cannot resolve', async () => {
+    const parent = await realProject('host-config-pick-')
+    await fs.mkdir(path.join(parent, 'real'))
+    await fs.symlink(path.join(parent, 'real'), path.join(parent, 'alias'))
+
+    await expect(dispatch('project:canonicalize-path', [path.join(parent, 'alias')])).resolves.toBe(
+      path.join(parent, 'real'),
+    )
+    await expect(
+      dispatch('project:canonicalize-path', [path.join(parent, 'missing')]),
+    ).resolves.toBe(path.join(parent, 'missing'))
+  })
+})
+
 describe('CLI profiles managed by the Session Host', () => {
   it('refuses a profile command it cannot read', async () => {
     await expect(dispatch('access-profiles:manage', [{ operation: 'create' }])).rejects.toThrow()

@@ -183,6 +183,9 @@ describe('commands a draining Session Host still accepts', () => {
       'standards:get-status',
       'standards:get-effective-agents',
       'authorization-grants:list',
+      'feedback:get-host-diagnostics',
+      'syntax-themes:list-project',
+      'project:canonicalize-path',
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',

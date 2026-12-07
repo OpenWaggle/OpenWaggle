@@ -17,10 +17,13 @@ import {
   setTreeFilterModeOperation,
 } from './pi-config-operations'
 import { listProjectAuthorizationGrantsOperation } from './project-authorization-grant-operation'
+import { canonicalizeProjectPathOperation } from './project-path-canonicalization-operation'
 import {
   getEffectiveAgentsOperation,
   getStandardsStatusOperation,
 } from './project-standards-operation'
+import { listProjectSyntaxResourcesOperation } from './project-syntax-resources-operation'
+import { getSessionHostDiagnosticsOperation } from './session-host-diagnostics-operation'
 import { getUsageCostSessionsOperation, getUsageCostViewOperation } from './usage-cost-operations'
 
 /** Pi and project configuration in the Session Host (ADR 0079, package G). */
@@ -79,6 +82,9 @@ export function dispatchHostUiConfigOperation(
     .with('usage-cost:get-view', () => oneInput(args, getUsageCostViewOperation))
     .with('usage-cost:get-sessions', () => oneInput(args, getUsageCostSessionsOperation))
     .with('access-profiles:manage', () => oneInput(args, manageAccessProfilesOperation))
+    .with('feedback:get-host-diagnostics', () => oneInput(args, getSessionHostDiagnosticsOperation))
+    .with('syntax-themes:list-project', () => oneInput(args, listProjectSyntaxResourcesOperation))
+    .with('project:canonicalize-path', () => oneInput(args, canonicalizeProjectPathOperation))
     .exhaustive()
 }
 

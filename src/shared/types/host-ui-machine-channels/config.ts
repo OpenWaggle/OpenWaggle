@@ -18,6 +18,10 @@ export const HOST_UI_REVISION_34_CONFIG_CHANNELS = [
   'usage-cost:get-view',
   'usage-cost:get-sessions',
   'access-profiles:manage',
+  // The Host halves of channels whose dialog or client facts stay in the window.
+  'feedback:get-host-diagnostics',
+  'syntax-themes:list-project',
+  'project:canonicalize-path',
 ] as const satisfies readonly IpcInvokeChannel[]
 
 /** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */
@@ -30,6 +34,9 @@ export const HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS = [
   'authorization-grants:list',
   'usage-cost:get-view',
   'usage-cost:get-sessions',
+  'feedback:get-host-diagnostics',
+  'syntax-themes:list-project',
+  'project:canonicalize-path',
 ] as const satisfies readonly (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number][]
 
 /** Arguments existing channels gain in revision 34, as the argument count that needs it. */

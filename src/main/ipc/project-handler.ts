@@ -1,10 +1,11 @@
-import fs from 'node:fs/promises'
 import * as Effect from 'effect/Effect'
+import { GuiSessionCommandNotAttachedError } from '../application/gui-session-command'
+import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { browserWindowFromWebContents, showMessageBox, showOpenDialog } from '../desktop-ui'
 import { takeOpenProjectRequest } from '../open-project-requests'
 import type { OpenDialogRequest } from '../ports/desktop-shell/dialogs'
 import { takeOpenSessionLinkRequest } from '../session-link-requests'
-import { hostHandle, typedHandle } from './typed-ipc'
+import { hostHandle, RelayedHostResult, relayingHandle, typedHandle } from './typed-ipc'
 
 function createProjectFolderDialogOptions() {
   return {
@@ -14,7 +15,7 @@ function createProjectFolderDialogOptions() {
 }
 
 export function registerProjectHandlers() {
-  typedHandle('project:select-folder', (event) =>
+  relayingHandle('project:select-folder', (event) =>
     Effect.gen(function* () {
       const ownerWindow = browserWindowFromWebContents(event.sender)
       const dialogOptions = createProjectFolderDialogOptions()
@@ -26,9 +27,13 @@ export function registerProjectHandlers() {
 
       const pickedPath = result.filePaths[0] ?? null
       if (!pickedPath) return null
-      // Store the canonical path so later project-model reads, writes, and removals all key the
-      // same identity even when the user picked the folder through a symlink.
-      return yield* Effect.promise(() => fs.realpath(pickedPath).catch(() => pickedPath))
+      // The Session Host resolves the canonical path on its own disk, so later project-model reads,
+      // writes and removals all key the same identity even for a folder picked through a symlink.
+      const canonical = yield* Effect.promise(() =>
+        invokeConfiguredHostUi('project:canonicalize-path', [pickedPath]),
+      )
+      if (!canonical.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
+      return new RelayedHostResult(canonical.result)
     }),
   )
 
