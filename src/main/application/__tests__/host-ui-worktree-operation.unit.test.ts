@@ -196,6 +196,36 @@ describe('Host-backed worktree operations', () => {
     expect(mocks.remove).not.toHaveBeenCalled()
   })
 
+  it('decides inside the terminal fence, whatever the early check read', async () => {
+    temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-doubt-fence-'))
+    const worktreePath = path.join(temporaryRoot, 'worktree')
+    await fs.mkdir(worktreePath)
+    let reads = 0
+    const journal = Layer.succeed(
+      TerminalOwnershipJournal,
+      TerminalOwnershipJournal.of({
+        record: () => Effect.void,
+        // The early check reads nothing in doubt; the read inside the fence does.
+        readInDoubt: () =>
+          Effect.sync(() => {
+            reads += 1
+            return reads === 1
+              ? null
+              : { ownerKeys: ['session-1'], workingPaths: [worktreePath], legacy: false }
+          }),
+        recover: () => Effect.void,
+      }),
+    )
+    const effect = removeHostUiWorktree(temporaryRoot, { path: worktreePath }).pipe(
+      Effect.provide(
+        Layer.merge(operationLayer(workspaceRepository({ admission: 'reserved' })), journal),
+      ),
+    )
+
+    await expect(Effect.runPromise(effect)).rejects.toBeInstanceOf(TerminalsInDoubtError)
+    expect(mocks.remove).not.toHaveBeenCalled()
+  })
+
   it('matches tracked worktrees through canonical filesystem identity', async () => {
     temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-worktree-alias-'))
     const projectPath = path.join(temporaryRoot, 'project')
