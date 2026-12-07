@@ -334,7 +334,10 @@ jobs:
           DISCORD_CHANNEL_ID: ${{ vars.DISCORD_PACKAGE_RELEASES_CHANNEL_ID }}
         run: |
           set -euo pipefail
-          mapfile -t tags < <(jq -r '.packages[].tag' "$RUNNER_TEMP/package-release-plan.json")
+          # Not `mapfile < <(jq ...)`: set -e cannot see a failure inside process substitution, and an
+          # unreadable plan would then announce nothing and pass. -e also fails on an empty plan.
+          tag_list=$(jq -er '.packages[].tag' "$RUNNER_TEMP/package-release-plan.json")
+          mapfile -t tags <<<"$tag_list"
           for tag in "${tags[@]}"; do
             gh release view "$tag" --repo "$GITHUB_REPOSITORY" \
               --json tagName,body,url,isDraft,publishedAt > "$RUNNER_TEMP/release.json"

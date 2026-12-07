@@ -518,11 +518,13 @@ GitHub Release notes (`scripts/discord-release-announcement.ts`).
   is never announced, and posts the notes as one embed. Headings become bold lines, and notes over
   Discord's 4,096-character limit are cut at the last whole line that fits, followed by the links to
   the full notes.
-- Only a Stable app version mentions the opt-in **Release pings** role. Every other mention in the
-  notes, such as `@everyone` in a PR title, is turned off (`allowed_mentions`).
+- Only a Stable app version mentions the opt-in **Release pings** role, in a second short message
+  that is not published to following servers, where the role does not exist and would show as a
+  deleted role. The announcement itself mentions nobody: every mention in the notes, such as
+  `@everyone` in a PR title, is turned off (`allowed_mentions`).
 - A bot posts the message, then publishes it to following servers; a webhook cannot publish. Before
-  it posts, the bot looks for its own message about the same release among the channel's newest
-  100, so a rerun never posts twice and only publishes what is left.
+  it posts, the bot looks for its own messages about the same release among the channel's newest
+  100, so a rerun never posts either message twice and only does what is left.
 - A Discord failure (an outage, a missing permission, a rate limit over 60 seconds) fails only that
   job. The release stays published. Fix the cause and use **Re-run failed jobs**.
 - Configuration lives in the `discord` GitHub environment, which both jobs use: the secret

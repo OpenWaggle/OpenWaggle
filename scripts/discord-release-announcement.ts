@@ -2,7 +2,8 @@
  * Release announcements (docs/release-and-versioning.md, "Release announcements"): the one Discord
  * message for one published desktop app version or package version, carrying its notes from the
  * published GitHub Release. App versions go to #releases and package versions to
- * #package-releases; only a Stable app version mentions the opt-in Release pings role.
+ * #package-releases. Only a Stable app version mentions the opt-in Release pings role, in a
+ * message of its own.
  *
  * Dependency-free on purpose: the release jobs run it with Node's built-in type stripping.
  *
@@ -18,6 +19,7 @@ import {
   isDiscordSnowflake,
   type DiscordDependencies,
   type DiscordMessagePayload,
+  type DiscordPingPayload,
 } from './discord-release-client.ts'
 import { runWhenInvokedDirectly } from './support/direct-invocation.ts'
 
@@ -151,14 +153,12 @@ export function announcementDescription(notes: string, links: string) {
   return `${cut}${openFence(cut) ? closingFence : ''}\n${tail}`
 }
 
-/** The Discord message for one published release. Mentions nobody but the Release pings role. */
+/** The Discord message for one published release. It mentions nobody. */
 export function buildAnnouncement(input: AnnouncementInput) {
   const view = presentation(input)
-  const roleId = view.ping ? input.pingRoleId : undefined
   const { publishedAt } = input.release
   const payload: DiscordMessagePayload = {
-    ...(roleId === undefined ? {} : { content: `<@&${roleId}> ${view.title} is out.` }),
-    allowed_mentions: { parse: [], roles: roleId === undefined ? [] : [roleId] },
+    allowed_mentions: { parse: [], roles: [] },
     embeds: [
       {
         title: view.title,
@@ -171,6 +171,18 @@ export function buildAnnouncement(input: AnnouncementInput) {
     ],
   }
   return payload
+}
+
+/** The Release pings mention that follows a Stable app announcement; none for anything else. */
+export function buildPing(input: AnnouncementInput) {
+  const view = presentation(input)
+  const roleId = input.pingRoleId
+  if (!view.ping || roleId === undefined) return undefined
+  const ping: DiscordPingPayload = {
+    content: `<@&${roleId}> ${view.title} is out.`,
+    allowed_mentions: { parse: [], roles: [roleId] },
+  }
+  return ping
 }
 
 function field<T>(value: object, key: string, guard: (candidate: unknown) => candidate is T) {
@@ -235,9 +247,13 @@ export async function runAnnouncementCli(
     throw new Error(`${release.tagName} is still a draft; announce it once published.`)
   }
   const pingRoleId = optionalId(env.DISCORD_RELEASE_PINGS_ROLE_ID, 'DISCORD_RELEASE_PINGS_ROLE_ID')
-  const payload = buildAnnouncement({ kind, release, ...(pingRoleId ? { pingRoleId } : {}) })
+  const input: AnnouncementInput = { kind, release, ...(pingRoleId ? { pingRoleId } : {}) }
+  const payload = buildAnnouncement(input)
+  const ping = buildPing(input)
   if (args.includes('--dry-run')) {
-    dependencies.log(JSON.stringify(payload, null, JSON_INDENT))
+    dependencies.log(
+      JSON.stringify(ping === undefined ? [payload] : [payload, ping], null, JSON_INDENT),
+    )
     return
   }
   const channelId = optionalId(env.DISCORD_CHANNEL_ID, 'DISCORD_CHANNEL_ID')
@@ -251,7 +267,7 @@ export async function runAnnouncementCli(
   if (token === undefined || token === '') {
     throw new Error('DISCORD_CHANNEL_ID is set but DISCORD_BOT_TOKEN is not.')
   }
-  await announceRelease(dependencies, { token, channelId, payload })
+  await announceRelease(dependencies, { token, channelId, payload, ...(ping ? { ping } : {}) })
 }
 
 runWhenInvokedDirectly(import.meta.url, () =>

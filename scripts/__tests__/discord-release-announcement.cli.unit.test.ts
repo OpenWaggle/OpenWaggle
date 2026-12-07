@@ -12,6 +12,7 @@ const CHANNEL_ID = '1476187129712476201'
 const ROLE_ID = '1476187129712476202'
 const BOT_ID = '1476187129712476203'
 const POSTED_ID = '1476187129712476204'
+const PING_ID = '1476187129712476205'
 const ANNOUNCEMENT_CHANNEL = 5
 const TEXT_CHANNEL = 0
 const CROSSPOSTED = 1
@@ -34,6 +35,7 @@ interface FakeMessage {
   id: string
   flags: number
   author: { id: string }
+  content?: string
   embeds: { url: string }[]
 }
 
@@ -41,6 +43,20 @@ interface FakeDiscordOptions {
   readonly channelType?: number
   readonly messages?: FakeMessage[]
   readonly failures?: Readonly<Record<string, readonly [number, unknown][]>>
+}
+
+/** The message the fake stores for a POST: an announcement has an embed URL, a ping only content. */
+function sentMessage(sent: string) {
+  const url = /"url":"(?<url>[^"]+)"/u.exec(sent)?.groups?.url
+  const content = /"content":"(?<content>[^"]+)"/u.exec(sent)?.groups?.content
+  const posted: FakeMessage = {
+    id: url === undefined ? PING_ID : POSTED_ID,
+    flags: 0,
+    author: { id: BOT_ID },
+    ...(content === undefined ? {} : { content }),
+    embeds: url === undefined ? [] : [{ url }],
+  }
+  return posted
 }
 
 /** An in-memory stand-in for the Discord REST routes the announcement uses. */
@@ -59,9 +75,7 @@ function fakeDiscord({
     }
     if (route.startsWith(`/channels/${CHANNEL_ID}/messages?`)) return json(HTTP_OK, messages)
     if (method === 'POST' && route === `/channels/${CHANNEL_ID}/messages`) {
-      const payload: unknown = JSON.parse(body ?? '{}')
-      const url = JSON.stringify(payload).match(/"url":"(?<url>[^"]+)"/u)?.groups?.url ?? ''
-      const posted = { id: POSTED_ID, flags: 0, author: { id: BOT_ID }, embeds: [{ url }] }
+      const posted = sentMessage(body ?? '{}')
       messages.unshift(posted)
       return json(HTTP_OK, posted)
     }
@@ -129,6 +143,48 @@ describe('runAnnouncementCli', () => {
     ])
     expect(discord.messages).toHaveLength(1)
   })
+
+  it('mentions Release pings for a Stable version in a message it never publishes', async () => {
+    writeRelease(appRelease('1.0.0'))
+    const discord = fakeDiscord({})
+    await runAnnouncementCli(args(), env, dependencies(discord.fetch))
+    expect(discord.calls.filter((call) => call.startsWith('POST'))).toEqual([
+      `POST /channels/${CHANNEL_ID}/messages`,
+      `POST /channels/${CHANNEL_ID}/messages/${POSTED_ID}/crosspost`,
+      `POST /channels/${CHANNEL_ID}/messages`,
+    ])
+    expect(discord.messages[0]).toMatchObject({
+      id: PING_ID,
+      flags: 0,
+      content: `<@&${ROLE_ID}> OpenWaggle 1.0.0 is out.`,
+    })
+  })
+
+  it.each([
+    ['both messages', true, []],
+    ['only the announcement', false, [`POST /channels/${CHANNEL_ID}/messages`]],
+  ])(
+    'posts only what a Stable rerun finds missing when it finds %s',
+    async (_name, pinged, posts) => {
+      writeRelease(appRelease('1.0.0'))
+      const announcement = {
+        id: POSTED_ID,
+        flags: CROSSPOSTED,
+        author: { id: BOT_ID },
+        embeds: [{ url: appRelease('1.0.0').url }],
+      }
+      const ping = {
+        id: PING_ID,
+        flags: 0,
+        author: { id: BOT_ID },
+        content: `<@&${ROLE_ID}> OpenWaggle 1.0.0 is out.`,
+        embeds: [],
+      }
+      const discord = fakeDiscord({ messages: pinged ? [ping, announcement] : [announcement] })
+      await runAnnouncementCli(args(), env, dependencies(discord.fetch))
+      expect(discord.calls.filter((call) => call.startsWith('POST'))).toEqual(posts)
+    },
+  )
 
   it.each([
     ['posted and published', CROSSPOSTED, []],
@@ -234,8 +290,15 @@ describe('runAnnouncementCli', () => {
   it('prints the message without calling Discord on a dry run', async () => {
     writeRelease(appRelease('1.0.0'))
     const discord = fakeDiscord({})
-    await runAnnouncementCli([...args(), '--dry-run'], {}, dependencies(discord.fetch))
+    await runAnnouncementCli(
+      [...args(), '--dry-run'],
+      { DISCORD_RELEASE_PINGS_ROLE_ID: ROLE_ID },
+      dependencies(discord.fetch),
+    )
     expect(discord.calls).toEqual([])
-    expect(JSON.parse(log.join('\n'))).toMatchObject({ embeds: [{ title: 'OpenWaggle 1.0.0' }] })
+    expect(JSON.parse(log.join('\n'))).toMatchObject([
+      { embeds: [{ title: 'OpenWaggle 1.0.0' }] },
+      { content: `<@&${ROLE_ID}> OpenWaggle 1.0.0 is out.` },
+    ])
   })
 })

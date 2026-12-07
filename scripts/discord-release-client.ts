@@ -32,13 +32,24 @@ export interface DiscordEmbed {
   readonly timestamp?: string
 }
 
+interface DiscordAllowedMentions {
+  readonly parse: readonly string[]
+  readonly roles: readonly string[]
+}
+
+/** The announcement itself: one embed that mentions nobody, so it can go to following servers. */
 export interface DiscordMessagePayload {
-  readonly content?: string
-  readonly allowed_mentions: {
-    readonly parse: readonly string[]
-    readonly roles: readonly string[]
-  }
+  readonly allowed_mentions: DiscordAllowedMentions
   readonly embeds: readonly [DiscordEmbed]
+}
+
+/**
+ * The Release pings mention, a message of its own that is never published to following servers:
+ * a role from this server would show there as a deleted role.
+ */
+export interface DiscordPingPayload {
+  readonly content: string
+  readonly allowed_mentions: DiscordAllowedMentions
 }
 
 export interface DiscordDependencies {
@@ -51,6 +62,7 @@ interface AnnounceInput {
   readonly token: string
   readonly channelId: string
   readonly payload: DiscordMessagePayload
+  readonly ping?: DiscordPingPayload
 }
 
 interface PostedMessage {
@@ -126,7 +138,7 @@ async function discordRequest(
   token: string,
   method: 'GET' | 'POST',
   route: string,
-  body?: DiscordMessagePayload,
+  body?: DiscordMessagePayload | DiscordPingPayload,
 ) {
   let attempt = 0
   while (true) {
@@ -157,9 +169,15 @@ async function discordRequest(
   }
 }
 
-async function findExistingAnnouncement(
+function messageContent(value: unknown) {
+  return stringField(value, 'content')
+}
+
+/** The bot's own messages among the channel's newest ones. */
+async function recentBotMessages(
   dependencies: DiscordDependencies,
-  { token, channelId, payload }: AnnounceInput,
+  token: string,
+  channelId: string,
 ) {
   const botId = requiredString(
     await discordRequest(dependencies, token, 'GET', '/users/@me'),
@@ -174,37 +192,15 @@ async function findExistingAnnouncement(
   )
   if (!Array.isArray(recent)) throw new Error('Discord returned no message list.')
   const messages: readonly unknown[] = recent
-  const existing = messages.find(
-    (message) => authorId(message) === botId && firstEmbedUrl(message) === payload.embeds[0].url,
-  )
-  return existing === undefined ? undefined : postedMessage(existing)
+  return messages.filter((message) => authorId(message) === botId)
 }
 
-/**
- * Posts `payload` to the channel unless the bot already announced the same release (the same
- * embed URL), then publishes the message to following servers when the channel is an Announcement
- * channel and the message is not published yet.
- */
-export async function announceRelease(dependencies: DiscordDependencies, input: AnnounceInput) {
-  const { token, channelId, payload } = input
-  if (!isDiscordSnowflake(channelId)) throw new Error(`Invalid Discord channel ID: ${channelId}.`)
-  const channel = await discordRequest(dependencies, token, 'GET', `/channels/${channelId}`)
-  const existing = await findExistingAnnouncement(dependencies, input)
-  const title = payload.embeds[0].title
-  const message =
-    existing ??
-    postedMessage(
-      await discordRequest(dependencies, token, 'POST', `/channels/${channelId}/messages`, payload),
-    )
-  dependencies.log(
-    existing === undefined ? `Announced ${title}.` : `${title} was already announced.`,
-  )
-  if (numberField(channel, 'type') !== ANNOUNCEMENT_CHANNEL_TYPE) {
-    dependencies.log(
-      `::notice::Channel ${channelId} is not an Announcement channel, so ${title} was not published to following servers.`,
-    )
-    return
-  }
+async function publishToFollowers(
+  dependencies: DiscordDependencies,
+  { token, channelId }: AnnounceInput,
+  message: PostedMessage,
+  title: string,
+) {
   // CROSSPOSTED is bit 0 of the message flags.
   if (Math.trunc(message.flags) % FLAG_BIT_BASE === CROSSPOSTED_FLAG) {
     dependencies.log(`${title} was already published to following servers.`)
@@ -217,4 +213,39 @@ export async function announceRelease(dependencies: DiscordDependencies, input: 
     `/channels/${channelId}/messages/${message.id}/crosspost`,
   )
   dependencies.log(`Published ${title} to following servers.`)
+}
+
+/**
+ * Posts `payload` to the channel unless the bot already announced the same release (the same
+ * embed URL), publishes it to following servers when the channel is an Announcement channel and
+ * it is not published yet, then posts the `ping` message unless the bot already did.
+ */
+export async function announceRelease(dependencies: DiscordDependencies, input: AnnounceInput) {
+  const { token, channelId, payload, ping } = input
+  if (!isDiscordSnowflake(channelId)) throw new Error(`Invalid Discord channel ID: ${channelId}.`)
+  const channel = await discordRequest(dependencies, token, 'GET', `/channels/${channelId}`)
+  const own = await recentBotMessages(dependencies, token, channelId)
+  const existing = own.find((message) => firstEmbedUrl(message) === payload.embeds[0].url)
+  const title = payload.embeds[0].title
+  const route = `/channels/${channelId}/messages`
+  const message = postedMessage(
+    existing ?? (await discordRequest(dependencies, token, 'POST', route, payload)),
+  )
+  dependencies.log(
+    existing === undefined ? `Announced ${title}.` : `${title} was already announced.`,
+  )
+  if (numberField(channel, 'type') === ANNOUNCEMENT_CHANNEL_TYPE) {
+    await publishToFollowers(dependencies, input, message, title)
+  } else {
+    dependencies.log(
+      `::notice::Channel ${channelId} is not an Announcement channel, so ${title} was not published to following servers.`,
+    )
+  }
+  if (ping === undefined) return
+  if (own.some((candidate) => messageContent(candidate) === ping.content)) {
+    dependencies.log(`The Release pings role was already mentioned for ${title}.`)
+    return
+  }
+  await discordRequest(dependencies, token, 'POST', route, ping)
+  dependencies.log(`Mentioned the Release pings role for ${title}.`)
 }

@@ -4,6 +4,7 @@ import {
   EMBED_DESCRIPTION_LIMIT,
   announcementDescription,
   buildAnnouncement,
+  buildPing,
   discordNotes,
   type PublishedRelease,
 } from '../discord-release-announcement'
@@ -51,29 +52,33 @@ describe('buildAnnouncement', () => {
     ['a release candidate', 'app', '1.0.0-rc.1', ROLE_ID, false],
     ['a Beta', 'app', '1.0.0-beta.53', ROLE_ID, false],
   ] as const)('pings the Release pings role only for %s', (_name, kind, version, role, pings) => {
-    const payload = buildAnnouncement({
+    const input = {
       kind,
       release: appRelease(version),
       ...(role === undefined ? {} : { pingRoleId: role }),
-    })
-    expect(payload.content).toBe(pings ? `<@&${ROLE_ID}> OpenWaggle ${version} is out.` : undefined)
+    }
+    // The announcement goes to following servers, where this server's role does not exist, and
     // @everyone, @here and user mentions in PR titles never notify anyone.
-    expect(payload.allowed_mentions).toEqual({ parse: [], roles: pings ? [ROLE_ID] : [] })
+    expect(buildAnnouncement(input).allowed_mentions).toEqual({ parse: [], roles: [] })
+    expect(buildPing(input)).toEqual(
+      pings
+        ? {
+            content: `<@&${ROLE_ID}> OpenWaggle ${version} is out.`,
+            allowed_mentions: { parse: [], roles: [ROLE_ID] },
+          }
+        : undefined,
+    )
   })
 
   it('announces a package version under its npm name, without the changelog heading or a ping', () => {
-    const payload = buildAnnouncement({
-      kind: 'package',
-      release: PACKAGE_RELEASE,
-      pingRoleId: ROLE_ID,
-    })
-    const [embed] = payload.embeds
+    const input = { kind: 'package', release: PACKAGE_RELEASE, pingRoleId: ROLE_ID } as const
+    const [embed] = buildAnnouncement(input).embeds
     expect(embed.title).toBe('@openwaggle/extension-sdk 0.3.1')
     expect(embed.description).toBe(
       '**Bug Fixes**\n\n* **license:** open the project\n\n' +
         `[GitHub Release](${PACKAGE_RELEASE.url}) · [npm](https://www.npmjs.com/package/@openwaggle/extension-sdk/v/0.3.1)`,
     )
-    expect(payload.content).toBeUndefined()
+    expect(buildPing(input)).toBeUndefined()
     expect(embed.timestamp).toBeUndefined()
   })
 
