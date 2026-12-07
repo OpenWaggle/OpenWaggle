@@ -138,4 +138,41 @@ describe('Git mutations in the Session Host', () => {
       expect(await git(worktree, ['status', '--porcelain'])).toBe(' M seed.txt\n')
     },
   )
+
+  it(
+    'refuses a confirmed revert that has no fingerprint to check, and reverts nothing',
+    { timeout: REAL_GIT_TEST_TIMEOUT_MS },
+    async () => {
+      const repository = await realpath((await createRepositoryWithWorktree()).repository)
+      const seed = path.join(repository, 'seed.txt')
+      await writeFile(seed, 'edit\n')
+
+      const result = await Effect.runPromise(revertAllConfirmed(repository, null))
+
+      expect(result).toMatchObject({
+        ok: false,
+        code: 'unknown',
+        message: expect.stringContaining('could not read the working tree'),
+      })
+      expect(await readFile(seed, 'utf8')).toBe('edit\n')
+    },
+  )
+
+  it(
+    'refuses a confirmed revert when Git can no longer read the tree',
+    { timeout: REAL_GIT_TEST_TIMEOUT_MS },
+    async () => {
+      const repository = await realpath((await createRepositoryWithWorktree()).repository)
+      await writeFile(path.join(repository, 'seed.txt'), 'edit\n')
+      const candidate = await readRevertAllCandidate(repository)
+      // A broken index makes every status read fail.
+      await writeFile(path.join(repository, '.git', 'index'), 'not an index')
+
+      const result = await Effect.runPromise(revertAllConfirmed(repository, candidate.fingerprint))
+
+      expect(candidate.fingerprint).toEqual(expect.any(String))
+      expect(result).toMatchObject({ ok: false, code: 'unknown' })
+      expect(await readFile(path.join(repository, 'seed.txt'), 'utf8')).toBe('edit\n')
+    },
+  )
 })

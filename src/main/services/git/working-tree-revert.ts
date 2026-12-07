@@ -4,6 +4,8 @@ import path from 'node:path'
 import type { GitRevertAllCandidate, GitWorkingTreeMutationResult } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
 import { invalidateGitStatusCache } from '../git-status-cache'
+import { boundGitMutation, GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from './git-mutation-bounds'
+import { nulSeparatedEntries, streamGitOutput } from './git-output-stream'
 import { withGitMutationLock } from './mutation-lock'
 import { resolveRepositoryRoot } from './repository-root'
 import { runGit } from './shared'
@@ -21,6 +23,13 @@ const CHANGED_SINCE_CONFIRMATION: GitWorkingTreeMutationResult = {
     'The working tree changed after you confirmed, so nothing was reverted. Review the changes and try again.',
 }
 
+const UNREADABLE_TREE: GitWorkingTreeMutationResult = {
+  ok: false,
+  code: 'unknown',
+  message:
+    'Git could not read the working tree to check it against what you confirmed, so nothing was reverted.',
+}
+
 async function fileDetails(root: string, gitPath: string) {
   const details = await lstat(path.join(root, gitPath)).catch(() => null)
   return details === null
@@ -31,35 +40,43 @@ async function fileDetails(root: string, gitPath: string) {
 /**
  * HEAD, the index and the working tree as one value, so a revert confirmed against one state never
  * runs against another. Status alone misses a second edit to a file that was already modified, so
- * the size and modification time of every changed or untracked file count too. Null when Git cannot
- * read the tree; the revert then fails on its own.
+ * the size and modification time of every changed or untracked file count too. Git's output is
+ * hashed as it streams, with no buffer limit, so a tree with tens of thousands of untracked files
+ * still gets one. Null only when Git cannot read the tree.
  */
 async function workingTreeFingerprint(root: string) {
-  const [head, status, changed] = await Promise.all([
+  const status = createHash('sha256')
+  const changed = new Set<string>()
+  const changedEntries = nulSeparatedEntries((entry) => changed.add(entry))
+  const [head, statusCode, changedCode] = await Promise.all([
     runGit(root, ['rev-parse', '--verify', '--quiet', 'HEAD']),
-    runGit(root, [
-      ...GIT_LITERAL_PATHS,
-      'status',
-      '--porcelain=v2',
-      '-z',
-      '--untracked-files=all',
-      '--ignored=no',
-    ]),
-    runGit(root, [
-      ...GIT_LITERAL_PATHS,
-      'ls-files',
-      '-z',
-      '--modified',
-      '--others',
-      '--exclude-standard',
-    ]),
+    streamGitOutput(
+      root,
+      [
+        ...GIT_LITERAL_PATHS,
+        'status',
+        '--porcelain=v2',
+        '-z',
+        '--untracked-files=all',
+        '--ignored=no',
+      ],
+      (chunk) => status.update(chunk),
+      GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+    ),
+    streamGitOutput(
+      root,
+      [...GIT_LITERAL_PATHS, 'ls-files', '-z', '--modified', '--others', '--exclude-standard'],
+      (chunk) => changedEntries.push(chunk),
+      GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+    ),
   ])
-  if (status.code !== 0 || changed.code !== 0) return null
+  changedEntries.end()
+  if (statusCode !== 0 || changedCode !== 0) return null
   const hash = createHash('sha256')
   hash.update(head.code === 0 ? head.stdout.trim() : 'no-head')
   hash.update('\0\0')
-  hash.update(status.stdout)
-  const paths = [...new Set(changed.stdout.split('\0').filter(Boolean))].sort()
+  hash.update(status.digest('hex'))
+  const paths = [...changed].sort()
   for (let start = 0; start < paths.length; start += STAT_BATCH_SIZE) {
     const batch = paths.slice(start, start + STAT_BATCH_SIZE)
     for (const details of await Promise.all(batch.map((entry) => fileDetails(root, entry)))) {
@@ -93,9 +110,14 @@ export function revertAllConfirmed(projectPath: string, expectedFingerprint: str
   return withGitMutationLock(
     projectPath,
     Effect.promise(async () => {
+      // Without a fingerprint nothing shows the tree is still what the person confirmed.
+      if (expectedFingerprint === null) return UNREADABLE_TREE
       const current = await workingTreeFingerprint(await revertRoot(projectPath))
+      if (current === null) return UNREADABLE_TREE
       if (current !== expectedFingerprint) return CHANGED_SINCE_CONFIRMATION
-      const result = await revertAllGitChanges(projectPath)
+      const result = await boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+        revertAllGitChanges(projectPath),
+      )
       invalidateGitStatusCache(projectPath)
       invalidateVcsStatus(projectPath)
       return result

@@ -72,6 +72,15 @@ describe('registerGitHandlers working-tree actions', () => {
           .with('ls-files --stage -z', () => callback(null, '', ''))
           .with('reset --hard HEAD', () => callback(null, 'HEAD is now at abc123\n', ''))
           .with('clean -fd -- :/', () => callback(null, 'Removing untracked.txt\n', ''))
+          // The fingerprint the Host checks again before it reverts (ADR 0079).
+          .with('rev-parse --verify --quiet HEAD', () => callback(null, 'abc123\n', ''))
+          .with(
+            '--literal-pathspecs status --porcelain=v2 -z --untracked-files=all --ignored=no',
+            () => callback(null, '', ''),
+          )
+          .with('--literal-pathspecs ls-files -z --modified --others --exclude-standard', () =>
+            callback(null, '', ''),
+          )
           .otherwise(() =>
             callback(new Error(`Unexpected Git arguments: ${args.join(' ')}`), '', ''),
           )

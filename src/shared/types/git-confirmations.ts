@@ -5,7 +5,7 @@ import type { GitRunStackedActionFailure, GitRunStackedActionResult } from './vc
  * its own confirmation, then sends the fingerprint back; the Host reverts only if it still matches.
  */
 export interface GitRevertAllCandidate {
-  /** HEAD and the working tree's status as one value; null when Git could not read them. */
+  /** HEAD and the working tree as one value; null when Git could not read them, and then the Host refuses the revert. */
   readonly fingerprint: string | null
   /** The revert covers files outside the opened folder, because that folder is not the root. */
   readonly wholeRepository: boolean
