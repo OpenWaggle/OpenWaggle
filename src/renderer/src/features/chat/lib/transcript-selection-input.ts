@@ -18,6 +18,8 @@ export interface TranscriptSelectionHost {
   readonly quotablePartSelector: string
   readonly registeredQuotablePart: (element: Element) => RegisteredQuotablePart | null
   readonly countLines: (text: string) => number
+  /** Whether a mouse or key release ends a selection the toolbar shows for. */
+  readonly endsSelection: (event: Event) => boolean
   /** The text the Host keeps of an attachment, which the agent reads: the quote must fit it. */
   readonly maxQuoteCharacters: number
   readonly appendContextAttachment: (attachment: ContextAttachment) => Promise<unknown>

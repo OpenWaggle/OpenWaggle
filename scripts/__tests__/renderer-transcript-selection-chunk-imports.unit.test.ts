@@ -22,8 +22,11 @@ const CHUNK_FILES = [
  * bounded XML text the terminal context also writes with.
  */
 const SHARED = ['react', 'react-dom', '@/shared/ui/Button', '@/shared/lib/bounded-xml-text']
-const CHUNK_MODULES = CHUNK_FILES.map((file) => path.basename(file).replace(/\.tsx?$/u, ''))
-const IMPORT = /^(?:import|export) (type )?[^'"]*from '([^']+)'/gmu
+const CHUNK_MODULES = new Set(
+  CHUNK_FILES.map((file) => path.join(CHAT, file).replace(/\.tsx?$/u, '')),
+)
+/** `import … from`, `export … from`, and a side-effect `import '…'`. */
+const IMPORT = /^(?:import|export) (type )?(?:[^'"]*from )?'([^']+)'/gmu
 
 function runtimeImports(file: string) {
   const source = readFileSync(path.join(CHAT, file), 'utf8')
@@ -42,7 +45,8 @@ describe('the transcript selection chunk', () => {
   it.each(CHUNK_FILES)('%s imports no code the chat surface loads', (file) => {
     const foreign = runtimeImports(file).filter(
       (specifier) =>
-        !SHARED.includes(specifier) && !CHUNK_MODULES.includes(path.basename(specifier)),
+        !SHARED.includes(specifier) &&
+        !CHUNK_MODULES.has(path.resolve(path.dirname(path.join(CHAT, file)), specifier)),
     )
 
     // Take a value from the chat surface through TranscriptSelectionHost instead.

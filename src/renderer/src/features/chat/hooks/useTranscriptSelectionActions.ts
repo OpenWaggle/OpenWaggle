@@ -18,17 +18,6 @@ const TOOLBAR_WIDTH = 168
 const TOOLBAR_HEIGHT = 30
 /** How far left of the selection's end the toolbar starts, so it sits under the last words. */
 const TOOLBAR_END_OFFSET = 24
-/** Keys that grow or shrink a selection from the keyboard. */
-const SELECTION_KEYS: ReadonlySet<string> = new Set([
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowUp',
-  'ArrowDown',
-  'Home',
-  'End',
-  'PageUp',
-  'PageDown',
-])
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(Math.max(value, minimum), Math.max(minimum, maximum))
@@ -122,11 +111,10 @@ export function useTranscriptSelectionActions(host: TranscriptSelectionHost) {
     const fromToolbar = (target: EventTarget | null) =>
       target instanceof Node && toolbarRef.current?.contains(target) === true
     const onMouseUp = (event: MouseEvent) => {
-      if (event.button === 0 && !fromToolbar(event.target)) place(false)
+      if (host.endsSelection(event) && !fromToolbar(event.target)) place(false)
     }
     const onKeyUp = (event: KeyboardEvent) => {
-      const selectsAll = event.key.toLowerCase() === 'a' && (event.metaKey || event.ctrlKey)
-      if ((event.shiftKey && SELECTION_KEYS.has(event.key)) || selectsAll) place(false)
+      if (host.endsSelection(event)) place(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setToolbar(null)

@@ -60,9 +60,14 @@ function ActionButton({
  * first use, not with the chat surface every transcript waits for.
  */
 async function copyReplyAsText(markdown: string, copy: (text: string, html: string) => void) {
-  const { replyClipboardContent } = await loadTranscriptSelectionChunk()
-  const shown = replyClipboardContent(markdown, TRANSCRIPT_SELECTION_HOST)
-  copy(shown.text, shown.html)
+  try {
+    const { replyClipboardContent } = await loadTranscriptSelectionChunk()
+    const shown = replyClipboardContent(markdown, TRANSCRIPT_SELECTION_HOST)
+    copy(shown.text, shown.html)
+  } catch {
+    // The chunk can fail to load (an update swapped the hashed chunks).
+    TRANSCRIPT_SELECTION_HOST.showToast('The response could not be copied.', 'error')
+  }
 }
 
 /**

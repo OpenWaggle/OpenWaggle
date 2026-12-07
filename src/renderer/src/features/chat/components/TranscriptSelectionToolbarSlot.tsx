@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { RenderErrorBoundary } from '@/shared/ui/RenderErrorBoundary'
+import { endsSelection } from '../lib/transcript-selection-end'
 import { TRANSCRIPT_SELECTION_HOST } from '../lib/transcript-selection-host'
 import { loadTranscriptSelectionChunk } from './transcript-selection-chunk-loader'
 
@@ -20,11 +21,15 @@ export function TranscriptSelectionToolbarSlot() {
   useEffect(() => {
     if (wanted) return undefined
     const listening = new AbortController()
-    // Fetched while the selection is made, mounted once it ends.
+    // Fetched while the selection is made, mounted once it ends as the toolbar's own release does.
+    // A failed fetch is lazy()'s to report: it fetches again on mount and the boundary catches it.
     const onSelection = (event: Event) => {
       if (!hasSelection()) return
-      if (event.type === 'selectionchange') void loadTranscriptSelectionChunk()
-      else setWanted(true)
+      if (event.type === 'selectionchange') {
+        void loadTranscriptSelectionChunk().catch(() => null)
+        return
+      }
+      if (endsSelection(event)) setWanted(true)
     }
     for (const type of SELECTION_EVENTS) {
       document.addEventListener(type, onSelection, { signal: listening.signal })

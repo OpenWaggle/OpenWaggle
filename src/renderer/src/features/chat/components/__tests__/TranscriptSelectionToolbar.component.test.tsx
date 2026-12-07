@@ -85,8 +85,8 @@ function textNodeWith(text: string) {
   throw new Error(`No text node holds ${text}`)
 }
 
-/** Selects from `from` to `to` and releases the mouse, as a drag in the transcript would. */
-function select(from: string, to: string = from) {
+/** Selects from `from` to `to` and returns the node the selection ends in. */
+function selectRange(from: string, to: string = from) {
   const start = textNodeWith(from)
   const end = textNodeWith(to)
   const range = document.createRange()
@@ -95,7 +95,12 @@ function select(from: string, to: string = from) {
   const selection = window.getSelection()
   selection?.removeAllRanges()
   selection?.addRange(range)
-  fireEvent.mouseUp(end.parentElement ?? document.body, { button: 0 })
+  return end.parentElement ?? document.body
+}
+
+/** Selects from `from` to `to` and releases the mouse, as a drag in the transcript would. */
+function select(from: string, to: string = from) {
+  fireEvent.mouseUp(selectRange(from, to), { button: 0 })
 }
 
 describe('TranscriptSelectionToolbar', () => {
@@ -224,17 +229,7 @@ describe('TranscriptSelectionToolbar', () => {
 describe('TranscriptSelectionToolbarSlot', () => {
   beforeEach(() => window.getSelection()?.removeAllRanges())
 
-  // The toolbar is a lazy chunk the slot mounts when a selection first ends (see the host).
-  it.each([
-    ['a mouse', () => select('failed job')],
-    [
-      'the keyboard',
-      () => {
-        select('failed job')
-        fireEvent.keyUp(document, { key: 'ArrowRight', shiftKey: true })
-      },
-    ],
-  ])('shows the toolbar for the first selection made with %s', async (_case, makeSelection) => {
+  async function renderWithSlot() {
     await renderInMemoryRouter(
       <>
         <ChatRowRenderer row={row(ANSWER)} context={context()} />
@@ -242,10 +237,37 @@ describe('TranscriptSelectionToolbarSlot', () => {
       </>,
     )
     expect(screen.queryByRole('toolbar', { name: 'Transcript selection actions' })).toBeNull()
+  }
+
+  // The toolbar is a lazy chunk the slot mounts when a selection first ends (see the host).
+  it.each([
+    ['a mouse', () => select('failed job')],
+    [
+      'the keyboard',
+      () => {
+        selectRange('failed job')
+        fireEvent.keyUp(document, { key: 'ArrowRight', shiftKey: true })
+      },
+    ],
+  ])('shows the toolbar for the first selection made with %s', async (_case, makeSelection) => {
+    await renderWithSlot()
 
     makeSelection()
 
     await screen.findByRole('toolbar', { name: 'Transcript selection actions' })
     expect(screen.getByRole('button', { name: 'Add to chat' })).toBeEnabled()
+  })
+
+  it('shows nothing for a right click that selects a word, as the toolbar does later', async () => {
+    await renderWithSlot()
+    const end = selectRange('failed job')
+
+    fireEvent.mouseUp(end, { button: 2 })
+    fireEvent.keyUp(document, { key: 'c', metaKey: true })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('toolbar', { name: 'Transcript selection actions' })).toBeNull()
+
+    fireEvent.mouseUp(end, { button: 0 })
+    await screen.findByRole('toolbar', { name: 'Transcript selection actions' })
   })
 })
