@@ -95,14 +95,16 @@ async function askConfirmation(event: IpcInvocation, copy: GitStackedActionConfi
 /**
  * Plans the action in the Session Host, asks the person when the plan says so (ADR 0012), then
  * asks the Host to run it. The Host checks the branch and push destination again under the
- * mutation lock; if they changed since the plan, nothing runs and the person reviews it again.
+ * mutation lock. If they changed since a plan the person never saw, the window plans once more;
+ * if they changed after the person confirmed, or again, nothing runs and the person reviews it.
  */
 async function planConfirmAndRun(
   event: IpcInvocation,
   workingPath: WorkingPath,
   options: GitRunStackedActionOptions,
   operation: WindowGitOperation,
-) {
+  replanned = false,
+): Promise<RelayedHostResult | GitRunStackedActionResult> {
   const hostOptions = { ...options, operationId: operation.hostOperationId }
   const plan = decodeUnknownOrThrow(
     planSchema,
@@ -124,7 +126,10 @@ async function planConfirmAndRun(
     ]),
   )
   operation.running = false
-  if (outcome.kind === 'target-changed') return targetChangedResult
+  if (outcome.kind === 'target-changed') {
+    if (plan.confirmation !== null || replanned) return targetChangedResult
+    return planConfirmAndRun(event, workingPath, options, operation, true)
+  }
   // Stacked actions commit and push, so every window watching the tree re-reads it.
   broadcastGitWorkingTreeChanged(workingPath)
   return new RelayedHostResult(outcome.result)
