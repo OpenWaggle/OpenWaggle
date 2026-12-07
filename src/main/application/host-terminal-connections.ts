@@ -59,6 +59,9 @@ export function makeHostTerminalConnections(deps: HostTerminalConnectionsDepende
         })
         .finally(release)
     }, deps.graceMs ?? TERMINAL_ORPHAN_GRACE_MS)
+    // The grace holds the Host through its liveness owner, never through the event loop: a Host
+    // that stops meanwhile closes its terminals in its drain.
+    timer.unref?.()
     grace = { timer, release }
   }
 
@@ -96,7 +99,6 @@ export function makeHostTerminalConnections(deps: HostTerminalConnectionsDepende
     },
     /** Whether the reattach grace is running. */
     inGrace: () => grace !== null,
-    dispose: endGrace,
   }
 }
 
