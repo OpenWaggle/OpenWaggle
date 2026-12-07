@@ -29,6 +29,24 @@ export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS = [
   'web-search:list-keys',
 ] as const satisfies readonly (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number][]
 
+/**
+ * Channels that change state but start no work: a draining Host still answers them. Answering or
+ * cancelling a sign-in ends one that holds the drain open, and saving or removing a key or an API
+ * key is one short file write. A new `auth:start-oauth` stays refused, since it would hold the
+ * drain open until the person finishes signing in.
+ */
+export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_SETTLING_CHANNELS = [
+  'auth:submit-code',
+  'auth:cancel-oauth',
+  'auth:set-api-key',
+  'auth:disconnect',
+  'web-search:save-key',
+  'web-search:remove-key',
+] as const satisfies readonly Exclude<
+  (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number],
+  (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS)[number]
+>[]
+
 /** Arguments existing channels gain in revision 34, as the argument count that needs it. */
 export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_ARGUMENT_COUNTS = {} as const satisfies Partial<
   Record<IpcInvokeChannel, number>
