@@ -5,12 +5,25 @@ import type { IpcInvokeChannel } from '../ipc'
  * 34 (ADR 0079, package E). The window relays each with `hostHandle`, and
  * `host-ui-provider-sign-in-dispatcher.ts` routes it.
  */
-export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS =
-  [] as const satisfies readonly IpcInvokeChannel[]
+export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS = [
+  'auth:start-oauth',
+  'auth:submit-code',
+  'auth:cancel-oauth',
+  'auth:set-api-key',
+  'auth:disconnect',
+  'auth:get-account-info',
+  'auth:get-account-infos',
+] as const satisfies readonly IpcInvokeChannel[]
 
-/** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */
-export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS =
-  [] as const satisfies readonly (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number][]
+/**
+ * Those that only read: replayed after an ambiguous failure and answered while the Host drains.
+ * Reading an account may refresh its expired token through Pi, which a second read repeats
+ * harmlessly; it also announces a sign-in in progress again, for a window opened during it.
+ */
+export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS = [
+  'auth:get-account-info',
+  'auth:get-account-infos',
+] as const satisfies readonly (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number][]
 
 /** Arguments existing channels gain in revision 34, as the argument count that needs it. */
 export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_ARGUMENT_COUNTS = {} as const satisfies Partial<

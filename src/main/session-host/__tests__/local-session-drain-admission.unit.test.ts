@@ -176,6 +176,10 @@ describe('commands a draining Session Host still accepts', () => {
       'worktrees:automatic-removal-log',
       // The Host's outstanding Desktop notifications, held in memory.
       'desktop-notifications:list',
+      // Read Pi's auth.json through a model runtime that loads no extension; Pi refreshes an
+      // expired token, the same refresh a Run's request makes (ADR 0079).
+      'auth:get-account-info',
+      'auth:get-account-infos',
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',
