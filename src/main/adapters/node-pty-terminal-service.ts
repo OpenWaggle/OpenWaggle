@@ -62,6 +62,7 @@ export const NodePtyTerminalServiceLive = Layer.effectContext(
     )
     const service = makeLazyTerminalService({
       created: () => created,
+      creating: () => creating,
       create,
       emptyActivity: { revision: firstRevision, summaries: [], truncated: false },
     })
