@@ -40,6 +40,10 @@ export function refreshSourceControlStatus(workingPath: string) {
   })
 }
 
+/**
+ * Saves a provider choice, then drops every VCS status, so it finishes even when the desktop app
+ * that asked goes away: a saved choice under an old status would show the old provider.
+ */
 export function configureSourceControlOperation(request: SourceControlConfigureRequest) {
   return Effect.gen(function* () {
     const result = yield* Effect.promise(() =>
@@ -48,5 +52,5 @@ export function configureSourceControlOperation(request: SourceControlConfigureR
     // Provider choices and declarations change what every status shows.
     if (result.ok) invalidateVcsStatus()
     return result
-  })
+  }).pipe(Effect.uninterruptible)
 }
