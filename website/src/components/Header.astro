@@ -1,5 +1,6 @@
 ---
 import Button from '@/components/ui/Button.astro';
+import { DISCORD_URL } from '@/lib/community';
 
 const currentPath = Astro.url.pathname;
 const isDocsPage = currentPath.startsWith('/docs');
@@ -29,6 +30,7 @@ const isChangelogPage = currentPath.startsWith('/changelog');
       >Changelog</a>
       <a href="/docs/getting-started/installation/" class="text-sm font-medium text-accent transition-colors hover:text-text-primary">Download</a>
       <a href="https://github.com/OpenWaggle/OpenWaggle" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-text-tertiary transition-colors hover:text-text-primary">GitHub</a>
+      <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-text-tertiary transition-colors hover:text-text-primary">Discord</a>
     </nav>
     <!-- Mobile hamburger -->
     <Button
@@ -55,6 +57,7 @@ const isChangelogPage = currentPath.startsWith('/changelog');
       >Changelog</a>
       <a href="/docs/getting-started/installation/" class="text-sm font-medium text-accent">Download</a>
       <a href="https://github.com/OpenWaggle/OpenWaggle" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-text-tertiary">GitHub</a>
+      <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-text-tertiary">Discord</a>
     </nav>
   </div>
 </header>
