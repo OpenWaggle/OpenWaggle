@@ -175,6 +175,8 @@ export interface OpenWaggleApi
   showConfirm: IpcInvokeMethod<'dialog:confirm'>
 
   copyToClipboard: IpcSendMethod<'clipboard:write-text'>
+  /** Copies formatted text as HTML, with the plain text plain-text destinations take. */
+  copyRichTextToClipboard: IpcSendMethod<'clipboard:write-rich-text'>
   readFromClipboard: IpcInvokeMethod<'clipboard:read-text'>
   readClipboardImage: IpcInvokeMethod<'clipboard:read-image'>
   openLogsDir: IpcInvokeMethod<'app:open-logs-dir'>
