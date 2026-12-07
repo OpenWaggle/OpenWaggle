@@ -1,4 +1,4 @@
-import type { MachineStreamEvent } from '@shared/types/local-session-protocol'
+import type { MachineStreamAck, MachineStreamEvent } from '@shared/types/local-session-protocol'
 import type {
   TerminalActivitySnapshot,
   TerminalKey,
@@ -6,24 +6,26 @@ import type {
 } from '@shared/types/terminal'
 import { terminalKeyOf } from '@shared/types/terminal'
 import * as Effect from 'effect/Effect'
-import type {
-  HostMachineConnection,
-  HostMachineStream,
-  MachineStreamOwnerAck,
-} from '../application/host-machine-connection'
-import { type TerminalEventSinkShape, terminalSurfaceParts } from '../ports/terminal-event-sink'
+import {
+  type TerminalEventConnection,
+  type TerminalEventSinkShape,
+  type TerminalEventStream,
+  terminalSurfaceParts,
+} from '../ports/terminal-event-sink'
 
 /** What a desktop app acknowledges once its renderer wrote a terminal output chunk. */
 export type TerminalOutputAcknowledgement = Extract<
-  MachineStreamOwnerAck,
+  MachineStreamAck,
   { readonly kind: 'terminal-output' }
 >
 
 interface BoundConnection {
-  readonly connection: HostMachineConnection
+  readonly connection: TerminalEventConnection
   /** One stream per terminal this connection's pages watch. */
-  readonly streams: Map<TerminalKey, HostMachineStream>
-  activity: HostMachineStream | null
+  readonly streams: Map<TerminalKey, TerminalEventStream>
+  activity: TerminalEventStream | null
+  /** Terminals whose pages this connection is asking to reattach. */
+  readonly reattaching: Set<TerminalKey>
   activitySending: boolean
   activityPending: boolean
 }
@@ -94,6 +96,61 @@ function moveStreams(
   }
 }
 
+/** The connections a sink reaches, and where their output acknowledgements go. */
+interface SinkDelivery {
+  readonly connections: ReadonlyMap<string, BoundConnection>
+  readonly acknowledgeOutput: (ack: TerminalOutputAcknowledgement) => void
+}
+
+/**
+ * A stream that refused a frame closed with it unsent: the pages missed that event (plan §4.1,
+ * the slow reader). While the connection stays, they open the terminal again and redraw from its
+ * snapshot, on a new stream. A connection that closed detaches its pages itself.
+ */
+function askToReattach(
+  delivery: SinkDelivery,
+  bound: BoundConnection,
+  key: TerminalKey,
+  refused: TerminalEventStream,
+  terminal: { readonly ownerKey: string; readonly terminalId: string },
+  pageSurfaces: readonly string[],
+) {
+  if (bound.streams.get(key) === refused) bound.streams.delete(key)
+  refused.close()
+  const stillBound = delivery.connections.get(bound.connection.connectionId) === bound
+  if (!stillBound || bound.reattaching.has(key)) return
+  bound.reattaching.add(key)
+  const { ownerKey, terminalId } = terminal
+  void streamFor(bound, key, delivery.acknowledgeOutput)
+    .send({
+      kind: 'terminal-event',
+      event: {
+        ownerKey,
+        terminalId,
+        event: { type: 'reattach-required' },
+        surfaces: pageSurfaces,
+      },
+    })
+    .finally(() => bound.reattaching.delete(key))
+}
+
+function deliver(
+  delivery: SinkDelivery,
+  bound: BoundConnection,
+  key: TerminalKey,
+  event: Omit<MachineStreamEvent<'terminal-event'>, 'surfaces'>,
+  pageSurfaces: readonly string[],
+) {
+  const stream = streamFor(bound, key, delivery.acknowledgeOutput)
+  return stream
+    .send({ kind: 'terminal-event', event: { ...event, surfaces: pageSurfaces } })
+    .then((queued) => {
+      if (queued) return pageSurfaces.length
+      askToReattach(delivery, bound, key, stream, event, pageSurfaces)
+      return 0
+    })
+}
+
 /** The pages that watch a terminal, by the connection that reaches them. */
 function pagesByConnection(surfaces: ReadonlySet<TerminalSurfaceId>) {
   const pages = new Map<string, string[]>()
@@ -118,6 +175,7 @@ export function makeConnectionTerminalEventSink(options: {
 }) {
   const attached = new Map<TerminalKey, Set<TerminalSurfaceId>>()
   const connections = new Map<string, BoundConnection>()
+  const delivery: SinkDelivery = { connections, acknowledgeOutput: options.acknowledgeOutput }
   let latestActivity: TerminalActivitySnapshot | null = null
 
   /** Closes a connection's stream for `key` once none of its pages watches the terminal. */
@@ -143,18 +201,6 @@ export function makeConnectionTerminalEventSink(options: {
       () => connections.get(bound.connection.connectionId) === bound,
     )
 
-  const deliver = (
-    bound: BoundConnection,
-    key: TerminalKey,
-    event: Omit<MachineStreamEvent<'terminal-event'>, 'surfaces'>,
-    pageSurfaces: readonly string[],
-  ) => {
-    const stream = streamFor(bound, key, options.acknowledgeOutput)
-    return stream
-      .send({ kind: 'terminal-event', event: { ...event, surfaces: pageSurfaces } })
-      .then((queued) => (queued ? pageSurfaces.length : 0))
-  }
-
   const sink: TerminalEventSinkShape = {
     emit: (payload) =>
       Effect.suspend(() => {
@@ -165,7 +211,7 @@ export function makeConnectionTerminalEventSink(options: {
         const deliveries: Promise<number>[] = []
         for (const [connectionId, pages] of pagesByConnection(surfaces)) {
           const bound = connections.get(connectionId)
-          if (bound) deliveries.push(deliver(bound, key, payload, pages))
+          if (bound) deliveries.push(deliver(delivery, bound, key, payload, pages))
         }
         if (deliveries.length === 0) return Effect.succeed(0)
         return Effect.promise(() =>
@@ -218,6 +264,7 @@ export function makeConnectionTerminalEventSink(options: {
           connection,
           streams: new Map(),
           activity: null,
+          reattaching: new Set(),
           activitySending: false,
           activityPending: false,
         }

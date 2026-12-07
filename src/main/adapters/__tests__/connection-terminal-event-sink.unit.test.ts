@@ -124,6 +124,33 @@ describe('the connection terminal event sink', () => {
     stream.hold.resolve(false)
 
     await expect(Effect.runPromise(sink.emit(output))).resolves.toBe(0)
+    await expect(Effect.runPromise(sink.emit(output))).resolves.toBe(1)
+
+    // The page missed that chunk: it is asked, once, on a new stream, to open the terminal again.
+    expect(stream.closed).toBe(true)
+    expect(app.streams[1]?.sent[0]).toEqual({
+      kind: 'terminal-event',
+      event: {
+        ownerKey: 'session-1',
+        terminalId: 'main',
+        event: { type: 'reattach-required' },
+        surfaces: ['3.0'],
+      },
+    })
+    expect(app.streams[1]?.sent).toHaveLength(2)
+    expect(app.streams[1]?.sent[1]).toMatchObject({ event: output })
+  })
+
+  it('asks nobody to reattach once the connection closed', async () => {
+    const { sink } = sinkWith()
+    const app = fakeConnection('connection-1')
+    await Effect.runPromise(sink.bindConnection(app.connection))
+    await Effect.runPromise(sink.attach(KEY, terminalSurfaceIdOf('connection-1', '3.0')))
+    await Effect.runPromise(sink.emit({ ...output, event: { type: 'closed' } }))
+    app.close()
+
+    await expect(Effect.runPromise(sink.emit(output))).resolves.toBe(0)
+    expect(app.streams).toHaveLength(1)
   })
 
   it('hands the renderer acknowledgement on its stream to the service', async () => {
@@ -178,5 +205,48 @@ describe('the connection terminal event sink', () => {
     expect(
       stream.sent.map((data) => data.kind === 'terminal-activity' && data.event.revision),
     ).toEqual([1, 2, 4])
+  })
+
+  it('follows a draft terminal to its Session owner on the same stream', async () => {
+    const { sink } = sinkWith()
+    const app = fakeConnection('connection-1')
+    await Effect.runPromise(sink.bindConnection(app.connection))
+    const draftKey = 'draft-1::main'
+    await Effect.runPromise(sink.attach(draftKey, terminalSurfaceIdOf('connection-1', '3.0')))
+    await Effect.runPromise(sink.attach(draftKey, terminalSurfaceIdOf('connection-1', '4.0')))
+    await Effect.runPromise(sink.emit({ ...output, ownerKey: 'draft-1' }))
+
+    await Effect.runPromise(sink.move(draftKey, KEY))
+
+    await expect(Effect.runPromise(sink.emit(output))).resolves.toBe(2)
+    expect(app.streams).toHaveLength(1)
+    expect(app.streams[0]?.sent.at(-1)).toEqual({
+      kind: 'terminal-event',
+      event: { ...output, surfaces: ['3.0', '4.0'] },
+    })
+    // Nothing is left under the draft key.
+    await expect(Effect.runPromise(sink.emit({ ...output, ownerKey: 'draft-1' }))).resolves.toBe(0)
+  })
+
+  it('keeps the stream the Session owner already has and closes the moved one', async () => {
+    const { sink } = sinkWith()
+    const app = fakeConnection('connection-1')
+    await Effect.runPromise(sink.bindConnection(app.connection))
+    const draftKey = 'draft-1::main'
+    await Effect.runPromise(sink.attach(draftKey, terminalSurfaceIdOf('connection-1', '3.0')))
+    await Effect.runPromise(sink.attach(KEY, terminalSurfaceIdOf('connection-1', '5.0')))
+    await Effect.runPromise(sink.emit({ ...output, ownerKey: 'draft-1' }))
+    await Effect.runPromise(sink.emit(output))
+    const [draftStream, sessionStream] = app.streams
+
+    await Effect.runPromise(sink.move(draftKey, KEY))
+
+    expect(draftStream?.closed).toBe(true)
+    await expect(Effect.runPromise(sink.emit(output))).resolves.toBe(2)
+    expect(app.streams).toHaveLength(2)
+    expect(sessionStream?.sent.at(-1)).toEqual({
+      kind: 'terminal-event',
+      event: { ...output, surfaces: ['5.0', '3.0'] },
+    })
   })
 })

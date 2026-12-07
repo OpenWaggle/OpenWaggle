@@ -120,8 +120,9 @@ export interface TerminalEventPayload {
 
 /**
  * What a terminal pane receives on `terminal:event`: the Session Host's runtime events, and
- * `reattach-required`, which the desktop app sends when its connection to the Host came back.
- * The Host dropped the pane's attachment with the old connection, so the pane opens the terminal
+ * `reattach-required`. The desktop app sends that when its connection to the Host came back, as
+ * the Host dropped the pane's attachment with the old connection; the Host sends it when the pane's
+ * stream refused an event, which the pane then missed. Either way the pane opens the terminal
  * again and redraws it from the snapshot (ADR 0079).
  */
 export type TerminalPaneEvent = TerminalRuntimeEvent | { readonly type: 'reattach-required' }

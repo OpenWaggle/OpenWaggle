@@ -1,5 +1,5 @@
 import type { MachineStreamAck, MachineStreamEvent } from '@shared/types/local-session-protocol'
-import type { TerminalEventPayload } from '@shared/types/terminal'
+import type { TerminalPaneEventPayload } from '@shared/types/terminal'
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
@@ -25,7 +25,7 @@ describe('Machine stream declarations', () => {
   it('starts from the events the window already carries', () => {
     expectTypeOf<
       Omit<MachineStreamEvent<'terminal-event'>, 'surfaces'>
-    >().toEqualTypeOf<TerminalEventPayload>()
+    >().toEqualTypeOf<TerminalPaneEventPayload>()
     expectTypeOf<
       MachineStreamEvent<'workspace-files-changed'>
     >().toEqualTypeOf<WorkspaceFilesChangedEvent>()

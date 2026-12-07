@@ -23,7 +23,7 @@ const terminalPortPreviewSchema = Schema.Struct({
   url: Schema.String,
 })
 
-/** `TerminalRuntimeEvent`, as a terminal stream frame carries it. */
+/** `TerminalPaneEvent`, as a terminal stream frame carries it. */
 const terminalRuntimeEventSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal('output'),
@@ -46,6 +46,8 @@ const terminalRuntimeEventSchema = Schema.Union([
     type: Schema.Literal('port-previews'),
     previews: Schema.Array(terminalPortPreviewSchema),
   }),
+  // The pages missed an event their stream refused: they open the terminal again (plan §4.1).
+  Schema.Struct({ type: Schema.Literal('reattach-required') }),
 ])
 
 const MAX_PAGE_SURFACE_LENGTH = 32
