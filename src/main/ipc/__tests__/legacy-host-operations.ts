@@ -45,6 +45,10 @@ import {
 import { optionalHostUiProviderCatalogScope } from '../../application/host-ui-operation-validation'
 import { getHostUiProviderModels } from '../../application/host-ui-provider-operation'
 import {
+  dispatchHostUiConfigOperation,
+  isHostUiConfigChannel,
+} from '../../application/host-ui-config-dispatcher'
+import {
   dispatchHostBackedSessionGuiOperation,
   isHostBackedSessionGuiChannel,
 } from '../../application/host-ui-session-operation-dispatcher'
@@ -256,6 +260,14 @@ export function legacyHostOperation<C extends HostBackedGuiChannel>(channel: C) 
     // Settings > Worktrees came after A-F5; its channels run the Host's own operation.
     return ((_event, ...args) =>
       dispatchHostUiWorktreesOperation(channel, args)) satisfies LegacyHostOperation<C>
+  }
+  if (!operation && isHostUiConfigChannel(channel)) {
+    // Pi and project config moved to the Host in revision 34 (ADR 0079, package G); each channel
+    // runs the Host's own operation. Another area's channel still needs an entry above.
+    return ((_event, ...args) =>
+      dispatchHostUiConfigOperation(channel, args, {
+        negotiatedRevision: undefined,
+      })) satisfies LegacyHostOperation<C>
   }
   if (!operation) throw new Error(`No legacy Host operation for ${channel}`)
   return operation
