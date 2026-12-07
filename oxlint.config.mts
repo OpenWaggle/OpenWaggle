@@ -127,8 +127,6 @@ const OVERSIZED_FILES = [
   'scripts/package-release-validator.ts',
   'scripts/qa/packaged-session-host-startup-smoke.ts',
   'scripts/rebuild-native-deps.ts',
-  'src/main/ipc/git/__tests__/managed-worktree-push.integration.test.ts',
-  'src/main/ipc/git/__tests__/push-destination.integration.test.ts',
   'src/shared/types/openwaggle-api.ts',
 ]
 
