@@ -403,8 +403,8 @@ writes to another repository.
 - `auto_updates true`: the in-app updater stays in charge. Homebrew 6.0.0 and later still upgrade
   such a cask on a plain `brew upgrade` when the bundle's `CFBundleShortVersionString` is older
   than the tap's version, which happens only if the app has not updated itself. From 7.0.17,
-  `brew upgrade --greedy` and `brew upgrade --cask openwaggle` compare the bundle too and refresh
-  Homebrew's record when it already matches. `brew reinstall`, and those two before 7.0.17, compare
+  `brew upgrade --greedy` and `brew upgrade --cask openwaggle` compare the bundle too, so they leave
+  an app that has already updated itself alone. `brew reinstall`, and those two before 7.0.17, compare
   the tap's version with the version Homebrew recorded at install, not with the bundle.
 - Nothing downgrades the app. From Homebrew 7.0.17 every `brew upgrade` skips an app whose bundle
   is not older than the cask. `brew reinstall`, and an older Homebrew's `--greedy` or named
