@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ChatDisplayPathProvider } from '../../components/ChatDisplayPathContext'
 import { StreamingText } from '../../components/StreamingText'
 import { transcriptQuoteExcerpts } from '../transcript-quote-selection'
+import { TRANSCRIPT_SELECTION_HOST } from '../transcript-selection-host'
 
 vi.mock('@/shared/lib/syntax/syntax-service', () => ({
   syntaxService: {
@@ -70,7 +71,10 @@ describe('transcriptQuoteExcerpts', () => {
   it('quotes the whole source of the smallest block that holds the highlight', () => {
     const container = renderReply(<StreamingText text={REPLY} quote={REPLY_QUOTE} />)
 
-    const [excerpt, ...rest] = transcriptQuoteExcerpts(rangeOver(container, 'failed job'))
+    const [excerpt, ...rest] = transcriptQuoteExcerpts(
+      rangeOver(container, 'failed job'),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(rest).toEqual([])
     expect(excerpt).toMatchObject({
@@ -86,7 +90,10 @@ describe('transcriptQuoteExcerpts', () => {
   it('quotes every block from the first to the last one the highlight touches', () => {
     const container = renderReply(<StreamingText text={REPLY} quote={REPLY_QUOTE} />)
 
-    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'the increase', 'What I did'))
+    const [excerpt] = transcriptQuoteExcerpts(
+      rangeOver(container, 'the increase', 'What I did'),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(excerpt?.source).toBe('Done — the gate now accepts the increase.\n\n**What I did**')
     expect(excerpt?.highlightedLines).toEqual({ first: 0, last: 2 })
@@ -95,7 +102,10 @@ describe('transcriptQuoteExcerpts', () => {
   it('quotes a whole fenced code block and points at the highlighted line', () => {
     const container = renderReply(<StreamingText text={REPLY} quote={REPLY_QUOTE} />)
 
-    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'second = 2'))
+    const [excerpt] = transcriptQuoteExcerpts(
+      rangeOver(container, 'second = 2'),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(excerpt?.source).toBe('```ts\nconst first = 1\nconst second = 2\n```')
     expect(excerpt?.highlightedLines).toEqual({ first: 2, last: 2 })
@@ -104,7 +114,10 @@ describe('transcriptQuoteExcerpts', () => {
   it('keeps the line breaks of a highlight across lines of one code block', () => {
     const container = renderReply(<StreamingText text={REPLY} quote={REPLY_QUOTE} />)
 
-    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'first = 1', 'second = 2'))
+    const [excerpt] = transcriptQuoteExcerpts(
+      rangeOver(container, 'first = 1', 'second = 2'),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(excerpt?.highlighted).toBe('first = 1\nconst second = 2')
     expect(excerpt?.highlightedLines).toEqual({ first: 1, last: 2 })
@@ -115,7 +128,10 @@ describe('transcriptQuoteExcerpts', () => {
       <StreamingText text={'Edited /work/repo/src/app.ts today.'} quote={REPLY_QUOTE} />,
     )
 
-    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'today'))
+    const [excerpt] = transcriptQuoteExcerpts(
+      rangeOver(container, 'today'),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(container.textContent).not.toContain('/work/repo')
     expect(excerpt?.source).toBe('Edited /work/repo/src/app.ts today.')
@@ -137,7 +153,10 @@ describe('transcriptQuoteExcerpts', () => {
       />,
     )
 
-    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'After the chart'))
+    const [excerpt] = transcriptQuoteExcerpts(
+      rangeOver(container, 'After the chart'),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(container.textContent).toContain('chart')
 
@@ -157,7 +176,10 @@ describe('transcriptQuoteExcerpts', () => {
     ].join('\n')
     const container = renderReply(<StreamingText text={text} isStreaming quote={REPLY_QUOTE} />)
 
-    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, highlight))
+    const [excerpt] = transcriptQuoteExcerpts(
+      rangeOver(container, highlight),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(excerpt?.source.startsWith(source)).toBe(true)
     expect(excerpt?.incomplete).toBe(incomplete)
@@ -171,7 +193,10 @@ describe('transcriptQuoteExcerpts', () => {
     const text = `${before}\`\`\`sh\nbun run test\nbun run`
     const container = renderReply(<StreamingText text={text} isStreaming quote={REPLY_QUOTE} />)
 
-    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'bun run test'))
+    const [excerpt] = transcriptQuoteExcerpts(
+      rangeOver(container, 'bun run test'),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(excerpt).toMatchObject({
       source: '```sh\nbun run test\nbun run',
@@ -186,7 +211,10 @@ describe('transcriptQuoteExcerpts', () => {
   ])('points at the highlighted line of a code block in %s', (_case, before, block) => {
     const container = renderReply(<StreamingText text={before + block} quote={REPLY_QUOTE} />)
 
-    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'const b = 2'))
+    const [excerpt] = transcriptQuoteExcerpts(
+      rangeOver(container, 'const b = 2'),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(excerpt?.source).toBe(block)
     expect(excerpt?.highlightedLines).toEqual({ first: 2, last: 2 })
@@ -204,7 +232,10 @@ describe('transcriptQuoteExcerpts', () => {
       </>,
     )
 
-    const excerpts = transcriptQuoteExcerpts(rangeOver(container, 'about the gate', 'All tests'))
+    const excerpts = transcriptQuoteExcerpts(
+      rangeOver(container, 'about the gate', 'All tests'),
+      TRANSCRIPT_SELECTION_HOST,
+    )
 
     expect(
       excerpts.map(({ kind, source, highlighted }) => ({ kind, source, highlighted })),
@@ -222,6 +253,11 @@ describe('transcriptQuoteExcerpts', () => {
       </>,
     )
 
-    expect(transcriptQuoteExcerpts(rangeOver(container, 'user message', 'answer'))).toEqual([])
+    expect(
+      transcriptQuoteExcerpts(
+        rangeOver(container, 'user message', 'answer'),
+        TRANSCRIPT_SELECTION_HOST,
+      ),
+    ).toEqual([])
   })
 })

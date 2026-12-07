@@ -49,6 +49,29 @@ interface IncrementalMarkdownProps {
   sourceLine?: number
 }
 
+/** A fenced code block, carrying the Markdown lines it came from. */
+function fencedCodeBlock(highlight: boolean) {
+  return ({
+    children,
+    node,
+  }: {
+    children?: ReactNode
+    // explicit undefined: react-markdown's ExtraProps types node as Element | undefined
+    node?: Element | undefined
+  }) => {
+    const language = fencedCodeLanguage(children)
+    return (
+      <CodeBlock
+        {...(language === undefined ? {} : { language })}
+        {...codeBlockSourceProps(node)}
+        highlight={highlight}
+      >
+        {children}
+      </CodeBlock>
+    )
+  }
+}
+
 /**
  * Shared component overrides for both prefix and tail rendering. `code` has none: a component gets
  * the syntax node (`passNode`), and spread onto the DOM it rendered as node="[object Object]".
@@ -56,44 +79,13 @@ interface IncrementalMarkdownProps {
 const markdownComponents: Components = {
   a: SafeMarkdownLink,
   img: NonFetchingMarkdownImage,
-  pre({
-    children,
-    node,
-  }: {
-    children?: ReactNode
-    // explicit undefined: react-markdown's ExtraProps types node as Element | undefined
-    node?: Element | undefined
-  }) {
-    const language = fencedCodeLanguage(children)
-    return (
-      <CodeBlock {...(language === undefined ? {} : { language })} {...codeBlockSourceProps(node)}>
-        {children}
-      </CodeBlock>
-    )
-  },
+  pre: fencedCodeBlock(true),
 }
 
+/** The streaming tail's code is not highlighted: SyntaxBlock tokenizes it as it grows. */
 const streamingTailMarkdownComponents: Components = {
   ...markdownComponents,
-  pre({
-    children,
-    node,
-  }: {
-    children?: ReactNode
-    // explicit undefined: react-markdown's ExtraProps types node as Element | undefined
-    node?: Element | undefined
-  }) {
-    const language = fencedCodeLanguage(children)
-    return (
-      <CodeBlock
-        {...(language === undefined ? {} : { language })}
-        {...codeBlockSourceProps(node)}
-        highlight={false}
-      >
-        {children}
-      </CodeBlock>
-    )
-  },
+  pre: fencedCodeBlock(false),
 }
 
 /**

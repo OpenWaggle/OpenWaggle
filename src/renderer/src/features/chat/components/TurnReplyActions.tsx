@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { replyClipboardContent } from '../lib/reply-clipboard'
+import { TRANSCRIPT_SELECTION_HOST } from '../lib/transcript-selection-host'
+import { loadTranscriptSelectionChunk } from './transcript-selection-chunk-loader'
 import { useChatDisplayMarkdownFormatter } from './ChatDisplayPathContext'
 
 interface TurnReplyActionHandlers {
@@ -55,6 +56,16 @@ function ActionButton({
 }
 
 /**
+ * Copies a reply's Markdown as it shows. Its serializer loads with the selection toolbar's chunk on
+ * first use, not with the chat surface every transcript waits for.
+ */
+async function copyReplyAsText(markdown: string, copy: (text: string, html: string) => void) {
+  const { replyClipboardContent } = await loadTranscriptSelectionChunk()
+  const shown = replyClipboardContent(markdown, TRANSCRIPT_SELECTION_HOST)
+  copy(shown.text, shown.html)
+}
+
+/**
  * The actions of a settled turn's reply, at the end of the whole turn: after its folded work, its
  * text, and its changed-files card, which opens the turn's diff (ADR 0055). Continue, Fork, and
  * Copy mirror a user message's Edit, Fork, and Copy. Copy response copies the reply's Markdown;
@@ -96,10 +107,7 @@ export function TurnReplyActions({ message, actions, latest, running }: TurnRepl
           </ActionButton>
           <ActionButton
             label="Copy response as text"
-            onClick={() => {
-              const shown = replyClipboardContent(formatDisplayMarkdown(text))
-              textCopy.copy(shown.text, shown.html)
-            }}
+            onClick={() => void copyReplyAsText(formatDisplayMarkdown(text), textCopy.copy)}
           >
             {textCopy.copied ? (
               <Check className="size-3.5" />

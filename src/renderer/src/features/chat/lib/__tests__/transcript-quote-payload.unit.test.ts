@@ -1,9 +1,22 @@
+import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { boundedAttachmentText } from '@shared/utils/attachment-text'
 import { describe, expect, it } from 'vitest'
 import {
   buildTranscriptQuotePayload,
   type TranscriptQuoteExcerpt,
+  type TranscriptQuoteLimits,
+  transcriptQuoteLimits,
 } from '../transcript-quote-payload'
+
+/** The limits the chat surface hands the quote: what the agent reads of an attachment. */
+const AGENT_LIMITS = transcriptQuoteLimits(ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS)
+
+function payloadOf(
+  excerpts: readonly TranscriptQuoteExcerpt[],
+  limits: TranscriptQuoteLimits = AGENT_LIMITS,
+) {
+  return buildTranscriptQuotePayload(excerpts, limits)
+}
 
 function excerpt(overrides: Partial<TranscriptQuoteExcerpt> = {}) {
   const value: TranscriptQuoteExcerpt = {
@@ -38,7 +51,7 @@ describe('buildTranscriptQuotePayload', () => {
     const lines = Array.from({ length: 80 }, () => line)
     const highlighted = lines.slice(0, 50).join(' ')
     const xml =
-      buildTranscriptQuotePayload([
+      payloadOf([
         excerpt({
           source: lines.join('\n'),
           highlightedLines: { first: 0, last: 49 },
@@ -58,7 +71,7 @@ describe('buildTranscriptQuotePayload', () => {
       (_, index) => `"key_${String(index)}": "value", "on": true,`,
     )
     const xml =
-      buildTranscriptQuotePayload([
+      payloadOf([
         excerpt({
           source: lines.join('\n'),
           highlightedLines: { first: 0, last: 449 },
@@ -76,7 +89,7 @@ describe('buildTranscriptQuotePayload', () => {
     const parts = Array.from({ length: 60 }, (_, index) =>
       excerpt({ source: `Part ${String(index)}.`, highlighted: `Part ${String(index)}.` }),
     )
-    const xml = buildTranscriptQuotePayload(parts)?.xml ?? ''
+    const xml = payloadOf(parts)?.xml ?? ''
 
     expect(boundedAttachmentText(xml)).toBe(xml)
     expect(xml).toContain('<highlighted truncated="false">Part 0.</highlighted>')
@@ -87,7 +100,7 @@ describe('buildTranscriptQuotePayload', () => {
     const parts = Array.from({ length: 400 }, (_, index) =>
       excerpt({ source: 'x'.repeat(4_000), highlighted: `Part ${String(index)}.` }),
     )
-    const xml = buildTranscriptQuotePayload(parts)?.xml ?? ''
+    const xml = payloadOf(parts)?.xml ?? ''
     const kept = xml.match(/<excerpt /gu)?.length ?? 0
     const omitted = Number(/omitted_excerpts="(\d+)"/u.exec(xml)?.[1])
 
@@ -102,7 +115,7 @@ describe('buildTranscriptQuotePayload', () => {
   it('keeps the whole highlight and cuts the source first when the quote is too long', () => {
     const lines = Array.from({ length: 700 }, (_, index) => `Line ${String(index)} of the reply.`)
     const xml =
-      buildTranscriptQuotePayload([
+      payloadOf([
         excerpt({
           source: lines.join('\n'),
           highlightedLines: { first: 350, last: 350 },
@@ -117,7 +130,7 @@ describe('buildTranscriptQuotePayload', () => {
   })
 
   it('cites the agent reply with its whole source block and the highlighted words', () => {
-    const payload = buildTranscriptQuotePayload([
+    const payload = payloadOf([
       excerpt({
         agentName: 'Reviewer',
         model: 'anthropic/claude-opus',
@@ -138,7 +151,7 @@ describe('buildTranscriptQuotePayload', () => {
   })
 
   it('tells the agent the quote is from this conversation and what the message refers to', () => {
-    const xml = buildTranscriptQuotePayload([excerpt()])?.xml ?? ''
+    const xml = payloadOf([excerpt()])?.xml ?? ''
 
     expect(xml.startsWith('<transcript_context version="1" source="transcript_selection"')).toBe(
       true,
@@ -148,27 +161,23 @@ describe('buildTranscriptQuotePayload', () => {
 
   it('escapes Markdown that looks like markup, so a quote cannot close its envelope', () => {
     const xml =
-      buildTranscriptQuotePayload([
-        excerpt({ source: 'Use `</source>` & <b>', highlighted: '</highlighted>' }),
-      ])?.xml ?? ''
+      payloadOf([excerpt({ source: 'Use `</source>` & <b>', highlighted: '</highlighted>' })])
+        ?.xml ?? ''
 
     expect(sourceOf(xml)).toBe('Use `&lt;/source&gt;` &amp; &lt;b&gt;')
     expect(xml).toContain('>&lt;/highlighted&gt;</highlighted>')
   })
 
   it('marks reasoning and a block the agent was still writing', () => {
-    const xml =
-      buildTranscriptQuotePayload([excerpt({ kind: 'reasoning', incomplete: true })])?.xml ?? ''
+    const xml = payloadOf([excerpt({ kind: 'reasoning', incomplete: true })])?.xml ?? ''
 
     expect(xml).toContain('<excerpt author="assistant" kind="reasoning" incomplete="true">')
   })
 
   it('keeps one excerpt per quoted part, in order', () => {
     const xml =
-      buildTranscriptQuotePayload([
-        excerpt({ kind: 'reasoning', source: 'thinking' }),
-        excerpt({ source: 'answer' }),
-      ])?.xml ?? ''
+      payloadOf([excerpt({ kind: 'reasoning', source: 'thinking' }), excerpt({ source: 'answer' })])
+        ?.xml ?? ''
 
     expect([...xml.matchAll(/kind="(\w+)"/gu)].map((match) => match[1])).toEqual([
       'reasoning',
@@ -177,7 +186,7 @@ describe('buildTranscriptQuotePayload', () => {
   })
 
   it('returns nothing when every highlight is blank', () => {
-    expect(buildTranscriptQuotePayload([excerpt({ highlighted: ' \n ' })])).toBeNull()
+    expect(payloadOf([excerpt({ highlighted: ' \n ' })])).toBeNull()
   })
 
   it.each([
@@ -199,12 +208,12 @@ describe('buildTranscriptQuotePayload', () => {
       'Quote · returned labels perf-budget-increase.md',
     ],
   ])('names the chip after the first words, with %s', (_case, highlighted, name) => {
-    expect(buildTranscriptQuotePayload([excerpt({ highlighted })])?.name).toBe(name)
+    expect(payloadOf([excerpt({ highlighted })])?.name).toBe(name)
   })
 
   it('trims a source over the cap around the highlighted lines and says what was cut', () => {
     const lines = Array.from({ length: 9 }, (_, index) => `line ${String(index)}`)
-    const payload = buildTranscriptQuotePayload(
+    const payload = payloadOf(
       [excerpt({ source: lines.join('\n'), highlightedLines: { first: 4, last: 4 } })],
       {
         maxSourceCharacters: 20,
@@ -225,22 +234,19 @@ describe('buildTranscriptQuotePayload', () => {
   })
 
   it('shares the source cap across excerpts', () => {
-    const payload = buildTranscriptQuotePayload(
-      [excerpt({ source: 'aaaa\nbbbb' }), excerpt({ source: 'cccc' })],
-      {
-        maxSourceCharacters: 9,
-        maxSourceBytes: 1_000,
-        maxHighlightedCharacters: 100,
-        maxXmlCharacters: 100_000,
-      },
-    )
+    const payload = payloadOf([excerpt({ source: 'aaaa\nbbbb' }), excerpt({ source: 'cccc' })], {
+      maxSourceCharacters: 9,
+      maxSourceBytes: 1_000,
+      maxHighlightedCharacters: 100,
+      maxXmlCharacters: 100_000,
+    })
     const sources = [...(payload?.xml ?? '').matchAll(/<source [^>]*>([\s\S]*?)<\/source>/gu)]
 
     expect(sources.map((match) => match[1])).toEqual(['aaaa\nbbbb', ''])
   })
 
   it('cuts highlighted lines that alone exceed the cap, and the highlight only past its own cap', () => {
-    const payload = buildTranscriptQuotePayload(
+    const payload = payloadOf(
       [
         excerpt({
           source: 'abcdefghij',

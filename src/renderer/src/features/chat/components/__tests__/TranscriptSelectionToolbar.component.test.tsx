@@ -18,6 +18,8 @@ vi.mock('@/shared/lib/ipc', async () => ({
 
 import { ChatRowRenderer } from '../ChatRowRenderer'
 import { TranscriptSelectionToolbar } from '../TranscriptSelectionToolbar'
+import { TranscriptSelectionToolbarSlot } from '../TranscriptSelectionToolbarSlot'
+import { TRANSCRIPT_SELECTION_HOST } from '../../lib/transcript-selection-host'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 
 const REPLY = [
@@ -70,7 +72,7 @@ async function renderTranscript() {
     <>
       <ChatRowRenderer row={row(QUESTION)} context={context()} />
       <ChatRowRenderer row={row(ANSWER)} context={context()} />
-      <TranscriptSelectionToolbar />
+      <TranscriptSelectionToolbar host={TRANSCRIPT_SELECTION_HOST} />
     </>,
   )
 }
@@ -191,7 +193,7 @@ describe('TranscriptSelectionToolbar', () => {
       add: vi.spyOn(target, 'addEventListener'),
       remove: vi.spyOn(target, 'removeEventListener'),
     }))
-    const { unmount } = render(<TranscriptSelectionToolbar />)
+    const { unmount } = render(<TranscriptSelectionToolbar host={TRANSCRIPT_SELECTION_HOST} />)
     const added = spies.flatMap(({ target, add }) =>
       add.mock.calls.map(([type, listener]) => ({ target, type, listener })),
     )
@@ -216,5 +218,34 @@ describe('TranscriptSelectionToolbar', () => {
       expect(screen.queryByRole('toolbar', { name: 'Transcript selection actions' })).toBeNull(),
     )
     expect(window.getSelection()?.toString()).toBe('failed job')
+  })
+})
+
+describe('TranscriptSelectionToolbarSlot', () => {
+  beforeEach(() => window.getSelection()?.removeAllRanges())
+
+  // The toolbar is a lazy chunk the slot mounts when a selection first ends (see the host).
+  it.each([
+    ['a mouse', () => select('failed job')],
+    [
+      'the keyboard',
+      () => {
+        select('failed job')
+        fireEvent.keyUp(document, { key: 'ArrowRight', shiftKey: true })
+      },
+    ],
+  ])('shows the toolbar for the first selection made with %s', async (_case, makeSelection) => {
+    await renderInMemoryRouter(
+      <>
+        <ChatRowRenderer row={row(ANSWER)} context={context()} />
+        <TranscriptSelectionToolbarSlot />
+      </>,
+    )
+    expect(screen.queryByRole('toolbar', { name: 'Transcript selection actions' })).toBeNull()
+
+    makeSelection()
+
+    await screen.findByRole('toolbar', { name: 'Transcript selection actions' })
+    expect(screen.getByRole('button', { name: 'Add to chat' })).toBeEnabled()
   })
 })

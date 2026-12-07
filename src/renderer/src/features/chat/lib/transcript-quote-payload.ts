@@ -1,4 +1,3 @@
-import { ATTACHMENT } from '@shared/constants/resource-limits'
 import {
   escapeXml,
   limitText,
@@ -35,6 +34,10 @@ export interface TranscriptQuoteLimits {
   readonly maxXmlCharacters: number
 }
 
+const MAX_SOURCE_CHARACTERS = 16_384
+const MAX_SOURCE_BYTES = 32_768
+const MAX_HIGHLIGHTED_CHARACTERS = 16_384
+
 /**
  * The terminal context's budget for the agent's source, across a quote's excerpts: 16,384
  * characters and 32 KiB of UTF-8, whichever comes first. The highlight is capped by characters
@@ -42,11 +45,14 @@ export interface TranscriptQuoteLimits {
  * reads; past it, later excerpts are left out (`omitted_excerpts`) when their tags alone do not
  * fit, then the source is cut further, then the highlight.
  */
-export const TRANSCRIPT_QUOTE_LIMITS: TranscriptQuoteLimits = {
-  maxSourceCharacters: 16_384,
-  maxSourceBytes: 32_768,
-  maxHighlightedCharacters: 16_384,
-  maxXmlCharacters: ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS,
+export function transcriptQuoteLimits(maxXmlCharacters: number) {
+  const limits: TranscriptQuoteLimits = {
+    maxSourceCharacters: MAX_SOURCE_CHARACTERS,
+    maxSourceBytes: MAX_SOURCE_BYTES,
+    maxHighlightedCharacters: MAX_HIGHLIGHTED_CHARACTERS,
+    maxXmlCharacters,
+  }
+  return limits
 }
 
 /** A binary search splits what is left in two. */
@@ -258,7 +264,7 @@ function fittedQuote(quoted: readonly QuotedExcerpt[], limits: TranscriptQuoteLi
  */
 export function buildTranscriptQuotePayload(
   excerpts: readonly TranscriptQuoteExcerpt[],
-  limits: TranscriptQuoteLimits = TRANSCRIPT_QUOTE_LIMITS,
+  limits: TranscriptQuoteLimits,
 ) {
   const quoted = excerpts.flatMap((excerpt) => {
     const highlighted = normalizeSelectedText(excerpt.highlighted).trim()

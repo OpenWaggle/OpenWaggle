@@ -4,11 +4,13 @@ import {
   findNextVisualizationReferenceMatch,
   withholdUnresolvedVisualizationSuffix,
 } from '@shared/utils/inline-visualization'
+import type { ReactNode } from 'react'
 import rehypeSanitize from 'rehype-sanitize'
 import { cn } from '@/shared/lib/cn'
 import { type RehypePlugins, safeMarkdownSanitizeSchema } from '@/shared/lib/markdown-safety'
 import {
   QUOTABLE_PART_ATTRIBUTE,
+  type RegisteredQuotablePart,
   registerQuotablePart,
   type TranscriptQuotablePart,
 } from '../lib/transcript-quote-parts'
@@ -94,6 +96,24 @@ function splitStreamingContent(text: string, isStreaming: boolean) {
   return segment
 }
 
+/**
+ * The part's segments in the element a Transcript quote finds it by. A plain function, not a
+ * component: as one, it made the React Compiler memoize all of StreamingText, which it leaves
+ * alone while StreamingText itself holds no JSX.
+ */
+function quotablePart(rendered: ReactNode, part: RegisteredQuotablePart) {
+  return (
+    // `contents` keeps the segments laid out as the message's own children.
+    <div
+      className="contents"
+      {...{ [QUOTABLE_PART_ATTRIBUTE]: '' }}
+      ref={(element) => (element === null ? undefined : registerQuotablePart(element, part))}
+    >
+      {rendered}
+    </div>
+  )
+}
+
 export function StreamingText({
   text,
   isStreaming = false,
@@ -135,17 +155,7 @@ export function StreamingText({
       </div>
     )
   })
-  if (quote === undefined) return rendered
-
-  const part = { ...quote, text, streaming: isStreaming }
-  return (
-    // `contents` keeps the segments laid out as the message's own children.
-    <div
-      className="contents"
-      {...{ [QUOTABLE_PART_ATTRIBUTE]: '' }}
-      ref={(element) => (element === null ? undefined : registerQuotablePart(element, part))}
-    >
-      {rendered}
-    </div>
-  )
+  return quote === undefined
+    ? rendered
+    : quotablePart(rendered, { ...quote, text, streaming: isStreaming })
 }

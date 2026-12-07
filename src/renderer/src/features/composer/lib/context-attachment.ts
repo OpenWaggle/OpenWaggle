@@ -2,7 +2,7 @@ import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { api } from '@/shared/lib/ipc'
 import { useComposerStore } from '../state/composer-store'
 
-interface ContextAttachment {
+export interface ContextAttachment {
   /** The attachment's text: what the model reads after its `[Attachment: …]` line. */
   readonly text: string
   /** The chip's label and the prompt file's name: a Markdown file name. */

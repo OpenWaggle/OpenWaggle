@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from '@/shared/lib/ipc'
-import { useUIStore } from '@/shell/ui-store'
 import { rangeClipboardContent } from '../lib/transcript-clipboard'
 import { appendTranscriptQuoteToComposer } from '../lib/transcript-quote-composer'
 import { reachesQuotablePart, transcriptQuoteExcerpts } from '../lib/transcript-quote-selection'
+import type { TranscriptSelectionHost } from '../lib/transcript-selection-input'
 
 /** Where the toolbar shows, and whether the selection holds anything to quote. */
 export interface TranscriptSelectionToolbarState {
@@ -36,11 +35,11 @@ function clamp(value: number, minimum: number, maximum: number) {
 }
 
 /** The document's selection, when it reaches an agent reply or its reasoning. */
-function quotableSelection() {
+function quotableSelection(host: TranscriptSelectionHost) {
   const selection = document.getSelection()
   if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) return null
   const range = selection.getRangeAt(0)
-  return reachesQuotablePart(range) ? range : null
+  return reachesQuotablePart(range, host) ? range : null
 }
 
 /** The selection's last line box; an element's box where the browser gives a range none. */
@@ -75,9 +74,9 @@ function toolbarState(range: Range, toolbar: HTMLElement | null, canQuote: boole
 }
 
 /** Adds the selection to the draft as a Transcript quote, and says how that went. */
-async function quoteSelection(range: Range) {
+async function quoteSelection(range: Range, host: TranscriptSelectionHost) {
   try {
-    const payload = await appendTranscriptQuoteToComposer(range)
+    const payload = await appendTranscriptQuoteToComposer(range, host)
     return payload === null
       ? {
           message: 'Only an agent reply or its reasoning can be quoted.',
@@ -93,10 +92,10 @@ async function quoteSelection(range: Range) {
 /**
  * The transcript's selection toolbar: shown when a mouse or keyboard selection that reaches an
  * agent reply or its reasoning ends, kept beside the selection while the transcript scrolls, and
- * closed when the selection goes, on Escape, or after an action.
+ * closed when the selection goes, on Escape, or after an action. Mounted by the selection that
+ * first reached the transcript, it shows for that one at once.
  */
-export function useTranscriptSelectionActions() {
-  const showToast = useUIStore((state) => state.showToast)
+export function useTranscriptSelectionActions(host: TranscriptSelectionHost) {
   const toolbarRef = useRef<HTMLDivElement | null>(null)
   const [toolbar, setToolbar] = useState<TranscriptSelectionToolbarState | null>(null)
   // A second click while the Host prepares the quote would add it twice.
@@ -108,14 +107,14 @@ export function useTranscriptSelectionActions() {
       if (frame !== null) window.cancelAnimationFrame(frame)
       frame = window.requestAnimationFrame(() => {
         frame = null
-        const range = quotableSelection()
+        const range = quotableSelection(host)
         setToolbar((shown) => {
           if (range === null || (onlyWhenShown && shown === null)) return null
           // Moving the toolbar keeps what it found; only a new selection is read for quotes again.
           const canQuote =
             onlyWhenShown && shown !== null
               ? shown.canQuote
-              : transcriptQuoteExcerpts(range).length > 0
+              : transcriptQuoteExcerpts(range, host).length > 0
           return toolbarState(range, toolbarRef.current, canQuote)
         })
       })
@@ -133,9 +132,10 @@ export function useTranscriptSelectionActions() {
       if (event.key === 'Escape') setToolbar(null)
     }
     const onSelectionChange = () => {
-      if (quotableSelection() === null) setToolbar(null)
+      if (quotableSelection(host) === null) setToolbar(null)
     }
     const onMove = () => place(true)
+    place(false)
     document.addEventListener('mouseup', onMouseUp)
     document.addEventListener('keyup', onKeyUp)
     document.addEventListener('keydown', onKeyDown)
@@ -151,29 +151,29 @@ export function useTranscriptSelectionActions() {
       document.removeEventListener('scroll', onMove, true)
       window.removeEventListener('resize', onMove)
     }
-  }, [])
+  }, [host])
 
   const addToChat = async () => {
-    const range = quotableSelection()
+    const range = quotableSelection(host)
     if (range === null || addingRef.current) return
     addingRef.current = true
-    const outcome = await quoteSelection(range)
+    const outcome = await quoteSelection(range, host)
     addingRef.current = false
     if (outcome.variant === 'success') {
       document.getSelection()?.removeAllRanges()
       setToolbar(null)
     }
-    showToast(outcome.message, outcome.variant)
+    host.showToast(outcome.message, outcome.variant)
   }
 
   const copy = () => {
-    const range = quotableSelection()
+    const range = quotableSelection(host)
     if (range === null) return
     const { text, html } = rangeClipboardContent(range)
     if (text.length === 0) return
-    api.copyRichTextToClipboard(text, html)
+    host.copyRichText(text, html)
     setToolbar(null)
-    showToast('Copied the selection.', 'success')
+    host.showToast('Copied the selection.', 'success')
   }
 
   return { toolbar, toolbarRef, addToChat, copy }

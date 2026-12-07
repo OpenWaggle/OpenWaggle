@@ -1,7 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { TurnCheckpointSummary, TurnDiffFileSummary } from '@shared/types/turn-diff'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useChangedFilesCardStore } from '../../state/changed-files-card-store'
@@ -168,9 +168,12 @@ describe('Transcript edit and fork points', () => {
       within(replyBar(container)).getByRole('button', { name: 'Copy response as text' }),
     )
 
-    expect(ipc.copyRichTextToClipboard).toHaveBeenCalledWith(
-      'Gate: pass\n\n• Re-ran the gate job',
-      '<p><strong>Gate: pass</strong></p><ul><li>Re-ran the <code>gate</code> job</li></ul>',
+    // Its serializer loads with the selection toolbar's chunk, on the first click.
+    await waitFor(() =>
+      expect(ipc.copyRichTextToClipboard).toHaveBeenCalledWith(
+        'Gate: pass\n\n• Re-ran the gate job',
+        '<p><strong>Gate: pass</strong></p><ul><li>Re-ran the <code>gate</code> job</li></ul>',
+      ),
     )
   })
 

@@ -1,14 +1,15 @@
 import { createPortal } from 'react-dom'
 import { Button } from '@/shared/ui/Button'
 import { useTranscriptSelectionActions } from '../hooks/useTranscriptSelectionActions'
+import type { TranscriptSelectionHost } from '../lib/transcript-selection-input'
 
 /**
  * Add to chat and Copy for a selection in the transcript. Add to chat quotes the agent replies and
  * reasoning the selection reaches as a Transcript quote; Copy copies everything selected, as it
  * shows. Pressing a button keeps the selection, so the actions read it.
  */
-export function TranscriptSelectionToolbar() {
-  const { toolbar, toolbarRef, addToChat, copy } = useTranscriptSelectionActions()
+export function TranscriptSelectionToolbar({ host }: { readonly host: TranscriptSelectionHost }) {
+  const { toolbar, toolbarRef, addToChat, copy } = useTranscriptSelectionActions(host)
   if (toolbar === null) return null
   return createPortal(
     <div

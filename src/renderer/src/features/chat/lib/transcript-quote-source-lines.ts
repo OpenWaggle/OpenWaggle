@@ -4,27 +4,7 @@ import type { Element, Root, RootContent } from 'hast'
  * The Markdown blocks a Transcript quote can cite. A table is quoted whole, so its rows are not
  * blocks of their own.
  */
-const SOURCE_BLOCK_TAGS: ReadonlySet<string> = new Set([
-  'p',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'li',
-  'ul',
-  'ol',
-  'pre',
-  'blockquote',
-  'table',
-  'hr',
-])
-
-/** The attribute naming a rendered block's lines (0-based, inclusive) in its message part. */
-export const SOURCE_LINES_ATTRIBUTE = 'data-source-lines'
-/** Marks a block of a streaming answer's live tail, whose source is still growing. */
-export const SOURCE_LIVE_ATTRIBUTE = 'data-source-live'
+const SOURCE_BLOCK_TAG = /^(?:p|h[1-6]|li|ul|ol|pre|blockquote|table|hr)$/u
 
 export interface SourceLineMapping {
   /** Added to a parsed document's 1-based line to give its 0-based line in the message part. */
@@ -38,18 +18,9 @@ export function countLines(text: string) {
   return lines
 }
 
-/** `first-last`, as `SOURCE_LINES_ATTRIBUTE` holds it. */
+/** `first-last`: a block's lines (0-based, inclusive) in its message part. */
 export function sourceLinesValue(first: number, last: number) {
   return `${String(first)}-${String(last)}`
-}
-
-/** Reads `SOURCE_LINES_ATTRIBUTE`, or null when it is missing or malformed. */
-export function parseSourceLines(value: string | null | undefined) {
-  const [, firstText, lastText] = /^(\d+)-(\d+)$/u.exec(value ?? '') ?? []
-  if (firstText === undefined || lastText === undefined) return null
-  const first = Number(firstText)
-  const last = Number(lastText)
-  return last >= first ? { first, last } : null
 }
 
 function annotate(node: Root | RootContent, mapping: SourceLineMapping) {
@@ -60,9 +31,10 @@ function annotate(node: Root | RootContent, mapping: SourceLineMapping) {
 
 function annotateElement(element: Element, mapping: SourceLineMapping) {
   const position = element.position
-  if (!SOURCE_BLOCK_TAGS.has(element.tagName) || position === undefined) return
+  if (!SOURCE_BLOCK_TAG.test(element.tagName) || position === undefined) return
   const first = Math.max(0, position.start.line + mapping.lineDelta)
   const last = Math.max(first, position.end.line + mapping.lineDelta)
+  // Rendered as `data-source-lines` and `data-source-live`, which the quote's selection reads.
   element.properties.dataSourceLines = sourceLinesValue(first, last)
   if (mapping.live) element.properties.dataSourceLive = 'true'
 }
@@ -86,10 +58,9 @@ export function rehypeSourceLines(mapping: SourceLineMapping) {
 /** The block's part lines, which the code block carries for a Transcript quote. */
 export function codeBlockSourceProps(node: Element | undefined) {
   const sourceLines = node?.properties.dataSourceLines
-  return {
-    ...(typeof sourceLines === 'string' ? { sourceLines } : {}),
-    ...(node?.properties.dataSourceLive === 'true' ? { sourceLive: true } : {}),
-  }
+  return typeof sourceLines === 'string'
+    ? { sourceLines, sourceLive: node?.properties.dataSourceLive === 'true' }
+    : {}
 }
 
 /**

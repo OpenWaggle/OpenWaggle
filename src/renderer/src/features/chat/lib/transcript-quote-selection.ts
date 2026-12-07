@@ -1,18 +1,17 @@
 import { rangeClipboardContent } from './transcript-clipboard'
 import type { TranscriptQuoteExcerpt } from './transcript-quote-payload'
-import {
-  QUOTABLE_PART_SELECTOR,
-  type RegisteredQuotablePart,
-  registeredQuotablePart,
-} from './transcript-quote-parts'
-import {
-  countLines,
-  parseSourceLines,
-  SOURCE_LINES_ATTRIBUTE,
-  SOURCE_LIVE_ATTRIBUTE,
-} from './transcript-quote-source-lines'
+import type { RegisteredQuotablePart } from './transcript-quote-parts'
+import type { TranscriptSelectionHost } from './transcript-selection-input'
 
+/**
+ * The attribute naming a rendered block's lines (`first-last`, 0-based, inclusive) in its message
+ * part, written by `transcript-quote-source-lines.ts` as the HAST property `dataSourceLines`.
+ */
+const SOURCE_LINES_ATTRIBUTE = 'data-source-lines'
 const SOURCE_BLOCK_SELECTOR = `[${SOURCE_LINES_ATTRIBUTE}]`
+/** Marks a block of a streaming answer's live tail, whose source is still growing. */
+const SOURCE_LIVE_ATTRIBUTE = 'data-source-live'
+
 /**
  * A fence's opening line: its code starts on the next one. A fence in a blockquote or a list item
  * starts after the container's `>` markers and indentation, or after the item's marker.
@@ -29,6 +28,15 @@ type RangeEdge = 'start' | 'end'
 
 function elementOf(node: Node) {
   return node instanceof Element ? node : node.parentElement
+}
+
+/** Reads a block's source lines attribute, or null when it is missing or malformed. */
+export function parseSourceLines(value: string | null | undefined) {
+  const [, firstText, lastText] = /^(\d+)-(\d+)$/u.exec(value ?? '') ?? []
+  if (firstText === undefined || lastText === undefined) return null
+  const first = Number(firstText)
+  const last = Number(lastText)
+  return last >= first ? { first, last } : null
 }
 
 function sourceBlock(element: Element | null) {
@@ -65,7 +73,13 @@ function boundaryBlock(part: Element, range: Range, edge: RangeEdge) {
 }
 
 /** The part line a range boundary falls on, inside its block. */
-function boundaryLine(block: SourceBlock, range: Range, edge: RangeEdge, lines: readonly string[]) {
+function boundaryLine(
+  block: SourceBlock,
+  range: Range,
+  edge: RangeEdge,
+  lines: readonly string[],
+  countLines: (text: string) => number,
+) {
   const container = edge === 'start' ? range.startContainer : range.endContainer
   const offset = edge === 'start' ? range.startOffset : range.endOffset
   if (!block.element.contains(container)) return edge === 'start' ? block.first : block.last
@@ -86,7 +100,12 @@ function rangeWithin(range: Range, part: Element) {
   return clipped
 }
 
-function partExcerpt(range: Range, part: Element, registered: RegisteredQuotablePart) {
+function partExcerpt(
+  range: Range,
+  part: Element,
+  registered: RegisteredQuotablePart,
+  host: TranscriptSelectionHost,
+) {
   const clipped = rangeWithin(range, part)
   // As the transcript shows it: blocks on their own lines, list items with their markers.
   const highlighted = rangeClipboardContent(clipped).text
@@ -97,8 +116,10 @@ function partExcerpt(range: Range, part: Element, registered: RegisteredQuotable
   const end = boundaryBlock(part, clipped, 'end')
   const first = Math.min(start?.first ?? 0, end?.first ?? 0, lastLine)
   const last = Math.min(Math.max(start?.last ?? lastLine, end?.last ?? lastLine), lastLine)
-  const highlightFirst = start === null ? first : boundaryLine(start, clipped, 'start', lines)
-  const highlightLast = end === null ? last : boundaryLine(end, clipped, 'end', lines)
+  const highlightFirst =
+    start === null ? first : boundaryLine(start, clipped, 'start', lines, host.countLines)
+  const highlightLast =
+    end === null ? last : boundaryLine(end, clipped, 'end', lines, host.countLines)
   const live = [start, end].some((block) => block?.element.hasAttribute(SOURCE_LIVE_ATTRIBUTE))
   const excerpt: TranscriptQuoteExcerpt = {
     kind: registered.kind,
@@ -117,14 +138,12 @@ function partExcerpt(range: Range, part: Element, registered: RegisteredQuotable
 }
 
 /** The quotable parts a range reaches, in document order. */
-function quotableParts(range: Range) {
+function quotableParts(range: Range, selector: string) {
   const common = elementOf(range.commonAncestorContainer)
   if (common === null) return []
-  const enclosing = common.closest(QUOTABLE_PART_SELECTOR)
+  const enclosing = common.closest(selector)
   if (enclosing !== null) return [enclosing]
-  return [...common.querySelectorAll(QUOTABLE_PART_SELECTOR)].filter((part) =>
-    range.intersectsNode(part),
-  )
+  return [...common.querySelectorAll(selector)].filter((part) => range.intersectsNode(part))
 }
 
 /**
@@ -132,16 +151,16 @@ function quotableParts(range: Range) {
  * part it reaches, each with the whole source blocks it touches and the words it highlights.
  * Anything else it crosses, such as tool rows and user messages, is left out.
  */
-export function transcriptQuoteExcerpts(range: Range) {
-  return quotableParts(range).flatMap((part) => {
-    const registered = registeredQuotablePart(part)
+export function transcriptQuoteExcerpts(range: Range, host: TranscriptSelectionHost) {
+  return quotableParts(range, host.quotablePartSelector).flatMap((part) => {
+    const registered = host.registeredQuotablePart(part)
     if (registered === null) return []
-    const excerpt = partExcerpt(range, part, registered)
+    const excerpt = partExcerpt(range, part, registered, host)
     return excerpt === null ? [] : [excerpt]
   })
 }
 
 /** Whether a selection reaches any quotable part, so the transcript offers its actions. */
-export function reachesQuotablePart(range: Range) {
-  return quotableParts(range).length > 0
+export function reachesQuotablePart(range: Range, host: TranscriptSelectionHost) {
+  return quotableParts(range, host.quotablePartSelector).length > 0
 }

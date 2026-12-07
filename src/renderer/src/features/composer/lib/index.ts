@@ -10,4 +10,4 @@ export {
   insertWagglePresetAtActiveSlash,
 } from './composer-editor-text'
 export { setEditorDraft, setEditorText } from './lexical-utils'
-export { appendContextAttachmentToComposer } from './context-attachment'
+export { appendContextAttachmentToComposer, type ContextAttachment } from './context-attachment'
