@@ -5,9 +5,10 @@ import { authorizeLocalSessionCommand } from './local-session-command-authorizat
 import { manageLocalSessionProfiles } from './local-session-profile-management'
 
 /**
- * A `local-access-v1` command run inside the Session Host, as the Local Session dispatcher runs
- * one that arrives on a connection. A Host UI operation calls this rather than the dispatcher,
- * which would import itself through the Host UI dispatcher.
+ * A `local-access-v1` command run inside the Session Host: the Local Session dispatcher runs one
+ * that arrives on a connection through it, and `access-profiles:manage` runs one for Settings. The
+ * Host UI operation calls this rather than the dispatcher, which would import itself through the
+ * Host UI dispatcher.
  */
 export function dispatchLocalAccessCommand(input: {
   readonly caller: LocalSessionCallerIdentity

@@ -1,6 +1,5 @@
 import * as Effect from 'effect/Effect'
-import * as Fiber from 'effect/Fiber'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   mocks,
@@ -178,18 +177,6 @@ describe('access-profiles:manage in the Session Host', () => {
       await Effect.runPromise(handler({}, { operation: 'rotate', profileName: 'reviewer' })),
     ).toEqual(response)
     expect(mocks.discard).toHaveBeenCalledOnce()
-    expect(mocks.commit).not.toHaveBeenCalled()
-  })
-
-  it('retains the protected credential when an in-flight IPC operation is interrupted', async () => {
-    const dispatched = vi.fn()
-    mocks.dispatch.mockReturnValue(Effect.sync(dispatched).pipe(Effect.andThen(Effect.never)))
-    const fiber = Effect.runFork(handler({}, { operation: 'rotate', profileName: 'reviewer' }))
-
-    await vi.waitFor(() => expect(dispatched).toHaveBeenCalledOnce())
-    await Effect.runPromise(Fiber.interrupt(fiber))
-
-    expect(mocks.discard).not.toHaveBeenCalled()
     expect(mocks.commit).not.toHaveBeenCalled()
   })
 

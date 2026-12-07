@@ -39,7 +39,7 @@ export function saveWagglePresetOperation(rawPreset: unknown, rawProjectPath?: u
     const preset = yield* decodeSessionOperationArgument(presetArgumentSchema, rawPreset)
     const projectPath = yield* presetProjectPath(rawProjectPath)
     const repository = yield* WagglePresetsRepository
-    return yield* repository.save(preset, projectPath)
+    return yield* Effect.uninterruptible(repository.save(preset, projectPath))
   })
 }
 
@@ -48,7 +48,7 @@ export function deleteWagglePresetOperation(rawId: unknown, rawProjectPath?: unk
     const id = yield* decodeSessionOperationArgument(presetIdArgumentSchema, rawId)
     const projectPath = yield* presetProjectPath(rawProjectPath)
     const repository = yield* WagglePresetsRepository
-    yield* repository.delete(id, projectPath)
+    yield* Effect.uninterruptible(repository.delete(id, projectPath))
   })
 }
 
@@ -77,7 +77,7 @@ export function setTreeFilterModeOperation(rawMode: unknown, rawProjectPath?: un
     const mode = yield* validateTreeFilterMode(rawMode)
     const projectPath = yield* treePreferencesProjectPath(rawProjectPath)
     const preferences = yield* SessionTreePreferencesService
-    yield* preferences.setTreeFilterMode(mode, projectPath)
+    yield* Effect.uninterruptible(preferences.setTreeFilterMode(mode, projectPath))
   })
 }
 

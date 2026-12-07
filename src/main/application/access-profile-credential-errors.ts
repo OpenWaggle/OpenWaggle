@@ -22,14 +22,16 @@ export class AcceptedProfileCredentialRecoveryError extends Error {
   ) {
     const effect = operation === 'create' ? 'created' : 'rotated'
     const additionalRecoveryLocations = options.additionalRecoveryLocations ?? []
+    // The Host error frame keeps only the first 600 characters, so the reference and the
+    // instruction come before the paths, which can be long.
     super(
       `Profile "${profileName}" was ${effect}, but its credential installation did not finish. ` +
-        `The protected secret remains recoverable at ${recoveryLocation}. ` +
-        (additionalRecoveryLocations.length > 0
-          ? `Additional protected installer artifacts may remain at ${additionalRecoveryLocations.join(' and ')}. `
-          : '') +
         `Operation reference: ${idempotencyKey}. ` +
-        'Recover the credential before removing it; a new GUI or CLI request is not a replay.',
+        'Recover the credential before removing it; a new GUI or CLI request is not a replay. ' +
+        `The protected secret remains recoverable at ${recoveryLocation}.` +
+        (additionalRecoveryLocations.length > 0
+          ? ` Additional protected installer artifacts may remain at ${additionalRecoveryLocations.join(' and ')}.`
+          : ''),
       options,
     )
     this.operation = operation

@@ -43,9 +43,9 @@ class UnknownProfileCredentialOutcomeError extends Error {
     super(
       `The ${operation} outcome for profile "${profileName}" is unknown. ` +
         `Operation reference: ${idempotencyKey}. ` +
-        `Its credential remains protected at ${recoveryLocation}. ` +
         'Confirm the Host outcome and recover the credential before removing it. ' +
-        'A new GUI or CLI request is not a replay of this operation.',
+        'A new GUI or CLI request is not a replay of this operation. ' +
+        `Its credential remains protected at ${recoveryLocation}.`,
     )
     this.operation = operation
     this.profileName = profileName
@@ -70,9 +70,10 @@ class RetainedProfileCredentialRecoveryError extends Error {
   ) {
     super(
       `The ${operation} request was rejected (operation reference: ${idempotencyKey}). ` +
-        `A credential from an earlier request remains protected at ${recoveryLocation}. ` +
-        'The earlier outcome is unknown; confirm it and recover the credential before removing it. ' +
-        'This reference belongs to the rejected request, not the earlier operation.',
+        'A credential from an earlier request with an unknown outcome remains protected; ' +
+        'confirm that outcome and recover the credential before removing it. ' +
+        'This reference belongs to the rejected request, not the earlier operation. ' +
+        `The credential is at ${recoveryLocation}.`,
     )
     this.operation = operation
     this.idempotencyKey = idempotencyKey
@@ -80,6 +81,8 @@ class RetainedProfileCredentialRecoveryError extends Error {
     this.name = 'RetainedProfileCredentialRecoveryError'
   }
 }
+
+const INVALID_PROFILE_COMMAND = 'The CLI profile command is not valid.'
 
 /** Staging and installing a credential loads on the first profile change, not with the Host. */
 function credentialDestination() {
@@ -251,12 +254,22 @@ function dispatchProfileCommand(input: {
   })
 }
 
-/** Creates, lists, updates, rotates or revokes a CLI profile for the desktop app's Settings. */
+/**
+ * Creates, lists, updates, rotates or revokes a CLI profile for the desktop app's Settings. It
+ * runs to the end even when the window's connection closes: a revoke left half done would keep
+ * the profile's connections open and its credential on disk, and a create or rotate would record
+ * a verifier whose credential is never installed.
+ */
 export function manageAccessProfilesOperation(rawCommand: unknown) {
+  return Effect.uninterruptible(manageAccessProfiles(rawCommand))
+}
+
+function manageAccessProfiles(rawCommand: unknown) {
   return Effect.gen(function* () {
     const command = yield* Effect.try({
       try: () => decodeLocalSessionProfileUiCommand(rawCommand),
-      catch: asError,
+      // The schema's own report lists every command shape; the window needs only the refusal.
+      catch: () => new Error(INVALID_PROFILE_COMMAND),
     })
     const credential = generateCommandCredential(command)
     const idempotencyKey = randomUUID()
