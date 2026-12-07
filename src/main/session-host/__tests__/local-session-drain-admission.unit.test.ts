@@ -180,6 +180,8 @@ describe('commands a draining Session Host still accepts', () => {
       // expired token, the same refresh a Run's request makes (ADR 0079).
       'auth:get-account-info',
       'auth:get-account-infos',
+      // The names in web-search-keys.json, read without the keychain, as mcp:list-secrets.
+      'web-search:list-keys',
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',

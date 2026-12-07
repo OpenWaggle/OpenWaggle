@@ -13,6 +13,9 @@ export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS = [
   'auth:disconnect',
   'auth:get-account-info',
   'auth:get-account-infos',
+  'web-search:list-keys',
+  'web-search:save-key',
+  'web-search:remove-key',
 ] as const satisfies readonly IpcInvokeChannel[]
 
 /**
@@ -23,6 +26,7 @@ export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS = [
 export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS = [
   'auth:get-account-info',
   'auth:get-account-infos',
+  'web-search:list-keys',
 ] as const satisfies readonly (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number][]
 
 /** Arguments existing channels gain in revision 34, as the argument count that needs it. */
