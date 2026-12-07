@@ -96,14 +96,13 @@ export function makeTerminalJournalWriter(journal: TerminalOwnershipJournalShape
         flush()
       })
   }
+  /** Resolves once every write asked for so far has ended. */
+  const drain = (): Promise<void> => (writing === null ? Promise.resolve() : writing.then(drain))
   return {
     write: (roots: readonly TerminalRootRecord[]) => {
       pending = roots
       flush()
     },
-    /** Resolves once every write asked for so far has ended. */
-    drain: async () => {
-      while (writing !== null) await writing
-    },
+    drain,
   }
 }
