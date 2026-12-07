@@ -1,6 +1,7 @@
 import { LOCAL_SESSION_WORKTREE_LAUNCH_REVISION } from '@shared/types/local-session-protocol-revisions'
 import {
   isSessionlessHostEvent,
+  receivesSessionlessHostEvent,
   type SessionHostEventEnvelope,
 } from '@shared/types/session-host-event'
 import { snapshotAuthorizesSessionCapabilities } from '../domain/session-control/session-capability-authorization'
@@ -26,7 +27,7 @@ export function createLocalSessionEventAdmissionFilter(
       return false
     }
     if (isSessionlessHostEvent(event.payload)) {
-      return requested === undefined && !authority
+      return requested === undefined && receivesSessionlessHostEvent(caller, event.payload)
     }
     const sessionId = event.payload.sessionId
     if (requested && !requested.has(sessionId)) return false

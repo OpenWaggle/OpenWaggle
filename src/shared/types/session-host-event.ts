@@ -184,6 +184,26 @@ export function isSessionlessHostEvent(
   )
 }
 
+/** The caller the desktop app authenticates as. */
+const DESKTOP_APP_CALLER_ID = 'gui:local-user'
+
+/**
+ * Whether a caller receives a sessionless event. Sign-in links, device codes, open-URL requests
+ * and machine progress go to the desktop app only (ADR 0079), not to `openwaggle hive watch`.
+ * Every other sessionless event reaches any caller without profile authority.
+ */
+export function receivesSessionlessHostEvent(
+  caller: { readonly callerId: string; readonly profileAuthority?: unknown },
+  payload: SessionlessHostEventPayload,
+) {
+  if (caller.profileAuthority) return false
+  const desktopOnly =
+    payload.kind === 'client-request' ||
+    payload.kind === 'provider-sign-in-status' ||
+    payload.kind === 'git-operation-progress'
+  return !desktopOnly || caller.callerId === DESKTOP_APP_CALLER_ID
+}
+
 export interface SessionHostEventEnvelope {
   readonly cursor: SessionHostEventCursor
   readonly timestamp: number
