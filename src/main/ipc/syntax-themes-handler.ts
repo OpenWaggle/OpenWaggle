@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { isMatching, P } from '@diegogbrisa/ts-match'
 import path from 'node:path'
-import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
+import { decodeUnknownOrThrow, safeDecodeUnknown, Schema, SchemaCheck } from '@shared/schema'
+import { syntaxResourceCatalogSchema } from '@shared/schemas/syntax-resources'
 import type { SyntaxThemeImportPreview } from '@shared/types/syntax-resources'
 import * as Effect from 'effect/Effect'
 import {
@@ -15,7 +15,7 @@ import { GuiSessionCommandNotAttachedError } from '../application/gui-session-co
 import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { appPaths } from '../desktop-shell/app-paths'
 import { browserWindowFromWebContents, showOpenDialog } from '../desktop-ui'
-import { RelayedHostResult, relayingHandle, typedHandle } from './typed-ipc'
+import { relayingHandle, typedHandle } from './typed-ipc'
 
 const IMPORT_PREVIEW_TTL_MS = 10 * 60 * 1_000
 const IMPORT_PREVIEW_LIMIT = 2
@@ -25,14 +25,6 @@ interface PendingPreview {
   readonly preview: SyntaxThemeImportPreview
   readonly expiresAt: number
   readonly ownerId: number
-}
-
-/** What the window needs of the Host's project catalog to lay it over the installed one. */
-const identifiedResources = P.array({ id: P.string })
-const projectCatalogPattern = {
-  themes: identifiedResources,
-  languages: identifiedResources,
-  appearances: identifiedResources,
 }
 
 const pendingPreviews = new Map<string, PendingPreview>()
@@ -78,10 +70,11 @@ export function registerSyntaxThemeHandlers() {
         invokeConfiguredHostUi('syntax-themes:list-project', [projectPath]),
       )
       if (!project.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
-      if (!isMatching(projectCatalogPattern, project.result)) {
+      const decoded = safeDecodeUnknown(syntaxResourceCatalogSchema, project.result)
+      if (!decoded.success) {
         return yield* Effect.fail(new Error('Session Host returned an invalid syntax catalog.'))
       }
-      return new RelayedHostResult(mergeSyntaxResourceCatalogs(installed, project.result))
+      return mergeSyntaxResourceCatalogs(installed, decoded.data)
     }),
   )
 

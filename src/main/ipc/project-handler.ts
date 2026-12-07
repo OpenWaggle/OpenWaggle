@@ -5,7 +5,7 @@ import { browserWindowFromWebContents, showMessageBox, showOpenDialog } from '..
 import { takeOpenProjectRequest } from '../open-project-requests'
 import type { OpenDialogRequest } from '../ports/desktop-shell/dialogs'
 import { takeOpenSessionLinkRequest } from '../session-link-requests'
-import { hostHandle, RelayedHostResult, relayingHandle, typedHandle } from './typed-ipc'
+import { hostHandle, relayingHandle, typedHandle } from './typed-ipc'
 
 function createProjectFolderDialogOptions() {
   return {
@@ -33,7 +33,10 @@ export function registerProjectHandlers() {
         invokeConfiguredHostUi('project:canonicalize-path', [pickedPath]),
       )
       if (!canonical.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
-      return new RelayedHostResult(canonical.result)
+      if (typeof canonical.result !== 'string') {
+        return yield* Effect.fail(new Error('Session Host returned an invalid project path.'))
+      }
+      return canonical.result
     }),
   )
 

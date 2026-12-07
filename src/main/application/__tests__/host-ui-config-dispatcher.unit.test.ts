@@ -308,6 +308,9 @@ describe('Host halves of the small splits', () => {
     await expect(
       dispatch('project:canonicalize-path', [path.join(parent, 'missing')]),
     ).resolves.toBe(path.join(parent, 'missing'))
+    await expect(dispatch('project:canonicalize-path', ['alias'])).rejects.toThrow(
+      'Picked path must be absolute.',
+    )
   })
 })
 

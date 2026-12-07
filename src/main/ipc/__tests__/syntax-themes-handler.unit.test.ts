@@ -80,6 +80,47 @@ function previewToken(value: unknown) {
   throw new Error('Expected a syntax import preview token.')
 }
 
+function themeResource(scope: 'user' | 'project', label: string) {
+  return {
+    id: 'theme.shared',
+    packageId: 'package.shared',
+    revision: '1',
+    label,
+    variant: 'dark',
+    scope,
+    format: 'vscode-json',
+    sourcePath: `/${scope}/theme.json`,
+    theme: { name: 'shared', displayName: label, type: 'dark', colors: {}, settings: [] },
+    original: {},
+  } as const
+}
+
+function languageResource(scope: 'user' | 'project') {
+  return {
+    id: 'language.shared',
+    packageId: 'package.shared',
+    revision: '1',
+    label: 'Shared',
+    languageId: 'shared',
+    scope,
+    format: 'vscode-json',
+    sourcePath: `/${scope}/shared.tmLanguage.json`,
+    engine: 'javascript',
+    registration: {
+      name: 'shared',
+      displayName: 'Shared',
+      scopeName: 'source.shared',
+      aliases: [],
+      fileExtensions: ['.shared'],
+      fileNames: [],
+      embeddedLanguages: {},
+      injectTo: [],
+      grammar: {},
+    },
+    original: {},
+  } as const
+}
+
 describe('syntax themes in the window and project resources in the Session Host', () => {
   beforeEach(() => {
     invokeHostMock.mockReset().mockResolvedValue({ handled: false })
@@ -98,10 +139,10 @@ describe('syntax themes in the window and project resources in the Session Host'
   })
 
   it("lays the project's resources from the Session Host over the installed ones", async () => {
-    const installedTheme = { id: 'theme.shared', scope: 'user', label: 'Installed' }
-    const projectTheme = { id: 'theme.shared', scope: 'project', label: 'Project' }
-    const installedLanguage = { id: 'language.shared', scope: 'user' }
-    const projectLanguage = { id: 'language.shared', scope: 'project' }
+    const installedTheme = themeResource('user', 'Installed')
+    const projectTheme = themeResource('project', 'Project')
+    const installedLanguage = languageResource('user')
+    const projectLanguage = languageResource('project')
     listInstalledSyntaxThemesMock.mockResolvedValue({
       themes: [installedTheme],
       languages: [installedLanguage],
@@ -150,7 +191,13 @@ describe('syntax themes in the window and project resources in the Session Host'
 
   it('refuses a project catalog from the Session Host that it cannot read', async () => {
     invokeHostMock.mockResolvedValue({ handled: true, result: { themes: 'broken' } })
+    await expect(listHandler()?.({}, process.cwd())).rejects.toThrow('invalid syntax catalog')
 
+    // A theme with an id but none of its registration is refused too, not passed to the renderer.
+    invokeHostMock.mockResolvedValue({
+      handled: true,
+      result: { themes: [{ id: 'theme.partial' }], languages: [], appearances: [] },
+    })
     await expect(listHandler()?.({}, process.cwd())).rejects.toThrow('invalid syntax catalog')
   })
 

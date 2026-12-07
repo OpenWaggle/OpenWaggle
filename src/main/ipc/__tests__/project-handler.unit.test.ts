@@ -188,6 +188,17 @@ describe('registerProjectHandlers', () => {
     await fs.rm(parent, { recursive: true, force: true })
   })
 
+  it('refuses a canonical path from the Session Host that is not a string', async () => {
+    invokeHostMock.mockResolvedValue({ handled: true, result: { path: '/tmp/project' } })
+    fromWebContentsMock.mockReturnValue(null)
+    showOpenDialogMock.mockResolvedValue({ canceled: false, filePaths: ['/tmp/project'] })
+    registerProjectHandlers()
+
+    const handler = getRegisteredHandler('project:select-folder')
+
+    await expect(handler?.({ sender: { id: 13 } })).rejects.toThrow('invalid project path')
+  })
+
   it('never resolves the picked folder itself when no Session Host answers (A-F5)', async () => {
     invokeHostMock.mockResolvedValue({ handled: false })
     fromWebContentsMock.mockReturnValue(null)
