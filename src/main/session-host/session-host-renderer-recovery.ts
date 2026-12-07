@@ -20,7 +20,7 @@ const REMOTE_RECOVERY_LONG_DELAY_MS = 30_000
 /** Consecutive failed recoveries after which the pump logs one error and retries slowly. */
 const REMOTE_RECOVERY_ESCALATION_ATTEMPTS = 10
 /** How long a subscription must stay up before its failure no longer counts as consecutive. */
-const REMOTE_HEALTHY_SUBSCRIPTION_MS = 10_000
+export const REMOTE_HEALTHY_SUBSCRIPTION_MS = 10_000
 /**
  * The Host throttles authentication for 30 s after a burst of failed attempts from any local
  * client. A Host-wide throttle says so; older Hosts report it as an ordinary

@@ -23,7 +23,7 @@ import { type GuiServices, runGuiEffect, runGuiEffectExit } from '../gui-runtime
 import { createLogger } from '../logger'
 import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
 import { requestGuiMachine } from '../session-host/gui-machine-client'
-import { GuiMachineConnectionUnavailableError } from '../session-host/gui-machine-connection'
+import { GuiMachineConnectionUnavailableError } from '../session-host/gui-machine-request'
 import { GatedSenderGoneError, rememberGatedSender } from './gated-ipc-sender'
 import * as Result from 'effect/Result'
 

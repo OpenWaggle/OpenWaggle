@@ -13,7 +13,6 @@ const { constructed } = vi.hoisted(() => {
 })
 
 vi.mock('../gui-machine-connection', () => ({
-  GuiMachineConnectionUnavailableError: class extends Error {},
   GuiMachineConnection: class {
     readonly acknowledge = vi.fn()
     readonly close = vi.fn()

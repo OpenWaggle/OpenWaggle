@@ -16,6 +16,14 @@ import { type LocalSessionServerHandle, listenLocalSessionServer } from '../loca
 const STREAM_FRAME_TEXT_BYTES = 256 * 1024
 /** More than twice the 8 MiB stream credit, so it only arrives if the client returns credit. */
 const STREAM_TOTAL_BYTES = 20 * 1024 * 1024
+const STREAM_FRAMES = STREAM_TOTAL_BYTES / STREAM_FRAME_TEXT_BYTES
+
+/** The frame number a test stream put first in its paths. */
+function frameNumber(event: unknown) {
+  if (typeof event !== 'object' || event === null || !('paths' in event)) return -1
+  const paths = event.paths
+  return Array.isArray(paths) && typeof paths[0] === 'string' ? Number(paths[0]) : -1
+}
 
 function answer(channel: string, value: unknown) {
   return { contract: 'machine-v1', channel, result: { kind: 'value', value } }
@@ -29,10 +37,10 @@ function firstText(args: readonly HostUiWireValue[]) {
 async function streamChunks(connection: HostMachineConnection) {
   const stream = connection.openStream()
   const text = 'x'.repeat(STREAM_FRAME_TEXT_BYTES)
-  for (let sent = 0; sent < STREAM_TOTAL_BYTES; sent += STREAM_FRAME_TEXT_BYTES) {
+  for (let index = 0; index < STREAM_FRAMES; index += 1) {
     const queued = await stream.send({
       kind: 'workspace-files-changed',
-      event: { workingPath: '/project', paths: [text], overflow: false },
+      event: { workingPath: '/project', paths: [String(index), text], overflow: false },
     })
     if (!queued) throw new Error('The stream closed early.')
   }
@@ -160,14 +168,16 @@ describe('Local Session machine connection', () => {
 
   it('delivers a stream past its credit, in order, as the client acknowledges it', async () => {
     await listen()
-    const received: { kind: MachineStreamKind; streamId: string }[] = []
+    const received: { kind: MachineStreamKind; streamId: string; number: number }[] = []
     const machine = connect({
-      onStream: (kind, streamId) => received.push({ kind, streamId }),
+      onStream: (kind, streamId, event) =>
+        received.push({ kind, streamId, number: frameNumber(event) }),
     })
 
     const streamId = await machine.request('test:stream', 'stream', [])
-    await vi.waitFor(() =>
-      expect(received).toHaveLength(STREAM_TOTAL_BYTES / STREAM_FRAME_TEXT_BYTES),
+    await vi.waitFor(() => expect(received).toHaveLength(STREAM_FRAMES))
+    expect(received.map((frame) => frame.number)).toEqual(
+      Array.from({ length: STREAM_FRAMES }, (_, index) => index),
     )
     expect(received.every((frame) => frame.streamId === streamId)).toBe(true)
     expect(received.every((frame) => frame.kind === 'workspace-files-changed')).toBe(true)

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { Socket } from 'node:net'
-import { toHostUiJsonValue } from '@shared/host-ui-json'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import {
   localSessionMachineResultSchema,
+  localSessionStreamFrameHeaderSchema,
   localSessionStreamFrameSchema,
 } from '@shared/schemas/local-session-machine'
 import {
@@ -13,6 +13,11 @@ import {
 import type { MachineStreamOwnerAck } from '../application/host-machine-connection'
 import { createLogger } from '../logger'
 import {
+  encodeGuiMachineRequest,
+  GuiMachineConnectionLostError,
+  GuiMachineConnectionUnavailableError,
+} from './gui-machine-request'
+import {
   LOCAL_SESSION_DEFAULT_CLIENT_TIMEOUT_MS,
   type LocalSessionFrameReader,
   openLocalSessionConnection,
@@ -20,25 +25,12 @@ import {
 } from './local-session-client-connection'
 import { localSessionClientProtocolError } from './local-session-client-protocol-error'
 import { type LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './local-session-paths'
-import { remoteRecoveryDelay } from './session-host-renderer-recovery'
+import {
+  REMOTE_HEALTHY_SUBSCRIPTION_MS,
+  remoteRecoveryDelay,
+} from './session-host-renderer-recovery'
 
 const logger = createLogger('session-host/machine-connection')
-
-/** The machine connection went away before the Host answered; the request may have run. */
-export class GuiMachineConnectionLostError extends Error {
-  constructor(channel: string) {
-    super(`The Session Host connection closed before "${channel}" was answered.`)
-    this.name = 'GuiMachineConnectionLostError'
-  }
-}
-
-/** The window is not attached to a Session Host, or detached while the request waited. */
-export class GuiMachineConnectionUnavailableError extends Error {
-  constructor(channel: string) {
-    super(`"${channel}" needs the Session Host, and this window is not connected to it.`)
-    this.name = 'GuiMachineConnectionUnavailableError'
-  }
-}
 
 export interface GuiMachineConnectionDependencies {
   readonly open: typeof openLocalSessionConnection
@@ -46,6 +38,7 @@ export interface GuiMachineConnectionDependencies {
   readonly wait: (milliseconds: number, signal: AbortSignal) => Promise<void>
   /** How long a request waits for a connection before it fails. */
   readonly connectTimeoutMs?: number
+  readonly now?: () => number
 }
 
 interface PendingRequest {
@@ -89,7 +82,8 @@ const defaultDependencies: GuiMachineConnectionDependencies = {
  * The desktop app's one persistent connection to its Session Host for machine work (revision 34,
  * ADR 0079), apart from the event stream and the per-call Host UI connections. It opens on first
  * use, rereads the endpoint before every attach (a Windows Host rotates its pipe name), and
- * reconnects with the event stream's backoff until the window detaches.
+ * reconnects with the event stream's backoff until the window detaches. A request that waits for
+ * the connection ends the backoff's sleep.
  */
 export class GuiMachineConnection {
   private socket: Socket | null = null
@@ -98,12 +92,16 @@ export class GuiMachineConnection {
   private readonly credit = new Map<string, number>()
   private creditFlushScheduled = false
   private readonly stopped = new AbortController()
+  private sleep: AbortController | null = null
   private loop: Promise<void> | null = null
   private paths: LocalSessionHostPaths
+  /** Whether the current connection answered a request, which proves it healthy. */
+  private answered = false
 
   private readonly clientVersion: string
   private readonly hooks: GuiMachineConnectionHooks
   private readonly dependencies: GuiMachineConnectionDependencies
+  private readonly now: () => number
 
   constructor(
     client: { readonly paths: LocalSessionHostPaths; readonly clientVersion: string },
@@ -114,29 +112,26 @@ export class GuiMachineConnection {
     this.clientVersion = client.clientVersion
     this.hooks = hooks
     this.dependencies = dependencies
+    this.now = dependencies.now ?? Date.now
   }
 
   /** Sends a `machine` frame on `laneKey` and resolves with the Host's answer. */
   async request(channel: string, laneKey: string, args: readonly unknown[]) {
+    const frame = {
+      kind: 'machine' as const,
+      requestId: randomUUID(),
+      ...encodeGuiMachineRequest(channel, laneKey, args),
+    }
     const socket = await this.connected(channel)
-    const requestId = randomUUID()
     const answer = new Promise<unknown>((resolve, reject) => {
-      this.pending.set(requestId, { channel, resolve, reject })
+      this.pending.set(frame.requestId, { channel, resolve, reject })
     })
+    // The connection can drop while the frame is written; the caller reads that from `answer`.
+    answer.catch(() => undefined)
     try {
-      await writeLocalSessionFrame(socket, {
-        kind: 'machine',
-        requestId,
-        channel,
-        laneKey,
-        args: args.map((argument) =>
-          argument === undefined
-            ? { kind: 'undefined' as const }
-            : { kind: 'value' as const, value: toHostUiJsonValue(argument) },
-        ),
-      })
+      await writeLocalSessionFrame(socket, frame)
     } catch {
-      this.settle(requestId)?.reject(new GuiMachineConnectionLostError(channel))
+      this.settle(frame.requestId)?.reject(new GuiMachineConnectionLostError(channel))
     }
     return answer
   }
@@ -160,6 +155,8 @@ export class GuiMachineConnection {
     if (this.stopped.signal.aborted) throw new GuiMachineConnectionUnavailableError(channel)
     this.loop ??= this.run()
     if (this.socket) return this.socket
+    // The loop may be sleeping off failed attempts; a request waiting for it tries now.
+    this.sleep?.abort()
     const timeoutMs = this.dependencies.connectTimeoutMs ?? LOCAL_SESSION_DEFAULT_CLIENT_TIMEOUT_MS
     await new Promise<void>((resolve) => {
       const done = () => {
@@ -180,6 +177,7 @@ export class GuiMachineConnection {
     let attempt = 0
     let lastError: unknown
     while (!this.stopped.signal.aborted) {
+      let connectedAt: number | undefined
       try {
         this.paths = await this.dependencies.refreshPaths(this.paths)
         const { socket, reader } = await this.dependencies.open({
@@ -189,7 +187,7 @@ export class GuiMachineConnection {
           supportedRevisions: [LOCAL_SESSION_CURRENT_REVISION],
           signal: this.stopped.signal,
         })
-        attempt = 0
+        connectedAt = this.now()
         this.attach(socket)
         await this.readUntilClosed(reader)
       } catch (error) {
@@ -198,14 +196,37 @@ export class GuiMachineConnection {
         this.detach()
       }
       if (this.stopped.signal.aborted) break
-      attempt += 1
-      if (attempt === 1 || Number.isInteger(Math.log2(attempt))) {
-        logger.warn('The Session Host machine connection is down; reconnecting.', {
-          attempt,
-          error: lastError instanceof Error ? lastError.message : String(lastError),
-        })
+      // Only a connection that stayed up, or answered, ends a run of failures.
+      if (
+        connectedAt !== undefined &&
+        (this.answered || this.now() - connectedAt >= REMOTE_HEALTHY_SUBSCRIPTION_MS)
+      ) {
+        attempt = 0
       }
-      await this.dependencies.wait(remoteRecoveryDelay(attempt, lastError), this.stopped.signal)
+      attempt += 1
+      this.logDown(attempt, lastError)
+      await this.sleepBeforeRetry(remoteRecoveryDelay(attempt, lastError))
+    }
+  }
+
+  private logDown(attempt: number, error: unknown) {
+    if (attempt !== 1 && !Number.isInteger(Math.log2(attempt))) return
+    logger.warn('The Session Host machine connection is down; reconnecting.', {
+      attempt,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+
+  private async sleepBeforeRetry(milliseconds: number) {
+    const sleep = new AbortController()
+    this.sleep = sleep
+    try {
+      await this.dependencies.wait(
+        milliseconds,
+        AbortSignal.any([this.stopped.signal, sleep.signal]),
+      )
+    } finally {
+      this.sleep = null
     }
   }
 
@@ -215,6 +236,7 @@ export class GuiMachineConnection {
       return
     }
     this.socket = socket
+    this.answered = false
     for (const notify of [...this.connectedWaiters]) notify()
     this.hooks.onConnected()
   }
@@ -234,14 +256,23 @@ export class GuiMachineConnection {
   }
 
   private handleFrame(value: unknown) {
-    if (Schema.is(localSessionStreamFrameSchema)(value)) {
-      this.hooks.onStream(value.data.kind, value.streamId, value.data.event)
+    if (Schema.is(localSessionStreamFrameHeaderSchema)(value)) {
+      if (Schema.is(localSessionStreamFrameSchema)(value)) {
+        this.hooks.onStream(value.data.kind, value.streamId, value.data.event)
+      } else {
+        logger.warn('Dropped a machine stream frame this app cannot read')
+      }
+      // Read is read: the Host gets its credit back either way.
       this.returnCredit(value.streamId, value.seq)
       return
     }
-    if (!Schema.is(responseFrameSchema)(value)) return
+    if (!Schema.is(responseFrameSchema)(value)) {
+      logger.warn('Dropped a machine connection frame this app cannot read')
+      return
+    }
     const request = this.settle(value.requestId)
     if (!request) return
+    this.answered = true
     if (value.kind === 'error') {
       request.reject(
         localSessionClientProtocolError(

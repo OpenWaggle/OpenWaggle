@@ -2,10 +2,8 @@ import type { MachineGuiChannel } from '@shared/types/host-ui-machine-channels/r
 import type { MachineStreamKind } from '@shared/types/local-session-protocol'
 import type { MachineStreamOwnerAck } from '../application/host-machine-connection'
 import { createLogger } from '../logger'
-import {
-  GuiMachineConnection,
-  GuiMachineConnectionUnavailableError,
-} from './gui-machine-connection'
+import { GuiMachineConnection } from './gui-machine-connection'
+import { GuiMachineConnectionUnavailableError } from './gui-machine-request'
 import type { LocalSessionHostPaths } from './local-session-paths'
 
 const logger = createLogger('session-host/machine-connection')
