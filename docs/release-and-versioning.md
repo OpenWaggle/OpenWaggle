@@ -387,7 +387,7 @@ writes to another repository.
 
 - One cask, `openwaggle`, in [`OpenWaggle/homebrew-tap`](https://github.com/OpenWaggle/homebrew-tap),
   macOS only (`depends_on macos: :ventura`, Apple silicon and Intel; Homebrew itself may support
-  fewer macOS versions). Users run
+  fewer macOS versions). It needs Homebrew 6.0.13 or later for `generated_script`. Users run
   `brew install --cask openwaggle/tap/openwaggle`, with `--adopt` over a DMG or `install.sh`
   install. Every channel ships the same bundle ID (ADR 0032), so there is no `openwaggle@beta`.
 - The cask follows `install.sh`'s first-install default: the newest Stable release, or the newest
@@ -402,15 +402,21 @@ writes to another repository.
   Turn the workflow back on in the tap's Actions settings.
 - `auto_updates true`: the in-app updater stays in charge. Homebrew 6.0.0 and later still upgrade
   such a cask on a plain `brew upgrade` when the bundle's `CFBundleShortVersionString` is older
-  than the tap's version, which happens only if the app has not updated itself (5.1 releases only
-  with `HOMEBREW_UPGRADE_AUTO_UPDATES_CASKS` or `HOMEBREW_DEVELOPER` set).
-  `brew upgrade --greedy`, `brew upgrade --cask openwaggle` and `brew reinstall` compare the tap's
-  version with the version Homebrew recorded at install, not with the bundle.
-- The cask refuses to downgrade. Every `brew upgrade` and `brew reinstall` stops, naming both
-  versions, when the installed app is newer than the version the cask would install, as on the
-  Alpha channel or during the tap's hour of lag. Plain `brew uninstall` and `--zap` still work.
+  than the tap's version, which happens only if the app has not updated itself. From 7.0.17,
+  `brew upgrade --greedy` and `brew upgrade --cask openwaggle` compare the bundle too and refresh
+  Homebrew's record when it already matches. `brew reinstall`, and those two before 7.0.17, compare
+  the tap's version with the version Homebrew recorded at install, not with the bundle.
+- Nothing downgrades the app. From Homebrew 7.0.17 every `brew upgrade` skips an app whose bundle
+  is not older than the cask. `brew reinstall`, and an older Homebrew's `--greedy` or named
+  upgrade, stop in the cask's script, naming both versions, when the installed app is newer than
+  the version the cask would install, as on the Alpha channel or during the tap's hour of lag.
+  Plain `brew uninstall` and `--zap` still work.
 - No `binary` stanza. The app writes `~/.local/bin/openwaggle` on launch, and a second
   `openwaggle` in Homebrew's `bin` would shadow it.
+- The checks are a `generated_script` run by `uninstall early_script:`. Homebrew 7.0.0 deprecated
+  Ruby flight blocks such as `uninstall_preflight` (a warning for every user and a `brew style`
+  failure), and `uninstall_preflight_steps` runs sandboxed with no Unix sockets, so it cannot reach
+  the Session Host.
 - Uninstall, reinstall and upgrade run `OpenWaggle status --json` first, which never starts a
   Session Host, and refuse with a message naming the active runs. They also refuse when `brew`
   runs inside OpenWaggle's own terminal, found from the process tree because `bin/brew` drops
@@ -418,8 +424,8 @@ writes to another repository.
   `install.sh`'s `quit_running_mac_app` does; `uninstall quit:` could reach the Session Host,
   which shares the bundle ID) and runs `OpenWaggle host stop --update --if-idle` from the bundle,
   the order `install.sh` uses. `--if-idle` never prompts, because Homebrew runs cask scripts in their own
-  process group and a terminal read would suspend `brew`; with runs active it exits 6 and changes
-  nothing.
+  process group and a terminal read would suspend `brew`; with runs active it exits 6 and stops
+  no Session Host that has them.
 - `--zap` removes only what the app owns and keeps managed worktrees, Chat folders, agent
   definitions, `mcp.json` and all of `~/.pi/`. The user docs' data locations page lists the paths
   (`website/src/content/docs/reference/data-locations.md`, "Homebrew uninstall"); change it with

@@ -133,7 +133,7 @@ OpenWaggle doesn't support downgrades, so the script refuses a version older tha
 
 ## Install with Homebrew
 
-On macOS, you can install OpenWaggle with [Homebrew](https://brew.sh). The cask installs on Apple silicon and Intel Macs. OpenWaggle needs macOS 13.4 or later, as in [System requirements](#system-requirements), and Homebrew itself may need a newer macOS. To install, run:
+On macOS, you can install OpenWaggle with [Homebrew](https://brew.sh). The cask installs on Apple silicon and Intel Macs. OpenWaggle needs macOS 13.4 or later, as in [System requirements](#system-requirements), and Homebrew itself may need a newer macOS. The cask needs Homebrew 6.0.13 or later, which `brew update` gets you. To install, run:
 
 ```bash
 brew install --cask openwaggle/tap/openwaggle
@@ -159,11 +159,11 @@ Homebrew keeps the installed app as it is, whatever its version. Your sessions, 
 
 OpenWaggle updates itself after a Homebrew install too, from **Settings > General > About & Updates** or with `openwaggle update`. Homebrew leaves most updates to the app, so the version it lists for OpenWaggle can fall behind the one you run.
 
-From Homebrew 6, a plain `brew upgrade` replaces OpenWaggle only when the app in `/Applications` is older than the tap's version. That happens only when the app hasn't updated itself yet, for example while a downloaded update still waits for **Restart to update**. To keep `brew upgrade` away from every app that updates itself, set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` in your shell. Homebrew 5.1.6 to 5.x replaces it in a plain `brew upgrade` only with `HOMEBREW_UPGRADE_AUTO_UPDATES_CASKS` set, and older versions leave OpenWaggle out of it.
+A plain `brew upgrade` replaces OpenWaggle only when the app in `/Applications` is older than the tap's version. That happens only when the app hasn't updated itself yet, for example while a downloaded update still waits for **Restart to update**. To keep `brew upgrade` away from every app that updates itself, set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` in your shell.
 
-`brew upgrade --greedy`, `brew upgrade --cask openwaggle` and `brew reinstall --cask openwaggle` go by the version Homebrew recorded when it installed OpenWaggle, not by the version you run. They reinstall the tap's version whenever it differs from that record, even after the app has updated itself to it.
+From Homebrew 7.0.17, `brew upgrade --greedy` and `brew upgrade --cask openwaggle` also go by the version you run. When the app has already updated itself to the tap's version, they update Homebrew's record without reinstalling. `brew reinstall --cask openwaggle`, and those two commands on older Homebrew versions, go by the version Homebrew recorded when it installed OpenWaggle. They reinstall the tap's version whenever it differs from that record, even after the app has updated itself to it.
 
-OpenWaggle doesn't support downgrades, so Homebrew won't replace your app with an older version. If the app is newer than the version Homebrew would install, as it can be on the Alpha channel or in the hour after a release, every `brew upgrade` and `brew reinstall` stops with a message that names both versions, and leaves the app as it is. `brew uninstall` still works, with or without `--zap`.
+OpenWaggle doesn't support downgrades, so Homebrew won't replace your app with an older version. If the app is newer than the version Homebrew would install, as it can be on the Alpha channel or in the hour after a release, `brew reinstall` stops with a message that names both versions, and leaves the app as it is. `brew upgrade` skips OpenWaggle with "Not upgrading openwaggle, no newer app version was detected". On Homebrew versions before 7.0.17, `brew upgrade` stops with the same message as `brew reinstall`. `brew uninstall` still works, with or without `--zap`.
 
 ### Uninstall with Homebrew
 
