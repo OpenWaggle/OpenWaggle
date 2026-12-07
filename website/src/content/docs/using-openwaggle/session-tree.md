@@ -40,9 +40,10 @@ You can also start from the conversation itself. Hover over a message to see its
 | Message | **Copy message** | Copies the message's text. |
 | Reply | **Continue from here** | Goes back to just after that reply in this session, so your next message continues from it. |
 | Reply | **Fork from this response** | Starts a new session with the conversation up to and including that reply, and an empty message box. |
-| Reply | **Copy response** | Copies the reply's text. |
+| Reply | **Copy response** | Copies the reply's Markdown. |
+| Reply | **Copy response as text** | Copies the reply as it shows, formatted, for chat and document apps. |
 
-Tool calls and the agent's notes between them have no actions of their own. Select them in the Session Tree instead. While the session is working or compacting, the conversation shows only **Copy message** and **Copy response**.
+Tool calls and the agent's notes between them have no actions of their own. Select them in the Session Tree instead. While the session is working or compacting, the conversation shows only **Copy message**, **Copy response** and **Copy response as text**.
 
 ## Copy a conversation into a new session
 
