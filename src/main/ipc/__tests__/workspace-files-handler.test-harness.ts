@@ -17,10 +17,17 @@ interface HostRelay {
   readonly afterRemote?: (result: unknown, ...args: unknown[]) => unknown
 }
 
+/** How the Session Host answers a relayed call; it throws as a lost connection does. */
+type HostAnswer = (
+  channel: string,
+  args: readonly unknown[],
+) => { handled: boolean; result?: unknown }
+
 interface WorkspaceFilesHarness {
   /** Every workspace service call of the window's own handlers: the method and its input. */
   calls: [string, unknown][]
-  invalidated: string[]
+  /** Every `git:working-tree-changed` the window sent its windows, as their working path. */
+  treeChanges: string[]
   watched: [unknown, string][]
   unwatched: [number, string][]
   hostAuthorization: { handled: boolean; result?: string }
@@ -29,14 +36,14 @@ interface WorkspaceFilesHarness {
   /** Channels the window answers with `typedHandle`, all by itself. */
   windowOnly: Set<string>
   relays: Map<string, HostRelay>
-  /** What the Session Host answers the next relayed read with. */
-  hostRead: { handled: boolean; result?: unknown }
-  hostReads: [string, readonly unknown[]][]
+  host: HostAnswer
+  /** Every call the window relayed itself, in order. */
+  hostCalls: [string, readonly unknown[]][]
 }
 
 const hoistedHarness = vi.hoisted<WorkspaceFilesHarness>(() => ({
   calls: [],
-  invalidated: [],
+  treeChanges: [],
   watched: [],
   unwatched: [],
   hostAuthorization: { handled: false },
@@ -44,8 +51,8 @@ const hoistedHarness = vi.hoisted<WorkspaceFilesHarness>(() => ({
   handlers: new Map(),
   windowOnly: new Set(),
   relays: new Map(),
-  hostRead: { handled: true },
-  hostReads: [],
+  host: () => ({ handled: true }),
+  hostCalls: [],
 }))
 export const harness: WorkspaceFilesHarness = hoistedHarness
 
@@ -74,12 +81,15 @@ vi.mock('../../application/gui-session-command-router', () => ({
     return hoistedHarness.hostAuthorization
   },
   invokeConfiguredHostUiRaw: async (channel: string, args: readonly unknown[]) => {
-    hoistedHarness.hostReads.push([channel, args])
-    return hoistedHarness.hostRead
+    hoistedHarness.hostCalls.push([channel, args])
+    return hoistedHarness.host(channel, args)
   },
 }))
-vi.mock('../git/status-cache', () => ({
-  invalidateGitStatusCache: (projectPath: string) => hoistedHarness.invalidated.push(projectPath),
+// The real tree change broadcast, down to the windows it reaches.
+vi.mock('../../utils/broadcast', () => ({
+  broadcastToWindows: (channel: string, payload: { readonly workingPath: string }) => {
+    if (channel === 'git:working-tree-changed') hoistedHarness.treeChanges.push(payload.workingPath)
+  },
 }))
 vi.mock('../workspace-file-watch-relay', () => ({
   installWorkspaceFileWatchRelay: () => undefined,
@@ -161,11 +171,11 @@ beforeAll(() => {
 
 beforeEach(() => {
   hoistedHarness.calls.length = 0
-  hoistedHarness.invalidated.length = 0
+  hoistedHarness.treeChanges.length = 0
   hoistedHarness.watched.length = 0
   hoistedHarness.unwatched.length = 0
   hoistedHarness.hostAuthorization = { handled: false }
   hoistedHarness.hostDenies = false
-  hoistedHarness.hostRead = { handled: true }
-  hoistedHarness.hostReads.length = 0
+  hoistedHarness.host = () => ({ handled: true })
+  hoistedHarness.hostCalls.length = 0
 })

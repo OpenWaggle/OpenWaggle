@@ -7,6 +7,10 @@ import {
   workspaceNonEmptyStringSchema,
 } from '@shared/schemas/workspace-files-requests'
 import type { IpcInvokeChannel } from '@shared/types/ipc'
+import type {
+  WorkspaceDocumentApplyInput,
+  WorkspaceFileWriteInput,
+} from '@shared/types/workspace-files'
 import * as Effect from 'effect/Effect'
 import { invokeConfiguredHostUiRaw } from '../application/gui-session-command-router'
 import { authorizeWorkspaceProject } from '../application/workspace-project-authorization'
@@ -15,7 +19,7 @@ import { WorkspaceFileService } from '../ports/workspace-file-service'
 import { validateProjectPath } from '../utils/project-path-validation'
 import { assertBoundedDocumentEditWorkload } from '../utils/workspace-document-edit-workload'
 import { fromWorkspaceFileReadWire } from '../utils/workspace-file-read-wire'
-import { invalidateGitStatusCache } from './git/status-cache'
+import { broadcastGitWorkingTreeChanged } from './git/working-tree-change-broadcast'
 import {
   GuiSessionHostNotAttachedError,
   hostHandle,
@@ -28,6 +32,7 @@ import {
   unwatchWorkspaceFolder,
   watchWorkspaceFolder,
 } from './workspace-file-watch-relay'
+import { saveThroughHost } from './workspace-file-save-relay'
 
 /**
  * Workspace files (ADR 0079). The Session Host reads, searches, saves, changes and watches the
@@ -63,21 +68,38 @@ function checkedSave<A>(
 }
 
 /**
- * Until the git channels run in the Host too, the window keeps its own Git status cache, and its
- * invalidation also tells every window that the working tree changed. The Host invalidates its
- * own copy in the same step as the change.
+ * The Session Host drops its own Git status for the folder in the same step as a save or an
+ * entry change; the window then tells every window that the tree changed, which is how the diff
+ * panel forgets the diffs it remembered (`git:working-tree-changed`). It names the folder as the
+ * renderer asked for it and, when that differs, as its real path.
  */
-function invalidateWindowGitStatus(rawProjectPath: string) {
+function announceTreeChanged(rawProjectPath: string) {
   return Effect.gen(function* () {
+    broadcastGitWorkingTreeChanged(rawProjectPath)
     const projectPath = yield* validateProjectPath(rawProjectPath)
-    if (projectPath) invalidateGitStatusCache(projectPath)
+    if (projectPath && projectPath !== rawProjectPath) broadcastGitWorkingTreeChanged(projectPath)
   })
 }
 
-function invalidateAfterSave(result: unknown, input: { readonly projectPath: string }) {
-  const savedFile =
+function savedFile(result: unknown) {
+  return (
     typeof result === 'object' && result !== null && 'status' in result && result.status === 'saved'
-  return savedFile ? invalidateWindowGitStatus(input.projectPath) : Effect.void
+  )
+}
+
+/** A save relayed to the Host, recovered from disk when its answer was lost. */
+function saveRelayed(
+  channel: 'workspace-files:write' | 'workspace-files:apply-document-edits',
+  input: WorkspaceFileWriteInput | WorkspaceDocumentApplyInput,
+) {
+  return Effect.gen(function* () {
+    const result = yield* Effect.tryPromise({
+      try: () => saveThroughHost(channel, input),
+      catch: (error) => error,
+    })
+    if (savedFile(result)) yield* announceTreeChanged(input.projectPath)
+    return new RelayedHostResult(result)
+  })
 }
 
 /** A read relayed to the Host, with an image or PDF preview's bytes as the renderer takes them. */
@@ -110,26 +132,25 @@ function registerHostWorkspaceFileHandlers() {
     readThroughHost('workspace-files:read-with-encoding', args),
   )
   hostHandle('workspace-files:read-page')
-  hostHandle('workspace-files:write', {
-    prepareRemoteArgs: (_event, input) => {
-      checkedSave('workspace-files:write', workspaceFileWriteInputSchema, input)
-      return [input]
-    },
-    afterRemote: invalidateAfterSave,
-  })
-  hostHandle('workspace-files:apply-document-edits', {
-    prepareRemoteArgs: (_event, input) => {
-      assertBoundedDocumentEditWorkload(
-        checkedSave(
-          'workspace-files:apply-document-edits',
-          workspaceDocumentApplyInputSchema,
-          input,
-        ),
+  relayingHandle('workspace-files:write', (_event, rawInput) =>
+    Effect.suspend(() =>
+      saveRelayed(
+        'workspace-files:write',
+        checkedSave('workspace-files:write', workspaceFileWriteInputSchema, rawInput),
+      ),
+    ),
+  )
+  relayingHandle('workspace-files:apply-document-edits', (_event, rawInput) =>
+    Effect.suspend(() => {
+      const input = checkedSave(
+        'workspace-files:apply-document-edits',
+        workspaceDocumentApplyInputSchema,
+        rawInput,
       )
-      return [input]
-    },
-    afterRemote: invalidateAfterSave,
-  })
+      assertBoundedDocumentEditWorkload(input)
+      return saveRelayed('workspace-files:apply-document-edits', input)
+    }),
+  )
   for (const channel of [
     'workspace-files:create-entry',
     'workspace-files:move-entry',
@@ -137,7 +158,7 @@ function registerHostWorkspaceFileHandlers() {
     'workspace-files:trash-entry',
   ] as const) {
     hostHandle(channel, {
-      afterRemote: (_result, input) => invalidateWindowGitStatus(input.projectPath),
+      afterRemote: (_result, input) => announceTreeChanged(input.projectPath),
     })
   }
 }
