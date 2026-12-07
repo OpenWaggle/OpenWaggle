@@ -1,6 +1,9 @@
 import type { SchemaType } from '@shared/schema'
 import type { localSessionCommandResultSchema } from '@shared/schemas/local-session-command-response'
-import type { machineStreamAckSchema } from '@shared/schemas/local-session-machine'
+import type {
+  MACHINE_STREAM_KINDS,
+  machineStreamAckSchema,
+} from '@shared/schemas/local-session-machine'
 import type { localSessionNegotiationResultSchema } from '@shared/schemas/local-session-negotiation'
 import type {
   localSessionClientHelloSchema,
@@ -23,15 +26,25 @@ export type LocalSessionCommandPayload = SchemaType<typeof localSessionCommandPa
 export type LocalSessionCommandResult = SchemaType<typeof localSessionCommandResultSchema>
 export type LocalSessionNegotiationResult = SchemaType<typeof localSessionNegotiationResultSchema>
 
+/** The kinds of machine stream, from the one list the wire schema reads too. */
+export type MachineStreamKind = (typeof MACHINE_STREAM_KINDS)[number]
+
+/** What each kind of machine stream carries; a kind added to the list must be added here. */
+interface MachineStreamEvents extends Record<MachineStreamKind, unknown> {
+  readonly 'terminal-event': TerminalEventPayload
+  readonly 'workspace-files-changed': WorkspaceFilesChangedEvent
+}
+
 /**
  * What a machine stream carries (revision 34, ADR 0079): terminal output and runtime events, and
  * changes under a watched Working path. The stream's identity says where it goes.
  */
-export type MachineStreamData =
-  | { readonly kind: 'terminal-event'; readonly event: TerminalEventPayload }
-  | { readonly kind: 'workspace-files-changed'; readonly event: WorkspaceFilesChangedEvent }
-
-export type MachineStreamKind = MachineStreamData['kind']
+export type MachineStreamData = {
+  readonly [Kind in MachineStreamKind]: {
+    readonly kind: Kind
+    readonly event: MachineStreamEvents[Kind]
+  }
+}[MachineStreamKind]
 
 /** What a `stream-ack` frame acknowledges; see `machineStreamAckSchema`. */
 export type MachineStreamAck = SchemaType<typeof machineStreamAckSchema>

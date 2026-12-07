@@ -5,8 +5,11 @@ import { terminalIdSchema, terminalOwnerKeySchema } from './terminal-requests'
 
 /** Long enough for `terminal:<ownerKey>:<terminalId>`, whose parts are bounded too. */
 export const MACHINE_LANE_KEY_MAX_LENGTH = 1024
-const MAX_MACHINE_ARGUMENTS = 16
-const MACHINE_CHANNEL_MAX_LENGTH = 128
+export const MAX_MACHINE_ARGUMENTS = 16
+export const MACHINE_CHANNEL_MAX_LENGTH = 128
+
+/** The kinds of machine stream, in one list that the stream types derive from too. */
+export const MACHINE_STREAM_KINDS = ['terminal-event', 'workspace-files-changed'] as const
 
 const nonNegativeInteger = Schema.Number.pipe(
   Schema.check(SchemaCheck.int()),
@@ -66,9 +69,19 @@ export const localSessionStreamFrameSchema = Schema.Struct({
   streamId: sessionInputIdSchema,
   seq: nonNegativeInteger,
   data: Schema.Struct({
-    kind: Schema.Literals(['terminal-event', 'workspace-files-changed']),
+    kind: Schema.Literals(MACHINE_STREAM_KINDS),
     event: unknownField,
   }),
+})
+
+/**
+ * What every stream frame carries whatever its data, so the client returns the credit of a frame
+ * whose data it could not read.
+ */
+export const localSessionStreamFrameHeaderSchema = Schema.Struct({
+  kind: Schema.Literal('stream'),
+  streamId: Schema.String,
+  seq: nonNegativeInteger,
 })
 
 /** The answer to a `machine` frame, inside a `response` frame with the same request id. */

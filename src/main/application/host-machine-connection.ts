@@ -12,7 +12,8 @@ export interface HostMachineStream {
   readonly streamId: string
   /**
    * Queues `data` once the connection has credit for it. True when the frame was queued for the
-   * client; false when the stream or its connection closed first.
+   * client; false when the stream or its connection closed first. A producer awaits each send
+   * before the next: a stream with 64 frames waiting for credit closes, and its sends return false.
    */
   readonly send: (data: MachineStreamData) => Promise<boolean>
   /** Ends the stream; frames still waiting for credit are not sent. */
@@ -22,7 +23,10 @@ export interface HostMachineStream {
 export interface HostMachineStreamOptions {
   /** The client acknowledged something the stream's owner handles. */
   readonly onAcknowledge?: (ack: MachineStreamOwnerAck) => void
-  /** Runs once when the stream ends, including when its connection closes. */
+  /**
+   * Runs once when the stream ends, including when its connection closes. On a connection that
+   * already closed it runs after `openStream` returns.
+   */
   readonly onClose?: () => void
 }
 
