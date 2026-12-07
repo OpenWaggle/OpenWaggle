@@ -8,7 +8,7 @@ import { LocalSessionClientProtocolError } from './local-session-client-protocol
 import type { ensureLocalSessionHost } from './local-session-host-launcher'
 import type { LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './local-session-paths'
 
-const REMOTE_RECONNECT_DELAY_MS = 250
+export const REMOTE_RECONNECT_DELAY_MS = 250
 const REMOTE_RECOVERY_MAX_DELAY_MS = 4_000
 const REMOTE_RECOVERY_BACKOFF_FACTOR = 2
 const REMOTE_RECOVERY_MAX_BACKOFF_EXPONENT = Math.ceil(
