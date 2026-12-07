@@ -63,6 +63,22 @@ export const MACHINE_V1_TERMINAL_READ_ONLY_CHANNELS = [
 ] as const satisfies readonly (typeof MACHINE_V1_TERMINAL_CHANNELS)[number][]
 
 /**
+ * Machine channels that change state but start no work, so a draining Host still answers them:
+ * a person switching Session or reloading reattaches to a running shell, and can clear or close
+ * a tab. `terminal:open` is admitted to attach only; the Host refuses inside the open the one that
+ * would start a shell (`host_draining`). Migrating an owner renames terminals and moves history
+ * files without starting a process, and refusing it would leave a draft's terminals behind its new
+ * Session. `terminal:restart` stays refused: it always starts a new shell, which would then hold
+ * the drain until it is closed.
+ */
+export const MACHINE_V1_TERMINAL_SETTLING_CHANNELS = [
+  'terminal:open',
+  'terminal:clear',
+  'terminal:close',
+  'terminal:migrate-owner',
+] as const satisfies readonly (typeof MACHINE_V1_TERMINAL_CHANNELS)[number][]
+
+/**
  * Channels that change state but start no work, such as answering or cancelling work already
  * running: a draining Host still answers them, so a person can end what holds the drain open.
  */

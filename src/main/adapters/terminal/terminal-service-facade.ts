@@ -69,7 +69,7 @@ export function makeTerminalServiceFacade(options: TerminalServiceFacadeOptions)
         for (const key of orphanedKeys) options.acknowledgeCurrentOutput(key)
         if (orphanedKeys.length > 0) options.pruneInactive()
       }),
-    open: (input: TerminalOpenInput) => openTerminalAction(context, input),
+    open: (input: TerminalOpenInput, options) => openTerminalAction(context, input, options),
     write: (
       ownerKey: TerminalOwnerKey,
       terminalId: TerminalId,

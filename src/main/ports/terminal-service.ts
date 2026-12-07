@@ -18,6 +18,26 @@ import type { Effect as EffectType } from 'effect/Effect'
 
 export type TerminalServiceError = Error
 
+/** How one open may go further than attaching to the terminal's running shell. */
+export interface TerminalOpenOptions {
+  /**
+   * Asked when the open would start a shell: true refuses it with `TerminalNewShellRefusedError`.
+   * A draining Session Host attaches to running shells but starts none (ADR 0079).
+   */
+  readonly refuseNewShell?: () => boolean
+}
+
+/** An open that would have started a shell while the Session Host drains for an update. */
+export class TerminalNewShellRefusedError extends Error {
+  readonly code = 'host_draining'
+  readonly retryable = true
+
+  constructor() {
+    super('OpenWaggle is restarting its Session Host. Open the terminal again once it is back.')
+    this.name = 'TerminalNewShellRefusedError'
+  }
+}
+
 export type TerminalMutationScope =
   | { readonly kind: 'owner'; readonly ownerKey: TerminalOwnerKey }
   | { readonly kind: 'path'; readonly directoryPath: string }
@@ -35,6 +55,7 @@ export interface TerminalServiceShape {
   /** Idempotently open (or re-attach to) one terminal and return its snapshot. */
   readonly open: (
     input: TerminalOpenInput,
+    options?: TerminalOpenOptions,
   ) => EffectType<TerminalAttachResult, TerminalServiceError>
   /** Write or queue user input, returning explicit acceptance or rejection. */
   readonly write: (

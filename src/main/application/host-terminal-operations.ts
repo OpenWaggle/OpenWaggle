@@ -9,7 +9,11 @@ import {
 import { type TerminalInputIdentity, terminalKeyOf } from '@shared/types/terminal'
 import * as Effect from 'effect/Effect'
 import { TerminalEventSink, terminalSurfaceIdOf } from '../ports/terminal-event-sink'
-import { TerminalService, type TerminalServiceShape } from '../ports/terminal-service'
+import {
+  TerminalNewShellRefusedError,
+  TerminalService,
+  type TerminalServiceShape,
+} from '../ports/terminal-service'
 import { tryGetSessionHostEventRuntime } from '../session-host/session-host-events'
 import type { HostMachineDispatchContext } from './host-machine-connection'
 import {
@@ -93,16 +97,41 @@ export function openTerminalOperation(
     const input = yield* decode(terminalOpenInputSchema, args[0])
     const pageSurface = yield* decode(terminalPageSurfaceSchema, args[1])
     const { service, connections } = yield* terminalHost(context)
+    const surfaceId = terminalSurfaceIdOf(context.connection.connectionId, pageSurface)
     connections.pageAttached(context.connection, pageSurface)
-    yield* service.attachSurface(
-      terminalKeyOf(input.ownerKey, input.terminalId),
-      terminalSurfaceIdOf(context.connection.connectionId, pageSurface),
+    yield* service.attachSurface(terminalKeyOf(input.ownerKey, input.terminalId), surfaceId)
+    const opening =
+      kind === 'restart'
+        ? service.restart(input)
+        : service
+            .open(input, { refuseNewShell: isHostDraining })
+            .pipe(
+              Effect.tap(() =>
+                recordUsageStatisticsObservation({ kind: 'feature', flag: 'terminal' }),
+              ),
+            )
+    return yield* opening.pipe(
+      Effect.tapError((error) =>
+        error instanceof TerminalNewShellRefusedError
+          ? service.detachTerminal(input.ownerKey, input.terminalId, surfaceId)
+          : Effect.void,
+      ),
+      // The open runs to its end (it is uninterruptible), so its connection may have closed
+      // meanwhile, after the Host detached that connection's pages: nobody would detach this one.
+      Effect.ensuring(
+        Effect.suspend(() =>
+          context.signal?.aborted === true
+            ? service.detachSurface(surfaceId).pipe(Effect.ignore)
+            : Effect.void,
+        ),
+      ),
     )
-    if (kind === 'restart') return yield* service.restart(input)
-    const opened = yield* service.open(input)
-    yield* recordUsageStatisticsObservation({ kind: 'feature', flag: 'terminal' })
-    return opened
   })
+}
+
+/** Whether the Session Host drains for an update or a stop: it starts no new shell then. */
+function isHostDraining() {
+  return tryGetSessionHostEventRuntime()?.liveness.isDraining() ?? false
 }
 
 export function detachTerminalOperation(

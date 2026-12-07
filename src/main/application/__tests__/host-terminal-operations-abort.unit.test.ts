@@ -1,4 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
+import type { TerminalAttachResult } from '@shared/types/terminal'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it, vi } from 'vitest'
@@ -100,5 +101,25 @@ describe('terminal requests the desktop app abandons mid-call', () => {
 
     await expect(settled).resolves.toBe('aborted')
     expect(step).not.toHaveBeenCalled()
+  })
+
+  it('detaches the page of an open that finished after its connection closed', async () => {
+    const detached: string[] = []
+    const { step, settled } = await abortBetweenSteps(
+      'terminal:open',
+      [{ ownerKey: 'session-1', terminalId: 'main', cwd: '/repo', cols: 80, rows: 24 }, '7.0'],
+      (gate, step) => ({
+        open: () =>
+          Effect.promise(gate).pipe(
+            Effect.andThen(Effect.sync(step)),
+            Effect.as(fromPartial<TerminalAttachResult>({ running: true })),
+          ),
+        detachSurface: (surfaceId) => Effect.sync(() => detached.push(surfaceId)),
+      }),
+    )
+
+    await settled
+    expect(step).toHaveBeenCalledOnce()
+    expect(detached).toEqual(['connection-abort/7.0'])
   })
 })
