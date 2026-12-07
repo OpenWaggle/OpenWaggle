@@ -132,4 +132,29 @@ describe('the SQLite terminal ownership journal', () => {
 
     expect(inDoubt).toEqual({ ownerKeys: ['session-b'], workingPaths: ['/repo/b'], legacy: false })
   })
+
+  it('forgets earlier Hosts that closed their terminals, keeping those that did not', async () => {
+    const instances = await withMigrationDatabase(tmpRoot, (sql) =>
+      Effect.gen(function* () {
+        yield* applyMigrations(sql, TERMINAL_OWNERSHIP_MIGRATION.id)
+        const journalOf = (hostInstanceId: string) =>
+          makeSqliteTerminalOwnershipJournal({
+            sql,
+            hostInstanceId: () => hostInstanceId,
+            processId: 7,
+          })
+        for (const instance of ['host-1', 'host-2', 'host-3']) {
+          yield* journalOf(instance).record([root('session-a', '/repo/a')])
+          yield* journalOf(instance).record([])
+        }
+        yield* journalOf('host-crashed').record([root('session-b', '/repo/b')])
+        yield* journalOf('host-next').record([])
+        const rows = yield* sql<{ readonly host_instance_id: string }>`SELECT host_instance_id
+          FROM terminal_ownership ORDER BY host_instance_id`
+        return rows.map((row) => row.host_instance_id)
+      }),
+    )
+
+    expect(instances).toEqual(['host-crashed', 'host-next'])
+  })
 })

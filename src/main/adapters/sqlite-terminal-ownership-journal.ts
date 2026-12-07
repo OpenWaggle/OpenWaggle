@@ -36,6 +36,9 @@ export function makeSqliteTerminalOwnershipJournal(input: {
           yield* sql`INSERT INTO terminal_ownership (host_instance_id, kind, process_id, started_at, closed_at)
             VALUES (${instance}, ${'host'}, ${input.processId}, ${at}, NULL)
             ON CONFLICT(host_instance_id) DO NOTHING`
+          // Closed rows of earlier instances tell nothing; without this, every Host start adds one.
+          yield* sql`DELETE FROM terminal_ownership
+            WHERE host_instance_id <> ${instance} AND closed_at IS NOT NULL`
           yield* sql`DELETE FROM terminal_roots WHERE host_instance_id = ${instance}`
           for (const root of roots) {
             yield* sql`INSERT INTO terminal_roots (host_instance_id, owner_key, terminal_id, working_path, root_pid, root_identity)
