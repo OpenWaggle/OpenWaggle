@@ -32,7 +32,10 @@ export interface TranscriptQuoteLimits {
   readonly maxHighlightedCharacters: number
 }
 
-/** The terminal context's budget (16,384 characters, 32 KiB), across a quote's excerpts. */
+/**
+ * The terminal context's budget for the agent's source, across a quote's excerpts: 16,384
+ * characters and 32 KiB of UTF-8, whichever comes first. The highlight is capped by characters only.
+ */
 export const TRANSCRIPT_QUOTE_LIMITS: TranscriptQuoteLimits = {
   maxSourceCharacters: 16_384,
   maxSourceBytes: 32_768,

@@ -87,7 +87,9 @@ A file inside the session's working folder can open inside OpenWaggle. A file ou
 
 **Add selection to chat** puts the selected terminal output beside your draft, as an item you can remove. It includes the working path and checkout details, and marks the text as untrusted output. Nothing goes to the model until you send the draft. Command output can be misleading or hostile even when a local command produced it.
 
-**Add to chat** on a selection in the agent's reply or reasoning works the same way. It adds the agent's own words, not tool output or your messages, and the model gets them only when you send the draft. See [Quote part of a reply](/docs/using-openwaggle/chat-and-tools#quote-part-of-a-reply).
+## Quotes from the transcript
+
+**Add to chat** on a selection in the agent's reply or reasoning puts those words beside your draft, as an item you can remove. It adds the agent's own words, never tool output or your messages, and the model gets them only when you send the draft. See [Quote part of a reply](/docs/using-openwaggle/chat-and-tools#quote-part-of-a-reply).
 
 ## Chats
 
