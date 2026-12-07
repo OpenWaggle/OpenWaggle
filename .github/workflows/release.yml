@@ -1173,3 +1173,39 @@ jobs:
         run: |
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-release-assets.ts \
             --repo "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --dir release --published
+
+  # A Release announcement in the community Discord server's #releases channel
+  # (docs/release-and-versioning.md, "Release announcements"). Its own job, so a Discord failure
+  # turns the run red without touching the published release, and "Re-run failed jobs" retries it:
+  # the script finds the bot's earlier message for this release and never posts it twice.
+  announce:
+    name: Announce on Discord
+    needs: [version, release]
+    if: needs.version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: discord
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: ${{ needs.version.outputs.new_tag }}
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24
+
+      - name: Announce the release in #releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.version.outputs.new_tag }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_RELEASES_CHANNEL_ID }}
+          DISCORD_RELEASE_PINGS_ROLE_ID: ${{ vars.DISCORD_RELEASE_PINGS_ROLE_ID }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,body,url,isDraft,publishedAt > "$RUNNER_TEMP/release.json"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/discord-release-announcement.ts \
+            --kind app --release "$RUNNER_TEMP/release.json"
