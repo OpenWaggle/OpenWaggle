@@ -80,7 +80,7 @@ function logRecoveryAttempt(
   return true
 }
 
-function remoteRecoveryDelay(attempt: number, error: unknown) {
+export function remoteRecoveryDelay(attempt: number, error: unknown) {
   if (attempt >= REMOTE_RECOVERY_ESCALATION_ATTEMPTS || needsSlowRetry(error, attempt)) {
     return REMOTE_RECOVERY_LONG_DELAY_MS
   }

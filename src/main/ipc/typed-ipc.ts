@@ -1,4 +1,8 @@
 import { getParseIssues } from '@shared/schema'
+import {
+  isMachineGuiChannel,
+  type MachineGuiChannel,
+} from '@shared/types/host-ui-machine-channels/revision-34'
 import { HOST_BACKED_GUI_CHANNELS, type HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type {
   IpcInvokeArgs,
@@ -18,6 +22,8 @@ import { isGuiBackendGateHeld, waitForGuiBackend } from '../gui-backend-gate'
 import { type GuiServices, runGuiEffect, runGuiEffectExit } from '../gui-runtime'
 import { createLogger } from '../logger'
 import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
+import { requestGuiMachine } from '../session-host/gui-machine-client'
+import { GuiMachineConnectionUnavailableError } from '../session-host/gui-machine-connection'
 import { GatedSenderGoneError, rememberGatedSender } from './gated-ipc-sender'
 import * as Result from 'effect/Result'
 
@@ -248,6 +254,38 @@ export function hostHandle<C extends HostBackedGuiChannel>(
       })
     }
     return remote.result
+  })
+}
+
+/**
+ * Relays a channel to the Session Host over the window's persistent machine connection
+ * (revision 34, ADR 0079), as `hostHandle` does over a connection per call. Calls on one lane run
+ * in order and lanes run side by side; the lane is the channel unless `laneKey` names another.
+ */
+export function machineHandle<C extends MachineGuiChannel>(
+  channel: C,
+  options: {
+    readonly laneKey?: (event: IpcInvocation, ...args: IpcInvokeArgs<C>) => string
+    readonly prepareRemoteArgs?: (
+      event: IpcInvocation,
+      ...args: IpcInvokeArgs<C>
+    ) => readonly unknown[] | Promise<readonly unknown[]>
+  } = {},
+) {
+  if (!isMachineGuiChannel(channel)) {
+    throw new Error(`Machine IPC channel is not declared: ${String(channel)}`)
+  }
+  rawHandle(channel, async (event, ...args) => {
+    const remoteArgs = options.prepareRemoteArgs
+      ? await options.prepareRemoteArgs(event, ...args)
+      : args
+    const laneKey = options.laneKey ? options.laneKey(event, ...args) : channel
+    return requestGuiMachine(channel, laneKey, remoteArgs).catch((error: unknown) => {
+      if (error instanceof GuiMachineConnectionUnavailableError) {
+        throw new GuiSessionHostNotAttachedError(channel)
+      }
+      throw error
+    })
   })
 }
 
