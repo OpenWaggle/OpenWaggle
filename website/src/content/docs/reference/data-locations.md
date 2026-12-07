@@ -172,7 +172,7 @@ The install script saves an update channel in `install-update-channel`, in `~/Li
 | `~/Library/Saved Application State/com.openwaggle.app.savedState/` | Saved window state |
 | `~/Library/HTTPStorages/com.openwaggle.app/` | The app's HTTP storage |
 | `~/.openwaggle/cache/` | The text-recognition cache |
-| `~/.local/bin/openwaggle` | The `openwaggle` command |
+| `~/.local/bin/openwaggle` | The `openwaggle` command, only when OpenWaggle wrote it. Another program at that path stays |
 
 `--zap` keeps these:
 
@@ -182,7 +182,7 @@ The install script saves an update channel in `install-update-channel`, in `~/Li
 | `~/.openwaggle/chats/` | The files you attached and the agent made in chats |
 | `~/.openwaggle/agents/` | Agent definitions you wrote |
 | `~/.openwaggle/mcp.json` | MCP servers you added |
-| `~/.openwaggle/mcp/` | Backups of `mcp.json` and the MCP log |
+| `~/.openwaggle/mcp/` | The MCP Registry cache, backups of `mcp.json`, and `mcp.log` |
 | `~/.pi/` | The `pi` command shares it. Pi's session files keep each session's transcript |
 
 `--zap` removes only the paths in the first table. An app data folder you set with `OPENWAGGLE_USER_DATA_DIR` stays, and so does a Dev build's folder. See [Uninstall with Homebrew](/docs/getting-started/installation#uninstall-with-homebrew).

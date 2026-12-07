@@ -143,7 +143,7 @@ The cask is in OpenWaggle's own tap, [OpenWaggle/homebrew-tap](https://github.co
 
 Homebrew puts the same signed `OpenWaggle.app` as the DMG in `/Applications`. It installs the newest Stable release, or the newest beta or release candidate until a Stable release is out, the same default as the install script. The tap adds each new release within about an hour of its publication.
 
-Homebrew doesn't open the app. When you open it, OpenWaggle installs the `openwaggle` command in `~/.local/bin`, as described in [Use the openwaggle command](#use-the-openwaggle-command). The command comes from the app, not from Homebrew. If OpenWaggle has never saved an update channel on this Mac, the first launch saves the one that matches the version Homebrew installed: Stable for a Stable release, Beta for a beta or release candidate. To use another channel, see [Change the update channel](#change-the-update-channel).
+Homebrew doesn't open the app. When you open it, OpenWaggle installs the `openwaggle` command in `~/.local/bin`, as described in [Use the openwaggle command](#use-the-openwaggle-command). The command comes from the app, not from Homebrew. Until you choose an update channel, the app follows the one that matches the version it runs: Stable for a Stable release, Beta for a beta or release candidate. So a Homebrew install of a beta moves to Stable once it updates to a Stable release. To pick a channel, see [Change the update channel](#change-the-update-channel).
 
 ### Move an existing install to Homebrew
 
@@ -185,7 +185,7 @@ To also remove the data OpenWaggle keeps for itself, add `--zap`:
 brew uninstall --cask --zap openwaggle
 ```
 
-`--zap` removes the session database, settings, logs, caches, the app's macOS preferences and the `openwaggle` command. It keeps files that are yours or that another program shares:
+`--zap` removes the session database, settings, logs, caches, the app's macOS preferences, and the `openwaggle` command when OpenWaggle wrote it. It keeps files that are yours or that another program shares:
 
 - `~/.openwaggle/worktrees/`, because a managed worktree can hold changes you haven't committed.
 - Your chat folders, agent definitions and `mcp.json`, in `~/.openwaggle/`.
