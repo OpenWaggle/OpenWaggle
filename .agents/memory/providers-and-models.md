@@ -49,6 +49,15 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
 
 - Provider auth UI is method-based. Keep provider-level availability separate from API-key configured state and OAuth connected state.
 
+## Provider sign-in runs in the Session Host (revision 34, ADR 0079)
+
+- `auth:*` are Host UI channels (`host-ui-machine-channels/provider-sign-in.ts`); the window relays them with `hostHandle`. The flows are `src/main/auth/provider-sign-in-flows.ts`, the Host operations `provider-sign-in-operations.ts`. A status goes out as the sessionless `provider-sign-in-status` event, which GUI main relays on `auth:oauth-status`. The sign-in page and a device code's page are a `client-request` (`requestClientAction`, purpose `provider-sign-in`); with no desktop app connected nothing opens, and the status still carries the link. `provider-connected` is recorded by the Host's recorder.
+- `auth:start-oauth` stays open for the whole sign-in over its per-call Host UI connection (host-ui-v1 has no response timeout). When that connection closes (the app quit), the Host interrupts the call and the flow stops, as it did when the app's process ended; without that a reopened app found "A sign-in attempt is already in progress" until Pi's callback wait ran out.
+- No channel reads the current status, so `auth:get-account-infos`, which every window calls when it loads, publishes the last status of each sign-in still in progress. A window opened during a sign-in then shows its prompt and **Copy sign-in link**.
+- The expiry checks (`startAuthLifecycle`) run in the Host while a desktop app holds the unscoped subscription (`isDesktopAppConnected`, polled each second): the first check 15 s after one connects, stopped 2 s after the last leaves, so a Host started by a Scheduled task never builds a Pi model runtime for them. `auth:get-account-info(s)` are read-only channels although Pi's `getAuth` may refresh an expired token: a repeat is harmless.
+- While the Host drains for an update or `host stop --wait`, its settling channels (`HOST_UI_REVISION_34_PROVIDER_SIGN_IN_SETTLING_CHANNELS`) still run: `auth:submit-code` and `auth:cancel-oauth` end a sign-in that holds the drain open, and `auth:set-api-key`, `auth:disconnect`, `web-search:save-key` and `web-search:remove-key` are one short write. A new `auth:start-oauth` is refused with `host_draining`, since it would hold the drain open; this is the one change from when sign-in ran in the window. Settings shows the Host's reason without Electron's IPC prefix ("The Session Host is stopping … try again once it has stopped.").
+- Cancel and a closed caller differ: cancel logs the provider out, even when Pi saved a credential after it; a caller that went away (the app quit) only stops waiting, so a credential Pi still saved stays. A submitted answer sets the sign-in's latest status back to in-progress, so a window opened after it does not ask again.
+
 ## Filed under "Access Modes And Authorization Memory"
 
 - Default models are deliberate (ADR 0074). `Settings.selectedModel` is the app-wide **Default
@@ -79,8 +88,8 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   `main.startup.modules` over its budget; building a catalog builds a Pi runtime, 35-120 ms),
   keyed by project path, the OpenWaggle extension selection, and the mtime and size of Pi's `auth.json`,
   `models.json` and `settings.json` plus the project's `.pi/` and `.openwaggle/settings.json`: a
-  sign-in happens in the window or the `pi` CLI, never in the Host, so a file stamp, not an event,
-  is what lets the Host see it at once. Used only when no specialization, Agent definition or parent
+  sign-in happens in the Host (Settings, from revision 34) or the `pi` CLI, and the file stamp, not
+  an event, is what lets a cached catalog see it at once. Used only when no specialization, Agent definition or parent
   model exists, in `resolveSessionModels`, and by the
   renderer (`projectDefaultModel`) for the composer and the Settings **In use** column. Each In use
   row resolves with its own project's catalog (`projectProviderModelsQueryOptions`,

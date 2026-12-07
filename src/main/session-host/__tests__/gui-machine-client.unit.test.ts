@@ -65,7 +65,7 @@ describe('GUI machine client', () => {
     expect(reconnected).toHaveBeenCalledOnce()
   })
 
-  it('hands each stream frame to the handler of its kind and keeps going after one throws', () => {
+  it('hands each stream event to the handler of its kind and keeps going after one throws', () => {
     const terminal = vi.fn(() => {
       throw new Error('handler failed')
     })
@@ -74,14 +74,30 @@ describe('GUI machine client', () => {
     const stopFiles = onGuiMachineStream('workspace-files-changed', files)
     configureGuiMachineConnection(client)
     const hooks = constructed[0]?.hooks
+    const output = {
+      ownerKey: 'owner',
+      terminalId: 'terminal-1',
+      event: { type: 'closed' },
+    }
+    const changed = { workingPath: '/project', paths: [], overflow: true }
 
-    hooks?.onStream('terminal-event', 'stream-1', { type: 'output' })
-    hooks?.onStream('workspace-files-changed', 'stream-2', { paths: [] })
+    hooks?.onStream('terminal-event', 'stream-1', output)
+    hooks?.onStream('workspace-files-changed', 'stream-2', changed)
     stopFiles()
-    hooks?.onStream('workspace-files-changed', 'stream-2', { paths: [] })
+    hooks?.onStream('workspace-files-changed', 'stream-2', changed)
 
-    expect(terminal).toHaveBeenCalledWith('stream-1', { type: 'output' })
+    expect(terminal).toHaveBeenCalledWith('stream-1', output)
     expect(files).toHaveBeenCalledOnce()
+  })
+
+  it('drops a stream event that does not match its kind', () => {
+    const terminal = vi.fn()
+    onGuiMachineStream('terminal-event', terminal)
+    configureGuiMachineConnection(client)
+
+    constructed[0]?.hooks.onStream('terminal-event', 'stream-1', { type: 'output' })
+
+    expect(terminal).not.toHaveBeenCalled()
   })
 
   it('sends owner acknowledgements on the attached connection and closes it on detach', () => {

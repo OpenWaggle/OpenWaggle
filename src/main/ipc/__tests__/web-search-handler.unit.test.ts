@@ -1,59 +1,27 @@
-import * as Effect from 'effect/Effect'
+import { HOST_BACKED_GUI_CHANNELS } from '@shared/types/host-ui-protocol'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { store, typedHandleMock } = vi.hoisted(() => ({
-  store: { savedServices: vi.fn(), save: vi.fn(), remove: vi.fn() },
-  typedHandleMock: vi.fn(),
-}))
+const { hostHandleMock } = vi.hoisted(() => ({ hostHandleMock: vi.fn() }))
 
-vi.mock('../typed-ipc', () => ({ typedHandle: typedHandleMock }))
-vi.mock('../../adapters/web-search/web-search-key-store', () => ({
-  webSearchKeyStore: () => store,
-}))
+vi.mock('../typed-ipc', () => ({ hostHandle: hostHandleMock }))
 
 import { registerWebSearchHandlers } from '../web-search-handler'
 
-function handler(channel: string) {
-  const registration = typedHandleMock.mock.calls.find(
-    (candidate: readonly unknown[]) => candidate[0] === channel,
-  )
-  const handle = registration?.[1]
-  if (typeof handle !== 'function') throw new Error(`${channel} is not registered`)
-  return (...args: unknown[]) => Effect.runPromise(handle({}, ...args))
-}
+const KEY_CHANNELS = ['web-search:list-keys', 'web-search:save-key', 'web-search:remove-key']
 
 beforeEach(() => {
-  typedHandleMock.mockReset()
-  store.savedServices.mockReset().mockResolvedValue(['brave'])
-  store.save.mockReset().mockResolvedValue(['brave', 'exa'])
-  store.remove.mockReset().mockResolvedValue([])
-  registerWebSearchHandlers()
+  hostHandleMock.mockReset()
 })
 
+// The Session Host reads the keys when a Run starts and is the one process that writes them
+// (ADR 0079); the window only relays Settings > Web search to it.
 describe('web search key IPC', () => {
-  it('lists the services with a saved key, saves a key and removes one', async () => {
-    await expect(handler('web-search:list-keys')()).resolves.toEqual(['brave'])
-    await expect(handler('web-search:save-key')({ service: 'exa', key: 'k' })).resolves.toEqual([
-      'brave',
-      'exa',
-    ])
-    expect(store.save).toHaveBeenCalledWith({ service: 'exa', key: 'k' })
-    await expect(handler('web-search:remove-key')('brave')).resolves.toEqual([])
-  })
+  it('relays each key channel to the Session Host', () => {
+    registerWebSearchHandlers()
 
-  it('refuses a malformed request without touching the store', async () => {
-    await expect(handler('web-search:save-key')({ service: 'exa' })).rejects.toThrow()
-    await expect(handler('web-search:remove-key')(42)).rejects.toThrow()
-    expect(store.save).not.toHaveBeenCalled()
-    expect(store.remove).not.toHaveBeenCalled()
-  })
-
-  it('says the key was not saved when the keychain refuses, without repeating the key', async () => {
-    store.save.mockRejectedValue(new Error('Operating-system encryption is unavailable'))
-
-    const failure = handler('web-search:save-key')({ service: 'exa', key: 'secret-key' })
-
-    await expect(failure).rejects.toThrow(/could not save the Exa key/u)
-    await expect(failure).rejects.not.toThrow(/secret-key/u)
+    expect(hostHandleMock.mock.calls.map(([channel]: readonly unknown[]) => channel)).toEqual(
+      KEY_CHANNELS,
+    )
+    for (const channel of KEY_CHANNELS) expect(HOST_BACKED_GUI_CHANNELS).toContain(channel)
   })
 })

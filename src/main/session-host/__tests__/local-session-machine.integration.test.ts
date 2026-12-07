@@ -143,27 +143,48 @@ describe('Local Session machine connection', () => {
     expect(log).toEqual(['slow started', 'echo beside', 'slow ended', 'echo after slow'])
   })
 
-  it('refuses a lane flood with machine_lane_backpressure and keeps the connection', async () => {
+  // The 65th call on a lane failed to the renderer with machine_lane_backpressure.
+  it('holds a lane flood on the client and answers all of it in order', async () => {
     await listen()
     const machine = connect()
     const slow = startSlow(machine, 'flooded')
     await slow.started
-    const flood = Array.from({ length: MAX_QUEUED_MACHINE_FRAMES_PER_LANE + 1 }, (_, index) =>
-      machine.request('test:echo', 'flooded', [String(index)]).then(
-        () => 'answered',
-        (error: unknown) => error,
-      ),
+    const count = MAX_QUEUED_MACHINE_FRAMES_PER_LANE * 3
+    const flood = Array.from({ length: count }, (_, index) =>
+      machine.request('test:echo', 'flooded', [String(index)]),
     )
 
-    await expect(flood.at(-1)).resolves.toMatchObject({
-      code: 'machine_lane_backpressure',
-      retryable: true,
-    })
-    await expect(machine.request('test:echo', 'other', ['still open'])).resolves.toBe('still open')
+    await expect(machine.request('test:echo', 'other', ['beside'])).resolves.toBe('beside')
     releaseSlow()
     await expect(slow.done).resolves.toBe('slow')
-    const outcomes = await Promise.all(flood.slice(0, -1))
-    expect(outcomes.every((outcome) => outcome === 'answered')).toBe(true)
+    await expect(Promise.all(flood)).resolves.toEqual(
+      Array.from({ length: count }, (_, index) => String(index)),
+    )
+    expect(log.filter((line) => line.startsWith('echo ') && line !== 'echo beside')).toEqual(
+      Array.from({ length: count }, (_, index) => `echo ${index}`),
+    )
+  })
+
+  // Stopping the wait does not stop the Host: an area cancels through a channel on another lane.
+  it('ends the wait of a sent request while the Host still runs it', async () => {
+    await listen()
+    const machine = connect()
+    const controller = new AbortController()
+    const started = new Promise<void>((resolve) => {
+      slowStarted = resolve
+    })
+    const waiting = machine.request('test:slow', 'slow-lane', [], { signal: controller.signal })
+    await started
+    controller.abort()
+
+    await expect(waiting).rejects.toMatchObject({
+      name: 'GuiMachineRequestAbortedError',
+      sent: true,
+    })
+    await expect(machine.request('test:echo', 'cancel-lane', ['cancel'])).resolves.toBe('cancel')
+    releaseSlow()
+    await expect(machine.request('test:echo', 'slow-lane', ['after'])).resolves.toBe('after')
+    expect(log).toEqual(['slow started', 'echo cancel', 'slow ended', 'echo after'])
   })
 
   it('delivers a stream past its credit, in order, as the client acknowledges it', async () => {

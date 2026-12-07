@@ -40,6 +40,9 @@ vi.mock('../adapters/session-semantic-discovery-background', () => ({
 vi.mock('../store/session-details/snapshot-transcript-term-projection', () => ({
   runTranscriptTermRepairBackground: recorded('transcript term repair'),
 }))
+vi.mock('../auth/provider-sign-in-operations', () => ({
+  runProviderSignInChecksBackground: recorded('provider sign-in checks'),
+}))
 vi.mock('../application/extension-trusted-main-activation-service', () => ({
   activateTrustedMainExtensionsForActiveProjectSafely: () => recorded('trusted extensions'),
 }))
@@ -120,6 +123,7 @@ describe('Host background services', () => {
     expect(started).not.toContain('scheduled tasks')
     expect(started).not.toContain('trusted extensions')
     expect(started).not.toContain('pi session discovery')
+    expect(started).not.toContain('provider sign-in checks')
     expect(started).not.toContain('transcript term repair')
     // The indexers stalled a 20k-node profile's Host for 6-11 s before it listened.
     expect(started).not.toContain('semantic discovery')
@@ -145,6 +149,8 @@ describe('Host background services', () => {
           expect(started).toContain('scheduled tasks')
           // Lists `pi` CLI sessions created in OpenWaggle projects (ADR 0051).
           expect(started).toContain('pi session discovery')
+          // Expired provider sign-ins are checked in the Host, not the window (ADR 0079).
+          expect(started).toContain('provider sign-in checks')
           // Trusted-main extensions run user code, for as long as it takes.
           expect(started.at(-1)).toBe('trusted extensions')
           // The window's first requests after it attaches come before the indexers.

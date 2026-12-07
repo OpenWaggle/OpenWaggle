@@ -1,6 +1,7 @@
 import { safeDecodeUnknown } from '@shared/schema'
 import { actionManagementRequestSchema } from '@shared/schemas/action-management'
 import { hostUiV1RequestSchema } from '@shared/schemas/host-ui-protocol'
+import { HOST_UI_REVISION_34_SETTLING_CHANNELS } from '@shared/types/host-ui-machine-channels/revision-34'
 import { isReadOnlyHostUiInvocation } from '../application/host-ui-read-only-invocation'
 
 /**
@@ -51,6 +52,10 @@ const SETTLING_CONTROL_OPERATIONS: ReadonlySet<string> = new Set([
   'export-cancel',
 ])
 const SETTLING_ACTION_OPERATIONS: ReadonlySet<string> = new Set(['stop', 'stop-setup', 'output'])
+/** Host UI channels that change state but start no work, as each area of machine work lists. */
+const SETTLING_HOST_UI_CHANNELS: ReadonlySet<string> = new Set(
+  HOST_UI_REVISION_34_SETTLING_CHANNELS,
+)
 
 function field(value: unknown, key: string) {
   const result: unknown =
@@ -88,7 +93,7 @@ function admitsHostUiRequest(request: unknown) {
   const args = decoded.data.args.map((argument) =>
     argument.kind === 'value' ? argument.value : undefined,
   )
-  if (settlesActionWork(channel, args)) return true
+  if (SETTLING_HOST_UI_CHANNELS.has(channel) || settlesActionWork(channel, args)) return true
   return !loadsPiResources(channel, args) && isReadOnlyHostUiInvocation(channel, args)
 }
 
