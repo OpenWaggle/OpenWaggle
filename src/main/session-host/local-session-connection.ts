@@ -43,7 +43,8 @@ export class LocalSessionConnection {
   private readonly inbound: LocalSessionInboundRetention
   private readonly admission = new LocalSessionAdmissionGate()
   private readonly subscriptions: LocalSessionConnectionSubscriptions
-  private readonly machine: LocalSessionConnectionMachine
+  /** Made on the desktop app's first machine frame; other callers never need one. */
+  private machine: LocalSessionConnectionMachine | null = null
   private readonly commandControllers = new Map<string, ActiveLocalSessionCommand>()
   private caller: AuthenticatedLocalSessionCaller | null = null
   private negotiatedRevision: number | null = null
@@ -92,13 +93,6 @@ export class LocalSessionConnection {
       closed: () => this.closed,
       send: (frame) => this.outbound.send(frame),
       connectionFailed: () => this.socket.destroy(),
-    })
-    this.machine = new LocalSessionConnectionMachine({
-      dependencies,
-      caller: () => this.caller,
-      negotiatedRevision: () => this.negotiatedRevision,
-      send: (value, options) => this.outbound.send(value, options),
-      destroy: () => this.socket.destroy(),
     })
     this.serverAuthenticated = dependencies.authenticateServer === undefined
     const timeout = dependencies.handshakeTimeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS
@@ -259,6 +253,13 @@ export class LocalSessionConnection {
         )
       }
       // Machine frames run in lanes; the read loop waits only for a refusal to be written.
+      this.machine ??= new LocalSessionConnectionMachine({
+        dependencies: this.dependencies,
+        caller: () => this.caller,
+        negotiatedRevision: () => this.negotiatedRevision,
+        send: (value, options) => this.outbound.send(value, options),
+        destroy: () => this.socket.destroy(),
+      })
       if (frame.kind === 'machine') return this.machine.admit(frame)
       return this.machine.acknowledge(frame)
     }
@@ -304,7 +305,7 @@ export class LocalSessionConnection {
     }
     this.commandControllers.clear()
     this.subscriptions.close()
-    this.machine.close()
+    this.machine?.close()
     this.releaseClientLiveness?.()
     this.releaseClientLiveness = null
   }
