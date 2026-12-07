@@ -11,7 +11,7 @@ import {
 } from '../terminals-in-doubt'
 
 function withJournal<A, E>(
-  effect: Effect.Effect<A, E, never>,
+  effect: Effect.Effect<A, E>,
   inDoubt: TerminalsInDoubt | null,
   recover = vi.fn(),
 ) {
