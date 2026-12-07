@@ -1,15 +1,38 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { LOCAL_SESSION_MACHINE_WORK_REVISION } from '@shared/types/local-session-protocol-revisions'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  createWebSearchKeyStore,
+  type WebSearchKeyStore,
+  webSearchKeyStore,
+} from '../../adapters/web-search/web-search-key-store'
 import { dispatchHostUiRequest } from '../../application/host-ui-request-dispatcher'
 
-const { store } = vi.hoisted(() => ({
-  store: { savedServices: vi.fn(), save: vi.fn(), remove: vi.fn() },
-}))
+const { store, live, keychain } = vi.hoisted(() => {
+  /** The store `webSearchKeyStore()` hands out, to the key requests and to a Run's start. */
+  const live: { store: unknown } = { store: null }
+  return {
+    store: { savedServices: vi.fn(), save: vi.fn(), remove: vi.fn() },
+    live,
+    keychain: {
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (value: string) => Buffer.from(`sealed:${value}`),
+      decryptStringAsync: async (value: Buffer) => ({
+        result: value.toString().slice('sealed:'.length),
+        shouldReEncrypt: false,
+      }),
+    },
+  }
+})
 
-vi.mock('../../adapters/web-search/web-search-key-store', () => ({
-  webSearchKeyStore: () => store,
+vi.mock('electron', () => ({ safeStorage: keychain }))
+vi.mock('../../adapters/web-search/web-search-key-store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../adapters/web-search/web-search-key-store')>()),
+  webSearchKeyStore: () => live.store,
 }))
 
 /** The fakes provide what these operations use; the dispatcher's type names every Host service. */
@@ -36,7 +59,15 @@ function call(channel: KeyChannel, ...args: unknown[]) {
   )
 }
 
+let root: string | undefined
+
+afterEach(async () => {
+  if (root) await rm(root, { recursive: true, force: true })
+  root = undefined
+})
+
 beforeEach(() => {
+  live.store = store
   store.savedServices.mockReset().mockResolvedValue(['brave'])
   store.save.mockReset().mockResolvedValue(['brave', 'exa'])
   store.remove.mockReset().mockResolvedValue([])
@@ -52,6 +83,20 @@ describe('web search keys in the Session Host', () => {
     ])
     expect(store.save).toHaveBeenCalledWith({ service: 'exa', key: 'k' })
     await expect(call('web-search:remove-key', 'brave')).resolves.toEqual([])
+  })
+
+  it('hands a key saved through Settings to the next Run', async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'ow-web-search-keys-'))
+    const real: WebSearchKeyStore = createWebSearchKeyStore(
+      path.join(root, 'web-search-keys.json'),
+      keychain,
+    )
+    live.store = real
+
+    await call('web-search:save-key', { service: 'exa', key: 'exa-key' })
+
+    // A Run's start reads the keys through the same accessor (pi-agent-kernel-adapter.ts).
+    await expect(webSearchKeyStore().keys()).resolves.toEqual({ exa: 'exa-key' })
   })
 
   it('refuses a malformed request without touching the store', async () => {
