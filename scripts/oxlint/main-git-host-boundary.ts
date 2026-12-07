@@ -2,6 +2,7 @@ import { isTestFilename } from './ast-helpers.ts'
 
 const MAIN_IPC_PREFIX = 'src/main/ipc/'
 const MAIN_SERVICES_GIT_PREFIX = 'src/main/services/git/'
+const MAIN_ADAPTERS_GIT_PREFIX = 'src/main/adapters/git/'
 const MAIN_GIT_STATUS_CACHE = 'src/main/services/git-status-cache'
 
 /**
@@ -12,7 +13,8 @@ const MAIN_GIT_STATUS_CACHE = 'src/main/services/git-status-cache'
 export function gitOutsideHostReason(projectPath: string, resolvedImport: string | null) {
   if (!projectPath.startsWith(MAIN_IPC_PREFIX) || isTestFilename(projectPath)) return null
   return resolvedImport?.startsWith(MAIN_SERVICES_GIT_PREFIX) ||
+    resolvedImport?.startsWith(MAIN_ADAPTERS_GIT_PREFIX) ||
     resolvedImport === MAIN_GIT_STATUS_CACHE
-    ? 'Git runs in the Session Host (ADR 0079): IPC handlers relay Git channels and must not import services/git or the Git status cache.'
+    ? 'Git runs in the Session Host (ADR 0079): IPC handlers relay Git channels and must not import services/git, adapters/git or the Git status cache.'
     : null
 }
