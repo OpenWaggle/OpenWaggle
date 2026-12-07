@@ -6,7 +6,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import type { ChangeRequestOpener } from '../ChangeRequestLinkRow'
-import { EnvironmentSummarySection, SessionChangeRequestsSection } from '../SessionSummarySections'
+import { WorkspaceSummarySection, SessionChangeRequestsSection } from '../SessionSummarySections'
 
 vi.mock('@/shared/lib/ipc', () => ({ api: { configureSourceControl: vi.fn() } }))
 
@@ -43,7 +43,7 @@ function input(
 ) {
   return {
     expanded: true,
-    environmentMode: 'local' as const,
+    workspaceKind: 'local' as const,
     workingPath: null,
     gitStatus: null,
     vcsStatus: GITHUB_STATUS,
@@ -77,7 +77,7 @@ describe('Session Summary change request rows', () => {
   it('opens an existing request in the inspector by default and the website on request', () => {
     const open = opener('inspector')
     render(
-      <EnvironmentSummarySection
+      <WorkspaceSummarySection
         input={{
           ...input('loaded', vi.fn(), vi.fn(), open),
           vcsStatus: { ...GITHUB_STATUS, changeRequest: EXISTING_REQUEST },
@@ -97,7 +97,7 @@ describe('Session Summary change request rows', () => {
   it('flips both actions when the provider website is the open destination', () => {
     const open = opener('website')
     render(
-      <EnvironmentSummarySection
+      <WorkspaceSummarySection
         input={{
           ...input('loaded', vi.fn(), vi.fn(), open),
           vcsStatus: {
@@ -122,7 +122,7 @@ describe('Session Summary change request rows', () => {
 
   it('shows a source-control attention row even before a provider is known', () => {
     renderWithQueryClient(
-      <EnvironmentSummarySection
+      <WorkspaceSummarySection
         input={{
           ...input('loaded'),
           vcsStatus: fromPartial<VcsStatus>({
@@ -140,7 +140,7 @@ describe('Session Summary change request rows', () => {
 
   it('shows why the remote cannot find change requests instead of offering creation', () => {
     renderWithQueryClient(
-      <EnvironmentSummarySection
+      <WorkspaceSummarySection
         input={{
           ...input('loaded'),
           vcsStatus: fromPartial<VcsStatus>({
@@ -236,7 +236,7 @@ describe('Session Summary change request rows', () => {
 
   it('links the repository site from an attention row', () => {
     renderWithQueryClient(
-      <EnvironmentSummarySection
+      <WorkspaceSummarySection
         input={{
           ...input('loaded'),
           vcsStatus: fromPartial<VcsStatus>({

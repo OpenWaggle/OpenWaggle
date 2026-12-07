@@ -156,7 +156,7 @@ export function hydrateSessionSummary(row: SessionSummaryRow) {
     lastActiveBranchId: row.last_active_branch_id
       ? SessionBranchId(row.last_active_branch_id)
       : null,
-    environmentMode: row.environment_mode === 'worktree' ? 'worktree' : 'local',
+    workspaceKind: row.environment_mode === 'worktree' ? 'worktree' : 'local',
     worktreePath: row.worktree_path,
   }
   return summary

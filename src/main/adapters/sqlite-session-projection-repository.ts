@@ -202,7 +202,7 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
           repoOp('setWorktreePlan', () =>
             store.setSessionWorktreePlan(
               id,
-              plan.environmentMode,
+              plan.workspaceKind,
               plan.baseRef,
               plan.startFromOrigin,
             ),

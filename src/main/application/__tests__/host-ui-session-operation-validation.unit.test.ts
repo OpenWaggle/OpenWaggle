@@ -89,9 +89,7 @@ describe('Session operation argument decoding', () => {
       'customInstructions: Session navigation custom instructions must be non-empty.',
     )
     await expect(
-      refusal(
-        validateWorktreePlan({ environmentMode: 'local', baseRef: 1, startFromOrigin: true }),
-      ),
+      refusal(validateWorktreePlan({ workspaceKind: 'local', baseRef: 1, startFromOrigin: true })),
     ).resolves.toBe('baseRef: Session Worktree base ref must be a string or null.')
   })
 

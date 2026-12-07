@@ -25,10 +25,10 @@ export function formatWorktreePathForDisplay(worktreePath: string) {
  * repository path is rebranded as the working path — same string, correct role.
  */
 export function resolveSessionWorkingDir(
-  session: Pick<SessionSummary, 'environmentMode' | 'worktreePath'> | null,
+  session: Pick<SessionSummary, 'workspaceKind' | 'worktreePath'> | null,
   openedProjectPath: string | null,
 ) {
-  if (session?.environmentMode === 'worktree' && session.worktreePath) {
+  if (session?.workspaceKind === 'worktree' && session.worktreePath) {
     return WorkingPath(session.worktreePath)
   }
   return openedProjectPath === null ? null : WorkingPath(openedProjectPath)

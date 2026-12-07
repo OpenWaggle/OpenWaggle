@@ -3,7 +3,7 @@ import { normalizeSessionReportReference } from '@shared/session-report-referenc
 import { assertSessionTitle } from '@shared/session-title'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
 import { runStoreEffect } from '../store-runtime'
 import { EMPTY_INDEX } from './constants'
@@ -93,7 +93,7 @@ export async function getBoundWorkspaceResource(id: SessionId) {
 /** Persist the per-session env mode + Worktree base ref plan (before birth). */
 export async function setSessionWorktreePlan(
   id: SessionId,
-  environmentMode: SessionEnvironmentMode,
+  workspaceKind: WorkspaceKind,
   baseRef: string | null,
   startFromOrigin: boolean,
 ) {
@@ -102,7 +102,7 @@ export async function setSessionWorktreePlan(
       const sql = yield* SqlClient.SqlClient
       yield* sql`
         UPDATE sessions
-        SET environment_mode = ${environmentMode},
+        SET environment_mode = ${workspaceKind},
             worktree_base_ref = ${baseRef},
             worktree_start_from_origin = ${startFromOrigin ? 1 : 0},
             updated_at = ${Date.now()}

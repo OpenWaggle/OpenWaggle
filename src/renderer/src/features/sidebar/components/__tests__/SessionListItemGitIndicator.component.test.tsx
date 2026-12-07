@@ -78,7 +78,7 @@ describe('SessionListItem git indicator', () => {
   const divergenceBadge = () => screen.queryByRole('img', { name: /commits? (ahead|behind)/ })
 
   it('shows nothing while the session status is unknown', () => {
-    renderItem(session('a', { environmentMode: 'worktree', worktreePath: WORKTREE_A }))
+    renderItem(session('a', { workspaceKind: 'worktree', worktreePath: WORKTREE_A }))
 
     expect(divergenceBadge()).not.toBeInTheDocument()
   })
@@ -88,7 +88,7 @@ describe('SessionListItem git indicator', () => {
       statusByWorkingPath: { [WORKTREE_A]: { status: status(), isLoading: false, error: null } },
     })
 
-    renderItem(session('a', { environmentMode: 'worktree', worktreePath: WORKTREE_A }))
+    renderItem(session('a', { workspaceKind: 'worktree', worktreePath: WORKTREE_A }))
 
     expect(divergenceBadge()).not.toBeInTheDocument()
   })
@@ -104,7 +104,7 @@ describe('SessionListItem git indicator', () => {
       },
     })
 
-    renderItem(session('a', { environmentMode: 'worktree', worktreePath: WORKTREE_A }))
+    renderItem(session('a', { workspaceKind: 'worktree', worktreePath: WORKTREE_A }))
 
     // Uncommitted files are deliberately not shown, only divergence.
     expect(screen.getByRole('img', { name: '2 commits ahead' })).toBeInTheDocument()
@@ -127,13 +127,11 @@ describe('SessionListItem git indicator', () => {
       },
     })
 
-    const first = renderItem(
-      session('a', { environmentMode: 'worktree', worktreePath: WORKTREE_A }),
-    )
+    const first = renderItem(session('a', { workspaceKind: 'worktree', worktreePath: WORKTREE_A }))
     expect(screen.getByRole('img', { name: '4 commits ahead' })).toBeInTheDocument()
     first.unmount()
 
-    renderItem(session('b', { environmentMode: 'worktree', worktreePath: WORKTREE_B }))
+    renderItem(session('b', { workspaceKind: 'worktree', worktreePath: WORKTREE_B }))
     expect(screen.getByRole('img', { name: '5 commits behind' })).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: '4 commits ahead' })).not.toBeInTheDocument()
   })
@@ -156,7 +154,7 @@ describe('SessionListItem git indicator', () => {
       },
     })
 
-    renderItem(session('a', { environmentMode: 'local', worktreePath: WORKTREE_A }))
+    renderItem(session('a', { workspaceKind: 'local', worktreePath: WORKTREE_A }))
 
     expect(screen.getByRole('img', { name: '1 commit ahead' })).toBeInTheDocument()
   })

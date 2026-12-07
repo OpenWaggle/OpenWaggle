@@ -12,7 +12,7 @@ import type { Message } from './agent'
 import type { AgentAuthorizationMode } from './agent-authorization'
 import type { RunMode } from './background-run'
 import type { SessionBranchId, SessionId, SessionNodeId } from './brand'
-import type { SessionEnvironmentMode } from './git'
+import type { WorkspaceKind } from './git'
 import type { HivePendingRequest } from './hive-next-actor'
 import type { SupportedModelId } from './llm'
 import type { DelegationState } from './session-collaboration'
@@ -92,7 +92,7 @@ export interface SessionSummary {
   readonly branches?: readonly SessionBranch[]
   readonly treeUiState?: SessionTreeUiState | null
   /** Resolves this session's working path, so per-session git state can be shown in lists. */
-  readonly environmentMode?: SessionEnvironmentMode
+  readonly workspaceKind?: WorkspaceKind
   readonly worktreePath?: string | null
   /** The Chat folder this Session works in; present only for a Chat (ADR 0076). */
   readonly chatFolderPath?: string
@@ -147,8 +147,8 @@ export interface SessionDetail extends SessionDetailReadWindow {
   readonly archived?: boolean
   readonly createdAt: number
   readonly updatedAt: number
-  /** Session environment mode (ADR 0010); defaults to 'local'. */
-  readonly environmentMode?: SessionEnvironmentMode
+  /** Workspace kind (ADR 0010); defaults to 'local'. */
+  readonly workspaceKind?: WorkspaceKind
   /** Path of this session's Session worktree when in worktree mode. */
   readonly worktreePath?: string | null
   /** The Chat folder this Session works in; present only for a Chat (ADR 0076). */

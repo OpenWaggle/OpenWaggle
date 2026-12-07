@@ -21,7 +21,7 @@ const logger = createLogger('pi-agent-kernel')
 export function createWorktreeLaunchReporter(input: AgentKernelRunInput) {
   let didReport = false
   const environment: WorktreeLaunchEnvironment =
-    input.session.environmentMode === 'worktree' ? 'worktree' : 'local'
+    input.session.workspaceKind === 'worktree' ? 'worktree' : 'local'
   let closed = false
   const onWorktreeLaunch = input.onWorktreeLaunch
     ? (progress: WorktreeLaunchProgress) => {

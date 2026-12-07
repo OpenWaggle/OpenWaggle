@@ -19,7 +19,7 @@ vi.mock('@/features/chat/hooks', () => ({
         ? null
         : {
             id: context.sessionId,
-            environmentMode: 'local',
+            workspaceKind: 'local',
             projectPath: '/repo',
           },
   }),

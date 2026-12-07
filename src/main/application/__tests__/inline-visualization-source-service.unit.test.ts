@@ -24,7 +24,7 @@ const ownerSession = {
   projectPath: '/opened-checkout',
   createdAt: 1,
   updatedAt: 1,
-  environmentMode: 'worktree',
+  workspaceKind: 'worktree',
   worktreePath: '/session-worktree',
 } as const
 const LOADED = { status: 'loaded', contents: '<main>Worktree</main>', sizeBytes: 21 } as const
@@ -118,14 +118,14 @@ describe('readInlineVisualizationSourceOperation in the Session Host', () => {
   }
 
   it.each([
-    { environmentMode: 'worktree', projectPath: '/opened-checkout', roots: ['/session-worktree'] },
-    { environmentMode: 'local', projectPath: '/opened-checkout', roots: ['/opened-checkout'] },
-    { environmentMode: 'local', projectPath: null, roots: [] },
+    { workspaceKind: 'worktree', projectPath: '/opened-checkout', roots: ['/session-worktree'] },
+    { workspaceKind: 'local', projectPath: '/opened-checkout', roots: ['/opened-checkout'] },
+    { workspaceKind: 'local', projectPath: null, roots: [] },
   ] as const)(
-    'reads within the owner Session working directory: $environmentMode, project $projectPath',
-    async ({ environmentMode, projectPath, roots }) => {
+    'reads within the owner Session working directory: $workspaceKind, project $projectPath',
+    async ({ workspaceKind, projectPath, roots }) => {
       listByIds.mockReturnValue(
-        Effect.succeed([fromPartial({ ...ownerSession, environmentMode, projectPath })]),
+        Effect.succeed([fromPartial({ ...ownerSession, workspaceKind, projectPath })]),
       )
 
       await expect(read()).resolves.toEqual(LOADED)

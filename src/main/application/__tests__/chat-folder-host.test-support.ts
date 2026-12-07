@@ -58,7 +58,7 @@ export async function createProjectSessionThroughHost(projectPath: string) {
   return runAppEffect(
     dispatch('sessions:create', [
       projectPath,
-      { environmentMode: 'local', baseRef: null, startFromOrigin: false },
+      { workspaceKind: 'local', baseRef: null, startFromOrigin: false },
     ]),
   )
 }

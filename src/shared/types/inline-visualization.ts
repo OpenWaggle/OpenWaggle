@@ -37,7 +37,7 @@ export interface InlineVisualizationDownloadInput {
 export interface InlineVisualizationSourceOwner {
   readonly id: string
   readonly projectPath: string | null
-  readonly environmentMode?: 'local' | 'worktree'
+  readonly workspaceKind?: 'local' | 'worktree'
   readonly worktreePath?: string | null
 }
 

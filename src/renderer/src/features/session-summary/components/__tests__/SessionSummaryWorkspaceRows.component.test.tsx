@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUIStore } from '@/shell/ui-store'
 import {
   SessionBranchRow,
-  SessionEnvironmentActions,
-  SessionEnvironmentRow,
-} from '../SessionSummaryEnvironmentRows'
+  WorkspaceActions,
+  WorkspaceKindRow,
+} from '../SessionSummaryWorkspaceRows'
 
 const { openPath, copyToClipboard } = vi.hoisted(() => ({
   openPath: vi.fn(),
@@ -32,7 +32,7 @@ function branch(name: string, overrides: Partial<GitBranchInfo> = {}) {
   } satisfies GitBranchInfo
 }
 
-describe('Session Summary environment rows', () => {
+describe('Session Summary workspace rows', () => {
   beforeEach(() => {
     useUIStore.setState({ toastMessage: null, toastData: null })
     openPath.mockReset().mockResolvedValue(undefined)
@@ -51,24 +51,24 @@ describe('Session Summary environment rows', () => {
     })
   })
 
-  it('explains the bound environment and opens the exact working folder', () => {
+  it('explains the bound workspace and opens the exact working folder', () => {
     const canonicalPath =
       '/Users/diego/.codex/worktrees/01a03a0c-20e2-77f3-b7c6-37dce925aead/OpenWaggle'
     render(
       <>
-        <SessionEnvironmentRow environmentMode="worktree" workingPath={canonicalPath} />
-        <SessionEnvironmentActions workingPath={canonicalPath} onToggleTerminal={vi.fn()} />
+        <WorkspaceKindRow workspaceKind="worktree" workingPath={canonicalPath} />
+        <WorkspaceActions workingPath={canonicalPath} onToggleTerminal={vi.fn()} />
       </>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Environment: Worktree' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace: Worktree' }))
 
-    expect(screen.getByText(/environment is fixed after the first message/i)).toBeInTheDocument()
+    expect(screen.getByText(/workspace kind is fixed after the first message/i)).toBeInTheDocument()
     expect(screen.getByText('OpenWaggle')).toBeInTheDocument()
     expect(screen.queryByText(canonicalPath)).toBeNull()
     expect(document.body.textContent).not.toContain('.codex/worktrees')
-    fireEvent.click(screen.getByRole('button', { name: 'Environment: Worktree' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Environment actions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace: Worktree' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open working folder' }))
     expect(openPath).toHaveBeenCalledWith(canonicalPath)
   })
@@ -124,9 +124,9 @@ describe('Session Summary environment rows', () => {
 
   it('reports a working-folder failure', async () => {
     openPath.mockRejectedValueOnce(new Error('The working folder is unavailable.'))
-    render(<SessionEnvironmentActions workingPath="/project" onToggleTerminal={vi.fn()} />)
+    render(<WorkspaceActions workingPath="/project" onToggleTerminal={vi.fn()} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Environment actions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open working folder' }))
     await waitFor(() =>
       expect(useUIStore.getState().toastData).toEqual({
@@ -139,7 +139,7 @@ describe('Session Summary environment rows', () => {
   it('copies the branch name and working path through the desktop clipboard bridge', async () => {
     render(
       <>
-        <SessionEnvironmentActions workingPath="/project" onToggleTerminal={vi.fn()} />
+        <WorkspaceActions workingPath="/project" onToggleTerminal={vi.fn()} />
         <SessionBranchRow
           branch="ow/session-9ebb4e08"
           branches={[branch('ow/session-9ebb4e08')]}
@@ -154,7 +154,7 @@ describe('Session Summary environment rows', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Branch: ow/session-9ebb4e08' }))
     fireEvent.click(screen.getByRole('button', { name: 'Copy branch name' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Environment actions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy working path' }))
 
     expect(copyToClipboard.mock.calls).toEqual([['ow/session-9ebb4e08'], ['/project']])

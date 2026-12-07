@@ -115,7 +115,7 @@ describe('Moving a Chat to a project', () => {
       id: chatId,
       title: before.title,
       projectPath: project,
-      environmentMode: 'local',
+      workspaceKind: 'local',
       movedFromChat: { chatFolderPath: chatFolder, projectPath: project },
     })
     expect(moved.chatFolderPath).toBeUndefined()
@@ -212,7 +212,7 @@ describe('Moving a Chat to a project', () => {
     })
     expect(await sessionDetail(chatId)).toMatchObject({
       projectPath: project,
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
     })
   })
 

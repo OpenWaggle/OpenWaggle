@@ -65,7 +65,7 @@ export function buildSessionProvenance(input: SessionProvenanceInput) {
     indicators.push({ kind: 'git-branch', description: `On branch ${branchName}` })
   }
 
-  if (session.environmentMode === 'worktree') {
+  if (session.workspaceKind === 'worktree') {
     indicators.push({ kind: 'worktree', description: 'Runs in its own worktree' })
   }
 

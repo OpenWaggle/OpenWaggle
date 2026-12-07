@@ -201,7 +201,7 @@ export async function captureWorktreeFirstSend(context: CaptureContext) {
   const { page } = context
   await prepareEssentials(context)
   await openDraft(page)
-  await page.getByRole('button', { name: /^Session environment mode/ }).click()
+  await page.getByRole('button', { name: /^Workspace kind/ }).click()
   await page.getByRole('menuitemradio', { name: /^New worktree/ }).click()
   await sendMessage(page, WORKTREE_PROMPT)
   const created = page.getByRole('button', { name: 'Worktree created' })

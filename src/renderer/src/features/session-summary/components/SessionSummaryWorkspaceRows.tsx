@@ -1,4 +1,4 @@
-import type { GitBranchInfo, SessionEnvironmentMode } from '@shared/types/git'
+import type { GitBranchInfo, WorkspaceKind } from '@shared/types/git'
 import { formatWorktreePathForDisplay } from '@shared/utils/worktree'
 import {
   Check,
@@ -25,21 +25,21 @@ const SUMMARY_POPOVER_CLASS = 'w-72 overflow-hidden p-1.5'
 const SUMMARY_TRIGGER_CLASS =
   'flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-text-secondary transition-colors hover:bg-bg-hover'
 
-const ENVIRONMENT_LABEL: Record<SessionEnvironmentMode, string> = {
+const WORKSPACE_KIND_LABEL: Record<WorkspaceKind, string> = {
   local: 'Local',
   worktree: 'Worktree',
 }
 
-export function SessionEnvironmentRow({
-  environmentMode,
+export function WorkspaceKindRow({
+  workspaceKind,
   workingPath,
 }: {
-  readonly environmentMode: SessionEnvironmentMode
+  readonly workspaceKind: WorkspaceKind
   readonly workingPath: string | null
 }) {
   const [open, setOpen] = useState(false)
-  const Icon = environmentMode === 'worktree' ? GitFork : Laptop
-  const label = ENVIRONMENT_LABEL[environmentMode]
+  const Icon = workspaceKind === 'worktree' ? GitFork : Laptop
+  const label = WORKSPACE_KIND_LABEL[workspaceKind]
   const displayWorkingPath = workingPath ? formatWorktreePathForDisplay(workingPath) : null
 
   return (
@@ -49,14 +49,14 @@ export function SessionEnvironmentRow({
       onOpenChange={setOpen}
       placement="bottom-end"
       role="dialog"
-      ariaLabel="Session environment details"
+      ariaLabel="Workspace details"
       className={SUMMARY_POPOVER_CLASS}
       trigger={({ isOpen, toggle }) => (
         <Button
           variant="unstyled"
           type="button"
           className={SUMMARY_TRIGGER_CLASS}
-          aria-label={`Environment: ${label}`}
+          aria-label={`Workspace: ${label}`}
           aria-expanded={isOpen}
           onClick={toggle}
         >
@@ -66,7 +66,7 @@ export function SessionEnvironmentRow({
         </Button>
       )}
     >
-      <div className={MENU_SECTION_LABEL_CLASS}>Session environment</div>
+      <div className={MENU_SECTION_LABEL_CLASS}>Workspace</div>
       <div className="rounded-md bg-bg-tertiary/60 px-2.5 py-2">
         <div className="flex items-center gap-2 text-sm text-text-primary">
           <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -74,8 +74,8 @@ export function SessionEnvironmentRow({
           <Check aria-hidden="true" className="ml-auto size-3.5 text-accent" />
         </div>
         <p className="mt-1 text-xs text-text-tertiary">
-          The environment is fixed after the first message. Choose another mode when starting a new
-          session.
+          The workspace kind is fixed after the first message. Choose another kind when starting a
+          new session.
         </p>
       </div>
       {displayWorkingPath ? (
@@ -87,7 +87,7 @@ export function SessionEnvironmentRow({
   )
 }
 
-export function SessionEnvironmentActions({
+export function WorkspaceActions({
   workingPath,
   onToggleTerminal,
 }: {
@@ -112,7 +112,7 @@ export function SessionEnvironmentActions({
           variant="unstyled"
           type="button"
           className="grid size-7 place-items-center rounded-md text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-primary"
-          aria-label="Environment actions"
+          aria-label="Workspace actions"
           aria-expanded={isOpen}
           onClick={toggle}
         >
@@ -120,7 +120,7 @@ export function SessionEnvironmentActions({
         </Button>
       )}
     >
-      <div className={MENU_SECTION_LABEL_CLASS}>Environment actions</div>
+      <div className={MENU_SECTION_LABEL_CLASS}>Workspace actions</div>
       <Button
         variant="unstyled"
         role="menuitem"

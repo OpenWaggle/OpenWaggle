@@ -117,7 +117,7 @@ describe('interrupted E2E Session fixtures', () => {
     const sessionId = await seedSingleSession(userDataDir, {
       title: 'Worktree fixture',
       projectPath,
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
       worktreePath,
       updatedAt: 10,
       messages: [],

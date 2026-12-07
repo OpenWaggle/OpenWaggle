@@ -1,5 +1,5 @@
-import type { SessionEnvironmentMode } from '@shared/types/git'
-import { SESSION_ENVIRONMENT_MODES } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
+import { WORKSPACE_KINDS } from '@shared/types/git'
 import { Check, ChevronDown, GitFork, Laptop } from 'lucide-react'
 import { useState } from 'react'
 import type { SessionContextRowState } from '@/features/git/hooks/useSessionContextRow'
@@ -12,12 +12,12 @@ import {
 } from '@/shared/ui/menu-styles'
 import { Popover } from '@/shared/ui/Popover'
 
-const ENV_MODE_LABELS: Record<SessionEnvironmentMode, string> = {
+const WORKSPACE_KIND_LABELS: Record<WorkspaceKind, string> = {
   local: 'Current checkout',
   worktree: 'New worktree',
 }
 
-const ENV_MODE_DESCRIPTIONS: Record<SessionEnvironmentMode, string> = {
+const WORKSPACE_KIND_DESCRIPTIONS: Record<WorkspaceKind, string> = {
   local: 'Run in the checkout opened in OpenWaggle',
   worktree: 'Create an isolated checkout on first send',
 }
@@ -32,7 +32,7 @@ interface SessionContextRowProps {
 /**
  * Left half of the composer context row (WS1b): where the next send will run.
  *
- * This owns only the environment mode. The ref it runs on is owned by the single
+ * This owns only the Workspace kind. The ref it runs on is owned by the single
  * run-target picker on the right of the same row, so no branch string is shown
  * twice. Deliberately one fixed-height row that never grows — rendering worktree
  * options inline used to stack the row and shift the composer on every mode change.
@@ -88,15 +88,17 @@ export function SessionContextRow({ strip }: SessionContextRowProps) {
   }
 
   if (!strip.editable) {
-    const Icon = strip.envMode === 'worktree' ? GitFork : Laptop
+    const Icon = strip.workspaceKind === 'worktree' ? GitFork : Laptop
     return (
       <span
         className="flex min-w-0 items-center gap-2 text-text-secondary"
-        title={`Session environment: ${ENV_MODE_LABELS[strip.envMode]}`}
+        title={`Workspace kind: ${WORKSPACE_KIND_LABELS[strip.workspaceKind]}`}
       >
         <Icon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
         <span className="truncate">
-          {strip.envMode === 'worktree' ? 'Local worktree' : ENV_MODE_LABELS[strip.envMode]}
+          {strip.workspaceKind === 'worktree'
+            ? 'Local worktree'
+            : WORKSPACE_KIND_LABELS[strip.workspaceKind]}
         </span>
       </span>
     )
@@ -111,35 +113,35 @@ export function SessionContextRow({ strip }: SessionContextRowProps) {
         placement="top-start"
         role="menu"
         trigger={({ toggle }) => {
-          const Icon = strip.envMode === 'worktree' ? GitFork : Laptop
+          const Icon = strip.workspaceKind === 'worktree' ? GitFork : Laptop
           return (
             <Button
-              aria-label={`Session environment mode: ${ENV_MODE_LABELS[strip.envMode]}`}
+              aria-label={`Workspace kind: ${WORKSPACE_KIND_LABELS[strip.workspaceKind]}`}
               className={CONTEXT_MENU_TRIGGER_CLASS}
               onClick={toggle}
-              title={ENV_MODE_LABELS[strip.envMode]}
+              title={WORKSPACE_KIND_LABELS[strip.workspaceKind]}
               variant="unstyled"
             >
               <Icon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
               <span className="min-w-0 truncate @max-xl/session-dock:hidden">
-                {ENV_MODE_LABELS[strip.envMode]}
+                {WORKSPACE_KIND_LABELS[strip.workspaceKind]}
               </span>
               <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-text-muted" />
             </Button>
           )
         }}
       >
-        <div className={MENU_SECTION_LABEL_CLASS}>Run environment</div>
-        {SESSION_ENVIRONMENT_MODES.map((mode) => {
+        <div className={MENU_SECTION_LABEL_CLASS}>Workspace kind</div>
+        {WORKSPACE_KINDS.map((mode) => {
           const Icon = mode === 'worktree' ? GitFork : Laptop
-          const checked = mode === strip.envMode
+          const checked = mode === strip.workspaceKind
           return (
             <Button
               aria-checked={checked}
               className={DENSE_MENU_ITEM_CLASS}
               key={mode}
               onClick={() => {
-                strip.setEnvMode(mode)
+                strip.setWorkspaceKind(mode)
                 setOpen(false)
               }}
               role="menuitemradio"
@@ -147,9 +149,9 @@ export function SessionContextRow({ strip }: SessionContextRowProps) {
             >
               <Icon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
               <span className="flex min-w-0 flex-1 flex-col items-start">
-                <span className="font-medium text-text-primary">{ENV_MODE_LABELS[mode]}</span>
+                <span className="font-medium text-text-primary">{WORKSPACE_KIND_LABELS[mode]}</span>
                 <span className="text-xs font-normal text-text-tertiary">
-                  {ENV_MODE_DESCRIPTIONS[mode]}
+                  {WORKSPACE_KIND_DESCRIPTIONS[mode]}
                 </span>
               </span>
               {checked ? (

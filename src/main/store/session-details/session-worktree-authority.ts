@@ -1,6 +1,6 @@
 import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
 import {
   assertSessionAuthoritySnapshotForWorkspace,
@@ -86,7 +86,7 @@ export async function validateSessionWorktreeBirthAuthority(input: {
 
 export async function setSessionWorktree(
   id: SessionId,
-  environmentMode: SessionEnvironmentMode,
+  workspaceKind: WorkspaceKind,
   worktreePath: string | null,
   worktreeBranch?: string,
 ) {
@@ -100,7 +100,7 @@ export async function setSessionWorktree(
           if (!source) {
             yield* sql`
               UPDATE sessions
-              SET environment_mode = ${environmentMode}, worktree_path = ${worktreePath},
+              SET environment_mode = ${workspaceKind}, worktree_path = ${worktreePath},
                   updated_at = ${now}
               WHERE id = ${id}
             `
@@ -122,7 +122,7 @@ export async function setSessionWorktree(
             WHERE source_binding.session_id = ${id}
           `
           const refreshed: { readonly sessionId: string; readonly snapshot: string }[] = []
-          if (environmentMode === 'worktree' && worktreePath) {
+          if (workspaceKind === 'worktree' && worktreePath) {
             for (const peer of peers) {
               const snapshot = decodeSessionAuthoritySnapshot(peer.authority_scope_snapshot_json)
               if (!snapshot) continue
@@ -148,7 +148,7 @@ export async function setSessionWorktree(
           }
           yield* sql`
             UPDATE sessions
-            SET environment_mode = ${environmentMode}, worktree_path = ${worktreePath},
+            SET environment_mode = ${workspaceKind}, worktree_path = ${worktreePath},
                 updated_at = ${now}
             WHERE id = ${id} OR id IN (
               SELECT peer.session_id
@@ -158,7 +158,7 @@ export async function setSessionWorktree(
               WHERE source_binding.session_id = ${id}
             )
           `
-          if (environmentMode === 'worktree' && worktreePath) {
+          if (workspaceKind === 'worktree' && worktreePath) {
             yield* sql`
               UPDATE workspace_resources
               SET working_path = ${worktreePath}, lifecycle_state = ${'ready'},

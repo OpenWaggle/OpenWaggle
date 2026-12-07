@@ -61,7 +61,7 @@ describe('useSessionContextRow project-first setup', () => {
         projectPath: '/test/project',
         isFirstMessage: true,
         session: null,
-        defaultEnvironmentMode: 'local',
+        defaultWorkspaceKind: 'local',
       }),
     )
 
@@ -90,7 +90,7 @@ describe('useSessionContextRow project-first setup', () => {
         projectPath: '/test/project',
         isFirstMessage: true,
         session: null,
-        defaultEnvironmentMode: 'worktree',
+        defaultWorkspaceKind: 'worktree',
       }),
     )
 
@@ -115,7 +115,7 @@ describe('useSessionContextRow project-first setup', () => {
           projectPath,
           isFirstMessage: true,
           session: null,
-          defaultEnvironmentMode: 'local',
+          defaultWorkspaceKind: 'local',
         }),
       { initialProps },
     )
@@ -123,19 +123,19 @@ describe('useSessionContextRow project-first setup', () => {
     expect(result.current.visible).toBe(true)
     expect(result.current.branchStatus).toBe('project-required')
 
-    act(() => result.current.setEnvMode('worktree'))
-    expect(result.current.envMode).toBe('worktree')
+    act(() => result.current.setWorkspaceKind('worktree'))
+    expect(result.current.workspaceKind).toBe('worktree')
     expect(
       useWorktreePlanStore.getState().bySessionId[PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY],
-    ).toEqual({ envMode: 'worktree' })
+    ).toEqual({ workspaceKind: 'worktree' })
 
     // Project selection starts, then the user changes the still-visible control
     // before preference persistence publishes the selected project path.
     act(() => prepareDraftWorktreePlan(null, '/test/project'))
-    act(() => result.current.setEnvMode('local'))
+    act(() => result.current.setWorkspaceKind('local'))
     rerender({ projectPath: '/test/project' })
 
-    expect(result.current.envMode).toBe('local')
+    expect(result.current.workspaceKind).toBe('local')
     expect(result.current.branchStatus).toBe('loading')
 
     act(() => {
@@ -151,12 +151,12 @@ describe('useSessionContextRow project-first setup', () => {
     expect(result.current.baseRef).toBe('main')
     expect(result.current.branchNames).toEqual(['main'])
 
-    act(() => result.current.setEnvMode('worktree'))
-    expect(result.current.envMode).toBe('worktree')
+    act(() => result.current.setWorkspaceKind('worktree'))
+    expect(result.current.workspaceKind).toBe('worktree')
 
     act(() => result.current.setBaseRef('develop'))
 
-    expect(result.current.envMode).toBe('worktree')
+    expect(result.current.workspaceKind).toBe('worktree')
     expect(result.current.baseRef).toBe('develop')
 
     act(() => useGitStore.setState({ isLoadingBranches: true }))

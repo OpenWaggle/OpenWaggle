@@ -123,7 +123,7 @@ describe('resolveFreshWorktreeBaseRef', () => {
 
 describe('refreshFirstRunBranch', () => {
   function kernelInput(extra: {
-    readonly environmentMode?: 'local' | 'worktree'
+    readonly workspaceKind?: 'local' | 'worktree'
     readonly messages?: Message[]
   }) {
     return fromPartial<AgentKernelRunInput>({
@@ -131,7 +131,7 @@ describe('refreshFirstRunBranch', () => {
         id: SessionId('session-1'),
         projectPath: '/repo',
         messages: extra.messages ?? [],
-        ...(extra.environmentMode ? { environmentMode: extra.environmentMode } : {}),
+        ...(extra.workspaceKind ? { workspaceKind: extra.workspaceKind } : {}),
       },
       runId: 'run-1',
       payload: { text: 'Do the work', attachments: [] },
@@ -211,7 +211,7 @@ describe('refreshFirstRunBranch', () => {
 
   it('skips worktree-mode sessions', async () => {
     await Effect.runPromise(
-      refreshFirstRunBranch(kernelInput({ environmentMode: 'worktree' }), '/repo'),
+      refreshFirstRunBranch(kernelInput({ workspaceKind: 'worktree' }), '/repo'),
     )
     expect(pullCurrentBranchFastForwardMock).not.toHaveBeenCalled()
   })

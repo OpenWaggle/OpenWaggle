@@ -19,7 +19,7 @@ describe('stacked action commit path safety', () => {
   it('refuses to commit when no paths were selected, rather than staging the repository', async () => {
     /*
      * The commit phase used to fall back to `git add --all`, which has no pathspec and so
-     * reaches the whole repository - past the opened directory. In local environment mode that
+     * reaches the whole repository - past the opened directory. In a local Workspace that
      * swept the user's unrelated in-flight edits into the commit and `commit_push` pushed them.
      */
     const unexpected: string[] = []

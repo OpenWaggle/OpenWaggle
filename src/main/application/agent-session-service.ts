@@ -193,8 +193,8 @@ function copyAgentSessionToNewSession(input: AgentSessionCopyInput) {
         projectPath: session.projectPath,
         piSessionId: result.piSessionId,
         ...(result.piSessionFile === undefined ? {} : { piSessionFile: result.piSessionFile }),
-        // A fork inherits both: this branch's environment mode, and main's authorization mode.
-        ...(session.environmentMode ? { environmentMode: session.environmentMode } : {}),
+        // A fork inherits both: this branch's Workspace kind, and main's authorization mode.
+        ...(session.workspaceKind ? { workspaceKind: session.workspaceKind } : {}),
         ...(session.authorizationMode === undefined
           ? {}
           : { authorizationMode: session.authorizationMode }),

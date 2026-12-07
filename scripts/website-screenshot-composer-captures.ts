@@ -23,12 +23,13 @@ function dock(page: Page) {
   return regionOf(page.getByRole('region', { name: 'Composer file drop zone' }))
 }
 
-/** The draft's composer with its project, environment and branch row above it. */
+/** The draft's composer with its project, Workspace kind and branch row above it. */
 async function composerRegion(page: Page) {
-  const environment = await regionOf(
-    page.getByRole('button', { name: /^Session environment mode/ }),
+  const workspaceKind = await regionOf(page.getByRole('button', { name: /^Workspace kind/ }))
+  return unionRegion(
+    [workspaceKind, await regionOf(toolbar(page)), await dock(page)],
+    CROP_MARGIN_PX,
   )
-  return unionRegion([environment, await regionOf(toolbar(page)), await dock(page)], CROP_MARGIN_PX)
 }
 
 /** The composer of a new session, as it first appears, with nothing typed. */

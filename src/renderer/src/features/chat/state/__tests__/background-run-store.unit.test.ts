@@ -56,7 +56,7 @@ function assistantTextEvent(messageId: string, delta: string) {
 
 function sessionDetail(
   messages: SessionDetail['messages'] = [],
-  environmentMode: SessionDetail['environmentMode'] = 'worktree',
+  workspaceKind: SessionDetail['workspaceKind'] = 'worktree',
 ) {
   const detail: SessionDetail = {
     id: SESSION_A,
@@ -65,7 +65,7 @@ function sessionDetail(
     messages,
     createdAt: 1,
     updatedAt: 2,
-    environmentMode,
+    workspaceKind,
     worktreePath: '/repo-worktree',
   }
   return detail

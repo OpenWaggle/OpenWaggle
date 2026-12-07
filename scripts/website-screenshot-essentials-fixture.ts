@@ -100,7 +100,7 @@ export async function seedEssentialsSessions(userDataDir: string, project: Essen
     title: INTERRUPTED_SESSION_TITLE,
     projectPath: project.projectPath,
     updatedAt: now - INTERRUPTED_UPDATED_MS,
-    environmentMode: 'worktree',
+    workspaceKind: 'worktree',
     worktreePath: project.featureWorktreePath,
     interruptedRun: true,
     messages: [

@@ -55,7 +55,10 @@ export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetu
               </>
             ) : null}
           </div>
-          {visible && strip.editable && strip.envMode === 'worktree' && section.projectPath ? (
+          {visible &&
+          strip.editable &&
+          strip.workspaceKind === 'worktree' &&
+          section.projectPath ? (
             <WorktreePreparationChoice projectPath={section.projectPath} />
           ) : null}
         </ComposerDock>
