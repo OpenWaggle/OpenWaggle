@@ -1,9 +1,11 @@
 import type { UIMessage } from '@shared/types/chat-ui'
-import { Check, Copy, GitBranch, GitFork } from 'lucide-react'
+import { Check, ClipboardType, Copy, GitBranch, GitFork } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { replyClipboardContent } from '../lib/reply-clipboard'
+import { useChatDisplayMarkdownFormatter } from './ChatDisplayPathContext'
 
 interface TurnReplyActionHandlers {
   readonly onBranchFromMessage?: (messageId: string) => void
@@ -16,7 +18,7 @@ interface TurnReplyActionsProps {
   /** The latest reply keeps its actions in view; earlier ones show them on hover. */
   readonly latest: boolean
   /**
-   * While the Session runs it takes no branch or copy, so only Copy response stays; the bar keeps
+   * While the Session runs it takes no branch or copy, so only the copies stay; the bar keeps
    * its place, so sending does not move the reply above the new turn.
    */
   readonly running: boolean
@@ -55,10 +57,13 @@ function ActionButton({
 /**
  * The actions of a settled turn's reply, at the end of the whole turn: after its folded work, its
  * text, and its changed-files card, which opens the turn's diff (ADR 0055). Continue, Fork, and
- * Copy mirror a user message's Edit, Fork, and Copy.
+ * Copy mirror a user message's Edit, Fork, and Copy. Copy response copies the reply's Markdown;
+ * Copy response as text copies it as it shows, formatted, for chat and document apps.
  */
 export function TurnReplyActions({ message, actions, latest, running }: TurnReplyActionsProps) {
   const { copied, copy } = useCopyToClipboard()
+  const textCopy = useCopyToClipboard()
+  const formatDisplayMarkdown = useChatDisplayMarkdownFormatter()
   const text = replyText(message)
   const onBranchFromMessage = running ? undefined : actions.onBranchFromMessage
   const onForkFromResponse = running ? undefined : actions.onForkFromResponse
@@ -85,9 +90,24 @@ export function TurnReplyActions({ message, actions, latest, running }: TurnRepl
         </ActionButton>
       ) : null}
       {text ? (
-        <ActionButton label="Copy response" onClick={() => copy(text)}>
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-        </ActionButton>
+        <>
+          <ActionButton label="Copy response" onClick={() => copy(text)}>
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          </ActionButton>
+          <ActionButton
+            label="Copy response as text"
+            onClick={() => {
+              const shown = replyClipboardContent(formatDisplayMarkdown(text))
+              textCopy.copy(shown.text, shown.html)
+            }}
+          >
+            {textCopy.copied ? (
+              <Check className="size-3.5" />
+            ) : (
+              <ClipboardType className="size-3.5" />
+            )}
+          </ActionButton>
+        </>
       ) : null}
     </div>
   )

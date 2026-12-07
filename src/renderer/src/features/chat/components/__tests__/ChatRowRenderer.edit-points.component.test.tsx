@@ -10,6 +10,7 @@ import type { ChatRowRenderContext } from '../ChatRowRenderContext'
 
 const ipc = vi.hoisted(() => ({
   copyToClipboard: vi.fn(),
+  copyRichTextToClipboard: vi.fn(),
   listTurnDiffFiles: vi.fn(async (_sessionId: string, turnIds: readonly string[]) =>
     Object.fromEntries(
       turnIds.map(
@@ -143,10 +144,34 @@ describe('Transcript edit and fork points', () => {
       'Continue from here',
       'Fork from this response',
       'Copy response',
+      'Copy response as text',
     ])
     expect(follows(card, bar)).toBe(true)
     await userEvent.click(within(bar).getByRole('button', { name: 'Copy response' }))
     expect(ipc.copyToClipboard).toHaveBeenCalledWith('assistant text')
+  })
+
+  it('copies a reply as it shows, formatted, with its plain text', async () => {
+    const reply = messageRow('assistant', { replyActions: 'latest' })
+    const formatted = {
+      ...reply,
+      message: {
+        ...reply.message,
+        parts: [{ type: 'text' as const, content: '**Gate: pass**\n\n- Re-ran the `gate` job' }],
+      },
+    }
+    const { container } = await renderInMemoryRouter(
+      <ChatRowRenderer row={formatted} context={context()} />,
+    )
+
+    await userEvent.click(
+      within(replyBar(container)).getByRole('button', { name: 'Copy response as text' }),
+    )
+
+    expect(ipc.copyRichTextToClipboard).toHaveBeenCalledWith(
+      'Gate: pass\n\n• Re-ran the gate job',
+      '<p><strong>Gate: pass</strong></p><ul><li>Re-ran the <code>gate</code> job</li></ul>',
+    )
   })
 
   it('offers nothing on an assistant message that is a step of its turn', async () => {
@@ -209,7 +234,7 @@ describe('Transcript edit and fork points', () => {
       />,
     )
 
-    expect(buttonNames(replyBar(container))).toEqual(['Copy response'])
+    expect(buttonNames(replyBar(container))).toEqual(['Copy response', 'Copy response as text'])
   })
 
   it("shows an expanded Waggle turn's changed files and ends the turn with its reply's bar", async () => {
