@@ -61,11 +61,14 @@ describe('Local Session machine frames from a client that does not read', () => 
   let dispatched = 0
   /** While held, every machine frame the Host runs waits, as a slow terminal open does. */
   let held: Promise<void> | null = null
+  /** The size of every answer, as a file read of that size would be. */
+  let answerText = ''
 
   beforeEach(async () => {
     temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-machine-flood-'))
     dispatched = 0
     held = null
+    answerText = ''
   })
 
   afterEach(async () => {
@@ -75,7 +78,8 @@ describe('Local Session machine frames from a client that does not read', () => 
     await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
 
-  async function listenAs(callerId: string) {
+  /** Connects as `callerId`, then reads nothing more unless `read` is set. */
+  async function listenAs(callerId: string, read = false) {
     const endpoint = path.join(temporaryRoot, 'flood.sock')
     handle = await listenLocalSessionServer(endpoint, {
       hostInstanceId: 'host-current',
@@ -86,7 +90,10 @@ describe('Local Session machine frames from a client that does not read', () => 
       dispatchMachine: async ({ channel }) => {
         dispatched += 1
         await held
-        return { contract: 'machine-v1', channel, result: { kind: 'undefined' } }
+        if (answerText === '') {
+          return { contract: 'machine-v1', channel, result: { kind: 'undefined' } }
+        }
+        return { contract: 'machine-v1', channel, result: { kind: 'value', value: answerText } }
       },
     })
     const socket = await connectLocalSessionTestClient(endpoint)
@@ -103,13 +110,13 @@ describe('Local Session machine frames from a client that does not read', () => 
     )
     await expect(reader.next()).resolves.toMatchObject({ accepted: true })
     // It never reads again.
-    socket.pause()
-    return socket
+    if (!read) socket.pause()
+    return { socket, reader }
   }
 
   // Measured before the fix: +1.3 GB of Host memory from 3,072 frames of 512 KiB.
   it('closes a caller other than the desktop app at its first machine frame', async () => {
-    const socket = await listenAs('local-user:machine')
+    const { socket } = await listenAs('local-user:machine')
 
     const result = await flood(socket, 512 * 1024)
 
@@ -120,7 +127,7 @@ describe('Local Session machine frames from a client that does not read', () => 
 
   // Measured before the fix: +560 MB of Host memory from 600,000 small frames.
   it('stops reading a desktop app that keeps sending and never reads its answers', async () => {
-    const socket = await listenAs('gui:local-user')
+    const { socket } = await listenAs('gui:local-user')
 
     const result = await flood(socket, 1024)
 
@@ -136,7 +143,7 @@ describe('Local Session machine frames from a client that does not read', () => 
       release = resolve
     })
     const frameTextBytes = 512 * 1024
-    const socket = await listenAs('gui:local-user')
+    const { socket } = await listenAs('gui:local-user')
 
     await flood(socket, frameTextBytes)
     // Every frame the Host kept now runs; a frame it turned away never does.
@@ -146,5 +153,48 @@ describe('Local Session machine frames from a client that does not read', () => 
     expect(socket.destroyed).toBe(false)
     expect(dispatched).toBeGreaterThan(0)
     expect(dispatched).toBeLessThanOrEqual(MAX_MACHINE_BYTES_PER_CONNECTION / frameTextBytes + 1)
+  }, 30_000)
+
+  it('refuses a stream acknowledgement from a caller other than the desktop app', async () => {
+    const { socket, reader } = await listenAs('local-user:machine', true)
+    const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()))
+
+    socket.write(
+      encodeLocalSessionFrame({
+        kind: 'stream-ack',
+        streamId: 'stream-1',
+        ack: { kind: 'received', through: 0 },
+      }),
+    )
+
+    await expect(reader.next()).resolves.toMatchObject({
+      kind: 'error',
+      code: 'machine_work_requires_desktop_user',
+      errorKind: 'authorization',
+    })
+    await closed
+  })
+
+  // Measured before the fix: 256 lanes of 4 MiB answers held +1,030 MB with the connection open.
+  // Here 32 lanes of 2 MiB pass the 32 MiB stall bound, which closes the connection in 4 s.
+  it('closes a desktop app that leaves its answers unread past the stall bound', async () => {
+    answerText = 'y'.repeat(2 * 1024 * 1024)
+    const lanes = 32
+    const { socket } = await listenAs('gui:local-user')
+    for (let index = 0; index < lanes; index += 1) socket.write(machineFrame(index, ''))
+    await new Promise((resolve) => setTimeout(resolve, 6_000))
+
+    // What the Host wrote before it closed is still there to read; then the socket ends.
+    let receivedBytes = 0
+    socket.on('data', (chunk: Buffer) => {
+      receivedBytes += chunk.byteLength
+    })
+    const closed = new Promise<boolean>((resolve) => socket.once('close', () => resolve(true)))
+    socket.resume()
+    const stillOpen = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 10_000))
+
+    expect(await Promise.race([closed, stillOpen])).toBe(true)
+    expect(dispatched).toBe(lanes)
+    expect(receivedBytes).toBeLessThan(lanes * answerText.length)
   }, 30_000)
 })

@@ -1,4 +1,7 @@
-import type { SessionHostEventEnvelope } from '@shared/types/session-host-event'
+import {
+  DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS,
+  type SessionHostEventEnvelope,
+} from '@shared/types/session-host-event'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { authorizeLocalSessionEvent } from '../local-session-event-authorization'
@@ -43,6 +46,12 @@ describe('Desktop-only sessionless events (ADR 0079)', () => {
     await expect(
       Effect.runPromise(authorizeLocalSessionEvent({ callerId: 'local-user:cli' }, event)),
     ).resolves.toBe(false)
+  })
+
+  it('covers every kind of the desktop-only list', () => {
+    expect(DESKTOP_ONLY_EVENTS.map((payload) => payload.kind).toSorted()).toEqual(
+      [...DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS].toSorted(),
+    )
   })
 
   it('still sends the other sessionless events to every caller without a profile', async () => {

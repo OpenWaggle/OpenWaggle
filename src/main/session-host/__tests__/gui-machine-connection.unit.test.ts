@@ -7,6 +7,7 @@ import {
 } from '../gui-machine-connection'
 import { GuiMachineRequestInvalidError } from '../gui-machine-request'
 import type { LocalSessionFrameReader } from '../local-session-client-connection'
+import { LocalSessionClientProtocolError } from '../local-session-client-protocol-error'
 
 const paths = {
   stateRoot: '/state',
@@ -33,6 +34,44 @@ function droppingHost(beforeDrop: () => void = () => undefined) {
     timeoutMs: 1_000,
   })
   return open
+}
+
+function missingHost() {
+  return Object.assign(new Error('no Host'), { code: 'ENOENT' })
+}
+
+function rejected() {
+  return new LocalSessionClientProtocolError(
+    'authentication_failed',
+    'Local Session authentication failed.',
+    { errorKind: 'authentication', retryable: false },
+  )
+}
+
+/** A machine connection on the test's fake clock, with requests that wait 10 s to connect. */
+function timedMachine(open: GuiMachineConnectionDependencies['open']) {
+  return new GuiMachineConnection(
+    { paths, clientVersion: 'test' },
+    { onStream: vi.fn(), onConnected: vi.fn() },
+    {
+      open,
+      refreshPaths: async (current) => current,
+      connectTimeoutMs: 10_000,
+      now: () => Date.now(),
+      wait: (milliseconds, signal) =>
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, milliseconds)
+          signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer)
+              resolve()
+            },
+            { once: true },
+          )
+        }),
+    },
+  )
 }
 
 describe('GUI machine connection', () => {
@@ -92,31 +131,77 @@ describe('GUI machine connection', () => {
   })
 
   // A sleep of 30 s after ten failures must not make a waiting request fail.
-  it('ends the backoff sleep when a request waits for the connection', async () => {
-    let sleeping: AbortSignal | null = null
-    const open = vi.fn(async () => {
-      throw Object.assign(new Error('no Host'), { code: 'ENOENT' })
-    })
-    const machine = new GuiMachineConnection(
-      { paths, clientVersion: 'test' },
-      { onStream: vi.fn(), onConnected: vi.fn() },
-      {
-        open,
-        refreshPaths: async (current) => current,
-        connectTimeoutMs: 20,
-        wait: (_milliseconds, signal) =>
-          new Promise<void>((resolve) => {
-            sleeping = signal
-            signal.addEventListener('abort', () => resolve(), { once: true })
-          }),
-      },
-    )
+  // A request every 5 ms gave 847 attempts in 5 s; with a rejected credential each one counted
+  // toward the Host-wide authentication throttle.
+  it.each([
+    { refusal: 'a missing Host', error: () => missingHost(), atLeast: 12, atMost: 22 },
+    { refusal: 'a rejected credential', error: () => rejected(), atLeast: 1, atMost: 3 },
+  ])('makes few attempts against $refusal while requests keep waiting', async (input) => {
+    vi.useFakeTimers()
+    try {
+      const open = vi.fn(async () => {
+        throw input.error()
+      })
+      const machine = timedMachine(open)
+      for (let elapsed = 0; elapsed < 5_000; elapsed += 5) {
+        machine.request('test:echo', 'lane', []).catch(() => undefined)
+        await vi.advanceTimersByTimeAsync(5)
+      }
+      machine.close()
 
-    await expect(machine.request('test:echo', 'lane', [])).rejects.toThrow()
-    await vi.waitFor(() => expect(sleeping).not.toBeNull())
-    const attempts = open.mock.calls.length
-    await expect(machine.request('test:echo', 'lane', [])).rejects.toThrow()
-    expect(open.mock.calls.length).toBeGreaterThan(attempts)
+      expect(open.mock.calls.length).toBeGreaterThanOrEqual(input.atLeast)
+      expect(open.mock.calls.length).toBeLessThanOrEqual(input.atMost)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // A request that arrived during an attempt waited out a 30 s sleep.
+  it('starts a short sleep when a request waits as an attempt fails', async () => {
+    vi.useFakeTimers()
+    try {
+      let failAttempt: () => void = () => undefined
+      let blocking = false
+      const open = vi.fn(async () => {
+        if (!blocking) throw missingHost()
+        await new Promise<void>((resolve) => {
+          failAttempt = resolve
+        })
+        throw missingHost()
+      })
+      const machine = timedMachine(open)
+      machine.request('test:echo', 'lane', [], { timeoutMs: 1 }).catch(() => undefined)
+      // Ten failed attempts later the sleep between attempts is 30 s.
+      await vi.advanceTimersByTimeAsync(30_000)
+      blocking = true
+      await vi.advanceTimersByTimeAsync(30_000)
+      const attempts = open.mock.calls.length
+      machine.request('test:echo', 'lane', []).catch(() => undefined)
+      failAttempt()
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(open.mock.calls.length).toBe(attempts + 1)
+      machine.close()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ends the wait of a request that was not sent, and says so', async () => {
+    const machine = timedMachine(async () => {
+      throw missingHost()
+    })
+    const controller = new AbortController()
+    const aborted = machine.request('test:echo', 'lane', [], { signal: controller.signal })
+    controller.abort()
+
+    await expect(aborted).rejects.toMatchObject({
+      name: 'GuiMachineRequestAbortedError',
+      sent: false,
+    })
+    await expect(machine.request('test:echo', 'lane', [], { timeoutMs: 10 })).rejects.toMatchObject(
+      { name: 'GuiMachineRequestAbortedError', sent: false },
+    )
     machine.close()
   })
 
