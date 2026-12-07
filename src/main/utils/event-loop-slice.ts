@@ -33,3 +33,23 @@ export function makeEventLoopSlicer(
     )
   })
 }
+
+/**
+ * The same yield point for Promise code: returns a promise to await once the slice ran for
+ * `budgetMs`, and `undefined` otherwise, so a tight loop does not await on every step.
+ */
+export function makeAsyncEventLoopSlicer(
+  budgetMs = EVENT_LOOP_SLICE_BUDGET_MS,
+  now: () => number = () => performance.now(),
+) {
+  let sliceStartedAt = now()
+  return () => {
+    if (now() - sliceStartedAt < budgetMs) return undefined
+    return new Promise<void>((resolve) => {
+      setImmediate(() => {
+        sliceStartedAt = now()
+        resolve()
+      })
+    })
+  }
+}

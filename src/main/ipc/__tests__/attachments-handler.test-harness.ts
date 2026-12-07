@@ -1,6 +1,17 @@
+/*
+ * The Session Host's attachment operations (ADR 0079) against an in-memory file system: the
+ * Host's own preparation reads the files, and the prepared-attachment registry is written there.
+ */
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 import { type Mock, vi } from 'vitest'
+import type { PreparedAttachment } from '@shared/types/agent'
+import type { HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS } from '@shared/types/host-ui-machine-channels/attachments'
+import {
+  SessionControlAttachmentService,
+  type SessionControlAttachmentServiceShape,
+} from '../../ports/session-control-attachment-service'
 import { resetAttachmentExtractionMocks } from './attachment-extraction-mocks.test-support'
 import {
   type AttachmentFileFixture,
@@ -8,11 +19,14 @@ import {
 } from './attachment-file-handle.test-support'
 
 type TestMock = ReturnType<typeof vi.fn>
+type PrepareAttachmentsInput = Parameters<SessionControlAttachmentServiceShape['prepare']>[0]
+type PrepareAttachmentsMock = Mock<
+  (input: PrepareAttachmentsInput) => Promise<readonly PreparedAttachment[]>
+>
 /** A stand-in for an async `node:fs/promises` function. */
 type AsyncTestMock = Mock<(...args: never[]) => Promise<unknown>>
 
 interface AttachmentHandlerMocks {
-  readonly typedHandleMock: TestMock
   readonly createLoggerMock: TestMock
   readonly attachmentsLoggerMock: {
     readonly debug: TestMock
@@ -33,12 +47,11 @@ interface AttachmentHandlerMocks {
   readonly appGetPathMock: TestMock
   readonly broadcastToWindowsMock: TestMock
   readonly showMessageBoxMock: TestMock
-  readonly dispatchLocalSessionCommandMock: TestMock
+  readonly prepareAttachmentsMock: PrepareAttachmentsMock
   readonly files: Map<string, AttachmentFileFixture>
 }
 
 const mocks: AttachmentHandlerMocks = vi.hoisted(() => ({
-  typedHandleMock: vi.fn(),
   createLoggerMock: vi.fn(),
   attachmentsLoggerMock: {
     debug: vi.fn(),
@@ -59,11 +72,11 @@ const mocks: AttachmentHandlerMocks = vi.hoisted(() => ({
   appGetPathMock: vi.fn(),
   broadcastToWindowsMock: vi.fn(),
   showMessageBoxMock: vi.fn(),
-  dispatchLocalSessionCommandMock: vi.fn(),
+  prepareAttachmentsMock:
+    vi.fn<(input: PrepareAttachmentsInput) => Promise<readonly PreparedAttachment[]>>(),
   files: new Map<string, AttachmentFileFixture>(),
 }))
 
-export const typedHandleMock: TestMock = mocks.typedHandleMock
 export const createLoggerMock: TestMock = mocks.createLoggerMock
 export const attachmentsLoggerMock: AttachmentHandlerMocks['attachmentsLoggerMock'] =
   mocks.attachmentsLoggerMock
@@ -80,74 +93,84 @@ export const unlinkMock: AsyncTestMock = mocks.unlinkMock
 export const appGetPathMock: TestMock = mocks.appGetPathMock
 export const broadcastToWindowsMock: TestMock = mocks.broadcastToWindowsMock
 export const showMessageBoxMock: TestMock = mocks.showMessageBoxMock
-export const dispatchLocalSessionCommandMock: TestMock = mocks.dispatchLocalSessionCommandMock
+/** The Host's attachment store's `prepare`, which reads each file through the in-memory disk. */
+export const prepareAttachmentsMock: PrepareAttachmentsMock = mocks.prepareAttachmentsMock
 export const files: Map<string, AttachmentFileFixture> = mocks.files
 
-vi.mock('../typed-ipc', () => ({
-  typedHandle: typedHandleMock,
-}))
-
-vi.mock('../../application/local-session-command-dispatcher', () => ({
-  dispatchLocalSessionCommand: dispatchLocalSessionCommandMock,
-}))
-vi.mock('../../application/gui-session-command', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../application/gui-session-command')>()),
-  dispatchGuiSessionCommand: dispatchLocalSessionCommandMock,
-}))
-
 vi.mock('../../logger', () => ({
-  createLogger: createLoggerMock.mockImplementation(() => attachmentsLoggerMock),
+  createLogger: mocks.createLoggerMock.mockImplementation(() => mocks.attachmentsLoggerMock),
 }))
 
 vi.mock('node:fs/promises', () => ({
   default: {
-    stat: statMock,
-    readFile: readFileMock,
-    writeFile: writeFileMock,
-    rename: renameMock,
-    rm: rmMock,
-    realpath: realpathMock,
-    mkdir: mkdirMock,
-    open: openMock,
-    readdir: readdirMock,
-    unlink: unlinkMock,
+    stat: mocks.statMock,
+    readFile: mocks.readFileMock,
+    writeFile: mocks.writeFileMock,
+    rename: mocks.renameMock,
+    rm: mocks.rmMock,
+    realpath: mocks.realpathMock,
+    mkdir: mocks.mkdirMock,
+    open: mocks.openMock,
+    readdir: mocks.readdirMock,
+    unlink: mocks.unlinkMock,
   },
-  stat: statMock,
-  readFile: readFileMock,
-  writeFile: writeFileMock,
-  rename: renameMock,
-  rm: rmMock,
-  realpath: realpathMock,
-  mkdir: mkdirMock,
-  open: openMock,
-  readdir: readdirMock,
-  unlink: unlinkMock,
+  stat: mocks.statMock,
+  readFile: mocks.readFileMock,
+  writeFile: mocks.writeFileMock,
+  rename: mocks.renameMock,
+  rm: mocks.rmMock,
+  realpath: mocks.realpathMock,
+  mkdir: mocks.mkdirMock,
+  open: mocks.openMock,
+  readdir: mocks.readdirMock,
+  unlink: mocks.unlinkMock,
 }))
 
 vi.mock('../../utils/broadcast', () => ({
-  broadcastToWindows: broadcastToWindowsMock,
+  broadcastToWindows: mocks.broadcastToWindowsMock,
 }))
 
 vi.mock('electron', () => ({
   app: {
-    getPath: appGetPathMock,
+    getPath: mocks.appGetPathMock,
   },
   dialog: {
-    showMessageBox: showMessageBoxMock,
+    showMessageBox: mocks.showMessageBoxMock,
   },
 }))
 
-export function registeredHandler(name: string) {
-  const call = typedHandleMock.mock.calls.find((c: unknown[]) => c[0] === name)
-  const handler = call?.[1]
-  if (typeof handler !== 'function') {
-    return undefined
-  }
-  return (...args: unknown[]) => Effect.runPromise(handler(...args))
+type AttachmentChannel = (typeof HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS)[number]
+
+const TestAttachmentStore = Layer.succeed(
+  SessionControlAttachmentService,
+  SessionControlAttachmentService.of(
+    fromAny<SessionControlAttachmentServiceShape, unknown>({
+      prepare: (input: PrepareAttachmentsInput) =>
+        Effect.tryPromise({
+          try: () => mocks.prepareAttachmentsMock(input),
+          catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+        }),
+    }),
+  ),
+)
+
+/** Runs a Host effect that needs only the attachment store. */
+export function runWithAttachmentStore<A, E>(
+  effect: Effect.Effect<A, E, SessionControlAttachmentService>,
+) {
+  return Effect.runPromise(effect.pipe(Effect.provide(TestAttachmentStore)))
 }
 
-export function loadAttachmentHandlers() {
-  return import('../attachments-handler')
+/** Calls a channel the Session Host answers, as the window's relay would. */
+export async function hostOperation(channel: AttachmentChannel) {
+  const { dispatchHostUiAttachmentsOperation } =
+    await import('../../application/host-ui-attachments-dispatcher')
+  return (...args: unknown[]) =>
+    runWithAttachmentStore(
+      fromAny<Effect.Effect<unknown, unknown, SessionControlAttachmentService>, unknown>(
+        dispatchHostUiAttachmentsOperation(channel, args, { negotiatedRevision: undefined }),
+      ),
+    )
 }
 
 export function registerFile(
@@ -176,58 +199,29 @@ export function registerDirectory(path: string, mtimeMs = Date.now()) {
   })
 }
 
-export function resetAttachmentHandlerMocks() {
-  typedHandleMock.mockReset()
+/** Resets the mocks and the Host's attachment state; loaded after the mocks, never before. */
+export async function resetAttachmentHandlerMocks() {
   createLoggerMock.mockReset()
   createLoggerMock.mockImplementation(() => attachmentsLoggerMock)
   attachmentsLoggerMock.debug.mockReset()
   attachmentsLoggerMock.info.mockReset()
   attachmentsLoggerMock.warn.mockReset()
   attachmentsLoggerMock.error.mockReset()
-  dispatchLocalSessionCommandMock.mockReset()
-  dispatchLocalSessionCommandMock.mockImplementation((rawInput: unknown) =>
-    Effect.promise(async () => {
-      const input = fromAny<
-        {
-          readonly caller: { readonly workingDirectory: string }
-          readonly payload: {
-            readonly request: {
-              readonly requestId: string
-              readonly entries: readonly {
-                readonly path: string
-                readonly origin?: 'user-file' | 'auto-paste-text'
-              }[]
-              readonly forChat?: true
-            }
-          }
-        },
-        unknown
-      >(rawInput)
-      const { prepareAttachmentFiles, toPublicPreparedAttachment } =
-        await import('../../utils/attachment-preparation')
-      const { decodeLocalSessionCommandResponse } =
-        await import('../../session-host/local-session-client-response')
-      const attachments = await prepareAttachmentFiles({
-        baseDirectory: input.caller.workingDirectory,
-        entries: input.payload.request.entries,
-        ...(input.payload.request.forChat ? { forChat: true } : {}),
-      })
-      return decodeLocalSessionCommandResponse(
-        {
-          kind: 'response',
-          requestId: input.payload.request.requestId,
-          payload: {
-            contract: 'local-attachments-v1',
-            response: {
-              requestId: input.payload.request.requestId,
-              attachments: attachments.map(toPublicPreparedAttachment),
-            },
-          },
-        },
-        input.payload.request.requestId,
-      )
-    }),
-  )
+  prepareAttachmentsMock.mockReset()
+  prepareAttachmentsMock.mockImplementation(async (input: PrepareAttachmentsInput) => {
+    const { prepareAttachmentFiles, toPublicPreparedAttachment } =
+      await import('../../utils/attachment-preparation')
+    const attachments = await prepareAttachmentFiles({
+      baseDirectory: input.baseDirectory,
+      entries: input.entries,
+      ...(input.forChat ? { forChat: true } : {}),
+    })
+    return attachments.map(toPublicPreparedAttachment)
+  })
+  const registry = await import('../../utils/attachment-registry')
+  registry.resetPreparedAttachmentRegistryForTests()
+  const uploads = await import('../../utils/attachment-image-upload')
+  uploads.resetImageUploadsForTests()
   statMock.mockReset()
   readFileMock.mockReset()
   writeFileMock.mockReset()
@@ -265,9 +259,18 @@ export function resetAttachmentHandlerMocks() {
     }
     return file.content
   })
-  writeFileMock.mockImplementation(async (filePath: string, content: string | Buffer) => {
-    registerFile(filePath, content)
-  })
+  writeFileMock.mockImplementation(
+    async (
+      filePath: string,
+      content: string | Uint8Array,
+      options?: { readonly flag?: string },
+    ) => {
+      const bytes =
+        typeof content === 'string' ? Buffer.from(content, 'utf8') : Buffer.from(content)
+      const existing = options?.flag === 'a' ? files.get(filePath)?.content : undefined
+      registerFile(filePath, existing ? Buffer.concat([existing, bytes]) : bytes)
+    },
+  )
   renameMock.mockImplementation(async (sourcePath: string, destinationPath: string) => {
     const source = files.get(sourcePath)
     if (!source) throw new Error(`ENOENT: ${sourcePath}`)
