@@ -34,6 +34,12 @@ const WORKING_HOST_UI_READS: ReadonlySet<string> = new Set([
   'worktrees:measure',
   // Runs `git status` in every worktree of every project.
   'worktrees:inventory',
+  // Scan the Pi session files of the chosen range, which can take minutes on a long history.
+  'usage-cost:get-view',
+  'usage-cost:get-sessions',
+  // The first step of a Git mutation whose confirmed step a drain refuses (ADR 0079).
+  'git:working-tree:revert-all-candidate',
+  'git:stacked-action:plan',
 ])
 
 function loadsPiResources(channel: string, args: readonly unknown[]) {

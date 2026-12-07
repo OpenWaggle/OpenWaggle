@@ -5,11 +5,39 @@ import type { IpcInvokeChannel } from '../ipc'
  * package G). The window relays each with `hostHandle`, and `host-ui-config-dispatcher.ts` routes
  * it.
  */
-export const HOST_UI_REVISION_34_CONFIG_CHANNELS = [] as const satisfies readonly IpcInvokeChannel[]
+export const HOST_UI_REVISION_34_CONFIG_CHANNELS = [
+  'waggle-presets:list',
+  'waggle-presets:save',
+  'waggle-presets:delete',
+  'pi-settings:get-tree-filter-mode',
+  'pi-settings:set-tree-filter-mode',
+  'pi-settings:get-branch-summary-skip-prompt',
+  'standards:get-status',
+  'standards:get-effective-agents',
+  'authorization-grants:list',
+  'usage-cost:get-view',
+  'usage-cost:get-sessions',
+  'access-profiles:manage',
+  // The Host halves of channels whose dialog or client facts stay in the window.
+  'feedback:get-host-diagnostics',
+  'syntax-themes:list-project',
+  'project:canonicalize-path',
+] as const satisfies readonly IpcInvokeChannel[]
 
 /** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */
-export const HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS =
-  [] as const satisfies readonly (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number][]
+export const HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS = [
+  'waggle-presets:list',
+  'pi-settings:get-tree-filter-mode',
+  'pi-settings:get-branch-summary-skip-prompt',
+  'standards:get-status',
+  'standards:get-effective-agents',
+  'authorization-grants:list',
+  'usage-cost:get-view',
+  'usage-cost:get-sessions',
+  'feedback:get-host-diagnostics',
+  'syntax-themes:list-project',
+  'project:canonicalize-path',
+] as const satisfies readonly (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number][]
 
 /** Arguments existing channels gain in revision 34, as the argument count that needs it. */
 export const HOST_UI_REVISION_34_CONFIG_ARGUMENT_COUNTS = {} as const satisfies Partial<
@@ -34,10 +62,16 @@ export const MACHINE_V1_CONFIG_READ_ONLY_CHANNELS =
   [] as const satisfies readonly (typeof MACHINE_V1_CONFIG_CHANNELS)[number][]
 
 /**
- * Channels that change state but start no work, such as answering or cancelling work already
- * running: a draining Host still answers them, so a person can end what holds the drain open.
+ * Channels that change state but start no work: a draining Host still answers them. Saving or
+ * deleting a preset and setting the tree filter are one short file write each.
+ * `access-profiles:manage` stays refused: it stages, records and installs a credential, which
+ * `local-access-v1` from the CLI is refused for during a drain as well.
  */
-export const HOST_UI_REVISION_34_CONFIG_SETTLING_CHANNELS = [] as const satisfies readonly Exclude<
+export const HOST_UI_REVISION_34_CONFIG_SETTLING_CHANNELS = [
+  'waggle-presets:save',
+  'waggle-presets:delete',
+  'pi-settings:set-tree-filter-mode',
+] as const satisfies readonly Exclude<
   (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number],
   (typeof HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS)[number]
 >[]

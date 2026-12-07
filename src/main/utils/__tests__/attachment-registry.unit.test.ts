@@ -145,4 +145,25 @@ describe('prepared attachment registry', () => {
     await expect(rememberPreparedAttachment(later, filePath)).resolves.toBeUndefined()
     expect(await fs.readFile(registryPath, 'utf8')).toContain('attachment-durable-2')
   })
+
+  // One failed read of the registry file must not fail every later prepare until a restart.
+  it('reads the registry again after one read failed', async () => {
+    const { userDataPath, filePath, attachment } = await makeFixture()
+    const registryPath = path.join(userDataPath, 'prepared-attachment-capabilities.json')
+    configurePreparedAttachmentRegistry(userDataPath)
+    await rememberPreparedAttachment(attachment, filePath)
+    resetPreparedAttachmentRegistryForTests()
+    configurePreparedAttachmentRegistry(userDataPath)
+    // A directory where the file goes makes the read fail with EISDIR.
+    await fs.rename(registryPath, `${registryPath}.saved`)
+    await fs.mkdir(registryPath)
+
+    await expect(resolvePreparedAttachmentCapability(attachment)).rejects.toThrow()
+    await fs.rmdir(registryPath)
+    await fs.rename(`${registryPath}.saved`, registryPath)
+
+    await expect(resolvePreparedAttachmentCapability(attachment)).resolves.toMatchObject({
+      id: attachment.id,
+    })
+  })
 })

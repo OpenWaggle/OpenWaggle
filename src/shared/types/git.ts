@@ -82,6 +82,11 @@ export interface GitCommitFailure {
   readonly ok: false
   readonly code: GitCommitErrorCode
   readonly message: string
+  /**
+   * The commit failed after it staged paths or a hook ran, so the working tree changed anyway.
+   * The Session Host sets it so the desktop app knows to tell its windows (ADR 0079).
+   */
+  readonly treeChanged?: true
 }
 
 export type GitCommitResult = GitCommitSuccess | GitCommitFailure
@@ -99,6 +104,8 @@ export const GIT_WORKING_TREE_ERROR_CODES = [
   'no-head',
   'partial-revert',
   'unsafe-revert',
+  /** The working tree changed after the person confirmed a revert; nothing was reverted. */
+  'changed',
   'unknown',
 ] as const
 
@@ -305,3 +312,6 @@ export type GitWorktreeMutationResult = GitWorktreeMutationSuccess | GitWorktree
 
 // VCS status / source control / stacked action types live in ./vcs (kept separate for module size).
 export * from './vcs'
+
+// The Session Host's two-step confirmations (ADR 0079) live in ./git-confirmations.
+export * from './git-confirmations'

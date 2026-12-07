@@ -2,12 +2,20 @@ import type { SessionTreeFilterMode } from '@shared/types/session'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import { SessionTreePreferencesService } from '../../ports/session-tree-preferences-service'
-import { createOpenWagglePiSettingsManager } from './openwaggle-pi-settings-storage'
+import {
+  createOpenWaggleGlobalPiSettingsManager,
+  createOpenWagglePiSettingsManager,
+} from './openwaggle-pi-settings-storage'
 
-const DEFAULT_PROJECT_PATH = process.cwd()
-
+/**
+ * A Chat has no project, so it reads and writes only the global Pi settings. It used to take the
+ * process's working folder as its project, which in the Session Host is wherever the Host started
+ * and in a packaged desktop app was `/`, where no project settings live.
+ */
 function getSettingsManager(projectPath?: string | null) {
-  return createOpenWagglePiSettingsManager(projectPath ?? DEFAULT_PROJECT_PATH)
+  return projectPath
+    ? createOpenWagglePiSettingsManager(projectPath)
+    : createOpenWaggleGlobalPiSettingsManager()
 }
 
 function readTreeFilterMode(projectPath?: string | null) {

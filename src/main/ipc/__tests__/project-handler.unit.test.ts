@@ -1,14 +1,18 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { typedHandleMock, showOpenDialogMock, fromWebContentsMock } = vi.hoisted(() => ({
-  typedHandleMock: vi.fn(),
-  showOpenDialogMock: vi.fn(),
-  fromWebContentsMock: vi.fn(),
-}))
+const { typedHandleMock, showOpenDialogMock, fromWebContentsMock, invokeHostMock } = vi.hoisted(
+  () => ({
+    typedHandleMock: vi.fn(),
+    showOpenDialogMock: vi.fn(),
+    fromWebContentsMock: vi.fn(),
+    invokeHostMock: vi.fn(),
+  }),
+)
 
 vi.mock('../../desktop-shell/desktop-windows', () => ({
   desktopWindows: { fromSurface: fromWebContentsMock },
@@ -19,15 +23,42 @@ vi.mock('../../desktop-shell/dialogs', () => ({
 
 vi.mock('../typed-ipc', async () => {
   const { withLegacyHostOperation } = await import('./legacy-host-operations')
+  class RelayedHostResult {
+    readonly value: unknown
+
+    constructor(value: unknown) {
+      this.value = value
+    }
+  }
   return {
     hostHandle: withLegacyHostOperation(typedHandleMock),
+    relayingHandle: typedHandleMock,
+    RelayedHostResult,
     typedHandle: typedHandleMock,
   }
 })
+// The folder dialog stays in the window; the Session Host resolves the picked path (ADR 0079).
+vi.mock('../../application/gui-session-command-router', () => ({
+  invokeConfiguredHostUi: invokeHostMock,
+}))
 
+import { dispatchHostUiConfigOperation } from '../../application/host-ui-config-dispatcher'
+import type { HostUiRevision34Channel } from '@shared/types/host-ui-machine-channels/revision-34'
 import { requestOpenProject } from '../../open-project-requests'
 import { requestOpenSessionLink } from '../../session-link-requests'
 import { registerProjectHandlers } from '../project-handler'
+import { RelayedHostResult } from '../typed-ipc'
+
+/** The Session Host answering in this process, as an attached GUI's Host would. */
+async function answerFromHost(channel: HostUiRevision34Channel, args: readonly unknown[]) {
+  if (channel !== 'project:canonicalize-path') throw new Error(`Unexpected ${channel}`)
+  const effect = dispatchHostUiConfigOperation(channel, args, { negotiatedRevision: undefined })
+  // Canonicalizing a path reads the disk only; it reaches none of the Host services named.
+  const result = await Effect.runPromise(
+    fromAny<Effect.Effect<Effect.Success<typeof effect>, unknown>, typeof effect>(effect),
+  )
+  return { handled: true, result }
+}
 
 function getRegisteredHandler(name: string) {
   const call = typedHandleMock.mock.calls.find(
@@ -37,7 +68,10 @@ function getRegisteredHandler(name: string) {
   if (typeof handler !== 'function') {
     return undefined
   }
-  return (...args: unknown[]) => Effect.runPromise(handler(...args))
+  return async (...args: unknown[]) => {
+    const result: unknown = await Effect.runPromise(handler(...args))
+    return result instanceof RelayedHostResult ? result.value : result
+  }
 }
 
 describe('registerProjectHandlers', () => {
@@ -47,6 +81,7 @@ describe('registerProjectHandlers', () => {
     typedHandleMock.mockReset()
     showOpenDialogMock.mockReset()
     fromWebContentsMock.mockReset()
+    invokeHostMock.mockReset().mockImplementation(answerFromHost)
   })
 
   afterEach(async () => {
@@ -134,7 +169,7 @@ describe('registerProjectHandlers', () => {
     expect(result).toBe('/tmp/project')
   })
 
-  it('canonicalizes the picked folder through symlinks', async () => {
+  it('has the Session Host canonicalize the picked folder through symlinks', async () => {
     const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-pick-'))
     const realDir = path.join(parent, 'real')
     const aliasPath = path.join(parent, 'alias')
@@ -149,7 +184,30 @@ describe('registerProjectHandlers', () => {
     const result = await handler?.({ sender: { id: 11 } })
 
     expect(result).toBe(await fs.realpath(realDir))
+    expect(invokeHostMock).toHaveBeenCalledWith('project:canonicalize-path', [aliasPath])
     await fs.rm(parent, { recursive: true, force: true })
+  })
+
+  it('refuses a canonical path from the Session Host that is not a string', async () => {
+    invokeHostMock.mockResolvedValue({ handled: true, result: { path: '/tmp/project' } })
+    fromWebContentsMock.mockReturnValue(null)
+    showOpenDialogMock.mockResolvedValue({ canceled: false, filePaths: ['/tmp/project'] })
+    registerProjectHandlers()
+
+    const handler = getRegisteredHandler('project:select-folder')
+
+    await expect(handler?.({ sender: { id: 13 } })).rejects.toThrow('invalid project path')
+  })
+
+  it('never resolves the picked folder itself when no Session Host answers (A-F5)', async () => {
+    invokeHostMock.mockResolvedValue({ handled: false })
+    fromWebContentsMock.mockReturnValue(null)
+    showOpenDialogMock.mockResolvedValue({ canceled: false, filePaths: ['/tmp/project'] })
+    registerProjectHandlers()
+
+    const handler = getRegisteredHandler('project:select-folder')
+
+    await expect(handler?.({ sender: { id: 12 } })).rejects.toThrow('not attached')
   })
 
   it('returns null when the dialog is cancelled', async () => {
