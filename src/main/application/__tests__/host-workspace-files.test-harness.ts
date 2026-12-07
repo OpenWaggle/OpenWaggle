@@ -12,6 +12,7 @@ import {
 } from '../../ports/workspace-file-service'
 import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 import { validateAuthorizedProjectPath } from '../../utils/project-path-validation'
+import type { dispatchHostUiWorkspaceFilesOperation } from '../host-ui-workspace-files-dispatcher'
 
 interface HostWorkspaceFilesHarness {
   /** Every workspace service call, in order: the method and the input it received. */
@@ -75,7 +76,15 @@ function recordingService() {
   })
 }
 
-const services = Layer.mergeAll(
+/**
+ * Every Host service the workspace file operations reach, each a fake here: a new one makes this
+ * fail to compile instead of failing at run time.
+ */
+type WorkspaceFilesHostServices = Effect.Services<
+  ReturnType<typeof dispatchHostUiWorkspaceFilesOperation>
+>
+
+const services: Layer.Layer<WorkspaceFilesHostServices> = Layer.mergeAll(
   Layer.succeed(WorkspaceFileService, recordingService()),
   Layer.succeed(
     WorkspaceProjectAuthorization,
@@ -85,7 +94,10 @@ const services = Layer.mergeAll(
   ),
 )
 
-/** The fakes provide what these operations use; the dispatcher's type names every Host service. */
+/**
+ * The dispatcher's type names the services of every area (about 66); the workspace file
+ * channels reach only those `services` provides, which the type above checks.
+ */
 function runInHost<A>(effect: Effect.Effect<A, unknown, unknown>) {
   return Effect.runPromise(fromAny<Effect.Effect<A, unknown>, typeof effect>(effect))
 }

@@ -1,11 +1,13 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
+import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
 import type { MachineStreamData } from '@shared/types/local-session-protocol'
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { WorkspaceFileError } from '../../errors'
 import {
   WorkspaceFileService,
   type WorkspaceFileServiceShape,
@@ -28,7 +30,11 @@ const watcher: {
 const service = fromPartial<WorkspaceFileServiceShape>({
   watch: ({ subscriber }: { readonly subscriber: WorkspaceFileWatchSubscriber }) =>
     Effect.suspend(() => {
-      if (watcher.fail) return Effect.fail(fromAny(new Error('The folder cannot be watched.')))
+      if (watcher.fail) {
+        return Effect.fail(
+          new WorkspaceFileError({ operation: 'watch', message: 'The folder cannot be watched.' }),
+        )
+      }
       watcher.subscribers.set(subscriber.id, subscriber)
       return Effect.void
     }),
@@ -91,21 +97,32 @@ function desktopConnection(connectionId: string) {
   }
 }
 
-function machine(
+const watchAnswerSchema = Schema.Struct({ workingPath: Schema.String, streamId: Schema.String })
+
+async function machine(
   desktop: ReturnType<typeof desktopConnection>,
   channel: 'workspace-files:watch' | 'workspace-files:unwatch',
-  value: unknown,
+  value: string,
 ) {
-  const effect = dispatchHostMachineRequest({
-    caller: { callerId: 'gui:local-user' },
-    channel,
-    args: [{ kind: 'value', value: fromAny(value) }],
-    context: { connection: desktop.connection, negotiatedRevision: 34 },
-  }).pipe(Effect.provide(services))
-  return Effect.runPromise(fromAny<Effect.Effect<{ result: unknown }>, typeof effect>(effect)).then(
-    ({ result }) =>
-      fromAny<{ kind: string; value: { streamId: string; workingPath: string } }, unknown>(result),
+  const { result } = await Effect.runPromise(
+    dispatchHostMachineRequest({
+      caller: { callerId: 'gui:local-user' },
+      channel,
+      args: [{ kind: 'value', value }],
+      context: { connection: desktop.connection, negotiatedRevision: 34 },
+    }).pipe(Effect.provide(services)),
   )
+  return result
+}
+
+/** Watches the folder for the desktop connection; answers the folder and the stream. */
+async function watch(desktop: ReturnType<typeof desktopConnection>, folder: string) {
+  const result = await machine(desktop, 'workspace-files:watch', folder)
+  return decodeUnknownOrThrow(watchAnswerSchema, result.kind === 'value' ? result.value : null)
+}
+
+function unwatch(desktop: ReturnType<typeof desktopConnection>, streamId: string) {
+  return machine(desktop, 'workspace-files:unwatch', streamId)
 }
 
 function change(...paths: string[]) {
@@ -121,9 +138,9 @@ beforeEach(() => {
 describe('the Files panel watcher as a machine stream', () => {
   it('answers the canonical folder and the stream its changes come on', async () => {
     const desktop = desktopConnection('connection-1')
-    const answer = await machine(desktop, 'workspace-files:watch', PROJECT_PATH)
+    const answer = await watch(desktop, PROJECT_PATH)
 
-    expect(answer.value).toEqual({
+    expect(answer).toEqual({
       workingPath: canonicalProject,
       streamId: 'connection-1-stream-1',
     })
@@ -133,7 +150,7 @@ describe('the Files panel watcher as a machine stream', () => {
   // A window that reads slowly must cost the Host one waiting frame per folder, not a queue.
   it('merges changes into the next frame while one waits for credit, latest wins', async () => {
     const desktop = desktopConnection('connection-2')
-    const { value } = await machine(desktop, 'workspace-files:watch', PROJECT_PATH)
+    const value = await watch(desktop, PROJECT_PATH)
     const subscriber = watcher.subscribers.get(value.streamId)
 
     subscriber?.deliver(change('a.ts'))
@@ -150,26 +167,24 @@ describe('the Files panel watcher as a machine stream', () => {
   it('stops watching when the window unwatches, and only its own connection can', async () => {
     const desktop = desktopConnection('connection-3')
     const other = desktopConnection('connection-4')
-    const { value } = await machine(desktop, 'workspace-files:watch', PROJECT_PATH)
+    const value = await watch(desktop, PROJECT_PATH)
 
-    await machine(other, 'workspace-files:unwatch', value.streamId)
+    await unwatch(other, value.streamId)
     expect(watcher.unwatched).toEqual([])
 
-    await machine(desktop, 'workspace-files:unwatch', value.streamId)
+    await unwatch(desktop, value.streamId)
     await vi.waitFor(() => expect(watcher.unwatched).toEqual([value.streamId]))
     expect(desktop.streams[0]?.closed).toBe(true)
   })
 
   it('stops the watches of a connection that closes', async () => {
     const desktop = desktopConnection('connection-5')
-    const first = await machine(desktop, 'workspace-files:watch', PROJECT_PATH)
-    const second = await machine(desktop, 'workspace-files:watch', PROJECT_PATH)
+    const first = await watch(desktop, PROJECT_PATH)
+    const second = await watch(desktop, PROJECT_PATH)
 
     desktop.close()
 
-    await vi.waitFor(() =>
-      expect(watcher.unwatched).toEqual([first.value.streamId, second.value.streamId]),
-    )
+    await vi.waitFor(() => expect(watcher.unwatched).toEqual([first.streamId, second.streamId]))
     expect(watcher.subscribers.size).toBe(0)
   })
 
@@ -177,18 +192,16 @@ describe('the Files panel watcher as a machine stream', () => {
     const desktop = desktopConnection('connection-6')
     watcher.fail = true
 
-    await expect(machine(desktop, 'workspace-files:watch', PROJECT_PATH)).rejects.toThrow(
-      'The folder cannot be watched.',
-    )
+    await expect(watch(desktop, PROJECT_PATH)).rejects.toThrow('The folder cannot be watched.')
     expect(desktop.streams[0]?.closed).toBe(true)
   })
 
   it('refuses a folder the Host does not authorize, before opening a stream', async () => {
     const desktop = desktopConnection('connection-7')
 
-    await expect(
-      machine(desktop, 'workspace-files:watch', path.dirname(PROJECT_PATH)),
-    ).rejects.toThrow('Project path is not authorized')
+    await expect(watch(desktop, path.dirname(PROJECT_PATH))).rejects.toThrow(
+      'Project path is not authorized',
+    )
     expect(desktop.streams).toEqual([])
   })
 })
