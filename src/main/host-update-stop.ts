@@ -5,6 +5,7 @@ import {
   askRunHandling,
   openPromptTerminal,
   runsNoun,
+  runsPhrase,
   type UpdateRunChoice,
 } from './host-update-prompt'
 import type { LocalSessionCliClientInput } from './local-session-cli-client'
@@ -50,6 +51,14 @@ export interface HostUpdateStopDependencies {
   readonly wait: (milliseconds: number) => Promise<void>
 }
 
+export interface HostUpdateStopOptions {
+  /**
+   * `--if-idle`: never ask and never wait. A Host with active Runs is left running and the stop
+   * reports `cancelled`, for scripts and package managers that cannot answer (ADR 0078).
+   */
+  readonly ifIdle: boolean
+}
+
 /** Like the desktop app's Restart when idle: poll, and count Runs started meanwhile. */
 const RUN_POLL_INTERVAL_MS = 3_000
 /** The shell's status for a command ended by Ctrl-C (128 + SIGINT). */
@@ -93,7 +102,10 @@ async function waitForRuns(dependencies: HostUpdateStopDependencies, activeRuns:
 }
 
 /** Settle the Host's active Runs as the user chooses, then stop it. */
-async function settleRunsAndRelease(dependencies: HostUpdateStopDependencies) {
+async function settleRunsAndRelease(
+  dependencies: HostUpdateStopDependencies,
+  options: HostUpdateStopOptions,
+) {
   if (dependencies.desktopAppRunning()) {
     const report: HostUpdateStopReport = { state: 'desktop-open', activeRuns: 0 }
     return report
@@ -105,6 +117,10 @@ async function settleRunsAndRelease(dependencies: HostUpdateStopDependencies) {
   }
   const { activeRuns } = host
   if (activeRuns > 0) {
+    if (options.ifIdle) {
+      const report: HostUpdateStopReport = { state: 'cancelled', activeRuns }
+      return report
+    }
     // An older Host cannot be told to stop its Runs; it hands over once they end.
     const choice = host.handingOver ? 'when-idle' : await dependencies.chooseRunHandling(activeRuns)
     if (choice === 'cancel') {
@@ -133,11 +149,14 @@ async function settleRunsAndRelease(dependencies: HostUpdateStopDependencies) {
 /** A Host that another client, such as `openwaggle mcp serve`, started again is stopped once more. */
 const RELEASE_ATTEMPTS = 2
 
-export async function stopSessionHostForUpdate(dependencies: HostUpdateStopDependencies) {
-  let report = await settleRunsAndRelease(dependencies)
+export async function stopSessionHostForUpdate(
+  dependencies: HostUpdateStopDependencies,
+  options: HostUpdateStopOptions = { ifIdle: false },
+) {
+  let report = await settleRunsAndRelease(dependencies, options)
   for (let attempt = 1; attempt < RELEASE_ATTEMPTS && report.state === 'replaced'; attempt++) {
     // The new Host may have Runs of its own; they are asked about like the first Host's.
-    const again = await settleRunsAndRelease(dependencies)
+    const again = await settleRunsAndRelease(dependencies, options)
     report = { ...again, activeRuns: Math.max(report.activeRuns, again.activeRuns) }
   }
   return report
@@ -155,7 +174,14 @@ const HOST_UPDATE_STOP_MESSAGES: Readonly<Record<HostUpdateStopState, string>> =
     'OpenWaggle is open, so it keeps its Session Host. Quit OpenWaggle, then run `openwaggle host stop --update`.',
 }
 
-export function formatHostUpdateStopReport(report: HostUpdateStopReport) {
+export function formatHostUpdateStopReport(
+  report: HostUpdateStopReport,
+  options: HostUpdateStopOptions = { ifIdle: false },
+) {
+  // Nobody cancelled an `--if-idle` stop; it found Runs still working.
+  if (options.ifIdle && report.state === 'cancelled') {
+    return `${runsPhrase(report.activeRuns)} still working, so the Session Host keeps running.`
+  }
   return HOST_UPDATE_STOP_MESSAGES[report.state]
 }
 
