@@ -1,0 +1,220 @@
+import { EventEmitter } from 'node:events'
+import * as Effect from 'effect/Effect'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+interface MachineHandleOptions {
+  readonly laneKey?: (event: unknown, ...args: unknown[]) => string
+  readonly prepareRemoteArgs?: (event: unknown, ...args: unknown[]) => readonly unknown[]
+}
+
+const mocks = vi.hoisted(() => ({
+  machineHandles: new Map<string, MachineHandleOptions>(),
+  sendHandlers: new Map<string, (...args: unknown[]) => Promise<unknown>>(),
+  streamHandlers: new Map<string, (streamId: string, event: unknown) => void>(),
+  reconnected: new Array<() => void>(),
+  requestGuiMachine: vi.fn<
+    (
+      channel: string,
+      laneKey: string,
+      args: readonly unknown[],
+      options?: unknown,
+    ) => Promise<unknown>
+  >(async () => undefined),
+  acknowledge: vi.fn(),
+  broadcast: vi.fn(),
+  surfaces: new Map<number, { send: ReturnType<typeof vi.fn>; isDestroyed: () => boolean }>(),
+}))
+
+vi.mock('../typed-ipc', () => ({
+  machineHandle: (channel: string, options: MachineHandleOptions = {}) => {
+    mocks.machineHandles.set(channel, options)
+  },
+  typedOn: (channel: string, handler: (...args: unknown[]) => Effect.Effect<unknown, unknown>) => {
+    mocks.sendHandlers.set(channel, (...args: unknown[]) => Effect.runPromise(handler(...args)))
+  },
+}))
+vi.mock('../../session-host/gui-machine-client', () => ({
+  requestGuiMachine: mocks.requestGuiMachine,
+  acknowledgeGuiMachineStream: mocks.acknowledge,
+  onGuiMachineStream: (kind: string, handler: (streamId: string, event: unknown) => void) => {
+    mocks.streamHandlers.set(kind, handler)
+  },
+  onGuiMachineReconnected: (listener: () => void) => {
+    mocks.reconnected.push(listener)
+  },
+}))
+vi.mock('../../desktop-shell/renderer-surfaces', () => ({
+  rendererSurfaces: { fromId: (id: number) => mocks.surfaces.get(id) ?? null },
+}))
+vi.mock('../../utils/broadcast', () => ({ broadcastToWindows: mocks.broadcast }))
+
+const { cleanupTerminals, registerTerminalHandlers } = await import('../terminal-handler')
+const { GuiMachineConnectionUnavailableError } =
+  await import('../../session-host/gui-machine-request')
+
+const OPEN_INPUT = { ownerKey: 'session-1', terminalId: 'main', cwd: '/repo', cols: 80, rows: 24 }
+
+function windowSurface(id: number) {
+  const sender = Object.assign(new EventEmitter(), { id })
+  const surface = { send: vi.fn(), isDestroyed: () => false }
+  mocks.surfaces.set(id, surface)
+  return { event: { sender }, sender, surface }
+}
+
+function handle(channel: string) {
+  const options = mocks.machineHandles.get(channel)
+  if (!options) throw new Error(`${channel} is not relayed`)
+  return {
+    lane: (event: unknown, ...args: unknown[]) => options.laneKey?.(event, ...args),
+    remoteArgs: (event: unknown, ...args: unknown[]) =>
+      options.prepareRemoteArgs?.(event, ...args) ?? args,
+  }
+}
+
+function relay(kind: string, streamId: string, event: unknown) {
+  mocks.streamHandlers.get(kind)?.(streamId, event)
+}
+
+const outputEvent = (surfaces: string[]) => ({
+  ownerKey: 'session-1',
+  terminalId: 'main',
+  event: { type: 'output', data: 'hi', outputGeneration: 1, startOffset: 0, endOffset: 2 },
+  surfaces,
+})
+
+let nextSurfaceId = 100
+
+describe('the window relay for Host terminals', () => {
+  beforeEach(() => {
+    mocks.requestGuiMachine.mockClear()
+    mocks.acknowledge.mockClear()
+    mocks.broadcast.mockClear()
+    mocks.machineHandles.clear()
+    mocks.sendHandlers.clear()
+    mocks.streamHandlers.clear()
+    mocks.reconnected.length = 0
+    registerTerminalHandlers()
+    nextSurfaceId += 10
+  })
+
+  it('keeps one lane per terminal so its input stays in order', () => {
+    const { event } = windowSurface(nextSurfaceId)
+    expect(handle('terminal:write').lane(event, 'session-1', 'main', 'ls')).toBe(
+      'terminal:session-1:main',
+    )
+    expect(handle('terminal:open').lane(event, OPEN_INPUT)).toBe('terminal:session-1:main')
+    expect(handle('terminal:get-activity-snapshot').lane(event)).toBe('terminal-activity')
+  })
+
+  it('names the calling page, and a new page after a reload, detaching the page that ended', () => {
+    const id = nextSurfaceId
+    const { event, sender } = windowSurface(id)
+    expect(handle('terminal:open').remoteArgs(event, OPEN_INPUT)).toEqual([OPEN_INPUT, `${id}.0`])
+    expect(handle('terminal:detach').remoteArgs(event, 'session-1', 'main')).toEqual([
+      'session-1',
+      'main',
+      `${id}.0`,
+    ])
+
+    sender.emit('did-start-loading')
+
+    expect(mocks.requestGuiMachine).toHaveBeenCalledWith(
+      'terminal:detach-surface',
+      `terminal-surface:${id}.0`,
+      [`${id}.0`],
+    )
+    expect(handle('terminal:restart').remoteArgs(event, OPEN_INPUT)).toEqual([
+      OPEN_INPUT,
+      `${id}.1`,
+    ])
+  })
+
+  it('hands an event to the pages it names, and the renderer acknowledgement back to its stream', async () => {
+    const id = nextSurfaceId
+    const { event, surface } = windowSurface(id)
+    handle('terminal:open').remoteArgs(event, OPEN_INPUT)
+
+    relay('terminal-event', 'stream-1', outputEvent([`${id}.0`]))
+
+    expect(surface.send).toHaveBeenCalledExactlyOnceWith('terminal:event', {
+      ownerKey: 'session-1',
+      terminalId: 'main',
+      event: outputEvent([]).event,
+    })
+    expect(mocks.acknowledge).not.toHaveBeenCalled()
+    await mocks.sendHandlers.get('terminal:ack-output')?.({}, 'session-1', 'main', 1, 2)
+    expect(mocks.acknowledge).toHaveBeenCalledExactlyOnceWith('stream-1', {
+      kind: 'terminal-output',
+      ownerKey: 'session-1',
+      terminalId: 'main',
+      outputGeneration: 1,
+      endOffset: 2,
+    })
+  })
+
+  it('acknowledges at once a chunk no page could take, and detaches the page that left', () => {
+    const id = nextSurfaceId
+    const { event, sender } = windowSurface(id)
+    handle('terminal:open').remoteArgs(event, OPEN_INPUT)
+    sender.emit('destroyed')
+    mocks.surfaces.delete(id)
+    mocks.requestGuiMachine.mockClear()
+
+    relay('terminal-event', 'stream-2', outputEvent([`${id}.0`]))
+
+    expect(mocks.acknowledge).toHaveBeenCalledWith(
+      'stream-2',
+      expect.objectContaining({ outputGeneration: 1, endOffset: 2 }),
+    )
+    expect(mocks.requestGuiMachine).toHaveBeenCalledWith(
+      'terminal:detach-surface',
+      `terminal-surface:${id}.0`,
+      [`${id}.0`],
+    )
+  })
+
+  it('asks every pane to reattach after the machine connection comes back', () => {
+    const id = nextSurfaceId
+    const { event, surface } = windowSurface(id)
+    handle('terminal:open').remoteArgs(event, OPEN_INPUT)
+
+    for (const listener of mocks.reconnected) listener()
+
+    expect(surface.send).toHaveBeenCalledWith('terminal:event', {
+      ownerKey: 'session-1',
+      terminalId: 'main',
+      event: { type: 'reattach-required' },
+    })
+    expect(mocks.requestGuiMachine).toHaveBeenCalledWith(
+      'terminal:get-activity-snapshot',
+      'terminal-activity',
+      [],
+    )
+  })
+
+  it('forwards activity snapshots to every window', () => {
+    const snapshot = { revision: 3, summaries: [], truncated: false }
+    relay('terminal-activity', 'stream-3', snapshot)
+    expect(mocks.broadcast).toHaveBeenCalledWith('terminal:activity-snapshot', snapshot)
+  })
+
+  it('asks the Host to close every terminal on a clean quit, and quits when it is unreachable', async () => {
+    await cleanupTerminals()
+    expect(mocks.requestGuiMachine).toHaveBeenCalledWith(
+      'terminal:close-all',
+      'terminal-quit',
+      [],
+      {
+        timeoutMs: 30_000,
+      },
+    )
+
+    mocks.requestGuiMachine.mockRejectedValueOnce(
+      new GuiMachineConnectionUnavailableError('terminal:close-all'),
+    )
+    await expect(cleanupTerminals()).resolves.toBeUndefined()
+
+    mocks.requestGuiMachine.mockRejectedValueOnce(new Error('process tree still running'))
+    await expect(cleanupTerminals()).rejects.toThrow('process tree still running')
+  })
+})
