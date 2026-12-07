@@ -1,3 +1,4 @@
+import type { MachineStreamAck, MachineStreamData } from '@shared/types/local-session-protocol'
 import type {
   TerminalActivitySnapshot,
   TerminalEventPayload,
@@ -6,7 +7,30 @@ import type {
 } from '@shared/types/terminal'
 import { Brand, Context } from 'effect'
 import type { Effect as EffectType } from 'effect/Effect'
-import type { HostMachineConnection } from '../application/host-machine-connection'
+
+/**
+ * What the sink needs of a desktop app's persistent machine connection (ADR 0079): streams whose
+ * frames wait for the connection's credit, and the end of the connection.
+ */
+export interface TerminalEventConnection {
+  readonly connectionId: string
+  readonly openStream: (options?: {
+    /** The app acknowledged something the stream's owner handles, such as written output. */
+    readonly onAcknowledge?: (ack: Exclude<MachineStreamAck, { readonly kind: 'received' }>) => void
+    /** Runs once when the stream ends, including when its connection closes. */
+    readonly onClose?: () => void
+  }) => TerminalEventStream
+  /** Runs `listener` once when the connection closes; returns a function that removes it. */
+  readonly onClose: (listener: () => void) => () => void
+}
+
+/** One stream to one desktop connection. */
+export interface TerminalEventStream {
+  readonly streamId: string
+  /** True once the frame is queued for the app; false when the stream or connection closed. */
+  readonly send: (data: MachineStreamData) => Promise<boolean>
+  readonly close: () => void
+}
 
 const SURFACE_SEPARATOR = '/'
 const TerminalSurfaceId = Brand.nominal<TerminalSurfaceId>()
@@ -50,7 +74,7 @@ export interface TerminalEventSinkShape {
    * Lets the surfaces of one desktop connection receive events, and sends it every activity
    * snapshot from now on. Binding a connection twice does nothing.
    */
-  readonly bindConnection: (connection: HostMachineConnection) => EffectType<void>
+  readonly bindConnection: (connection: TerminalEventConnection) => EffectType<void>
   /** Sends the activity of every terminal to every bound connection, only the latest one. */
   readonly publishActivity: (snapshot: TerminalActivitySnapshot) => void
 }
