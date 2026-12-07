@@ -121,8 +121,9 @@ describe('the Session Host half of the paused-tools notice', () => {
       'terminal-admission',
       [],
     )
+    expect(issue).toMatch(/^Desktop tools are paused\. /)
     expect(issue).toContain('dev server')
-    expect(issue).toContain('new terminals work')
+    expect(issue).toContain('New terminals work')
   })
 
   it('names the previous version when its terminals are in doubt', async () => {

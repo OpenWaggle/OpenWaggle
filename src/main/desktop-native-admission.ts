@@ -14,10 +14,11 @@ const logger = createLogger('desktop-native-admission')
 const DEFAULT_QUARANTINE_REASON =
   'Desktop tools are paused. The previous OpenWaggle window closed without confirming that what it started had stopped. Sessions remain available, but browser previews, archiving or deleting sessions, and removing worktrees are unavailable. If no Git operation was interrupted, choose Recover desktop tools.'
 /** The Session Host's half: terminals it or an older window could not prove stopped. */
+const PAUSED = 'Desktop tools are paused.'
 const TERMINALS_IN_DOUBT_REASON =
-  'Terminals that were running before OpenWaggle stopped unexpectedly may still be running. Archiving or deleting their sessions and removing their worktrees are paused; new terminals work. If nothing you started from those terminals is still running, such as a dev server, a file watcher, or a background job, choose Recover desktop tools.'
+  'Terminals that were running when OpenWaggle stopped unexpectedly may still be running. Archiving or deleting their sessions and removing their worktrees are unavailable. New terminals work. If nothing you started from those terminals is still running, such as a dev server, a file watcher, or a background job, choose Recover desktop tools.'
 const LEGACY_TERMINALS_IN_DOUBT_REASON =
-  'Terminals of the previous OpenWaggle version may still be running, since it closed without confirming they had stopped. Archiving or deleting sessions and removing worktrees are paused; new terminals work. If nothing you started from its terminals is still running, such as a dev server, a file watcher, or a background job, choose Recover desktop tools.'
+  'The previous OpenWaggle version closed without confirming that its terminals had stopped. Archiving or deleting sessions and removing worktrees are unavailable. New terminals work. If nothing you started from its terminals is still running, such as a dev server, a file watcher, or a background job, choose Recover desktop tools.'
 const ADMISSION_LANE = 'terminal-admission'
 
 const terminalsInDoubtSchema = Schema.NullOr(
@@ -130,8 +131,8 @@ export async function readDesktopNativeAdmissionIssue() {
       return null
     })
   const terminalIssue = terminalsInDoubtReason(inDoubt)
-  if (browserIssue === null) return terminalIssue
-  return terminalIssue === null ? browserIssue : `${browserIssue} ${terminalIssue}`
+  if (terminalIssue === null) return browserIssue
+  return browserIssue === null ? `${PAUSED} ${terminalIssue}` : `${browserIssue} ${terminalIssue}`
 }
 
 /**

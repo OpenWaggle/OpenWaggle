@@ -17,7 +17,7 @@ export class TerminalsInDoubtError extends Error {
   constructor(subject: 'session' | 'worktree') {
     super(
       subject === 'session'
-        ? `Terminals of this Session may still be running from before OpenWaggle stopped unexpectedly. ${RECOVER_HINT}`
+        ? `Terminals of this session may still be running from before OpenWaggle stopped unexpectedly. ${RECOVER_HINT}`
         : `Terminals in this worktree may still be running from before OpenWaggle stopped unexpectedly. ${RECOVER_HINT}`,
     )
     this.name = 'TerminalsInDoubtError'
