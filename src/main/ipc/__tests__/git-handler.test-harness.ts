@@ -5,6 +5,8 @@
  */
 
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
+import { LOCAL_SESSION_MACHINE_WORK_REVISION } from '@shared/types/local-session-protocol-revisions'
+import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import type * as Layer from 'effect/Layer'
 import { type Mock, vi } from 'vitest'
@@ -61,15 +63,51 @@ class RelayedHostResultDouble {
   }
 }
 
-/** Runs a Host UI Git call with the Host's own dispatcher, as the Session Host does. */
+/**
+ * Runs a Host UI Git call as the Session Host does: through `dispatchHostUiRequest`, with each
+ * argument and the answer carried as JSON over the wire.
+ */
 async function runOnHost(channel: string, args: readonly unknown[]) {
   mocks.hostCalls(channel, args)
-  const { dispatchHostUiGitOperation, isHostUiGitChannel } =
-    await import('../../application/host-ui-git-dispatcher')
+  const [{ isHostUiGitChannel }, { dispatchHostUiRequest }, { toHostUiJsonValue }] =
+    await Promise.all([
+      import('../../application/host-ui-git-dispatcher'),
+      import('../../application/host-ui-request-dispatcher'),
+      import('@shared/host-ui-json'),
+    ])
   if (!isHostUiGitChannel(channel)) return { handled: false as const }
-  const operation = dispatchHostUiGitOperation(channel, args, { negotiatedRevision: undefined })
-  const result: unknown = await Effect.runPromise(Effect.provide(operation, hostLayer()))
+  const request = dispatchHostUiRequest({
+    caller: { callerId: 'gui:local-user' },
+    negotiatedRevision: LOCAL_SESSION_MACHINE_WORK_REVISION,
+    request: {
+      contractVersion: 1,
+      requestId: `git-handler-${channel}`,
+      channel,
+      args: args.map((argument) =>
+        argument === undefined
+          ? { kind: 'undefined' as const }
+          : {
+              kind: 'value' as const,
+              value: JSON.parse(JSON.stringify(toHostUiJsonValue(argument))),
+            },
+      ),
+    },
+  }).pipe(Effect.provide(hostLayer()))
+  // The dispatcher's type names every Host service; Git work reaches only the Session store.
+  const answer = await Effect.runPromise(
+    fromAny<Effect.Effect<HostUiAnswer>, typeof request>(request),
+  )
+  const wire = answer.response.result
+  const result: unknown = wire.kind === 'value' ? JSON.parse(JSON.stringify(wire.value)) : undefined
   return { handled: true as const, result }
+}
+
+interface HostUiAnswer {
+  readonly response: {
+    readonly result:
+      | { readonly kind: 'value'; readonly value: unknown }
+      | { readonly kind: 'undefined' }
+  }
 }
 
 function hostRelay(channel: HostBackedGuiChannel, options: HostRelayOptions = {}) {
@@ -98,9 +136,39 @@ vi.mock('../../application/gui-session-command-router', () => ({
   invokeConfiguredHostUiRaw: runOnHost,
 }))
 
-vi.mock('node:child_process', () => ({
-  execFile: mocks.execFileMock,
-}))
+/*
+ * Git whose output can pass any buffer is streamed through `spawn` (the revert fingerprint). It
+ * answers from the same `execFileMock`, so a test scripts every Git command in one place.
+ */
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>()
+  const { EventEmitter } = await import('node:events')
+  const { PassThrough } = await import('node:stream')
+  const git = {
+    execFile: mocks.execFileMock,
+    spawn: (command: string, args: string[], options: unknown) => {
+      const stdout = new PassThrough()
+      const child = Object.assign(new EventEmitter(), { stdout })
+      const answer = (error: unknown, output: unknown) => {
+        const code =
+          error === null || error === undefined
+            ? 0
+            : typeof Reflect.get(Object(error), 'code') === 'number'
+              ? Reflect.get(Object(error), 'code')
+              : 1
+        // After the caller attached its listeners to the child it got back.
+        setImmediate(() => {
+          stdout.on('end', () => child.emit('close', code))
+          stdout.end(typeof output === 'string' ? output : '')
+        })
+      }
+      Reflect.apply(mocks.execFileMock, undefined, [command, args, options, answer])
+      return child
+    },
+  }
+  // The Host's module graph reads the rest of the module, and its default export, too.
+  return { ...actual, ...git, default: { ...actual, ...git } }
+})
 
 vi.mock('../../desktop-shell/desktop-windows', () => ({
   desktopWindows: { fromSurface: mocks.fromWebContentsMock },
@@ -149,6 +217,9 @@ export async function loadGitHandlers() {
   const [handlers, statusCache] = await Promise.all([
     import('../git'),
     import('../../services/git-status-cache'),
+    // Loaded up front, so a test that times its first Git read does not time the module graph.
+    import('../../application/host-ui-request-dispatcher'),
+    import('../../application/host-ui-git-operations'),
   ])
   return { ...handlers, invalidateGitStatusCache: statusCache.invalidateGitStatusCache }
 }
