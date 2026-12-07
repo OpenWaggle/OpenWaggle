@@ -162,6 +162,7 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   cursor_expired: 'conflict',
   cursor_mismatch: 'conflict',
   subscription_limit_exceeded: 'conflict',
+  machine_lane_backpressure: 'conflict',
   target_ambiguous: 'conflict',
   target_is_source: 'conflict',
   targets_empty: 'conflict',

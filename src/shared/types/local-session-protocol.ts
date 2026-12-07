@@ -1,5 +1,6 @@
 import type { SchemaType } from '@shared/schema'
 import type { localSessionCommandResultSchema } from '@shared/schemas/local-session-command-response'
+import type { machineStreamAckSchema } from '@shared/schemas/local-session-machine'
 import type { localSessionNegotiationResultSchema } from '@shared/schemas/local-session-negotiation'
 import type {
   localSessionClientHelloSchema,
@@ -8,6 +9,8 @@ import type {
 import type { SessionHostErrorKind } from '../domain/session-host-refusals'
 import type { BackgroundRunSnapshot } from './background-run'
 import type { SessionHostEventCursor, SessionHostEventEnvelope } from './session-host-event'
+import type { TerminalEventPayload } from './terminal'
+import type { WorkspaceFilesChangedEvent } from './workspace-files'
 export const LOCAL_SESSION_PROTOCOL_NAME = 'openwaggle-local-session' as const
 export const LOCAL_SESSION_MAX_CLIENT_VERSION_LENGTH = 128
 export const LOCAL_SESSION_MAX_SUPPORTED_REVISIONS = 16
@@ -19,6 +22,19 @@ export type LocalSessionClientHello = SchemaType<typeof localSessionClientHelloS
 export type LocalSessionCommandPayload = SchemaType<typeof localSessionCommandPayloadSchema>
 export type LocalSessionCommandResult = SchemaType<typeof localSessionCommandResultSchema>
 export type LocalSessionNegotiationResult = SchemaType<typeof localSessionNegotiationResultSchema>
+
+/**
+ * What a machine stream carries (revision 34, ADR 0079): terminal output and runtime events, and
+ * changes under a watched Working path. The stream's identity says where it goes.
+ */
+export type MachineStreamData =
+  | { readonly kind: 'terminal-event'; readonly event: TerminalEventPayload }
+  | { readonly kind: 'workspace-files-changed'; readonly event: WorkspaceFilesChangedEvent }
+
+export type MachineStreamKind = MachineStreamData['kind']
+
+/** What a `stream-ack` frame acknowledges; see `machineStreamAckSchema`. */
+export type MachineStreamAck = SchemaType<typeof machineStreamAckSchema>
 
 export type LocalSessionServerFrame =
   | {
@@ -67,4 +83,11 @@ export type LocalSessionServerFrame =
   | {
       readonly kind: 'subscription-closed'
       readonly subscriptionId: string
+    }
+  | {
+      /** A machine stream frame; the client acknowledges `seq` to return its credit. */
+      readonly kind: 'stream'
+      readonly streamId: string
+      readonly seq: number
+      readonly data: MachineStreamData
     }

@@ -491,10 +491,11 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 33, and the Session Host accepts only revision 33. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 34, and the Session Host accepts only revision 34. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
+| 34 | Machine work in the Session Host |
 | 33 | Chats: sessions with no project |
 | 32 | Refusal kinds: every refusal names its error kind |
 | 31 | Desktop notifications |
@@ -522,6 +523,8 @@ The current local session protocol revision is 33, and the Session Host accepts 
 | 9 | Workspace authorization and preparing visualization sources. |
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
+
+Revision 34 added machine work in the Session Host. The desktop app keeps one more connection open to the Session Host, for the work it used to do itself, such as git, terminals and workspace files. Requests on it carry a `laneKey`. Requests with the same lane key run in order, and different lanes run at the same time. A connection holds at most 256 lanes and 64 waiting requests per lane. Past that, the Session Host refuses the request with `machine_lane_backpressure` and keeps the connection open. Terminal output and file changes reach the app as streams on that connection. Git progress, provider sign-in status and requests to open a sign-in page in your browser are sessionless events. Only the desktop app's unscoped subscription receives them.
 
 Revision 33 added chats. A chat is a session with no project that works in a folder of its own under `~/.openwaggle/chats/`. The desktop app creates one with `sessions:create-chat`, and session summaries and details name the chat's folder in `chatFolderPath`. Before it deletes a chat, the app reads the folder the chat owns, with its file count, through `sessions:chat-folder-contents`. Before it deletes several sessions at once or removes a project, it asks `sessions:owned-chat-folder-count` how many of them own a chat folder.
 

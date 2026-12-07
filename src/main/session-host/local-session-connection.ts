@@ -6,10 +6,10 @@ import { LocalSessionAdmissionGate } from './local-session-admission-gate'
 import {
   type ActiveLocalSessionCommand,
   abortProfileFencedCommands,
-  isSelfProfileCredentialMutation,
 } from './local-session-command-admission'
-import { executeLocalSessionCommandFrame } from './local-session-command-frame'
+import { runLocalSessionConnectionCommand } from './local-session-connection-command'
 import { bindLocalSessionConnectionInput } from './local-session-connection-input'
+import { LocalSessionConnectionMachine } from './local-session-connection-machine'
 import { LocalSessionConnectionSubscriptions } from './local-session-connection-subscriptions'
 import { localSessionErrorFrame, type SessionHostRefusalCode } from './local-session-error-frame'
 import type { LocalSessionEventCursorProjection } from './local-session-event-cursor-projection'
@@ -40,6 +40,7 @@ export class LocalSessionConnection {
   private readonly inbound: LocalSessionInboundRetention
   private readonly admission = new LocalSessionAdmissionGate()
   private readonly subscriptions: LocalSessionConnectionSubscriptions
+  private readonly machine: LocalSessionConnectionMachine
   private readonly commandControllers = new Map<string, ActiveLocalSessionCommand>()
   private caller: AuthenticatedLocalSessionCaller | null = null
   private negotiatedRevision: number | null = null
@@ -88,6 +89,12 @@ export class LocalSessionConnection {
       closed: () => this.closed,
       send: (frame) => this.outbound.send(frame),
       connectionFailed: () => this.socket.destroy(),
+    })
+    this.machine = new LocalSessionConnectionMachine({
+      dependencies,
+      caller: () => this.caller,
+      negotiatedRevision: () => this.negotiatedRevision,
+      send: (value, options) => this.outbound.send(value, options),
     })
     this.serverAuthenticated = dependencies.authenticateServer === undefined
     const timeout = dependencies.handshakeTimeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS
@@ -222,63 +229,26 @@ export class LocalSessionConnection {
   }
 
   private async handleClientFrame(frame: LocalSessionClientFrame) {
-    if (frame.kind === 'command') return this.handleCommand(frame)
+    if (frame.kind === 'command') {
+      return runLocalSessionConnectionCommand({
+        frame,
+        dependencies: this.dependencies,
+        admission: this.admission,
+        cursorProjection: this.cursorProjection,
+        outbound: this.outbound,
+        commandControllers: this.commandControllers,
+        caller: () => this.caller,
+        negotiatedRevision: () => this.negotiatedRevision,
+        closed: () => this.closed,
+      })
+    }
+    // Machine frames run in lanes, so the read loop goes on to the next frame at once.
+    if (frame.kind === 'machine') return this.machine.admit(frame)
+    if (frame.kind === 'stream-ack') return this.machine.acknowledge(frame)
     if (frame.kind === 'subscribe') {
       return this.subscriptions.subscribe(frame.requestId, frame.after, frame.sessionIds)
     }
     return this.subscriptions.unsubscribe(frame.requestId, frame.subscriptionId)
-  }
-
-  private async handleCommand(frame: Extract<LocalSessionClientFrame, { kind: 'command' }>) {
-    if (!this.caller || this.negotiatedRevision === null) return
-    const controller = new AbortController()
-    const activeCommand = { controller, abortOnProfileFence: false }
-    this.commandControllers.set(frame.requestId, activeCommand)
-    const untrack = this.dependencies.inflightCommands?.track(frame.payload)
-    try {
-      while (!this.closed) {
-        await this.admission.waitUntilReady()
-        const releaseGateReader = this.admission.acquireReader(this.closed)
-        if (!releaseGateReader) continue
-        activeCommand.abortOnProfileFence = true
-        const releaseAdmissionReader = () => {
-          activeCommand.abortOnProfileFence = false
-          releaseGateReader()
-        }
-        const caller = this.caller
-        const negotiatedRevision = this.negotiatedRevision
-        if (!caller || negotiatedRevision === null) {
-          releaseAdmissionReader()
-          return
-        }
-        const selfCredentialMutation = isSelfProfileCredentialMutation({
-          caller,
-          frame,
-          negotiatedRevision,
-        })
-        if (selfCredentialMutation) releaseAdmissionReader()
-        try {
-          await executeLocalSessionCommandFrame({
-            frame,
-            caller,
-            negotiatedRevision,
-            dependencies: this.dependencies,
-            eventCursor: this.cursorProjection.expose(caller, this.dependencies.eventHub.cursor()),
-            resolveEventCursor: (cursor) => this.cursorProjection.resolve(caller, cursor),
-            exposeEventCursor: (cursor) => this.cursorProjection.expose(caller, cursor),
-            signal: controller.signal,
-            send: (response) => this.outbound.send(response),
-            ...(!selfCredentialMutation ? { releaseAdmissionReader } : {}),
-          })
-        } finally {
-          releaseAdmissionReader()
-        }
-        return
-      }
-    } finally {
-      untrack?.()
-      this.commandControllers.delete(frame.requestId)
-    }
   }
 
   /** Reports a connection-level failure, then ends the connection. */
@@ -310,6 +280,7 @@ export class LocalSessionConnection {
     }
     this.commandControllers.clear()
     this.subscriptions.close()
+    this.machine.close()
     this.releaseClientLiveness?.()
     this.releaseClientLiveness = null
   }

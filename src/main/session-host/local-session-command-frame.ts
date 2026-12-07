@@ -49,7 +49,7 @@ async function settleInvalidationResponse(response: Promise<void>) {
  * The code and kind of a thrown failure (ADR 0063). The kind is always the refusal table's for
  * the code, and a code it does not list is `internal`.
  */
-function commandFailure(error: unknown) {
+export function commandFailure(error: unknown) {
   const failure = isInterruptedRunRejection(error) ? undefined : error
   if (typeof failure !== 'object' || failure === null) {
     return { ...localSessionErrorFrameCode('command_failed'), retryable: false } satisfies {

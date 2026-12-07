@@ -47,6 +47,7 @@ export interface StartLocalSessionHostInput {
   readonly snapshotActiveRuns?: LocalSessionServerDependencies['snapshotActiveRuns']
   readonly authorizeActiveRun?: LocalSessionServerDependencies['authorizeActiveRun']
   readonly dispatch: LocalSessionServerDependencies['dispatch']
+  readonly dispatchMachine?: LocalSessionServerDependencies['dispatchMachine']
   readonly describeUpgradeBlockers?: LocalSessionServerDependencies['describeUpgradeBlockers']
   /** Interrupts active Runs when a drain reaches its deadline (ADR 0047). */
   readonly interruptRunsAtDrainDeadline?: () => Promise<void>
@@ -200,6 +201,7 @@ function createServerDependencies(input: {
       : {}),
     requestUpgradeDrain: () => liveness.requestDrain('upgrade'),
     dispatch: host.dispatch,
+    ...(host.dispatchMachine ? { dispatchMachine: host.dispatchMachine } : {}),
   }
 }
 

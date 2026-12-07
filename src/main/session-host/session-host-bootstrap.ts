@@ -1,5 +1,6 @@
 import { decodeLocalSessionCommandPayloadForRevision } from '@shared/schemas/local-session-protocol'
 import * as Effect from 'effect/Effect'
+import { dispatchHostMachineRequest } from '../application/host-ui-machine-work-dispatcher'
 import {
   authorizeLocalSessionActiveRun,
   authorizeLocalSessionEvent,
@@ -21,6 +22,7 @@ import {
 import { isWindowsPipe } from './local-session-endpoint'
 import { startLocalSessionHost } from './local-session-host-runtime'
 import type { LocalSessionHostPaths } from './local-session-paths'
+import type { LocalSessionServerDependencies } from './local-session-server'
 import { createLocalSessionServerAuthenticator } from './local-session-server-authentication'
 import { ensureLocalUserCredential } from './local-user-credential'
 import type { SessionHostOwnership } from './session-host-ownership'
@@ -28,6 +30,27 @@ import { recoverHostState } from './session-host-state-recovery'
 import { readSessionHostUpgradeBlockers } from './session-host-upgrade-blockers'
 
 type AppEffectRunner = <A, E>(effect: Effect.Effect<A, E, AppServices>) => Promise<A>
+
+/** Answers the desktop app's `machine` frames (revision 34, ADR 0079). */
+function machineDispatcher(runEffect: AppEffectRunner) {
+  const dispatchMachine: LocalSessionServerDependencies['dispatchMachine'] = ({
+    caller,
+    negotiatedRevision,
+    channel,
+    args,
+    connection,
+    signal,
+  }) =>
+    runEffect(
+      dispatchHostMachineRequest({
+        caller,
+        channel,
+        args,
+        context: { connection, negotiatedRevision, signal },
+      }),
+    )
+  return dispatchMachine
+}
 
 export async function startAppSessionHost(input: {
   readonly paths: LocalSessionHostPaths
@@ -106,6 +129,7 @@ export async function startAppSessionHost(input: {
       ? { startServicesAfterListening: input.startServicesAfterListening }
       : {}),
     stopOwnedServices: input.stopOwnedServices,
+    dispatchMachine: machineDispatcher(input.runEffect),
     dispatch: async ({
       caller,
       negotiatedRevision,
