@@ -8,6 +8,11 @@ import { agentTransportUserMessageSchema } from '@shared/schemas/agent-transport
 import { worktreeLaunchProgressSchema } from '@shared/schemas/background-run'
 import { desktopNotificationSchema } from '@shared/schemas/desktop-notification'
 import { sessionHostEventCursorSchema } from '@shared/schemas/session-host-event-cursor'
+import {
+  clientOpenUrlRequestSchema,
+  gitActionProgressEventSchema,
+  oauthFlowStatusSchema,
+} from '@shared/schemas/session-host-machine-events'
 import type {
   SessionHostEventCursor,
   SessionHostEventEnvelope,
@@ -56,6 +61,15 @@ const worktreeLaunchEventExactSchema = Schema.declare((value: unknown): value is
 const desktopNotificationExactSchema = Schema.declare((value: unknown): value is object =>
   decodes(desktopNotificationSchema, value),
 )
+const clientRequestExactSchema = Schema.declare((value: unknown): value is object =>
+  decodes(clientOpenUrlRequestSchema, value),
+)
+const oauthFlowStatusExactSchema = Schema.declare((value: unknown): value is object =>
+  decodes(oauthFlowStatusSchema, value),
+)
+const gitActionProgressExactSchema = Schema.declare((value: unknown): value is object =>
+  decodes(gitActionProgressEventSchema, value),
+)
 
 function sessionEvent<const Kind extends string, Fields extends Schema.Struct.Fields>(
   kind: Kind,
@@ -91,6 +105,17 @@ const eventPayloadSchema = Schema.Union([
     model: Schema.String,
     reason: Schema.String,
     retryAt: Schema.Number,
+  }),
+  Schema.Struct({ kind: Schema.Literal('client-request'), request: clientRequestExactSchema }),
+  Schema.Struct({
+    kind: Schema.Literal('provider-sign-in-status'),
+    status: oauthFlowStatusExactSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('git-operation-progress'),
+    operationId: Schema.String,
+    workingPath: Schema.String,
+    progress: gitActionProgressExactSchema,
   }),
   sessionEvent('session-transport', { event: transportEventSchema }),
   sessionEvent('session-worktree-launch', {
