@@ -1,278 +1,186 @@
+import { randomUUID } from 'node:crypto'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { gitRunStackedActionOptionsSchema } from '@shared/schemas/git-requests'
-import type { GitRunStackedActionResult } from '@shared/types/git'
+import { WorkingPath } from '@shared/types/brand'
+import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
+import type { IpcInvokeArgs } from '@shared/types/ipc'
+import type {
+  GitRunStackedActionOptions,
+  GitRunStackedActionResult,
+  GitStackedActionConfirmation,
+} from '@shared/types/git'
 import * as Effect from 'effect/Effect'
-import { resolvePrimaryRemote, resolvePrimaryRemoteUrl } from '../../services/git/primary-remote'
-import { resolveRepositoryRoot } from '../../services/git/repository-root'
-import {
-  buildChangeRequestFallbackUrl,
-  resolveSourceControlProvider,
-  sourceControlProviderForRepository,
-} from '../../services/source-control/change-request-provider'
-import { sourceControlSettingsAccess } from '../../services/source-control/source-control-runtime'
-import { resolveLiveRemoteUrlRepository } from '../../services/source-control/working-tree-source-control'
-import { typedHandle } from '../typed-ipc'
-import { listGitBranchNames } from './branch-list'
-import { createGitBranch } from './branch-mutations'
-import { commitGit } from './commit-handler'
-import { resolveDefaultRef } from './default-ref'
-import { withGitMutationLock } from './mutation-lock'
-import {
-  type GitPinnedPushTarget,
-  type GitPushDestination,
-  pullCurrentBranch,
-  pushCurrentBranch,
-} from './push-service'
-import { recordStackedActionOutputsWhereOwned, verifySessionGitContext } from './session-git-host'
-import { projectPathSchema, runGit } from './shared'
-import {
-  confirmDefaultBranchAction,
-  resolvePlannedFeatureRef,
-  revalidateGitTarget,
-} from './stacked-action-default-branch-gate'
-import { runStackedGitAction, type StackedActionDeps } from './stacked-action-service'
-import { invalidateGitStatusCache } from './status-cache'
-import { GIT_RAW_PATHS } from './status-constants'
-import { invalidateVcsStatus } from './vcs-status-cache'
+import { GuiSessionCommandNotAttachedError } from '../../application/gui-session-command'
+import { invokeConfiguredHostUi } from '../../application/gui-session-command-router'
+import { browserWindowFromWebContents, showMessageBox } from '../../desktop-ui'
+import type { MessageBoxRequest } from '../../ports/desktop-shell/dialogs'
+import type { IpcInvocation } from '../../ports/desktop-shell/ipc-transport'
+import { routeGitOperationProgress } from '../../session-host/session-host-sessionless-relay'
+import { RelayedHostResult, relayingHandle } from '../typed-ipc'
+import { broadcastGitWorkingTreeChanged } from './working-tree-change-broadcast'
 
-interface ActiveGitOperation {
-  readonly senderId: number
+const confirmationSchema = Schema.Struct({
+  title: Schema.String,
+  description: Schema.String,
+  continueLabel: Schema.String,
+})
+
+const planSchema = Schema.Union([
+  Schema.Struct({
+    ok: Schema.Literal(true),
+    targetIdentity: Schema.NullOr(Schema.String),
+    confirmation: Schema.NullOr(confirmationSchema),
+  }),
+  Schema.Struct({ ok: Schema.Literal(false), result: Schema.Unknown }),
+])
+
+const runConfirmedSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('ran'), result: Schema.Unknown }),
+  Schema.Struct({ kind: Schema.Literal('target-changed') }),
+])
+
+const cancelledResult = {
+  ok: false,
+  phase: 'commit',
+  code: 'cancelled',
+  message: 'Action cancelled.',
+} satisfies GitRunStackedActionResult
+
+const targetChangedResult = {
+  ok: false,
+  phase: 'commit',
+  code: 'unknown',
+  message: 'The current branch or push destination changed. Review the action again.',
+} satisfies GitRunStackedActionResult
+
+/**
+ * A stacked action this window started. `hostOperationId` is the Session Host's id for it, which
+ * keys the Host's cancellation and progress; `running` says the Host has been asked to run it.
+ */
+interface WindowGitOperation {
+  readonly hostOperationId: string
   cancelled: boolean
+  running: boolean
 }
 
-const activeGitOperations = new Map<string, ActiveGitOperation>()
+/** Keyed by the sending window and the id the renderer chose, as cancellation was before. */
+const windowOperations = new Map<string, WindowGitOperation>()
 
 function operationKey(senderId: number, operationId: string) {
   return `${String(senderId)}:${operationId}`
 }
 
-function registerActiveOperation(senderId: number, operationId: string | undefined) {
-  if (!operationId) return null
-  const token: ActiveGitOperation = { senderId, cancelled: false }
-  activeGitOperations.set(operationKey(senderId, operationId), token)
-  return token
+async function invokeHost<C extends HostBackedGuiChannel>(channel: C, args: IpcInvokeArgs<C>) {
+  const remote = await invokeConfiguredHostUi(channel, args)
+  if (!remote.handled) throw new GuiSessionCommandNotAttachedError()
+  return remote.result
 }
 
-function releaseActiveOperation(operationId: string | undefined, token: ActiveGitOperation | null) {
-  if (!operationId || !token) return
-  const key = operationKey(token.senderId, operationId)
-  if (activeGitOperations.get(key) === token) activeGitOperations.delete(key)
-}
-
-function createStackedActionDeps() {
-  const deps: StackedActionDeps = {
-    hasWorkingTreeChanges: async (projectPath) => {
-      const result = await runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z'])
-      if (result.code !== 0) {
-        // Ignoring the exit code made an unreadable repository indistinguishable from a clean
-        // one, so the commit phase was skipped and the action reported success regardless.
-        return { ok: false, message: result.stderr.trim() || 'Could not read the working tree.' }
-      }
-      return { ok: true, hasChanges: result.stdout.trim().length > 0 }
-    },
-    listBranchNames: listGitBranchNames,
-    createBranch: async (projectPath, name, baseRef) => {
-      const result = await createGitBranch(projectPath, {
-        name,
-        ...(baseRef === undefined ? {} : { startPoint: baseRef }),
-        checkout: true,
-      })
-      return { ok: result.ok, message: result.message }
-    },
-    commit: async (projectPath, message, paths, includeUnstaged) => {
-      // Never let an empty visible selection fall back to repository-wide `git add --all`.
-      const selected = paths?.filter((entry) => entry.length > 0) ?? []
-      if (selected.length === 0) {
-        return {
-          ok: false,
-          code: 'nothing-to-commit',
-          message: 'Select the files to commit: nothing was staged for this action.',
-        }
-      }
-      // Porcelain paths are repository-relative, so stage and commit from the root.
-      const repositoryRoot = (await resolveRepositoryRoot(projectPath)) ?? projectPath
-      // `commitGit` owns deleted-path and staged-rename handling.
-      return commitGit(repositoryRoot, {
-        message,
-        amend: false,
-        paths: [...selected],
-        ...(includeUnstaged === undefined ? {} : { includeUnstaged }),
-      })
-    },
-    push: (projectPath) => pushCurrentBranch(projectPath),
-    pull: (projectPath) => pullCurrentBranch(projectPath),
-    openChangeRequest: async (projectPath, payload) => {
-      const sourceControl = payload.targetRepository
-        ? await sourceControlProviderForRepository(payload.targetRepository)
-        : await resolveSourceControlProvider(projectPath)
-      if (!sourceControl) {
-        return { ok: false, code: 'unknown', message: 'No supported source control provider.' }
-      }
-      return sourceControl.provider.openChangeRequest(projectPath, payload)
-    },
-    preflightChangeRequest: async (projectPath) => {
-      const sourceControl = await resolveSourceControlProvider(projectPath)
-      if (!sourceControl) {
-        return { ok: false, code: 'unknown', message: 'No supported source control provider.' }
-      }
-      const readiness = await sourceControl.provider.authStatus(projectPath)
-      if (!readiness.ok || readiness.status.authenticated) return readiness
-      const cli = sourceControl.provider.id === 'github' ? 'gh' : 'glab'
-      const label = sourceControl.provider.id === 'github' ? 'GitHub' : 'GitLab'
-      return {
-        ok: false,
-        code: 'not-authenticated',
-        message: `${label} CLI is not authenticated for ${sourceControl.info.host}. Run \`${cli} auth login --hostname ${sourceControl.info.host}\`.`,
-      }
-    },
-    // Every production invocation replaces this with the destination approved by the safety
-    // gate. Keeping the dependency explicit makes preflight mandatory and unit-testable.
-    resolveApprovedPushDestination: async () => null,
-    resolveCurrentRef: async (projectPath) => {
-      const result = await runGit(projectPath, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
-      return result.code === 0 ? result.stdout.trim() || null : null
-    },
-    resolveDefaultBaseRef: async (projectPath) => {
-      const primaryRemote = await resolvePrimaryRemote(projectPath)
-      return resolveDefaultRef(projectPath, primaryRemote?.name ?? 'origin')
-    },
-    resolvePrimaryRemoteUrl,
-    resolveRemoteRepository: (path, url) =>
-      resolveLiveRemoteUrlRepository(path, url, sourceControlSettingsAccess()),
-    buildChangeRequestFallbackUrl,
-  }
-  return deps
-}
-
-function approvedPushDestination(target: GitPinnedPushTarget | null) {
-  if (!target) return null
-  const destination: GitPushDestination | null = {
-    remote: target.remote,
-    branch: target.branch,
-    remoteUrl: target.pushUrls.length === 1 ? (target.pushUrls[0] ?? null) : null,
-    multiplePushUrls: target.pushUrls.length > 1,
-  }
-  return destination
-}
-
-function registerGitStackedActionCancelHandler() {
-  typedHandle('git:stacked-action:cancel', (event, rawOperationId: unknown) =>
-    Effect.sync(() => {
-      const operationId = decodeUnknownOrThrow(Schema.String, rawOperationId)
-      const token = activeGitOperations.get(operationKey(event.sender.id, operationId))
-      if (!token) return false
-      token.cancelled = true
-      return true
-    }),
+async function askConfirmation(event: IpcInvocation, copy: GitStackedActionConfirmation) {
+  const dialogOptions = {
+    type: 'warning',
+    buttons: ['Cancel', copy.continueLabel],
+    defaultId: 0,
+    cancelId: 0,
+    message: copy.title,
+    detail: copy.description,
+  } satisfies MessageBoxRequest
+  const confirmation = await showMessageBox(
+    browserWindowFromWebContents(event.sender),
+    dialogOptions,
   )
+  return confirmation.response === 1
+}
+
+/**
+ * Plans the action in the Session Host, asks the person when the plan says so (ADR 0012), then
+ * asks the Host to run it. The Host checks the branch and push destination again under the
+ * mutation lock; if they changed since the plan, nothing runs and the person reviews it again.
+ */
+async function planConfirmAndRun(
+  event: IpcInvocation,
+  workingPath: WorkingPath,
+  options: GitRunStackedActionOptions,
+  operation: WindowGitOperation,
+) {
+  const hostOptions = { ...options, operationId: operation.hostOperationId }
+  const plan = decodeUnknownOrThrow(
+    planSchema,
+    await invokeHost('git:stacked-action:plan', [workingPath, hostOptions]),
+  )
+  if (!plan.ok) return new RelayedHostResult(plan.result)
+  if (operation.cancelled) return cancelledResult
+  if (plan.confirmation && !(await askConfirmation(event, plan.confirmation))) {
+    return cancelledResult
+  }
+  if (operation.cancelled) return cancelledResult
+  operation.running = true
+  const outcome = decodeUnknownOrThrow(
+    runConfirmedSchema,
+    await invokeHost('git:stacked-action:run-confirmed', [
+      workingPath,
+      hostOptions,
+      plan.targetIdentity,
+    ]),
+  )
+  operation.running = false
+  if (outcome.kind === 'target-changed') return targetChangedResult
+  // Stacked actions commit and push, so every window watching the tree re-reads it.
+  broadcastGitWorkingTreeChanged(workingPath)
+  return new RelayedHostResult(outcome.result)
+}
+
+function runStackedActionEffect(event: IpcInvocation, rawPath: unknown, rawOptions: unknown) {
+  return Effect.gen(function* () {
+    const workingPath = WorkingPath(decodeUnknownOrThrow(Schema.String, rawPath))
+    const options = decodeUnknownOrThrow(gitRunStackedActionOptionsSchema, rawOptions)
+    const operation: WindowGitOperation = {
+      hostOperationId: randomUUID(),
+      cancelled: false,
+      running: false,
+    }
+    const key = options.operationId ? operationKey(event.sender.id, options.operationId) : null
+    if (key) windowOperations.set(key, operation)
+    const stopProgress = routeGitOperationProgress(operation.hostOperationId, (progress) => {
+      const sender = event.sender
+      if (!options.operationId) return
+      if (typeof sender.isDestroyed === 'function' && sender.isDestroyed()) return
+      sender.send('git:stacked-action:progress', {
+        ...progress,
+        operationId: options.operationId,
+      })
+    })
+    return yield* Effect.tryPromise({
+      try: () => planConfirmAndRun(event, workingPath, options, operation),
+      catch: (error) => error,
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          stopProgress()
+          if (key && windowOperations.get(key) === operation) windowOperations.delete(key)
+        }),
+      ),
+    )
+  })
+}
+
+function cancelStackedActionEffect(event: IpcInvocation, rawOperationId: unknown) {
+  return Effect.gen(function* () {
+    const operationId = decodeUnknownOrThrow(Schema.String, rawOperationId)
+    const operation = windowOperations.get(operationKey(event.sender.id, operationId))
+    if (!operation) return false
+    operation.cancelled = true
+    // Before the run starts, this window stops it itself; once it runs, the Host does.
+    if (operation.running) {
+      yield* Effect.promise(() =>
+        invokeHost('git:stacked-action:cancel', [operation.hostOperationId]),
+      )
+    }
+    return true
+  })
 }
 
 export function registerGitStackedActionHandlers() {
-  const deps = createStackedActionDeps()
-  registerGitStackedActionCancelHandler()
-  typedHandle('git:stacked-action:run', (event, rawPath: unknown, rawOptions: unknown) =>
-    Effect.gen(function* () {
-      const projectPath = decodeUnknownOrThrow(projectPathSchema, rawPath)
-      const options = decodeUnknownOrThrow(gitRunStackedActionOptionsSchema, rawOptions)
-      const operation = registerActiveOperation(event.sender.id, options.operationId)
-      return yield* withGitMutationLock(
-        projectPath,
-        Effect.gen(function* () {
-          const verification = options.sessionId
-            ? yield* verifySessionGitContext(options.sessionId, projectPath)
-            : null
-          if (verification && !verification.owned) {
-            return {
-              ok: false,
-              phase: 'commit',
-              code: 'unknown',
-              message: 'The requested working tree does not belong to the originating session.',
-            } satisfies GitRunStackedActionResult
-          }
-          if (operation?.cancelled) {
-            return {
-              ok: false,
-              phase: 'commit',
-              code: 'cancelled',
-              message: 'Action cancelled.',
-            } satisfies GitRunStackedActionResult
-          }
-          const confirmation = yield* confirmDefaultBranchAction(event, projectPath, options)
-          if (!confirmation.confirmed) {
-            if (confirmation.blockingFailure) {
-              return {
-                ok: false,
-                phase: 'push',
-                code: 'push-failed',
-                message: confirmation.blockingFailure,
-              } satisfies GitRunStackedActionResult
-            }
-            return {
-              ok: false,
-              phase: 'commit',
-              code: 'cancelled',
-              message: 'Action cancelled.',
-            } satisfies GitRunStackedActionResult
-          }
-          const targetRevalidation = yield* revalidateGitTarget(
-            projectPath,
-            confirmation.targetIdentity,
-            options.action,
-            resolvePlannedFeatureRef(options),
-          )
-          if (!targetRevalidation.matches) {
-            return {
-              ok: false,
-              phase: 'commit',
-              code: 'unknown',
-              message: 'The current branch or push destination changed. Review the action again.',
-            } satisfies GitRunStackedActionResult
-          }
-          const pinnedPushTarget = targetRevalidation.pinnedPushTarget
-          const actionDeps: StackedActionDeps = {
-            ...deps,
-            resolveApprovedPushDestination: async () => approvedPushDestination(pinnedPushTarget),
-            ...(pinnedPushTarget
-              ? {
-                  push: (path: string) => pushCurrentBranch(path, undefined, pinnedPushTarget),
-                }
-              : {}),
-          }
-          const result = yield* Effect.promise(() =>
-            runStackedGitAction(
-              actionDeps,
-              projectPath,
-              options,
-              (progress) => {
-                if (
-                  !options.operationId ||
-                  (typeof event.sender.isDestroyed === 'function' && event.sender.isDestroyed())
-                ) {
-                  return
-                }
-                event.sender.send('git:stacked-action:progress', {
-                  operationId: options.operationId,
-                  workingPath: projectPath,
-                  progress,
-                })
-              },
-              () => operation?.cancelled === true,
-            ),
-          )
-          // Stacked actions commit and push, so the working tree's status changed too.
-          invalidateGitStatusCache(projectPath)
-          invalidateVcsStatus(projectPath)
-          return options.sessionId && verification?.owned
-            ? yield* recordStackedActionOutputsWhereOwned(
-                result,
-                options.sessionId,
-                verification.occurrence,
-              )
-            : result
-        }),
-      ).pipe(
-        Effect.ensuring(Effect.sync(() => releaseActiveOperation(options.operationId, operation))),
-      )
-    }),
-  )
+  relayingHandle('git:stacked-action:cancel', cancelStackedActionEffect)
+  relayingHandle('git:stacked-action:run', runStackedActionEffect)
 }

@@ -9,8 +9,6 @@ import { registerGitVcsStatusHandlers } from './vcs-status-handler'
 import { registerGitWorkingTreeHandlers } from './working-tree-handler'
 import { registerGitWorktreeHandlers } from './worktree-handler'
 
-export { invalidateGitStatusCache, normalizeGitPath } from './status-handler'
-
 export function registerGitHandlers() {
   registerGitStatusHandlers()
   registerGitCommitHandlers()

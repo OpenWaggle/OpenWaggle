@@ -172,6 +172,25 @@ describe('commands a draining Session Host still accepts', () => {
       'agent-definitions:get-preview',
       'git:change-request:panel',
       'git:change-request:merge-candidate',
+      /*
+       * Git reads moved into the Host in revision 34 (ADR 0079). The window answered them during a
+       * drain before, so the Host does too; each is one Git or source-control read, not a walk.
+       */
+      'git:status',
+      'git:diff',
+      'git:branch-diff',
+      'git:branches:list',
+      'git:branches:validate-name',
+      'git:working-tree:revert-all-candidate',
+      'git:worktrees:list',
+      'git:worktrees:check',
+      'git:vcs-status:local',
+      'git:vcs-status:remote',
+      'git:stacked-action:plan',
+      'git:change-request:preflight',
+      'git:change-request:list',
+      'source-control:hosts',
+      'source-control:open-destination',
       'git:session:verify-working-path',
       'worktrees:automatic-removal-log',
       // The Host's outstanding Desktop notifications, held in memory.

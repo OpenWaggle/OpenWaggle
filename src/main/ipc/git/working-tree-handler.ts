@@ -1,19 +1,24 @@
-import { decodeUnknownOrThrow } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { WorkingPath } from '@shared/types/brand'
 import type { GitWorkingTreeMutationResult } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
+import { GuiSessionCommandNotAttachedError } from '../../application/gui-session-command'
+import { invokeConfiguredHostUi } from '../../application/gui-session-command-router'
 import { browserWindowFromWebContents, showMessageBox } from '../../desktop-ui'
 import type { MessageBoxRequest } from '../../ports/desktop-shell/dialogs'
 import type { IpcInvocation } from '../../ports/desktop-shell/ipc-transport'
-import { resolveRepositoryRoot } from '../../services/git/repository-root'
-import { typedHandle } from '../typed-ipc'
-import { withGitMutationLock } from './mutation-lock'
-import { projectPathSchema } from './shared'
-import { invalidateGitStatusCache } from './status-handler'
-import { invalidateVcsStatus } from './vcs-status-cache'
-import { revertAllGitChanges, stageAllGitChanges } from './working-tree-service'
+import { hostHandle, RelayedHostResult, relayingHandle } from '../typed-ipc'
+import { broadcastGitWorkingTreeChanged } from './working-tree-change-broadcast'
 
 const REVERT_ALL_CONFIRMATION_DETAIL =
   'This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If either would obstruct restoring HEAD, nothing is changed. This cannot be undone.'
+
+const revertAllCandidateSchema = Schema.Struct({
+  fingerprint: Schema.NullOr(Schema.String),
+  wholeRepository: Schema.Boolean,
+})
+
+const workingPathSchema = Schema.String
 
 /**
  * Name the real scope when the opened folder is not the repository root.
@@ -23,68 +28,67 @@ const REVERT_ALL_CONFIRMATION_DETAIL =
  * `/repo` - verified against real git. The dialog is the only gate on the one irreversible action
  * in this feature, so it has to say which tree it is about to reset.
  */
-function revertAllDetail(projectPath: string, repositoryRoot: string | null) {
-  if (repositoryRoot === null || repositoryRoot === projectPath) {
-    return REVERT_ALL_CONFIRMATION_DETAIL
-  }
-  return `This affects the whole repository, including files outside the folder you opened. ${REVERT_ALL_CONFIRMATION_DETAIL}`
+function revertAllDetail(wholeRepository: boolean) {
+  return wholeRepository
+    ? `This affects the whole repository, including files outside the folder you opened. ${REVERT_ALL_CONFIRMATION_DETAIL}`
+    : REVERT_ALL_CONFIRMATION_DETAIL
 }
 
-function workingTreeActionHandler(
-  action: (projectPath: string) => Promise<GitWorkingTreeMutationResult>,
-) {
-  return (_event: unknown, rawPath: unknown) =>
-    Effect.gen(function* () {
-      const projectPath = decodeUnknownOrThrow(projectPathSchema, rawPath)
-      return yield* withGitMutationLock(
-        projectPath,
-        Effect.gen(function* () {
-          const result = yield* Effect.promise(() => action(projectPath))
-          // Scoped to the tree we mutated: a global invalidation made every other
-          // session's panel re-run a full diff for a change that did not touch it.
-          invalidateGitStatusCache(projectPath)
-          invalidateVcsStatus(projectPath)
-          return result
-        }),
-      )
-    })
+async function confirmRevertAll(event: IpcInvocation, wholeRepository: boolean) {
+  const dialogOptions = {
+    type: 'warning',
+    buttons: ['Cancel', 'Confirm'],
+    defaultId: 0,
+    cancelId: 0,
+    message: 'Revert all changes?',
+    detail: revertAllDetail(wholeRepository),
+  } satisfies MessageBoxRequest
+  const confirmation = await showMessageBox(
+    browserWindowFromWebContents(event.sender),
+    dialogOptions,
+  )
+  return confirmation.response === 1
 }
 
-function revertWorkingTreeHandler(event: IpcInvocation, rawPath: unknown) {
+/**
+ * The Session Host reads the tree, this window asks the person, and the Host reverts only if the
+ * tree is still what they confirmed (ADR 0079). A Host cannot show a dialog.
+ */
+function revertWorkingTreeEffect(event: IpcInvocation, rawPath: unknown) {
   return Effect.gen(function* () {
-    const projectPath = decodeUnknownOrThrow(projectPathSchema, rawPath)
-    return yield* withGitMutationLock(
-      projectPath,
-      Effect.gen(function* () {
-        const repositoryRoot = yield* Effect.promise(() => resolveRepositoryRoot(projectPath))
-        const ownerWindow = browserWindowFromWebContents(event.sender)
-        const dialogOptions = {
-          type: 'warning',
-          buttons: ['Cancel', 'Confirm'],
-          defaultId: 0,
-          cancelId: 0,
-          message: 'Revert all changes?',
-          detail: revertAllDetail(projectPath, repositoryRoot),
-        } satisfies MessageBoxRequest
-        const confirmation = yield* Effect.promise(() => showMessageBox(ownerWindow, dialogOptions))
-        if (confirmation.response !== 1) {
-          return {
-            ok: false,
-            code: 'cancelled',
-            message: 'Revert all cancelled.',
-          } satisfies GitWorkingTreeMutationResult
-        }
-
-        const result = yield* Effect.promise(() => revertAllGitChanges(projectPath))
-        invalidateGitStatusCache(projectPath)
-        invalidateVcsStatus(projectPath)
-        return result
-      }),
+    const workingPath = WorkingPath(decodeUnknownOrThrow(workingPathSchema, rawPath))
+    const remoteCandidate = yield* Effect.promise(() =>
+      invokeConfiguredHostUi('git:working-tree:revert-all-candidate', [workingPath]),
     )
+    if (!remoteCandidate.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
+    const candidate = decodeUnknownOrThrow(revertAllCandidateSchema, remoteCandidate.result)
+    const confirmed = yield* Effect.promise(() =>
+      confirmRevertAll(event, candidate.wholeRepository),
+    )
+    if (!confirmed) {
+      return {
+        ok: false,
+        code: 'cancelled',
+        message: 'Revert all cancelled.',
+      } satisfies GitWorkingTreeMutationResult
+    }
+    const remoteRevert = yield* Effect.promise(() =>
+      invokeConfiguredHostUi('git:working-tree:revert-all-confirmed', [
+        workingPath,
+        candidate.fingerprint,
+      ]),
+    )
+    if (!remoteRevert.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
+    broadcastGitWorkingTreeChanged(workingPath)
+    return new RelayedHostResult(remoteRevert.result)
   })
 }
 
 export function registerGitWorkingTreeHandlers() {
-  typedHandle('git:working-tree:stage-all', workingTreeActionHandler(stageAllGitChanges))
-  typedHandle('git:working-tree:revert-all', revertWorkingTreeHandler)
+  hostHandle('git:working-tree:stage-all', {
+    // Staging changed the tree whatever the answer, as before: every window re-reads it.
+    afterRemote: (_result, workingPath) =>
+      Effect.sync(() => broadcastGitWorkingTreeChanged(workingPath)),
+  })
+  relayingHandle('git:working-tree:revert-all', revertWorkingTreeEffect)
 }

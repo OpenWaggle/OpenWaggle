@@ -3,28 +3,15 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { IpcInvocation } from '../../../ports/desktop-shell/ipc-transport'
 
-vi.mock('electron', () => ({
-  app: { getPath: () => tmpdir(), getName: () => 'openwaggle-test' },
-  BrowserWindow: { getAllWindows: () => [] },
-  ipcMain: { handle: vi.fn(), on: vi.fn() },
-}))
-
-const showMessageBox = vi.fn(async () => ({ response: 0, checkboxChecked: false }))
-vi.mock('../../../desktop-ui', () => ({
-  browserWindowFromWebContents: () => null,
-  showMessageBox,
-}))
-
-const { confirmDefaultBranchAction, revalidateGitTarget } =
-  await import('../stacked-action-default-branch-gate')
+// The modules live with the Session Host's Git code (ADR 0079); this test stays here by size.
+const { planDefaultBranchAction, revalidateGitTarget } =
+  await import('../../../services/git/stacked-action-default-branch-gate')
 const { createGitWorktree } = await import('../../../adapters/git/worktree')
-const { pushCurrentBranch } = await import('../push-service')
-const { getLocalVcsStatus } = await import('../vcs-status-service')
+const { pushCurrentBranch } = await import('../../../services/git/push-service')
+const { getLocalVcsStatus } = await import('../../../services/git/vcs-status-service')
 
 const execFile = promisify(execFileCallback)
 const IDENTITY = [
@@ -57,7 +44,6 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  showMessageBox.mockClear()
   vi.unstubAllEnvs()
   if (workspace) await rm(workspace, { force: true, recursive: true })
   workspace = null
@@ -283,22 +269,21 @@ describe('a push target Git cannot reduce to one branch', () => {
 })
 
 describe('the Session Summary Push gate', () => {
-  const event = fromPartial<IpcInvocation>({ sender: {} })
-
   it.each(['unset', 'simple'] as const)(
     'pins the branch of the same name without asking, then pushes there, with push.default=%s',
     { timeout: REAL_GIT_TEST_TIMEOUT_MS },
     async (pushDefault) => {
       const { remote, worktree } = await legacyWorktree(pushDefault)
 
-      const gate = await Effect.runPromise(
-        confirmDefaultBranchAction(event, worktree, { action: 'push' }),
-      )
+      const gate = await Effect.runPromise(planDefaultBranchAction(worktree, { action: 'push' }))
 
-      expect(showMessageBox).not.toHaveBeenCalled()
-      expect(gate).toMatchObject({
-        confirmed: true,
-        blockingFailure: null,
+      expect(gate).toMatchObject({ ok: true, confirmation: null })
+      if (!gate.ok) throw new Error('the gate refused the push')
+      const revalidated = await Effect.runPromise(
+        revalidateGitTarget(worktree, gate.targetIdentity, 'push'),
+      )
+      expect(revalidated).toMatchObject({
+        matches: true,
         pinnedPushTarget: {
           sourceBranch: BRANCH,
           remote: 'origin',
@@ -306,10 +291,6 @@ describe('the Session Summary Push gate', () => {
           replacesUpstream: true,
         },
       })
-      const revalidated = await Effect.runPromise(
-        revalidateGitTarget(worktree, gate.targetIdentity, 'push'),
-      )
-      expect(revalidated.matches).toBe(true)
 
       const pushed = await pushCurrentBranch(
         worktree,
@@ -323,19 +304,17 @@ describe('the Session Summary Push gate', () => {
   )
 
   it(
-    'asks before a push that push.default=upstream sends to main, and cancelling stops it',
+    'plans the question before a push that push.default=upstream sends to main',
     {
       timeout: REAL_GIT_TEST_TIMEOUT_MS,
     },
     async () => {
       const { worktree } = await legacyWorktree('upstream')
 
-      const gate = await Effect.runPromise(
-        confirmDefaultBranchAction(event, worktree, { action: 'push' }),
-      )
+      const gate = await Effect.runPromise(planDefaultBranchAction(worktree, { action: 'push' }))
 
-      expect(showMessageBox).toHaveBeenCalledTimes(1)
-      expect(gate.confirmed).toBe(false)
+      // The plan carries the question; the window asks it and stops on Cancel.
+      expect(gate).toMatchObject({ ok: true, confirmation: { title: 'Push to default ref?' } })
     },
   )
 })

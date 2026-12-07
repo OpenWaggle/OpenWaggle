@@ -139,10 +139,16 @@ describe('registerGitHandlers working-tree actions', () => {
       },
     )
     /*
-     * Only the read-only root lookup that the dialog text needs may run before confirmation.
-     * The property worth pinning is that nothing mutating does.
+     * Only reads may run before confirmation: the root lookup the dialog text needs and the
+     * fingerprint the Session Host checks again before it reverts (ADR 0079). The property worth
+     * pinning is that nothing mutating does.
      */
-    expect(commands).toEqual(['rev-parse --show-toplevel'])
+    expect([...commands].sort()).toEqual([
+      '--literal-pathspecs ls-files -z --modified --others --exclude-standard',
+      '--literal-pathspecs status --porcelain=v2 -z --untracked-files=all --ignored=no',
+      'rev-parse --show-toplevel',
+      'rev-parse --verify --quiet HEAD',
+    ])
   })
 
   it('explains repository-wide scope without exposing absolute paths', async () => {
