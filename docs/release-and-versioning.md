@@ -386,7 +386,8 @@ writes to another repository.
 ### Homebrew tap
 
 - One cask, `openwaggle`, in [`OpenWaggle/homebrew-tap`](https://github.com/OpenWaggle/homebrew-tap),
-  macOS only (macOS 13 or later, Apple silicon and Intel). Users run
+  macOS only (`depends_on macos: :ventura`, Apple silicon and Intel; Homebrew itself may support
+  fewer macOS versions). Users run
   `brew install --cask openwaggle/tap/openwaggle`, with `--adopt` over a DMG or `install.sh`
   install. Every channel ships the same bundle ID (ADR 0032), so there is no `openwaggle@beta`.
 - The cask follows `install.sh`'s first-install default: the newest Stable release, or the newest
@@ -399,9 +400,10 @@ writes to another repository.
 - GitHub turns off a public repository's scheduled workflows after 60 days without activity. Each
   version bump the tap commits counts, so this happens only when no release ships for 60 days.
   Turn the workflow back on in the tap's Actions settings.
-- `auto_updates true`: the in-app updater stays in charge. Homebrew 5.1.10 and later still upgrade
+- `auto_updates true`: the in-app updater stays in charge. Homebrew 6.0.0 and later still upgrade
   such a cask on a plain `brew upgrade` when the bundle's `CFBundleShortVersionString` is older
-  than the tap's version, which happens only if the app has not updated itself.
+  than the tap's version, which happens only if the app has not updated itself (5.1 releases only
+  with `HOMEBREW_UPGRADE_AUTO_UPDATES_CASKS` or `HOMEBREW_DEVELOPER` set).
   `brew upgrade --greedy`, `brew upgrade --cask openwaggle` and `brew reinstall` compare the tap's
   version with the version Homebrew recorded at install, not with the bundle.
 - The cask refuses to downgrade. Every `brew upgrade` and `brew reinstall` stops, naming both

@@ -133,7 +133,7 @@ OpenWaggle doesn't support downgrades, so the script refuses a version older tha
 
 ## Install with Homebrew
 
-On macOS, you can install OpenWaggle with [Homebrew](https://brew.sh). It works on Apple silicon and Intel Macs with macOS 13 Ventura or later, though the supported minimum is still macOS 13.4, as in [System requirements](#system-requirements). To install, run:
+On macOS, you can install OpenWaggle with [Homebrew](https://brew.sh). The cask installs on Apple silicon and Intel Macs. OpenWaggle needs macOS 13.4 or later, as in [System requirements](#system-requirements), and Homebrew itself may need a newer macOS. To install, run:
 
 ```bash
 brew install --cask openwaggle/tap/openwaggle
@@ -159,7 +159,7 @@ Homebrew keeps the installed app as it is, whatever its version. Your sessions, 
 
 OpenWaggle updates itself after a Homebrew install too, from **Settings > General > About & Updates** or with `openwaggle update`. Homebrew leaves most updates to the app, so the version it lists for OpenWaggle can fall behind the one you run.
 
-A plain `brew upgrade` replaces OpenWaggle only when the app in `/Applications` is older than the tap's version. That happens only when the app hasn't updated itself yet, for example while a downloaded update still waits for **Restart to update**. To keep `brew upgrade` away from every app that updates itself, set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` in your shell.
+From Homebrew 6, a plain `brew upgrade` replaces OpenWaggle only when the app in `/Applications` is older than the tap's version. That happens only when the app hasn't updated itself yet, for example while a downloaded update still waits for **Restart to update**. To keep `brew upgrade` away from every app that updates itself, set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` in your shell. Older Homebrew versions leave OpenWaggle out of a plain `brew upgrade`.
 
 `brew upgrade --greedy`, `brew upgrade --cask openwaggle` and `brew reinstall --cask openwaggle` go by the version Homebrew recorded when it installed OpenWaggle, not by the version you run. They reinstall the tap's version whenever it differs from that record, even after the app has updated itself to it.
 

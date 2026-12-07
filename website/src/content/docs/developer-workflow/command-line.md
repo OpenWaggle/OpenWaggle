@@ -224,7 +224,7 @@ Scripts and package managers that cannot answer a question add `--if-idle`:
 openwaggle host stop --update --if-idle
 ```
 
-With `--if-idle`, the command never asks. If any agent run is active, it stops nothing, says how many runs are still working, and exits with status 6. It does not wait for an older Session Host that is handing over either. With no active runs, it stops the Session Host as it would without `--if-idle`.
+With `--if-idle`, the command never asks. It never stops a Session Host that has active agent runs. It says how many runs are still working and exits with status 6. It does not wait for an older Session Host that is handing over either. With no active runs, it stops the Session Host as it would without `--if-idle`.
 
 ### Options and exit status
 
@@ -233,7 +233,7 @@ With `--if-idle`, the command never asks. If any agent run is active, it stops n
 | `--wait` | Returns only once the Session Host has exited | Off |
 | `--timeout-ms <ms>` | How long `--wait` waits | `120000` (2 minutes) |
 | `--update` | Stops the Session Host for an update, as described above | Off |
-| `--if-idle` | With `--update`, stops nothing while agent runs are active, instead of asking | Off |
+| `--if-idle` | With `--update`, leaves a Session Host with active agent runs running, instead of asking | Off |
 | `--json` | Prints the report as JSON | Off |
 
 | Status | `host stop` | `host stop --update` |

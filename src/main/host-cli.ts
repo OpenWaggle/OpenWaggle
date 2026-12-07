@@ -54,8 +54,8 @@ its work, interrupts any Run still active, and exits; the command returns once i
 gone. It does nothing while the desktop app is open, because the app stops its own Host when it
 installs an update.
 
-'host stop --update --if-idle' never asks. If agent Runs are active it stops nothing and exits
-with status 6, as a cancel does. It is for scripts and package managers that cannot answer.
+'host stop --update --if-idle' never asks. It never stops a Host that has active agent Runs, and
+exits with status 6 when it finds one, as a cancel does. It is for scripts and package managers that cannot answer.
 
 Only the local user can stop the Host; access profiles cannot.
 
