@@ -1,1 +1,1 @@
-export { validateProjectPath, validateRequiredProjectPath } from '../utils/project-path-validation'
+export { validateProjectPath } from '../utils/project-path-validation'

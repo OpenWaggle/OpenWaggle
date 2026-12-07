@@ -1,4 +1,4 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import type { HostMachineConnection } from '../host-machine-connection'
@@ -6,8 +6,13 @@ import { dispatchHostMachineRequest } from '../host-ui-machine-work-dispatcher'
 
 const connection = fromPartial<HostMachineConnection>({ connectionId: 'connection-1' })
 
+/** Every request here is refused before an area's operation needs a Host service. */
+function runInHost<A>(effect: Effect.Effect<A, unknown, unknown>) {
+  return Effect.runPromise(fromAny<Effect.Effect<A, unknown>, typeof effect>(effect))
+}
+
 function dispatch(caller: Parameters<typeof dispatchHostMachineRequest>[0]['caller']) {
-  return Effect.runPromise(
+  return runInHost(
     dispatchHostMachineRequest({
       caller,
       channel: 'test:no-such-channel',
