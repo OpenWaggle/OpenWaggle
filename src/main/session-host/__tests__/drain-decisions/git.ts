@@ -6,8 +6,9 @@ import type { DrainDecisions } from './drain-decisions'
 
 /**
  * Package C decides each of its read-only and settling channels here. The window answered every
- * Git read during a drain before revision 34, so the Host does too: each is one Git or
- * source-control read bounded by Git's own timeouts, not a walk of many trees.
+ * Git read during a drain before revision 34, so the Host does too. Each Git child of a read is
+ * bounded by `GIT_READ_CHILD_LIMIT_MS` (two minutes) and stopped `GIT_DRAIN_GRACE_MS` after the
+ * drain starts; the source-control CLIs keep their one-minute timeout.
  */
 export const GIT_DRAIN_DECISIONS = {
   'git:status': 'admitted',
@@ -15,15 +16,21 @@ export const GIT_DRAIN_DECISIONS = {
   'git:branch-diff': 'admitted',
   'git:branches:list': 'admitted',
   'git:branches:validate-name': 'admitted',
-  // Reads HEAD, the status and each changed file's lstat; the revert itself is not admitted.
-  'git:working-tree:revert-all-candidate': 'admitted',
+  // The first step of revert all: its confirmed revert is refused while draining, so the person
+  // would confirm a dialog only to be told the Host is draining.
+  'git:working-tree:revert-all-candidate': 'refused',
   'git:worktrees:list': 'admitted',
   'git:worktrees:check': 'admitted',
   'git:vcs-status:local': 'admitted',
-  // A timed `git fetch` under the network lock: it moves only remote-tracking refs, safe to repeat.
+  /*
+   * A `git fetch` of up to a minute under the network lock; it moves only remote-tracking refs.
+   * Admitted because the Summary shows a refusal on a first load as a failed remote status (it
+   * keeps the last value only on a refresh), and a drain stops the fetch after its grace.
+   */
   'git:vcs-status:remote': 'admitted',
-  // Reads the branch and push destination; running the action is not admitted.
-  'git:stacked-action:plan': 'admitted',
+  // The first step of a stacked action: running it is refused while draining, so the person
+  // would confirm a dialog only to be told the Host is draining.
+  'git:stacked-action:plan': 'refused',
   'git:change-request:preflight': 'admitted',
   'git:change-request:list': 'admitted',
   'source-control:hosts': 'admitted',
