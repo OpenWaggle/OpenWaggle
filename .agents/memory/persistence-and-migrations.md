@@ -76,3 +76,13 @@ Migration 91 (`chat-folder-workspaces`) rebuilds `workspace_resources` to make `
 ## Migration ids of issue #577 (December 2026)
 
 92 is Chat folder deletion, 93 Chat folder attachments and 94 `session-project-moves` (`SESSION_PROJECT_MOVE_MIGRATION_ID`). Scheduled tasks with no project needed no migration. A table added by a migration also goes into `session-host-target-schema.ts` and the ledger list in `session-host-ledger-compatibility.ts`.
+
+## A renamed settings key is copied, not moved (PR 1 of #597, December 2026)
+
+Migration 96 (`default-workspace-kind-setting`, `workspace-kind-setting-migration.ts`) copies
+`defaultSessionEnvironmentMode` to `defaultWorkspaceKind` with `INSERT ... SELECT ... ON CONFLICT
+DO NOTHING` and leaves the old row until the 1.0 cleanup. Nothing deletes it: `listStoredSettings`
+reads only `CURRENT_SETTINGS_KEYS` and skips the rest, so an unknown key needs no allow list. A
+value already under the new key wins. 95 belongs to the PR 1 terminal journal (package B).
+`settings-workspace-kind-legacy-profile.unit.test.ts` seeds a beta.52 row, drops 96 from
+`_migrations`, reopens the runtime and reads the setting through the real store.
