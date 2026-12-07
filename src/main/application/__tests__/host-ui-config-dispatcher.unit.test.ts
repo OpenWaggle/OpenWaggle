@@ -285,6 +285,12 @@ describe('Usage & Cost from Pi session files on the Host', () => {
   })
 })
 
+describe('CLI profiles managed by the Session Host', () => {
+  it('refuses a profile command it cannot read', async () => {
+    await expect(dispatch('access-profiles:manage', [{ operation: 'create' }])).rejects.toThrow()
+  })
+})
+
 describe('Config channels and their callers', () => {
   it.each(['profile:worker', 'local-user:cli'])(
     'answers only the desktop app, not %s',

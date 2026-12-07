@@ -1,9 +1,13 @@
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { mocks, resetProfileAccessMocks } from './profile-access-handler.harness'
+import {
+  mocks,
+  profileAccessOperation,
+  resetProfileAccessMocks,
+} from './profile-access-handler.harness'
 import { required } from '../../test-support/required'
 
-const { registerProfileAccessHandlers } = await import('../profile-access-handler')
+const handler = profileAccessOperation
 
 describe('explicit GUI rotation after an unknown profile outcome', () => {
   beforeEach(resetProfileAccessMocks)
@@ -48,8 +52,6 @@ describe('explicit GUI rotation after an unknown profile outcome', () => {
           },
         }),
       )
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     await Effect.runPromise(
       handler(
@@ -121,8 +123,6 @@ describe('explicit GUI rotation after an unknown profile outcome', () => {
         },
       }),
     )
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     const error = await Effect.runPromise(
       handler({}, { operation: 'rotate', profileName: 'reviewer' }).pipe(Effect.flip),

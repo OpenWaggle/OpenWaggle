@@ -17,6 +17,7 @@ export const HOST_UI_REVISION_34_CONFIG_CHANNELS = [
   'authorization-grants:list',
   'usage-cost:get-view',
   'usage-cost:get-sessions',
+  'access-profiles:manage',
 ] as const satisfies readonly IpcInvokeChannel[]
 
 /** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */

@@ -4,6 +4,7 @@ import {
   MACHINE_V1_CONFIG_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/config'
 import * as Effect from 'effect/Effect'
+import { manageAccessProfilesOperation } from './access-profile-operation'
 import type { HostMachineDispatchContext, HostUiDispatchContext } from './host-machine-connection'
 import { areaChannelGuard, unroutedAreaChannel } from './host-ui-area-dispatch'
 import { oneInput, requireHostUiArgCount } from './host-ui-operation-validation'
@@ -77,6 +78,7 @@ export function dispatchHostUiConfigOperation(
     )
     .with('usage-cost:get-view', () => oneInput(args, getUsageCostViewOperation))
     .with('usage-cost:get-sessions', () => oneInput(args, getUsageCostSessionsOperation))
+    .with('access-profiles:manage', () => oneInput(args, manageAccessProfilesOperation))
     .exhaustive()
 }
 
