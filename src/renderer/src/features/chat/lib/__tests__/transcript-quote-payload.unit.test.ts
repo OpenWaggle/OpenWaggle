@@ -93,8 +93,10 @@ describe('buildTranscriptQuotePayload', () => {
 
     expect(boundedAttachmentText(xml)).toBe(xml)
     expect(kept + omitted).toBe(400)
-    // One more part's tags would not have fit.
-    expect(xml.length + xml.length / kept).toBeGreaterThan(12_000 - 400)
+    // The parts' tags took the room: no source got in, as it would beside too few parts.
+    expect([...xml.matchAll(/included_characters="(\d+)"/gu)].map((match) => match[1])).toEqual(
+      Array.from({ length: kept }, () => '0'),
+    )
   })
 
   it('keeps the whole highlight and cuts the source first when the quote is too long', () => {
