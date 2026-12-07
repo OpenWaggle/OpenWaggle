@@ -3,7 +3,11 @@ import type { LocalSessionCommandResult } from '@shared/types/local-session-prot
 import { writeCliStdout } from './cli-stdout'
 import { CommandCliUsageError, validateCommandCliOptions } from './command-cli-option-contract'
 import { env } from './env'
-import { refuseAccessProfile, waitTimeout } from './host-cli-stop-options'
+import {
+  refuseAccessProfile,
+  refuseIfIdleWithoutUpdate,
+  waitTimeout,
+} from './host-cli-stop-options'
 import { runHostStart } from './host-start-cli'
 import {
   cancelUpdateOnInterrupt,
@@ -35,7 +39,7 @@ Usage:
   openwaggle host status [--json]
   openwaggle host start [--json]   Start the Host with no window (used by Background start)
   openwaggle host stop [--wait [--timeout-ms <ms>]] [--json]
-  openwaggle host stop --update [--json]
+  openwaggle host stop --update [--if-idle] [--json]
 
 'host status' is the same as 'openwaggle status'.
 
@@ -50,13 +54,16 @@ its work, interrupts any Run still active, and exits; the command returns once i
 gone. It does nothing while the desktop app is open, because the app stops its own Host when it
 installs an update.
 
+'host stop --update --if-idle' never asks. If agent Runs are active it stops nothing and exits
+with status 6, as a cancel does. It is for scripts and package managers that cannot answer.
+
 Only the local user can stop the Host; access profiles cannot.
 
 Options:
   -h, --help`
 
-const STOP_OPTIONS = ['wait', 'timeout-ms', 'json', 'update'] as const
-const BOOLEAN_OPTIONS = new Set(['wait', 'json', 'update'])
+const STOP_OPTIONS = ['wait', 'timeout-ms', 'json', 'update', 'if-idle'] as const
+const BOOLEAN_OPTIONS = new Set(['wait', 'json', 'update', 'if-idle'])
 
 const HOST_STOP_POLL_INTERVAL_MS = 250
 
@@ -149,6 +156,7 @@ export async function stopHost(
   dependencies: HostCliDependencies = defaultDependencies,
   profile: string | undefined = env.OPENWAGGLE_PROFILE,
 ) {
+  refuseIfIdleWithoutUpdate(parsed)
   const timeoutMs = waitTimeout(parsed)
   refuseAccessProfile(profile)
   const input = await dependencies.status.prepareClientInput(parsed)
@@ -237,7 +245,10 @@ export async function stopHostForUpdate(
   }
   refuseAccessProfile(profile)
   const client = await dependencies.status.prepareClientInput(parsed)
-  return cancelUpdateOnInterrupt(() => stopSessionHostForUpdate(dependencies.updateStop(client)))
+  const options = { ifIdle: hasFlag(parsed, 'if-idle') }
+  return cancelUpdateOnInterrupt(() =>
+    stopSessionHostForUpdate(dependencies.updateStop(client), options),
+  )
 }
 
 async function runHostUpdateStop(
@@ -249,7 +260,7 @@ async function runHostUpdateStop(
   await dependencies.writeStdout(
     json
       ? sessionsCliResponseText('host stop', report, true)
-      : `${formatHostUpdateStopReport(report)}\n`,
+      : `${formatHostUpdateStopReport(report, { ifIdle: hasFlag(parsed, 'if-idle') })}\n`,
   )
   if (report.state === 'timed-out') return SESSION_CLI_EXIT.TIMEOUT
   if (

@@ -218,6 +218,14 @@ It asks on the terminal, so it also works under `curl … | bash`. Without a ter
 
 Ctrl-C at the question cancels, like answering `c`. While it waits, Ctrl-C cancels the update too, though a stop already sent to the Session Host still goes ahead. While the desktop app is open, the command leaves the Session Host alone, because the app owns it then.
 
+Scripts and package managers that cannot answer a question add `--if-idle`:
+
+```sh
+openwaggle host stop --update --if-idle
+```
+
+With `--if-idle`, the command never asks. If any agent run is active, it stops nothing, says how many runs are still working, and exits with status 6. It does not wait for an older Session Host that is handing over either. With no active runs, it stops the Session Host as it would without `--if-idle`.
+
 ### Options and exit status
 
 | Option | What it does | Default |
@@ -225,12 +233,14 @@ Ctrl-C at the question cancels, like answering `c`. While it waits, Ctrl-C cance
 | `--wait` | Returns only once the Session Host has exited | Off |
 | `--timeout-ms <ms>` | How long `--wait` waits | `120000` (2 minutes) |
 | `--update` | Stops the Session Host for an update, as described above | Off |
+| `--if-idle` | With `--update`, stops nothing while agent runs are active, instead of asking | Off |
 | `--json` | Prints the report as JSON | Off |
 
 | Status | `host stop` | `host stop --update` |
 | --- | --- | --- |
 | `0` | The Session Host accepted the stop, or with `--wait`, exited | The Session Host exited |
 | `1` | | The Session Host refused the stop |
-| `6` | | You cancelled, the desktop app is open, or another OpenWaggle process, such as `openwaggle mcp serve`, keeps starting a new Session Host |
+| `2` | A misused option, such as `--if-idle` without `--update` | A misused option, such as `--wait` |
+| `6` | | You cancelled, agent runs were active with `--if-idle`, the desktop app is open, or another OpenWaggle process, such as `openwaggle mcp serve`, keeps starting a new Session Host |
 | `7` | With `--wait`, its work outlasted `--timeout-ms` | The Session Host had not exited after 20 seconds |
 | `130` | | Ctrl-C while it waits |
