@@ -133,6 +133,8 @@ describe('workspace file reads in the Session Host', () => {
       ],
     ],
     ['workspace-files:trash-entry', [{ projectPath: path.dirname(PROJECT_PATH), path: 'a.ts' }]],
+    // Its callers pass the composer's project or a Chat's folder, both authorized workspaces.
+    ['composer:file-suggest', [path.dirname(PROJECT_PATH), 'main']],
   ])('refuses %s in a folder the Host does not authorize', async (channel, args) => {
     await expect(call(channel, args)).rejects.toThrow('Project path is not authorized')
     expect(harness.calls).toEqual([])

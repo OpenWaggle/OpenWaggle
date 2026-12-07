@@ -20,7 +20,6 @@ import { WorkspaceFileService } from '../ports/workspace-file-service'
 import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { assertBoundedDocumentEditWorkload } from '../utils/workspace-document-edit-workload'
 import { toWorkspaceFileReadWire } from '../utils/workspace-file-read-wire'
-import { validateRequiredProjectPath } from '../utils/project-path-validation'
 import { authorizeHostUiWorkspaceProject } from './workspace-project-authorization'
 
 /**
@@ -267,17 +266,15 @@ export function trashWorkspaceEntryOperation(rawInput: unknown) {
   return mutateExistingEntry('workspace-files:trash-entry', 'trashEntry', rawInput)
 }
 
-/** `@`-mention suggestions: the project's files whose names match, never folders. */
+/**
+ * `@`-mention suggestions: the files whose names match, never folders. The composer asks in its
+ * project or in a Chat's folder, both workspaces the Host authorizes.
+ */
 export function suggestComposerFilesOperation(rawProjectPath: unknown, rawQuery: unknown) {
   return Effect.gen(function* () {
     const channel = 'composer:file-suggest'
-    const requestedPath = yield* decodeArgument(
-      channel,
-      workspaceNonEmptyStringSchema,
-      rawProjectPath,
-    )
     const query = yield* decodeArgument(channel, Schema.String, rawQuery)
-    const projectPath = yield* validateRequiredProjectPath(requestedPath)
+    const projectPath = yield* authorizedProject(channel, rawProjectPath)
     const entries = yield* (yield* WorkspaceFileService).searchFiles({
       projectPath,
       query,
