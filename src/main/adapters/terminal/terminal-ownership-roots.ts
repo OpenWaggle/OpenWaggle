@@ -77,9 +77,17 @@ export function makeTerminalRootTracker(
   }
 }
 
-/** Writes the latest roots one at a time; a write that fails is logged, the next one retries. */
+/** How many times a drain writes again what failed before it gives up and lets the Host stop. */
+const DRAIN_RETRIES = 3
+
+/**
+ * Writes the latest roots one at a time. A write that fails is logged and kept: the next change
+ * replaces it, and a drain writes it again. The last write before a clean stop, which closes the
+ * journal, matters most: a lost one would show the next Host terminals in doubt.
+ */
 export function makeTerminalJournalWriter(journal: TerminalOwnershipJournalShape) {
   let pending: readonly TerminalRootRecord[] | null = null
+  let failed: readonly TerminalRootRecord[] | null = null
   let writing: Promise<void> | null = null
   const flush = () => {
     if (writing !== null || pending === null) return
@@ -90,19 +98,28 @@ export function makeTerminalJournalWriter(journal: TerminalOwnershipJournalShape
         logger.warn('Recording the terminals this Host owns failed', {
           error: error instanceof Error ? error.message : String(error),
         })
+        if (pending === null) failed = roots
       })
       .finally(() => {
         writing = null
         flush()
       })
   }
-  /** Resolves once every write asked for so far has ended. */
-  const drain = (): Promise<void> => (writing === null ? Promise.resolve() : writing.then(drain))
+  /** Resolves once every write asked for so far has ended, writing a failed one again. */
+  const drain = (retries = DRAIN_RETRIES): Promise<void> => {
+    if (writing !== null) return writing.then(() => drain(retries))
+    if (failed === null || retries === 0) return Promise.resolve()
+    pending = failed
+    failed = null
+    flush()
+    return drain(retries - 1)
+  }
   return {
     write: (roots: readonly TerminalRootRecord[]) => {
+      failed = null
       pending = roots
       flush()
     },
-    drain,
+    drain: () => drain(),
   }
 }

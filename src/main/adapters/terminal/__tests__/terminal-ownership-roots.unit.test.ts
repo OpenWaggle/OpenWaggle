@@ -48,7 +48,7 @@ describe('the terminal journal writer', () => {
     expect(drained).toBe(true)
   })
 
-  it('keeps writing after a failed write', async () => {
+  it('writes a failed close again when the Host drains, so the next Host sees it closed', async () => {
     const written: number[] = []
     const writer = makeTerminalJournalWriter({
       record: (roots) =>
@@ -60,11 +60,30 @@ describe('the terminal journal writer', () => {
       recover: () => Effect.void,
     })
 
-    writer.write([root('a')])
-    await writer.drain()
     writer.write([])
     await writer.drain()
 
-    expect(written).toEqual([1, 0])
+    expect(written).toEqual([0, 0])
+  })
+
+  it('lets a newer write replace a failed one, and gives up after a few tries', async () => {
+    const written: number[] = []
+    const writer = makeTerminalJournalWriter({
+      record: (roots) =>
+        Effect.suspend(() => {
+          written.push(roots.length)
+          return Effect.fail(new Error('disk full'))
+        }),
+      readInDoubt: () => Effect.succeed(null),
+      recover: () => Effect.void,
+    })
+
+    writer.write([root('a')])
+    await Promise.resolve()
+    writer.write([])
+    await writer.drain()
+
+    // The failed [a] is never written again; [] is, three more times, then the stop goes on.
+    expect(written).toEqual([1, 0, 0, 0, 0])
   })
 })
