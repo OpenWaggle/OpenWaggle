@@ -22,7 +22,8 @@ export function TranscriptSelectionToolbarSlot() {
     if (wanted) return undefined
     const listening = new AbortController()
     // Fetched while the selection is made, mounted once it ends as the toolbar's own release does.
-    // A failed fetch is lazy()'s to report: it fetches again on mount and the boundary catches it.
+    // A failed fetch is left for the mount to report: lazy() awaits the import, and the boundary
+    // catches its failure.
     const onSelection = (event: Event) => {
       if (!hasSelection()) return
       if (event.type === 'selectionchange') {

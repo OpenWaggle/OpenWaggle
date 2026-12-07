@@ -29,7 +29,10 @@ const CHUNK_MODULES = new Set(
 const IMPORT = /^(?:import|export) (type )?(?:[^'"]*from )?'([^']+)'/gmu
 
 function runtimeImports(file: string) {
-  const source = readFileSync(path.join(CHAT, file), 'utf8')
+  return runtimeImportsIn(readFileSync(path.join(CHAT, file), 'utf8'))
+}
+
+function runtimeImportsIn(source: string) {
   return Array.from(source.matchAll(IMPORT))
     .filter((match) => match[1] === undefined)
     .map((match) => match[2] ?? '')
@@ -61,5 +64,8 @@ describe('the transcript selection chunk', () => {
       './transcript-quote-payload',
     )
     expect(runtimeImports('lib/transcript-selection-host.ts')).toContain('./markdown-hast')
+    expect(runtimeImportsIn("import './side-effect'\nimport type { T } from './types'\n")).toEqual([
+      './side-effect',
+    ])
   })
 })
