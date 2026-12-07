@@ -79,7 +79,9 @@ export const MACHINE_V1_GIT_READ_ONLY_CHANNELS =
  * Channels that change state but start no work, such as answering or cancelling work already
  * running: a draining Host still answers them, so a person can end what holds the drain open.
  */
-export const HOST_UI_REVISION_34_GIT_SETTLING_CHANNELS = [] as const satisfies readonly Exclude<
+export const HOST_UI_REVISION_34_GIT_SETTLING_CHANNELS = [
+  'git:stacked-action:cancel',
+] as const satisfies readonly Exclude<
   (typeof HOST_UI_REVISION_34_GIT_CHANNELS)[number],
   (typeof HOST_UI_REVISION_34_GIT_READ_ONLY_CHANNELS)[number]
 >[]
