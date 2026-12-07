@@ -98,10 +98,13 @@ function createPreparedWorktreeRemover({
     )
 }
 
-/** Loaded on use: the desktop UI boundary reaches Electron, which this module never needs. */
+/**
+ * Moves a deleted Chat's folder to the Trash through the OsShell port (ADR 0064), as a workspace
+ * entry is. Loaded on use: its binding reaches Electron, which this module never needs.
+ */
 async function trashChatFolder(folderPath: string) {
-  const { trashItem } = await import('../desktop-ui')
-  await trashItem(folderPath)
+  const { osShell } = await import('../desktop-shell/os-shell')
+  await osShell.trashItem(folderPath)
 }
 
 export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
