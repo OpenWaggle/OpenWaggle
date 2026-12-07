@@ -1,9 +1,13 @@
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { localSessionClientFrameSchema } from '@shared/schemas/local-session-protocol'
 import {
+  HOST_UI_REVISION_34_READ_ONLY_CHANNELS,
   HOST_UI_REVISION_34_REQUIRED_CHANNELS,
   MACHINE_V1_CHANNELS,
+  MACHINE_V1_INTERACTIVE_CHANNELS,
+  MACHINE_V1_READ_ONLY_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/revision-34'
+import { HOST_BACKED_GUI_CHANNELS } from '@shared/types/host-ui-protocol'
 import {
   LOCAL_SESSION_CAPABILITIES,
   LOCAL_SESSION_CURRENT_REVISION,
@@ -51,9 +55,23 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     })
   })
 
-  it('starts with no area channel; each package adds its own', () => {
-    expect(HOST_UI_REVISION_34_REQUIRED_CHANNELS).toEqual([])
-    expect(MACHINE_V1_CHANNELS).toEqual([])
+  // Packages add channels to their own area file; these hold whatever they add.
+  it('keeps every area channel in the lists the protocol reads', () => {
+    const hostBacked = new Set<string>(HOST_BACKED_GUI_CHANNELS)
+    const required = new Set<string>(HOST_UI_REVISION_34_REQUIRED_CHANNELS)
+    const machine = new Set<string>(MACHINE_V1_CHANNELS)
+
+    expect(HOST_UI_REVISION_34_REQUIRED_CHANNELS.filter((name) => !hostBacked.has(name))).toEqual(
+      [],
+    )
+    expect(HOST_UI_REVISION_34_READ_ONLY_CHANNELS.filter((name) => !required.has(name))).toEqual([])
+    expect(
+      [...MACHINE_V1_INTERACTIVE_CHANNELS, ...MACHINE_V1_READ_ONLY_CHANNELS].filter(
+        (name) => !machine.has(name),
+      ),
+    ).toEqual([])
+    // A channel goes over one transport: a Host UI call or the machine connection.
+    expect(MACHINE_V1_CHANNELS.filter((name) => required.has(name))).toEqual([])
   })
 
   it('reads machine and stream acknowledgement frames from a client', () => {

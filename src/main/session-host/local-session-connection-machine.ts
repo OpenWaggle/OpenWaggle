@@ -1,12 +1,23 @@
 import { randomUUID } from 'node:crypto'
 import type { SessionHostErrorKind } from '@shared/domain/session-host-refusals'
-import { isInteractiveMachineChannel } from '@shared/types/host-ui-machine-channels/revision-34'
+import {
+  isInteractiveMachineChannel,
+  isMachineChannelAdmittedWhileDraining,
+} from '@shared/types/host-ui-machine-channels/revision-34'
 import type { LocalSessionClientFrame } from '@shared/types/local-session-client-frame'
 import type { HostMachineConnection } from '../application/host-machine-connection'
+import { createLogger } from '../logger'
 import { commandFailure } from './local-session-command-frame'
 import { localSessionErrorFrameCode } from './local-session-error-frame'
-import { LocalSessionMachineLanes } from './local-session-machine-lanes'
-import { LocalSessionMachineStreams } from './local-session-machine-streams'
+import {
+  LocalSessionMachineLanes,
+  MAX_MACHINE_FRAMES_PER_CONNECTION,
+} from './local-session-machine-lanes'
+import { LocalSessionMachineOutbox } from './local-session-machine-outbox'
+import {
+  LocalSessionMachineStreams,
+  MACHINE_STREAM_CREDIT_FRAMES,
+} from './local-session-machine-streams'
 import type { LocalSessionOutboundSendOptions } from './local-session-outbound-writer'
 import type {
   AuthenticatedLocalSessionCaller,
@@ -15,43 +26,34 @@ import type {
 import { describeLocalSessionServerError } from './local-session-server-frame'
 import { sessionCommandFailureMessage } from './session-command-failure-message'
 
+const logger = createLogger('session-host/machine-connection')
+
 type MachineFrame = Extract<LocalSessionClientFrame, { kind: 'machine' }>
 type StreamAckFrame = Extract<LocalSessionClientFrame, { kind: 'stream-ack' }>
 
-/**
- * Machine answers and stream frames one connection hands its writer at once. The writer closes a
- * connection with too many frames waiting (16 by default), and many lanes can finish together.
- */
-const MAX_MACHINE_FRAMES_IN_WRITER = 8
 /** An error frame is small; bounded, it is written while large answers wait for room. */
 const ERROR_FRAME_MAX_BYTES = 64 * 1024
+/**
+ * Answers are written bounded by this, so they skip the global budget's large-frame reservation.
+ * A larger answer falls back to the reserved path and holds the connection's later frames.
+ */
+const MACHINE_ANSWER_MAX_BYTES = 1024 * 1024
+/** Every frame that can wait in the outbox: answers, stream frames and one refusal. */
+const MAX_OUTBOX_WAITING = MAX_MACHINE_FRAMES_PER_CONNECTION + MACHINE_STREAM_CREDIT_FRAMES + 8
 
-/** Hands frames to the connection's writer, at most a few at a time, in order. */
-class MachineOutbox {
-  private inWriter = 0
-  private readonly waiting: (() => void)[] = []
+/** The caller machine frames are for: the desktop app, with no profile authority. */
+export function isDesktopMachineCaller(caller: AuthenticatedLocalSessionCaller | null) {
+  return caller?.callerId === 'gui:local-user' && caller.profileAuthority === undefined
+}
 
-  private readonly send: (
-    value: unknown,
-    options?: LocalSessionOutboundSendOptions,
-  ) => Promise<void>
-
-  constructor(send: (value: unknown, options?: LocalSessionOutboundSendOptions) => Promise<void>) {
-    this.send = send
-  }
-
-  async write(value: unknown, options?: LocalSessionOutboundSendOptions) {
-    if (this.inWriter >= MAX_MACHINE_FRAMES_IN_WRITER) {
-      await new Promise<void>((resolve) => this.waiting.push(resolve))
-    }
-    this.inWriter += 1
-    try {
-      await this.send(value, options)
-    } finally {
-      this.inWriter -= 1
-      this.waiting.shift()?.()
-    }
-  }
+/** A machine frame's decoded size, which counts against its connection's bound. */
+function machineFrameBytes(frame: MachineFrame) {
+  return (
+    frame.requestId.length +
+    frame.channel.length +
+    frame.laneKey.length +
+    JSON.stringify(frame.args).length
+  )
 }
 
 export interface LocalSessionConnectionMachineInput {
@@ -59,34 +61,49 @@ export interface LocalSessionConnectionMachineInput {
   readonly caller: () => AuthenticatedLocalSessionCaller | null
   readonly negotiatedRevision: () => number | null
   readonly send: (value: unknown, options?: LocalSessionOutboundSendOptions) => Promise<void>
+  /** Closes the connection of a client that stopped reading. */
+  readonly destroy: () => void
+  /** Overrides the channel sets of `revision-34.ts`, for tests while those lists are empty. */
+  readonly channels?: {
+    readonly isInteractive: (channel: string) => boolean
+    readonly admittedWhileDraining: (channel: string) => boolean
+  }
 }
 
 /**
  * The machine side of one Local Session connection (revision 34, ADR 0079): `machine` frames run
- * in lanes, and the Host's machine streams to this client share its credit.
+ * in lanes, and the Host's machine streams to this client share its credit. The connection hands
+ * it frames of the desktop caller only (`isDesktopMachineCaller`).
  */
 export class LocalSessionConnectionMachine {
-  private readonly outbox: MachineOutbox
+  private readonly outbox: LocalSessionMachineOutbox
   private readonly streams: LocalSessionMachineStreams
   private readonly lanes: LocalSessionMachineLanes<MachineFrame>
   private readonly aborted = new AbortController()
   private readonly closeListeners = new Set<() => void>()
   private readonly connection: HostMachineConnection
+  private readonly isInteractive: (channel: string) => boolean
+  private readonly admittedWhileDraining: (channel: string) => boolean
 
   private readonly input: LocalSessionConnectionMachineInput
 
   constructor(input: LocalSessionConnectionMachineInput) {
     this.input = input
-    this.outbox = new MachineOutbox(input.send)
+    this.isInteractive = input.channels?.isInteractive ?? isInteractiveMachineChannel
+    this.admittedWhileDraining =
+      input.channels?.admittedWhileDraining ?? isMachineChannelAdmittedWhileDraining
+    this.outbox = new LocalSessionMachineOutbox({
+      send: input.send,
+      maxWaiting: MAX_OUTBOX_WAITING,
+      overflow: () => {
+        logger.warn('Closing a Local Session connection that does not read its machine frames.')
+        input.destroy()
+      },
+    })
     this.streams = new LocalSessionMachineStreams((frame, options) =>
       this.outbox.write(frame, options),
     )
-    this.lanes = new LocalSessionMachineLanes<MachineFrame>({
-      run: (frame) => this.run(frame),
-      refuse: (frame) => {
-        void this.refuseBusyLane(frame)
-      },
-    })
+    this.lanes = new LocalSessionMachineLanes<MachineFrame>({ run: (frame) => this.run(frame) })
     this.connection = {
       connectionId: randomUUID(),
       openStream: (options) => this.streams.open(options),
@@ -101,8 +118,18 @@ export class LocalSessionConnectionMachine {
     }
   }
 
-  admit(frame: MachineFrame) {
-    this.lanes.admit(frame)
+  /**
+   * Queues `frame` on its lane. A frame over a bound is answered here, and the read loop awaits
+   * that answer, so a client that floods and does not read stops being read.
+   */
+  async admit(frame: MachineFrame) {
+    const admission = this.lanes.admit(frame, machineFrameBytes(frame))
+    if (admission === 'admitted') return
+    await this.writeError(frame.requestId, {
+      ...localSessionErrorFrameCode('machine_lane_backpressure'),
+      message: 'Too many machine requests are waiting; try again shortly.',
+      retryable: true,
+    }).catch(() => undefined)
   }
 
   acknowledge(frame: StreamAckFrame) {
@@ -114,16 +141,16 @@ export class LocalSessionConnectionMachine {
     this.aborted.abort(new Error('Local Session client disconnected.'))
     this.lanes.close()
     this.streams.close()
-    for (const listener of [...this.closeListeners]) listener()
+    for (const listener of [...this.closeListeners]) {
+      try {
+        listener()
+      } catch (error) {
+        logger.warn('A machine connection close listener failed', {
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
     this.closeListeners.clear()
-  }
-
-  private async refuseBusyLane(frame: MachineFrame) {
-    await this.writeError(frame.requestId, {
-      ...localSessionErrorFrameCode('machine_lane_backpressure'),
-      message: 'Too many machine requests are waiting; try again shortly.',
-      retryable: true,
-    }).catch(() => undefined)
   }
 
   private writeError(
@@ -142,30 +169,38 @@ export class LocalSessionConnectionMachine {
     )
   }
 
+  private acquireOperation(channel: string) {
+    try {
+      const release = this.input.dependencies.liveness.acquire('operation', {
+        whileDraining: this.admittedWhileDraining(channel),
+      })
+      return { release }
+    } catch (error) {
+      return { error }
+    }
+  }
+
   private async run(frame: MachineFrame) {
     const caller = this.input.caller()
     const negotiatedRevision = this.input.negotiatedRevision()
     if (!caller || negotiatedRevision === null || this.aborted.signal.aborted) return
     const { dependencies } = this.input
+    const operation = this.acquireOperation(frame.channel)
+    if (!operation.release) {
+      await this.writeError(frame.requestId, {
+        ...localSessionErrorFrameCode('host_draining'),
+        message: describeLocalSessionServerError(operation.error),
+        retryable: true,
+      })
+      return
+    }
     // A keystroke or an acknowledgement is not work that background indexing should wait for.
-    const untrack = isInteractiveMachineChannel(frame.channel)
+    const untrack = this.isInteractive(frame.channel)
       ? undefined
       : dependencies.inflightCommands?.track({
           contract: 'machine-v1',
           request: { channel: frame.channel },
         })
-    let releaseOperation: () => void
-    try {
-      releaseOperation = dependencies.liveness.acquire('operation')
-    } catch (error) {
-      untrack?.()
-      await this.writeError(frame.requestId, {
-        ...localSessionErrorFrameCode('host_draining'),
-        message: describeLocalSessionServerError(error),
-        retryable: true,
-      })
-      return
-    }
     try {
       if (!dependencies.dispatchMachine) {
         throw new Error('This Session Host does not answer machine requests.')
@@ -178,7 +213,10 @@ export class LocalSessionConnectionMachine {
         connection: this.connection,
         signal: this.aborted.signal,
       })
-      await this.outbox.write({ kind: 'response', requestId: frame.requestId, payload })
+      await this.outbox.write(
+        { kind: 'response', requestId: frame.requestId, payload },
+        { maxBytes: MACHINE_ANSWER_MAX_BYTES },
+      )
     } catch (error) {
       if (this.aborted.signal.aborted) return
       await this.writeError(frame.requestId, {
@@ -186,7 +224,7 @@ export class LocalSessionConnectionMachine {
         message: sessionCommandFailureMessage(error),
       })
     } finally {
-      releaseOperation()
+      operation.release()
       untrack?.()
     }
   }

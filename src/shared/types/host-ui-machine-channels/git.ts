@@ -24,3 +24,10 @@ export const MACHINE_V1_GIT_CHANNELS = [] as const satisfies readonly IpcInvokeC
 /** Machine channels a person drives by typing or watching; they never hold background work off. */
 export const MACHINE_V1_GIT_INTERACTIVE_CHANNELS =
   [] as const satisfies readonly (typeof MACHINE_V1_GIT_CHANNELS)[number][]
+
+/**
+ * Machine channels that only read. With the interactive ones, the Host still answers them while
+ * it drains for an update, so an open terminal or file view keeps working until it stops.
+ */
+export const MACHINE_V1_GIT_READ_ONLY_CHANNELS =
+  [] as const satisfies readonly (typeof MACHINE_V1_GIT_CHANNELS)[number][]

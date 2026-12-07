@@ -5,6 +5,7 @@ import {
   HOST_UI_REVISION_34_GIT_READ_ONLY_CHANNELS,
   MACHINE_V1_GIT_CHANNELS,
   MACHINE_V1_GIT_INTERACTIVE_CHANNELS,
+  MACHINE_V1_GIT_READ_ONLY_CHANNELS,
 } from './git'
 import {
   HOST_UI_REVISION_34_TERMINAL_ARGUMENT_COUNTS,
@@ -12,6 +13,7 @@ import {
   HOST_UI_REVISION_34_TERMINAL_READ_ONLY_CHANNELS,
   MACHINE_V1_TERMINAL_CHANNELS,
   MACHINE_V1_TERMINAL_INTERACTIVE_CHANNELS,
+  MACHINE_V1_TERMINAL_READ_ONLY_CHANNELS,
 } from './terminal'
 import {
   HOST_UI_REVISION_34_WORKSPACE_FILES_ARGUMENT_COUNTS,
@@ -19,6 +21,7 @@ import {
   HOST_UI_REVISION_34_WORKSPACE_FILES_READ_ONLY_CHANNELS,
   MACHINE_V1_WORKSPACE_FILES_CHANNELS,
   MACHINE_V1_WORKSPACE_FILES_INTERACTIVE_CHANNELS,
+  MACHINE_V1_WORKSPACE_FILES_READ_ONLY_CHANNELS,
 } from './workspace-files'
 import {
   HOST_UI_REVISION_34_PROVIDER_SIGN_IN_ARGUMENT_COUNTS,
@@ -26,6 +29,7 @@ import {
   HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS,
   MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS,
   MACHINE_V1_PROVIDER_SIGN_IN_INTERACTIVE_CHANNELS,
+  MACHINE_V1_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS,
 } from './provider-sign-in'
 import {
   HOST_UI_REVISION_34_ATTACHMENTS_ARGUMENT_COUNTS,
@@ -33,6 +37,7 @@ import {
   HOST_UI_REVISION_34_ATTACHMENTS_READ_ONLY_CHANNELS,
   MACHINE_V1_ATTACHMENTS_CHANNELS,
   MACHINE_V1_ATTACHMENTS_INTERACTIVE_CHANNELS,
+  MACHINE_V1_ATTACHMENTS_READ_ONLY_CHANNELS,
 } from './attachments'
 import {
   HOST_UI_REVISION_34_CONFIG_ARGUMENT_COUNTS,
@@ -40,6 +45,7 @@ import {
   HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS,
   MACHINE_V1_CONFIG_CHANNELS,
   MACHINE_V1_CONFIG_INTERACTIVE_CHANNELS,
+  MACHINE_V1_CONFIG_READ_ONLY_CHANNELS,
 } from './config'
 
 /**
@@ -93,6 +99,16 @@ export const MACHINE_V1_INTERACTIVE_CHANNELS = [
   ...MACHINE_V1_CONFIG_INTERACTIVE_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]
 
+/** Machine channels that only read; the Host answers them while it drains, as interactive ones. */
+export const MACHINE_V1_READ_ONLY_CHANNELS = [
+  ...MACHINE_V1_GIT_READ_ONLY_CHANNELS,
+  ...MACHINE_V1_TERMINAL_READ_ONLY_CHANNELS,
+  ...MACHINE_V1_WORKSPACE_FILES_READ_ONLY_CHANNELS,
+  ...MACHINE_V1_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS,
+  ...MACHINE_V1_ATTACHMENTS_READ_ONLY_CHANNELS,
+  ...MACHINE_V1_CONFIG_READ_ONLY_CHANNELS,
+] as const satisfies readonly IpcInvokeChannel[]
+
 export type HostUiRevision34Channel = (typeof HOST_UI_REVISION_34_REQUIRED_CHANNELS)[number]
 export type MachineGuiChannel = (typeof MACHINE_V1_CHANNELS)[number]
 
@@ -101,6 +117,11 @@ const INTERACTIVE_MACHINE_CHANNEL_NAMES: ReadonlySet<string> = new Set<string>(
   MACHINE_V1_INTERACTIVE_CHANNELS,
 )
 
+const MACHINE_CHANNELS_ADMITTED_WHILE_DRAINING: ReadonlySet<string> = new Set<string>([
+  ...MACHINE_V1_INTERACTIVE_CHANNELS,
+  ...MACHINE_V1_READ_ONLY_CHANNELS,
+])
+
 export function isMachineGuiChannel(channel: string): channel is MachineGuiChannel {
   return MACHINE_CHANNEL_NAMES.has(channel)
 }
@@ -108,4 +129,12 @@ export function isMachineGuiChannel(channel: string): channel is MachineGuiChann
 /** Whether a machine frame on `channel` is interactive work, such as a keystroke. */
 export function isInteractiveMachineChannel(channel: string) {
   return INTERACTIVE_MACHINE_CHANNEL_NAMES.has(channel)
+}
+
+/**
+ * Whether the Host answers a machine frame on `channel` while it drains for an update: keystrokes
+ * and reads keep an open terminal or view working, while new work waits for the next Host.
+ */
+export function isMachineChannelAdmittedWhileDraining(channel: string) {
+  return MACHINE_CHANNELS_ADMITTED_WHILE_DRAINING.has(channel)
 }

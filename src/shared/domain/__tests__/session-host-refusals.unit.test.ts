@@ -48,6 +48,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'capability_denied',
     'follow_up_adopt_requires_desktop_user',
     'follow_up_edit_requires_desktop_user',
+    'machine_work_requires_desktop_user',
     'management_envelope_exceeded',
     'management_envelope_missing',
     'missing_access_profiles',

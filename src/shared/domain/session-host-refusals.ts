@@ -69,6 +69,8 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   worker_message_denied: 'authorization',
   follow_up_adopt_requires_desktop_user: 'authorization',
   follow_up_edit_requires_desktop_user: 'authorization',
+  // Machine frames act on this computer's files, processes and credentials (ADR 0079).
+  machine_work_requires_desktop_user: 'authorization',
   // The caller's own authority changed since it was granted, for example its parent's grant.
   authority_changed: 'authorization',
 
