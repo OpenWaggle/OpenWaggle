@@ -27,19 +27,27 @@ interface PendingOAuthInputHandler {
 interface InFlightOAuthFlow {
   readonly promise: Promise<void>
   readonly controller: AbortController
+  /** Sends a status of this sign-in and keeps it as its latest. */
+  readonly emitStatus: StatusEmitter
 }
 
 const pendingInputHandlers = new Map<OAuthProvider, PendingOAuthInputHandler>()
 const inFlightOAuthFlows = new Map<OAuthProvider, InFlightOAuthFlow>()
+/** Sign-ins the person cancelled: a credential Pi saves after that is removed again. */
 const canceledOAuthFlows = new Set<OAuthProvider>()
 /** The last status of each sign-in in progress, for a window that opens during it. */
 const latestFlowStatuses = new Map<OAuthProvider, OAuthFlowStatus>()
 
+/**
+ * Hands the person's answer to the sign-in waiting for it. The sign-in shows as in progress again,
+ * so a window opened after the answer does not ask for it a second time.
+ */
 export function submitCode(provider: OAuthProvider, code: string) {
   const handler = pendingInputHandlers.get(provider)
   if (handler) {
     pendingInputHandlers.delete(provider)
     handler.resolve(code)
+    inFlightOAuthFlows.get(provider)?.emitStatus({ type: 'in-progress', provider })
   }
 }
 
@@ -73,7 +81,11 @@ export async function startOAuth(
     latestFlowStatuses.delete(provider)
     callerSignal?.removeEventListener('abort', abandon)
   })
-  const flow = { promise: flowPromise, controller }
+  const flow = { promise: flowPromise, controller, emitStatus }
+  /**
+   * The caller went away, which is not a cancel: if Pi still finishes the sign-in, its credential
+   * stays.
+   */
   function abandon() {
     if (inFlightOAuthFlows.get(provider) !== flow) return
     logger.info('OAuth flow abandoned by its caller', { provider })
@@ -86,7 +98,6 @@ export async function startOAuth(
 }
 
 function stopFlow(provider: OAuthProvider, flow: InFlightOAuthFlow) {
-  canceledOAuthFlows.add(provider)
   flow.controller.abort()
 
   const pending = pendingInputHandlers.get(provider)
@@ -103,6 +114,7 @@ export async function cancelOAuth(provider: OAuthProvider, environment: Provider
     return
   }
 
+  canceledOAuthFlows.add(provider)
   stopFlow(provider, flow)
   await logoutOAuthProvider(provider, environment.oauth)
   recordSignInConnectivity(provider, false)
@@ -172,7 +184,9 @@ async function runOAuthFlow(
       }),
     )
 
-    if (signal.aborted || canceledOAuthFlows.has(provider)) {
+    // Pi finished after the person cancelled: remove what it saved. After the caller went away
+    // instead, the sign-in still counts.
+    if (canceledOAuthFlows.has(provider)) {
       await logoutOAuthProvider(provider, environment.oauth)
       emitStatus({ type: 'idle' })
       return

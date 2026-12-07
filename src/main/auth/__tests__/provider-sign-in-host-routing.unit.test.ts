@@ -2,87 +2,21 @@ import { requiredHostUiRevision } from '@shared/schemas/local-session-command-re
 import type { OAuthFlowStatus } from '@shared/types/auth'
 import { HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
 import { LOCAL_SESSION_MACHINE_WORK_REVISION } from '@shared/types/local-session-protocol-revisions'
-import type { SessionHostEventPayload } from '@shared/types/session-host-event'
-import { fromAny } from '@total-typescript/shoehorn'
-import * as Effect from 'effect/Effect'
-import * as Layer from 'effect/Layer'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { acquireDesktopAppPresence } from '../../application/desktop-notifications/desktop-app-presence'
-import { dispatchHostUiRequest } from '../../application/host-ui-request-dispatcher'
-import type { OAuthLoginHandlers } from '../../ports/provider-oauth-service'
-import { ProviderAuthService } from '../../ports/provider-auth-service'
-import { ProviderOAuthService } from '../../ports/provider-oauth-service'
-import { isSessionHostEventEnvelope } from '../../session-host/local-session-event-validation'
-import { installSessionHostEventPublisher } from '../../session-host/session-host-events'
-import { testOAuth } from './provider-sign-in.test-support'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  AUTH_URL,
+  call,
+  clearEvents,
+  clientRequests,
+  connectDesktopApp,
+  expectEveryEventDecodes,
+  login,
+  recordHostEventsPerTest,
+  setApiKey,
+  statuses,
+} from './provider-sign-in-host.test-support'
 
-const AUTH_URL = 'https://auth.example.com/oauth/authorize?state=s'
-
-const login = vi.hoisted(() => ({
-  steps: (_handlers: OAuthLoginHandlers) => Promise.resolve(),
-}))
-const setApiKey = vi.fn((_provider: string, _apiKey: string) => Effect.void)
-
-const services = Layer.mergeAll(
-  Layer.succeed(
-    ProviderOAuthService,
-    ProviderOAuthService.of(
-      testOAuth(['openai-codex', 'anthropic'], (handlers) => login.steps(handlers)),
-    ),
-  ),
-  Layer.succeed(ProviderAuthService, ProviderAuthService.of({ setApiKey })),
-)
-
-/** The fakes provide what these operations use; the dispatcher's type names every Host service. */
-function runInHost<A>(effect: Effect.Effect<A, unknown, unknown>) {
-  return Effect.runPromise(fromAny<Effect.Effect<A, unknown>, typeof effect>(effect))
-}
-
-type SignInChannel = (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number]
-
-function call(channel: SignInChannel, args: readonly unknown[], signal?: AbortSignal) {
-  return runInHost(
-    dispatchHostUiRequest({
-      caller: { callerId: 'gui:local-user' },
-      negotiatedRevision: LOCAL_SESSION_MACHINE_WORK_REVISION,
-      request: {
-        contractVersion: 1,
-        requestId: `request-${channel}`,
-        channel,
-        args: args.map((value) => ({ kind: 'value' as const, value })),
-      },
-      ...(signal ? { signal } : {}),
-    }).pipe(Effect.provide(services)),
-  ).then((response) =>
-    response.response.result.kind === 'value' ? response.response.result.value : undefined,
-  )
-}
-
-let published: SessionHostEventPayload[] = []
-let releasePublisher = () => {}
-let releasePresence: (() => void) | null = null
-
-function statuses() {
-  return published.flatMap((payload) =>
-    payload.kind === 'provider-sign-in-status' ? [payload.status] : [],
-  )
-}
-
-function clientRequests() {
-  return published.flatMap((payload) => (payload.kind === 'client-request' ? [payload] : []))
-}
-
-beforeEach(() => {
-  published = []
-  releasePublisher = installSessionHostEventPublisher((payload) => published.push(payload))
-  setApiKey.mockClear()
-})
-
-afterEach(() => {
-  releasePublisher()
-  releasePresence?.()
-  releasePresence = null
-})
+recordHostEventsPerTest()
 
 describe('provider sign-in in the Session Host (ADR 0079)', () => {
   it('needs revision 34 for every channel it answers', () => {
@@ -116,19 +50,11 @@ describe('provider sign-in in the Session Host (ADR 0079)', () => {
       },
       { type: 'success', provider: 'openai-codex' },
     ] satisfies OAuthFlowStatus[])
-    published.forEach((payload, sequence) => {
-      expect(
-        isSessionHostEventEnvelope({
-          cursor: { hostInstanceId: 'host-1', sequence },
-          timestamp: 1,
-          payload,
-        }),
-      ).toBe(true)
-    })
+    expectEveryEventDecodes()
   })
 
   it('asks the connected desktop app to open the sign-in page, once', async () => {
-    releasePresence = acquireDesktopAppPresence()
+    connectDesktopApp()
     login.steps = async (handlers) => {
       handlers.onAuthUrl(AUTH_URL)
       handlers.onDeviceCode({
@@ -146,7 +72,7 @@ describe('provider sign-in in the Session Host (ADR 0079)', () => {
   })
 
   it('never asks a client to open a page outside https and loopback http', async () => {
-    releasePresence = acquireDesktopAppPresence()
+    connectDesktopApp()
     login.steps = async (handlers) => {
       handlers.onAuthUrl('file:///etc/passwd')
       handlers.onAuthUrl('http://example.com/callback')
@@ -175,8 +101,9 @@ describe('provider sign-in in the Session Host (ADR 0079)', () => {
     login.steps = async (handlers) => {
       flowSignal = handlers.signal
       handlers.onAuthUrl(AUTH_URL)
-      await new Promise<void>((resolve) =>
-        handlers.signal.addEventListener('abort', () => resolve()),
+      // Pi stops waiting for the browser and fails, as its OAuth flows do when aborted.
+      await new Promise<void>((_resolve, reject) =>
+        handlers.signal.addEventListener('abort', () => reject(new Error('Login cancelled'))),
       )
     }
     const caller = new AbortController()
@@ -201,7 +128,7 @@ describe('provider sign-in in the Session Host (ADR 0079)', () => {
     }
     const signIn = call('auth:start-oauth', ['openai-codex'])
     await vi.waitFor(() => expect(statuses().at(-1)?.type).toBe('awaiting-code'))
-    published = []
+    clearEvents()
 
     const accounts = await call('auth:get-account-infos', [['openai-codex', 'anthropic']])
 
