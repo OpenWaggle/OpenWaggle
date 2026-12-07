@@ -1,4 +1,5 @@
-import { act, waitFor } from '@testing-library/react'
+import type { TerminalPaneEventPayload } from '@shared/types/terminal'
+import { act, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { attachResult } from './terminal-attach-result'
 import {
@@ -10,6 +11,16 @@ import {
 } from './terminal-pane-test-harness'
 
 const mocks = getTerminalPaneMocks()
+
+function sendEvent(event: TerminalPaneEventPayload['event']) {
+  act(() => mocks.getEventHandler()?.({ ownerKey: OWNER, terminalId: TERMINAL_ID, event }))
+}
+
+/** Lets a reattach that was (or was not) started settle. */
+const settleOpens = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
 
 // The desktop app reconnected to the Session Host, which dropped this pane's attachment with the
 // old connection (ADR 0079): the pane opens its terminal again and redraws it from the snapshot.
@@ -63,5 +74,51 @@ describe('TerminalPane reattach after a Session Host reconnect', () => {
     )
 
     expect(mocks.openTerminal).toHaveBeenCalledOnce()
+  })
+
+  it('does not start a new shell behind the banner of a shell that exited', async () => {
+    mocks.openTerminal.mockResolvedValueOnce(attachResult())
+    renderPane()
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledOnce())
+    sendEvent({ type: 'exited', exitCode: 3 })
+    await waitFor(() => expect(screen.queryByText(/Shell exited/)).not.toBeNull())
+
+    sendEvent({ type: 'reattach-required' })
+    await settleOpens()
+
+    expect(mocks.openTerminal).toHaveBeenCalledOnce()
+    expect(screen.queryByText(/Shell exited/)).not.toBeNull()
+  })
+
+  it('does not start a new shell behind the banner of a closed terminal', async () => {
+    mocks.openTerminal.mockResolvedValueOnce(attachResult())
+    renderPane()
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledOnce())
+    sendEvent({ type: 'closed' })
+    await waitFor(() => expect(screen.queryByText(/Shell stopped/)).not.toBeNull())
+
+    sendEvent({ type: 'reattach-required' })
+    await settleOpens()
+
+    expect(mocks.openTerminal).toHaveBeenCalledOnce()
+    expect(screen.queryByText(/Shell stopped/)).not.toBeNull()
+  })
+
+  it('clears the error of a failed first open once the reattach finds the shell running', async () => {
+    mocks.openTerminal.mockRejectedValueOnce(
+      new Error('The Session Host connection closed before "terminal:open" was answered.'),
+    )
+    renderPane()
+    await waitFor(() => expect(screen.queryByText(/connection closed/)).not.toBeNull())
+    mocks.openTerminal.mockResolvedValueOnce({ ...attachResult(), history: 'live$ ' })
+
+    sendEvent({ type: 'reattach-required' })
+
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByText(/connection closed/)).toBeNull())
+    const drew = mocks.terminalInstances[0]?.write.mock.calls.map(([data]) => data).join('')
+    expect(drew).toContain('live$ ')
+    // Nothing asks to restart the shell the reattach found.
+    expect(mocks.restartTerminal).not.toHaveBeenCalled()
   })
 })

@@ -23,6 +23,10 @@ interface TerminalPaneOpenOptions {
   readonly clearSelection: () => void
   readonly onCwdMissing: () => void
   readonly onError: (message: string) => void
+  /** A reattach found the shell running: an earlier error or exit no longer describes the pane. */
+  readonly onReattached: () => void
+  /** The terminal the pane opened has no running shell. */
+  readonly onEnded: () => void
 }
 
 /**
@@ -68,9 +72,11 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
         options.synchronizeGeometry()
         if (snapshot.running) {
           attachTerminalInputClient(inputClient, snapshot)
+          if (reattaching) options.onReattached()
           return
         }
         inputClient.markUnavailable()
+        options.onEnded()
         useTerminalStore.getState().applyRuntimeEvent(ownerKey, terminalId, {
           type: 'exited',
           exitCode: snapshot.exitCode ?? 0,

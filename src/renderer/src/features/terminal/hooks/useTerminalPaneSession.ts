@@ -1,5 +1,5 @@
 import { TERMINAL } from '@shared/constants/resource-limits'
-import type { TerminalAttachResult, TerminalReadinessSnapshot } from '@shared/types/terminal'
+import type { TerminalReadinessSnapshot } from '@shared/types/terminal'
 import type { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
@@ -11,16 +11,14 @@ import { createTerminalCustomKeyHandler } from '../lib/terminal-custom-key-handl
 import { terminalEventMatchesOwner } from '../lib/terminal-event-owner-alias'
 import { ensureTerminalSymbolsFont } from '../lib/terminal-fonts'
 import { createTerminalGeometryController } from '../lib/terminal-geometry-controller'
-import {
-  attachTerminalInputClient,
-  createTerminalInputReleaseHandler,
-} from '../lib/terminal-input-attachment'
+import { createTerminalInputReleaseHandler } from '../lib/terminal-input-attachment'
 import { terminalInputDispatcher } from '../lib/terminal-input-dispatcher'
 import { createTerminalOutputDelivery } from '../lib/terminal-output-delivery'
 import { useTerminalPaneActions, type TerminalRestartOptions } from '../lib/terminal-pane-actions'
 import { connectTerminalInput } from '../lib/terminal-replay-input-guard'
 import { acquireTerminalSurfaceLease } from '../lib/terminal-surface-lease'
 import { createTerminalPaneOpener } from '../lib/terminal-pane-open'
+import { createTerminalPaneRestarter } from '../lib/terminal-pane-restart'
 import { resetTerminalOutput } from '../lib/write-terminal-output'
 import { useTerminalStore } from '../state/terminal-store'
 import type { TerminalPaneSessionOptions } from './terminal-pane-session-model'
@@ -62,6 +60,9 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
     if (container === null) return
     let cleanedUp = false
     let openStarted = false
+    // The shell exited or was closed. A reattach would start a new one behind the banner, so
+    // only Restart starts it again.
+    let shellEnded = false
     const releaseSurfaceLease = acquireTerminalSurfaceLease(ownerKey, terminalId)
     const inputClient = terminalInputDispatcher.acquire(ownerKey, terminalId)
     const unsubscribeInputStatus = inputClient.subscribe((snapshot) => {
@@ -110,6 +111,12 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       setReadiness,
     })
 
+    const markRunning = () => {
+      shellEnded = false
+      useTerminalStore.getState().clearExit(ownerKey, terminalId)
+      setErrorMessage(null)
+      setStatus('ready')
+    }
     const openAndApply = createTerminalPaneOpener({
       ownerKey,
       terminalId,
@@ -130,6 +137,10 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
         setErrorMessage(message)
         setStatus('error')
       },
+      onReattached: markRunning,
+      onEnded: () => {
+        shellEnded = true
+      },
     })
     const startOpen = () => {
       if (openStarted || cleanedUp) return
@@ -137,7 +148,7 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       openAndApply(false)
     }
     const reattach = () => {
-      if (openStarted && !cleanedUp) openAndApply(true)
+      if (openStarted && !cleanedUp && !shellEnded) openAndApply(true)
     }
 
     const geometry = createTerminalGeometryController({
@@ -200,61 +211,39 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
         return
       }
       if (event.type === 'closed') {
+        shellEnded = true
         attachedRef.current = false
         setReadiness(null)
         setStatus('stopped')
         inputClient.markUnavailable()
       }
-      if (event.type === 'exited') inputClient.markUnavailable()
+      if (event.type === 'exited') {
+        shellEnded = true
+        inputClient.markUnavailable()
+      }
       useTerminalStore.getState().applyRuntimeEvent(ownerKey, terminalId, event)
     })
 
-    restartRef.current = async (next = {}) => {
-      const nextCwd = next.cwd ?? cwd
-      const nextLaunchEnv = next.launchEnv ?? launchEnv
-      const wasAttached = attachedRef.current
-      attachedRef.current = false
-      const rollbackOutput = outputDelivery.reset()
-      const rollbackInput = inputClient.markOpening()
-      let snapshot: TerminalAttachResult
-      try {
-        snapshot = await api.restartTerminal({
-          ownerKey,
-          terminalId,
-          cwd: nextCwd,
-          cols: dimsRef.current.cols,
-          rows: dimsRef.current.rows,
-          ...(nextLaunchEnv ? { env: nextLaunchEnv } : {}),
-          inputGeneration: inputClient.generation,
-        })
-      } catch (error) {
-        if (cleanedUp) throw error
-        rollbackInput()
-        attachedRef.current = wasAttached
-        if (wasAttached) geometry.synchronize()
-        rollbackOutput()
-        throw error
-      }
-      if (cleanedUp) return
-      resetTerminalOutput(term)
-      setSelectionText('')
-      applySnapshot(snapshot)
-      if (snapshot.cwdMissing === true) {
-        inputClient.markUnavailable()
-        setStatus('cwd-missing')
-        return
-      }
-      if (!snapshot.running) {
-        inputClient.markUnavailable()
-        return
-      }
-      useTerminalStore.getState().clearExit(ownerKey, terminalId)
-      setStatus('ready')
-      attachedRef.current = true
-      geometry.synchronize()
-      attachTerminalInputClient(inputClient, snapshot)
-      term.focus()
-    }
+    restartRef.current = createTerminalPaneRestarter({
+      ownerKey,
+      terminalId,
+      cwd,
+      launchEnv,
+      terminal: term,
+      inputClient,
+      dimensions: () => dimsRef.current,
+      isDisposed: () => cleanedUp,
+      isAttached: () => attachedRef.current,
+      setAttached: (attached) => {
+        attachedRef.current = attached
+      },
+      resetOutput: () => outputDelivery.reset(),
+      applySnapshot,
+      synchronizeGeometry: () => geometry.synchronize(),
+      clearSelection: () => setSelectionText(''),
+      onCwdMissing: () => setStatus('cwd-missing'),
+      onRunning: markRunning,
+    })
 
     sendInputNowRef.current = createTerminalInputReleaseHandler(
       inputClient,
