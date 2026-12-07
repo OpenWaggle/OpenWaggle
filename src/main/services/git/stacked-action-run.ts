@@ -24,6 +24,7 @@ import {
 } from './push-service'
 import { resolveRepositoryRoot } from './repository-root'
 import { runGit } from './shared'
+import { boundGitMutation, GIT_COMMIT_CHILD_LIMIT_MS } from './git-mutation-bounds'
 import { resolvePlannedFeatureRef, revalidateGitTarget } from './stacked-action-default-branch-gate'
 import { runStackedGitAction, type StackedActionDeps } from './stacked-action-service'
 import { GIT_RAW_PATHS } from './status-constants'
@@ -212,13 +213,16 @@ export function runConfirmedStackedGitAction(input: {
           ? { push: (path: string) => pushCurrentBranch(path, undefined, pinnedPushTarget) }
           : {}),
       }
+      // Commit hooks can be slow; a push keeps its own shorter network timeout.
       const result = yield* Effect.promise(() =>
-        runStackedGitAction(
-          actionDeps,
-          projectPath,
-          options,
-          input.onProgress,
-          () => operation.cancelled,
+        boundGitMutation(GIT_COMMIT_CHILD_LIMIT_MS, () =>
+          runStackedGitAction(
+            actionDeps,
+            projectPath,
+            options,
+            input.onProgress,
+            () => operation.cancelled,
+          ),
         ),
       )
       // Stacked actions commit and push, so the working tree's status changed too.

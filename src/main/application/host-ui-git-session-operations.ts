@@ -1,5 +1,6 @@
 import type {
   GitCommitPayload,
+  GitCommitResult,
   GitRunStackedActionFailure,
   GitRunStackedActionOptions,
   GitStackedActionPlan,
@@ -8,11 +9,21 @@ import type {
 import * as Effect from 'effect/Effect'
 import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { commitFailure, commitGitReportingTreeChange } from '../services/git/commit'
+import {
+  GIT_COMMIT_CHILD_LIMIT_MS,
+  type GitMutationStop,
+  gitMutationStopMessage,
+  installGitDrainProbe,
+  runBoundedGitMutation,
+} from '../services/git/git-mutation-bounds'
 import { withGitMutationLock } from '../services/git/mutation-lock'
 import { planDefaultBranchAction } from '../services/git/stacked-action-default-branch-gate'
 import { runConfirmedStackedGitAction } from '../services/git/stacked-action-run'
 import { invalidateVcsStatus } from '../services/git/vcs-status-cache'
-import { publishSessionHostEvent } from '../session-host/session-host-events'
+import {
+  publishSessionHostEvent,
+  tryGetSessionHostEventRuntime,
+} from '../session-host/session-host-events'
 import {
   recordSessionGitOutputsWhereOwned,
   recordStackedActionOutputsWhereOwned,
@@ -25,6 +36,9 @@ import {
  * in the Session Host with the repository's mutation lock (ADR 0048, ADR 0079).
  */
 
+// A Git child under the mutation lock is stopped soon after the Host starts draining or stopping.
+installGitDrainProbe(() => tryGetSessionHostEventRuntime()?.liveness.isDraining() === true)
+
 const NOT_OWNED_MESSAGE = 'The requested working tree does not belong to the originating session.'
 
 const notOwnedStackedAction: GitRunStackedActionFailure = {
@@ -32,6 +46,12 @@ const notOwnedStackedAction: GitRunStackedActionFailure = {
   phase: 'commit',
   code: 'unknown',
   message: NOT_OWNED_MESSAGE,
+}
+
+/** A commit whose Git was stopped by its limit or by the stopping Host says which. */
+function stoppedCommitResult(result: GitCommitResult, stopped: GitMutationStop | null) {
+  if (stopped === null || result.ok) return result
+  return { ...result, message: gitMutationStopMessage(stopped, GIT_COMMIT_CHILD_LIMIT_MS) }
 }
 
 export function commitGitOperation(projectPath: string, payload: GitCommitPayload) {
@@ -42,9 +62,13 @@ export function commitGitOperation(projectPath: string, payload: GitCommitPayloa
         ? yield* verifySessionGitContext(payload.sessionId, projectPath)
         : null
       if (verification && !verification.owned) return commitFailure('unknown', NOT_OWNED_MESSAGE)
-      const { result, reachedTree } = yield* Effect.promise(() =>
-        commitGitReportingTreeChange(projectPath, payload),
+      const bounded = yield* Effect.promise(() =>
+        runBoundedGitMutation(GIT_COMMIT_CHILD_LIMIT_MS, () =>
+          commitGitReportingTreeChange(projectPath, payload),
+        ),
       )
+      const { reachedTree } = bounded.value
+      const result = stoppedCommitResult(bounded.value.result, bounded.stopped)
       // A commit that failed after staging, or after a hook rewrote files, changed the tree too:
       // the next read sees it, and the answer says so for the windows.
       if (reachedTree) {

@@ -10,6 +10,11 @@ import * as Effect from 'effect/Effect'
 import { getOrLoadCachedGitStatus, invalidateGitStatusCache } from '../git-status-cache'
 import { readGitBranchList } from './branch-list-cache'
 import { checkoutGitBranch, createGitBranch, validateGitBranchName } from './branch-mutations'
+import {
+  boundGitMutation,
+  boundGitRead,
+  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+} from './git-mutation-bounds'
 import { withGitMutationLock } from './mutation-lock'
 import { getGitBranchDiff, getGitDiff, getGitStatus } from './status-service'
 import { invalidateVcsStatus, readLocalVcsStatus, readRemoteVcsStatus } from './vcs-status-cache'
@@ -24,24 +29,26 @@ import { listGitWorktrees } from './worktree-service'
 
 export function readGitStatus(projectPath: string) {
   return Effect.promise(() =>
-    getOrLoadCachedGitStatus(projectPath, GIT_CACHE.STATUS_TTL_MS, () => getGitStatus(projectPath)),
+    getOrLoadCachedGitStatus(projectPath, GIT_CACHE.STATUS_TTL_MS, () =>
+      boundGitRead(() => getGitStatus(projectPath)),
+    ),
   )
 }
 
 export function readGitDiff(projectPath: string) {
-  return Effect.promise(() => getGitDiff(projectPath))
+  return Effect.promise(() => boundGitRead(() => getGitDiff(projectPath)))
 }
 
 export function readGitBranchDiff(projectPath: string, baseRef: string) {
-  return Effect.promise(() => getGitBranchDiff(projectPath, baseRef))
+  return Effect.promise(() => boundGitRead(() => getGitBranchDiff(projectPath, baseRef)))
 }
 
 export function listGitBranchesCached(projectPath: string) {
-  return Effect.promise(() => readGitBranchList(projectPath))
+  return Effect.promise(() => boundGitRead(() => readGitBranchList(projectPath)))
 }
 
 export function validateBranchName(projectPath: string, name: string) {
-  return Effect.promise(() => validateGitBranchName(projectPath, name))
+  return Effect.promise(() => boundGitRead(() => validateGitBranchName(projectPath, name)))
 }
 
 function mutateBranch<TPayload>(
@@ -52,7 +59,9 @@ function mutateBranch<TPayload>(
   return withGitMutationLock(
     workingPath,
     Effect.promise(async () => {
-      const result = await run(workingPath, payload)
+      const result = await boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+        run(workingPath, payload),
+      )
       // A checkout or branch creation moves the working tree's HEAD, so both caches over it are
       // stale.
       if (result.ok) {
@@ -76,7 +85,9 @@ export function stageAll(projectPath: string) {
   return withGitMutationLock(
     projectPath,
     Effect.promise(async () => {
-      const result = await stageAllGitChanges(projectPath)
+      const result = await boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+        stageAllGitChanges(projectPath),
+      )
       // Scoped to the tree we mutated: a global invalidation made every other session's panel
       // re-run a full diff for a change that did not touch it.
       invalidateGitStatusCache(projectPath)
@@ -87,7 +98,7 @@ export function stageAll(projectPath: string) {
 }
 
 export function listWorktrees(projectPath: string) {
-  return Effect.promise(() => listGitWorktrees(projectPath))
+  return Effect.promise(() => boundGitRead(() => listGitWorktrees(projectPath)))
 }
 
 /*
@@ -106,9 +117,9 @@ export function checkWorktree(rawPath: unknown) {
 }
 
 export function readLocalVcs(projectPath: string) {
-  return Effect.promise(() => readLocalVcsStatus(projectPath))
+  return Effect.promise(() => boundGitRead(() => readLocalVcsStatus(projectPath)))
 }
 
 export function readRemoteVcs(projectPath: string) {
-  return Effect.promise(() => readRemoteVcsStatus(projectPath))
+  return Effect.promise(() => boundGitRead(() => readRemoteVcsStatus(projectPath)))
 }

@@ -15,6 +15,7 @@ import {
 } from '../source-control/change-request-provider'
 import { listGitBranches } from './branch-list'
 import { planChangeRequestFetch } from './change-request-refs'
+import { boundGitMutation, GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from './git-mutation-bounds'
 import { withGitMutationLock } from './mutation-lock'
 import { runGit } from './shared'
 import { invalidateVcsStatus } from './vcs-status-cache'
@@ -155,9 +156,12 @@ export function checkoutChangeRequest(
           } as const
         }
         return yield* Effect.promise(() =>
-          fetchChangeRequestRef(repositoryPath, sourceControl.remoteName, identity.url),
+          boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+            fetchChangeRequestRef(repositoryPath, sourceControl.remoteName, identity.url),
+          ),
         )
       }
+      // `gh pr checkout` and `glab mr checkout` run with the CLI runner's one-minute timeout.
       const checkout = yield* Effect.promise(() =>
         sourceControl.provider.checkoutChangeRequest(repositoryPath, reference),
       )
