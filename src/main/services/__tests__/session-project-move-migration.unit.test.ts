@@ -20,10 +20,10 @@ afterEach(async () => {
 })
 
 describe('Session project move migration', () => {
-  it('is the newest migration this binary supports', () => {
+  it('directly precedes the terminal ownership journal', () => {
     expect(SESSION_PROJECT_MOVE_MIGRATION.id).toBe(94)
-    expect(APP_MIGRATIONS.at(-1)).toBe(SESSION_PROJECT_MOVE_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(SESSION_PROJECT_MOVE_MIGRATION.id)
+    expect(APP_MIGRATIONS.at(-2)).toBe(SESSION_PROJECT_MOVE_MIGRATION)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(SESSION_PROJECT_MOVE_MIGRATION.id + 1)
   })
 
   it('records one move per Session, and forgets it with the Session', async () => {

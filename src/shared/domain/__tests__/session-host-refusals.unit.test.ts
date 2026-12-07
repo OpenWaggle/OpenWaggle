@@ -162,6 +162,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'target_session_change_not_allowed',
     'targets_empty',
     'task_limit_reached',
+    'terminals_in_doubt',
     'thinking_level_requires_idle_session',
     'wake_check_changed',
     'workspace_base_ref_mismatch',
