@@ -229,25 +229,50 @@ function writeChildren(node: Node, state: Serializer) {
   for (const child of node.childNodes) writeNode(child, state)
 }
 
+/** Numbers `copy` of the numbered list `list` from the first item the range reaches. */
+function numberFromFirstSelectedItem(list: Element, copy: Element, range: Range) {
+  const items = [...list.children].filter((child) => child.tagName === 'LI')
+  const first = Math.max(
+    items.findIndex((item) => range.intersectsNode(item)),
+    0,
+  )
+  copy.setAttribute('start', String(listStart(list) + first))
+}
+
 /** A shallow copy of `ancestor` around `content`; a numbered list starts at the first item kept. */
 function wrapped(ancestor: Element, content: Node, range: Range) {
   const wrapper = ancestor.cloneNode(false)
   if (!(wrapper instanceof Element)) return content
-  if (ancestor.tagName === 'OL') {
-    const items = [...ancestor.children].filter((child) => child.tagName === 'LI')
-    const first = Math.max(
-      items.findIndex((item) => range.intersectsNode(item)),
-      0,
-    )
-    wrapper.setAttribute('start', String(listStart(ancestor) + first))
-  }
+  if (ancestor.tagName === 'OL') numberFromFirstSelectedItem(ancestor, wrapper, range)
   wrapper.appendChild(content)
   return wrapper
 }
 
+/**
+ * Renumbers the numbered lists a range starts inside of. The clone holds only their selected items,
+ * first on its leading path, one copy per ancestor of the range's start below the common one.
+ */
+function numberClonedStartLists(range: Range, clone: DocumentFragment) {
+  const originals: Node[] = []
+  for (let node: Node | null = range.startContainer; node !== null; node = node.parentNode) {
+    if (node === range.commonAncestorContainer) break
+    originals.unshift(node)
+  }
+  let copy = clone.firstChild
+  for (const original of originals) {
+    if (copy === null || copy.nodeName !== original.nodeName) return
+    if (original instanceof Element && copy instanceof Element && original.tagName === 'OL') {
+      numberFromFirstSelectedItem(original, copy, range)
+    }
+    copy = copy.firstChild
+  }
+}
+
 /** A selection as the clipboard takes it, in the code block, list or emphasis it sits in. */
 export function rangeClipboardContent(range: Range) {
-  let content: Node = range.cloneContents()
+  const clone = range.cloneContents()
+  numberClonedStartLists(range, clone)
+  let content: Node = clone
   const common = range.commonAncestorContainer
   let ancestor = common instanceof Element ? common : common.parentElement
   while (ancestor !== null && !WORDS_BOUNDARY_TAGS.has(ancestor.tagName.toUpperCase())) {

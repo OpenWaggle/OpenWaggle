@@ -74,6 +74,35 @@ describe('rangeClipboardContent', () => {
     expect(copied.html).toBe('<ol start="4"><li>beta</li><li>gamma</li></ol>')
   })
 
+  it('keeps the numbers of a list the selection starts inside of', () => {
+    const container = renderReply()
+
+    const copied = rangeClipboardContent(rangeOver(container, 'this', 'beta'))
+
+    expect(copied.text).toMatch(/\n3\. alpha\n4\. beta$/u)
+    expect(copied.html).toMatch(/<ol start="3"><li>alpha<\/li><li>beta<\/li><\/ol>$/u)
+  })
+
+  it.each([
+    ['alpha', '<ol start="3">', '3. alpha'],
+    ['beta', '<ol start="4">', '4. beta'],
+  ])('numbers a list cut at %s from its first selected item', (first, openingTag, line) => {
+    const container = render(
+      <ChatDisplayPathProvider
+        projectPath="/work/repo"
+        worktreePath={null}
+        workingPath="/work/repo"
+      >
+        <StreamingText text={'3. alpha\n4. beta\n\nAfter para'} />
+      </ChatDisplayPathProvider>,
+    ).container
+
+    const copied = rangeClipboardContent(rangeOver(container, first, 'After'))
+
+    expect(copied.html.startsWith(openingTag)).toBe(true)
+    expect(copied.text.startsWith(line)).toBe(true)
+  })
+
   it('keeps the formatting around a selection inside it', () => {
     const container = renderReply()
 
