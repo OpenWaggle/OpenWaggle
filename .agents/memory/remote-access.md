@@ -30,7 +30,14 @@ Load when planning or building any of those, or when a change touches what moves
   (68 move, 14 split, 87 stay, 10 deferred to stage 2) is attached to issue #597's work. Git moves
   as one unit because its mutation lock is per process. Agents keep driving the app's visible
   tab when the app is connected locally and use the Host's headless browser otherwise.
-- Nothing is built yet. No dependency for it has been approved.
+- PR 1 is built on `ow/remote-access-host-owns-machine-work` in eight packages (A foundation with
+  Session protocol revision 34, B terminals, C git, D workspace files, E sign-in and keys, F
+  attachments, G config reads, H the Workspace kind rename), each on its own branch and merged
+  back by an integrator. Issue #597 tracks it.
+- Terminals outlive an app crash for 10 minutes and close at once on a clean quit. The paused
+  notice covers terminals only after an unclean Host stop and blocks only archive, delete and
+  worktree removal for the affected Sessions (ADR 0079).
+- No dependency for it has been approved.
 
 ## Facts about the code when this was decided (1.0.0-beta.43)
 
