@@ -8,7 +8,7 @@ import * as Effect from 'effect/Effect'
 import type { UsageCostScanner } from '../ports/usage-cost'
 import { SettingsService } from '../services/settings-service'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
-import { createUsageCostService, type UsageCostServiceContext } from './usage-cost-service'
+import type { UsageCostServiceContext } from './usage-cost-service'
 
 /** One scanner for the process: its per-file `(size, mtime)` cache is instance state. */
 let defaultScanner: Promise<UsageCostScanner> | null = null
@@ -19,6 +19,15 @@ function scanner() {
     module.createPiUsageCostScanner(),
   )
   return defaultScanner
+}
+
+/** The view's service over the process's scanner; its aggregation loads with the first view. */
+async function usageCostService(context: UsageCostServiceContext) {
+  const [{ createUsageCostService }, loadedScanner] = await Promise.all([
+    import('./usage-cost-service'),
+    scanner(),
+  ])
+  return createUsageCostService(loadedScanner, context)
 }
 
 /**
@@ -48,9 +57,7 @@ export function getUsageCostViewOperation(rawQuery: unknown) {
   return Effect.gen(function* () {
     const query = yield* decodeSessionOperationArgument(usageCostQuerySchema, rawQuery)
     const context = yield* serviceContext()
-    return yield* Effect.tryPromise(async () =>
-      createUsageCostService(await scanner(), context).getView(query),
-    )
+    return yield* Effect.tryPromise(async () => (await usageCostService(context)).getView(query))
   })
 }
 
@@ -59,7 +66,7 @@ export function getUsageCostSessionsOperation(rawQuery: unknown) {
     const query = yield* decodeSessionOperationArgument(usageCostSessionQuerySchema, rawQuery)
     const context = yield* serviceContext()
     return yield* Effect.tryPromise(async () =>
-      createUsageCostService(await scanner(), context).getSessions(query),
+      (await usageCostService(context)).getSessions(query),
     )
   })
 }
