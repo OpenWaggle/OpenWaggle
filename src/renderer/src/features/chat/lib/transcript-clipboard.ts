@@ -48,6 +48,41 @@ const SKIPPED_TAGS: ReadonlySet<string> = new Set([
   'TEMPLATE',
   'IMG',
 ])
+/**
+ * Ancestors a range's clone leaves out that its formatting needs: without its `PRE`, a selection
+ * inside a code block lost its line breaks; without its `OL`, list items lost their numbers.
+ */
+const WRAPPING_TAGS: ReadonlySet<string> = new Set([
+  'PRE',
+  'OL',
+  'UL',
+  'BLOCKQUOTE',
+  'TABLE',
+  'THEAD',
+  'TBODY',
+  'TR',
+  'STRONG',
+  'B',
+  'EM',
+  'I',
+  'DEL',
+  'S',
+  'A',
+])
+/** A block the selection is words inside of: its words are copied without its own formatting. */
+const WORDS_BOUNDARY_TAGS: ReadonlySet<string> = new Set([
+  'LI',
+  'P',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'TD',
+  'TH',
+  'BODY',
+])
 const SAFE_LINK = /^(?:https?:|mailto:)/iu
 const LIST_INDENT = '  '
 /** Line breaks after a paragraph: a blank line. */
@@ -192,6 +227,36 @@ function writeNode(node: Node, state: Serializer) {
 
 function writeChildren(node: Node, state: Serializer) {
   for (const child of node.childNodes) writeNode(child, state)
+}
+
+/** A shallow copy of `ancestor` around `content`; a numbered list starts at the first item kept. */
+function wrapped(ancestor: Element, content: Node, range: Range) {
+  const wrapper = ancestor.cloneNode(false)
+  if (!(wrapper instanceof Element)) return content
+  if (ancestor.tagName === 'OL') {
+    const items = [...ancestor.children].filter((child) => child.tagName === 'LI')
+    const first = Math.max(
+      items.findIndex((item) => range.intersectsNode(item)),
+      0,
+    )
+    wrapper.setAttribute('start', String(listStart(ancestor) + first))
+  }
+  wrapper.appendChild(content)
+  return wrapper
+}
+
+/** A selection as the clipboard takes it, in the code block, list or emphasis it sits in. */
+export function rangeClipboardContent(range: Range) {
+  let content: Node = range.cloneContents()
+  const common = range.commonAncestorContainer
+  let ancestor = common instanceof Element ? common : common.parentElement
+  while (ancestor !== null && !WORDS_BOUNDARY_TAGS.has(ancestor.tagName.toUpperCase())) {
+    if (WRAPPING_TAGS.has(ancestor.tagName.toUpperCase())) {
+      content = wrapped(ancestor, content, range)
+    }
+    ancestor = ancestor.parentElement
+  }
+  return transcriptClipboardContent(content)
 }
 
 /** Formatted transcript content as clipboard HTML and the plain text it reads as. */

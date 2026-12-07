@@ -101,6 +101,15 @@ describe('transcriptQuoteExcerpts', () => {
     expect(excerpt?.highlightedLines).toEqual({ first: 2, last: 2 })
   })
 
+  it('keeps the line breaks of a highlight across lines of one code block', () => {
+    const container = renderReply(<StreamingText text={REPLY} quote={REPLY_QUOTE} />)
+
+    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'first = 1', 'second = 2'))
+
+    expect(excerpt?.highlighted).toBe('first = 1\nconst second = 2')
+    expect(excerpt?.highlightedLines).toEqual({ first: 1, last: 2 })
+  })
+
   it('quotes what the agent wrote, not the shortened paths the transcript shows', () => {
     const container = renderReply(
       <StreamingText text={'Edited /work/repo/src/app.ts today.'} quote={REPLY_QUOTE} />,
@@ -171,13 +180,15 @@ describe('transcriptQuoteExcerpts', () => {
     })
   })
 
-  it('points at the highlighted line of a code block inside a blockquote', () => {
-    const text = '> Quote:\n>\n> ```ts\n> const a = 1\n> const b = 2\n> ```'
-    const container = renderReply(<StreamingText text={text} quote={REPLY_QUOTE} />)
+  it.each([
+    ['a blockquote', '> Quote:\n>\n', '> ```ts\n> const a = 1\n> const b = 2\n> ```'],
+    ['a list item that opens with it', '', '- ```ts\n  const a = 1\n  const b = 2\n  ```'],
+  ])('points at the highlighted line of a code block in %s', (_case, before, block) => {
+    const container = renderReply(<StreamingText text={before + block} quote={REPLY_QUOTE} />)
 
     const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'const b = 2'))
 
-    expect(excerpt?.source).toBe('> ```ts\n> const a = 1\n> const b = 2\n> ```')
+    expect(excerpt?.source).toBe(block)
     expect(excerpt?.highlightedLines).toEqual({ first: 2, last: 2 })
   })
 

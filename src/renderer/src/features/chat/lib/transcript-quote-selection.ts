@@ -1,4 +1,4 @@
-import { transcriptClipboardContent } from './transcript-clipboard'
+import { rangeClipboardContent } from './transcript-clipboard'
 import type { TranscriptQuoteExcerpt } from './transcript-quote-payload'
 import {
   QUOTABLE_PART_SELECTOR,
@@ -15,9 +15,9 @@ import {
 const SOURCE_BLOCK_SELECTOR = `[${SOURCE_LINES_ATTRIBUTE}]`
 /**
  * A fence's opening line: its code starts on the next one. A fence in a blockquote or a list item
- * starts after the container's `>` markers and indentation.
+ * starts after the container's `>` markers and indentation, or after the item's marker.
  */
-const FENCE_OPENING = /^(?:[ \t]*>)*[ \t]*(?:`{3,}|~{3,})/u
+const FENCE_OPENING = /^(?:[ \t]*>)*[ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)?(?:`{3,}|~{3,})/u
 
 interface SourceBlock {
   readonly element: Element
@@ -89,7 +89,7 @@ function rangeWithin(range: Range, part: Element) {
 function partExcerpt(range: Range, part: Element, registered: RegisteredQuotablePart) {
   const clipped = rangeWithin(range, part)
   // As the transcript shows it: blocks on their own lines, list items with their markers.
-  const highlighted = transcriptClipboardContent(clipped.cloneContents()).text
+  const highlighted = rangeClipboardContent(clipped).text
   if (highlighted.trim().length === 0) return null
   const lines = registered.text.split('\n')
   const lastLine = lines.length - 1

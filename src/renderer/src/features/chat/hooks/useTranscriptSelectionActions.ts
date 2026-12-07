@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { useUIStore } from '@/shell/ui-store'
-import { transcriptClipboardContent } from '../lib/transcript-clipboard'
+import { rangeClipboardContent } from '../lib/transcript-clipboard'
 import { appendTranscriptQuoteToComposer } from '../lib/transcript-quote-composer'
 import { reachesQuotablePart, transcriptQuoteExcerpts } from '../lib/transcript-quote-selection'
 
@@ -99,6 +99,8 @@ export function useTranscriptSelectionActions() {
   const showToast = useUIStore((state) => state.showToast)
   const toolbarRef = useRef<HTMLDivElement | null>(null)
   const [toolbar, setToolbar] = useState<TranscriptSelectionToolbarState | null>(null)
+  // A second click while the Host prepares the quote would add it twice.
+  const addingRef = useRef(false)
 
   useEffect(() => {
     let frame: number | null = null
@@ -153,8 +155,10 @@ export function useTranscriptSelectionActions() {
 
   const addToChat = async () => {
     const range = quotableSelection()
-    if (range === null) return
+    if (range === null || addingRef.current) return
+    addingRef.current = true
     const outcome = await quoteSelection(range)
+    addingRef.current = false
     if (outcome.variant === 'success') {
       document.getSelection()?.removeAllRanges()
       setToolbar(null)
@@ -165,7 +169,7 @@ export function useTranscriptSelectionActions() {
   const copy = () => {
     const range = quotableSelection()
     if (range === null) return
-    const { text, html } = transcriptClipboardContent(range.cloneContents())
+    const { text, html } = rangeClipboardContent(range)
     if (text.length === 0) return
     api.copyRichTextToClipboard(text, html)
     setToolbar(null)

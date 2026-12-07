@@ -141,6 +141,18 @@ describe('TranscriptSelectionToolbar', () => {
     expect(screen.queryByRole('toolbar', { name: 'Transcript selection actions' })).toBeNull()
   })
 
+  it('adds a quote once when Add to chat is clicked again before it is ready', async () => {
+    await renderTranscript()
+    select('failed job')
+    const button = await screen.findByRole('button', { name: 'Add to chat' })
+
+    fireEvent.click(button)
+    fireEvent.click(button)
+
+    await waitFor(() => expect(useComposerStore.getState().attachments).toHaveLength(1))
+    expect(ipc.prepareAttachmentFromText).toHaveBeenCalledOnce()
+  })
+
   it('offers nothing for a selection outside the agent replies', async () => {
     await renderTranscript()
     select('Did the gate')
