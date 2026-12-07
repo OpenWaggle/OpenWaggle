@@ -10,6 +10,7 @@ import {
   stripAppImageRuntimeEnv,
 } from './environment-paths'
 import { liveEnvSchema, SOURCE_CONTROL_CLI_STRIPPED_VARIABLES } from './env-live-schema'
+import { withoutLaunchingTerminalSession } from './launching-terminal-environment'
 import { fillLinuxSessionBusAddress } from './linux-session-bus-environment'
 import {
   applyPiPackageDirectoryTo,
@@ -229,7 +230,9 @@ export function getInteractiveTerminalEnv(appVersion: string, overrides: Prepare
     inherited[key] = value
   }
 
-  const terminalEnv = stripAppImageRuntimeEnv(withShellPiPackageDirectory(inherited))
+  const terminalEnv = stripAppImageRuntimeEnv(
+    withShellPiPackageDirectory(withoutLaunchingTerminalSession(inherited, process.platform)),
+  )
   setEnvironmentValue(
     terminalEnv,
     'PATH',
