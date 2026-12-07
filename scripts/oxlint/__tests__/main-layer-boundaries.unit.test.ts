@@ -50,6 +50,20 @@ describe('main-process layer boundaries', () => {
     expect(messages).toHaveLength(0)
   })
 
+  it.each([
+    ["import { runWithGitMutationLock } from '../../services/git/mutation-lock'", 1],
+    ["import { invalidateGitStatusCache } from '../../services/git-status-cache'", 1],
+    ["import { configureSourceControl } from '../../services/source-control/x'", 0],
+  ])('keeps Git out of the desktop window: %s gives %i finding (ADR 0079)', (line, count) => {
+    const messages = lint(
+      `${line}\nexport const value = 1\n`,
+      'openwaggle/main-architecture-boundaries',
+      'src/main/ipc/git/example.ts',
+    )
+
+    expect(messages).toHaveLength(count)
+  })
+
   it('allows an IPC handler importing from adapters', () => {
     const messages = lint(
       "import { runGit } from '../../adapters/git/run-git'\nexport const value = runGit\n",

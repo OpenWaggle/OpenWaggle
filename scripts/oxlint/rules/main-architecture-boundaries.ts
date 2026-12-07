@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { Context, ESTree, Rule } from '@oxlint/plugins'
 import { isTestFilename, moduleSpecifierOf, normalizedFilename } from '../ast-helpers.ts'
+import { gitOutsideHostReason } from '../main-git-host-boundary.ts'
 
 /**
  * Every Pi SDK package (`@earendil-works/pi-ai`, `pi-coding-agent`, `pi-mcp`, `pi-codemode`, ...),
@@ -179,6 +180,9 @@ function mainLayerBoundaryReason(projectPath: string, resolvedImport: string | n
   if (projectPath.startsWith(MAIN_IPC_PREFIX) && resolvedImport?.startsWith(MAIN_STORE_PREFIX)) {
     return 'IPC handlers must use application services/ports instead of direct store imports.'
   }
+
+  const gitReason = gitOutsideHostReason(projectPath, resolvedImport)
+  if (gitReason) return gitReason
 
   if (
     projectPath.startsWith(MAIN_APPLICATION_PREFIX) &&
