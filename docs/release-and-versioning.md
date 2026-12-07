@@ -388,7 +388,7 @@ writes to another repository.
 - One cask, `openwaggle`, in [`OpenWaggle/homebrew-tap`](https://github.com/OpenWaggle/homebrew-tap),
   macOS only (`depends_on macos: :ventura`, Apple silicon and Intel; Homebrew itself may support
   fewer macOS versions). It needs Homebrew 6.0.13 or later for `generated_script`. Users run
-  `brew install --cask openwaggle/tap/openwaggle`, with `--adopt` over a DMG or `install.sh`
+  `brew install openwaggle/tap/openwaggle`, with `--adopt` over a DMG or `install.sh`
   install. Every channel ships the same bundle ID (ADR 0032), so there is no `openwaggle@beta`.
 - The cask follows `install.sh`'s first-install default: the newest Stable release, or the newest
   Beta or RC until a Stable release exists. GitHub's "Latest" release cannot pick it before
@@ -403,7 +403,7 @@ writes to another repository.
 - `auto_updates true`: the in-app updater stays in charge. Homebrew 6.0.0 and later still upgrade
   such a cask on a plain `brew upgrade` when the bundle's `CFBundleShortVersionString` is older
   than the tap's version, which happens only if the app has not updated itself. From 7.0.17,
-  `brew upgrade --greedy` and `brew upgrade --cask openwaggle` compare the bundle too, so they leave
+  `brew upgrade --greedy` and `brew upgrade openwaggle` compare the bundle too, so they leave
   an app that has already updated itself alone. `brew reinstall`, and those two before 7.0.17, compare
   the tap's version with the version Homebrew recorded at install, not with the bundle.
 - Nothing downgrades the app. From Homebrew 7.0.17 every `brew upgrade` skips an app whose bundle

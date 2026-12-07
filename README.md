@@ -29,7 +29,7 @@ curl -fsSL https://openwaggle.ai/install | bash
 On macOS, you can also install with Homebrew:
 
 ```bash
-brew install --cask openwaggle/tap/openwaggle
+brew install openwaggle/tap/openwaggle
 ```
 
 See [Installation](https://openwaggle.ai/docs/getting-started/installation) for platform-specific steps, signing and first-launch warnings, and updates.

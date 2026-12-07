@@ -158,7 +158,7 @@ The install script saves an update channel in `install-update-channel`, in `~/Li
 
 ## Homebrew uninstall
 
-`brew uninstall --cask openwaggle` removes `/Applications/OpenWaggle.app` and no other file. `brew uninstall --cask --zap openwaggle` also removes these paths:
+`brew uninstall openwaggle` removes `/Applications/OpenWaggle.app` and no other file. `brew uninstall --zap openwaggle` also removes these paths:
 
 | Path | Contents |
 | --- | --- |
