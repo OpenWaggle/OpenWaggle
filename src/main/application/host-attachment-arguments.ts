@@ -14,8 +14,17 @@ const BASE64_CHARACTERS_PER_GROUP = 4
 const MAX_IMAGE_PART_BASE64_LENGTH =
   Math.ceil(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES / BASE64_BYTES_PER_GROUP) *
   BASE64_CHARACTERS_PER_GROUP
-const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
+
+/**
+ * Whether a string is the canonical base64 `Buffer` writes, which is what the window sends. It
+ * decodes and encodes again, in linear time: a regular expression over a whole 4 MiB part
+ * overflows V8's regular expression stack ("Maximum call stack size exceeded") on Electron's Node.
+ */
+function isCanonicalBase64(value: string) {
+  if (value.length % BASE64_CHARACTERS_PER_GROUP !== 0) return false
+  return Buffer.from(value, 'base64').toString('base64') === value
+}
 
 export const projectPathArgumentSchema = withArgumentRefusal(
   Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
@@ -61,7 +70,7 @@ export const attachmentImagePartArgumentSchema = withArgumentRefusal(
   Schema.String.pipe(
     Schema.check(SchemaCheck.minLength(1)),
     Schema.check(SchemaCheck.maxLength(MAX_IMAGE_PART_BASE64_LENGTH)),
-    Schema.check(SchemaCheck.pattern(BASE64_PATTERN)),
+    Schema.check(Schema.makeFilter(isCanonicalBase64)),
   ),
   'Attachment image bytes must be non-empty base64 of at most one upload part.',
 )
