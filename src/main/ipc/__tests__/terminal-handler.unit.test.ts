@@ -49,8 +49,10 @@ vi.mock('../../desktop-shell/renderer-surfaces', () => ({
 vi.mock('../../utils/broadcast', () => ({ broadcastToWindows: mocks.broadcast }))
 
 const { cleanupTerminals, registerTerminalHandlers } = await import('../terminal-handler')
-const { GuiMachineConnectionUnavailableError } =
+const { GuiMachineConnectionUnavailableError, GuiMachineRequestAbortedError } =
   await import('../../session-host/gui-machine-request')
+const { LocalSessionClientProtocolError } =
+  await import('../../session-host/local-session-client-protocol-error')
 
 const OPEN_INPUT = { ownerKey: 'session-1', terminalId: 'main', cwd: '/repo', cols: 80, rows: 24 }
 
@@ -216,5 +218,47 @@ describe('the window relay for Host terminals', () => {
 
     mocks.requestGuiMachine.mockRejectedValueOnce(new Error('process tree still running'))
     await expect(cleanupTerminals()).rejects.toThrow('process tree still running')
+  })
+
+  it('quits when a hung Host does not answer in time or a stopping Host refuses the close', async () => {
+    mocks.requestGuiMachine.mockRejectedValueOnce(
+      new GuiMachineRequestAbortedError('terminal:close-all', true, new Error('timed out')),
+    )
+    await expect(cleanupTerminals()).resolves.toBeUndefined()
+
+    mocks.requestGuiMachine.mockRejectedValueOnce(
+      new LocalSessionClientProtocolError('host_draining', 'The Session Host is stopping.'),
+    )
+    await expect(cleanupTerminals()).resolves.toBeUndefined()
+
+    mocks.requestGuiMachine.mockRejectedValueOnce(
+      new LocalSessionClientProtocolError('command_failed', 'process tree still running'),
+    )
+    await expect(cleanupTerminals()).rejects.toThrow('process tree still running')
+  })
+
+  it('forgets a pane whose terminal it closed or the Host reported closed', () => {
+    const id = nextSurfaceId
+    const { event, surface } = windowSurface(id)
+    handle('terminal:open').remoteArgs(event, OPEN_INPUT)
+    handle('terminal:open').remoteArgs(event, { ...OPEN_INPUT, terminalId: 'second' })
+    handle('terminal:open').remoteArgs(event, { ...OPEN_INPUT, terminalId: 'third' })
+
+    expect(handle('terminal:close').remoteArgs(event, 'session-1', 'main', false)).toEqual([
+      'session-1',
+      'main',
+      false,
+    ])
+    relay('terminal-event', 'stream-4', {
+      ownerKey: 'session-1',
+      terminalId: 'second',
+      event: { type: 'closed' },
+      surfaces: [`${id}.0`],
+    })
+    surface.send.mockClear()
+    for (const listener of mocks.reconnected) listener()
+
+    const reattached = surface.send.mock.calls.map(([, payload]) => payload.terminalId)
+    expect(reattached).toEqual(['third'])
   })
 })

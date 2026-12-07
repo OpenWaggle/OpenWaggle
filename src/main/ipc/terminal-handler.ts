@@ -17,7 +17,9 @@ import {
 import {
   GuiMachineConnectionLostError,
   GuiMachineConnectionUnavailableError,
+  GuiMachineRequestAbortedError,
 } from '../session-host/gui-machine-request'
+import { LocalSessionClientProtocolError } from '../session-host/local-session-client-protocol-error'
 import { broadcastToWindows } from '../utils/broadcast'
 import {
   forgetPage,
@@ -116,7 +118,10 @@ function relayTerminalEvent(streamId: string, event: MachineStreamEvent<'termina
     }
     try {
       surface.send('terminal:event', payload)
-      rememberPane(pageSurface, { ownerKey: payload.ownerKey, terminalId: payload.terminalId })
+      // A closed terminal has nothing to reattach: a reattach would start a new shell.
+      const pane = { ownerKey: payload.ownerKey, terminalId: payload.terminalId }
+      if (payload.event.type === 'closed') forgetPane(pageSurface, pane)
+      else rememberPane(pageSurface, pane)
       delivered += 1
     } catch (error) {
       logger.warn('A terminal event could not reach its window', { error: describe(error) })
@@ -217,6 +222,10 @@ function registerTerminalRequestHandlers() {
   })
   machineHandle('terminal:close', {
     laneKey: (_event, ownerKey, terminalId) => terminalLane(ownerKey, terminalId),
+    prepareRemoteArgs: (event, ownerKey, terminalId, deleteHistory) => {
+      forgetPane(pageSurfaceOf(event.sender.id), { ownerKey, terminalId })
+      return [ownerKey, terminalId, deleteHistory]
+    },
   })
   machineHandle('terminal:write', {
     laneKey: (_event, ownerKey, terminalId) => terminalLane(ownerKey, terminalId),
@@ -266,9 +275,20 @@ function registerTerminalStreamRelay() {
 }
 
 /**
+ * Whether the Host keeps its terminals alone after this quit: it is unreachable, it did not answer
+ * in time, or it is stopping and closes them in its own drain. Its reattach grace closes the rest.
+ */
+function hostOwnsTerminalsAlone(error: unknown) {
+  return (
+    isConnectionGone(error) ||
+    error instanceof GuiMachineRequestAbortedError ||
+    (error instanceof LocalSessionClientProtocolError && error.code === 'host_draining')
+  )
+}
+
+/**
  * A clean quit asks the Session Host to close every terminal, keeping their history (ADR 0079).
- * A Host this window cannot reach owns its terminals alone: it closes them when its reattach
- * grace ends, so the quit goes on.
+ * A Host that cannot close them now owns them alone, so the quit goes on.
  */
 export async function cleanupTerminals() {
   try {
@@ -276,8 +296,8 @@ export async function cleanupTerminals() {
       timeoutMs: TERMINAL_QUIT_TIMEOUT_MS,
     })
   } catch (error) {
-    if (isConnectionGone(error)) {
-      logger.warn('The Session Host was not reachable to close terminals on quit', {
+    if (hostOwnsTerminalsAlone(error)) {
+      logger.warn('The Session Host did not close terminals on quit; it closes them itself', {
         error: describe(error),
       })
       return
