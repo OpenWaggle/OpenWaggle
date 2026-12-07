@@ -1,6 +1,7 @@
 import { PERCENT_BASE } from '@shared/constants/math'
 import * as Effect from 'effect/Effect'
-import { assertImageAttachmentSize } from '../utils/attachment-image-copy'
+import { assertImageAttachmentSize, imageAttachmentCopyName } from '../utils/attachment-image-copy'
+import { assertPromptTextSize } from '../utils/attachment-text-size'
 import { broadcastToWindows } from '../utils/broadcast'
 import { relayPastedImageToHost } from './attachment-image-relay'
 import { hostHandle, RelayedHostResult, relayingHandle } from './typed-ipc'
@@ -33,13 +34,18 @@ function registerPrepareImageFromBytesHandler() {
         if (!(rawBytes instanceof Uint8Array)) {
           return yield* Effect.fail(new Error('Attachment image bytes must be a byte array.'))
         }
-        // Refused before any part is sent, with the message the Host gives.
+        // Refused before any part is sent, with the message the Host gives: an image too large,
+        // or of a type the Host does not prepare, never sends up to 100 MiB first.
         yield* Effect.try({
-          try: () =>
+          try: () => {
             assertImageAttachmentSize(
               rawBytes.byteLength,
               typeof fileName === 'string' ? fileName : 'image',
-            ),
+            )
+            if (typeof fileName === 'string' && typeof mimeType === 'string') {
+              imageAttachmentCopyName({ fileName, mimeType })
+            }
+          },
           catch: toError,
         })
         const result = yield* Effect.tryPromise({
@@ -60,6 +66,8 @@ export function registerAttachmentHandlers() {
   hostHandle('attachments:prepare-for-chat')
   hostHandle('attachments:prepare-from-text', {
     prepareRemoteArgs: (_event, ...args) => {
+      // Refused here, as before, so a large paste is never sent whole to the Host.
+      if (typeof args[0] === 'string') assertPromptTextSize(args[0])
       reportTextProgress(args[0], args[1], false)
       return args
     },

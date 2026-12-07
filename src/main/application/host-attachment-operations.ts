@@ -2,15 +2,14 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { ATTACHMENT } from '@shared/constants/resource-limits'
 import type { AttachmentOrigin } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
 import { rememberPreparedAttachment } from '../utils/attachment-registry'
+import { assertPromptTextSize } from '../utils/attachment-text-size'
 import {
   configureHostAttachmentRegistry,
   createTempPromptPath,
-  TEXT_ATTACHMENT_MAX_SIZE_MB,
   writePromptTextFile,
 } from '../utils/attachment-temp-files'
 import { validateRequiredProjectPath } from '../utils/project-path-validation'
@@ -113,11 +112,7 @@ export function prepareTextAttachmentOperation(
       rawName === undefined
         ? undefined
         : yield* decodeSessionOperationArgument(promptAttachmentNameArgumentSchema, rawName)
-    if (Buffer.byteLength(text, 'utf8') > ATTACHMENT.MAX_SIZE_BYTES) {
-      return yield* Effect.fail(
-        new Error(`Generated attachment exceeds ${String(TEXT_ATTACHMENT_MAX_SIZE_MB)} MB.`),
-      )
-    }
+    yield* Effect.try({ try: () => assertPromptTextSize(text), catch: toError })
 
     const filePath = yield* Effect.tryPromise({
       try: async () => {

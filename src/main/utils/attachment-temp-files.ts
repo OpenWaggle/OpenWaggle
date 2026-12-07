@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import { TIME_UNIT } from '@shared/constants/time'
 import { appPaths } from '../desktop-shell/app-paths'
 import { createLogger } from '../logger'
@@ -17,8 +16,6 @@ const MILLISECONDS_PER_HOUR =
 const TEMP_ATTACHMENT_RETENTION_MS = TIME_UNIT.HOURS_PER_DAY * MILLISECONDS_PER_HOUR
 const TEMP_PROMPT_FILENAME_PREFIX = 'prompt-'
 const TEMP_PROMPT_FILENAME_EXTENSION = '.md'
-export const TEXT_ATTACHMENT_MAX_SIZE_MB =
-  ATTACHMENT.MAX_SIZE_BYTES / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE)
 // Every name the app writes into the directory, so the cleanup below can reach it: a prompt's
 // markdown and the JPEG the Host decodes a HEIC into. A pasted screenshot or a Session resource
 // copy lives in a directory of its own (`writeNamedTempAttachment`), which the cleanup removes

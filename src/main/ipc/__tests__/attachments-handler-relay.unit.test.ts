@@ -80,7 +80,7 @@ describe('the window relays attachments to the Session Host (ADR 0079)', () => {
 
     expect(hostCalls()).toEqual([
       {
-        channel: 'attachments:prepare-image-from-bytes',
+        channel: 'attachments:prepare-image-from-base64',
         args: [Buffer.from(bytes).toString('base64'), 'paste.png', 'image/png'],
       },
     ])
@@ -98,7 +98,7 @@ describe('the window relays attachments to the Session Host (ADR 0079)', () => {
     expect(calls.map(({ channel }) => channel)).toEqual([
       'attachments:upload-image-chunk',
       'attachments:upload-image-chunk',
-      'attachments:prepare-image-from-bytes',
+      'attachments:prepare-image-from-base64',
     ])
     expect(calls[0]?.args.slice(0, 2)).toEqual([uploadId, 0])
     expect(calls[1]?.args.slice(0, 2)).toEqual([uploadId, ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES])
@@ -118,6 +118,30 @@ describe('the window relays attachments to the Session Host (ADR 0079)', () => {
       `Attachment exceeds ${String(ATTACHMENT.MAX_IMAGE_SIZE_BYTES / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))} MB: huge.png`,
     )
     expect(mocks.invokeHost).not.toHaveBeenCalled()
+  })
+
+  it('refuses an image of a type the Host does not prepare before sending any of it', async () => {
+    await registerHandlers()
+    const bytes = new Uint8Array(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES * 2)
+
+    await expect(relayedImageHandler()(bytes, 'notes.txt', 'text/plain')).rejects.toThrow(
+      'Unsupported Session image type: text/plain',
+    )
+    expect(mocks.invokeHost).not.toHaveBeenCalled()
+  })
+
+  // A paste the Host would refuse never fills its inbound budget first.
+  it('refuses a long paste larger than a text attachment before sending it', async () => {
+    await registerHandlers()
+    const options = mocks.hostHandle.mock.calls.find(
+      ([channel]) => channel === 'attachments:prepare-from-text',
+    )?.[1]
+    const text = 'x'.repeat(ATTACHMENT.MAX_SIZE_BYTES + 1)
+
+    expect(() => options.prepareRemoteArgs({}, text, 'operation-1')).toThrow(
+      'Generated attachment exceeds 8 MB.',
+    )
+    expect(mocks.broadcast).not.toHaveBeenCalled()
   })
 
   it('says the window is not attached when no Session Host answers', async () => {
