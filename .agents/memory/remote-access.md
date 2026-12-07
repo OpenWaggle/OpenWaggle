@@ -17,8 +17,7 @@ Load when planning or building any of those, or when a change touches what moves
 - Vocabulary is in `CONTEXT.md`: Environment, Environment identity, Pairing link, Paired client,
   Route, Sealed connection, Session protocol, Network Session transport, Compatibility window,
   Repository identity, OpenWaggle Portal, Portal plan, Relay allowance, Relay ceiling. "Session
-  environment mode" is now Workspace kind in the glossary; the code, UI and docs still say
-  environment mode until the rename lands.
+  environment mode" is Workspace kind in the glossary, the code, the UI and the docs.
 - Portal is closed source and lives outside this repository. Do not add its server code here.
 - Stage 1 includes a server form of the install command; stage 2 adds setup from the desktop app
   over SSH. A standalone Host never updates itself unless the person opts in.

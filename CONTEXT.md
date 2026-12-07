@@ -2251,7 +2251,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - A **Chat** is a Session, so its agent has the same access to the computer as in a project; the **Chat folder** is where it works, not a boundary on what it can reach.
 - Each **Chat** has its own **Chat folder**. Archiving the Chat keeps the folder; deleting the Chat moves the folder to the operating system's Trash.
 - The sidebar lists **Chats** in their own section, apart from the project list. A Session in a project is never called a chat.
-- A **Chat folder** is a **Workspace resource** that belongs to no project, so a **Chat** has no **Session environment mode** and uses app-wide settings only.
+- A **Chat folder** is a **Workspace resource** that belongs to no project, so a **Chat** has no **Workspace kind** and uses app-wide settings only.
 - A **Chat** can be moved to a project. From then on it is a Session in that project and no longer a Chat; the conversation is the same one.
 - A moved **Chat** keeps its **Chat folder**: nothing is copied into the project, and deleting the Session still moves that folder to the Trash.
 - A file attached in a **Chat** is also copied into its **Chat folder**, whatever its type, so the agent can work on the copy; attaching never changes the original.
