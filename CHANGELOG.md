@@ -214,6 +214,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **chat:** quote part of an agent reply in the composer ([#593](https://github.com/OpenWaggle/OpenWaggle/pull/593))
 - install OpenWaggle on macOS with Homebrew ([#594](https://github.com/OpenWaggle/OpenWaggle/pull/594))
 
 ## [1.0.0-beta.52] - 2026-12-06
