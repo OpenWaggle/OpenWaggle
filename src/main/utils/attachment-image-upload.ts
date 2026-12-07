@@ -19,8 +19,8 @@ const PRIVATE_ATTACHMENT_DIRECTORY_MODE = 0o700
 const UPLOAD_PART_FILE_NAME = 'upload.part'
 
 interface PendingImageUpload {
-  readonly directory: string
-  readonly partPath: string
+  /** Set once the directory exists; the slot is held from the first part's arrival. */
+  directory: string | null
   receivedBytes: number
   busy: boolean
   timer: ReturnType<typeof setTimeout> | null
@@ -28,78 +28,109 @@ interface PendingImageUpload {
 
 const uploads = new Map<string, PendingImageUpload>()
 
+function partPathOf(directory: string) {
+  return path.join(directory, UPLOAD_PART_FILE_NAME)
+}
+
 function dropUpload(uploadId: string, upload: PendingImageUpload) {
   if (upload.timer) clearTimeout(upload.timer)
   upload.timer = null
   if (uploads.get(uploadId) === upload) uploads.delete(uploadId)
 }
 
-function removeUploadDirectory(upload: PendingImageUpload) {
-  return fs.rm(upload.directory, { recursive: true, force: true }).catch((error: unknown) => {
+async function removeUploadDirectory(upload: PendingImageUpload) {
+  if (upload.directory === null) return
+  await fs.rm(upload.directory, { recursive: true, force: true }).catch((error: unknown) => {
     logger.warn('Failed to remove an image upload', {
       error: error instanceof Error ? error.message : String(error),
     })
   })
 }
 
+/** Ends an upload and deletes what it received. */
+async function endUpload(uploadId: string, upload: PendingImageUpload) {
+  dropUpload(uploadId, upload)
+  await removeUploadDirectory(upload)
+}
+
 function expireLater(uploadId: string, upload: PendingImageUpload) {
   if (upload.timer) clearTimeout(upload.timer)
-  upload.timer = setTimeout(() => {
-    dropUpload(uploadId, upload)
-    void removeUploadDirectory(upload)
-  }, IMAGE_UPLOAD_IDLE_MS)
+  upload.timer = setTimeout(() => void endUpload(uploadId, upload), IMAGE_UPLOAD_IDLE_MS)
   upload.timer.unref()
+}
+
+/**
+ * Holds a slot for a new upload before anything is awaited, so parts that arrive together cannot
+ * all pass the limit.
+ */
+function reserveUpload(uploadId: string) {
+  if (uploads.size >= MAX_PENDING_IMAGE_UPLOADS) {
+    throw new Error('Too many pasted images are being received at once. Try again.')
+  }
+  const upload: PendingImageUpload = { directory: null, receivedBytes: 0, busy: true, timer: null }
+  uploads.set(uploadId, upload)
+  return upload
 }
 
 /**
  * The directory is `resource-<uuid>`, a name the temp cleanup removes whole, so a part file the
  * Host never finished is swept a day later even when the Host stopped first.
  */
-async function startUpload(uploadId: string) {
-  if (uploads.size >= MAX_PENDING_IMAGE_UPLOADS) {
-    throw new Error('Too many pasted images are being received at once. Try again.')
-  }
+async function createUploadDirectory(upload: PendingImageUpload) {
   const directory = path.join(await ensureTempAttachmentsDirectory(), `resource-${randomUUID()}`)
   await fs.mkdir(directory, { mode: PRIVATE_ATTACHMENT_DIRECTORY_MODE })
-  const upload: PendingImageUpload = {
-    directory,
-    partPath: path.join(directory, UPLOAD_PART_FILE_NAME),
-    receivedBytes: 0,
-    busy: false,
-    timer: null,
-  }
-  uploads.set(uploadId, upload)
-  return upload
+  upload.directory = directory
+  return directory
 }
 
-function checkPart(upload: PendingImageUpload | undefined, offset: number, bytes: Uint8Array) {
+function refusalOf(upload: PendingImageUpload | undefined, offset: number, bytes: Uint8Array) {
+  if (bytes.byteLength === 0) return 'A pasted image part is empty. Paste the image again.'
   if (bytes.byteLength > ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES) {
-    throw new Error('A pasted image part is larger than one part may be.')
+    return 'A pasted image part is larger than one part may be.'
   }
-  if (upload?.busy) throw new Error('A pasted image part arrived before the one before it landed.')
+  if (upload?.busy) return 'A pasted image part arrived before the one before it landed.'
   if ((upload?.receivedBytes ?? 0) !== offset) {
-    throw new Error('A pasted image part arrived out of order. Paste the image again.')
+    return 'A pasted image part arrived out of order. Paste the image again.'
   }
   if (offset + bytes.byteLength > ATTACHMENT.MAX_IMAGE_SIZE_BYTES) {
-    throw new Error('The pasted image is larger than an image attachment may be.')
+    return 'The pasted image is larger than an image attachment may be.'
   }
+  return null
+}
+
+/** Takes the upload a part belongs to, or starts one for a first part; a refused part ends it. */
+async function takeUpload(uploadId: string, offset: number, bytes: Uint8Array) {
+  const existing = uploads.get(uploadId)
+  const refusal = refusalOf(existing, offset, bytes)
+  if (refusal !== null) {
+    if (existing) await endUpload(uploadId, existing)
+    throw new Error(refusal)
+  }
+  if (existing) {
+    // The idle clock stops while a part is written and starts again once it landed.
+    if (existing.timer) clearTimeout(existing.timer)
+    existing.timer = null
+    existing.busy = true
+    return existing
+  }
+  return reserveUpload(uploadId)
 }
 
 async function writePart(uploadId: string, offset: number, bytes: Uint8Array) {
-  const existing = uploads.get(uploadId)
-  checkPart(existing, offset, bytes)
-  const upload = existing ?? (await startUpload(uploadId))
-  upload.busy = true
+  const upload = await takeUpload(uploadId, offset, bytes)
   try {
-    await fs.writeFile(upload.partPath, bytes, {
+    const directory = upload.directory ?? (await createUploadDirectory(upload))
+    await fs.writeFile(partPathOf(directory), bytes, {
       flag: offset === 0 ? 'wx' : 'a',
       mode: PRIVATE_ATTACHMENT_FILE_MODE,
     })
+    if (uploads.get(uploadId) !== upload) {
+      throw new Error('The pasted image upload ended. Paste the image again.')
+    }
     upload.receivedBytes += bytes.byteLength
-    return upload
+    return { upload, directory }
   } catch (cause) {
-    dropUpload(uploadId, upload)
-    await removeUploadDirectory(upload)
+    await endUpload(uploadId, upload)
     throw cause
   } finally {
     upload.busy = false
@@ -108,10 +139,11 @@ async function writePart(uploadId: string, offset: number, bytes: Uint8Array) {
 
 /**
  * Writes one part of a pasted image too large for one Host call, at the offset the Host has
- * received so far. Parts arrive one after another; a part out of order ends the upload.
+ * received so far. Parts arrive one after another; a part that is empty, too large, out of order
+ * or past 100 MiB ends the upload and deletes what it received.
  */
 export async function appendImageUploadPart(uploadId: string, offset: number, bytes: Uint8Array) {
-  const upload = await writePart(uploadId, offset, bytes)
+  const { upload } = await writePart(uploadId, offset, bytes)
   expireLater(uploadId, upload)
   return { receivedBytes: upload.receivedBytes }
 }
@@ -121,9 +153,9 @@ export async function appendImageUploadPart(uploadId: string, offset: number, by
  * `resource-<uuid>` copy directory, from then on.
  */
 export async function completeImageUpload(uploadId: string, offset: number, bytes: Uint8Array) {
-  const upload = await writePart(uploadId, offset, bytes)
+  const { upload, directory } = await writePart(uploadId, offset, bytes)
   dropUpload(uploadId, upload)
-  return { directory: upload.directory, partPath: upload.partPath, sizeBytes: upload.receivedBytes }
+  return { directory, partPath: partPathOf(directory), sizeBytes: upload.receivedBytes }
 }
 
 export function resetImageUploadsForTests() {

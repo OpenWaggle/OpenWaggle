@@ -3,7 +3,7 @@ import { ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES } from '@shared/types/host-ui-machi
 import { GuiSessionCommandNotAttachedError } from '../application/gui-session-command'
 import { invokeConfiguredHostUiRaw } from '../application/gui-session-command-router'
 
-const PREPARE_IMAGE_CHANNEL = 'attachments:prepare-image-from-bytes'
+const PREPARE_IMAGE_CHANNEL = 'attachments:prepare-image-from-base64'
 const UPLOAD_IMAGE_CHUNK_CHANNEL = 'attachments:upload-image-chunk'
 
 function base64Of(bytes: Uint8Array) {

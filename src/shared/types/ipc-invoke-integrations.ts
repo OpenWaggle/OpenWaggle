@@ -58,6 +58,21 @@ export interface IpcIntegrationInvokeChannelMap
     return: PreparedAttachment
   }
   /**
+   * Internal Host UI transport channel; not exposed through the preload API. The Session Host's
+   * form of `attachments:prepare-image-from-bytes`: the bytes as base64, since the Host UI
+   * transport carries JSON. `upload` completes an `attachments:upload-image-chunk` upload with this
+   * last part, for an image larger than one Host call carries.
+   */
+  'attachments:prepare-image-from-base64': {
+    args: [
+      bytesBase64: string,
+      fileName: string,
+      mimeType: string,
+      upload?: { readonly uploadId: string; readonly offset: number },
+    ]
+    return: PreparedAttachment
+  }
+  /**
    * Internal Host UI transport channel; not exposed through the preload API. One part of a pasted
    * image larger than one Host call carries, as base64, at the offset the Host has received.
    */

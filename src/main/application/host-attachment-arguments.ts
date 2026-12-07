@@ -59,10 +59,11 @@ export const operationIdArgumentSchema = withArgumentRefusal(
  */
 export const attachmentImagePartArgumentSchema = withArgumentRefusal(
   Schema.String.pipe(
+    Schema.check(SchemaCheck.minLength(1)),
     Schema.check(SchemaCheck.maxLength(MAX_IMAGE_PART_BASE64_LENGTH)),
     Schema.check(SchemaCheck.pattern(BASE64_PATTERN)),
   ),
-  'Attachment image bytes must be base64 of at most one upload part.',
+  'Attachment image bytes must be non-empty base64 of at most one upload part.',
 )
 
 export const attachmentImageFileNameArgumentSchema = withArgumentRefusal(

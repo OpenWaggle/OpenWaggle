@@ -52,7 +52,7 @@ export function dispatchHostUiAttachmentsOperation(
     .with('attachments:prepare-from-text', () =>
       boundedInputs(args, TWO_ARGUMENTS, THREE_ARGUMENTS, prepareTextAttachmentOperation),
     )
-    .with('attachments:prepare-image-from-bytes', () =>
+    .with('attachments:prepare-image-from-base64', () =>
       boundedInputs(args, THREE_ARGUMENTS, FOUR_ARGUMENTS, prepareImageAttachmentOperation),
     )
     .with('attachments:upload-image-chunk', () =>

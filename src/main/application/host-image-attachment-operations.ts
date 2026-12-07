@@ -5,6 +5,7 @@ import { decodeUnknownOrThrow } from '@shared/schema'
 import { preparedAttachmentSchema } from '@shared/schemas/validation'
 import type { PreparedAttachment } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
 import { assertImageAttachmentSize, imageAttachmentCopyName } from '../utils/attachment-image-copy'
 import { appendImageUploadPart, completeImageUpload } from '../utils/attachment-image-upload'
@@ -71,13 +72,26 @@ function prepareImageCopy(copyPath: string) {
     yield* promise(() => rememberPreparedAttachment(attachment, attachment.path))
     return attachment
   }).pipe(
-    Effect.tapError(() =>
-      Effect.gen(function* () {
-        yield* removeQuietly(copyDirectory, true)
-        if (hostOwnedPath) yield* removeQuietly(hostOwnedPath, false)
-      }),
+    // Also when interrupted: a Host UI request ends when its connection closes.
+    Effect.onExit((exit) =>
+      Exit.isSuccess(exit)
+        ? Effect.void
+        : Effect.gen(function* () {
+            yield* removeQuietly(copyDirectory, true)
+            if (hostOwnedPath) yield* removeQuietly(hostOwnedPath, false)
+          }),
     ),
   )
+}
+
+/** Removes a copy directory unless the operation succeeded, interruption included. */
+function removeUnlessSucceeded(directory: string) {
+  return <A, E, R>(self: Effect.Effect<A, E, R>) =>
+    self.pipe(
+      Effect.onExit((exit) =>
+        Exit.isSuccess(exit) ? Effect.void : removeQuietly(directory, true),
+      ),
+    )
 }
 
 /**
@@ -113,15 +127,16 @@ function prepareCompletedUpload(
       const target = path.join(completed.directory, imageAttachmentCopyName(input))
       await fs.rename(completed.partPath, target)
       return target
-    }).pipe(Effect.tapError(() => removeQuietly(completed.directory, true)))
+    }).pipe(removeUnlessSucceeded(completed.directory))
     return yield* prepareImageCopy(copyPath)
   })
 }
 
 /**
- * `attachments:prepare-image-from-bytes`. The window sends the bytes as base64; an image larger
- * than one part arrives in parts first (`attachments:upload-image-chunk`), and this call carries
- * the last one with the upload it completes.
+ * `attachments:prepare-image-from-base64`, where the window's `attachments:prepare-image-from-bytes`
+ * relays a pasted image as base64. An image larger than one part arrives in parts first
+ * (`attachments:upload-image-chunk`), and this call carries the last one with the upload it
+ * completes.
  */
 export function prepareImageAttachmentOperation(
   rawBytes: unknown,

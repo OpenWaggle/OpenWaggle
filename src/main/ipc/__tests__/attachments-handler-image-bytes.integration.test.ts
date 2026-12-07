@@ -11,13 +11,13 @@ import {
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const PNG_BASE64 = Buffer.from(PNG_BYTES).toString('base64')
 
-describe('attachments:prepare-image-from-bytes in the Session Host', () => {
+describe('attachments:prepare-image-from-base64 in the Session Host', () => {
   beforeEach(async () => {
     await resetAttachmentHandlerMocks()
   })
 
   it('prepares a pasted image whose bytes are the only copy', async () => {
-    const handler = await hostOperation('attachments:prepare-image-from-bytes')
+    const handler = await hostOperation('attachments:prepare-image-from-base64')
 
     const result = decodeUnknownExactOrThrow(
       preparedAttachmentSchema,
@@ -35,7 +35,7 @@ describe('attachments:prepare-image-from-bytes in the Session Host', () => {
   })
 
   it('types an untyped blob by its file name', async () => {
-    const handler = await hostOperation('attachments:prepare-image-from-bytes')
+    const handler = await hostOperation('attachments:prepare-image-from-base64')
 
     const result = decodeUnknownExactOrThrow(
       preparedAttachmentSchema,
@@ -46,7 +46,7 @@ describe('attachments:prepare-image-from-bytes in the Session Host', () => {
   })
 
   it('names the file when neither its type nor its name is an image', async () => {
-    const handler = await hostOperation('attachments:prepare-image-from-bytes')
+    const handler = await hostOperation('attachments:prepare-image-from-base64')
 
     await expect(handler(PNG_BASE64, 'blob', '')).rejects.toThrow(
       'Unsupported Session image type: blob',
@@ -54,7 +54,7 @@ describe('attachments:prepare-image-from-bytes in the Session Host', () => {
   })
 
   it('refuses bytes that are not an image the app can attach', async () => {
-    const handler = await hostOperation('attachments:prepare-image-from-bytes')
+    const handler = await hostOperation('attachments:prepare-image-from-base64')
 
     await expect(handler(PNG_BASE64, 'notes.txt', 'text/plain')).rejects.toThrow(
       'Unsupported Session image type: text/plain',
@@ -63,6 +63,7 @@ describe('attachments:prepare-image-from-bytes in the Session Host', () => {
 
   // The window sends bytes as base64, one upload part at most per call (ADR 0079).
   it.each([
+    ['no bytes', ''],
     ['bytes that are not base64', 'not base64!'],
     ['a payload that is not a string', 42],
     [
@@ -70,10 +71,10 @@ describe('attachments:prepare-image-from-bytes in the Session Host', () => {
       Buffer.alloc(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES + 3).toString('base64'),
     ],
   ])('refuses %s', async (_case, payload) => {
-    const handler = await hostOperation('attachments:prepare-image-from-bytes')
+    const handler = await hostOperation('attachments:prepare-image-from-base64')
 
     await expect(handler(payload, 'pasted-image.png', 'image/png')).rejects.toThrow(
-      'Attachment image bytes must be base64 of at most one upload part.',
+      'Attachment image bytes must be non-empty base64 of at most one upload part.',
     )
   })
 
@@ -81,7 +82,7 @@ describe('attachments:prepare-image-from-bytes in the Session Host', () => {
     const image = Buffer.concat([Buffer.from(PNG_BYTES), Buffer.alloc(16, 7)])
     const uploadId = '11111111-1111-4111-8111-111111111111'
     const appendPart = await hostOperation('attachments:upload-image-chunk')
-    const prepare = await hostOperation('attachments:prepare-image-from-bytes')
+    const prepare = await hostOperation('attachments:prepare-image-from-base64')
 
     await expect(
       appendPart(uploadId, 0, image.subarray(0, 10).toString('base64')),
