@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   getCachedGitStatus,
   getGitStatusCacheToken,
+  getOrLoadCachedGitStatus,
   invalidateGitStatusCache,
   setCachedGitStatus,
 } from '../git-status-cache'
@@ -90,6 +91,35 @@ describe('git status cache invalidation', () => {
     invalidateGitStatusCache(TREE_A)
 
     setCachedGitStatus(TREE_A, status('stale'), staleToken)
+
+    expect(getCachedGitStatus(TREE_A, TTL_MS)).toBeNull()
+  })
+
+  /*
+   * A file saved in the Host drops the tree's status while a read that began before the save may
+   * still be running (ADR 0079). That read must not be cached or joined: the window re-reads on
+   * the change broadcast and must get the tree after the save.
+   */
+  it('drops a read that started before an invalidation and starts a fresh one', async () => {
+    const before = Promise.withResolvers<ReturnType<typeof status>>()
+    const staleRead = getOrLoadCachedGitStatus(TREE_A, TTL_MS, () => before.promise)
+
+    invalidateGitStatusCache(TREE_A)
+    const freshRead = getOrLoadCachedGitStatus(TREE_A, TTL_MS, async () => status('after-save'))
+    before.resolve(status('before-save'))
+
+    await expect(staleRead).resolves.toMatchObject({ branch: 'before-save' })
+    await expect(freshRead).resolves.toMatchObject({ branch: 'after-save' })
+    expect(getCachedGitStatus(TREE_A, TTL_MS)).toMatchObject({ branch: 'after-save' })
+  })
+
+  it('does not cache a read that finishes after an invalidation when no read follows', async () => {
+    const before = Promise.withResolvers<ReturnType<typeof status>>()
+    const staleRead = getOrLoadCachedGitStatus(TREE_A, TTL_MS, () => before.promise)
+
+    invalidateGitStatusCache(TREE_A)
+    before.resolve(status('before-save'))
+    await staleRead
 
     expect(getCachedGitStatus(TREE_A, TTL_MS)).toBeNull()
   })
