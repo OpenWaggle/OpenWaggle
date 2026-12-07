@@ -1,9 +1,21 @@
 import { decodeHostUiV1Request } from '@shared/schemas/host-ui-protocol'
 import type { ActionManagementRequest } from '@shared/types/action-management'
+import { HOST_UI_REVISION_34_ATTACHMENTS_READ_ONLY_CHANNELS } from '@shared/types/host-ui-machine-channels/attachments'
+import { HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS } from '@shared/types/host-ui-machine-channels/config'
+import { HOST_UI_REVISION_34_GIT_READ_ONLY_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
+import { HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
+import { HOST_UI_REVISION_34_TERMINAL_READ_ONLY_CHANNELS } from '@shared/types/host-ui-machine-channels/terminal'
+import { HOST_UI_REVISION_34_WORKSPACE_FILES_READ_ONLY_CHANNELS } from '@shared/types/host-ui-machine-channels/workspace-files'
 import { HOST_UI_CONTRACT_VERSION, type HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import { describe, expect, it } from 'vitest'
 import { READ_ONLY_HOST_UI_CHANNELS } from '../../application/host-ui-read-only-invocation'
 import { isAdmittedWhileDraining } from '../local-session-drain-admission'
+import { ATTACHMENTS_DRAIN_DECISIONS } from './drain-decisions/attachments'
+import { CONFIG_DRAIN_DECISIONS } from './drain-decisions/config'
+import { GIT_DRAIN_DECISIONS } from './drain-decisions/git'
+import { PROVIDER_SIGN_IN_DRAIN_DECISIONS } from './drain-decisions/provider-sign-in'
+import { TERMINAL_DRAIN_DECISIONS } from './drain-decisions/terminal'
+import { WORKSPACE_FILES_DRAIN_DECISIONS } from './drain-decisions/workspace-files'
 
 const query = (value: Record<string, unknown>) => ({
   contract: 'session-query-v2',
@@ -37,6 +49,15 @@ function hostUi(channel: HostBackedGuiChannel, args: readonly unknown[]) {
     ),
   })
   return { contract: 'host-ui-v1', request }
+}
+
+/** Adds an area's decisions to the lists the exhaustive test below checks. */
+function addAreaDecisions<Channel extends HostBackedGuiChannel>(
+  lists: Readonly<Record<'admitted' | 'refused', Set<HostBackedGuiChannel>>>,
+  channels: readonly Channel[],
+  decisions: Readonly<Record<Channel, 'admitted' | 'refused'>>,
+) {
+  for (const channel of channels) lists[decisions[channel]].add(channel)
 }
 
 describe('commands a draining Session Host still accepts', () => {
@@ -187,6 +208,31 @@ describe('commands a draining Session Host still accepts', () => {
       'worktrees:measure',
       'worktrees:inventory',
     ])
+
+    // Each area of machine work decides its own channels in `drain-decisions/<area>.ts`.
+    const lists = { admitted, refused }
+    addAreaDecisions(lists, HOST_UI_REVISION_34_GIT_READ_ONLY_CHANNELS, GIT_DRAIN_DECISIONS)
+    addAreaDecisions(
+      lists,
+      HOST_UI_REVISION_34_TERMINAL_READ_ONLY_CHANNELS,
+      TERMINAL_DRAIN_DECISIONS,
+    )
+    addAreaDecisions(
+      lists,
+      HOST_UI_REVISION_34_WORKSPACE_FILES_READ_ONLY_CHANNELS,
+      WORKSPACE_FILES_DRAIN_DECISIONS,
+    )
+    addAreaDecisions(
+      lists,
+      HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS,
+      PROVIDER_SIGN_IN_DRAIN_DECISIONS,
+    )
+    addAreaDecisions(
+      lists,
+      HOST_UI_REVISION_34_ATTACHMENTS_READ_ONLY_CHANNELS,
+      ATTACHMENTS_DRAIN_DECISIONS,
+    )
+    addAreaDecisions(lists, HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS, CONFIG_DRAIN_DECISIONS)
 
     expect(new Set([...admitted, ...refused])).toEqual(READ_ONLY_HOST_UI_CHANNELS)
     for (const channel of READ_ONLY_HOST_UI_CHANNELS) {
