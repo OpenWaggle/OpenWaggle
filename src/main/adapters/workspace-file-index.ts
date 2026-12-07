@@ -4,6 +4,7 @@ import {
   WORKSPACE_FILE_GLOB_IGNORES,
 } from './workspace-file-ignore'
 import { resolveWorkspaceProjectRoot } from './workspace-file-paths'
+import { makeAsyncEventLoopSlicer } from '../utils/event-loop-slice'
 
 /**
  * The file name index of each project root, kept 30 s and dropped when the watcher or an entry
@@ -45,10 +46,22 @@ async function buildProjectIndex(projectRoot: string) {
     dot: true,
   })
   const filteredPaths = await filterGitignoredWorkspacePaths(projectRoot, paths, fg.default)
-  const entries = filteredPaths
-    .map((entry) => entry.replaceAll('\\', '/'))
-    .sort((left, right) => left.localeCompare(right))
-    .map((entry) => ({ path: entry, basename: entry.slice(entry.lastIndexOf('/') + 1) }))
+  // The Session Host's event loop runs every Run's stream: the loops give it turns, and only
+  // the sort runs whole (about 20 ms for 100,000 files).
+  const slice = makeAsyncEventLoopSlicer()
+  const normalized: string[] = []
+  for (const entry of filteredPaths) {
+    const pause = slice()
+    if (pause) await pause
+    normalized.push(entry.replaceAll('\\', '/'))
+  }
+  normalized.sort((left, right) => left.localeCompare(right))
+  const entries: WorkspaceFileEntry[] = []
+  for (const entry of normalized) {
+    const pause = slice()
+    if (pause) await pause
+    entries.push({ path: entry, basename: entry.slice(entry.lastIndexOf('/') + 1) })
+  }
   return { entries, expiresAt: Date.now() + INDEX_TTL_MS }
 }
 
