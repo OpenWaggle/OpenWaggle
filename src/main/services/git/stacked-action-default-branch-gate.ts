@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { GitRunStackedActionOptions, GitStackedActionPlan } from '@shared/types/git'
 import type { LocalVcsStatus } from '@shared/types/vcs'
 import {
@@ -41,6 +42,15 @@ export function resolvePlannedFeatureRef(options: GitRunStackedActionOptions) {
   return options.exactFeatureBranchName ? requested : sanitizeFeatureBranchName(requested)
 }
 
+/**
+ * The target identity a plan answers and the run checks again, as a SHA-256 of its parts: the
+ * parts hold the fetch and push URLs as written, which can carry a token, and the plan leaves the
+ * Session Host (ADR 0079).
+ */
+function targetIdentityDigest(parts: readonly unknown[]) {
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex')
+}
+
 type GitTargetIdentityResult =
   | {
       readonly ok: true
@@ -66,7 +76,7 @@ async function gitTargetIdentity(
   if (!readsPushDestination) {
     return {
       ok: true,
-      identity: JSON.stringify(['branch-only', branchName]),
+      identity: targetIdentityDigest(['branch-only', branchName]),
       pushTargetRef: branchName,
       pushTargetIsDefaultRef: false,
       pinnedPushTarget: null,
@@ -153,7 +163,7 @@ function buildPushTargetIdentity(
       : null
   return {
     ok: true as const,
-    identity: JSON.stringify([
+    identity: targetIdentityDigest([
       branchName,
       pushTargetRef,
       pushTargetIsDefaultRef,
