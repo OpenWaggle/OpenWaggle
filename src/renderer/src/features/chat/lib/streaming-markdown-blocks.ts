@@ -41,6 +41,8 @@ export type StreamingMarkdownTail =
   | {
       readonly kind: 'open-fence'
       readonly start: number
+      /** The blank lines between `start` and the fence's opening line. */
+      readonly blankLinesBefore: number
       /** The info string's first word, as Markdown names a fenced block's language. */
       readonly language: string | null
       /** The fenced lines so far, without the opening line. */
@@ -302,7 +304,9 @@ export function completedMarkdownBlocks(prefix: string) {
 function liveTail(text: string, prefixEnd: number, fence: Fence | null) {
   if (prefixEnd >= text.length) return null
   if (fence?.topLevel && isBlank(text.slice(prefixEnd, fence.start))) {
-    return { kind: 'open-fence', start: prefixEnd, ...fencedCode(text, fence) } as const
+    const blankLinesBefore = text.slice(prefixEnd, fence.start).split('\n').length - 1
+    const code = fencedCode(text, fence)
+    return { kind: 'open-fence', start: prefixEnd, blankLinesBefore, ...code } as const
   }
   return { kind: 'markdown', start: prefixEnd, text: text.slice(prefixEnd) } as const
 }

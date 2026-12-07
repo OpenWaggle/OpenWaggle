@@ -50,9 +50,9 @@ interface IncrementalMarkdownProps {
 }
 
 /**
- * Extract language from a <code className="language-xxx"> child inside a <pre>.
+ * Shared component overrides for both prefix and tail rendering. `code` has none: a component gets
+ * the syntax node (`passNode`), and spread onto the DOM it rendered as node="[object Object]".
  */
-/** Shared component overrides for both prefix and tail rendering. */
 const markdownComponents: Components = {
   a: SafeMarkdownLink,
   img: NonFetchingMarkdownImage,
@@ -69,22 +69,6 @@ const markdownComponents: Components = {
       <CodeBlock {...(language === undefined ? {} : { language })} {...codeBlockSourceProps(node)}>
         {children}
       </CodeBlock>
-    )
-  },
-  code({
-    className,
-    children,
-    ...props
-  }: {
-    // explicit undefined: react-markdown's element props type className as string | undefined
-    className?: string | undefined
-    // explicit undefined: react-markdown's element props type children as ReactNode | undefined
-    children?: ReactNode | undefined
-  }) {
-    return (
-      <code className={className} {...props}>
-        {children}
-      </code>
     )
   },
 }
@@ -184,14 +168,15 @@ function LiveTail({
 }) {
   const formatDisplayMarkdown = useChatDisplayMarkdownFormatter()
   if (tail.kind === 'open-fence') {
+    const fenceLine = sourceLine === null ? null : sourceLine + tail.blankLinesBefore
     return (
       <OpenFenceTail
         language={tail.language}
         code={tail.code}
         sourceLines={
-          sourceLine === null
+          fenceLine === null
             ? null
-            : sourceLinesValue(sourceLine, sourceLine + countLines(tail.code) + 1)
+            : sourceLinesValue(fenceLine, fenceLine + countLines(tail.code) + 1)
         }
       />
     )

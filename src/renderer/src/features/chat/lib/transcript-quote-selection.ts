@@ -13,8 +13,11 @@ import {
 } from './transcript-quote-source-lines'
 
 const SOURCE_BLOCK_SELECTOR = `[${SOURCE_LINES_ATTRIBUTE}]`
-/** A fence's opening line: its code starts on the next one. */
-const FENCE_OPENING = /^ {0,3}(?:`{3,}|~{3,})/u
+/**
+ * A fence's opening line: its code starts on the next one. A fence in a blockquote or a list item
+ * starts after the container's `>` markers and indentation.
+ */
+const FENCE_OPENING = /^(?:[ \t]*>)*[ \t]*(?:`{3,}|~{3,})/u
 
 interface SourceBlock {
   readonly element: Element

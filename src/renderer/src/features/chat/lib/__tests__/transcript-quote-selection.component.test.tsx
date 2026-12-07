@@ -154,8 +154,12 @@ describe('transcriptQuoteExcerpts', () => {
     expect(excerpt?.incomplete).toBe(incomplete)
   })
 
-  it('quotes an open code fence while it streams', () => {
-    const text = 'Here:\n\n```sh\nbun run test\nbun run'
+  it.each([
+    ['right after the block before it', 'Here:\n\n'],
+    // The completed blocks end before these blank lines, the fence after them.
+    ['after extra blank lines', 'Here:\n\n\n\n'],
+  ])('quotes an open code fence while it streams, %s', (_case, before) => {
+    const text = `${before}\`\`\`sh\nbun run test\nbun run`
     const container = renderReply(<StreamingText text={text} isStreaming quote={REPLY_QUOTE} />)
 
     const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'bun run test'))
@@ -165,6 +169,16 @@ describe('transcriptQuoteExcerpts', () => {
       highlightedLines: { first: 1, last: 1 },
       incomplete: true,
     })
+  })
+
+  it('points at the highlighted line of a code block inside a blockquote', () => {
+    const text = '> Quote:\n>\n> ```ts\n> const a = 1\n> const b = 2\n> ```'
+    const container = renderReply(<StreamingText text={text} quote={REPLY_QUOTE} />)
+
+    const [excerpt] = transcriptQuoteExcerpts(rangeOver(container, 'const b = 2'))
+
+    expect(excerpt?.source).toBe('> ```ts\n> const a = 1\n> const b = 2\n> ```')
+    expect(excerpt?.highlightedLines).toEqual({ first: 2, last: 2 })
   })
 
   it('leaves out tool rows and keeps reasoning and reply apart', () => {
