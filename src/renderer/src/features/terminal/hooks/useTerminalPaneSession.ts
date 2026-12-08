@@ -153,7 +153,7 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
         setErrorMessage(message)
         showStatus('error')
       },
-      onReattached: markRunning,
+      onRunning: markRunning,
       onEnded: () => {
         shellEnded = true
       },
