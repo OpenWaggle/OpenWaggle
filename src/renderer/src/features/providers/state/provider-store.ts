@@ -1,11 +1,13 @@
+import { sessionHostFailureHealsByWaiting } from '@shared/domain/session-host-unreachable'
 import { SupportedModelId } from '@shared/types/brand'
-import type { ProviderCatalogScope, ProviderInfo } from '@shared/types/llm'
+import type { ProviderCatalogScope, ProviderCredentialState, ProviderInfo } from '@shared/types/llm'
 import { generateDisplayName, parseModelRef } from '@shared/types/llm'
 import type { Provider, Settings } from '@shared/types/settings'
 import { create } from 'zustand'
 import type { ProviderRestrictionScope } from '@shared/utils/provider-restriction'
 import { catalogModel } from './project-model-selection'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 
 const logger = createRendererLogger('provider-store')
@@ -126,6 +128,17 @@ function normalizeProviderGroups(providerModels: readonly ProviderInfo[]) {
   }))
 }
 
+/** The catalog with `provider` signing in as `state`, as a key write answered. */
+function withProviderCredential(
+  providerModels: readonly ProviderInfo[],
+  provider: Provider,
+  state: ProviderCredentialState,
+) {
+  return providerModels.map((group) =>
+    group.provider === provider ? { ...group, auth: { ...group.auth, ...state } } : group,
+  )
+}
+
 /** Settles older catalog loads after a newer one started, so a slow startup load cannot win. */
 let latestCatalogLoad = 0
 
@@ -144,6 +157,11 @@ interface ProviderState {
   testingProviders: Partial<Record<Provider, boolean>>
   testResults: Partial<Record<Provider, { success: boolean; error?: string } | null>>
   loadError: string | null
+  /**
+   * The latest load's failure, raw, and how many loads in a row failed; null once one succeeds.
+   * `useProviderCatalogRecovery` reads it again after a backoff when waiting can heal it.
+   */
+  catalogLoadFailure: { readonly error: Error; readonly failures: number } | null
   /** The opened project's own settings-file restriction scope, refreshed on project open. */
   projectProviderOverride: ProviderRestrictionScope | undefined
   setProjectProviderOverride: (override: ProviderRestrictionScope | undefined) => void
@@ -169,6 +187,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
   testingProviders: {},
   testResults: {},
   loadError: null,
+  catalogLoadFailure: null,
   projectProviderOverride: undefined,
   projectSharedDefaultModel: undefined,
 
@@ -193,13 +212,24 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
         baseProviderModels,
         providerModels: baseProviderModels,
         loadError: null,
+        catalogLoadFailure: null,
         catalogHydrated: true,
       })
     } catch (error) {
       if (load !== latestCatalogLoad) return
       const message = error instanceof Error ? error.message : String(error)
       logger.error('Failed to load provider models', { message })
-      set({ loadError: message, catalogHydrated: true })
+      const failures = (get().catalogLoadFailure?.failures ?? 0) + 1
+      const failure = error instanceof Error ? error : new Error(message)
+      set({ catalogLoadFailure: { error: failure, failures } })
+      // A Host that is stopping refuses the catalog but not a key write (ADR 0079): the list it
+      // showed stays, with the write's answer in its row, rather than an error in its place.
+      if (sessionHostFailureHealsByWaiting(message) && get().baseProviderModels.length > 0) {
+        set({ catalogHydrated: true })
+        return
+      }
+      // The Host's reason, without the transport text Electron puts in front of it.
+      set({ loadError: ipcFailureMessage(error, message), catalogHydrated: true })
     } finally {
       if (load === latestCatalogLoad) set({ isLoading: false })
     }
@@ -214,7 +244,12 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
 
   async updateApiKey(provider: Provider, apiKey: string) {
     const normalizedApiKey = apiKey.trim()
-    await api.setProviderApiKey(provider, normalizedApiKey)
+    const state = await api.setProviderApiKey(provider, normalizedApiKey)
+    // The row shows the write at once, even when the catalog cannot be read again yet.
+    set((current) => ({
+      baseProviderModels: withProviderCredential(current.baseProviderModels, provider, state),
+      providerModels: withProviderCredential(current.providerModels, provider, state),
+    }))
     await useProviderStore.getState().loadProviderModels()
   },
 

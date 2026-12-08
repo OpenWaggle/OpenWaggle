@@ -49,7 +49,19 @@ const hostServices = Layer.mergeAll(
         Effect.succeed({ provider, connected: false, label: 'Not connected' }),
     }),
   ),
-  Layer.succeed(ProviderAuthService, ProviderAuthService.of({ setApiKey: () => Effect.void })),
+  Layer.succeed(
+    ProviderAuthService,
+    ProviderAuthService.of({
+      setApiKey: () =>
+        Effect.succeed({
+          configured: true,
+          source: 'api-key',
+          apiKeyConfigured: true,
+          apiKeySource: 'api-key',
+          oauthConnected: false,
+        }),
+    }),
+  ),
 )
 
 /** The fakes provide what these operations use; the dispatcher's type names every Host service. */

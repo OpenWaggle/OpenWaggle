@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ProviderApiKeyAuthSource, ProviderAuthSource } from '@shared/types/llm'
+import type { ProviderApiKeyAuthSource } from '@shared/types/llm'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import { ProviderLookupError } from '../../errors'
@@ -9,6 +9,7 @@ import { ExtensionManagerService } from '../../ports/extension-manager-service'
 import { ExtensionProjectOverridesRepository } from '../../ports/extension-project-overrides-repository'
 import { type ProviderModelCapabilities, ProviderService } from '../../ports/provider-service'
 import type { OpenWagglePiExtensionSelectionServices } from './openwaggle-pi-extension-selection'
+import { piProviderCredentialState } from './pi-provider-api-key'
 import { loadWithProjectExtensions } from './pi-project-runtime-load'
 import { createPiProviderCatalogSnapshot, getPiAgentDir } from './pi-provider-catalog'
 
@@ -68,21 +69,18 @@ function toCapabilities(provider: {
   readonly configuredAuthProviders: ReadonlySet<string>
 }) {
   const credential = provider.credentials.get(provider.provider)
-  const hasConfiguredAuth = provider.configuredAuthProviders.has(provider.provider)
-  const source = getProviderAuthSource(credential?.type, hasConfiguredAuth)
-  const apiKeySource = getProviderApiKeyAuthSource(credential?.type, hasConfiguredAuth)
+  const state = piProviderCredentialState(
+    credential?.type,
+    provider.configuredAuthProviders.has(provider.provider),
+  )
   return {
     id: provider.provider,
     displayName: getPiProviderDisplayName(provider.provider, provider.providerNames),
     auth: {
-      configured: source !== 'none',
-      source,
-      apiKeyConfigured: apiKeySource !== 'none',
-      apiKeySource,
-      oauthConnected: credential?.type === 'oauth',
+      ...state,
       supportsApiKey: supportsPiApiKeyAuthProvider(
         provider.provider,
-        apiKeySource,
+        state.apiKeySource,
         provider.apiKeyProviders,
       ),
       supportsOAuth: provider.oauthProviders.has(provider.provider),
@@ -90,24 +88,6 @@ function toCapabilities(provider: {
     models: provider.models.map(toModelCapabilities),
     testModel: provider.models[0]?.id ?? '',
   }
-}
-
-function getProviderAuthSource(credentialType: string | undefined, hasConfiguredAuth: boolean) {
-  if (credentialType === 'api_key') return 'api-key' as const
-  if (credentialType === 'oauth') return 'oauth' as const
-  const source: ProviderAuthSource = hasConfiguredAuth
-    ? ('environment-or-custom' as const)
-    : ('none' as const)
-  return source
-}
-
-function getProviderApiKeyAuthSource(
-  credentialType: string | undefined,
-  hasConfiguredAuth: boolean,
-) {
-  if (credentialType === 'api_key') return 'api-key' as const
-  if (credentialType) return 'none' as const
-  return hasConfiguredAuth ? ('environment-or-custom' as const) : ('none' as const)
 }
 
 /**
