@@ -35,7 +35,7 @@ vi.mock('../../application/host-image-attachment-operations', async () => {
   return {
     prepareImageAttachmentFromBytes: (input: unknown) =>
       Effect.promise(() => actionMocks.prepareRegisteredImageAttachmentFromBytes(input)),
-    discardImageAttachmentOperation: (attachment: unknown) =>
+    discardAttachmentOperation: (attachment: unknown) =>
       Effect.promise(() => actionMocks.discardRegisteredImageAttachment(attachment)),
     prepareImageAttachmentOperation: () => Effect.die(new Error('not used')),
     appendImageUploadChunkOperation: () => Effect.die(new Error('not used')),

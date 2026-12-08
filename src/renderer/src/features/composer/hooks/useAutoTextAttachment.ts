@@ -2,8 +2,11 @@ import { PERCENT_BASE } from '@shared/constants/math'
 import type { PreparedAttachment } from '@shared/types/agent'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { DRAFT_CHANGED_MESSAGE } from '../lib/attachment-refusal-messages'
 import { trackAttachmentPreparation } from '../state/composer-activity-store'
+import { discardPreparedAttachments } from '../state/composer-attachment-lifecycle'
 import { useComposerInputGuard } from './useComposerInputGuard'
 
 const LONG_PROMPT_THRESHOLD = 12_000
@@ -11,8 +14,15 @@ const MAX_ATTACHMENTS = 5
 const PENDING_ATTACHMENT_DISMISS_DELAY_MS = 1200
 const AUTO_PASTE_ATTACHMENT_NAME_PREFIX = 'Pasted Text '
 const AUTO_PASTE_ATTACHMENT_FILE_EXTENSION = '.md'
-const LONG_PASTE_FAILED_MESSAGE =
-  'Could not turn the long paste into an attachment. Paste it again, or attach it as a file.'
+const LONG_PASTE_RETRY_ADVICE = 'Paste it again, or attach it as a file.'
+
+/** Why the long paste did not attach, and what to do: the Host's reason, never a bare failure. */
+function longPasteFailedMessage(cause: unknown) {
+  const reason = ipcFailureMessage(cause, '').replace(/\.$/u, '')
+  return reason
+    ? `Could not turn the long paste into an attachment: ${reason}. ${LONG_PASTE_RETRY_ADVICE}`
+    : `Could not turn the long paste into an attachment. ${LONG_PASTE_RETRY_ADVICE}`
+}
 
 const logger = createRendererLogger('auto-text-attachment')
 
@@ -73,24 +83,30 @@ export function useAutoTextAttachment({
     const trimmedPastedText = pastedText.trim()
     if (!trimmedPastedText) return
 
-    const autoAttachment = await trackAttachmentPreparation(
+    const outcome = await trackAttachmentPreparation(
       // Named by the Host, so the sent message's copy shows, and matches, the chip's name.
-      api
-        .prepareAttachmentFromText(trimmedPastedText, operationId, chipName)
-        .catch((error: unknown) => {
+      api.prepareAttachmentFromText(trimmedPastedText, operationId, chipName).then(
+        (attachment) => ({ attachment, error: null }),
+        (error: unknown) => {
           logger.warn('Failed to convert a long paste to an attachment', { error: String(error) })
-          return null
-        }),
+          return { attachment: null, error }
+        },
+      ),
     )
-    if (!isCurrentDraft()) {
-      clearPendingChip(operationId)
-      return
-    }
+    const autoAttachment = outcome.attachment
     if (!autoAttachment) {
       // Intercepting the paste left the editor untouched, so the text is gone unless this says so;
-      // any newer typing is preserved.
+      // any newer typing is preserved. The toast says so even after a move to another draft.
       clearPendingChip(operationId)
-      setAttachmentError(LONG_PASTE_FAILED_MESSAGE)
+      const message = longPasteFailedMessage(outcome.error)
+      if (isCurrentDraft()) setAttachmentError(message)
+      onToast?.(message)
+      return
+    }
+    if (!isCurrentDraft()) {
+      clearPendingChip(operationId)
+      discardPreparedAttachments([autoAttachment])
+      onToast?.(DRAFT_CHANGED_MESSAGE)
       return
     }
 

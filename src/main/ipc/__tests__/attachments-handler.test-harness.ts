@@ -150,6 +150,9 @@ const TestAttachmentStore = Layer.succeed(
           try: () => mocks.prepareAttachmentsMock(input),
           catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
         }),
+      // The quota is the real service's; `host-attachment-quota.integration.test.ts` covers it.
+      assertCapacity: () => Effect.void,
+      discardUnbound: () => Effect.void,
     }),
   ),
 )

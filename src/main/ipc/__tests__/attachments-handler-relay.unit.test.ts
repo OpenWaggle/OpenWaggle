@@ -96,18 +96,34 @@ describe('the window relays attachments to the Session Host (ADR 0079)', () => {
     const calls = hostCalls()
     const uploadId: unknown = calls[0]?.args[0]
     expect(calls.map(({ channel }) => channel)).toEqual([
+      'attachments:begin-image-upload',
       'attachments:upload-image-chunk',
       'attachments:upload-image-chunk',
       'attachments:prepare-image-from-base64',
     ])
-    expect(calls[0]?.args.slice(0, 2)).toEqual([uploadId, 0])
-    expect(calls[1]?.args.slice(0, 2)).toEqual([uploadId, ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES])
-    expect(calls[2]?.args).toEqual([
+    expect(calls[0]?.args).toEqual([uploadId, bytes.byteLength])
+    expect(calls[1]?.args.slice(0, 2)).toEqual([uploadId, 0])
+    expect(calls[2]?.args.slice(0, 2)).toEqual([uploadId, ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES])
+    expect(calls[3]?.args).toEqual([
       Buffer.from([5, 5, 5]).toString('base64'),
       'large.png',
       'image/png',
       { uploadId, offset: ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES * 2 },
     ])
+  })
+
+  // An image the quota cannot take crosses no part: the Host refuses it when the upload begins.
+  it('sends no part of an image the Host refuses to begin, and says why', async () => {
+    await registerHandlers()
+    mocks.invokeHost.mockRejectedValueOnce(
+      new Error('The caller prepared attachment storage quota was reached.'),
+    )
+    const bytes = new Uint8Array(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES + 1)
+
+    await expect(relayedImageHandler()(bytes, 'large.png', 'image/png')).rejects.toThrow(
+      'The caller prepared attachment storage quota was reached.',
+    )
+    expect(hostCalls().map(({ channel }) => channel)).toEqual(['attachments:begin-image-upload'])
   })
 
   it('refuses an image larger than the app reads in one piece before sending any of it', async () => {

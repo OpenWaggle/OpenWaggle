@@ -39,15 +39,20 @@ function cleanupExpiredAttachments(sql: SqlClient.SqlClient, now: number) {
   return sql`DELETE FROM session_prepared_attachments WHERE expires_at IS NOT NULL AND expires_at <= ${now}`
 }
 
+/**
+ * Fails when the stored attachments plus `additionalBytes` pass a quota. After an insert the new
+ * rows are already counted (`additionalBytes` 0); before a large upload they are not.
+ */
 function assertStorageQuota(
   sql: SqlClient.SqlClient,
   ownerCallerId: string,
   policy: AttachmentStoragePolicy,
+  additionalBytes = 0,
 ) {
   return Effect.gen(function* () {
     const global =
       yield* sql<StoredBytesRow>`SELECT COALESCE(SUM(LENGTH(source_base64) + COALESCE(LENGTH(CAST(browser_preview_json AS BLOB)), 0) + CASE WHEN origin = 'browser-preview' THEN LENGTH(CAST(extracted_text AS BLOB)) ELSE 0 END), 0) AS bytes FROM session_prepared_attachments`
-    if ((global[0]?.bytes ?? 0) > policy.maxStoredBytesGlobal) {
+    if ((global[0]?.bytes ?? 0) + additionalBytes > policy.maxStoredBytesGlobal) {
       return yield* Effect.fail(
         new Error('The global prepared attachment storage quota was reached.'),
       )
@@ -56,12 +61,34 @@ function assertStorageQuota(
       SELECT COALESCE(SUM(LENGTH(source_base64) + COALESCE(LENGTH(CAST(browser_preview_json AS BLOB)), 0) + CASE WHEN origin = 'browser-preview' THEN LENGTH(CAST(extracted_text AS BLOB)) ELSE 0 END), 0) AS bytes FROM session_prepared_attachments
       WHERE owner_caller_id = ${ownerCallerId} AND session_id IS NULL
     `
-    if ((owner[0]?.bytes ?? 0) > policy.maxUnboundBytesPerOwner) {
+    if ((owner[0]?.bytes ?? 0) + additionalBytes > policy.maxUnboundBytesPerOwner) {
       return yield* Effect.fail(
         new Error('The caller prepared attachment storage quota was reached.'),
       )
     }
   })
+}
+
+function assertCapacity(
+  sql: SqlClient.SqlClient,
+  policy: AttachmentStoragePolicy,
+  input: Parameters<SessionControlAttachmentServiceShape['assertCapacity']>[0],
+) {
+  return Effect.gen(function* () {
+    yield* cleanupExpiredAttachments(sql, Date.now())
+    yield* assertStorageQuota(sql, input.ownerCallerId, policy, input.additionalBytes)
+  })
+}
+
+function discardUnbound(
+  sql: SqlClient.SqlClient,
+  input: Parameters<SessionControlAttachmentServiceShape['discardUnbound']>[0],
+) {
+  if (input.attachmentIds.length === 0) return Effect.void
+  return sql`
+    DELETE FROM session_prepared_attachments WHERE id IN ${sql.in(input.attachmentIds)}
+      AND owner_caller_id = ${input.ownerCallerId} AND session_id IS NULL
+  `.pipe(Effect.asVoid)
 }
 
 function stableAttachmentId(input: {
@@ -260,6 +287,12 @@ export function createSessionControlAttachmentService(
     ) => cleanupUnreferenced(sql, input.sessionId),
     resolve: (input: Parameters<SessionControlAttachmentServiceShape['resolve']>[0]) =>
       resolveAttachments(sql, input),
+    assertCapacity: (
+      input: Parameters<SessionControlAttachmentServiceShape['assertCapacity']>[0],
+    ) => assertCapacity(sql, policy, input),
+    discardUnbound: (
+      input: Parameters<SessionControlAttachmentServiceShape['discardUnbound']>[0],
+    ) => discardUnbound(sql, input),
     release: (input: Parameters<SessionControlAttachmentServiceShape['release']>[0]) =>
       input.attachmentIds.length === 0
         ? Effect.void
