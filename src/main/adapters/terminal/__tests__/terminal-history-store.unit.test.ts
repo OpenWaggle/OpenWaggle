@@ -294,7 +294,8 @@ describe('makeTerminalHistoryStore', () => {
       text: output,
       endOffset: Buffer.byteLength(output),
     })
-    await expect(store.read(key)).resolves.toBe('beforeafter')
+    // The bell and NUL go; a backspace stays, as it moves the cursor within its line.
+    await expect(store.read(key)).resolves.toBe('before\bafter')
   })
 
   it('rejects a move collision without changing either history', async () => {
