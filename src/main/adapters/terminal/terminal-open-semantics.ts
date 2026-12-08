@@ -26,6 +26,8 @@ export type TerminalOpenDecision =
   | { readonly kind: 'context-change' }
   /** Dead shell, same Working path: respawn, replay scrollback. */
   | { readonly kind: 'respawn' }
+  /** An attach-only open found no shell to attach to: report it ended, start none. */
+  | { readonly kind: 'ended'; readonly persisted: string }
 
 export function decideTerminalOpen(
   record: TerminalRecord | undefined,
@@ -60,6 +62,26 @@ export function decideTerminalOpen(
   // pending shell instead of incrementing the generation and spawning twice.
   if (record.exitCode === null) return { kind: 'reuse-spawning' } satisfies TerminalOpenDecision
   return { kind: 'respawn' } satisfies TerminalOpenDecision
+}
+
+/**
+ * The decision for an attach-only open (a pane reattaching, ADR 0079): the running or starting
+ * shell, whatever its launch context, and never a new one.
+ */
+export function decideTerminalAttach(
+  record: TerminalRecord | undefined,
+  input: TerminalOpenInput,
+  cwdExists: boolean,
+  persistedHistory: string,
+) {
+  const decision = decideTerminalOpen(record, input, cwdExists, persistedHistory)
+  if (decision.kind === 'cwd-missing' || decision.kind === 'reuse') return decision
+  if (decision.kind === 'reuse-spawning') return decision
+  const runs = record?.exitCode === null && record.termination === null
+  if (runs && record.live !== null) return { kind: 'reuse' } satisfies TerminalOpenDecision
+  if (runs) return { kind: 'reuse-spawning' } satisfies TerminalOpenDecision
+  const persisted = record?.scrollback.toString() ?? persistedHistory
+  return { kind: 'ended', persisted } satisfies TerminalOpenDecision
 }
 
 /**

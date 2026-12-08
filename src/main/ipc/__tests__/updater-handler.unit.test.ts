@@ -7,6 +7,7 @@ const mockInstallUpdate = vi.fn()
 const mockGetUpdateStatus = vi.fn()
 const mockAppGetVersion = vi.fn((_arg?: string) => '0.1.0')
 const mockListActiveRuns = vi.fn<() => unknown[]>(() => [])
+const mockHostChannels: string[] = []
 const mockShowMessageBoxOptions: { readonly message?: string }[] = []
 const mockShowMessageBoxOwners: unknown[] = []
 const focusedRenderer: { window: DesktopWindow | null } = { window: null }
@@ -44,7 +45,10 @@ vi.mock('../../update-status', () => ({
 }))
 
 vi.mock('../../application/gui-session-command-router', () => ({
-  invokeConfiguredHostUi: () => Promise.resolve({ handled: true, result: mockListActiveRuns() }),
+  invokeConfiguredHostUi: (channel: string) => {
+    mockHostChannels.push(channel)
+    return Promise.resolve({ handled: true, result: mockListActiveRuns() })
+  },
 }))
 vi.mock('../../application/host-ui-agent-operation', () => ({
   listHostUiActiveActivities: () => Effect.succeed([]),
@@ -175,6 +179,41 @@ describe('updater-handler', () => {
 
       expect(mockInterruptSessionRun).toHaveBeenCalledWith('session-1')
       expect(mockInstallUpdate).toHaveBeenCalledOnce()
+    })
+
+    // ADR 0079: quick actions keep working while an update waits for a Run, because this wait
+    // only counts Runs. It sends the Host no stop, so the Host does not drain until the install.
+    it('on Restart when idle only asks the Session Host for its active runs, every 3 s, until none is left', async () => {
+      vi.useFakeTimers()
+      try {
+        const run = { activity: 'agent-run', sessionId: 'session-1' }
+        mockListActiveRuns
+          .mockReturnValueOnce([run])
+          .mockReturnValueOnce([run])
+          .mockReturnValueOnce([run])
+          .mockReturnValue([])
+        mockShowMessageBox.mockResolvedValueOnce({ response: 0 })
+        mockHostChannels.length = 0
+        registerUpdaterHandlers()
+
+        await handlers.get('updater:install')?.({})
+        await vi.advanceTimersByTimeAsync(0)
+        expect(mockListActiveRuns).toHaveBeenCalledTimes(2)
+
+        await vi.advanceTimersByTimeAsync(2_999)
+        expect(mockListActiveRuns).toHaveBeenCalledTimes(2)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(mockListActiveRuns).toHaveBeenCalledTimes(3)
+        expect(mockInstallUpdate).not.toHaveBeenCalled()
+
+        await vi.advanceTimersByTimeAsync(3_000)
+        expect(mockListActiveRuns).toHaveBeenCalledTimes(4)
+        expect(mockInstallUpdate).toHaveBeenCalledOnce()
+        expect(mockInterruptSessionRun).not.toHaveBeenCalled()
+        expect(new Set(mockHostChannels)).toEqual(new Set(['agent:list-active-runs']))
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     // The dialog used to belong to whichever window Electron listed first, such as a Browser

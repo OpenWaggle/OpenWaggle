@@ -88,6 +88,7 @@ Closing a pane or tab stops its processes and deletes its history. A pane whose 
 - Reloading the app window reconnects to the same shells and shows their recent output once, without repeating it.
 - Quitting OpenWaggle stops interactive terminals. On the next launch, each terminal shows its earlier output under **Previous terminal session**, cleaned up and capped, with a new shell below it.
 - If the app closes without quitting, for example when it crashes, the Session Host keeps its terminals running for 10 minutes. Reopen the app in that time and each pane reconnects to its shell and shows its recent output. After 10 minutes the Session Host stops them and keeps their output for the next launch.
+- `openwaggle host stop` stops interactive terminals when the Session Host exits, even while the app is open. Their output is kept, as when you quit. See [host stop](/docs/developer-workflow/command-line#host-stop).
 - Each terminal keeps at most 5,000 lines and 10 MiB of scrollback, in memory and on disk.
 - If a shell exits, its pane says so and offers **Restart**. If its working directory no longer exists, the pane shows an error instead of starting the shell somewhere else.
 - Deleting a session stops its terminals and deletes their scrollback. Archiving a session stops its hidden terminal processes but keeps their layout and scrollback. Unarchiving starts new shells below the kept output. Removing a worktree stops the terminals running in it.
