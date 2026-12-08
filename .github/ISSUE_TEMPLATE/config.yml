@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Questions and ideas
     url: https://github.com/OpenWaggle/OpenWaggle/discussions
-    about: Open a GitHub Discussion for questions and design ideas that are not a bug, a feature request, or a documentation issue. UI and UX feedback belongs in an issue.
+    about: Start a GitHub Discussion for a question or design idea that is not a bug, a feature request, or a documentation issue. UI and UX feedback belongs in an issue.
   - name: Chat on Discord
     url: https://openwaggle.ai/discord
-    about: Chat with OpenWaggle users and maintainers, get quick help, and follow release announcements. Report bugs and request features here, in an issue.
+    about: Ask questions, share ideas and what you build, and follow release announcements with OpenWaggle users and maintainers. Report bugs and request features here, in an issue.

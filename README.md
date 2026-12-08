@@ -58,7 +58,7 @@ For tasks that benefit from multiple agents, [Hives](https://openwaggle.ai/docs/
 
 Bug reports, documentation feedback, and feature requests are welcome through [GitHub Issues](https://github.com/OpenWaggle/OpenWaggle/issues). Code contributions are welcome through pull requests; see [Contributing](CONTRIBUTING.md) for the CLA and the process.
 
-Join the [OpenWaggle Discord](https://openwaggle.ai/discord) to chat with users and maintainers, get quick help, and follow release announcements. Questions and ideas worth keeping go to [GitHub Discussions](https://github.com/OpenWaggle/OpenWaggle/discussions).
+Join the [OpenWaggle Discord](https://openwaggle.ai/discord) to chat with users and maintainers, get help, share what you build, and follow release announcements. Not on Discord? Start a [GitHub Discussion](https://github.com/OpenWaggle/OpenWaggle/discussions) instead; either place works for questions and ideas.
 
 - [Build from source](https://openwaggle.ai/docs/developer-guide/building-from-source)
 - [Architecture](docs/architecture.md)

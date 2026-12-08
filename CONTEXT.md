@@ -1015,7 +1015,7 @@ A GitHub Release scoped to one OpenWaggle publishable package version and its pa
 _Avoid_: combined package release, desktop app GitHub release
 
 **Community server**:
-The OpenWaggle Discord server where users and maintainers chat, get quick help, and receive **Release announcements**. Lasting questions and ideas belong in GitHub Discussions, and bugs and feature requests in GitHub issues.
+The OpenWaggle Discord server where users chat, get quick help, and receive **Release announcements**, and where maintainers and contributors agree in the open on what gets built and who builds it. An agreement counts only once it is written into the GitHub issue. A question or idea can start either here or in GitHub Discussions, for people without Discord, and either place links to a conversation in the other. Bugs and feature requests belong in GitHub issues.
 _Avoid_: support channel, Discord support
 
 **Release announcement**:

@@ -7,4 +7,4 @@
 export const DISCORD_URL = 'https://openwaggle.ai/discord'
 
 /** Where `DISCORD_URL` redirects: a Discord invite that never expires and has no use limit. */
-export const DISCORD_INVITE_URL = 'https://discord.gg/INVITE_CODE_PENDING'
+export const DISCORD_INVITE_URL = 'https://discord.gg/Ypah7Mytc8'

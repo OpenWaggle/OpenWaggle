@@ -45,4 +45,4 @@ Submitting a contribution means accepting the CLA — read it first. Pull reques
 
 ## Questions?
 
-For quick help, ask on the [OpenWaggle Discord](https://openwaggle.ai/discord), where users and maintainers chat. For a question or idea that others should be able to find later, open a [GitHub Discussion](https://github.com/OpenWaggle/OpenWaggle/discussions). Report bugs and request features in the issue tracker.
+Ask questions and share ideas on the [OpenWaggle Discord](https://openwaggle.ai/discord), where users and maintainers chat, or in [GitHub Discussions](https://github.com/OpenWaggle/OpenWaggle/discussions) if you are not on Discord. Either place works, and maintainers link a conversation in one from the other when it helps. Report bugs and request features in the issue tracker. Plans agreed on Discord are written into the GitHub issue before anyone builds them.
