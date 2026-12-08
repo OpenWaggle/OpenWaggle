@@ -69,6 +69,8 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       if (cleanedUp) return
       setInputWaiting(snapshot.waiting)
       setInputError(snapshot.error)
+      // Typing found no shell: the Session Host restarted under the pane. Learn how it ended.
+      if (snapshot.shellGone) reattach()
     })
 
     // Start loading the bundled symbol-only face before xterm resolves its font

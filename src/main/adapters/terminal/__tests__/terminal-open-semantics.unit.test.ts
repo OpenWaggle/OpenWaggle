@@ -4,7 +4,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { IPty } from 'node-pty'
 import { describe, expect, it } from 'vitest'
 import { createTerminalHistorySanitizer } from '../terminal-history-sanitizer'
-import { decideTerminalOpen } from '../terminal-open-semantics'
+import { decideTerminalAttach, decideTerminalOpen } from '../terminal-open-semantics'
 import type { TerminalRecord } from '../terminal-records'
 import { createTerminalScrollback } from '../terminal-scrollback'
 
@@ -190,5 +190,29 @@ describe('decideTerminalOpen', () => {
   it('reports context-change for a dead shell when the working path changed', () => {
     const record = makeRecord({ cwd: CWD_B, live: false })
     expect(decideTerminalOpen(record, INPUT, true, '')).toEqual({ kind: 'context-change' })
+  })
+})
+
+describe('decideTerminalAttach (a pane reattaching)', () => {
+  it('attaches to the running shell even when the launch context differs', () => {
+    const record = makeRecord({ cwd: CWD_A, live: true })
+    expect(decideTerminalAttach(record, { ...INPUT, env: { CHANGED: '1' } }, true, '')).toEqual({
+      kind: 'reuse',
+    })
+  })
+
+  it('reports a shell that exited as ended, with its scrollback, instead of respawning it', () => {
+    const record = makeRecord({ cwd: CWD_A, live: false, exitCode: 2, scrollback: 'last$ ' })
+    expect(decideTerminalAttach(record, INPUT, true, '')).toEqual({
+      kind: 'ended',
+      persisted: 'last$ ',
+    })
+  })
+
+  it('reports a terminal the Host does not run as ended, with its saved history', () => {
+    expect(decideTerminalAttach(undefined, INPUT, true, 'saved$ ')).toEqual({
+      kind: 'ended',
+      persisted: 'saved$ ',
+    })
   })
 })

@@ -90,6 +90,87 @@ describe('terminal flow control over the real Host server', () => {
     expect(resumes).toBeGreaterThan(0)
   }, 180_000)
 
+  it('keeps a flood flowing byte exact across the start of a drain', async () => {
+    const { host, app } = await start()
+    const page = app.page('1.0', 5)
+    await openReady(app, 'session-1', 'main', page)
+    const flood = 8 * 1000 * 1000
+    await app.write(
+      'session-1',
+      'main',
+      `printf 'BEG''IN\\n'; yes ${LINE} | head -c ${String(flood)}; printf '\\nEN''D\\n'\n`,
+    )
+    await waitFor(() => page.outputs.length > 20, 20_000, 'output before the drain')
+    // A Run keeps the Host draining instead of stopping, as during `openwaggle host stop`.
+    const releaseRun = host.liveness.acquire('run')
+    host.liveness.requestDrain('stop')
+    try {
+      await waitMarker(page, '\r\nEND\r\n', 60_000)
+    } finally {
+      releaseRun()
+    }
+    const body = between(joined(page), 'BEGIN\r\n', '\r\nEND')?.replaceAll('\r\n', '\n') ?? ''
+    const expected = `${LINE}\n`.repeat(Math.ceil(flood / (LINE.length + 1)))
+
+    expect(offsetGaps(page.outputs)).toEqual([])
+    expect(body.length).toBe(flood)
+    expect(body === expected.slice(0, flood)).toBe(true)
+  }, 90_000)
+
+  it('keeps a running terminal streaming after another one closes during a drain', async () => {
+    const { host, app } = await start()
+    const page = app.page('1.0')
+    await openReady(app, 'session-1', 'ticker', page)
+    await openReady(app, 'session-1', 'other', page)
+    await app.write(
+      'session-1',
+      'ticker',
+      'i=0; while :; do echo T$i; i=$((i+1)); sleep 0.05; done\n',
+    )
+    await waitMarker(page, 'T5', 10_000)
+    const releaseRun = host.liveness.acquire('run')
+    host.liveness.requestDrain('stop')
+    try {
+      await app.request('terminal:close', app.lane('session-1', 'other'), [
+        'session-1',
+        'other',
+        true,
+      ])
+      const seen = page.outputs.length
+      await waitFor(() => page.outputs.length > seen + 20, 10_000, 'ticks after the close')
+    } finally {
+      releaseRun()
+    }
+  }, 60_000)
+
+  it('keeps a running terminal streaming after a new terminal is refused during a drain', async () => {
+    const { host, app } = await start()
+    const page = app.page('1.0')
+    await openReady(app, 'session-1', 'ticker', page)
+    await app.write(
+      'session-1',
+      'ticker',
+      'i=0; while :; do echo T$i; i=$((i+1)); sleep 0.05; done\n',
+    )
+    await waitMarker(page, 'T5', 10_000)
+    const releaseRun = host.liveness.acquire('run')
+    host.liveness.requestDrain('stop')
+    try {
+      await expect(app.open('session-1', 'second', '1.0')).rejects.toMatchObject({
+        code: 'host_draining',
+      })
+      await app.request('terminal:detach', app.lane('session-1', 'second'), [
+        'session-1',
+        'second',
+        '1.0',
+      ])
+      const seen = page.outputs.length
+      await waitFor(() => page.outputs.length > seen + 20, 10_000, 'ticks after the refusal')
+    } finally {
+      releaseRun()
+    }
+  }, 60_000)
+
   it('loses and repeats nothing when the connection drops mid-stream and the pane reattaches', async () => {
     const { host, app } = await start()
     const page = app.page('1.0', 2)

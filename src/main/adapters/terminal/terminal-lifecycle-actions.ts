@@ -16,11 +16,11 @@ import {
   terminalOperationBlockDisposition,
   waitForTerminalScopeOperation,
 } from './terminal-operation-queue'
+import { clampReplay } from './terminal-open-snapshots'
 import type { TerminalRecord } from './terminal-records'
 import type { TerminalRuntime } from './terminal-runtime'
 import {
   CLOSED_SNAPSHOT,
-  clampReplay,
   resetPersistedHistory,
   resolveTerminalKey,
   runningSnapshot,
