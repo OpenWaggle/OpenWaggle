@@ -39,8 +39,9 @@ interface TerminalPaneOpenOptions {
 export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
   const { ownerKey, terminalId, terminal, inputClient } = options
   let openVersion = 0
-  // Whether any open drew this terminal; a pane whose first open failed has not.
-  let drawn = false
+  // Whether the pane shows the error of a failed open and has drawn no terminal since. An open
+  // superseded before it answered shows nothing, so it does not count.
+  let showsFailedOpen = false
   return (reattaching: boolean) => {
     openVersion += 1
     const version = openVersion
@@ -63,13 +64,13 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
     void opening
       .then((snapshot: TerminalAttachResult) => {
         if (!current()) return
-        if (reattaching && !drawn && !snapshot.running) {
-          // No shell ever ran in this pane, so there is no exit to show: it keeps the failed
-          // open and its Retry.
+        if (reattaching && showsFailedOpen && !snapshot.running) {
+          // The pane shows a failed open, not a shell, so there is no exit to show: it keeps
+          // that error and its Retry.
           inputClient.markUnavailable()
           return
         }
-        drawn = true
+        showsFailedOpen = false
         if (reattaching) {
           resetTerminalOutput(terminal)
           options.clearSelection()
@@ -96,6 +97,7 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       })
       .catch((error: unknown) => {
         if (!current()) return
+        showsFailedOpen = true
         inputClient.markUnavailable()
         options.onError(ipcFailureMessage(error, 'Failed to open terminal.'))
       })
