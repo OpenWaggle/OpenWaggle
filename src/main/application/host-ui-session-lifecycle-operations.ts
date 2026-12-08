@@ -71,7 +71,7 @@ export function createSession(args: readonly unknown[]) {
     const model = yield* validateOptionalModel(args[TWO_ARGUMENTS])
     const thinkingLevel = yield* validateOptionalThinkingLevel(args[THREE_ARGUMENTS])
     const settings = yield* (yield* SettingsService).get()
-    const environmentMode = worktreePlan?.environmentMode ?? settings.defaultSessionEnvironmentMode
+    const workspaceKind = worktreePlan?.workspaceKind ?? settings.defaultWorkspaceKind
     const result = yield* dispatchNestedLocalSessionCommand({
       caller: { callerId: 'gui:local-user', workingDirectory: normalizedProjectPath },
       payload: {
@@ -84,7 +84,7 @@ export function createSession(args: readonly unknown[]) {
             operation: 'create',
             projectPath: normalizedProjectPath,
             workspace:
-              environmentMode === 'worktree'
+              workspaceKind === 'worktree'
                 ? {
                     mode: 'new-worktree',
                     ...(worktreePlan?.baseRef ? { baseRef: worktreePlan.baseRef } : {}),

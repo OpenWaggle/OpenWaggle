@@ -4,16 +4,12 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { typedHandleMock, windows } = vi.hoisted(() => {
-  const state: { all: DesktopWindow[] } = { all: [] }
-  return { typedHandleMock: vi.fn(), windows: state }
-})
+const { typedHandleMock } = vi.hoisted(() => ({ typedHandleMock: vi.fn() }))
 
 vi.mock('../typed-ipc', async () => {
   const { withLegacyHostOperation } = await import('./legacy-host-operations')
   return { hostHandle: withLegacyHostOperation(typedHandleMock), typedHandle: typedHandleMock }
 })
-vi.mock('../../desktop-ui', () => ({ getAllBrowserWindows: () => windows.all }))
 vi.mock('../../agent/session-cleanup', () => ({ cleanupSessionRun: vi.fn() }))
 vi.mock('../../application/local-session-command-dispatcher', () => ({
   dispatchLocalSessionCommand: vi.fn(),
@@ -25,8 +21,8 @@ vi.mock('../../application/gui-session-command', async (importOriginal) => ({
 vi.mock('../../application/agent-session-service', () => ({ getAgentContextUsage: vi.fn() }))
 vi.mock('../active-agent-runs', () => ({ cancelAllSessionRuns: vi.fn() }))
 
-import type { DesktopWindow } from '../../ports/desktop-shell/desktop-windows'
-import type { RendererSurface } from '../../ports/desktop-shell/renderer-surfaces'
+import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
+import { registerMainWindow } from '../../app-windows'
 import { clearStreamBuffer, emitTransportEvent, startStreamBuffer } from '../../utils/stream-bridge'
 import { registerAgentHandlers } from '../agent-handler'
 
@@ -41,16 +37,6 @@ function backgroundRunHandler() {
     throw new Error('Expected agent:get-background-run to be registered')
   }
   return handler
-}
-
-function fakeWindow() {
-  const sent: (readonly unknown[])[] = []
-  const webContents = fromPartial<RendererSurface>({
-    id: 11,
-    send: (...args: unknown[]) => sent.push(args),
-    once: vi.fn(),
-  })
-  return { win: fromPartial<DesktopWindow>({ isDestroyed: () => false, webContents }), sent }
 }
 
 const messageStart = {
@@ -81,21 +67,20 @@ describe('agent:get-background-run and coalesced deltas', () => {
   afterEach(() => {
     clearStreamBuffer(SESSION_ID)
     vi.useRealTimers()
-    windows.all = []
   })
 
   it('sends the pending delta before answering with a snapshot that contains it', async () => {
-    const window = fakeWindow()
-    windows.all = [window.win]
+    const main = fakeDesktopWindow()
+    registerMainWindow(main.window)
     startStreamBuffer(SESSION_ID, fromPartial('anthropic/claude'), 'classic', 'run-1')
     emitTransportEvent(SESSION_ID, messageStart)
     emitTransportEvent(SESSION_ID, helloDelta)
-    const sentBeforeRead = window.sent.length
+    const sentBeforeRead = main.sent.length
 
     const snapshot = await Effect.runPromise(backgroundRunHandler()({}, SESSION_ID))
 
     expect(JSON.stringify(snapshot)).toContain('Hello')
-    const delivered = window.sent.slice(sentBeforeRead)
+    const delivered = main.sent.slice(sentBeforeRead)
     expect(delivered).toHaveLength(1)
     expect(delivered[0]?.[1]).toMatchObject({
       sessionId: SESSION_ID,
@@ -103,6 +88,6 @@ describe('agent:get-background-run and coalesced deltas', () => {
     })
     // Nothing is left to arrive after the snapshot.
     vi.advanceTimersByTime(1_000)
-    expect(window.sent.length).toBe(sentBeforeRead + 1)
+    expect(main.sent.length).toBe(sentBeforeRead + 1)
   })
 })

@@ -1,5 +1,5 @@
 import { SessionId } from '@shared/types/brand'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 
 export function unrelatedWorktreeGitResult(cwd: string, args: readonly string[]) {
@@ -18,7 +18,7 @@ export function setupSession(extra: Partial<SessionDetail> = {}) {
     id: SessionId('setup-session'),
     title: 'Setup session',
     projectPath: '/repo',
-    environmentMode: 'worktree',
+    workspaceKind: 'worktree',
     messages: [],
     createdAt: 1,
     updatedAt: 1,
@@ -30,7 +30,7 @@ export function setupSession(extra: Partial<SessionDetail> = {}) {
 export function session(
   extra: {
     id?: SessionId
-    environmentMode?: SessionEnvironmentMode
+    workspaceKind?: WorkspaceKind
     worktreePath?: string | null
     worktreeBaseRef?: string | null
     worktreeStartFromOrigin?: boolean

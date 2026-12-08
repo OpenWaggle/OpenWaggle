@@ -8,7 +8,7 @@ type BrowserAndScalarActions = Pick<
   | 'setUpdateChannel'
   | 'setUsageStatisticsEnabled'
   | 'setDesktopNotifications'
-  | 'setDefaultSessionEnvironmentMode'
+  | 'setDefaultWorkspaceKind'
   | 'setAutomaticWorktreeRemoval'
   | 'setMultiAgentEnabled'
   | 'setSessionHostParentConcurrencyLimit'
@@ -70,8 +70,7 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setUsageStatisticsEnabled: (value) => persistSetting('usageStatisticsEnabled', value, set),
     setDesktopNotifications: (value) => persistSetting('desktopNotifications', value, set),
     setDefaultAuthorizationMode: (value) => persistSetting('defaultAuthorizationMode', value, set),
-    setDefaultSessionEnvironmentMode: (value) =>
-      persistSetting('defaultSessionEnvironmentMode', value, set),
+    setDefaultWorkspaceKind: (value) => persistSetting('defaultWorkspaceKind', value, set),
     setAutomaticWorktreeRemoval: (value) => persistSetting('automaticWorktreeRemoval', value, set),
     setMultiAgentEnabled: (value) => persistSetting('multiAgentEnabled', value, set),
     setSessionHostParentConcurrencyLimit: (value) =>

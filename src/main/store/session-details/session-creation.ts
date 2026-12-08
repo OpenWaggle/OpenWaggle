@@ -25,7 +25,7 @@ function buildNewSessionDetail(input: CreateSessionInput, id: SessionId, now: nu
     messages: [],
     createdAt: now,
     updatedAt: now,
-    environmentMode: input.environmentMode ?? 'local',
+    workspaceKind: input.workspaceKind ?? 'local',
     // The row stores NULL for "inherit" (see insertSessionRow), so the projection must omit the
     // field rather than claim a mode. Defaulting to 'yolo' here made a brand-new session report
     // full access while its row inherited, so the composer control named the wrong mode until
@@ -55,7 +55,7 @@ function insertSessionRow(input: {
       ${input.sessionId}, ${input.input.piSessionId}, ${input.input.piSessionFile ?? null},
       ${input.input.projectPath}, ${input.session.title}, ${'default'}, ${0}, ${null},
       ${input.now}, ${input.now},
-      ${null}, ${input.branchId}, ${input.input.environmentMode ?? 'local'},
+      ${null}, ${input.branchId}, ${input.input.workspaceKind ?? 'local'},
       ${input.input.authorizationMode ?? null}
     )
   `

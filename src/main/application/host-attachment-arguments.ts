@@ -5,6 +5,7 @@
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { Schema, SchemaCheck } from '@shared/schema'
 import { ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES } from '@shared/types/host-ui-machine-channels/attachments'
+import { isCanonicalBase64 } from '../utils/canonical-base64'
 import { withArgumentRefusal } from './host-ui-argument-schemas'
 
 /** The longest file name common file systems (ext4, APFS, NTFS in UTF-8) accept. */
@@ -14,7 +15,6 @@ const BASE64_CHARACTERS_PER_GROUP = 4
 const MAX_IMAGE_PART_BASE64_LENGTH =
   Math.ceil(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES / BASE64_BYTES_PER_GROUP) *
   BASE64_CHARACTERS_PER_GROUP
-const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 
 export const projectPathArgumentSchema = withArgumentRefusal(
@@ -61,7 +61,7 @@ export const attachmentImagePartArgumentSchema = withArgumentRefusal(
   Schema.String.pipe(
     Schema.check(SchemaCheck.minLength(1)),
     Schema.check(SchemaCheck.maxLength(MAX_IMAGE_PART_BASE64_LENGTH)),
-    Schema.check(SchemaCheck.pattern(BASE64_PATTERN)),
+    Schema.check(Schema.makeFilter(isCanonicalBase64)),
   ),
   'Attachment image bytes must be non-empty base64 of at most one upload part.',
 )
@@ -92,6 +92,14 @@ export const imageUploadOffsetArgumentSchema = withArgumentRefusal(
     Schema.check(Schema.makeFilter((offset) => Number.isSafeInteger(offset) && offset >= 0)),
   ),
   'Image upload offset must be a whole number of bytes.',
+)
+
+/** The whole size of a pasted image sent in parts, given before its first part. */
+export const imageUploadTotalBytesArgumentSchema = withArgumentRefusal(
+  Schema.Number.pipe(
+    Schema.check(Schema.makeFilter((total) => Number.isSafeInteger(total) && total > 0)),
+  ),
+  'Image upload size must be a whole number of bytes above zero.',
 )
 
 /** Names the upload a pasted image's last part completes, sent after its earlier parts. */

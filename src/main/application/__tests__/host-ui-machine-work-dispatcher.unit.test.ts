@@ -1,10 +1,22 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
+import { WorkspaceFileService } from '../../ports/workspace-file-service'
+import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 import type { HostMachineConnection } from '../host-machine-connection'
 import { dispatchHostMachineRequest } from '../host-ui-machine-work-dispatcher'
+import { NoopTerminalEventSinkLayer, NoopTerminalServiceLayer } from './terminal-service-test-layer'
 
 const connection = fromPartial<HostMachineConnection>({ connectionId: 'connection-1' })
+
+/** The Host services machine work names; every request here is refused before it uses one. */
+const unusedHostServices = Layer.mergeAll(
+  Layer.succeed(WorkspaceFileService, fromPartial({})),
+  Layer.succeed(WorkspaceProjectAuthorization, fromPartial({})),
+  NoopTerminalServiceLayer,
+  NoopTerminalEventSinkLayer,
+)
 
 function dispatch(caller: Parameters<typeof dispatchHostMachineRequest>[0]['caller']) {
   return Effect.runPromise(
@@ -13,7 +25,7 @@ function dispatch(caller: Parameters<typeof dispatchHostMachineRequest>[0]['call
       channel: 'test:no-such-channel',
       args: [],
       context: { connection, negotiatedRevision: 34 },
-    }),
+    }).pipe(Effect.provide(unusedHostServices)),
   )
 }
 

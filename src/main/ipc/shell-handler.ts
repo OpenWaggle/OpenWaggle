@@ -2,11 +2,14 @@ import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { BUILD_CHANNEL } from '@shared/build-identity-runtime'
 import { resolveUsageStatisticsEnvironmentBlock } from '@shared/usage-statistics/enablement'
+import { SchemaParse } from '@shared/schema'
 import { errorCode } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
+import * as Schema from 'effect/Schema'
 import {
-  getDesktopNativeAdmissionIssue,
-  recoverDesktopNativeAdmission,
+  readDesktopNativeAdmissionIssue,
+  recoverDesktopNativeAdmissionWithTerminals,
+  watchDesktopNativeAdmission,
 } from '../desktop-native-admission'
 import { appPaths } from '../desktop-shell/app-paths'
 import { clipboard } from '../desktop-shell/clipboard'
@@ -18,6 +21,10 @@ import { typedHandle, typedOn } from './typed-ipc'
 const logger = createLogger('ipc:shell')
 
 const ALLOWED_URL_PROTOCOLS = new Set(['https:', 'http:'])
+
+const decodeRichText = SchemaParse.decodeUnknownEffect(
+  Schema.Struct({ text: Schema.String, html: Schema.String }),
+)
 
 /*
  * What a failed Open, Reveal, or Open link says (#356). Electron's own reasons ("Failed to open
@@ -88,7 +95,11 @@ export function registerShellHandlers() {
   )
 
   typedHandle('app:get-logs-path', () => Effect.sync(() => appPaths.logs()))
-  typedHandle('app:get-native-admission-issue', () => Effect.sync(getDesktopNativeAdmissionIssue))
+  // The window's browser half and the Session Host's terminal half (ADR 0079).
+  watchDesktopNativeAdmission()
+  typedHandle('app:get-native-admission-issue', () =>
+    Effect.promise(() => readDesktopNativeAdmissionIssue()),
+  )
   // The window's own build and environment opt-out, for the Settings switch (#356).
   typedHandle('app:get-usage-statistics-block', () =>
     Effect.sync(() =>
@@ -100,10 +111,21 @@ export function registerShellHandlers() {
   )
   // Choosing Recover is the user's attestation that the previous window left nothing running.
   typedHandle('app:recover-native-admission', () =>
-    Effect.promise(() => recoverDesktopNativeAdmission()),
+    Effect.promise(() => recoverDesktopNativeAdmissionWithTerminals()),
   )
 
   typedOn('clipboard:write-text', (_event, text) => Effect.promise(() => clipboard.writeText(text)))
+  // A copy the renderer sent malformed writes nothing: the clipboard keeps what it had.
+  typedOn('clipboard:write-rich-text', (_event, text: unknown, html: unknown) =>
+    decodeRichText({ text, html }).pipe(
+      Effect.flatMap((content) => Effect.promise(() => clipboard.writeRichText(content))),
+      Effect.catchTag('ParseError', (error) =>
+        Effect.sync(() =>
+          logger.warn('Refused a malformed rich-text copy', { error: error.message }),
+        ),
+      ),
+    ),
+  )
 
   typedHandle('clipboard:read-text', () => Effect.promise(() => clipboard.readText()))
 

@@ -155,7 +155,20 @@ describe('useFileAttachment', () => {
   })
 
   it('prepares a drop with no project for the Chat, which takes any file type', async () => {
-    prepareChatAttachmentsMock.mockResolvedValue([])
+    prepareChatAttachmentsMock.mockResolvedValue([
+      {
+        attachment: {
+          id: 'workbook',
+          kind: 'file' as const,
+          name: 'budget.xlsx',
+          path: '/budget.xlsx',
+          mimeType: 'application/octet-stream',
+          sizeBytes: 4,
+          extractedText: '',
+        },
+        fileIndex: 0,
+      },
+    ])
     const params = createParams({ projectPath: null })
     const { result } = renderHook(() => useFileAttachment(params))
     const workbook = createFile('budget.xlsx')
@@ -169,7 +182,7 @@ describe('useFileAttachment', () => {
     expect(params.setAttachmentError).not.toHaveBeenCalledWith(expect.any(String))
   })
 
-  it('silently rejects drop when at capacity', async () => {
+  it('refuses a drop when at capacity and says why', async () => {
     const existingAttachments = Array.from({ length: 5 }, (_, i) => ({
       id: String(i),
       kind: 'text' as const,
@@ -189,6 +202,9 @@ describe('useFileAttachment', () => {
     })
 
     expect(prepareAttachmentsMock).not.toHaveBeenCalled()
+    expect(params.setAttachmentError).toHaveBeenCalledWith(
+      'A message can include up to 5 attachments.',
+    )
   })
 
   it('calls prepareAttachments on valid drop', async () => {

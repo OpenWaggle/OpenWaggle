@@ -157,6 +157,8 @@ describe('SQLite Session control: delivering an adopted Follow-up', () => {
       Layer.merge(
         Layer.succeed(AgentSteeringService, { steer, ...noUndeliveredSteers }),
         Layer.succeed(SessionControlAttachmentService, {
+          assertCapacity: () => Effect.void,
+          discardUnbound: () => Effect.void,
           prepare: () => Effect.succeed([]),
           bind: () => Effect.void,
           cleanupUnreferenced: () => Effect.void,

@@ -89,7 +89,7 @@ function sessionLayer(
               fromPartial<SessionDetail>({
                 id: SessionId('originating-session'),
                 projectPath: expectedWorkingPath,
-                environmentMode: 'local',
+                workspaceKind: 'local',
               }),
             ),
         }),

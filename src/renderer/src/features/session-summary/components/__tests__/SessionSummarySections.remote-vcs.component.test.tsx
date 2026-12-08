@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import type { ChangeRequestOpener } from '../ChangeRequestLinkRow'
-import { EnvironmentSummarySection } from '../SessionSummarySections'
+import { WorkspaceSummarySection } from '../SessionSummarySections'
 
 vi.mock('@/shared/lib/ipc', () => ({ api: { configureSourceControl: vi.fn() } }))
 
@@ -32,7 +32,7 @@ function input(
 ) {
   return {
     expanded: true,
-    environmentMode: 'local' as const,
+    workspaceKind: 'local' as const,
     workingPath: null,
     gitStatus: null,
     vcsStatus: GITHUB_STATUS,
@@ -67,7 +67,7 @@ describe('Session Summary remote change-request state', () => {
     'does not claim a detached HEAD while local Git status is %s',
     (localVcsState) => {
       render(
-        <EnvironmentSummarySection
+        <WorkspaceSummarySection
           input={{ ...input('unavailable'), vcsStatus: null, localVcsState }}
         />,
       )
@@ -79,14 +79,14 @@ describe('Session Summary remote change-request state', () => {
     },
   )
 
-  it('omits inert Git rows when the opened environment is not a repository', () => {
+  it('omits inert Git rows when the opened workspace is not a repository', () => {
     render(
-      <EnvironmentSummarySection
+      <WorkspaceSummarySection
         input={{ ...input('unavailable'), vcsStatus: null, workingPath: '/tmp/project' }}
       />,
     )
 
-    expect(screen.getByRole('button', { name: 'Environment: Local' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Workspace kind: Local' })).toBeInTheDocument()
     expect(screen.queryByText('Changes')).toBeNull()
     expect(screen.queryByRole('button', { name: /Branch:/ })).toBeNull()
     expect(screen.queryByText('Commit or push')).toBeNull()
@@ -95,7 +95,7 @@ describe('Session Summary remote change-request state', () => {
 
   it('never offers creation before existing-request discovery settles', () => {
     const onCreate = vi.fn()
-    const { rerender } = render(<EnvironmentSummarySection input={input('loading', onCreate)} />)
+    const { rerender } = render(<WorkspaceSummarySection input={input('loading', onCreate)} />)
 
     const checking = screen.getByRole('button', { name: 'Checking PR status…' })
     expect(checking).toHaveAttribute('aria-disabled', 'true')
@@ -103,7 +103,7 @@ describe('Session Summary remote change-request state', () => {
     expect(onCreate).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Create PR' })).toBeNull()
 
-    rerender(<EnvironmentSummarySection input={input('loaded', onCreate)} />)
+    rerender(<WorkspaceSummarySection input={input('loaded', onCreate)} />)
     fireEvent.click(screen.getByRole('button', { name: 'Create PR' }))
     expect(onCreate).toHaveBeenCalledOnce()
   })
@@ -111,7 +111,7 @@ describe('Session Summary remote change-request state', () => {
   it('disables request creation on a detached HEAD with a recovery reason', () => {
     const onCreate = vi.fn()
     render(
-      <EnvironmentSummarySection
+      <WorkspaceSummarySection
         input={{
           ...input('loaded', onCreate),
           vcsStatus: fromPartial<VcsStatus>({ ...GITHUB_STATUS, refName: null }),
@@ -132,7 +132,7 @@ describe('Session Summary remote change-request state', () => {
   it('waits for detailed dirty-file status before opening the composer', () => {
     const onCreate = vi.fn()
     render(
-      <EnvironmentSummarySection
+      <WorkspaceSummarySection
         input={{
           ...input('loaded', onCreate),
           gitStatus: null,
@@ -159,7 +159,7 @@ describe('Session Summary remote change-request state', () => {
 
   it('offers a status retry, not creation, after remote discovery fails', () => {
     const onRefresh = vi.fn()
-    render(<EnvironmentSummarySection input={input('error', vi.fn(), onRefresh)} />)
+    render(<WorkspaceSummarySection input={input('error', vi.fn(), onRefresh)} />)
 
     expect(screen.queryByRole('button', { name: 'Create PR' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Retry PR status' }))
@@ -169,7 +169,7 @@ describe('Session Summary remote change-request state', () => {
   it('keeps a retry action visible after local status recovery is exhausted', () => {
     const onQuickAction = vi.fn()
     render(
-      <EnvironmentSummarySection
+      <WorkspaceSummarySection
         input={{
           ...input('error'),
           gitStatus: null,

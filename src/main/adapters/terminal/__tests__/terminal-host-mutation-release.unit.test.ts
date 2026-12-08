@@ -1,12 +1,6 @@
 import { promises as fs } from 'node:fs'
-import { fromPartial } from '@total-typescript/shoehorn'
 import { Effect } from 'effect'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { brokerHarness } from '../../../application/__tests__/desktop-service-broker.test-harness'
-import type { BrowserPreviewAutomationServiceShape } from '../../../ports/browser-preview-automation-service'
-import { startGuiDesktopServiceBridge } from '../../../session-host/gui-desktop-service-bridge'
-import { makeGuiDesktopServiceExecutor } from '../../../session-host/gui-desktop-service-executor'
-import type { LocalSessionHostPaths } from '../../../session-host/local-session-paths'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   OWNER,
   open,
@@ -18,81 +12,44 @@ import {
   workDirA,
 } from './terminal-service-actions-test-harness'
 
-vi.mock('../../../session-host/local-session-client', () => ({
-  executeLocalSessionCommand: vi.fn(),
-}))
-vi.mock('../../../session-host/local-session-paths', () => ({
-  refreshLocalSessionHostEndpoint: vi.fn(),
-}))
-
+// Terminals run in the Session Host since revision 34 (ADR 0079), so a Host mutation fences them
+// in process: no desktop bridge round trip sits between the mutation and the next open.
 describe('Host mutation completion and real terminal admission', () => {
   beforeEach(setupTerminalServiceActionsTest)
   afterEach(teardownTerminalServiceActionsTest)
 
-  it('waits for native fence release before a completed mutation permits immediate terminal reopen', async () => {
-    const instance = brokerHarness()
-    const snapshotReached = Promise.withResolvers<void>()
-    const allowReleaseSnapshot = Promise.withResolvers<void>()
-    const executor = makeGuiDesktopServiceExecutor({
-      terminal: service,
-      browser: fromPartial<BrowserPreviewAutomationServiceShape>({}),
-      deleteBrowserOwner: async () => undefined,
-      inspectBrowserOwner: () => ({ registered: false, previews: 0 }),
-      acquireBrowserMutationFence: async () => () => undefined,
-    })
-    const bridge = await startGuiDesktopServiceBridge({
-      client: { paths: fromPartial<LocalSessionHostPaths>({}), clientVersion: 'test' },
-      executor,
-      request: async (request) => {
-        const response = await Effect.runPromise(instance.broker.handleGuiRequest(request))
-        if (
-          response.operation === 'poll' &&
-          response.fences.some((fence) => fence.state === 'released')
-        ) {
-          snapshotReached.resolve()
-          await allowReleaseSnapshot.promise
-        }
-        return response
-      },
-    })
+  it('refuses to spawn while the owner mutation holds its fence, then admits a reopen at once', async () => {
     await open(workDirA)
     await settle()
+    const allowRelease = Promise.withResolvers<void>()
     let completed = false
     const mutation = Effect.runPromise(
-      instance.broker.runWithMutationFence(
+      service.runWithMutationFence(
         { kind: 'owner', ownerKey: OWNER },
-        instance.broker.execute({
-          service: 'terminal',
-          operation: 'closeAllForOwner',
-          input: { ownerKey: OWNER, deleteHistory: false },
-        }),
+        service
+          .closeAllForOwner(OWNER, false)
+          .pipe(Effect.andThen(Effect.promise(() => allowRelease.promise))),
       ),
     ).then(() => {
       completed = true
     })
     try {
-      await snapshotReached.promise
       await settle()
-      expect((await fs.stat(workDirA)).isDirectory()).toBe(true)
-      expect(executor.hasActiveFences()).toBe(true)
+      await expect(open(workDirA)).resolves.toMatchObject({ running: false })
+      expect(service.records.size).toBe(0)
       expect(completed).toBe(false)
-      allowReleaseSnapshot.resolve()
+      expect(spawn).toHaveBeenCalledOnce()
+
+      allowRelease.resolve()
       await mutation
-      expect(executor.hasActiveFences()).toBe(false)
-      expect(instance.records.size).toBe(0)
-      expect((await fs.stat(workDirA)).isDirectory()).toBe(true)
       await expect(open(workDirA)).resolves.toMatchObject({ running: true })
       await settle()
       expect(spawn).toHaveBeenCalledTimes(2)
+      expect((await fs.stat(workDirA)).isDirectory()).toBe(true)
     } finally {
-      allowReleaseSnapshot.resolve()
+      allowRelease.resolve()
       await mutation
-      const stopping = bridge.stop()
-      await vi.advanceTimersByTimeAsync(1000)
-      await stopping
       await Effect.runPromise(service.closeAll())
-      await bridge.markClosed()
-      instance.broker.close()
     }
   })
 })

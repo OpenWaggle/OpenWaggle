@@ -150,7 +150,7 @@ vi.mock('@/features/chat/hooks', () => ({
           ...(lifecycleMocks.chatFolderPath === null
             ? { projectPath: lifecycleMocks.projectPath }
             : { projectPath: null, chatFolderPath: lifecycleMocks.chatFolderPath }),
-          environmentMode: 'worktree',
+          workspaceKind: 'worktree',
           worktreePath: lifecycleMocks.workingPath,
         }
       : null,

@@ -24,7 +24,7 @@ const session = {
   id: sessionId,
   title: 'Not in the DTO',
   projectPath: '/checkout',
-  environmentMode: 'worktree',
+  workspaceKind: 'worktree',
   worktreePath: '/worktree',
   createdAt: 1,
   updatedAt: 1,
@@ -65,7 +65,7 @@ describe('prepareInlineVisualizationSourceOwner', () => {
     ).resolves.toEqual({
       id: sessionId,
       projectPath: '/checkout',
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
       worktreePath: '/worktree',
     })
     expect(listByIds).toHaveBeenCalledExactlyOnceWith([sessionId])

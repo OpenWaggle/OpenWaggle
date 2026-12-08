@@ -4,7 +4,7 @@ import { sqliteIntegerSchema } from '../../adapters/sqlite-row-schema'
 import { sessionBranchStateRowSchema } from '../sessions/types'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import type { WaggleConfig } from '@shared/types/waggle'
 
 export type { SessionActiveRunRow, SessionBranchRow } from '../sessions/types'
@@ -25,6 +25,7 @@ export const sessionRowSchema = Schema.Struct({
   updated_at: sqliteIntegerSchema,
   last_active_node_id: nullableStringSchema,
   last_active_branch_id: nullableStringSchema,
+  /** The Workspace kind; the column keeps its name from before ADR 0080. */
   environment_mode: nullableStringSchema,
   worktree_path: nullableStringSchema,
   worktree_base_ref: nullableStringSchema,
@@ -119,8 +120,8 @@ export interface CreateSessionInput {
   readonly projectPath: string
   readonly piSessionId: string
   readonly piSessionFile?: string
-  /** Environment mode the session is born with (defaults to 'local' when omitted). */
-  readonly environmentMode?: SessionEnvironmentMode
+  /** Workspace kind the session is born with (defaults to 'local' when omitted). */
+  readonly workspaceKind?: WorkspaceKind
   /** Authorization mode the session is born with (defaults to YOLO when omitted). */
   readonly authorizationMode?: AgentAuthorizationMode
   /** The Session a fork or clone copies; it keeps that Session's MCP off when it was off. */

@@ -4,10 +4,7 @@ import type { SessionSummary } from '@shared/types/session'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import { useSessionStatusStore } from '@/features/sessions/state/session-status-store'
 
-type SessionNavItem = Pick<
-  SessionSummary,
-  'id' | 'projectPath' | 'environmentMode' | 'worktreePath'
->
+type SessionNavItem = Pick<SessionSummary, 'id' | 'projectPath' | 'workspaceKind' | 'worktreePath'>
 
 interface SessionNavDeps {
   readonly sessions: readonly SessionNavItem[]

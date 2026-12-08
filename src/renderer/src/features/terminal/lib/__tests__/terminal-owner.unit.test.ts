@@ -23,7 +23,7 @@ describe('Where a new terminal starts', () => {
     const session = {
       id: SessionId('session-1'),
       projectPath: '/repo',
-      environmentMode: 'local' as const,
+      workspaceKind: 'local' as const,
     }
 
     expect(terminalOwnerContext(session, '/repo')).toEqual({

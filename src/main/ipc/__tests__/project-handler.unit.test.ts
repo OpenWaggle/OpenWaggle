@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -42,22 +41,20 @@ vi.mock('../../application/gui-session-command-router', () => ({
   invokeConfiguredHostUi: invokeHostMock,
 }))
 
-import { dispatchHostUiConfigOperation } from '../../application/host-ui-config-dispatcher'
+import { dispatch } from '../../application/__tests__/host-ui-config-dispatch.test-support'
 import type { HostUiRevision34Channel } from '@shared/types/host-ui-machine-channels/revision-34'
 import { requestOpenProject } from '../../open-project-requests'
 import { requestOpenSessionLink } from '../../session-link-requests'
 import { registerProjectHandlers } from '../project-handler'
 import { RelayedHostResult } from '../typed-ipc'
 
-/** The Session Host answering in this process, as an attached GUI's Host would. */
+/**
+ * The Session Host answering in this process, as an attached GUI's Host would: the picked path GUI
+ * main sends goes through the Host's request decoding and operation.
+ */
 async function answerFromHost(channel: HostUiRevision34Channel, args: readonly unknown[]) {
   if (channel !== 'project:canonicalize-path') throw new Error(`Unexpected ${channel}`)
-  const effect = dispatchHostUiConfigOperation(channel, args, { negotiatedRevision: undefined })
-  // Canonicalizing a path reads the disk only; it reaches none of the Host services named.
-  const result = await Effect.runPromise(
-    fromAny<Effect.Effect<Effect.Success<typeof effect>, unknown>, typeof effect>(effect),
-  )
-  return { handled: true, result }
+  return { handled: true, result: await dispatch(channel, args) }
 }
 
 function getRegisteredHandler(name: string) {

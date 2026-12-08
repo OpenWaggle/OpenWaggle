@@ -1,4 +1,4 @@
-import type { GitBranchInfo, GitStatusSummary, VcsStatus } from '@shared/types/git'
+import type { GitBranchInfo, GitStatusSummary, VcsStatus, WorkspaceKind } from '@shared/types/git'
 import type { SessionResource } from '@shared/types/session-resource'
 import { ChevronRight, FileOutput, FolderOpen, GitBranch, GitCommit, Images } from 'lucide-react'
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
@@ -8,11 +8,7 @@ import type { SessionSummaryGitAction } from '../model/session-summary-git-actio
 import type { ChangeRequestOpener } from './ChangeRequestLinkRow'
 import { ChangeRequestSummaryRow } from './SessionChangeRequestSections'
 import { SessionSourceAddMenu } from './SessionSourceAddMenu'
-import {
-  SessionBranchRow,
-  SessionEnvironmentActions,
-  SessionEnvironmentRow,
-} from './SessionSummaryEnvironmentRows'
+import { SessionBranchRow, WorkspaceActions, WorkspaceKindRow } from './SessionSummaryWorkspaceRows'
 import {
   SessionSummaryPaginatedList,
   SessionSummaryRow,
@@ -24,9 +20,9 @@ const SUMMARY_RESOURCE_LIMIT = 3
 
 export { SessionChangeRequestsSection } from './SessionChangeRequestSections'
 
-interface EnvironmentSummarySectionInput {
+interface WorkspaceSummarySectionInput {
   readonly expanded: boolean
-  readonly environmentMode: 'local' | 'worktree'
+  readonly workspaceKind: WorkspaceKind
   readonly workingPath: string | null
   readonly gitStatus: GitStatusSummary | null
   readonly vcsStatus: VcsStatus | null
@@ -56,14 +52,14 @@ function sectionTrigger(element: HTMLElement) {
   return element.closest('section')?.querySelector<HTMLElement>('button[aria-expanded]') ?? null
 }
 
-export function EnvironmentSummarySection({
+export function WorkspaceSummarySection({
   input,
 }: {
-  readonly input: EnvironmentSummarySectionInput
+  readonly input: WorkspaceSummarySectionInput
 }) {
   const {
     expanded,
-    environmentMode,
+    workspaceKind,
     workingPath,
     gitStatus,
     vcsStatus,
@@ -95,13 +91,11 @@ export function EnvironmentSummarySection({
   const gitAvailable = branchKnown || localVcsState === 'loading' || localVcsState === 'error'
   return (
     <SessionSummarySection
-      id="environment"
-      title="Environment"
+      id="workspace"
+      title="Workspace"
       expanded={expanded}
       onExpandedChange={onExpandedChange}
-      actions={
-        <SessionEnvironmentActions workingPath={workingPath} onToggleTerminal={onToggleTerminal} />
-      }
+      actions={<WorkspaceActions workingPath={workingPath} onToggleTerminal={onToggleTerminal} />}
     >
       {gitStatus ? (
         <SessionSummaryRow
@@ -116,7 +110,7 @@ export function EnvironmentSummarySection({
           onClick={onOpenDiff}
         />
       ) : null}
-      <SessionEnvironmentRow environmentMode={environmentMode} workingPath={workingPath} />
+      <WorkspaceKindRow workspaceKind={workspaceKind} workingPath={workingPath} />
       {gitAvailable ? (
         <>
           {branchKnown ? (

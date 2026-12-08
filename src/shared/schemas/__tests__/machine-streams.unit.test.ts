@@ -1,5 +1,5 @@
 import type { MachineStreamAck, MachineStreamEvent } from '@shared/types/local-session-protocol'
-import type { TerminalEventPayload } from '@shared/types/terminal'
+import type { TerminalPaneEventPayload } from '@shared/types/terminal'
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
@@ -23,7 +23,9 @@ describe('Machine stream declarations', () => {
   })
 
   it('starts from the events the window already carries', () => {
-    expectTypeOf<MachineStreamEvent<'terminal-event'>>().toEqualTypeOf<TerminalEventPayload>()
+    expectTypeOf<
+      Omit<MachineStreamEvent<'terminal-event'>, 'surfaces'>
+    >().toEqualTypeOf<TerminalPaneEventPayload>()
     expectTypeOf<
       MachineStreamEvent<'workspace-files-changed'>
     >().toEqualTypeOf<WorkspaceFilesChangedEvent>()
@@ -34,6 +36,7 @@ describe('Machine stream declarations', () => {
       ownerKey: 'owner',
       terminalId: 'terminal-1',
       event: { type: 'output', data: 'hi', outputGeneration: 1, startOffset: 0, endOffset: 2 },
+      surfaces: ['4.0'],
     }
 
     expect(isMachineStreamEvent('terminal-event', output)).toBe(true)
@@ -41,6 +44,8 @@ describe('Machine stream declarations', () => {
     expect(isMachineStreamEvent('terminal-event', { ...output, event: { type: 'output' } })).toBe(
       false,
     )
+    expect(isMachineStreamEvent('terminal-event', { ...output, surfaces: [] })).toBe(false)
+    expect(isMachineStreamEvent('terminal-event', { ...output, surfaces: ['window'] })).toBe(false)
   })
 
   it('takes the credit acknowledgement and every area acknowledgement', () => {

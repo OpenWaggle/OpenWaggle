@@ -818,6 +818,10 @@ _Avoid_: arbitrary composer injection
 The composer `+` menu that exposes attachment, project-file reference, skill, and Waggle entry points. Each entry opens the existing composer-native flow and produces the same draft node and message metadata as its keyboard-driven equivalent.
 _Avoid_: second attachment flow, second mention picker, duplicate skill or Waggle state
 
+**Transcript quote**:
+A removable composer attachment that cites part of an agent's earlier reply or reasoning in the shown Session, carrying the whole source blocks it touches, the exact highlighted words, and who wrote them.
+_Avoid_: terminal context, pasted text, reply reference, snippet
+
 **Slash command menu**:
 The composer-native chooser for skills, one-shot Waggle presets, and slash commands. The `/` invocation character is stable prompt syntax rather than a configurable application shortcut.
 _Avoid_: command palette, search palette
@@ -1342,6 +1346,7 @@ _Avoid_: project path (that is the repository), cwd, workdir
 
 **Workspace kind**:
 The `local` or `worktree` kind of the Workspace resource currently bound to a session; it describes placement, not exclusive ownership.
+`workspace.kind` in CLI output and the Session identity, and SQL aliases named `workspace_kind`, are the Workspace resource's own kind (`local`, `managed-worktree`, `chat-folder`), not the Workspace kind.
 _Avoid_: sandbox, isolation level, Session environment mode, environment (an **Environment** is what a client connects to)
 
 **Work-locally fallback**:
@@ -2168,6 +2173,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - The **Composer extension surface** is constrained to compact actions and launchers instead of arbitrary composer input injection.
 - The **Composer add menu** opens the existing attachment chooser, **File mention menu**, or filtered **Slash command menu**; it does not define parallel draft nodes, payload metadata, or persistence.
 - `Reference project file` in the **Composer add menu** is equivalent to opening the `@` **File mention menu**, while `Use a skill` and `Start Waggle` are filtered views of the `/` **Slash command menu**.
+- A **Transcript quote** cites only an agent's replies and reasoning, never tool output or the user's own messages, and reaches the model only when the draft carrying it is sent.
 - The **Composer extension surface** remains separate from the **Composer add menu** so pending extension interactions and extension-owned launchers are not hidden inside prompt insertion actions.
 - The **Design token contract** has exactly one definition, published by the extension SDK; the app consumes it rather than maintaining a parallel token set, so extension UI cannot visually drift from host UI.
 - An **Appearance** supplies a value for every **Semantic role** in the **Design token contract** and carries one **Colour scheme**.
@@ -2251,7 +2257,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - A **Chat** is a Session, so its agent has the same access to the computer as in a project; the **Chat folder** is where it works, not a boundary on what it can reach.
 - Each **Chat** has its own **Chat folder**. Archiving the Chat keeps the folder; deleting the Chat moves the folder to the operating system's Trash.
 - The sidebar lists **Chats** in their own section, apart from the project list. A Session in a project is never called a chat.
-- A **Chat folder** is a **Workspace resource** that belongs to no project, so a **Chat** has no **Session environment mode** and uses app-wide settings only.
+- A **Chat folder** is a **Workspace resource** that belongs to no project, so a **Chat** has no **Workspace kind** and uses app-wide settings only.
 - A **Chat** can be moved to a project. From then on it is a Session in that project and no longer a Chat; the conversation is the same one.
 - A moved **Chat** keeps its **Chat folder**: nothing is copied into the project, and deleting the Session still moves that folder to the Trash.
 - A file attached in a **Chat** is also copied into its **Chat folder**, whatever its type, so the agent can work on the copy; attaching never changes the original.
@@ -2650,7 +2656,7 @@ The complete terminal behaviour in T3 Code's latest stable Electron desktop plus
 _Avoid_: parity subset, parity checklist (a hand-picked subset is not parity)
 
 **Terminal transport adapter**:
-The implementation behind OpenWaggle's Terminal service port that owns PTY placement and output delivery. The shipped desktop adapter runs in Electron main; a future remote OpenWaggle product may supply another adapter without changing Session terminal semantics.
+The implementation behind OpenWaggle's Terminal service port that owns PTY placement and output delivery. The shipped adapter runs in the Session Host and streams output to the desktop app over its machine connection (ADR 0079); a future remote OpenWaggle product may supply another adapter without changing Session terminal semantics.
 _Avoid_: terminal backend (ambiguous with the PTY), remote terminal mode (not yet a product decision)
 
 **Terminal subscriber cursor**:

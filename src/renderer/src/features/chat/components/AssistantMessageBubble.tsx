@@ -153,6 +153,19 @@ function agentLabelProps(
   return props
 }
 
+/** Who wrote the message's quotable parts, and when, for a Transcript quote. */
+function quoteAuthor(
+  message: UIMessage,
+  run: AssistantMessageBubbleProps['run'],
+  waggle: WaggleInfo | undefined,
+) {
+  return {
+    agentName: waggle?.agentLabel ?? null,
+    model: run?.assistantModel ?? null,
+    sentAt: message.createdAt ?? null,
+  }
+}
+
 export function AssistantMessageBubble({
   message: shownMessage,
   runtime,
@@ -174,6 +187,7 @@ export function AssistantMessageBubble({
 
   const { toolResults, messageToolCallIds } = collectMessageToolState(message)
   if (showsOnlyHiddenSessionsToolCalls(message.parts)) return null
+  const quote = quoteAuthor(message, run, waggle)
 
   return (
     <div className="group/assistant-msg relative w-full">
@@ -215,6 +229,7 @@ export function AssistantMessageBubble({
                           message.metadata?.visualizationSessionId ?? runtime.sessionId
                         }
                         visualizationInteractionSessionId={runtime.sessionId}
+                        quote={{ ...quote, kind: 'reply' }}
                       />
                     ) : null,
                   )
@@ -236,6 +251,7 @@ export function AssistantMessageBubble({
                         text={value.content}
                         isStreaming={!!isStreaming}
                         className="prose-thinking italic"
+                        quote={{ ...quote, kind: 'reasoning' }}
                       />
                     ) : null,
                   )

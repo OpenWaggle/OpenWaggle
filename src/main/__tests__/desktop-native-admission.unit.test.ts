@@ -1,7 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
+
+const requestGuiMachine = vi.hoisted(() =>
+  vi.fn<(channel: string, laneKey: string, args: readonly unknown[]) => Promise<unknown>>(),
+)
+const reconnected = vi.hoisted(() => new Array<() => void>())
+const broadcastToWindows = vi.hoisted(() => vi.fn())
+vi.mock('../session-host/gui-machine-client', () => ({
+  requestGuiMachine,
+  onGuiMachineReconnected: (listener: () => void) => reconnected.push(listener),
+}))
+vi.mock('../utils/broadcast', () => ({ broadcastToWindows }))
+
 import {
   DesktopNativeRecoveryUnavailableError,
   makeDesktopNativeAdmission,
+  noticeTerminalsInDoubtRefusal,
+  readDesktopNativeAdmissionIssue,
+  recoverDesktopNativeAdmissionWithTerminals,
+  watchDesktopNativeAdmission,
 } from '../desktop-native-admission'
 
 describe('desktop native admission quarantine', () => {
@@ -26,7 +42,9 @@ describe('desktop native admission quarantine', () => {
     const empty = makeDesktopNativeAdmission()
     empty.quarantine({ reason: '  ' })
     expect(empty.getIssue()).toContain('Sessions remain available')
-    expect(empty.getIssue()).toContain('dev server')
+    expect(empty.getIssue()).toContain('Git operation')
+    // Terminals run in the Session Host since revision 34 (ADR 0079): not the window's half.
+    expect(empty.getIssue()).not.toContain('terminals,')
     const oversized = makeDesktopNativeAdmission()
     oversized.quarantine({ reason: 'a'.repeat(5000) })
     expect(oversized.getIssue()).toHaveLength(4096)
@@ -97,5 +115,91 @@ describe('desktop native admission quarantine', () => {
       message: expect.stringContaining('Quit and reopen OpenWaggle'),
     })
     expect(admission.getIssue()).toBe('Uncertain ownership.')
+  })
+})
+
+describe('the Session Host half of the paused-tools notice', () => {
+  const inDoubt = { ownerKeys: ['session-1'], workingPaths: ['/repo'], legacy: false }
+
+  it('adds the terminals a stopped Host left running, naming the dev server attestation', async () => {
+    requestGuiMachine.mockResolvedValueOnce(inDoubt)
+    const issue = await readDesktopNativeAdmissionIssue()
+    expect(requestGuiMachine).toHaveBeenLastCalledWith(
+      'terminal:read-in-doubt',
+      'terminal-admission',
+      [],
+    )
+    expect(issue).toMatch(/^Desktop tools are paused\. /)
+    expect(issue).toContain('dev server')
+    expect(issue).toContain('New terminals work')
+  })
+
+  it('names the previous version when its terminals are in doubt', async () => {
+    requestGuiMachine.mockResolvedValueOnce({ ...inDoubt, legacy: true })
+    await expect(readDesktopNativeAdmissionIssue()).resolves.toContain(
+      'previous OpenWaggle version',
+    )
+  })
+
+  it('shows nothing when the Host has nothing in doubt or cannot be reached', async () => {
+    requestGuiMachine.mockResolvedValueOnce(null)
+    await expect(readDesktopNativeAdmissionIssue()).resolves.toBeNull()
+    requestGuiMachine.mockRejectedValueOnce(new Error('not connected'))
+    await expect(readDesktopNativeAdmissionIssue()).resolves.toBeNull()
+    requestGuiMachine.mockResolvedValueOnce({ ownerKeys: 'not a list' })
+    await expect(readDesktopNativeAdmissionIssue()).resolves.toBeNull()
+  })
+
+  it('recovers the Host half with the person attestation, and reports its failure', async () => {
+    requestGuiMachine.mockResolvedValueOnce(undefined)
+    await expect(recoverDesktopNativeAdmissionWithTerminals()).resolves.toEqual({
+      outcome: 'recovered',
+    })
+    expect(requestGuiMachine).toHaveBeenLastCalledWith(
+      'terminal:recover-in-doubt',
+      'terminal-admission',
+      [],
+    )
+    requestGuiMachine.mockRejectedValueOnce(new Error('Host refused'))
+    await expect(recoverDesktopNativeAdmissionWithTerminals()).resolves.toMatchObject({
+      outcome: 'failed',
+      retryable: true,
+    })
+  })
+
+  it('asks the windows to read the notice again when the Host comes back or refuses a removal', () => {
+    watchDesktopNativeAdmission()
+    broadcastToWindows.mockClear()
+
+    for (const listener of reconnected) listener()
+    expect(broadcastToWindows).toHaveBeenCalledExactlyOnceWith('app:native-admission-changed', null)
+
+    noticeTerminalsInDoubtRefusal(Object.assign(new Error('refused'), { code: 'conflict' }))
+    noticeTerminalsInDoubtRefusal(
+      Object.assign(new Error('refused'), { code: 'terminals_in_doubt' }),
+    )
+    expect(broadcastToWindows).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the notice again later when the Host could not be read', async () => {
+    vi.useFakeTimers()
+    try {
+      // A reconnect starts the retries over.
+      watchDesktopNativeAdmission()
+      for (const listener of reconnected) listener()
+      broadcastToWindows.mockClear()
+      requestGuiMachine.mockRejectedValueOnce(new Error('timed out'))
+      await readDesktopNativeAdmissionIssue()
+      expect(broadcastToWindows).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      expect(broadcastToWindows).toHaveBeenCalledExactlyOnceWith(
+        'app:native-admission-changed',
+        null,
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

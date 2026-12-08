@@ -4,10 +4,11 @@
  * The window is already open meanwhile, showing its skeleton.
  */
 import type { GuiStartupStatus } from '@shared/types/gui-startup'
+import { rendererWindows } from './app-windows'
 import { invokeConfiguredHostUi } from './application/gui-session-command-router'
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { appPaths } from './desktop-shell/app-paths'
-import { getAllBrowserWindows, isAutomationMode } from './desktop-ui'
+import { isAutomationMode } from './desktop-ui'
 import { env } from './env'
 import { startErrorReporting } from './error-reporting'
 import { startGuiAutoUpdater } from './gui-auto-updater'
@@ -154,7 +155,7 @@ export async function startGuiBackend(input: {
 
 export function publishStartupStatus(startupMark: StartupMark, status: GuiStartupStatus) {
   startupMark(`startup-status-${status.state}`)
-  for (const window of getAllBrowserWindows()) {
+  for (const window of rendererWindows()) {
     window.webContents.send('app:startup-status-changed', status)
   }
 }

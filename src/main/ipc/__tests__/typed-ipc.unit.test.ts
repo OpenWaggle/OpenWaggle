@@ -205,6 +205,22 @@ describe('hostHandle follow-up after the Session Host answered', () => {
     expect(followUps).toEqual([{ result: { ok: true }, update: { usageStatisticsEnabled: false } }])
   })
 
+  it('shows the Host refusal to the failure observer, then to the renderer', async () => {
+    const refusal = Object.assign(new Error('Terminals may still run.'), {
+      code: 'terminals_in_doubt',
+    })
+    invokeConfiguredHostUiRawMock.mockRejectedValue(refusal)
+    const seen: unknown[] = []
+    hostHandle('sessions:archive', { onRemoteFailure: (error) => seen.push(error) })
+    const registeredHandler = required(
+      ipcMainHandleMock.mock.calls[0],
+      'ipcMainHandleMock call 0',
+    )[1]
+
+    await expect(registeredHandler({ sender: {} }, 'session-1')).rejects.toBe(refusal)
+    expect(seen).toEqual([refusal])
+  })
+
   it('returns the Host result and logs the channel when the follow-up fails', async () => {
     invokeConfiguredHostUiRawMock.mockResolvedValue({ handled: true, result: { ok: true } })
     hostHandle('settings:update', {

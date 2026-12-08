@@ -14,6 +14,7 @@ import {
   teardownTerminalServiceActionsTest,
   TERMINAL_ID,
   TERMINAL_KEY,
+  testSurface,
   workDirA,
 } from './terminal-service-actions-test-harness'
 import { terminalKeys } from './terminal-service-observations'
@@ -50,7 +51,7 @@ describe('terminal native input incarnation', () => {
     await expect(
       Effect.runPromise(service.write(OWNER, TERMINAL_ID, 'accepted', identity)),
     ).resolves.toMatchObject({ status: 'written' })
-    await Effect.runPromise(service.detachTerminal(OWNER, TERMINAL_ID, 42))
+    await Effect.runPromise(service.detachTerminal(OWNER, TERMINAL_ID, testSurface(42)))
     expect(await openIncarnation()).toBe(incarnation)
     expect(spawn).toHaveBeenCalledOnce()
     const restarted = await Effect.runPromise(

@@ -99,7 +99,14 @@ function ensureRegistryLoaded() {
   if (!registryFilePath) {
     return Promise.reject(new Error('The prepared attachment registry is not configured.'))
   }
-  loadPromise ??= loadRegistry(registryFilePath)
+  if (!loadPromise) {
+    // A failed read fails the callers waiting on it only; the next caller reads the file again.
+    const load: Promise<void> = loadRegistry(registryFilePath).catch((error: unknown) => {
+      if (loadPromise === load) loadPromise = null
+      throw error
+    })
+    loadPromise = load
+  }
   return loadPromise
 }
 

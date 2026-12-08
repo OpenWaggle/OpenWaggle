@@ -119,7 +119,7 @@ export function session(id = 'session-1') {
     title: `Session ${id}`,
     projectPath: '/project',
     messages: [],
-    environmentMode: 'local',
+    workspaceKind: 'local',
     createdAt: 1000,
     updatedAt: 1000,
   }

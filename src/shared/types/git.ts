@@ -235,9 +235,9 @@ export type GitBranchValidationResult =
  * How a session's git work is isolated.
  * `local` edits the opened checkout; `worktree` uses a dedicated Session worktree.
  */
-export type SessionEnvironmentMode = 'local' | 'worktree'
+export type WorkspaceKind = 'local' | 'worktree'
 
-export const SESSION_ENVIRONMENT_MODES = ['local', 'worktree'] as const
+export const WORKSPACE_KINDS = ['local', 'worktree'] as const
 
 export interface GitWorktreeInfo {
   /** Absolute path of the worktree checkout. */

@@ -60,7 +60,7 @@ describe('the Pi session of a Chat moved to a project', () => {
     const chat = fromPartial<SessionDetail>({
       projectPath: null,
       chatFolderPath: chatFolder,
-      environmentMode: 'local',
+      workspaceKind: 'local',
       piSessionId: PI_SESSION_ID,
       messages: [],
     })
@@ -71,7 +71,7 @@ describe('the Pi session of a Chat moved to a project', () => {
 
     const moved = fromPartial<SessionDetail>({
       projectPath: project,
-      environmentMode: 'local',
+      workspaceKind: 'local',
       piSessionId: PI_SESSION_ID,
       piSessionCwd: chatFolder,
       ...piSessionFileField(chatFile),

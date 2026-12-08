@@ -6,98 +6,20 @@ import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GitWorktreeService } from '../../ports/git-worktree-service'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
-import {
-  SessionWorkspaceResourceRepository,
-  type SessionWorkspaceResourceRepositoryShape,
-} from '../../ports/session-workspace-resource-repository'
+import { TerminalOwnershipJournal } from '../../ports/terminal-ownership-journal'
 import { WorkspacePreparationService } from '../../ports/workspace-preparation-service'
-import { NoopActionRunServiceLayer } from './action-run-service-test-layer'
-import { NoopWorkspacePreparationLayer } from './workspace-preparation-test-layer'
-
-const mocks = vi.hoisted(() => ({
-  create: vi.fn(),
-  admitRemoval: vi.fn(),
-  finalizeRemoval: vi.fn(),
-  remove: vi.fn(),
-  validateRemoval: vi.fn(),
-  preparationRead: vi.fn(),
-}))
 
 vi.mock('../../services/git-status-cache', () => ({
   invalidateGitStatusCache: vi.fn(),
 }))
 
 import { createHostUiWorktree, removeHostUiWorktree } from '../host-ui-worktree-operation'
-import { NoopTerminalServiceLayer } from './terminal-service-test-layer'
-
-function workspaceRepository(input: {
-  readonly admission?: 'reserved' | 'unavailable'
-  readonly boundWorkspace?: null
-  readonly candidates?: readonly {
-    readonly id: string
-    readonly projectPath: string
-    readonly workingPath: string
-  }[]
-}) {
-  return SessionWorkspaceResourceRepository.of({
-    countBindings: () => Effect.succeed(0),
-    countActiveBindings: () => Effect.succeed(0),
-    countManagedWorktreeBindings: () => Effect.succeed(0),
-    listManagedWorktreeRemovalCandidates: () => Effect.succeed(input.candidates ?? []),
-    admitManagedWorktreeRemoval: (admissionInput) =>
-      Effect.sync(() => {
-        mocks.admitRemoval(admissionInput)
-        return input.admission === 'unavailable'
-          ? { status: 'unavailable' as const }
-          : {
-              status: 'reserved' as const,
-              resourceId: 'removal-resource',
-              createdReservation: true,
-            }
-      }),
-    finalizeManagedWorktreeRemoval: (finalization) =>
-      Effect.sync(() => mocks.finalizeRemoval(finalization)),
-    getById: () => Effect.succeed(null),
-    getBound: () => Effect.succeed(input.boundWorkspace ?? null),
-    getOwnedChatFolderPath: () => Effect.succeed(null),
-    countOwnedChatFolders: () => Effect.succeed(0),
-    listWorkspaceOccupants: () => Effect.succeed([]),
-  })
-}
-
-function operationLayer(
-  repository: SessionWorkspaceResourceRepositoryShape,
-  preparation = NoopWorkspacePreparationLayer,
-) {
-  return Layer.mergeAll(
-    NoopTerminalServiceLayer,
-    NoopActionRunServiceLayer,
-    preparation,
-    Layer.succeed(
-      SessionProjectionRepository,
-      fromPartial<SessionProjectionRepository['Service']>({
-        resetWorktreeSetup: () => Effect.void,
-      }),
-    ),
-    Layer.succeed(SessionWorkspaceResourceRepository, repository),
-    Layer.succeed(
-      GitWorktreeService,
-      GitWorktreeService.of({
-        create: (projectPath, payload) => Effect.promise(() => mocks.create(projectPath, payload)),
-        remove: (projectPath, payload) => Effect.promise(() => mocks.remove(projectPath, payload)),
-        validateRemoval: (projectPath, payload) =>
-          Effect.promise(() => mocks.validateRemoval(projectPath, payload)),
-        inspectLinkedWorktree: () => Effect.succeed('not-a-worktree'),
-        list: () => Effect.succeed({ worktrees: [] }),
-        countUnpublishedCommits: () => Effect.succeed(null),
-        countUncommittedChanges: () => Effect.succeed(null),
-        applicationCheckout: () => Effect.succeed(null),
-      }),
-    ),
-  )
-}
+import { TerminalsInDoubtError } from '../terminals-in-doubt'
+import {
+  mocks,
+  operationLayer,
+  workspaceRepository,
+} from './host-ui-worktree-operation-test-harness'
 
 describe('Host-backed worktree operations', () => {
   let temporaryRoot = ''
@@ -237,6 +159,71 @@ describe('Host-backed worktree operations', () => {
       createdReservation: true,
       removed: false,
     })
+  })
+
+  it('refuses a worktree with terminals in doubt before it runs any cleanup', async () => {
+    temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-doubt-worktree-'))
+    const worktreePath = path.join(temporaryRoot, 'worktree')
+    await fs.mkdir(worktreePath)
+    const preparation = Layer.succeed(
+      WorkspacePreparationService,
+      fromPartial<WorkspacePreparationService['Service']>({
+        read: () => Effect.sync(() => mocks.preparationRead()),
+      }),
+    )
+    const journal = Layer.succeed(
+      TerminalOwnershipJournal,
+      TerminalOwnershipJournal.of({
+        record: () => Effect.void,
+        readInDoubt: () =>
+          Effect.succeed({ ownerKeys: ['session-1'], workingPaths: [worktreePath], legacy: false }),
+        recover: () => Effect.void,
+      }),
+    )
+    const effect = removeHostUiWorktree(temporaryRoot, { path: worktreePath }).pipe(
+      Effect.provide(
+        Layer.merge(
+          operationLayer(workspaceRepository({ admission: 'reserved' }), preparation),
+          journal,
+        ),
+      ),
+    )
+
+    await expect(Effect.runPromise(effect)).rejects.toBeInstanceOf(TerminalsInDoubtError)
+    expect(mocks.admitRemoval).not.toHaveBeenCalled()
+    expect(mocks.validateRemoval).not.toHaveBeenCalled()
+    expect(mocks.preparationRead).not.toHaveBeenCalled()
+    expect(mocks.remove).not.toHaveBeenCalled()
+  })
+
+  it('decides inside the terminal fence, whatever the early check read', async () => {
+    temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-doubt-fence-'))
+    const worktreePath = path.join(temporaryRoot, 'worktree')
+    await fs.mkdir(worktreePath)
+    let reads = 0
+    const journal = Layer.succeed(
+      TerminalOwnershipJournal,
+      TerminalOwnershipJournal.of({
+        record: () => Effect.void,
+        // The early check reads nothing in doubt; the read inside the fence does.
+        readInDoubt: () =>
+          Effect.sync(() => {
+            reads += 1
+            return reads === 1
+              ? null
+              : { ownerKeys: ['session-1'], workingPaths: [worktreePath], legacy: false }
+          }),
+        recover: () => Effect.void,
+      }),
+    )
+    const effect = removeHostUiWorktree(temporaryRoot, { path: worktreePath }).pipe(
+      Effect.provide(
+        Layer.merge(operationLayer(workspaceRepository({ admission: 'reserved' })), journal),
+      ),
+    )
+
+    await expect(Effect.runPromise(effect)).rejects.toBeInstanceOf(TerminalsInDoubtError)
+    expect(mocks.remove).not.toHaveBeenCalled()
   })
 
   it('matches tracked worktrees through canonical filesystem identity', async () => {

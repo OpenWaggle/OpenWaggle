@@ -49,7 +49,7 @@ flowchart TD
 
 So you can close the app while the agent works, and the run goes on. When you reopen the app, it shows the same session, still working or finished. A terminal running `openwaggle` sees the same sessions as the window, and an agent can read or message another session through its `hive` tool. When no app or other client is connected and no work is left, the Session Host exits after 5 minutes by default. An enabled scheduled task keeps it running. [Command line](/docs/developer-workflow/command-line) shows how to check on it and stop it, and [session recovery](/docs/configuration/session-recovery) explains what happens after a crash.
 
-Terminal tabs and browser previews are the exception. They belong to the desktop app and close with it.
+Browser previews are the exception. They belong to the desktop app and close with it. Terminal tabs run in the Session Host too, but they close when you quit the app. If the app closes without quitting, for example because it crashed, its terminals keep running for 10 minutes, so an app you reopen in that time shows them again with their scrollback.
 
 ## Pi underneath
 

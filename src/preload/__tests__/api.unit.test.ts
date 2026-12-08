@@ -325,6 +325,7 @@ describe('preload api surface contract', () => {
       'onPrepareAttachmentFromTextProgress',
       'onTerminalEvent',
       'onTerminalActivitySnapshot',
+      'onDesktopNativeAdmissionChanged',
       'onBrowserPreviewState',
       'onBrowserPreviewShortcut',
       'onBrowserPreviewKeyEvent',

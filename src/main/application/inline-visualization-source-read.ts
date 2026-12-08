@@ -26,7 +26,7 @@ const SESSION_MISSING = {
 
 /**
  * Reads a visualization file for the window's frame protocol (ADR 0079): the Session Host checks
- * the owner Session, as `inline-visualization:prepare-source` does, and reads the file from the
+ * the owner Session with `prepareInlineVisualizationSourceOwner` and reads the file from the
  * Session's own folder or working directory on its own disk.
  *
  * The channel is listed read-only although the owner check calls `prepareSession`, which may
