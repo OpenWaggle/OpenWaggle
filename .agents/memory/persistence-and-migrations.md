@@ -81,8 +81,15 @@ Migration 91 (`chat-folder-workspaces`) rebuilds `workspace_resources` to make `
 
 Migration 96 (`default-workspace-kind-setting`, `workspace-kind-setting-migration.ts`) copies
 `defaultSessionEnvironmentMode` to `defaultWorkspaceKind` with `INSERT ... SELECT ... ON CONFLICT
-DO NOTHING` and leaves the old row until the 1.0 cleanup. Nothing deletes it: `listStoredSettings`
-reads only `CURRENT_SETTINGS_KEYS` and skips the rest, so an unknown key needs no allow list. A
-value already under the new key wins. 95 belongs to the PR 1 terminal journal (package B).
-`settings-workspace-kind-legacy-profile.unit.test.ts` seeds a beta.52 row, drops 96 from
-`_migrations`, reopens the runtime and reads the setting through the real store.
+DO NOTHING`. A value already under the new key wins. It copies rather than moves because a copy is
+cheaper and safer than a move. Keeping the old row is not for older apps:
+beta.52 refuses a ledger above 94 (`SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID`), so it cannot open
+the database at all after 95 or 96. Nothing deletes the row meanwhile: `listStoredSettings` reads
+only `CURRENT_SETTINGS_KEYS` and skips the rest, so an unknown key needs no allow list. 95 is the
+terminal ownership journal (package B), 96 this copy.
+`settings-workspace-kind-legacy-profile.unit.test.ts` builds a real beta.52 database
+(`APP_MIGRATIONS` up to 94, settings in beta.52 shapes), opens it through the runtime so 95 and 96
+both apply, and reads the setting through the real store.
+
+**1.0 cleanup:** delete the `settings_store` row with key `defaultSessionEnvironmentMode`
+(`LEGACY_DEFAULT_WORKSPACE_KIND_SETTINGS_KEY`) in a migration, then drop the constant.
