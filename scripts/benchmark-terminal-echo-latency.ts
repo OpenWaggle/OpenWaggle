@@ -15,7 +15,7 @@ import type { LocalSessionHostPaths } from '../src/main/session-host/local-sessi
 interface BunModuleBuilder {
   module(
     specifier: string,
-    load: () => { readonly exports: Record<string, unknown>; readonly loader: 'object' },
+    load: () => { readonly exports: object; readonly loader: 'object' },
   ): void
 }
 interface BunPluginRuntime {
@@ -33,32 +33,33 @@ function bunRuntime() {
   return runtime
 }
 
-const ELECTRON_NAMES = [
-  'BrowserWindow',
-  'Menu',
-  'Notification',
-  'WebContentsView',
-  'app',
-  'autoUpdater',
-  'clipboard',
-  'dialog',
-  'ipcMain',
-  'ipcRenderer',
-  'nativeImage',
-  'net',
-  'powerMonitor',
-  'protocol',
-  'safeStorage',
-  'session',
-  'shell',
-  'webContents',
-  'webFrameMain',
-]
+/** Each Electron export the loaded modules name, as an empty object. */
+const ELECTRON_STAND_INS = {
+  BrowserWindow: {},
+  Menu: {},
+  Notification: {},
+  WebContentsView: {},
+  app: {},
+  autoUpdater: {},
+  clipboard: {},
+  dialog: {},
+  ipcMain: {},
+  ipcRenderer: {},
+  nativeImage: {},
+  net: {},
+  powerMonitor: {},
+  protocol: {},
+  safeStorage: {},
+  session: {},
+  shell: {},
+  webContents: {},
+  webFrameMain: {},
+}
 bunRuntime().plugin({
   name: 'electron outside Electron',
   setup(build) {
     build.module('electron', () => ({
-      exports: Object.fromEntries(ELECTRON_NAMES.map((name) => [name, {}])),
+      exports: ELECTRON_STAND_INS,
       loader: 'object',
     }))
   },
