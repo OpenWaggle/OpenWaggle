@@ -3,6 +3,7 @@ import { SessionId } from '@shared/types/brand'
 import { isUpdateChannel } from '@shared/types/update-channel'
 import type { UpdateStatus } from '@shared/types/updater'
 import * as Effect from 'effect/Effect'
+import { mainWindow } from '../app-windows'
 import {
   dispatchGuiSessionCommand,
   GuiSessionCommandNotAttachedError,
@@ -10,7 +11,7 @@ import {
 import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { interruptSessionRunThrough } from '../application/session-run-interruption-command'
 import { appLifecycle } from '../desktop-shell/app-lifecycle'
-import { getAllBrowserWindows, showMessageBox } from '../desktop-ui'
+import { getFocusedRendererWindow, showMessageBox } from '../desktop-ui'
 import { runGuiEffect } from '../gui-runtime'
 import { createLogger } from '../logger'
 import { createUpdateRestartController, type UpdateRestartChoice } from '../update-restart'
@@ -73,7 +74,8 @@ async function interruptActiveRuns() {
 
 async function chooseRestart(activeRuns: number) {
   const runs = activeRuns === 1 ? '1 agent run is' : `${activeRuns} agent runs are`
-  const { response } = await showMessageBox(getAllBrowserWindows()[0] ?? null, {
+  const owner = getFocusedRendererWindow() ?? mainWindow()
+  const { response } = await showMessageBox(owner, {
     type: 'question',
     buttons: ['Restart when idle', 'Restart now', 'Cancel'],
     defaultId: 0,

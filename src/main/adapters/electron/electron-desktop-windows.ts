@@ -23,7 +23,6 @@ export const electronDesktopWindows: DesktopWindowsShape = {
   installWindowPolicy: installAutomationDesktopUiBlockers,
   installWindowShortcuts: installElectronWindowShortcuts,
   openMainWindow: (request) => createMainWindow(request),
-  all: () => BrowserWindow.getAllWindows(),
   focused: () => BrowserWindow.getFocusedWindow(),
   fromSurface: (surface) => {
     const contents = electronWebContentsOf(surface)

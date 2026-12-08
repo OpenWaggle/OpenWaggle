@@ -104,7 +104,7 @@ export function claimAppInstance(input: {
   readonly openProjectPath?: string
   readonly openSessionLink?: string
   readonly singleInstance: boolean
-  /** Bring a window to the front for a later launch, creating one if none is open. */
+  /** Bring the main window to the front for a later launch, reopening it if it has closed. */
   readonly revealWindow: () => void
 }) {
   if (input.singleInstance) {
