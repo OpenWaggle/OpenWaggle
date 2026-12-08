@@ -219,6 +219,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **hive:** let agents switch a Session's model from start and message ([#601](https://github.com/OpenWaggle/OpenWaggle/pull/601))
 - **main:** play notification sounds and focus the main window while a browser picture-in-picture window or popup is open ([#600](https://github.com/OpenWaggle/OpenWaggle/pull/600))
 
 ## [1.0.0-beta.52] - 2026-12-06
