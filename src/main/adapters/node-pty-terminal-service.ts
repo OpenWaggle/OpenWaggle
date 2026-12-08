@@ -14,10 +14,11 @@ type HostTerminalService = ReturnType<typeof createHostTerminalService>
 
 /**
  * The Session Host's terminals (ADR 0079): the PTY service and the sink that streams its events
- * to desktop connections. The service's module loads and the service is made on the first call
- * that needs a terminal, so a Host that never opens one never loads the terminal stack or makes
- * its history store, runner or process inspector. With a terminal journal, it records the shells
- * it owns so a later Host can tell they may still run.
+ * to desktop connections. The main bundle is one file, so the terminal code loads with the Host.
+ * What waits for the first call that needs a terminal is making the service: its history store,
+ * PTY runner and process inspector, and evaluating the factory module that names the app version
+ * and history directory. A Host that never opens a terminal makes none of them. With a terminal
+ * journal, it records the shells it owns so a later Host can tell they may still run.
  */
 export const NodePtyTerminalServiceLive = Layer.effectContext(
   Effect.gen(function* () {
