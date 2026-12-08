@@ -173,10 +173,11 @@ describe('Session Host terminals over the real Host server', () => {
 
 /*
  * Terminal history as v1.0.0-beta.52's window wrote it to `userData/terminal-logs`: the file
- * names, `.meta`, `.cwd` and `.cursor` formats are the ones that version shipped, and the log is
- * the first bytes of a real profile's zsh session with the user and host names replaced. Its
- * last chunk was journaled in the cursor but never reached the log: the window crashed between
- * the two writes.
+ * names, `.meta`, `.cwd` and `.cursor` formats are the ones that version shipped (checked against
+ * a real beta.52 profile and `terminal-history-cursor.ts` at the v1.0.0-beta.52 tag), and the log
+ * is abridged from that profile's zsh prompt with the user and host names replaced. Its last
+ * chunk was journaled in the cursor but never reached the log: the window crashed between the
+ * two writes.
  */
 const BETA52_OWNER = '47232779-55d1-4e3d-8c42-b9a6e48538ee'
 const BETA52_TERMINAL = '9772fe15-d624-4692-8b69-9417f29f007b'
