@@ -2,10 +2,11 @@ import { SupportedModelId } from '@shared/types/brand'
 import type { ExtensionManagerView, ExtensionPackageSummary } from '@shared/types/extensions'
 import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { act } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state'
+import { electronInvokeError, HOST_STOPPING_SENTENCE } from '@/test-utils/electron-invoke-error'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 
 const { apiMock } = vi.hoisted(() => ({
@@ -205,5 +206,51 @@ describe('useExtensionsSectionController', () => {
     })
     expect(apiMock.getProviderModels).toHaveBeenCalledWith(PROJECT_PATH, 'available')
     expect(useProviderStore.getState().providerModels).toEqual(EXTENSION_PROVIDER_MODELS)
+  })
+  /*
+   * QA round 4 (Settings stores that read through the Session Host): Extensions showed Electron's
+   * transport text and the error's class name in front of the Host's reason.
+   */
+  it.each([
+    {
+      name: 'a list the Host could not answer',
+      fail: () =>
+        apiMock.listExtensionPackages.mockRejectedValue(
+          electronInvokeError(
+            'extensions:list-packages',
+            'The Session Host is not running.',
+            'LocalSessionHostUnavailableError',
+          ),
+        ),
+      reason: 'The Session Host is not running.',
+    },
+    {
+      name: 'contributions the Host could not answer',
+      fail: () =>
+        apiMock.listExtensionContributions.mockRejectedValue(
+          electronInvokeError('extensions:list-contributions'),
+        ),
+      reason: HOST_STOPPING_SENTENCE,
+    },
+  ])("says only the Host's reason for $name", async ({ fail, reason }) => {
+    fail()
+    const { result } = renderHookWithQueryClient(() =>
+      useExtensionsSectionController([PROJECT_PATH]),
+    )
+
+    await waitFor(() => expect(result.current.error).toBe(reason))
+  })
+
+  it("says only the Host's reason when it refuses a change", async () => {
+    apiMock.setExtensionEnabled.mockRejectedValue(electronInvokeError('extensions:set-enabled'))
+    const { result } = renderHookWithQueryClient(() =>
+      useExtensionsSectionController([PROJECT_PATH]),
+    )
+
+    await act(async () => {
+      await result.current.setEnabled(SAMPLE_PACKAGE, false)
+    })
+
+    expect(result.current.error).toBe(HOST_STOPPING_SENTENCE)
   })
 })
