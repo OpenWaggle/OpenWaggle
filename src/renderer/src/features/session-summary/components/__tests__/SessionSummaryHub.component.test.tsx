@@ -29,14 +29,14 @@ describe('SessionSummaryHub', () => {
 
   it('routes its terminal action through the session-owned terminal commands', () => {
     renderHub()
-    fireEvent.click(screen.getByRole('button', { name: 'Environment actions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Toggle terminal' }))
     expect(toggleSessionTerminal).toHaveBeenCalledOnce()
   })
 
   it('keeps core and extension slots in the agreed deterministic order', () => {
     expect(sessionSummarySectionOrder()).toEqual([
-      'environment',
+      'workspace',
       'actions',
       'scheduled',
       'preparation',
@@ -64,13 +64,24 @@ describe('SessionSummaryHub', () => {
     expect(useSessionSummaryUIStore.getState().panels['session-1']?.available).toBe(true)
   })
 
-  it('appears after the first message with environment actions', async () => {
+  it('appears after the first message with Workspace actions', async () => {
     renderHub()
     expect(screen.getByRole('complementary', { name: 'Session Summary' })).toBeInTheDocument()
-    expect(screen.getByText('Environment')).toBeInTheDocument()
+    expect(screen.getByText('Workspace')).toBeInTheDocument()
     expect(screen.getByText('Changes')).toBeInTheDocument()
     expect(screen.getByText('Create PR')).toBeInTheDocument()
     await waitFor(() => expect(listSessionResources).toHaveBeenCalledWith(SessionId('session-1')))
+  })
+
+  it('keeps the Workspace section closed when a beta saved it closed as Environment', () => {
+    // The section was named Environment before ADR 0080, and its saved state keeps that key.
+    localStorage.setItem('openwaggle:session-summary:session-1:environment', 'false')
+    renderHub()
+    const disclosure = screen.getByRole('button', { name: 'Workspace' })
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(disclosure)
+    expect(localStorage.getItem('openwaggle:session-summary:session-1:environment')).toBe('true')
   })
 
   it('retries the combined status after bounded local recovery fails', () => {
@@ -162,7 +173,7 @@ describe('SessionSummaryHub', () => {
   it('closes a nested menu before dismissing the transient Summary', () => {
     renderHub({ autoHidden: true }, true)
     fireEvent.click(screen.getByText('Session Summary toggle'))
-    fireEvent.click(screen.getByRole('button', { name: 'Environment actions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace actions' }))
     const menuItem = screen.getByRole('menuitem', { name: 'Toggle terminal' })
 
     fireEvent.keyDown(menuItem, { key: 'Escape' })

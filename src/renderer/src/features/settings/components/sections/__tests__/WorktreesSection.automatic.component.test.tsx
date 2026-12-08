@@ -161,7 +161,7 @@ it('settles a failed automatic-removal rule write instead of floating its reject
 it("settles a failed 'New Sessions run in' write instead of floating its rejection", async () => {
   // The Select fires this Settings write with `void`, so a transient Settings IPC failure used
   // to surface as an unhandled renderer rejection (Sentry issue OPENWAGGLE-6).
-  preferences.setDefaultSessionEnvironmentMode.mockRejectedValue(
+  preferences.setDefaultWorkspaceKind.mockRejectedValue(
     new Error('connect ECONNREFUSED 127.0.0.1:443'),
   )
   renderWithQueryClient(<WorktreesSection />)
@@ -170,11 +170,8 @@ it("settles a failed 'New Sessions run in' write instead of floating its rejecti
   fireEvent.change(mode, { target: { value: 'worktree' } })
 
   await waitFor(() =>
-    expect(loggerWarn).toHaveBeenCalledWith(
-      'Failed to change the default Session environment mode',
-      {
-        error: expect.stringContaining('ECONNREFUSED'),
-      },
-    ),
+    expect(loggerWarn).toHaveBeenCalledWith('Failed to change the default Workspace kind', {
+      error: expect.stringContaining('ECONNREFUSED'),
+    }),
   )
 })

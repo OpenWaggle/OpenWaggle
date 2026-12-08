@@ -99,7 +99,7 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 
 ## Managed worktrees
 
-OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle/worktrees/<project folder name>/<workspace ID>`. A new worktree's branch is `ow/session-<workspace ID>`, the same ID as its folder. It can differ from the session ID. Sessions that share a workspace use the same checkout. Worktrees made by older versions keep the names they were created with, so check **Session Summary > Environment** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
+OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle/worktrees/<project folder name>/<workspace ID>`. A new worktree's branch is `ow/session-<workspace ID>`, the same ID as its folder. It can differ from the session ID. Sessions that share a workspace use the same checkout. Worktrees made by older versions keep the names they were created with, so check **Session Summary > Workspace** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
 
 ## Chat folders
 

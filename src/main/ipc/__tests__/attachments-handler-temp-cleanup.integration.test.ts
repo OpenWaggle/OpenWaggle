@@ -18,8 +18,8 @@ const DAY_MS =
 // Cleanup reaches a file only when its name is one the app writes, so this test is what keeps a
 // new writer (a decoded HEIC, a pasted screenshot) from leaving copies behind forever.
 describe('temp attachment cleanup', () => {
-  beforeEach(() => {
-    resetAttachmentHandlerMocks()
+  beforeEach(async () => {
+    await resetAttachmentHandlerMocks()
   })
 
   it('removes the copies the app wrote and leaves every other name alone', async () => {
@@ -37,7 +37,7 @@ describe('temp attachment cleanup', () => {
       'prompt-1700000000000.md',
       'notes.txt',
     ])
-    const { cleanupTempAttachments } = await import('../attachment-temp-files')
+    const { cleanupTempAttachments } = await import('../../utils/attachment-temp-files')
 
     await cleanupTempAttachments()
 
@@ -54,7 +54,7 @@ describe('temp attachment cleanup', () => {
     registerDirectory(directory, staleTimestamp)
     registerFile(pastedImage, 'bytes', 5, staleTimestamp)
     readdirMock.mockResolvedValue(['resource-44444444-4444-4444-8444-444444444444'])
-    const { cleanupTempAttachments } = await import('../attachment-temp-files')
+    const { cleanupTempAttachments } = await import('../../utils/attachment-temp-files')
 
     await cleanupTempAttachments()
 
@@ -66,7 +66,7 @@ describe('temp attachment cleanup', () => {
     const freshImage = `${TEMP_ATTACHMENTS_DIRECTORY}/attachment-33333333-3333-4333-8333-333333333333.jpg`
     registerFile(freshImage, 'bytes', 5, Date.now())
     readdirMock.mockResolvedValue(['attachment-33333333-3333-4333-8333-333333333333.jpg'])
-    const { cleanupTempAttachments } = await import('../attachment-temp-files')
+    const { cleanupTempAttachments } = await import('../../utils/attachment-temp-files')
 
     await cleanupTempAttachments()
 

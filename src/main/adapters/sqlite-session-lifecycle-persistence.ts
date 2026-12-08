@@ -85,7 +85,7 @@ function persistSessionMetadata(
 ) {
   const command = input.request.command
   const explicitTitle = lifecycleTitleFromCommand(command)
-  const environmentMode = workspace.kind === 'managed-worktree' ? 'worktree' : 'local'
+  const workspaceKind = workspace.kind === 'managed-worktree' ? 'worktree' : 'local'
   const worktreePath =
     workspace.kind === 'managed-worktree' && workspace.lifecycle_state === 'ready'
       ? workspace.working_path
@@ -102,7 +102,7 @@ function persistSessionMetadata(
       ) VALUES (
         ${input.session.sessionId}, ${input.session.piSessionId},
         ${input.session.piSessionFile ?? null}, ${projectPath}, ${title}, ${titleSource}, ${0},
-        ${input.now}, ${input.now}, ${branchId}, ${environmentMode}, ${worktreePath},
+        ${input.now}, ${input.now}, ${branchId}, ${workspaceKind}, ${worktreePath},
         ${workspace.worktree_base_ref}, ${workspace.worktree_start_from_origin},
         ${null}
       )

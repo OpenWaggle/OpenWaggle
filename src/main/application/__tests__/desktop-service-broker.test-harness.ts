@@ -90,9 +90,6 @@ export function brokerHarness(
       if (command.service === 'browser' && command.operation === 'deleteOwner') {
         return Effect.succeed({ service: 'browser', operation: 'deleteOwner', value: null })
       }
-      if (command.service === 'terminal' && command.operation === 'closeAllForOwner') {
-        return Effect.succeed({ service: 'terminal', operation: 'closeAllForOwner', value: null })
-      }
       if (command.service === 'browser' && command.operation === 'inspectOwner') {
         return Effect.succeed({
           service: 'browser',

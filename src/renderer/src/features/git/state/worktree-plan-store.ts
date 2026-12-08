@@ -1,9 +1,9 @@
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import { create } from 'zustand'
 
 /** User overrides for a session's worktree plan, layered over the session defaults. */
 export interface WorktreePlanOverride {
-  readonly envMode?: SessionEnvironmentMode
+  readonly workspaceKind?: WorkspaceKind
   readonly baseRef?: string | null
   readonly startFromOrigin?: boolean
   readonly preparationProfileId?: string

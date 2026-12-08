@@ -45,6 +45,14 @@ async function workerHarness() {
   }
 }
 
+/**
+ * The reference has no per-line time limit. With Shiki's 500 ms default, a loaded test run (lint and
+ * typecheck beside the unit tier) ran out of time on the reference's first, cold line and left the
+ * next one in the comment state, so the test failed against a correct worker (#596). The worker
+ * keeps the production limit; the edge-case test warms it first.
+ */
+const REFERENCE_OPTIONS = { lang: 'typescript', theme: 'dark-plus', tokenizeTimeLimit: 0 } as const
+
 describe('syntax worker source viewport tokenization', () => {
   let reference: HighlighterCore
 
@@ -103,9 +111,7 @@ describe('syntax worker source viewport tokenization', () => {
         'export { value }',
         '',
       ].join(newline)
-      const expected = syntaxTokens(
-        reference.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens,
-      )
+      const expected = syntaxTokens(reference.codeToTokens(source, REFERENCE_OPTIONS).tokens)
       const input = {
         type: 'highlight',
         language: 'typescript',
@@ -139,15 +145,22 @@ describe('syntax worker source viewport tokenization', () => {
     'preserves empty lines, bare carriage returns, Unicode, and an unterminated long EOF',
     async (source) => {
       const send = await workerHarness()
-      const expected = syntaxTokens(
-        reference.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens,
-      )
+      const expected = syntaxTokens(reference.codeToTokens(source, REFERENCE_OPTIONS).tokens)
       const input = {
         type: 'highlight',
         language: 'typescript',
         theme: 'dark-plus',
         sourceKey: 'edge',
       } as const
+      // Warms the worker's cold grammar (comments, strings), so its first line also tokenizes
+      // within Shiki's per-line time limit on a loaded run (#596).
+      await send({
+        ...input,
+        sourceKey: 'warm-up',
+        source: '// warm\nconst warm = "up"',
+        requestId: 0,
+        lineRange: { start: 0, end: 2 },
+      })
       await send({ ...input, source, requestId: 1, lineRange: { start: 0, end: 1 } })
       const response = await send({ ...input, requestId: 2, lineRange: { start: 0, end: 100 } })
       expect(response).toMatchObject({ type: 'highlighted', result: { lines: expected } })
@@ -206,9 +219,7 @@ describe('syntax worker source viewport tokenization', () => {
 
     tokenization.highlightThrough(reference, 'typescript', 'dark-plus')
     expect(syntaxTokens(tokenization.tokens)).toEqual(
-      syntaxTokens(
-        reference.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens,
-      ),
+      syntaxTokens(reference.codeToTokens(source, REFERENCE_OPTIONS).tokens),
     )
   })
 })

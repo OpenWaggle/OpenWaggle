@@ -197,6 +197,8 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   workspace_base_ref_mismatch: 'conflict',
   pi_session_file_unusable: 'conflict',
   session_worktree_missing: 'conflict',
+  // Terminals a stopped Host or an older desktop app left may still run there (ADR 0079).
+  terminals_in_doubt: 'conflict',
   profile_name_exists: 'conflict',
   // `access profiles update` or `rotate` names a revoked profile.
   target_profile_revoked: 'conflict',

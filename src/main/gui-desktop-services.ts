@@ -5,8 +5,8 @@ import {
   quarantineDesktopNativeAdmission,
 } from './desktop-native-admission'
 import { browserPreviewViews } from './desktop-shell/browser-preview-views'
+import { cleanupTerminals } from './ipc/terminal-handler'
 import { BrowserPreviewAutomationService } from './ports/browser-preview-automation-service'
-import { TerminalService } from './ports/terminal-service'
 import {
   DesktopNativeQuarantinedError,
   DesktopServiceAttachmentError,
@@ -34,13 +34,13 @@ const RECOVERY_STOPPED_MESSAGE =
 export async function startAppGuiDesktopServices(input: {
   readonly client: GuiSessionHostLifecycle['client']
   readonly runEffect: <A, E>(
-    effect: Effect.Effect<A, E, TerminalService | BrowserPreviewAutomationService>,
+    effect: Effect.Effect<A, E, BrowserPreviewAutomationService>,
   ) => Promise<A>
   readonly disposeRuntime: () => Promise<void>
 }) {
   const services = await input.runEffect(
     Effect.gen(function* () {
-      return { terminal: yield* TerminalService, browser: yield* BrowserPreviewAutomationService }
+      return { browser: yield* BrowserPreviewAutomationService }
     }),
   )
   const executor = makeGuiDesktopServiceExecutor({
@@ -79,7 +79,8 @@ export async function startAppGuiDesktopServices(input: {
       desktopToolsShutDown = true
     },
     beginBrowserShutdown: () => browserPreviewViews.beginShutdown(),
-    closeTerminals: () => Effect.runPromise(services.terminal.closeAll()),
+    // The Session Host owns terminals (ADR 0079); a clean quit asks it to close them.
+    closeTerminals: cleanupTerminals,
     disposeRuntime: input.disposeRuntime,
     closeBrowsers: () => browserPreviewViews.closeAll(),
     // A quarantined process owns no cleanup receipt for the previous desktop.

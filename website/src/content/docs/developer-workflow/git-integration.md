@@ -150,7 +150,7 @@ The right end of the row above the message box shows the run target, the branch 
 
 Before the first message, click the branch to open the picker. Type in **Search branches** to filter local and remote branches. Selecting a branch checks it out in your current checkout, or, for a new worktree, picks the worktree's base without checking anything out.
 
-After the session starts, that control is read-only. Use the branch row in **Session Summary > Environment** to check out another branch, create one from a name you type, or choose **Copy branch name**.
+After the session starts, that control is read-only. Use the branch row in **Session Summary > Workspace** to check out another branch, create one from a name you type, or choose **Copy branch name**.
 
 To rename or delete a branch, or set its upstream, use the [built-in terminal](/docs/developer-workflow/built-in-terminal) or ask the agent to run the Git command. The branch picker does not do these.
 

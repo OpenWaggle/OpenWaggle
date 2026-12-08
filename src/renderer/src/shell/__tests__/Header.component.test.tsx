@@ -80,7 +80,7 @@ const ACTIVE_SESSION: SessionDetail = {
   projectPath: PROJECT,
   createdAt: 1,
   updatedAt: 2,
-  environmentMode: 'worktree',
+  workspaceKind: 'worktree',
   worktreePath: WORKTREE,
 }
 

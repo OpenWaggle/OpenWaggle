@@ -10,6 +10,7 @@ import {
   SessionWorkspaceResourceRepository,
   type WorkspaceOccupant,
 } from '../../ports/session-workspace-resource-repository'
+import { DesktopServiceBroker } from '../../ports/desktop-service-broker'
 import { TerminalService } from '../../ports/terminal-service'
 import { WorkspacePreparationService } from '../../ports/workspace-preparation-service'
 import { removeHostUiWorktree } from '../host-ui-worktree-operation'
@@ -131,6 +132,13 @@ function layer(
       TerminalService,
       fromPartial<TerminalService['Service']>({
         getActivitySnapshot: () => Effect.succeed(snapshot),
+      }),
+    ),
+    Layer.succeed(
+      DesktopServiceBroker,
+      fromPartial<DesktopServiceBroker['Service']>({
+        runWithMutationFence: <A, E, R>(_scope: unknown, operation: Effect.Effect<A, E, R>) =>
+          operation,
       }),
     ),
   )

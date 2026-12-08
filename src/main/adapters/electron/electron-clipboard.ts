@@ -30,6 +30,8 @@ export const electronClipboard: ClipboardShape = {
   readText: () => clipboard.readText(),
   readImage: readClipboardImage,
   writeText: (text) => clipboard.writeText(text),
+  writeRichText: ({ text, html }) =>
+    clipboard.write([new ClipboardItem({ 'text/plain': text, 'text/html': html })]),
   writeImage: async (encodedImage) => {
     const image = nativeImage.createFromBuffer(Buffer.from(encodedImage))
     if (image.isEmpty()) return 'undecodable'

@@ -42,6 +42,8 @@ function testLayer() {
     Layer.succeed(
       DesktopServiceBroker,
       fromPartial<DesktopServiceBroker['Service']>({
+        runWithMutationFence: <A, E, R>(_scope: unknown, operation: Effect.Effect<A, E, R>) =>
+          operation,
         execute: () =>
           Effect.succeed({ service: 'browser', operation: 'deleteOwner', value: null } as const),
       }),

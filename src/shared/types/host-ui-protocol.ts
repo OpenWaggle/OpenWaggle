@@ -179,7 +179,6 @@ export const HOST_UI_REVISION_10_REQUIRED_CHANNELS = [
 
 export const HOST_UI_REVISION_9_REQUIRED_CHANNELS = [
   'workspace-files:authorize-project',
-  'inline-visualization:prepare-source',
 ] as const satisfies readonly IpcInvokeChannel[]
 
 /** Channels introduced in revision 7. Changed channels may still have a legacy dispatcher. */

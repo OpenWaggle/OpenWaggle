@@ -28,7 +28,6 @@ function getDatabasePath() {
 }
 
 export type { AppDatabaseAccess } from './database-access-mode'
-export { isAppDatabaseClientIsolated } from './database-access-mode'
 
 let databaseLayerCreated = false
 

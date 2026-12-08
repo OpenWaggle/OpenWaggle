@@ -29,7 +29,7 @@ describe('settings appearance, shortcuts, and Pi preferences', () => {
     expect(handler).toBeDefined()
 
     const update = {
-      defaultSessionEnvironmentMode: 'worktree',
+      defaultWorkspaceKind: 'worktree',
       diffSyntaxTheme: 'pierre-dark-vibrant',
       syntaxThemeSelections: {
         light: 'bundled:github-light',

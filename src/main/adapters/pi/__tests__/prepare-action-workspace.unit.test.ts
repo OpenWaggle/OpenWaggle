@@ -48,7 +48,7 @@ describe('preparation around worktree birth', () => {
     const result = await Effect.runPromise(
       prepareActionWorkspace(
         fromPartial<AgentKernelRunInput>({
-          session: { id: SessionId('session'), projectPath, environmentMode: 'worktree' },
+          session: { id: SessionId('session'), projectPath, workspaceKind: 'worktree' },
           signal: new AbortController().signal,
         }),
         {
@@ -113,7 +113,7 @@ describe('preparation around worktree birth', () => {
     const result = await Effect.runPromise(
       prepareActionWorkspace(
         fromPartial<AgentKernelRunInput>({
-          session: { id: SessionId('session'), projectPath, environmentMode: 'worktree' },
+          session: { id: SessionId('session'), projectPath, workspaceKind: 'worktree' },
           signal: new AbortController().signal,
         }),
         {
@@ -158,7 +158,7 @@ describe('preparation around worktree birth', () => {
       Effect.runPromise(
         prepareActionWorkspace(
           fromPartial<AgentKernelRunInput>({
-            session: { id: SessionId('session'), projectPath, environmentMode: 'worktree' },
+            session: { id: SessionId('session'), projectPath, workspaceKind: 'worktree' },
             signal: new AbortController().signal,
           }),
           {
@@ -225,7 +225,7 @@ describe('Setup launch step', () => {
     await Effect.runPromise(
       prepareActionWorkspace(
         fromPartial<AgentKernelRunInput>({
-          session: { id: SessionId('session'), projectPath, environmentMode: 'worktree' },
+          session: { id: SessionId('session'), projectPath, workspaceKind: 'worktree' },
           signal: new AbortController().signal,
           onWorktreeLaunch,
         }),

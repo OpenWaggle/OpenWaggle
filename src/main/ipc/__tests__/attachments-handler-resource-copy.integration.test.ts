@@ -1,39 +1,42 @@
 import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ocrRecognizeMock, parserWorkerMock } from './attachment-extraction-mocks.test-support'
+import type { PreparedAttachment } from '@shared/types/agent'
 import {
   files,
-  loadAttachmentHandlers,
-  registeredHandler,
+  hostOperation,
   resetAttachmentHandlerMocks,
+  runWithAttachmentStore,
   writeFileMock,
 } from './attachments-handler.test-harness'
 
 const PRIVATE_ATTACHMENT_FILE_MODE = 0o600
 
-describe('managed Session resource attachment copies', () => {
-  let prepareRegisteredImageAttachmentFromBytes: Awaited<
-    ReturnType<typeof loadAttachmentHandlers>
-  >['prepareRegisteredImageAttachmentFromBytes']
-  let discardRegisteredImageAttachment: Awaited<
-    ReturnType<typeof loadAttachmentHandlers>
-  >['discardRegisteredImageAttachment']
-  let hydrateAttachmentSources: Awaited<
-    ReturnType<typeof loadAttachmentHandlers>
-  >['hydrateAttachmentSources']
-  let registerAttachmentHandlers: Awaited<
-    ReturnType<typeof loadAttachmentHandlers>
-  >['registerAttachmentHandlers']
+async function prepareRegisteredImageAttachmentFromBytes(input: {
+  readonly bytes: Uint8Array
+  readonly fileName: string
+  readonly mimeType: string
+}) {
+  const { prepareImageAttachmentFromBytes } =
+    await import('../../application/host-image-attachment-operations')
+  return runWithAttachmentStore(prepareImageAttachmentFromBytes(input))
+}
 
+async function discardRegisteredImageAttachment(attachment: PreparedAttachment) {
+  await (
+    await hostOperation('attachments:discard')
+  )(attachment)
+}
+
+async function hydrateAttachmentSources(attachments: readonly PreparedAttachment[]) {
+  const hydration = await import('../../utils/attachment-hydration')
+  return hydration.hydrateAttachmentSources(attachments)
+}
+
+// The Session Host writes the copy of an image that exists only as bytes (ADR 0079).
+describe('Session Host image attachment copies', () => {
   beforeEach(async () => {
-    resetAttachmentHandlerMocks()
-    ;({
-      discardRegisteredImageAttachment,
-      hydrateAttachmentSources,
-      prepareRegisteredImageAttachmentFromBytes,
-      registerAttachmentHandlers,
-    } = await loadAttachmentHandlers())
-    registerAttachmentHandlers()
+    await resetAttachmentHandlerMocks()
   })
 
   it('registers an isolated private copy, named as the person sees it, outside the managed store', async () => {
@@ -102,13 +105,12 @@ describe('managed Session resource attachment copies', () => {
       fileName: 'Architecture diagram.png',
       mimeType: 'image/png',
     })
-    const discard = registeredHandler('attachments:discard')
-    if (!discard) throw new Error('Expected the attachment discard handler.')
+    const discard = await hostOperation('attachments:discard')
 
-    await expect(
-      discard({}, { ...attachment, sizeBytes: attachment.sizeBytes + 1 }),
-    ).rejects.toThrow('does not match prepared capability')
-    await expect(discard({}, { ...attachment, origin: 'user-file' })).rejects.toThrow(
+    await expect(discard({ ...attachment, sizeBytes: attachment.sizeBytes + 1 })).rejects.toThrow(
+      'does not match prepared capability',
+    )
+    await expect(discard({ ...attachment, origin: 'user-file' })).rejects.toThrow(
       'Only an undelivered Session resource attachment can be discarded',
     )
 

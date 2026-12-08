@@ -30,7 +30,11 @@ export function fakeElectron() {
   const app = new FakeApp()
   const powerMonitor = new EventEmitter()
   const autoUpdater = new EventEmitter()
-  const clipboardState: { text: string; image: FakeNativeImage | null } = { text: '', image: null }
+  const clipboardState: { text: string; html: string | null; image: FakeNativeImage | null } = {
+    text: '',
+    html: null,
+    image: null,
+  }
   const safeStorageState = { available: true }
   const handed: string[] = []
   const shellState = { handed, beeps: 0 }
@@ -87,7 +91,10 @@ export function fakeElectron() {
     // Electron 44's W3C-shaped clipboard: every read and write is asynchronous.
     clipboard: {
       readText: async () => clipboardState.text,
-      writeText: async (text: string) => void (clipboardState.text = text),
+      writeText: async (text: string) => {
+        clipboardState.text = text
+        clipboardState.html = null
+      },
       read: async () => {
         const entries: Record<string, Blob | string> = { 'text/plain': clipboardState.text }
         if (clipboardState.image) {
@@ -105,6 +112,8 @@ export function fakeElectron() {
           }
           const text = item.entries['text/plain']
           if (typeof text === 'string') clipboardState.text = text
+          const html = item.entries['text/html']
+          clipboardState.html = typeof html === 'string' ? html : null
         }
       },
     },

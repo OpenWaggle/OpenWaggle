@@ -3,6 +3,10 @@ import {
   normalizeTerminalEnvironment,
   terminalEnvironmentsEqual,
 } from '@shared/utils/terminal-environment'
+import {
+  TerminalNewShellRefusedError,
+  type TerminalOpenOptions,
+} from '../../ports/terminal-service'
 import type { TerminalRecord } from './terminal-records'
 
 /**
@@ -56,4 +60,17 @@ export function decideTerminalOpen(
   // pending shell instead of incrementing the generation and spawning twice.
   if (record.exitCode === null) return { kind: 'reuse-spawning' } satisfies TerminalOpenDecision
   return { kind: 'respawn' } satisfies TerminalOpenDecision
+}
+
+/**
+ * Throws when the open would start a shell, rather than attach to the one running or starting,
+ * and the caller refuses that (a draining Session Host, ADR 0079).
+ */
+export function refuseRefusedShellStart(
+  decision: TerminalOpenDecision,
+  options: TerminalOpenOptions,
+) {
+  const startsShell =
+    decision.kind === 'create' || decision.kind === 'respawn' || decision.kind === 'context-change'
+  if (startsShell && options.refuseNewShell?.() === true) throw new TerminalNewShellRefusedError()
 }

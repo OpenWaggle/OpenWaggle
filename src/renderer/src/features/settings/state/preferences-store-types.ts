@@ -17,7 +17,7 @@ import type {
 import type { BrowserProfile } from '@shared/types/browser-profile'
 import type { DesktopNotificationSettings } from '@shared/types/desktop-notification'
 import type { ProjectPreferencesUpdatePayload } from '@shared/types/openwaggle-api-project'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import type {
   BrowserLinkTarget,
   DiffSyntaxTheme,
@@ -58,7 +58,7 @@ export interface PreferencesState {
   /** Settings → Notifications (ADR 0062), saved whole. */
   setDesktopNotifications: (value: DesktopNotificationSettings) => Promise<void>
   setDefaultAuthorizationMode: (mode: AgentAuthorizationMode) => Promise<void>
-  setDefaultSessionEnvironmentMode: (mode: SessionEnvironmentMode) => Promise<void>
+  setDefaultWorkspaceKind: (mode: WorkspaceKind) => Promise<void>
   /** Automatic worktree removal (ADR 0060), app-wide and off until the user turns it on. */
   setAutomaticWorktreeRemoval: (value: AutomaticWorktreeRemovalSettings) => Promise<void>
   setMultiAgentEnabled: (enabled: boolean) => Promise<void>

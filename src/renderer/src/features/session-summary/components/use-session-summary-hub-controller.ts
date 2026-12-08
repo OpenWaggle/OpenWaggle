@@ -23,6 +23,11 @@ import {
 const logger = createRendererLogger('session-summary')
 const SESSION_SUMMARY_RESOURCE_PAGE_SIZE = 6
 const SESSION_SUMMARY_CHANGE_REQUEST_PAGE_SIZE = 50
+/**
+ * The Workspace section was named Environment before ADR 0080. Its saved open or closed state
+ * keeps the old storage key, so a Summary the user collapsed stays collapsed after the update.
+ */
+const WORKSPACE_DISCLOSURE_STORAGE_KEY = 'environment'
 
 function runSessionQuickAction(input: {
   readonly quickAction: SessionSummaryGitAction
@@ -134,8 +139,8 @@ function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisi
     if (git.workingPath) void git.refreshStatus(git.workingPath)
   }
   return {
-    environment: {
-      environmentMode: input.session?.environmentMode ?? 'local',
+    workspace: {
+      workspaceKind: input.session?.workspaceKind ?? 'local',
       workingPath: git.workingPath,
       gitStatus: git.status,
       vcsStatus: combined.status,
@@ -241,14 +246,14 @@ function useSessionSummaryResourceController(
 export function useSessionSummaryHubController(input: SessionSummaryHubInput) {
   const sessionId = input.session ? String(input.session.id) : 'none'
   const panel = useSessionSummaryPanelLifecycle(input, sessionId)
-  const environment = usePersistedSummaryDisclosure(sessionId, 'environment', true)
+  const workspace = usePersistedSummaryDisclosure(sessionId, WORKSPACE_DISCLOSURE_STORAGE_KEY, true)
   const changeRequests = usePersistedSummaryDisclosure(sessionId, 'change-requests', true)
   const outputs = usePersistedSummaryDisclosure(sessionId, 'outputs', false)
   const sources = usePersistedSummaryDisclosure(sessionId, 'sources', false)
   const sessionGit = useSessionSummaryGitController(input, panel.visible)
   // A Chat works in its own folder, which has no Git (ADR 0076).
-  const workingPath = sessionGit.environment.workingPath ?? chatFolderOf(input.session)
-  const git = { ...sessionGit, environment: { ...sessionGit.environment, workingPath } }
+  const workingPath = sessionGit.workspace.workingPath ?? chatFolderOf(input.session)
+  const git = { ...sessionGit, workspace: { ...sessionGit.workspace, workingPath } }
   const resources = useSessionSummaryResourceController(
     sessionId,
     input.session !== null,
@@ -260,7 +265,7 @@ export function useSessionSummaryHubController(input: SessionSummaryHubInput) {
   return {
     sessionId,
     panel,
-    disclosures: { environment, changeRequests, outputs, sources },
+    disclosures: { workspace, changeRequests, outputs, sources },
     git,
     resources,
   }

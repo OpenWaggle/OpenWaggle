@@ -10,14 +10,13 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
-import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../filesystem-workspace-file-service', () => ({
+vi.mock('../workspace-file-index', () => ({
   invalidateWorkspaceFileIndex: vi.fn(),
 }))
 
-import type { RendererSurface } from '../../ports/desktop-shell/renderer-surfaces'
+import type { WorkspaceFileWatchSubscriber } from '../../ports/workspace-file-service'
 import { unwatchWorkspaceFiles, watchWorkspaceFiles } from '../workspace-file-watcher'
 import { WorkspaceGitIgnoreFilter } from '../workspace-git-ignore-filter'
 
@@ -37,19 +36,22 @@ function repository() {
   return root
 }
 
+function recordingSubscriber(id: number) {
+  const events: WorkspaceFilesChangedEvent[] = []
+  const subscriber: WorkspaceFileWatchSubscriber = {
+    id: `stream-${String(id)}`,
+    deliver: (event) => {
+      events.push(event)
+    },
+    isClosed: () => false,
+  }
+  return { events, subscriber }
+}
+
 describe.skipIf(process.platform === 'linux')('native recursive workspace watcher (D10)', () => {
   it('reports changes in one recursive watcher, without paths git ignores', async () => {
     const root = repository()
-    const events: WorkspaceFilesChangedEvent[] = []
-    const subscriber = fromPartial<RendererSurface>({
-      id: 1,
-      isDestroyed: () => false,
-      once: vi.fn(),
-      removeListener: vi.fn(),
-      send: (_channel: string, payload: WorkspaceFilesChangedEvent) => {
-        events.push(payload)
-      },
-    })
+    const { events, subscriber } = recordingSubscriber(1)
     await watchWorkspaceFiles(root, subscriber)
     // FSEvents starts delivering shortly after the stream is created.
     await new Promise((resolve) => setTimeout(resolve, 300))
@@ -66,7 +68,7 @@ describe.skipIf(process.platform === 'linux')('native recursive workspace watche
       { timeout: 5_000, interval: 50 },
     )
     await new Promise((resolve) => setTimeout(resolve, 400))
-    await unwatchWorkspaceFiles(root, 1)
+    await unwatchWorkspaceFiles(root, subscriber.id)
 
     const reported = new Set(events.flatMap((event) => event.paths))
     expect(reported.has('src/index.ts')).toBe(true)
@@ -76,20 +78,6 @@ describe.skipIf(process.platform === 'linux')('native recursive workspace watche
     expect(events.every((event) => event.workingPath === root && !event.overflow)).toBe(true)
   })
 })
-
-function recordingSubscriber(id: number) {
-  const events: WorkspaceFilesChangedEvent[] = []
-  const subscriber = fromPartial<RendererSurface>({
-    id,
-    isDestroyed: () => false,
-    once: vi.fn(),
-    removeListener: vi.fn(),
-    send: (_channel: string, payload: WorkspaceFilesChangedEvent) => {
-      events.push(payload)
-    },
-  })
-  return { events, subscriber }
-}
 
 async function reported(events: WorkspaceFilesChangedEvent[], relative: string) {
   await vi.waitFor(
@@ -116,7 +104,7 @@ describe.skipIf(process.platform === 'linux')('git ignore sources (review R5 P3-
     try {
       await reported(events, 'gen/new.ts')
     } finally {
-      await unwatchWorkspaceFiles(root, 7)
+      await unwatchWorkspaceFiles(root, subscriber.id)
     }
   }
 

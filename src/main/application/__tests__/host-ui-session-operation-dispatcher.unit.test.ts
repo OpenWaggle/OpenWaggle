@@ -152,6 +152,10 @@ describe('Host-backed Session GUI operation dispatcher', () => {
     )
   })
 
+  it('leaves resource attach to the attachments area of revision 34', () => {
+    expect(isHostBackedSessionGuiChannel('sessions:resources:prepare-attachment')).toBe(false)
+  })
+
   it('covers the complete Session subset of the shared Host UI protocol', () => {
     expect(HOST_BACKED_GUI_CHANNELS.filter(isHostBackedSessionGuiChannel)).toEqual(
       EXPECTED_SESSION_CHANNELS,

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { supportedRevisionsForCommand } from '../local-session-client'
 
 describe('Local Session workspace authorization revision', () => {
-  it.each(['workspace-files:authorize-project', 'inline-visualization:prepare-source'])(
+  it.each(['workspace-files:authorize-project'])(
     'keeps revision nine as the minimum for %s',
     (channel) => {
       const payload = decodeLocalSessionCommandPayload({

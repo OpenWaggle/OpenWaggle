@@ -13,6 +13,10 @@ import {
   sessionResourceTargetLimitSchema,
 } from '@shared/schemas/session-resource'
 import { SessionId } from '@shared/types/brand'
+import {
+  HOST_UI_REVISION_34_REQUIRED_CHANNELS,
+  type HostUiRevision34Channel,
+} from '@shared/types/host-ui-machine-channels/revision-34'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import * as Effect from 'effect/Effect'
 import { SessionRepository } from '../ports/session-repository'
@@ -32,10 +36,18 @@ import {
 import { withSessionResourceLock } from './session-resource-lock'
 import { recordSessionChangeRequest } from './session-resource-recording'
 
-export type HostUiSessionResourceChannel = Extract<
-  HostBackedGuiChannel,
-  `sessions:resources:${string}`
+/** Revision 34 routes `sessions:resources:prepare-attachment` through the attachments area. */
+export type HostUiSessionResourceChannel = Exclude<
+  Extract<HostBackedGuiChannel, `sessions:resources:${string}`>,
+  HostUiRevision34Channel
 >
+
+const REVISION_34_CHANNELS: ReadonlySet<string> = new Set(HOST_UI_REVISION_34_REQUIRED_CHANNELS)
+
+/** A `sessions:*` channel that no revision 34 machine area owns. */
+export function isSessionChannelOutsideMachineAreas(channel: HostBackedGuiChannel) {
+  return channel.startsWith('sessions:') && !REVISION_34_CHANNELS.has(channel)
+}
 
 const LEGACY_PAGE_SIZE = 100
 const THIRD_ARGUMENT = 2
@@ -209,7 +221,7 @@ function recordChangeRequest(args: readonly unknown[]) {
 export function isHostUiSessionResourceChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostUiSessionResourceChannel {
-  return channel.startsWith('sessions:resources:')
+  return channel.startsWith('sessions:resources:') && isSessionChannelOutsideMachineAreas(channel)
 }
 
 export function dispatchHostUiSessionResourceOperation(

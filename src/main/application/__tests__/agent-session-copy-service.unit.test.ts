@@ -238,7 +238,7 @@ describe('agent session copy commands', () => {
       piSessionId: 'pi-session-forked',
       piSessionFile: '/tmp/pi-session-forked.jsonl',
       // Inherited from the source session, so the fork keeps its isolation.
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
       // And its MCP switch: a fork of a Session with MCP off starts with MCP off.
       copyMcpSwitchFrom: 'session-1',
     })

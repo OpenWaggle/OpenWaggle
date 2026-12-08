@@ -1,8 +1,26 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { duplicateWorkspaceEntry, moveWorkspaceEntry } from '../workspace-entry-mutations'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const trash = vi.hoisted(() => {
+  const items: string[] = []
+  return { items }
+})
+
+// The OsShell port the Session Host trashes through (ADR 0064), not Electron's shell.
+vi.mock('../../desktop-shell/os-shell', () => ({
+  osShell: {
+    trashItem: async (target: string) => {
+      trash.items.push(target)
+      const { rm } = await import('node:fs/promises')
+      await rm(target, { recursive: true })
+    },
+  },
+}))
+
+const { duplicateWorkspaceEntry, moveWorkspaceEntry, trashWorkspaceEntry } =
+  await import('../workspace-entry-mutations')
 
 describe('workspace entry mutations', () => {
   let temporaryRoot = ''
@@ -16,7 +34,35 @@ describe('workspace entry mutations', () => {
   })
 
   afterEach(async () => {
+    trash.items.length = 0
     await fs.rm(temporaryRoot, { recursive: true, force: true })
+  })
+
+  it('moves an entry to the Trash through the OsShell port', async () => {
+    const projectRoot = await fs.realpath(projectPath)
+
+    await expect(trashWorkspaceEntry({ projectPath, path: 'src/alpha.ts' })).resolves.toEqual({
+      path: 'src/alpha.ts',
+      projectRoot,
+    })
+
+    expect(trash.items).toEqual([path.join(projectRoot, 'src', 'alpha.ts')])
+  })
+
+  it('trashes an overwritten destination through the OsShell port', async () => {
+    await fs.writeFile(path.join(projectPath, 'src', 'beta.ts'), 'old')
+
+    await moveWorkspaceEntry({
+      projectPath,
+      path: 'src/alpha.ts',
+      targetPath: 'src/beta.ts',
+      overwrite: true,
+    })
+
+    expect(trash.items).toEqual([path.join(await fs.realpath(projectPath), 'src', 'beta.ts')])
+    await expect(fs.readFile(path.join(projectPath, 'src', 'beta.ts'), 'utf8')).resolves.toBe(
+      'export const alpha = 1\n',
+    )
   })
 
   it.each([

@@ -1,5 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import { SupportedModelId } from '@shared/types/brand'
+import type { HostUiRevision34Channel } from '@shared/types/host-ui-machine-channels/revision-34'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type { IpcInvokeArgs, IpcInvokeReturn } from '@shared/types/ipc'
 import * as Effect from 'effect/Effect'
@@ -85,6 +86,7 @@ import {
   dispatchHostUiSessionResourceOperation,
   type HostUiSessionResourceChannel,
   isHostUiSessionResourceChannel,
+  isSessionChannelOutsideMachineAreas,
 } from './host-ui-session-resource-operation-dispatcher'
 import { regenerateSessionTitleOperation } from './host-ui-session-title-operation'
 
@@ -92,7 +94,10 @@ const TWO_ARGUMENTS = 2
 const THREE_ARGUMENTS = 3
 const FOUR_ARGUMENTS = 4
 
-export type HostBackedSessionGuiChannel = Extract<HostBackedGuiChannel, `sessions:${string}`>
+export type HostBackedSessionGuiChannel = Exclude<
+  Extract<HostBackedGuiChannel, `sessions:${string}`>,
+  HostUiRevision34Channel
+>
 
 type SessionOperationServices =
   | SessionProjectionRepository
@@ -283,7 +288,7 @@ function getTurnDiffFiles(args: readonly unknown[]) {
 export function isHostBackedSessionGuiChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostBackedSessionGuiChannel {
-  return channel.startsWith('sessions:')
+  return isSessionChannelOutsideMachineAreas(channel)
 }
 
 export function dispatchHostBackedSessionGuiOperation<C extends HostUiSessionResourceChannel>(

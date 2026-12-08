@@ -10,7 +10,7 @@ interface ComposerSessionSetupDockProps {
   readonly strip: SessionContextRowState
 }
 
-/** The launch-only environment and ref controls docked into the top of the composer. */
+/** The launch-only Workspace kind and ref controls docked into the top of the composer. */
 export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetupDockProps) {
   const worktreeRecovery = strip.sendPlan.kind === 'worktree-missing'
   const visible = section.status === 'ready' && (section.isFirstMessage || worktreeRecovery)
@@ -55,7 +55,10 @@ export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetu
               </>
             ) : null}
           </div>
-          {visible && strip.editable && strip.envMode === 'worktree' && section.projectPath ? (
+          {visible &&
+          strip.editable &&
+          strip.workspaceKind === 'worktree' &&
+          section.projectPath ? (
             <WorktreePreparationChoice projectPath={section.projectPath} />
           ) : null}
         </ComposerDock>

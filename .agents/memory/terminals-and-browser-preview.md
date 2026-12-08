@@ -1,6 +1,6 @@
 # Terminals and Browser preview
 
-Session-bound terminals (ADR 0030) and the Session-owned Browser preview (ADR 0031):
+Session-bound terminals (ADR 0030, in the Session Host since ADR 0079) and the Session-owned Browser preview (ADR 0031):
 PTY lifecycle and shutdown, Windows ConPTY/WinPTY, xterm behaviour, native preview views,
 owner leases, profiles, recording, and GUI versus Host native ownership.
 Load when touching `features/terminal`, `adapters/terminal`, `browser-preview-*` or
@@ -18,6 +18,22 @@ Windows ConPTY roots enter a per-terminal Job while suspended; WinPTY's agent en
 Attach history is a replay, never live output (issue #385). Through `1.0.0-beta.26` the hot scrollback sanitizer stripped only OSC 10/11/12 colour queries, so Pi's TUI palette probe (`OSC 4;n;?` for colours 0-15) stayed in scrollback; every reattach replayed it, xterm answered it, and `term.onData` sent the answers (`4;0;rgb:0d0d/0f0f/1212;...`) to the shell prompt as typed input, one more copy per reattach. The query classifier now lives in `@shared/utils/terminal-escape-sequences` (OSC 4/5/10-19/52 with a `?` field, CSI `n`/`c`/`>c`/`>q`/`$p`/`?u`/XTWINOPS reports, DCS `$q`/`+q`, ESC `Z`), used by the main sanitizer and again by `createTerminalOutputDelivery.applySnapshot` before writing history. The renderer also keeps a replay window: `isReplaying()` is true from queueing the snapshot until xterm runs the last slice's write callback, and `connectTerminalInput` drops ESC-introduced `onData` chunks in that window unless a user-input DOM event is being dispatched (a tracked event's `eventPhase` is not `NONE`). That catches reports no strip can remove, such as the focus report xterm sends when replayed `?1004h` enables focus reporting. xterm's public `onData` does not say whether data came from the user, and its parser runs in timer tasks between DOM events, so a plain time window would also eat keystrokes; plain text is always forwarded because xterm emits IME text from a timer after composition. Live output queued behind the replay is answered in order because xterm's `WriteBuffer` runs each write's callback right after parsing it, before the next write. `onBinary` is not wired: xterm emits it only for X10 mouse reports. Action output views set `disableStdin`, which makes xterm's `triggerDataEvent` return early, and their history has every VT control stripped in main, so they cannot answer anything.
 
 Terminal file links inside the Working path open in OpenWaggle. Absolute links outside it use the remembered curated external-editor choice, preserve line and column in both CLI and macOS app-bundle fallbacks, and fail visibly when no supported editor exists; never delegate them to an arbitrary OS default application.
+
+## Terminals in the Session Host (ADR 0079, PR 1 package B)
+
+From revision 34 the Host runs `NodePtyTerminalServiceLive` (`runtime-desktop-services.ts`); the window only relays. Each terminal channel is a `machine` frame on lane `terminal:<ownerKey>:<terminalId>` (`ipc/terminal-handler.ts`, `machineHandle`). A surface is `<connectionId>/<webContentsId>.<pageLoad>` (`TerminalSurfaceId`): GUI main appends its page (`terminal-page-surfaces.ts`) to open, restart and detach, and bumps the load counter on `did-start-loading` and `render-process-gone`, so a reloaded page never inherits the old page's attachment. `ConnectionTerminalEventSink` opens one stream per (connection, terminal), names the pages in `surfaces`, and returns the page count only once the frame is queued (it waits for the 8 MiB connection credit), so the one-chunk-in-flight rule and the PTY backlog pause still bound everything. GUI main sends each event to its pages and returns the renderer's `terminal:ack-output` as a `terminal-output` stream ack; a chunk no live page takes is acknowledged at once. Activity is a latest-only `terminal-activity` stream per bound connection.
+
+A lost connection detaches its pages in the Host (`host-terminal-connections.ts`); on reconnect GUI main sends `reattach-required` to each pane it relayed, and the pane opens the terminal again and redraws from the snapshot (`terminal-pane-open.ts`). When the last connection that used terminals closes with shells still running, a 10-minute grace holds a drain-neutral `terminal` liveness owner, then `closeAll` keeps history. A clean quit sends `terminal:close-all` from `cleanupTerminals`.
+
+Every terminal machine request that changes state runs `Effect.uninterruptible` (`host-ui-terminal-dispatcher.ts`): requests race the connection's abort signal, which fires when the app quits or dies, and an interrupted close-all would leave shells for the grace instead of closing them. Reads stay interruptible.
+
+The terminal journal (migration 95) records each live root on every record change through a serialized writer; zero roots writes `closed_at`. In doubt means another instance's open rows, or a `legacy-desktop` row the migration copied from an active revision-33 `desktop_native_owner`. Refusals sit inside the Host's own terminal fence plus the broker's browser fence (`session-desktop-removal.ts`, `host-ui-worktree-operation.ts`); the Host's `TerminalService.runWithMutationFence` is now in-process, so the browser fence must be taken explicitly. The GUI's native admission no longer gates PTY spawn.
+
+The Host makes its terminal service on first use. `node-pty-terminal-service.ts` is the layer and lazy wrapper; `terminal/host-terminal-service-factory.ts` (Electron-bound app version and history directory) is a dynamic import. The main bundle is one file (`codeSplitting: false`), so the dynamic import defers evaluating that module, not loading the code; what a Host that never opens a terminal skips is making the history store, PTY runner and process inspector. `terminal/node-pty-terminal-service-core.ts` has no Electron import, so `bun scripts/benchmark-terminal-*.ts` run outside Electron. Echo latency (`bun scripts/benchmark-terminal-echo-latency.ts`): the app side (`benchmark-terminal-echo-client.ts`) is its own process on the real socket and times from its `terminal:write` to the echo's output event, without the renderer hop. December 2026 on an M-series Mac: p95 about 20 ms idle, 74 ms with 8 to 40 ms Host main-thread slices, 210 ms with 36 and 116 ms slices (over the 100 ms budget; the remedy is PTY I/O in a Host-owned child, plan §3.B). The output benchmark's start marker can be eaten by an interactive oh-my-zsh update prompt on a developer machine.
+
+Terminal environment: the Host hydrates `process.env` from the login shell (`installDesktopShellEnvironment` in `session-host-cli-entry.ts`) and the PTY runner waits for it, as GUI main did. What differs is the launcher. A Host the `openwaggle` CLI starts inherits that terminal's session, so `withoutLaunchingTerminalSession` (`launching-terminal-environment.ts`, used by `getInteractiveTerminalEnv`) drops multiplexer, emulator-window and activated Python/Conda variables, their PATH `bin` entries, `SHLVL` and `OLDPWD`. SSH variables, locale, proxies and the SSH agent stay. Not handled: a Linux Host started from a console or SSH login has no `DISPLAY`/`WAYLAND_DISPLAY`, so its terminals cannot open GUI programs (PR 2 ledger item: take them from the connected desktop app).
+
+Downgrades: beta.52's `planSessionHostLedgerUpgrade` throws on any ledger row it does not know ("incompatible or mixed identities"), so after migration 95 (or any later migration) a beta.52 Host refuses to open the database. Downgrades are unsupported; this is the fail-closed rule, not a terminal-specific bug.
 
 ## Session-owned Browser preview (ADR 0031, September 2026)
 
@@ -69,8 +85,10 @@ The September 12 T3 Code comparison at `b1e223e2b0d87124883b1410ab52dd6a1338e40d
 
 ## Filed under "Session Host authority and subscriptions are live boundaries"
 
-Session Host authority does not imply native desktop ownership: GUI owns actual PTYs/WebContents,
-Host owns canonical mutations and uses the revision-11 authenticated desktop reverse bridge.
+Session Host authority does not imply native desktop ownership: GUI owns actual WebContents
+(browser previews), Host owns canonical mutations and uses the revision-11 authenticated desktop
+reverse bridge for them. Since revision 34 the Host owns PTYs itself and the bridge carries no
+terminal command (see "Terminals in the Session Host" above).
 Native fences and exact GUI/Host closure receipts are durable. A released token remains until its
 GUI native hold is acknowledged; lease expiry or PID absence never establishes process settlement.
 Unclean GUI ownership and orphan active Host mutation fences remain in doubt, not auto-released.

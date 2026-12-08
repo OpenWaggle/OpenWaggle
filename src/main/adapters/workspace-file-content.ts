@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type { WorkspaceTextEncoding } from '@shared/types/workspace-files'
 
 const BYTE_ZERO = 0
@@ -182,15 +181,4 @@ export function workspaceFilePreviewKind(extension: string, buffer: Uint8Array) 
   if (extension === '.md' || extension === '.mdx') return 'markdown' as const
   if (extension === '.html' || extension === '.htm') return 'html' as const
   return hasBinaryBytes(buffer) ? ('binary' as const) : ('text' as const)
-}
-
-export function workspaceFileRevision(
-  modifiedAt: number,
-  size: number,
-  observedContent?: Uint8Array,
-) {
-  const digest = observedContent
-    ? createHash('sha256').update(observedContent).digest('hex')
-    : 'unobserved'
-  return `${String(modifiedAt)}:${String(size)}:${digest}`
 }

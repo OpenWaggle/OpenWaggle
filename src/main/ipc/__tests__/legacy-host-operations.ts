@@ -43,6 +43,10 @@ import {
   setHostUiExtensionTrusted,
 } from '../../application/host-ui-extension-operations'
 import { optionalHostUiProviderCatalogScope } from '../../application/host-ui-operation-validation'
+import {
+  dispatchHostUiGitOperation,
+  isHostUiGitChannel,
+} from '../../application/host-ui-git-dispatcher'
 import { getHostUiProviderModels } from '../../application/host-ui-provider-operation'
 import {
   dispatchHostUiConfigOperation,
@@ -260,6 +264,13 @@ export function legacyHostOperation<C extends HostBackedGuiChannel>(channel: C) 
     // Settings > Worktrees came after A-F5; its channels run the Host's own operation.
     return ((_event, ...args) =>
       dispatchHostUiWorktreesOperation(channel, args)) satisfies LegacyHostOperation<C>
+  }
+  if (!operation && isHostUiGitChannel(channel)) {
+    // Git moved into the Session Host in revision 34 (ADR 0079); it runs the Host's own operation.
+    return ((_event, ...args) =>
+      dispatchHostUiGitOperation(channel, args, {
+        negotiatedRevision: undefined,
+      })) satisfies LegacyHostOperation<C>
   }
   if (!operation && isHostUiConfigChannel(channel)) {
     // Pi and project config moved to the Host in revision 34 (ADR 0079, package G); each channel

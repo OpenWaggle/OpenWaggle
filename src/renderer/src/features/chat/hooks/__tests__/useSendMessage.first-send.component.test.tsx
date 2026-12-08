@@ -24,11 +24,11 @@ const {
   snapshotDraftWorktreePlanMock: vi.fn<
     () => {
       projectPath: string
-      plan: { envMode: 'worktree'; baseRef: string; preparationProfileId?: string }
+      plan: { workspaceKind: 'worktree'; baseRef: string; preparationProfileId?: string }
     }
   >(() => ({
     projectPath: '/repo',
-    plan: { envMode: 'worktree' as const, baseRef: 'main' },
+    plan: { workspaceKind: 'worktree' as const, baseRef: 'main' },
   })),
 }))
 
@@ -81,16 +81,17 @@ describe("a session's first send", () => {
         async (_projectPath: string, profileId: string | undefined) => profileId ?? 'default',
       )
     sendMessageMock.mockClear()
-    snapshotDraftWorktreePlanMock
-      .mockReset()
-      .mockReturnValue({ projectPath: '/repo', plan: { envMode: 'worktree', baseRef: 'main' } })
+    snapshotDraftWorktreePlanMock.mockReset().mockReturnValue({
+      projectPath: '/repo',
+      plan: { workspaceKind: 'worktree', baseRef: 'main' },
+    })
     useChatStore.setState({ sessionById: new Map() })
   })
 
   it('persists the chosen profile before the first turn and retains the new session on preparation failure', async () => {
     snapshotDraftWorktreePlanMock.mockReturnValue({
       projectPath: '/repo',
-      plan: { envMode: 'worktree', baseRef: 'main', preparationProfileId: 'frontend' },
+      plan: { workspaceKind: 'worktree', baseRef: 'main', preparationProfileId: 'frontend' },
     })
     const sendMessageToSession = vi.fn(async () => {})
     const handlers = createSendHandlers({
@@ -215,7 +216,7 @@ describe("a session's first send", () => {
     // No default known and no pick: the Host starts the Session from Pi's default.
     expect(createSession).toHaveBeenCalledWith(
       '/repo',
-      { environmentMode: 'worktree', baseRef: 'main', startFromOrigin: false },
+      { workspaceKind: 'worktree', baseRef: 'main', startFromOrigin: false },
       undefined,
     )
     expect(snapshotDraftWorktreePlanMock.mock.invocationCallOrder[0]).toBeLessThan(

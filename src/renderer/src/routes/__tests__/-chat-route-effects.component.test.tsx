@@ -171,7 +171,7 @@ describe('useChatRouteEffects', () => {
     await act(async () =>
       useChatStore.getState().upsertSession({
         ...session,
-        environmentMode: 'worktree',
+        workspaceKind: 'worktree',
         worktreePath: '/project/worktree',
       }),
     )

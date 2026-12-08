@@ -15,10 +15,9 @@ export interface DesktopWindowsContractHarness {
 export const desktopWindowsContract = definePortContract<DesktopWindowsContractHarness>(
   'DesktopWindows',
   {
-    'lists open windows and finds the window of a page': async ({ subject, openWindow }) => {
-      const first = openWindow()
+    'finds the window of a page': async ({ subject, openWindow }) => {
+      openWindow()
       const second = openWindow()
-      expect(subject.all().map((window) => window.id)).toEqual([first.id, second.id])
       expect(subject.fromSurface(second.webContents)?.id).toBe(second.id)
     },
 

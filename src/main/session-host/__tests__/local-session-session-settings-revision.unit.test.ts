@@ -81,7 +81,7 @@ describe('Session settings and Title regeneration protocol revisions', () => {
 
   it.each([
     [['/repo']],
-    [['/repo', { environmentMode: 'local', baseRef: null, startFromOrigin: false }]],
+    [['/repo', { workspaceKind: 'local', baseRef: null, startFromOrigin: false }]],
     [['/repo', undefined, 'openai/gpt-5.5']],
   ])('still sends a create without a thinking level to a revision-20 Host (%j)', (args) => {
     const payload = createCommand(args)

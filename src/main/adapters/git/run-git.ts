@@ -8,6 +8,10 @@ import { errorCode } from '@shared/utils/node-error'
 import type { UncheckedFields } from '@shared/types/unchecked-fields'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
 import { getEnvWithOverrides } from '../../env'
+import {
+  gitMutationChildBound,
+  noteGitMutationChildStopped,
+} from '../../services/git/git-mutation-bounds'
 
 const MODULE_VALUE_5 = 5
 
@@ -156,6 +160,18 @@ function wasKilledForTimeout(value: UncheckedFields<GitExecFailure>) {
   return value.killed === true && typeof value.signal === 'string'
 }
 
+/** The child's timeout and signal: its own, bounded by the Git mutation it runs in, if any. */
+function childLimits(options: RunGitOptions) {
+  const bound = gitMutationChildBound(options.timeoutMs)
+  const timeoutMs = bound ? bound.timeoutMs : options.timeoutMs
+  const signals = [options.signal, bound?.signal].filter((signal) => signal !== undefined)
+  const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
+  return {
+    ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
+    ...(signal ? { signal } : {}),
+  }
+}
+
 export async function runGit(projectPath: string, args: string[], options: RunGitOptions = {}) {
   const maxBuffer = options.maxBuffer ?? DEFAULT_GIT_MAX_BUFFER
   // Hooks and credential helpers run with the user's PATH.
@@ -164,8 +180,7 @@ export async function runGit(projectPath: string, args: string[], options: RunGi
     const execOptions = {
       cwd: projectPath,
       maxBuffer,
-      ...(options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
-      ...(options.signal ? { signal: options.signal } : {}),
+      ...childLimits(options),
       ...(options.env ? { env: getEnvWithOverrides(options.env) } : {}),
     }
     const output =
@@ -174,7 +189,9 @@ export async function runGit(projectPath: string, args: string[], options: RunGi
         : await execFileWithInput(args, execOptions, options.input)
     return normalizeGitSuccess(output)
   } catch (error) {
-    return normalizeGitError(error)
+    const result = normalizeGitError(error)
+    noteGitMutationChildStopped(result)
+    return result
   }
 }
 
