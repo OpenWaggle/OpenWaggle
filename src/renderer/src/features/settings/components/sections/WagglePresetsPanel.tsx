@@ -90,6 +90,8 @@ function WagglePresetCard({
       <Button
         variant="unstyled"
         type="button"
+        // One preset is chosen at a time; the border alone does not tell a screen reader which.
+        aria-pressed={isActive}
         className={cn(
           'size-full rounded-lg border p-3 cursor-pointer transition-colors text-left',
           !preset.isBuiltIn && 'pr-9',
