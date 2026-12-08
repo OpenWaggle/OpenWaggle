@@ -1,5 +1,6 @@
 import type { Terminal } from '@xterm/xterm'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import type { TerminalLaunchEnvironment } from './terminal-launch-environment'
 
 export interface TerminalRestartOptions {
@@ -60,9 +61,7 @@ export function useTerminalPaneActions(options: TerminalPaneActionOptions) {
   const restart = async (next?: TerminalRestartOptions) => options.restartRef.current?.(next)
   const sendInputNow = () => {
     void options.sendInputNowRef.current?.().catch((error: unknown) => {
-      options.setInputError(
-        error instanceof Error ? error.message : 'Terminal input could not be sent.',
-      )
+      options.setInputError(ipcFailureMessage(error, 'Terminal input could not be sent.'))
     })
   }
   const clearSelection = () => {

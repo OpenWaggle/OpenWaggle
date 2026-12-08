@@ -9,6 +9,7 @@ import {
   workspaceFilesQueryOptions,
 } from '@/queries/workspace-files'
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 import {
   removeWorkspaceDraftJournals,
@@ -160,7 +161,7 @@ export function useWorkspaceEntryMutations(input: WorkspaceMutationInput) {
       setAction(null)
       await refresh()
     } catch (error) {
-      showToast(error instanceof Error ? error.message : String(error), 'error')
+      showToast(ipcErrorMessage(error), 'error')
     }
   }
 

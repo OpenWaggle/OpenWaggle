@@ -1,6 +1,7 @@
 import type { SessionTreeFilterMode } from '@shared/types/session'
 import { useEffect, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { isSessionTreeFilterMode } from '../constants'
 
 export function useSessionTreeFilterMode(
@@ -19,7 +20,7 @@ export function useSessionTreeFilterMode(
         }
       })
       .catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = ipcErrorMessage(error)
         showToast(`Failed to load Session Tree filter: ${message}`)
       })
 
@@ -30,7 +31,7 @@ export function useSessionTreeFilterMode(
 
   function persistFilterMode(mode: SessionTreeFilterMode) {
     void api.setPiTreeFilterMode(mode, projectPath).catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = ipcErrorMessage(error)
       showToast(`Failed to save Session Tree filter: ${message}`)
     })
   }
