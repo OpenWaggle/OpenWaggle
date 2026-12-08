@@ -4,6 +4,7 @@ import {
   isModelActionable,
   latestAnsweringModel,
   modelActionError,
+  useProviderStore,
 } from '@/features/providers/state'
 import { useChatStore } from '../state/chat-store'
 
@@ -16,6 +17,22 @@ export function sessionModelActionError(
   model: SupportedModelId | undefined,
 ) {
   return modelActionError(model, latestAnsweringModel(session?.messages ?? []))
+}
+
+/**
+ * sessionModelActionError for a send, which reads the catalog again before it refuses a model.
+ * Nothing reloads the window's catalog until a setting changes, and the one loaded at startup can
+ * show a provider signed out that Pi signed in a moment later (#603). A failed reload leaves the
+ * catalog the window had, and the send is refused on it.
+ */
+export async function sessionModelSendError(
+  session: SessionDetail | null,
+  model: SupportedModelId | undefined,
+) {
+  const unavailable = sessionModelActionError(session, model)
+  if (!unavailable || !model) return unavailable
+  await useProviderStore.getState().loadProviderModels()
+  return sessionModelActionError(session, model)
 }
 
 function loadedSession(sessionId: SessionId) {
