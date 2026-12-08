@@ -134,6 +134,19 @@ export interface TerminalPaneEventPayload {
 }
 
 /**
+ * What a window's pane receives on `terminal:event`: a `TerminalPaneEvent`, or, from the desktop
+ * app after a reconnect, `reattach-required` with the code of a stopping Host's refusal when that
+ * was the Host's last answer to the pane's open (`host_draining`). That pane may start its shell.
+ */
+export interface TerminalWindowEventPayload {
+  readonly ownerKey: TerminalOwnerKey
+  readonly terminalId: TerminalId
+  readonly event:
+    | TerminalPaneEvent
+    | { readonly type: 'reattach-required'; readonly refusal: 'host_draining' }
+}
+
+/**
  * One window page that watches terminals, as the Session Host knows it: the desktop connection
  * it came over and the page's own surface on that app (`<connectionId>/<pageSurface>`). A page
  * surface names the window and its page load, so a reload never detaches the page that follows.

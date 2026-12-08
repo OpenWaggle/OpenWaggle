@@ -106,10 +106,9 @@ export function toIpcError(channel: IpcInvokeChannel, error: unknown) {
   }
 
   if (isDatabaseBootstrapTaggedError(error)) {
-    const databaseError = error
     logger.error(`Database bootstrap failed on "${channel}"`, {
-      stage: databaseError.stage,
-      message: databaseError.message,
+      stage: error.stage,
+      message: error.message,
     })
     return new Error('OpenWaggle failed to initialize its application database.')
   }
@@ -122,9 +121,8 @@ export function toIpcError(channel: IpcInvokeChannel, error: unknown) {
   }
 
   if (isDatabaseQueryTaggedError(error)) {
-    const databaseError = error
     logger.error(`Database query failed on "${channel}"`, {
-      operation: databaseError.operation,
+      operation: error.operation,
     })
     return new Error(`Failed to complete "${channel}" because a database query failed.`)
   }
@@ -277,6 +275,8 @@ export function machineHandle<C extends MachineGuiChannel>(
     /** They end the wait for the answer, not the Host's work (`GuiMachineRequestOptions`). */
     readonly signal?: (event: IpcInvocation, ...args: IpcInvokeArgs<C>) => AbortSignal | undefined
     readonly timeoutMs?: number
+    /** Sees a failed call, with the arguments the Host was sent, before the renderer gets it. */
+    readonly onRemoteFailure?: (error: unknown, remoteArgs: readonly unknown[]) => void
   } = {},
 ) {
   if (!isMachineGuiChannel(channel)) {
@@ -287,6 +287,7 @@ export function machineHandle<C extends MachineGuiChannel>(
     const laneKey = options.laneKey?.(event, ...args) ?? channel
     const wait = { signal: options.signal?.(event, ...args), timeoutMs: options.timeoutMs }
     return requestGuiMachine(channel, laneKey, remoteArgs, wait).catch((error: unknown) => {
+      options.onRemoteFailure?.(error, remoteArgs)
       if (error instanceof GuiMachineConnectionUnavailableError) {
         throw new GuiSessionHostNotAttachedError(channel)
       }
