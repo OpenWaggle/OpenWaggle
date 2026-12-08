@@ -1342,6 +1342,7 @@ _Avoid_: project path (that is the repository), cwd, workdir
 
 **Workspace kind**:
 The `local` or `worktree` kind of the Workspace resource currently bound to a session; it describes placement, not exclusive ownership.
+`workspace.kind` in CLI output and the Session identity, and SQL aliases named `workspace_kind`, are the Workspace resource's own kind (`local`, `managed-worktree`, `chat-folder`), not the Workspace kind.
 _Avoid_: sandbox, isolation level, Session environment mode, environment (an **Environment** is what a client connects to)
 
 **Work-locally fallback**:

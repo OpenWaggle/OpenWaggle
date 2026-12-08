@@ -106,7 +106,7 @@ describe('useSessionContextRow project-first setup', () => {
     expect(pendingWorktreePlanWrite(String(sessionId))).toBeUndefined()
   })
 
-  it('preserves a projectless environment choice while branches load for the selected project', () => {
+  it('preserves a projectless Workspace kind choice while branches load for the selected project', () => {
     const initialProps: { projectPath: string | null } = { projectPath: null }
     const { result, rerender } = renderHook(
       ({ projectPath }: { projectPath: string | null }) =>

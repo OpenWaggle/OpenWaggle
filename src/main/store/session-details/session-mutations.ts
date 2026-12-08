@@ -90,7 +90,7 @@ export async function getBoundWorkspaceResource(id: SessionId) {
   )
 }
 
-/** Persist the per-session env mode + Worktree base ref plan (before birth). */
+/** Persist the per-session Workspace kind and Worktree base ref plan (before birth). */
 export async function setSessionWorktreePlan(
   id: SessionId,
   workspaceKind: WorkspaceKind,

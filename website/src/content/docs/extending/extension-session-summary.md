@@ -40,9 +40,9 @@ A section must not show authorization controls, guess at another session, or rep
 
 Set `placement` by how the information relates to the session:
 
-- `context` sections come after **Workspace**, **Actions**, **Scheduled**, workspace setup, and pull or merge request details, and before Hive.
-- `coordination` sections come after Hive, and before Outputs and Sources.
-- `details` sections, the default, come last, after Sources.
+- `context` sections come after **Workspace**, **Actions**, **Scheduled**, **Workspace setup**, and **Pull requests** or **Merge requests**, and before **Hive**.
+- `coordination` sections come after **Hive**, and before **Outputs** and **Sources**.
+- `details` sections, the default, come last, after **Sources**.
 
 OpenWaggle sets the order within each placement. Extensions cannot move or replace its own sections.
 

@@ -47,7 +47,7 @@ describe('SessionContextRow', () => {
     expect(screen.queryByText('develop')).not.toBeInTheDocument()
   })
 
-  it('shows resolved environment context without an editable control after first send', () => {
+  it('shows the resolved Workspace kind without an editable control after first send', () => {
     render(<SessionContextRow strip={stripState({ editable: false })} />)
 
     expect(screen.getByTitle('Workspace kind: New worktree')).toHaveTextContent('Local worktree')
