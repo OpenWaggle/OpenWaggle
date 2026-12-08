@@ -1015,11 +1015,11 @@ A GitHub Release scoped to one OpenWaggle publishable package version and its pa
 _Avoid_: combined package release, desktop app GitHub release
 
 **Community server**:
-The OpenWaggle Discord server where users chat, get quick help, and receive **Release announcements**, and where maintainers and contributors agree in the open on what gets built and who builds it. An agreement counts only once it is written into the GitHub issue. A question or idea can start either here or in GitHub Discussions, for people without Discord, and either place links to a conversation in the other. Bugs and feature requests belong in GitHub issues.
+The OpenWaggle Discord server where users chat, get quick help, and receive **Release announcements**, and where maintainers and contributors agree in the open on what gets built and who builds it. An agreement counts only once it is written into the GitHub issue. A question or idea can start either here or in GitHub Discussions, for people without Discord, and maintainers link a conversation in one from the other when it helps. Bugs and feature requests belong in GitHub issues.
 _Avoid_: support channel, Discord support
 
 **Release announcement**:
-The one Discord message that tells the OpenWaggle community about one published desktop app version or one published package version, carrying that version's changelog entry.
+The one Discord embed message that tells the OpenWaggle community about one published desktop app version or one published package version, carrying that version's changelog entry.
 _Avoid_: release notification, Discord changelog, release ping
 
 **Release announcement channel**:
@@ -1027,7 +1027,7 @@ A followable Discord announcement channel in the OpenWaggle community server tha
 _Avoid_: release feed, changelog channel
 
 **Release pings**:
-The opt-in Discord role that is mentioned only by a Stable desktop app **Release announcement**.
+The opt-in Discord role mentioned only for a Stable desktop app version, in a separate short message after its **Release announcement** that is never published to following servers.
 _Avoid_: @everyone release ping, prerelease ping
 
 **Package documentation page**:

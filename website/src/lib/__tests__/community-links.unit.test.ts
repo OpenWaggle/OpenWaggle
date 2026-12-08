@@ -46,6 +46,10 @@ describe('the openwaggle.ai/discord shortcut', () => {
       encoding: 'utf8',
     })
     expect(pages.filter((page) => page.startsWith('discord'))).toEqual([])
+    const functions = readdirSync(new URL('../../../../functions/', import.meta.url), {
+      encoding: 'utf8',
+    })
+    expect(functions.filter((entry) => !entry.startsWith('_'))).toEqual(['api'])
     expect(read('../../../astro.config.ts')).not.toMatch(/['"]\/discord\/?['"]/u)
   })
 })
