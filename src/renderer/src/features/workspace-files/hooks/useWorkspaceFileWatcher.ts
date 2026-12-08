@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from 'react'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 import { retainWorkspaceFileWatch } from '../lib/workspace-file-watch-registry'
 
@@ -9,7 +10,7 @@ export function useWorkspaceFileWatcher(
   const showToast = useUIStore((state) => state.showToast)
   const refreshFromEvent = useEffectEvent(refreshAllWatchedQueries)
   const reportError = useEffectEvent((error: unknown) => {
-    showToast(error instanceof Error ? error.message : String(error), 'error')
+    showToast(ipcErrorMessage(error), 'error')
   })
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import type { TerminalAttachResult } from '@shared/types/terminal'
 import type { Terminal } from '@xterm/xterm'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useTerminalStore } from '../state/terminal-store'
 import { attachTerminalInputClient } from './terminal-input-attachment'
 import type { TerminalInputClient } from './terminal-input-dispatch-types'
@@ -87,7 +88,7 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       .catch((error: unknown) => {
         if (!current()) return
         inputClient.markUnavailable()
-        options.onError(error instanceof Error ? error.message : 'Failed to open terminal.')
+        options.onError(ipcFailureMessage(error, 'Failed to open terminal.'))
       })
   }
 }

@@ -1,6 +1,7 @@
 import type { VcsStatus } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { openChangeRequestAtDestination } from '@/features/session-summary/components'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 
 /**
@@ -22,6 +23,6 @@ export function openSessionChangeRequest(
   }).catch((cause: unknown) => {
     useUIStore
       .getState()
-      .showToast(cause instanceof Error ? cause.message : 'Could not open this request.', 'error')
+      .showToast(ipcFailureMessage(cause, 'Could not open this request.'), 'error')
   })
 }
