@@ -136,7 +136,7 @@ function catalogInfiniteOptions(
         ? previousData
         : undefined,
     initialPageParam: INITIAL_CATALOG_CURSOR,
-    refetchInterval: (query) => retryFailedRead(query.state.status),
+    refetchInterval: (query) => retryFailedRead(query),
     queryFn: ({ pageParam }) => {
       if (!sessionId) {
         return Promise.resolve<SessionResourceCatalogPage>({

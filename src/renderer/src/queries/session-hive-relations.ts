@@ -86,7 +86,7 @@ export function sessionHiveRelationsQueryOptions(sessionId: SessionId) {
     queryFn: ({ pageParam }) => readSessionHivePage(api, sessionId, pageParam),
     initialPageParam: undefined,
     getNextPageParam: (page) => page.nextCursor,
-    refetchInterval: (query) => retryFailedRead(query.state.status),
+    refetchInterval: (query) => retryFailedRead(query),
   })
   return options
 }
