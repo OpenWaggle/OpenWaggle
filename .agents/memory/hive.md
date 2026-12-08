@@ -109,3 +109,7 @@ error escape failed the whole Run settlement.
 Agent-definition semantic catalogs must load the same enabled OpenWaggle-managed Pi packages and
 resource roots as a real Session Run, including runtime load-failure isolation. A catalog built from
 bare project Pi resources incorrectly rejects valid managed-extension tools and skills.
+
+## A parent restarts a failed Worker on another model (December 2026)
+
+`message` and `start` take `model` beside `thinking` (Local Session revision 34): on an idle Worker the Run they start uses it and it stays the Worker's model, so a Worker whose provider failed its Run keeps its transcript, worktree and Delegation instead of being cancelled and respawned. The guidance line is `sessionSettingsGuideline` in `sessions-tool-guidelines.ts` (help only, not the system prompt). The Hive tool accepts properties an action does not declare, so `refuseRunSettings` in `sessions-tool-control-payload.ts` must refuse every Session setting `follow_up`, `steer` and `replace` cannot carry; before this a `model` there, and on `start`/`message`, was dropped without a word. Rules and the provider-restriction check: providers-and-models.md.
