@@ -6,7 +6,7 @@ section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-OpenWaggle can open a GitHub pull request or a GitLab merge request for a session's branch, show its checks and reviews, and merge it, without leaving the app. It does this through the `gh` or `glab` command-line tool, so you need the right one installed and signed in to the remote's host. Start from the **Environment** section of the [Session Summary](/docs/using-openwaggle/session-summary).
+OpenWaggle can open a GitHub pull request or a GitLab merge request for a session's branch, show its checks and reviews, and merge it, without leaving the app. It does this through the `gh` or `glab` command-line tool, so you need the right one installed and signed in to the remote's host. Start from the **Workspace** section of the [Session Summary](/docs/using-openwaggle/session-summary).
 
 ## Create a request
 

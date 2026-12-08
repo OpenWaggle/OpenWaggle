@@ -16,6 +16,7 @@ import {
   MACHINE_V1_TERMINAL_CHANNELS,
   MACHINE_V1_TERMINAL_INTERACTIVE_CHANNELS,
   MACHINE_V1_TERMINAL_READ_ONLY_CHANNELS,
+  MACHINE_V1_TERMINAL_SETTLING_CHANNELS,
 } from './terminal'
 import {
   HOST_UI_REVISION_34_WORKSPACE_FILES_ARGUMENT_COUNTS,
@@ -125,6 +126,11 @@ export const MACHINE_V1_READ_ONLY_CHANNELS = [
   ...MACHINE_V1_CONFIG_READ_ONLY_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]
 
+/** Machine channels that change state but start no work; a draining Host answers them too. */
+export const MACHINE_V1_SETTLING_CHANNELS = [
+  ...MACHINE_V1_TERMINAL_SETTLING_CHANNELS,
+] as const satisfies readonly IpcInvokeChannel[]
+
 export type HostUiRevision34Channel = (typeof HOST_UI_REVISION_34_REQUIRED_CHANNELS)[number]
 export type MachineGuiChannel = (typeof MACHINE_V1_CHANNELS)[number]
 
@@ -136,6 +142,7 @@ const INTERACTIVE_MACHINE_CHANNEL_NAMES: ReadonlySet<string> = new Set<string>(
 const MACHINE_CHANNELS_ADMITTED_WHILE_DRAINING: ReadonlySet<string> = new Set<string>([
   ...MACHINE_V1_INTERACTIVE_CHANNELS,
   ...MACHINE_V1_READ_ONLY_CHANNELS,
+  ...MACHINE_V1_SETTLING_CHANNELS,
 ])
 
 export function isMachineGuiChannel(channel: string): channel is MachineGuiChannel {
@@ -148,8 +155,9 @@ export function isInteractiveMachineChannel(channel: string) {
 }
 
 /**
- * Whether the Host answers a machine frame on `channel` while it drains for an update: keystrokes
- * and reads keep an open terminal or view working, while new work waits for the next Host.
+ * Whether the Host answers a machine frame on `channel` while it drains for an update: keystrokes,
+ * reads and settling requests keep an open terminal or view working, while new work waits for the
+ * next Host.
  */
 export function isMachineChannelAdmittedWhileDraining(channel: string) {
   return MACHINE_CHANNELS_ADMITTED_WHILE_DRAINING.has(channel)

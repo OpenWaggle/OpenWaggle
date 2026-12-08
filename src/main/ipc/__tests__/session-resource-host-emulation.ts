@@ -39,10 +39,18 @@ export function emulateSessionResourceHost(layer: Layer.Layer<SessionResourceHos
       )
       return { handled: true, result: await Effect.runPromise(discard) }
     }
+    if (channel === 'sessions:resources:prepare-attachment') {
+      const { dispatchHostUiAttachmentsOperation } =
+        await import('../../application/host-ui-attachments-dispatcher')
+      const operation = fromAny<
+        Effect.Effect<unknown, unknown, SessionResourceHostServices>,
+        unknown
+      >(dispatchHostUiAttachmentsOperation(channel, args, { negotiatedRevision: undefined }))
+      return { handled: true, result: await Effect.runPromise(Effect.provide(operation, layer)) }
+    }
     if (
       channel !== 'sessions:resources:host-content' &&
-      channel !== 'sessions:resources:thumbnail' &&
-      channel !== 'sessions:resources:prepare-attachment'
+      channel !== 'sessions:resources:thumbnail'
     ) {
       return { handled: false }
     }

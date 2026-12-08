@@ -16,7 +16,7 @@ import {
   SETTINGS_KEY_COMPACTION_THRESHOLD_PERCENT,
   SETTINGS_KEY_DEFAULT_AUTHORIZATION_MODE,
   SETTINGS_KEY_DEFAULT_MODEL,
-  SETTINGS_KEY_DEFAULT_SESSION_ENVIRONMENT_MODE,
+  SETTINGS_KEY_DEFAULT_WORKSPACE_KIND,
   SETTINGS_KEY_ENABLE_AGENT_BROWSER_ACCESS,
   SETTINGS_KEY_ENABLED_MODELS,
   SETTINGS_KEY_EXTENSION_PANEL_SHORTCUT_BINDINGS,
@@ -201,9 +201,9 @@ function appendGeneralSettingsWrites(
   )
   appendChangedSetting(
     writes,
-    partial.defaultSessionEnvironmentMode !== undefined,
-    SETTINGS_KEY_DEFAULT_SESSION_ENVIRONMENT_MODE,
-    next.defaultSessionEnvironmentMode,
+    partial.defaultWorkspaceKind !== undefined,
+    SETTINGS_KEY_DEFAULT_WORKSPACE_KIND,
+    next.defaultWorkspaceKind,
   )
   appendChangedSetting(
     writes,

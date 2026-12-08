@@ -9,6 +9,7 @@ import type {
   SystemNotificationHandlers,
   SystemNotificationRequest,
 } from './ports/desktop-shell/system-notifications'
+import { isRendererWindow, mainWindow } from './app-windows'
 import {
   AutomationDesktopUiError,
   assertExternalApplicationLaunchAllowed,
@@ -31,12 +32,15 @@ import { launchWindowsHeadlessProcess } from './windows-headless-process'
  */
 export { AutomationDesktopUiError, assertExternalApplicationLaunchAllowed, isAutomationMode }
 
-export function getAllBrowserWindows() {
-  return desktopWindows.all()
-}
-
+/** The app window that has keyboard focus, a picture-in-picture viewer included. */
 export function getFocusedBrowserWindow() {
   return desktopWindows.focused()
+}
+
+/** The renderer window (`app-windows.ts`) that has keyboard focus, or `null`. */
+export function getFocusedRendererWindow() {
+  const window = desktopWindows.focused()
+  return window !== null && isRendererWindow(window) ? window : null
 }
 
 export function browserWindowFromWebContents(surface: RendererSurface) {
@@ -46,8 +50,8 @@ export function browserWindowFromWebContents(surface: RendererSurface) {
 /** Brings the main window to the front; automation never touches the screen. */
 export function focusExistingWindow() {
   if (isAutomationMode()) return
-  const existingWindow = getAllBrowserWindows()[0]
-  if (existingWindow) desktopWindows.focus(existingWindow)
+  const window = mainWindow()
+  if (window) desktopWindows.focus(window)
 }
 
 export function openExternal(url: string) {
@@ -64,10 +68,6 @@ export function revealPath(targetPath: string) {
 
 export function showItemInFolder(targetPath: string) {
   return osShell.showItemInFolder(targetPath)
-}
-
-export function trashItem(targetPath: string) {
-  return osShell.trashItem(targetPath)
 }
 
 /**

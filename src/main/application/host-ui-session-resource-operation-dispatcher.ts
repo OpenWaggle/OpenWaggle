@@ -13,6 +13,10 @@ import {
   sessionResourceTargetLimitSchema,
 } from '@shared/schemas/session-resource'
 import { SessionId } from '@shared/types/brand'
+import {
+  HOST_UI_REVISION_34_REQUIRED_CHANNELS,
+  type HostUiRevision34Channel,
+} from '@shared/types/host-ui-machine-channels/revision-34'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import * as Effect from 'effect/Effect'
 import { SessionRepository } from '../ports/session-repository'
@@ -21,7 +25,6 @@ import {
   listPendingSessionOutputs,
   removePendingSessionOutput,
 } from './session-change-request-output-retry'
-import { prepareSessionResourceAttachmentOperation } from './host-session-resource-attachment'
 import { drainPendingSessionOutputs } from './session-output-retry-drain'
 import { captureProjectedSessionResources } from './session-resource-backfill'
 import { advanceSessionResourceBackfillPage } from './session-resource-backfill-page'
@@ -33,10 +36,18 @@ import {
 import { withSessionResourceLock } from './session-resource-lock'
 import { recordSessionChangeRequest } from './session-resource-recording'
 
-export type HostUiSessionResourceChannel = Extract<
-  HostBackedGuiChannel,
-  `sessions:resources:${string}`
+/** Revision 34 routes `sessions:resources:prepare-attachment` through the attachments area. */
+export type HostUiSessionResourceChannel = Exclude<
+  Extract<HostBackedGuiChannel, `sessions:resources:${string}`>,
+  HostUiRevision34Channel
 >
+
+const REVISION_34_CHANNELS: ReadonlySet<string> = new Set(HOST_UI_REVISION_34_REQUIRED_CHANNELS)
+
+/** A `sessions:*` channel that no revision 34 machine area owns. */
+export function isSessionChannelOutsideMachineAreas(channel: HostBackedGuiChannel) {
+  return channel.startsWith('sessions:') && !REVISION_34_CHANNELS.has(channel)
+}
 
 const LEGACY_PAGE_SIZE = 100
 const THIRD_ARGUMENT = 2
@@ -210,32 +221,26 @@ function recordChangeRequest(args: readonly unknown[]) {
 export function isHostUiSessionResourceChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostUiSessionResourceChannel {
-  return channel.startsWith('sessions:resources:')
+  return channel.startsWith('sessions:resources:') && isSessionChannelOutsideMachineAreas(channel)
 }
 
 export function dispatchHostUiSessionResourceOperation(
   channel: HostUiSessionResourceChannel,
   args: readonly unknown[],
 ) {
-  return (
-    match(channel)
-      .with('sessions:resources:list', () => list(args))
-      .with('sessions:resources:page', () => page(args))
-      .with('sessions:resources:get', () => get(args))
-      .with('sessions:resources:locate-image', () => locateImage(args))
-      .with('sessions:resources:node-page', () => nodePage(args))
-      .with('sessions:resources:list-by-node-ids', () => listByNodeIds(args))
-      .with('sessions:resources:backfill', () => backfill(args))
-      .with('sessions:resources:host-content', () => hostContent(args))
-      .with('sessions:resources:thumbnail', () =>
-        readSessionResourceThumbnail(sessionId(args[0]), resourceId(args[1])),
-      )
-      .with('sessions:resources:retry', () => retry(args))
-      .with('sessions:resources:record-change-request', () => recordChangeRequest(args))
-      // Revision 34 routes it through the attachments area first; this keeps one operation.
-      .with('sessions:resources:prepare-attachment', () =>
-        prepareSessionResourceAttachmentOperation(args[0], args[1], args[THIRD_ARGUMENT]),
-      )
-      .exhaustive()
-  )
+  return match(channel)
+    .with('sessions:resources:list', () => list(args))
+    .with('sessions:resources:page', () => page(args))
+    .with('sessions:resources:get', () => get(args))
+    .with('sessions:resources:locate-image', () => locateImage(args))
+    .with('sessions:resources:node-page', () => nodePage(args))
+    .with('sessions:resources:list-by-node-ids', () => listByNodeIds(args))
+    .with('sessions:resources:backfill', () => backfill(args))
+    .with('sessions:resources:host-content', () => hostContent(args))
+    .with('sessions:resources:thumbnail', () =>
+      readSessionResourceThumbnail(sessionId(args[0]), resourceId(args[1])),
+    )
+    .with('sessions:resources:retry', () => retry(args))
+    .with('sessions:resources:record-change-request', () => recordChangeRequest(args))
+    .exhaustive()
 }

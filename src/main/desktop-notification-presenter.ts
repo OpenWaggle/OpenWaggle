@@ -8,10 +8,10 @@ import { DEFAULT_DESKTOP_NOTIFICATION_SETTINGS } from '@shared/types/desktop-not
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { sessionLink } from '@shared/utils/session-link'
 import { nativeNotificationBody } from './adapters/electron-desktop-notification-host-presenter'
+import { mainWindow } from './app-windows'
 import { invokeConfiguredHostUi } from './application/gui-session-command-router'
 import { BADGE_OVERLAY_SIZE, badgeOverlayPixels } from './desktop-notification-badge-overlay'
 import {
-  getAllBrowserWindows,
   getFocusedBrowserWindow,
   nativeNotificationsSupported,
   playSystemAlertSound,
@@ -36,7 +36,7 @@ import { broadcastToWindows } from './utils/broadcast'
 const logger = createLogger('desktop-notifications')
 
 interface DesktopNotificationPresenterInput {
-  /** Focus the main window, or create one when there is none (as a Session link does). */
+  /** Focus the main window, or reopen it when it has closed (as a Session link does). */
   readonly revealWindow: () => void
 }
 
@@ -83,7 +83,7 @@ function initialPermission() {
 
 /**
  * Install the desktop app's side of Desktop notifications (ADR 0062): it shows what the Session
- * Host decided, applies the focus rule, plays sounds in the focused window and keeps the badge.
+ * Host decided, applies the focus rule, plays sounds in the main window and keeps the badge.
  */
 export function installDesktopNotificationPresenter(input: DesktopNotificationPresenterInput) {
   state.input = input
@@ -151,10 +151,9 @@ export async function reconcileDesktopNotifications() {
 }
 
 function present(notification: DesktopNotification) {
-  const focusedWindow = getFocusedBrowserWindow()
-  const window = focusedWindow ?? getAllBrowserWindows()[0] ?? null
+  const window = mainWindow()
   const presentation = desktopNotificationPresentation(notification, settings(), {
-    focused: focusedWindow !== null,
+    focused: getFocusedBrowserWindow() !== null,
     viewingSessionId: state.viewingSessionId,
     windowAvailable: window !== null,
   })
@@ -215,7 +214,7 @@ function openNotification(notification: DesktopNotification) {
 export function refreshDesktopNotificationBadge() {
   const count = desktopNotificationBadgeCount(state.outstanding.values(), settings())
   if (process.platform === 'win32') {
-    const window = getAllBrowserWindows()[0]
+    const window = mainWindow()
     if (window) applyWindowsOverlay(window, count)
     return
   }
@@ -260,7 +259,7 @@ export function requestDesktopNotificationPermission() {
 /** A sample notification with the Needs you sound, from Settings → Notifications. */
 export function sendTestDesktopNotification() {
   const preferences = settings()
-  const window = getFocusedBrowserWindow() ?? getAllBrowserWindows()[0] ?? null
+  const window = mainWindow()
   const sample: DesktopNotification = {
     id: 'openwaggle:test',
     revision: 0,

@@ -1,5 +1,5 @@
 import { SessionId } from '@shared/types/brand'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -13,7 +13,7 @@ const { requireSessionProjectPath, resolveSessionWorkingPath, sessionRootPath } 
 function session(
   projectPath: string | null,
   extra: {
-    environmentMode?: SessionEnvironmentMode
+    workspaceKind?: WorkspaceKind
     worktreePath?: string | null
     chatFolderPath?: string
   } = {},
@@ -43,14 +43,14 @@ describe('Pi session manager helpers', () => {
   })
 
   it('uses the opened checkout for local-mode sessions (default)', () => {
-    expect(resolveSessionWorkingPath(session('/repo', { environmentMode: 'local' }))).toBe('/repo')
+    expect(resolveSessionWorkingPath(session('/repo', { workspaceKind: 'local' }))).toBe('/repo')
     expect(resolveSessionWorkingPath(session('/repo', { worktreePath: '/wt/x' }))).toBe('/repo')
   })
 
   it('uses the Session worktree path for worktree-mode sessions when it exists', () => {
     expect(
       resolveSessionWorkingPath(
-        session('/repo', { environmentMode: 'worktree', worktreePath: '/wt/x' }),
+        session('/repo', { workspaceKind: 'worktree', worktreePath: '/wt/x' }),
       ),
     ).toBe('/wt/x')
   })
@@ -63,7 +63,7 @@ describe('Pi session manager helpers', () => {
    */
   it('refuses rather than silently using the checkout when the worktree is gone', () => {
     existsSyncMock.mockReturnValue(false)
-    const vanished = session('/repo', { environmentMode: 'worktree', worktreePath: '/wt/gone' })
+    const vanished = session('/repo', { workspaceKind: 'worktree', worktreePath: '/wt/gone' })
 
     expect(() => resolveSessionWorkingPath(vanished)).toThrow(/no longer exists/)
   })
@@ -76,7 +76,7 @@ describe('Pi session manager helpers', () => {
   it('requireSessionProjectPath returns the checkout even for a live worktree session', () => {
     existsSyncMock.mockReturnValue(true)
     const worktreeSession = session('/repo', {
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
       worktreePath: '/wt/x',
     })
 

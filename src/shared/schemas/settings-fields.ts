@@ -11,7 +11,7 @@ import {
 import { browserProfileIdSchema, browserProfilesSchema } from '@shared/schemas/browser-profile'
 import { parseSessionTitleModelSetting } from '@shared/session-title-model'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
-import { SESSION_ENVIRONMENT_MODES } from '@shared/types/git'
+import { WORKSPACE_KINDS } from '@shared/types/git'
 import {
   BROWSER_LINK_TARGETS,
   DIFF_SYNTAX_THEMES,
@@ -115,8 +115,8 @@ export const settingsWireFields = {
   projectPathAliases: stringRecordSchema,
   /** Default authorization mode applied to new sessions unless a project default overrides it. */
   defaultAuthorizationMode: Schema.Literals(AGENT_AUTHORIZATION_MODES),
-  /** Default Session environment mode applied to new sessions (ADR 0010). */
-  defaultSessionEnvironmentMode: Schema.Literals(SESSION_ENVIRONMENT_MODES),
+  /** Default Workspace kind applied to new sessions (ADR 0010). */
+  defaultWorkspaceKind: Schema.Literals(WORKSPACE_KINDS),
   /** Syntax theme for diff code text (ADR 0016). */
   diffSyntaxTheme: Schema.Literals(DIFF_SYNTAX_THEMES),
   /** Syntax theme selection for every present and future app appearance variant. */

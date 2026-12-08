@@ -28,11 +28,11 @@ function useSavedProjectOutsideChats() {
  */
 export function useActiveWorkingPath() {
   const projectPath = useSavedProjectOutsideChats()
-  const environmentMode = useChatStore((s) => s.activeSession?.environmentMode)
+  const workspaceKind = useChatStore((s) => s.activeSession?.workspaceKind)
   const worktreePath = useChatStore((s) => s.activeSession?.worktreePath ?? null)
 
   return resolveSessionWorkingDir(
-    { ...(environmentMode === undefined ? {} : { environmentMode }), worktreePath },
+    { ...(workspaceKind === undefined ? {} : { workspaceKind }), worktreePath },
     projectPath,
   )
 }

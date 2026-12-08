@@ -44,7 +44,7 @@ function sourceDetail(row: ForkSourceRow, command: ForkSessionCommand) {
     ...(row.archived === 1 ? { archived: true } : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    environmentMode: row.environment_mode ?? 'local',
+    workspaceKind: row.environment_mode ?? 'local',
     worktreePath: row.worktree_path,
     worktreeBaseRef: row.worktree_base_ref,
     worktreeStartFromOrigin: row.worktree_start_from_origin === 1,

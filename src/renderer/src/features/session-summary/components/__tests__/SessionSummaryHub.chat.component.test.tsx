@@ -31,7 +31,7 @@ describe('Session Summary in a Chat (ADR 0076)', () => {
   it('opens the Chat folder as its working folder', async () => {
     renderHub({ activeSession: CHAT })
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Environment actions' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Workspace actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open working folder' }))
 
     expect(openPath).toHaveBeenCalledWith(CHAT_FOLDER)

@@ -37,6 +37,20 @@ const FORBIDDEN_MODULES: readonly { readonly label: string; readonly pattern: Re
   { label: 'the MCP SDK', pattern: /^package:@modelcontextprotocol\//u },
   { label: 'SQLite', pattern: /^package:better-sqlite3/u },
   { label: 'the embedding model', pattern: /^package:(?:@huggingface\/transformers|onnxruntime)/u },
+  // Machine work the Session Host owns from revision 34 (ADR 0079): a window spawns no PTY and
+  // runs no git, sign-in, attachment or workspace file operation.
+  { label: 'node-pty', pattern: /^package:node-pty/u },
+  { label: 'the PTY terminal service', pattern: /^src\/main\/adapters\/(?:node-pty-|terminal\/)/u },
+  { label: 'the git services', pattern: /^src\/main\/services\/git\//u },
+  { label: 'provider sign-in', pattern: /^src\/main\/auth\/provider-sign-in-/u },
+  {
+    label: 'the Pi sign-in and Session tree preference adapters',
+    pattern: /^src\/main\/adapters\/pi\/(?:gui-lazy-|pi-provider-|pi-session-tree-preferences)/u,
+  },
+  {
+    label: 'the Host attachment and workspace file operations',
+    pattern: /^src\/main\/application\/host-(?:attachment|image-attachment|workspace-file)-/u,
+  },
 ]
 
 const STATIC_IMPORT = /^\s*(?:import|export)\s+(?!type\s)(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gmu

@@ -120,4 +120,20 @@ describe('browser preview OAuth popup policy', () => {
     child.windowEvents.emit('closed')
     expect(child.contentsEvents.listenerCount('context-menu')).toBe(0)
   })
+
+  // Electron cancels the close, and Quit, when a page asks to stay and nothing overrides it.
+  it('closes a popup whose page asks to stay, and stops listening once it has closed', () => {
+    const source = fakeContents()
+    installBrowserPreviewPopupPolicy(source.contents, { navigate: vi.fn(), onBlocked: vi.fn() })
+    expect(source.invoke(details())).toMatchObject({ action: 'allow' })
+    const child = fakePopup()
+    source.emitter.emit('did-create-window', child.popup)
+
+    const preventDefault = vi.fn()
+    child.contentsEvents.emit('will-prevent-unload', { preventDefault })
+    expect(preventDefault).toHaveBeenCalledOnce()
+
+    child.windowEvents.emit('closed')
+    expect(child.contentsEvents.listenerCount('will-prevent-unload')).toBe(0)
+  })
 })

@@ -48,11 +48,11 @@ export function resolveProjectPath(raw: unknown) {
   return storedOr(fields.projectPath, DEFAULT_SETTINGS.projectPath)(raw)
 }
 
-export const isValidSessionEnvironmentMode = Schema.is(fields.defaultSessionEnvironmentMode)
+export const isValidWorkspaceKind = Schema.is(fields.defaultWorkspaceKind)
 
-export const resolveDefaultSessionEnvironmentMode = storedOr(
-  fields.defaultSessionEnvironmentMode,
-  DEFAULT_SETTINGS.defaultSessionEnvironmentMode,
+export const resolveDefaultWorkspaceKind = storedOr(
+  fields.defaultWorkspaceKind,
+  DEFAULT_SETTINGS.defaultWorkspaceKind,
 )
 
 export const resolveDefaultAuthorizationMode = storedOr(

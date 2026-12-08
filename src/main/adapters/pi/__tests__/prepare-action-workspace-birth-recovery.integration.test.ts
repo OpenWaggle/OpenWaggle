@@ -186,7 +186,7 @@ describe.skipIf(!recordsBirthTime)('Host loss between git worktree add and captu
       Effect.runPromise(
         prepareActionWorkspace(
           fromPartial<AgentKernelRunInput>({
-            session: { id: SessionId('session'), projectPath, environmentMode: 'worktree' },
+            session: { id: SessionId('session'), projectPath, workspaceKind: 'worktree' },
             signal: new AbortController().signal,
           }),
           {

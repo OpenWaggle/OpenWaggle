@@ -17,10 +17,11 @@ import {
   TERMINAL_ID,
   TERMINAL_KEY,
   workDirA,
+  testSurface,
 } from './terminal-service-actions-test-harness'
 import { terminalKeys } from './terminal-service-observations'
 
-const SURFACE_ID = 17
+const SURFACE_ID = testSurface(17)
 
 async function attach(key = TERMINAL_KEY) {
   await Effect.runPromise(service.attachSurface(key, SURFACE_ID))

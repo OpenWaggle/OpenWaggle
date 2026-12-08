@@ -20,8 +20,8 @@ import {
   LANGUAGE_BY_EXTENSION,
   MIME_BY_EXTENSION,
   workspaceFilePreviewKind,
-  workspaceFileRevision,
 } from './workspace-file-content'
+import { workspaceFileRevision } from '../utils/workspace-file-revision'
 import { readBoundedFileRange } from './workspace-file-handle-reader'
 import { resolveExistingWorkspaceFile } from './workspace-file-paths'
 import { rememberWorkspaceFile } from './workspace-file-search'

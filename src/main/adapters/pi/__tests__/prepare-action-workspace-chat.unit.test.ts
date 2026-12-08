@@ -38,7 +38,7 @@ describe('the action workspace of a Chat (ADR 0076)', () => {
             id: SessionId('chat'),
             projectPath: null,
             chatFolderPath: chatFolder,
-            environmentMode: 'local',
+            workspaceKind: 'local',
           },
           signal: new AbortController().signal,
         }),
@@ -59,7 +59,7 @@ describe('the action workspace of a Chat (ADR 0076)', () => {
     const exit = await Effect.runPromiseExit(
       prepareActionWorkspace(
         fromPartial<AgentKernelRunInput>({
-          session: { id: SessionId('cutover'), projectPath: null, environmentMode: 'local' },
+          session: { id: SessionId('cutover'), projectPath: null, workspaceKind: 'local' },
           signal: new AbortController().signal,
         }),
         { workspaces: { getBound: vi.fn() }, preparation: fromPartial({}) },

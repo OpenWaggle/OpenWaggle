@@ -73,20 +73,22 @@ For a worktree no session uses any more, **Remove** in **Settings > Worktrees** 
 
 Closing or restarting the desktop window does not stop agent work. The Session Host, OpenWaggle's background service, keeps it running. Reopen the app and select the session to see how it is going.
 
-The Session Host runs agent runs and managed project actions. Terminal shells and browser previews belong to the desktop app and stop when you quit it:
+The Session Host runs agent runs, managed project actions and terminal shells. Browser previews belong to the desktop app. Quitting the app stops its previews and asks the Session Host to stop the terminals:
 
 ```mermaid
 flowchart LR
   subgraph desktop["Desktop app: stops when you quit"]
-    term["Interactive terminal shells"]
     preview["Browser previews"]
   end
   subgraph host["Session Host: runs while it has work"]
     runs["Agent runs"]
     actions["Managed project actions"]
+    term["Interactive terminal shells"]
   end
   desktop <-->|"reconnects when you reopen the app"| host
 ```
+
+If the app closes without quitting, the Session Host keeps the terminal shells for 10 minutes, so a reopened app finds them still running.
 
 When no desktop app or other client is connected and no work is left, the Session Host exits after 5 minutes by default. An enabled scheduled task keeps it running.
 
@@ -96,7 +98,7 @@ Quitting the desktop window does not stop the Session Host. The database recover
 
 ## Archive a session when desktop tools are paused
 
-If archiving a session fails with "An attached OpenWaggle desktop is required", and a banner says **Desktop tools are paused**, the last OpenWaggle window closed without confirming that its terminals and previews had stopped. Check that nothing you started from its terminals is still running, then choose **Recover desktop tools** on the banner. See [Recover after the app closes](/docs/developer-workflow/built-in-terminal#recover-after-the-app-closes).
+If archiving a session fails, and a banner says **Desktop tools are paused**, terminals may still be running from before OpenWaggle stopped unexpectedly, or the last window closed without confirming that its previews had stopped. Archiving then fails with "Terminals of this session may still be running" or "An attached OpenWaggle desktop is required". Check that nothing you started from those terminals is still running, then choose **Recover desktop tools** on the banner. See [Recover after the app closes](/docs/developer-workflow/built-in-terminal#recover-after-the-app-closes).
 
 ## Collect details before asking for help
 

@@ -11,12 +11,14 @@ export const SESSION_HOST_LIVENESS_KINDS = [
   'subscription',
   'operation',
   'scheduled-task',
+  // Terminals the Host keeps after the last desktop app left without quitting (ADR 0079).
+  'terminal',
 ] as const
 
 export type SessionHostLivenessKind = (typeof SESSION_HOST_LIVENESS_KINDS)[number]
 
 const IDLE_NEUTRAL_KINDS = ['semantic-preparation', 'scheduled-task'] as const
-const DRAIN_NEUTRAL_KINDS = ['client', 'subscription', 'scheduled-task'] as const
+const DRAIN_NEUTRAL_KINDS = ['client', 'subscription', 'scheduled-task', 'terminal'] as const
 
 /**
  * Background maintenance that polls on its own schedule. It holds the Host open while it works but

@@ -257,6 +257,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'getSkillPreview',
   // Shell / App
   'copyToClipboard',
+  'copyRichTextToClipboard',
   'readFromClipboard',
   'readClipboardImage',
   'openLogsDir',

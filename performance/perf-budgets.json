@@ -18,23 +18,23 @@
       "quantum": 256
     },
     "main.startup.gui.bytes": {
-      "value": 9633792,
+      "value": 9764864,
       "quantum": 65536
     },
     "main.startup.session-host.bytes": {
-      "value": 9633792,
+      "value": 9764864,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
-      "value": 9633792,
+      "value": 9764864,
       "quantum": 65536
     },
     "main.startup.run.bytes": {
-      "value": 9633792,
+      "value": 9764864,
       "quantum": 65536
     },
     "main.startup.mcp.bytes": {
-      "value": 9633792,
+      "value": 9764864,
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
@@ -42,7 +42,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 4944,
+      "value": 5024,
       "quantum": 16
     },
     "main.startup.package-modules": {
@@ -54,7 +54,7 @@
       "quantum": 1024
     },
     "preload.bytes": {
-      "value": 24832,
+      "value": 25088,
       "quantum": 256
     },
     "renderer.initial.entry.bytes": {
@@ -66,7 +66,7 @@
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
-      "value": 782336,
+      "value": 786432,
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {
@@ -90,11 +90,11 @@
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
-      "value": 162,
+      "value": 161,
       "quantum": 1
     },
     "renderer.chat-ready.chunks": {
-      "value": 156,
+      "value": 155,
       "quantum": 1
     },
     "host.startup.windows-powershell.first-launch": {

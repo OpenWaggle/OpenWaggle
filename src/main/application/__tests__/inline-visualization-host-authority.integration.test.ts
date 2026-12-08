@@ -52,7 +52,7 @@ describe('inline visualization Host authority', () => {
       id: sessionId,
       title: 'Host visualization',
       projectPath: checkout,
-      environmentMode: 'worktree' as const,
+      workspaceKind: 'worktree' as const,
       worktreePath: worktree,
       createdAt: 1,
       updatedAt: 1,

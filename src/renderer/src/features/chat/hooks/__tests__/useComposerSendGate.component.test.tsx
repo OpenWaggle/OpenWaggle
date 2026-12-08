@@ -25,7 +25,7 @@ vi.mock('@/features/git', () => ({
 
 vi.mock('@/features/settings/state', () => ({
   usePreferencesStore: (selector: (state: unknown) => unknown) =>
-    selector({ settings: { projectPath: '/repo', defaultSessionEnvironmentMode: 'worktree' } }),
+    selector({ settings: { projectPath: '/repo', defaultWorkspaceKind: 'worktree' } }),
 }))
 
 const { useComposerSendGate } = await import('../useComposerSendGate')
@@ -40,7 +40,7 @@ const PAYLOAD: AgentSendPayload = {
 function stripWith(sendPlan: { kind: string; reason?: string }) {
   return {
     sendPlan,
-    envMode: 'worktree',
+    workspaceKind: 'worktree',
     baseRef: 'main',
     startFromOrigin: false,
   }

@@ -7,7 +7,7 @@ import { TERMINAL } from '@shared/constants/resource-limits'
 import type { TerminalEventPayload } from '@shared/types/terminal'
 import { terminalKeyOf } from '@shared/types/terminal'
 import * as Effect from 'effect/Effect'
-import { makeNodePtyTerminalService } from '../src/main/adapters/node-pty-terminal-service'
+import { makeNodePtyTerminalService } from '../src/main/adapters/terminal/node-pty-terminal-service-core'
 import type { TerminalEventSinkShape } from '../src/main/ports/terminal-event-sink'
 import {
   assertGate,
@@ -52,6 +52,8 @@ function makeSink() {
     detach: () => Effect.succeed(false),
     move: () => Effect.void,
     detachSurface: () => Effect.succeed([]),
+    bindConnection: () => Effect.void,
+    publishActivity: () => undefined,
   }
   return { shape, events }
 }

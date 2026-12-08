@@ -95,7 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shortcutRules: DEFAULT_SHORTCUT_RULES,
   shortcutBindings: shortcutBindingsFromRules(DEFAULT_SHORTCUT_RULES),
   extensionPanelShortcutBindings: {},
-  defaultSessionEnvironmentMode: 'local',
+  defaultWorkspaceKind: 'local',
   defaultAuthorizationMode: DEFAULT_AGENT_AUTHORIZATION_MODE,
   diffSyntaxTheme: 'pierre-dark',
   syntaxThemeSelections: DEFAULT_SYNTAX_THEME_SELECTIONS,

@@ -13,7 +13,10 @@ export const sessionSummaryRowSchema = Schema.Struct({
   updated_at: sqliteIntegerSchema,
   last_active_node_id: nullableStringSchema,
   last_active_branch_id: nullableStringSchema,
-  /** Resolves each session's working path, for per-session git state in lists. */
+  /**
+   * The Workspace kind (`workspaceKind`), for per-session git state in lists. The column keeps
+   * its name from before ADR 0080; the row mappers translate it.
+   */
   environment_mode: nullableStringSchema,
   worktree_path: nullableStringSchema,
 })

@@ -17,6 +17,10 @@ const handlers = new Map<string, (...args: unknown[]) => unknown>()
 
 const mockShellOpenExternal = vi.fn(async (_url: string) => {})
 const mockClipboardReadText = vi.fn(() => 'clipboard text')
+const mockClipboardWrite = vi.fn(async (_items: readonly unknown[]) => undefined)
+/** The entries of every `ClipboardItem` made, in order. */
+const clipboardItemEntries: Record<string, string>[] = []
+const mockIpcOn = vi.fn()
 const mockNativeAdmissionIssue = vi.fn<() => string | null>(() => null)
 const mockRecoverNativeAdmission = vi.fn<() => Promise<DesktopNativeRecoveryOutcome>>(async () => ({
   outcome: 'recovered',
@@ -34,9 +38,11 @@ const mockEnv = vi.hoisted(() => {
 vi.mock('../../env', () => ({ env: mockEnv }))
 vi.mock('@shared/build-identity-runtime', () => ({ BUILD_CHANNEL: 'beta' }))
 
+// The window's browser half joined with the Session Host's terminal half (ADR 0079).
 vi.mock('../../desktop-native-admission', () => ({
-  getDesktopNativeAdmissionIssue: () => mockNativeAdmissionIssue(),
-  recoverDesktopNativeAdmission: () => mockRecoverNativeAdmission(),
+  readDesktopNativeAdmissionIssue: async () => mockNativeAdmissionIssue(),
+  recoverDesktopNativeAdmissionWithTerminals: () => mockRecoverNativeAdmission(),
+  watchDesktopNativeAdmission: () => undefined,
 }))
 
 vi.mock('electron', () => ({
@@ -50,12 +56,18 @@ vi.mock('electron', () => ({
   clipboard: {
     readText: async () => mockClipboardReadText(),
     writeText: vi.fn(async () => undefined),
+    write: (items: readonly unknown[]) => mockClipboardWrite(items),
+  },
+  ClipboardItem: class {
+    constructor(entries: Record<string, string>) {
+      clipboardItemEntries.push(entries)
+    }
   },
   ipcMain: {
     handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
       handlers.set(channel, handler)
     },
-    on: vi.fn(),
+    on: (...args: unknown[]) => mockIpcOn(...args),
   },
 }))
 
@@ -129,6 +141,32 @@ describe('shell-handler', () => {
     Object.assign(mockEnv, env)
     registerShellHandlers()
     expect(await handlers.get('app:get-usage-statistics-block')?.({})).toBe(block)
+  })
+
+  it.each([
+    [
+      'both forms are text',
+      'plain',
+      '<b>rich</b>',
+      [{ 'text/plain': 'plain', 'text/html': '<b>rich</b>' }],
+    ],
+    ['the HTML is not text', 'plain', { html: true }, []],
+    ['the text is missing', undefined, '<b>rich</b>', []],
+  ])('writes rich text to the clipboard only when %s', async (_case, text, html, written) => {
+    mockClipboardWrite.mockClear()
+    mockIpcOn.mockClear()
+    clipboardItemEntries.length = 0
+    registerShellHandlers()
+    const listener = mockIpcOn.mock.calls.find(
+      ([channel]) => channel === 'clipboard:write-rich-text',
+    )?.[1]
+
+    listener?.({ sender: {} }, text, html)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(listener).toBeTypeOf('function')
+    expect(clipboardItemEntries).toEqual(written)
+    expect(mockClipboardWrite).toHaveBeenCalledTimes(written.length)
   })
 
   it('reads paste text through Electron clipboard isolation', async () => {

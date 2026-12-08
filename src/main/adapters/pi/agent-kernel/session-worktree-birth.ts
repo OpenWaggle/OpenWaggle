@@ -40,7 +40,7 @@ export async function ensureSessionWorktreeProjectPath(
   options: SessionWorktreeBirthOptions = {},
 ): Promise<string> {
   const primaryPath = requireSessionProjectPath(session)
-  if (session.environmentMode !== 'worktree') return resolveLocalWorkingPath(session, primaryPath)
+  if (session.workspaceKind !== 'worktree') return resolveLocalWorkingPath(session, primaryPath)
   const workspace =
     (await getBoundWorkspaceResource(session.id)) ?? fallbackWorkspace(session, primaryPath)
   const key = workspace.id

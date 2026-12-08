@@ -9,6 +9,7 @@ import type {
   TerminalOpenInput,
   TerminalOwnerKey,
   TerminalOwnerMigrationResult,
+  TerminalsInDoubt,
   TerminalWriteResult,
 } from './terminal'
 
@@ -63,5 +64,31 @@ export interface IpcTerminalInvokeChannelMap {
   'terminal:migrate-owner': {
     args: [fromOwnerKey: TerminalOwnerKey, toOwnerKey: TerminalOwnerKey]
     return: TerminalOwnerMigrationResult
+  }
+  /**
+   * Internal: the desktop app reports that one page stopped watching terminals (it reloaded,
+   * crashed or closed). The Session Host answers it; the renderer never calls it.
+   */
+  'terminal:detach-surface': {
+    args: [pageSurface: string]
+    return: undefined
+  }
+  /** Internal: a clean quit of the desktop app closes every terminal, keeping their history. */
+  'terminal:close-all': {
+    args: []
+    return: undefined
+  }
+  /** Internal: terminals a previous Host or an older desktop app left in doubt, or null. */
+  'terminal:read-in-doubt': {
+    args: []
+    return: TerminalsInDoubt | null
+  }
+  /**
+   * Internal: the person attests, through Recover desktop tools, that nothing those terminals
+   * started is still running (ADR 0049).
+   */
+  'terminal:recover-in-doubt': {
+    args: []
+    return: undefined
   }
 }

@@ -78,6 +78,7 @@ describe('GUI machine client', () => {
       ownerKey: 'owner',
       terminalId: 'terminal-1',
       event: { type: 'closed' },
+      surfaces: ['1.0'],
     }
     const changed = { workingPath: '/project', paths: [], overflow: true }
 

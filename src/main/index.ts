@@ -15,10 +15,9 @@ import { shellEnvironmentCacheFile } from './desktop-shell-environment-cache'
 import { installDesktopShellEnvironment } from './desktop-shell-environment-process'
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { appPaths } from './desktop-shell/app-paths'
-import { desktopWindows } from './desktop-shell/desktop-windows'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { webSecurity } from './desktop-shell/web-security'
-import { focusExistingWindow, getAllBrowserWindows, isAutomationMode } from './desktop-ui'
+import { isAutomationMode } from './desktop-ui'
 import { configureDesktopUiAfterReady, prepareDesktopUi } from './desktop-window-policy'
 import { env } from './env'
 import { openExternalFromRenderer as openLink } from './external-navigation'
@@ -37,6 +36,7 @@ import { exitAfterBootstrapFailure, reportGuiStartupFailure } from './gui-bootst
 import { createGuiStartupCoordinator, type GuiStartupCoordinator } from './gui-startup-coordinator'
 import { openWindowThenRegisterIpc } from './gui-window-bootstrap'
 import { createLogger, initFileLogger } from './logger'
+import { createMainWindowLifecycle } from './main-window-lifecycle'
 import { claimAppInstance } from './open-project-requests'
 import {
   configureInlineVisualizationProcessIsolation,
@@ -83,12 +83,12 @@ const appIconPath = !appLifecycle.isPackaged()
 const devDockIconPath = join(__dirname, '../../build', MAC_DEV_DOCK_ICON_FILE)
 const logger = createLogger('main/index')
 let ipcHandlersRegistered = false
-let mainWindowCreated = false
 let cleanupTerminalsOnce: IpcHandlersModule['cleanupTerminals'] | null = null
 let persistAllActiveRunsOnce: AgentHandlerModule['persistAllActiveRuns'] | null = null
 let runtimeModulePromise: Promise<RuntimeModule> | null = null
 
 const startupMark = createStartupMark('main/index')
+const mainWindowLifecycle = createMainWindowLifecycle({ appIconPath, startupMark, openLink })
 
 function quitAutomationSecondInstance() {
   const markerPath = appLifecycle.commandLine.getSwitchValue(
@@ -198,10 +198,7 @@ async function bootstrapServicesAndWindow() {
         readInlineVisualizationSource: async (input) =>
           (await getRuntimeModule()).runGuiEffect(readInlineVisualizationSource(input)),
       }),
-    createWindow: () => {
-      createMainWindowWithVisualizationGuard()
-      mainWindowCreated = true
-    },
+    createWindow: mainWindowLifecycle.openAtStartup,
     registerIpc: async () => {
       await getRuntimeModule()
       await registerIpcHandlersOnce(startup)
@@ -210,24 +207,13 @@ async function bootstrapServicesAndWindow() {
   })
 }
 
-/** A later launch focuses the window, or creates one after startup as the Dock icon does. */
-function revealMainWindow() {
-  if (getAllBrowserWindows().length > 0 || !mainWindowCreated) focusExistingWindow()
-  else createMainWindowWithVisualizationGuard()
-}
-
-function createMainWindowWithVisualizationGuard() {
-  const mainWindow = desktopWindows.openMainWindow({ appIconPath, startupMark, openLink })
-  webSecurity.guardEmbeddedFrames(mainWindow.webContents)
-}
-
 function registerAppLifecycle() {
   appLifecycle
     .whenReady()
     .then(() => {
       systemIntegration.setAppUserModelId('com.openwaggle.app')
       configureDesktopUiAfterReady(devDockIconPath)
-      installDesktopNotificationPresenter({ revealWindow: revealMainWindow })
+      installDesktopNotificationPresenter({ revealWindow: mainWindowLifecycle.reveal })
 
       // Initialize file logger now that app paths are available
       void initFileLogger(appPaths.logs())
@@ -245,11 +231,7 @@ function registerAppLifecycle() {
         }),
       )
 
-      appLifecycle.onActivate(() => {
-        if (getAllBrowserWindows().length === 0) {
-          createMainWindowWithVisualizationGuard()
-        }
-      })
+      appLifecycle.onActivate(mainWindowLifecycle.activate)
     })
     .catch((error: unknown) => {
       logger.error('App startup failed before ready', describeError(error))
@@ -296,7 +278,7 @@ function startApp(launch: Extract<TopLevelCliLaunch, { readonly kind: 'gui' }>) 
     host: systemIntegration,
     ...launch,
     singleInstance,
-    revealWindow: revealMainWindow,
+    revealWindow: mainWindowLifecycle.reveal,
   }
   if (claimAppInstance(instance) === 'secondary') {
     logger.warn('Another OpenWaggle instance is already running; quitting this instance')
@@ -309,7 +291,7 @@ function startApp(launch: Extract<TopLevelCliLaunch, { readonly kind: 'gui' }>) 
     host: sessionLinkHost(),
     automation: isAutomationMode(),
     openLink: (url) => {
-      if (requestOpenSessionLink(url)) revealMainWindow()
+      if (requestOpenSessionLink(url)) mainWindowLifecycle.reveal()
     },
   })
   registerAppLifecycle()

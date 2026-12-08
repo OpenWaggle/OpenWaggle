@@ -17,7 +17,7 @@ interface ComposerProjectMenuProps {
   readonly onSelectProjectPath: (path: string) => void
 }
 
-/** Project selection for a draft session, kept separate from environment and run target. */
+/** Project selection for a draft session, kept separate from the Workspace kind and run target. */
 export function ComposerProjectMenu({
   projectPath,
   recentProjects,

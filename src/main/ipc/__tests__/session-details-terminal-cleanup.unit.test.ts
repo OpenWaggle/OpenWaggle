@@ -71,6 +71,8 @@ function testLayer() {
     Layer.succeed(
       DesktopServiceBroker,
       fromPartial<DesktopServiceBroker['Service']>({
+        runWithMutationFence: <A, E, R>(_scope: unknown, operation: Effect.Effect<A, E, R>) =>
+          operation,
         execute: () =>
           Effect.gen(function* () {
             order.push('browser:stop')

@@ -13,24 +13,24 @@ describe('prepareDraftWorktreePlan', () => {
 
   it('adopts a projectless choice and replaces an older project draft', () => {
     const store = useWorktreePlanStore.getState()
-    store.setOverride(PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY, { envMode: 'worktree' })
+    store.setOverride(PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY, { workspaceKind: 'worktree' })
     store.setOverride(draftWorktreePlanKey('/repo'), {
-      envMode: 'local',
+      workspaceKind: 'local',
       baseRef: 'stale-branch',
     })
 
     prepareDraftWorktreePlan(null, '/repo')
 
     expect(useWorktreePlanStore.getState().bySessionId).toEqual({
-      [PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY]: { envMode: 'worktree' },
-      [draftWorktreePlanKey('/repo')]: { envMode: 'worktree' },
+      [PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY]: { workspaceKind: 'worktree' },
+      [draftWorktreePlanKey('/repo')]: { workspaceKind: 'worktree' },
     })
   })
 
   it('clears temporary choices when a no-project draft is abandoned', () => {
     useWorktreePlanStore
       .getState()
-      .setOverride(PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY, { envMode: 'worktree' })
+      .setOverride(PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY, { workspaceKind: 'worktree' })
 
     prepareDraftWorktreePlan(null, null)
 
@@ -39,7 +39,7 @@ describe('prepareDraftWorktreePlan', () => {
 
   it('starts a later project draft from defaults', () => {
     const store = useWorktreePlanStore.getState()
-    store.setOverride(PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY, { envMode: 'worktree' })
+    store.setOverride(PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY, { workspaceKind: 'worktree' })
     store.setOverride(draftWorktreePlanKey('/old'), { baseRef: 'old-branch' })
     store.setOverride(draftWorktreePlanKey('/next'), { baseRef: 'stale-next-branch' })
 

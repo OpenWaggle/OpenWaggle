@@ -9,7 +9,7 @@ import { ScheduledSummarySection } from './ScheduledSummarySection'
 import { SessionResourcesCatalogFailure } from './SessionResourcesCatalogFailure'
 import type { SessionSummaryPanelSection } from './SessionSummaryExpandedPanel'
 import {
-  EnvironmentSummarySection,
+  WorkspaceSummarySection,
   ResourceSummarySection,
   SessionChangeRequestsSection,
 } from './SessionSummarySections'
@@ -17,7 +17,7 @@ import type { SessionSummaryHubInput } from './session-summary-hub-types'
 import type { SessionSummaryHubController } from './use-session-summary-hub-controller'
 
 const SESSION_SUMMARY_SECTION_IDENTITIES = [
-  { id: 'environment', label: 'Environment' },
+  { id: 'workspace', label: 'Workspace' },
   { id: 'actions', label: 'Actions' },
   { id: 'scheduled', label: 'Scheduled' },
   { id: 'preparation', label: 'Workspace setup' },
@@ -89,23 +89,23 @@ export function createSessionSummaryPanelSections(context: SessionSummarySection
     scheduled: (
       <ScheduledSummarySection sessionId={String(session.id)} chat={isChatSession(session)} />
     ),
-    environment: (
-      <EnvironmentSummarySection
+    workspace: (
+      <WorkspaceSummarySection
         input={{
-          ...git.environment,
-          expanded: disclosures.environment.expanded,
-          onExpandedChange: disclosures.environment.setExpanded,
+          ...git.workspace,
+          expanded: disclosures.workspace.expanded,
+          onExpandedChange: disclosures.workspace.setExpanded,
         }}
       />
     ),
     'change-requests': (
       <SessionChangeRequestsSection
         resources={resources.changeRequests}
-        currentUrl={git.environment.vcsStatus?.changeRequest?.url ?? null}
-        remote={git.environment.vcsStatus?.sourceControlProvider ?? null}
+        currentUrl={git.workspace.vcsStatus?.changeRequest?.url ?? null}
+        remote={git.workspace.vcsStatus?.sourceControlProvider ?? null}
         expanded={disclosures.changeRequests.expanded}
         onExpandedChange={disclosures.changeRequests.setExpanded}
-        opener={git.environment.changeRequestOpener}
+        opener={git.workspace.changeRequestOpener}
       />
     ),
     'extensions-context': extensionSection(context, 'context'),

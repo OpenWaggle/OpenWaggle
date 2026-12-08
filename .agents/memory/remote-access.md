@@ -2,7 +2,7 @@
 
 The plan for reaching OpenWaggle on other computers (ADR 0079, ADR 0080, ADR 0081, December
 2026): the standalone Session Host, Environments, pairing, Routes, the Network Session transport,
-the browser client and OpenWaggle Portal, with the facts about today's code that shaped it.
+the browser client and OpenWaggle Portal, what PR 1 built, and the facts about the code that shaped it.
 Load when planning or building any of those, or when a change touches what moves into the Host
 (git, workspace files, terminals, provider sign-in, attachments, Browser preview, secure storage).
 
@@ -17,8 +17,7 @@ Load when planning or building any of those, or when a change touches what moves
 - Vocabulary is in `CONTEXT.md`: Environment, Environment identity, Pairing link, Paired client,
   Route, Sealed connection, Session protocol, Network Session transport, Compatibility window,
   Repository identity, OpenWaggle Portal, Portal plan, Relay allowance, Relay ceiling. "Session
-  environment mode" is now Workspace kind in the glossary; the code, UI and docs still say
-  environment mode until the rename lands.
+  environment mode" is Workspace kind in the glossary, the code, the UI and the docs.
 - Portal is closed source and lives outside this repository. Do not add its server code here.
 - Stage 1 includes a server form of the install command; stage 2 adds setup from the desktop app
   over SSH. A standalone Host never updates itself unless the person opts in.
@@ -33,11 +32,70 @@ Load when planning or building any of those, or when a change touches what moves
 - PR 1 is built on `ow/remote-access-host-owns-machine-work` in eight packages (A foundation with
   Session protocol revision 34, B terminals, C git, D workspace files, E sign-in and keys, F
   attachments, G config reads, H the Workspace kind rename), each on its own branch and merged
-  back by an integrator. Issue #597 tracks it.
+  back by an integrator. Issue #597 tracks it; draft PR #599.
 - Terminals outlive an app crash for 10 minutes and close at once on a clean quit. The paused
   notice covers terminals only after an unclean Host stop and blocks only archive, delete and
   worktree removal for the affected Sessions (ADR 0079).
 - No dependency for it has been approved.
+
+## What is built (PR 1, December 2026)
+
+- Built, on the PR 1 branch: Session protocol revision 34 only; the Session Host runs git and
+  source control, workspace files and their watcher, terminals, provider sign-in and API and web
+  search keys, attachments, and the Pi and project config reads; the window relays them
+  (`hostHandle`, `relayingHandle`, `machineHandle`) and keeps windows, dialogs, the clipboard,
+  Browser preview and the 10 deferred handlers. Host migrations 95 (terminal journal) and 96
+  (`defaultWorkspaceKind`). The ADR 0079 implementation notes hold the details.
+- Not built: the Host without Electron (PR 2), the standalone Linux Host and server install
+  (PR 3), and everything of stages 2 to 5 (Environments, pairing, Routes, the network transport,
+  the browser client, Portal).
+- Integration check (December 2026): no `typedHandle` in `src/main/ipc` does a revision 34 channel's
+  work; `sessions:resources:prepare-attachment` is a `typedHandle` that only relays, to keep its
+  current-Session checks. Call sites against main: `typedHandle` 183 to 105, `hostHandle` 123 to
+  175, `relayingHandle` 1 to 13, `machineHandle` 0 to 10. `gui-composition-root.unit.test.ts`
+  fails if the window's startup graph reaches node-pty, the PTY service, the git services,
+  provider sign-in or the Host attachment and workspace file operations.
+
+## PR 2 ledger: Electron the Host-run code still reaches
+
+PR 1 adds no `electron` import to Host code. These paths reach Electron through a
+`src/main/desktop-shell` binding or `desktop-ui`, and PR 2 gives each a non-Electron adapter.
+
+| Area | Call | Through | PR 2 replacement |
+|---|---|---|---|
+| Terminals | `appLifecycle.version` in `adapters/terminal/host-terminal-service-factory.ts` | app-lifecycle binding | build identity constant |
+| Terminals | `appPaths.userData` in `adapters/terminal/terminal-history-directory.ts` | app-paths binding | Host state root |
+| Terminals | node-pty built for the Electron ABI | native build | Node or Bun build (PR 3 spike) |
+| Terminals | `DISPLAY`/`WAYLAND_DISPLAY` when the Host starts outside a graphical session | inherited environment | take them from the connected desktop app |
+| Workspace files, Chat delete | `osShell.trashItem` in `adapters/workspace-entry-mutations.ts` and `trashChatFolder` (`adapters/sqlite-session-projection-repository.ts`) | os-shell binding | freedesktop trash or a Host trash folder |
+| Web search keys | `secureStorage` (`safeStorage`) and `appPaths` in `adapters/web-search/web-search-key-store.ts` | secure-storage, app-paths bindings | owner-only file store |
+| Attachments | `appPaths.userData` in `utils/attachment-temp-files.ts` and `utils/attachment-temp-directory.ts` | app-paths binding | Host state root |
+| Attachments | sharp, heic-decode | native build | native rebuild per runtime |
+| MCP and provider sign-in, no app connected | `openExternal` in `session-host/host-browser-page.ts` | `desktop-ui` | print the link |
+| Profile staging | `appPaths.userData` in `application/access-profile-operation.ts` | app-paths binding | Host state root |
+| Profile staging | `secureStorage` in `session-host/profile-credential-storage.ts` and `profile-credential-destination-support.ts` | secure-storage binding | owner-only file store |
+| Profile staging and workers | `utils/child-script-spawn.ts` (bound installer, owned files) | child-runtime binding | Node child runtime |
+| Feedback | `appLifecycle.version` and `process.versions.electron` in `utils/feedback-report-sources.ts`, read by `application/session-host-diagnostics-operation.ts` | app-lifecycle binding; process info | build identity; report the runtime |
+| Git | `isPackaged`, `appRoot` in `adapters/git-worktree-service.ts` | app-lifecycle, app-paths bindings | build identity, install root |
+| Git | revert all and stacked-action confirmations are window dialogs (`desktop-ui`), and a stacked-action cancel comes only from a live window | window | a client confirms and cancels over the protocol |
+| Browser bridge | the app's own tabs | stays in the client | none |
+
+Checked and gone: the Host's `invalidateGitStatusCache` no longer calls `broadcastToWindows`; the
+window broadcasts `git:working-tree-changed` after a relayed mutation.
+
+## Stage 2 notes from the PR 1 reviews
+
+- "Desktop only" is routing, not authorization: any holder of `local-user.credential` that says
+  `clientKind: 'gui'` becomes `gui:local-user` and may send machine frames.
+- Image uploads are keyed by upload id only, and content searches by window (`window:<id>`) only.
+  With more than one client the key must gain the caller.
+- `requestClientAction` sets `expiresAt` on the Host's clock and the client compares it with its
+  own, which breaks across machines with skewed clocks.
+- `composer:file-suggest` authorizes its folder like every other workspace file channel; a remote
+  client needs the same folder authorization the desktop has.
+- Terminal environment: a Host started by the CLI drops the launching terminal's session variables
+  (`launching-terminal-environment.ts`); one started outside a graphical session has no `DISPLAY`
+  (ledger row above).
 
 ## Facts about the code when this was decided (1.0.0-beta.43)
 
@@ -106,6 +164,5 @@ Load when planning or building any of those, or when a change touches what moves
 - Cancellation: `request(..., { signal, timeoutMs })` and `machineHandle`'s `signal` and `timeoutMs` end the caller's wait only (`GuiMachineRequestAbortedError.sent` says whether the Host got it). There is no cancel frame. An area that must stop Host work, such as a stacked git action or a terminal close, declares a cancel channel and sends it on another lane, keyed by an id the caller chose.
 - Stream kinds come from the areas: `src/shared/schemas/machine-streams/<area>.ts` declares each kind's event schema and the area's `stream-ack` kinds, and `local-session-machine.ts` folds them into `MACHINE_STREAM_KINDS`, `MachineStreamData` and `machineStreamAckSchema`. `onGuiMachineStream` checks each event against its kind's schema. A new area stream file is one line in the fold, which the integrator adds.
 - Sessionless `client-request`, `provider-sign-in-status` and `git-operation-progress` reach only the `gui:local-user` caller with no profile and no Session filter (`receivesSessionlessHostEvent`, from the one list `DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS`; a new kind there is a foundation change the integrator makes), never `openwaggle hive watch`, and never the renderer's Host event stream: `session-host-sessionless-relay.ts` handles them in GUI main. A `client-request` is opened once per request id (the hub replays on resubscribe) and never after `expiresAt`. `requestClientAction` publishes nothing when no desktop app holds the unscoped subscription.
-- Known risks for the area packages: stream credit returns when GUI main reads a frame, not when the renderer consumes it, so B and D must bound GUI main's own buffering. A lost machine connection fails pending requests as "may have run" (`GuiMachineConnectionLostError`), and read-only machine channels get no replay. `requestClientAction` sets `expiresAt` on the Host's clock and the client compares it with its own, which is a stage 2 question for remote clients.
-- "Desktop only" is routing, not authorization: any holder of `local-user.credential` that says `clientKind: 'gui'` becomes `gui:local-user`. A stage 2 question.
+- Known risks for the area packages: stream credit returns when GUI main reads a frame, not when the renderer consumes it, so B and D must bound GUI main's own buffering. A lost machine connection fails pending requests as "may have run" (`GuiMachineConnectionLostError`), and read-only machine channels get no replay.
 - A held desktop connection keeps its operation holds, so it blocks a drain until the drain's deadline, as commands do.
