@@ -53,3 +53,17 @@ export function isSessionModelActionable(
   const detail = typeof session === 'string' ? loadedSession(session) : session
   return isModelActionable(model, latestAnsweringModel(detail?.messages ?? []))
 }
+
+/**
+ * `model` when the Session can act on it, reading the catalog again once before refusing it, as a
+ * send does (sessionModelSendError, #603); otherwise undefined.
+ */
+export async function sessionModelActionableAfterReload(
+  session: SessionId | Pick<SessionDetail, 'messages'> | null | undefined,
+  model: SupportedModelId | undefined,
+) {
+  if (isSessionModelActionable(session, model)) return model
+  if (!model) return undefined
+  await useProviderStore.getState().loadProviderModels()
+  return isSessionModelActionable(session, model) ? model : undefined
+}
