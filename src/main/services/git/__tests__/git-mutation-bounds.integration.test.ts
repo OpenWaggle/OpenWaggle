@@ -66,6 +66,12 @@ describe('bounds on the Git children of a mutation', () => {
       expect(Date.now() - startedAt).toBeLessThan((HANGING_HOOK_SECONDS * 1000) / 2)
       expect(outcome.stopped).toBe('host-stopping')
       expect(gitMutationStopMessage('host-stopping', 60_000)).toContain('Session Host was stopping')
+      // Every mutation may be stopped, a checkout or a revert as well as a commit.
+      for (const stop of ['host-stopping', 'limit'] as const) {
+        expect(gitMutationStopMessage(stop, 60_000)).toMatch(
+          / Git may have finished part of its work first, so check the working tree and the last commit before you try again\.$/u,
+        )
+      }
       expect((await git(repository, ['log', '-1', '--pretty=%s'])).trim()).toBe('Initial commit')
     },
   )

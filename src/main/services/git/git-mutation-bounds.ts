@@ -75,9 +75,9 @@ export function noteGitMutationChildStopped(result: {
 /** What the person reads when a mutation's Git was stopped, for `limitMs`. */
 export function gitMutationStopMessage(stop: GitMutationStop, limitMs: number) {
   if (stop === 'host-stopping') {
-    return `The Session Host was stopping, so Git was stopped after ${String(GIT_DRAIN_GRACE_MS / SECOND_MS)} seconds. Git may have finished part of its work first, such as making the commit, so check the working tree and the last commit before you try again.`
+    return `The Session Host was stopping, so Git was stopped after ${String(GIT_DRAIN_GRACE_MS / SECOND_MS)} seconds. Git may have finished part of its work first, so check the working tree and the last commit before you try again.`
   }
-  return `Git did not finish within ${String(limitMs / MINUTE_MS)} minutes, so it was stopped. A hook, a credential prompt or a filter may be waiting for input. Git may have finished part of its work first, such as making the commit, so check the working tree and the last commit before you try again.`
+  return `Git did not finish within ${String(limitMs / MINUTE_MS)} minutes, so it was stopped. A hook, a credential prompt or a filter may be waiting for input. Git may have finished part of its work first, so check the working tree and the last commit before you try again.`
 }
 
 /**
