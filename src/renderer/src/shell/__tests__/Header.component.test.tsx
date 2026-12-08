@@ -9,6 +9,7 @@ import { useSessionSummaryUIStore } from '@/features/session-summary'
 import { useSessionStore } from '@/features/sessions/state'
 import { useTerminalStore } from '@/features/terminal'
 import { registerRightPanelController } from '@/shared/lib/right-panel-surfaces'
+import { electronInvokeError, HOST_STOPPING_SENTENCE } from '@/test-utils/electron-invoke-error'
 import { Header } from '../Header'
 import { useUIStore } from '../ui-store'
 import { resetWorkspaceShellStores } from './workspace-shell.test-harness'
@@ -235,6 +236,23 @@ describe('Header', () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(useUIStore.getState().diffRefreshKey).toBe(2)
     expect(useUIStore.getState().toastData?.message).toBe('Commit created: abc123')
+  })
+
+  it('shows only the Host sentence when the Host refuses a commit', async () => {
+    showSession(QUEEN, { catalog: 'live', tree: 'current' })
+    mocks.commitGit.mockRejectedValueOnce(electronInvokeError('git:commit'))
+    await renderHeader()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open commit dialog' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Commit changes' })
+    fireEvent.change(screen.getByPlaceholderText('Describe your changes'), {
+      target: { value: 'Ship it' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Commit' }))
+
+    expect(await screen.findByText(HOST_STOPPING_SENTENCE)).toBeInTheDocument()
+    expect(screen.queryByText(/Error invoking remote method/u)).not.toBeInTheDocument()
+    expect(dialog).toBeInTheDocument()
   })
 
   it.each([

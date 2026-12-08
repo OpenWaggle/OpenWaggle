@@ -8,6 +8,7 @@ import { useComposerStore } from '@/features/composer/state'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
 import { useWaggleStore } from '@/features/waggle/state'
 import { useUIStore } from '@/shell/ui-store'
+import { electronInvokeError, HOST_STOPPING_SENTENCE } from '@/test-utils/electron-invoke-error'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { createPreset, PROJECT_PATH, PROVIDER_MODELS } from './WaggleSection.test-utils'
 
@@ -251,6 +252,23 @@ describe('WaggleSection', () => {
     fireEvent.click(await screen.findByRole('button', { name: /save changes/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Save exploded')
+  })
+
+  it('shows only the Host sentence when the Host refuses a preset save', async () => {
+    const preset = createPreset()
+    listWagglePresetsMock.mockResolvedValueOnce([preset])
+    saveWagglePresetMock.mockRejectedValueOnce(electronInvokeError('waggle-presets:save'))
+
+    renderWithQueryClient(<WaggleSection />)
+
+    fireEvent.click((await screen.findByText('Review Pair')).closest('button') ?? document.body)
+    fireEvent.change(screen.getByDisplayValue('Reviewer'), {
+      target: { value: 'Refiner' },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: /save changes/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(HOST_STOPPING_SENTENCE)
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Error invoking remote method')
   })
 
   it('shares the Waggle preset query cache with the command palette', async () => {
