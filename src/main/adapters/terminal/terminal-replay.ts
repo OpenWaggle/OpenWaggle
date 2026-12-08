@@ -8,14 +8,15 @@ const COLD_REPLAY_TRAILING_LINE_BREAK = '\r\n'
 
 /**
  * Restores a predictable primary-screen state without erasing the transcript.
- * DECSTR and the explicit resets cover SGR, origin/insert/mouse/paste/keypad/
- * keyboard modes, character sets, hyperlinks, and a stale DECSTBM region.
+ * DECSTR resets a stale DECSTBM region and origin mode without moving the
+ * cursor; the explicit resets cover SGR, insert/mouse/paste/keypad/keyboard
+ * modes, character sets, and hyperlinks. It sends no `CSI r` or `CSI ? 6 l`:
+ * both move the cursor home, so the banner after them overprinted the first
+ * visible line of the history.
  */
 export const COLD_REPLAY_STATE_BOUNDARY = [
   '\x1b[0m',
   '\x1b[!p',
-  '\x1b[r',
-  '\x1b[?6l',
   '\x1b[?25h',
   '\x1b[?1000;1002;1003;1005;1006;1015l',
   '\x1b[?2004l',
