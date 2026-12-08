@@ -32,10 +32,9 @@ const SEMVER = String.raw`\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?`
 const APP_TAG_PATTERN = new RegExp(`^v(?<version>${SEMVER})$`, 'u')
 const PACKAGE_TAG_PATTERN = new RegExp(`^(?<key>[a-z][a-z0-9-]*)-v(?<version>${SEMVER})$`, 'u')
 const HEADING_PATTERN = /^#{1,6}\s+(?<text>\S.*?)\s*#*\s*$/u
-const FENCE_PATTERN = /^\s{0,3}(?:`{3,}|~{3,})/u
+const FENCE_PATTERN = /^\s{0,3}(?<marker>`{3,}|~{3,})/u
 const EXTRA_BLANK_LINES = /\n{3,}/gu
 const ARG_VALUE_OFFSET = 1
-const FENCE_PAIR = 2
 const JSON_INDENT = 2
 const CLI_ARGUMENT_START_INDEX = 2
 /** The OpenWaggle accent, also the website's `--color-accent`. */
@@ -117,18 +116,37 @@ function presentation({ kind, release }: AnnouncementInput) {
 export function discordNotes(body: string) {
   const lines = body.trim().split(/\r?\n/u)
   if (lines[0]?.startsWith('## ') === true) lines.shift()
-  let inFence = false
+  let fence: string | undefined
   const converted = lines.map((line) => {
-    if (FENCE_PATTERN.test(line)) inFence = !inFence
-    const heading = inFence ? undefined : HEADING_PATTERN.exec(line)?.groups?.text
+    fence = nextFence(fence, line)
+    const heading = fence === undefined ? HEADING_PATTERN.exec(line)?.groups?.text : undefined
     return heading === undefined ? line : `**${heading}**`
   })
   return converted.join('\n').replaceAll(EXTRA_BLANK_LINES, '\n\n').trim()
 }
 
-function openFence(text: string) {
-  const fences = text.split('\n').filter((line) => FENCE_PATTERN.test(line)).length
-  return fences % FENCE_PAIR !== 0
+/**
+ * The fence open after `line`. As in app-release-notes.ts and the website's changelog parser, a
+ * fence closes only with its own marker character, at least as long as the one that opened it.
+ */
+function nextFence(fence: string | undefined, line: string) {
+  const marker = FENCE_PATTERN.exec(line)?.groups?.marker
+  if (marker === undefined) return fence
+  if (fence === undefined) return marker
+  return marker.startsWith(fence) ? undefined : fence
+}
+
+/** The whole lines of `notes` that fit in `budget` characters, or its start when none does. */
+function fittingNotes(notes: string, budget: number) {
+  const kept: string[] = []
+  let length = 0
+  for (const line of notes.split('\n')) {
+    const added = (kept.length === 0 ? 0 : '\n'.length) + line.length
+    if (length + added > budget) break
+    kept.push(line)
+    length += added
+  }
+  return kept.length === 0 ? notes.slice(0, budget) : kept.join('\n')
 }
 
 /**
@@ -139,18 +157,17 @@ export function announcementDescription(notes: string, links: string) {
   const full = notes === '' ? links : `${notes}\n\n${links}`
   if (full.length <= EMBED_DESCRIPTION_LIMIT) return full
   const tail = `…\n\nRead the full notes: ${links}`
-  const closingFence = '\n```'
-  const budget = EMBED_DESCRIPTION_LIMIT - tail.length - closingFence.length - '\n'.length
-  const kept: string[] = []
-  let length = 0
-  for (const line of notes.split('\n')) {
-    const added = (kept.length === 0 ? 0 : '\n'.length) + line.length
-    if (length + added > budget) break
-    kept.push(line)
-    length += added
+  const budget = EMBED_DESCRIPTION_LIMIT - tail.length - '\n'.length
+  // Room for the fence the cut leaves open; a longer marker than ``` cuts once more.
+  let closingFence = '\n```'
+  let cut = fittingNotes(notes, budget - closingFence.length)
+  let open = cut.split('\n').reduce(nextFence, undefined)
+  if (open !== undefined && open.length + '\n'.length > closingFence.length) {
+    closingFence = `\n${open}`
+    cut = fittingNotes(notes, budget - closingFence.length)
+    open = cut.split('\n').reduce(nextFence, undefined)
   }
-  const cut = kept.length === 0 ? notes.slice(0, budget) : kept.join('\n')
-  return `${cut}${openFence(cut) ? closingFence : ''}\n${tail}`
+  return `${cut}${open === undefined ? '' : `\n${open}`}\n${tail}`
 }
 
 /** The Discord message for one published release. It mentions nobody. */
@@ -250,6 +267,11 @@ export async function runAnnouncementCli(
   const input: AnnouncementInput = { kind, release, ...(pingRoleId ? { pingRoleId } : {}) }
   const payload = buildAnnouncement(input)
   const ping = buildPing(input)
+  if (ping === undefined && presentation(input).ping) {
+    dependencies.log(
+      `::notice::No Release pings role is configured, so ${release.tagName} pings nobody.`,
+    )
+  }
   if (args.includes('--dry-run')) {
     dependencies.log(
       JSON.stringify(ping === undefined ? [payload] : [payload, ping], null, JSON_INDENT),

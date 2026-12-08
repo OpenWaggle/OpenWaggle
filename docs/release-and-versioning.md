@@ -527,10 +527,13 @@ GitHub Release notes (`scripts/discord-release-announcement.ts`).
   100, so a rerun never posts either message twice and only does what is left.
 - A Discord failure (an outage, a missing permission, a rate limit over 60 seconds) fails only that
   job. The release stays published. Fix the cause and use **Re-run failed jobs**.
-- Configuration lives in the `discord` GitHub environment, which both jobs use: the secret
+- Configuration lives in the `discord` GitHub environment, which both jobs use and which accepts
+  deployments only from `main`: the secret
   `DISCORD_BOT_TOKEN` and the variables `DISCORD_RELEASES_CHANNEL_ID`,
   `DISCORD_PACKAGE_RELEASES_CHANNEL_ID` and `DISCORD_RELEASE_PINGS_ROLE_ID`. Without a channel
   variable the job records a notice and posts nothing; with a channel but no token it fails.
+  Without the role variable a Stable version is announced with no ping, and the job records a
+  notice.
 - The bot needs View Channel, Send Messages, Embed Links and Read Message History in both
   channels, and nothing server-wide. The **Release pings** role must allow anyone to mention it.
   Publishing its own message needs no Manage Messages permission.

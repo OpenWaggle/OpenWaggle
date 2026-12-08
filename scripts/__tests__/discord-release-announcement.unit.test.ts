@@ -97,6 +97,12 @@ describe('discordNotes', () => {
       '**Highlights**\n\nText\n\n```md\n## not a heading\n```',
     )
   })
+
+  it('closes a fence only with its own marker, as the changelog parsers do', () => {
+    expect(discordNotes('~~~md\n```\n## still code\n~~~\n## Heading')).toBe(
+      '~~~md\n```\n## still code\n~~~\n**Heading**',
+    )
+  })
 })
 
 describe('announcementDescription', () => {
@@ -117,6 +123,16 @@ describe('announcementDescription', () => {
     expect(description.length).toBeLessThanOrEqual(EMBED_DESCRIPTION_LIMIT)
     expect(description).toMatch(/code line\n```\n…\n\nRead the full notes/u)
   })
+
+  it.each(['~~~', '`````'])(
+    'closes a %s fence the cut leaves open with its own marker',
+    (marker) => {
+      const notes = `Intro\n${marker}\n\`\`\`\n${'code line\n'.repeat(600)}${marker}`
+      const description = announcementDescription(notes, links)
+      expect(description.length).toBeLessThanOrEqual(EMBED_DESCRIPTION_LIMIT)
+      expect(description).toContain(`code line\n${marker}\n…\n\nRead the full notes`)
+    },
+  )
 
   it('cuts a single line longer than the limit', () => {
     const description = announcementDescription('x'.repeat(EMBED_DESCRIPTION_LIMIT * 2), links)
