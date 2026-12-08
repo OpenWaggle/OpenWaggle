@@ -32,10 +32,7 @@ export function useWorkspacePreparation(scope: ActionManagementScope | null) {
       enabled: Boolean(scope?.sessionId || scope?.workspaceId),
       refetchOnWindowFocus: true,
       refetchInterval: (current) =>
-        retryFailedRead(
-          current.state.status,
-          preparationRefetchInterval(current.state.data, agentWorking),
-        ),
+        retryFailedRead(current, preparationRefetchInterval(current.state.data, agentWorking)),
       queryFn: async () => {
         if (!scope) return null
         const result = await api.manageProjectActions({ scope, operation: { type: 'preparation' } })

@@ -33,7 +33,7 @@ function panelQueryOptions(input: ChangeRequestPanelControllerInput, bound: bool
       input.requestUrl,
     ] as const,
     enabled: bound,
-    refetchInterval: (query) => retryFailedRead(query.state.status),
+    refetchInterval: (query) => retryFailedRead(query),
     queryFn: () => {
       if (!input.sessionId || !input.workingPath || !input.requestUrl) {
         throw new Error('The request is not bound to an opened Session.')

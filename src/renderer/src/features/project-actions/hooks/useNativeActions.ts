@@ -65,7 +65,7 @@ export function nativeActionCatalogOptions(scope: ActionManagementScope | null) 
     queryKey: catalogKey(scope),
     enabled: scope !== null,
     refetchOnWindowFocus: true,
-    refetchInterval: (query) => retryFailedRead(query.state.status),
+    refetchInterval: (query) => retryFailedRead(query),
     queryFn: async () => {
       if (!scope) throw new Error('Open a project to manage actions.')
       const result = await api.manageProjectActions({ scope, operation: { type: 'catalog' } })
@@ -87,10 +87,7 @@ export function useActionRuns(scope: ActionManagementScope | null) {
       enabled: Boolean(scope?.sessionId),
       refetchOnWindowFocus: true,
       refetchInterval: (query) =>
-        retryFailedRead(
-          query.state.status,
-          actionRunsRefetchInterval(query.state.data, agentWorking),
-        ),
+        retryFailedRead(query, actionRunsRefetchInterval(query.state.data, agentWorking)),
       queryFn: async () => {
         if (!scope) return []
         const result = await api.manageProjectActions({ scope, operation: { type: 'runs' } })

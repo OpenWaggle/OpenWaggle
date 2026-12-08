@@ -51,7 +51,7 @@ export function sessionHiveTreeQueryOptions(sessionId: SessionId) {
     queryFn: ({ pageParam }) => readSessionHiveTreePage(sessionId, pageParam),
     initialPageParam: undefined,
     getNextPageParam: (page) => page.nextCursor,
-    refetchInterval: (query) => retryFailedRead(query.state.status),
+    refetchInterval: (query) => retryFailedRead(query),
   })
 }
 
