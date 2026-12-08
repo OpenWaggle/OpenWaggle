@@ -218,24 +218,47 @@ describe('TerminalPane reattach after a Session Host reconnect', () => {
     expect(screen.queryByText('Working path no longer exists')).not.toBeNull()
   })
 
-  it('shows the shell ended when the reattach supersedes a first open the Host then refuses', async () => {
-    const first = Promise.withResolvers<ReturnType<typeof attachResult>>()
-    mocks.openTerminal.mockReturnValueOnce(first.promise)
-    renderPane()
-    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledOnce())
-    mocks.openTerminal.mockResolvedValueOnce({ ...attachResult(), running: false })
+  // Over one connection the refusal comes back before the reattach's answer; the other order is
+  // the reattach's answer racing ahead.
+  it.each([
+    ['the refusal', 'the reattach answer'],
+    ['the reattach answer', 'the refusal'],
+  ])(
+    'shows the shell ended when the reattach supersedes a first open the Host refuses (%s first)',
+    async (firstSettled) => {
+      const first = Promise.withResolvers<ReturnType<typeof attachResult>>()
+      const reattached = Promise.withResolvers<ReturnType<typeof attachResult>>()
+      mocks.openTerminal.mockReturnValueOnce(first.promise)
+      renderPane()
+      await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledOnce())
+      mocks.openTerminal.mockReturnValueOnce(reattached.promise)
+      sendEvent({ type: 'reattach-required' })
+      await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(2))
 
-    sendEvent({ type: 'reattach-required' })
-    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(2))
-    await act(async () => {
-      first.reject(new Error('The Session Host is stopping and starts no new shell.'))
-      await first.promise.catch(() => undefined)
-    })
-    await settleOpens()
+      const refuse = () =>
+        act(async () => {
+          first.reject(new Error('The Session Host is stopping and starts no new shell.'))
+          await first.promise.catch(() => undefined)
+        })
+      const answer = () =>
+        act(async () => {
+          reattached.resolve({ ...attachResult(), running: false })
+          await reattached.promise
+        })
+      if (firstSettled === 'the refusal') {
+        await refuse()
+        await answer()
+      } else {
+        await answer()
+        await refuse()
+      }
+      await settleOpens()
 
-    expect(screen.queryByText(/Shell exited/)).not.toBeNull()
-    expect(screen.getByRole('button', { name: /Restart/ })).toBeTruthy()
-  })
+      expect(screen.queryByText(/stopping and starts no new shell/)).toBeNull()
+      expect(screen.queryByText(/Shell exited/)).not.toBeNull()
+      expect(screen.getByRole('button', { name: /Restart/ })).toBeTruthy()
+    },
+  )
 
   it('mounts again after a keystroke found the shell gone once the pane was unmounted', async () => {
     const write = Promise.withResolvers<TerminalWriteResult>()

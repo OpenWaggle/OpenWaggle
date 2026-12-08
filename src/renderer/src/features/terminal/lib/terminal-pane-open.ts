@@ -24,6 +24,8 @@ interface TerminalPaneOpenOptions {
   readonly synchronizeGeometry: () => void
   readonly clearSelection: () => void
   readonly onCwdMissing: () => void
+  /** Whether the pane shows the error of a failed open, which only a drawn shell replaces. */
+  readonly showsFailedOpen: () => boolean
   readonly onError: (message: string) => void
   /** A reattach found the shell running: an earlier error or exit no longer describes the pane. */
   readonly onReattached: () => void
@@ -39,9 +41,6 @@ interface TerminalPaneOpenOptions {
 export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
   const { ownerKey, terminalId, terminal, inputClient } = options
   let openVersion = 0
-  // Whether the pane shows the error of a failed open and has drawn no terminal since. An open
-  // superseded before it answered shows nothing, so it does not count.
-  let showsFailedOpen = false
   return (reattaching: boolean) => {
     openVersion += 1
     const version = openVersion
@@ -64,13 +63,13 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
     void opening
       .then((snapshot: TerminalAttachResult) => {
         if (!current()) return
-        if (reattaching && showsFailedOpen && !snapshot.running) {
+        // An open superseded before it answered showed no error, so this one draws its answer.
+        if (reattaching && options.showsFailedOpen() && !snapshot.running) {
           // The pane shows a failed open, not a shell, so there is no exit to show: it keeps
           // that error and its Retry.
           inputClient.markUnavailable()
           return
         }
-        showsFailedOpen = false
         if (reattaching) {
           resetTerminalOutput(terminal)
           options.clearSelection()
@@ -97,7 +96,6 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       })
       .catch((error: unknown) => {
         if (!current()) return
-        showsFailedOpen = true
         inputClient.markUnavailable()
         options.onError(ipcFailureMessage(error, 'Failed to open terminal.'))
       })
