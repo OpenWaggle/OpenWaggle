@@ -1,13 +1,43 @@
-import type { QueryStatus } from '@tanstack/react-query'
+import { sessionHostFailureHealsByWaiting } from '@shared/domain/session-host-unreachable'
+import type { QueryState } from '@tanstack/react-query'
 
 /**
- * How often a panel whose read failed asks again. A Session Host that stops refuses every read;
- * when it is back, its resync reads failed queries again, and this covers the case no resync
- * follows (a drain that ended without a restart, a Host that came back before the window noticed).
+ * The first wait before a panel whose read failed asks again. A Session Host that stops refuses
+ * every read; when it is back, its resync reads failed queries again, and this covers the case no
+ * resync follows (a drain that ended without a restart, a Host that came back before the window
+ * noticed). Each further failure doubles the wait, up to `FAILED_READ_RETRY_MAX_MS`.
  */
 export const FAILED_READ_RETRY_MS = 5_000
+export const FAILED_READ_RETRY_MAX_MS = 60_000
+const FAILED_READ_BACKOFF_FACTOR = 2
 
-/** A query's refetch interval: `interval` while it holds an answer, the retry while it failed. */
-export function retryFailedRead(status: QueryStatus, interval: number | false = false) {
-  return status === 'error' ? FAILED_READ_RETRY_MS : interval
+/** What `retryFailedRead` reads of a query; React Query passes the query itself. */
+interface FailedReadQuery {
+  readonly state: Pick<QueryState, 'status' | 'error' | 'errorUpdateCount'>
+}
+
+/**
+ * How many failures each query had when it last succeeded, so a read that fails again after it
+ * healed waits 5 s first, not the wait its earlier failures had reached.
+ */
+const errorsAtLastSuccess = new WeakMap<FailedReadQuery, number>()
+
+/**
+ * A query's refetch interval: `interval` while it holds an answer, and a backoff while it failed
+ * in a way waiting can heal (`sessionHostFailureHealsByWaiting`). Any other failure is not read
+ * again on a timer: it would answer the same, and a Host resync or the window's focus reads it.
+ */
+export function retryFailedRead(query: FailedReadQuery, interval: number | false = false) {
+  const { state } = query
+  if (state.status !== 'error') {
+    if (state.status === 'success') errorsAtLastSuccess.set(query, state.errorUpdateCount)
+    return interval
+  }
+  const message = state.error instanceof Error ? state.error.message : String(state.error)
+  if (!sessionHostFailureHealsByWaiting(message)) return false
+  const failures = state.errorUpdateCount - (errorsAtLastSuccess.get(query) ?? 0)
+  return Math.min(
+    FAILED_READ_RETRY_MS * FAILED_READ_BACKOFF_FACTOR ** Math.max(failures - 1, 0),
+    FAILED_READ_RETRY_MAX_MS,
+  )
 }

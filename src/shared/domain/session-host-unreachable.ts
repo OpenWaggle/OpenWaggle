@@ -1,0 +1,37 @@
+/**
+ * What the Session Host says while it stops: after a drain begins it refuses new work, and a
+ * window that waits until it is back gets an answer. `session-host-liveness.ts` and
+ * `session-host-run-admission.ts` refuse with it.
+ */
+export const SESSION_HOST_STOPPING_MESSAGE =
+  'The Session Host is stopping and is no longer accepting new work; try again once it has stopped.'
+
+/**
+ * The names of the errors a window's main process raises when it cannot reach the Session Host
+ * yet: not running, not answering, its connection closed, or a handover to a newer version. Each
+ * heals by waiting. A renderer sees them only as text, in front of the message Electron passes on
+ * ("Error invoking remote method '<channel>': <name>: <message>").
+ * `session-host-unreachable-names.unit.test.ts` keeps the list equal to the classes' names.
+ */
+export const SESSION_HOST_UNREACHABLE_ERROR_NAMES = [
+  'LocalSessionHostUnavailableError',
+  'LocalSessionClientTimeoutError',
+  'LocalSessionHostConnectionClosedError',
+  'LocalSessionHostUpgradePendingError',
+  'GuiMachineConnectionLostError',
+  'GuiMachineConnectionUnavailableError',
+  'GuiSessionHostNotAttachedError',
+] as const
+
+const ELECTRON_INVOKE_ERROR_NAME = /^Error invoking remote method '[^']+': ([A-Za-z]+): /u
+
+/**
+ * Whether a failed call can succeed by trying again later: the Host was stopping, or the window
+ * could not reach it. Any other refusal (a Session without a Workspace, a wrong project) answers
+ * the same until something changes, which a Host event or the window's focus reads again.
+ */
+export function sessionHostFailureHealsByWaiting(message: string) {
+  if (message.includes(SESSION_HOST_STOPPING_MESSAGE)) return true
+  const name = ELECTRON_INVOKE_ERROR_NAME.exec(message)?.[1]
+  return SESSION_HOST_UNREACHABLE_ERROR_NAMES.some((candidate) => candidate === name)
+}

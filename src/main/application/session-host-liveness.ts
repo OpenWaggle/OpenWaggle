@@ -1,3 +1,4 @@
+import { SESSION_HOST_STOPPING_MESSAGE } from '@shared/domain/session-host-unreachable'
 import { hostBackgroundGate } from './host-background-gate'
 import {
   IDLE_CLOCK_NEUTRAL_KINDS,
@@ -219,9 +220,7 @@ export class SessionHostLiveness {
   acquire(kind: SessionHostLivenessKind, options: { readonly whileDraining?: boolean } = {}) {
     const admittedByDrain = kind === 'client' || kind === 'subscription' || options.whileDraining
     if (this.closed || this.shutdownRequested || (this.draining && !admittedByDrain)) {
-      throw new Error(
-        'The Session Host is stopping and is no longer accepting new work; try again once it has stopped.',
-      )
+      throw new Error(SESSION_HOST_STOPPING_MESSAGE)
     }
     this.cancelIdleTimer()
     if (!IDLE_CLOCK_NEUTRAL_KINDS.has(kind)) {

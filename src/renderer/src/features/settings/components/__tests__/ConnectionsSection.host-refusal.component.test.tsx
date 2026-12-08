@@ -1,7 +1,7 @@
 import type { OAuthFlowStatus } from '@shared/types/auth'
 import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore, useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
@@ -93,6 +93,11 @@ async function expectOnlyTheHostSentence() {
 describe('ConnectionsSection when the Session Host refuses', () => {
   beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockClear()
+    mocks.getAuthAccountInfo.mockResolvedValue({
+      provider: 'openai-codex',
+      connected: false,
+      label: 'Not connected',
+    })
     usePreferencesStore.setState({
       ...usePreferencesStore.getInitialState(),
       settings: DEFAULT_SETTINGS,
@@ -172,5 +177,45 @@ describe('ConnectionsSection when the Session Host refuses', () => {
 
     await expectOnlyTheHostSentence()
     expect(screen.getByText('Connected')).toBeInTheDocument()
+  })
+
+  it('drops a refused cancel once the sign-in it could not stop finishes', async () => {
+    mocks.cancelOAuth.mockRejectedValueOnce(electronInvokeError('auth:cancel-oauth'))
+    showCodex(false, { type: 'in-progress', provider: 'openai-codex' })
+    fireEvent.click(screen.getByRole('switch', { name: 'Cancel OpenAI Codex sign in' }))
+    await expectOnlyTheHostSentence()
+
+    act(() => {
+      useAuthStore.setState({
+        oauthStatuses: { 'openai-codex': { type: 'success' } },
+        authAccounts: {
+          'openai-codex': { provider: 'openai-codex', connected: true, label: 'user@example.com' },
+        },
+      })
+    })
+
+    expect(await screen.findByText('Connected')).toBeInTheDocument()
+    expect(screen.queryByText(HOST_STOPPING_SENTENCE)).not.toBeInTheDocument()
+  })
+
+  it('drops a refused disconnect when a new sign-in starts, even one that fails the same way', async () => {
+    mocks.disconnectAuth.mockRejectedValueOnce(electronInvokeError('auth:disconnect'))
+    mocks.startOAuth.mockRejectedValueOnce(
+      electronInvokeError('auth:start-oauth', 'The sign-in page could not open.'),
+    )
+    mocks.getAuthAccountInfo.mockResolvedValue({
+      provider: 'openai-codex',
+      connected: true,
+      label: 'user@example.com',
+    })
+    showCodex(true, { type: 'error', message: 'The last sign-in failed.' })
+    fireEvent.click(screen.getByRole('switch', { name: 'Disconnect OpenAI Codex' }))
+    await expectOnlyTheHostSentence()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText('The sign-in page could not open.')).toBeInTheDocument()
+    expect(screen.queryByText(HOST_STOPPING_SENTENCE)).not.toBeInTheDocument()
+    expect(mocks.startOAuth).toHaveBeenCalledWith('openai-codex')
   })
 })
