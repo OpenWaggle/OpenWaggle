@@ -15,7 +15,7 @@ import { validateCiWorkflow } from './package-release-validator-ci'
 
 const WORKFLOW_PATH = '.github/workflows/package-release.yml'
 const PACKAGE_RELEASE_WORKFLOW_AST_CONTRACT =
-  'a6255995765b3ebd2161e87ddc9ee4d06bf067b82c3fa482004aae7e6dbb23c9'
+  '7e11462c9ad43a274c365b782992030276c2ff145b4141d13328cf5d5449c55c'
 
 const EXPECTED_PACKAGE_PATHS = [
   'packages/extension-sdk',
@@ -51,6 +51,28 @@ function validateReleaseLabelJob(workflowText: string, violations: string[]) {
         `${WORKFLOW_PATH} must relabel the merged release PR so later Release Please runs do not abort.`,
       ],
     ],
+    violations,
+  )
+}
+
+/** The Discord announcement must never touch publication, which it follows and cannot change. */
+function validateAnnounceJob(workflowText: string, violations: string[]) {
+  const announce = workflowJobBlock(workflowText, 'announce')
+  const message = `${WORKFLOW_PATH} must announce on Discord only after promotion succeeds, read-only, in the discord environment.`
+  requireText(
+    announce,
+    [
+      ['- publish', message],
+      ["needs.publish.result == 'success'", message],
+      ['environment: discord', message],
+      ['contents: read', message],
+    ],
+    violations,
+  )
+  addViolation(announce.includes('write'), message, violations)
+  addViolation(
+    workflowJobBlock(workflowText, 'publish').includes('DISCORD_'),
+    `${WORKFLOW_PATH} must keep Discord out of the publish job, so a Discord failure cannot fail promotion.`,
     violations,
   )
 }
@@ -268,6 +290,7 @@ function validatePackageReleaseWorkflow(
     violations,
   )
   validateReleaseLabelJob(workflowText, violations)
+  validateAnnounceJob(workflowText, violations)
   const forbiddenWorkflowText = executableWorkflowText(workflowText)
   for (const forbidden of [
     'npm stage',

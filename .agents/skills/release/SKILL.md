@@ -159,6 +159,7 @@ Alpha  -> alpha, beta, rc, stable
 - Never retag a prerelease or edit a GitHub release to simulate promotion.
 - Upload assets to a draft release, verify it with `scripts/verify-release-assets.ts`, and publish only after that; a published release without its metadata makes update checks 404.
 - Fail closed when version, tag, release classification, or update metadata is inconsistent.
+- Announce a release on Discord only from the `announce` job after it is published, never from the publishing job: a Discord failure must not touch the release (docs/release-and-versioning.md, "Release announcements").
 
 ## Implementation guidance
 
