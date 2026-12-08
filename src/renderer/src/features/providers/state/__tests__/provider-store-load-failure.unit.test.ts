@@ -2,7 +2,7 @@ import { SupportedModelId } from '@shared/types/brand'
 import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { electronInvokeError } from '@/test-utils/electron-invoke-error'
+import { electronInvokeError, HOST_STOPPING_SENTENCE } from '@/test-utils/electron-invoke-error'
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: {
@@ -44,7 +44,7 @@ const PROVIDER_MODELS: ProviderInfo[] = [
 
 describe('a provider catalog that fails to load', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     useProviderStore.setState(useProviderStore.getInitialState())
   })
 
@@ -60,6 +60,19 @@ describe('a provider catalog that fails to load', () => {
       providerModels: [],
     })
     expect(apiMock.updateSettings).not.toHaveBeenCalled()
+  })
+
+  it('counts the failures in a row, and forgets them once a load succeeds', async () => {
+    apiMock.getProviderModels.mockRejectedValue(electronInvokeError('providers:get-models'))
+    await useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS)
+    await useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS)
+
+    expect(useProviderStore.getState().loadError).toBe(HOST_STOPPING_SENTENCE)
+    expect(useProviderStore.getState().catalogLoadFailure?.failures).toBe(2)
+    apiMock.getProviderModels.mockResolvedValue(PROVIDER_MODELS)
+    await useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS)
+
+    expect(useProviderStore.getState().catalogLoadFailure).toBeNull()
   })
 
   it('clears the error when a later load succeeds', async () => {
@@ -101,7 +114,8 @@ describe('a provider catalog that fails to load', () => {
     })
 
     it('keeps the list without an error while the Session Host is stopping', async () => {
-      apiMock.getProviderModels.mockRejectedValue(electronInvokeError('providers:get-models'))
+      const refusal = electronInvokeError('providers:get-models')
+      apiMock.getProviderModels.mockRejectedValue(refusal)
 
       await useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS)
 
@@ -109,6 +123,8 @@ describe('a provider catalog that fails to load', () => {
         loadError: null,
         isLoading: false,
         providerModels: PROVIDER_MODELS,
+        // Still recorded, so the window reads the catalog again once the Host is back.
+        catalogLoadFailure: { error: refusal, failures: 1 },
       })
     })
 
