@@ -79,6 +79,26 @@ PR 1 adds no `electron` import to Host code. These paths reach Electron through 
 | Git | `isPackaged`, `appRoot` in `adapters/git-worktree-service.ts` | app-lifecycle, app-paths bindings | build identity, install root |
 | Git | revert all and stacked-action confirmations are window dialogs (`desktop-ui`), and a stacked-action cancel comes only from a live window | window | a client confirms and cancels over the protocol |
 | Browser bridge | the app's own tabs | stays in the client | none |
+| Every binding | each `desktop-shell/*` module imports its `adapters/electron/*` adapter at load, so any row here loads `electron` | binding modules | a Host composition root that binds Node adapters |
+| Host start | `appLifecycle` (`disableHardwareAcceleration`, `exit`, `onBeforeQuit`, `version`), `appPaths.logs` and `userData`, `desktopWindows.installWindowPolicy`, `systemIntegration.setActivationPolicy` in `session-host-cli-entry.ts`; `appPaths` in `session-data.ts`; `appLifecycle.commandLine` in `startup-timing.ts` | app-lifecycle, app-paths, desktop-windows, system-integration bindings | a Node entry point with signal handlers and the Host state root |
+| Host start | `systemIntegration` as the single-instance lock in `session-host/legacy-session-writer-fence.ts` | system-integration binding | a lock file |
+| Error reporting | `@sentry/electron/main` and `electron` in `adapters/electron/error-reporting/sentry-main-error-reporter.ts`; `appLifecycle.version`, `appPaths.userData` in `error-reporting.ts` | direct import; bindings | `@sentry/node` |
+| Database, stores | `appPaths.userData` in `services/database-service.ts`, `adapters/filesystem-session-resource-store.ts`, `adapters/filesystem-inline-visualization-service.ts`, `adapters/filesystem-automatic-worktree-removal-log.ts`, `adapters/session-scratch-sweep-background.ts` | app-paths binding | Host state root |
+| Workspace files | `showItemInFolder` in `adapters/filesystem-workspace-file-service.ts`; `launchExternalApplication` in `adapters/workspace-external-editor-launcher.ts` | `desktop-ui` | the client reveals and opens; a server refuses |
+| MCP | `secureStorage` in `adapters/mcp/encrypted-mcp-secret-vault-service.ts` and `adapters/pi/mcp/openwaggle-mcp-credentials.ts`; `appPaths.userData` in `adapters/mcp/credentials/mcp-build-state-paths.ts` | secure-storage, app-paths bindings | owner-only file store; Host state root |
+| Project actions | `appLifecycle.version`, `appPaths.userData` in `adapters/project-actions/host-action-run-service.ts` and `host-workspace-preparation-service.ts` | app-lifecycle, app-paths bindings | build identity; Host state root |
+| Scheduled tasks | `appLifecycle.version` in `adapters/scheduled-tasks/wake-check-process.ts` | app-lifecycle binding | build identity |
+| Docs bundle | `appLifecycle.isPackaged` in `adapters/filesystem-docs-bundle-service.ts` | app-lifecycle binding | build identity |
+| Extensions | `appPaths.userData` in `adapters/filesystem-extension-manager-service.ts` and `filesystem-extension-package-repository.ts`; `networkFetch.guardExtensionEgress` (Electron `net` session) in `extensions/trusted-main-network-egress.ts` | app-paths, network-fetch bindings | Host state root; an egress guard on Node `fetch` |
+| Desktop notifications | `showNativeNotification`, `removeDeliveredNativeNotification`, `launchExternalApplication` in `adapters/electron-desktop-notification-host-presenter.ts` and `session-link-forwarding.ts` | `desktop-ui` | start the installed app to post it (ADR 0079); a server shows nothing |
+| Loaded, not called by the Host | `session-host/local-session-host-launcher.ts` (`launchHeadlessBackgroundProcess`, `appLifecycle`, `appPaths`), reached through `application/source-control-settings-access.ts` and `gui-session-command-router.ts` | `desktop-ui`; bindings | split the window-only router out of the Host graph |
+
+How the table was checked (package C revision 3): an import walk from `session-host-cli-entry.ts`
+through `runtime.ts` and every static or literal dynamic import, type-only imports dropped,
+listing each module that imports `electron`, a `desktop-shell/*` binding or `desktop-ui`. The
+window modules it also reaches (`adapters/electron/electron-main-window.ts`,
+`renderer-protocol.ts`) come only through the `desktop-shell/desktop-windows` binding, which
+the Host uses for `installWindowPolicy` alone.
 
 Checked and gone: the Host's `invalidateGitStatusCache` no longer calls `broadcastToWindows`; the
 window broadcasts `git:working-tree-changed` after a relayed mutation.
