@@ -1,5 +1,6 @@
+import { sessionHostFailureHealsByWaiting } from '@shared/domain/session-host-unreachable'
 import { SupportedModelId } from '@shared/types/brand'
-import type { ProviderCatalogScope, ProviderInfo } from '@shared/types/llm'
+import type { ProviderCatalogScope, ProviderCredentialState, ProviderInfo } from '@shared/types/llm'
 import { generateDisplayName, parseModelRef } from '@shared/types/llm'
 import type { Provider, Settings } from '@shared/types/settings'
 import { create } from 'zustand'
@@ -126,6 +127,17 @@ function normalizeProviderGroups(providerModels: readonly ProviderInfo[]) {
   }))
 }
 
+/** The catalog with `provider` signing in as `state`, as a key write answered. */
+function withProviderCredential(
+  providerModels: readonly ProviderInfo[],
+  provider: Provider,
+  state: ProviderCredentialState,
+) {
+  return providerModels.map((group) =>
+    group.provider === provider ? { ...group, auth: { ...group.auth, ...state } } : group,
+  )
+}
+
 /** Settles older catalog loads after a newer one started, so a slow startup load cannot win. */
 let latestCatalogLoad = 0
 
@@ -199,6 +211,12 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
       if (load !== latestCatalogLoad) return
       const message = error instanceof Error ? error.message : String(error)
       logger.error('Failed to load provider models', { message })
+      // A Host that is stopping refuses the catalog but not a key write (ADR 0079): the list it
+      // showed stays, with the write's answer in its row, rather than an error in its place.
+      if (sessionHostFailureHealsByWaiting(message) && get().baseProviderModels.length > 0) {
+        set({ catalogHydrated: true })
+        return
+      }
       set({ loadError: message, catalogHydrated: true })
     } finally {
       if (load === latestCatalogLoad) set({ isLoading: false })
@@ -214,7 +232,12 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
 
   async updateApiKey(provider: Provider, apiKey: string) {
     const normalizedApiKey = apiKey.trim()
-    await api.setProviderApiKey(provider, normalizedApiKey)
+    const state = await api.setProviderApiKey(provider, normalizedApiKey)
+    // The row shows the write at once, even when the catalog cannot be read again yet.
+    set((current) => ({
+      baseProviderModels: withProviderCredential(current.baseProviderModels, provider, state),
+      providerModels: withProviderCredential(current.providerModels, provider, state),
+    }))
     await useProviderStore.getState().loadProviderModels()
   },
 

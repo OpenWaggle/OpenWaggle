@@ -131,8 +131,9 @@ export function setProviderApiKeyOperation(provider: unknown, apiKey: unknown) {
       return yield* refused('An API key needs a provider and a key.')
     }
     const providerAuth = yield* ProviderAuthService
-    yield* providerAuth.setApiKey(provider, apiKey)
+    const state = yield* providerAuth.setApiKey(provider, apiKey)
     if (apiKey.trim()) yield* recordUsageStatisticsObservation({ kind: 'provider-connected' })
+    return state
   })
 }
 

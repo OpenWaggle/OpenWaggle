@@ -12,6 +12,7 @@ import {
   expectEveryEventDecodes,
   login,
   recordHostEventsPerTest,
+  SAVED_KEY_STATE,
   setApiKey,
   statuses,
 } from './provider-sign-in-host.test-support'
@@ -150,8 +151,10 @@ describe('provider sign-in in the Session Host (ADR 0079)', () => {
     )
   })
 
-  it('saves an API key through Pi', async () => {
-    await call('auth:set-api-key', ['openrouter', 'sk-test'])
+  it('saves an API key through Pi and answers how the provider signs in now', async () => {
+    await expect(call('auth:set-api-key', ['openrouter', 'sk-test'])).resolves.toEqual(
+      SAVED_KEY_STATE,
+    )
 
     expect(setApiKey).toHaveBeenCalledWith('openrouter', 'sk-test')
     await expect(call('auth:set-api-key', ['openrouter', 42])).rejects.toThrow(

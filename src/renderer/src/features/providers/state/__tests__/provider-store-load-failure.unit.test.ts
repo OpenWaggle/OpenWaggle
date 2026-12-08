@@ -2,6 +2,7 @@ import { SupportedModelId } from '@shared/types/brand'
 import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { electronInvokeError } from '@/test-utils/electron-invoke-error'
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: {
@@ -89,5 +90,34 @@ describe('a provider catalog that fails to load', () => {
     resolveCatalog(PROVIDER_MODELS)
     await load
     expect(useProviderStore.getState().isLoading).toBe(false)
+  })
+  describe('over a list it loaded before', () => {
+    beforeEach(() => {
+      useProviderStore.setState({
+        baseProviderModels: PROVIDER_MODELS,
+        providerModels: PROVIDER_MODELS,
+        catalogHydrated: true,
+      })
+    })
+
+    it('keeps the list without an error while the Session Host is stopping', async () => {
+      apiMock.getProviderModels.mockRejectedValue(electronInvokeError('providers:get-models'))
+
+      await useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS)
+
+      expect(useProviderStore.getState()).toMatchObject({
+        loadError: null,
+        isLoading: false,
+        providerModels: PROVIDER_MODELS,
+      })
+    })
+
+    it('says why when waiting cannot heal the failure', async () => {
+      apiMock.getProviderModels.mockRejectedValue(new Error('Pi catalog unavailable'))
+
+      await useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS)
+
+      expect(useProviderStore.getState().loadError).toBe('Pi catalog unavailable')
+    })
   })
 })
