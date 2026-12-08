@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process'
+import { EventEmitter } from 'node:events'
+import { Readable } from 'node:stream'
 import { promisify } from 'node:util'
 import { DOUBLE_FACTOR } from '@shared/constants/math'
 import { BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
@@ -96,22 +98,29 @@ function execFileWithInput(args: string[], options: GitExecOptions, input: strin
       })
       child?.stdin?.on('error', reject)
       child?.stdin?.end(input)
-      started = child ? { pid: child.pid, kill: (signal) => child.kill(signal) } : undefined
+      started = supervisedChild(child)
     },
   )
   return { pending, child: started }
 }
 
-/** The child `promisify(execFile)` attaches to its promise; absent from a test double. */
-function attachedChild(pending: Promise<unknown>) {
-  const child: unknown = Reflect.get(pending, 'child')
-  if (typeof child !== 'object' || child === null) return undefined
+/** A started child's pid, exit and output pipes; undefined for a test double without them. */
+function supervisedChild(child: unknown) {
+  if (!(child instanceof EventEmitter)) return undefined
   const pid: unknown = Reflect.get(child, 'pid')
-  const kill: unknown = Reflect.get(child, 'kill')
-  if (typeof kill !== 'function') return undefined
+  const destroy = (name: 'stdout' | 'stderr') => {
+    const stream: unknown = Reflect.get(child, name)
+    if (stream instanceof Readable) stream.destroy()
+  }
   const supervised: SupervisedChild = {
     pid: typeof pid === 'number' ? pid : undefined,
-    kill: (signal) => Boolean(Reflect.apply(kill, child, [signal])),
+    onExit: (listener) => {
+      child.once('exit', listener)
+    },
+    destroyOutput: () => {
+      destroy('stdout')
+      destroy('stderr')
+    },
   }
   return supervised
 }
@@ -119,7 +128,8 @@ function attachedChild(pending: Promise<unknown>) {
 function startGit(args: string[], options: GitExecOptions, input: string | undefined) {
   if (input !== undefined) return execFileWithInput(args, options, input)
   const pending = execFileAsync('git', args, options)
-  return { pending, child: attachedChild(pending) }
+  // `promisify(execFile)` attaches the child to its promise.
+  return { pending, child: supervisedChild(Reflect.get(pending, 'child')) }
 }
 
 function normalizeGitSuccess(output: string | { stdout?: string; stderr?: string }) {
@@ -213,7 +223,10 @@ export async function runGit(projectPath: string, args: string[], options: RunGi
   // A stopped child ends with every process it started, such as a hook and its children.
   const supervision = superviseGitChild(started.child, limits)
   try {
-    return normalizeGitSuccess(await started.pending)
+    const output = await started.pending
+    // Git may have finished while it was being stopped: its success stands, the commit it made too.
+    await supervision.gone()
+    return normalizeGitSuccess(output)
   } catch (error) {
     // A lock the caller holds is released only after a stopped child's processes are gone.
     await supervision.gone()
