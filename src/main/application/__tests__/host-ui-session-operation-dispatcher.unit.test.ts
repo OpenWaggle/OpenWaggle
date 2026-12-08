@@ -33,8 +33,6 @@ import {
 } from '../host-ui-session-operation-dispatcher'
 
 const EXPECTED_SESSION_CHANNELS = [
-  // Revision 34 (ADR 0079): the Session Host prepares a resource as an attachment.
-  'sessions:resources:prepare-attachment',
   'sessions:create-chat',
   'sessions:chat-folder-contents',
   'sessions:chat-folder-files',
@@ -152,6 +150,10 @@ describe('Host-backed Session GUI operation dispatcher', () => {
         },
       }),
     )
+  })
+
+  it('leaves resource attach to the attachments area of revision 34', () => {
+    expect(isHostBackedSessionGuiChannel('sessions:resources:prepare-attachment')).toBe(false)
   })
 
   it('covers the complete Session subset of the shared Host UI protocol', () => {
