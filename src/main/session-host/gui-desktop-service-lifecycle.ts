@@ -68,9 +68,10 @@ export function desktopBridgeDelay(milliseconds: number, signal?: AbortSignal) {
 
 /**
  * Renews the desktop lease every `intervalMs` until `signal` aborts. Poll/attach owns reconnect,
- * so a failed heartbeat is logged and never releases local native fences. A stopping Host refuses
- * every heartbeat until it exits (a drain admits no `desktop-service-v1` request), which is
- * expected: that is one line per drain, not one per beat.
+ * so a failed heartbeat is logged and never releases local native fences. A draining Host admits
+ * heartbeats while it waits for its Runs. Once it has decided to stop it refuses the heartbeat's
+ * connection until it exits, and a heartbeat whose connection it accepted just before is refused
+ * as `host_draining`: that one is expected and logged once per stop, not once per beat.
  */
 export async function runDesktopHeartbeat(
   signal: AbortSignal,
