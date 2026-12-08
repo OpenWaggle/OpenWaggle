@@ -1,6 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import {
-  HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS,
+  HOST_UI_REVISION_35_ATTACHMENTS_CHANNELS,
   MACHINE_V1_ATTACHMENTS_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/attachments'
 import * as Effect from 'effect/Effect'
@@ -26,7 +26,7 @@ const THREE_ARGUMENTS = 3
 const FOUR_ARGUMENTS = 4
 
 /** Attachments and resource attach in the Session Host (ADR 0079, package F). */
-export const isHostUiAttachmentsChannel = areaChannelGuard(HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS)
+export const isHostUiAttachmentsChannel = areaChannelGuard(HOST_UI_REVISION_35_ATTACHMENTS_CHANNELS)
 export const isAttachmentsMachineChannel = areaChannelGuard(MACHINE_V1_ATTACHMENTS_CHANNELS)
 
 /** Runs `operation` with between `minimum` and `maximum` of the call's arguments, in order. */
@@ -43,7 +43,7 @@ function boundedInputs<A, E, R>(
 }
 
 export function dispatchHostUiAttachmentsOperation(
-  channel: (typeof HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS)[number],
+  channel: (typeof HOST_UI_REVISION_35_ATTACHMENTS_CHANNELS)[number],
   args: readonly unknown[],
   _context: HostUiDispatchContext,
 ) {

@@ -7,7 +7,7 @@ import { desktopUnavailableError } from '../application/desktop-service-errors'
  * hold its durable offline fence. No live browser tab may exist under that proof.
  * This adapter only answers presence inspections with "nothing native exists" and
  * accepts an owner's browser deletion; it never constructs Electron. Terminals run
- * in the Session Host since revision 34 (ADR 0079) and are not asked for here.
+ * in the Session Host since revision 35 (ADR 0079) and are not asked for here.
  */
 export function makeOfflineDesktopCleanupExecutor() {
   return (command: DesktopServiceCommand) => {

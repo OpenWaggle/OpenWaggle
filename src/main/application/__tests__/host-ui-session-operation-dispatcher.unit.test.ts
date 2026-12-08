@@ -152,7 +152,7 @@ describe('Host-backed Session GUI operation dispatcher', () => {
     )
   })
 
-  it('leaves resource attach to the attachments area of revision 34', () => {
+  it('leaves resource attach to the attachments area of revision 35', () => {
     expect(isHostBackedSessionGuiChannel('sessions:resources:prepare-attachment')).toBe(false)
   })
 

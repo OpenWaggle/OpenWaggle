@@ -1,4 +1,4 @@
-import { isMachineChannelAdmittedWhileDraining } from '@shared/types/host-ui-machine-channels/revision-34'
+import { isMachineChannelAdmittedWhileDraining } from '@shared/types/host-ui-machine-channels/revision-35'
 import { MACHINE_V1_TERMINAL_CHANNELS } from '@shared/types/host-ui-machine-channels/terminal'
 import { describe, expect, it } from 'vitest'
 

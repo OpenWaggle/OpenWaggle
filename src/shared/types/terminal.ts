@@ -237,7 +237,7 @@ export function terminalKeyOf(ownerKey: TerminalOwnerKey, terminalId: TerminalId
 
 /**
  * Terminals the Session Host cannot prove stopped (ADR 0079, ADR 0049): a Host that stopped
- * uncleanly left shells running, or a desktop app older than revision 34 quit without its
+ * uncleanly left shells running, or a desktop app older than revision 35 quit without its
  * closure receipt. Until the person recovers, the Host refuses archive, delete and worktree
  * removal for what they name; new terminals keep working.
  */

@@ -1,6 +1,6 @@
 import type {
-  HOST_UI_REVISION_34_WORKSPACE_FILES_READ_ONLY_CHANNELS,
-  HOST_UI_REVISION_34_WORKSPACE_FILES_SETTLING_CHANNELS,
+  HOST_UI_REVISION_35_WORKSPACE_FILES_READ_ONLY_CHANNELS,
+  HOST_UI_REVISION_35_WORKSPACE_FILES_SETTLING_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/workspace-files'
 import type { DrainDecisions } from './drain-decisions'
 
@@ -29,6 +29,6 @@ export const WORKSPACE_FILES_DRAIN_DECISIONS = {
   'workspace-files:move-entry': 'settles',
   'workspace-files:trash-entry': 'settles',
 } as const satisfies DrainDecisions<
-  typeof HOST_UI_REVISION_34_WORKSPACE_FILES_READ_ONLY_CHANNELS,
-  typeof HOST_UI_REVISION_34_WORKSPACE_FILES_SETTLING_CHANNELS
+  typeof HOST_UI_REVISION_35_WORKSPACE_FILES_READ_ONLY_CHANNELS,
+  typeof HOST_UI_REVISION_35_WORKSPACE_FILES_SETTLING_CHANNELS
 >

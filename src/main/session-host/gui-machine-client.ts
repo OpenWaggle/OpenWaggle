@@ -1,5 +1,5 @@
 import { isMachineStreamEvent } from '@shared/schemas/local-session-machine'
-import type { MachineGuiChannel } from '@shared/types/host-ui-machine-channels/revision-34'
+import type { MachineGuiChannel } from '@shared/types/host-ui-machine-channels/revision-35'
 import type { MachineStreamEvent, MachineStreamKind } from '@shared/types/local-session-protocol'
 import type { MachineStreamOwnerAck } from '../application/host-machine-connection'
 import { createLogger } from '../logger'

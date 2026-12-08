@@ -8,7 +8,7 @@ import path from 'node:path'
 import { toHostUiJsonValue } from '@shared/host-ui-json'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { hostUiV1RequestSchema } from '@shared/schemas/host-ui-protocol'
-import type { HOST_UI_REVISION_34_CONFIG_CHANNELS } from '@shared/types/host-ui-machine-channels/config'
+import type { HOST_UI_REVISION_35_CONFIG_CHANNELS } from '@shared/types/host-ui-machine-channels/config'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
@@ -22,7 +22,7 @@ import { SettingsService } from '../../services/settings-service'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import { dispatchHostUiRequest } from '../host-ui-request-dispatcher'
 
-export type ConfigChannel = (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number]
+export type ConfigChannel = (typeof HOST_UI_REVISION_35_CONFIG_CHANNELS)[number]
 
 const settingsLayer = Layer.succeed(
   SettingsService,
@@ -78,7 +78,7 @@ export async function dispatch(
   const request = decodeUnknownOrThrow(hostUiV1RequestSchema, JSON.parse(frameText))
   const effect = dispatchHostUiRequest({
     caller: { callerId: options.callerId ?? 'gui:local-user' },
-    negotiatedRevision: 34,
+    negotiatedRevision: 35,
     request,
   }).pipe(Effect.provide(hostLayer(options.authorizedRoot)))
   // The dispatcher needs every Host service; these operations reach only the ones provided.

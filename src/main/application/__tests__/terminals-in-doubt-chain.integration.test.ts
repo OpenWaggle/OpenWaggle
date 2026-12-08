@@ -94,7 +94,7 @@ function machine(channel: string, layer: ReturnType<typeof secondHost>) {
       caller: { callerId: 'gui:local-user' },
       channel,
       args: [],
-      context: { connection: fromPartial({ connectionId: 'app' }), negotiatedRevision: 34 },
+      context: { connection: fromPartial({ connectionId: 'app' }), negotiatedRevision: 35 },
     }).pipe(Effect.provide(layer)),
   ).then(({ result }) => (result.kind === 'value' ? result.value : undefined))
 }

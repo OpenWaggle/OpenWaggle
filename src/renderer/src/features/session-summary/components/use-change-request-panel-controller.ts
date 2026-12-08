@@ -9,6 +9,7 @@ import type {
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { invalidateVcsStatus } from '@/features/git'
+import { retryFailedRead } from '@/queries/failed-read-retry'
 import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
@@ -32,6 +33,7 @@ function panelQueryOptions(input: ChangeRequestPanelControllerInput, bound: bool
       input.requestUrl,
     ] as const,
     enabled: bound,
+    refetchInterval: (query) => retryFailedRead(query.state.status),
     queryFn: () => {
       if (!input.sessionId || !input.workingPath || !input.requestUrl) {
         throw new Error('The request is not bound to an opened Session.')

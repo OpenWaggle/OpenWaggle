@@ -80,7 +80,7 @@ const defaultDependencies: GuiMachineConnectionDependencies = {
 }
 
 /**
- * The desktop app's one persistent connection to its Session Host for machine work (revision 34,
+ * The desktop app's one persistent connection to its Session Host for machine work (revision 35,
  * ADR 0079), apart from the event stream and the per-call Host UI connections. It opens on first
  * use, rereads the endpoint before every attach (a Windows Host rotates its pipe name), and
  * reconnects with the event stream's backoff until the window detaches. A request that waits for

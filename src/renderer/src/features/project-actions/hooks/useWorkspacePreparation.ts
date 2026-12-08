@@ -4,6 +4,7 @@ import type {
   WorkspacePreparation,
 } from '@shared/types/workspace-preparation'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { retryFailedRead } from '@/queries/failed-read-retry'
 import { api } from '@/shared/lib/ipc'
 import { actionQueryKey, useScopeAgentWorking } from './useNativeActions'
 
@@ -30,7 +31,11 @@ export function useWorkspacePreparation(scope: ActionManagementScope | null) {
       queryKey,
       enabled: Boolean(scope?.sessionId || scope?.workspaceId),
       refetchOnWindowFocus: true,
-      refetchInterval: (current) => preparationRefetchInterval(current.state.data, agentWorking),
+      refetchInterval: (current) =>
+        retryFailedRead(
+          current.state.status,
+          preparationRefetchInterval(current.state.data, agentWorking),
+        ),
       queryFn: async () => {
         if (!scope) return null
         const result = await api.manageProjectActions({ scope, operation: { type: 'preparation' } })

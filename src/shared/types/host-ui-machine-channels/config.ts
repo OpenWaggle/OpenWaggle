@@ -1,11 +1,11 @@
 import type { IpcInvokeChannel } from '../ipc'
 
 /**
- * Pi and project configuration channels the Session Host answers from revision 34 (ADR 0079,
+ * Pi and project configuration channels the Session Host answers from revision 35 (ADR 0079,
  * package G). The window relays each with `hostHandle`, and `host-ui-config-dispatcher.ts` routes
  * it.
  */
-export const HOST_UI_REVISION_34_CONFIG_CHANNELS = [
+export const HOST_UI_REVISION_35_CONFIG_CHANNELS = [
   'waggle-presets:list',
   'waggle-presets:save',
   'waggle-presets:delete',
@@ -25,7 +25,7 @@ export const HOST_UI_REVISION_34_CONFIG_CHANNELS = [
 ] as const satisfies readonly IpcInvokeChannel[]
 
 /** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */
-export const HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS = [
+export const HOST_UI_REVISION_35_CONFIG_READ_ONLY_CHANNELS = [
   'waggle-presets:list',
   'pi-settings:get-tree-filter-mode',
   'pi-settings:get-branch-summary-skip-prompt',
@@ -37,10 +37,10 @@ export const HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS = [
   'feedback:get-host-diagnostics',
   'syntax-themes:list-project',
   'project:canonicalize-path',
-] as const satisfies readonly (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number][]
+] as const satisfies readonly (typeof HOST_UI_REVISION_35_CONFIG_CHANNELS)[number][]
 
-/** Arguments existing channels gain in revision 34, as the argument count that needs it. */
-export const HOST_UI_REVISION_34_CONFIG_ARGUMENT_COUNTS = {} as const satisfies Partial<
+/** Arguments existing channels gain in revision 35, as the argument count that needs it. */
+export const HOST_UI_REVISION_35_CONFIG_ARGUMENT_COUNTS = {} as const satisfies Partial<
   Record<IpcInvokeChannel, number>
 >
 
@@ -67,11 +67,11 @@ export const MACHINE_V1_CONFIG_READ_ONLY_CHANNELS =
  * `access-profiles:manage` stays refused: it stages, records and installs a credential, which
  * `local-access-v1` from the CLI is refused for during a drain as well.
  */
-export const HOST_UI_REVISION_34_CONFIG_SETTLING_CHANNELS = [
+export const HOST_UI_REVISION_35_CONFIG_SETTLING_CHANNELS = [
   'waggle-presets:save',
   'waggle-presets:delete',
   'pi-settings:set-tree-filter-mode',
 ] as const satisfies readonly Exclude<
-  (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number],
-  (typeof HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS)[number]
+  (typeof HOST_UI_REVISION_35_CONFIG_CHANNELS)[number],
+  (typeof HOST_UI_REVISION_35_CONFIG_READ_ONLY_CHANNELS)[number]
 >[]

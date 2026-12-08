@@ -27,7 +27,7 @@ export type ClientRequestPurpose = 'provider-sign-in' | 'mcp-sign-in'
 
 /**
  * Something the Session Host asks a connected desktop app to do, because only a client can
- * (ADR 0079). Revision 34 has one kind: opening a URL in the person's browser. A client handles a
+ * (ADR 0079). Revision 35 has one kind: opening a URL in the person's browser. A client handles a
  * `requestId` once and ignores a request after `expiresAt` (epoch milliseconds), since the event
  * stream replays recent events when a client subscribes again.
  */

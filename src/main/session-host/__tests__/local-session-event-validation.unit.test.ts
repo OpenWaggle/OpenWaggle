@@ -182,7 +182,7 @@ const OPEN_URL_REQUEST = {
   expiresAt: 1_000,
 }
 
-describe('machine work events (revision 34)', () => {
+describe('machine work events (revision 35)', () => {
   it.each([
     ['client-request', { kind: 'client-request', request: OPEN_URL_REQUEST }],
     [

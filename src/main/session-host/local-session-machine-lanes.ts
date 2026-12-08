@@ -24,7 +24,7 @@ interface QueuedFrame<Frame> {
 }
 
 /**
- * Runs a connection's `machine` frames outside its read loop (revision 34, ADR 0079). Frames with
+ * Runs a connection's `machine` frames outside its read loop (revision 35, ADR 0079). Frames with
  * the same lane key run one after another in arrival order, such as the keystrokes of one
  * terminal; different lanes run side by side, so a slow close on one terminal never holds the
  * keystrokes of another. A frame counts against the connection's bounds from its admission until

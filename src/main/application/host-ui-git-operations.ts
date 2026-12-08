@@ -9,7 +9,7 @@ import {
   gitRunStackedActionOptionsSchema,
 } from '@shared/schemas/git-requests'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
-import type { HOST_UI_REVISION_34_GIT_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
+import type { HOST_UI_REVISION_35_GIT_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
 import * as Effect from 'effect/Effect'
 import {
   checkoutChangeRequest,
@@ -54,7 +54,7 @@ import { decodeSessionOperationArgument } from './host-ui-session-operation-vali
  * The Git and source-control operations of the Session Host (ADR 0079). `host-ui-git-dispatcher`
  * loads this module on the first Git request, so a process that runs no Git does not load Git.
  */
-export type HostUiGitChannel = (typeof HOST_UI_REVISION_34_GIT_CHANNELS)[number]
+export type HostUiGitChannel = (typeof HOST_UI_REVISION_35_GIT_CHANNELS)[number]
 
 const THREE_ARGUMENTS = 3
 const THIRD_ARGUMENT_INDEX = 2

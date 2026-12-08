@@ -44,7 +44,7 @@ export function desktopCommandTouchesFence(
 /**
  * Read-only presence queries. With a proven native-free desktop (never adopted or cleanly
  * closed) they have a definite answer without a GUI: nothing native exists. Terminals run in the
- * Session Host since revision 34 (ADR 0079), so only browser tabs are asked about here.
+ * Session Host since revision 35 (ADR 0079), so only browser tabs are asked about here.
  */
 export function isDesktopPresenceInspection(command: DesktopServiceCommand) {
   return command.service === 'browser' && command.operation === 'inspectOwner'

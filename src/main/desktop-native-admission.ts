@@ -9,7 +9,7 @@ import { userFacingErrorDetail } from './utils/describe-error'
 const logger = createLogger('desktop-native-admission')
 
 /**
- * The window's half: its browser tabs. Terminals run in the Session Host since revision 34, so a
+ * The window's half: its browser tabs. Terminals run in the Session Host since revision 35, so a
  * window that closed uncleanly leaves none behind (ADR 0079).
  */
 const DEFAULT_QUARANTINE_REASON =

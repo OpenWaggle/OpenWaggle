@@ -1,6 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import {
-  HOST_UI_REVISION_34_TERMINAL_CHANNELS,
+  HOST_UI_REVISION_35_TERMINAL_CHANNELS,
   MACHINE_V1_TERMINAL_CHANNELS,
   MACHINE_V1_TERMINAL_READ_ONLY_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/terminal'
@@ -26,12 +26,12 @@ import { requireHostUiArgCount } from './host-ui-operation-validation'
 import { readTerminalsInDoubt, recoverTerminalsInDoubt } from './terminals-in-doubt'
 
 /** Terminals in the Session Host (ADR 0079, package B). */
-export const isHostUiTerminalChannel = areaChannelGuard(HOST_UI_REVISION_34_TERMINAL_CHANNELS)
+export const isHostUiTerminalChannel = areaChannelGuard(HOST_UI_REVISION_35_TERMINAL_CHANNELS)
 export const isTerminalMachineChannel = areaChannelGuard(MACHINE_V1_TERMINAL_CHANNELS)
 const isReadOnlyTerminalChannel = areaChannelGuard(MACHINE_V1_TERMINAL_READ_ONLY_CHANNELS)
 
 export function dispatchHostUiTerminalOperation(
-  channel: (typeof HOST_UI_REVISION_34_TERMINAL_CHANNELS)[number],
+  channel: (typeof HOST_UI_REVISION_35_TERMINAL_CHANNELS)[number],
   _args: readonly unknown[],
   _context: HostUiDispatchContext,
 ) {

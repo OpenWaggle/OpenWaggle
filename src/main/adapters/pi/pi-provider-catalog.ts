@@ -1,7 +1,6 @@
 import type { CredentialInfo } from '@earendil-works/pi-ai'
 import {
   type AgentSessionServices,
-  createAgentSessionServices,
   type ExtensionFactory,
   getAgentDir,
   type InlineExtension,
@@ -27,6 +26,10 @@ import {
 } from './pi-provider-resources'
 import { getPiModelAvailableThinkingLevels } from './pi-provider-thinking'
 import { getPiRuntimeExtensionLoadErrors } from './pi-runtime-extension-load-errors'
+import {
+  createSettledAgentSessionServices,
+  piProviderAvailabilitySettled,
+} from './pi-settled-session-services'
 import { isPiVirtualModel } from './pi-virtual-models'
 import { ensurePiVisualizeSkill } from './pi-visualize-skill'
 import { installOpenWaggleProviderAttribution } from './provider-attribution'
@@ -149,6 +152,7 @@ function buildProviderNameMap(modelRuntime: ModelRuntime) {
 export async function createPiProviderCatalogSnapshotFromServices(services: AgentSessionServices) {
   const { modelRuntime } = services
   const snapshot: ProviderCatalogSnapshot = {
+    availabilitySettled: piProviderAvailabilitySettled(services),
     providers: listPiProvidersFromModels(listPiProviderModelsFromRuntime(modelRuntime)),
     providerNames: buildProviderNameMap(modelRuntime),
     apiKeyProviders: buildApiKeyProviderSet(modelRuntime),
@@ -184,8 +188,8 @@ export async function createPiRuntimeServices(
     runtimeExcludedNpmPackageNames: OPENWAGGLE_EXCLUDED_PI_NPM_PACKAGE_NAMES,
     appSettings: options.appSettings ?? currentOpenWagglePiAppSettings(),
   })
-  const services = await withNpmCompatibleProcessEnv(() =>
-    createAgentSessionServices({
+  return await withNpmCompatibleProcessEnv(() =>
+    createSettledAgentSessionServices({
       cwd: projectPath,
       agentDir,
       settingsManager,
@@ -197,7 +201,6 @@ export async function createPiRuntimeServices(
       ),
     }),
   )
-  return services
 }
 
 async function createPiGlobalProviderCatalogServices() {
@@ -208,15 +211,14 @@ async function createPiGlobalProviderCatalogServices() {
     excludedGlobalPackageSources: LEGACY_PI_MCP_ADAPTER_PACKAGE_SOURCES,
     runtimeExcludedNpmPackageNames: OPENWAGGLE_EXCLUDED_PI_NPM_PACKAGE_NAMES,
   })
-  const services = await withNpmCompatibleProcessEnv(() =>
-    createAgentSessionServices({
+  return await withNpmCompatibleProcessEnv(() =>
+    createSettledAgentSessionServices({
       cwd: agentDir,
       agentDir,
       settingsManager,
       resourceLoaderOptions: createOpenWaggleGlobalPiResourceLoaderOptions(),
     }),
   )
-  return services
 }
 
 export async function createPiProviderCatalogSnapshot(
@@ -227,15 +229,14 @@ export async function createPiProviderCatalogSnapshot(
   > = {},
 ) {
   const normalizedProjectPath = projectPath?.trim()
-  if (!normalizedProjectPath) {
-    const services = await createPiGlobalProviderCatalogServices()
-    return await createPiProviderCatalogSnapshotFromServices(services)
-  }
-
-  const services = await createPiRuntimeServices(normalizedProjectPath, {
-    enabledOpenWaggleExtensionPackagePaths: options.enabledOpenWaggleExtensionPackagePaths ?? [],
-    enabledOpenWaggleExtensionResourceRoots: options.enabledOpenWaggleExtensionResourceRoots ?? [],
-  })
+  const services = normalizedProjectPath
+    ? await createPiRuntimeServices(normalizedProjectPath, {
+        enabledOpenWaggleExtensionPackagePaths:
+          options.enabledOpenWaggleExtensionPackagePaths ?? [],
+        enabledOpenWaggleExtensionResourceRoots:
+          options.enabledOpenWaggleExtensionResourceRoots ?? [],
+      })
+    : await createPiGlobalProviderCatalogServices()
   return await createPiProviderCatalogSnapshotFromServices(services)
 }
 

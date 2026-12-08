@@ -1,5 +1,5 @@
 import {
-  HOST_UI_REVISION_34_GIT_CHANNELS,
+  HOST_UI_REVISION_35_GIT_CHANNELS,
   MACHINE_V1_GIT_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/git'
 import * as Effect from 'effect/Effect'
@@ -9,7 +9,7 @@ import { areaChannelGuard, unroutedAreaChannel } from './host-ui-area-dispatch'
 import type { HostUiGitChannel, HostUiGitError, HostUiGitServices } from './host-ui-git-operations'
 
 /** Git and source control in the Session Host (ADR 0079, package C). */
-export const isHostUiGitChannel = areaChannelGuard(HOST_UI_REVISION_34_GIT_CHANNELS)
+export const isHostUiGitChannel = areaChannelGuard(HOST_UI_REVISION_35_GIT_CHANNELS)
 export const isGitMachineChannel = areaChannelGuard(MACHINE_V1_GIT_CHANNELS)
 
 // Every process loads the main bundle's static graph, so Git loads on the first Git request.

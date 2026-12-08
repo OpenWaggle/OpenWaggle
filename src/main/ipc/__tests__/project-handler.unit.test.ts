@@ -42,7 +42,7 @@ vi.mock('../../application/gui-session-command-router', () => ({
 }))
 
 import { dispatch } from '../../application/__tests__/host-ui-config-dispatch.test-support'
-import type { HostUiRevision34Channel } from '@shared/types/host-ui-machine-channels/revision-34'
+import type { HostUiRevision35Channel } from '@shared/types/host-ui-machine-channels/revision-35'
 import { requestOpenProject } from '../../open-project-requests'
 import { requestOpenSessionLink } from '../../session-link-requests'
 import { registerProjectHandlers } from '../project-handler'
@@ -52,7 +52,7 @@ import { RelayedHostResult } from '../typed-ipc'
  * The Session Host answering in this process, as an attached GUI's Host would: the picked path GUI
  * main sends goes through the Host's request decoding and operation.
  */
-async function answerFromHost(channel: HostUiRevision34Channel, args: readonly unknown[]) {
+async function answerFromHost(channel: HostUiRevision35Channel, args: readonly unknown[]) {
   if (channel !== 'project:canonicalize-path') throw new Error(`Unexpected ${channel}`)
   return { handled: true, result: await dispatch(channel, args) }
 }

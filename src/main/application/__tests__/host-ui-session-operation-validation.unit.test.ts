@@ -94,7 +94,7 @@ describe('Session operation argument decoding', () => {
   })
 
   it('refuses a worktree plan that still names the field environmentMode', async () => {
-    // Revision 34 renamed the field (ADR 0080); it stays required so an old client is refused.
+    // Revision 35 renamed the field (ADR 0080); it stays required so an old client is refused.
     await expect(
       refusal(
         validateWorktreePlan({ environmentMode: 'worktree', baseRef: null, startFromOrigin: true }),

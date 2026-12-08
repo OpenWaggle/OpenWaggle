@@ -65,7 +65,7 @@ profile management explicitly; remove it when that capability is removed. GUI up
 `profileName`, not the create-only `name` field. Component tests should decode submitted commands
 through the real shared strict schema so an API mock cannot hide invalid wire payloads.
 
-## Settings stages a profile credential in the Session Host (revision 34, ADR 0079)
+## Settings stages a profile credential in the Session Host (revision 35, ADR 0079)
 
 - `access-profiles:manage` is a Host UI channel: `application/access-profile-operation.ts` generates the credential, stages it under the Host's state root (`resolveLocalSessionHostPaths`), records the profile and commits or discards by the outcome, all in the Host. The window only relays it. `openwaggle access profiles … --credential-store` still stages in the CLI process and sends `local-access-v1` itself.
 - The operation runs the `local-access-v1` command in process through `dispatchLocalAccessCommand` (authorize, then `manageLocalSessionProfiles`), not `dispatchLocalSessionCommand`: a Host UI operation that reaches the Local Session dispatcher makes TypeScript infer the Host UI dispatcher's type from itself and every caller turns `any` (TS7023).

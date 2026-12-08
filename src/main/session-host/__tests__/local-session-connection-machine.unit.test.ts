@@ -37,7 +37,7 @@ function machine(
       dispatchMachine,
     }),
     caller: () => ({ callerId: 'gui:local-user' }),
-    negotiatedRevision: () => 34,
+    negotiatedRevision: () => 35,
     // Machine frames reach the writer serialized; the test reads them back.
     send: async (value) => {
       sent.push(value instanceof SerializedLocalSessionFrame ? JSON.parse(value.json) : value)

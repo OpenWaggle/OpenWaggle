@@ -1,6 +1,6 @@
 import type {
-  HOST_UI_REVISION_34_ATTACHMENTS_READ_ONLY_CHANNELS,
-  HOST_UI_REVISION_34_ATTACHMENTS_SETTLING_CHANNELS,
+  HOST_UI_REVISION_35_ATTACHMENTS_READ_ONLY_CHANNELS,
+  HOST_UI_REVISION_35_ATTACHMENTS_SETTLING_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/attachments'
 import type { DrainDecisions } from './drain-decisions'
 
@@ -13,6 +13,6 @@ export const ATTACHMENTS_DRAIN_DECISIONS = {
   // Letting go of a chip deletes the Host's copy and its registry entry; nothing keeps running.
   'attachments:discard': 'settles',
 } as const satisfies DrainDecisions<
-  typeof HOST_UI_REVISION_34_ATTACHMENTS_READ_ONLY_CHANNELS,
-  typeof HOST_UI_REVISION_34_ATTACHMENTS_SETTLING_CHANNELS
+  typeof HOST_UI_REVISION_35_ATTACHMENTS_READ_ONLY_CHANNELS,
+  typeof HOST_UI_REVISION_35_ATTACHMENTS_SETTLING_CHANNELS
 >
