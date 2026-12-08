@@ -150,9 +150,10 @@ function prepareRun(sql: SqlClient.SqlClient, input: SessionControlRunExecutionI
       return yield* Effect.fail(new Error(`Run authority is no longer valid: ${authorityBlock}.`))
     }
     // A discovered Session nobody opened is projected now, so its profile already holds the model
-    // and thinking level `pi --resume` would continue with; one whose file was deleted is refused
-    // (ADR 0051).
+    // and thinking level `pi --resume` would continue with, unless the Run's message chose them;
+    // one whose file was deleted is refused (ADR 0051).
     yield* prepareSessionForRun(input.sessionId, input.runId, {
+      ...(input.intent.modelId ? { modelId: input.intent.modelId } : {}),
       ...(input.intent.thinkingLevel ? { thinkingLevel: input.intent.thinkingLevel } : {}),
     })
     const execution = yield* loadRunExecutionProfile(sql, input)

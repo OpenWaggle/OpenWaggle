@@ -119,7 +119,11 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   thinking level could be set that way: the Hive tool accepted a `model` on `start`/`message` but
   dropped it silently, so a parent could not move a Worker off a provider that failed its Run
   (OpenRouter 402) without cancelling it and spawning a new one. A queued `message`, `follow_up`,
-  `steer` and `replace` refuse a model (`model_requires_idle_session`). Classic and Waggle Runs read it
+  `steer` and `replace` refuse a model (`model_requires_idle_session`).
+  The first Run in a discovered Pi Session nobody opened projects it and continues with the Pi
+  file's model (ADR 0051), which would overwrite the model the message set: the executor passes
+  `intent.modelId` as `RunStartChoice.modelId`, so `continueWithPiSessionSettings` keeps it and
+  only clamps the file's thinking level to it (`pi-session-discovered-run-settings.integration`). Classic and Waggle Runs read it
   once at Run start, so a switch reaches only the next Run, including queued follow-ups. The
   renderer records each Run's model from `agent_start.model` (`runModelBySessionId`) to explain the pending
   pick above the composer and keep the context meter on the running model. That map survives an
