@@ -17,7 +17,7 @@ or Host CPU and event-loop performance.
 - A Session open must read one detail and one workspace, nothing else (W10). The detail is bounded to the newest 400 messages (`maxMessages`, `messagesWindow`); never assume `activeSession.messages` is the whole history (count with `messagesWindow.pathLength`, find older messages in the workspace). An unbounded 11 MB detail cost ~500 ms in transport alone: the Host reads and hydrates 3,600 messages in ~20 ms, but frames over 8 MB go out as base64 chunks the main process parses. Duplicate reads came from the read receipt's Host event (now `catalogOnly`), from `refreshSession` refreshing the tree after an open, and from a tree read racing the route's workspace read. Diagnose with an IPC timeline (start/end per invoke on the main clock, aligned to the click) before profiling the renderer.
 - Measuring: a large fixture with hundreds of markdown links per message keeps `sessions:resources:backfill` busy for ~600 ms per page on the Host for minutes; use a link-free fixture to measure open latency. Re-opening a large Session is dominated by renderer layout (composer auto-resize `scrollHeight`, transcript `getBoundingClientRect`), not IPC.
 
-## Machine work on the Local Session protocol (revision 34)
+## Machine work on the Local Session protocol (revision 35)
 
 - Lanes, machine streams, their credit and the window's machine connection: see the "Machine work runs on its own connection" section of `remote-access.md`.
 

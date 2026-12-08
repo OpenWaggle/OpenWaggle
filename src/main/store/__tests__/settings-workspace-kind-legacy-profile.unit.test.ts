@@ -12,7 +12,7 @@ import { LEGACY_DEFAULT_WORKSPACE_KIND_SETTINGS_KEY } from '../../services/works
 import { SETTINGS_KEY_DEFAULT_WORKSPACE_KIND } from '../settings/keys'
 import { installSettingsStoreTestLifecycle, loadSettingsModule } from './settings-test-harness'
 
-/** The newest migration 1.0.0-beta.52 applied; it refuses a ledger above it. */
+/** The newest migration 1.0.0-beta.52 and beta.53 apply; both refuse a ledger above it. */
 const BETA_52_LAST_MIGRATION_ID = SESSION_PROJECT_MOVE_MIGRATION_ID
 
 /** One saved setting: its key and the value the settings store saved as JSON. */
