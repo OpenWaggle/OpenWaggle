@@ -63,22 +63,19 @@ export async function dispatch(
   args: readonly unknown[],
   options: { readonly authorizedRoot?: string; readonly callerId?: string } = {},
 ) {
-  // The request as GUI main encodes it (`executeHostUi`) and the Host decodes it from JSON.
-  const request = decodeUnknownOrThrow(
-    hostUiV1RequestSchema,
-    JSON.parse(
-      JSON.stringify({
-        contractVersion: 1,
-        requestId: `config-${channel}`,
-        channel,
-        args: args.map((argument) =>
-          argument === undefined
-            ? { kind: 'undefined' as const }
-            : { kind: 'value' as const, value: toHostUiJsonValue(argument) },
-        ),
-      }),
+  // The request as GUI main encodes it (`executeHostUi`) and writes it into a JSON frame.
+  const frameText = JSON.stringify({
+    contractVersion: 1,
+    requestId: `config-${channel}`,
+    channel,
+    args: args.map((argument) =>
+      argument === undefined
+        ? { kind: 'undefined' as const }
+        : { kind: 'value' as const, value: toHostUiJsonValue(argument) },
     ),
-  )
+  })
+  // What the Host reads back from that frame.
+  const request = decodeUnknownOrThrow(hostUiV1RequestSchema, JSON.parse(frameText))
   const effect = dispatchHostUiRequest({
     caller: { callerId: options.callerId ?? 'gui:local-user' },
     negotiatedRevision: 34,
