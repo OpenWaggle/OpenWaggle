@@ -17,7 +17,7 @@ import { TIME_UNIT } from '@shared/constants/time'
  * handling of `runGit` that many tests fake through `execFile`. When `ps` cannot run, or a hook
  * starts a process after the table was read, only what the table listed is signalled, Git at
  * least; Git does not pass the signal on to its hook. On Windows, `taskkill /T /F` ends the tree
- * while Git runs.
+ * while Git runs, and Git is killed on its own when taskkill fails or passes its timeout.
  *
  * When Git exits, its output pipes get `GIT_OUTPUT_AFTER_EXIT_MS` to close and are then destroyed,
  * so a background process a hook left holding them cannot hold the call either. The call then
@@ -30,7 +30,10 @@ const KILL_ESCALATION_MS = TIME_UNIT.TWO_SECONDS_MS
 /** How long to wait for killed processes to be gone before the caller goes on anyway. */
 const KILLED_EXIT_WAIT_MS = 1_000
 const EXIT_POLL_MS = 50
-/** The longest `ps` or `taskkill` may run; past it, only Git is signalled. */
+/**
+ * The longest `ps` or `taskkill` may run. Past it, or when either fails, Git alone is killed:
+ * SIGTERM then SIGKILL on POSIX, `process.kill` (which always terminates) on Windows.
+ */
 const PROCESS_TOOL_TIMEOUT_MS = TIME_UNIT.TWO_SECONDS_MS
 /** How long Git's output pipes may stay open after Git exited before they are destroyed. */
 export const GIT_OUTPUT_AFTER_EXIT_MS = 1_000
@@ -188,7 +191,10 @@ export function superviseGitChild(
   const endWindows = async (pid: number, reason: GitChildStop) => {
     stoppedBy = reason
     await endWindowsTree(pid)
+    // taskkill may have failed or timed out; Windows terminates on any signal.
+    if (!exited) signal(pid, 'SIGKILL')
     child?.destroyOutput()
+    await waitUntil(() => exited, KILLED_EXIT_WAIT_MS)
   }
 
   const stop = (reason: GitChildStop) => {
