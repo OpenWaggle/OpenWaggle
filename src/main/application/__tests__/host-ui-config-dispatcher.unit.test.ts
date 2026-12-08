@@ -63,6 +63,25 @@ describe('Waggle presets in the Session Host', () => {
     expect(file.wagglePresets).toEqual([expect.objectContaining({ id: 'mine' })])
   })
 
+  it.each([
+    ['an empty id', { id: '' }],
+    ['no id', {}],
+  ])('names a new preset that arrives with %s', async (_label, id) => {
+    const projectPath = await realProject('host-config-new-preset-')
+    const { id: _ignored, ...fields } = preset('ignored', 'New')
+
+    const saved = await dispatch('waggle-presets:save', [
+      { ...fields, ...id, createdAt: 0, updatedAt: 0 },
+      projectPath,
+    ])
+
+    expect(saved).toMatchObject({ id: expect.stringMatching(/^[0-9a-f-]{36}$/u), name: 'New' })
+    expect(saved).toMatchObject({ createdAt: expect.any(Number) })
+    await expect(dispatch('waggle-presets:list', [projectPath])).resolves.toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'New' })]),
+    )
+  })
+
   it('refuses a preset it cannot read before writing anything', async () => {
     const projectPath = await realProject('host-config-bad-preset-')
 
@@ -72,6 +91,7 @@ describe('Waggle presets in the Session Host', () => {
     await expect(fs.readdir(projectPath)).resolves.toEqual([])
   })
 })
+
 describe('AGENTS.md in the Session Host', () => {
   it('reads the root status and the chain that applies to a nested path', async () => {
     const projectPath = await realProject('host-config-agents-')
