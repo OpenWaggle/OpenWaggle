@@ -29,8 +29,11 @@ interface TerminalPaneOpenOptions {
   /** An open that may start the shell replaces the failed open the pane shows. */
   readonly clearFailedOpen: () => void
   readonly onError: (message: string) => void
-  /** A reattach found the shell running: an earlier error or exit no longer describes the pane. */
-  readonly onReattached: () => void
+  /**
+   * The open found a shell running, or started one: an earlier error, stop or exit no longer
+   * describes the pane, even one recorded before this pane mounted.
+   */
+  readonly onRunning: () => void
   /** The terminal the pane opened has no running shell. */
   readonly onEnded: () => void
 }
@@ -97,7 +100,7 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
         options.synchronizeGeometry()
         if (snapshot.running) {
           attachTerminalInputClient(inputClient, snapshot)
-          if (reattaching) options.onReattached()
+          options.onRunning()
           return
         }
         inputClient.markUnavailable()

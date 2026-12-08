@@ -1,5 +1,9 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import type { DesktopNativeRecoveryOutcome } from '@shared/types/openwaggle-desktop-api'
+import {
+  desktopToolsPausedNotice,
+  WINDOW_PAUSED_NOTICE,
+} from '@shared/domain/desktop-tools-paused-notice'
 import type { TerminalsInDoubt } from '@shared/types/terminal'
 import { createLogger } from './logger'
 import { onGuiMachineReconnected, requestGuiMachine } from './session-host/gui-machine-client'
@@ -8,18 +12,6 @@ import { userFacingErrorDetail } from './utils/describe-error'
 
 const logger = createLogger('desktop-native-admission')
 
-/**
- * The window's half: its browser tabs. Terminals run in the Session Host since revision 35, so a
- * window that closed uncleanly leaves none behind (ADR 0079).
- */
-const DEFAULT_QUARANTINE_REASON =
-  'Desktop tools are paused. The previous OpenWaggle window closed without confirming that what it started had stopped. Sessions remain available, but browser previews, archiving or deleting sessions, and removing worktrees are unavailable. If no Git operation was interrupted, choose Recover desktop tools.'
-/** The Session Host's half: terminals it or an older window could not prove stopped. */
-const PAUSED = 'Desktop tools are paused.'
-const TERMINALS_IN_DOUBT_REASON =
-  'Terminals that were running when OpenWaggle stopped unexpectedly may still be running. Archiving or deleting their sessions and removing their worktrees are unavailable. New terminals work. If nothing you started from those terminals is still running, such as a dev server, a file watcher, or a background job, choose Recover desktop tools.'
-const LEGACY_TERMINALS_IN_DOUBT_REASON =
-  'The previous OpenWaggle version closed without confirming that its terminals had stopped. Archiving or deleting sessions and removing worktrees are unavailable. New terminals work. If nothing you started from its terminals is still running, such as a dev server, a file watcher, or a background job, choose Recover desktop tools.'
 const ADMISSION_LANE = 'terminal-admission'
 
 const terminalsInDoubtSchema = Schema.NullOr(
@@ -75,7 +67,7 @@ export function makeDesktopNativeAdmission() {
       options: { readonly reason?: string; readonly recover?: DesktopNativeRecovery } = {},
     ) => {
       if (issue !== null) return
-      issue = options.reason?.trim().slice(0, MAX_REASON_LENGTH) || DEFAULT_QUARANTINE_REASON
+      issue = options.reason?.trim().slice(0, MAX_REASON_LENGTH) || WINDOW_PAUSED_NOTICE
       recovery = options.recover ?? null
     },
     assertAdmission: () => {
@@ -112,9 +104,9 @@ export const assertDesktopNativeAdmission = admission.assertAdmission
 export const getDesktopNativeAdmissionIssue = admission.getIssue
 export const recoverDesktopNativeAdmission = admission.recover
 
-function terminalsInDoubtReason(inDoubt: TerminalsInDoubt | null) {
+function terminalsPausedReason(inDoubt: TerminalsInDoubt | null) {
   if (inDoubt === null) return null
-  return inDoubt.legacy ? LEGACY_TERMINALS_IN_DOUBT_REASON : TERMINALS_IN_DOUBT_REASON
+  return inDoubt.legacy ? 'previous-version' : 'unexpected-stop'
 }
 
 /** The refusal code of `TerminalsInDoubtError` on the Session Host. */
@@ -187,9 +179,13 @@ export async function readDesktopNativeAdmissionIssue() {
       retryDesktopNativeAdmissionRead()
       return null
     })
-  const terminalIssue = terminalsInDoubtReason(inDoubt)
-  if (terminalIssue === null) return browserIssue
-  return browserIssue === null ? `${PAUSED} ${terminalIssue}` : `${browserIssue} ${terminalIssue}`
+  const terminals = terminalsPausedReason(inDoubt)
+  // A window paused for another reason than the usual one keeps its own words.
+  if (browserIssue !== null && browserIssue !== WINDOW_PAUSED_NOTICE) {
+    const terminalNotice = desktopToolsPausedNotice({ window: false, terminals })
+    return terminalNotice === null ? browserIssue : `${browserIssue} ${terminalNotice}`
+  }
+  return desktopToolsPausedNotice({ window: browserIssue !== null, terminals })
 }
 
 /**
