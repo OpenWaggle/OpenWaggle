@@ -7,7 +7,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+// The Session Host reads its own version from Electron's app for a feedback report.
+vi.mock('electron', () => ({ app: { getVersion: () => '0.0.0-host' } }))
+
 import { grantProjectAuthorizationOperation } from '../project-authorization-grant-operation'
 import { dispatch, piAgentDirectory, realProject } from './host-ui-config-dispatch.test-support'
 
@@ -193,6 +196,15 @@ describe('Usage & Cost from Pi session files on the Host', () => {
 })
 
 describe('Host halves of the small splits', () => {
+  // GUI main asks for 100 lines when a report includes logs and 0 when it leaves them out
+  // (`feedback-handler-report.unit.test.ts`).
+  it.each([100, 0])('answers a feedback report asking for %i Host log lines', async (lineCount) => {
+    await expect(dispatch('feedback:get-host-diagnostics', [lineCount])).resolves.toMatchObject({
+      appVersion: expect.any(String),
+      recentLogs: expect.any(String),
+    })
+  })
+
   it("reads a project's syntax resources only for a project the Host authorizes", async () => {
     const projectPath = await realProject('host-config-syntax-')
 

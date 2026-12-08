@@ -29,6 +29,8 @@ const CONFIG_METHODS = {
 export interface HostConfigCall {
   readonly channel: ConfigChannel
   readonly args: readonly unknown[]
+  /** The Host's answer, or its refusal. */
+  readonly result: Promise<unknown>
 }
 
 export const hostConfigCalls: HostConfigCall[] = []
@@ -51,10 +53,18 @@ export function hostConfigApi(fallback: (method: string) => unknown = () => unde
         return (...args: readonly unknown[]) => {
           // Electron's IPC sends a structured clone of the renderer's arguments.
           const sent = structuredClone(args)
-          hostConfigCalls.push({ channel, args: sent })
-          return dispatch(channel, sent)
+          const result = dispatch(channel, sent)
+          // A caller may swallow a refusal; the test reads it from here.
+          result.catch(() => undefined)
+          hostConfigCalls.push({ channel, args: sent, result })
+          return result
         }
       },
     },
   )
+}
+
+/** The calls the renderer has made on `channel` so far. */
+export function hostConfigCallsTo(channel: ConfigChannel) {
+  return hostConfigCalls.filter((call) => call.channel === channel)
 }
