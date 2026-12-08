@@ -8,6 +8,8 @@ import { prepareLocalGuiAttachments } from '../local-ui-session-service'
 
 function attachmentService(prepare: SessionControlAttachmentService['Service']['prepare']) {
   return Layer.succeed(SessionControlAttachmentService, {
+    assertCapacity: () => Effect.void,
+    discardUnbound: () => Effect.void,
     prepare,
     bind: () => Effect.die('unused'),
     cleanupUnreferenced: () => Effect.die('unused'),

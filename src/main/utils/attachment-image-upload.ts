@@ -19,8 +19,10 @@ const PRIVATE_ATTACHMENT_DIRECTORY_MODE = 0o700
 const UPLOAD_PART_FILE_NAME = 'upload.part'
 
 interface PendingImageUpload {
-  /** Set once the directory exists; the slot is held from the first part's arrival. */
+  /** Set once the first part is written; the slot is held from `beginImageUpload`. */
   directory: string | null
+  /** The size the upload began with; no part may go past it, and the last one reaches it. */
+  readonly totalBytes: number
   receivedBytes: number
   busy: boolean
   timer: ReturnType<typeof setTimeout> | null
@@ -60,16 +62,30 @@ function expireLater(uploadId: string, upload: PendingImageUpload) {
 }
 
 /**
- * Holds a slot for a new upload before anything is awaited, so parts that arrive together cannot
- * all pass the limit.
+ * Starts an upload of `totalBytes` before any part is sent, so an image the Host cannot take is
+ * refused before its bytes cross. It holds a slot synchronously, so uploads that begin together
+ * cannot all pass the limit, and an upload no part reaches expires like an idle one.
  */
-function reserveUpload(uploadId: string) {
+export function beginImageUpload(uploadId: string, totalBytes: number) {
+  if (!Number.isSafeInteger(totalBytes) || totalBytes <= 0) {
+    throw new Error('A pasted image upload must say how many bytes it sends.')
+  }
+  if (totalBytes > ATTACHMENT.MAX_IMAGE_SIZE_BYTES) {
+    throw new Error('The pasted image is larger than an image attachment may be.')
+  }
+  if (uploads.has(uploadId)) throw new Error('This pasted image upload has already begun.')
   if (uploads.size >= MAX_PENDING_IMAGE_UPLOADS) {
     throw new Error('Too many pasted images are being received at once. Try again.')
   }
-  const upload: PendingImageUpload = { directory: null, receivedBytes: 0, busy: true, timer: null }
+  const upload: PendingImageUpload = {
+    directory: null,
+    totalBytes,
+    receivedBytes: 0,
+    busy: false,
+    timer: null,
+  }
   uploads.set(uploadId, upload)
-  return upload
+  expireLater(uploadId, upload)
 }
 
 /**
@@ -84,36 +100,34 @@ async function createUploadDirectory(upload: PendingImageUpload) {
 }
 
 function refusalOf(upload: PendingImageUpload | undefined, offset: number, bytes: Uint8Array) {
+  if (!upload) return 'The pasted image upload has not begun, or it ended. Paste the image again.'
   if (bytes.byteLength === 0) return 'A pasted image part is empty. Paste the image again.'
   if (bytes.byteLength > ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES) {
     return 'A pasted image part is larger than one part may be.'
   }
-  if (upload?.busy) return 'A pasted image part arrived before the one before it landed.'
-  if ((upload?.receivedBytes ?? 0) !== offset) {
+  if (upload.busy) return 'A pasted image part arrived before the one before it landed.'
+  if (upload.receivedBytes !== offset) {
     return 'A pasted image part arrived out of order. Paste the image again.'
   }
-  if (offset + bytes.byteLength > ATTACHMENT.MAX_IMAGE_SIZE_BYTES) {
-    return 'The pasted image is larger than an image attachment may be.'
+  if (offset + bytes.byteLength > upload.totalBytes) {
+    return 'A pasted image part goes past the size its upload began with. Paste the image again.'
   }
   return null
 }
 
-/** Takes the upload a part belongs to, or starts one for a first part; a refused part ends it. */
+/** Takes the begun upload a part belongs to; a refused part ends it and deletes what it received. */
 async function takeUpload(uploadId: string, offset: number, bytes: Uint8Array) {
-  const existing = uploads.get(uploadId)
-  const refusal = refusalOf(existing, offset, bytes)
-  if (refusal !== null) {
-    if (existing) await endUpload(uploadId, existing)
-    throw new Error(refusal)
+  const upload = uploads.get(uploadId)
+  const refusal = refusalOf(upload, offset, bytes)
+  if (refusal !== null || !upload) {
+    if (upload) await endUpload(uploadId, upload)
+    throw new Error(refusal ?? 'The pasted image upload has not begun.')
   }
-  if (existing) {
-    // The idle clock stops while a part is written and starts again once it landed.
-    if (existing.timer) clearTimeout(existing.timer)
-    existing.timer = null
-    existing.busy = true
-    return existing
-  }
-  return reserveUpload(uploadId)
+  // The idle clock stops while a part is written and starts again once it landed.
+  if (upload.timer) clearTimeout(upload.timer)
+  upload.timer = null
+  upload.busy = true
+  return upload
 }
 
 async function writePart(uploadId: string, offset: number, bytes: Uint8Array) {
@@ -140,7 +154,7 @@ async function writePart(uploadId: string, offset: number, bytes: Uint8Array) {
 /**
  * Writes one part of a pasted image too large for one Host call, at the offset the Host has
  * received so far. Parts arrive one after another; a part that is empty, too large, out of order
- * or past 100 MiB ends the upload and deletes what it received.
+ * or past the size the upload began with ends it and deletes what it received.
  */
 export async function appendImageUploadPart(uploadId: string, offset: number, bytes: Uint8Array) {
   const { upload } = await writePart(uploadId, offset, bytes)
@@ -154,6 +168,10 @@ export async function appendImageUploadPart(uploadId: string, offset: number, by
  */
 export async function completeImageUpload(uploadId: string, offset: number, bytes: Uint8Array) {
   const { upload, directory } = await writePart(uploadId, offset, bytes)
+  if (upload.receivedBytes !== upload.totalBytes) {
+    await endUpload(uploadId, upload)
+    throw new Error('The pasted image ended before all of it arrived. Paste the image again.')
+  }
   dropUpload(uploadId, upload)
   return { directory, partPath: partPathOf(directory), sizeBytes: upload.receivedBytes }
 }

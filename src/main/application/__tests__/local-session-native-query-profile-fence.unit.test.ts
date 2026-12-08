@@ -154,6 +154,8 @@ function queryLayer(input: {
       waitForExport: () => Effect.die('Waiting is not used in this test.'),
     }),
     Layer.succeed(SessionControlAttachmentService, {
+      assertCapacity: () => Effect.void,
+      discardUnbound: () => Effect.void,
       prepare: () => Effect.die('Attachments are not used in this test.'),
       bind: () => Effect.die('Attachments are not used in this test.'),
       resolve: () => Effect.die('Attachments are not used in this test.'),
