@@ -5,6 +5,7 @@
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { Schema, SchemaCheck } from '@shared/schema'
 import { ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES } from '@shared/types/host-ui-machine-channels/attachments'
+import { isCanonicalBase64 } from '../utils/canonical-base64'
 import { withArgumentRefusal } from './host-ui-argument-schemas'
 
 /** The longest file name common file systems (ext4, APFS, NTFS in UTF-8) accept. */
@@ -15,16 +16,6 @@ const MAX_IMAGE_PART_BASE64_LENGTH =
   Math.ceil(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES / BASE64_BYTES_PER_GROUP) *
   BASE64_CHARACTERS_PER_GROUP
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
-
-/**
- * Whether a string is the canonical base64 `Buffer` writes, which is what the window sends. It
- * decodes and encodes again, in linear time: a regular expression over a whole 4 MiB part
- * overflows V8's regular expression stack ("Maximum call stack size exceeded") on Electron's Node.
- */
-function isCanonicalBase64(value: string) {
-  if (value.length % BASE64_CHARACTERS_PER_GROUP !== 0) return false
-  return Buffer.from(value, 'base64').toString('base64') === value
-}
 
 export const projectPathArgumentSchema = withArgumentRefusal(
   Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
