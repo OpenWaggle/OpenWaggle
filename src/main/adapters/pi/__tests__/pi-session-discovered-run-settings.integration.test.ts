@@ -66,11 +66,17 @@ async function sessionControlRun(sessionId: SessionId, text: string) {
   )
 }
 
+/** What a message chose for the Session: its model and thinking level. */
+interface MessageChoice {
+  readonly modelId?: SupportedModelId
+  readonly thinkingLevel?: ThinkingLevel
+}
+
 /** A message admitted and activated by Session Control, as the Run coordinator does. */
 async function admitSessionControlRun(
   sessionId: SessionId,
   text: string,
-  thinkingLevel?: ThinkingLevel,
+  choice: MessageChoice = {},
 ) {
   const { submitSessionMessage } = await import('../../../application/session-control-service')
   const { SessionControlRunLifecycleRepository } =
@@ -86,7 +92,7 @@ async function admitSessionControlRun(
           command: {
             operation: 'message',
             sessionId,
-            input: { text, attachmentIds: [], ...(thinkingLevel ? { thinkingLevel } : {}) },
+            input: { text, attachmentIds: [], ...choice },
           },
         },
       })
@@ -103,9 +109,9 @@ async function admitSessionControlRun(
 async function admittedSessionControlRun(
   sessionId: SessionId,
   text: string,
-  thinkingLevel?: ThinkingLevel,
+  choice: MessageChoice = {},
 ) {
-  const runId = await admitSessionControlRun(sessionId, text, thinkingLevel)
+  const runId = await admitSessionControlRun(sessionId, text, choice)
   const { SessionControlRunExecutor } = await import('../../../ports/session-control-run-executor')
   return run(
     Effect.flatMap(SessionControlRunExecutor, (executor) =>
@@ -116,7 +122,7 @@ async function admittedSessionControlRun(
           callerId: 'gui:local-user',
           text,
           attachmentIds: [],
-          ...(thinkingLevel ? { thinkingLevel } : {}),
+          ...choice,
         }),
         controller: new AbortController(),
       }),
@@ -150,7 +156,7 @@ describe('A Session Control Run in a discovered Pi session nobody opened', () =>
     agePiFile(cli.file)
     const sessionId = SessionId(await discoverOne())
 
-    const result = await admittedSessionControlRun(sessionId, 'Go on', 'low')
+    const result = await admittedSessionControlRun(sessionId, 'Go on', { thinkingLevel: 'low' })
 
     expect(result.terminalStatus).toBe('completed')
     expect(provider.requests).toEqual([expect.objectContaining({ model: 'file-model' })])
@@ -158,6 +164,27 @@ describe('A Session Control Run in a discovered Pi session nobody opened', () =>
     expect(await sessionDetail(sessionId)).toMatchObject({
       executionModel: 'local/file-model',
       executionThinkingLevel: 'low',
+    })
+  })
+
+  it("runs on the model the message set, not the Pi file's, and clamps the file's level to it", async () => {
+    await selectDefaultModel()
+    const cli = createPiCliSession(fixture.project, 'First question')
+    const cliManager = SessionManager.open(cli.file)
+    cliManager.appendModelChange('local', 'file-model')
+    cliManager.appendThinkingLevelChange('high')
+    agePiFile(cli.file)
+    const sessionId = SessionId(await discoverOne())
+
+    const result = await admittedSessionControlRun(sessionId, 'Go on', {
+      modelId: FAKE_PROVIDER_MODEL,
+    })
+
+    expect(result.terminalStatus).toBe('completed')
+    expect(provider.requests).toEqual([expect.objectContaining({ model: 'fake-model' })])
+    expect(await sessionDetail(sessionId)).toMatchObject({
+      executionModel: FAKE_PROVIDER_MODEL,
+      executionThinkingLevel: 'off',
     })
   })
 
@@ -169,7 +196,7 @@ describe('A Session Control Run in a discovered Pi session nobody opened', () =>
     agePiFile(cli.file)
     const sessionId = SessionId(await discoverOne())
 
-    const result = await admittedSessionControlRun(sessionId, 'Go on', 'high')
+    const result = await admittedSessionControlRun(sessionId, 'Go on', { thinkingLevel: 'high' })
 
     expect(result.terminalStatus).toBe('completed')
     expect(await sessionDetail(sessionId)).toMatchObject({
@@ -272,5 +299,20 @@ describe('A Session Control Run in a discovered Pi session nobody opened', () =>
       executionModel: 'local/file-model',
       executionThinkingLevel: 'high',
     })
+  })
+  it('keeps the model its message set when it applies the Pi settings a reader could not', async () => {
+    await selectDefaultModel()
+    const cli = createPiCliSession(fixture.project, 'First question')
+    SessionManager.open(cli.file).appendModelChange('local', 'file-model')
+    agePiFile(cli.file)
+    const sessionId = SessionId(await discoverOne())
+    const runId = await admitSessionControlRun(sessionId, 'Go on', { modelId: FAKE_PROVIDER_MODEL })
+    const { refreshPiSessionProjection } =
+      await import('../../../application/pi-session-projection-refresh')
+
+    await run(refreshPiSessionProjection(sessionId, 'reader'))
+    await run(refreshPiSessionProjection(sessionId, 'run', runId, { modelId: FAKE_PROVIDER_MODEL }))
+
+    expect((await sessionDetail(sessionId))?.executionModel).toBe(FAKE_PROVIDER_MODEL)
   })
 })

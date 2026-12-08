@@ -41,6 +41,7 @@ import {
   LOCAL_SESSION_NATIVE_ACTIONS_REVISION,
   LOCAL_SESSION_PROJECT_CATALOG_REVISION,
   LOCAL_SESSION_RESOURCE_HOST_UI_REVISION,
+  LOCAL_SESSION_RUN_START_MODEL_REVISION,
   LOCAL_SESSION_SCHEDULED_TASKS_REVISION,
   LOCAL_SESSION_SESSION_DATA_REVISION,
   LOCAL_SESSION_SESSION_SETTINGS_REVISION,
@@ -175,8 +176,19 @@ const CONTRACT_REVISIONS: Partial<Record<LocalSessionCommandPayload['contract'],
   'scheduled-tasks-v1': LOCAL_SESSION_SCHEDULED_TASKS_REVISION,
 }
 
+/** A `message` or `start` that sets the Session's model needs a Host that can switch it. */
+export function isRunStartModelCommand(payload: LocalSessionCommandPayload) {
+  if (payload.contract !== 'session-control-v2') return false
+  const { command } = payload.request
+  return (
+    (command.operation === 'message' || command.operation === 'start') &&
+    command.input.modelId !== undefined
+  )
+}
+
 function requiredSessionControlRevision(payload: LocalSessionCommandPayload) {
   if (isFollowUpEditCommand(payload)) return LOCAL_SESSION_FOLLOW_UP_EDIT_REVISION
+  if (isRunStartModelCommand(payload)) return LOCAL_SESSION_RUN_START_MODEL_REVISION
   if (payload.contract !== 'session-control-v2') return undefined
   const { operation } = payload.request.command
   if (operation === 'queue-adopt') return LOCAL_SESSION_SESSION_SETTINGS_REVISION
