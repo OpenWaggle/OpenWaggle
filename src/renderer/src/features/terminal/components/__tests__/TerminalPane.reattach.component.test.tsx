@@ -1,4 +1,4 @@
-import type { TerminalPaneEventPayload } from '@shared/types/terminal'
+import type { TerminalPaneEventPayload, TerminalWriteResult } from '@shared/types/terminal'
 import { act, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { attachResult } from './terminal-attach-result'
@@ -169,5 +169,27 @@ describe('TerminalPane reattach after a Session Host reconnect', () => {
     expect(drew).toContain('live$ ')
     // Nothing asks to restart the shell the reattach found.
     expect(mocks.restartTerminal).not.toHaveBeenCalled()
+  })
+  it('mounts again after a keystroke found the shell gone once the pane was unmounted', async () => {
+    const write = Promise.withResolvers<TerminalWriteResult>()
+    mocks.writeTerminal.mockReturnValueOnce(write.promise)
+    const first = renderPane()
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledOnce())
+    act(() => mocks.emitInput('ls\r'))
+    await waitFor(() => expect(mocks.writeTerminal).toHaveBeenCalledOnce())
+    first.unmount()
+    // The Host no longer has the shell; the answer lands with no pane listening.
+    const identity = mocks.writeTerminal.mock.calls[0]?.[3]
+    await act(async () => {
+      write.resolve({ status: 'rejected', acceptedBytes: 0, reason: 'terminal-not-open', identity })
+      await write.promise
+    })
+
+    renderPane()
+
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(2))
+    expect(mocks.openTerminal).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ attachOnly: true }),
+    )
   })
 })
