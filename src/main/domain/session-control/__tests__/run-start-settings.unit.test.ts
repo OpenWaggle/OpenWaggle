@@ -1,3 +1,4 @@
+import { SupportedModelId } from '@shared/types/brand'
 import { describe, expect, it } from 'vitest'
 import {
   canChangeSessionSettings,
@@ -16,6 +17,9 @@ describe('Session settings placement', () => {
   it('names the refusal for settings sent with a command that does not start a Run', () => {
     expect(refuseRunStartSettings(undefined)).toBeUndefined()
     expect(refuseRunStartSettings({})).toBeUndefined()
+    expect(refuseRunStartSettings({ modelId: SupportedModelId('openai/gpt-5.4') })).toBe(
+      'model_requires_idle_session',
+    )
     expect(refuseRunStartSettings({ thinkingLevel: 'low' })).toBe(
       'thinking_level_requires_idle_session',
     )
@@ -30,6 +34,10 @@ describe('Session settings placement', () => {
     expect(withRunStartSettings(intent, { thinkingLevel: 'max' })).toEqual({
       ...intent,
       thinkingLevel: 'max',
+    })
+    expect(withRunStartSettings(intent, { modelId: SupportedModelId('openai/gpt-5.4') })).toEqual({
+      ...intent,
+      modelId: 'openai/gpt-5.4',
     })
   })
 })

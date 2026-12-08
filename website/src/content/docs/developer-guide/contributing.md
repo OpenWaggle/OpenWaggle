@@ -39,7 +39,7 @@ Submitting a contribution accepts the project's [Contributor License Agreement](
 
 ## Ask a question
 
-Start a [GitHub Discussion](https://github.com/OpenWaggle/OpenWaggle/discussions), or open an issue.
+Ask on the [OpenWaggle Discord](https://openwaggle.ai/discord), where users and maintainers chat and every release is announced, or start a [GitHub Discussion](https://github.com/OpenWaggle/OpenWaggle/discussions) if you are not on Discord. Either place works for questions and ideas. Report a bug or request a feature in an issue.
 
 ## Be kind
 

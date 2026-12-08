@@ -46,6 +46,7 @@ describe('Local Session protocol negotiation', () => {
         'host-ui:desktop-notifications-v1',
         'sessions:refusal-kinds-v1',
         'host-ui:chats-v1',
+        'sessions:run-start-model-v1',
         'host:machine-work-v1',
       ]),
     })

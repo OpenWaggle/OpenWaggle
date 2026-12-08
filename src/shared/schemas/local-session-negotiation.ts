@@ -65,6 +65,7 @@ const [
   desktopNotificationsCapability,
   refusalKindsCapability,
   chatsCapability,
+  runStartModelCapability,
   machineWorkCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
@@ -116,6 +117,7 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(desktopNotificationsCapability),
   Schema.Literal(refusalKindsCapability),
   Schema.Literal(chatsCapability),
+  Schema.Literal(runStartModelCapability),
   Schema.Literal(machineWorkCapability),
 ])
 
