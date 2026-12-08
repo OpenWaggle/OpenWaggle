@@ -37,7 +37,7 @@ vi.mock('../../application/session-run-interruption-command', () => ({
   interruptSessionRunThrough: () => Promise.resolve(),
 }))
 vi.mock('../../desktop-ui', () => ({
-  getAllBrowserWindows: () => [],
+  getFocusedRendererWindow: () => null,
   showMessageBox: () => Promise.resolve({ response: 2 }),
 }))
 
