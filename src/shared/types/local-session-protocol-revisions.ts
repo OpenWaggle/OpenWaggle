@@ -117,10 +117,11 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * `move-to-project`), and a moved Session's details say so (`movedFromChat`). `sessions:chat-folder-files` lists
  * the files in the Chat folder a Session works in, or else owns, for the header's Files button.
  * Revision 34 lets a `message` or `start` that starts a Run on an idle Session set the Session's
- * model (`input.modelId`), as it sets the thinking level: a revision-33 Host decodes the input
- * exactly and would reject it. A `message` that would be queued with a model is refused with
- * `model_requires_idle_session`, and a model the Session's project refuses with
- * `model_provider_restricted`.
+ * model (`input.modelId`, a canonical `provider/model` reference), as it sets the thinking level:
+ * a revision-33 Host decodes the input exactly and would reject it. Before admission the Host
+ * refuses a model the Session's project refuses (`model_provider_restricted`) or does not list
+ * (`model_not_found`); a `message` that would be queued with a model is then refused with
+ * `model_requires_idle_session`.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
