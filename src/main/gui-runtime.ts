@@ -11,37 +11,21 @@ import * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
 import { ElectronBrowserPreviewAutomationServiceLive } from './adapters/electron/browser-preview/electron-browser-preview-automation-service'
 import { FilesystemDocsBundleLive } from './adapters/filesystem-docs-bundle-service'
-import { FilesystemInlineVisualizationLive } from './adapters/filesystem-inline-visualization-service'
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
 import { GuiUsageStatisticsRecorderLive } from './adapters/gui-usage-statistics-recorder'
-import { NodePtyTerminalServiceLive } from './adapters/node-pty-terminal-service'
-import {
-  LazyPiProviderAuthLive,
-  LazyPiProviderOAuthLive,
-  LazyPiSessionTreePreferencesLive,
-} from './adapters/pi/gui-lazy-pi-services'
-import { SettingsWagglePresetsRepositoryLive } from './adapters/settings-waggle-presets-repository'
 import { WorkspaceProjectAuthorizationLive } from './adapters/workspace-project-authorization'
-import { makeSourceControlSettingsAccess } from './application/source-control-settings-access'
 import { AppLogger } from './services/logger-service'
 import { SettingsService } from './services/settings-service'
-import { configureSourceControlSettingsAccess } from './services/source-control/source-control-runtime'
 
 const GuiLayer = Layer.mergeAll(
   NodeServices.layer,
   AppLogger.Live,
   SettingsService.Live,
-  NodePtyTerminalServiceLive,
   ElectronBrowserPreviewAutomationServiceLive.pipe(Layer.provide(SettingsService.Live)),
   FilesystemWorkspaceFileLive,
   WorkspaceProjectAuthorizationLive,
   GuiUsageStatisticsRecorderLive,
   FilesystemDocsBundleLive,
-  FilesystemInlineVisualizationLive,
-  SettingsWagglePresetsRepositoryLive,
-  LazyPiProviderOAuthLive,
-  LazyPiProviderAuthLive,
-  LazyPiSessionTreePreferencesLive,
 )
 
 export type GuiServices =
@@ -49,14 +33,9 @@ export type GuiServices =
 
 let currentRuntime = ManagedRuntime.make(GuiLayer)
 
-/** Source control reads and patches its Settings through the Session Host from the window. */
+/** Builds the window's layers during startup, so a failure stops the attempt that a Retry repeats. */
 export async function initializeGuiRuntime() {
-  await currentRuntime.runPromise(
-    Effect.gen(function* () {
-      const settings = yield* SettingsService
-      configureSourceControlSettingsAccess(makeSourceControlSettingsAccess(settings))
-    }),
-  )
+  await currentRuntime.runPromise(Effect.void)
 }
 
 export function runGuiEffect<A, E>(effect: EffectType<A, E, GuiServices>) {
