@@ -1,4 +1,4 @@
-import { FollowUpId, RunId, SessionId } from '@shared/types/brand'
+import { FollowUpId, RunId, SessionId, SupportedModelId } from '@shared/types/brand'
 import { describe, expect, it } from 'vitest'
 import { applyAdaptiveMessage } from '../message-aggregate'
 
@@ -96,6 +96,7 @@ describe('Session Control adaptive Message aggregate', () => {
   })
 
   it.each([
+    [{ modelId: SupportedModelId('openai/gpt-5.4') }, 'model_requires_idle_session'],
     [{ thinkingLevel: 'high' }, 'thinking_level_requires_idle_session'],
     [{ runAuthorizationOverride: 'yolo' }, 'run_authorization_override_requires_idle_session'],
   ] as const)('refuses Session settings on a message that would be queued', (runSettings, code) => {

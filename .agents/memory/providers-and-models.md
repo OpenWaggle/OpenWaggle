@@ -111,8 +111,19 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   the file writer still strips it. `authorizationMode` stays repo-local; `thinkingLevel` is never
   a project preference (it is Session state, see below).
 - A Session's model lives in its execution profile (`session_execution_profiles.profile_json` `$.modelId`)
-  and changes only through the Host-owned `sessions:set-model` channel, which refuses
-  (`session_run_active`) while a Run is starting, active, or stopping. Classic and Waggle Runs read it
+  and changes through the Host-owned `sessions:set-model` channel, which refuses
+  (`session_run_active`) while a Run is starting, active, or stopping, or through a `message` or
+  `start` that starts a Run on an idle Session with `input.modelId` (Local Session revision 34; the
+  Hive tool's and MCP's `model`, the CLI's `--model`), written by `persistRunStartSettings` in the
+  transaction that admits the Run, exactly like a `thinkingLevel`. Before this only the
+  thinking level could be set that way: the Hive tool accepted a `model` on `start`/`message` but
+  dropped it silently, so a parent could not move a Worker off a provider that failed its Run
+  (OpenRouter 402) without cancelling it and spawning a new one. A queued `message`, `follow_up`,
+  `steer` and `replace` refuse a model (`model_requires_idle_session`).
+  The first Run in a discovered Pi Session nobody opened projects it and continues with the Pi
+  file's model (ADR 0051), which would overwrite the model the message set: the executor passes
+  `intent.modelId` as `RunStartChoice.modelId`, so `continueWithPiSessionSettings` keeps it and
+  only clamps the file's thinking level to it (`pi-session-discovered-run-settings.integration`). Classic and Waggle Runs read it
   once at Run start, so a switch reaches only the next Run, including queued follow-ups. The
   renderer records each Run's model from `agent_start.model` (`runModelBySessionId`) to explain the pending
   pick above the composer and keep the context meter on the running model. That map survives an
@@ -127,7 +138,7 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   checks the active Run in the same transaction as the write, so a model or thinking change is
   refused (`session_run_active`) while a Run is starting, active, or stopping, but allowed while
   the queue waits. A `message`/`start` level is written with the Run's admission
-  (`persistRunStartThinkingLevel`, same transaction as the starting Run). A desktop pick also
+  (`persistRunStartSettings`, same transaction as the starting Run). A desktop pick also
   persists Pi's global default and publishes the sessionless `default-thinking-level-changed` Host
   event; a caller's `thinking` on create/launch/spawn or an idle-start `message`/`start` never does,
   and extensions cannot set it (the broker refuses `thinkingLevel` in settings patches). A new
@@ -198,7 +209,11 @@ Run preflight (`agent-run/preflight.ts`, outcome `invalid-model`, code `provider
 in `compactAgentSession` and a summarizing `navigateAgentSessionTree` (never fork, clone or a
 plain navigation: no model call, and a fork's model is derived) and, for agents inheriting the
 Session model, in `resolveWaggleRunModels`. `sessions:set-model` refuses through
-`sessionModelSwitchRefusal`. Titles go through `titleRequestWithinProviderRestrictions`: Automatic
+`sessionModelSwitchRefusal`, and so does a `message` or `start` naming a model
+(`refuseUnusableRunStartModel` in `dispatchAdmittedSessionControlCommand`, before attachments
+bind and before admission, failing with `SessionModelChangeRefusedError` code
+`model_provider_restricted` and the sentence naming the provider), then refuses a model the project's catalog does not list (`ProviderService.isKnownModel`, `model_not_found`): `isSessionModelRunnable` would let that Run fall back to the model that answered last, the one the caller wanted to leave. The schema also requires a canonical `provider/model` ref, as `sessionModelArgumentSchema` does for the picker. The check is outside the
+admission transaction; the Run preflight checks the stored model again at Run start. Titles go through `titleRequestWithinProviderRestrictions`: Automatic
 follows the Session model, so a refused Session model gets an allowed explicit Title model standing
 in for it, or no title. The lifecycle choke point alone missed every existing Session, so an
 unarchived or long-lived Session kept billing a provider its project had since refused. A folder
