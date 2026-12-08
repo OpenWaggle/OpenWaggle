@@ -53,9 +53,10 @@ export interface DesktopWindowsShape {
    * (`WebSecurityShape`) applied, and shows it once it is ready (hidden under automation).
    */
   readonly openMainWindow: (request: MainWindowRequest) => DesktopWindow
-  /** Every open window, the main window first. */
-  readonly all: () => readonly DesktopWindow[]
-  /** The window that has keyboard focus, or `null` when the app is in the background. */
+  /**
+   * The window that has keyboard focus, or `null` when the app is in the background. It can be a
+   * window that shows no app page, such as a picture-in-picture viewer (`app-windows.ts`).
+   */
   readonly focused: () => DesktopWindow | null
   /** The window that shows `surface`, or `null` for a page in no window. */
   readonly fromSurface: (surface: RendererSurface) => DesktopWindow | null
