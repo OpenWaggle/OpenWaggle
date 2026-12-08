@@ -3,9 +3,12 @@
  * and the Session-tree preferences in Pi's `settings.json`, global and per project. The desktop
  * window relays these channels; it no longer opens the files itself.
  */
+import { randomUUID } from 'node:crypto'
 import { isMatching, P } from '@diegogbrisa/ts-match'
+import { Schema } from '@shared/schema'
 import { wagglePresetDomainSchema } from '@shared/schemas/waggle'
-import { wagglePresetIdSchema } from '@shared/types/brand'
+import { sessionInputIdSchema } from '@shared/schemas/session-input'
+import { WagglePresetId, wagglePresetIdSchema } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { SessionTreePreferencesService } from '../ports/session-tree-preferences-service'
 import { WagglePresetsRepository } from '../ports/waggle-presets-repository'
@@ -13,8 +16,12 @@ import { validateProjectPath } from '../utils/project-path-validation'
 import { optionalProjectPathArgumentSchema, withArgumentRefusal } from './host-ui-argument-schemas'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 
+/** A stored preset's id is never empty: the Host names a new preset before it is decoded. */
 const presetArgumentSchema = withArgumentRefusal(
-  wagglePresetDomainSchema,
+  Schema.Struct({
+    ...wagglePresetDomainSchema.fields,
+    id: sessionInputIdSchema.pipe(Schema.fromBrand('WagglePresetId', WagglePresetId)),
+  }),
   'Invalid Waggle preset. Select a model for each agent or use $inherit.',
 )
 const presetIdArgumentSchema = withArgumentRefusal(
@@ -34,9 +41,23 @@ export function listWagglePresetsOperation(rawProjectPath?: unknown) {
   })
 }
 
+/**
+ * Settings > Waggle > New Custom Preset sends the form with an empty id, as it always has; the
+ * Session Host gives the new preset its id. Any other id must name a preset.
+ */
+function withNewPresetId(rawPreset: unknown) {
+  if (typeof rawPreset !== 'object' || rawPreset === null) return rawPreset
+  const id: unknown = Reflect.get(rawPreset, 'id')
+  if (id !== undefined && id !== '') return rawPreset
+  return { ...rawPreset, id: randomUUID() }
+}
+
 export function saveWagglePresetOperation(rawPreset: unknown, rawProjectPath?: unknown) {
   return Effect.gen(function* () {
-    const preset = yield* decodeSessionOperationArgument(presetArgumentSchema, rawPreset)
+    const preset = yield* decodeSessionOperationArgument(
+      presetArgumentSchema,
+      withNewPresetId(rawPreset),
+    )
     const projectPath = yield* presetProjectPath(rawProjectPath)
     const repository = yield* WagglePresetsRepository
     return yield* Effect.uninterruptible(repository.save(preset, projectPath))
