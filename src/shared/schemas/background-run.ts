@@ -1,4 +1,5 @@
 import { sessionIdSchema, supportedModelIdSchema } from '@shared/types/brand'
+import { WORKSPACE_KINDS } from '@shared/types/git'
 import { Schema } from '../schema'
 import { backgroundRunUserMessageSchema } from './agent-transport-user-message'
 import { messagePartSchema } from './message'
@@ -36,7 +37,12 @@ export const worktreeLaunchStageSchema = Schema.Literals([
   'starting-task',
 ])
 
-export const worktreeLaunchEnvironmentSchema = Schema.Literals(['local', 'worktree'])
+/**
+ * The launching Session's Workspace kind. The `environment` field that carries it keeps its name
+ * from before ADR 0080: the renderer saves launches in localStorage (recovery v2), and a snapshot
+ * written before the rename must still decode.
+ */
+export const worktreeLaunchEnvironmentSchema = Schema.Literals(WORKSPACE_KINDS)
 
 /** One visible step of a launch, in the order it started. */
 export const worktreeLaunchStepSchema = Schema.Struct({
@@ -60,6 +66,7 @@ export const worktreeLaunchProgressSchema = Schema.Struct({
   parallel: Schema.optionalKey(Schema.Boolean),
   /** Closes the open step of this stage without starting a new one. */
   completesStep: Schema.optionalKey(Schema.Boolean),
+  /** The Workspace kind; the key keeps its pre-ADR 0080 name (see the schema). */
   environment: Schema.optionalKey(worktreeLaunchEnvironmentSchema),
   progressPercentage: Schema.optionalKey(Schema.Number),
   worktreePath: Schema.optionalKey(Schema.String),
@@ -85,6 +92,7 @@ export const worktreeLaunchSnapshotSchema = Schema.Struct({
   startedAt: Schema.Number,
   updatedAt: Schema.Number,
   details: Schema.Array(Schema.String),
+  /** The Workspace kind; the key keeps its pre-ADR 0080 name (see the schema). */
   environment: Schema.optionalKey(worktreeLaunchEnvironmentSchema),
   /** Labelled steps in start order; the last one is active while the launch runs. */
   steps: Schema.optionalKey(Schema.Array(worktreeLaunchStepSchema)),

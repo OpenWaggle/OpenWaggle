@@ -20,6 +20,7 @@ const logger = createLogger('pi-agent-kernel')
  */
 export function createWorktreeLaunchReporter(input: AgentKernelRunInput) {
   let didReport = false
+  // The Workspace kind, sent as `environment`: the wire key keeps its pre-ADR 0080 name.
   const environment: WorktreeLaunchEnvironment =
     input.session.workspaceKind === 'worktree' ? 'worktree' : 'local'
   let closed = false

@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
+import type { WorkspaceKind } from '../../src/shared/types/git'
 import type { SupportedModelId } from '../../src/shared/types/llm'
 import { Schema } from '@shared/schema'
 import { objectFields, unknownField } from './object-fields'
@@ -46,7 +47,7 @@ export interface SeedSessionInput {
    * worktree path makes the Session terminal bind to that worktree (ADR 0030)
    * without the test having to run a real agent send.
    */
-  readonly workspaceKind?: 'local' | 'worktree'
+  readonly workspaceKind?: WorkspaceKind
   readonly worktreePath?: string | null
   /**
    * Leave a run on the session's main branch recorded as interrupted.

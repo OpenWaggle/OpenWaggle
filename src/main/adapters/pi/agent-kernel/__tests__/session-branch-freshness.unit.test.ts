@@ -1,5 +1,6 @@
 import type { Message } from '@shared/types/agent'
 import { MessageId, SessionId, SupportedModelId } from '@shared/types/brand'
+import type { WorkspaceKind } from '@shared/types/git'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -123,7 +124,7 @@ describe('resolveFreshWorktreeBaseRef', () => {
 
 describe('refreshFirstRunBranch', () => {
   function kernelInput(extra: {
-    readonly workspaceKind?: 'local' | 'worktree'
+    readonly workspaceKind?: WorkspaceKind
     readonly messages?: Message[]
   }) {
     return fromPartial<AgentKernelRunInput>({
