@@ -2,7 +2,8 @@ import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installSessionHostEventRuntime } from '../../session-host/session-host-events'
 import { SessionHostEventHub } from '../session-host-event-hub'
-import { SESSION_HOST_LIVENESS_KINDS, SessionHostLiveness } from '../session-host-liveness'
+import { SessionHostLiveness } from '../session-host-liveness'
+import { SESSION_HOST_LIVENESS_KINDS } from '../session-host-liveness-kinds'
 import { acquireSessionHostRunLease } from '../session-host-run-admission'
 
 describe('Session Host liveness', () => {
