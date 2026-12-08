@@ -1,8 +1,10 @@
 import type { OAuthAccountInfo, OAuthFlowStatus } from '@shared/types/auth'
 import type { ProviderInfo } from '@shared/types/llm'
 import { AlertTriangle, Check, Loader2 } from 'lucide-react'
+import { useState } from 'react'
 import { useAuth } from '@/features/settings/hooks/useSettings'
 import { cn } from '@/shared/lib/cn'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import { getProviderMeta } from './meta'
@@ -137,7 +139,7 @@ function OAuthSelectionPrompt({
 }: {
   readonly provider: string
   readonly oauthStatus: OAuthFlowStatus
-  readonly submitAuthCode: (provider: string, code: string) => Promise<void>
+  readonly submitAuthCode: (provider: string, code: string) => Promise<boolean>
 }) {
   if (oauthStatus.type !== 'awaiting-selection') return null
 
@@ -200,15 +202,30 @@ export function OAuthProviderRow({ providerInfo, isLast }: OAuthProviderRowProps
   const oauthStatus = resolveOauthStatus(oauthStatuses[provider])
   const accountInfo = resolveAccountInfo(authAccounts[provider])
   const rowState = resolveOAuthRowState({ providerInfo, oauthStatus, accountInfo })
+  const [actionFailure, setActionFailure] = useState<string | null>(null)
+
+  /** Whether the Host did it; a refusal or failure is shown in the row, not dropped. */
+  async function attempt(action: () => Promise<void>, fallback: string) {
+    setActionFailure(null)
+    try {
+      await action()
+      return true
+    } catch (cause) {
+      setActionFailure(ipcFailureMessage(cause, fallback))
+      return false
+    }
+  }
+  const sendCode = (target: string, code: string) =>
+    attempt(() => submitAuthCode(target, code), 'Could not send the sign-in code.')
 
   function handlePrimaryAction() {
     if (rowState.isBusy) {
-      void cancelOAuth(provider)
+      void attempt(() => cancelOAuth(provider), 'Could not cancel the sign-in.')
       return
     }
 
     if (rowState.connected) {
-      void disconnectAuth(provider)
+      void attempt(() => disconnectAuth(provider), 'Could not disconnect.')
       return
     }
 
@@ -239,7 +256,7 @@ export function OAuthProviderRow({ providerInfo, isLast }: OAuthProviderRowProps
         <OAuthManualCodePrompt
           provider={provider}
           oauthStatus={oauthStatus}
-          submitAuthCode={submitAuthCode}
+          submitAuthCode={sendCode}
         />
       )}
 
@@ -247,9 +264,18 @@ export function OAuthProviderRow({ providerInfo, isLast }: OAuthProviderRowProps
         <OAuthSelectionPrompt
           provider={provider}
           oauthStatus={oauthStatus}
-          submitAuthCode={submitAuthCode}
+          submitAuthCode={sendCode}
         />
       )}
+
+      {actionFailure ? (
+        <p
+          role="alert"
+          className="mx-5 mb-3 rounded-lg border border-error/25 bg-error/6 px-3 py-2 text-xs text-error-text"
+        >
+          {actionFailure}
+        </p>
+      ) : null}
 
       {rowState.isError && oauthStatus.type === 'error' && (
         <OAuthErrorMessage
