@@ -143,6 +143,7 @@ export const sessionsToolParameters = Type.Union([
     authorization: Type.Optional(
       Type.Union([Type.Literal('ask-for-approval'), Type.Literal('yolo')]),
     ),
+    model: Type.Optional(Type.String()),
     thinking: Type.Optional(Type.String()),
     attachmentPaths,
   }),
@@ -156,6 +157,7 @@ export const sessionsToolParameters = Type.Union([
     interactionTimeoutMs: Type.Optional(
       Type.Integer({ minimum: 0, maximum: MAX_NODE_TIMER_DELAY_MS }),
     ),
+    model: Type.Optional(Type.String()),
     thinking: Type.Optional(Type.String()),
     attachmentPaths,
   }),
