@@ -83,19 +83,22 @@ function WagglePresetCard({
   onSelect,
   onDelete,
 }: WagglePresetCardProps) {
+  // The delete button sits beside the card's button, not inside it, where it could be neither
+  // focused nor named.
   return (
-    <Button
-      variant="unstyled"
-      type="button"
-      className={cn(
-        'rounded-lg border p-3 cursor-pointer transition-colors text-left',
-        isActive && !isActiveModified && 'border-accent/40 bg-accent/5',
-        isActiveModified && 'border-accent/20 bg-accent/5',
-        !isActive && 'border-border bg-bg hover:border-border-light',
-      )}
-      onClick={onSelect}
-    >
-      <div className="flex items-start justify-between">
+    <div className="relative">
+      <Button
+        variant="unstyled"
+        type="button"
+        className={cn(
+          'size-full rounded-lg border p-3 cursor-pointer transition-colors text-left',
+          !preset.isBuiltIn && 'pr-9',
+          isActive && !isActiveModified && 'border-accent/40 bg-accent/5',
+          isActiveModified && 'border-accent/20 bg-accent/5',
+          !isActive && 'border-border bg-bg hover:border-border-light',
+        )}
+        onClick={onSelect}
+      >
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-medium text-text-primary truncate">{preset.name}</span>
@@ -122,25 +125,19 @@ function WagglePresetCard({
             <span className="truncate">{generateDisplayName(preset.config.agents[1].model)}</span>
           </div>
         </div>
-        {!preset.isBuiltIn && (
-          <span
-            role="none"
-            onClick={(event) => {
-              event.stopPropagation()
-              void onDelete()
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.stopPropagation()
-                void onDelete()
-              }
-            }}
-            className="p-1 rounded text-text-muted hover:text-error transition-colors cursor-pointer"
-          >
-            <Trash2 className="size-3" />
-          </span>
-        )}
-      </div>
-    </Button>
+      </Button>
+      {!preset.isBuiltIn && (
+        <Button
+          variant="unstyled"
+          type="button"
+          aria-label={`Delete ${preset.name}`}
+          title={`Delete ${preset.name}`}
+          onClick={() => void onDelete()}
+          className="absolute top-3 right-3 rounded p-1 text-text-muted transition-colors hover:text-error"
+        >
+          <Trash2 className="size-3" />
+        </Button>
+      )}
+    </div>
   )
 }
