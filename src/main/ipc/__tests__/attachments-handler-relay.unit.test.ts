@@ -117,13 +117,13 @@ describe('the window relays attachments to the Session Host (ADR 0079)', () => {
     await registerHandlers()
     mocks.invokeHost.mockRejectedValueOnce(
       new Error(
-        'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
+        'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
       ),
     )
     const bytes = new Uint8Array(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES + 1)
 
     await expect(relayedImageHandler()(bytes, 'large.png', 'image/png')).rejects.toThrow(
-      'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
+      'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
     )
     expect(hostCalls().map(({ channel }) => channel)).toEqual(['attachments:begin-image-upload'])
   })

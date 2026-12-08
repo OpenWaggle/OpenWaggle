@@ -273,7 +273,7 @@ describe('SessionResourceViewer', () => {
 
   // A refused image always says why (ADR 0079), without Electron's transport prefix.
   it.each([
-    'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
+    'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
     'Attachment exceeds 100 MB: first.png',
     'Unsupported Session image type: image/svg+xml',
     'The Session Host is stopping; try again once it has stopped.',
@@ -307,7 +307,7 @@ describe('SessionResourceViewer', () => {
     await act(async () => {
       pending.reject(
         new Error(
-          'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
+          'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
         ),
       )
       await pending.promise.catch(() => undefined)
@@ -317,7 +317,7 @@ describe('SessionResourceViewer', () => {
     await waitFor(() =>
       expect(useUIStore.getState().toastData).toMatchObject({
         message:
-          'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
+          'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
       }),
     )
   })
