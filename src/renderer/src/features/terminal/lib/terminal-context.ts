@@ -6,7 +6,7 @@ import {
   normalizeSingleLineMetadata,
   type TextMetrics,
   textMetrics,
-} from './terminal-context-text'
+} from '@/shared/lib/bounded-xml-text'
 
 export type TerminalContextProvenance =
   | 'session-worktree'

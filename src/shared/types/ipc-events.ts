@@ -57,6 +57,10 @@ export interface IpcSendChannelMap {
   'clipboard:write-text': {
     args: [text: string]
   }
+  /** Formatted text as HTML, with the plain text it reads as for plain-text destinations. */
+  'clipboard:write-rich-text': {
+    args: [text: string, html: string]
+  }
   /** The Session the window shows, for the Desktop notification focus rule (ADR 0062). */
   'desktop-notifications:set-viewing-session': {
     args: [sessionId: string | null]

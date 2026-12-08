@@ -59,6 +59,7 @@ runContract(clipboardContract, async () => {
     subject: electronClipboard,
     encodedImage: FAKE_PNG,
     holdsImage: () => electron.clipboardState.image !== null,
+    heldHtml: () => electron.clipboardState.html,
   }
 })
 

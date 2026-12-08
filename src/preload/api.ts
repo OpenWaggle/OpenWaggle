@@ -236,6 +236,7 @@ export const api: OpenWaggleApi = {
 
   // Shell / App
   copyToClipboard: send('clipboard:write-text'),
+  copyRichTextToClipboard: send('clipboard:write-rich-text'),
   readFromClipboard: invoke('clipboard:read-text'),
   readClipboardImage: invoke('clipboard:read-image'),
   openLogsDir: invoke('app:open-logs-dir'),

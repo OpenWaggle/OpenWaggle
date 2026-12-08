@@ -15,8 +15,10 @@ export function useCopyToClipboard() {
     }
   }, [])
 
-  function copy(text: string) {
-    api.copyToClipboard(text)
+  /** Copies `text`; with `html`, as formatted text whose plain text is `text`. */
+  function copy(text: string, html?: string) {
+    if (html === undefined) api.copyToClipboard(text)
+    else api.copyRichTextToClipboard(text, html)
     setCopied(true)
 
     if (timerRef.current !== null) {
