@@ -1,7 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import { useNavigate } from '@tanstack/react-router'
 import { useChat } from '@/features/chat/hooks'
-import { isSessionModelActionable, prefetchSession } from '@/features/chat/lib'
+import { prefetchSession, sessionModelActionableAfterReload } from '@/features/chat/lib'
 import { useComposerProjectPathFrom } from '@/features/chat/state'
 import { useSessionSummaryUIStore } from '@/features/session-summary'
 import { copySessionLink } from '@/features/sessions/commands'
@@ -144,12 +144,13 @@ export function useGlobalCommandActions() {
       showToast('Open a session first.', 'error')
       return
     }
-    if (!isSessionModelActionable(activeSessionId, sessionModel)) {
+    const model = await sessionModelActionableAfterReload(activeSessionId, sessionModel)
+    if (!model) {
       showToast('Select a model before compacting.', 'error')
       return
     }
     try {
-      await api.compactSession(activeSessionId, sessionModel)
+      await api.compactSession(activeSessionId, model)
       await Promise.all([refreshSession(activeSessionId), refreshSessionWorkspace(activeSessionId)])
       showToast('Session compacted.', 'success')
     } catch (error) {
