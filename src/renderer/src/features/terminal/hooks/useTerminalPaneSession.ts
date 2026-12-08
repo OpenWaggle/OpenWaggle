@@ -17,7 +17,7 @@ import { createTerminalOutputDelivery } from '../lib/terminal-output-delivery'
 import { useTerminalPaneActions, type TerminalRestartOptions } from '../lib/terminal-pane-actions'
 import { connectTerminalInput } from '../lib/terminal-replay-input-guard'
 import { acquireTerminalSurfaceLease } from '../lib/terminal-surface-lease'
-import { createTerminalPaneOpener } from '../lib/terminal-pane-open'
+import { createTerminalPaneOpener, type TerminalPaneOpenReason } from '../lib/terminal-pane-open'
 import { createTerminalPaneRestarter } from '../lib/terminal-pane-restart'
 import { terminalPtyDimensions } from '../lib/terminal-pty-dimensions'
 import { resetTerminalOutput } from '../lib/write-terminal-output'
@@ -70,8 +70,8 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
     const inputClient = terminalInputDispatcher.acquire(ownerKey, terminalId)
     // A function, so the input status listener can call it on subscribe: the shared input state
     // may still say the shell is gone from an earlier mount, and nothing opened yet then.
-    function reattach() {
-      if (openStarted && !cleanedUp && !shellEnded) openAndApply(true)
+    function reattach(reason: TerminalPaneOpenReason = 'reattach') {
+      if (openStarted && !cleanedUp && !shellEnded) openAndApply(reason)
     }
     const unsubscribeInputStatus = inputClient.subscribe((snapshot) => {
       if (cleanedUp) return
@@ -148,6 +148,7 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       clearSelection: () => setSelectionText(''),
       onCwdMissing: () => showStatus('cwd-missing'),
       showsFailedOpen: () => shownStatusRef.current === 'error',
+      clearFailedOpen: markRunning,
       onError: (message) => {
         setErrorMessage(message)
         showStatus('error')
@@ -160,7 +161,7 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
     const startOpen = () => {
       if (openStarted || cleanedUp) return
       openStarted = true
-      openAndApply(false)
+      openAndApply('mount')
     }
 
     const geometry = createTerminalGeometryController({
@@ -203,7 +204,7 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       }
       const { event } = payload
       if (event.type === 'reattach-required') {
-        reattach()
+        reattach('refusal' in event ? 'reattach-after-refusal' : 'reattach')
         return
       }
       if (event.type === 'output') {

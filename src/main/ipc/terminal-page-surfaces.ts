@@ -1,9 +1,19 @@
 import { type TerminalKey, terminalKeyOf } from '@shared/types/terminal'
 import { rendererSurfaces } from '../desktop-shell/renderer-surfaces'
+import {
+  GuiMachineConnectionLostError,
+  GuiMachineConnectionUnavailableError,
+} from '../session-host/gui-machine-request'
+import { LocalSessionClientProtocolError } from '../session-host/local-session-client-protocol-error'
 
 interface TerminalPane {
   readonly ownerKey: string
   readonly terminalId: string
+}
+
+/** A pane, and whether a stopping Host refused its open last (`host_draining`). */
+interface RememberedPane extends TerminalPane {
+  readonly refusal: 'host_draining' | null
 }
 
 /**
@@ -13,7 +23,7 @@ interface TerminalPane {
  */
 const pageLoads = new Map<number, number>()
 const registeredSenders = new WeakSet<object>()
-const panesByPage = new Map<string, Map<TerminalKey, TerminalPane>>()
+const panesByPage = new Map<string, Map<TerminalKey, RememberedPane>>()
 
 export function pageSurfaceOf(surfaceId: number) {
   return `${String(surfaceId)}.${String(pageLoads.get(surfaceId) ?? 0)}`
@@ -57,9 +67,38 @@ export function watchTerminalPageLifecycle(
 }
 
 export function rememberPane(pageSurface: string, pane: TerminalPane) {
-  const panes = panesByPage.get(pageSurface) ?? new Map<TerminalKey, TerminalPane>()
-  panes.set(terminalKeyOf(pane.ownerKey, pane.terminalId), pane)
+  const panes = panesByPage.get(pageSurface) ?? new Map<TerminalKey, RememberedPane>()
+  const key = terminalKeyOf(pane.ownerKey, pane.terminalId)
+  const { ownerKey, terminalId } = pane
+  panes.set(key, { ownerKey, terminalId, refusal: panes.get(key)?.refusal ?? null })
   panesByPage.set(pageSurface, panes)
+}
+
+/**
+ * Records how the Host answered a pane's failed open or restart. A stopping Host's refusal stays
+ * until the pane is asked to open again after a reconnect, which may then start its shell. A call
+ * that reached no Host changes nothing, nor does a failed restart (the pane shows it as a toast,
+ * over the error it had); any other failed open replaces the refusal the pane showed.
+ */
+export function notePaneOpenFailure(
+  channel: 'terminal:open' | 'terminal:restart',
+  error: unknown,
+  pageSurface: string,
+  pane: TerminalPane,
+) {
+  const panes = panesByPage.get(pageSurface)
+  const key = terminalKeyOf(pane.ownerKey, pane.terminalId)
+  const remembered = panes?.get(key)
+  if (panes === undefined || remembered === undefined) return
+  if (error instanceof LocalSessionClientProtocolError && error.code === 'host_draining') {
+    panes.set(key, { ...remembered, refusal: 'host_draining' })
+    return
+  }
+  const reachedNoHost =
+    error instanceof GuiMachineConnectionUnavailableError ||
+    error instanceof GuiMachineConnectionLostError
+  if (channel === 'terminal:restart' || reachedNoHost) return
+  panes.set(key, { ...remembered, refusal: null })
 }
 
 export function forgetPane(pageSurface: string, pane: TerminalPane) {
