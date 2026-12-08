@@ -1,4 +1,5 @@
 import { createLogger } from '../logger'
+import { LocalSessionClientProtocolError } from './local-session-client-protocol-error'
 
 export interface GuiDesktopServiceLifecycle {
   readonly stop: () => Promise<void>
@@ -67,22 +68,38 @@ export function desktopBridgeDelay(milliseconds: number, signal?: AbortSignal) {
 
 /**
  * Renews the desktop lease every `intervalMs` until `signal` aborts. Poll/attach owns reconnect,
- * so a failed heartbeat is logged and never releases local native fences.
+ * so a failed heartbeat is logged and never releases local native fences. A stopping Host refuses
+ * every heartbeat until it exits (a drain admits no `desktop-service-v1` request), which is
+ * expected: that is one line per drain, not one per beat.
  */
 export async function runDesktopHeartbeat(
   signal: AbortSignal,
   intervalMs: number,
   beat: () => Promise<void>,
 ) {
+  let drainReported = false
   while (!signal.aborted) {
     await desktopBridgeDelay(intervalMs, signal)
     if (signal.aborted) continue
     try {
       await beat()
-    } catch {
-      if (!signal.aborted) logger.warn('Desktop lease heartbeat failed; native fences remain held.')
+      drainReported = false
+    } catch (error) {
+      if (signal.aborted || (isHostDraining(error) && drainReported)) continue
+      if (!isHostDraining(error)) {
+        logger.warn('Desktop lease heartbeat failed; native fences remain held.')
+        continue
+      }
+      logger.info(
+        'The Session Host is stopping and refuses desktop lease heartbeats until it stops.',
+      )
+      drainReported = true
     }
   }
+}
+
+function isHostDraining(error: unknown) {
+  return error instanceof LocalSessionClientProtocolError && error.code === 'host_draining'
 }
 
 export async function withDesktopShutdownDeadline<A>(operation: Promise<A>, deadline: number) {
