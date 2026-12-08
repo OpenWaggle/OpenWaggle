@@ -1,5 +1,6 @@
 import { useChatStore } from '@/features/chat/state'
 import { useOpenProjectPath } from '@/features/sessions/hooks'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 import {
   hideWorkspaceSideTerminal,
@@ -150,7 +151,7 @@ export function useTerminalCommands() {
       const result = await confirmAndCloseTerminals(owner.ownerKey, [{ terminalId, label }])
       if (result === 'closed') store.closePane(layoutOwnerKey, terminalId)
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Terminal could not be closed.', 'error')
+      showToast(ipcFailureMessage(error, 'Terminal could not be closed.'), 'error')
     }
   }
 

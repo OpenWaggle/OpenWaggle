@@ -1,4 +1,5 @@
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { WorkspaceTreePanel } from '@/shared/ui/WorkspaceTreePanel'
 import { useUIStore } from '@/shell/ui-store'
 import { useWorkspaceEntryMutations } from '../hooks/useWorkspaceEntryMutations'
@@ -74,9 +75,7 @@ export function WorkspaceFilePanel(input: WorkspaceFilePanelProps) {
     void mutations
       .move(sourcePath, targetPath)
       .then((moved) => (moved ? mutations.refresh() : undefined))
-      .catch((error: unknown) =>
-        showToast(error instanceof Error ? error.message : String(error), 'error'),
-      )
+      .catch((error: unknown) => showToast(ipcErrorMessage(error), 'error'))
   }
 
   function openGoToLine() {
@@ -95,8 +94,7 @@ export function WorkspaceFilePanel(input: WorkspaceFilePanelProps) {
         }}
         actions={{
           onToggleWorkspaceTree: toggleWorkspaceTree,
-          onExternalEditorError: (error: unknown) =>
-            showToast(error instanceof Error ? error.message : String(error), 'error'),
+          onExternalEditorError: (error: unknown) => showToast(ipcErrorMessage(error), 'error'),
           onGoToLine: openGoToLine,
           onBeginMutation: mutations.begin,
           onCopyRelativePath: () => api.copyToClipboard(input.relativePath),
@@ -104,9 +102,7 @@ export function WorkspaceFilePanel(input: WorkspaceFilePanelProps) {
             if (input.projectPath) {
               void api
                 .revealWorkspaceEntry(input.projectPath, input.relativePath)
-                .catch((error: unknown) =>
-                  showToast(error instanceof Error ? error.message : String(error), 'error'),
-                )
+                .catch((error: unknown) => showToast(ipcErrorMessage(error), 'error'))
             }
           },
           onClose: input.onClose,

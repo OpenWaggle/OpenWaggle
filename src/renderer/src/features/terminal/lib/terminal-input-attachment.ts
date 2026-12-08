@@ -108,6 +108,7 @@ export function markTerminalInputOpening(
     pendingReadiness: state.pendingReadiness,
   }
   state.open = false
+  state.shellGone = false
   state.awaitingAttach = true
   state.pendingReadiness = null
   state.openVersion += 1

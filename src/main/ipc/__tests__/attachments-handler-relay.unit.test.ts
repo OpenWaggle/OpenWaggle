@@ -116,12 +116,14 @@ describe('the window relays attachments to the Session Host (ADR 0079)', () => {
   it('sends no part of an image the Host refuses to begin, and says why', async () => {
     await registerHandlers()
     mocks.invokeHost.mockRejectedValueOnce(
-      new Error('The caller prepared attachment storage quota was reached.'),
+      new Error(
+        'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
+      ),
     )
     const bytes = new Uint8Array(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES + 1)
 
     await expect(relayedImageHandler()(bytes, 'large.png', 'image/png')).rejects.toThrow(
-      'The caller prepared attachment storage quota was reached.',
+      'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
     )
     expect(hostCalls().map(({ channel }) => channel)).toEqual(['attachments:begin-image-upload'])
   })

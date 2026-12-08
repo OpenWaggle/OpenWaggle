@@ -35,6 +35,16 @@ interface StoredBytesRow {
   readonly bytes: number
 }
 
+/**
+ * What a person reads when the quotas below refuse an attachment. Each promise holds: removing a
+ * chip deletes its unsent row (`discardUnbound`), sending binds it so the caller quota stops
+ * counting it, and an unsent row expires `unboundTtlMs` (24 hours) after it was added.
+ */
+const CALLER_QUOTA_REACHED =
+  'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
+const GLOBAL_QUOTA_REACHED =
+  'OpenWaggle is holding as many attachments as it can. Remove some from your drafts to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
+
 function cleanupExpiredAttachments(sql: SqlClient.SqlClient, now: number) {
   return sql`DELETE FROM session_prepared_attachments WHERE expires_at IS NOT NULL AND expires_at <= ${now}`
 }
@@ -53,18 +63,14 @@ function assertStorageQuota(
     const global =
       yield* sql<StoredBytesRow>`SELECT COALESCE(SUM(LENGTH(source_base64) + COALESCE(LENGTH(CAST(browser_preview_json AS BLOB)), 0) + CASE WHEN origin = 'browser-preview' THEN LENGTH(CAST(extracted_text AS BLOB)) ELSE 0 END), 0) AS bytes FROM session_prepared_attachments`
     if ((global[0]?.bytes ?? 0) + additionalBytes > policy.maxStoredBytesGlobal) {
-      return yield* Effect.fail(
-        new Error('The global prepared attachment storage quota was reached.'),
-      )
+      return yield* Effect.fail(new Error(GLOBAL_QUOTA_REACHED))
     }
     const owner = yield* sql<StoredBytesRow>`
       SELECT COALESCE(SUM(LENGTH(source_base64) + COALESCE(LENGTH(CAST(browser_preview_json AS BLOB)), 0) + CASE WHEN origin = 'browser-preview' THEN LENGTH(CAST(extracted_text AS BLOB)) ELSE 0 END), 0) AS bytes FROM session_prepared_attachments
       WHERE owner_caller_id = ${ownerCallerId} AND session_id IS NULL
     `
     if ((owner[0]?.bytes ?? 0) + additionalBytes > policy.maxUnboundBytesPerOwner) {
-      return yield* Effect.fail(
-        new Error('The caller prepared attachment storage quota was reached.'),
-      )
+      return yield* Effect.fail(new Error(CALLER_QUOTA_REACHED))
     }
   })
 }

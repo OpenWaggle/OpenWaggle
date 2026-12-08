@@ -5,11 +5,13 @@ import type {
   GitCommitFailure,
   GitCommitResult,
 } from '@shared/types/git'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 
 /** How the Git store turns a commit's or branch action's outcome into the result it returns. */
 
+/** The Host's reason without Electron's transport prefix, or `fallback` when it gave none. */
 export function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message.trim().length > 0 ? error.message : fallback
+  return ipcFailureMessage(error, fallback)
 }
 
 function gitCommitFailureFromError(error: unknown) {

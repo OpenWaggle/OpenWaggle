@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import path from 'node:path'
 import { TERMINAL } from '@shared/constants/resource-limits'
-import { Schema, SchemaCheck } from '@shared/schema'
+import { type DecodingSchema, decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { terminalInputIncarnationSchema } from '@shared/schemas/terminal'
 import {
   terminalOpenInputSchema as sharedTerminalOpenInputSchema,
@@ -9,6 +9,8 @@ import {
   terminalIdSchema,
   terminalOwnerKeySchema,
 } from '@shared/schemas/terminal-requests'
+import * as Effect from 'effect/Effect'
+import { TerminalRequestInvalidError } from '../ports/terminal-service'
 
 /** The shared open input, with the absolute Working path only Node can check here. */
 export const terminalOpenInputSchema = sharedTerminalOpenInputSchema.pipe(
@@ -73,3 +75,12 @@ export const terminalWriteSchema = Schema.String.pipe(
     ),
   ),
 )
+
+/** A named refusal, so a bad argument never surfaces as an unknown Host failure. */
+export function decodeTerminalRequest<A>(schema: DecodingSchema<A>, value: unknown) {
+  return Effect.try({
+    try: () => decodeUnknownOrThrow(schema, value),
+    catch: (error) =>
+      new TerminalRequestInvalidError(error instanceof Error ? error.message : String(error)),
+  })
+}

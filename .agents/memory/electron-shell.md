@@ -77,7 +77,7 @@ Load `.agents/skills/electron-runtime/SKILL.md` for details.
 
 ## Filed under "Renderer polish from the beta.25 QA (#356, October 2026)"
 
-- Electron rejects a failed `invoke` with `Error invoking remote method '<channel>': Error: <message>`. Show `ipcFailureMessage(cause, fallback)` (or `ipcErrorMessage`), never `cause.message`. `shell:open-path`, `shell:reveal-path` and `shell:open-external` check the path or URL first and fail with words for the user, logging the system's reason; a non-disruptive automation block keeps its own message.
+- Electron rejects a failed `invoke` with `Error invoking remote method '<channel>': Error: <message>`. Show `ipcFailureMessage(cause, fallback)` (or `ipcErrorMessage`), never `cause.message`. A component test of a refusal rejects with `electronInvokeError(channel)` from `@/test-utils/electron-invoke-error`, the text Electron really gives, and asserts only the Host sentence shows. `shell:open-path`, `shell:reveal-path` and `shell:open-external` check the path or URL first and fail with words for the user, logging the system's reason; a non-disruptive automation block keeps its own message.
 - In Electron QA, the DevTools MCP writes `take_screenshot` files only inside its workspace roots (the checkout): save under `node_modules/.cache/` and copy to `$OPENWAGGLE_EVIDENCE_DIR`. `scripts/support/session-fixtures.ts` seeds Sessions and Hives into a running QA profile's Host database; reload the page to see them.
 
 ## Filed under "Session-bound terminals (ADR 0030, September 2026)"

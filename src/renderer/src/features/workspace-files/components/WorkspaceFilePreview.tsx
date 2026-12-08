@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { workspaceFileQueryOptions } from '@/queries/workspace-files'
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { SourceView } from '@/shared/ui/SourceView'
 import { WorkspaceFileBlobPreview } from './WorkspaceFileBlobPreview'
@@ -116,7 +117,7 @@ function OversizedSourcePreview({
         ),
       )
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : String(loadError))
+      setError(ipcErrorMessage(loadError))
     }
     setLoading(false)
   }
@@ -144,7 +145,7 @@ function OversizedSourcePreview({
           if (active) setPage(nextPage)
         },
         (loadError: unknown) => {
-          if (active) setError(loadError instanceof Error ? loadError.message : String(loadError))
+          if (active) setError(ipcErrorMessage(loadError))
         },
       )
       .finally(() => {
@@ -234,6 +235,6 @@ export function WorkspaceFilePane({
 }) {
   const fileQuery = useQuery(workspaceFileQueryOptions(projectPath, relativePath))
   if (fileQuery.isLoading) return <PanelMessage text="Loading file…" />
-  if (fileQuery.error) return <PanelMessage text={fileQuery.error.message} error />
+  if (fileQuery.error) return <PanelMessage text={ipcErrorMessage(fileQuery.error)} error />
   return <FilePreviewContent file={fileQuery.data} projectPath={projectPath} line={line} />
 }

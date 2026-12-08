@@ -11,6 +11,7 @@ import { useRef, useState } from 'react'
 import { invalidateVcsStatus } from '@/features/git'
 import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 
 const logger = createRendererLogger('change-request-panel')
@@ -130,7 +131,7 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
       setMergeMessage(mergeOutcomeMessage(response))
       if (response.ok) await query.refetch()
     } catch (cause) {
-      setMergeMessage(cause instanceof Error ? cause.message : 'Merge failed unexpectedly.')
+      setMergeMessage(ipcFailureMessage(cause, 'Merge failed unexpectedly.'))
     } finally {
       mergingRef.current = false
       setMerging(false)

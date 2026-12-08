@@ -1,10 +1,12 @@
 import type { TerminalAttachResult } from '@shared/types/terminal'
 import type { Terminal } from '@xterm/xterm'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useTerminalStore } from '../state/terminal-store'
 import { attachTerminalInputClient } from './terminal-input-attachment'
 import type { TerminalInputClient } from './terminal-input-dispatch-types'
 import type { TerminalLaunchEnvironment } from './terminal-launch-environment'
+import { terminalPtyDimensions } from './terminal-pty-dimensions'
 import { resetTerminalOutput } from './write-terminal-output'
 
 interface TerminalPaneOpenOptions {
@@ -49,10 +51,11 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       ownerKey,
       terminalId,
       cwd: options.cwd,
-      cols: terminal.cols,
-      rows: terminal.rows,
+      ...terminalPtyDimensions(terminal),
       ...(options.launchEnv ? { env: options.launchEnv } : {}),
       inputGeneration: inputClient.generation,
+      // A reattach finds the shell that ran, or learns it ended; it never starts one.
+      ...(reattaching ? { attachOnly: true } : {}),
     })
     inputClient.markOpening()
     void opening
@@ -85,7 +88,7 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       .catch((error: unknown) => {
         if (!current()) return
         inputClient.markUnavailable()
-        options.onError(error instanceof Error ? error.message : 'Failed to open terminal.')
+        options.onError(ipcFailureMessage(error, 'Failed to open terminal.'))
       })
   }
 }
