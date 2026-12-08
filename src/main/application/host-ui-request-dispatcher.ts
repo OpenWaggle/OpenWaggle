@@ -52,7 +52,6 @@ import {
   dispatchHostUiWorktreesOperation,
   isHostUiWorktreesChannel,
 } from './host-ui-worktrees-dispatcher'
-import { prepareInlineVisualizationSourceOwner } from './inline-visualization-source-owner'
 import {
   grantProjectAuthorizationOperation,
   revokeProjectAuthorizationOperation,
@@ -165,9 +164,6 @@ function dispatchHostUiChannel(
   return match(channel)
     .with('workspace-files:authorize-project', () =>
       oneInput(args, authorizeHostUiWorkspaceProject),
-    )
-    .with('inline-visualization:prepare-source', () =>
-      oneInput(args, prepareInlineVisualizationSourceOwner),
     )
     .with('agent:list-active-runs', () =>
       Effect.gen(function* () {
