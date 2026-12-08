@@ -56,7 +56,7 @@ export function WorkspaceKindRow({
           variant="unstyled"
           type="button"
           className={SUMMARY_TRIGGER_CLASS}
-          aria-label={`Workspace: ${label}`}
+          aria-label={`Workspace kind: ${label}`}
           aria-expanded={isOpen}
           onClick={toggle}
         >
@@ -66,7 +66,7 @@ export function WorkspaceKindRow({
         </Button>
       )}
     >
-      <div className={MENU_SECTION_LABEL_CLASS}>Workspace</div>
+      <div className={MENU_SECTION_LABEL_CLASS}>Workspace kind</div>
       <div className="rounded-md bg-bg-tertiary/60 px-2.5 py-2">
         <div className="flex items-center gap-2 text-sm text-text-primary">
           <Icon aria-hidden="true" className="size-4 shrink-0" />

@@ -9,7 +9,7 @@ aliases: "session hub, hub, session resources"
 
 The Session Summary is a panel on the right side of a conversation. It shows where the session works, its Git branch and changes, its project actions and scheduled tasks, its Hive, and the files, links and images that went into the conversation or came out of it. Use it to find something from the session without scrolling back through every message, or to commit and open a pull request from the session's own checkout. In OpenWaggle's code and design documents it is called the Session Hub, and the app calls it the Session Summary.
 
-![The Session Summary card of a Queen session, with its workspace rows, two scheduled heartbeats, the Hive row, Outputs and Sources](/screenshots/session-summary.png)
+![The Session Summary card of a Queen session, with the workspace section, two scheduled heartbeats, the Hive row, Outputs and Sources](/screenshots/session-summary.png)
 
 ## Open and hide the Summary
 
@@ -54,7 +54,7 @@ The Summary does not show agent access or context usage. Those stay beside the m
 Read **Workspace** before you run Git commands yourself. It names the checkout the session uses, so you know which files the agent changes.
 
 - **Changes** shows the added and removed line counts. Click it to open the [diff panel](/docs/developer-workflow/git-integration#open-the-diff-panel).
-- The next row reads **Local** for a session in your current checkout or **Worktree** for a session with its own worktree. Click it to see the working directory. You can't change it here after the first message.
+- The next row is the session's workspace kind. It reads **Local** for a session in your current checkout or **Worktree** for a session with its own worktree. Click it to see the working directory under **Workspace kind**. You can't change the kind here after the first message.
 - The branch row opens a branch picker. Type in **Search branches** to find a local or remote branch and check it out, choose **Create** followed by the name you typed to make a new branch, or choose **Copy branch name**. Checking out a branch changes the files of every session that shares this checkout.
 - **Commit or push** opens the commit and push panel, described next.
 - The **+** at the top of the section has **Toggle terminal**, **Open working folder** and **Copy working path**.

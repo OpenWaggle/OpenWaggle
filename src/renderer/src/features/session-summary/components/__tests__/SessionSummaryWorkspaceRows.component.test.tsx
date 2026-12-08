@@ -1,5 +1,5 @@
 import type { GitBranchInfo } from '@shared/types/git'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUIStore } from '@/shell/ui-store'
 import {
@@ -61,13 +61,16 @@ describe('Session Summary workspace rows', () => {
       </>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Workspace: Worktree' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace kind: Worktree' }))
 
+    expect(
+      within(screen.getByRole('dialog', { name: 'Workspace details' })).getByText('Workspace kind'),
+    ).toBeInTheDocument()
     expect(screen.getByText(/workspace kind is fixed after the first message/i)).toBeInTheDocument()
     expect(screen.getByText('OpenWaggle')).toBeInTheDocument()
     expect(screen.queryByText(canonicalPath)).toBeNull()
     expect(document.body.textContent).not.toContain('.codex/worktrees')
-    fireEvent.click(screen.getByRole('button', { name: 'Workspace: Worktree' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace kind: Worktree' }))
     fireEvent.click(screen.getByRole('button', { name: 'Workspace actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open working folder' }))
     expect(openPath).toHaveBeenCalledWith(canonicalPath)

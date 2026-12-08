@@ -25,7 +25,11 @@ function dock(page: Page) {
 
 /** The draft's composer with its project, Workspace kind and branch row above it. */
 async function composerRegion(page: Page) {
-  const workspaceKind = await regionOf(page.getByRole('button', { name: /^Workspace kind/ }))
+  const workspaceKind = await regionOf(
+    page
+      .getByRole('group', { name: 'Session setup' })
+      .getByRole('button', { name: /^Workspace kind/ }),
+  )
   return unionRegion(
     [workspaceKind, await regionOf(toolbar(page)), await dock(page)],
     CROP_MARGIN_PX,

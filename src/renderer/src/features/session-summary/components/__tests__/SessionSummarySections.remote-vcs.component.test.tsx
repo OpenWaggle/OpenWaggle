@@ -86,7 +86,7 @@ describe('Session Summary remote change-request state', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: 'Workspace: Local' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Workspace kind: Local' })).toBeInTheDocument()
     expect(screen.queryByText('Changes')).toBeNull()
     expect(screen.queryByRole('button', { name: /Branch:/ })).toBeNull()
     expect(screen.queryByText('Commit or push')).toBeNull()
