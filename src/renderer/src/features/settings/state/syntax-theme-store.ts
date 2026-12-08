@@ -7,6 +7,7 @@ import type {
 } from '@shared/types/syntax-resources'
 import { create } from 'zustand'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import {
   activatableSyntaxLanguageResources,
   registerImportedSyntaxLanguageResources,
@@ -34,7 +35,7 @@ interface SyntaxThemeCatalogState {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
+  return ipcFailureMessage(error, 'Syntax themes could not be updated.')
 }
 
 let latestCatalogOperation = 0

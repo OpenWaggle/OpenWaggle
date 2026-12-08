@@ -79,9 +79,49 @@ PR 1 adds no `electron` import to Host code. These paths reach Electron through 
 | Git | `isPackaged`, `appRoot` in `adapters/git-worktree-service.ts` | app-lifecycle, app-paths bindings | build identity, install root |
 | Git | revert all and stacked-action confirmations are window dialogs (`desktop-ui`), and a stacked-action cancel comes only from a live window | window | a client confirms and cancels over the protocol |
 | Browser bridge | the app's own tabs | stays in the client | none |
+| Every binding | each `desktop-shell/*` module imports its `adapters/electron/*` adapter at load, so any row here loads `electron` | binding modules | a Host composition root that binds Node adapters |
+| Host start | `appLifecycle` (`disableHardwareAcceleration`, `exit`, `onBeforeQuit`, `version`), `appPaths.logs` and `userData`, `desktopWindows.installWindowPolicy`, `systemIntegration.setActivationPolicy` in `session-host-cli-entry.ts`; `appPaths` in `session-data.ts`; `appLifecycle.commandLine` in `startup-timing.ts` | app-lifecycle, app-paths, desktop-windows, system-integration bindings | a Node entry point with signal handlers and the Host state root |
+| Host start | `systemIntegration` as the single-instance lock in `session-host/legacy-session-writer-fence.ts` | system-integration binding | a lock file |
+| Error reporting | `@sentry/electron/main` and `electron` in `adapters/electron/error-reporting/sentry-main-error-reporter.ts`; `appLifecycle.version`, `appPaths.userData` in `error-reporting.ts` | direct import; bindings | `@sentry/node` |
+| Database, stores | `appPaths.userData` in `services/database-service.ts`, `adapters/filesystem-session-resource-store.ts`, `adapters/filesystem-inline-visualization-service.ts`, `adapters/filesystem-automatic-worktree-removal-log.ts`, `adapters/session-scratch-sweep-background.ts` | app-paths binding | Host state root |
+| Workspace files | `showItemInFolder` in `adapters/filesystem-workspace-file-service.ts`; `launchExternalApplication` in `adapters/workspace-external-editor-launcher.ts` | `desktop-ui` | the client reveals and opens; a server refuses |
+| MCP | `secureStorage` in `adapters/mcp/encrypted-mcp-secret-vault-service.ts` and `adapters/pi/mcp/openwaggle-mcp-credentials.ts`; `appPaths.userData` in `adapters/mcp/credentials/mcp-build-state-paths.ts` | secure-storage, app-paths bindings | owner-only file store; Host state root |
+| Project actions | `appLifecycle.version`, `appPaths.userData` in `adapters/project-actions/host-action-run-service.ts` and `host-workspace-preparation-service.ts` | app-lifecycle, app-paths bindings | build identity; Host state root |
+| Scheduled tasks | `appLifecycle.version` in `adapters/scheduled-tasks/wake-check-process.ts` | app-lifecycle binding | build identity |
+| Docs bundle | `appLifecycle.isPackaged` in `adapters/filesystem-docs-bundle-service.ts` | app-lifecycle binding | build identity |
+| Extensions | `appPaths.userData` in `adapters/filesystem-extension-manager-service.ts` and `filesystem-extension-package-repository.ts`; `networkFetch.guardExtensionEgress` (Electron `net` session) in `extensions/trusted-main-network-egress.ts` | app-paths, network-fetch bindings | Host state root; an egress guard on Node `fetch` |
+| Desktop notifications | `showNativeNotification`, `removeDeliveredNativeNotification`, `launchExternalApplication` in `adapters/electron-desktop-notification-host-presenter.ts` and `session-link-forwarding.ts` | `desktop-ui` | start the installed app to post it (ADR 0079); a server shows nothing |
+| Loaded, not called by the Host | `session-host/local-session-host-launcher.ts` (`launchHeadlessBackgroundProcess`, `appLifecycle`, `appPaths`), reached through `application/source-control-settings-access.ts` and `gui-session-command-router.ts` | `desktop-ui`; bindings | split the window-only router out of the Host graph |
+
+How the table was checked (package C revision 3): an import walk from `session-host-cli-entry.ts`
+through `runtime.ts` and every static or literal dynamic import, type-only imports dropped,
+listing each module that imports `electron`, a `desktop-shell/*` binding or `desktop-ui`. The
+window modules it also reaches (`adapters/electron/electron-main-window.ts`,
+`renderer-protocol.ts`) come only through the `desktop-shell/desktop-windows` binding, which
+the Host uses for `installWindowPolicy` alone.
 
 Checked and gone: the Host's `invalidateGitStatusCache` no longer calls `broadcastToWindows`; the
 window broadcasts `git:working-tree-changed` after a relayed mutation.
+
+## Where a Host drain comes from (question 30, decided December 2026)
+
+- Decision (answer A): quick actions (commit, checkout, new terminal, attachments) keep working
+  while an update waits for a Run, and a draining Host refuses them only while it really stops.
+- Waiting is not draining. **Restart when idle** (`update-restart.ts`, `ipc/updater-handler.ts`)
+  asks `agent:list-active-runs` every 3 s and installs at zero; `updater-handler.unit.test.ts`
+  pins that it sends nothing else. `host-update-stop.ts` `waitForRuns` polls the same way before
+  its stop. **Restart now** interrupts the Runs through Session commands, not a drain.
+- `requestDrain` callers: `'stop'` from the host command (`local-session-command-frame.ts`), no
+  deadline for `host stop` (CLI only; the desktop app is refused), 10 s
+  (`UPDATE_HOST_STOP_DEADLINE_MS`) for the update stop the app sends as it quits to install or
+  `host stop --update` sends; `'upgrade'` from a newer local client's handshake
+  (`local-session-handshake.ts`); `'recovery'` from Run coordination, export supervision and
+  recovery, explicit Waggle command failures, context delivery acknowledgement and a failed
+  claimed operation.
+- A same-revision app stays connected to a draining Host for long after a CLI `host stop` while
+  Runs continue, during a recovery drain, and when a newer CLI meets the Host while the older app
+  still runs (a package manager replaced the app files). The install script does not cause it:
+  `host stop --update` leaves a Host alone while the app is open.
 
 ## Stage 2 notes from the PR 1 reviews
 
@@ -166,3 +206,9 @@ window broadcasts `git:working-tree-changed` after a relayed mutation.
 - Sessionless `client-request`, `provider-sign-in-status` and `git-operation-progress` reach only the `gui:local-user` caller with no profile and no Session filter (`receivesSessionlessHostEvent`, from the one list `DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS`; a new kind there is a foundation change the integrator makes), never `openwaggle hive watch`, and never the renderer's Host event stream: `session-host-sessionless-relay.ts` handles them in GUI main. A `client-request` is opened once per request id (the hub replays on resubscribe) and never after `expiresAt`. `requestClientAction` publishes nothing when no desktop app holds the unscoped subscription.
 - Known risks for the area packages: stream credit returns when GUI main reads a frame, not when the renderer consumes it, so B and D must bound GUI main's own buffering. A lost machine connection fails pending requests as "may have run" (`GuiMachineConnectionLostError`), and read-only machine channels get no replay.
 - A held desktop connection keeps its operation holds, so it blocks a drain until the drain's deadline, as commands do.
+
+## A Host argument schema must accept what the renderer really sends (package G QA, 2027)
+
+- Settings > Waggle > New Custom Preset sends `id: ''` and `createdAt: 0`. The repository validates a preset before it assigns an id, with a schema that refuses an empty one, so the button failed on main too. `saveWagglePresetOperation` now gives a preset with an empty or missing id a new UUID before decoding, and its argument schema requires a non-empty id.
+- A moved channel's types say what the renderer may send; only its callers say what it does send. `src/renderer/src/__tests__/host-config-*-arguments.component.test.tsx` render the real callers with `host-config-api.test-support.ts`, which clones each call's arguments as Electron IPC does and answers it through `dispatchHostUiRequest` (JSON round trip and `hostUiV1RequestSchema` included). Use the same pattern when moving another renderer channel to the Host.
+- `access-profiles:manage` and `standards:get-effective-agents` have no renderer caller (none on main either); they are tested with the preload API's types.

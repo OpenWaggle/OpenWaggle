@@ -27,11 +27,16 @@ export function makeSqliteTerminalOwnershipJournal(input: {
 }) {
   const { sql } = input
   const now = input.now ?? Date.now
+  // The Host's instance id never changes, but where it comes from (the Session Host event
+  // runtime) is released before the app runtime disposes this journal. The clean close the
+  // terminal layer writes in that dispose must still name this instance, so keep the first read.
+  let instanceId: string | null = null
+  const hostInstanceId = () => (instanceId ??= input.hostInstanceId())
   const journal: TerminalOwnershipJournalShape = {
     record: (roots) =>
       sql.withTransaction(
         Effect.gen(function* () {
-          const instance = input.hostInstanceId()
+          const instance = hostInstanceId()
           const at = now()
           yield* sql`INSERT INTO terminal_ownership (host_instance_id, kind, process_id, started_at, closed_at)
             VALUES (${instance}, ${'host'}, ${input.processId}, ${at}, NULL)
@@ -52,7 +57,7 @@ export function makeSqliteTerminalOwnershipJournal(input: {
       ),
     readInDoubt: () =>
       Effect.gen(function* () {
-        const instance = input.hostInstanceId()
+        const instance = hostInstanceId()
         const legacy = yield* sql<{ readonly count: number }>`SELECT COUNT(*) AS count
           FROM terminal_ownership
           WHERE kind = ${'legacy-desktop'} AND closed_at IS NULL`
@@ -71,7 +76,7 @@ export function makeSqliteTerminalOwnershipJournal(input: {
     recover: () =>
       sql.withTransaction(
         Effect.gen(function* () {
-          const instance = input.hostInstanceId()
+          const instance = hostInstanceId()
           yield* sql`DELETE FROM terminal_roots WHERE host_instance_id <> ${instance}`
           yield* sql`UPDATE terminal_ownership SET closed_at = ${now()}
             WHERE host_instance_id <> ${instance} AND closed_at IS NULL`

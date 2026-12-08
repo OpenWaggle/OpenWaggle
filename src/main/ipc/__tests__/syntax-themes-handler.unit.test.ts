@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -42,6 +43,10 @@ vi.mock('../../adapters/syntax-theme-import', () => ({
   removeInstalledSyntaxTheme: vi.fn(),
 }))
 
+import {
+  dispatch,
+  realProject,
+} from '../../application/__tests__/host-ui-config-dispatch.test-support'
 import { registerSyntaxThemeHandlers } from '../syntax-themes-handler'
 import { RelayedHostResult } from '../typed-ipc'
 
@@ -162,6 +167,21 @@ describe('syntax themes in the window and project resources in the Session Host'
       languages: [installedLanguage],
       appearances: [],
     })
+  })
+
+  it('is answered by the Session Host for the project path the theme store sends', async () => {
+    const projectPath = await realProject('syntax-themes-host-half-')
+    invokeHostMock.mockImplementation(async (channel: string, args: readonly unknown[]) => ({
+      handled: true,
+      result: await dispatch(fromAny(channel), args, { authorizedRoot: projectPath }),
+    }))
+
+    await expect(listHandler()?.({}, projectPath)).resolves.toEqual({
+      themes: [],
+      languages: [],
+      appearances: [],
+    })
+    expect(invokeHostMock).toHaveBeenCalledWith('syntax-themes:list-project', [projectPath])
   })
 
   it('lists only the installed resources without a project', async () => {

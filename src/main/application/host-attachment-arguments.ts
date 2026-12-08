@@ -94,6 +94,14 @@ export const imageUploadOffsetArgumentSchema = withArgumentRefusal(
   'Image upload offset must be a whole number of bytes.',
 )
 
+/** The whole size of a pasted image sent in parts, given before its first part. */
+export const imageUploadTotalBytesArgumentSchema = withArgumentRefusal(
+  Schema.Number.pipe(
+    Schema.check(Schema.makeFilter((total) => Number.isSafeInteger(total) && total > 0)),
+  ),
+  'Image upload size must be a whole number of bytes above zero.',
+)
+
 /** Names the upload a pasted image's last part completes, sent after its earlier parts. */
 export const imageUploadCompletionArgumentSchema = withArgumentRefusal(
   Schema.Struct({

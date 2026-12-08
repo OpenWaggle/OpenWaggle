@@ -154,6 +154,22 @@ After the session starts, that control is read-only. Use the branch row in **Ses
 
 To rename or delete a branch, or set its upstream, use the [built-in terminal](/docs/developer-workflow/built-in-terminal) or ask the agent to run the Git command. The branch picker does not do these.
 
+## When Git takes too long
+
+OpenWaggle stops a Git command that runs too long, so a hook or a prompt that never returns cannot hold the repository for every other session. Each limit counts one Git command, with the hooks it runs.
+
+| Git work | Limit |
+| --- | --- |
+| Commit, also inside **Commit & push** | 15 minutes |
+| Checkout, new branch, **Stage all**, **Revert all**, worktree create and remove | 5 minutes |
+| Status, diffs and branch lists | 2 minutes |
+| Push and pull | 2 minutes |
+| Remote status | 1 minute |
+
+When a limit passes, OpenWaggle stops Git, the hooks it is running and their children, and the action fails within a few seconds with `Git did not finish within 15 minutes`, or 5 minutes for the other changes. Git may have made the commit before it was stopped, for example while a `post-commit` hook ran, so check the last commit before you try again. A process that a hook started in the background and left behind keeps running, and OpenWaggle does not wait for it. A commit whose hook leaves one behind still finishes about a second after Git does. The usual cause is a hook waiting for input, a credential or GPG prompt with nobody to answer it, or a Git LFS filter. Run the same command in the [built-in terminal](/docs/developer-workflow/built-in-terminal) to see what it waits for. A hook that needs longer than 15 minutes has to run outside OpenWaggle.
+
+When the Session Host stops, for example after `openwaggle host stop`, a running Git command gets 30 seconds to finish. After that OpenWaggle stops it, and the action says the Session Host was stopping.
+
 ## Run other Git commands
 
 Press `Cmd+J` or `Ctrl+J` to open the terminal. New terminals start in the session's working directory, so your commands act on the same checkout as the agent and the diff panel. Use it for Git operations the panel does not cover, or to run tests and builds yourself. A terminal you opened before a worktree existed stays in your original checkout. [Built-in terminal](/docs/developer-workflow/built-in-terminal) explains how to move it.

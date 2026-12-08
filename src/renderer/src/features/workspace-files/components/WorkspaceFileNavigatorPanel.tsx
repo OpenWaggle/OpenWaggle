@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
 import { useUIStore } from '@/shell/ui-store'
@@ -33,9 +34,7 @@ export function WorkspaceFileNavigatorPanel(input: WorkspaceFileNavigatorPanelPr
     void mutations
       .move(sourcePath, targetPath)
       .then((moved) => (moved ? mutations.refresh() : undefined))
-      .catch((error: unknown) =>
-        showToast(error instanceof Error ? error.message : String(error), 'error'),
-      )
+      .catch((error: unknown) => showToast(ipcErrorMessage(error), 'error'))
   }
 
   return (

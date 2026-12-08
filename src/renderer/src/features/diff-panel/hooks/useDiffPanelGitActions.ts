@@ -3,6 +3,7 @@ import type { GitWorkingTreeMutationResult } from '@shared/types/git'
 import { useEffect, useRef, useState } from 'react'
 import { selectWorkingTreeStatus, useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 
 interface UseDiffPanelGitActionsOptions {
@@ -11,10 +12,6 @@ interface UseDiffPanelGitActionsOptions {
   /** Working-tree mutations are only valid when the panel shows the working tree. */
   readonly canMutateWorkingTree: boolean
   readonly refreshDiff: (workingPath: WorkingPath) => Promise<void>
-}
-
-function errorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message.trim() ? error.message : fallback
 }
 
 export function useDiffPanelGitActions({
@@ -51,7 +48,7 @@ export function useDiffPanelGitActions({
       showToast(result.message, result.ok ? 'success' : 'error')
     } catch (error) {
       if (currentWorkingPath.current !== workingPathToMutate) return
-      showToast(errorMessage(error, fallbackError), 'error')
+      showToast(ipcFailureMessage(error, fallbackError), 'error')
     }
   }
 

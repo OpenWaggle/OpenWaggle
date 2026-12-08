@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process'
+import { EventEmitter } from 'node:events'
+import { Readable } from 'node:stream'
 import { promisify } from 'node:util'
 import { DOUBLE_FACTOR } from '@shared/constants/math'
 import { BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
@@ -8,6 +10,7 @@ import { errorCode } from '@shared/utils/node-error'
 import type { UncheckedFields } from '@shared/types/unchecked-fields'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
 import { getEnvWithOverrides } from '../../env'
+import { type GitChildStop, type SupervisedChild, superviseGitChild } from './git-process-tree'
 import {
   gitMutationChildBound,
   noteGitMutationChildStopped,
@@ -61,43 +64,72 @@ export interface RunGitOptions {
   readonly input?: string
 }
 
-function execFileWithInput(
-  args: string[],
-  options: {
-    readonly cwd: string
-    readonly maxBuffer: number
-    readonly timeout?: number
-    readonly signal?: AbortSignal
-    readonly env?: NodeJS.ProcessEnv
-  },
-  input: string,
-) {
-  return new Promise<{ readonly stdout: string; readonly stderr: string }>((resolve, reject) => {
-    const child = execFile('git', args, options, (error, stdout, stderr) => {
-      if (error) {
-        /*
-         * Real child-process errors normally repeat stdout/stderr in the callback arguments, but
-         * execution failures and test doubles may expose the useful diagnostics only on the Error.
-         * Do not replace those diagnostics with empty callback strings: commit error mapping needs
-         * the original Git message (for example "nothing to commit") to remain structured.
-         */
-        const decodedError = safeDecodeUnknown(jsonObjectSchema, error)
-        const errorOutput: UncheckedFields<GitExecFailure> = decodedError.success
-          ? decodedError.data
-          : {}
-        reject(
-          Object.assign(error, {
-            stdout: stdout || (typeof errorOutput.stdout === 'string' ? errorOutput.stdout : ''),
-            stderr: stderr || (typeof errorOutput.stderr === 'string' ? errorOutput.stderr : ''),
-          }),
-        )
-        return
-      }
-      resolve({ stdout, stderr })
-    })
-    child?.stdin?.on('error', reject)
-    child?.stdin?.end(input)
-  })
+interface GitExecOptions {
+  readonly cwd: string
+  readonly maxBuffer: number
+  readonly env?: NodeJS.ProcessEnv
+}
+
+function execFileWithInput(args: string[], options: GitExecOptions, input: string) {
+  let started: SupervisedChild | undefined
+  const pending = new Promise<{ readonly stdout: string; readonly stderr: string }>(
+    (resolve, reject) => {
+      const child = execFile('git', args, options, (error, stdout, stderr) => {
+        if (error) {
+          /*
+           * Real child-process errors normally repeat stdout/stderr in the callback arguments, but
+           * execution failures and test doubles may expose the useful diagnostics only on the Error.
+           * Do not replace those diagnostics with empty callback strings: commit error mapping needs
+           * the original Git message (for example "nothing to commit") to remain structured.
+           */
+          const decodedError = safeDecodeUnknown(jsonObjectSchema, error)
+          const errorOutput: UncheckedFields<GitExecFailure> = decodedError.success
+            ? decodedError.data
+            : {}
+          reject(
+            Object.assign(error, {
+              stdout: stdout || (typeof errorOutput.stdout === 'string' ? errorOutput.stdout : ''),
+              stderr: stderr || (typeof errorOutput.stderr === 'string' ? errorOutput.stderr : ''),
+            }),
+          )
+          return
+        }
+        resolve({ stdout, stderr })
+      })
+      child?.stdin?.on('error', reject)
+      child?.stdin?.end(input)
+      started = supervisedChild(child)
+    },
+  )
+  return { pending, child: started }
+}
+
+/** A started child's pid, exit and output pipes; undefined for a test double without them. */
+function supervisedChild(child: unknown) {
+  if (!(child instanceof EventEmitter)) return undefined
+  const pid: unknown = Reflect.get(child, 'pid')
+  const destroy = (name: 'stdout' | 'stderr') => {
+    const stream: unknown = Reflect.get(child, name)
+    if (stream instanceof Readable) stream.destroy()
+  }
+  const supervised: SupervisedChild = {
+    pid: typeof pid === 'number' ? pid : undefined,
+    onExit: (listener) => {
+      child.once('exit', listener)
+    },
+    destroyOutput: () => {
+      destroy('stdout')
+      destroy('stderr')
+    },
+  }
+  return supervised
+}
+
+function startGit(args: string[], options: GitExecOptions, input: string | undefined) {
+  if (input !== undefined) return execFileWithInput(args, options, input)
+  const pending = execFileAsync('git', args, options)
+  // `promisify(execFile)` attaches the child to its promise.
+  return { pending, child: supervisedChild(Reflect.get(pending, 'child')) }
 }
 
 function normalizeGitSuccess(output: string | { stdout?: string; stderr?: string }) {
@@ -166,32 +198,43 @@ function childLimits(options: RunGitOptions) {
   const timeoutMs = bound ? bound.timeoutMs : options.timeoutMs
   const signals = [options.signal, bound?.signal].filter((signal) => signal !== undefined)
   const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
-  return {
-    ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
-    ...(signal ? { signal } : {}),
-  }
+  return { timeoutMs, signal }
+}
+
+/** A failure for a child this module stopped, with the reason a caller reads. */
+function stoppedResult(error: unknown, stop: GitChildStop | null) {
+  const result = normalizeGitError(error)
+  if (stop === 'timeout') return { ...result, timedOut: true } satisfies GitExecResult
+  if (stop === 'abort') return { ...result, aborted: true } satisfies GitExecResult
+  return result
 }
 
 export async function runGit(projectPath: string, args: string[], options: RunGitOptions = {}) {
   const maxBuffer = options.maxBuffer ?? DEFAULT_GIT_MAX_BUFFER
   // Hooks and credential helpers run with the user's PATH.
   await desktopShellEnvironmentReady()
+  const limits = childLimits(options)
+  const execOptions: GitExecOptions = {
+    cwd: projectPath,
+    maxBuffer,
+    ...(options.env ? { env: getEnvWithOverrides(options.env) } : {}),
+  }
+  const started = startGit(args, execOptions, options.input)
+  // A stopped child ends with every process it started, such as a hook and its children.
+  const supervision = superviseGitChild(started.child, limits)
   try {
-    const execOptions = {
-      cwd: projectPath,
-      maxBuffer,
-      ...childLimits(options),
-      ...(options.env ? { env: getEnvWithOverrides(options.env) } : {}),
-    }
-    const output =
-      options.input === undefined
-        ? await execFileAsync('git', args, execOptions)
-        : await execFileWithInput(args, execOptions, options.input)
+    const output = await started.pending
+    // Git may have finished while it was being stopped: its success stands, the commit it made too.
+    await supervision.gone()
     return normalizeGitSuccess(output)
   } catch (error) {
-    const result = normalizeGitError(error)
+    // A lock the caller holds is released only after a stopped child's processes are gone.
+    await supervision.gone()
+    const result = stoppedResult(error, supervision.stoppedBy())
     noteGitMutationChildStopped(result)
     return result
+  } finally {
+    supervision.dispose()
   }
 }
 

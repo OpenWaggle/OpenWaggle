@@ -140,6 +140,16 @@ describe('CLI profiles managed by the Session Host for Settings', () => {
     const id = profileId(await manage(NEW_PROFILE))
     const created = await storedCredential()
     expect(invalidated).toEqual([])
+    // The preload API's `LocalSessionProfileUiCommand` shapes; no renderer code calls it.
+    await expect(manage({ operation: 'list' })).resolves.toMatchObject({
+      kind: 'value',
+      value: {
+        outcome: {
+          effect: 'profiles-listed',
+          profiles: expect.arrayContaining([expect.objectContaining({ id })]),
+        },
+      },
+    })
 
     await manage({ operation: 'rotate', profileName: 'reviewer' })
     expect(await storedCredential()).not.toBe(created)

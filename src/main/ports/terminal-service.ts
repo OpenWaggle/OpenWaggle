@@ -38,6 +38,16 @@ export class TerminalNewShellRefusedError extends Error {
   }
 }
 
+/** A terminal request whose arguments the Session Host refuses, such as a size out of range. */
+export class TerminalRequestInvalidError extends Error {
+  readonly retryable = false
+
+  constructor(issue: string) {
+    super(`The terminal request is not valid: ${issue}`)
+    this.name = 'TerminalRequestInvalidError'
+  }
+}
+
 export type TerminalMutationScope =
   | { readonly kind: 'owner'; readonly ownerKey: TerminalOwnerKey }
   | { readonly kind: 'path'; readonly directoryPath: string }

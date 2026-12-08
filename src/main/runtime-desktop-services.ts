@@ -1,3 +1,4 @@
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { Effect, Layer } from 'effect'
 import { NodePtyTerminalServiceLive } from './adapters/node-pty-terminal-service'
 import { makeOfflineDesktopCleanupExecutor } from './adapters/offline-desktop-cleanup'
@@ -33,12 +34,19 @@ const DesktopServiceBrokerLive = Layer.effect(
   }),
 ).pipe(Layer.provide(DesktopJournalLive))
 
-/** PTYs, their history and their journal belong to the Session Host (ADR 0079). */
-const HostTerminalsLive = NodePtyTerminalServiceLive.pipe(
-  Layer.provideMerge(
-    SqliteTerminalOwnershipJournalLive(hostInstanceId).pipe(Layer.provide(AppDatabaseLive)),
-  ),
-)
+/**
+ * PTYs, their history and their journal belong to the Session Host (ADR 0079). The database is a
+ * parameter so a test can stop a real Host over this exact wiring.
+ */
+export function makeHostTerminalsLive<E, R>(database: Layer.Layer<SqlClient.SqlClient, E, R>) {
+  return NodePtyTerminalServiceLive.pipe(
+    Layer.provideMerge(
+      SqliteTerminalOwnershipJournalLive(hostInstanceId).pipe(Layer.provide(database)),
+    ),
+  )
+}
+
+const HostTerminalsLive = makeHostTerminalsLive(AppDatabaseLive)
 
 /**
  * The Session Host's desktop services. It owns terminals itself; the desktop app's browser tabs

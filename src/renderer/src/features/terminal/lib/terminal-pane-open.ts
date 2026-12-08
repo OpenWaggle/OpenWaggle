@@ -1,10 +1,12 @@
 import type { TerminalAttachResult } from '@shared/types/terminal'
 import type { Terminal } from '@xterm/xterm'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useTerminalStore } from '../state/terminal-store'
 import { attachTerminalInputClient } from './terminal-input-attachment'
 import type { TerminalInputClient } from './terminal-input-dispatch-types'
 import type { TerminalLaunchEnvironment } from './terminal-launch-environment'
+import { terminalPtyDimensions } from './terminal-pty-dimensions'
 import { resetTerminalOutput } from './write-terminal-output'
 
 interface TerminalPaneOpenOptions {
@@ -22,6 +24,8 @@ interface TerminalPaneOpenOptions {
   readonly synchronizeGeometry: () => void
   readonly clearSelection: () => void
   readonly onCwdMissing: () => void
+  /** Whether the pane shows the error of a failed open. */
+  readonly showsFailedOpen: () => boolean
   readonly onError: (message: string) => void
   /** A reattach found the shell running: an earlier error or exit no longer describes the pane. */
   readonly onReattached: () => void
@@ -49,15 +53,23 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       ownerKey,
       terminalId,
       cwd: options.cwd,
-      cols: terminal.cols,
-      rows: terminal.rows,
+      ...terminalPtyDimensions(terminal),
       ...(options.launchEnv ? { env: options.launchEnv } : {}),
       inputGeneration: inputClient.generation,
+      // A reattach finds the shell that ran, or learns it ended; it never starts one.
+      ...(reattaching ? { attachOnly: true } : {}),
     })
     inputClient.markOpening()
     void opening
       .then((snapshot: TerminalAttachResult) => {
         if (!current()) return
+        // An open superseded before it answered showed no error, so this one draws its answer.
+        if (reattaching && options.showsFailedOpen() && !snapshot.running) {
+          // The pane shows a failed open, not a shell, so there is no exit to show: it keeps
+          // that error and its Retry.
+          inputClient.markUnavailable()
+          return
+        }
         if (reattaching) {
           resetTerminalOutput(terminal)
           options.clearSelection()
@@ -85,7 +97,7 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       .catch((error: unknown) => {
         if (!current()) return
         inputClient.markUnavailable()
-        options.onError(error instanceof Error ? error.message : 'Failed to open terminal.')
+        options.onError(ipcFailureMessage(error, 'Failed to open terminal.'))
       })
   }
 }

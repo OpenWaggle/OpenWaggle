@@ -194,6 +194,8 @@ openwaggle host stop
 
 While it stops, the Session Host still answers the commands that end work. You can read sessions (but not wait on them), answer a run's questions and approvals, interrupt a run with `openwaggle hive interrupt <session-id> --expected-run <run-id>` (`openwaggle status` lists both IDs), and stop an action in the desktop app, which keeps showing your sessions. Commands that start work fail with a message that the Session Host is stopping.
 
+In the desktop app, open terminals, file reads and saves, diffs and Git status keep working while the Session Host stops. New commits, staging, checkout, **Revert all**, push, new or restarted terminals, new provider sign-ins and new attachments are refused until it has stopped. When it exits, it closes the open terminals, even while the app is open, and keeps their output.
+
 If the desktop app is open, it starts a new Session Host the next time it needs one. Only you can stop the Session Host. Named access profiles and agents cannot.
 
 To wait until the Session Host has exited, add `--wait`. `--timeout-ms` sets how long to wait:

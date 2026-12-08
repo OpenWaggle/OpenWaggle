@@ -1,8 +1,8 @@
+import type { SessionHostLiveness } from '../application/session-host-liveness'
 import {
   SESSION_HOST_LIVENESS_KINDS,
-  type SessionHostLiveness,
   type SessionHostLivenessKind,
-} from '../application/session-host-liveness'
+} from '../application/session-host-liveness-kinds'
 import { createLogger } from '../logger'
 import { startEventLoopStallMonitor } from '../utils/event-loop-stall-monitor'
 import type { LocalSessionInflightCommands } from './local-session-inflight-commands'

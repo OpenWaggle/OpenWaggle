@@ -99,7 +99,7 @@ describe('Session Host image attachment copies', () => {
     )
   })
 
-  it('rejects forged discard requests without deleting a prepared image capability', async () => {
+  it('deletes no copy for a forged discard request', async () => {
     const attachment = await prepareRegisteredImageAttachmentFromBytes({
       bytes: Buffer.from('resource-image-bytes'),
       fileName: 'Architecture diagram.png',
@@ -110,9 +110,9 @@ describe('Session Host image attachment copies', () => {
     await expect(discard({ ...attachment, sizeBytes: attachment.sizeBytes + 1 })).rejects.toThrow(
       'does not match prepared capability',
     )
-    await expect(discard({ ...attachment, origin: 'user-file' })).rejects.toThrow(
-      'Only an undelivered Session resource attachment can be discarded',
-    )
+    // As another origin it releases only the Host's row: the Host deletes no file it did not mark
+    // as its own copy.
+    await expect(discard({ ...attachment, origin: 'user-file' })).resolves.toBeUndefined()
 
     expect(files.has(attachment.path)).toBe(true)
     await expect(hydrateAttachmentSources([attachment])).resolves.toHaveLength(1)

@@ -13,6 +13,7 @@ export const HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS = [
   'attachments:prepare-for-chat',
   'attachments:prepare-from-text',
   'attachments:prepare-image-from-base64',
+  'attachments:begin-image-upload',
   'attachments:upload-image-chunk',
   'attachments:discard',
   'sessions:resources:prepare-attachment',
@@ -66,9 +67,9 @@ export const MACHINE_V1_ATTACHMENTS_READ_ONLY_CHANNELS =
 export const HOST_UI_REVISION_34_ATTACHMENTS_SETTLING_CHANNELS = [
   // Letting go of a chip while the Host drains still deletes the copy.
   'attachments:discard',
-  // Not an upload part (`attachments:upload-image-chunk`) nor its completion: a part at offset 0
-  // starts a new upload and the completion prepares the image (its text, a HEIC decode), which
-  // is work a drain refuses. A paste in flight fails with the drain's message and is pasted again
+  // Not an upload's start (`attachments:begin-image-upload`), part or completion: the start
+  // opens a new upload and the completion prepares the image (its text, a HEIC decode), which is
+  // work a drain refuses. A paste in flight fails with the drain's message and is pasted again
   // after the update; its parts expire and the temp sweep removes them.
 ] as const satisfies readonly Exclude<
   (typeof HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS)[number],

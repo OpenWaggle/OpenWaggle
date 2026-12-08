@@ -118,7 +118,7 @@ describe('the window relay for Host terminals', () => {
       `${id}.0`,
     ])
 
-    sender.emit('did-start-loading')
+    sender.emit('did-navigate', {}, 'http://localhost/', 200, 'OK')
 
     expect(mocks.requestGuiMachine).toHaveBeenCalledWith(
       'terminal:detach-surface',
@@ -129,6 +129,24 @@ describe('the window relay for Host terminals', () => {
       OPEN_INPUT,
       `${id}.1`,
     ])
+  })
+
+  it('keeps the page through a subframe load or an in-page navigation', () => {
+    const id = nextSurfaceId
+    const { event, sender } = windowSurface(id)
+    handle('terminal:open').remoteArgs(event, OPEN_INPUT)
+
+    // An iframe the page loads (an extension, a visualization, a file preview) starts loading in
+    // the same WebContents; the page and its terminals stay.
+    sender.emit('did-start-loading')
+    sender.emit('did-navigate-in-page', {}, 'http://localhost/#files', true)
+
+    expect(mocks.requestGuiMachine).not.toHaveBeenCalledWith(
+      'terminal:detach-surface',
+      expect.anything(),
+      expect.anything(),
+    )
+    expect(handle('terminal:open').remoteArgs(event, OPEN_INPUT)).toEqual([OPEN_INPUT, `${id}.0`])
   })
 
   it('hands an event to the pages it names, and the renderer acknowledgement back to its stream', async () => {

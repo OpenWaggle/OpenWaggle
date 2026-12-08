@@ -33,6 +33,23 @@ export interface SessionControlAttachmentServiceShape {
     readonly sessionId: string
     readonly ownerCallerId: string
   }) => Effect.Effect<readonly HydratedAttachment[], Error>
+  /**
+   * Refuses, with the quota's own message, `additionalBytes` of new attachment source (as
+   * base64) that would not fit the caller's unbound or the global quota. A large pasted image is
+   * checked before its first part is sent (ADR 0079).
+   */
+  readonly assertCapacity: (input: {
+    readonly ownerCallerId: string
+    readonly additionalBytes: number
+  }) => Effect.Effect<void, Error>
+  /**
+   * Deletes the caller's attachments no Session holds yet: a chip the person removed stops
+   * counting against the quota. A bound attachment is left alone.
+   */
+  readonly discardUnbound: (input: {
+    readonly attachmentIds: readonly string[]
+    readonly ownerCallerId: string
+  }) => Effect.Effect<void, Error>
   readonly release: (input: {
     readonly attachmentIds: readonly string[]
     readonly sessionId: string

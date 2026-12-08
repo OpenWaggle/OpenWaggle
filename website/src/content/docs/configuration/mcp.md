@@ -155,6 +155,8 @@ OpenWaggle keeps sign-ins in its encrypted store. If you already signed in to a 
 
 A server that a Pi extension adds is not in **Settings > MCP**, so you cannot sign in to it there. It signs in when a run first uses it, by opening the sign-in page in your browser.
 
+The Session Host runs MCP sign-in, and the desktop app opens the sign-in page for it. The app opens only an `https` address, or an `http` address on `127.0.0.1` or `localhost`. For any other address, or when the app is closed, as in a scheduled task, the Session Host opens the page in your default browser itself.
+
 OAuth options such as a registered client ID, a fixed callback port, or scopes go under `oauth`, as described in Pi's MCP documentation.
 
 ## When servers start and stop
