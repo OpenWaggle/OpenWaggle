@@ -39,6 +39,8 @@ interface TerminalPaneOpenOptions {
 export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
   const { ownerKey, terminalId, terminal, inputClient } = options
   let openVersion = 0
+  // Whether any open drew this terminal; a pane whose first open failed has not.
+  let drawn = false
   return (reattaching: boolean) => {
     openVersion += 1
     const version = openVersion
@@ -61,6 +63,13 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
     void opening
       .then((snapshot: TerminalAttachResult) => {
         if (!current()) return
+        if (reattaching && !drawn && !snapshot.running) {
+          // No shell ever ran in this pane, so there is no exit to show: it keeps the failed
+          // open and its Retry.
+          inputClient.markUnavailable()
+          return
+        }
+        drawn = true
         if (reattaching) {
           resetTerminalOutput(terminal)
           options.clearSelection()

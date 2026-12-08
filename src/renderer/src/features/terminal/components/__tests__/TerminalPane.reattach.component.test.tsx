@@ -1,6 +1,8 @@
 import type { TerminalPaneEventPayload, TerminalWriteResult } from '@shared/types/terminal'
 import { act, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { runtimeKeyOf } from '../../lib/terminal-owner'
+import { useTerminalStore } from '../../state/terminal-store'
 import { attachResult } from './terminal-attach-result'
 import {
   getTerminalPaneMocks,
@@ -170,6 +172,31 @@ describe('TerminalPane reattach after a Session Host reconnect', () => {
     // Nothing asks to restart the shell the reattach found.
     expect(mocks.restartTerminal).not.toHaveBeenCalled()
   })
+  it('keeps the failed first open with Retry when the reattach finds no shell', async () => {
+    mocks.openTerminal.mockRejectedValueOnce(
+      new Error(
+        'OpenWaggle is restarting its Session Host. Open the terminal again once it is back.',
+      ),
+    )
+    renderPane()
+    await waitFor(() => expect(screen.queryByText(/restarting its Session Host/)).not.toBeNull())
+    mocks.openTerminal.mockResolvedValueOnce({ ...attachResult(), running: false })
+
+    sendEvent({ type: 'reattach-required' })
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(2))
+    await settleOpens()
+
+    // The pane never ran a shell, so there is no exit to show: it still offers to open one.
+    expect(screen.queryByText(/Shell exited/)).toBeNull()
+    expect(screen.queryByText(/restarting its Session Host/)).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(useTerminalStore.getState().exits[runtimeKeyOf(OWNER, TERMINAL_ID)]).toBeUndefined()
+    // Nor did a shell end behind the error: the next reattach looks again.
+    mocks.openTerminal.mockResolvedValueOnce(attachResult())
+    sendEvent({ type: 'reattach-required' })
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(3))
+  })
+
   it('mounts again after a keystroke found the shell gone once the pane was unmounted', async () => {
     const write = Promise.withResolvers<TerminalWriteResult>()
     mocks.writeTerminal.mockReturnValueOnce(write.promise)
