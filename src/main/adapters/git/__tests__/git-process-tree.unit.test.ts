@@ -95,6 +95,17 @@ describe.skipIf(process.platform === 'win32')('superviseGitChild', () => {
     supervision.dispose()
   })
 
+  it('sets no output timer for a Git that exits after the call was disposed', async () => {
+    const { child, exit } = fakeChild()
+    const supervision = superviseGitChild(child, { timeoutMs: undefined, signal: undefined })
+    supervision.dispose()
+    exit()
+
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(GIT_OUTPUT_AFTER_EXIT_MS)
+    expect(child.destroyOutput).not.toHaveBeenCalled()
+  })
+
   it('signals nothing when Git exits while the process table is read', async () => {
     const { child, exit } = fakeChild()
     const supervision = superviseGitChild(child, { timeoutMs: LIMIT_MS, signal: undefined })
