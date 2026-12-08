@@ -267,11 +267,6 @@ export async function runAnnouncementCli(
   const input: AnnouncementInput = { kind, release, ...(pingRoleId ? { pingRoleId } : {}) }
   const payload = buildAnnouncement(input)
   const ping = buildPing(input)
-  if (ping === undefined && presentation(input).ping) {
-    dependencies.log(
-      `::notice::No Release pings role is configured, so ${release.tagName} pings nobody.`,
-    )
-  }
   if (args.includes('--dry-run')) {
     dependencies.log(
       JSON.stringify(ping === undefined ? [payload] : [payload, ping], null, JSON_INDENT),
@@ -288,6 +283,11 @@ export async function runAnnouncementCli(
   const token = env.DISCORD_BOT_TOKEN
   if (token === undefined || token === '') {
     throw new Error('DISCORD_CHANNEL_ID is set but DISCORD_BOT_TOKEN is not.')
+  }
+  if (ping === undefined && presentation(input).ping) {
+    dependencies.log(
+      `::notice::No Release pings role is configured, so ${release.tagName} pings nobody.`,
+    )
   }
   await announceRelease(dependencies, { token, channelId, payload, ...(ping ? { ping } : {}) })
 }

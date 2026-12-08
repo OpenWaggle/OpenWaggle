@@ -305,7 +305,9 @@ describe('runAnnouncementCli', () => {
   it('records a notice when a Stable version has no Release pings role to ping', async () => {
     writeRelease(appRelease('1.0.0'))
     const discord = fakeDiscord({})
-    await runAnnouncementCli([...args(), '--dry-run'], {}, dependencies(discord.fetch))
+    const { DISCORD_RELEASE_PINGS_ROLE_ID: _role, ...withoutRole } = env
+    await runAnnouncementCli(args(), withoutRole, dependencies(discord.fetch))
     expect(log[0]).toBe('::notice::No Release pings role is configured, so v1.0.0 pings nobody.')
+    expect(discord.messages).toHaveLength(1)
   })
 })
