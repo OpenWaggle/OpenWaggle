@@ -103,6 +103,7 @@ function KeyEditorHeader({
           variant="unstyled"
           type="button"
           onClick={onClose}
+          aria-label={`Close the ${providerInfo.displayName} key editor`}
           className="rounded p-0.5 text-text-tertiary hover:text-text-secondary hover:bg-bg-hover transition-colors"
         >
           <X className="size-3.5" />
@@ -144,6 +145,7 @@ function KeyInput({
         variant="unstyled"
         type="button"
         onClick={actions.onToggleVisibility}
+        aria-label={`${state.showKey ? 'Hide' : 'Show'} the ${providerInfo.displayName} key`}
         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-secondary"
       >
         {state.showKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}

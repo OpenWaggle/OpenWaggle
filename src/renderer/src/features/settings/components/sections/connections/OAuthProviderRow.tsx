@@ -202,18 +202,33 @@ export function OAuthProviderRow({ providerInfo, isLast }: OAuthProviderRowProps
   const oauthStatus = resolveOauthStatus(oauthStatuses[provider])
   const accountInfo = resolveAccountInfo(authAccounts[provider])
   const rowState = resolveOAuthRowState({ providerInfo, oauthStatus, accountInfo })
-  const [actionFailure, setActionFailure] = useState<string | null>(null)
+  /**
+   * A refused action, with the sign-in state it was refused in. It is shown only while that state
+   * lasts: once the sign-in finishes, fails, or the account connects or disconnects, the refusal
+   * no longer describes the row.
+   */
+  const [refusal, setRefusal] = useState<{
+    readonly message: string
+    readonly during: string
+  } | null>(null)
+  const rowStateKey = `${oauthStatus.type}:${String(rowState.connected)}`
+  const actionFailure = refusal?.during === rowStateKey ? refusal.message : null
 
   /** Whether the Host did it; a refusal or failure is shown in the row, not dropped. */
   async function attempt(action: () => Promise<void>, fallback: string) {
-    setActionFailure(null)
+    setRefusal(null)
     try {
       await action()
       return true
     } catch (cause) {
-      setActionFailure(ipcFailureMessage(cause, fallback))
+      setRefusal({ message: ipcFailureMessage(cause, fallback), during: rowStateKey })
       return false
     }
+  }
+  /** A new sign-in starts over, so an earlier refusal no longer applies. */
+  function signInAgain(target: string) {
+    setRefusal(null)
+    return startOAuth(target)
   }
   const sendCode = (target: string, code: string) =>
     attempt(() => submitAuthCode(target, code), 'Could not send the sign-in code.')
@@ -229,7 +244,7 @@ export function OAuthProviderRow({ providerInfo, isLast }: OAuthProviderRowProps
       return
     }
 
-    void startOAuth(provider)
+    void signInAgain(provider)
   }
 
   return (
@@ -281,7 +296,7 @@ export function OAuthProviderRow({ providerInfo, isLast }: OAuthProviderRowProps
         <OAuthErrorMessage
           provider={provider}
           message={oauthStatus.message}
-          startOAuth={startOAuth}
+          startOAuth={signInAgain}
         />
       )}
     </div>
