@@ -270,4 +270,50 @@ describe('SessionResourceViewer', () => {
     expect(useComposerStore.getState().attachments).toHaveLength(ATTACHMENT.MAX_COUNT)
     expect(discardPreparedAttachment).toHaveBeenCalledWith(PREPARED_IMAGE)
   })
+
+  // A refused image always says why (ADR 0079), without Electron's transport prefix.
+  it.each([
+    'The caller prepared attachment storage quota was reached.',
+    'Attachment exceeds 100 MB: first.png',
+    'Unsupported Session image type: image/svg+xml',
+    'The Session Host is stopping; try again once it has stopped.',
+    '"sessions:resources:prepare-attachment" needs the Session Host, and this window is not attached to it.',
+  ])('says why adding an image was refused: %s', async (reason) => {
+    prepareSessionResourceAttachment.mockRejectedValue(
+      new Error(
+        `Error invoking remote method 'sessions:resources:prepare-attachment': Error: ${reason}`,
+      ),
+    )
+    useUIStore.getState().openResourceViewer('session-1', 'image-1')
+    renderViewer('session-1')
+    await screen.findByRole('img', { name: 'first.png' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add image to chat' }))
+
+    await waitFor(() =>
+      expect(useUIStore.getState().toastData).toMatchObject({ message: reason, variant: 'error' }),
+    )
+  })
+
+  it('says why adding an image was refused after the viewer changed sessions', async () => {
+    const pending = Promise.withResolvers<PreparedAttachment>()
+    prepareSessionResourceAttachment.mockReturnValue(pending.promise)
+    useUIStore.getState().openResourceViewer('session-1', 'image-1')
+    const view = renderViewer('session-1')
+    await screen.findByRole('img', { name: 'first.png' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add image to chat' }))
+
+    view.rerenderSession('session-2')
+    await act(async () => {
+      pending.reject(new Error('The caller prepared attachment storage quota was reached.'))
+      await pending.promise.catch(() => undefined)
+      await Promise.resolve()
+    })
+
+    await waitFor(() =>
+      expect(useUIStore.getState().toastData).toMatchObject({
+        message: 'The caller prepared attachment storage quota was reached.',
+      }),
+    )
+  })
 })
