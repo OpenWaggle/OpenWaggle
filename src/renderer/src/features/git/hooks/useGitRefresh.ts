@@ -73,14 +73,19 @@ export function useGitRefresh({
     })
   }, [workingPath, repositoryPath, refreshGitStatus, refreshGitBranches, bumpDiffRefreshKey])
 
-  // Refresh git status + diff panel when window regains focus
+  // Refresh git status + diff panel when the window regains focus, and when the Session Host
+  // asks for a resync: a status it refused while stopping stays on screen until read again.
   useEffect(() => {
-    function handleFocus() {
+    function refreshAll() {
       if (workingPath === null && repositoryPath === null) return
       void Promise.all([refreshGitStatus(workingPath), refreshGitBranches(repositoryPath)])
       bumpDiffRefreshKey()
     }
-    window.addEventListener('focus', handleFocus)
-    return () => window.removeEventListener('focus', handleFocus)
+    window.addEventListener('focus', refreshAll)
+    const unsubscribeResync = api.onSessionHostResyncRequired(refreshAll)
+    return () => {
+      window.removeEventListener('focus', refreshAll)
+      unsubscribeResync()
+    }
   }, [bumpDiffRefreshKey, workingPath, repositoryPath, refreshGitBranches, refreshGitStatus])
 }

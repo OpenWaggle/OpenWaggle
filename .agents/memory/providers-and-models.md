@@ -235,3 +235,4 @@ unarchived or long-lived Session kept billing a provider its project had since r
 (the diagnosis found a user with only the folder scope). In Settings, turning `only` on seeds the
 list from `effect.restriction` (what the scope resolves to now); seeding from explicit `true`
 entries alone closed an untouched scope to `only: []`, refusing every provider.
+- Settings > Connections never drops a refused provider action (QA round 2 of #599). A failed API key save or clear keeps the editor open with the key in the field and an alert under it (`KeyEditor`); a refused sign-in code, cancel or disconnect shows an alert in the provider's row (`OAuthProviderRow.attempt`), and a refused code stays in its field. All read the Host's sentence through `ipcFailureMessage`. Before, each was a `void` promise with no catch. `ConnectionsSection.host-refusal.component.test.tsx` covers them with the real Electron error text.
