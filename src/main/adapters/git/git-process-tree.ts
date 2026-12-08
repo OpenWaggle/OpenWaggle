@@ -147,9 +147,11 @@ function endWindowsTree(pid: number) {
 
 /**
  * Stops `child` and every process it started when `timeoutMs` passes or `signal` aborts, and
- * ends the wait on output pipes a process outside that tree still holds. `gone` resolves once a
- * stopped tree has ended, at most a few seconds later, so a caller holding a lock releases it after
- * the processes are gone. Without a child (a test double), it does nothing.
+ * ends the wait on output pipes a process outside that tree still holds. On POSIX, `gone` resolves
+ * once a stopped tree has ended, at most a few seconds later. On Windows it resolves once the kill
+ * is sent, and the caller waits for Git's exit through execFile, as runGit awaits the child's close
+ * before `gone`, so a caller must not release a lock on `gone` alone. Without a child (a test
+ * double), it does nothing.
  */
 export function superviseGitChild(
   child: SupervisedChild | undefined,
@@ -213,7 +215,10 @@ export function superviseGitChild(
   return {
     /** Why this module stopped Git; null when Git exited on its own first. */
     stoppedBy: () => stoppedBy,
-    /** Resolves once a stopped child and its tree are gone; at once when nothing was stopped. */
+    /**
+     * Resolves once a stopped tree has ended on POSIX, or once the kill is sent on Windows, where
+     * the caller waits for Git's exit through execFile; at once when nothing was stopped.
+     */
     async gone() {
       if (ended) await ended
     },

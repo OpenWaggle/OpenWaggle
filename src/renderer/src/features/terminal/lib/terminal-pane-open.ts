@@ -24,7 +24,7 @@ interface TerminalPaneOpenOptions {
   readonly synchronizeGeometry: () => void
   readonly clearSelection: () => void
   readonly onCwdMissing: () => void
-  /** Whether the pane shows the error of a failed open, which only a drawn shell replaces. */
+  /** Whether the pane shows the error of a failed open. */
   readonly showsFailedOpen: () => boolean
   readonly onError: (message: string) => void
   /** A reattach found the shell running: an earlier error or exit no longer describes the pane. */
