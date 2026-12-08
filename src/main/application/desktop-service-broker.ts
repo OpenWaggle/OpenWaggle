@@ -7,7 +7,7 @@ import { runEffectWithAbortSignal } from '../utils/run-effect-with-abort-signal'
 import { DesktopServiceCommandQueue } from './desktop-service-command-queue'
 import { desktopUnavailableError } from './desktop-service-errors'
 import { DesktopServiceFences, isDesktopNativeFree } from './desktop-service-fences'
-import { DesktopServiceLeases } from './desktop-service-leases'
+import { type DesktopLeaseTiming, DesktopServiceLeases } from './desktop-service-leases'
 import { desktopCommandTouchesFence, isDesktopPresenceInspection } from './desktop-service-policy'
 
 function asError(error: unknown) {
@@ -16,6 +16,8 @@ function asError(error: unknown) {
 
 /** Single desktop owner; no native GUI/PTY service is constructed in the Session Host. */
 export function makeDesktopServiceBroker(input: {
+  /** Tests only: a lease that lapses, and a poll that ends, sooner than in the app. */
+  readonly timing?: DesktopLeaseTiming
   readonly getHostInstanceId: () => string
   readonly fences: DesktopFenceRepositoryShape
   readonly owners: DesktopOwnerRepositoryShape
