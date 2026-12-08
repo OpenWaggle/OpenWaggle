@@ -3,7 +3,7 @@ import type { SessionHostErrorKind } from '@shared/domain/session-host-refusals'
 import {
   isInteractiveMachineChannel,
   isMachineChannelAdmittedWhileDraining,
-} from '@shared/types/host-ui-machine-channels/revision-34'
+} from '@shared/types/host-ui-machine-channels/revision-35'
 import type { LocalSessionClientFrame } from '@shared/types/local-session-client-frame'
 import type { HostMachineConnection } from '../application/host-machine-connection'
 import { createLogger } from '../logger'
@@ -68,7 +68,7 @@ export interface LocalSessionConnectionMachineInput {
   readonly send: (value: unknown, options?: LocalSessionOutboundSendOptions) => Promise<void>
   /** Closes the connection of a client that stopped reading. */
   readonly destroy: () => void
-  /** Overrides the channel sets of `revision-34.ts`, for tests while those lists are empty. */
+  /** Overrides the channel sets of `revision-35.ts`, for tests while those lists are empty. */
   readonly channels?: {
     readonly isInteractive: (channel: string) => boolean
     readonly admittedWhileDraining: (channel: string) => boolean
@@ -76,7 +76,7 @@ export interface LocalSessionConnectionMachineInput {
 }
 
 /**
- * The machine side of one Local Session connection (revision 34, ADR 0079): `machine` frames run
+ * The machine side of one Local Session connection (revision 35, ADR 0079): `machine` frames run
  * in lanes, and the Host's machine streams to this client share its credit. The connection hands
  * it frames of the desktop caller only (`isDesktopMachineCaller`).
  */

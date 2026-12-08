@@ -2,7 +2,7 @@ import { getParseIssues } from '@shared/schema'
 import {
   isMachineGuiChannel,
   type MachineGuiChannel,
-} from '@shared/types/host-ui-machine-channels/revision-34'
+} from '@shared/types/host-ui-machine-channels/revision-35'
 import { HOST_BACKED_GUI_CHANNELS, type HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type {
   IpcInvokeArgs,
@@ -263,7 +263,7 @@ export function hostHandle<C extends HostBackedGuiChannel>(
 
 /**
  * Relays a channel to the Session Host over the window's persistent machine connection
- * (revision 34, ADR 0079), as `hostHandle` does over a connection per call. Calls on one lane run
+ * (revision 35, ADR 0079), as `hostHandle` does over a connection per call. Calls on one lane run
  * in order and lanes run side by side; the lane is the channel unless `laneKey` names another.
  */
 export function machineHandle<C extends MachineGuiChannel>(

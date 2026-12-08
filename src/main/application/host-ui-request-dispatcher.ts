@@ -1,6 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import { toHostUiJsonValue } from '@shared/host-ui-json'
-import type { HostUiRevision34Channel } from '@shared/types/host-ui-machine-channels/revision-34'
+import type { HostUiRevision35Channel } from '@shared/types/host-ui-machine-channels/revision-35'
 import type { HostBackedGuiChannel, HostUiV1Request } from '@shared/types/host-ui-protocol'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandResult } from '@shared/types/local-session-protocol'
@@ -19,8 +19,8 @@ import {
 } from './host-ui-agent-operation'
 import { discoverHostUiDocs } from './host-ui-docs-operation'
 import {
-  dispatchHostUiRevision34Operation,
-  isHostUiRevision34Channel,
+  dispatchHostUiRevision35Operation,
+  isHostUiRevision35Channel,
 } from './host-ui-machine-work-dispatcher'
 import { dispatchHostUiExtensionOperation } from './host-ui-extension-dispatcher'
 import * as McpHostUi from './host-ui-mcp-operation-dispatcher'
@@ -116,7 +116,7 @@ function isExtensionChannel(
 }
 
 function dispatchHostUiChannel(
-  channel: Exclude<HostBackedGuiChannel, HostUiRevision34Channel>,
+  channel: Exclude<HostBackedGuiChannel, HostUiRevision35Channel>,
   args: readonly unknown[],
   negotiatedRevision?: number,
 ) {
@@ -252,8 +252,8 @@ export function dispatchHostUiRequest(input: {
     )
     const channel = input.request.channel
     // Machine work routes to its area (ADR 0079); the rest is answered here.
-    const result: unknown = yield* isHostUiRevision34Channel(channel)
-      ? dispatchHostUiRevision34Operation(channel, args, {
+    const result: unknown = yield* isHostUiRevision35Channel(channel)
+      ? dispatchHostUiRevision35Operation(channel, args, {
           negotiatedRevision: input.negotiatedRevision,
         })
       : dispatchHostUiChannel(channel, args, input.negotiatedRevision)

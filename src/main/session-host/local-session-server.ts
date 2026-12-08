@@ -66,7 +66,7 @@ export interface LocalSessionServerDependencies {
       readonly runningActions: number
     }
   }) => Promise<unknown>
-  /** Answers a `machine` frame (revision 34); without it, every machine frame fails. */
+  /** Answers a `machine` frame (revision 35); without it, every machine frame fails. */
   readonly dispatchMachine?: (input: {
     readonly caller: AuthenticatedLocalSessionCaller
     readonly negotiatedRevision: number

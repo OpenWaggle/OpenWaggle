@@ -35,7 +35,7 @@ export type MachineStreamEvent<Kind extends MachineStreamKind> = SchemaType<
 >
 
 /**
- * What a machine stream carries (revision 34, ADR 0079): terminal output and runtime events, and
+ * What a machine stream carries (revision 35, ADR 0079): terminal output and runtime events, and
  * changes under a watched Working path. The stream's identity says where it goes.
  */
 export type MachineStreamData = {

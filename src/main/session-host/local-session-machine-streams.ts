@@ -70,7 +70,7 @@ function runHook(label: string, hook: () => void) {
 }
 
 /**
- * The machine streams of one connection and their shared credit (revision 34, ADR 0079). A frame
+ * The machine streams of one connection and their shared credit (revision 35, ADR 0079). A frame
  * waits, in arrival order, until the connection's unacknowledged bytes and frames leave room for
  * it; the client returns credit with a `received` acknowledgement once it has read the frame.
  */

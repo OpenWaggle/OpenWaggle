@@ -1,4 +1,4 @@
-import type { HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
+import type { HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
 import { LOCAL_SESSION_MACHINE_WORK_REVISION } from '@shared/types/local-session-protocol-revisions'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -38,7 +38,7 @@ function runInHost<A>(effect: Effect.Effect<A, unknown, unknown>) {
   return Effect.runPromise(fromAny<Effect.Effect<A, unknown>, typeof effect>(effect))
 }
 
-type SignInChannel = (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number]
+type SignInChannel = (typeof HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS)[number]
 
 /** A desktop window's Host UI call, as the Session Host dispatches it. */
 export function call(channel: SignInChannel, args: readonly unknown[], signal?: AbortSignal) {

@@ -31,7 +31,7 @@ import { readSessionHostUpgradeBlockers } from './session-host-upgrade-blockers'
 
 type AppEffectRunner = <A, E>(effect: Effect.Effect<A, E, AppServices>) => Promise<A>
 
-/** Answers the desktop app's `machine` frames (revision 34, ADR 0079). */
+/** Answers the desktop app's `machine` frames (revision 35, ADR 0079). */
 function machineDispatcher(runEffect: AppEffectRunner) {
   const dispatchMachine: LocalSessionServerDependencies['dispatchMachine'] = ({
     caller,

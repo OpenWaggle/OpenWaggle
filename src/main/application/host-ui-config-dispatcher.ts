@@ -1,6 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import {
-  HOST_UI_REVISION_34_CONFIG_CHANNELS,
+  HOST_UI_REVISION_35_CONFIG_CHANNELS,
   MACHINE_V1_CONFIG_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/config'
 import * as Effect from 'effect/Effect'
@@ -27,7 +27,7 @@ import { getSessionHostDiagnosticsOperation } from './session-host-diagnostics-o
 import { getUsageCostSessionsOperation, getUsageCostViewOperation } from './usage-cost-operations'
 
 /** Pi and project configuration in the Session Host (ADR 0079, package G). */
-export const isHostUiConfigChannel = areaChannelGuard(HOST_UI_REVISION_34_CONFIG_CHANNELS)
+export const isHostUiConfigChannel = areaChannelGuard(HOST_UI_REVISION_35_CONFIG_CHANNELS)
 export const isConfigMachineChannel = areaChannelGuard(MACHINE_V1_CONFIG_CHANNELS)
 
 /** A channel whose last argument, often a project path, may be left out. */
@@ -43,7 +43,7 @@ function withOptionalLast<A, E, R>(
 }
 
 export function dispatchHostUiConfigOperation(
-  channel: (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number],
+  channel: (typeof HOST_UI_REVISION_35_CONFIG_CHANNELS)[number],
   args: readonly unknown[],
   _context: HostUiDispatchContext,
 ) {

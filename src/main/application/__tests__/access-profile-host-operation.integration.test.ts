@@ -81,7 +81,7 @@ function hostLayer() {
 async function manage(command: LocalSessionProfileUiCommand, signal?: AbortSignal) {
   const effect = dispatchHostUiRequest({
     caller: { callerId: 'gui:local-user' },
-    negotiatedRevision: 34,
+    negotiatedRevision: 35,
     ...(signal ? { signal } : {}),
     request: {
       contractVersion: 1,

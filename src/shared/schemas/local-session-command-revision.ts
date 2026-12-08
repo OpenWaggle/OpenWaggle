@@ -22,8 +22,8 @@ import {
   HOST_UI_REVISION_30_REQUIRED_CHANNELS,
   HOST_UI_REVISION_31_REQUIRED_CHANNELS,
   HOST_UI_REVISION_33_REQUIRED_CHANNELS,
-  HOST_UI_REVISION_34_ARGUMENT_COUNTS,
-  HOST_UI_REVISION_34_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_35_ARGUMENT_COUNTS,
+  HOST_UI_REVISION_35_REQUIRED_CHANNELS,
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
@@ -88,14 +88,14 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * Machine work ships with revision 34, Chats with 33, Desktop notifications with 31, Settings >
+ * Machine work ships with revision 35, Chats with 33, Desktop notifications with 31, Settings >
  * Worktrees across projects with 30, bounded Session reads with 29, Settings > Archived items with
  * 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
   if (
-    includesChannel(HOST_UI_REVISION_34_REQUIRED_CHANNELS, request.channel) ||
-    usesArgumentAddedIn(HOST_UI_REVISION_34_ARGUMENT_COUNTS, request)
+    includesChannel(HOST_UI_REVISION_35_REQUIRED_CHANNELS, request.channel) ||
+    usesArgumentAddedIn(HOST_UI_REVISION_35_ARGUMENT_COUNTS, request)
   ) {
     return LOCAL_SESSION_MACHINE_WORK_REVISION
   }

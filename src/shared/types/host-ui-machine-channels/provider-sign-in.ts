@@ -2,10 +2,10 @@ import type { IpcInvokeChannel } from '../ipc'
 
 /**
  * Provider sign-in, credential and web search key channels the Session Host answers from revision
- * 34 (ADR 0079, package E). The window relays each with `hostHandle`, and
+ * 35 (ADR 0079, package E). The window relays each with `hostHandle`, and
  * `host-ui-provider-sign-in-dispatcher.ts` routes it.
  */
-export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS = [
+export const HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS = [
   'auth:start-oauth',
   'auth:submit-code',
   'auth:cancel-oauth',
@@ -23,11 +23,11 @@ export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS = [
  * Reading an account may refresh its expired token through Pi, which a second read repeats
  * harmlessly; it also announces a sign-in in progress again, for a window opened during it.
  */
-export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS = [
+export const HOST_UI_REVISION_35_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS = [
   'auth:get-account-info',
   'auth:get-account-infos',
   'web-search:list-keys',
-] as const satisfies readonly (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number][]
+] as const satisfies readonly (typeof HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS)[number][]
 
 /**
  * Channels that change state but start no work: a draining Host still answers them. Answering or
@@ -35,7 +35,7 @@ export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS = [
  * key is one short file write. A new `auth:start-oauth` stays refused, since it would hold the
  * drain open until the person finishes signing in.
  */
-export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_SETTLING_CHANNELS = [
+export const HOST_UI_REVISION_35_PROVIDER_SIGN_IN_SETTLING_CHANNELS = [
   'auth:submit-code',
   'auth:cancel-oauth',
   'auth:set-api-key',
@@ -43,12 +43,12 @@ export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_SETTLING_CHANNELS = [
   'web-search:save-key',
   'web-search:remove-key',
 ] as const satisfies readonly Exclude<
-  (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number],
-  (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS)[number]
+  (typeof HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS)[number],
+  (typeof HOST_UI_REVISION_35_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS)[number]
 >[]
 
-/** Arguments existing channels gain in revision 34, as the argument count that needs it. */
-export const HOST_UI_REVISION_34_PROVIDER_SIGN_IN_ARGUMENT_COUNTS = {} as const satisfies Partial<
+/** Arguments existing channels gain in revision 35, as the argument count that needs it. */
+export const HOST_UI_REVISION_35_PROVIDER_SIGN_IN_ARGUMENT_COUNTS = {} as const satisfies Partial<
   Record<IpcInvokeChannel, number>
 >
 

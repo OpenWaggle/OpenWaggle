@@ -23,7 +23,7 @@ function sameFence(left: DesktopFenceRecord, right: DesktopFenceRecord) {
 
 /**
  * The window's half of a Host desktop fence: its browser tabs. Terminals run in the Session Host
- * since revision 34, which fences them itself (ADR 0079).
+ * since revision 35, which fences them itself (ADR 0079).
  */
 export function makeGuiDesktopMutationFences(input: {
   readonly acquireBrowserMutationFence: (scope: DesktopMutationScope) => Promise<() => void>

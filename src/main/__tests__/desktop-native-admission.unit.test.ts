@@ -43,7 +43,7 @@ describe('desktop native admission quarantine', () => {
     empty.quarantine({ reason: '  ' })
     expect(empty.getIssue()).toContain('Sessions remain available')
     expect(empty.getIssue()).toContain('Git operation')
-    // Terminals run in the Session Host since revision 34 (ADR 0079): not the window's half.
+    // Terminals run in the Session Host since revision 35 (ADR 0079): not the window's half.
     expect(empty.getIssue()).not.toContain('terminals,')
     const oversized = makeDesktopNativeAdmission()
     oversized.quarantine({ reason: 'a'.repeat(5000) })

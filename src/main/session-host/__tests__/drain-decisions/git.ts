@@ -1,12 +1,12 @@
 import type {
-  HOST_UI_REVISION_34_GIT_READ_ONLY_CHANNELS,
-  HOST_UI_REVISION_34_GIT_SETTLING_CHANNELS,
+  HOST_UI_REVISION_35_GIT_READ_ONLY_CHANNELS,
+  HOST_UI_REVISION_35_GIT_SETTLING_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/git'
 import type { DrainDecisions } from './drain-decisions'
 
 /**
  * Package C decides each of its read-only and settling channels here. The window answered every
- * Git read during a drain before revision 34, so the Host does too. Each Git child of a read is
+ * Git read during a drain before revision 35, so the Host does too. Each Git child of a read is
  * bounded by `GIT_READ_CHILD_LIMIT_MS` (two minutes) and stopped `GIT_DRAIN_GRACE_MS` after the
  * drain starts; the source-control CLIs keep their one-minute timeout.
  */
@@ -38,6 +38,6 @@ export const GIT_DRAIN_DECISIONS = {
   // Cancelling a running stacked action ends work that holds the drain open.
   'git:stacked-action:cancel': 'settles',
 } as const satisfies DrainDecisions<
-  typeof HOST_UI_REVISION_34_GIT_READ_ONLY_CHANNELS,
-  typeof HOST_UI_REVISION_34_GIT_SETTLING_CHANNELS
+  typeof HOST_UI_REVISION_35_GIT_READ_ONLY_CHANNELS,
+  typeof HOST_UI_REVISION_35_GIT_SETTLING_CHANNELS
 >
