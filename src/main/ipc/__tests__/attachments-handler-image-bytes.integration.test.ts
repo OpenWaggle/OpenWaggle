@@ -81,9 +81,11 @@ describe('attachments:prepare-image-from-base64 in the Session Host', () => {
   it('writes an image larger than one call in parts and prepares it once the last one lands', async () => {
     const image = Buffer.concat([Buffer.from(PNG_BYTES), Buffer.alloc(16, 7)])
     const uploadId = '11111111-1111-4111-8111-111111111111'
+    const begin = await hostOperation('attachments:begin-image-upload')
     const appendPart = await hostOperation('attachments:upload-image-chunk')
     const prepare = await hostOperation('attachments:prepare-image-from-base64')
 
+    await begin(uploadId, image.byteLength)
     await expect(
       appendPart(uploadId, 0, image.subarray(0, 10).toString('base64')),
     ).resolves.toEqual({ receivedBytes: 10 })
@@ -102,8 +104,10 @@ describe('attachments:prepare-image-from-base64 in the Session Host', () => {
 
   it('refuses a part that arrives out of order, and an upload ID that is not one', async () => {
     const uploadId = '22222222-2222-4222-8222-222222222222'
+    const begin = await hostOperation('attachments:begin-image-upload')
     const appendPart = await hostOperation('attachments:upload-image-chunk')
 
+    await begin(uploadId, 64)
     await appendPart(uploadId, 0, PNG_BASE64)
 
     await expect(appendPart(uploadId, 3, PNG_BASE64)).rejects.toThrow('arrived out of order')

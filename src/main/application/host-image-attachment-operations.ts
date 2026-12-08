@@ -8,7 +8,11 @@ import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
 import { assertImageAttachmentSize, imageAttachmentCopyName } from '../utils/attachment-image-copy'
-import { appendImageUploadPart, completeImageUpload } from '../utils/attachment-image-upload'
+import {
+  appendImageUploadPart,
+  beginImageUpload,
+  completeImageUpload,
+} from '../utils/attachment-image-upload'
 import { forgetPreparedAttachment, rememberPreparedAttachment } from '../utils/attachment-registry'
 import {
   ensureTempAttachmentsDirectory,
@@ -23,6 +27,7 @@ import {
   imageUploadCompletionArgumentSchema,
   imageUploadIdArgumentSchema,
   imageUploadOffsetArgumentSchema,
+  imageUploadTotalBytesArgumentSchema,
 } from './host-attachment-arguments'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 
@@ -169,6 +174,30 @@ export function prepareImageAttachmentOperation(
   })
 }
 
+const BASE64_BYTES_PER_GROUP = 3
+const BASE64_CHARACTERS_PER_GROUP = 4
+
+/**
+ * `attachments:begin-image-upload`: a pasted image larger than one Host call says its size before
+ * its first part. One the attachment quota cannot take is refused here, with the quota's own
+ * message, instead of after every part crossed (the quota counts the image as base64).
+ */
+export function beginImageUploadOperation(rawUploadId: unknown, rawTotalBytes: unknown) {
+  return Effect.gen(function* () {
+    const uploadId = yield* decodeSessionOperationArgument(imageUploadIdArgumentSchema, rawUploadId)
+    const totalBytes = yield* decodeSessionOperationArgument(
+      imageUploadTotalBytesArgumentSchema,
+      rawTotalBytes,
+    )
+    const service = yield* SessionControlAttachmentService
+    yield* service.assertCapacity({
+      ownerCallerId: DESKTOP_ATTACHMENT_OWNER,
+      additionalBytes: Math.ceil(totalBytes / BASE64_BYTES_PER_GROUP) * BASE64_CHARACTERS_PER_GROUP,
+    })
+    yield* Effect.try({ try: () => beginImageUpload(uploadId, totalBytes), catch: toError })
+  })
+}
+
 /** `attachments:upload-image-chunk`: one part of a pasted image larger than one Host call. */
 export function appendImageUploadChunkOperation(
   rawUploadId: unknown,
@@ -188,10 +217,8 @@ export function appendImageUploadChunkOperation(
   })
 }
 
+/** Deletes the copy of a pasted or Session resource image the Host wrote, once nothing holds it. */
 async function discardImageCopy(attachment: PreparedAttachment) {
-  if (attachment.origin !== 'session-resource') {
-    throw new Error('Only an undelivered Session resource attachment can be discarded.')
-  }
   configureHostAttachmentRegistry()
   const forgotten = await forgetPreparedAttachment(attachment)
   if (!forgotten) return
@@ -211,13 +238,26 @@ async function discardImageCopy(attachment: PreparedAttachment) {
   await fs.rm(attachment.path, { force: true })
 }
 
-/** `attachments:discard`: the chip of an image copy the Host wrote was let go of before a send. */
-export function discardImageAttachmentOperation(rawAttachment: unknown) {
+/**
+ * `attachments:discard`: a chip was let go of before a send. The Host deletes its unbound row, so
+ * the attachment stops counting against the caller's quota, and the copy it wrote of a pasted or
+ * Session resource image. A file the person picked is theirs and is never deleted; a row a
+ * Session already holds is left alone.
+ */
+export function discardAttachmentOperation(rawAttachment: unknown) {
   return Effect.gen(function* () {
     const attachment = yield* Effect.try({
       try: () => decodeUnknownOrThrow(preparedAttachmentSchema, rawAttachment),
       catch: toError,
     })
-    yield* promise(() => discardImageCopy(attachment))
+    // A copy's registry entry must match before anything goes, so a forged request deletes nothing.
+    if (attachment.origin === 'session-resource') {
+      yield* promise(() => discardImageCopy(attachment))
+    }
+    const service = yield* SessionControlAttachmentService
+    yield* service.discardUnbound({
+      attachmentIds: [attachment.id],
+      ownerCallerId: DESKTOP_ATTACHMENT_OWNER,
+    })
   })
 }

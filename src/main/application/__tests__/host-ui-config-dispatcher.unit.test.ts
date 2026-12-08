@@ -7,7 +7,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+// The Session Host reads its own version from Electron's app for a feedback report.
+vi.mock('electron', () => ({ app: { getVersion: () => '0.0.0-host' } }))
+
 import { grantProjectAuthorizationOperation } from '../project-authorization-grant-operation'
 import { dispatch, piAgentDirectory, realProject } from './host-ui-config-dispatch.test-support'
 
@@ -63,6 +66,25 @@ describe('Waggle presets in the Session Host', () => {
     expect(file.wagglePresets).toEqual([expect.objectContaining({ id: 'mine' })])
   })
 
+  it.each([
+    ['an empty id', { id: '' }],
+    ['no id', {}],
+  ])('names a new preset that arrives with %s', async (_label, id) => {
+    const projectPath = await realProject('host-config-new-preset-')
+    const { id: _ignored, ...fields } = preset('ignored', 'New')
+
+    const saved = await dispatch('waggle-presets:save', [
+      { ...fields, ...id, createdAt: 0, updatedAt: 0 },
+      projectPath,
+    ])
+
+    expect(saved).toMatchObject({ id: expect.stringMatching(/^[0-9a-f-]{36}$/u), name: 'New' })
+    expect(saved).toMatchObject({ createdAt: expect.any(Number) })
+    await expect(dispatch('waggle-presets:list', [projectPath])).resolves.toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'New' })]),
+    )
+  })
+
   it('refuses a preset it cannot read before writing anything', async () => {
     const projectPath = await realProject('host-config-bad-preset-')
 
@@ -72,6 +94,7 @@ describe('Waggle presets in the Session Host', () => {
     await expect(fs.readdir(projectPath)).resolves.toEqual([])
   })
 })
+
 describe('AGENTS.md in the Session Host', () => {
   it('reads the root status and the chain that applies to a nested path', async () => {
     const projectPath = await realProject('host-config-agents-')
@@ -173,6 +196,15 @@ describe('Usage & Cost from Pi session files on the Host', () => {
 })
 
 describe('Host halves of the small splits', () => {
+  // GUI main asks for 100 lines when a report includes logs and 0 when it leaves them out
+  // (`feedback-handler-report.unit.test.ts`).
+  it.each([100, 0])('answers a feedback report asking for %i Host log lines', async (lineCount) => {
+    await expect(dispatch('feedback:get-host-diagnostics', [lineCount])).resolves.toMatchObject({
+      appVersion: expect.any(String),
+      recentLogs: expect.any(String),
+    })
+  })
+
   it("reads a project's syntax resources only for a project the Host authorizes", async () => {
     const projectPath = await realProject('host-config-syntax-')
 

@@ -2,9 +2,9 @@
 
 OpenWaggle is an Electron desktop agent with a Pi-native runtime core and a SQLite session projection.
 
-## Main Process
+## Main Process and Session Host
 
-The main process owns runtime execution, persistence, provider configuration, auth, and IPC.
+Two processes run the `src/main/` code. The Session Host owns runtime execution, persistence, provider configuration, provider sign-in and API keys, and the work that touches the computer: Git and source control, workspace files, terminals and attachments (ADR 0030, [ADR 0079](adr/0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md)). The desktop app's main process owns windows, menus, native dialogs, the updater and IPC. It relays each Host-backed IPC channel to the Host and keeps only the part that needs a window, such as a confirmation dialog or opening a sign-in page.
 
 Layering follows the hexagonal model:
 
@@ -36,7 +36,7 @@ Session-tree and branch navigation use typed IPC channels such as `sessions:get-
 
 ## Git Working Tree
 
-Diff-panel Git mutations cross typed preload and IPC channels and execute Git with argument arrays, never interpolated shell commands. `Stage all` stages every modified, deleted, and untracked path in the repository, even when the selected project path is a repository subdirectory. `Revert all` requires a main-process-owned native confirmation and an existing `HEAD`; after confirmation it restores tracked and staged changes to `HEAD`, then permanently removes untracked files and directories across the repository. Ignored files and nested Git repositories are retained. Before mutation, the main process refuses the operation without changing files when a retained or otherwise untracked path obstructs restoring a tracked `HEAD` path. A cleanup failure after tracked restoration is reported as a partial revert so the renderer can warn the user and refresh status and diff state.
+Diff-panel Git mutations cross typed preload and IPC channels to the desktop main process, which relays them to the Session Host. The Host runs Git with argument arrays, never interpolated shell commands, under one mutation lock per repository ([ADR 0079](adr/0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md)). `Stage all` stages every modified, deleted, and untracked path in the repository, even when the selected project path is a repository subdirectory. `Revert all` needs an existing `HEAD` and two steps. The Host returns a candidate with a fingerprint of the tree, the desktop main process shows the native confirmation, and the Host reverts only if the tree still has that fingerprint. It then restores tracked and staged changes to `HEAD` and permanently removes untracked files and directories across the repository. Ignored files and nested Git repositories are retained. Before mutation, the Host refuses the operation without changing files when a retained or otherwise untracked path obstructs restoring a tracked `HEAD` path. A cleanup failure after tracked restoration is reported as a partial revert so the renderer can warn the user and refresh status and diff state.
 
 ## Sessions
 
@@ -60,7 +60,7 @@ Node and Electron always ship `node:sqlite`, and dependencies such as undici loa
 
 ## Waggle Presets
 
-Waggle presets are resolved through `WagglePresetsRepository`. Built-in presets are bundled in the adapter, global presets are stored in Electron user data as `waggle-presets.json`, and project presets are stored in `.openwaggle/settings.json`. Project presets override global presets with the same id.
+Waggle presets are resolved through `WagglePresetsRepository`, which the Session Host runs. Built-in presets are bundled in the adapter, user presets are stored in `~/.pi/agent/waggle-presets.json`, and project presets in `.pi/waggle-presets.json`. Project presets override user presets with the same id.
 
 ## Waggle
 

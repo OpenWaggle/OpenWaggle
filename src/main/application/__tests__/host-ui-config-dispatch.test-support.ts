@@ -5,6 +5,9 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { toHostUiJsonValue } from '@shared/host-ui-json'
+import { decodeUnknownOrThrow } from '@shared/schema'
+import { hostUiV1RequestSchema } from '@shared/schemas/host-ui-protocol'
 import type { HOST_UI_REVISION_34_CONFIG_CHANNELS } from '@shared/types/host-ui-machine-channels/config'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -19,7 +22,7 @@ import { SettingsService } from '../../services/settings-service'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import { dispatchHostUiRequest } from '../host-ui-request-dispatcher'
 
-type ConfigChannel = (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number]
+export type ConfigChannel = (typeof HOST_UI_REVISION_34_CONFIG_CHANNELS)[number]
 
 const settingsLayer = Layer.succeed(
   SettingsService,
@@ -60,19 +63,23 @@ export async function dispatch(
   args: readonly unknown[],
   options: { readonly authorizedRoot?: string; readonly callerId?: string } = {},
 ) {
+  // The request as GUI main encodes it (`executeHostUi`) and writes it into a JSON frame.
+  const frameText = JSON.stringify({
+    contractVersion: 1,
+    requestId: `config-${channel}`,
+    channel,
+    args: args.map((argument) =>
+      argument === undefined
+        ? { kind: 'undefined' as const }
+        : { kind: 'value' as const, value: toHostUiJsonValue(argument) },
+    ),
+  })
+  // What the Host reads back from that frame.
+  const request = decodeUnknownOrThrow(hostUiV1RequestSchema, JSON.parse(frameText))
   const effect = dispatchHostUiRequest({
     caller: { callerId: options.callerId ?? 'gui:local-user' },
     negotiatedRevision: 34,
-    request: {
-      contractVersion: 1,
-      requestId: `config-${channel}`,
-      channel,
-      args: args.map((argument) =>
-        argument === undefined
-          ? { kind: 'undefined' as const }
-          : { kind: 'value' as const, value: argument },
-      ),
-    },
+    request,
   }).pipe(Effect.provide(hostLayer(options.authorizedRoot)))
   // The dispatcher needs every Host service; these operations reach only the ones provided.
   const response = await Effect.runPromise(

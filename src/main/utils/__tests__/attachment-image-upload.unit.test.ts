@@ -25,15 +25,24 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 import {
   appendImageUploadPart,
+  beginImageUpload,
   completeImageUpload,
   resetImageUploadsForTests,
 } from '../attachment-image-upload'
 
 const IDLE_MS = 2 * 60 * 1000
 const PART = new Uint8Array([1, 2, 3])
+/** Room for a few parts; each test that needs more says so. */
+const TOTAL = 64
 
 function uploadId(index: number) {
   return `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`
+}
+
+/** Begins an upload and sends its first part. */
+async function startUpload(index: number, totalBytes = TOTAL) {
+  beginImageUpload(uploadId(index), totalBytes)
+  return appendImageUploadPart(uploadId(index), 0, PART)
 }
 
 async function uploadDirectories() {
@@ -53,9 +62,9 @@ describe('pasted image uploads', () => {
     await fs.rm(userData.path, { recursive: true, force: true })
   })
 
-  it('holds at most eight uploads, also when their first parts arrive together', async () => {
+  it('holds at most eight uploads, also when they begin together', async () => {
     const results = await Promise.allSettled(
-      Array.from({ length: 20 }, (_, index) => appendImageUploadPart(uploadId(index), 0, PART)),
+      Array.from({ length: 20 }, (_, index) => startUpload(index)),
     )
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(8)
@@ -64,21 +73,40 @@ describe('pasted image uploads', () => {
   })
 
   it('frees the slot of a finished upload', async () => {
-    await Promise.all(
-      Array.from({ length: 8 }, (_, index) => appendImageUploadPart(uploadId(index), 0, PART)),
-    )
-    await expect(appendImageUploadPart(uploadId(8), 0, PART)).rejects.toThrow('Too many')
+    const total = PART.byteLength * 2
+    await Promise.all(Array.from({ length: 8 }, (_, index) => startUpload(index, total)))
+    expect(() => beginImageUpload(uploadId(8), total)).toThrow('Too many')
 
     await completeImageUpload(uploadId(0), PART.byteLength, PART)
 
-    await expect(appendImageUploadPart(uploadId(8), 0, PART)).resolves.toEqual({
-      receivedBytes: PART.byteLength,
-    })
+    expect(() => beginImageUpload(uploadId(8), total)).not.toThrow()
+  })
+
+  it.each([
+    { reason: 'no size', totalBytes: 0 },
+    { reason: 'a size that is not whole', totalBytes: 1.5 },
+    {
+      reason: 'more than the 100 MiB an image may be',
+      totalBytes: ATTACHMENT.MAX_IMAGE_SIZE_BYTES + 1,
+    },
+  ])('refuses to begin an upload of $reason', ({ totalBytes }) => {
+    expect(() => beginImageUpload(uploadId(1), totalBytes)).toThrow()
+  })
+
+  it('refuses to begin the same upload twice', () => {
+    beginImageUpload(uploadId(1), TOTAL)
+
+    expect(() => beginImageUpload(uploadId(1), TOTAL)).toThrow('already begun')
+  })
+
+  it('refuses a part of an upload that never began', async () => {
+    await expect(appendImageUploadPart(uploadId(1), 0, PART)).rejects.toThrow('has not begun')
+    expect(await uploadDirectories()).toEqual([])
   })
 
   it('drops an upload no part reached for two minutes, with what it received', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    await appendImageUploadPart(uploadId(1), 0, PART)
+    await startUpload(1)
     expect(await uploadDirectories()).toHaveLength(1)
 
     await vi.advanceTimersByTimeAsync(IDLE_MS)
@@ -86,19 +114,26 @@ describe('pasted image uploads', () => {
 
     // The next part finds no upload to continue.
     await expect(appendImageUploadPart(uploadId(1), PART.byteLength, PART)).rejects.toThrow(
-      'out of order',
+      'has not begun',
     )
   })
 
+  it('drops an upload that began but whose first part never came', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    beginImageUpload(uploadId(1), TOTAL)
+
+    await vi.advanceTimersByTimeAsync(IDLE_MS)
+
+    expect(() => beginImageUpload(uploadId(1), TOTAL)).not.toThrow()
+  })
+
   it('refuses an empty part, so no part keeps an upload alive without sending bytes', async () => {
-    await appendImageUploadPart(uploadId(1), 0, PART)
+    await startUpload(1)
 
     await expect(
       appendImageUploadPart(uploadId(1), PART.byteLength, new Uint8Array(0)),
     ).rejects.toThrow('empty')
 
-    expect(await uploadDirectories()).toEqual([])
-    await expect(appendImageUploadPart(uploadId(2), 0, new Uint8Array(0))).rejects.toThrow('empty')
     expect(await uploadDirectories()).toEqual([])
   })
 
@@ -106,18 +141,18 @@ describe('pasted image uploads', () => {
     { reason: 'an overlapping part', offset: 1 },
     { reason: 'a part past the end', offset: PART.byteLength + 1 },
   ])('ends the upload on $reason and deletes what it received', async ({ offset }) => {
-    await appendImageUploadPart(uploadId(1), 0, PART)
+    await startUpload(1)
 
     await expect(appendImageUploadPart(uploadId(1), offset, PART)).rejects.toThrow('out of order')
 
     expect(await uploadDirectories()).toEqual([])
     await expect(appendImageUploadPart(uploadId(1), PART.byteLength, PART)).rejects.toThrow(
-      'out of order',
+      'has not begun',
     )
   })
 
   it('ends the upload on a part larger than one part may be', async () => {
-    await appendImageUploadPart(uploadId(1), 0, PART)
+    await startUpload(1, ATTACHMENT.MAX_IMAGE_SIZE_BYTES)
 
     await expect(
       appendImageUploadPart(
@@ -130,22 +165,28 @@ describe('pasted image uploads', () => {
     expect(await uploadDirectories()).toEqual([])
   })
 
-  it('ends an upload that would grow past the 100 MiB an image may be', async () => {
-    const chunk = new Uint8Array(ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES)
-    const fullParts = ATTACHMENT.MAX_IMAGE_SIZE_BYTES / ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES
-    for (let part = 0; part < fullParts; part += 1) {
-      await appendImageUploadPart(uploadId(1), part * chunk.byteLength, chunk)
-    }
+  it('ends an upload whose part goes past the size it began with', async () => {
+    await startUpload(1, PART.byteLength + 2)
 
-    await expect(
-      appendImageUploadPart(uploadId(1), ATTACHMENT.MAX_IMAGE_SIZE_BYTES, new Uint8Array(1)),
-    ).rejects.toThrow('larger than an image attachment may be')
+    await expect(appendImageUploadPart(uploadId(1), PART.byteLength, PART)).rejects.toThrow(
+      'past the size its upload began with',
+    )
+
+    expect(await uploadDirectories()).toEqual([])
+  })
+
+  it('ends an upload completed before all of it arrived', async () => {
+    await startUpload(1, PART.byteLength * 3)
+
+    await expect(completeImageUpload(uploadId(1), PART.byteLength, PART)).rejects.toThrow(
+      'before all of it arrived',
+    )
 
     expect(await uploadDirectories()).toEqual([])
   })
 
   it('deletes what it received when writing a part fails', async () => {
-    await appendImageUploadPart(uploadId(1), 0, PART)
+    await startUpload(1)
     writeFailure.next = true
 
     await expect(appendImageUploadPart(uploadId(1), PART.byteLength, PART)).rejects.toThrow(
@@ -154,12 +195,12 @@ describe('pasted image uploads', () => {
 
     expect(await uploadDirectories()).toEqual([])
     await expect(appendImageUploadPart(uploadId(1), PART.byteLength, PART)).rejects.toThrow(
-      'out of order',
+      'has not begun',
     )
   })
 
   it('hands over the finished file with every byte in order', async () => {
-    await appendImageUploadPart(uploadId(1), 0, PART)
+    await startUpload(1, PART.byteLength + 1)
 
     const completed = await completeImageUpload(uploadId(1), PART.byteLength, new Uint8Array([4]))
 

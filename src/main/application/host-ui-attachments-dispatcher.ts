@@ -11,7 +11,8 @@ import {
 } from './host-attachment-operations'
 import {
   appendImageUploadChunkOperation,
-  discardImageAttachmentOperation,
+  beginImageUploadOperation,
+  discardAttachmentOperation,
   prepareImageAttachmentOperation,
 } from './host-image-attachment-operations'
 import { prepareSessionResourceAttachmentOperation } from './host-session-resource-attachment'
@@ -55,10 +56,11 @@ export function dispatchHostUiAttachmentsOperation(
     .with('attachments:prepare-image-from-base64', () =>
       boundedInputs(args, THREE_ARGUMENTS, FOUR_ARGUMENTS, prepareImageAttachmentOperation),
     )
+    .with('attachments:begin-image-upload', () => twoInputs(args, beginImageUploadOperation))
     .with('attachments:upload-image-chunk', () =>
       boundedInputs(args, THREE_ARGUMENTS, THREE_ARGUMENTS, appendImageUploadChunkOperation),
     )
-    .with('attachments:discard', () => oneInput(args, discardImageAttachmentOperation))
+    .with('attachments:discard', () => oneInput(args, discardAttachmentOperation))
     .with('sessions:resources:prepare-attachment', () =>
       boundedInputs(
         args,

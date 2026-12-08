@@ -7,7 +7,7 @@ import { clearEditor, setEditorDraft } from '../lib/lexical-utils'
 import { consumeSendResult, logExpectedSendRefusal, logShownSendFailure } from '../lib/send-result'
 import { trackComposerSubmission } from '../state/composer-activity-store'
 import {
-  discardSessionResourceAttachments,
+  discardPreparedAttachments,
   markAttachmentsSubmitted,
   unmarkAttachmentsSubmitted,
 } from '../state/composer-attachment-lifecycle'
@@ -200,7 +200,7 @@ export function useComposerSubmission({
           }
           if (clearOnSubmit && disposition.kind === 'discard') {
             unmarkAttachmentsSubmitted(payload.attachments)
-            discardSessionResourceAttachments(payload.attachments)
+            discardPreparedAttachments(payload.attachments)
           }
           if (disposition.kind === 'restore' && disposition.notice) {
             onToast?.(disposition.notice)
