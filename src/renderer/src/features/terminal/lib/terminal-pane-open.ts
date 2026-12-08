@@ -5,6 +5,7 @@ import { useTerminalStore } from '../state/terminal-store'
 import { attachTerminalInputClient } from './terminal-input-attachment'
 import type { TerminalInputClient } from './terminal-input-dispatch-types'
 import type { TerminalLaunchEnvironment } from './terminal-launch-environment'
+import { terminalPtyDimensions } from './terminal-pty-dimensions'
 import { resetTerminalOutput } from './write-terminal-output'
 
 interface TerminalPaneOpenOptions {
@@ -49,8 +50,7 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       ownerKey,
       terminalId,
       cwd: options.cwd,
-      cols: terminal.cols,
-      rows: terminal.rows,
+      ...terminalPtyDimensions(terminal),
       ...(options.launchEnv ? { env: options.launchEnv } : {}),
       inputGeneration: inputClient.generation,
       // A reattach finds the shell that ran, or learns it ended; it never starts one.

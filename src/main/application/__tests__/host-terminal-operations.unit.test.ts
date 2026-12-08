@@ -1,6 +1,7 @@
 import { TERMINAL } from '@shared/constants/resource-limits'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { terminalSurfaceIdOf } from '../../ports/terminal-event-sink'
+import { TerminalRequestInvalidError } from '../../ports/terminal-service'
 import {
   FAKE_ATTACH_RESULT,
   FAKE_SURFACE_ID,
@@ -185,7 +186,7 @@ describe('Host terminal operations', () => {
     })
   })
 
-  it('terminal:resize rejects invalid dimensions', async () => {
+  it('terminal:resize refuses invalid dimensions by name, not as an unknown failure', async () => {
     const handler = hostOperation('terminal:resize')
     const invalidDimensions: [number, number][] = [
       [TERMINAL.MIN_COLS - 1, 40],
@@ -196,8 +197,13 @@ describe('Host terminal operations', () => {
     ]
 
     for (const [cols, rows] of invalidDimensions) {
-      await expect(handler('session-1', 'main', cols, rows)).rejects.toThrow()
+      await expect(handler('session-1', 'main', cols, rows)).rejects.toThrow(
+        TerminalRequestInvalidError,
+      )
     }
+    await expect(handler('session-1', 'main', 120, 1)).rejects.toThrow(
+      /^The terminal request is not valid: /,
+    )
     await expect(handler('session-1', '', 120, 40)).rejects.toThrow()
     await expect(
       handler('s'.repeat(TERMINAL.OWNER_KEY_MAX_LENGTH + 1), 'main', 120, 40),
