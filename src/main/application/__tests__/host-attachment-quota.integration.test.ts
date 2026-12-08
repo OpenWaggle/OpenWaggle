@@ -44,7 +44,7 @@ const PNG_BASE64_LENGTH = 16
 /** Room for two pasted images, not three. */
 const QUOTA_BYTES = PNG_BASE64_LENGTH * 2 + 4
 const QUOTA_REACHED =
-  'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
+  'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 let root = ''

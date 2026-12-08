@@ -48,7 +48,7 @@ const REFUSALS = [
   {
     kind: 'the attachment quota',
     reason:
-      'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
+      'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
   },
   { kind: 'the size', reason: 'Attachment exceeds 100 MB: big.png' },
   { kind: 'the type', reason: 'Unsupported Session image type: text/plain' },
@@ -229,7 +229,7 @@ describe('a refused attachment says why', () => {
   // The draft that took the paste may no longer be the one shown when the Host answers.
   it('still says why after the person moved to another draft', async () => {
     const reason =
-      'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
+      'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
     let reject: (error: Error) => void = () => undefined
     apiMock.prepareImageAttachment.mockReturnValue(
       new Promise((_resolve, rejectPrepare) => {

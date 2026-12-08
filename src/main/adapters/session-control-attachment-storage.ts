@@ -36,14 +36,16 @@ interface StoredBytesRow {
 }
 
 /**
- * What a person reads when the quotas below refuse an attachment. Each promise holds: removing a
- * chip deletes its unsent row (`discardUnbound`), sending binds it so the caller quota stops
- * counting it, and an unsent row expires `unboundTtlMs` (24 hours) after it was added.
+ * What a caller reads when the quotas below refuse an attachment: the desktop app, the CLI or a
+ * Hive Session, so they name no drafts. Each promise holds: removing an attachment deletes its
+ * unsent row (`discardUnbound`), sending binds it so the caller quota stops counting it (the
+ * global one still counts it), and an unsent row expires `unboundTtlMs` (24 hours) after it was
+ * added.
  */
 const CALLER_QUOTA_REACHED =
-  'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
+  'Unsent attachments have used up their space. Remove or send some to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
 const GLOBAL_QUOTA_REACHED =
-  'OpenWaggle is holding as many attachments as it can. Remove some from your drafts to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
+  'OpenWaggle is holding as many attachments as it can. Remove some unsent ones to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
 
 function cleanupExpiredAttachments(sql: SqlClient.SqlClient, now: number) {
   return sql`DELETE FROM session_prepared_attachments WHERE expires_at IS NOT NULL AND expires_at <= ${now}`
