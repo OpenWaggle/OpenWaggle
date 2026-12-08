@@ -53,7 +53,7 @@ function messageInput(input: {
   return {
     text: input.text,
     attachmentIds: [],
-    ...(input.model ? { modelId: input.model } : {}),
+    ...(input.model === undefined ? {} : { modelId: input.model }),
     ...(thinkingLevel ? { thinkingLevel } : {}),
   }
 }

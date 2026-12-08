@@ -26,6 +26,14 @@ describe('Pi-native Sessions control parity', () => {
     },
   )
 
+  it('passes an empty model on for the Host to refuse instead of dropping it', () => {
+    const payload = buildSessionsToolPayload(
+      { action: 'start', sessionId: 'session-worker', text: 'Go on.', model: '' },
+      { sessionId: 'session-queen', runId: 'run-current' },
+    )
+    expect(payload).toMatchObject({ request: { command: { input: { modelId: '' } } } })
+  })
+
   it.each([
     { action: 'follow_up' as const },
     { action: 'replace' as const, expectedRunId: 'run-worker' },
