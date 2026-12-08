@@ -197,6 +197,46 @@ describe('TerminalPane reattach after a Session Host reconnect', () => {
     await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(3))
   })
 
+  // The pane mounted while the machine connection was down: its first open waits for the
+  // reconnect, and the reconnect's reattach supersedes it before it answers.
+  it('shows the missing working path when the reattach supersedes a first open still in flight', async () => {
+    const missing = { ...attachResult(), running: false, cwdMissing: true }
+    const first = Promise.withResolvers<typeof missing>()
+    mocks.openTerminal.mockReturnValueOnce(first.promise)
+    renderPane()
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledOnce())
+    mocks.openTerminal.mockResolvedValueOnce(missing)
+
+    sendEvent({ type: 'reattach-required' })
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(2))
+    await act(async () => {
+      first.resolve(missing)
+      await first.promise
+    })
+    await settleOpens()
+
+    expect(screen.queryByText('Working path no longer exists')).not.toBeNull()
+  })
+
+  it('shows the shell ended when the reattach supersedes a first open the Host then refuses', async () => {
+    const first = Promise.withResolvers<ReturnType<typeof attachResult>>()
+    mocks.openTerminal.mockReturnValueOnce(first.promise)
+    renderPane()
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledOnce())
+    mocks.openTerminal.mockResolvedValueOnce({ ...attachResult(), running: false })
+
+    sendEvent({ type: 'reattach-required' })
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(2))
+    await act(async () => {
+      first.reject(new Error('The Session Host is stopping and starts no new shell.'))
+      await first.promise.catch(() => undefined)
+    })
+    await settleOpens()
+
+    expect(screen.queryByText(/Shell exited/)).not.toBeNull()
+    expect(screen.getByRole('button', { name: /Restart/ })).toBeTruthy()
+  })
+
   it('mounts again after a keystroke found the shell gone once the pane was unmounted', async () => {
     const write = Promise.withResolvers<TerminalWriteResult>()
     mocks.writeTerminal.mockReturnValueOnce(write.promise)
