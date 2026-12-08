@@ -93,6 +93,15 @@ describe('Session operation argument decoding', () => {
     ).resolves.toBe('baseRef: Session Worktree base ref must be a string or null.')
   })
 
+  it('refuses a worktree plan that still names the field environmentMode', async () => {
+    // Revision 34 renamed the field (ADR 0080); it stays required so an old client is refused.
+    await expect(
+      refusal(
+        validateWorktreePlan({ environmentMode: 'worktree', baseRef: null, startFromOrigin: true }),
+      ),
+    ).resolves.toBe('workspaceKind: is missing')
+  })
+
   it('leaves an omitted optional argument undefined', async () => {
     await expect(Effect.runPromise(validateWorkspaceSelection(undefined))).resolves.toBeUndefined()
     await expect(Effect.runPromise(validateWorktreePlan(undefined))).resolves.toBeUndefined()
