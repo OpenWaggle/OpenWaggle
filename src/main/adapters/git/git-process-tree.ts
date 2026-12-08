@@ -164,8 +164,9 @@ export function superviseGitChild(
 
   /** Signals what `ps` listed below Git, then Git; nothing once Git exited, Git's result stands. */
   const endPosixTree = async (pid: number, reason: GitChildStop) => {
-    const tree = await descendantsOf(pid)
-    if (exited) return
+    // Git may exit while the table is read: its pid, and the ones listed below it, are not ours then.
+    const tree = await descendantsOf(pid).then((listed) => (exited ? null : listed))
+    if (tree === null) return
     stoppedBy = reason
     for (const member of [...tree].reverse()) signal(member.pid, 'SIGTERM')
     signal(pid, 'SIGTERM')
