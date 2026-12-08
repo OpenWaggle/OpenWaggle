@@ -283,10 +283,8 @@ export function machineHandle<C extends MachineGuiChannel>(
     throw new Error(`Machine IPC channel is not declared: ${String(channel)}`)
   }
   rawHandle(channel, async (event, ...args) => {
-    const remoteArgs = options.prepareRemoteArgs
-      ? await options.prepareRemoteArgs(event, ...args)
-      : args
-    const laneKey = options.laneKey ? options.laneKey(event, ...args) : channel
+    const remoteArgs = (await options.prepareRemoteArgs?.(event, ...args)) ?? args
+    const laneKey = options.laneKey?.(event, ...args) ?? channel
     const wait = { signal: options.signal?.(event, ...args), timeoutMs: options.timeoutMs }
     return requestGuiMachine(channel, laneKey, remoteArgs, wait).catch((error: unknown) => {
       if (error instanceof GuiMachineConnectionUnavailableError) {
