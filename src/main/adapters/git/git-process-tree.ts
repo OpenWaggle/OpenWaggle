@@ -160,9 +160,10 @@ export function superviseGitChild(
   let stoppedBy: GitChildStop | null = null
   let ended: Promise<void> | null = null
   let outputTimer: ReturnType<typeof setTimeout> | null = null
+  let disposed = false
   child?.onExit(() => {
     exited = true
-    outputTimer = setTimeout(() => child.destroyOutput(), GIT_OUTPUT_AFTER_EXIT_MS)
+    if (!disposed) outputTimer = setTimeout(() => child.destroyOutput(), GIT_OUTPUT_AFTER_EXIT_MS)
   })
 
   /** Signals what `ps` listed below Git, then Git; nothing once Git exited, Git's result stands. */
@@ -216,6 +217,7 @@ export function superviseGitChild(
       if (ended) await ended
     },
     dispose() {
+      disposed = true
       if (timer) clearTimeout(timer)
       if (outputTimer) clearTimeout(outputTimer)
       limits.signal?.removeEventListener('abort', onAbort)
