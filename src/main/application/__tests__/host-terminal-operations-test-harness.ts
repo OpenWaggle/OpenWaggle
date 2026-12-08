@@ -211,7 +211,7 @@ const connection = fromPartial<HostMachineConnection>({
 export function hostOperation(channel: (typeof MACHINE_V1_TERMINAL_CHANNELS)[number]) {
   return (...args: unknown[]) => {
     const operation: Effect.Effect<unknown, Error, TerminalService | TerminalEventSink> =
-      dispatchTerminalMachineOperation(channel, args, { connection, negotiatedRevision: 34 })
+      dispatchTerminalMachineOperation(channel, args, { connection, negotiatedRevision: 35 })
     return Effect.runPromise(
       Effect.provide(operation, Layer.merge(TestTerminalServiceLayer, NoopTerminalEventSinkLayer)),
     )

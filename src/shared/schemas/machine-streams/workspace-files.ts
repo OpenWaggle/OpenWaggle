@@ -1,7 +1,7 @@
 import { Schema } from '@shared/schema'
 
 /**
- * The workspace files area's machine streams and acknowledgements (revision 34, ADR 0079,
+ * The workspace files area's machine streams and acknowledgements (revision 35, ADR 0079,
  * package D). `local-session-machine.ts` folds every area's declarations into the stream kinds,
  * the data they carry and the `stream-ack` union, so the area changes them here only.
  */

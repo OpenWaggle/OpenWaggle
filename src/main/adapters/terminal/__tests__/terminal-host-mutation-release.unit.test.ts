@@ -12,7 +12,7 @@ import {
   workDirA,
 } from './terminal-service-actions-test-harness'
 
-// Terminals run in the Session Host since revision 34 (ADR 0079), so a Host mutation fences them
+// Terminals run in the Session Host since revision 35 (ADR 0079), so a Host mutation fences them
 // in process: no desktop bridge round trip sits between the mutation and the next open.
 describe('Host mutation completion and real terminal admission', () => {
   beforeEach(setupTerminalServiceActionsTest)

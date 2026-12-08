@@ -25,7 +25,7 @@ async function installSlowPreCommitHook(repository: string, log: string) {
 }
 
 /*
- * Before revision 34 a commit ran in the desktop app and a worktree removal in the Session Host,
+ * Before revision 35 a commit ran in the desktop app and a worktree removal in the Session Host,
  * each with its own copy of the mutation lock, so they did not wait for each other. Both run in
  * the Host now and take the one lock of the repository (ADR 0079).
  */

@@ -24,7 +24,7 @@ function dispatch(caller: Parameters<typeof dispatchHostMachineRequest>[0]['call
       caller,
       channel: 'test:no-such-channel',
       args: [],
-      context: { connection, negotiatedRevision: 34 },
+      context: { connection, negotiatedRevision: 35 },
     }).pipe(Effect.provide(unusedHostServices)),
   )
 }

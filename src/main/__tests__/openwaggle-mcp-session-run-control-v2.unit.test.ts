@@ -130,12 +130,13 @@ describe('OpenWaggle MCP Session Run Control v2 adapter', () => {
     ).toThrow('run_authorization_override_requires_idle_session')
   })
 
-  it('sets Session thinking and Run authorization only on a message or start', () => {
+  it('sets the Session model and thinking and Run authorization only on a message or start', () => {
     expect(
       buildMcpSessionPayloadV2({
         operation: 'message',
         sessionId: 'worker',
         message: 'Think harder about this one.',
+        model: 'openai/gpt-5.4',
         thinking: 'high',
         yolo: true,
       }),
@@ -144,7 +145,7 @@ describe('OpenWaggle MCP Session Run Control v2 adapter', () => {
         command: {
           operation: 'message',
           runAuthorizationOverride: 'yolo',
-          input: { thinkingLevel: 'high' },
+          input: { modelId: 'openai/gpt-5.4', thinkingLevel: 'high' },
         },
       },
     })
@@ -156,12 +157,16 @@ describe('OpenWaggle MCP Session Run Control v2 adapter', () => {
     for (const target of activeRunTargets) {
       // The schema accepts the keys so the caller gets the Host's code, not a schema error.
       for (const settings of [
+        { model: 'openai/gpt-5.4' },
         { thinking: 'high' },
         { yolo: true },
         { runAuthorizationOverride: 'ask-for-approval' },
       ] as const) {
         expect(acceptsSessionInput({ ...target, ...settings })).toBe(true)
       }
+      expect(() => buildMcpSessionPayloadV2({ ...target, model: 'openai/gpt-5.4' })).toThrow(
+        'model_requires_idle_session',
+      )
       expect(() => buildMcpSessionPayloadV2({ ...target, thinking: 'high' })).toThrow(
         'thinking_level_requires_idle_session',
       )

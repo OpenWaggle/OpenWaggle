@@ -1,13 +1,13 @@
 import type { SchemaType } from '@shared/schema'
 import type { hostUiV1RequestSchema, hostUiWireValueSchema } from '@shared/schemas/host-ui-protocol'
-import { HOST_UI_REVISION_34_REQUIRED_CHANNELS } from './host-ui-machine-channels/revision-34'
+import { HOST_UI_REVISION_35_REQUIRED_CHANNELS } from './host-ui-machine-channels/revision-35'
 import type { IpcInvokeChannel } from './ipc'
 
 export {
-  HOST_UI_REVISION_34_ARGUMENT_COUNTS,
-  HOST_UI_REVISION_34_READ_ONLY_CHANNELS,
-  HOST_UI_REVISION_34_REQUIRED_CHANNELS,
-} from './host-ui-machine-channels/revision-34'
+  HOST_UI_REVISION_35_ARGUMENT_COUNTS,
+  HOST_UI_REVISION_35_READ_ONLY_CHANNELS,
+  HOST_UI_REVISION_35_REQUIRED_CHANNELS,
+} from './host-ui-machine-channels/revision-35'
 
 export const HOST_UI_CONTRACT_VERSION = 1 as const
 /**
@@ -204,7 +204,7 @@ export const HOST_BACKED_MCP_GUI_CHANNELS = [
  * Adding a channel is a protocol change and must be reviewed alongside its Host dispatcher.
  */
 export const HOST_BACKED_GUI_CHANNELS = [
-  ...HOST_UI_REVISION_34_REQUIRED_CHANNELS,
+  ...HOST_UI_REVISION_35_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_33_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_31_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_30_REQUIRED_CHANNELS,

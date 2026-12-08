@@ -1,6 +1,6 @@
 import type {
-  HOST_UI_REVISION_34_TERMINAL_READ_ONLY_CHANNELS,
-  HOST_UI_REVISION_34_TERMINAL_SETTLING_CHANNELS,
+  HOST_UI_REVISION_35_TERMINAL_READ_ONLY_CHANNELS,
+  HOST_UI_REVISION_35_TERMINAL_SETTLING_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/terminal'
 import type { DrainDecisions } from './drain-decisions'
 
@@ -11,6 +11,6 @@ import type { DrainDecisions } from './drain-decisions'
  * and the desktop app's quit can still close them.
  */
 export const TERMINAL_DRAIN_DECISIONS = {} satisfies DrainDecisions<
-  typeof HOST_UI_REVISION_34_TERMINAL_READ_ONLY_CHANNELS,
-  typeof HOST_UI_REVISION_34_TERMINAL_SETTLING_CHANNELS
+  typeof HOST_UI_REVISION_35_TERMINAL_READ_ONLY_CHANNELS,
+  typeof HOST_UI_REVISION_35_TERMINAL_SETTLING_CHANNELS
 >

@@ -14,9 +14,9 @@ import {
 } from '@shared/schemas/session-resource'
 import { SessionId } from '@shared/types/brand'
 import {
-  HOST_UI_REVISION_34_REQUIRED_CHANNELS,
-  type HostUiRevision34Channel,
-} from '@shared/types/host-ui-machine-channels/revision-34'
+  HOST_UI_REVISION_35_REQUIRED_CHANNELS,
+  type HostUiRevision35Channel,
+} from '@shared/types/host-ui-machine-channels/revision-35'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import * as Effect from 'effect/Effect'
 import { SessionRepository } from '../ports/session-repository'
@@ -36,17 +36,17 @@ import {
 import { withSessionResourceLock } from './session-resource-lock'
 import { recordSessionChangeRequest } from './session-resource-recording'
 
-/** Revision 34 routes `sessions:resources:prepare-attachment` through the attachments area. */
+/** Revision 35 routes `sessions:resources:prepare-attachment` through the attachments area. */
 export type HostUiSessionResourceChannel = Exclude<
   Extract<HostBackedGuiChannel, `sessions:resources:${string}`>,
-  HostUiRevision34Channel
+  HostUiRevision35Channel
 >
 
-const REVISION_34_CHANNELS: ReadonlySet<string> = new Set(HOST_UI_REVISION_34_REQUIRED_CHANNELS)
+const REVISION_35_CHANNELS: ReadonlySet<string> = new Set(HOST_UI_REVISION_35_REQUIRED_CHANNELS)
 
-/** A `sessions:*` channel that no revision 34 machine area owns. */
+/** A `sessions:*` channel that no revision 35 machine area owns. */
 export function isSessionChannelOutsideMachineAreas(channel: HostBackedGuiChannel) {
-  return channel.startsWith('sessions:') && !REVISION_34_CHANNELS.has(channel)
+  return channel.startsWith('sessions:') && !REVISION_35_CHANNELS.has(channel)
 }
 
 const LEGACY_PAGE_SIZE = 100

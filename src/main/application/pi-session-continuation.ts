@@ -99,15 +99,17 @@ export function continueWithPiSessionSettings(
         ...(change.activeRunId ? { runId: change.activeRunId } : {}),
       }
     }
-    const continued = yield* continuationModel(snapshot, projectPath)
+    // A model the Run's message chose stays the Session's; only its level is clamped to it.
+    const continued = options.modelId ? undefined : yield* continuationModel(snapshot, projectPath)
     if (continued) {
       note(yield* settings.value.setModel(sessionId, SupportedModelId(continued.id), changeOptions))
     }
     const projections = yield* Effect.serviceOption(SessionProjectionRepository)
     const current =
-      continued || Option.isNone(projections)
+      options.modelId ??
+      (continued || Option.isNone(projections)
         ? undefined
-        : (yield* projections.value.getOptional(sessionId))?.executionModel
+        : (yield* projections.value.getOptional(sessionId))?.executionModel)
     const model = continued ?? (current ? yield* lookUpModel(current, projectPath) : undefined)
     // A level the Run's message chose stays, clamped to the model the Session continues with.
     const chosen = options.thinkingLevel
@@ -136,10 +138,12 @@ export function continueWithPiSessionSettings(
 }
 
 /**
- * What the starting Run's message set itself. A thinking level it chose stays: the Pi file's
- * continuation then sets only the model, and the level is clamped to what that model offers.
+ * What the starting Run's message set itself. A model or thinking level it chose stays: the Pi
+ * file's continuation then sets only the other one, and the level is clamped to the model the
+ * Session continues with.
  */
 export interface RunStartChoice {
+  readonly modelId?: SupportedModelId
   readonly thinkingLevel?: ThinkingLevel
 }
 

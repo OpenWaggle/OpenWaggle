@@ -20,7 +20,8 @@ import { applyMigrations, withMigrationDatabase } from './database-migrations.te
 /**
  * An update from v1.0.0-beta.52 (ADR 0079): its database stops at migration 94 and its desktop
  * window owned the terminals. The desktop broker, its owner repository and the command queue are
- * unchanged since that tag, so the receipt written here is the one beta.52 writes.
+ * unchanged since that tag, v1.0.0-beta.53 included, so the receipt written here is the one
+ * beta.52 and beta.53 write.
  */
 const BETA52_LAST_MIGRATION_ID = SESSION_PROJECT_MOVE_MIGRATION_ID
 const OLD_HOST = 'host-beta52'

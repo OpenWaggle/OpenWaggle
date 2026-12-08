@@ -7,7 +7,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { type Mock, vi } from 'vitest'
 import type { PreparedAttachment } from '@shared/types/agent'
-import type { HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS } from '@shared/types/host-ui-machine-channels/attachments'
+import type { HOST_UI_REVISION_35_ATTACHMENTS_CHANNELS } from '@shared/types/host-ui-machine-channels/attachments'
 import {
   SessionControlAttachmentService,
   type SessionControlAttachmentServiceShape,
@@ -139,7 +139,7 @@ vi.mock('electron', () => ({
   },
 }))
 
-type AttachmentChannel = (typeof HOST_UI_REVISION_34_ATTACHMENTS_CHANNELS)[number]
+type AttachmentChannel = (typeof HOST_UI_REVISION_35_ATTACHMENTS_CHANNELS)[number]
 
 const TestAttachmentStore = Layer.succeed(
   SessionControlAttachmentService,

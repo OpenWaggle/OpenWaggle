@@ -1078,6 +1078,22 @@ _Avoid_: desktop app release tag
 A GitHub Release scoped to one OpenWaggle publishable package version and its package release tag.
 _Avoid_: combined package release, desktop app GitHub release
 
+**Community server**:
+The OpenWaggle Discord server where users chat, get quick help, and receive **Release announcements**, and where maintainers and contributors agree in the open on what gets built and who builds it. An agreement counts only once it is written into the GitHub issue. A question or idea can start either here or in GitHub Discussions, for people without Discord, and maintainers link a conversation in one from the other when it helps. Bugs and feature requests belong in GitHub issues.
+_Avoid_: support channel, Discord support
+
+**Release announcement**:
+The one Discord embed message that tells the OpenWaggle community about one published desktop app version or one published package version, carrying that version's changelog entry.
+_Avoid_: release notification, Discord changelog, release ping
+
+**Release announcement channel**:
+A followable Discord announcement channel in the OpenWaggle community server that receives **Release announcements**: `#releases` for desktop app versions on every update channel, `#package-releases` for OpenWaggle publishable package versions.
+_Avoid_: release feed, changelog channel
+
+**Release pings**:
+The opt-in Discord role mentioned only for a Stable desktop app version, in a separate short message after its **Release announcement** that is never published to following servers.
+_Avoid_: @everyone release ping, prerelease ping
+
 **Package documentation page**:
 A website documentation page that comprehensively explains an OpenWaggle publishable package.
 _Avoid_: package README as the only documentation
@@ -1703,7 +1719,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - Setting a session override to **YOLO (Full access)** is stronger than approving one request because it may automatically resolve the current **Authorization request** and subsequent Authorization requests, so `sessions:authorization` is never implied by `sessions:approve`, session ownership, or run ownership.
 - A **Run authorization override** is selected when a command creates a run, applies only to that run and its spawned descendants, and requires no persistent session mutation.
 - A request for a **Run authorization override** above the caller's **Authorization ceiling** fails explicitly rather than silently downgrading or changing the session's persistent mode.
-- The **Hive CLI** accepts a **Run authorization override** and a **Session thinking level** only on commands that start a run on an idle Session: `launch`, `spawn`, and a `start` or adaptive `message` that starts one (`create` accepts a thinking level but no override, since it starts no run). A `message` that would be queued, and every `follow-up`, `steer`, and `replace`, refuses them with `run_authorization_override_requires_idle_session` or `thinking_level_requires_idle_session`.
+- The **Hive CLI** and the **Hive tool** accept a **Run authorization override**, a Session's model and a **Session thinking level** only on commands that start a run on an idle Session: `launch`, `spawn`, and a `start` or adaptive `message` that starts one (`create` accepts a model and a thinking level but no override, since it starts no run). A `message` that would be queued, and every `follow-up`, `steer`, and `replace`, refuses them with `run_authorization_override_requires_idle_session`, `model_requires_idle_session` or `thinking_level_requires_idle_session`. A model on `start` or `message` becomes the Session's model under the same **Provider restriction** as a model picked in the Session (`model_provider_restricted`), and only from the project's model list (`model_not_found`), so any caller that may start a run in a Session may change its model, and a Worker whose run failed on its provider can start again on another model with its transcript and Delegation.
 - The **Hive CLI** uses the canonical Session Control action names and never collapses Message submission, Steering message, Run replacement, and Run interruption into an ambiguous send operation.
 - `hive launch` atomically returns an independent root session and its initial run identities, while `hive spawn` returns the child session, initial run, and Delegation Contract identities; later contract operations are the **Hive CLI**'s Delegation subcommands.
 - The **Hive CLI** exposes every Delegation operation the **Hive tool** has, under the same names (`delegations-list`, `delegations-read`, `delegation-submit`, `delegation-accept`, `delegation-request-revision`, `delegation-reopen`, `delegation-cancel`, `delegation-claim`, `delegation-dependency`, `delegation-amend`, `delegations-conflicts`, `delegation-verify`, …), with parent, child, project, state, dependency, and conflict filters where applicable.
@@ -2139,6 +2155,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - **Package API snapshot checks** should use API Extractor-style declaration reports if practical, otherwise a deterministic repository-owned declaration snapshot script.
 - An **OpenWaggle publishable package** has its own **Package changelog** and **Package release tag**.
 - An **OpenWaggle publishable package** has its own **Package GitHub release**.
+- A published desktop app version gets exactly one **Release announcement** in `#releases`; each **Package GitHub release** gets exactly one in `#package-releases`.
 - An **OpenWaggle publishable package** has a **Package README** and a comprehensive **Package documentation page** on openwaggle.ai.
 - **Package API snapshots** are internal validation artifacts and are not explained in user-facing **Package documentation pages** or **Package READMEs**.
 - Package documentation pages live in the **Packages documentation section**.

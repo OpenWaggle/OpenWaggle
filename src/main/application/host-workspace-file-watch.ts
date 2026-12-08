@@ -14,7 +14,7 @@ import type { HostMachineDispatchContext, HostMachineStream } from './host-machi
 import { authorizeHostUiWorkspaceProject } from './workspace-project-authorization'
 
 /**
- * The Files panel's watcher as a machine stream (revision 34, ADR 0079, plan §4.2). A desktop
+ * The Files panel's watcher as a machine stream (revision 35, ADR 0079, plan §4.2). A desktop
  * connection's watch of a folder opens one `workspace-files-changed` stream, which joins the
  * folder's watcher as a subscriber; an unwatch, or the connection closing, closes the stream and
  * leaves the watcher, which stops after its last subscriber.

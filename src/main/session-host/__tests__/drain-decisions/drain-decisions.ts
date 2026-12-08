@@ -5,7 +5,7 @@
  * `WORKING_HOST_UI_READS` too). A settling channel changes state but starts no work, such as
  * answering or cancelling work already running, so it `settles`: the Host admits it, and the area
  * names why with a comment. The type makes an area decide every channel its
- * `HOST_UI_REVISION_34_<AREA>_READ_ONLY_CHANNELS` and `_SETTLING_CHANNELS` list, and no other.
+ * `HOST_UI_REVISION_35_<AREA>_READ_ONLY_CHANNELS` and `_SETTLING_CHANNELS` list, and no other.
  */
 export type DrainDecisions<
   ReadOnlyChannels extends readonly string[],

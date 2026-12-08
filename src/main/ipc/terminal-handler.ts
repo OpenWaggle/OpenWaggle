@@ -3,6 +3,7 @@ import type { MachineStreamEvent } from '@shared/types/local-session-protocol'
 import {
   type TerminalKey,
   type TerminalPaneEventPayload,
+  type TerminalWindowEventPayload,
   terminalKeyOf,
 } from '@shared/types/terminal'
 import * as Effect from 'effect/Effect'
@@ -24,6 +25,7 @@ import { broadcastToWindows } from '../utils/broadcast'
 import {
   forgetPage,
   forgetPane,
+  notePaneOpenFailure,
   pageSurfaceOf,
   rememberPane,
   surfaceOfPage,
@@ -157,10 +159,12 @@ function requestReattach() {
     const surface = surfaceOfPage(pageSurface)
     if (surface === null) continue
     for (const pane of panes) {
-      const reattach: TerminalPaneEventPayload = {
+      // A pane a stopping Host refused learns it, so it may start its shell now.
+      const refusal = pane.refusal === null ? {} : { refusal: pane.refusal }
+      const reattach: TerminalWindowEventPayload = {
         ownerKey: pane.ownerKey,
         terminalId: pane.terminalId,
-        event: { type: 'reattach-required' },
+        event: { type: 'reattach-required', ...refusal },
       }
       try {
         surface.send('terminal:event', reattach)
@@ -200,6 +204,11 @@ function registerTerminalRequestHandlers() {
         const terminal = openInputTerminal(input)
         if (terminal !== null) rememberPane(pageSurface, terminal)
         return [input, pageSurface]
+      },
+      onRemoteFailure: (error, [input, pageSurface]) => {
+        const terminal = openInputTerminal(input)
+        if (terminal === null || typeof pageSurface !== 'string') return
+        notePaneOpenFailure(channel, error, pageSurface, terminal)
       },
     })
   }

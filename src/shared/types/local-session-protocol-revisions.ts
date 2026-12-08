@@ -1,5 +1,6 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 34 as const
-export const LOCAL_SESSION_MACHINE_WORK_REVISION = 34 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 35 as const
+export const LOCAL_SESSION_MACHINE_WORK_REVISION = 35 as const
+export const LOCAL_SESSION_RUN_START_MODEL_REVISION = 34 as const
 export const LOCAL_SESSION_CHATS_REVISION = 33 as const
 export const LOCAL_SESSION_DESKTOP_NOTIFICATIONS_REVISION = 31 as const
 export const LOCAL_SESSION_WORKTREE_INVENTORY_REVISION = 30 as const
@@ -116,13 +117,21 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * person moves a Chat to a project with `sessions:move-to-project` (local-ui-v1
  * `move-to-project`), and a moved Session's details say so (`movedFromChat`). `sessions:chat-folder-files` lists
  * the files in the Chat folder a Session works in, or else owns, for the header's Files button.
- * Revision 34 moves machine work into the Session Host (ADR 0079): the Host answers the
+ * Revision 34 lets a `message` or `start` that starts a Run on an idle Session set the Session's
+ * model (`input.modelId`, a canonical `provider/model` reference), as it sets the thinking level:
+ * a revision-33 Host decodes the input exactly and would reject it. Before admission the Host
+ * refuses a model the Session's project refuses (`model_provider_restricted`) or does not list
+ * (`model_not_found`); a `message` that would be queued with a model is then refused with
+ * `model_requires_idle_session`.
+ * Revision 35 moves machine work into the Session Host (ADR 0079): the Host answers the
  * channels each area lists under `host-ui-machine-channels/`, and one persistent desktop
  * connection carries `machine` frames, which run in lanes, and machine streams, whose frames the
  * client acknowledges (`stream-ack`). The sessionless `client-request`, `provider-sign-in-status`
- * and `git-operation-progress` events are new, which a revision-33 client decodes exactly and
- * would reject. The supported window narrows to this one revision: a revision-34 desktop app owns
+ * and `git-operation-progress` events are new, which a revision-34 client decodes exactly and
+ * would reject. The supported window narrows to this one revision: a revision-35 desktop app owns
  * no terminal, so it cannot serve an older Host's terminal operations, and an older app is refused.
+ * A revision-35 app that finds an older Host offers only 35; the older Host answers
+ * `host_upgrade_pending` and the app waits for it to drain and hand over.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
@@ -295,7 +304,12 @@ export const LOCAL_SESSION_REVISION_33_CAPABILITIES = [
 
 export const LOCAL_SESSION_REVISION_34_CAPABILITIES = [
   ...LOCAL_SESSION_REVISION_33_CAPABILITIES,
+  'sessions:run-start-model-v1',
+] as const
+
+export const LOCAL_SESSION_REVISION_35_CAPABILITIES = [
+  ...LOCAL_SESSION_REVISION_34_CAPABILITIES,
   'host:machine-work-v1',
 ] as const
 
-export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_34_CAPABILITIES
+export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_35_CAPABILITIES

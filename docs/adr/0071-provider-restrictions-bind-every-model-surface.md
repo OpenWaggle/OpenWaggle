@@ -42,7 +42,8 @@ surface leaves the other three as leaks.
 - **An existing Session is held to the restriction from its next Run.** A Run already in flight
   is never interrupted, but every Run start, manual compaction and summarizing tree navigation
   checks the Session's stored model, and switching an existing Session's model is refused on the
-  Host for every caller. The Session's model was a person's choice, so it counts as named: a
+  Host for every caller, from the desktop picker or from a `message` or `start` that names a
+  model (`model_provider_restricted`; amended 2026-12-08). The Session's model was a person's choice, so it counts as named: a
   refused provider fails the request with the provider and a prompt to pick another model,
   instead of swapping the model silently. A fork, a clone and a plain navigation call no model
   and stay allowed; the fork's model is derived. A title never bills a refused Session model:

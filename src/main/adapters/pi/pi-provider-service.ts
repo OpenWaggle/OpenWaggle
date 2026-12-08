@@ -145,11 +145,13 @@ async function fileStamp(filePath: string) {
  * Reuses a project's provider catalog for a short while. A read is keyed by the project, the
  * OpenWaggle extensions it runs and the state of the files Pi builds the catalog from, so a sign-in
  * or a changed extension selection reads it again at once; anything else is at most
- * `PROVIDER_CATALOG_CACHE_TTL_MS` old. Concurrent reads share one load; a failed load is not kept.
+ * `PROVIDER_CATALOG_CACHE_TTL_MS` old. Concurrent reads share one load; a failed load is not kept,
+ * nor one `keep` refuses, such as a catalog read before Pi's provider availability settled (#603).
  */
 export function createProviderCatalogCache<Catalog>(options: {
   readonly agentDir: string
   readonly now?: () => number
+  readonly keep?: (catalog: Catalog) => boolean
 }) {
   const now = options.now ?? Date.now
   const entries = new Map<
@@ -172,9 +174,12 @@ export function createProviderCatalogCache<Catalog>(options: {
       if (cached) return cached.catalog
       const catalog = load()
       entries.set(key, { expiresAt: time + PROVIDER_CATALOG_CACHE_TTL_MS, catalog })
-      catalog.catch(() => {
+      const forget = () => {
         if (entries.get(key)?.catalog === catalog) entries.delete(key)
-      })
+      }
+      catalog.then((loaded) => {
+        if (options.keep && !options.keep(loaded)) forget()
+      }, forget)
       return catalog
     },
   }
@@ -208,7 +213,11 @@ export const ProviderServiceLive = Layer.effect(
       projectOverridesRepository: yield* ExtensionProjectOverridesRepository,
     } satisfies OpenWagglePiExtensionSelectionServices
     // Every unnamed Session start reads the project's catalog to check its default (ADR 0074).
-    const cache: ProviderCatalogCache = createProviderCatalogCache({ agentDir: getPiAgentDir() })
+    const cache: ProviderCatalogCache = createProviderCatalogCache({
+      agentDir: getPiAgentDir(),
+      // A catalog read before Pi's provider availability settled may show providers signed out.
+      keep: (snapshot) => snapshot.availabilitySettled,
+    })
 
     return ProviderService.of({
       get: (providerId, projectPath) =>

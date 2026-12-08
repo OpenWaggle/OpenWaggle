@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 interface MachineHandleOptions {
   readonly laneKey?: (event: unknown, ...args: unknown[]) => string
   readonly prepareRemoteArgs?: (event: unknown, ...args: unknown[]) => readonly unknown[]
+  readonly onRemoteFailure?: (error: unknown, remoteArgs: readonly unknown[]) => void
 }
 
 const mocks = vi.hoisted(() => ({
@@ -49,8 +50,11 @@ vi.mock('../../desktop-shell/renderer-surfaces', () => ({
 vi.mock('../../utils/broadcast', () => ({ broadcastToWindows: mocks.broadcast }))
 
 const { cleanupTerminals, registerTerminalHandlers } = await import('../terminal-handler')
-const { GuiMachineConnectionUnavailableError, GuiMachineRequestAbortedError } =
-  await import('../../session-host/gui-machine-request')
+const {
+  GuiMachineConnectionLostError,
+  GuiMachineConnectionUnavailableError,
+  GuiMachineRequestAbortedError,
+} = await import('../../session-host/gui-machine-request')
 const { LocalSessionClientProtocolError } =
   await import('../../session-host/local-session-client-protocol-error')
 
@@ -70,6 +74,11 @@ function handle(channel: string) {
     lane: (event: unknown, ...args: unknown[]) => options.laneKey?.(event, ...args),
     remoteArgs: (event: unknown, ...args: unknown[]) =>
       options.prepareRemoteArgs?.(event, ...args) ?? args,
+    /** The call as the Host refused it, with what was sent. */
+    refused: (error: unknown, event: unknown, ...args: unknown[]) => {
+      const remoteArgs = options.prepareRemoteArgs?.(event, ...args) ?? args
+      options.onRemoteFailure?.(error, remoteArgs)
+    },
   }
 }
 
@@ -278,5 +287,43 @@ describe('the window relay for Host terminals', () => {
 
     const reattached = surface.send.mock.calls.map(([, payload]) => payload.terminalId)
     expect(reattached).toEqual(['third'])
+  })
+
+  it('names a stopping Host refusal when it asks the pane to open again, once', () => {
+    const { event, surface } = windowSurface(nextSurfaceId)
+    const draining = new LocalSessionClientProtocolError('host_draining', 'Stopping.')
+    handle('terminal:open').refused(draining, event, OPEN_INPUT)
+    // An open or a Retry that found no Host, or a Retry that failed as a toast: the refusal still
+    // describes the pane.
+    const lost = new GuiMachineConnectionLostError('terminal:open')
+    handle('terminal:open').refused(lost, event, OPEN_INPUT)
+    handle('terminal:open').refused(
+      new GuiMachineConnectionUnavailableError('o'),
+      event,
+      OPEN_INPUT,
+    )
+    const absent = new GuiMachineConnectionUnavailableError('terminal:restart')
+    handle('terminal:restart').refused(absent, event, OPEN_INPUT)
+    const failed = new LocalSessionClientProtocolError('command_failed', 'No.')
+    handle('terminal:restart').refused(failed, event, OPEN_INPUT)
+    // A closed tab is not asked to open.
+    const closed = { ...OPEN_INPUT, terminalId: 'closed' }
+    handle('terminal:open').refused(draining, event, closed)
+    handle('terminal:close').remoteArgs(event, 'session-1', 'closed', false)
+    const other = { ...OPEN_INPUT, terminalId: 'other' }
+    handle('terminal:open').refused(draining, event, other)
+    handle('terminal:open').refused(failed, event, other)
+
+    for (const listener of mocks.reconnected) listener()
+    for (const listener of mocks.reconnected) listener()
+
+    expect(surface.send.mock.calls.map(([, payload]) => payload)).toEqual([
+      {
+        ownerKey: 'session-1',
+        terminalId: 'main',
+        event: { type: 'reattach-required', refusal: 'host_draining' },
+      },
+      { ownerKey: 'session-1', terminalId: 'other', event: { type: 'reattach-required' } },
+    ])
   })
 })

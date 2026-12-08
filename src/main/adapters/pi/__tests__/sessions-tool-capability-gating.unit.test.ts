@@ -138,7 +138,7 @@ describe('Hive tool capability gating', () => {
     expect(text).not.toMatch(/start for an idle Session|\bstart accepts|Sending start/)
     expect(text).toMatch(/Use spawn for a new Worker Session/)
     expect(text).toMatch(
-      /spawn accepts thinking as the new Session's starting level and authorization/,
+      /spawn accepts model and thinking as the new Session's starting model and level and authorization/,
     )
     expect(text).toMatch(/follow_up for durable work after its current Run/)
     expect(text).toMatch(/steer to append to one exact active Run/)

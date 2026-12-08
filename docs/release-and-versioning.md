@@ -511,6 +511,41 @@ title should read as a changelog line:
 Planned post-v1 guard: a CI check that fails when a PR changes a covered surface's contract without
 a `!` title.
 
+### Release announcements
+
+Every published desktop app version and package version gets one message in the OpenWaggle
+community Discord server ([openwaggle.ai/discord](https://openwaggle.ai/discord)), carrying its
+GitHub Release notes (`scripts/discord-release-announcement.ts`).
+
+- App versions on every update channel go to `#releases`, package versions to `#package-releases`.
+  Both are Announcement channels, so other servers can follow them. Past releases were not posted.
+- An `Announce on Discord` job runs after `release` in `release.yml` and after `publish` in
+  `package-release.yml`. It reads the published GitHub Release with `gh release view`, so a draft
+  is never announced, and posts the notes as one embed. Headings become bold lines, and notes over
+  Discord's 4,096-character limit are cut at the last whole line that fits, followed by the links to
+  the full notes.
+- Only a Stable app version mentions the opt-in **Release pings** role, in a second short message
+  that is not published to following servers, where the role does not exist and would show as a
+  deleted role. The announcement itself mentions nobody: every mention in the notes, such as
+  `@everyone` in a PR title, is turned off (`allowed_mentions`).
+- A bot posts the message, then publishes it to following servers; a webhook cannot publish. Before
+  it posts, the bot looks for its own messages about the same release among the channel's newest
+  100, so a rerun never posts either message twice and only does what is left.
+- A Discord failure (an outage, a missing permission, a rate limit over 60 seconds) fails only that
+  job. The release stays published. Fix the cause and use **Re-run failed jobs**.
+- Configuration lives in the `discord` GitHub environment, which both jobs use and which accepts
+  deployments only from `main`: the secret
+  `DISCORD_BOT_TOKEN` and the variables `DISCORD_RELEASES_CHANNEL_ID`,
+  `DISCORD_PACKAGE_RELEASES_CHANNEL_ID` and `DISCORD_RELEASE_PINGS_ROLE_ID`. Without a channel
+  variable the job records a notice and posts nothing; with a channel but no token it fails.
+  Without the role variable a Stable version is announced with no ping, and the job records a
+  notice.
+- The bot needs View Channel, Send Messages, Embed Links and Read Message History in both
+  channels, and nothing server-wide. The **Release pings** role must allow anyone to mention it.
+  Publishing its own message needs no Manage Messages permission.
+- `node scripts/discord-release-announcement.ts --kind app --release <gh release view JSON>
+  --dry-run` prints the message without sending it.
+
 ## Npm Package Publishing
 
 OpenWaggle has a separate npm package publishing workflow for public package APIs. This workflow is distinct from the desktop app release train and does not use the root app version.

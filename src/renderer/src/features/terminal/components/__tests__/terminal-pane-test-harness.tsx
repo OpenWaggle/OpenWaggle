@@ -1,6 +1,6 @@
 import { TERMINAL } from '@shared/constants/resource-limits'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import type { TerminalPaneEventPayload, TerminalInputIdentity } from '@shared/types/terminal'
+import type { TerminalWindowEventPayload, TerminalInputIdentity } from '@shared/types/terminal'
 import { type RenderResult, render } from '@testing-library/react'
 import { type Mock, vi } from 'vitest'
 import { useComposerStore } from '@/features/composer/state'
@@ -42,8 +42,8 @@ export interface TerminalPaneMocks {
   readonly fitTerminal: Mock
   readonly terminalInstances: TerminalInstanceMock[]
   readonly searchAddonInstances: SearchAddonInstanceMock[]
-  readonly getEventHandler: () => ((payload: TerminalPaneEventPayload) => void) | null
-  readonly setEventHandler: (handler: (payload: TerminalPaneEventPayload) => void) => void
+  readonly getEventHandler: () => ((payload: TerminalWindowEventPayload) => void) | null
+  readonly setEventHandler: (handler: (payload: TerminalWindowEventPayload) => void) => void
   readonly setInputHandler: (handler: (data: string) => void) => void
   readonly setKeyHandler: (handler: (event: KeyboardEvent) => boolean) => void
   readonly setSelectionHandler: (handler: () => void) => void
@@ -73,7 +73,7 @@ export interface TerminalPaneMocks {
 const mocks: TerminalPaneMocks = vi.hoisted(() => {
   const terminalInstances: TerminalInstanceMock[] = []
   const searchAddonInstances: SearchAddonInstanceMock[] = []
-  let eventHandler: ((payload: TerminalPaneEventPayload) => void) | null = null
+  let eventHandler: ((payload: TerminalWindowEventPayload) => void) | null = null
   let inputHandler: ((data: string) => void) | null = null
   let keyHandler: ((event: KeyboardEvent) => boolean) | null = null
   let selectionHandler: (() => void) | null = null
@@ -83,7 +83,7 @@ const mocks: TerminalPaneMocks = vi.hoisted(() => {
     terminalInstances,
     searchAddonInstances,
     getEventHandler: () => eventHandler,
-    setEventHandler: (handler: (payload: TerminalPaneEventPayload) => void) => {
+    setEventHandler: (handler: (payload: TerminalWindowEventPayload) => void) => {
       eventHandler = handler
     },
     setInputHandler: (handler: (data: string) => void) => {
@@ -150,7 +150,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
     copyToClipboard: mocks.copyToClipboard,
     readFromClipboard: mocks.readFromClipboard,
     prepareAttachmentFromText: mocks.prepareAttachmentFromText,
-    onTerminalEvent: vi.fn((handler: (payload: TerminalPaneEventPayload) => void) => {
+    onTerminalEvent: vi.fn((handler: (payload: TerminalWindowEventPayload) => void) => {
       mocks.setEventHandler(handler)
       return () => undefined
     }),

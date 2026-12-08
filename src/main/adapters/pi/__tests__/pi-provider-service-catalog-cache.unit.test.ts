@@ -106,4 +106,21 @@ describe('provider catalog cache', () => {
       'catalog',
     )
   })
+
+  it('does not keep a catalog read before provider availability settled (#603)', async () => {
+    const catalogs = createProviderCatalogCache<{ readonly settled: boolean }>({
+      agentDir,
+      now: () => now,
+      keep: (catalog) => catalog.settled,
+    })
+    const load = vi
+      .fn<() => Promise<{ readonly settled: boolean }>>()
+      .mockResolvedValueOnce({ settled: false })
+      .mockResolvedValue({ settled: true })
+
+    await expect(catalogs.read('/repo', NO_EXTENSIONS, load)).resolves.toEqual({ settled: false })
+    await expect(catalogs.read('/repo', NO_EXTENSIONS, load)).resolves.toEqual({ settled: true })
+    await catalogs.read('/repo', NO_EXTENSIONS, load)
+    expect(load).toHaveBeenCalledTimes(2)
+  })
 })

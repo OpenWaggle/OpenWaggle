@@ -112,7 +112,7 @@ async function machine(
       caller: { callerId: 'gui:local-user' },
       channel,
       args: [{ kind: 'value', value }],
-      context: { connection: desktop.connection, negotiatedRevision: 34 },
+      context: { connection: desktop.connection, negotiatedRevision: 35 },
     }).pipe(Effect.provide(services)),
   )
   return result

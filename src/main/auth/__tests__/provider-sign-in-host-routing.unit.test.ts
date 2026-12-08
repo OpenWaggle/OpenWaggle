@@ -1,6 +1,6 @@
 import { requiredHostUiRevision } from '@shared/schemas/local-session-command-revision'
 import type { OAuthFlowStatus } from '@shared/types/auth'
-import { HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
+import { HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
 import { LOCAL_SESSION_MACHINE_WORK_REVISION } from '@shared/types/local-session-protocol-revisions'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -19,8 +19,8 @@ import {
 recordHostEventsPerTest()
 
 describe('provider sign-in in the Session Host (ADR 0079)', () => {
-  it('needs revision 34 for every channel it answers', () => {
-    for (const channel of HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS) {
+  it('needs revision 35 for every channel it answers', () => {
+    for (const channel of HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS) {
       expect(requiredHostUiRevision({ channel, args: [] })).toBe(
         LOCAL_SESSION_MACHINE_WORK_REVISION,
       )

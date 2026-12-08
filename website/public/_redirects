@@ -7,3 +7,7 @@
 /install https://raw.githubusercontent.com/OpenWaggle/OpenWaggle/main/scripts/install.sh 302
 /install/ https://raw.githubusercontent.com/OpenWaggle/OpenWaggle/main/scripts/install.sh 302
 /install.sh https://raw.githubusercontent.com/OpenWaggle/OpenWaggle/main/scripts/install.sh 302
+# The community Discord server (website/src/lib/community.ts). 302, not 301, so a new invite takes
+# effect at once.
+/discord https://discord.gg/Ypah7Mytc8 302
+/discord/ https://discord.gg/Ypah7Mytc8 302
