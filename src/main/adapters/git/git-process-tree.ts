@@ -194,8 +194,9 @@ export function superviseGitChild(
     await endWindowsTree(pid)
     // taskkill may have failed or timed out; Windows terminates on any signal.
     if (!exited) signal(pid, 'SIGKILL')
+    // No wait for Git's exit here: runGit already waits for it, since execFile answers only once
+    // the child exited and its output closed.
     child?.destroyOutput()
-    await waitUntil(() => exited, KILLED_EXIT_WAIT_MS)
   }
 
   const stop = (reason: GitChildStop) => {

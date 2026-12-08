@@ -83,14 +83,19 @@ describe('superviseGitChild on Windows', () => {
     const call = taskkill()
     expect(call.args).toEqual(['/pid', String(GIT_PID), '/T', '/F'])
     expect(call.options.timeout).toBe(TASKKILL_TIMEOUT_MS)
+    let gone = false
+    void supervision.gone().then(() => {
+      gone = true
+    })
     call.callback(new Error('Access is denied.'), '')
     await vi.advanceTimersByTimeAsync(0)
 
     expect(signals).toEqual([{ pid: GIT_PID, signal: 'SIGKILL' }])
     expect(child.destroyOutput).toHaveBeenCalledOnce()
+    // Done without waiting for Git's exit: runGit waits for that through execFile's answer, so the
+    // stop adds only taskkill's 2 s at most (ADR 0079).
+    expect(gone).toBe(true)
     exit()
-    await vi.advanceTimersByTimeAsync(100)
-    await supervision.gone()
     expect(supervision.stoppedBy()).toBe('timeout')
     supervision.dispose()
   })
@@ -108,7 +113,6 @@ describe('superviseGitChild on Windows', () => {
 
     expect(signals).toEqual([{ pid: GIT_PID, signal: 'SIGKILL' }])
     exit()
-    await vi.advanceTimersByTimeAsync(100)
     await supervision.gone()
     supervision.dispose()
   })
