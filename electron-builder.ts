@@ -173,6 +173,12 @@ const config = {
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.plist',
     target: ['dmg', 'zip'],
+    // The Session Host and `openwaggle` commands run this bundle's executable too. As an agent
+    // app (no Dock tile) they start outside the Dock; otherwise macOS adds a second OpenWaggle
+    // tile while the Host starts. The desktop app joins the Dock itself (joinDockAsDesktopApp).
+    extendInfo: {
+      LSUIElement: true,
+    },
   },
   // Sign the DMG itself; the dmg-builder patch then notarizes and staples it (an unsigned build
   // skips both). Before 1.0.0-rc.1 only the app inside the DMG was signed and notarized.
