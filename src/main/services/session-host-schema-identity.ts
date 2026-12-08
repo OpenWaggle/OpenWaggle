@@ -51,7 +51,7 @@ export const CHAT_FOLDER_WORKSPACE_MIGRATION_ID = 91
 export const CHAT_FOLDER_DELETION_MIGRATION_ID = 92
 export const CHAT_FOLDER_ATTACHMENT_MIGRATION_ID = 93
 export const SESSION_PROJECT_MOVE_MIGRATION_ID = 94
-// 95 is taken by package B of PR 1 (#597), the Host-owned terminal journal.
+export const TERMINAL_OWNERSHIP_MIGRATION_ID = 95
 export const WORKSPACE_KIND_SETTING_MIGRATION_ID = 96
 export const SESSION_HOST_FRESH_REVISION = 'fresh-v16'
 export const SESSION_HOST_CUTOVER_REVISION = 'session-host-v2'

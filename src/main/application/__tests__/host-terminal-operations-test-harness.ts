@@ -4,10 +4,16 @@ import type {
   TerminalInputIntent,
   TerminalOpenInput,
 } from '@shared/types/terminal'
+import type { MACHINE_V1_TERMINAL_CHANNELS } from '@shared/types/host-ui-machine-channels/terminal'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import { type Mock, vi } from 'vitest'
+import { type TerminalEventSink, terminalSurfaceIdOf } from '../../ports/terminal-event-sink'
 import { TerminalService } from '../../ports/terminal-service'
+import type { HostMachineConnection } from '../host-machine-connection'
+import { dispatchTerminalMachineOperation } from '../host-ui-terminal-dispatcher'
+import { NoopTerminalEventSinkLayer } from './terminal-service-test-layer'
 
 type GenericMock = Mock<(...args: unknown[]) => unknown>
 type ServiceMocks = Readonly<
@@ -34,8 +40,6 @@ type ServiceMocks = Readonly<
 >
 
 const mocks = vi.hoisted(() => ({
-  typedHandle: vi.fn<(...args: unknown[]) => unknown>(),
-  typedOn: vi.fn<(...args: unknown[]) => unknown>(),
   service: {
     getActivitySnapshot: vi.fn<(...args: unknown[]) => unknown>(),
     open: vi.fn<(...args: unknown[]) => unknown>(),
@@ -57,21 +61,11 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-export const typedHandleMock: GenericMock = mocks.typedHandle
-export const typedOnMock: GenericMock = mocks.typedOn
 export const serviceMocks: ServiceMocks = mocks.service
 
-vi.mock('../typed-ipc', () => ({
-  typedHandle: typedHandleMock,
-  typedOn: typedOnMock,
-}))
-
-vi.mock('../../gui-runtime', () => ({
-  runGuiEffect: (effect: Effect.Effect<unknown, unknown, TerminalService>) =>
-    Effect.runPromise(Effect.provide(effect, TestTerminalServiceLayer)),
-}))
-
-export const FAKE_SURFACE_ID = 42
+/** The page of the desktop app that calls, and the Host's name for it on this connection. */
+export const PAGE_SURFACE = '42.0'
+export const FAKE_SURFACE_ID = terminalSurfaceIdOf('connection-1', PAGE_SURFACE)
 export const FAKE_ATTACH_RESULT: TerminalAttachResult = {
   history: 'restored scrollback',
   outputBytes: 0,
@@ -196,6 +190,7 @@ const TestTerminalServiceLayer = Layer.succeed(
       serviceMocks.closeAll()
       return Effect.void
     },
+    hasLiveTerminals: () => false,
   }),
 )
 
@@ -207,35 +202,22 @@ export const VALID_OPEN_INPUT: TerminalOpenInput = {
   rows: 40,
 }
 
-export const fakeEvent = { sender: { id: FAKE_SURFACE_ID } }
+const connection = fromPartial<HostMachineConnection>({
+  connectionId: 'connection-1',
+  onClose: () => () => undefined,
+})
 
-export function getInvokeHandler(name: string) {
-  const call = typedHandleMock.mock.calls.find(
-    (candidate: readonly unknown[]) => candidate[0] === name && typeof candidate[1] === 'function',
-  )
-  const handler = call?.[1]
-  if (typeof handler !== 'function') return undefined
-  return (...args: unknown[]) =>
-    Effect.runPromise(Effect.provide(handler(...args), TestTerminalServiceLayer))
+/** A terminal channel as the desktop app's machine connection reaches the Host. */
+export function hostOperation(channel: (typeof MACHINE_V1_TERMINAL_CHANNELS)[number]) {
+  return (...args: unknown[]) => {
+    const operation: Effect.Effect<unknown, Error, TerminalService | TerminalEventSink> =
+      dispatchTerminalMachineOperation(channel, args, { connection, negotiatedRevision: 34 })
+    return Effect.runPromise(
+      Effect.provide(operation, Layer.merge(TestTerminalServiceLayer, NoopTerminalEventSinkLayer)),
+    )
+  }
 }
 
-export function getSendHandler(name: string) {
-  const call = typedOnMock.mock.calls.find(
-    (candidate: readonly unknown[]) => candidate[0] === name && typeof candidate[1] === 'function',
-  )
-  const handler = call?.[1]
-  if (typeof handler !== 'function') return undefined
-  return (...args: unknown[]) =>
-    Effect.runPromise(Effect.provide(handler(...args), TestTerminalServiceLayer))
-}
-
-export function resetTerminalHandlerTest() {
-  typedHandleMock.mockReset()
-  typedOnMock.mockReset()
+export function resetTerminalOperationTest() {
   for (const mock of Object.values(serviceMocks)) mock.mockReset()
 }
-
-const terminalHandler = await import('../terminal-handler')
-
-export const cleanupTerminals = terminalHandler.cleanupTerminals
-export const registerTerminalHandlers = terminalHandler.registerTerminalHandlers

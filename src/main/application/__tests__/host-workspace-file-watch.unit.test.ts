@@ -17,6 +17,7 @@ import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-aut
 import { validateAuthorizedProjectPath } from '../../utils/project-path-validation'
 import type { HostMachineConnection, HostMachineStreamOptions } from '../host-machine-connection'
 import { dispatchHostMachineRequest } from '../host-ui-machine-work-dispatcher'
+import { NoopTerminalEventSinkLayer, NoopTerminalServiceLayer } from './terminal-service-test-layer'
 
 const PROJECT_PATH = process.cwd()
 const canonicalProject = realpathSync(PROJECT_PATH)
@@ -53,6 +54,8 @@ const services = Layer.mergeAll(
       authorize: (projectPath) => validateAuthorizedProjectPath(projectPath, [PROJECT_PATH]),
     }),
   ),
+  NoopTerminalServiceLayer,
+  NoopTerminalEventSinkLayer,
 )
 
 /** A desktop connection whose stream sends wait until the test lets them through. */

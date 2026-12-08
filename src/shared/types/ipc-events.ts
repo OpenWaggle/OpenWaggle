@@ -22,7 +22,7 @@ import type { GuiStartupStatus } from './gui-startup'
 import type { AgentPhaseEventPayload } from './phase'
 import type { SessionHostEventEnvelope, SessionRunTerminalStatus } from './session-host-event'
 import type { AgentTransportEvent } from './stream'
-import type { TerminalActivitySnapshot, TerminalEventPayload } from './terminal'
+import type { TerminalActivitySnapshot, TerminalPaneEventPayload } from './terminal'
 import type { UpdateStatus } from './updater'
 import type { GitActionProgressEvent } from './vcs'
 import type { WaggleStreamMetadata, WaggleTurnEvent } from './waggle'
@@ -93,7 +93,7 @@ export interface IpcEventChannelMap {
     payload: { sessionId: SessionId; event: AgentTransportEvent }
   }
   'terminal:event': {
-    payload: TerminalEventPayload
+    payload: TerminalPaneEventPayload
   }
   /** Global terminal child-process metadata, including terminals with no mounted pane. */
   'terminal:activity-snapshot': {
@@ -141,6 +141,10 @@ export interface IpcEventChannelMap {
   /** A Desktop notification about a Launch schedule was clicked: open that task. */
   'desktop-notifications:open-scheduled-task': {
     payload: { readonly taskId: string }
+  }
+  /** The paused desktop tools notice may have changed: read `app:get-native-admission-issue`. */
+  'app:native-admission-changed': {
+    payload: null
   }
   /** A Session link was opened; take it with `app:take-open-session-link-request` (ADR 0056). */
   'app:open-session-link-requested': {

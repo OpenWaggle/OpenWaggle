@@ -6,6 +6,7 @@ import { WorkspaceFileService } from '../../ports/workspace-file-service'
 import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 import type { HostMachineConnection } from '../host-machine-connection'
 import { dispatchHostMachineRequest } from '../host-ui-machine-work-dispatcher'
+import { NoopTerminalEventSinkLayer, NoopTerminalServiceLayer } from './terminal-service-test-layer'
 
 const connection = fromPartial<HostMachineConnection>({ connectionId: 'connection-1' })
 
@@ -13,6 +14,8 @@ const connection = fromPartial<HostMachineConnection>({ connectionId: 'connectio
 const unusedHostServices = Layer.mergeAll(
   Layer.succeed(WorkspaceFileService, fromPartial({})),
   Layer.succeed(WorkspaceProjectAuthorization, fromPartial({})),
+  NoopTerminalServiceLayer,
+  NoopTerminalEventSinkLayer,
 )
 
 function dispatch(caller: Parameters<typeof dispatchHostMachineRequest>[0]['caller']) {

@@ -165,6 +165,12 @@ const config: DoctorConfig = {
         rules: ['react-doctor/no-json-parse-stringify-clone'],
       },
       {
+        // The Git handler tests pass each argument and answer through JSON as the Host UI
+        // frame carries it, so a value JSON cannot carry fails there as it would on the wire.
+        files: ['src/main/ipc/__tests__/git-handler.test-harness.ts'],
+        rules: ['react-doctor/no-json-parse-stringify-clone'],
+      },
+      {
         // The test proves a coverage index still validates after a JSON round trip, the way
         // it is written to and read from disk; structuredClone would skip that serialization.
         files: ['scripts/coverage-uniqueness/__tests__/coverage-uniqueness.unit.test.ts'],
@@ -301,8 +307,19 @@ const config: DoctorConfig = {
         files: [
           'src/main/application/explicit-waggle-command-service.ts',
           'src/main/session-host/gui-desktop-service-bridge.ts',
-          'src/main/session-host/local-session-connection.ts',
+          'src/main/session-host/local-session-connection-command.ts',
           'src/main/desktop-shell-environment.ts',
+        ],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
+        // Event loop slices: the workspace file index, its gitignore filter and its search walk
+        // up to 100,000 paths in the Session Host, and give the Host's event loop a turn every
+        // few milliseconds so the Runs it streams meanwhile keep going (ADR 0079).
+        files: [
+          'src/main/adapters/workspace-file-ignore.ts',
+          'src/main/adapters/workspace-file-index.ts',
+          'src/main/adapters/workspace-file-search.ts',
         ],
         rules: ['react-doctor/async-await-in-loop'],
       },
@@ -317,10 +334,12 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
-        // Ordered streams: decoded frames are handled in arrival order, a frame's slices
+        // Ordered streams: decoded frames are handled in arrival order (also on the desktop
+        // app's machine connection), a frame's slices
         // are written to the socket in order behind backpressure, CLI records are written to
         // stdout in order, and terminal input is written in the order it was typed.
         files: [
+          'src/main/session-host/gui-machine-connection.ts',
           'src/main/session-host/local-session-connection-input.ts',
           'src/main/session-host/local-session-server-frame.ts',
           'src/main/sessions-cli-export.ts',

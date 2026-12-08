@@ -2650,7 +2650,7 @@ The complete terminal behaviour in T3 Code's latest stable Electron desktop plus
 _Avoid_: parity subset, parity checklist (a hand-picked subset is not parity)
 
 **Terminal transport adapter**:
-The implementation behind OpenWaggle's Terminal service port that owns PTY placement and output delivery. The shipped desktop adapter runs in Electron main; a future remote OpenWaggle product may supply another adapter without changing Session terminal semantics.
+The implementation behind OpenWaggle's Terminal service port that owns PTY placement and output delivery. The shipped adapter runs in the Session Host and streams output to the desktop app over its machine connection (ADR 0079); a future remote OpenWaggle product may supply another adapter without changing Session terminal semantics.
 _Avoid_: terminal backend (ambiguous with the PTY), remote terminal mode (not yet a product decision)
 
 **Terminal subscriber cursor**:

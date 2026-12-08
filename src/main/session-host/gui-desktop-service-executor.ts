@@ -17,9 +17,7 @@ import { desktopCommandTouchesFence } from '../application/desktop-service-polic
 import { isReadOnlyDesktopCommand } from '../application/desktop-service-read-only'
 import { createLogger } from '../logger'
 import type { BrowserPreviewAutomationServiceShape } from '../ports/browser-preview-automation-service'
-import type { TerminalServiceShape } from '../ports/terminal-service'
 import { executeDesktopBrowserCommand } from './desktop-browser-executor'
-import { executeDesktopTerminalCommand } from './desktop-terminal-executor'
 import { makeGuiDesktopMutationFences } from './gui-desktop-mutation-fences'
 
 const logger = createLogger('session-host/desktop-executor')
@@ -67,7 +65,6 @@ function failedCompletion(
 
 /** Retain this executor for the GUI process lifetime, including Host reconnects. */
 export function makeGuiDesktopServiceExecutor(services: {
-  readonly terminal: TerminalServiceShape
   readonly browser: BrowserPreviewAutomationServiceShape
   readonly acquireBrowserMutationFence: (scope: DesktopMutationScope) => Promise<() => void>
   readonly deleteBrowserOwner: (ownerKey: string) => Promise<void>
@@ -83,7 +80,6 @@ export function makeGuiDesktopServiceExecutor(services: {
   >()
   const finished = new Set<string>()
   const fences = makeGuiDesktopMutationFences({
-    terminal: services.terminal,
     acquireBrowserMutationFence: services.acquireBrowserMutationFence,
     drainBrowser: async (record) => {
       await Promise.all(
@@ -95,9 +91,6 @@ export function makeGuiDesktopServiceExecutor(services: {
   })
 
   function dispatch(command: DesktopServiceCommand) {
-    if (command.service === 'terminal') {
-      return executeDesktopTerminalCommand(services.terminal, command)
-    }
     if (command.service === 'fence') {
       return Effect.tryPromise({
         try: () => {

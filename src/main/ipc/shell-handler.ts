@@ -5,8 +5,9 @@ import { resolveUsageStatisticsEnvironmentBlock } from '@shared/usage-statistics
 import { errorCode } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import {
-  getDesktopNativeAdmissionIssue,
-  recoverDesktopNativeAdmission,
+  readDesktopNativeAdmissionIssue,
+  recoverDesktopNativeAdmissionWithTerminals,
+  watchDesktopNativeAdmission,
 } from '../desktop-native-admission'
 import { appPaths } from '../desktop-shell/app-paths'
 import { clipboard } from '../desktop-shell/clipboard'
@@ -88,7 +89,11 @@ export function registerShellHandlers() {
   )
 
   typedHandle('app:get-logs-path', () => Effect.sync(() => appPaths.logs()))
-  typedHandle('app:get-native-admission-issue', () => Effect.sync(getDesktopNativeAdmissionIssue))
+  // The window's browser half and the Session Host's terminal half (ADR 0079).
+  watchDesktopNativeAdmission()
+  typedHandle('app:get-native-admission-issue', () =>
+    Effect.promise(() => readDesktopNativeAdmissionIssue()),
+  )
   // The window's own build and environment opt-out, for the Settings switch (#356).
   typedHandle('app:get-usage-statistics-block', () =>
     Effect.sync(() =>
@@ -100,7 +105,7 @@ export function registerShellHandlers() {
   )
   // Choosing Recover is the user's attestation that the previous window left nothing running.
   typedHandle('app:recover-native-admission', () =>
-    Effect.promise(() => recoverDesktopNativeAdmission()),
+    Effect.promise(() => recoverDesktopNativeAdmissionWithTerminals()),
   )
 
   typedOn('clipboard:write-text', (_event, text) => Effect.promise(() => clipboard.writeText(text)))

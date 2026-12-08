@@ -4,6 +4,7 @@ import { terminalKeyOf } from '@shared/types/terminal'
 import { normalizeTerminalEnvironment } from '@shared/utils/terminal-environment'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
+import type { TerminalOpenOptions } from '../../ports/terminal-service'
 import { assertTerminalRecordCapacity } from './terminal-capacity'
 import { ownerKeyFromTerminalKey } from './terminal-history-files'
 import { retainTerminalHistorySuffix } from './terminal-history-retention'
@@ -15,7 +16,7 @@ import {
   adoptPreOpenInput,
   discardEmptyPendingLaunchState,
 } from './terminal-launch-input-state'
-import { decideTerminalOpen } from './terminal-open-semantics'
+import { decideTerminalOpen, refuseRefusedShellStart } from './terminal-open-semantics'
 import {
   enqueueTerminalOperation,
   type TerminalOperationQueue,
@@ -89,7 +90,8 @@ function liveReplay(record: TerminalRecord) {
 export function openTerminalAction(
   context: TerminalActionContext,
   input: TerminalOpenInput,
-): Effect.Effect<TerminalAttachResult> {
+  options: TerminalOpenOptions = {},
+): Effect.Effect<TerminalAttachResult, Error> {
   return Effect.suspend(() => {
     const requestedKey = terminalKeyOf(input.ownerKey, input.terminalId)
     const key = resolveTerminalKey(context, requestedKey)
@@ -114,10 +116,9 @@ export function openTerminalAction(
       return Effect.succeed(CLOSED_SNAPSHOT)
     }
     if (blockDispositions.includes('retry')) {
-      return Effect.promise(async () => {
-        await waitForTerminalScopeOperation(context.operationQueue)
-        return Effect.runPromise(openTerminalAction(context, input))
-      })
+      return Effect.promise(() => waitForTerminalScopeOperation(context.operationQueue)).pipe(
+        Effect.andThen(openTerminalAction(context, input, options)),
+      )
     }
     assertTerminalRecordCapacity(context, key, normalizedInput.ownerKey)
     // Register the newest renderer stream before the queued open operation
@@ -130,7 +131,7 @@ export function openTerminalAction(
     const started = enqueueTerminalOperation(
       context.operationQueue,
       key,
-      () => Effect.runPromise(openOnce(context, normalizedInput)),
+      () => Effect.runPromise(openOnce(context, normalizedInput, options)),
       normalizedInput.cwd,
     )
     context.inFlightOpens.set(key, started)
@@ -142,11 +143,17 @@ export function openTerminalAction(
         }
       })
       .catch(() => undefined)
-    return Effect.promise(() => started)
+    return Effect.tryPromise({ try: () => started, catch: asError })
   })
 }
 
-const openOnce = (context: TerminalActionContext, input: TerminalOpenInput) =>
+const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
+
+const openOnce = (
+  context: TerminalActionContext,
+  input: TerminalOpenInput,
+  options: TerminalOpenOptions,
+) =>
   Effect.promise(async () => {
     if (context.isClosing()) return CLOSED_SNAPSHOT
     const { runtime } = context
@@ -156,6 +163,7 @@ const openOnce = (context: TerminalActionContext, input: TerminalOpenInput) =>
     const cwdExists = cwd !== null
     const persistedForNew = record === undefined ? await runtime.history.read(key) : ''
     const decision = decideTerminalOpen(record, input, cwdExists, persistedForNew)
+    refuseRefusedShellStart(decision, options)
     if (record === undefined && cwd !== null) {
       await runtime.history.registerWorkingDirectory(key, cwd)
     }

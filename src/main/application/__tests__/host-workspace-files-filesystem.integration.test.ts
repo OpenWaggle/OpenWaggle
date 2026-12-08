@@ -25,6 +25,7 @@ import { LocalSessionMachineStreams } from '../../session-host/local-session-mac
 import { validateAuthorizedProjectPath } from '../../utils/project-path-validation'
 import { fromWorkspaceFileReadWire } from '../../utils/workspace-file-read-wire'
 import type { HostMachineConnection } from '../host-machine-connection'
+import { NoopTerminalEventSinkLayer, NoopTerminalServiceLayer } from './terminal-service-test-layer'
 import { dispatchHostMachineRequest } from '../host-ui-machine-work-dispatcher'
 import { dispatchHostUiRequest } from '../host-ui-request-dispatcher'
 import type { dispatchHostUiWorkspaceFilesOperation } from '../host-ui-workspace-files-dispatcher'
@@ -291,7 +292,11 @@ describe('workspace files through the Session Host and its socket', () => {
           channel,
           args: [{ kind: 'value', value }],
           context: { connection, negotiatedRevision: LOCAL_SESSION_MACHINE_WORK_REVISION },
-        }).pipe(Effect.provide(services())),
+        }).pipe(
+          Effect.provide(
+            Layer.mergeAll(services(), NoopTerminalServiceLayer, NoopTerminalEventSinkLayer),
+          ),
+        ),
       )
 
     const { result } = await machine('workspace-files:watch', projectRoot)

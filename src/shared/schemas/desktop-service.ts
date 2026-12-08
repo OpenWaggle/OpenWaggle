@@ -6,10 +6,6 @@ import {
   DESKTOP_FENCE_SCOPE_LENGTH,
   desktopFenceRecordSchema,
 } from './desktop-fence'
-import {
-  desktopTerminalCommandSchema,
-  desktopTerminalResultSchema,
-} from './desktop-terminal-service'
 
 const id = Schema.NonEmptyString.pipe(
   Schema.check(SchemaCheck.maxLength(DESKTOP_FENCE_IDENTIFIER_LENGTH)),
@@ -23,7 +19,6 @@ const fences = Schema.Array(desktopFenceRecordSchema).pipe(
 
 export const desktopServiceCommandSchema = Schema.Union([
   desktopBrowserCommandSchema,
-  desktopTerminalCommandSchema,
   Schema.Struct({
     service: Schema.Literal('fence'),
     operation: Schema.Literal('acquire'),
@@ -38,7 +33,6 @@ export const desktopServiceCommandSchema = Schema.Union([
 
 export const desktopServiceResultSchema = Schema.Union([
   desktopBrowserResultSchema,
-  desktopTerminalResultSchema,
   Schema.Struct({
     service: Schema.Literal('fence'),
     operation: Schema.Literal('acquire'),

@@ -311,5 +311,6 @@ export const api: OpenWaggleApi = {
   getDesktopNativeAdmissionIssue: invoke('app:get-native-admission-issue'),
   getUsageStatisticsBlock: invoke('app:get-usage-statistics-block'),
   recoverDesktopNativeAdmission: invoke('app:recover-native-admission'),
+  onDesktopNativeAdmissionChanged: on('app:native-admission-changed'),
   onUpdateStatus: on('updater:status-changed'),
 }
