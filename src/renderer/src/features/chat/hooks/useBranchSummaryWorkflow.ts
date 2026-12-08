@@ -15,7 +15,7 @@ import { useSessionStore } from '@/features/sessions/state'
 import { api } from '@/shared/lib/ipc'
 import { sessionOperationFailureMessage } from '@/shared/lib/session-operation-failure'
 import { setComposerTextValue } from '../lib/composer-text'
-import { isSessionModelActionable } from '../lib/session-answered-by'
+import { sessionModelActionableAfterReload } from '../lib/session-answered-by'
 import { type BranchSummaryPromptState, useBranchSummaryStore } from '../state/branch-summary-store'
 
 type Navigate = ReturnType<typeof useNavigate>
@@ -173,11 +173,12 @@ async function navigateWithBranchSummary(
   prompt: BranchSummaryPromptState,
   customInstructions: string | undefined,
 ) {
-  if (!isSessionModelActionable(prompt.sessionId, params.model)) {
+  const model = await sessionModelActionableAfterReload(prompt.sessionId, params.model)
+  if (!model) {
     return { cancelled: true }
   }
   const trimmedInstructions = customInstructions?.trim()
-  return api.navigateSessionTree(prompt.sessionId, params.model, prompt.sourceNodeId, {
+  return api.navigateSessionTree(prompt.sessionId, model, prompt.sourceNodeId, {
     summarize: true,
     ...(trimmedInstructions ? { customInstructions: trimmedInstructions } : {}),
   })
