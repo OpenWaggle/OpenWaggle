@@ -42,12 +42,14 @@ export const followUpInputSchema = Schema.Struct({
 /**
  * Input of a command that may start a Run on an idle Session (`message`, `start`).
  *
- * `thinkingLevel` sets the Session thinking level for that Run and later ones, as if chosen in the
- * Session. It is accepted only when the command starts a Run on an idle Session; a `message` that
- * would be queued instead is refused with `thinking_level_requires_idle_session`.
+ * `modelId` and `thinkingLevel` set the Session model and thinking level for that Run and later
+ * ones, as if chosen in the Session. They are accepted only when the command starts a Run on an
+ * idle Session; a `message` that would be queued instead is refused with
+ * `model_requires_idle_session` or `thinking_level_requires_idle_session`.
  */
 export const messageInputSchema = Schema.Struct({
   ...followUpInputSchema.fields,
+  modelId: Schema.optionalKey(sessionInputIdSchema),
   thinkingLevel: Schema.optionalKey(Schema.Literals(THINKING_LEVELS)),
 })
 
@@ -60,8 +62,8 @@ export const steerCommandSchema = Schema.Struct({
 
 /**
  * Starts a Run when the Session is idle and its queue will not deliver on its own; otherwise it
- * queues a Follow-up. `runAuthorizationOverride` and `input.thinkingLevel` are allowed only when it
- * starts a Run; a message that would be queued with either is refused.
+ * queues a Follow-up. `runAuthorizationOverride`, `input.modelId` and `input.thinkingLevel` are
+ * allowed only when it starts a Run; a message that would be queued with any of them is refused.
  */
 export const messageCommandSchema = Schema.Struct({
   operation: Schema.Literal('message'),
@@ -83,14 +85,14 @@ export const startCommandSchema = Schema.Struct({
   input: messageInputSchema,
 })
 
-/** A Follow-up message never carries a thinking level or a Run authorization override. */
+/** A Follow-up message never carries a model, a thinking level or a Run authorization override. */
 export const followUpCommandSchema = Schema.Struct({
   operation: Schema.Literal('follow-up'),
   sessionId: sessionInputIdSchema,
   input: followUpInputSchema,
 })
 
-/** Replacement acts on an active Run, so it carries no thinking level or authorization override. */
+/** Replacement acts on an active Run, so it carries no model, thinking level or authorization override. */
 export const replaceCommandSchema = Schema.Struct({
   operation: Schema.Literal('replace'),
   sessionId: sessionInputIdSchema,

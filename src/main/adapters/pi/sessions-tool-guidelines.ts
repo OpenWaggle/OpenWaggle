@@ -118,25 +118,25 @@ function accepts(actions: readonly string[]) {
 
 function newSessionGuidance(newSession: readonly string[], firstRun: readonly string[]) {
   if (newSession.length === 0) return ''
-  const thinking = `${accepts(newSession)} thinking as the new Session's starting level`
-  if (firstRun.length === 0) return `${thinking}.`
+  const settings = `${accepts(newSession)} model and thinking as the new Session's starting model and level`
+  if (firstRun.length === 0) return `${settings}.`
   if (firstRun.join() === newSession.join()) {
-    return `${thinking} and authorization for its first Run.`
+    return `${settings} and authorization for its first Run.`
   }
-  return `${thinking}; ${accepts(firstRun)} authorization for its first Run.`
+  return `${settings}; ${accepts(firstRun)} authorization for its first Run.`
 }
 
-function thinkingGuideline(permits: Permits) {
+function sessionSettingsGuideline(permits: Permits) {
   const newSession = permitted(permits, ['create', 'launch', 'spawn'])
   const firstRun = permitted(permits, ['launch', 'spawn'])
   const idle = permitted(permits, ['message', 'start'])
   if (newSession.length === 0 && idle.length === 0) return undefined
   const refused = permitted(permits, ['follow_up', 'steer', 'replace'])
   return [
-    "thinking sets a Session's thinking level and authorization applies to one Run.",
+    "model and thinking set a Session's model and thinking level; authorization applies to one Run.",
     newSessionGuidance(newSession, firstRun),
     idle.length
-      ? `${accepts(idle)} both only when the Session is idle and the call starts a Run; thinking then stays the Session's level. Both are refused while a Run is active (${['a message that would be queued', ...refused].join(', ')}), so a Follow-up never carries them.`
+      ? `${accepts(idle)} all three only when the Session is idle and the call starts a Run; model and thinking then stay the Session's, so a Session whose Run failed on its provider can start again on another model with its transcript and Delegation. All three are refused while a Run is active (${['a message that would be queued', ...refused].join(', ')}), so a Follow-up never carries them, and a model the project's provider restrictions refuse is refused (model_provider_restricted).`
       : '',
     "authorization: yolo needs a caller grant that permits that effective access and never changes the Session's mode.",
   ]
@@ -238,7 +238,7 @@ function sessionsToolGuidelines(permits: Permits) {
       ? 'status queueState running means the Follow-up queue is not paused, not that a Run is active; activeRunId null means the Session is idle.'
       : undefined,
     permits('wait') ? WAIT_ESSENTIAL : undefined,
-    thinkingGuideline(permits),
+    sessionSettingsGuideline(permits),
     interactionGuideline(permits),
     permits('authorization_set')
       ? 'authorization_set changes a persistent Session boundary and requires its stronger dedicated grant.'

@@ -147,6 +147,10 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   run_not_streaming: 'conflict',
   run_authorization_override_requires_idle_session: 'conflict',
   thinking_level_requires_idle_session: 'conflict',
+  model_requires_idle_session: 'conflict',
+  // The project's provider restrictions refuse the model a caller asked a Session to switch to
+  // (ADR 0071).
+  model_provider_restricted: 'conflict',
   session_run_active: 'conflict',
   steering_capacity_reached: 'conflict',
   host_run_ceiling_reached: 'conflict',

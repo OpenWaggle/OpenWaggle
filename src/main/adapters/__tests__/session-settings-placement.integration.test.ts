@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
-import { SessionId } from '@shared/types/brand'
+import { SessionId, SupportedModelId } from '@shared/types/brand'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
   type SessionControlMessageInput,
@@ -16,6 +16,7 @@ import {
   submitSessionMessage,
 } from '../../application/session-control-service'
 import { SessionSettingsRepository } from '../../ports/session-settings-repository'
+import { decodeSessionExecutionProfile } from '../session-run-execution-profile'
 import { SqliteSessionSettingsRepositoryLive } from '../sqlite-session-settings-repository'
 import { makeSessionControlTestLayer } from './sqlite-session-control-test-layer'
 
@@ -111,20 +112,38 @@ describe('Session settings placement on SQLite Session Control', () => {
   })
 
   it('takes Session settings only on the message that starts a Run, never on a Follow-up', async () => {
+    // A message that starts a Run sets the model the Run uses; one that would be queued is refused
+    // with its code, and nothing else changes the model while that Run is active.
     const result = await Effect.runPromise(
       Effect.gen(function* () {
         yield* seedProfile()
         const settings = yield* SessionSettingsRepository
-        const started = yield* message('Start.', { thinkingLevel: 'high' }, 'yolo')
-        // Admitting the Run made its level the Session's in the same transaction.
+        const started = yield* message(
+          'Start.',
+          { modelId: 'anthropic/claude-opus-4.6', thinkingLevel: 'high' },
+          'yolo',
+        )
+        // Admitting the Run made its model and level the Session's in the same transaction.
         const profileAtStart = (yield* storedRows()).profile
+        // The Run reads its model from the Session's profile when it starts.
+        const startingRun = decodeSessionExecutionProfile(JSON.stringify(profileAtStart))
+        const queuedWithModel = yield* message('Later on another model.', {
+          modelId: 'openai/gpt-5.5',
+        })
         const queuedWithThinking = yield* message('Later with thinking.', { thinkingLevel: 'low' })
         const queuedWithOverride = yield* message('Later with access.', {}, 'ask-for-approval')
         const queued = yield* followUp('Afterwards.')
         const changeWhileActive = yield* settings.setThinkingLevel(TARGET, 'minimal')
+        const modelChangeWhileActive = yield* settings.setModel(
+          TARGET,
+          SupportedModelId('openai/gpt-5.5'),
+        )
         return {
           started: started.outcome,
           profileAtStart,
+          startingRunModel: startingRun.modelId,
+          queuedWithModel: queuedWithModel.outcome,
+          modelChangeWhileActive,
           queuedWithThinking: queuedWithThinking.outcome,
           queuedWithOverride: queuedWithOverride.outcome,
           queued: queued.outcome,
@@ -135,10 +154,21 @@ describe('Session settings placement on SQLite Session Control', () => {
     )
 
     expect(result.started).toMatchObject({ operation: 'message', effect: 'started-run' })
-    expect(result.profileAtStart).toEqual({ ...PROFILE, thinkingLevel: 'high' })
+    const startedSettings = { modelId: 'anthropic/claude-opus-4.6', thinkingLevel: 'high' }
+    expect(result.profileAtStart).toEqual({ ...PROFILE, ...startedSettings })
+    expect(result.startingRunModel).toBe('anthropic/claude-opus-4.6')
     expect(result.rows.runIntents).toEqual([
-      expect.objectContaining({ thinkingLevel: 'high', runAuthorizationOverride: 'yolo' }),
+      expect.objectContaining({ ...startedSettings, runAuthorizationOverride: 'yolo' }),
     ])
+    expect(result.queuedWithModel).toMatchObject({
+      effect: 'rejected',
+      code: 'model_requires_idle_session',
+      kind: 'conflict',
+    })
+    expect(result.modelChangeWhileActive).toMatchObject({
+      changed: false,
+      code: 'session_run_active',
+    })
     expect(result.queuedWithThinking).toMatchObject({
       effect: 'rejected',
       code: 'thinking_level_requires_idle_session',
@@ -152,9 +182,10 @@ describe('Session settings placement on SQLite Session Control', () => {
     expect(result.queued).toMatchObject({ effect: 'queued-follow-up' })
     expect(result.changeWhileActive).toMatchObject({ changed: false, code: 'session_run_active' })
     expect(result.rows.followUpIntents).toHaveLength(1)
+    expect(result.rows.followUpIntents[0]).not.toHaveProperty('modelId')
     expect(result.rows.followUpIntents[0]).not.toHaveProperty('thinkingLevel')
     expect(result.rows.followUpIntents[0]).not.toHaveProperty('runAuthorizationOverride')
-    // The Session keeps the level its Run started with; the override was never saved.
-    expect(result.rows.profile).toEqual({ ...PROFILE, thinkingLevel: 'high' })
+    // The Session keeps the model and level its Run started with; the override was never saved.
+    expect(result.rows.profile).toEqual({ ...PROFILE, ...startedSettings })
   })
 })

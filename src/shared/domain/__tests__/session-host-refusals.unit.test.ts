@@ -115,6 +115,8 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'host_run_ceiling_reached',
     'interaction-mismatch',
     'kind_change_not_allowed',
+    'model_provider_restricted',
+    'model_requires_idle_session',
     'parent_capacity_reached',
     'parent_concurrency_limit_reached',
     'parent_run_changed',
