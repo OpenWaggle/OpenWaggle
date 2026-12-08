@@ -136,7 +136,7 @@ function sessionSettingsGuideline(permits: Permits) {
     "model and thinking set a Session's model and thinking level; authorization applies to one Run.",
     newSessionGuidance(newSession, firstRun),
     idle.length
-      ? `${accepts(idle)} all three only when the Session is idle and the call starts a Run; model and thinking then stay the Session's, so a Session whose Run failed on its provider can start again on another model with its transcript and Delegation. All three are refused while a Run is active (${['a message that would be queued', ...refused].join(', ')}), so a Follow-up never carries them, and a model the project's provider restrictions refuse is refused (model_provider_restricted).`
+      ? `${accepts(idle)} all three only when the Session is idle and the call starts a Run; model and thinking then stay the Session's, so a Session whose Run failed on its provider can start again on another model with its transcript and Delegation. All three are refused while a Run is active (${['a message that would be queued', ...refused].join(', ')}), so a Follow-up never carries them, and a model the project's provider restrictions refuse or does not list is refused (model_provider_restricted, model_not_found).`
       : '',
     "authorization: yolo needs a caller grant that permits that effective access and never changes the Session's mode.",
   ]

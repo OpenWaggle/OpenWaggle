@@ -26,7 +26,8 @@ Session model and thinking (message, start): --model <provider/model> and --thin
   the Session model and thinking level, only when the Session is idle and the command starts a
   Run; refused while a Run is active (model_requires_idle_session,
   thinking_level_requires_idle_session), so follow-up, steer, and replace never accept them. A
-  model the project's provider restrictions refuse fails with model_provider_restricted
+  model the project's provider restrictions refuse fails with model_provider_restricted, and one
+  the project does not list with model_not_found
 Run authorization (launch, spawn, message, start): --authorization <mode> or --yolo, for that one Run;
   message and start accept it only when they start a Run on an idle Session
   (run_authorization_override_requires_idle_session)`

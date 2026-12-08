@@ -45,7 +45,7 @@ import { publishControlResponse } from './session-control-event-projection'
 import { executeSessionLifecycleCommand } from './session-lifecycle-command-service'
 import {
   publishRunStartModelChange,
-  refuseRestrictedRunStartModel,
+  refuseUnusableRunStartModel,
 } from './session-control-run-start-model'
 import {
   publishLifecycleResponse,
@@ -114,7 +114,7 @@ export function dispatchAdmittedSessionControlCommand(input: {
   const executeCommand = Effect.gen(function* () {
     const settings = yield* SettingsService
     const snapshot = yield* settings.get()
-    yield* refuseRestrictedRunStartModel(input.payload, snapshot)
+    yield* refuseUnusableRunStartModel(input.payload, snapshot)
     yield* bindSessionControlAttachments(input.caller, input.payload)
     const authority = profileAuthorityForCapabilities(
       input.caller,

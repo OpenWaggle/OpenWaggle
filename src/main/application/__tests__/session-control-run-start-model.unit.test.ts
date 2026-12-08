@@ -11,6 +11,7 @@ import * as Layer from 'effect/Layer'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AgentRunInterruptionService } from '../../ports/agent-run-interruption-service'
 import { AgentSteeringService } from '../../ports/agent-steering-service'
+import { ProviderService } from '../../ports/provider-service'
 import { SessionAuthorizationTargetRepository } from '../../ports/session-authorization-target-repository'
 import { SessionControlAttachmentService } from '../../ports/session-control-attachment-service'
 import { SessionControlIdentityService } from '../../ports/session-control-identity-service'
@@ -40,6 +41,9 @@ afterEach(async () => {
   await fs.rm(projectPath, { recursive: true, force: true })
 })
 
+/** The models the project's catalog lists. */
+const CATALOG = ['anthropic/claude-opus-4.6', 'openrouter/z-ai/glm-5.3']
+
 function start(modelId: string, operation: 'message' | 'start' = 'start') {
   return controlPayload({
     operation,
@@ -59,6 +63,12 @@ function dispatch(payload: ReturnType<typeof start>, settings: Partial<Settings>
     Layer.succeed(AgentSteeringService, fromPartial({})),
     Layer.succeed(SessionControlIdentityService, fromPartial({})),
     Layer.succeed(SessionControlOperationJournal, fromPartial({})),
+    Layer.succeed(
+      ProviderService,
+      fromPartial({
+        isKnownModel: (modelId: string) => Effect.succeed(CATALOG.includes(modelId)),
+      }),
+    ),
     Layer.succeed(
       SessionAuthorizationTargetRepository,
       fromPartial({
@@ -123,6 +133,17 @@ describe('Switching a Session model from a message or start', () => {
       }),
     )
     expect(failure).toMatchObject({ code: 'model_provider_restricted' })
+  })
+
+  it("refuses a model the project's catalog does not list, so no Run quietly keeps the old one", async () => {
+    const failure = failureOf(await dispatch(start('anthropic/claude-opus-9')))
+    expect(failure).toMatchObject({
+      _tag: 'SessionModelChangeRefusedError',
+      code: 'model_not_found',
+    })
+    expect(String(failure)).toContain(
+      '"anthropic/claude-opus-9" is not in this project\'s model list',
+    )
   })
 
   it('refuses a caller without the capability to start a Run before any model check', async () => {

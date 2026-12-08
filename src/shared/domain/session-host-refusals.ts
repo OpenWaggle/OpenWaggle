@@ -37,6 +37,8 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   lineage_target_missing: 'not_found',
   session_profile_not_found: 'not_found',
   task_not_found: 'not_found',
+  // A `message` or `start` named a model the Session's project does not list.
+  model_not_found: 'not_found',
   // An `access profiles` command names a profile that does not exist.
   target_profile_not_found: 'not_found',
   'interaction-not-found': 'not_found',

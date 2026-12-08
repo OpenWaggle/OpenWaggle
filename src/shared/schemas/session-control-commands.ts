@@ -1,6 +1,7 @@
 import { MAX_NODE_TIMER_DELAY_MS } from '@shared/constants/time'
 import { Schema, SchemaCheck } from '@shared/schema'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
+import { parseModelRef } from '@shared/types/llm'
 import { MAX_FOLLOW_UP_QUEUE_LISTED_ITEMS } from '@shared/types/session-control-returned-steers'
 import { THINKING_LEVELS } from '@shared/types/settings'
 import { agentLoopResponseSchema } from './agent-loop-interaction'
@@ -39,6 +40,15 @@ export const followUpInputSchema = Schema.Struct({
   waggle: Schema.optionalKey(waggleInvocationSchema),
 })
 
+/** A canonical `provider/model` reference, as the desktop model picker sends (`sessions:set-model`). */
+const modelReferenceSchema = sessionInputIdSchema.pipe(
+  Schema.check(
+    Schema.makeFilter((model) => parseModelRef(model) !== null, {
+      message: 'modelId must be a canonical provider/model reference.',
+    }),
+  ),
+)
+
 /**
  * Input of a command that may start a Run on an idle Session (`message`, `start`).
  *
@@ -49,7 +59,7 @@ export const followUpInputSchema = Schema.Struct({
  */
 export const messageInputSchema = Schema.Struct({
   ...followUpInputSchema.fields,
-  modelId: Schema.optionalKey(sessionInputIdSchema),
+  modelId: Schema.optionalKey(modelReferenceSchema),
   thinkingLevel: Schema.optionalKey(Schema.Literals(THINKING_LEVELS)),
 })
 

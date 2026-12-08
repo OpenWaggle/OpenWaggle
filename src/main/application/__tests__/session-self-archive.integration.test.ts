@@ -10,6 +10,7 @@ import {
   QUEEN_CALLER_ID,
   seedHiveWorker,
 } from '../../adapters/__tests__/hive-worker-cleanup-fixture'
+import { ProviderService } from '../../ports/provider-service'
 import { SessionControlAttachmentService } from '../../ports/session-control-attachment-service'
 import {
   SessionControlRunExecutor,
@@ -133,6 +134,7 @@ function runScenario(databasePath: string, scenario: Scenario) {
   const layer = Layer.mergeAll(
     commandHostLayer(databasePath),
     authorizationLayer,
+    Layer.succeed(ProviderService, fromPartial({})),
     Layer.succeed(
       SessionControlAttachmentService,
       fromPartial({

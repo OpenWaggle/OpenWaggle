@@ -210,9 +210,9 @@ in `compactAgentSession` and a summarizing `navigateAgentSessionTree` (never for
 plain navigation: no model call, and a fork's model is derived) and, for agents inheriting the
 Session model, in `resolveWaggleRunModels`. `sessions:set-model` refuses through
 `sessionModelSwitchRefusal`, and so does a `message` or `start` naming a model
-(`refuseRestrictedRunStartModel` in `dispatchAdmittedSessionControlCommand`, before attachments
+(`refuseUnusableRunStartModel` in `dispatchAdmittedSessionControlCommand`, before attachments
 bind and before admission, failing with `SessionModelChangeRefusedError` code
-`model_provider_restricted` and the sentence naming the provider). The check is outside the
+`model_provider_restricted` and the sentence naming the provider), then refuses a model the project's catalog does not list (`ProviderService.isKnownModel`, `model_not_found`): `isSessionModelRunnable` would let that Run fall back to the model that answered last, the one the caller wanted to leave. The schema also requires a canonical `provider/model` ref, as `sessionModelArgumentSchema` does for the picker. The check is outside the
 admission transaction; the Run preflight checks the stored model again at Run start. Titles go through `titleRequestWithinProviderRestrictions`: Automatic
 follows the Session model, so a refused Session model gets an allowed explicit Title model standing
 in for it, or no title. The lifecycle choke point alone missed every existing Session, so an

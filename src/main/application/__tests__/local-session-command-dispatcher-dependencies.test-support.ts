@@ -1,5 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Layer from 'effect/Layer'
+import { ProviderService } from '../../ports/provider-service'
 import { SessionAuthorizationTargetRepository } from '../../ports/session-authorization-target-repository'
 import { SessionControlRepository } from '../../ports/session-control-repository'
 import { SessionControlRunExecutor } from '../../ports/session-control-run-executor'
@@ -26,6 +27,7 @@ export function unusedDispatcherCommandDependencies() {
   return Layer.mergeAll(
     NoopSessionDesktopLayer,
     NoopActionRunServiceLayer,
+    Layer.succeed(ProviderService, fromPartial({})),
     Layer.succeed(SessionWorkspaceResourceRepository, fromPartial({})),
     Layer.succeed(SessionAuthorizationTargetRepository, fromPartial({})),
     Layer.succeed(SessionControlRepository, fromPartial({})),

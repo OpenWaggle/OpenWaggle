@@ -70,6 +70,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'follow_up_not_found',
     'interaction-not-found',
     'lineage_target_missing',
+    'model_not_found',
     'project_not_found',
     'session_not_found',
     'session_profile_not_found',
