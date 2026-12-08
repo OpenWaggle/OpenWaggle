@@ -1,6 +1,7 @@
 import type { ActionCatalog } from '@shared/types/action-definitions'
 import type { ActionManagementScope } from '@shared/types/action-management'
 import { useId, useState } from 'react'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { useNativeActions } from '../hooks/useNativeActions'
 import { useWorkspacePreparation } from '../hooks/useWorkspacePreparation'
@@ -69,7 +70,7 @@ export function WorkspacePreparationStatus(props: WorkspacePreparationStatusProp
       ) : null}
       {error ? (
         <p role="alert" className="text-xs text-error-text">
-          {error.message}
+          {ipcErrorMessage(error)}
         </p>
       ) : null}
     </section>
