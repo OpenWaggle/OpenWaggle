@@ -19,6 +19,7 @@ import { connectTerminalInput } from '../lib/terminal-replay-input-guard'
 import { acquireTerminalSurfaceLease } from '../lib/terminal-surface-lease'
 import { createTerminalPaneOpener } from '../lib/terminal-pane-open'
 import { createTerminalPaneRestarter } from '../lib/terminal-pane-restart'
+import { terminalPtyDimensions } from '../lib/terminal-pty-dimensions'
 import { resetTerminalOutput } from '../lib/write-terminal-output'
 import { useTerminalStore } from '../state/terminal-store'
 import type { TerminalPaneSessionOptions } from './terminal-pane-session-model'
@@ -157,14 +158,15 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       container,
       fit: () => {
         fitAddon.fit()
-        dimsRef.current = { cols: term.cols, rows: term.rows }
+        dimsRef.current = terminalPtyDimensions(term)
       },
       isAttached: () => attachedRef.current,
       isDisposed: () => cleanedUp,
       isOpenStarted: () => openStarted,
       open: startOpen,
       resize: () => {
-        void api.resizeTerminal(ownerKey, terminalId, term.cols, term.rows).catch(() => undefined)
+        const { cols, rows } = terminalPtyDimensions(term)
+        void api.resizeTerminal(ownerKey, terminalId, cols, rows).catch(() => undefined)
       },
       resizeDebounceMs: TERMINAL.RESIZE_DEBOUNCE_MS,
     })

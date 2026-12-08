@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { TERMINAL } from '@shared/constants/resource-limits'
-import { type DecodingSchema, decodeUnknownOrThrow, safeDecodeUnknown } from '@shared/schema'
+import { safeDecodeUnknown } from '@shared/schema'
 import { terminalPageSurfaceSchema } from '@shared/schemas/machine-streams/terminal'
 import {
   terminalInputIdentitySchema,
@@ -21,6 +21,7 @@ import {
   makeHostTerminalConnections,
 } from './host-terminal-connections'
 import {
+  decodeTerminalRequest as decode,
   terminalCloseSchema,
   terminalInputReleaseSchema,
   terminalOpenInputSchema,
@@ -40,10 +41,6 @@ const CLOSE_ARGUMENTS = 3
 const WRITE_MIN_ARGUMENTS = 3
 const WRITE_MAX_ARGUMENTS = 5
 const SEND_NOW_MAX_ARGUMENTS = 3
-
-function decode<A>(schema: DecodingSchema<A>, value: unknown) {
-  return Effect.try(() => decodeUnknownOrThrow(schema, value))
-}
 
 const connectionsByService = new WeakMap<TerminalServiceShape, HostTerminalConnections>()
 
