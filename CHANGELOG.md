@@ -210,6 +210,18 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.53] - 2026-12-08
+
+### Features
+
+- **chat:** quote part of an agent reply in the composer ([#593](https://github.com/OpenWaggle/OpenWaggle/pull/593))
+- install OpenWaggle on macOS with Homebrew ([#594](https://github.com/OpenWaggle/OpenWaggle/pull/594))
+
+### Fixes
+
+- **hive:** let agents switch a Session's model from start and message ([#601](https://github.com/OpenWaggle/OpenWaggle/pull/601))
+- **main:** play notification sounds and focus the main window while a browser picture-in-picture window or popup is open ([#600](https://github.com/OpenWaggle/OpenWaggle/pull/600))
+
 ## [1.0.0-beta.52] - 2026-12-06
 
 ### Features
