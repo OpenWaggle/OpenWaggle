@@ -53,6 +53,8 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       rows: terminal.rows,
       ...(options.launchEnv ? { env: options.launchEnv } : {}),
       inputGeneration: inputClient.generation,
+      // A reattach finds the shell that ran, or learns it ended; it never starts one.
+      ...(reattaching ? { attachOnly: true } : {}),
     })
     inputClient.markOpening()
     void opening

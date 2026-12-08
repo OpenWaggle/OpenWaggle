@@ -107,6 +107,7 @@ function rejectWrite(
   if (state.openVersion !== openVersion) return
   if (result.reason === 'terminal-not-open') {
     state.open = false
+    state.shellGone = true
     state.remotePendingBytes = 0
   }
   setTerminalInputError(state, 'transport', inputError(result.reason), {

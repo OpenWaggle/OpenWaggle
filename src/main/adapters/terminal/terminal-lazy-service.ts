@@ -46,8 +46,12 @@ export function makeLazyTerminalService(input: {
       created()?.getActivitySnapshot() ?? Effect.succeed(input.emptyActivity),
     hasLiveTerminals: () => created()?.hasLiveTerminals() ?? false,
     open: (openInput, options) =>
-      // Nothing runs before the service exists, so an open that may not start a shell ends here.
-      created() === null && input.creating() === null && options?.refuseNewShell?.() === true
+      // Nothing runs before the service exists, so an open that may not start a shell ends here;
+      // an attach-only one goes on to answer with the scrollback the history store keeps.
+      created() === null &&
+      input.creating() === null &&
+      openInput.attachOnly !== true &&
+      options?.refuseNewShell?.() === true
         ? Effect.fail(new TerminalNewShellRefusedError())
         : withService((current) => current.open(openInput, options)),
     write: (ownerKey, terminalId, data, identity, intent) =>

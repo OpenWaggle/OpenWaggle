@@ -101,6 +101,23 @@ describe('terminal native input incarnation', () => {
     expect(ptys[1]?.write).toHaveBeenCalledExactlyOnceWith('new command')
   })
 
+  it('tells a view its shell is gone when the terminal is closed and nothing reopens it', async () => {
+    const oldIncarnation = await openIncarnation()
+    await Effect.runPromise(service.closeAllForOwner(OWNER, false))
+    const oldIdentity = { generation, incarnation: oldIncarnation, sequence: 0 }
+
+    // As after the Session Host restarted under the pane: the view reattaches instead of
+    // reporting input from an older view.
+    await expect(
+      Effect.runPromise(service.write(OWNER, TERMINAL_ID, 'typed', oldIdentity)),
+    ).resolves.toEqual({
+      status: 'rejected',
+      acceptedBytes: 0,
+      reason: 'terminal-not-open',
+      identity: oldIdentity,
+    })
+  })
+
   it('rejects a tagged stale write while a replacement open has not created its record', async () => {
     const oldIncarnation = await openIncarnation()
     await Effect.runPromise(service.closeAllForOwner(OWNER, false))

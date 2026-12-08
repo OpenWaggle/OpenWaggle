@@ -60,6 +60,55 @@ describe('TerminalPane reattach after a Session Host reconnect', () => {
     )
   })
 
+  it('only attaches on a reattach, and shows the shell ended when the Host no longer runs it', async () => {
+    mocks.openTerminal.mockResolvedValueOnce(attachResult())
+    renderPane()
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledOnce())
+    expect(mocks.openTerminal.mock.calls[0]?.[0]).not.toHaveProperty('attachOnly')
+    // The Session Host restarted under the pane: it has the scrollback but no shell.
+    mocks.openTerminal.mockResolvedValueOnce({
+      ...attachResult(),
+      history: 'before the stop$ ',
+      running: false,
+    })
+
+    sendEvent({ type: 'reattach-required' })
+
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(2))
+    expect(mocks.openTerminal).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ownerKey: OWNER, terminalId: TERMINAL_ID, attachOnly: true }),
+    )
+    await waitFor(() => expect(screen.queryByText(/Shell exited/)).not.toBeNull())
+    expect(screen.getByRole('button', { name: /Restart/ })).toBeTruthy()
+    const drew = mocks.terminalInstances[0]?.write.mock.calls.map(([data]) => data).join('')
+    expect(drew).toContain('before the stop$ ')
+  })
+
+  it('reattaches when typing finds the shell gone, and shows it ended instead of an older view', async () => {
+    mocks.openTerminal.mockResolvedValueOnce(attachResult())
+    renderPane()
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledOnce())
+    // The Session Host restarted under a pane the app did not ask to reattach.
+    mocks.writeTerminal.mockImplementation(
+      async (_owner: string, _terminalId: string, _data: string, identity: unknown) => ({
+        status: 'rejected' as const,
+        acceptedBytes: 0,
+        reason: 'terminal-not-open' as const,
+        identity,
+      }),
+    )
+    mocks.openTerminal.mockResolvedValueOnce({ ...attachResult(), running: false })
+
+    act(() => mocks.emitInput('ls\r'))
+
+    await waitFor(() => expect(mocks.openTerminal).toHaveBeenCalledTimes(2))
+    expect(mocks.openTerminal).toHaveBeenLastCalledWith(
+      expect.objectContaining({ attachOnly: true }),
+    )
+    await waitFor(() => expect(screen.queryByText(/Shell exited/)).not.toBeNull())
+    expect(screen.queryByText(/older view/)).toBeNull()
+  })
+
   it('ignores a reattach request for another terminal', async () => {
     mocks.openTerminal.mockResolvedValueOnce(attachResult())
     renderPane()
