@@ -47,10 +47,10 @@ export function watchTerminalPageLifecycle(
     else pageLoads.set(surfaceId, (pageLoads.get(surfaceId) ?? 0) + 1)
     onPageEnded(ended)
   }
-  // Only a main-frame document load replaces the page: `did-navigate` (not part of the
-  // RendererSurface port; WebContents emits it). `did-start-loading` also fires when an iframe of
-  // the page loads, such as an extension view or a file preview, and the page and its terminals
-  // stay then; ending it there detached every pane of the window from its terminal.
+  // Only a main-frame document load replaces the page: `did-navigate`, which the RendererSurface
+  // port declares. `did-start-loading` also fires when an iframe of the page loads, such as an
+  // extension view or a file preview, and the page and its terminals stay then; ending it there
+  // detached every pane of the window from its terminal.
   Reflect.apply(on, sender, ['did-navigate', () => endPage('reload')])
   Reflect.apply(on, sender, ['render-process-gone', () => endPage('reload')])
   Reflect.apply(on, sender, ['destroyed', () => endPage('closed')])

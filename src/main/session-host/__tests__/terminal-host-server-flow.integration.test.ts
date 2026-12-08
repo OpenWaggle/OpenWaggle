@@ -1,3 +1,4 @@
+import { TERMINAL } from '@shared/constants/resource-limits'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   joined,
@@ -211,7 +212,10 @@ describe('terminal flow control over the real Host server', () => {
     expect(missing).toEqual([])
     expect(drawn.length - seen.size).toBe(0)
     expect(drawn.at(-1)).toBe(59_999)
-    // What the old page drew and what the snapshot redraws meet.
-    expect(drawn[0] ?? 0).toBeLessThanOrEqual((old.at(-1) ?? 0) + 1)
+    // What the old page drew and what the snapshot redraws meet, unless the shell printed more
+    // than the scrollback keeps while no page was attached: then the snapshot holds a full one.
+    const meets = (drawn[0] ?? 0) <= (old.at(-1) ?? 0) + 1
+    const fullScrollback = snapshot.history.split('\n').length >= TERMINAL.MAX_SCROLLBACK_LINES - 1
+    expect({ meets, fullScrollback }).not.toEqual({ meets: false, fullScrollback: false })
   }, 120_000)
 })

@@ -142,6 +142,34 @@ describe('Session Control prepared attachment storage', () => {
     expect(result.quota._tag).toBe('Failure')
   })
 
+  it('refuses past the global store with a reason that holds for every caller', async () => {
+    const input = await fixture()
+    const refused = await Effect.runPromise(
+      Effect.gen(function* () {
+        const service = yield* SessionControlAttachmentService
+        const prepare = (requestId: string, ownerCallerId: string) =>
+          service.prepare({
+            baseDirectory: input.root,
+            entries: [{ path: input.source }],
+            ownerCallerId,
+            requestId,
+          })
+        yield* prepare('desktop', 'gui:local-user')
+        return yield* Effect.flip(prepare('cli', 'local-user:cli'))
+      }).pipe(
+        Effect.provide(
+          testLayer(input.databasePath, {
+            maxStoredBytesGlobal: Buffer.from('immutable evidence').toString('base64').length,
+          }),
+        ),
+      ),
+    )
+
+    expect(refused.message).toBe(
+      'OpenWaggle is holding as many attachments as it can. Remove some unsent ones to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
+    )
+  })
+
   it('reuses a content-bound capability for an idempotent preparation retry', async () => {
     const input = await fixture()
     const result = await Effect.runPromise(

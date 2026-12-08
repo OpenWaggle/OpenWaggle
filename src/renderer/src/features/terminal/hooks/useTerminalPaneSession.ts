@@ -66,6 +66,11 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
     let shellEnded = false
     const releaseSurfaceLease = acquireTerminalSurfaceLease(ownerKey, terminalId)
     const inputClient = terminalInputDispatcher.acquire(ownerKey, terminalId)
+    // A function, so the input status listener can call it on subscribe: the shared input state
+    // may still say the shell is gone from an earlier mount, and nothing opened yet then.
+    function reattach() {
+      if (openStarted && !cleanedUp && !shellEnded) openAndApply(true)
+    }
     const unsubscribeInputStatus = inputClient.subscribe((snapshot) => {
       if (cleanedUp) return
       setInputWaiting(snapshot.waiting)
@@ -149,9 +154,6 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       if (openStarted || cleanedUp) return
       openStarted = true
       openAndApply(false)
-    }
-    const reattach = () => {
-      if (openStarted && !cleanedUp && !shellEnded) openAndApply(true)
     }
 
     const geometry = createTerminalGeometryController({
