@@ -103,6 +103,26 @@ the Host uses for `installWindowPolicy` alone.
 Checked and gone: the Host's `invalidateGitStatusCache` no longer calls `broadcastToWindows`; the
 window broadcasts `git:working-tree-changed` after a relayed mutation.
 
+## Where a Host drain comes from (question 30, decided December 2026)
+
+- Decision (answer A): quick actions (commit, checkout, new terminal, attachments) keep working
+  while an update waits for a Run, and a draining Host refuses them only while it really stops.
+- Waiting is not draining. **Restart when idle** (`update-restart.ts`, `ipc/updater-handler.ts`)
+  asks `agent:list-active-runs` every 3 s and installs at zero; `updater-handler.unit.test.ts`
+  pins that it sends nothing else. `host-update-stop.ts` `waitForRuns` polls the same way before
+  its stop. **Restart now** interrupts the Runs through Session commands, not a drain.
+- `requestDrain` callers: `'stop'` from the host command (`local-session-command-frame.ts`), no
+  deadline for `host stop` (CLI only; the desktop app is refused), 10 s
+  (`UPDATE_HOST_STOP_DEADLINE_MS`) for the update stop the app sends as it quits to install or
+  `host stop --update` sends; `'upgrade'` from a newer local client's handshake
+  (`local-session-handshake.ts`); `'recovery'` from Run coordination, export supervision and
+  recovery, explicit Waggle command failures, context delivery acknowledgement and a failed
+  claimed operation.
+- A same-revision app stays connected to a draining Host for long after a CLI `host stop` while
+  Runs continue, during a recovery drain, and when a newer CLI meets the Host while the older app
+  still runs (a package manager replaced the app files). The install script does not cause it:
+  `host stop --update` leaves a Host alone while the app is open.
+
 ## Stage 2 notes from the PR 1 reviews
 
 - "Desktop only" is routing, not authorization: any holder of `local-user.credential` that says
