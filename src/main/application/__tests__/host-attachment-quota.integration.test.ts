@@ -13,7 +13,7 @@ import { fromAny } from '@total-typescript/shoehorn'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionControlAttachmentServiceLayer } from '../../adapters/session-control-attachment-service'
-import type { SessionControlAttachmentService } from '../../ports/session-control-attachment-service'
+import { SessionControlAttachmentService } from '../../ports/session-control-attachment-service'
 import { runAppDatabaseMigrations } from '../../services/database-service'
 import * as SqliteClient from '../../services/sqlite-client'
 import { resetImageUploadsForTests } from '../../utils/attachment-image-upload'
@@ -22,8 +22,9 @@ import { dispatchHostUiRequest } from '../host-ui-request-dispatcher'
 
 /**
  * The Session Host's attachment quota through the real Host UI dispatcher and the real attachment
- * service (ADR 0079): a chip the person removed stops counting, and a pasted image the quota cannot
- * take is refused before its first part.
+ * service (ADR 0079): a chip the person removed, an attachment sent with a message and one left
+ * unsent for 24 hours stop counting, as the refusal tells the person, and a pasted image the quota
+ * cannot take is refused before its first part.
  */
 
 const userData = vi.hoisted(() => ({ path: '/unused' }))
@@ -42,7 +43,9 @@ const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1
 const PNG_BASE64_LENGTH = 16
 /** Room for two pasted images, not three. */
 const QUOTA_BYTES = PNG_BASE64_LENGTH * 2 + 4
-const QUOTA_REACHED = 'The caller prepared attachment storage quota was reached.'
+const QUOTA_REACHED =
+  'Your unsent attachments have used up their space. Remove some from your drafts, or send them, to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.'
+const DAY_MS = 24 * 60 * 60 * 1000
 
 let root = ''
 let runtime: ManagedRuntime.ManagedRuntime<
@@ -133,6 +136,42 @@ describe('the Session Host attachment quota', () => {
 
     expect(await unboundRowCount()).toBe(1)
     await expect(pasteImage('third.png')).resolves.toMatchObject({ name: 'third.png' })
+  })
+
+  it('stops counting attachments once they are sent', async () => {
+    const first = await pasteImage('first.png')
+    const second = await pasteImage('second.png')
+    await expect(pasteImage('third.png')).rejects.toThrow(QUOTA_REACHED)
+
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        yield* sql`INSERT INTO sessions (id, pi_session_id, title, created_at, updated_at) VALUES ('session-a', 'pi-a', 'A', 1, 2)`
+        const attachments = yield* SessionControlAttachmentService
+        yield* attachments.bind({
+          attachmentIds: [first.id, second.id],
+          sessionId: 'session-a',
+          ownerCallerId: 'gui:local-user',
+        })
+      }),
+    )
+
+    await expect(pasteImage('third.png')).resolves.toMatchObject({ name: 'third.png' })
+  })
+
+  it('stops counting an unsent attachment 24 hours after it was added', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      await pasteImage('first.png')
+      await pasteImage('second.png')
+      await expect(pasteImage('third.png')).rejects.toThrow(QUOTA_REACHED)
+
+      vi.setSystemTime(Date.now() + DAY_MS)
+
+      await expect(pasteImage('third.png')).resolves.toMatchObject({ name: 'third.png' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('stops counting a long paste once its chip is removed, and keeps the person’s files', async () => {
