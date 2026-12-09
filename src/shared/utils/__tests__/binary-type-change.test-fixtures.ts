@@ -125,3 +125,35 @@ index 0000000..4cbb553
 +target.txt
 \\ No newline at end of file
 `
+
+/*
+ * Names holding line separators to JavaScript (U+2028, U+2029) that Git leaves in one line: a text
+ * file edited in place whose name also holds "diff --git " (numstat 1 1), and a binary file whose
+ * name has "@@" after U+2028 that a symlink replaced (numstat `- -`).
+ */
+export const LINE_SEPARATOR_TEXT_NAME = 'n\u2028diff --git a\u2029me.txt'
+
+export const LINE_SEPARATOR_TEXT_EDIT_DIFF = `diff --git a/${LINE_SEPARATOR_TEXT_NAME} b/${LINE_SEPARATOR_TEXT_NAME}
+index 5626abf..f719efd 100644
+--- a/${LINE_SEPARATOR_TEXT_NAME}\t
++++ b/${LINE_SEPARATOR_TEXT_NAME}\t
+@@ -1 +1 @@
+-one
++two
+`
+
+export const HUNK_SIGN_NAME = 'x\u2028@@y.bin'
+
+export const HUNK_SIGN_BINARY_TO_SYMLINK_DIFF = `diff --git a/${HUNK_SIGN_NAME} b/${HUNK_SIGN_NAME}
+deleted file mode 100644
+index 8352675..0000000
+Binary files a/${HUNK_SIGN_NAME} and /dev/null differ
+diff --git a/${HUNK_SIGN_NAME} b/${HUNK_SIGN_NAME}
+new file mode 120000
+index 0000000..4cbb553
+--- /dev/null
++++ b/${HUNK_SIGN_NAME}
+@@ -0,0 +1 @@
++target.txt
+\\ No newline at end of file
+`

@@ -8,6 +8,12 @@ import {
 import {
   BINARY_TO_SYMLINK_DIFF,
   CR_CONTENT_DIFF,
+  HUNK_SIGN_BINARY_TO_SYMLINK_DIFF,
+  HUNK_SIGN_NAME,
+  LINE_SEPARATOR_NAME,
+  LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF,
+  LINE_SEPARATOR_TEXT_EDIT_DIFF,
+  LINE_SEPARATOR_TEXT_NAME,
   SPACED_BINARY_TO_SYMLINK_DIFF,
   SPACED_EMPTY_TO_SYMLINK_DIFF,
   SPACED_SYMLINK_TO_BINARY_DIFF,
@@ -88,6 +94,7 @@ describe('parseTurnDiffFilesFromUnifiedDiff', () => {
     [SYMLINK_TO_BINARY_DIFF, 'bin.dat'],
     [SPACED_BINARY_TO_SYMLINK_DIFF, 'my file.bin'],
     [SPACED_SYMLINK_TO_BINARY_DIFF, 'my link'],
+    [HUNK_SIGN_BINARY_TO_SYMLINK_DIFF, HUNK_SIGN_NAME],
   ])('counts no lines for a type change with a binary side', (diff, path) => {
     expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([{ path, additions: 0, deletions: 0 }])
   })
@@ -96,6 +103,18 @@ describe('parseTurnDiffFilesFromUnifiedDiff', () => {
    * Only a section's header holds Git's binary line, and Git ends lines only at LF: a line of
    * content with CRs around "GIT binary patch" counted +0 -0 where numstat says 1 1.
    */
+  // Git ends a line only at LF, not at U+2028 or U+2029, which a name may hold.
+  it('keeps a file whose name holds U+2028 or U+2029, with its counts', () => {
+    expect(
+      parseTurnDiffFilesFromUnifiedDiff(
+        `${LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF}${LINE_SEPARATOR_TEXT_EDIT_DIFF}`,
+      ),
+    ).toEqual([
+      { path: LINE_SEPARATOR_TEXT_NAME, additions: 1, deletions: 1 },
+      { path: LINE_SEPARATOR_NAME, additions: 1, deletions: 1 },
+    ])
+  })
+
   it('counts the lines of a text section whose content reads like a binary line', () => {
     expect(parseTurnDiffFilesFromUnifiedDiff(CR_CONTENT_DIFF)).toEqual([
       { path: 'cr.txt', additions: 1, deletions: 1 },

@@ -4,8 +4,12 @@ import { mergeFileDiffsByPath, splitUnifiedDiffIntoFileDiffs } from '../turn-dif
 import {
   BINARY_MODIFIED_DIFF,
   BINARY_TO_SYMLINK_DIFF,
+  HUNK_SIGN_BINARY_TO_SYMLINK_DIFF,
+  HUNK_SIGN_NAME,
   LINE_SEPARATOR_NAME,
   LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF,
+  LINE_SEPARATOR_TEXT_EDIT_DIFF,
+  LINE_SEPARATOR_TEXT_NAME,
   SPACED_BINARY_TO_SYMLINK_DIFF,
   SPACED_EMPTY_TO_SYMLINK_DIFF,
   SPACED_SYMLINK_TO_BINARY_DIFF,
@@ -232,12 +236,17 @@ describe('mergeFileDiffsByPath', () => {
     ['a symlink a binary file replaced', SYMLINK_TO_BINARY_DIFF, 'bin.dat'],
     ['a binary file with a space a symlink replaced', SPACED_BINARY_TO_SYMLINK_DIFF, 'my file.bin'],
     ['a symlink with a space a binary file replaced', SPACED_SYMLINK_TO_BINARY_DIFF, 'my link'],
+    [
+      'a binary file with U+2028 before "@@" a symlink replaced',
+      HUNK_SIGN_BINARY_TO_SYMLINK_DIFF,
+      HUNK_SIGN_NAME,
+    ],
   ])('makes a binary row of %s in a Turn, as numstat counts it', (_name, diff, path) => {
     const [row, ...rest] = splitUnifiedDiffIntoFileDiffs(diff)
 
     expect(rest).toEqual([])
     expect(row).toMatchObject({ path, additions: 0, deletions: 0, omitted: 'binary' })
-    expect(row?.diff).toMatch(/^Binary files .* differ$/mu)
+    expect(row?.diff).toMatch(/(?<=^|\n)Binary files [^\n]+ differ\n/u)
   })
 
   /*
@@ -268,6 +277,21 @@ describe('mergeFileDiffsByPath', () => {
     expect(row).toMatchObject({ path: LINE_SEPARATOR_NAME, additions: 1, deletions: 1 })
     expect(row?.omitted).toBeUndefined()
     expect(row?.diff).toContain('\nold mode 100644\nnew mode 120000\n')
+  })
+
+  /*
+   * Git ends a line only at LF. JavaScript's `.` stops at U+2028 and U+2029 and a multiline `^`
+   * starts a line after them, so a Turn dropped a file so named, or split it at "diff --git ".
+   */
+  it('keeps a Turn file whose name holds U+2028 or U+2029, with its counts', () => {
+    const diff = `${LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF}${LINE_SEPARATOR_TEXT_EDIT_DIFF}`
+
+    expect(
+      splitUnifiedDiffIntoFileDiffs(diff).map((row) => [row.path, row.additions, row.deletions]),
+    ).toEqual([
+      [LINE_SEPARATOR_TEXT_NAME, 1, 1],
+      [LINE_SEPARATOR_NAME, 1, 1],
+    ])
   })
 
   it('leaves a binary file changed in place as Git prints it', () => {
