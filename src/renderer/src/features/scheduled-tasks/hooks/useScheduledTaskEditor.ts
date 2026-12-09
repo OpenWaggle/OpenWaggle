@@ -11,6 +11,7 @@ import {
 } from '../lib/task-draft'
 import { machineTimeZone } from '../lib/task-format'
 import { useCreateScheduledTask, useUpdateScheduledTask } from './useScheduledTaskMutations'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 export type ScheduledTaskEditorTarget =
   | {
@@ -82,7 +83,7 @@ export function useScheduledTaskEditor(
     create.mutate(input.value, { onSuccess: (task) => onSaved(task, true) })
   }
 
-  const hostError = mutation.error instanceof Error ? mutation.error.message : null
+  const hostError = mutation.error instanceof Error ? ipcErrorMessage(mutation.error) : null
   return {
     draft,
     isEdit: target.mode === 'edit',

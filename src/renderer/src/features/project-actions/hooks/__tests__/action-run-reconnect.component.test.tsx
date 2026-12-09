@@ -63,7 +63,8 @@ describe('Action output and preview reconnect', () => {
     expect(result.current.output).toBe('first')
     await act(() => vi.advanceTimersByTimeAsync(750))
     expect(result.current).toMatchObject({ output: 'first', error: 'Host reconnecting' })
-    await act(() => vi.advanceTimersByTimeAsync(750))
+    // A failed read waits as a failed panel read does: 5 s after the first failure.
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(result.current.output).toContain('Output gap')
     expect(result.current.output).toContain('next')
     expect(result.current.truncated).toBe(true)

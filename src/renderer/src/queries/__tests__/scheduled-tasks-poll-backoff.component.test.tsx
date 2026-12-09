@@ -15,9 +15,15 @@ import { scheduledTasksListQueryOptions } from '../scheduled-tasks'
 const SECOND_MS = 1_000
 const MINUTE_MS = 60 * SECOND_MS
 const LISTED = { effect: 'listed', tasks: [] }
-const UNREACHABLE = new Error(
-  "Error invoking remote method 'scheduled-tasks:execute': LocalSessionHostUnavailableError: The Session Host is not running.",
-)
+/**
+ * What the window receives for a Host it cannot reach: a killed Host's refused socket, and a
+ * frozen Host's timeout (`gui-session-command-unreachable-host.unit.test.ts` pins both texts).
+ */
+const UNREACHABLE_TEXTS = [
+  "Error invoking remote method 'scheduled-tasks:execute': LocalSessionHostSocketError: The Session Host could not be reached.",
+  "Error invoking remote method 'scheduled-tasks:execute': LocalSessionClientTimeoutError: Timed out waiting for the Local Session Host.",
+]
+const UNREACHABLE = new Error(UNREACHABLE_TEXTS[0])
 
 /** When each list read was made, in seconds after the first. */
 const readAt: number[] = []
@@ -68,8 +74,9 @@ describe('Scheduled tasks list poll', () => {
     expect(readAt).toEqual([0, 30, 60, 90, 120])
   })
 
-  it('backs off while the Host cannot be reached', async () => {
-    recordReads(() => Promise.reject(UNREACHABLE))
+  /* QA round 6 (F4): with the Host killed or frozen, the poll stopped after one failure. */
+  it.each(UNREACHABLE_TEXTS)('backs off while the Host cannot be reached (%s)', async (text) => {
+    recordReads(() => Promise.reject(new Error(text)))
     renderList()
 
     await advance(5 * MINUTE_MS)

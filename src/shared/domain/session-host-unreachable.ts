@@ -17,6 +17,7 @@ export const SESSION_HOST_STOPPING_MESSAGE =
 export const SESSION_HOST_UNREACHABLE_ERROR_NAMES = [
   'LocalSessionHostUnavailableError',
   'LocalSessionClientTimeoutError',
+  'LocalSessionHostSocketError',
   'LocalSessionHostConnectionClosedError',
   'LocalSessionHostUpgradePendingError',
   'GuiMachineConnectionLostError',
