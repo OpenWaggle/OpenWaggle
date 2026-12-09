@@ -270,8 +270,33 @@ describe('cold terminal replay sanitation', () => {
   })
 
   it('removes C0 side effects and 8-bit C1 protocol introducers', () => {
-    const history = `a\x07\x08\x9b2Jb\x9d52;c;payload\x07c\n`
+    const history = `a\x07\x0e\x9b2Jb\x9d52;c;payload\x07c\n`
 
     expect(stripTerminalReplaySequences(history)).toBe('a2Jb52;c;payloadc\n')
+  })
+
+  it("keeps a line editor's moves within its line, and drops every other cursor move and erase", () => {
+    const edits = [
+      '\b',
+      `${ESC}[C`,
+      `${ESC}[3D`,
+      `${ESC}[K`,
+      `${ESC}[0K`,
+      `${ESC}[1P`,
+      `${ESC}[2@`,
+      `${ESC}[4X`,
+    ]
+    const dropped = [
+      `${ESC}[1K`,
+      `${ESC}[2K`,
+      `${ESC}[?K`,
+      `${ESC}[A`,
+      `${ESC}[5G`,
+      `${ESC}[2J`,
+      `${ESC}[1;5D`,
+    ]
+
+    expect(stripTerminalReplaySequences(`a${edits.join('')}b`)).toBe(`a${edits.join('')}b`)
+    expect(stripTerminalReplaySequences(`a${dropped.join('')}b`)).toBe('ab')
   })
 })

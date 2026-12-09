@@ -141,3 +141,4 @@ skipped. `save` drops the marker then, and so does the final write of
 preparations exactly, and `recoverAfterHostLoss` lists all of them before the Session Host
 listens. So after a downgrade, one record with either field (a pending birth, or setup still owed
 after a run recorded the birth) stops the older Host from starting (downgrades are unsupported).
+- The Changes panel's Working tree list comes from `git:diff` (`getHeadDiff`: `git diff --patch HEAD`), which never lists untracked files, while `git:status` adds them (`resolveUntrackedStatus`), so the header count and the commit dialog include an untracked file the panel does not show, and Revert all deletes it (QA round 4 of #599, same on main). Showing them needs the untracked patch (the scratch-index approach of `status-untracked-stats.ts`), care with staged deletions, and a rule for large or binary untracked files under the shared diff buffer.
