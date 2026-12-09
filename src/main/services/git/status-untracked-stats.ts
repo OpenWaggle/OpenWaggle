@@ -1,5 +1,6 @@
 import { resolveRepositoryRoot, untrackedFilesHidden } from './repository-root'
-import type { LineStats, ParsedPorcelainEntry } from './status-parse'
+import type { GitExecResult } from '../../adapters/git/run-git'
+import { type LineStats, type ParsedPorcelainEntry, parseNumstat } from './status-parse'
 import { countAllUntrackedLines, listUntrackedFiles } from './untracked-files'
 
 function expandUntrackedDirectories(
@@ -65,4 +66,36 @@ export async function resolveUntrackedStatus(
     porcelain: expandUntrackedDirectories(porcelain, paths),
     numstat: await loadUntrackedNumstat(projectPath, paths),
   }
+}
+
+/** A numstat's counts, or none when Git failed. */
+export function successfulNumstat(result: GitExecResult) {
+  return result.code === 0 ? parseNumstat(result.stdout) : new Map<string, LineStats>()
+}
+
+/**
+ * Each file's counts: the numstat against the base when it ran, with the untracked counts for
+ * the paths it lacks; else the staged and unstaged numstats summed.
+ */
+export function resolveNumstat(
+  numstatHeadResult: GitExecResult,
+  staged: ReadonlyMap<string, LineStats>,
+  unstaged: ReadonlyMap<string, LineStats>,
+  untracked: ReadonlyMap<string, LineStats>,
+) {
+  if (numstatHeadResult.code === 0) {
+    const combined = parseNumstat(numstatHeadResult.stdout)
+    // A file taken out of the index but kept on disk keeps the counts of its deletion, as the tree does.
+    for (const [path, stats] of untracked) if (!combined.has(path)) combined.set(path, stats)
+    return combined
+  }
+  const merged = new Map(staged)
+  for (const [path, stats] of unstaged) {
+    const current = merged.get(path)
+    merged.set(path, {
+      additions: (current?.additions ?? 0) + stats.additions,
+      deletions: (current?.deletions ?? 0) + stats.deletions,
+    })
+  }
+  return merged
 }
