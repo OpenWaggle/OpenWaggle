@@ -150,11 +150,12 @@ function base64Text(length: number) {
 
 const TWO_MEGABYTES = 2 * 1024 * 1024
 /**
- * The scan takes 1 to 5 ms for these texts. The expressions it replaced took 0.7 s to 1.2 s each
- * on Bun, whose engine gives up on long backtracking, and grew with the square of the length on
- * Node and in Electron (1.33 MB took about 55 s there).
+ * The scan takes 0.4 to 5 ms for these texts. The expressions it replaced took 0.67 s to 1.2 s
+ * each on Bun, whose engine gives up on long backtracking, and grew with the square of the length
+ * on Node and in Electron (1.33 MB took about 55 s there). The bound sits 60 times above the scan,
+ * so a loaded CI worker does not miss it, and still less than half the old expressions' fastest.
  */
-const GENEROUS_BOUND_MS = 60
+const GENEROUS_BOUND_MS = 300
 const SLOW_TEST_TIMEOUT_MS = 60_000
 
 describe('unscoped Session worktree paths', () => {
