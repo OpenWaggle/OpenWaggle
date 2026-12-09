@@ -5,6 +5,7 @@ import {
   sumDeletions,
   sumInsertions,
 } from '../turn-diff-parse'
+import { BINARY_TO_SYMLINK_DIFF, SYMLINK_TO_BINARY_DIFF } from './binary-type-change.test-fixtures'
 
 const SAMPLE_DIFF = `diff --git a/src/b.ts b/src/b.ts
 index 111..222 100644
@@ -69,6 +70,19 @@ describe('parseTurnDiffFilesFromUnifiedDiff', () => {
     ])
     expect([sumInsertions(files), sumDeletions(files)]).toEqual([2, 2])
   })
+
+  /*
+   * `--numstat` counts a path with a binary side as binary, `- -`, so the chat's card counted the
+   * link's line (+1) beside a Turn header that did not.
+   */
+  it.each([BINARY_TO_SYMLINK_DIFF, SYMLINK_TO_BINARY_DIFF])(
+    'counts no lines for a type change with a binary side',
+    (diff) => {
+      expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([
+        { path: 'bin.dat', additions: 0, deletions: 0 },
+      ])
+    },
+  )
 
   it('totals insertions/deletions across files', () => {
     const files = parseTurnDiffFilesFromUnifiedDiff(SAMPLE_DIFF)

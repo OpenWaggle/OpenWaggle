@@ -1,6 +1,11 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import { describe, expect, it } from 'vitest'
 import { mergeFileDiffsByPath, splitUnifiedDiffIntoFileDiffs } from '../turn-diff-parse'
+import {
+  BINARY_MODIFIED_DIFF,
+  BINARY_TO_SYMLINK_DIFF,
+  SYMLINK_TO_BINARY_DIFF,
+} from './binary-type-change.test-fixtures'
 
 const file = (
   path: string,
@@ -196,6 +201,28 @@ describe('mergeFileDiffsByPath', () => {
 
     expect(merged).toEqual([
       file('a.dat', `${link}--- /dev/null\n+++ b/a.dat\n${binary}`, 0, 0, 'binary'),
+    ])
+  })
+
+  /*
+   * The Branch diff and a Turn do not mark a binary section, so the merge reads the section's own
+   * "Binary files" line: before, the binary side was taken as an empty file and the row was a text
+   * modification "+1" drawing only the link, or a file emptied.
+   */
+  it.each([
+    ['a binary file a symlink replaced', BINARY_TO_SYMLINK_DIFF],
+    ['a symlink a binary file replaced', SYMLINK_TO_BINARY_DIFF],
+  ])('makes a binary row of %s in a Turn, as numstat counts it', (_name, diff) => {
+    const [row, ...rest] = splitUnifiedDiffIntoFileDiffs(diff)
+
+    expect(rest).toEqual([])
+    expect(row).toMatchObject({ path: 'bin.dat', additions: 0, deletions: 0, omitted: 'binary' })
+    expect(row?.diff).toMatch(/^Binary files .* differ$/mu)
+  })
+
+  it('leaves a binary file changed in place as Git prints it', () => {
+    expect(splitUnifiedDiffIntoFileDiffs(BINARY_MODIFIED_DIFF)).toEqual([
+      file('plain.dat', BINARY_MODIFIED_DIFF, 0, 0),
     ])
   })
 

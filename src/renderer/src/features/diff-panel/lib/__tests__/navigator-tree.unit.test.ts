@@ -58,6 +58,29 @@ describe('navigator tree', () => {
     expect(fileChangeStats(file('c.ts'))).toMatchObject({ status: 'modified' })
   })
 
+  /*
+   * A type change kept as two sections, as a binary one is, has both a deleted and a new file
+   * mode; it was badged A, where a text type change written as one modification is M.
+   */
+  it('badges a type change whose sections are both kept as modified', () => {
+    const typeChange = [
+      'diff --git a/bin.dat b/bin.dat',
+      'deleted file mode 100644',
+      'Binary files a/bin.dat and /dev/null differ',
+      'diff --git a/bin.dat b/bin.dat',
+      'new file mode 120000',
+      '--- /dev/null',
+      '+++ b/bin.dat',
+      '',
+    ].join('\n')
+    const added = 'diff --git a/n.dat b/n.dat\nnew file mode 100644\nBinary files differ\n'
+
+    expect(fileChangeStats(file('bin.dat', typeChange, 0, 0))).toMatchObject({
+      status: 'modified',
+    })
+    expect(fileChangeStats(file('n.dat', added, 0, 0))).toMatchObject({ status: 'added' })
+  })
+
   it('does not duplicate shared directories', () => {
     const tree = buildNavigatorTree([file('src/a.ts'), file('src/b.ts')])
 
