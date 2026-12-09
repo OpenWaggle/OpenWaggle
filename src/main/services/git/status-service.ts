@@ -1,5 +1,5 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
-import { mergeFileDiffsByPath } from '@shared/utils/git-file-diff-merge'
+import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
 import {

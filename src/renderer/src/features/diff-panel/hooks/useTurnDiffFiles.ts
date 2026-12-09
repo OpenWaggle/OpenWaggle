@@ -1,6 +1,5 @@
 import type { SessionId } from '@shared/types/brand'
 import type { GitFileDiff } from '@shared/types/git'
-import { mergeFileDiffsByPath } from '@shared/utils/git-file-diff-merge'
 import { splitUnifiedDiffIntoFileDiffs } from '@shared/utils/turn-diff-parse'
 import { useEffect, useState } from 'react'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'
@@ -65,10 +64,7 @@ export function useTurnDiffFiles(sessionId: SessionId | null, selection: DiffSco
         }
         setRead({
           requestKey,
-          // A file whose type changed is two sections of one path; the panel keys cards by path.
-          files: mergeFileDiffsByPath(splitUnifiedDiffIntoFileDiffs(turnDiff.diff)).map((diff) => ({
-            ...diff,
-          })),
+          files: splitUnifiedDiffIntoFileDiffs(turnDiff.diff).map((diff) => ({ ...diff })),
           error: null,
         })
       } catch (loadError) {

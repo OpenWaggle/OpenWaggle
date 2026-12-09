@@ -1,5 +1,5 @@
 import type { GitDiffResult, GitFileDiff } from '@shared/types/git'
-import { mergeFileDiffsByPath } from '@shared/utils/git-file-diff-merge'
+import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import { runGit } from './shared'
 import { streamGit } from '../../adapters/git/stream-git'
 import { createLogger } from '../../logger'

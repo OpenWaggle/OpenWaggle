@@ -1,6 +1,6 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import { describe, expect, it } from 'vitest'
-import { mergeFileDiffsByPath } from '../git-file-diff-merge'
+import { mergeFileDiffsByPath } from '../turn-diff-parse'
 
 const file = (
   path: string,
