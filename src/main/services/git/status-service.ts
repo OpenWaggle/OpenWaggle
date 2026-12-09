@@ -1,4 +1,5 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
+import { mergeFileDiffsByPath } from '@shared/utils/git-file-diff-merge'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
 import {
@@ -165,7 +166,7 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
   }
   const value: GitDiffResult = {
     ok: true,
-    files: result.stdout.trim() ? parseUnifiedDiff(result.stdout) : [],
+    files: result.stdout.trim() ? mergeFileDiffsByPath(parseUnifiedDiff(result.stdout)) : [],
     // Only report a ref the caller did not choose: Automatic has to be auditable.
     ...(automatic ? { resolvedBaseRef: trimmed } : {}),
   }

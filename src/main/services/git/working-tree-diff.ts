@@ -1,4 +1,5 @@
 import type { GitDiffResult, GitFileDiff } from '@shared/types/git'
+import { mergeFileDiffsByPath } from '@shared/utils/git-file-diff-merge'
 import { runGit } from './shared'
 import { streamGit } from '../../adapters/git/stream-git'
 import { createLogger } from '../../logger'
@@ -92,7 +93,8 @@ async function diffTracked(
     Object.assign(budget, before)
     return { ok: false, message: diffed.stderr.trim() } as const
   }
-  const rows = parser.end()
+  // A file whose type changed is two sections of one path: one row, as the panel keys cards by path.
+  const rows = mergeFileDiffsByPath(parser.end())
   if (!rows.some((row) => row.omitted === 'binary')) return { ok: true, rows } as const
   const counted = await runGit(root, [
     ...GIT_RAW_PATHS,

@@ -159,23 +159,6 @@ async function breakFilter(repository: string) {
   await git(repository, ['config', 'filter.broken.required', 'true'])
 }
 
-/**
- * The tree's rows summed per path. Git prints a type change as a deletion and a new file, so the
- * tree has two rows where Status has one (as on main).
- */
-function countsByPath(files: readonly { path: string; additions: number; deletions: number }[]) {
-  const byPath = new Map<string, { path: string; additions: number; deletions: number }>()
-  for (const file of files) {
-    const known = byPath.get(file.path) ?? { path: file.path, additions: 0, deletions: 0 }
-    byPath.set(file.path, {
-      path: file.path,
-      additions: known.additions + file.additions,
-      deletions: known.deletions + file.deletions,
-    })
-  }
-  return counts([...byPath.values()])
-}
-
 /** The tree and Status list the same paths with the same counts, and the same totals. */
 async function treeAgreeingWithStatus(repository: string) {
   const diff = await getGitDiff(repository)
@@ -183,7 +166,7 @@ async function treeAgreeingWithStatus(repository: string) {
   const status = await getGitStatus(repository)
   const sum = (key: 'additions' | 'deletions') =>
     diff.files.reduce((total, file) => total + file[key], 0)
-  expect(counts(status.changedFiles)).toEqual(countsByPath(diff.files))
+  expect(counts(status.changedFiles)).toEqual(counts(diff.files))
   expect([status.additions, status.deletions]).toEqual([sum('additions'), sum('deletions')])
   const omitted = (file: string) => diff.files.find((row) => row.path === file)?.omitted ?? null
   return { diff, omitted }
@@ -260,7 +243,7 @@ describe(
       const { diff, omitted } = await treeAgreeingWithStatus(repository)
 
       expect([omitted('data.bin'), omitted('link.bin')]).toEqual(['unreadable', null])
-      expect(countsByPath(diff.files)).toEqual(['data.bin +0 -0', 'link.bin +1 -1'])
+      expect(counts(diff.files)).toEqual(['data.bin +0 -0', 'link.bin +1 -1'])
     })
   },
 )

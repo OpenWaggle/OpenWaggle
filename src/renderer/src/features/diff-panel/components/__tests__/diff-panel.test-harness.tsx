@@ -81,6 +81,11 @@ export function StubCodeView({
 }: StubCodeViewProps) {
   const [scrolledItemId, setScrolledItemId] = useState<string | null>(null)
   useImperativeHandle(ref, () => ({ scrollTo: (target) => setScrolledItemId(target.id) }), [])
+  // As Pierre's CodeView does: two items of one id take the whole panel down.
+  const duplicate = items.find(
+    (item, index) => items.findIndex((other) => other.id === item.id) < index,
+  )
+  if (duplicate !== undefined) throw new Error(`CodeView.addItem: duplicate id "${duplicate.id}"`)
   return (
     <div
       data-scrolled-item-id={scrolledItemId ?? undefined}
