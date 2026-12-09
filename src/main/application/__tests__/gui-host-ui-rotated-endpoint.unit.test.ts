@@ -216,6 +216,8 @@ describe('GUI Host UI endpoint refresh', () => {
       // Unreplayed, it reaches the window named, with Node's error as its cause.
       await expect(invokeConfiguredHostUiRaw(channel, args)).rejects.toMatchObject({
         name: 'LocalSessionHostSocketError',
+        message:
+          'The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.',
         code: 'ECONNRESET',
         cause: unavailable,
       })
@@ -223,6 +225,19 @@ describe('GUI Host UI endpoint refresh', () => {
       expect(mocks.executeHostUi).toHaveBeenCalledOnce()
     },
   )
+
+  // Final review (P3): a read cannot have changed anything, even when its replay is lost too.
+  it('says only that the Host could not be reached when a read and its replay are lost', async () => {
+    const reset = Object.assign(new Error('socket reset'), { code: 'ECONNRESET', syscall: 'read' })
+    mocks.executeHostUi.mockRejectedValue(reset)
+
+    await expect(invokeConfiguredHostUiRaw('settings:get', [])).rejects.toMatchObject({
+      name: 'LocalSessionHostSocketError',
+      message: 'The Session Host could not be reached.',
+      cause: reset,
+    })
+    expect(mocks.executeHostUi).toHaveBeenCalledTimes(2)
+  })
 
   it('does not replay a read if the GUI route retires during recovery', async () => {
     const unavailable = Object.assign(new Error('Host exited'), { code: 'EPIPE' })

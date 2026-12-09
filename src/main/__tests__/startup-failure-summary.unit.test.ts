@@ -139,7 +139,7 @@ describe('Session Host startup failure summary', () => {
       code: 'ECONNREFUSED',
       syscall: 'connect',
     })
-    const failure = new LocalSessionHostSocketError('ECONNREFUSED', 'connect', refused)
+    const failure = new LocalSessionHostSocketError('ECONNREFUSED', false, refused)
 
     expect(new StartupFailureSummary('gui-bootstrap', failure).message).toBe(
       'gui-bootstrap: LocalSessionHostSocketError code=ECONNREFUSED <- Error code=ECONNREFUSED',
