@@ -28,7 +28,9 @@ const ELECTRON_INVOKE_ERROR_NAME = /^Error invoking remote method '[^']+': ([A-Z
 /**
  * Whether a failed call can succeed by trying again later: the Host was stopping, or the window
  * could not reach it. Any other refusal (a Session without a Workspace, a wrong project) answers
- * the same until something changes, which a Host event or the window's focus reads again.
+ * the same until something changes, so no timer reads it again: a Host resync does, and so does
+ * the window becoming visible again for a query that asks for it (`refetchFailedReadOnFocus` in
+ * the renderer, or Project Actions' `refetchOnWindowFocus: true`).
  */
 export function sessionHostFailureHealsByWaiting(message: string) {
   if (message.includes(SESSION_HOST_STOPPING_MESSAGE)) return true
