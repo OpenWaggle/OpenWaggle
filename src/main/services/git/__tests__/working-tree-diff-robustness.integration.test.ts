@@ -140,6 +140,36 @@ describe(
       }
     })
 
+    it('counts the untracked files Status can read when one may not be opened', async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      await writeFile(path.join(repository, 'locked.txt'), 'x\n')
+      await chmod(path.join(repository, 'locked.txt'), 0o000)
+      await writeFile(path.join(repository, 'open.txt'), 'open\n')
+
+      try {
+        expect(await statusCounts(repository, 'open.txt')).toEqual({ additions: 1, deletions: 0 })
+      } finally {
+        await chmod(path.join(repository, 'locked.txt'), 0o644)
+      }
+    })
+
+    it('isolates a file whose required clean filter fails, as git-lfs missing on the Host does', async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      await writeFile(path.join(repository, '.gitattributes'), '*.bin filter=broken\n')
+      await git(repository, ['add', '.gitattributes'])
+      await git(repository, ['commit', '-m', 'A filter'])
+      await git(repository, ['config', 'filter.broken.clean', 'openwaggle-missing-filter %f'])
+      await git(repository, ['config', 'filter.broken.required', 'true'])
+      await writeFile(path.join(repository, 'asset.bin'), 'data\n')
+      await writeFile(path.join(repository, 'notes.txt'), 'notes\n')
+
+      const result = await workingTreeDiff(repository)
+
+      expect(rowOf(result, 'asset.bin').omitted).toBe('unreadable')
+      expect(rowOf(result, 'notes.txt').diff).toContain('\n+notes\n')
+      expect(await statusCounts(repository, 'notes.txt')).toEqual({ additions: 1, deletions: 0 })
+    })
+
     it('shows untracked files on both sides of a sparse checkout', async () => {
       const { repository } = await createRepositoryWithWorktree()
       await mkdir(path.join(repository, 'inside'))

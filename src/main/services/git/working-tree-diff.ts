@@ -17,6 +17,7 @@ import { resolveRepositoryRoot } from './repository-root'
 import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS } from './status-constants'
 import { parseNumstat } from './status-parse'
 import {
+  filesOfFailedFilter,
   inspectUntrackedFiles,
   SCRATCH_INDEX_CONFIG,
   type UntrackedFile,
@@ -123,8 +124,29 @@ function splitBySize(files: readonly UntrackedFile[], contentUnits: number) {
   return { included, excluded }
 }
 
-/** The untracked files' patches, or null (logged) when Git could not show them. */
+/**
+ * The untracked files' patches, or null (logged) when Git could not show them. A required clean
+ * filter that fails ends the whole diff, so its files are left out (unreadable rows) and the rest
+ * are diffed once more.
+ */
 async function diffUntracked(root: string, paths: readonly string[], budget: DiffBudget) {
+  const first = await diffUntrackedOnce(root, paths, budget)
+  if (first === null || Array.isArray(first)) return first
+  const filtered = await filesOfFailedFilter(root, first.stderr, paths)
+  const retried =
+    filtered.length > 0
+      ? await diffUntrackedOnce(
+          root,
+          paths.filter((entry) => !filtered.includes(entry)),
+          budget,
+        )
+      : first
+  if (retried === null || Array.isArray(retried)) return retried
+  logger.warn('Could not diff untracked files', { stderr: retried.stderr })
+  return null
+}
+
+async function diffUntrackedOnce(root: string, paths: readonly string[], budget: DiffBudget) {
   if (paths.length === 0) return []
   const before = { ...budget }
   const parser = createBoundedDiffParser(budget)
@@ -143,10 +165,8 @@ async function diffUntracked(root: string, paths: readonly string[], budget: Dif
     ),
   )
   if (diffed?.code === 0) return parser.end()
-  if (diffed !== null) {
-    logger.warn('Could not diff untracked files', { stderr: diffed.stderr.trim() })
-  }
   Object.assign(budget, before)
+  if (diffed !== null) return { stderr: diffed.stderr.trim() }
   return null
 }
 

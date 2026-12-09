@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveRepositoryRoot } from '../repository-root'
 import { resolveUntrackedStatus } from '../status-untracked-stats'
-import { listUntrackedFiles, untrackedLineCounts } from '../untracked-files'
+import { listUntrackedFiles, countAllUntrackedLines } from '../untracked-files'
 
-vi.mock('../untracked-files', () => ({ listUntrackedFiles: vi.fn(), untrackedLineCounts: vi.fn() }))
+vi.mock('../untracked-files', () => ({
+  listUntrackedFiles: vi.fn(),
+  countAllUntrackedLines: vi.fn(),
+}))
 vi.mock('../repository-root', () => ({ resolveRepositoryRoot: vi.fn() }))
 
 function listing(paths: readonly string[]) {
@@ -20,7 +23,7 @@ describe('untracked status statistics', () => {
 
   it('counts untracked files with the scratch index the Changes panel diffs, at the root', async () => {
     listing(['one.txt', 'asset.bin', 'nested/'])
-    vi.mocked(untrackedLineCounts).mockResolvedValue(
+    vi.mocked(countAllUntrackedLines).mockResolvedValue(
       new Map([
         ['one.txt', { additions: 2, deletions: 0 }],
         ['asset.bin', { additions: 0, deletions: 0 }],
@@ -33,14 +36,17 @@ describe('untracked status statistics', () => {
       { path: 'nested/', ...UNTRACKED },
     ])
 
-    // A nested repository is not counted: Git does not look into it.
-    expect(untrackedLineCounts).toHaveBeenCalledWith('/root', ['one.txt', 'asset.bin'])
+    expect(countAllUntrackedLines).toHaveBeenCalledWith('/root', [
+      'one.txt',
+      'asset.bin',
+      'nested/',
+    ])
     expect(result.numstat.get('one.txt')).toEqual({ additions: 2, deletions: 0 })
   })
 
   it('counts nothing when Git could not count the lines', async () => {
     listing(['first.txt'])
-    vi.mocked(untrackedLineCounts).mockResolvedValue(null)
+    vi.mocked(countAllUntrackedLines).mockResolvedValue(null)
 
     const result = await resolveUntrackedStatus('/root', [{ path: 'first.txt', ...UNTRACKED }])
 
