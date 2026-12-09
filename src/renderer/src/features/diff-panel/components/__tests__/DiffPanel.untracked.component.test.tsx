@@ -132,6 +132,51 @@ describe('untracked files in the Changes panel', () => {
     }
   })
 
+  /*
+   * In a narrow diff column (about 210 px by default) the note sat in the metadata slot, which
+   * Pierre's header does not shrink, so the card's file name was squeezed to nothing. The note and
+   * a rename's old name now sit in the filename-suffix slot beside the title, which the card's CSS
+   * lets shrink a thousand times faster than the title; the counts stay in the metadata slot.
+   * jsdom has no layout: QA measures the title in the real app.
+   */
+  it('gives way to the file name on a card without lines in a narrow diff column', async () => {
+    vi.mocked(api.getGitDiff).mockResolvedValue({
+      ok: true,
+      files: [
+        {
+          path: 'big.txt',
+          additions: 300_000,
+          deletions: 0,
+          omitted: 'too-large',
+          diff: 'diff --git a/big.txt b/big.txt\nnew file mode 100644\n',
+        },
+        {
+          path: 'data/new.csv',
+          additions: 3,
+          deletions: 1,
+          omitted: 'too-large',
+          diff: 'diff --git a/data/old.csv b/data/new.csv\nsimilarity index 90%\nrename from data/old.csv\nrename to data/new.csv\nindex 1234567..89abcde 100644\n',
+        },
+      ],
+    })
+    renderPanel()
+
+    await screen.findByRole('treeitem', { name: /big\.txt/ })
+    const titles = await screen.findAllByTestId('card-title')
+    const metadata = screen.getAllByTestId('card-metadata')
+    const note = within(titles[0] ?? document.body).getByText('Too large to show')
+    const renamed = within(titles[1] ?? document.body).getByText('Renamed from data/old.csv')
+    for (const shrinking of [note, renamed]) {
+      expect(shrinking).toHaveStyle({ flexShrink: '1000', minWidth: '0' })
+      expect(shrinking).toHaveAttribute('title', shrinking.textContent)
+    }
+    expect(metadata[0]).toHaveTextContent('+300000')
+    expect(metadata[0]).not.toHaveTextContent('Too large to show')
+    expect(screen.getByTestId('code-view').dataset.unsafeCss).toMatch(
+      /slot\[name="header-filename-suffix"\]::slotted\(\*\)\s*\{[^}]*min-width:\s*0;[^}]*flex-shrink:\s*1000;/u,
+    )
+  })
+
   it('says on a card without lines that its file was deleted, or renamed and from what', async () => {
     vi.mocked(api.getGitDiff).mockResolvedValue({
       ok: true,

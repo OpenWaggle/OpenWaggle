@@ -28,22 +28,37 @@ export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmissio
 }
 
 /**
- * A card without lines says what the tree row says: why, and the row's counts and status. A file
- * card has no change icon or old name of its own, so a rename's old name, read from the patch
- * header, is said here too.
+ * Pierre wraps a card's filename-suffix content in a slotted element beside the title, which
+ * keeps its content's width unless told otherwise. It gives way a thousand times faster than the
+ * title, so a narrow diff column (about 210 px) truncates the note, never the file name.
  */
-export function OmittedCardNote({ file }: { readonly file: GitFileDiff }) {
+export const OMITTED_CARD_HEADER_CSS = `
+slot[name="header-filename-suffix"]::slotted(*) { min-width: 0; flex-shrink: 1000; }
+`
+
+/**
+ * Beside the title of a card without lines, what the tree row says: why. A file card has no change
+ * icon or old name of its own, so a rename's old name, read from the patch header, is said too.
+ */
+export function OmittedCardSuffix({ file }: { readonly file: GitFileDiff }) {
   if (file.omitted === undefined) return null
   const renamedFrom = parseCodeViewItems([file])[0]?.fileDiff.prevName
+  const renamed = renamedFrom === undefined ? null : `Renamed from ${renamedFrom}`
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      {renamedFrom === undefined ? null : (
-        <span className="truncate text-xs text-text-tertiary">Renamed from {renamedFrom}</span>
+      {renamed === null ? null : (
+        <span title={renamed} style={NOTE_STYLE} className="truncate text-xs text-text-tertiary">
+          {renamed}
+        </span>
       )}
       <FileOmissionNote omitted={file.omitted} />
-      <FileChangeBadges stats={fileChangeStats(file)} />
     </span>
   )
+}
+
+/** In the metadata of a card without lines, the tree row's counts and status. */
+export function OmittedCardCounts({ file }: { readonly file: GitFileDiff }) {
+  return file.omitted === undefined ? null : <FileChangeBadges stats={fileChangeStats(file)} />
 }
 
 export interface UntrackedNoteState {

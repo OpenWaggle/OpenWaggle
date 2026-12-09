@@ -52,7 +52,9 @@ function stubHeaderCounts(item: StubCodeViewItem) {
 export interface StubCodeViewProps {
   ref?: Ref<StubCodeViewHandle>
   items: readonly StubCodeViewItem[]
+  renderHeaderFilenameSuffix?: (item: StubCodeViewItem) => ReactNode
   renderHeaderMetadata?: (item: StubCodeViewItem) => ReactNode
+  options?: { readonly unsafeCSS?: string }
   // @pierre/diffs 1.6 passes the file diff second and the item third.
   renderAnnotation?: (annotation: StubAnnotation, fileDiff: unknown, item: unknown) => ReactNode
   onSelectedLinesChange?: (selection: {
@@ -71,18 +73,30 @@ export function StubCodeView({
   ref,
   items,
   renderAnnotation,
+  renderHeaderFilenameSuffix,
   renderHeaderMetadata,
+  options,
   onSelectedLinesChange,
 }: StubCodeViewProps) {
   const [scrolledItemId, setScrolledItemId] = useState<string | null>(null)
   useImperativeHandle(ref, () => ({ scrollTo: (target) => setScrolledItemId(target.id) }), [])
   return (
-    <div data-scrolled-item-id={scrolledItemId ?? undefined} data-testid="code-view">
+    <div
+      data-scrolled-item-id={scrolledItemId ?? undefined}
+      data-unsafe-css={options?.unsafeCSS}
+      data-testid="code-view"
+    >
       <code data-testid="code-view-ready" />
       {items.map((item) => (
         <div key={item.id}>
+          {/* Pierre's header: the title and its suffix slot, then the counts and the metadata slot. */}
           <div data-testid="card-header" data-card-id={item.id}>
-            {stubItemName(item)} {stubHeaderCounts(item)} {renderHeaderMetadata?.(item)}
+            <span data-testid="card-title">
+              {stubItemName(item)} {renderHeaderFilenameSuffix?.(item)}
+            </span>{' '}
+            <span data-testid="card-metadata">
+              {stubHeaderCounts(item)} {renderHeaderMetadata?.(item)}
+            </span>
           </div>
           <Button
             variant="unstyled"
