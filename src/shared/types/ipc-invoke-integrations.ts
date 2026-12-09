@@ -16,7 +16,7 @@ import type { IpcAttachmentInvokeChannelMap } from './ipc-invoke-attachments'
 import type { IpcGitInvokeChannelMap } from './ipc-invoke-git'
 import type { IpcTerminalInvokeChannelMap } from './ipc-invoke-terminal'
 import type { IpcWorkspaceFileInvokeChannelMap } from './ipc-invoke-workspace-files'
-import type { SupportedModelId } from './llm'
+import type { ProviderCredentialState, SupportedModelId } from './llm'
 import type { DesktopNativeRecoveryOutcome } from './openwaggle-desktop-api'
 import type { AgentPhaseState } from './phase'
 import type {
@@ -160,7 +160,7 @@ export interface IpcIntegrationInvokeChannelMap
   }
   'auth:set-api-key': {
     args: [provider: string, apiKey: string]
-    return: undefined
+    return: ProviderCredentialState
   }
   // Waggle presets
   'waggle-presets:list': {

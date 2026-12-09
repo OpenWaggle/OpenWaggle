@@ -6,7 +6,7 @@ const MAIN_ADAPTERS_GIT_PREFIX = 'src/main/adapters/git/'
 const MAIN_GIT_STATUS_CACHE = 'src/main/services/git-status-cache'
 
 /**
- * Git runs in the Session Host from Local Session revision 34 (ADR 0079), which holds the one
+ * Git runs in the Session Host from Local Session revision 35 (ADR 0079), which holds the one
  * mutation lock and the Git caches. A desktop handler that loaded them again would hold a second
  * lock that the Host's Git work does not wait for, the race the move fixed. Tests may drive both.
  */

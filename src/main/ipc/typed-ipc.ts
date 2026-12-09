@@ -2,7 +2,7 @@ import { getParseIssues } from '@shared/schema'
 import {
   isMachineGuiChannel,
   type MachineGuiChannel,
-} from '@shared/types/host-ui-machine-channels/revision-34'
+} from '@shared/types/host-ui-machine-channels/revision-35'
 import { HOST_BACKED_GUI_CHANNELS, type HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type {
   IpcInvokeArgs,
@@ -25,6 +25,7 @@ import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
 import { requestGuiMachine } from '../session-host/gui-machine-client'
 import { GuiMachineConnectionUnavailableError } from '../session-host/gui-machine-request'
 import { GatedSenderGoneError, rememberGatedSender } from './gated-ipc-sender'
+import { GuiSessionHostNotAttachedError } from './gui-session-host-not-attached-error'
 import * as Result from 'effect/Result'
 
 const logger = createLogger('ipc')
@@ -106,10 +107,9 @@ export function toIpcError(channel: IpcInvokeChannel, error: unknown) {
   }
 
   if (isDatabaseBootstrapTaggedError(error)) {
-    const databaseError = error
     logger.error(`Database bootstrap failed on "${channel}"`, {
-      stage: databaseError.stage,
-      message: databaseError.message,
+      stage: error.stage,
+      message: error.message,
     })
     return new Error('OpenWaggle failed to initialize its application database.')
   }
@@ -122,9 +122,8 @@ export function toIpcError(channel: IpcInvokeChannel, error: unknown) {
   }
 
   if (isDatabaseQueryTaggedError(error)) {
-    const databaseError = error
     logger.error(`Database query failed on "${channel}"`, {
-      operation: databaseError.operation,
+      operation: error.operation,
     })
     return new Error(`Failed to complete "${channel}" because a database query failed.`)
   }
@@ -210,14 +209,6 @@ export function relayingHandle<C extends IpcInvokeChannel>(
   })
 }
 
-/** A Host-backed channel before the GUI attached, or after it detached for quit. */
-export class GuiSessionHostNotAttachedError extends Error {
-  constructor(channel: string) {
-    super(`"${channel}" needs the Session Host, and this window is not attached to it.`)
-    this.name = 'GuiSessionHostNotAttachedError'
-  }
-}
-
 /**
  * Relays a Host-backed channel to the Session Host (ADR 0030). The window answers none of them
  * itself: it never builds the Host's services (A-F5), and its requests wait at the backend gate
@@ -263,7 +254,7 @@ export function hostHandle<C extends HostBackedGuiChannel>(
 
 /**
  * Relays a channel to the Session Host over the window's persistent machine connection
- * (revision 34, ADR 0079), as `hostHandle` does over a connection per call. Calls on one lane run
+ * (revision 35, ADR 0079), as `hostHandle` does over a connection per call. Calls on one lane run
  * in order and lanes run side by side; the lane is the channel unless `laneKey` names another.
  */
 export function machineHandle<C extends MachineGuiChannel>(
@@ -277,6 +268,8 @@ export function machineHandle<C extends MachineGuiChannel>(
     /** They end the wait for the answer, not the Host's work (`GuiMachineRequestOptions`). */
     readonly signal?: (event: IpcInvocation, ...args: IpcInvokeArgs<C>) => AbortSignal | undefined
     readonly timeoutMs?: number
+    /** Sees a failed call, with the arguments the Host was sent, before the renderer gets it. */
+    readonly onRemoteFailure?: (error: unknown, remoteArgs: readonly unknown[]) => void
   } = {},
 ) {
   if (!isMachineGuiChannel(channel)) {
@@ -287,6 +280,7 @@ export function machineHandle<C extends MachineGuiChannel>(
     const laneKey = options.laneKey?.(event, ...args) ?? channel
     const wait = { signal: options.signal?.(event, ...args), timeoutMs: options.timeoutMs }
     return requestGuiMachine(channel, laneKey, remoteArgs, wait).catch((error: unknown) => {
+      options.onRemoteFailure?.(error, remoteArgs)
       if (error instanceof GuiMachineConnectionUnavailableError) {
         throw new GuiSessionHostNotAttachedError(channel)
       }

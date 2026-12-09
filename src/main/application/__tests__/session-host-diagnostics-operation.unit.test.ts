@@ -24,7 +24,7 @@ const { dispatchHostUiRequest } = await import('../host-ui-request-dispatcher')
 async function hostDiagnostics(lineCount: unknown) {
   const effect = dispatchHostUiRequest({
     caller: { callerId: 'gui:local-user' },
-    negotiatedRevision: 34,
+    negotiatedRevision: 35,
     request: {
       contractVersion: 1,
       requestId: 'host-diagnostics',

@@ -4,7 +4,7 @@ import type { MachineStreamAck, MachineStreamData } from '@shared/types/local-se
 export type MachineStreamOwnerAck = Exclude<MachineStreamAck, { readonly kind: 'received' }>
 
 /**
- * One machine stream to one desktop connection (revision 34, ADR 0079). Frames keep their order
+ * One machine stream to one desktop connection (revision 35, ADR 0079). Frames keep their order
  * and wait for the connection's stream credit, so a client that reads slowly holds back the
  * producer instead of the Host's memory.
  */

@@ -24,7 +24,7 @@ import { authorizeHostUiWorkspaceProject } from './workspace-project-authorizati
 
 /**
  * The workspace file and composer suggestion operations the Session Host runs for the desktop
- * app from revision 34 (ADR 0079, package D). Each decodes its arguments as the window's handler
+ * app from revision 35 (ADR 0079, package D). Each decodes its arguments as the window's handler
  * did and reaches only folders the Host authorizes itself.
  */
 

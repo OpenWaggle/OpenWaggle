@@ -2,7 +2,7 @@ import { Schema, safeDecodeUnknown } from '@shared/schema'
 import { actionManagementRequestSchema } from '@shared/schemas/action-management'
 import {
   type HostBackedGuiChannel,
-  HOST_UI_REVISION_34_READ_ONLY_CHANNELS,
+  HOST_UI_REVISION_35_READ_ONLY_CHANNELS,
 } from '@shared/types/host-ui-protocol'
 
 /** Channels that only read, whatever their arguments. */
@@ -60,7 +60,7 @@ export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
     'worktrees:automatic-removal-log',
     'desktop-notifications:list',
     // Each area of machine work lists its own (`host-ui-machine-channels/`).
-    ...HOST_UI_REVISION_34_READ_ONLY_CHANNELS,
+    ...HOST_UI_REVISION_35_READ_ONLY_CHANNELS,
   ])
 
 const replaySafeAgentDefinitionInvocationSchema = Schema.Struct({

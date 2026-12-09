@@ -1,6 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import { SupportedModelId } from '@shared/types/brand'
-import type { HostUiRevision34Channel } from '@shared/types/host-ui-machine-channels/revision-34'
+import type { HostUiRevision35Channel } from '@shared/types/host-ui-machine-channels/revision-35'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type { IpcInvokeArgs, IpcInvokeReturn } from '@shared/types/ipc'
 import * as Effect from 'effect/Effect'
@@ -96,7 +96,7 @@ const FOUR_ARGUMENTS = 4
 
 export type HostBackedSessionGuiChannel = Exclude<
   Extract<HostBackedGuiChannel, `sessions:${string}`>,
-  HostUiRevision34Channel
+  HostUiRevision35Channel
 >
 
 type SessionOperationServices =

@@ -1,5 +1,5 @@
 /**
- * Pi and project configuration the Session Host answers from revision 34 (ADR 0079, package G),
+ * Pi and project configuration the Session Host answers from revision 35 (ADR 0079, package G),
  * driven through `dispatchHostUiRequest` against real files: a Waggle preset file, an AGENTS.md
  * chain, a Pi session file and a picked folder. The window used to read each of these itself,
  * which only worked while the window and the Host shared a disk.

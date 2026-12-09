@@ -9,7 +9,7 @@ const RECOVER_HINT =
 /**
  * Archive, delete or worktree removal refused while terminals may still run in what it would
  * remove (ADR 0079, ADR 0049): a Session Host stopped without proving its shells stopped, or a
- * desktop app older than revision 34 quit without its receipt. Only the person can lift it.
+ * desktop app older than revision 35 quit without its receipt. Only the person can lift it.
  */
 export class TerminalsInDoubtError extends Error {
   readonly code = 'terminals_in_doubt'

@@ -1,6 +1,6 @@
 import type {
-  HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS,
-  HOST_UI_REVISION_34_PROVIDER_SIGN_IN_SETTLING_CHANNELS,
+  HOST_UI_REVISION_35_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS,
+  HOST_UI_REVISION_35_PROVIDER_SIGN_IN_SETTLING_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/provider-sign-in'
 import type { DrainDecisions } from './drain-decisions'
 
@@ -21,6 +21,6 @@ export const PROVIDER_SIGN_IN_DRAIN_DECISIONS = {
   'web-search:save-key': 'settles',
   'web-search:remove-key': 'settles',
 } as const satisfies DrainDecisions<
-  typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS,
-  typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_SETTLING_CHANNELS
+  typeof HOST_UI_REVISION_35_PROVIDER_SIGN_IN_READ_ONLY_CHANNELS,
+  typeof HOST_UI_REVISION_35_PROVIDER_SIGN_IN_SETTLING_CHANNELS
 >

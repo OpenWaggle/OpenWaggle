@@ -1,5 +1,6 @@
-import type { HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
+import type { HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
 import { LOCAL_SESSION_MACHINE_WORK_REVISION } from '@shared/types/local-session-protocol-revisions'
+import type { ProviderCredentialState } from '@shared/types/llm'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
@@ -20,7 +21,17 @@ export const AUTH_URL = 'https://auth.example.com/oauth/authorize?state=s'
 export const login = {
   steps: (_handlers: OAuthLoginHandlers) => Promise.resolve(),
 }
-export const setApiKey = vi.fn((_provider: string, _apiKey: string) => Effect.void)
+/** What Pi answers once a key is saved: the provider signs in with it. */
+export const SAVED_KEY_STATE = {
+  configured: true,
+  source: 'api-key',
+  apiKeyConfigured: true,
+  apiKeySource: 'api-key',
+  oauthConnected: false,
+} as const satisfies ProviderCredentialState
+export const setApiKey = vi.fn((_provider: string, _apiKey: string) =>
+  Effect.succeed<ProviderCredentialState>(SAVED_KEY_STATE),
+)
 export const logout = vi.fn((_provider: string) => Effect.void)
 
 const services = Layer.mergeAll(
@@ -38,7 +49,7 @@ function runInHost<A>(effect: Effect.Effect<A, unknown, unknown>) {
   return Effect.runPromise(fromAny<Effect.Effect<A, unknown>, typeof effect>(effect))
 }
 
-type SignInChannel = (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number]
+type SignInChannel = (typeof HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS)[number]
 
 /** A desktop window's Host UI call, as the Session Host dispatches it. */
 export function call(channel: SignInChannel, args: readonly unknown[], signal?: AbortSignal) {

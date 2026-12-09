@@ -127,6 +127,18 @@ export class SessionLifecyclePreparationError extends Data.TaggedError(
   readonly message?: string
 }> {}
 
+/**
+ * A `message` or `start` named a model the Session may not switch to: the project's catalog does
+ * not list it, or its provider restrictions refuse the model's provider (ADR 0071). The Session
+ * keeps its model.
+ */
+export class SessionModelChangeRefusedError extends Data.TaggedError(
+  'SessionModelChangeRefusedError',
+)<{
+  readonly code: 'model_not_found' | 'model_provider_restricted'
+  readonly message: string
+}> {}
+
 export class LocalSessionProfileRepositoryError extends Data.TaggedError(
   'LocalSessionProfileRepositoryError',
 )<{

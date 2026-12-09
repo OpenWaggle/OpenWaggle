@@ -49,7 +49,7 @@ async function abortBetweenSteps(
       args: args.map((value) =>
         value === undefined ? { kind: 'undefined' as const } : { kind: 'value' as const, value },
       ),
-      context: { connection, negotiatedRevision: 34, signal: controller.signal },
+      context: { connection, negotiatedRevision: 35, signal: controller.signal },
     }).pipe(
       Effect.provide(Layer.mergeAll(service, NoopTerminalEventSinkLayer, unusedFileServices)),
     ),

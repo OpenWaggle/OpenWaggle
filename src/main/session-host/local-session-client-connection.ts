@@ -17,6 +17,7 @@ import {
 import { isWindowsPipe } from './local-session-endpoint'
 import { encodeLocalSessionFrame, LocalSessionFrameDecoder } from './local-session-framing'
 import type { LocalSessionHostPaths } from './local-session-paths'
+import { SessionHostUnreachableError } from './session-host-unreachable-error'
 import {
   createLocalSessionServerAuthenticationRequest,
   verifyLocalSessionServerAuthenticationResponse,
@@ -26,12 +27,12 @@ export const LOCAL_SESSION_DEFAULT_CLIENT_TIMEOUT_MS = 10_000
 
 export { LocalSessionHostUpgradePendingError } from './local-session-client-protocol-error'
 
-export class LocalSessionHostConnectionClosedError extends Error {
+export class LocalSessionHostConnectionClosedError extends SessionHostUnreachableError {
+  override readonly name = 'LocalSessionHostConnectionClosedError'
   readonly code = 'ECONNRESET'
 
   constructor() {
     super('Local Session Host connection closed.')
-    this.name = 'LocalSessionHostConnectionClosedError'
   }
 }
 

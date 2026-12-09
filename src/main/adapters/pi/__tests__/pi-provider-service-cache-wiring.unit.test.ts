@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExtensionLifecycleRepository } from '../../../ports/extension-lifecycle-repository'
 import { ExtensionManagerService } from '../../../ports/extension-manager-service'
 import { ExtensionProjectOverridesRepository } from '../../../ports/extension-project-overrides-repository'
@@ -18,6 +18,7 @@ vi.mock('../pi-provider-catalog', async (importOriginal) => ({
 import { ProviderServiceLive } from '../pi-provider-service'
 
 const snapshot: ProviderCatalogSnapshot = {
+  availabilitySettled: true,
   providers: [],
   providerNames: new Map(),
   apiKeyProviders: new Set(),
@@ -45,6 +46,10 @@ const layer = ProviderServiceLive.pipe(
 )
 
 describe('ProviderServiceLive', () => {
+  beforeEach(() => {
+    createSnapshot.mockReset()
+  })
+
   it("reads a project's Pi catalog once for every lookup in quick succession", async () => {
     createSnapshot.mockResolvedValue(snapshot)
 
@@ -59,5 +64,22 @@ describe('ProviderServiceLive', () => {
     )
 
     expect(createSnapshot).toHaveBeenCalledTimes(1)
+  })
+
+  it('builds the catalog again after one read before provider availability settled (#603)', async () => {
+    createSnapshot
+      .mockResolvedValueOnce({ ...snapshot, availabilitySettled: false })
+      .mockResolvedValue(snapshot)
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const providers = yield* ProviderService
+        yield* providers.getAll('/repo')
+        yield* providers.getAll('/repo')
+        yield* providers.getAll('/repo')
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(createSnapshot).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,6 +1,6 @@
 import type {
-  HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS,
-  HOST_UI_REVISION_34_CONFIG_SETTLING_CHANNELS,
+  HOST_UI_REVISION_35_CONFIG_READ_ONLY_CHANNELS,
+  HOST_UI_REVISION_35_CONFIG_SETTLING_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/config'
 import type { DrainDecisions } from './drain-decisions'
 
@@ -27,6 +27,6 @@ export const CONFIG_DRAIN_DECISIONS = {
   'waggle-presets:delete': 'settles',
   'pi-settings:set-tree-filter-mode': 'settles',
 } as const satisfies DrainDecisions<
-  typeof HOST_UI_REVISION_34_CONFIG_READ_ONLY_CHANNELS,
-  typeof HOST_UI_REVISION_34_CONFIG_SETTLING_CHANNELS
+  typeof HOST_UI_REVISION_35_CONFIG_READ_ONLY_CHANNELS,
+  typeof HOST_UI_REVISION_35_CONFIG_SETTLING_CHANNELS
 >

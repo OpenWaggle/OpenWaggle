@@ -1,6 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import {
-  HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS,
+  HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS,
   MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/provider-sign-in'
 import * as Effect from 'effect/Effect'
@@ -24,12 +24,12 @@ import { oneInput, requireHostUiArgCount, twoInputs } from './host-ui-operation-
 
 /** Provider sign-in, credentials and web search keys in the Session Host (ADR 0079, package E). */
 export const isHostUiProviderSignInChannel = areaChannelGuard(
-  HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS,
+  HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS,
 )
 export const isProviderSignInMachineChannel = areaChannelGuard(MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS)
 
 export function dispatchHostUiProviderSignInOperation(
-  channel: (typeof HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS)[number],
+  channel: (typeof HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS)[number],
   args: readonly unknown[],
   _context: HostUiDispatchContext,
 ) {

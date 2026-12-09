@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ProviderApiKeyAuthSource, ProviderAuthSource } from '@shared/types/llm'
+import type { ProviderApiKeyAuthSource } from '@shared/types/llm'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import { ProviderLookupError } from '../../errors'
@@ -9,6 +9,7 @@ import { ExtensionManagerService } from '../../ports/extension-manager-service'
 import { ExtensionProjectOverridesRepository } from '../../ports/extension-project-overrides-repository'
 import { type ProviderModelCapabilities, ProviderService } from '../../ports/provider-service'
 import type { OpenWagglePiExtensionSelectionServices } from './openwaggle-pi-extension-selection'
+import { piProviderCredentialState } from './pi-provider-api-key'
 import { loadWithProjectExtensions } from './pi-project-runtime-load'
 import { createPiProviderCatalogSnapshot, getPiAgentDir } from './pi-provider-catalog'
 
@@ -68,21 +69,18 @@ function toCapabilities(provider: {
   readonly configuredAuthProviders: ReadonlySet<string>
 }) {
   const credential = provider.credentials.get(provider.provider)
-  const hasConfiguredAuth = provider.configuredAuthProviders.has(provider.provider)
-  const source = getProviderAuthSource(credential?.type, hasConfiguredAuth)
-  const apiKeySource = getProviderApiKeyAuthSource(credential?.type, hasConfiguredAuth)
+  const state = piProviderCredentialState(
+    credential?.type,
+    provider.configuredAuthProviders.has(provider.provider),
+  )
   return {
     id: provider.provider,
     displayName: getPiProviderDisplayName(provider.provider, provider.providerNames),
     auth: {
-      configured: source !== 'none',
-      source,
-      apiKeyConfigured: apiKeySource !== 'none',
-      apiKeySource,
-      oauthConnected: credential?.type === 'oauth',
+      ...state,
       supportsApiKey: supportsPiApiKeyAuthProvider(
         provider.provider,
-        apiKeySource,
+        state.apiKeySource,
         provider.apiKeyProviders,
       ),
       supportsOAuth: provider.oauthProviders.has(provider.provider),
@@ -90,24 +88,6 @@ function toCapabilities(provider: {
     models: provider.models.map(toModelCapabilities),
     testModel: provider.models[0]?.id ?? '',
   }
-}
-
-function getProviderAuthSource(credentialType: string | undefined, hasConfiguredAuth: boolean) {
-  if (credentialType === 'api_key') return 'api-key' as const
-  if (credentialType === 'oauth') return 'oauth' as const
-  const source: ProviderAuthSource = hasConfiguredAuth
-    ? ('environment-or-custom' as const)
-    : ('none' as const)
-  return source
-}
-
-function getProviderApiKeyAuthSource(
-  credentialType: string | undefined,
-  hasConfiguredAuth: boolean,
-) {
-  if (credentialType === 'api_key') return 'api-key' as const
-  if (credentialType) return 'none' as const
-  return hasConfiguredAuth ? ('environment-or-custom' as const) : ('none' as const)
 }
 
 /**
@@ -145,11 +125,13 @@ async function fileStamp(filePath: string) {
  * Reuses a project's provider catalog for a short while. A read is keyed by the project, the
  * OpenWaggle extensions it runs and the state of the files Pi builds the catalog from, so a sign-in
  * or a changed extension selection reads it again at once; anything else is at most
- * `PROVIDER_CATALOG_CACHE_TTL_MS` old. Concurrent reads share one load; a failed load is not kept.
+ * `PROVIDER_CATALOG_CACHE_TTL_MS` old. Concurrent reads share one load; a failed load is not kept,
+ * nor one `keep` refuses, such as a catalog read before Pi's provider availability settled (#603).
  */
 export function createProviderCatalogCache<Catalog>(options: {
   readonly agentDir: string
   readonly now?: () => number
+  readonly keep?: (catalog: Catalog) => boolean
 }) {
   const now = options.now ?? Date.now
   const entries = new Map<
@@ -172,9 +154,12 @@ export function createProviderCatalogCache<Catalog>(options: {
       if (cached) return cached.catalog
       const catalog = load()
       entries.set(key, { expiresAt: time + PROVIDER_CATALOG_CACHE_TTL_MS, catalog })
-      catalog.catch(() => {
+      const forget = () => {
         if (entries.get(key)?.catalog === catalog) entries.delete(key)
-      })
+      }
+      catalog.then((loaded) => {
+        if (options.keep && !options.keep(loaded)) forget()
+      }, forget)
       return catalog
     },
   }
@@ -208,7 +193,11 @@ export const ProviderServiceLive = Layer.effect(
       projectOverridesRepository: yield* ExtensionProjectOverridesRepository,
     } satisfies OpenWagglePiExtensionSelectionServices
     // Every unnamed Session start reads the project's catalog to check its default (ADR 0074).
-    const cache: ProviderCatalogCache = createProviderCatalogCache({ agentDir: getPiAgentDir() })
+    const cache: ProviderCatalogCache = createProviderCatalogCache({
+      agentDir: getPiAgentDir(),
+      // A catalog read before Pi's provider availability settled may show providers signed out.
+      keep: (snapshot) => snapshot.availabilitySettled,
+    })
 
     return ProviderService.of({
       get: (providerId, projectPath) =>

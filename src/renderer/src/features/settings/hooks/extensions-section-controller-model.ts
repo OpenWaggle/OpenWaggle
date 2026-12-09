@@ -5,6 +5,7 @@ import type {
   ExtensionManagerView,
   ExtensionPackageSummary,
 } from '@shared/types/extensions'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 
 const logger = createRendererLogger('extensions-settings')
@@ -51,8 +52,9 @@ type MutationSlot =
   | 'remove'
 export type MutationSnapshots = Readonly<Record<MutationSlot, MutationSnapshot>>
 
+/** The Session Host's reason, without the transport text Electron puts in front of it. */
 export function describeExtensionControllerError(error: unknown) {
-  return error instanceof Error ? error.message : 'Failed to load extensions.'
+  return ipcFailureMessage(error, 'Failed to load extensions.')
 }
 
 export function mutationSnapshot(input: {
@@ -116,8 +118,7 @@ export function extensionControllerError(input: {
       queryError: input.extensionsError,
       latestMutationError: input.mutationLatestError,
     }) ??
-    input.contributionsError?.message ??
-    null
+    (input.contributionsError ? describeExtensionControllerError(input.contributionsError) : null)
   )
 }
 

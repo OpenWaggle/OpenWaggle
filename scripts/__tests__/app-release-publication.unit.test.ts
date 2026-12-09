@@ -53,6 +53,22 @@ describe('desktop app release publication', () => {
     }
   })
 
+  it('announces on Discord in its own read-only job, only after the release is published', () => {
+    const announce = WORKFLOW.slice(WORKFLOW.indexOf('\n  announce:\n'))
+    expect(announce).toContain('needs: [version, release]')
+    expect(announce).toContain('environment: discord')
+    expect(announce).toMatch(/permissions:\n\s+contents: read\n\s+steps:/u)
+    expect(announce).not.toContain('write')
+    // The announcement carries the published GitHub Release, never a draft or local notes.
+    expect(announce).toContain('--json tagName,body,url,isDraft,publishedAt')
+    expect(announce).toContain('scripts/discord-release-announcement.ts \\\n            --kind app')
+    const release = WORKFLOW.slice(
+      WORKFLOW.indexOf('\n  release:\n'),
+      WORKFLOW.indexOf('\n  announce:\n'),
+    )
+    expect(release).not.toContain('DISCORD_')
+  })
+
   it('guards every Stable version before a release PR exists and again before tagging', () => {
     expect(WORKFLOW).toMatch(
       /app-release-notes\.ts check --version "\$VERSION"[\s\S]*?exit 1\n\s+fi\n\s+verify_promotion HEAD\n\s+fi\n/u,

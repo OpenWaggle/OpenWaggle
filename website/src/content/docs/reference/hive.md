@@ -57,6 +57,8 @@ A run is one turn of the agent working in a session, from your message to its fi
 | `interrupt_descendants` | `sessions:interrupt` | Stops the runs of every worker below a session. |
 | `report` | `sessions:report` | Passes a note to the parent (`upstream`), the Queen, or named sessions. It never steers a run, and an idle target reads it at its next run. A report from a worker whose result is already in starts that run on its parent or Queen once the worker's run ends ([details](#when-a-worker-reports-to-an-idle-parent)). |
 
+`message` and `start` also take `model` and `thinking`, which change the session's model and thinking level for the run they start, as [Model, thinking level and access per run](#model-thinking-level-and-access-per-run) describes.
+
 `steer`, `replace`, `promote` and `interrupt` need the ID of the run they act on (`expectedRunId`, or `--expected-run` in the CLI). If that run has already ended, the call fails instead of reaching the wrong run. Steering does not cancel a tool that is already running.
 
 `message` on an idle session whose queue is paused still starts the run, and the paused follow-ups stay queued. A `follow_up` sent to an idle session with a paused queue waits in the queue, unless you send it and the queue waits only on agents' run limits: then it starts at once. The result says so with `queueState` and, when known, `pauseReason`. A follow-up sent just as the current run ends starts as the next run, unless a run limit holds it back (see [run limits](#run-limits)).
@@ -325,19 +327,21 @@ Returned steers can push the queue past 256. To keep it from growing without lim
 
 When you promote a follow-up in the app, its preview moves into the conversation while the Session Host handles it, and shows that it is waiting during compaction. The preview stays until the message reaches the transcript, even if you switch sessions. If the promotion is refused, the follow-up stays in the queue.
 
-## Thinking level and access per run
+## Model, thinking level and access per run
 
 A session's model and thinking level are session settings. A run uses them when it starts. They can change only while no run is starting, running or stopping. A session that is only waiting on its queue can change them.
 
-| Action | `thinking` | `authorization` |
-| --- | --- | --- |
-| `create` | Sets the starting level | Not accepted, no run starts |
-| `launch`, `spawn` | Sets the starting level | Applies to the first run |
-| `message`, `start` on an idle session | Becomes the session's level | Applies to that run |
-| `message` while a run is active | Refused | Refused |
-| `follow_up`, `steer`, `replace` | Never accepted | Never accepted |
+| Action | `model` | `thinking` | `authorization` |
+| --- | --- | --- | --- |
+| `create` | Sets the starting model | Sets the starting level | Not accepted, no run starts |
+| `launch`, `spawn` | Sets the starting model | Sets the starting level | Applies to the first run |
+| `message`, `start` on an idle session | Becomes the session's model | Becomes the session's level | Applies to that run |
+| `message` while a run is active | Refused | Refused | Refused |
+| `follow_up`, `steer`, `replace` | Never accepted | Never accepted | Never accepted |
 
-A refused `message` fails with `thinking_level_requires_idle_session` or `run_authorization_override_requires_idle_session`. So a queued follow-up always runs with the session's settings when its turn comes. An `authorization` override never changes the session's saved mode, and stays within the caller's limit. `yolo` needs a caller that already has full access. An `ask-for-approval` override, from `launch`, `spawn`, `message` or `start`, also applies to the runs OpenWaggle starts for worker updates after the run it applied to, as [When a worker reports to an idle parent](#when-a-worker-reports-to-an-idle-parent) describes.
+A refused `message` fails with `model_requires_idle_session`, `thinking_level_requires_idle_session` or `run_authorization_override_requires_idle_session`. So a queued follow-up always runs with the session's settings when its turn comes. An `authorization` override never changes the session's saved mode, and stays within the caller's limit. `yolo` needs a caller that already has full access. An `ask-for-approval` override, from `launch`, `spawn`, `message` or `start`, also applies to the runs OpenWaggle starts for worker updates after the run it applied to, as [When a worker reports to an idle parent](#when-a-worker-reports-to-an-idle-parent) describes.
+
+A `model` on `message` or `start` follows the same rules as a model you pick in the session, or a `model` on `spawn`. A model from a provider the project's [provider restrictions](/docs/configuration/per-project-config#providers) do not allow fails with `model_provider_restricted`. A model the project's model list does not include fails with `model_not_found`, and one not written as `provider/model` is refused as invalid. In each case the session keeps its model. Any caller that may start a run in the session can change its model this way, with `sessions:start` for `start` and `sessions:message` for `message`. So a parent whose worker's run failed on its provider can start that worker again on another model. The worker keeps its transcript, its workspace and its delegation.
 
 A worker gets its parent's access by default, except the `schedules:*` capabilities, which a worker never gets. A spawn or an [agent definition](/docs/extending/agent-definitions) can keep or narrow approvals, tools, MCP servers and session capabilities. It cannot widen them.
 

@@ -1,6 +1,6 @@
 import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
 import { WORKSPACE_EDITOR_PERFORMANCE } from '@shared/constants/workspace-editor-performance'
-import { HOST_UI_REVISION_34_WORKSPACE_FILES_CHANNELS } from '@shared/types/host-ui-machine-channels/workspace-files'
+import { HOST_UI_REVISION_35_WORKSPACE_FILES_CHANNELS } from '@shared/types/host-ui-machine-channels/workspace-files'
 import { describe, expect, it } from 'vitest'
 import { isSameWorkingTree } from '@shared/utils/worktree'
 import { workspaceFileRevision } from '../../utils/workspace-file-revision'
@@ -43,7 +43,7 @@ const SAVE = { projectPath: PROJECT_PATH, path: 'a.ts', content: 'x', expectedRe
 
 describe('workspace files the window relays to the Session Host', () => {
   it('relays every workspace file channel the Host answers, and answers none itself', () => {
-    for (const channel of HOST_UI_REVISION_34_WORKSPACE_FILES_CHANNELS) {
+    for (const channel of HOST_UI_REVISION_35_WORKSPACE_FILES_CHANNELS) {
       if (channel === 'composer:file-suggest') continue
       expect(harness.relays.has(channel) || harness.handlers.has(channel)).toBe(true)
       expect(harness.windowOnly.has(channel)).toBe(false)

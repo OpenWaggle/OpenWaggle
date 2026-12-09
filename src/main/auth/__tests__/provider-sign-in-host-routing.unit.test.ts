@@ -1,6 +1,6 @@
 import { requiredHostUiRevision } from '@shared/schemas/local-session-command-revision'
 import type { OAuthFlowStatus } from '@shared/types/auth'
-import { HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
+import { HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS } from '@shared/types/host-ui-machine-channels/provider-sign-in'
 import { LOCAL_SESSION_MACHINE_WORK_REVISION } from '@shared/types/local-session-protocol-revisions'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -12,6 +12,7 @@ import {
   expectEveryEventDecodes,
   login,
   recordHostEventsPerTest,
+  SAVED_KEY_STATE,
   setApiKey,
   statuses,
 } from './provider-sign-in-host.test-support'
@@ -19,8 +20,8 @@ import {
 recordHostEventsPerTest()
 
 describe('provider sign-in in the Session Host (ADR 0079)', () => {
-  it('needs revision 34 for every channel it answers', () => {
-    for (const channel of HOST_UI_REVISION_34_PROVIDER_SIGN_IN_CHANNELS) {
+  it('needs revision 35 for every channel it answers', () => {
+    for (const channel of HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS) {
       expect(requiredHostUiRevision({ channel, args: [] })).toBe(
         LOCAL_SESSION_MACHINE_WORK_REVISION,
       )
@@ -150,8 +151,10 @@ describe('provider sign-in in the Session Host (ADR 0079)', () => {
     )
   })
 
-  it('saves an API key through Pi', async () => {
-    await call('auth:set-api-key', ['openrouter', 'sk-test'])
+  it('saves an API key through Pi and answers how the provider signs in now', async () => {
+    await expect(call('auth:set-api-key', ['openrouter', 'sk-test'])).resolves.toEqual(
+      SAVED_KEY_STATE,
+    )
 
     expect(setApiKey).toHaveBeenCalledWith('openrouter', 'sk-test')
     await expect(call('auth:set-api-key', ['openrouter', 42])).rejects.toThrow(

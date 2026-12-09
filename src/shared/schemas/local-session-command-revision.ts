@@ -22,8 +22,8 @@ import {
   HOST_UI_REVISION_30_REQUIRED_CHANNELS,
   HOST_UI_REVISION_31_REQUIRED_CHANNELS,
   HOST_UI_REVISION_33_REQUIRED_CHANNELS,
-  HOST_UI_REVISION_34_ARGUMENT_COUNTS,
-  HOST_UI_REVISION_34_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_35_ARGUMENT_COUNTS,
+  HOST_UI_REVISION_35_REQUIRED_CHANNELS,
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
@@ -44,6 +44,7 @@ import {
   LOCAL_SESSION_NATIVE_ACTIONS_REVISION,
   LOCAL_SESSION_PROJECT_CATALOG_REVISION,
   LOCAL_SESSION_RESOURCE_HOST_UI_REVISION,
+  LOCAL_SESSION_RUN_START_MODEL_REVISION,
   LOCAL_SESSION_SCHEDULED_TASKS_REVISION,
   LOCAL_SESSION_SESSION_DATA_REVISION,
   LOCAL_SESSION_SESSION_SETTINGS_REVISION,
@@ -87,14 +88,14 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * Machine work ships with revision 34, Chats with 33, Desktop notifications with 31, Settings >
+ * Machine work ships with revision 35, Chats with 33, Desktop notifications with 31, Settings >
  * Worktrees across projects with 30, bounded Session reads with 29, Settings > Archived items with
  * 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
   if (
-    includesChannel(HOST_UI_REVISION_34_REQUIRED_CHANNELS, request.channel) ||
-    usesArgumentAddedIn(HOST_UI_REVISION_34_ARGUMENT_COUNTS, request)
+    includesChannel(HOST_UI_REVISION_35_REQUIRED_CHANNELS, request.channel) ||
+    usesArgumentAddedIn(HOST_UI_REVISION_35_ARGUMENT_COUNTS, request)
   ) {
     return LOCAL_SESSION_MACHINE_WORK_REVISION
   }
@@ -190,8 +191,19 @@ const CONTRACT_REVISIONS: Partial<Record<LocalSessionCommandPayload['contract'],
   'scheduled-tasks-v1': LOCAL_SESSION_SCHEDULED_TASKS_REVISION,
 }
 
+/** A `message` or `start` that sets the Session's model needs a Host that can switch it. */
+export function isRunStartModelCommand(payload: LocalSessionCommandPayload) {
+  if (payload.contract !== 'session-control-v2') return false
+  const { command } = payload.request
+  return (
+    (command.operation === 'message' || command.operation === 'start') &&
+    command.input.modelId !== undefined
+  )
+}
+
 function requiredSessionControlRevision(payload: LocalSessionCommandPayload) {
   if (isFollowUpEditCommand(payload)) return LOCAL_SESSION_FOLLOW_UP_EDIT_REVISION
+  if (isRunStartModelCommand(payload)) return LOCAL_SESSION_RUN_START_MODEL_REVISION
   if (payload.contract !== 'session-control-v2') return undefined
   const { operation } = payload.request.command
   if (operation === 'queue-adopt') return LOCAL_SESSION_SESSION_SETTINGS_REVISION

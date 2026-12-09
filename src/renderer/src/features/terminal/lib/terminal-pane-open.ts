@@ -24,9 +24,16 @@ interface TerminalPaneOpenOptions {
   readonly synchronizeGeometry: () => void
   readonly clearSelection: () => void
   readonly onCwdMissing: () => void
+  /** Whether the pane shows the error of a failed open. */
+  readonly showsFailedOpen: () => boolean
+  /** An open that may start the shell replaces the failed open the pane shows. */
+  readonly clearFailedOpen: () => void
   readonly onError: (message: string) => void
-  /** A reattach found the shell running: an earlier error or exit no longer describes the pane. */
-  readonly onReattached: () => void
+  /**
+   * The open found a shell running, or started one: an earlier error, stop or exit no longer
+   * describes the pane, even one recorded before this pane mounted.
+   */
+  readonly onRunning: () => void
   /** The terminal the pane opened has no running shell. */
   readonly onEnded: () => void
 }
@@ -36,13 +43,21 @@ interface TerminalPaneOpenOptions {
  * the desktop app reconnected to the Session Host, which dropped the pane's attachment with the
  * old connection (ADR 0079). The newest open wins.
  */
+/**
+ * Why a pane opens its terminal: its mount, a reattach, or a reattach after the Host it reached
+ * names a stopping Host's refusal as the last answer to the pane's open (`host_draining`).
+ */
+export type TerminalPaneOpenReason = 'mount' | 'reattach' | 'reattach-after-refusal'
+
 export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
   const { ownerKey, terminalId, terminal, inputClient } = options
   let openVersion = 0
-  // Whether the pane shows the error of a failed open and has drawn no terminal since. An open
-  // superseded before it answered shows nothing, so it does not count.
-  let showsFailedOpen = false
-  return (reattaching: boolean) => {
+  return (reason: TerminalPaneOpenReason) => {
+    const reattaching = reason !== 'mount'
+    // The person asked for the terminal the stopping Host refused, and that refusal is still what
+    // the pane shows: it opens the terminal as Retry would, once. A reattach only attaches.
+    const reopening = reason === 'reattach-after-refusal' && options.showsFailedOpen()
+    if (reopening) options.clearFailedOpen()
     openVersion += 1
     const version = openVersion
     const current = () => !options.isDisposed() && version === openVersion
@@ -58,19 +73,19 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       ...(options.launchEnv ? { env: options.launchEnv } : {}),
       inputGeneration: inputClient.generation,
       // A reattach finds the shell that ran, or learns it ended; it never starts one.
-      ...(reattaching ? { attachOnly: true } : {}),
+      ...(reattaching && !reopening ? { attachOnly: true } : {}),
     })
     inputClient.markOpening()
     void opening
       .then((snapshot: TerminalAttachResult) => {
         if (!current()) return
-        if (reattaching && showsFailedOpen && !snapshot.running) {
+        // An open superseded before it answered showed no error, so this one draws its answer.
+        if (reattaching && options.showsFailedOpen() && !snapshot.running) {
           // The pane shows a failed open, not a shell, so there is no exit to show: it keeps
           // that error and its Retry.
           inputClient.markUnavailable()
           return
         }
-        showsFailedOpen = false
         if (reattaching) {
           resetTerminalOutput(terminal)
           options.clearSelection()
@@ -85,7 +100,7 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
         options.synchronizeGeometry()
         if (snapshot.running) {
           attachTerminalInputClient(inputClient, snapshot)
-          if (reattaching) options.onReattached()
+          options.onRunning()
           return
         }
         inputClient.markUnavailable()
@@ -97,7 +112,6 @@ export function createTerminalPaneOpener(options: TerminalPaneOpenOptions) {
       })
       .catch((error: unknown) => {
         if (!current()) return
-        showsFailedOpen = true
         inputClient.markUnavailable()
         options.onError(ipcFailureMessage(error, 'Failed to open terminal.'))
       })

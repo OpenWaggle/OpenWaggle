@@ -83,8 +83,9 @@ Migration 96 (`default-workspace-kind-setting`, `workspace-kind-setting-migratio
 `defaultSessionEnvironmentMode` to `defaultWorkspaceKind` with `INSERT ... SELECT ... ON CONFLICT
 DO NOTHING`. A value already under the new key wins. It copies rather than moves because a copy is
 cheaper and safer than a move. Keeping the old row is not for older apps:
-beta.52 refuses a ledger above 94 (`SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID`), so it cannot open
-the database at all after 95 or 96. Nothing deletes the row meanwhile: `listStoredSettings` reads
+beta.53 and every earlier release refuse a ledger above 94 (`SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID`),
+so they cannot open the database at all after 95 or 96. Beta.53 added no migration, so its
+database meets 95 and 96 exactly as a beta.52 one does. Nothing deletes the row meanwhile: `listStoredSettings` reads
 only `CURRENT_SETTINGS_KEYS` and skips the rest, so an unknown key needs no allow list. 95 is the
 terminal ownership journal (package B), 96 this copy.
 `settings-workspace-kind-legacy-profile.unit.test.ts` builds a real beta.52 database

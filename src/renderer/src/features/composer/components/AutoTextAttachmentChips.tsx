@@ -65,6 +65,7 @@ function AttachmentFileChip({
         type="button"
         onClick={onRemove}
         className="ml-0.5 rounded p-0.5 text-text-muted transition-colors hover:text-text-primary"
+        aria-label={`Remove ${attachment.name}`}
         title={`Remove ${attachment.name}`}
       >
         <X className="size-3" />
@@ -126,6 +127,7 @@ export function AutoTextAttachmentChips({
                   onRemovePendingAttachment(chip.operationId, chip.attachmentId)
                 }}
                 className="text-text-tertiary transition-colors hover:text-text-primary"
+                aria-label={`Remove ${chip.name}`}
                 title={`Remove ${chip.name}`}
               >
                 <X className="size-3" />

@@ -1,18 +1,18 @@
 import type { IpcInvokeChannel } from '../ipc'
 
 /**
- * Terminal channels the Session Host answers over Host UI connections from revision 34 (ADR 0079,
+ * Terminal channels the Session Host answers over Host UI connections from revision 35 (ADR 0079,
  * package B). Terminals use the persistent machine connection instead, so this stays empty.
  */
-export const HOST_UI_REVISION_34_TERMINAL_CHANNELS =
+export const HOST_UI_REVISION_35_TERMINAL_CHANNELS =
   [] as const satisfies readonly IpcInvokeChannel[]
 
 /** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */
-export const HOST_UI_REVISION_34_TERMINAL_READ_ONLY_CHANNELS =
-  [] as const satisfies readonly (typeof HOST_UI_REVISION_34_TERMINAL_CHANNELS)[number][]
+export const HOST_UI_REVISION_35_TERMINAL_READ_ONLY_CHANNELS =
+  [] as const satisfies readonly (typeof HOST_UI_REVISION_35_TERMINAL_CHANNELS)[number][]
 
-/** Arguments existing channels gain in revision 34, as the argument count that needs it. */
-export const HOST_UI_REVISION_34_TERMINAL_ARGUMENT_COUNTS = {} as const satisfies Partial<
+/** Arguments existing channels gain in revision 35, as the argument count that needs it. */
+export const HOST_UI_REVISION_35_TERMINAL_ARGUMENT_COUNTS = {} as const satisfies Partial<
   Record<IpcInvokeChannel, number>
 >
 
@@ -82,8 +82,8 @@ export const MACHINE_V1_TERMINAL_SETTLING_CHANNELS = [
  * Channels that change state but start no work, such as answering or cancelling work already
  * running: a draining Host still answers them, so a person can end what holds the drain open.
  */
-export const HOST_UI_REVISION_34_TERMINAL_SETTLING_CHANNELS =
+export const HOST_UI_REVISION_35_TERMINAL_SETTLING_CHANNELS =
   [] as const satisfies readonly Exclude<
-    (typeof HOST_UI_REVISION_34_TERMINAL_CHANNELS)[number],
-    (typeof HOST_UI_REVISION_34_TERMINAL_READ_ONLY_CHANNELS)[number]
+    (typeof HOST_UI_REVISION_35_TERMINAL_CHANNELS)[number],
+    (typeof HOST_UI_REVISION_35_TERMINAL_READ_ONLY_CHANNELS)[number]
   >[]

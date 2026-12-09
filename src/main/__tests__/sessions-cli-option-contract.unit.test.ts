@@ -185,6 +185,12 @@ describe('Hive CLI option contract', () => {
       validate(['message', 'session', '--text', 'go', '--thinking', 'high', '--yolo']),
     ).not.toThrow()
     expect(
+      validate(['start', 'session', '--text', 'go', '--model', 'openai/gpt-5.4']),
+    ).not.toThrow()
+    expect(
+      validate(['steer', 'session', '--text', 'now', '--expected-run', 'run', '--model', 'x/y']),
+    ).toThrow('model_requires_idle_session')
+    expect(
       validate(['queue-update-authorization', 'session', 'follow-up', '--authorization', 'yolo']),
     ).toThrow()
     expect(validate(['follow-up', 'session', '--text', 'later', '--thinking', 'high'])).toThrow(

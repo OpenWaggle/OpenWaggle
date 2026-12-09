@@ -297,3 +297,50 @@ jobs:
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/autorelease%3A%20pending" > /dev/null
           fi
           echo "Marked release PR #$PR_NUMBER as autorelease: tagged."
+
+  # A Release announcement in the community Discord server's #package-releases channel for every
+  # package version this run released (docs/release-and-versioning.md, "Release announcements").
+  # Its own job, so a Discord failure turns the run red without touching the published packages,
+  # and "Re-run failed jobs" retries it without posting any release twice.
+  announce:
+    name: Announce on Discord
+    needs:
+      - release-plan
+      - publish
+    if: ${{ always() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: discord
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24.14.0
+          package-manager-cache: false
+
+      - name: Recreate exact merged package plan
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/package-release-plan.ts "${{ needs.release-plan.outputs.before_sha }}" "${{ needs.release-plan.outputs.source_sha }}" "$RUNNER_TEMP/package-release-plan.json"
+
+      - name: Announce each package release in #package-releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_PACKAGE_RELEASES_CHANNEL_ID }}
+        run: |
+          set -euo pipefail
+          # Not `mapfile < <(jq ...)`: set -e cannot see a failure inside process substitution, and an
+          # unreadable plan would then announce nothing and pass. -e also fails on an empty plan.
+          tag_list=$(jq -er '.packages[].tag' "$RUNNER_TEMP/package-release-plan.json")
+          mapfile -t tags <<<"$tag_list"
+          for tag in "${tags[@]}"; do
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" \
+              --json tagName,body,url,isDraft,publishedAt > "$RUNNER_TEMP/release.json"
+            node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/discord-release-announcement.ts \
+              --kind package --release "$RUNNER_TEMP/release.json"
+          done

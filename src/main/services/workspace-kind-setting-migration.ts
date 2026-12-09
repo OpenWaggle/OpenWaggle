@@ -7,8 +7,8 @@ import { WORKSPACE_KIND_SETTING_MIGRATION_ID } from './session-host-schema-ident
  * The settings key of the default Workspace kind before ADR 0080 renamed "Session environment
  * mode" to Workspace kind. Migration 96 copies it rather than moving it: a copy is cheaper and
  * safer than a move, and the old row costs nothing, since the settings store reads only
- * `CURRENT_SETTINGS_KEYS` and ignores it. No older app reads it either: beta.52 refuses a
- * ledger above 94. The 1.0 cleanup deletes the row (see the persistence-and-migrations memory).
+ * `CURRENT_SETTINGS_KEYS` and ignores it. No older app reads it either: beta.53 and earlier refuse
+ * a ledger above 94. The 1.0 cleanup deletes the row (see the persistence-and-migrations memory).
  */
 export const LEGACY_DEFAULT_WORKSPACE_KIND_SETTINGS_KEY = 'defaultSessionEnvironmentMode'
 const DEFAULT_WORKSPACE_KIND_SETTINGS_KEY = 'defaultWorkspaceKind'

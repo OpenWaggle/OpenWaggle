@@ -4,6 +4,8 @@ import {
   isModelActionable,
   latestAnsweringModel,
   modelActionError,
+  newestCatalogLoadSettled,
+  useProviderStore,
 } from '@/features/providers/state'
 import { useChatStore } from '../state/chat-store'
 
@@ -16,6 +18,28 @@ export function sessionModelActionError(
   model: SupportedModelId | undefined,
 ) {
   return modelActionError(model, latestAnsweringModel(session?.messages ?? []))
+}
+
+/** Reads the catalog again, and waits for a newer load that replaces this one to settle. */
+async function reloadProviderCatalog() {
+  await useProviderStore.getState().loadProviderModels()
+  await newestCatalogLoadSettled()
+}
+
+/**
+ * sessionModelActionError for a send, which reads the catalog again before it refuses a model.
+ * Nothing reloads the window's catalog until a setting changes, and the one loaded at startup can
+ * show a provider signed out that Pi signed in a moment later (#603). A failed reload leaves the
+ * catalog the window had, and the send is refused on it.
+ */
+export async function sessionModelSendError(
+  session: SessionDetail | null,
+  model: SupportedModelId | undefined,
+) {
+  const unavailable = sessionModelActionError(session, model)
+  if (!unavailable || !model) return unavailable
+  await reloadProviderCatalog()
+  return sessionModelActionError(session, model)
 }
 
 function loadedSession(sessionId: SessionId) {
@@ -35,4 +59,18 @@ export function isSessionModelActionable(
 ): model is SupportedModelId {
   const detail = typeof session === 'string' ? loadedSession(session) : session
   return isModelActionable(model, latestAnsweringModel(detail?.messages ?? []))
+}
+
+/**
+ * `model` when the Session can act on it, reading the catalog again once before refusing it, as a
+ * send does (sessionModelSendError, #603); otherwise undefined.
+ */
+export async function sessionModelActionableAfterReload(
+  session: SessionId | Pick<SessionDetail, 'messages'> | null | undefined,
+  model: SupportedModelId | undefined,
+) {
+  if (isSessionModelActionable(session, model)) return model
+  if (!model) return undefined
+  await reloadProviderCatalog()
+  return isSessionModelActionable(session, model) ? model : undefined
 }

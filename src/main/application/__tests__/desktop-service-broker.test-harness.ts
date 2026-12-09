@@ -10,6 +10,7 @@ import { Cause, Effect, Exit } from 'effect'
 import type { DesktopFenceRepositoryShape } from '../../ports/desktop-fence-repository'
 import type { DesktopOwnerRepositoryShape } from '../../ports/desktop-owner-repository'
 import { makeDesktopServiceBroker } from '../desktop-service-broker'
+import type { DesktopLeaseTiming } from '../desktop-service-leases'
 
 export const browserCommand = {
   service: 'browser' as const,
@@ -35,6 +36,7 @@ export const browserResult = {
 export function brokerHarness(
   initial: readonly DesktopFenceRecord[] = [],
   initialOwner: DesktopOwnerRecord | null = null,
+  timing?: DesktopLeaseTiming,
 ) {
   const records = new Map(initial.map((record) => [record.token, record]))
   const writes: string[] = []
@@ -138,6 +140,7 @@ export function brokerHarness(
       }),
   }
   const broker = makeDesktopServiceBroker({
+    ...(timing === undefined ? {} : { timing }),
     getHostInstanceId: () => 'host-one',
     fences: repository,
     owners,

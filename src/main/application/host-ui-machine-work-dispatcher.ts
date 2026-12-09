@@ -1,11 +1,11 @@
 import { toHostUiJsonValue } from '@shared/host-ui-json'
 import type { HostUiWireValue } from '@shared/types/host-ui-protocol'
 import {
-  HOST_UI_REVISION_34_REQUIRED_CHANNELS,
-  type HostUiRevision34Channel,
+  HOST_UI_REVISION_35_REQUIRED_CHANNELS,
+  type HostUiRevision35Channel,
   isMachineGuiChannel,
   type MachineGuiChannel,
-} from '@shared/types/host-ui-machine-channels/revision-34'
+} from '@shared/types/host-ui-machine-channels/revision-35'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import * as Effect from 'effect/Effect'
 import type { HostMachineDispatchContext, HostUiDispatchContext } from './host-machine-connection'
@@ -49,11 +49,11 @@ import {
   isWorkspaceFilesMachineChannel,
 } from './host-ui-workspace-files-dispatcher'
 
-/** Machine work the Session Host owns from revision 34 (ADR 0079), routed to its area. */
-export const isHostUiRevision34Channel = areaChannelGuard(HOST_UI_REVISION_34_REQUIRED_CHANNELS)
+/** Machine work the Session Host owns from revision 35 (ADR 0079), routed to its area. */
+export const isHostUiRevision35Channel = areaChannelGuard(HOST_UI_REVISION_35_REQUIRED_CHANNELS)
 
-export function dispatchHostUiRevision34Operation(
-  channel: HostUiRevision34Channel,
+export function dispatchHostUiRevision35Operation(
+  channel: HostUiRevision35Channel,
   args: readonly unknown[],
   context: HostUiDispatchContext,
 ) {

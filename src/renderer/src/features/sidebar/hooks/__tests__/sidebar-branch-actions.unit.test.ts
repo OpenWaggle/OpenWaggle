@@ -1,12 +1,15 @@
 import { SessionBranchId, SessionId, SessionNodeId, SupportedModelId } from '@shared/types/brand'
 import type { ProviderInfo } from '@shared/types/llm'
 import type { SessionBranch, SessionDetail } from '@shared/types/session'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const apiMock = vi.hoisted(() => ({
   navigateSessionTree: vi.fn(async () => undefined),
   getSessionDetail: vi.fn<() => Promise<SessionDetail | null>>(async () => null),
+  getSettings: vi.fn(async () => DEFAULT_SETTINGS),
+  getProviderModels: vi.fn<() => Promise<ProviderInfo[]>>(async () => []),
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({ api: apiMock }))
@@ -98,6 +101,18 @@ describe('switching the branch of a Session whose model is gone', () => {
     const showToast = switchBranch(sessionAnsweredBy(MINI), { cached: false })
 
     await vi.waitFor(() => expect(apiMock.navigateSessionTree).toHaveBeenCalled())
+    expect(showToast).not.toHaveBeenCalled()
+  })
+
+  // #603: the window's catalog can show a provider signed out that Pi signed in since.
+  it('reads the catalog again before refusing, and switches once it lists the model', async () => {
+    useProviderStore.setState({ providerModels: [], catalogHydrated: true })
+    apiMock.getProviderModels.mockResolvedValue([OPENAI])
+
+    const showToast = switchBranch(sessionAnsweredBy(MINI))
+
+    await vi.waitFor(() => expect(apiMock.navigateSessionTree).toHaveBeenCalled())
+    expect(apiMock.getProviderModels).toHaveBeenCalledTimes(1)
     expect(showToast).not.toHaveBeenCalled()
   })
 })

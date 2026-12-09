@@ -17,12 +17,12 @@ import { createTerminalOutputDelivery } from '../lib/terminal-output-delivery'
 import { useTerminalPaneActions, type TerminalRestartOptions } from '../lib/terminal-pane-actions'
 import { connectTerminalInput } from '../lib/terminal-replay-input-guard'
 import { acquireTerminalSurfaceLease } from '../lib/terminal-surface-lease'
-import { createTerminalPaneOpener } from '../lib/terminal-pane-open'
+import { createTerminalPaneOpener, type TerminalPaneOpenReason } from '../lib/terminal-pane-open'
 import { createTerminalPaneRestarter } from '../lib/terminal-pane-restart'
 import { terminalPtyDimensions } from '../lib/terminal-pty-dimensions'
 import { resetTerminalOutput } from '../lib/write-terminal-output'
 import { useTerminalStore } from '../state/terminal-store'
-import type { TerminalPaneSessionOptions } from './terminal-pane-session-model'
+import type { TerminalPaneSessionOptions, TerminalPaneStatus } from './terminal-pane-session-model'
 
 const INITIAL_DIMS = { cols: TERMINAL.DEFAULT_COLS, rows: TERMINAL.DEFAULT_ROWS }
 
@@ -45,7 +45,9 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
   const pasteRef = useRef<(() => Promise<void>) | null>(null)
   const onSearchAddonRef = useRef(onSearchAddon)
   const onActivateLinkRef = useRef(onActivateLink)
-  const [status, setStatus] = useState<'ready' | 'cwd-missing' | 'error' | 'stopped'>('ready')
+  const [status, setStatus] = useState<TerminalPaneStatus>('ready')
+  // The status the pane shows, for code that reads it outside a render (the opener).
+  const shownStatusRef = useRef<TerminalPaneStatus>('ready')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [readiness, setReadiness] = useState<TerminalReadinessSnapshot | null>(null)
   const [inputWaiting, setInputWaiting] = useState(false)
@@ -68,8 +70,8 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
     const inputClient = terminalInputDispatcher.acquire(ownerKey, terminalId)
     // A function, so the input status listener can call it on subscribe: the shared input state
     // may still say the shell is gone from an earlier mount, and nothing opened yet then.
-    function reattach() {
-      if (openStarted && !cleanedUp && !shellEnded) openAndApply(true)
+    function reattach(reason: TerminalPaneOpenReason = 'reattach') {
+      if (openStarted && !cleanedUp && !shellEnded) openAndApply(reason)
     }
     const unsubscribeInputStatus = inputClient.subscribe((snapshot) => {
       if (cleanedUp) return
@@ -119,11 +121,15 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       setReadiness,
     })
 
+    const showStatus = (next: TerminalPaneStatus) => {
+      shownStatusRef.current = next
+      setStatus(next)
+    }
     const markRunning = () => {
       shellEnded = false
       useTerminalStore.getState().clearExit(ownerKey, terminalId)
       setErrorMessage(null)
-      setStatus('ready')
+      showStatus('ready')
     }
     const openAndApply = createTerminalPaneOpener({
       ownerKey,
@@ -140,12 +146,14 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       },
       synchronizeGeometry: () => geometry.synchronize(),
       clearSelection: () => setSelectionText(''),
-      onCwdMissing: () => setStatus('cwd-missing'),
+      onCwdMissing: () => showStatus('cwd-missing'),
+      showsFailedOpen: () => shownStatusRef.current === 'error',
+      clearFailedOpen: markRunning,
       onError: (message) => {
         setErrorMessage(message)
-        setStatus('error')
+        showStatus('error')
       },
-      onReattached: markRunning,
+      onRunning: markRunning,
       onEnded: () => {
         shellEnded = true
       },
@@ -153,7 +161,7 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
     const startOpen = () => {
       if (openStarted || cleanedUp) return
       openStarted = true
-      openAndApply(false)
+      openAndApply('mount')
     }
 
     const geometry = createTerminalGeometryController({
@@ -196,7 +204,7 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       }
       const { event } = payload
       if (event.type === 'reattach-required') {
-        reattach()
+        reattach('refusal' in event ? 'reattach-after-refusal' : 'reattach')
         return
       }
       if (event.type === 'output') {
@@ -220,7 +228,7 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
         shellEnded = true
         attachedRef.current = false
         setReadiness(null)
-        setStatus('stopped')
+        showStatus('stopped')
         inputClient.markUnavailable()
       }
       if (event.type === 'exited') {
@@ -247,7 +255,7 @@ export function useTerminalPaneSession(options: TerminalPaneSessionOptions) {
       applySnapshot,
       synchronizeGeometry: () => geometry.synchronize(),
       clearSelection: () => setSelectionText(''),
-      onCwdMissing: () => setStatus('cwd-missing'),
+      onCwdMissing: () => showStatus('cwd-missing'),
       onRunning: markRunning,
     })
 

@@ -47,7 +47,7 @@ const nonNegativeInteger = Schema.Number.pipe(
 )
 
 /**
- * A request on the persistent desktop connection (revision 34, ADR 0079). It names a channel the
+ * A request on the persistent desktop connection (revision 35, ADR 0079). It names a channel the
  * window would have answered itself, with Host UI style arguments; frames with the same `laneKey`
  * run one after another, and different lanes run side by side. The Host answers a channel it does
  * not know with an error frame for that request, so the connection stays open.

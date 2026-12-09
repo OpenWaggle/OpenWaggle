@@ -5,7 +5,7 @@
 <p align="center">
   <strong>A desktop app for working on code with AI agents.</strong>
   <br />
-  <a href="https://openwaggle.ai">Website</a> &middot; <a href="https://openwaggle.ai/docs/getting-started/first-run">Get started</a> &middot; <a href="https://github.com/OpenWaggle/OpenWaggle/releases">Download</a>
+  <a href="https://openwaggle.ai">Website</a> &middot; <a href="https://openwaggle.ai/docs/getting-started/first-run">Get started</a> &middot; <a href="https://github.com/OpenWaggle/OpenWaggle/releases">Download</a> &middot; <a href="https://openwaggle.ai/discord">Discord</a>
 </p>
 
 Ask questions about a project, request changes, and review the results. OpenWaggle brings the conversation, code diffs, a terminal, and a browser preview into one app for macOS, Windows, and Linux.
@@ -57,6 +57,8 @@ For tasks that benefit from multiple agents, [Hives](https://openwaggle.ai/docs/
 ## Contributing
 
 Bug reports, documentation feedback, and feature requests are welcome through [GitHub Issues](https://github.com/OpenWaggle/OpenWaggle/issues). Code contributions are welcome through pull requests; see [Contributing](CONTRIBUTING.md) for the CLA and the process.
+
+Join the [OpenWaggle Discord](https://openwaggle.ai/discord) to chat with users and maintainers, get help, share what you build, and follow release announcements. Not on Discord? Start a [GitHub Discussion](https://github.com/OpenWaggle/OpenWaggle/discussions) instead; either place works for questions and ideas.
 
 - [Build from source](https://openwaggle.ai/docs/developer-guide/building-from-source)
 - [Architecture](docs/architecture.md)
