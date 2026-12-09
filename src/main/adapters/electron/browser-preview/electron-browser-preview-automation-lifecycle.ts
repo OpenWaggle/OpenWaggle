@@ -14,6 +14,7 @@ import type { SettingsServiceShape } from '../../../services/settings-service'
 import {
   type BrowserPreviewAutomationAccessGuard,
   browserPreviewAutomationDefaults,
+  browserPreviewAutomationPrecondition,
   browserPreviewAutomationPromiseEffect,
   browserPreviewAutomationSyncEffect,
 } from './electron-browser-preview-automation-effects'
@@ -43,7 +44,7 @@ export function makeBrowserPreviewAutomationLifecycleOperations(
     open: (scope, input) =>
       withAgentAccess(
         Effect.gen(function* () {
-          const { target, url } = yield* browserPreviewAutomationSyncEffect(() => {
+          const { target, url } = yield* browserPreviewAutomationPrecondition(() => {
             const canonicalUrl = validateBrowserPreviewAutomationOpen(input)
             const existing = findBrowserPreviewAutomationRecord(scope, input)
             if (input.tabId !== undefined && !existing) {
@@ -73,17 +74,18 @@ export function makeBrowserPreviewAutomationLifecycleOperations(
               { signal },
             ),
           )
-          return yield* browserPreviewAutomationSyncEffect(() =>
-            browserPreviewAutomationStatusFor(
-              requireBrowserPreviewAutomationRecord(scope, { tabId: previewId }),
-            ),
-          )
+          // The window opened it: a preview gone by now is a failure after acting, not a refusal.
+          return yield* browserPreviewAutomationSyncEffect(() => {
+            const opened = findBrowserPreviewAutomationRecord(scope, { tabId: previewId })
+            if (!opened) throw new Error('The browser preview closed as it opened.')
+            return browserPreviewAutomationStatusFor(opened)
+          })
         }),
       ),
     navigate: (scope, input) =>
       withAgentAccess(
         Effect.gen(function* () {
-          const { url, timeoutMs } = yield* browserPreviewAutomationSyncEffect(() => ({
+          const { url, timeoutMs } = yield* browserPreviewAutomationPrecondition(() => ({
             url: resolveBrowserPreviewAutomationNavigationUrl(input),
             timeoutMs: validateBrowserPreviewAutomationTimeout(input.timeoutMs),
           }))
@@ -108,12 +110,17 @@ export function makeBrowserPreviewAutomationLifecycleOperations(
       ),
     resize: (scope, input) =>
       withAgentAccess(
-        browserPreviewAutomationSyncEffect(() => {
-          const record = requireBrowserPreviewAutomationRecord(scope, input)
-          const viewport = resolveBrowserPreviewAutomationViewport(input)
-          browserPreviewManager.setViewport(record.owner.sender, record.previewId, viewport)
-          return { tabId: record.previewId, viewport }
-        }),
+        browserPreviewAutomationPrecondition(() => ({
+          record: requireBrowserPreviewAutomationRecord(scope, input),
+          viewport: resolveBrowserPreviewAutomationViewport(input),
+        })).pipe(
+          Effect.flatMap(({ record, viewport }) =>
+            browserPreviewAutomationSyncEffect(() => {
+              browserPreviewManager.setViewport(record.owner.sender, record.previewId, viewport)
+              return { tabId: record.previewId, viewport }
+            }),
+          ),
+        ),
       ),
     setAppearance: (scope, input) =>
       withAgentAccess(

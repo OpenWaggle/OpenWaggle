@@ -62,6 +62,12 @@ function useSessionChangeRequestAccess(input: SessionSummaryHubInput, enabled: b
   return { changeRequestOpener, sourceControlTerminal: sessionTerminal(session) }
 }
 
+/** The loaded branch list, only while it belongs to the repository on screen. */
+function repositoryBranches(git: ReturnType<typeof useGit>) {
+  const matches = git.repositoryPath !== null && git.branchesRepositoryPath === git.repositoryPath
+  return matches ? (git.branches?.branches ?? []) : []
+}
+
 function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisible: boolean) {
   const [composerOpen, setComposerOpen] = useState(false)
   const [commitCommandOpen, setCommitCommandOpen] = useState(false)
@@ -69,9 +75,7 @@ function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisi
   const { toggleTerminal } = useTerminalCommands()
   const diffRefreshKey = useUIStore((state) => state.diffRefreshKey)
   const git = useGit()
-  const branchesMatchRepository =
-    git.repositoryPath !== null && git.branchesRepositoryPath === git.repositoryPath
-  const branches = branchesMatchRepository ? (git.branches?.branches ?? []) : []
+  const branches = repositoryBranches(git)
   const vcsVisible = panelVisible || composerOpen || commitCommandOpen
   const combined = useCombinedVcsStatus(
     vcsVisible ? git.workingPath : null,
@@ -146,6 +150,7 @@ function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisi
       vcsStatus: combined.status,
       remoteVcsState: combined.remoteState,
       localVcsState: combined.localState,
+      localVcsProblem: combined.localProblem,
       branches,
       branchBusy: git.isBranchActionRunning,
       branchError: git.error,

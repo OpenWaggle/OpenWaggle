@@ -10,6 +10,7 @@ vi.mock('../../electron-window-policy', () => ({
   browserWindowFromWebContents: windowFromWebContents,
 }))
 
+import { BrowserPreviewActionRefusedError } from '../../../../ports/browser-preview-automation-service'
 import { BrowserPreviewOwnerRegistry } from '../browser-preview-owner-registry'
 
 function owner() {
@@ -107,6 +108,14 @@ describe('BrowserPreviewOwnerRegistry', () => {
     registry.notifyMaterialized(request.ownerKey, request.previewId, registered.sender)
 
     await expect(opening).resolves.toBeUndefined()
+  })
+
+  it('refuses an open for an owner no renderer shows, before asking any renderer', async () => {
+    const registry = new BrowserPreviewOwnerRegistry()
+
+    await expect(registry.requestOpen(request)).rejects.toBeInstanceOf(
+      BrowserPreviewActionRefusedError,
+    )
   })
 
   it('rejects owner-key takeover by another renderer', () => {

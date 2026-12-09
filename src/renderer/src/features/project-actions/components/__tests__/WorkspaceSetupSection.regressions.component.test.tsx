@@ -106,6 +106,26 @@ describe('Workspace setup review regressions', () => {
     ).not.toBeInTheDocument()
   })
 
+  // QA round 5 (P6-14): a deleted worktree showed "Current project configuration: ENOENT: …".
+  it('says plainly when the Session folder no longer exists', async () => {
+    const sentence = "This Session's worktree folder no longer exists."
+    preparation = snapshot(null, { catalogError: sentence, catalogErrorCode: 'folder-missing' })
+    host.manage.mockImplementation(async (request) => {
+      if (request.operation.type === 'catalog') throw new Error('ENOENT: realpath')
+      return answer(request)
+    })
+    renderWithQueryClient(
+      <WorkspacePreparationStatus
+        scope={{ projectPath: '/repo', sessionId: SESSION }}
+        surface="summary"
+        worktree
+      />,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(new RegExp(`^${sentence}$`, 'u'))
+    expect(screen.queryByText(/Current project configuration/u)).not.toBeInTheDocument()
+  })
+
   it('still shows the catalog error when the project configuration cannot be read', async () => {
     preparation = snapshot(null, { catalogError: 'The shared actions file is invalid.' })
     host.manage.mockImplementation(async (request) => {

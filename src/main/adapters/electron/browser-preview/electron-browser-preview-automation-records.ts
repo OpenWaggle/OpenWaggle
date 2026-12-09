@@ -4,7 +4,10 @@ import type {
 } from '@shared/types/browser-preview-automation'
 import { browserPreviewManager } from './browser-preview'
 import type { BrowserPreviewRecord } from './browser-preview-records'
-import type { BrowserPreviewAutomationScope } from '../../../ports/browser-preview-automation-service'
+import {
+  BrowserPreviewActionRefusedError,
+  type BrowserPreviewAutomationScope,
+} from '../../../ports/browser-preview-automation-service'
 
 export function browserPreviewAutomationOwnerKey(scope: BrowserPreviewAutomationScope) {
   return String(scope.sessionId)
@@ -35,7 +38,7 @@ export function requireBrowserPreviewAutomationRecord(
     }
     return record
   }
-  throw new Error(
+  throw new BrowserPreviewActionRefusedError(
     target.tabId
       ? `Browser preview "${target.tabId}" was not found for this session.`
       : 'This session does not have a current browser preview.',

@@ -10,7 +10,10 @@ import {
   getBrowserPreviewElectronMocks,
   getBrowserPreviewOwnerRegistryMock,
 } from './browser-preview-test-harness'
-import type { BrowserPreviewAutomationServiceShape } from '../../../../ports/browser-preview-automation-service'
+import {
+  BrowserPreviewActionRefusedError,
+  type BrowserPreviewAutomationServiceShape,
+} from '../../../../ports/browser-preview-automation-service'
 import type { SettingsServiceShape } from '../../../../services/settings-service'
 
 const { browserPreviewManager } = await import('../browser-preview')
@@ -174,7 +177,7 @@ describe('Electron browser preview automation service', () => {
     expect(result._tag).toBe('Failure')
     if (result._tag === 'Failure') {
       expect(result.failure).toEqual(
-        new Error('Browser preview preferences could not be verified.'),
+        new BrowserPreviewActionRefusedError('Browser preview preferences could not be verified.'),
       )
     }
     expect(requestOpen).not.toHaveBeenCalled()
