@@ -51,6 +51,27 @@ describe('Usage statistics reporter', () => {
     expect(file.persisted().install).toMatchObject({ ...REPORTED, lastActiveDay: '2026-10-01' })
   })
 
+  it('sends the onboarding answer the GUI saved with install.onboarding and nowhere else', async () => {
+    const { requests, dependencies } = harness({
+      state: hostState({ days: { '2026-10-01': ACTIVE, '2026-10-02': ACTIVE } }),
+      heardFrom: 'friend',
+    })
+
+    await report(dependencies)
+
+    expectValidRequests(requests)
+    const carrying = requests
+      .flatMap((request) => request.events)
+      .filter((event) => 'heard_from' in event.properties)
+    expect(carrying).toEqual([
+      expect.objectContaining({
+        name: 'install.onboarding',
+        day: '2026-10-01',
+        properties: expect.objectContaining({ heard_from: 'friend' }),
+      }),
+    ])
+  })
+
   it('ignores observations recorded for days after today', async () => {
     const { file, requests, dependencies } = harness({
       state: hostState({ install: REPORTED, days: { '2026-10-09': ACTIVE } }),

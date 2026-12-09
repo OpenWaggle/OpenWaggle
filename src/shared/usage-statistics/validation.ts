@@ -12,7 +12,7 @@ import {
   USAGE_STATISTICS_MAX_LIST_ITEMS,
   USAGE_STATISTICS_MAX_VERSION_LENGTH,
   USAGE_STATISTICS_OPERATING_SYSTEMS,
-  USAGE_STATISTICS_OPTIONAL_INSTALL_ACTIVE_FIELDS,
+  USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS,
   USAGE_STATISTICS_UPDATE_CHANNELS,
   type UsageStatisticsContext,
   type UsageStatisticsEvent,
@@ -118,7 +118,7 @@ function fieldsOf(name: UsageStatisticsEventName) {
 }
 
 function isFieldOptional(name: UsageStatisticsEventName, field: string) {
-  return name === 'install.active' && USAGE_STATISTICS_OPTIONAL_INSTALL_ACTIVE_FIELDS.has(field)
+  return USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS[name]?.has(field) === true
 }
 
 function failure(field: string, reason: string) {

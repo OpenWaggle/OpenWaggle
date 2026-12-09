@@ -19,6 +19,9 @@ export const queryKeys = {
   sessions: ['sessions'] as const,
   /** The GUI process's build or environment opt-out; fixed for the process's life. */
   usageStatisticsBlock: ['usageStatisticsBlock'] as const,
+  /** Whether the Welcome screen asks the optional onboarding question. */
+  usageStatisticsHeardFromQuestion: (usageStatisticsEnabled: boolean) =>
+    ['usageStatisticsHeardFromQuestion', usageStatisticsEnabled] as const,
   session: (id: SessionId | null) => ['session', id] as const,
   skills: (projectPath: string | null) => ['skills', projectPath] as const,
   extensionCommands: (

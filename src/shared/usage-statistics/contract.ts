@@ -56,6 +56,24 @@ export const USAGE_STATISTICS_THINKING_LEVELS = [
 export const USAGE_STATISTICS_ACCESS_MODES = ['ask-for-approval', 'yolo'] as const
 export const USAGE_STATISTICS_RUN_RESULTS = ['completed', 'failed', 'interrupted'] as const
 export const USAGE_STATISTICS_COMPACTION_MECHANISMS = ['native', 'fallback'] as const
+/**
+ * Answers to the optional onboarding question "How did you hear about OpenWaggle?". Fixed
+ * choices, no free text; "Prefer not to say" and skipping send no `heard_from` at all.
+ */
+export const USAGE_STATISTICS_HEARD_FROM = [
+  'search',
+  'social',
+  'hacker_news',
+  'reddit',
+  'youtube',
+  'friend',
+  'github',
+  'newsletter',
+  'ai_assistant',
+  'other',
+] as const
+
+export type UsageStatisticsHeardFrom = (typeof USAGE_STATISTICS_HEARD_FROM)[number]
 
 /** The value the app sends for any identifier outside a public catalog. */
 export const USAGE_STATISTICS_CUSTOM_IDENTIFIER = 'custom'
@@ -112,7 +130,8 @@ export const USAGE_STATISTICS_CONTEXT_FIELDS = {
 
 /**
  * Every event name and the only properties it may carry. Every listed property is required,
- * except the feature fields of `install.active`, which are sent only when true or non-empty.
+ * except those in {@link USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS}: the feature fields of
+ * `install.active`, sent only when true or non-empty, and the onboarding answer.
  */
 export const USAGE_STATISTICS_EVENT_FIELDS = {
   'install.active': {
@@ -130,6 +149,7 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
     provider_within_first_day: BOOLEAN,
     run_within_first_day: BOOLEAN,
     project_within_first_day: BOOLEAN,
+    heard_from: enumField(USAGE_STATISTICS_HEARD_FROM),
   },
   'app.opened': {},
   'update.installed': { previous_version: VERSION },
@@ -150,12 +170,16 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
 
 export type UsageStatisticsEventName = keyof typeof USAGE_STATISTICS_EVENT_FIELDS
 
-/** `install.active` fields that are optional: feature flags and catalog lists. */
-export const USAGE_STATISTICS_OPTIONAL_INSTALL_ACTIVE_FIELDS: ReadonlySet<string> = new Set([
-  ...USAGE_STATISTICS_FEATURE_FLAGS,
-  'mcp_servers',
-  'skills',
-])
+/**
+ * Fields an event may leave out: `install.active` feature flags and catalog lists, and the
+ * `install.onboarding` answer, absent when the question was skipped or declined.
+ */
+export const USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS: Readonly<
+  Partial<Record<UsageStatisticsEventName, ReadonlySet<string>>>
+> = {
+  'install.active': new Set([...USAGE_STATISTICS_FEATURE_FLAGS, 'mcp_servers', 'skills']),
+  'install.onboarding': new Set(['heard_from']),
+}
 
 export type UsageStatisticsValue = boolean | number | string | readonly string[]
 

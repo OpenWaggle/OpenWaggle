@@ -145,7 +145,9 @@ function logFlushEnd(
     )
     return
   }
-  options.log(`${summary}; ${String(answer.held)} wait for more entries of their day.`)
+  options.log(
+    `${summary}; ${String(answer.held)} wait for more entries of their day or for their week or month to end.`,
+  )
 }
 
 /** Whether another call can do more: entries remain, and this one sent, cleaned or moved on. */
