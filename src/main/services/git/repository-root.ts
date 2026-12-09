@@ -167,7 +167,9 @@ function fileExclusion(entry: string, taken: ReadonlySet<string>) {
     const pattern = escaped.with(index, `\\${point}`).join('')
     if (!taken.has(pattern)) return `:(top,exclude,glob)${pattern}`
   }
-  return null
+  // A name of glob characters only (`*`, `?/[`): their own escapes already make it a pattern.
+  const pattern = escaped.join('')
+  return pattern !== entry && !taken.has(pattern) ? `:(top,exclude,glob)${pattern}` : null
 }
 
 /** The paths `inDiff` and every folder above one: the texts no exclusion may have. */
