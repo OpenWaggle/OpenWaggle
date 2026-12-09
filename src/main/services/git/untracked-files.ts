@@ -5,7 +5,7 @@ import { nulSeparatedEntries, streamGit } from '../../adapters/git/stream-git'
 import { createLogger } from '../../logger'
 import { runGit } from './shared'
 import { filesOfFailedFilter } from './repository-root'
-import { GIT_LITERAL_PATHS, GIT_RAW_PATHS } from './status-constants'
+import { GIT_LITERAL_PATHS, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
 import { parseNumstat } from './status-parse'
 
 /**
@@ -65,12 +65,6 @@ export const ENGLISH_GIT_MESSAGES = { LC_ALL: '', LC_MESSAGES: 'C' } as const
 function scratchIndexEnv(index: string) {
   return { GIT_INDEX_FILE: index, ...ENGLISH_GIT_MESSAGES }
 }
-
-/**
- * A scratch index is written by `git add` and read by `git diff` only. With `core.splitIndex` each
- * write would also leave a `sharedindex.<hash>` in the repository's `.git`.
- */
-export const SCRATCH_INDEX_CONFIG = ['-c', 'core.splitIndex=false'] as const
 
 export interface UntrackedFile {
   readonly path: string

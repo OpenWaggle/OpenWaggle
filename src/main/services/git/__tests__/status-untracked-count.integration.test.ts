@@ -1,7 +1,7 @@
-import { chmod, readFile, utimes, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getGitDiff } from '../status-service'
+import { getGitDiff, getGitStatus } from '../status-service'
 import { countAllUntrackedLines } from '../untracked-files'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 
@@ -66,6 +66,44 @@ async function repositoryWithBrokenFilter() {
 }
 
 describe('Status line counts of untracked files', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () => {
+  /*
+   * Git 2.53 crashed (SIGSEGV) adding to, or diffing, a copy of a sparse index that gains an
+   * untracked file outside the cone: Status then counted 0 lines for every untracked file.
+   */
+  it('counts the untracked files of a sparse-index repository, outside the cone too', async () => {
+    const { repository } = await createRepositoryWithWorktree()
+    for (const folder of ['inside', 'outside']) {
+      await mkdir(path.join(repository, folder))
+      await writeFile(path.join(repository, folder, 'tracked.txt'), `${folder}\n`)
+    }
+    await git(repository, ['add', '--all'])
+    await git(repository, ['commit', '-m', 'Two folders'])
+    await git(repository, ['sparse-checkout', 'init', '--cone', '--sparse-index'])
+    await git(repository, ['sparse-checkout', 'set', 'inside'])
+    await mkdir(path.join(repository, 'outside'))
+    await writeFile(path.join(repository, 'outside', 'new.txt'), 'one\ntwo\n')
+    await writeFile(path.join(repository, 'inside', 'new.txt'), 'one\n')
+
+    const counts = await countAllUntrackedLines(repository, ['inside/new.txt', 'outside/new.txt'])
+    const status = await getGitStatus(repository)
+    const tree = await getGitDiff(repository)
+
+    expect(counts).toEqual(
+      new Map([
+        ['inside/new.txt', { additions: 1, deletions: 0 }],
+        ['outside/new.txt', { additions: 2, deletions: 0 }],
+      ]),
+    )
+    expect(status.changedFiles.find((file) => file.path === 'outside/new.txt')?.additions).toBe(2)
+    if (!tree.ok) throw new Error(tree.message)
+    expect(
+      tree.files.map(({ path: entry, additions, omitted }) => ({ entry, additions, omitted })),
+    ).toEqual([
+      { entry: 'inside/new.txt', additions: 1, omitted: undefined },
+      { entry: 'outside/new.txt', additions: 2, omitted: undefined },
+    ])
+  })
+
   it('reads no tracked file to count the untracked ones', async () => {
     const { repository } = await createRepositoryWithWorktree()
     const calls = path.join(repository, '.git', 'filter-calls')

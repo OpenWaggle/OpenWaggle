@@ -14,14 +14,9 @@ import {
   WORKING_TREE_DIFF_HEADER_BUDGET,
 } from './bounded-diff-parse'
 import { resolveRepositoryRoot } from './repository-root'
-import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS } from './status-constants'
+import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
 import { parseNumstat } from './status-parse'
-import {
-  inspectUntrackedFiles,
-  SCRATCH_INDEX_CONFIG,
-  type UntrackedFile,
-  withIntentToAddIndex,
-} from './untracked-files'
+import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'
 import { filesOfFailedFilter, untrackedFilesHidden } from './repository-root'
 import { listUntrackedFiles } from './untracked-files'
 
