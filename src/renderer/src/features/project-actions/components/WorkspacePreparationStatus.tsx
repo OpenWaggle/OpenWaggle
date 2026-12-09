@@ -1,11 +1,11 @@
 import type { ActionCatalog } from '@shared/types/action-definitions'
 import type { ActionManagementScope } from '@shared/types/action-management'
-import type { WorkspacePreparation } from '@shared/types/workspace-preparation'
 import { useId, useState } from 'react'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { useNativeActions } from '../hooks/useNativeActions'
 import { useWorkspacePreparation } from '../hooks/useWorkspacePreparation'
+import { catalogErrorSentence } from '../lib/catalog-error-sentence'
 import { actionInvocationLabel } from '../lib/native-action-display'
 import {
   DEFAULT_PREPARATION_PROFILE_ID,
@@ -65,7 +65,7 @@ export function WorkspacePreparationStatus(props: WorkspacePreparationStatusProp
       />
       {state?.catalogError ? (
         <p role="alert" className="text-xs text-error-text">
-          {catalogErrorSentence(state)}
+          {catalogErrorSentence(state, 'The saved workspace snapshot is still in use.')}
         </p>
       ) : null}
       {error ? (
@@ -75,13 +75,6 @@ export function WorkspacePreparationStatus(props: WorkspacePreparationStatusProp
       ) : null}
     </section>
   )
-}
-
-/** A deleted Session folder is the Host's sentence alone; the snapshot cannot run there either. */
-function catalogErrorSentence(state: WorkspacePreparation) {
-  return state.catalogErrorCode === 'folder-missing'
-    ? state.catalogError
-    : `Current project configuration: ${state.catalogError} The saved workspace snapshot is still in use.`
 }
 
 function SetupBody(props: {
