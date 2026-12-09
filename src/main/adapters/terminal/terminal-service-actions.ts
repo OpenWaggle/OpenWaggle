@@ -26,7 +26,7 @@ import {
   waitForTerminalScopeOperation,
 } from './terminal-operation-queue'
 import type { TerminalRecord } from './terminal-records'
-import { coldTerminalReplay } from './terminal-replay'
+import { coldReplaySessionBoundary, coldTerminalReplay } from './terminal-replay'
 import type { TerminalRuntime } from './terminal-runtime'
 import { clampReplay, endedSnapshot, missingCwdSnapshot } from './terminal-open-snapshots'
 import { validateTerminalCwd } from './terminal-shell'
@@ -214,6 +214,9 @@ function createTerminalRecord(
   context.runtime.records.set(created.key, created)
   const persisted = coldTerminalReplay(decision.persisted)
   created.scrollback.append(persisted)
+  if (decision.persisted.length > 0) {
+    context.runtime.history.append(created.key, coldReplaySessionBoundary(decision.persisted))
+  }
   adoptPreOpenInput(context, created)
   context.runtime.spawn(created, input.cols, input.rows)
   return runningSnapshot(created, persisted)
@@ -226,9 +229,11 @@ async function restartExistingTerminal(
 ) {
   if (!(await runtime.killLive(record))) throw new Error('Terminal process could not be stopped.')
   await requireDetachedOutputDrain(runtime, [record])
-  const replay = coldTerminalReplay(record.scrollback.toString())
+  const previous = record.scrollback.toString()
+  const replay = coldTerminalReplay(previous)
   record.scrollback.reset()
   record.scrollback.append(replay)
+  if (previous.length > 0) runtime.history.append(record.key, coldReplaySessionBoundary(previous))
   runtime.spawn(record, input.cols, input.rows)
   return runningSnapshot(record, replay)
 }
