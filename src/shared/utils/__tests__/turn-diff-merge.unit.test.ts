@@ -214,7 +214,13 @@ describe('mergeFileDiffsByPath', () => {
    * the merged row is binary with no lines, whatever the other side counted.
    */
   it('makes a binary row of a binary section and a text section, without line counts', () => {
-    const binary = 'diff --git a/a.dat b/a.dat\ndeleted file mode 100644\nBinary files differ\n'
+    const binary = [
+      'diff --git a/a.dat b/a.dat',
+      'deleted file mode 100644',
+      'index 8352675..0000000',
+      'Binary files a/a.dat and /dev/null differ',
+      '',
+    ].join('\n')
     const link = 'diff --git a/a.dat b/a.dat\nnew file mode 120000\n'
     const merged = mergeFileDiffsByPath([
       file('a.dat', `${link}--- /dev/null\n+++ b/a.dat\n@@ -0,0 +1 @@\n+t\n`, 1, 0),
