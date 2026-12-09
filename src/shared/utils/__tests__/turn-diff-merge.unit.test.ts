@@ -123,6 +123,25 @@ describe('mergeFileDiffsByPath', () => {
     )
   })
 
+  /*
+   * The lines were passed to `push` as call arguments. V8 (the Host and the renderer) throws
+   * "Maximum call stack size exceeded" past about 120,000 of them, Bun only past 500,000, so this
+   * runs in the Node tier too (`test:node-runtime:raw` covers src/shared). 200,000 short lines fit
+   * the diff's budget, so such a file reaches the merge, and its failure failed the whole list.
+   */
+  it('writes a type change with more lines than a call takes arguments', () => {
+    const lineCount = 200_000
+    const deleted = `${DELETED}--- a/link.txt\n+++ /dev/null\n@@ -1,${String(lineCount)} +0,0 @@\n${'-x\n'.repeat(lineCount)}`
+
+    const [merged] = mergeFileDiffsByPath([
+      file('link.txt', deleted, 0, lineCount),
+      file('link.txt', `${ADDED}${ADDED_HUNK}`, 1, 0),
+    ])
+
+    expect(merged?.diff).toContain(`@@ -1,${String(lineCount)} +1 @@\n-x\n`)
+    expect(merged?.diff.endsWith('-x\n+target.txt\n')).toBe(true)
+  })
+
   it('joins two sections of one path as text when one is not a whole file', () => {
     const changed = 'diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,2 +1,2 @@\n x\n-y\n+z\n'
     const merged = mergeFileDiffsByPath([file('a', DELETED, 0, 0), file('a', changed, 1, 1)])

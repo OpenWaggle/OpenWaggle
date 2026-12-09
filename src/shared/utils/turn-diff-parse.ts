@@ -194,16 +194,18 @@ function typeChangePatch(first: GitFileDiff, second: GitFileDiff) {
     before.objectId === undefined || after.objectId === undefined
       ? []
       : [`index ${before.objectId}..${after.objectId}`]
-  const lines = [before.diffLine, `old mode ${before.mode}`, `new mode ${after.mode}`, ...ids]
-  if (before.count + after.count > 0) {
-    lines.push(
+  const header = [before.diffLine, `old mode ${before.mode}`, `new mode ${after.mode}`, ...ids]
+  if (before.count + after.count === 0) return `${header.join('\n')}\n`
+  // `concat`, not `push(...lines)`: V8 throws past about 120,000 call arguments, a file's lines.
+  const lines = header.concat(
+    [
       before.fileLine ?? (after.fileLine ?? '').replace(/^\+\+\+ ("?)b\//u, '--- $1a/'),
       after.fileLine ?? (before.fileLine ?? '').replace(/^--- ("?)a\//u, '+++ $1b/'),
       `@@ -${hunkRange(before.count)} +${hunkRange(after.count)} @@`,
-      ...before.lines,
-      ...after.lines,
-    )
-  }
+    ],
+    before.lines,
+    after.lines,
+  )
   return `${lines.join('\n')}\n`
 }
 
