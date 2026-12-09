@@ -37,16 +37,19 @@ async function loadUntrackedNumstat(projectPath: string, paths: readonly string[
 
 /**
  * Whether there can be untracked files to count. `git status` names each untracked file or
- * folder, but not a folder that replaced a deleted tracked file (` D thing` alone for
- * `thing/inner.txt`), so a deletion lists them too, unless the repository hides untracked files.
- * A tree with neither costs no walk; one with a deletion costs one `git config` read, or the walk.
+ * folder, but not a folder that replaced a deleted or unmerged tracked file (` D thing` or
+ * `UU thing` alone for `thing/inner.txt`), so a deletion or an unmerged entry lists them too,
+ * unless the repository hides untracked files. A tree with none of them costs no walk; one with a
+ * deletion or a conflict costs one `git config` read, or the walk.
  */
 async function mayHaveUntrackedFiles(
   projectPath: string,
   porcelain: readonly ParsedPorcelainEntry[],
 ) {
   if (porcelain.some((entry) => entry.status === 'untracked')) return true
-  if (!porcelain.some((entry) => entry.status === 'deleted')) return false
+  if (!porcelain.some((entry) => entry.status === 'deleted' || entry.unmerged === true)) {
+    return false
+  }
   return !(await untrackedFilesHidden(projectPath))
 }
 

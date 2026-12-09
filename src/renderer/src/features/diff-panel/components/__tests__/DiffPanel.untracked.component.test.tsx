@@ -138,7 +138,8 @@ describe('untracked files in the Changes panel', () => {
    * a rename's old name now sit in the filename-suffix slot beside the title. A shrink ratio there
    * (1,000 times the title's) still cut the title by a sub-pixel ("…g.txt"), so the slot starts
    * from nothing (basis 0) and grows into what the title leaves; the counts stay in the metadata
-   * slot. jsdom has no layout: QA measures the title in the real app.
+   * slot. Pierre renders that slot's content inside a light-DOM `<div slot=…>`, the flex item,
+   * which the app's stylesheet styles. jsdom has no layout: QA measures the title in the real app.
    */
   it('gives way to the file name on a card without lines in a narrow diff column', async () => {
     vi.mocked(api.getGitDiff).mockResolvedValue({
@@ -174,9 +175,9 @@ describe('untracked files in the Changes panel', () => {
     }
     expect(metadata[0]).toHaveTextContent('+300000')
     expect(metadata[0]).not.toHaveTextContent('Too large to show')
-    expect(screen.getByTestId('code-view').dataset.unsafeCss).toMatch(
-      /slot\[name="header-filename-suffix"\]::slotted\(\*\)\s*\{\s*flex:\s*1 1 0;\s*min-width:\s*0;\s*\}/u,
-    )
+    // Any unsafeCSS moves every card's code onto Pierre's custom-styles layout path; the slot's
+    // wrapper is sized by globals.css instead (scripts/__tests__/diff-card-note-css.unit.test.ts).
+    expect(screen.getByTestId('code-view').dataset.unsafeCss).toBeUndefined()
   })
 
   it('says on a card without lines that its file was deleted, or renamed and from what', async () => {

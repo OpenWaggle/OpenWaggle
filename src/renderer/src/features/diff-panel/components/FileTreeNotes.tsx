@@ -34,18 +34,8 @@ export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmissio
 const RENAMED_STYLE = { minWidth: 0 } as const
 
 /**
- * Pierre wraps a card's filename-suffix content in a slotted element beside the title, which
- * keeps its content's width unless told otherwise. As the tree's note does (`NOTE_STYLE`), it
- * starts from nothing and grows into what the title leaves, so a narrow diff column (about 210 px)
- * truncates the note, never the file name; a shrink ratio still cut the title by a sub-pixel.
- * Pierre's title is untouched, and only a card without lines fills this slot.
- */
-export const OMITTED_CARD_HEADER_CSS = `
-slot[name="header-filename-suffix"]::slotted(*) { flex: 1 1 0; min-width: 0; }
-`
-
-/**
- * Beside the title of a card without lines, what the tree row says: why. A file card has no change
+ * Beside the title of a card without lines, what the tree row says: why. Pierre puts it in the
+ * filename-suffix slot, whose wrapper the app's stylesheet sizes (`globals.css`, `.diff-chrome`). A file card has no change
  * icon or old name of its own, so a rename's old name, read from the patch header, is said too.
  */
 export function OmittedCardSuffix({ file }: { readonly file: GitFileDiff }) {

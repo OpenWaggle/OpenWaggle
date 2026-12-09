@@ -23,7 +23,7 @@ import { registerPendingPierreSyntaxResources } from '@/shared/lib/syntax/pierre
 import { PIERRE_WORKER_POOL_OPTIONS } from '@/shared/lib/syntax/pierre-worker-pool'
 import { Spinner } from '@/shared/ui/Spinner'
 import { DiffLoadError } from './DiffLoadError'
-import { OMITTED_CARD_HEADER_CSS, OmittedCardCounts, OmittedCardSuffix } from './FileTreeNotes'
+import { OmittedCardCounts, OmittedCardSuffix } from './FileTreeNotes'
 import { InlineComment } from './InlineComment'
 import { PendingComment } from './PendingComment'
 
@@ -256,7 +256,6 @@ export function DiffCodeView({
       stickyHeaders: true,
       enableLineSelection: true,
       layout: CODE_VIEW_LAYOUT,
-      unsafeCSS: OMITTED_CARD_HEADER_CSS,
     }),
     [viewOptions.syntaxTheme, viewOptions.diffView, viewOptions.wrapLines],
   )
