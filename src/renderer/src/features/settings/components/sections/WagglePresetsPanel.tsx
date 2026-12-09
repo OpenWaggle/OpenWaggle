@@ -1,13 +1,15 @@
-import { generateDisplayName } from '@shared/types/llm'
+import type { SupportedModelId } from '@shared/types/llm'
 import type { WagglePreset } from '@shared/types/waggle'
 import { Plus, Save, Trash2 } from 'lucide-react'
-import { AGENT_BG } from '@/features/waggle/lib'
+import { AGENT_BG, waggleAgentModelLabel } from '@/features/waggle/lib'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
 interface WagglePresetsPanelProps {
   presets: readonly WagglePreset[]
   activePresetId: string | null
+  /** The model an agent that uses the Session's model runs with: the default model. */
+  inheritedModel?: SupportedModelId
   isModified: boolean
   onLoadPreset: (preset: WagglePreset) => void
   onDeletePreset: (id: string) => Promise<void>
@@ -18,6 +20,7 @@ interface WagglePresetsPanelProps {
 export function WagglePresetsPanel({
   presets,
   activePresetId,
+  inheritedModel,
   isModified,
   onLoadPreset,
   onDeletePreset,
@@ -34,6 +37,7 @@ export function WagglePresetsPanel({
             key={preset.id}
             preset={preset}
             isActive={activePresetId === preset.id}
+            inheritedModel={inheritedModel}
             isActiveModified={activePresetId === preset.id && isModified}
             onSelect={() => onLoadPreset(preset)}
             onDelete={() => onDeletePreset(preset.id)}
@@ -71,6 +75,7 @@ export function WagglePresetsPanel({
 interface WagglePresetCardProps {
   preset: WagglePreset
   isActive: boolean
+  inheritedModel: SupportedModelId | undefined
   isActiveModified: boolean
   onSelect: () => void
   onDelete: () => Promise<void>
@@ -79,6 +84,7 @@ interface WagglePresetCardProps {
 function WagglePresetCard({
   preset,
   isActive,
+  inheritedModel,
   isActiveModified,
   onSelect,
   onDelete,
@@ -121,10 +127,14 @@ function WagglePresetCard({
           <p className="text-xs text-text-tertiary line-clamp-2">{preset.description}</p>
           <div className="mt-1.5 flex items-center gap-1.5 text-xs text-text-muted">
             <div className={cn('size-1.5 rounded-full', AGENT_BG[preset.config.agents[0].color])} />
-            <span className="truncate">{generateDisplayName(preset.config.agents[0].model)}</span>
+            <span className="truncate">
+              {waggleAgentModelLabel(preset.config.agents[0], inheritedModel)}
+            </span>
             <span className="text-text-tertiary">vs</span>
             <div className={cn('size-1.5 rounded-full', AGENT_BG[preset.config.agents[1].color])} />
-            <span className="truncate">{generateDisplayName(preset.config.agents[1].model)}</span>
+            <span className="truncate">
+              {waggleAgentModelLabel(preset.config.agents[1], inheritedModel)}
+            </span>
           </div>
         </div>
       </Button>

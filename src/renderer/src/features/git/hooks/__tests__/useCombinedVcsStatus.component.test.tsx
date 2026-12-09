@@ -102,6 +102,25 @@ describe('useCombinedVcsStatus', () => {
     expect(result.current.localState).toBe('unavailable')
   })
 
+  // QA round 5 (P6-14): a deleted worktree kept "Loading branch…" through every retry.
+  it('settles at once on a folder that no longer exists, with the Host sentence', async () => {
+    getLocalVcsStatus.mockResolvedValue({
+      ok: false,
+      code: 'folder-missing',
+      message: "This Session's worktree folder no longer exists.",
+    })
+
+    const { result } = renderHook(() => useCombinedVcsStatus(WorkingPath('/project')))
+    await act(async () => {
+      await vi.runAllTimersAsync()
+    })
+
+    expect(getLocalVcsStatus).toHaveBeenCalledOnce()
+    expect(result.current.localState).toBe('unavailable')
+    expect(result.current.localProblem).toBe("This Session's worktree folder no longer exists.")
+    expect(result.current.remoteState).toBe('unavailable')
+  })
+
   it('stops retrying after the bounded local retry budget is exhausted', async () => {
     getLocalVcsStatus.mockResolvedValue({
       ok: false,

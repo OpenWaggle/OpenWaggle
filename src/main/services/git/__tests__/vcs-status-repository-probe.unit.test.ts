@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const runGitMock = vi.hoisted(() => vi.fn())
@@ -35,7 +36,8 @@ describe('VCS status repository probe', () => {
       executionFailed: true,
     })
 
-    await expect(getLocalVcsStatus('/repo')).resolves.toEqual({
+    // A folder that exists: Git failing to start in a deleted one is `folder-missing`.
+    await expect(getLocalVcsStatus(tmpdir())).resolves.toEqual({
       ok: false,
       code: 'unknown',
       message: 'Could not inspect the Git repository: spawn git EAGAIN',

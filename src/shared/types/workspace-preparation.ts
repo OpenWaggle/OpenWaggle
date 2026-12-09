@@ -1,3 +1,4 @@
+import type { SESSION_FOLDER_MISSING_CODE } from '../domain/session-worktree-messages'
 import type { ActionCatalog, PreparationProfile } from './action-definitions'
 
 export type PreparationPhase = 'setup' | 'cleanup'
@@ -33,6 +34,8 @@ export interface WorkspacePreparation {
   readonly updateAvailable: boolean
   /** The pinned snapshot stays usable when the current catalog cannot be inspected. */
   readonly catalogError?: string
+  /** `folder-missing`: the Workspace folder is gone, and `catalogError` is the Host's sentence. */
+  readonly catalogErrorCode?: typeof SESSION_FOLDER_MISSING_CODE
 }
 export type PreparationOperation =
   | { readonly type: 'stop-setup'; readonly attemptId: string }

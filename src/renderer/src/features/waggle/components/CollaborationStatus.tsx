@@ -1,10 +1,8 @@
 import type { SessionId } from '@shared/types/brand'
-import type { SupportedModelId } from '@shared/types/llm'
-import { generateDisplayName } from '@shared/types/llm'
-import { isInheritedWaggleModelBinding, type WaggleAgentSlot } from '@shared/types/waggle'
 import { AlertTriangle, Loader2, X } from 'lucide-react'
 import { useComposerModel } from '@/features/composer/hooks'
 import { AGENT_BG } from '@/features/waggle/lib/agent-colors'
+import { waggleAgentModelLabel } from '@/features/waggle/lib/agent-model-label'
 import { useWaggleStore } from '@/features/waggle/state/waggle-store'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -19,14 +17,6 @@ interface CollaborationStatusProps {
 
 function turnCountLabel(turnCount: number) {
   return `${String(turnCount)} ${turnCount === SINGLE_TURN_COUNT ? 'turn' : 'turns'}`
-}
-
-function displayModelForAgent(
-  agent: WaggleAgentSlot,
-  inheritedModel: SupportedModelId | undefined,
-) {
-  if (!isInheritedWaggleModelBinding(agent.model)) return generateDisplayName(agent.model)
-  return inheritedModel?.trim() ? generateDisplayName(inheritedModel) : 'Select model'
 }
 
 export function WaggleCollaborationStatus({ currentSessionId, onStop }: CollaborationStatusProps) {
@@ -67,7 +57,7 @@ export function WaggleCollaborationStatus({ currentSessionId, onStop }: Collabor
         {/* Agent dots — always visible */}
         <div className="flex min-w-0 items-center gap-2 shrink-0">
           {config.agents.map((agent) => {
-            const displayModel = displayModelForAgent(agent, selectedModel)
+            const displayModel = waggleAgentModelLabel(agent, selectedModel)
             return (
               <div
                 key={`${agent.label}-${String(agent.model)}`}
@@ -98,7 +88,7 @@ export function WaggleCollaborationStatus({ currentSessionId, onStop }: Collabor
             <Loader2 className="size-3 animate-spin text-accent shrink-0" />
             <span className="text-xs text-text-secondary truncate">
               Turn {currentTurn + SINGLE_TURN_COUNT}/{maxTurns}: {currentAgentLabel}
-              {currentAgent ? ` · ${displayModelForAgent(currentAgent, selectedModel)}` : ''}
+              {currentAgent ? ` · ${waggleAgentModelLabel(currentAgent, selectedModel)}` : ''}
             </span>
           </div>
         )}
