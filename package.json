@@ -1,6 +1,6 @@
 {
   "name": "openwaggle",
-  "version": "1.0.0-beta.54",
+  "version": "1.0.0-beta.53",
   "description": "Desktop coding agent with multi-model waggle mode",
   "license": "GPL-3.0-only",
   "main": "./out/main/boot.js",
@@ -24,6 +24,7 @@
     "perf:startup": "bun scripts/perf/startup.ts",
     "perf:streaming": "bun scripts/perf/streaming.ts",
     "perf:idle-host": "bun scripts/perf/idle-host.ts",
+    "stats:report": "bun scripts/usage-stats-report.ts",
     "perf:session-open": "bun scripts/perf/session-open.ts",
     "pr:create": "bun scripts/pr/create.ts",
     "pr:ready": "bun scripts/pr/ready.ts",
