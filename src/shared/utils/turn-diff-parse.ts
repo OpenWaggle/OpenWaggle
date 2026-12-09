@@ -173,9 +173,8 @@ function wholeFileSide(diff: string, sign: '-' | '+') {
   const lines = (diff.endsWith('\n') ? diff.slice(0, -1) : diff).split('\n')
   const firstHunk = lines.findIndex((line) => line.startsWith('@@'))
   const header = lines.slice(1, firstHunk === -1 ? undefined : firstHunk)
-  const body =
-    firstHunk === -1 ? [] : lines.slice(firstHunk).filter((line) => !line.startsWith('@@'))
-  // A context line, or the other side's, is no whole file's deletion or creation.
+  const body = firstHunk === -1 ? [] : lines.slice(firstHunk + 1)
+  // Git prints a whole file as one hunk: a context line, the other side's or a second hunk is not.
   if (body.some((line) => !line.startsWith(sign) && !line.startsWith('\\'))) return null
   const { mode, objectId, fileLine } = headerFields(header, sign)
   if (mode === undefined) return null

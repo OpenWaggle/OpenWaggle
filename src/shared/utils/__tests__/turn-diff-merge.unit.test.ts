@@ -93,7 +93,7 @@ describe('mergeFileDiffsByPath', () => {
     ])
   })
 
-  it('takes both object ids, several hunks, an empty side and CRLF lines into the one hunk', () => {
+  it('takes both object ids, an empty side and CRLF lines into the one hunk', () => {
     const emptyFile = 'diff --git a/e b/e\ndeleted file mode 100644\nindex e69de29..0000000\n'
     const link = [
       'diff --git a/e b/e',
@@ -103,13 +103,12 @@ describe('mergeFileDiffsByPath', () => {
       '+++ b/e',
       '@@ -0,0 +1,2 @@',
       '+a\r',
-      '@@ -0,0 +3 @@',
       '+b',
       '\\ No newline at end of file',
       '',
     ].join('\n')
 
-    const [merged] = mergeFileDiffsByPath([file('e', emptyFile, 0, 0), file('e', link, 3, 0)])
+    const [merged] = mergeFileDiffsByPath([file('e', emptyFile, 0, 0), file('e', link, 2, 0)])
 
     expect(merged?.diff).toBe(
       [
@@ -145,6 +144,19 @@ describe('mergeFileDiffsByPath', () => {
 
     expect(merged?.diff).toContain(`@@ -1,${String(lineCount)} +1 @@\n-x\n`)
     expect(merged?.diff.endsWith('-x\n+target.txt\n')).toBe(true)
+  })
+
+  // Git prints a whole file's deletion or creation as one hunk; a section of two is not one.
+  it('joins two sections of one path as text when one has more than one hunk', () => {
+    const twoHunks = `${ADDED}--- /dev/null\n+++ b/link.txt\n@@ -0,0 +1 @@\n+a\n@@ -0,0 +2 @@\n+b\n`
+    const deleted = `${DELETED}${DELETED_HUNK}`
+
+    const [merged] = mergeFileDiffsByPath([
+      file('link.txt', deleted, 0, 1),
+      file('link.txt', twoHunks, 2, 0),
+    ])
+
+    expect(merged?.diff).toBe(`${deleted}${twoHunks}`)
   })
 
   it('joins two sections of one path as text when one is not a whole file', () => {
