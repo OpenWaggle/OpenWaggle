@@ -71,9 +71,9 @@ async function repositoryWithTypeChanges() {
 
 /*
  * Git prints a file whose type changed as two sections, its deletion and its creation, so the tree
- * had two rows of one path and the panel failed on CodeView's duplicate card id. On main the
- * working-tree diff merged them into one row (`mergeDiffsByPath`); the Session Host's diff lost
- * that.
+ * had two rows of one path and the panel failed on CodeView's duplicate card id. Main did too in
+ * any repository with a commit: it merged rows by path (`mergeDiffsByPath`) only before the first
+ * commit.
  */
 describe('a file whose type changed', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () => {
   it('is one row in the working tree, with both sections and the counts Status gives', async () => {
@@ -111,7 +111,7 @@ describe('a file whose type changed', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () 
     const diff = await getGitBranchDiff(repository, 'main')
 
     if (!diff.ok) throw new Error(diff.message)
-    // The branch diff does not mark a binary side, so the link's line is counted, as on main.
+    // The branch diff does not mark a binary side, so the link's line is counted.
     expect(counts(diff.files)).toEqual(['bin.dat +1 -0', 'link.txt +1 -1', 'sym.txt +2 -1'])
     expect(patchOf(diff.files, 'link.txt')).toBe(FILE_TO_SYMLINK_PATCH)
     expect(patchOf(diff.files, 'sym.txt')).toBe(SYMLINK_TO_FILE_PATCH)

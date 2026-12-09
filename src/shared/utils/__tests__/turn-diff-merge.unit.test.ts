@@ -20,9 +20,10 @@ const ADDED = 'diff --git a/link.txt b/link.txt\nnew file mode 120000\n'
 const ADDED_HUNK = '--- /dev/null\n+++ b/link.txt\n@@ -0,0 +1 @@\n+target.txt\n'
 
 /*
- * Ported from main's `mergeDiffsByPath` (status-handler-merge.unit.test.ts at 8d12df6ff), whose
- * loss let a file whose type changed reach the diff panel as two rows with one card id. Sorting
- * is no longer the merge's: each caller keeps the order it gives.
+ * Ported from main's `mergeDiffsByPath` (status-handler-merge.unit.test.ts at 8d12df6ff), which
+ * main ran only before the first commit, so a file whose type changed reached the diff panel as
+ * two rows with one card id in any repository with a commit. Sorting is no longer the merge's:
+ * each caller keeps the order it gives.
  */
 describe('mergeFileDiffsByPath', () => {
   it.each([
