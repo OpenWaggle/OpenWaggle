@@ -19,6 +19,7 @@ function diffOf(units: number) {
     resolvedBaseRef: null,
     automaticFellBackToWorkingTree: false,
     untrackedNotListed: 0,
+    untrackedUnavailable: false,
   }
 }
 

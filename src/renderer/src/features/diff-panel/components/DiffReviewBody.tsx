@@ -21,6 +21,8 @@ interface DiffReviewBodyDiff {
   readonly contentKey: string
   /** Untracked files counted but not listed, for the navigator to say so. */
   readonly untrackedNotListed: number
+  /** The untracked files could not be listed, for the navigator to say so. */
+  readonly untrackedUnavailable: boolean
 }
 
 interface DiffReviewBodyProps {
@@ -56,7 +58,7 @@ export function DiffReviewBody({
   fileNavigation = null,
   reviewKeys,
 }: DiffReviewBodyProps) {
-  const { files, isLoading, loadError, onRetryLoad, contentKey, untrackedNotListed } = diff
+  const { files, isLoading, loadError, onRetryLoad, contentKey } = diff
   const { viewOptions } = useDiffViewOptions()
   const showToast = useUIStore((state) => state.showToast)
   const workspaceTreeOpen = useUIStore((state) => state.workspaceTreeOpen)
@@ -110,7 +112,10 @@ export function DiffReviewBody({
         <WorkspaceTreePanel open={workspaceTreeOpen}>
           <FileTree
             files={deferredTreeFiles}
-            untrackedNotListed={untrackedNotListed}
+            untracked={{
+              notListed: diff.untrackedNotListed,
+              unavailable: diff.untrackedUnavailable,
+            }}
             onFileClick={onFileClick}
           />
         </WorkspaceTreePanel>

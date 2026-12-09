@@ -60,14 +60,18 @@ describe('Changed-file navigator rows for untracked files', () => {
     const { rerender } = render(
       <FileTree
         files={[newFile('a.js', ['a'])]}
-        untrackedNotListed={1_234}
+        untracked={{ notListed: 1_234, unavailable: false }}
         onFileClick={vi.fn()}
       />,
     )
     expect(screen.getByText('1,234 more untracked files not listed')).toBeInTheDocument()
 
     rerender(
-      <FileTree files={[newFile('a.js', ['a'])]} untrackedNotListed={1} onFileClick={vi.fn()} />,
+      <FileTree
+        files={[newFile('a.js', ['a'])]}
+        untracked={{ notListed: 1, unavailable: false }}
+        onFileClick={vi.fn()}
+      />,
     )
     expect(screen.getByText('1 more untracked file not listed')).toBeInTheDocument()
 

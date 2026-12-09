@@ -77,7 +77,8 @@ export function buildNavigatorTree(files: readonly GitFileDiff[]) {
 
     for (const [index, part] of parts.entries()) {
       const isFile = index === parts.length - 1
-      const path = parts.slice(0, index + 1).join('/')
+      // A file keeps its own path, so opening it finds its diff: a nested repository's is `vendor/`.
+      const path = isFile ? file.path : parts.slice(0, index + 1).join('/')
 
       if (!nodes.has(path)) {
         nodes.set(path, {

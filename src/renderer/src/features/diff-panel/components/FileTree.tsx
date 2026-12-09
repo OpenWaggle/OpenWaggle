@@ -24,13 +24,18 @@ import {
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { FileChangeBadges } from './FileChangeBadges'
-import { FileOmissionNote, UntrackedNotListedNote } from './FileTreeNotes'
+import {
+  FileOmissionNote,
+  NO_UNTRACKED_NOTE,
+  UntrackedNote,
+  type UntrackedNoteState,
+} from './FileTreeNotes'
 import { uncheckedFields } from '@shared/utils/object-shape'
 
 interface FileTreeProps {
   readonly files: readonly GitFileDiff[]
-  /** Untracked files the Session Host counted past its listing bound. */
-  readonly untrackedNotListed?: number
+  /** Untracked files counted past the listing bound, and whether they could be listed at all. */
+  readonly untracked?: UntrackedNoteState
   readonly onFileClick: (path: string) => void
 }
 
@@ -217,7 +222,7 @@ function useVirtualizedNavigator(files: readonly GitFileDiff[]) {
   }
 }
 
-export function FileTree({ files, untrackedNotListed = 0, onFileClick }: FileTreeProps) {
+export function FileTree({ files, untracked = NO_UNTRACKED_NOTE, onFileClick }: FileTreeProps) {
   // React Compiler must not memoize this component. @headless-tree owns a mutable
   // tree instance and mutates it in place, so `tree` keeps the same identity while
   // its visible-item list changes. The compiler therefore cached the mapped rows
@@ -303,7 +308,7 @@ export function FileTree({ files, untrackedNotListed = 0, onFileClick }: FileTre
           })}
         </div>
       </div>
-      <UntrackedNotListedNote count={untrackedNotListed} />
+      <UntrackedNote state={untracked} />
     </div>
   )
 }
