@@ -40,7 +40,7 @@ The panel header names the checkout it shows, next to **Changes**. `Worktree · 
 
 The tabs at the top of the panel pick what you are reviewing:
 
-- **Working tree** shows uncommitted changes in the session's checkout, from `git diff HEAD`, and the files Git does not track yet as new files. Files your `.gitignore` excludes stay out, and an untracked folder lists each file in it.
+- **Working tree** shows uncommitted changes in the session's checkout, from `git diff HEAD`, and the files Git does not track yet as new files. Files your `.gitignore` excludes stay out, and an untracked folder lists each file in it. If the repository sets Git's `status.showUntrackedFiles` to `no`, untracked files stay out of the list, the change counts, **Stage all** and **Revert all**.
 - **Branch** shows what this branch changed since it split from a base branch. Use it to review everything a pull request would contain.
 - **Turns** shows the changes from one agent turn, when OpenWaggle saved a snapshot for that turn. The menu lists each turn with its `+` and `−` counts.
 
