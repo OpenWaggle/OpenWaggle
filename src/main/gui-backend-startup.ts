@@ -13,7 +13,7 @@ import { env } from './env'
 import { startErrorReporting } from './error-reporting'
 import { startGuiAutoUpdater } from './gui-auto-updater'
 import { releaseGuiBackendGate } from './gui-backend-gate'
-import { makeStartupHostWrite } from './gui-startup-host-writes'
+import { dropPendingStartupHostWrites, makeStartupHostWrite } from './gui-startup-host-writes'
 import type * as GuiRuntimeModule from './gui-runtime'
 import { type GuiStartupProgress, GuiStartupRestartRequiredError } from './gui-startup-coordinator'
 import { applyInstallerUpdateChannelIntent } from './installer-update-channel-intent'
@@ -141,6 +141,8 @@ export async function startGuiBackend(input: {
     // The last point an aborted attempt can stop at: desktop services are not undone.
     signal.throwIfAborted()
   } catch (error) {
+    // Its Retry makes any write this attempt left pending again.
+    dropPendingStartupHostWrites()
     // Detach, so a Retry attaches once more instead of beside this attachment.
     await lifecycle.stop().catch(() => undefined)
     throw error
