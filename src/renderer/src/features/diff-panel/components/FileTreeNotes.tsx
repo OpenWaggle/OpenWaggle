@@ -1,4 +1,6 @@
-import type { GitDiffOmission } from '@shared/types/git'
+import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
+import { fileChangeStats } from '@/features/diff-panel/lib/navigator-tree'
+import { FileChangeBadges } from './FileChangeBadges'
 
 /** What a file listed without content says instead. */
 const OMISSION_LABEL: Record<GitDiffOmission, string> = {
@@ -12,6 +14,17 @@ const OMISSION_LABEL: Record<GitDiffOmission, string> = {
 export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmission }) {
   return (
     <span className="shrink-0 truncate text-xs text-text-tertiary">{OMISSION_LABEL[omitted]}</span>
+  )
+}
+
+/** A card without lines says what the tree row says: why, and the row's counts. */
+export function OmittedCardNote({ file }: { readonly file: GitFileDiff }) {
+  if (file.omitted === undefined) return null
+  return (
+    <span className="flex items-center gap-1.5">
+      <FileOmissionNote omitted={file.omitted} />
+      <FileChangeBadges stats={fileChangeStats(file)} />
+    </span>
   )
 }
 
