@@ -221,7 +221,7 @@ export async function revertAllGitChanges(projectPath: string, keepUntracked: bo
   if (inspection.obstruction) {
     return workingTreeFailure(
       'unsafe-revert',
-      `Revert all stopped because ${inspection.obstruction} obstructs a tracked path.`,
+      `Revert all changed nothing, because ${inspection.obstruction} is in the way of a tracked file it has to restore. Move or delete ${inspection.obstruction}, then revert again.`,
     )
   }
 

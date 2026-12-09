@@ -19,7 +19,7 @@ vi.mock('@pierre/diffs/react', async () => {
   const harness = await import('./diff-panel.test-harness')
   return {
     CodeView: (props: StubCodeViewProps) => {
-      codeViewRenders.push(props.items.map((item) => item.fileDiff.name))
+      codeViewRenders.push(props.items.map((item) => item.fileDiff?.name ?? item.file?.name ?? ''))
       return <harness.StubCodeView {...props} />
     },
     WorkerPoolContextProvider: harness.StubWorkerPoolContextProvider,

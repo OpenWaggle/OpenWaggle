@@ -1,5 +1,5 @@
 /** Real-git fixtures for the commit tests: a repository with a linked worktree, and small git helpers. */
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach } from 'vitest'
@@ -56,4 +56,26 @@ export async function filesystemConflatesCase(directory: string) {
   } finally {
     await rm(probe, { force: true })
   }
+}
+
+/** A repository with a submodule `library` at its commit; the library's source folder is gone. */
+export async function createRepositoryWithSubmodule() {
+  const { repository } = await createRepositoryWithWorktree()
+  const library = path.join(repository, 'library-source')
+  await mkdir(library)
+  await git(library, ['init', '--initial-branch=main'])
+  await writeFile(path.join(library, 'lib.txt'), 'lib\n')
+  await git(library, ['add', 'lib.txt'])
+  await git(library, ['-c', 'user.name=T', '-c', 'user.email=t@e', 'commit', '-m', 'Library'])
+  await git(repository, [
+    '-c',
+    'protocol.file.allow=always',
+    'submodule',
+    'add',
+    library,
+    'library',
+  ])
+  await git(repository, ['commit', '-m', 'Add the library'])
+  await rm(library, { recursive: true, force: true })
+  return repository
 }

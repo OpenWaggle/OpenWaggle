@@ -80,7 +80,7 @@ On the default branch itself, the branch and its base are the same commit, so **
 
 Pick a file in the changed-file tree. The tree groups files by folder and shows a status letter, such as `A` for added, `M` for modified or `D` for deleted, with the added and removed line counts. Drag its edge to resize it, or focus the edge and use `ArrowLeft` and `ArrowRight`.
 
-Some files are listed without their lines, with a note in the tree saying why:
+Some files are listed without their lines. The note in the tree, and on the file's card in the diff, says why:
 
 | Note | What it means |
 | --- | --- |
@@ -131,9 +131,9 @@ From the **Working tree** tab, the bottom bar also has:
 - **Stage all**, which stages every modified, added, deleted and untracked path in the repository.
 - **Revert all**, which puts tracked and staged files back to `HEAD` and deletes untracked files. It cannot be undone, so OpenWaggle asks first:
 
-  > This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If either would obstruct restoring HEAD, nothing is changed. This cannot be undone.
+  > This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If a file, folder or nested repository that Git does not track is in the way of a tracked file Revert all has to restore, nothing is changed. This cannot be undone.
 
-  Ignored files and nested Git repositories, including submodules, survive a revert. If putting back `HEAD` would mean destroying one of them, the revert stops and changes nothing.
+  Ignored files and nested Git repositories, including submodules, survive a revert. If a file or folder that Git does not track is in the way of a tracked file, the revert changes nothing and names it. Move or delete it, then click **Revert all** again.
 
 ## Commit with the commit dialog
 

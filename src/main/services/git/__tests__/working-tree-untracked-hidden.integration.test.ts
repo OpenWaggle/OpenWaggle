@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
 import { stageAllGitChanges } from '../working-tree-service'
 import { readRevertAllCandidate, revertAllConfirmed } from '../working-tree-revert'
-import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import {
+  createRepositoryWithSubmodule,
+  createRepositoryWithWorktree,
+  git,
+} from './commit.test-harness'
 
 const recorded = vi.hoisted(() => {
   const commands: (readonly string[])[] = []
@@ -175,6 +179,19 @@ describe(
 
       expect(reverted).toMatchObject({ ok: false, code: 'changed' })
       for (const file of UNTRACKED) expect(await exists(path.join(repository, file))).toBe(true)
+    })
+
+    it('leaves out a submodule whose only change is untracked content, as Status does', async () => {
+      const repository = await createRepositoryWithSubmodule()
+      await git(repository, ['config', 'status.showUntrackedFiles', 'no'])
+      await writeFile(path.join(repository, 'library', 'untracked.txt'), 'untracked\n')
+
+      const onlyUntracked = await listedPaths(repository)
+      await writeFile(path.join(repository, 'library', 'lib.txt'), 'lib changed\n')
+      const modified = await listedPaths(repository)
+
+      expect([onlyUntracked.tree, onlyUntracked.status]).toEqual([[], []])
+      expect([modified.tree, modified.status]).toEqual([['library'], ['library']])
     })
   },
 )

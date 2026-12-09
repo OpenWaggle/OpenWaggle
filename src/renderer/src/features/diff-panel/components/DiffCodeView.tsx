@@ -23,6 +23,7 @@ import { registerPendingPierreSyntaxResources } from '@/shared/lib/syntax/pierre
 import { PIERRE_WORKER_POOL_OPTIONS } from '@/shared/lib/syntax/pierre-worker-pool'
 import { Spinner } from '@/shared/ui/Spinner'
 import { DiffLoadError } from './DiffLoadError'
+import { OmittedCardNote } from './FileTreeNotes'
 import { InlineComment } from './InlineComment'
 import { PendingComment } from './PendingComment'
 
@@ -163,6 +164,18 @@ function buildPatchByPath(files: readonly GitFileDiff[]) {
   return new Map(files.map((file) => [file.path, file.diff] as const))
 }
 
+/** The header of a card without lines (a collapsed file item): the tree's note and counts. */
+function useOmittedCardHeader(files: readonly GitFileDiff[]) {
+  const fileByPath = useMemo(() => new Map(files.map((file) => [file.path, file])), [files])
+  return useCallback(
+    (item: CodeViewItem<ReviewAnnotationMetadata>) => {
+      const file = item.type === 'file' ? fileByPath.get(item.file.name) : undefined
+      return file === undefined ? null : <OmittedCardNote file={file} />
+    },
+    [fileByPath],
+  )
+}
+
 function useDiffAnnotationRenderer(
   review: DiffCodeViewReview,
   patchByPath: ReadonlyMap<string, string>,
@@ -239,6 +252,7 @@ export function DiffCodeView({
     [viewOptions.syntaxTheme, viewOptions.diffView, viewOptions.wrapLines],
   )
   const renderAnnotation = useDiffAnnotationRenderer(review, patchByPath)
+  const renderHeaderMetadata = useOmittedCardHeader(shownFiles)
 
   const effectiveLoadError = loadError ?? preparationError
   const placeholder = resolveCodeViewPlaceholder(
@@ -273,6 +287,7 @@ export function DiffCodeView({
           selectedLines={selection}
           onSelectedLinesChange={handleSelectionChange}
           renderAnnotation={renderAnnotation}
+          renderHeaderMetadata={renderHeaderMetadata}
         />
       </WorkerPoolContextProvider>
     </DiffCodeViewReadiness>
