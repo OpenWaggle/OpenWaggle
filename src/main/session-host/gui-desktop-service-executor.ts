@@ -16,7 +16,10 @@ import * as Exit from 'effect/Exit'
 import { desktopCommandTouchesFence } from '../application/desktop-service-policy'
 import { isReadOnlyDesktopCommand } from '../application/desktop-service-read-only'
 import { createLogger } from '../logger'
-import type { BrowserPreviewAutomationServiceShape } from '../ports/browser-preview-automation-service'
+import {
+  BrowserPreviewActionRefusedError,
+  type BrowserPreviewAutomationServiceShape,
+} from '../ports/browser-preview-automation-service'
 import { executeDesktopBrowserCommand } from './desktop-browser-executor'
 import { makeGuiDesktopMutationFences } from './gui-desktop-mutation-fences'
 
@@ -31,8 +34,9 @@ function causeMessage(cause: Cause.Cause<Error>) {
 }
 
 /**
- * A read that failed changed nothing, so it fails plainly with its reason. Any other operation may
- * have acted before it failed, so the Host keeps it uncertain and never replays it.
+ * A read that failed changed nothing, so it fails plainly with its reason, as does an operation the
+ * desktop refused before acting. Any other operation may have acted before it failed, so the Host
+ * keeps it uncertain and never replays it.
  */
 function failedCompletion(
   commandId: string,
@@ -41,13 +45,15 @@ function failedCompletion(
 ) {
   const interrupted = Cause.hasInterruptsOnly(cause)
   const reason = interrupted ? 'interrupted' : causeMessage(cause)
+  // The desktop refused before it acted, so even an action changed nothing.
+  const refused = !interrupted && Cause.squash(cause) instanceof BrowserPreviewActionRefusedError
   logger.warn('A desktop operation failed', {
     service: command.service,
     operation: command.operation,
     interrupted,
     error: reason,
   })
-  if (!isReadOnlyDesktopCommand(command)) {
+  if (!refused && !isReadOnlyDesktopCommand(command)) {
     return {
       commandId,
       outcome: 'failure',
