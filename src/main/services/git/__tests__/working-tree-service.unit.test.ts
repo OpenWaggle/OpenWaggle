@@ -10,6 +10,9 @@ vi.mock('../shared', () => ({
   runGit: runGitMock,
 }))
 
+// status.showUntrackedFiles is unset: untracked files are staged and deleted as always.
+vi.mock('../repository-root', () => ({ untrackedFilesHidden: async () => false }))
+
 import { revertAllGitChanges, stageAllGitChanges } from '../working-tree-service'
 
 describe('Git working-tree action failures', () => {
@@ -60,10 +63,7 @@ describe('Git working-tree action failures', () => {
   })
 
   it('returns Git stage failures as user-facing results', async () => {
-    runGitMock
-      // status.showUntrackedFiles is unset.
-      .mockResolvedValueOnce({ stdout: '', stderr: '', code: 1 })
-      .mockResolvedValueOnce({ stdout: '', stderr: 'index.lock exists\n', code: 1 })
+    runGitMock.mockResolvedValueOnce({ stdout: '', stderr: 'index.lock exists\n', code: 1 })
 
     await expect(stageAllGitChanges('/repo')).resolves.toEqual({
       ok: false,
