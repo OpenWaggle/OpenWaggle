@@ -255,7 +255,7 @@ A few facts happen at most once per install in a UTC week (Monday to Sunday) or 
 | `weekly.install.onboarding` | `install.onboarding` | Total, the three first-day steps and `heard_from` |
 | `monthly.install.active` | An install's first `install.active` of the month | Total only |
 
-The daily totals leave these fields out. They keep the `install.active` total and its other fields, and only the totals of `install.new` and `install.onboarding`: both come from a new install's first-day report, so their version, operating system and country appear only in `weekly.install.new`. A field is never published for both a day and its week, because the difference would describe the few installs of the other days. The monthly total has no breakdown, because its installs overlap the weeks'.
+The daily totals leave these fields out. They keep the `install.active` total and its other fields, and only the totals of `install.new` and `install.onboarding`: both come from a new install's first-day report, so their version, operating system and country appear only in `weekly.install.new`. No field of an event is published for both a day and its week, because the difference would describe the few installs of the other days. The monthly total has no breakdown, because its installs overlap the weeks'.
 
 When the job publishes a day, it copies only those rows of each report into a weekly or monthly entry, under a key derived from the report's own key, so a retried flush writes the same entry again. A week or month goes out once its last day is 2 full UTC days old, filed at noon UTC on its first day. Reports of it that arrive later go out in a later batch and add to it. Weekly and monthly entries expire 45 days after their week or month ends.
 
