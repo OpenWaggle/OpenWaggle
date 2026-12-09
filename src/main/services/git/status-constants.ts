@@ -29,3 +29,14 @@ export const GIT_RAW_PATHS = ['-c', 'core.quotePath=false'] as const
  * `git status`, i.e. it is already an exact path, so glob expansion can only ever be wrong.
  */
 export const GIT_LITERAL_PATHS = ['--literal-pathspecs'] as const
+
+/**
+ * Split, a scratch index would leave a `sharedindex.<hash>` in `.git` per write. Sparse, Git 2.53
+ * crashed (SIGSEGV) adding an untracked file outside the cone to a copy, and diffing it.
+ */
+export const SCRATCH_INDEX_CONFIG = [
+  '-c',
+  'core.splitIndex=false',
+  '-c',
+  'index.sparse=false',
+] as const

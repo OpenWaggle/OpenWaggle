@@ -1,10 +1,12 @@
-import type { GitDiffOmission, GitDiffResult, GitFileDiff } from '@shared/types/git'
+import type { GitDiffResult, GitFileDiff } from '@shared/types/git'
 import { runGit } from './shared'
 import { streamGit } from '../../adapters/git/stream-git'
 import { createLogger } from '../../logger'
 import {
   chargeRow,
   createBoundedDiffParser,
+  headerOnlyRow,
+  NO_LINES,
   createDiffBudget,
   type DiffBudget,
   PINNED_DIFF_CONFIG,
@@ -13,35 +15,24 @@ import {
   WORKING_TREE_DIFF_BUDGET,
   WORKING_TREE_DIFF_HEADER_BUDGET,
 } from './bounded-diff-parse'
-import { resolveRepositoryRoot } from './repository-root'
-import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS } from './status-constants'
-import { parseNumstat } from './status-parse'
+import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
+import { parseNumstat, withSubmoduleCounts } from './status-parse'
+import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'
 import {
-  inspectUntrackedFiles,
-  SCRATCH_INDEX_CONFIG,
-  type UntrackedFile,
-  withIntentToAddIndex,
-} from './untracked-files'
-import { filesOfFailedFilter, untrackedFilesHidden } from './repository-root'
+  englishGitMessages,
+  everythingBut,
+  filesOfFailedFilter,
+  resolveRepositoryRoot,
+  submoduleDiffConfig,
+  trackedFilesOfFailedFilter,
+  untrackedFilesHidden,
+} from './repository-root'
 import { listUntrackedFiles } from './untracked-files'
 
 const logger = createLogger('working-tree-diff')
 const FAILED_TO_LOAD_DIFF_MESSAGE = 'Failed to load Git diff.'
 
 type LineCounts = ReadonlyMap<string, { readonly additions: number; readonly deletions: number }>
-
-/**
- * How submodules are compared, as `git status` compares them: by the person's
- * `diff.ignoreSubmodules`, which both commands honour. Unset, `git diff` still hides a submodule
- * whose only change is untracked content while `git status` lists it, so `none` is set, or
- * `untracked` when `status.showUntrackedFiles=no` (`untrackedHidden`) makes `git status` hide that
- * submodule too. As config, not the flag, it still yields to `submodule.<name>.ignore`.
- */
-async function submoduleDiffConfig(projectPath: string, untrackedHidden: boolean) {
-  const configured = await runGit(projectPath, ['config', '--get', 'diff.ignoreSubmodules'])
-  if (configured.code === 0 && configured.stdout.trim() !== '') return []
-  return ['-c', `diff.ignoreSubmodules=${untrackedHidden ? 'untracked' : 'none'}`]
-}
 
 /** The untracked files the tree lists: none, with no walk, when the repository hides them. */
 async function listShownUntrackedFiles(root: string, untrackedHidden: boolean) {
@@ -55,24 +46,6 @@ async function baseRevision(root: string) {
   if (head.code === 0) return 'HEAD'
   const empty = await runGit(root, ['hash-object', '-t', 'tree', '--stdin'], { input: '' })
   return empty.code === 0 ? empty.stdout.trim() : null
-}
-
-/** A row for a file with no content to show: Git's header for a new file, nothing else. */
-function headerOnlyRow(
-  filePath: string,
-  omitted: GitDiffOmission,
-  counts = { additions: 0, deletions: 0 },
-) {
-  const mode = omitted === 'nested-repository' ? '160000' : '100644'
-  const quoted = JSON.stringify(filePath).slice(1, -1)
-  const row: GitFileDiff = {
-    path: filePath,
-    diff: `diff --git a/${quoted} b/${quoted}\nnew file mode ${mode}\n`,
-    additions: counts.additions,
-    deletions: counts.deletions,
-    omitted,
-  }
-  return row
 }
 
 /**
@@ -92,19 +65,33 @@ function withThresholdCounts(rows: readonly GitFileDiff[], counts: LineCounts) {
  * Tracked and staged changes against `base`, with the repository's own index: renames between
  * tracked files are paired, and an untracked file never is, as in Status and the commit dialog.
  */
-async function readTrackedRows(
+async function diffTracked(
   root: string,
   base: string,
   submodules: readonly string[],
   budget: DiffBudget,
+  pathspecs: readonly string[],
 ) {
+  const before = { ...budget }
   const parser = createBoundedDiffParser(budget)
   const diffed = await streamGit(
     root,
-    [...PINNED_DIFF_CONFIG, ...submodules, 'diff', ...PINNED_DIFF_OPTIONS, '--find-renames', base],
+    [
+      ...PINNED_DIFF_CONFIG,
+      ...submodules,
+      'diff',
+      ...PINNED_DIFF_OPTIONS,
+      '--find-renames',
+      base,
+      ...pathspecs,
+    ],
     (chunk) => parser.push(chunk),
+    { env: englishGitMessages() },
   )
-  if (diffed.code !== 0) return { ok: false, message: diffed.stderr.trim() } as const
+  if (diffed.code !== 0) {
+    Object.assign(budget, before)
+    return { ok: false, message: diffed.stderr.trim() } as const
+  }
   const rows = parser.end()
   if (!rows.some((row) => row.omitted === 'binary')) return { ok: true, rows } as const
   const counted = await runGit(root, [
@@ -114,9 +101,34 @@ async function readTrackedRows(
     '-z',
     '--find-renames',
     base,
+    ...pathspecs,
   ])
   const counts = counted.code === 0 ? parseNumstat(counted.stdout) : new Map()
   return { ok: true, rows: withThresholdCounts(rows, counts) } as const
+}
+
+/**
+ * The tracked changes. A required clean filter that fails (git-lfs missing on the Host) ends the
+ * whole diff, so its changed files are left out once and listed as unreadable, as untracked files
+ * are; any other failure, or more files than a retry leaves out, is the list's error.
+ */
+async function readTrackedRows(
+  root: string,
+  base: string,
+  submodules: readonly string[],
+  budget: DiffBudget,
+) {
+  const first = await diffTracked(root, base, submodules, budget, [])
+  if (first.ok) return first
+  const filtered = await trackedFilesOfFailedFilter(root, first.message, base)
+  if (filtered === null) return first
+  const retried = await diffTracked(root, base, submodules, budget, everythingBut(filtered.keys()))
+  if (!retried.ok) return retried
+  const unreadable = [...filtered].map(([entry, change]) =>
+    headerOnlyRow(entry, 'unreadable', NO_LINES, change === 'A'),
+  )
+  for (const row of unreadable) chargeRow(budget, row.diff.length, row.path)
+  return { ok: true, rows: [...retried.rows, ...unreadable] } as const
 }
 
 /** Splits files by the content left: once their sizes pass it, Git is not asked to read them. */
@@ -238,25 +250,6 @@ async function readUntrackedRows(root: string, untracked: readonly string[], bud
   ]
   for (const row of rowsWithoutContent) chargeRow(budget, row.diff.length, row.path)
   return [...shown, ...rowsWithoutContent]
-}
-
-/** `-Subproject commit <sha>` then `+Subproject commit <sha>-dirty`: the commit did not change. */
-const DIRTY_ONLY_SUBMODULE = /^-Subproject commit ([0-9a-f]+)\n\+Subproject commit \1-dirty$/mu
-/**
- * A header's `index <old>..<new>` line. Every changed file has one; a submodule whose commit did
- * not change has none (and no mode lines, so `160000` is nowhere). A hunk line never starts with
- * `index`, so a file's own text cannot pass for it.
- */
-const INDEX_HEADER_LINE = /^index /mu
-
-/**
- * A submodule whose commit did not change, only its content, is +1 -1 in the patch (the `-dirty`
- * line) but 0 0 in `git diff --numstat`, which Status counts. Its row counts as Status does.
- */
-function withSubmoduleCounts(row: GitFileDiff) {
-  if (INDEX_HEADER_LINE.test(row.diff) || !DIRTY_ONLY_SUBMODULE.test(row.diff)) return row
-  const counted: GitFileDiff = { ...row, additions: 0, deletions: 0 }
-  return counted
 }
 
 function byPath(left: GitFileDiff, right: GitFileDiff) {

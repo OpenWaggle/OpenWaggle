@@ -4,8 +4,8 @@ import path from 'node:path'
 import { nulSeparatedEntries, streamGit } from '../../adapters/git/stream-git'
 import { createLogger } from '../../logger'
 import { runGit } from './shared'
-import { filesOfFailedFilter } from './repository-root'
-import { GIT_LITERAL_PATHS, GIT_RAW_PATHS } from './status-constants'
+import { EXCLUSION_LIMIT, englishGitMessages, filesOfFailedFilter } from './repository-root'
+import { GIT_LITERAL_PATHS, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
 import { parseNumstat } from './status-parse'
 
 /**
@@ -49,28 +49,9 @@ const UNKNOWN_SPARSE_OPTION = /unknown option.*sparse/u
 const OUTSIDE_SPARSE_CHECKOUT = /outside of your sparse-checkout definition/u
 /** Line counts tried: once, then after leaving out what made each failed attempt fail. */
 const COUNT_ATTEMPTS = 3
-/**
- * Paths a Status count leaves out (nested repositories, unreadable files, a failed filter's files):
- * Git matches every walked file against each one. Past it the count gives up, logged.
- */
-const EXCLUSION_LIMIT = 1_000
-
-/**
- * Git's messages in English whatever the person's locale, for the stderr matched here. `LC_ALL`
- * would also change a text converter's character set; with it empty, `LC_MESSAGES` decides the
- * messages, and gettext ignores `LANGUAGE` when that is `C`.
- */
-export const ENGLISH_GIT_MESSAGES = { LC_ALL: '', LC_MESSAGES: 'C' } as const
-
 function scratchIndexEnv(index: string) {
-  return { GIT_INDEX_FILE: index, ...ENGLISH_GIT_MESSAGES }
+  return { GIT_INDEX_FILE: index, ...englishGitMessages() }
 }
-
-/**
- * A scratch index is written by `git add` and read by `git diff` only. With `core.splitIndex` each
- * write would also leave a `sharedindex.<hash>` in the repository's `.git`.
- */
-export const SCRATCH_INDEX_CONFIG = ['-c', 'core.splitIndex=false'] as const
 
 export interface UntrackedFile {
   readonly path: string

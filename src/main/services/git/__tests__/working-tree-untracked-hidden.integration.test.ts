@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -125,6 +125,19 @@ describe(
       },
     )
 
+    it('lists no untracked folder that replaced a deleted tracked file', async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      await git(repository, ['config', 'status.showUntrackedFiles', 'no'])
+      await rm(path.join(repository, 'seed.txt'))
+      await mkdir(path.join(repository, 'seed.txt'))
+      await writeFile(path.join(repository, 'seed.txt', 'inner.txt'), 'inner\n')
+
+      const listed = await listedPaths(repository)
+
+      expect([listed.tree, listed.status]).toEqual([['seed.txt'], ['seed.txt']])
+      expect(recorded.commands.filter(walksUntrackedFiles)).toEqual([])
+    })
+
     it('follows the setting from the global config', async () => {
       const repository = await treeWithUntrackedFiles()
       await useGlobalConfig(repository, 'no')
@@ -181,17 +194,26 @@ describe(
       for (const file of UNTRACKED) expect(await exists(path.join(repository, file))).toBe(true)
     })
 
-    it('leaves out a submodule whose only change is untracked content, as Status does', async () => {
-      const repository = await createRepositoryWithSubmodule()
-      await git(repository, ['config', 'status.showUntrackedFiles', 'no'])
-      await writeFile(path.join(repository, 'library', 'untracked.txt'), 'untracked\n')
+    it.each([
+      ['unset', null],
+      ['none', 'none'],
+    ])(
+      'leaves out a submodule whose only change is untracked content, as Status does (diff.ignoreSubmodules %s)',
+      async (_label, ignoreSubmodules) => {
+        const repository = await createRepositoryWithSubmodule()
+        await git(repository, ['config', 'status.showUntrackedFiles', 'no'])
+        if (ignoreSubmodules !== null) {
+          await git(repository, ['config', 'diff.ignoreSubmodules', ignoreSubmodules])
+        }
+        await writeFile(path.join(repository, 'library', 'untracked.txt'), 'untracked\n')
 
-      const onlyUntracked = await listedPaths(repository)
-      await writeFile(path.join(repository, 'library', 'lib.txt'), 'lib changed\n')
-      const modified = await listedPaths(repository)
+        const onlyUntracked = await listedPaths(repository)
+        await writeFile(path.join(repository, 'library', 'lib.txt'), 'lib changed\n')
+        const modified = await listedPaths(repository)
 
-      expect([onlyUntracked.tree, onlyUntracked.status]).toEqual([[], []])
-      expect([modified.tree, modified.status]).toEqual([['library'], ['library']])
-    })
+        expect([onlyUntracked.tree, onlyUntracked.status]).toEqual([[], []])
+        expect([modified.tree, modified.status]).toEqual([['library'], ['library']])
+      },
+    )
   },
 )

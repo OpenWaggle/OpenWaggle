@@ -101,8 +101,14 @@ export async function streamGitOutput(
   })
 }
 
-/** Splits NUL-separated output that arrives in pieces into whole entries. */
-export function nulSeparatedEntries(onEntry: (entry: string) => void) {
+/**
+ * Splits NUL-separated output that arrives in pieces into whole entries. Empty entries are skipped,
+ * or kept with `keepEmptyFields` for output of fixed-width records such as `check-attr -z`.
+ */
+export function nulSeparatedEntries(
+  onEntry: (entry: string) => void,
+  { keepEmptyFields = false }: { readonly keepEmptyFields?: boolean } = {},
+) {
   // A UTF-8 character can straddle two pieces; the decoder holds its first bytes back.
   const decoder = new StringDecoder('utf8')
   let pending = ''
@@ -110,7 +116,7 @@ export function nulSeparatedEntries(onEntry: (entry: string) => void) {
     push(chunk: Buffer) {
       const parts = (pending + decoder.write(chunk)).split('\0')
       pending = parts.pop() ?? ''
-      for (const part of parts) if (part !== '') onEntry(part)
+      for (const part of parts) if (keepEmptyFields || part !== '') onEntry(part)
     },
     end() {
       pending += decoder.end()

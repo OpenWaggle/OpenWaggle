@@ -329,3 +329,22 @@ function countDiffStats(lines: readonly string[]) {
 
   return { additions, deletions }
 }
+
+/** `-Subproject commit <sha>` then `+Subproject commit <sha>-dirty`: the commit did not change. */
+const DIRTY_ONLY_SUBMODULE = /^-Subproject commit ([0-9a-f]+)\n\+Subproject commit \1-dirty$/mu
+/**
+ * A header's `index <old>..<new>` line. Every changed file has one; a submodule whose commit did
+ * not change has none (and no mode lines, so `160000` is nowhere). A hunk line never starts with
+ * `index`, so a file's own text cannot pass for it.
+ */
+const INDEX_HEADER_LINE = /^index /mu
+
+/**
+ * A submodule whose commit did not change, only its content, is +1 -1 in the patch (the `-dirty`
+ * line) but 0 0 in `git diff --numstat`, which Status counts. Its row counts as Status does.
+ */
+export function withSubmoduleCounts(row: GitFileDiff) {
+  if (INDEX_HEADER_LINE.test(row.diff) || !DIRTY_ONLY_SUBMODULE.test(row.diff)) return row
+  const counted: GitFileDiff = { ...row, additions: 0, deletions: 0 }
+  return counted
+}
