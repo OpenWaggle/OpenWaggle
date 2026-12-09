@@ -295,6 +295,26 @@ describe(
       expect([omitted('data.bin'), omitted(twin)]).toEqual(['unreadable', null])
     })
 
+    /*
+     * Git's literal comparison also takes the pattern's text as a folder, so the exclusion
+     * `data.bi\\n` left out a changed file under a folder of that name. No such name on Windows.
+     */
+    it.skipIf(process.platform === 'win32')(
+      'keeps a changed file under a folder named as the exclusion of a filter file',
+      async () => {
+        const inner = 'data.bi\\n/inner.txt'
+        const repository = await repositoryWithFilterFiles({ 'data.bin': 'data\n', [inner]: 'a\n' })
+        await breakFilter(repository)
+        await appendFile(path.join(repository, 'data.bin'), 'changed\n')
+        await appendFile(path.join(repository, inner), 'b\n')
+
+        const { diff, omitted } = await treeAgreeingWithStatus(repository)
+
+        expect(counts(diff.files)).toEqual(['data.bi\\n/inner.txt +1 -0', 'data.bin +0 -0'])
+        expect([omitted('data.bin'), omitted(inner)]).toEqual(['unreadable', null])
+      },
+    )
+
     it('keeps a filter file a symlink replaced, which no filter reads', async () => {
       const repository = await repositoryWithFilterFiles({
         'data.bin': 'data\n',

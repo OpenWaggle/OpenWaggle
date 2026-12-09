@@ -121,7 +121,7 @@ async function readTrackedRows(
 ) {
   const first = await diffTracked(root, base, submodules, budget, [])
   if (first.ok) return first
-  const filtered = await trackedFilesOfFailedFilter(root, first.message, base)
+  const filtered = await trackedFilesOfFailedFilter(root, first.message, base, submodules)
   if (filtered === null) return first
   const retried = await diffTracked(root, base, submodules, budget, filtered.pathspecs)
   if (!retried.ok) return retried

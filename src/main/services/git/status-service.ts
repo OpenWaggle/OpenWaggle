@@ -206,7 +206,7 @@ async function loadGitStatusCommandResults(projectPath: string) {
   return {
     branchResult,
     porcelainResult,
-    ...(await numstatsWithoutFailedFilter(projectPath, numstat, {
+    ...(await numstatsWithoutFailedFilter(projectPath, numstat, submodules, {
       numstatHeadResult,
       unstagedNumstatResult,
     })),
@@ -223,6 +223,7 @@ async function loadGitStatusCommandResults(projectPath: string) {
 async function numstatsWithoutFailedFilter(
   projectPath: string,
   numstat: readonly string[],
+  submodules: readonly string[],
   first: {
     readonly numstatHeadResult: GitExecResult
     readonly unstagedNumstatResult: GitExecResult
@@ -232,7 +233,7 @@ async function numstatsWithoutFailedFilter(
   if (failed === null) return first
   // Root-relative paths, checked from the root: a project may be a subfolder of its repository.
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
-  const filtered = await trackedFilesOfFailedFilter(root, failed.stderr, 'HEAD')
+  const filtered = await trackedFilesOfFailedFilter(root, failed.stderr, 'HEAD', submodules)
   if (filtered === null) return first
   const { pathspecs } = filtered
   const [numstatHeadResult, unstagedNumstatResult] = await Promise.all([
