@@ -1,6 +1,5 @@
 import type { GitFileDiff } from '@shared/types/git'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
-import { mergeFileDiffsByPath } from './git-file-diff-merge'
 
 /**
  * Parse a unified diff into per-file additions/deletions summaries, sorted by path.
@@ -55,10 +54,7 @@ export function splitUnifiedDiffIntoFileDiffs(diff: string) {
       })
     }
   }
-  // A file whose type changed is two sections of one path: one row, as the panel keys cards by path.
-  const sorted: GitFileDiff[] = mergeFileDiffsByPath(files).toSorted((left, right) =>
-    left.path.localeCompare(right.path),
-  )
+  const sorted: GitFileDiff[] = files.toSorted((left, right) => left.path.localeCompare(right.path))
   return sorted
 }
 
