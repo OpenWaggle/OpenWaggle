@@ -15,6 +15,8 @@ export interface ParsedPorcelainEntry {
   readonly unstaged: boolean
   /** Where a rename came from, so a pathspec commit can cover the deletion too. */
   readonly renamedFrom?: string
+  /** An unmerged path (a conflict): its own status code says less than that. */
+  readonly unmerged?: boolean
 }
 
 export interface LineStats {
@@ -234,6 +236,9 @@ function porcelainRecordIsRenameOrCopy(record: string) {
   return x === 'R' || x === 'C' || y === 'R' || y === 'C'
 }
 
+/** Porcelain's unmerged states. */
+const UNMERGED_CODES = new Set(['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'])
+
 function buildPorcelainEntry(x: string, y: string, path: string, renamedFrom: string | null) {
   return {
     path,
@@ -241,6 +246,7 @@ function buildPorcelainEntry(x: string, y: string, path: string, renamedFrom: st
     staged: x !== ' ' && x !== '?',
     unstaged: y !== ' ',
     ...(renamedFrom === null ? {} : { renamedFrom }),
+    ...(UNMERGED_CODES.has(x + y) ? { unmerged: true } : {}),
   }
 }
 

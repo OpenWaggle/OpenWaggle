@@ -139,6 +139,29 @@ describe(
       expect(diff.files.map((file) => file.path)).toEqual(['thing', 'thing/inner.txt'])
     })
 
+    /* The same for an unmerged file: porcelain shows `UU conflicted`, not `?? conflicted/`. */
+    it('agrees with Status on an untracked folder that replaced an unmerged file', async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      await writeFile(path.join(repository, 'conflicted'), 'base\n')
+      await git(repository, ['add', 'conflicted'])
+      await git(repository, ['commit', '-m', 'A file both sides change'])
+      await git(repository, ['checkout', '-b', 'theirs'])
+      await writeFile(path.join(repository, 'conflicted'), 'theirs\n')
+      await git(repository, ['commit', '-am', 'Theirs'])
+      await git(repository, ['checkout', 'main'])
+      await writeFile(path.join(repository, 'conflicted'), 'ours\n')
+      await git(repository, ['commit', '-am', 'Ours'])
+      await git(repository, ['merge', 'theirs']).catch(() => undefined)
+      expect(await git(repository, ['status', '--porcelain'])).toBe('UU conflicted\n')
+      await rm(path.join(repository, 'conflicted'))
+      await mkdir(path.join(repository, 'conflicted'))
+      await writeFile(path.join(repository, 'conflicted', 'inner.txt'), 'inner\n')
+
+      const diff = await expectTreeToMatchStatus(repository)
+
+      expect(diff.files.map((file) => file.path)).toContain('conflicted/inner.txt')
+    })
+
     it('agrees with Status on a file taken out of the index but kept on disk', async () => {
       const repository = await mixedTree()
       await writeFile(path.join(repository, 'kept.txt'), 'kept\n')
