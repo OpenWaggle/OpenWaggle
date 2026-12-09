@@ -11,5 +11,7 @@ export const PRELOAD_UPDATE_METHODS = [
   'getDesktopNativeAdmissionIssue',
   'recoverDesktopNativeAdmission',
   'getUsageStatisticsBlock',
+  'getUsageStatisticsHeardFromQuestion',
+  'answerUsageStatisticsHeardFrom',
   'onUpdateStatus',
 ] as const satisfies readonly (keyof OpenWaggleApi)[]

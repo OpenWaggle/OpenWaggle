@@ -164,10 +164,14 @@ export function reportCompletedUsageStatisticsDays(
     const context = yield* dependencies.context()
     if (!context) return { status: 'unsupported' } as const
     const days = reportableUsageStatisticsDays({ state: dependencies.file.read(), guiDays, today })
+    // Only `install.onboarding` carries the onboarding answer, so it is read only while unsent.
+    const heardFrom = dependencies.file.read().install.onboardingReported
+      ? undefined
+      : dependencies.readGuiHeardFrom()
     let sentDays = 0
     for (const day of days) {
       if (!dependencies.isEnabled()) return { status: 'disabled' } as const
-      const report = dayReport(dependencies.file.read(), guiDays, day)
+      const report = dayReport(dependencies.file.read(), guiDays, day, heardFrom)
       const events = withinRequestLimit(acceptedEvents(report, today), context)
       if (events.length === 0) {
         yield* persist(dependencies, (state) => closeUsageStatisticsDay(state, day, null))

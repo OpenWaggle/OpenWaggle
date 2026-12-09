@@ -1,4 +1,8 @@
 import type { UsageStatisticsEnvironmentBlock } from '../usage-statistics/enablement'
+import type {
+  UsageStatisticsHeardFromAnswer,
+  UsageStatisticsHeardFromQuestion,
+} from '../usage-statistics/heard-from'
 import type { AgentSendPayload, AgentSendReport, PreparedAttachment } from './agent'
 import type { OAuthAccountInfo, OAuthProvider } from './auth'
 import type { ActiveRunInfo, BackgroundRunSnapshot } from './background-run'
@@ -138,6 +142,15 @@ export interface IpcIntegrationInvokeChannelMap
   'app:get-usage-statistics-block': {
     args: []
     return: UsageStatisticsEnvironmentBlock | null
+  }
+  /** Whether the Welcome screen asks "How did you hear about OpenWaggle?" now. */
+  'app:get-usage-statistics-heard-from-question': {
+    args: []
+    return: UsageStatisticsHeardFromQuestion
+  }
+  'app:answer-usage-statistics-heard-from': {
+    args: [answer: UsageStatisticsHeardFromAnswer]
+    return: undefined
   }
   'app:recover-native-admission': {
     args: []

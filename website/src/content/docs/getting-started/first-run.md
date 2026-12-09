@@ -12,6 +12,8 @@ OpenWaggle is a desktop app for working on code with an AI agent. You describe a
 
 Download the installer for your computer from [GitHub Releases](https://github.com/OpenWaggle/OpenWaggle/releases), install it, and open the app. [Installation](/docs/getting-started/installation) has the steps for each platform, a one-line installer for the terminal, and the Homebrew command for macOS.
 
+On a new install, the new-chat screen asks how you heard about OpenWaggle. Answering is optional, and **Skip** hides the question. [Usage statistics and error reports](/docs/configuration/usage-statistics) explains what the app sends.
+
 You also need an account with an AI provider. OpenWaggle uses your account, so the provider's prices and usage limits apply. With a hosted model, your messages and the code the agent reads go to that provider.
 
 ## Connect a model

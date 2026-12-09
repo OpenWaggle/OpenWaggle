@@ -2,6 +2,7 @@
 import {
   USAGE_STATISTICS_SCHEMA_VERSION,
   type UsageStatisticsContext,
+  type UsageStatisticsHeardFrom,
   type UsageStatisticsRequest,
 } from '@shared/usage-statistics/contract'
 import {
@@ -78,6 +79,8 @@ export function memoryFile(
 export function harness(input: {
   readonly state: UsageStatisticsHostState
   readonly guiDays?: Readonly<Record<string, UsageStatisticsDay>>
+  /** The onboarding answer the GUI saved. */
+  readonly heardFrom?: UsageStatisticsHeardFrom
   readonly deliveries?: readonly UsageStatisticsDelivery[]
   /** When local data says the profile was first used; a day means its noon UTC. */
   readonly evidenceDay?: string | null
@@ -94,6 +97,7 @@ export function harness(input: {
   const dependencies: UsageStatisticsReporterDependencies = {
     file,
     readGuiDays: () => input.guiDays ?? {},
+    readGuiHeardFrom: () => input.heardFrom,
     send: (request) =>
       Effect.sync(() => {
         requests.push(request)

@@ -13,7 +13,10 @@ import { ElectronBrowserPreviewAutomationServiceLive } from './adapters/electron
 import { FilesystemDocsBundleLive } from './adapters/filesystem-docs-bundle-service'
 import { FilesystemInlineVisualizationLive } from './adapters/filesystem-inline-visualization-service'
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
-import { GuiUsageStatisticsRecorderLive } from './adapters/gui-usage-statistics-recorder'
+import {
+  GuiUsageStatisticsHeardFromLive,
+  GuiUsageStatisticsRecorderLive,
+} from './adapters/gui-usage-statistics-recorder'
 import { NodePtyTerminalServiceLive } from './adapters/node-pty-terminal-service'
 import {
   LazyPiProviderAuthLive,
@@ -36,6 +39,7 @@ const GuiLayer = Layer.mergeAll(
   FilesystemWorkspaceFileLive,
   WorkspaceProjectAuthorizationLive,
   GuiUsageStatisticsRecorderLive,
+  GuiUsageStatisticsHeardFromLive,
   FilesystemDocsBundleLive,
   FilesystemInlineVisualizationLive,
   SettingsWagglePresetsRepositoryLive,

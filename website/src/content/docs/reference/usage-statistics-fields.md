@@ -27,11 +27,27 @@ This page lists every event, field and value that OpenWaggle's anonymous usage s
 | --- | --- | --- |
 | `install.new` | Once, with a new install's first report | None |
 | `install.active` | At most once per UTC day, only on a day with at least one run | See [`install.active` fields](#installactive-fields) |
-| `install.onboarding` | Once, after a new install's first day ends | `provider_within_first_day`, `run_within_first_day`, `project_within_first_day` |
+| `install.onboarding` | Once, after a new install's first day ends | `provider_within_first_day`, `run_within_first_day`, `project_within_first_day`, and `heard_from` when you answered |
 | `app.opened` | Each time the app opens | None |
 | `update.installed` | The first time a higher version runs | `previous_version` |
 
 The three onboarding fields are `true` or `false`. The app works them out on your machine. Each says whether the install connected a provider, started a run, or opened a project during its first day.
+
+`heard_from` is your answer to the optional question "How did you hear about OpenWaggle?", which the new-chat screen asks until a new install sends `install.onboarding`. No other event carries it.
+
+| Answer in the app | `heard_from` |
+| --- | --- |
+| **Search engine** | `search` |
+| **Social media** | `social` |
+| **Hacker News** | `hacker_news` |
+| **Reddit** | `reddit` |
+| **YouTube** | `youtube` |
+| **A friend or colleague** | `friend` |
+| **GitHub** | `github` |
+| **A newsletter or blog** | `newsletter` |
+| **An AI assistant** | `ai_assistant` |
+| **Other** | `other` |
+| **Prefer not to say** or **Skip** | Not sent |
 
 A downgrade, or a channel switch that installs an older build, does not send `update.installed`.
 
@@ -223,16 +239,28 @@ Once a day, OpenWaggle's GitHub workflow runs an authenticated job that adds up 
 | Step | What happens |
 | --- | --- |
 | Totals | Counts for each event, field and value. A number field such as `duration_s` becomes a sum and a count |
-| Publish time | A day goes out once at least 5 reports of that day can be added up, and in any case once the day is 7 full UTC days old |
+| Publish time | A day goes out once at least 5 reports of that day can be added up, and in any case once the day is 2 full UTC days old |
 | Threshold | A value, list item or number sum appears only when at least 5 distinct reports contributed to it |
 | Small values | Merged into `(other)`. If `(other)` would stand for fewer than 5 reports, the next smallest values fold in too. If nothing is left, the job drops the breakdown |
 | Missing values | Reports without a value, such as installs that did not use a feature, count as their own group for the threshold |
 | Small sums | Left out |
-| Event totals | Always published, so a week-old day with fewer than 5 reports publishes only how many times each event happened |
+| Event totals | Always published, so a 2-day-old day with fewer than 5 reports publishes only how many times each event happened |
+
+A few facts happen at most once per install in a UTC week (Monday to Sunday) or a UTC month, so a week's or month's reports of them come from distinct installs. The job adds those up per week or month instead of per day, under the same threshold:
+
+| Published event | From | Fields |
+| --- | --- | --- |
+| `weekly.install.active` | An install's first `install.active` of the week | Total and `install_age` |
+| `weekly.install.onboarding` | `install.onboarding` | Total, the three first-day steps and `heard_from` |
+| `monthly.install.active` | An install's first `install.active` of the month | Total only |
+
+The daily totals leave these fields out and keep every other field, so no field is published for both a day and its week, where the difference would describe the few installs of the other days. No week or month publishes the version, channels, operating system, architecture or country, because every event of a report carries them in the daily totals. The monthly total has no breakdown, because its installs overlap the weeks'.
+
+When the job publishes a day, it copies only those rows of each report into a weekly or monthly entry, under a key derived from the report's own key, so a retried flush writes the same entry again. A week or month goes out once its last day is 2 full UTC days old, filed at noon UTC on its first day. Reports of it that arrive later go out in a later batch and add to it. Weekly and monthly entries expire 45 days after their week or month ends.
 
 Before it sends a batch, the job records the exact set of entries in a flush manifest. Each published row carries a UUID derived from that set of reports and from what the row counts, so a retried flush resends identical rows and PostHog drops the repeats. Once PostHog accepts the batch, the job deletes the entries. If a delete fails, it writes a small `flushed:` marker for that entry instead, so the entry is never published twice, and it keeps the manifest until every entry is deleted or marked. The markers and the manifest hold no counts and expire with their entries.
 
-Each record in PostHog is a total for one field and value. Every total arrives under one fixed ID that all installs share, filed at noon UTC on its day, with person profiles and PostHog's own location lookup turned off.
+Each record in PostHog is a total for one field and value. Every total arrives under one fixed ID that all installs share, filed at noon UTC on its day, or on the first day of its week or month, with person profiles and PostHog's own location lookup turned off.
 
 ## Endpoint logs
 
@@ -240,14 +268,14 @@ The endpoint writes one log line for each request it handles, with only these fi
 
 | Field | Values |
 | --- | --- |
-| `path` | The route, or `(unknown)` for a path it does not serve |
+| `path` | The route, `/install` for any of the [install script](#install-script-downloads) addresses, or `(unknown)` for a path it does not serve |
 | `outcome` | `accepted`, `rejected`, `forward_failed`, `skipped` or `error` |
 | `field` | The name of a rejected field |
 | `accepted`, `rejected` | How many events it accepted and rejected |
 | `status` | The HTTP status code |
 | `latency_ms` | How long the request took |
 
-It never logs your IP address, request headers, or the values you sent. The endpoint counts requests to `/events` only inside the daily totals, as `endpoint.requests`. Requests to the other routes also send an `endpoint.request` event with the same fields to PostHog. A request to a path it does not serve is only logged. Cloudflare's stored request logs stay off for the endpoint, because they can include the client IP address. Exceptions inside the endpoint go to Sentry.
+It never logs your IP address, request headers, or the values you sent. The endpoint counts requests to `/events` only inside the daily totals, as `endpoint.requests`. Requests to the other `/api/v1/` routes also send an `endpoint.request` event with the same fields to PostHog. A download of the install script sends only its `install_script.fetch` event. A request to a path it does not serve is only logged. Cloudflare's stored request logs stay off for the endpoint, because they can include the client IP address. Exceptions inside the endpoint go to Sentry.
 
 ## Website statistics
 
@@ -261,9 +289,22 @@ The openwaggle.ai website reports to the same endpoint, at `/api/v1/web`, and to
 | Campaign | UTM tags in the link you followed |
 | Country | Two-letter country code |
 | Download clicks | The kind of link, never the link itself: `github_releases`, `release_asset`, `install_script` or `installation_page` |
+| Install command copies | Which command a docs **Copy** button copied, never the text: `install_command` for the install script or `homebrew_command` for Homebrew. Other code blocks send nothing |
 
 To count visitors, and to connect a landing page with a download click later that day, the endpoint derives a visitor key from your IP address, your browser's User-Agent, and a random salt for the current UTC day. PostHog receives the key, never the address or User-Agent. The salt expires at the next UTC midnight, or up to a minute later when the endpoint creates it in the last minute of a day, because Cloudflare KV keeps a value for at least a minute. The endpoint never uses a salt after its day ends. App reports never use a visitor key.
 
 If Cloudflare KV is unavailable, the endpoint uses a salt kept only in the memory of that server instance for that day, and never writes it anywhere. Visitors served by different instances then get different keys, so the visitor count may run a little high.
 
 The site's Content Security Policy allows only the statistics endpoint. The endpoint drops any beacon that carries `DNT: 1` or `Sec-GPC: 1`.
+
+## Install script downloads
+
+`{{install-url}}`, `/install/` and `/install.sh` redirect to the install script on GitHub with a `302`, without the query string. A Pages Function deployed with the endpoint answers them. For each `GET`, it sends one `install_script.fetch` event to the same PostHog project:
+
+| Field | Values |
+| --- | --- |
+| `ref` | The `?ref=` campaign tag, lowercased: 1 to 32 letters, digits and `-`, starting with a letter or digit. Another value becomes `(invalid)`. Left out without `?ref=` |
+| `client` | `curl` or `wget` when the User-Agent starts with `curl/` or `wget/`, otherwise `other` |
+| `country` | Two-letter country code, or `XX` when Cloudflare cannot tell |
+
+The endpoint reads the User-Agent only to set `client` and to skip obvious crawlers, and never stores or forwards it or your IP address. Each event carries the same fixed ID as the published totals and the time of the download, with person profiles and PostHog's own location lookup turned off. `HEAD` and other methods get the same redirect and are not counted. A terminal cannot send Do Not Track, so the count does not depend on it. The redirect never waits for PostHog. The event goes out after the response, and a failure shows only in the [log line](#endpoint-logs).
