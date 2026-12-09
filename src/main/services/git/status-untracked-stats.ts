@@ -4,20 +4,7 @@ import path from 'node:path'
 import { runGit } from './shared'
 import { GIT_RAW_PATHS } from './status-constants'
 import { type LineStats, type ParsedPorcelainEntry, parseNumstat } from './status-parse'
-
-async function listUntrackedPaths(projectPath: string) {
-  const result = await runGit(projectPath, [
-    ...GIT_RAW_PATHS,
-    'ls-files',
-    '--others',
-    '--exclude-standard',
-    '--full-name',
-    '-z',
-    '--',
-    ':/',
-  ])
-  return result.code === 0 ? result.stdout.split('\0').filter(Boolean) : []
-}
+import { listUntrackedFiles } from './untracked-files'
 
 function expandUntrackedDirectories(
   porcelain: readonly ParsedPorcelainEntry[],
@@ -83,7 +70,7 @@ export async function resolveUntrackedStatus(
   if (!porcelain.some((entry) => entry.status === 'untracked')) {
     return { porcelain, numstat: new Map<string, LineStats>() }
   }
-  const paths = await listUntrackedPaths(projectPath)
+  const paths = (await listUntrackedFiles(projectPath))?.paths ?? []
   return {
     porcelain: expandUntrackedDirectories(porcelain, paths),
     numstat: await loadUntrackedNumstat(projectPath, paths),

@@ -1,11 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runGit } from '../shared'
 import { resolveUntrackedStatus } from '../status-untracked-stats'
+import { listUntrackedFiles } from '../untracked-files'
 
 vi.mock('../shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../shared')>()),
   runGit: vi.fn(),
 }))
+vi.mock('../untracked-files', () => ({ listUntrackedFiles: vi.fn() }))
+
+function listing(paths: readonly string[]) {
+  vi.mocked(listUntrackedFiles).mockResolvedValue({ paths: [...paths], total: paths.length })
+}
 
 const gitResult = (stdout = '', code = 0) => ({ stdout, stderr: '', code })
 
@@ -15,8 +21,8 @@ describe('untracked status statistics', () => {
   })
 
   it('uses one scratch-index diff instead of one child process per untracked file', async () => {
+    listing(['one.txt', 'asset.bin', 'empty.txt'])
     vi.mocked(runGit).mockImplementation(async (_projectPath, args) => {
-      if (args.includes('ls-files')) return gitResult('one.txt\0asset.bin\0empty.txt\0')
       if (args[0] === 'read-tree') return gitResult()
       if (args[0] === 'add') return gitResult()
       if (args.includes('--numstat')) return gitResult('2\t0\tone.txt\n-\t-\tasset.bin\n')
@@ -35,13 +41,13 @@ describe('untracked status statistics', () => {
         ['asset.bin', { additions: 0, deletions: 0 }],
       ]),
     )
-    expect(runGit).toHaveBeenCalledTimes(4)
+    expect(runGit).toHaveBeenCalledTimes(3)
     expect(vi.mocked(runGit).mock.calls.some(([, args]) => args.includes('--no-index'))).toBe(false)
   })
 
   it('uses an empty scratch index for an unborn repository', async () => {
+    listing(['first.txt'])
     vi.mocked(runGit).mockImplementation(async (_projectPath, args) => {
-      if (args.includes('ls-files')) return gitResult('first.txt\0')
       if (args[0] === 'read-tree' && args[1] === 'HEAD') return gitResult('', 128)
       if (args[0] === 'read-tree' && args[1] === '--empty') return gitResult()
       if (args[0] === 'add') return gitResult()
@@ -54,6 +60,6 @@ describe('untracked status statistics', () => {
     ])
 
     expect(result.numstat.get('first.txt')).toEqual({ additions: 1, deletions: 0 })
-    expect(runGit).toHaveBeenCalledTimes(5)
+    expect(runGit).toHaveBeenCalledTimes(4)
   })
 })
