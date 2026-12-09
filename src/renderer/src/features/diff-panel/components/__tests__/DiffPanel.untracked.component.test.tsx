@@ -135,9 +135,10 @@ describe('untracked files in the Changes panel', () => {
   /*
    * In a narrow diff column (about 210 px by default) the note sat in the metadata slot, which
    * Pierre's header does not shrink, so the card's file name was squeezed to nothing. The note and
-   * a rename's old name now sit in the filename-suffix slot beside the title, which the card's CSS
-   * lets shrink a thousand times faster than the title; the counts stay in the metadata slot.
-   * jsdom has no layout: QA measures the title in the real app.
+   * a rename's old name now sit in the filename-suffix slot beside the title. A shrink ratio there
+   * (1,000 times the title's) still cut the title by a sub-pixel ("…g.txt"), so the slot starts
+   * from nothing (basis 0) and grows into what the title leaves; the counts stay in the metadata
+   * slot. jsdom has no layout: QA measures the title in the real app.
    */
   it('gives way to the file name on a card without lines in a narrow diff column', async () => {
     vi.mocked(api.getGitDiff).mockResolvedValue({
@@ -166,14 +167,15 @@ describe('untracked files in the Changes panel', () => {
     const metadata = screen.getAllByTestId('card-metadata')
     const note = within(titles[0] ?? document.body).getByText('Too large to show')
     const renamed = within(titles[1] ?? document.body).getByText('Renamed from data/old.csv')
+    expect(note).toHaveStyle({ flexGrow: '1', flexBasis: '0px', minWidth: '0px' })
+    expect(renamed).toHaveStyle({ minWidth: '0px' })
     for (const shrinking of [note, renamed]) {
-      expect(shrinking).toHaveStyle({ flexShrink: '1000', minWidth: '0' })
       expect(shrinking).toHaveAttribute('title', shrinking.textContent)
     }
     expect(metadata[0]).toHaveTextContent('+300000')
     expect(metadata[0]).not.toHaveTextContent('Too large to show')
     expect(screen.getByTestId('code-view').dataset.unsafeCss).toMatch(
-      /slot\[name="header-filename-suffix"\]::slotted\(\*\)\s*\{[^}]*min-width:\s*0;[^}]*flex-shrink:\s*1000;/u,
+      /slot\[name="header-filename-suffix"\]::slotted\(\*\)\s*\{\s*flex:\s*1 1 0;\s*min-width:\s*0;\s*\}/u,
     )
   })
 
