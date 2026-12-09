@@ -1,27 +1,34 @@
-import { copyFile, lstat, mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import type { GitDiffOmission, GitDiffResult, GitFileDiff } from '@shared/types/git'
-import { createBoundedDiffParser } from './bounded-diff-parse'
+import { runGit } from './shared'
+import { streamGit } from '../../adapters/git/stream-git'
+import { createLogger } from '../../logger'
+import {
+  chargeRow,
+  createBoundedDiffParser,
+  createDiffBudget,
+  type DiffBudget,
+  PINNED_DIFF_CONFIG,
+  PINNED_DIFF_OPTIONS,
+  UNTRACKED_DIFF_FILE_LIMIT,
+  WORKING_TREE_DIFF_BUDGET,
+  WORKING_TREE_DIFF_HEADER_BUDGET,
+} from './bounded-diff-parse'
 import { resolveRepositoryRoot } from './repository-root'
-import { runGit, streamGit } from './shared'
-import { DIFF_GIT_MAX_BUFFER, GIT_LITERAL_PATHS, GIT_RAW_PATHS } from './status-constants'
+import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS } from './status-constants'
+import { parseNumstat } from './status-parse'
+import {
+  inspectUntrackedFiles,
+  SCRATCH_INDEX_CONFIG,
+  type UntrackedFile,
+  untrackedLineCounts,
+  withIntentToAddIndex,
+} from './untracked-files'
 import { listUntrackedFiles } from './untracked-files'
 
-/**
- * The content the working-tree diff keeps, in UTF-16 code units: the 8 MiB the whole diff was
- * allowed before. A file past it is listed without content. Also Git's `core.bigFileThreshold`
- * for the diff, so Git does not load a larger file to diff it and calls it binary instead.
- */
-export const WORKING_TREE_DIFF_BUDGET = DIFF_GIT_MAX_BUFFER
-/**
- * Untracked files the working-tree diff lists and reads. Git reads each one under the 2-minute
- * read limit, and 1,000 files already average 8 KiB each of the budget; past it, a folder of
- * generated files would only add rows without content. The rest are counted, not listed.
- */
-export const UNTRACKED_DIFF_FILE_LIMIT = 1_000
+const logger = createLogger('working-tree-diff')
 const FAILED_TO_LOAD_DIFF_MESSAGE = 'Failed to load Git diff.'
-const STAT_BATCH_SIZE = 64
+
+type LineCounts = ReadonlyMap<string, { readonly additions: number; readonly deletions: number }>
 
 /** The tree a repository with no commit yet is compared against: the empty tree. */
 async function baseRevision(root: string) {
@@ -31,91 +38,147 @@ async function baseRevision(root: string) {
   return empty.code === 0 ? empty.stdout.trim() : null
 }
 
-/** The paths that still name a file, symlink included; a path that went away is dropped. */
-async function presentPaths(root: string, paths: readonly string[]) {
-  const present: string[] = []
-  for (let start = 0; start < paths.length; start += STAT_BATCH_SIZE) {
-    const batch = paths.slice(start, start + STAT_BATCH_SIZE)
-    const found = await Promise.all(
-      batch.map(async (entry) =>
-        (await lstat(path.join(root, entry)).catch(() => null)) ? entry : null,
-      ),
-    )
-    for (const entry of found) if (entry !== null) present.push(entry)
-  }
-  return present
-}
-
-/**
- * Runs `read` with an index that is the repository's own plus an intent-to-add entry for each of
- * `untracked`, so a diff against HEAD shows them as new files. A copy: the real index is never
- * written. Without one (none could be added), `read` gets no environment and the files stay out.
- */
-async function withUntrackedIndex<T>(
-  root: string,
-  untracked: readonly string[],
-  read: (env: Readonly<Record<string, string>> | undefined) => Promise<T>,
-) {
-  const present = await presentPaths(root, untracked)
-  if (present.length === 0) return read(undefined)
-  const scratch = await mkdtemp(path.join(tmpdir(), 'openwaggle-diff-index-'))
-  try {
-    const index = path.join(scratch, 'index')
-    const gitIndex = await runGit(root, ['rev-parse', '--git-path', 'index'])
-    if (gitIndex.code === 0) {
-      // A repository that never staged anything has no index file yet.
-      await copyFile(path.resolve(root, gitIndex.stdout.trim()), index).catch(() => undefined)
-    }
-    const env = { GIT_INDEX_FILE: index }
-    const added = await runGit(
-      root,
-      [
-        ...GIT_LITERAL_PATHS,
-        'add',
-        '--intent-to-add',
-        '--pathspec-from-file=-',
-        '--pathspec-file-nul',
-      ],
-      { env, input: present.join('\0') },
-    )
-    return await read(added.code === 0 ? env : undefined)
-  } finally {
-    await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
-  }
-}
-
 /** A row for a file with no content to show: Git's header for a new file, nothing else. */
-function headerOnlyRow(filePath: string, omitted: GitDiffOmission) {
+function headerOnlyRow(
+  filePath: string,
+  omitted: GitDiffOmission,
+  counts = { additions: 0, deletions: 0 },
+) {
   const mode = omitted === 'nested-repository' ? '160000' : '100644'
   const quoted = JSON.stringify(filePath).slice(1, -1)
   const row: GitFileDiff = {
     path: filePath,
     diff: `diff --git a/${quoted} b/${quoted}\nnew file mode ${mode}\n`,
-    additions: 0,
-    deletions: 0,
+    additions: counts.additions,
+    deletions: counts.deletions,
     omitted,
   }
   return row
 }
 
-/** A file Git called binary because it passed the size threshold is too large, not binary. */
-async function sizedOmission(root: string, file: GitFileDiff) {
-  if (file.omitted !== 'binary') return file
-  const details = await lstat(path.join(root, file.path)).catch(() => null)
-  if (details === null || details.size <= WORKING_TREE_DIFF_BUDGET) return file
-  const resized: GitFileDiff = { ...file, omitted: 'too-large' }
-  return resized
+/**
+ * A file Git called binary only because it passed `core.bigFileThreshold` is text too large to
+ * show: it gets the line counts Status gives it (Git's own threshold), not 0 and 0.
+ */
+function withThresholdCounts(rows: readonly GitFileDiff[], counts: LineCounts) {
+  return rows.map((row) => {
+    const counted = row.omitted === 'binary' ? counts.get(row.path) : undefined
+    if (counted === undefined || counted.additions + counted.deletions === 0) return row
+    const resized: GitFileDiff = { ...row, omitted: 'too-large', ...counted }
+    return resized
+  })
 }
 
 /**
- * Every listed untracked path the diff did not show: a nested repository, or a file that went away
- * or whose name Git could not hand back, so every file Status counts has a row.
+ * Tracked and staged changes against `base`, with the repository's own index: renames between
+ * tracked files are paired, and an untracked file never is, as in Status and the commit dialog.
  */
-function rowsForUnshownUntracked(shown: readonly GitFileDiff[], untracked: readonly string[]) {
-  const shownPaths = new Set(shown.map((file) => file.path))
-  return untracked
-    .filter((entry) => !shownPaths.has(entry))
-    .map((entry) => headerOnlyRow(entry, entry.endsWith('/') ? 'nested-repository' : 'unreadable'))
+async function readTrackedRows(root: string, base: string, budget: DiffBudget) {
+  const parser = createBoundedDiffParser(budget)
+  const diffed = await streamGit(
+    root,
+    [
+      ...PINNED_DIFF_CONFIG,
+      /*
+       * `git diff` hides a submodule whose only change is an untracked file, which Status lists. As
+       * a default, not the flag, it still yields to `submodule.<name>.ignore`, as Status does.
+       */
+      '-c',
+      'diff.ignoreSubmodules=none',
+      'diff',
+      ...PINNED_DIFF_OPTIONS,
+      '--find-renames',
+      base,
+    ],
+    (chunk) => parser.push(chunk),
+  )
+  if (diffed.code !== 0) return { ok: false, message: diffed.stderr.trim() } as const
+  const rows = parser.end()
+  if (!rows.some((row) => row.omitted === 'binary')) return { ok: true, rows } as const
+  const counted = await runGit(root, [
+    ...GIT_RAW_PATHS,
+    'diff',
+    '--numstat',
+    '-z',
+    '--find-renames',
+    base,
+  ])
+  const counts = counted.code === 0 ? parseNumstat(counted.stdout) : new Map()
+  return { ok: true, rows: withThresholdCounts(rows, counts) } as const
+}
+
+/** Splits files by the content left: once their sizes pass it, Git is not asked to read them. */
+function splitBySize(files: readonly UntrackedFile[], contentUnits: number) {
+  const included: string[] = []
+  const excluded: string[] = []
+  let total = 0
+  for (const file of files) {
+    if (total + file.size <= contentUnits) {
+      total += file.size
+      included.push(file.path)
+    } else {
+      excluded.push(file.path)
+    }
+  }
+  return { included, excluded }
+}
+
+/** The untracked files' patches, or null (logged) when Git could not show them. */
+async function diffUntracked(root: string, paths: readonly string[], budget: DiffBudget) {
+  if (paths.length === 0) return []
+  const before = { ...budget }
+  const parser = createBoundedDiffParser(budget)
+  const diffed = await withIntentToAddIndex(root, paths, (env) =>
+    streamGit(
+      root,
+      [
+        ...PINNED_DIFF_CONFIG,
+        ...SCRATCH_INDEX_CONFIG,
+        'diff',
+        ...PINNED_DIFF_OPTIONS,
+        '--no-renames',
+      ],
+      (chunk) => parser.push(chunk),
+      { env },
+    ),
+  )
+  if (diffed?.code === 0) return parser.end()
+  if (diffed !== null) {
+    logger.warn('Could not diff untracked files', { stderr: diffed.stderr.trim() })
+  }
+  Object.assign(budget, before)
+  return null
+}
+
+function tooLargeRow(filePath: string, counts: LineCounts | null) {
+  const counted = counts?.get(filePath)
+  if (counted === undefined) return headerOnlyRow(filePath, 'too-large')
+  // Git counts no lines in a binary file.
+  return headerOnlyRow(filePath, counted.additions === 0 ? 'binary' : 'too-large', counted)
+}
+
+/**
+ * A row for every listed untracked file: its patch while the content fits; a row without content
+ * when its size passes what is left (with Git's line counts), when Git could not read it, or for a
+ * nested repository, which Git does not look into.
+ */
+async function readUntrackedRows(root: string, untracked: readonly string[], budget: DiffBudget) {
+  const nested = untracked.filter((entry) => entry.endsWith('/'))
+  const files = untracked.filter((entry) => !entry.endsWith('/'))
+  const { readable, unreadable } = await inspectUntrackedFiles(root, files)
+  const { included, excluded } = splitBySize(readable, budget.contentUnits)
+  const shown = (await diffUntracked(root, included, budget)) ?? []
+  const counts = excluded.length > 0 ? await untrackedLineCounts(root, excluded) : null
+  const shownPaths = new Set(shown.map((row) => row.path))
+  const rowsWithoutContent = [
+    ...excluded.map((entry) => tooLargeRow(entry, counts)),
+    ...[...unreadable, ...included.filter((entry) => !shownPaths.has(entry))].map((entry) =>
+      headerOnlyRow(entry, 'unreadable'),
+    ),
+    ...nested.map((entry) => headerOnlyRow(entry, 'nested-repository')),
+  ]
+  for (const row of rowsWithoutContent) chargeRow(budget, row.diff.length, row.path)
+  return [...shown, ...rowsWithoutContent]
 }
 
 function byPath(left: GitFileDiff, right: GitFileDiff) {
@@ -123,12 +186,18 @@ function byPath(left: GitFileDiff, right: GitFileDiff) {
   return left.path < right.path ? -1 : 1
 }
 
+function failure(code: 'unknown' | 'diff-too-large', message: string) {
+  const result: GitDiffResult = { ok: false, code, message }
+  return result
+}
+
 /**
  * The working tree against HEAD (the empty tree before the first commit), untracked files included
  * as new files (ADR 0079). Read as Git writes it: each file keeps its content while the diff stays
- * within `WORKING_TREE_DIFF_BUDGET`, and a larger, binary or unreadable file is a row without
- * content, so no single file fails the panel. At most `UNTRACKED_DIFF_FILE_LIMIT` untracked files
- * are listed; the rest are counted in `untrackedNotListed`.
+ * within `WORKING_TREE_DIFF_BUDGET`, and a larger, binary or unreadable untracked file is a row
+ * without content, so no untracked file fails the panel. At most `UNTRACKED_DIFF_FILE_LIMIT`
+ * untracked files are listed; the rest are counted in `untrackedNotListed`. Past
+ * `WORKING_TREE_DIFF_HEADER_BUDGET` of rows the answer is diff-too-large.
  */
 export async function getWorkingTreeDiff(projectPath: string) {
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
@@ -136,57 +205,23 @@ export async function getWorkingTreeDiff(projectPath: string) {
     baseRevision(root),
     listUntrackedFiles(root, UNTRACKED_DIFF_FILE_LIMIT),
   ])
-  if (base === null) {
-    const failure: GitDiffResult = {
-      ok: false,
-      code: 'unknown',
-      message: FAILED_TO_LOAD_DIFF_MESSAGE,
-    }
-    return failure
-  }
+  if (base === null) return failure('unknown', FAILED_TO_LOAD_DIFF_MESSAGE)
+  const budget = createDiffBudget(WORKING_TREE_DIFF_BUDGET, WORKING_TREE_DIFF_HEADER_BUDGET)
+  const tracked = await readTrackedRows(root, base, budget)
+  if (!tracked.ok) return failure('unknown', tracked.message || FAILED_TO_LOAD_DIFF_MESSAGE)
   const untracked = listing?.paths ?? []
-  const parser = createBoundedDiffParser(WORKING_TREE_DIFF_BUDGET)
-  const diffed = await withUntrackedIndex(
-    root,
-    untracked.filter((entry) => !entry.endsWith('/')),
-    (env) =>
-      streamGit(
-        root,
-        [
-          ...GIT_RAW_PATHS,
-          '-c',
-          `core.bigFileThreshold=${String(WORKING_TREE_DIFF_BUDGET)}`,
-          /*
-           * `git diff` hides a submodule whose only change is an untracked file, which Status
-           * lists. As a default, not the flag, it still yields to `submodule.<name>.ignore`, as
-           * Status does.
-           */
-          '-c',
-          'diff.ignoreSubmodules=none',
-          'diff',
-          '--patch',
-          '--find-renames',
-          '--no-ext-diff',
-          base,
-        ],
-        (chunk) => parser.push(chunk),
-        env === undefined ? {} : { env },
-      ),
+  const trackedPaths = new Set(tracked.rows.map((row) => row.path))
+  // A file taken out of the index but kept on disk is both: Status shows its deletion.
+  const untrackedRows = (await readUntrackedRows(root, untracked, budget)).filter(
+    (row) => !trackedPaths.has(row.path),
   )
-  if (diffed.code !== 0) {
-    const failure: GitDiffResult = {
-      ok: false,
-      code: 'unknown',
-      message: diffed.stderr.trim() || FAILED_TO_LOAD_DIFF_MESSAGE,
-    }
-    return failure
-  }
-  const shown = await Promise.all(parser.end().map((file) => sizedOmission(root, file)))
+  if (budget.overflowed) return failure('diff-too-large', DIFF_TOO_LARGE_MESSAGE)
   const notListed = (listing?.total ?? 0) - untracked.length
   const result: GitDiffResult = {
     ok: true,
-    files: [...shown, ...rowsForUnshownUntracked(shown, untracked)].sort(byPath),
+    files: [...tracked.rows, ...untrackedRows].sort(byPath),
     ...(notListed > 0 ? { untrackedNotListed: notListed } : {}),
+    ...(listing === null ? { untrackedUnavailable: true } : {}),
   }
   return result
 }

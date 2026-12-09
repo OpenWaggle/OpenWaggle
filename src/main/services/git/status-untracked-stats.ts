@@ -1,9 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { runGit } from './shared'
-import { GIT_RAW_PATHS } from './status-constants'
-import { type LineStats, type ParsedPorcelainEntry, parseNumstat } from './status-parse'
+import { resolveRepositoryRoot } from './repository-root'
+import type { LineStats, ParsedPorcelainEntry } from './status-parse'
+import { untrackedLineCounts } from './untracked-files'
 import { listUntrackedFiles } from './untracked-files'
 
 function expandUntrackedDirectories(
@@ -29,38 +26,17 @@ function expandUntrackedDirectories(
   return expanded
 }
 
+/**
+ * Line counts of the untracked files Git can read, from the same scratch index the Changes panel
+ * diffs (`untracked-intent-index.ts`), so the header and the tree count a file alike. Paths are
+ * repository-relative, so Git runs at the root. A nested repository is not counted: adding one
+ * that has no commit ended the whole count with "does not have a commit checked out".
+ */
 async function loadUntrackedNumstat(projectPath: string, paths: readonly string[]) {
-  if (paths.length === 0) return new Map<string, LineStats>()
-  const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-untracked-index-'))
-  const scratchIndex = path.join(scratchRoot, 'index')
-  const options = { env: { GIT_INDEX_FILE: scratchIndex } }
-  try {
-    // A scratch index lets Git calculate exact text/binary numstat for every untracked file in one
-    // diff. The former no-index loop spawned one child per file, making status and the commit dialog
-    // progressively slower on generated trees. Seed from HEAD so tracked files retain their normal
-    // identity; an unborn repository starts from an empty index.
-    const seeded = await runGit(projectPath, ['read-tree', 'HEAD'], options)
-    if (seeded.code !== 0) {
-      const emptied = await runGit(projectPath, ['read-tree', '--empty'], options)
-      if (emptied.code !== 0) return new Map<string, LineStats>()
-    }
-    const added = await runGit(
-      projectPath,
-      ['add', '--intent-to-add', '--all', '--', ':/'],
-      options,
-    )
-    if (added.code !== 0) return new Map<string, LineStats>()
-    const diff = await runGit(
-      projectPath,
-      [...GIT_RAW_PATHS, 'diff', '--numstat', '-z', '--no-renames'],
-      options,
-    )
-    if (diff.code !== 0) return new Map<string, LineStats>()
-    const untracked = new Set(paths)
-    return new Map([...parseNumstat(diff.stdout)].filter(([filePath]) => untracked.has(filePath)))
-  } finally {
-    await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
-  }
+  const files = paths.filter((entry) => !entry.endsWith('/'))
+  if (files.length === 0) return new Map<string, LineStats>()
+  const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
+  return (await untrackedLineCounts(root, files)) ?? new Map<string, LineStats>()
 }
 
 export async function resolveUntrackedStatus(

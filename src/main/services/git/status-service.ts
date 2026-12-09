@@ -2,7 +2,12 @@ import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/ty
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
 import { isGitRepository, runGit } from './shared'
-import { DIFF_GIT_MAX_BUFFER, GIT_PARSE_INT_RADIX, GIT_RAW_PATHS } from './status-constants'
+import {
+  DIFF_GIT_MAX_BUFFER,
+  DIFF_TOO_LARGE_MESSAGE,
+  GIT_PARSE_INT_RADIX,
+  GIT_RAW_PATHS,
+} from './status-constants'
 import {
   buildChangedFiles,
   type LineStats,
@@ -15,8 +20,6 @@ import { getWorkingTreeDiff } from './working-tree-diff'
 
 const NOT_A_REPOSITORY_MESSAGE = 'Selected folder is not a Git repository.'
 const STATUS_READ_FAILED_MESSAGE = 'Could not read the working tree.'
-const DIFF_TOO_LARGE_MESSAGE =
-  'This diff is too large to display. Commit or stage part of the change, or exclude generated files.'
 
 export async function getGitStatus(projectPath: string) {
   await assertGitRepository(projectPath)
@@ -226,7 +229,8 @@ function resolveNumstat(
 ) {
   if (numstatHeadResult.code === 0) {
     const combined = parseNumstat(numstatHeadResult.stdout)
-    for (const [path, stats] of untracked) combined.set(path, stats)
+    // A file taken out of the index but kept on disk keeps the counts of its deletion, as the tree does.
+    for (const [path, stats] of untracked) if (!combined.has(path)) combined.set(path, stats)
     return combined
   }
   const merged = new Map(staged)

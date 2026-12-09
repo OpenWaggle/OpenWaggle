@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { runBoundedGitMutation } from '../git-mutation-bounds'
-import { streamGit } from '../shared'
+import { streamGit } from '../../../adapters/git/stream-git'
 import { createRepositoryWithWorktree } from './commit.test-harness'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000

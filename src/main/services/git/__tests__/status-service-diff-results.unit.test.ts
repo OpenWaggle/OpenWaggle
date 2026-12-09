@@ -3,12 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const runGitMock = vi.fn()
 const isGitRepositoryMock = vi.fn()
 
+// The working-tree diff and the untracked listing stream Git's output; nothing to stream here.
+vi.mock('../../../adapters/git/stream-git', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../adapters/git/stream-git')>()),
+  streamGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
+}))
+
 vi.mock('../shared', () => ({
   isGitRepository: (projectPath: string) => isGitRepositoryMock(projectPath),
   runGit: (projectPath: string, args: readonly string[], options?: unknown) =>
     runGitMock(projectPath, args, options),
-  // The working-tree diff and the untracked listing stream Git's output; nothing to stream here.
-  streamGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
   stripSurroundingQuotes: (value: string) => value,
 }))
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nulSeparatedEntries } from '../git-output-stream'
+import { nulSeparatedEntries } from '../stream-git'
 
 describe('NUL-separated Git output read in pieces', () => {
   it('keeps an entry, or a UTF-8 character, that straddles two pieces whole', () => {

@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { GitDiffSuccess } from '@shared/types/git'
 import { describe, expect, it } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
-import { UNTRACKED_DIFF_FILE_LIMIT, WORKING_TREE_DIFF_BUDGET } from '../working-tree-diff'
+import { UNTRACKED_DIFF_FILE_LIMIT, WORKING_TREE_DIFF_BUDGET } from '../bounded-diff-parse'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
