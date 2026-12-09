@@ -7,6 +7,7 @@ export {
   runGit,
   stripSurroundingQuotes,
 } from '../../adapters/git/run-git'
+export { streamGit } from '../../adapters/git/stream-git'
 
 export const projectPathSchema = Schema.String.pipe(
   Schema.check(SchemaCheck.minLength(1)),

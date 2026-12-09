@@ -1,0 +1,100 @@
+import { access, mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import { describe, expect, it, vi } from 'vitest'
+import { getGitDiff, getGitStatus } from '../status-service'
+import { readRevertAllCandidate, revertAllConfirmed } from '../working-tree-revert'
+import { createRepositoryWithWorktree, git } from './commit.test-harness'
+
+const REAL_GIT_TEST_TIMEOUT_MS = 60_000
+
+vi.mock('../untracked-files', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../untracked-files')>()
+  return {
+    listUntrackedFiles: async (projectPath: string, limit?: number) => {
+      const listing = await actual.listUntrackedFiles(projectPath, limit)
+      if (listing === null || !ghost.enabled) return listing
+      // A file Git listed that is gone by the time it is read.
+      return { paths: [...listing.paths, 'ghost.txt'], total: listing.total + 1 }
+    },
+  }
+})
+
+const ghost = { enabled: false }
+
+async function exists(file: string) {
+  return access(file).then(
+    () => true,
+    () => false,
+  )
+}
+
+/** A tree with a tracked change, untracked files and a folder, an ignored file and a nested repository. */
+async function mixedTree() {
+  const { repository } = await createRepositoryWithWorktree()
+  await writeFile(path.join(repository, '.gitignore'), '*.log\n')
+  await git(repository, ['add', '.gitignore'])
+  await git(repository, ['commit', '-m', 'Ignore logs'])
+  await writeFile(path.join(repository, 'seed.txt'), 'changed\n')
+  await writeFile(path.join(repository, 'loose.txt'), 'loose\n')
+  await mkdir(path.join(repository, 'generated', 'deep'), { recursive: true })
+  await writeFile(path.join(repository, 'generated', 'one.js'), 'one\n')
+  await writeFile(path.join(repository, 'generated', 'deep', 'two.js'), 'two\n')
+  await writeFile(path.join(repository, 'debug.log'), 'log\n')
+  await mkdir(path.join(repository, 'nested'))
+  await git(path.join(repository, 'nested'), ['init', '--initial-branch=main'])
+  return repository
+}
+
+describe(
+  'the files the Changes panel, Status and Revert all see',
+  { timeout: REAL_GIT_TEST_TIMEOUT_MS },
+  () => {
+    it('are the same set: the panel lists what Status counts, and Revert all deletes what it lists', async () => {
+      ghost.enabled = false
+      const repository = await mixedTree()
+
+      const status = await getGitStatus(repository)
+      const diff = await getGitDiff(repository)
+      if (!diff.ok) throw new Error(diff.message)
+      const listed = diff.files.map((file) => file.path)
+
+      expect(listed).toEqual(status.changedFiles.map((file) => file.path).sort())
+      expect(status.filesChanged).toBe(listed.length)
+      expect(listed).toEqual([
+        'generated/deep/two.js',
+        'generated/one.js',
+        'loose.txt',
+        'nested/',
+        'seed.txt',
+      ])
+
+      const candidate = await readRevertAllCandidate(repository)
+      const reverted = await Effect.runPromise(
+        revertAllConfirmed(repository, candidate.fingerprint),
+      )
+      expect(reverted.ok).toBe(true)
+      // Every untracked file the panel listed is gone; what it did not list (ignored, nested) stays.
+      for (const file of ['generated/deep/two.js', 'generated/one.js', 'loose.txt']) {
+        expect(await exists(path.join(repository, file))).toBe(false)
+      }
+      expect(await exists(path.join(repository, 'debug.log'))).toBe(true)
+      expect(await exists(path.join(repository, 'nested', '.git'))).toBe(true)
+    })
+
+    it('gives a file that went away between the listing and the read a row, not an error', async () => {
+      ghost.enabled = true
+      const repository = await mixedTree()
+
+      const diff = await getGitDiff(repository)
+      ghost.enabled = false
+
+      if (!diff.ok) throw new Error(diff.message)
+      expect(diff.files.find((file) => file.path === 'ghost.txt')).toMatchObject({
+        omitted: 'unreadable',
+        additions: 0,
+      })
+      expect(diff.files.find((file) => file.path === 'loose.txt')?.diff).toContain('+loose')
+    })
+  },
+)

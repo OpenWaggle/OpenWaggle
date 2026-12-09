@@ -1,0 +1,77 @@
+import type { GitFileDiff } from '@shared/types/git'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../FileTree'
+
+function newFile(path: string, lines: readonly string[], omitted?: GitFileDiff['omitted']) {
+  const body =
+    omitted === undefined
+      ? `@@ -0,0 +1,${String(lines.length)} @@\n${lines.map((line) => `+${line}`).join('\n')}\n`
+      : ''
+  return {
+    path,
+    diff: `diff --git a/${path} b/${path}\nnew file mode 100644\n${body}`,
+    additions: lines.length,
+    deletions: 0,
+    ...(omitted === undefined ? {} : { omitted }),
+  } satisfies GitFileDiff
+}
+
+/*
+ * Untracked files are listed in the Changes panel (Question 32). A file listed without content says
+ * why, and the untracked files past the Session Host's listing bound are counted under the tree.
+ */
+describe('Changed-file navigator rows for untracked files', () => {
+  it('lists an untracked file as a new file with its additions, and opens it', () => {
+    const onFileClick = vi.fn()
+    render(<FileTree files={[newFile('notes.md', ['one', 'two'])]} onFileClick={onFileClick} />)
+
+    const row = screen.getByRole('treeitem', { name: /notes\.md/ })
+    expect(row).toHaveTextContent('+2')
+    expect(screen.getByRole('img', { name: 'added' })).toHaveTextContent('A')
+    fireEvent.click(screen.getByText('notes.md'))
+    expect(onFileClick).toHaveBeenCalledWith('notes.md')
+  })
+
+  it('says why a file is listed without content', () => {
+    render(
+      <FileTree
+        files={[
+          newFile('big.log', ['x', 'y'], 'too-large'),
+          newFile('image.png', [], 'binary'),
+          newFile('gone.txt', [], 'unreadable'),
+          newFile('vendor/', [], 'nested-repository'),
+        ]}
+        onFileClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('treeitem', { name: /big\.log/ })).toHaveTextContent(
+      'Too large to show',
+    )
+    expect(screen.getByRole('treeitem', { name: /image\.png/ })).toHaveTextContent('Binary')
+    expect(screen.getByRole('treeitem', { name: /gone\.txt/ })).toHaveTextContent(
+      'Could not be read',
+    )
+    expect(screen.getByRole('treeitem', { name: /vendor/ })).toHaveTextContent('Nested repository')
+  })
+
+  it('counts the untracked files it does not list', () => {
+    const { rerender } = render(
+      <FileTree
+        files={[newFile('a.js', ['a'])]}
+        untrackedNotListed={1_234}
+        onFileClick={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('1,234 more untracked files not listed')).toBeInTheDocument()
+
+    rerender(
+      <FileTree files={[newFile('a.js', ['a'])]} untrackedNotListed={1} onFileClick={vi.fn()} />,
+    )
+    expect(screen.getByText('1 more untracked file not listed')).toBeInTheDocument()
+
+    rerender(<FileTree files={[newFile('a.js', ['a'])]} onFileClick={vi.fn()} />)
+    expect(screen.queryByText(/not listed/u)).not.toBeInTheDocument()
+  })
+})

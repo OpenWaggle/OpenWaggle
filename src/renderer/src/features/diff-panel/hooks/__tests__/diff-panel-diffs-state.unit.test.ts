@@ -14,7 +14,12 @@ const UNSTAGED = { kind: 'unstaged' } as const
 /** A one-file diff whose patch holds `units` UTF-16 code units. */
 function diffOf(units: number) {
   const file: GitFileDiff = { path: 'big.ts', additions: 1, deletions: 0, diff: 'x'.repeat(units) }
-  return { fileDiffs: [file], resolvedBaseRef: null, automaticFellBackToWorkingTree: false }
+  return {
+    fileDiffs: [file],
+    resolvedBaseRef: null,
+    automaticFellBackToWorkingTree: false,
+    untrackedNotListed: 0,
+  }
 }
 
 function keyOf(workingPath: string, selection: Parameters<typeof diffScopeKey>[1] = UNSTAGED) {

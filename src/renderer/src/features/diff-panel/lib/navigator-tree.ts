@@ -1,4 +1,4 @@
-import type { GitFileDiff } from '@shared/types/git'
+import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 
 export type FileChangeStatus = 'added' | 'modified' | 'deleted'
 
@@ -14,6 +14,8 @@ export interface NavigatorNode {
   readonly name: string
   readonly isFile: boolean
   readonly stats?: FileChangeStats
+  /** Why the file is listed without content. */
+  readonly omitted?: GitDiffOmission
 }
 
 export interface NavigatorTree {
@@ -83,6 +85,7 @@ export function buildNavigatorTree(files: readonly GitFileDiff[]) {
           name: part,
           isFile,
           ...(isFile ? { stats: fileChangeStats(file) } : {}),
+          ...(isFile && file.omitted !== undefined ? { omitted: file.omitted } : {}),
         })
       }
       addChild(parent, path)
