@@ -97,7 +97,14 @@ export function buildChangedFiles(
   numstat: ReadonlyMap<string, LineStats>,
 ) {
   const byPath = new Map<string, ParsedPorcelainEntry>()
-  for (const entry of porcelainEntries) byPath.set(entry.path, entry)
+  for (const entry of porcelainEntries) {
+    /*
+     * After `git rm --cached`, a file is both a staged deletion and untracked. The deletion is what
+     * a commit records and what the Changes panel shows, so it names the row.
+     */
+    if (entry.status === 'untracked' && byPath.has(entry.path)) continue
+    byPath.set(entry.path, entry)
+  }
   for (const path of numstat.keys()) {
     if (!byPath.has(path)) {
       byPath.set(path, { path, status: 'modified', staged: false, unstaged: true })
