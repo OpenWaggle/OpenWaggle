@@ -1,7 +1,13 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
-import { submoduleDiffConfig, untrackedFilesHidden } from './repository-root'
+import {
+  englishGitMessages,
+  everythingBut,
+  submoduleDiffConfig,
+  trackedFilesOfFailedFilter,
+  untrackedFilesHidden,
+} from './repository-root'
 import { isGitRepository, runGit } from './shared'
 import {
   DIFF_GIT_MAX_BUFFER,
@@ -191,19 +197,46 @@ async function loadGitStatusCommandResults(projectPath: string) {
   ] = await Promise.all([
     runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z']),
-    runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD']),
+    runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD'], { env: englishGitMessages() }),
     runGit(projectPath, [...numstat, '--cached', '--numstat', '-z']),
-    runGit(projectPath, [...numstat, '--numstat', '-z']),
+    runGit(projectPath, [...numstat, '--numstat', '-z'], { env: englishGitMessages() }),
     runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}']),
   ])
   return {
     branchResult,
     porcelainResult,
-    numstatHeadResult,
+    ...(await numstatsWithoutFailedFilter(projectPath, numstat, {
+      numstatHeadResult,
+      unstagedNumstatResult,
+    })),
     stagedNumstatResult,
-    unstagedNumstatResult,
     upstreamResult,
   }
+}
+
+/**
+ * The numstats again without the changed files of a required clean filter that failed, which
+ * ended them: the Working tree list shows those files unreadable with no counts, and the others
+ * keep theirs in both. Any other failure is kept, as before.
+ */
+async function numstatsWithoutFailedFilter(
+  projectPath: string,
+  numstat: readonly string[],
+  first: {
+    readonly numstatHeadResult: GitExecResult
+    readonly unstagedNumstatResult: GitExecResult
+  },
+) {
+  const failed = first.numstatHeadResult.code !== 0 ? first.numstatHeadResult : null
+  if (failed === null) return first
+  const filtered = await trackedFilesOfFailedFilter(projectPath, failed.stderr, 'HEAD')
+  if (filtered === null) return first
+  const pathspecs = everythingBut(filtered.keys())
+  const [numstatHeadResult, unstagedNumstatResult] = await Promise.all([
+    runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD', ...pathspecs]),
+    runGit(projectPath, [...numstat, '--numstat', '-z', ...pathspecs]),
+  ])
+  return { numstatHeadResult, unstagedNumstatResult }
 }
 
 async function resolveBranchName(
