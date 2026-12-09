@@ -2,6 +2,13 @@ import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
 
 /**
+ * Where a section starts: "diff --git " at the start of a line. Git ends lines only at LF, and a
+ * multiline `^` also starts one after a CR, U+2028 or U+2029, which a name may hold. Each section
+ * keeps the LF that ends its last line, as with the multiline pattern.
+ */
+const SECTION_START = /(?<=^|\n)diff --git /u
+
+/**
  * Parse a unified diff into per-file additions/deletions summaries, one per path, sorted by path.
  * Git prints a file whose type changed as two sections of one path; their counts are summed, as
  * `--numstat` counts the path and the Turns tab lists it once.
@@ -13,14 +20,14 @@ export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
   const normalized = diff.replace(/\r\n/g, '\n').trim()
   if (normalized.length === 0) return []
 
-  const chunks = normalized.split(/^diff --git /m).filter((chunk) => chunk.trim().length > 0)
+  const chunks = normalized.split(SECTION_START).filter((chunk) => chunk.trim().length > 0)
 
   const byPath = new Map<string, TurnDiffFileSummary>()
   const binaryPaths = new Set<string>()
   for (const chunk of chunks) {
     const summary = summarizeChunk(chunk)
     if (!summary) continue
-    if (BINARY_SECTION.test(chunk)) binaryPaths.add(summary.path)
+    if (BINARY_SECTION.test(beforeFirstHunk(chunk))) binaryPaths.add(summary.path)
     const known = byPath.get(summary.path)
     byPath.set(
       summary.path,
@@ -61,7 +68,7 @@ export function splitUnifiedDiffIntoFileDiffs(diff: string) {
   const files: GitFileDiff[] = []
   if (normalized.length === 0) return files
 
-  const chunks = normalized.split(/^diff --git /m).filter((chunk) => chunk.trim().length > 0)
+  const chunks = normalized.split(SECTION_START).filter((chunk) => chunk.trim().length > 0)
   for (const chunk of chunks) {
     const summary = summarizeChunk(chunk)
     if (summary) {
@@ -94,21 +101,32 @@ function summarizeChunk(chunk: string) {
   return { path, additions, deletions }
 }
 
+/**
+ * A section's path: from its file lines, else from its `diff --git` header. Git ends a file line
+ * with a tab when the name has a space (`+++ b/my file\t`), which is not the name's: a name that
+ * really ends in a tab is C-quoted (`+++ "b/x\t"`) and never matches these patterns.
+ */
 function resolveChunkPath(lines: readonly string[]) {
+  // `s`: each line is split at LF, and `.` alone stops at a CR, U+2028 or U+2029, which a name may hold.
   for (const line of lines) {
-    const added = /^\+\+\+ b\/(.+)$/.exec(line)
+    const added = /^\+\+\+ b\/(.+?)\t?$/su.exec(line)
     if (added?.[1] && added[1] !== '/dev/null') return added[1]
-    const removed = /^--- a\/(.+)$/.exec(line)
+    const removed = /^--- a\/(.+?)\t?$/su.exec(line)
     if (removed?.[1] && removed[1] !== '/dev/null') return removed[1]
   }
   const header = lines[0] ?? ''
-  const headerMatch = / b\/(.+)$/.exec(header)
+  const headerMatch = / b\/(.+)$/su.exec(header)
   return headerMatch?.[1] ?? null
 }
 
-const HUNK_START = /^@@/mu
-/** The line Git prints for a binary section in place of its lines, with or without `--binary`. */
-const BINARY_SECTION = /^(?:Binary files .+ differ|GIT binary patch)$/mu
+// At the start of a line, as Git ends lines: only after LF, not after a CR, U+2028 or U+2029.
+const HUNK_START = /(?<=^|\n)@@/u
+/**
+ * The line Git prints for a binary section in place of its lines, with or without `--binary`.
+ * Anchored on LF only, as Git ends lines: a multiline `^` and `$` also match at a CR, U+2028 and
+ * U+2029, which a line of content or a name may hold.
+ */
+const BINARY_SECTION = /(?:^|\n)(?:Binary files [^\n]+ differ|GIT binary patch)(?=\n|$)/u
 
 /** One patch after another, each starting on its own line. */
 function joinPatches(first: string, second: string) {
@@ -117,9 +135,13 @@ function joinPatches(first: string, second: string) {
 
 /** A section's header: all of it for a row without lines, else what comes before its first hunk. */
 function headerOf(file: GitFileDiff) {
-  if (file.omitted !== undefined) return file.diff
-  const hunk = HUNK_START.exec(file.diff)
-  return hunk === null ? file.diff : file.diff.slice(0, hunk.index)
+  return file.omitted === undefined ? beforeFirstHunk(file.diff) : file.diff
+}
+
+/** What precedes a section's first hunk: its header, the only part that can say it is binary. */
+function beforeFirstHunk(diff: string) {
+  const hunk = HUNK_START.exec(diff)
+  return hunk === null ? diff : diff.slice(0, hunk.index)
 }
 
 /** Git counts a path with a binary side as binary; otherwise the first section's reason stands. */

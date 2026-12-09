@@ -73,7 +73,13 @@ describe('navigator tree', () => {
       '+++ b/bin.dat',
       '',
     ].join('\n')
-    const added = 'diff --git a/n.dat b/n.dat\nnew file mode 100644\nBinary files differ\n'
+    const added = [
+      'diff --git a/n.dat b/n.dat',
+      'new file mode 100644',
+      'index 0000000..8352675',
+      'Binary files /dev/null and b/n.dat differ',
+      '',
+    ].join('\n')
 
     expect(fileChangeStats(file('bin.dat', typeChange, 0, 0))).toMatchObject({
       status: 'modified',

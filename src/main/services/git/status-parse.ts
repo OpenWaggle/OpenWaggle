@@ -120,7 +120,8 @@ export function buildChangedFiles(
 
 export function parseUnifiedDiff(stdout: string) {
   const files: GitFileDiff[] = []
-  const chunks = stdout.split(/^diff --git /m).filter(Boolean)
+  // Lines end only at LF, as in Git: a multiline `^` and `.` stop at a CR, U+2028 or U+2029.
+  const chunks = stdout.split(/(?<=^|\n)diff --git /u).filter(Boolean)
 
   for (const chunk of chunks) {
     const parsed = parseUnifiedDiffChunk(chunk)
@@ -321,7 +322,7 @@ function parseUnifiedDiffChunk(chunk: string) {
 }
 
 function getDiffChunkPath(header: string) {
-  return / b\/(.+)$/.exec(header)?.[1] ?? header.trim()
+  return / b\/(.+)$/su.exec(header)?.[1] ?? header.trim()
 }
 
 function countDiffStats(lines: readonly string[]) {

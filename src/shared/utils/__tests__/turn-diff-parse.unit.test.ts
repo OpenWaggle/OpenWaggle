@@ -5,7 +5,21 @@ import {
   sumDeletions,
   sumInsertions,
 } from '../turn-diff-parse'
-import { BINARY_TO_SYMLINK_DIFF, SYMLINK_TO_BINARY_DIFF } from './binary-type-change.test-fixtures'
+import {
+  BINARY_TO_SYMLINK_DIFF,
+  CR_CONTENT_DIFF,
+  HUNK_SIGN_BINARY_TO_SYMLINK_DIFF,
+  HUNK_SIGN_NAME,
+  LINE_SEPARATOR_NAME,
+  LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF,
+  LINE_SEPARATOR_TEXT_EDIT_DIFF,
+  LINE_SEPARATOR_TEXT_NAME,
+  SPACED_BINARY_TO_SYMLINK_DIFF,
+  SPACED_EMPTY_TO_SYMLINK_DIFF,
+  SPACED_SYMLINK_TO_BINARY_DIFF,
+  SPACED_TEXT_EDIT_DIFF,
+  SYMLINK_TO_BINARY_DIFF,
+} from './binary-type-change.test-fixtures'
 
 const SAMPLE_DIFF = `diff --git a/src/b.ts b/src/b.ts
 index 111..222 100644
@@ -75,14 +89,47 @@ describe('parseTurnDiffFilesFromUnifiedDiff', () => {
    * `--numstat` counts a path with a binary side as binary, `- -`, so the chat's card counted the
    * link's line (+1) beside a Turn header that did not.
    */
-  it.each([BINARY_TO_SYMLINK_DIFF, SYMLINK_TO_BINARY_DIFF])(
-    'counts no lines for a type change with a binary side',
-    (diff) => {
-      expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([
-        { path: 'bin.dat', additions: 0, deletions: 0 },
-      ])
-    },
-  )
+  it.each([
+    [BINARY_TO_SYMLINK_DIFF, 'bin.dat'],
+    [SYMLINK_TO_BINARY_DIFF, 'bin.dat'],
+    [SPACED_BINARY_TO_SYMLINK_DIFF, 'my file.bin'],
+    [SPACED_SYMLINK_TO_BINARY_DIFF, 'my link'],
+    [HUNK_SIGN_BINARY_TO_SYMLINK_DIFF, HUNK_SIGN_NAME],
+  ])('counts no lines for a type change with a binary side', (diff, path) => {
+    expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([{ path, additions: 0, deletions: 0 }])
+  })
+
+  /*
+   * Only a section's header holds Git's binary line, and Git ends lines only at LF: a line of
+   * content with CRs around "GIT binary patch" counted +0 -0 where numstat says 1 1.
+   */
+  // Git ends a line only at LF, not at U+2028 or U+2029, which a name may hold.
+  it('keeps a file whose name holds U+2028 or U+2029, with its counts', () => {
+    expect(
+      parseTurnDiffFilesFromUnifiedDiff(
+        `${LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF}${LINE_SEPARATOR_TEXT_EDIT_DIFF}`,
+      ),
+    ).toEqual([
+      { path: LINE_SEPARATOR_TEXT_NAME, additions: 1, deletions: 1 },
+      { path: LINE_SEPARATOR_NAME, additions: 1, deletions: 1 },
+    ])
+  })
+
+  it('counts the lines of a text section whose content reads like a binary line', () => {
+    expect(parseTurnDiffFilesFromUnifiedDiff(CR_CONTENT_DIFF)).toEqual([
+      { path: 'cr.txt', additions: 1, deletions: 1 },
+    ])
+  })
+
+  // Git ends a file line with a tab when the name has a space; a section without lines has none.
+  it('names a path with a space without the tab Git adds', () => {
+    expect(
+      parseTurnDiffFilesFromUnifiedDiff(`${SPACED_EMPTY_TO_SYMLINK_DIFF}${SPACED_TEXT_EDIT_DIFF}`),
+    ).toEqual([
+      { path: 'my empty', additions: 1, deletions: 0 },
+      { path: 'my text.txt', additions: 1, deletions: 1 },
+    ])
+  })
 
   it('totals insertions/deletions across files', () => {
     const files = parseTurnDiffFilesFromUnifiedDiff(SAMPLE_DIFF)
