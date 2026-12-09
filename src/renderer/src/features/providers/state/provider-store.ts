@@ -153,6 +153,14 @@ interface ProviderState {
   catalogScope: ProviderCatalogScope
   /** True once loadProviderModels settled, even with zero providers — separates "empty" from "not loaded yet". */
   catalogHydrated: boolean
+  /**
+   * The scope and project of the list the store holds, from its last successful load. A failed
+   * load for another scope or project is shown as an error, even over a held list.
+   */
+  loadedCatalog: {
+    readonly scope: ProviderCatalogScope
+    readonly projectPath: string | null
+  } | null
   isLoading: boolean
   testingProviders: Partial<Record<Provider, boolean>>
   testResults: Partial<Record<Provider, { success: boolean; error?: string } | null>>
@@ -183,6 +191,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
   providerModels: [],
   catalogScope: 'available',
   catalogHydrated: false,
+  loadedCatalog: null,
   isLoading: false,
   testingProviders: {},
   testResults: {},
@@ -198,9 +207,11 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
     latestCatalogLoad += 1
     const load = latestCatalogLoad
     const scope = get().catalogScope
+    let projectPath: string | null | undefined
     set({ isLoading: true, loadError: null })
     try {
       const currentSettings = settingsSnapshot ?? (await api.getSettings())
+      projectPath = currentSettings.projectPath
       const baseProviderModels = normalizeProviderGroups(
         await api.getProviderModels(currentSettings.projectPath, scope),
       )
@@ -214,6 +225,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
         loadError: null,
         catalogLoadFailure: null,
         catalogHydrated: true,
+        loadedCatalog: { scope, projectPath },
       })
     } catch (error) {
       if (load !== latestCatalogLoad) return
@@ -223,8 +235,12 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
       const failure = error instanceof Error ? error : new Error(message)
       set({ catalogLoadFailure: { error: failure, failures } })
       // A Host that is stopping refuses the catalog but not a key write (ADR 0079): the list it
-      // showed stays, with the write's answer in its row, rather than an error in its place.
-      if (sessionHostFailureHealsByWaiting(message) && get().baseProviderModels.length > 0) {
+      // showed stays, with the write's answer in its row, rather than an error in its place. Only
+      // when it is the list this load asked for: the startup list in place of every provider, or
+      // another project's list, still says the load failed.
+      const held = get().loadedCatalog
+      const heldListAsked = held?.scope === scope && held.projectPath === projectPath
+      if (sessionHostFailureHealsByWaiting(message) && heldListAsked) {
         set({ catalogHydrated: true })
         return
       }
@@ -237,7 +253,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
 
   async ensureFullProviderCatalog() {
     const state = get()
-    if (state.catalogScope === 'all' && state.catalogHydrated && state.loadError === null) return
+    if (state.loadedCatalog?.scope === 'all' && state.loadError === null) return
     set({ catalogScope: 'all' })
     await get().loadProviderModels()
   },
