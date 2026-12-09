@@ -3,11 +3,11 @@ import { lstat } from 'node:fs/promises'
 import path from 'node:path'
 import type { GitRevertAllCandidate, GitWorkingTreeMutationResult } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
+import { nulSeparatedEntries, streamGitOutput } from '../../adapters/git/stream-git'
 import { invalidateGitStatusCache } from '../git-status-cache'
 import { boundGitMutation, GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from './git-mutation-bounds'
-import { nulSeparatedEntries, streamGitOutput } from './git-output-stream'
 import { withGitMutationLock } from './mutation-lock'
-import { resolveRepositoryRoot } from './repository-root'
+import { resolveRepositoryRoot, untrackedFilesHidden } from './repository-root'
 import { runGit } from './shared'
 import { GIT_LITERAL_PATHS } from './status-constants'
 import { invalidateVcsStatus } from './vcs-status-cache'
@@ -42,9 +42,11 @@ async function fileDetails(root: string, gitPath: string) {
  * runs against another. Status alone misses a second edit to a file that was already modified, so
  * the size and modification time of every changed or untracked file count too. Git's output is
  * hashed as it streams, with no buffer limit, so a tree with tens of thousands of untracked files
- * still gets one. Null only when Git cannot read the tree.
+ * still gets one. When the repository hides untracked files (`keepUntracked`), the revert leaves
+ * them alone, so they are not read: the value covers what will be reverted, and the setting itself.
+ * Null only when Git cannot read the tree.
  */
-async function workingTreeFingerprint(root: string) {
+async function workingTreeFingerprint(root: string, keepUntracked: boolean) {
   const status = createHash('sha256')
   const changed = new Set<string>()
   const changedEntries = nulSeparatedEntries((entry) => changed.add(entry))
@@ -57,7 +59,7 @@ async function workingTreeFingerprint(root: string) {
         'status',
         '--porcelain=v2',
         '-z',
-        '--untracked-files=all',
+        keepUntracked ? '--untracked-files=no' : '--untracked-files=all',
         '--ignored=no',
       ],
       (chunk) => status.update(chunk),
@@ -65,7 +67,13 @@ async function workingTreeFingerprint(root: string) {
     ),
     streamGitOutput(
       root,
-      [...GIT_LITERAL_PATHS, 'ls-files', '-z', '--modified', '--others', '--exclude-standard'],
+      [
+        ...GIT_LITERAL_PATHS,
+        'ls-files',
+        '-z',
+        '--modified',
+        ...(keepUntracked ? [] : ['--others', '--exclude-standard']),
+      ],
       (chunk) => changedEntries.push(chunk),
       GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
     ),
@@ -73,6 +81,7 @@ async function workingTreeFingerprint(root: string) {
   changedEntries.end()
   if (statusCode !== 0 || changedCode !== 0) return null
   const hash = createHash('sha256')
+  hash.update(keepUntracked ? 'keeps-untracked\0' : 'deletes-untracked\0')
   hash.update(head.code === 0 ? head.stdout.trim() : 'no-head')
   hash.update('\0\0')
   hash.update(status.digest('hex'))
@@ -94,9 +103,12 @@ async function revertRoot(projectPath: string) {
 /** What a client shows before it asks to revert every change in `projectPath`'s repository. */
 export async function readRevertAllCandidate(projectPath: string) {
   const repositoryRoot = await resolveRepositoryRoot(projectPath)
+  const root = repositoryRoot ?? projectPath
+  const keepsUntrackedFiles = await untrackedFilesHidden(root)
   const candidate: GitRevertAllCandidate = {
-    fingerprint: await workingTreeFingerprint(repositoryRoot ?? projectPath),
+    fingerprint: await workingTreeFingerprint(root, keepsUntrackedFiles),
     wholeRepository: repositoryRoot !== null && repositoryRoot !== projectPath,
+    keepsUntrackedFiles,
   }
   return candidate
 }
@@ -112,11 +124,14 @@ export function revertAllConfirmed(projectPath: string, expectedFingerprint: str
     Effect.promise(async () => {
       // Without a fingerprint nothing shows the tree is still what the person confirmed.
       if (expectedFingerprint === null) return UNREADABLE_TREE
-      const current = await workingTreeFingerprint(await revertRoot(projectPath))
+      const root = await revertRoot(projectPath)
+      // Read once and hashed into the fingerprint, so the revert does what the person confirmed.
+      const keepUntracked = await untrackedFilesHidden(root)
+      const current = await workingTreeFingerprint(root, keepUntracked)
       if (current === null) return UNREADABLE_TREE
       if (current !== expectedFingerprint) return CHANGED_SINCE_CONFIRMATION
       const result = await boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
-        revertAllGitChanges(projectPath),
+        revertAllGitChanges(projectPath, keepUntracked),
       )
       invalidateGitStatusCache(projectPath)
       invalidateVcsStatus(projectPath)

@@ -2,22 +2,24 @@ import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/ty
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
 import { isGitRepository, runGit } from './shared'
-import { DIFF_GIT_MAX_BUFFER, GIT_PARSE_INT_RADIX, GIT_RAW_PATHS } from './status-constants'
+import {
+  DIFF_GIT_MAX_BUFFER,
+  DIFF_TOO_LARGE_MESSAGE,
+  GIT_PARSE_INT_RADIX,
+  GIT_RAW_PATHS,
+} from './status-constants'
 import {
   buildChangedFiles,
   type LineStats,
-  mergeDiffsByPath,
   parseNumstat,
   parsePorcelain,
   parseUnifiedDiff,
 } from './status-parse'
 import { resolveUntrackedStatus } from './status-untracked-stats'
+import { getWorkingTreeDiff } from './working-tree-diff'
 
 const NOT_A_REPOSITORY_MESSAGE = 'Selected folder is not a Git repository.'
 const STATUS_READ_FAILED_MESSAGE = 'Could not read the working tree.'
-const FAILED_TO_LOAD_DIFF_MESSAGE = 'Failed to load Git diff.'
-const DIFF_TOO_LARGE_MESSAGE =
-  'This diff is too large to display. Commit or stage part of the change, or exclude generated files.'
 
 export async function getGitStatus(projectPath: string) {
   await assertGitRepository(projectPath)
@@ -79,10 +81,7 @@ export async function getGitDiff(projectPath: string) {
     }
     return result
   }
-  const hasHead = await runGit(projectPath, ['rev-parse', '--verify', 'HEAD'])
-  return hasHead.code === 0
-    ? await getHeadDiff(projectPath)
-    : await getInitialCommitDiff(projectPath)
+  return getWorkingTreeDiff(projectPath)
 }
 
 /**
@@ -172,6 +171,8 @@ async function assertGitRepository(projectPath: string) {
 }
 
 async function loadGitStatusCommandResults(projectPath: string) {
+  // Paths from the repository root, as the Changes panel reads them, whatever `diff.relative` says.
+  const numstat = [...GIT_RAW_PATHS, 'diff', '--no-relative']
   const [
     branchResult,
     porcelainResult,
@@ -182,9 +183,9 @@ async function loadGitStatusCommandResults(projectPath: string) {
   ] = await Promise.all([
     runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z']),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--numstat', '-z', 'HEAD']),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--cached', '--numstat', '-z']),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--numstat', '-z']),
+    runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD']),
+    runGit(projectPath, [...numstat, '--cached', '--numstat', '-z']),
+    runGit(projectPath, [...numstat, '--numstat', '-z']),
     runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}']),
   ])
   return {
@@ -230,7 +231,8 @@ function resolveNumstat(
 ) {
   if (numstatHeadResult.code === 0) {
     const combined = parseNumstat(numstatHeadResult.stdout)
-    for (const [path, stats] of untracked) combined.set(path, stats)
+    // A file taken out of the index but kept on disk keeps the counts of its deletion, as the tree does.
+    for (const [path, stats] of untracked) if (!combined.has(path)) combined.set(path, stats)
     return combined
   }
   const merged = new Map(staged)
@@ -266,53 +268,4 @@ function sumChangedFiles(
   key: 'additions' | 'deletions',
 ) {
   return changedFiles.reduce((sum, file) => sum + file[key], 0)
-}
-
-async function getHeadDiff(projectPath: string) {
-  const headResult = await runGit(
-    projectPath,
-    [...GIT_RAW_PATHS, 'diff', '--patch', '--find-renames', '--no-ext-diff', 'HEAD'],
-    { maxBuffer: DIFF_GIT_MAX_BUFFER },
-  )
-  if (headResult.code !== 0) {
-    return diffCommandFailure(headResult, FAILED_TO_LOAD_DIFF_MESSAGE)
-  }
-  const result: GitDiffResult = {
-    ok: true,
-    files: headResult.stdout.trim() ? parseUnifiedDiff(headResult.stdout) : [],
-  }
-  return result
-}
-
-async function getInitialCommitDiff(projectPath: string) {
-  const [worktreeResult, cachedResult] = await Promise.all([
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--patch', '--no-ext-diff'], {
-      maxBuffer: DIFF_GIT_MAX_BUFFER,
-    }),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--patch', '--cached', '--no-ext-diff'], {
-      maxBuffer: DIFF_GIT_MAX_BUFFER,
-    }),
-  ])
-
-  /*
-   * Either command failing is a failure. Requiring *both* to fail meant that when one blew the diff
-   * buffer and the other returned cleanly - one large staged file in a repository with no first
-   * commit does exactly that - the truncated stdout Node hands back on a maxBuffer kill was parsed
-   * as if it were the whole patch and returned as success. A half-written diff presented as
-   * complete is worse than an error.
-   */
-  const failing = [worktreeResult, cachedResult].find((result) => result.code !== 0)
-  if (failing !== undefined) {
-    return diffCommandFailure(failing, FAILED_TO_LOAD_DIFF_MESSAGE)
-  }
-
-  const parsed = [
-    ...parseUnifiedDiff(worktreeResult.stdout),
-    ...parseUnifiedDiff(cachedResult.stdout),
-  ]
-  const value: GitDiffResult = {
-    ok: true,
-    files: parsed.length === 0 ? [] : mergeDiffsByPath(parsed),
-  }
-  return value
 }

@@ -12,7 +12,10 @@ import * as ManagedRuntime from 'effect/ManagedRuntime'
 import { ElectronBrowserPreviewAutomationServiceLive } from './adapters/electron/browser-preview/electron-browser-preview-automation-service'
 import { FilesystemDocsBundleLive } from './adapters/filesystem-docs-bundle-service'
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
-import { GuiUsageStatisticsRecorderLive } from './adapters/gui-usage-statistics-recorder'
+import {
+  GuiUsageStatisticsHeardFromLive,
+  GuiUsageStatisticsRecorderLive,
+} from './adapters/gui-usage-statistics-recorder'
 import { WorkspaceProjectAuthorizationLive } from './adapters/workspace-project-authorization'
 import { AppLogger } from './services/logger-service'
 import { SettingsService } from './services/settings-service'
@@ -25,6 +28,7 @@ const GuiLayer = Layer.mergeAll(
   FilesystemWorkspaceFileLive,
   WorkspaceProjectAuthorizationLive,
   GuiUsageStatisticsRecorderLive,
+  GuiUsageStatisticsHeardFromLive,
   FilesystemDocsBundleLive,
 )
 

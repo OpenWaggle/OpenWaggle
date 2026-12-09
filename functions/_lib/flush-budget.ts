@@ -13,11 +13,14 @@ export const FLUSH_KV_OPERATIONS = 950
 export const MAX_SELECTED_ENTRIES = 55
 /** Entries already published or unreadable that one call deletes at most. */
 export const CLEANUP_MAX_KEYS = 20
+/** Period entries a day's entry writes at most: one for its week, one for its month. */
+const PERIOD_WRITES_PER_ENTRY = 2
 /**
  * Operations kept for the end of a flush: re-reading the lease, writing and deleting the
- * manifest, and retiring every sent entry, a delete and, when it fails, a tombstone.
+ * manifest, writing the period entries of every sent entry, and retiring every sent entry, a
+ * delete and, when it fails, a tombstone.
  */
-export const PUBLISH_RESERVE = 3 + 2 * MAX_SELECTED_ENTRIES
+export const PUBLISH_RESERVE = 3 + (2 + PERIOD_WRITES_PER_ENTRY) * MAX_SELECTED_ENTRIES
 /** Workers allow six simultaneous connections; KV calls count toward them. */
 const KV_CONCURRENCY = 6
 

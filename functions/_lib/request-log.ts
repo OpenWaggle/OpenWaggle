@@ -26,7 +26,12 @@ export type StatisticsRoutePath = (typeof STATISTICS_ROUTE_PATHS)[StatisticsRout
 
 /** Logged instead of a path the endpoint does not serve, which is never logged itself. */
 export const UNKNOWN_PATH = '(unknown)'
-export type LoggedPath = StatisticsRoutePath | typeof UNKNOWN_PATH
+/**
+ * The install script's short address. `/install/` and `/install.sh` are logged under it too, so
+ * the log names only this one path for the three.
+ */
+export const INSTALL_SCRIPT_PATH = '/install'
+export type LoggedPath = StatisticsRoutePath | typeof INSTALL_SCRIPT_PATH | typeof UNKNOWN_PATH
 
 export type RequestOutcome = 'accepted' | 'rejected' | 'forward_failed' | 'skipped' | 'error'
 

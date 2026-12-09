@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const runGitMock = vi.fn()
 const isGitRepositoryMock = vi.fn()
 
+// The working-tree diff and the untracked listing stream Git's output; nothing to stream here.
+vi.mock('../../../adapters/git/stream-git', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../adapters/git/stream-git')>()),
+  streamGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
+}))
+
 vi.mock('../shared', () => ({
   isGitRepository: (projectPath: string) => isGitRepositoryMock(projectPath),
   runGit: (projectPath: string, args: readonly string[], options?: unknown) =>
@@ -135,7 +141,9 @@ describe('diff loading returns typed results', () => {
       runGitMock.mock.calls.some((call) => call[1]?.some((arg: string) => arg.endsWith('...HEAD'))),
     ).toBe(false)
     expect(
-      runGitMock.mock.calls.some((call) => call[1]?.[0] === 'rev-parse' && call[1]?.[2] === 'HEAD'),
+      runGitMock.mock.calls.some(
+        (call) => call[1]?.[0] === 'rev-parse' && call[1]?.at(-1) === 'HEAD',
+      ),
     ).toBe(true)
   })
 

@@ -1,4 +1,8 @@
 import { runGit } from '../../adapters/git/run-git'
+import { nulSeparatedEntries, streamGit } from '../../adapters/git/stream-git'
+
+/** Git's message when a required clean filter failed, as with git-lfs missing on the Host. */
+const FAILED_CLEAN_FILTER = /clean filter '([^']+)' failed/u
 
 /**
  * The repository root that a whole-repository mutation will actually affect.
@@ -12,4 +16,51 @@ export async function resolveRepositoryRoot(projectPath: string) {
   if (result.code !== 0) return null
   const root = result.stdout.replace(/\r?\n$/, '').trim()
   return root.length > 0 ? root : null
+}
+
+/**
+ * Whether the repository's effective `status.showUntrackedFiles` is `no`: then untracked files are
+ * not part of what OpenWaggle shows or acts on there (the Changes tree, Status, Stage all, Revert
+ * all), and nothing walks them. Read through Git, so includes, the worktree config, the global
+ * config and every value Git takes as `no` (`false`, `off`, `0`, empty) follow Git's own rules:
+ * `--type=bool` prints `false` exactly for those, and fails on `normal` and `all`.
+ */
+export async function untrackedFilesHidden(projectPath: string) {
+  const setting = await runGit(projectPath, [
+    'config',
+    '--type=bool',
+    '--get',
+    'status.showUntrackedFiles',
+  ])
+  return setting.code === 0 && setting.stdout.trim() === 'false'
+}
+
+/** `git check-attr -z` answers three fields a path: the path, the attribute and its value. */
+const CHECK_ATTR_FIELDS = 3
+
+/**
+ * The files among `paths` that use the required clean filter whose failure `stderr` reports (as
+ * with git-lfs missing on the Host); none when it reports none. Git stops at the first such file,
+ * so the caller leaves them all out and tries once more.
+ */
+export async function filesOfFailedFilter(root: string, stderr: string, paths: readonly string[]) {
+  const filter = FAILED_CLEAN_FILTER.exec(stderr)?.[1]
+  const matched = new Set<string>()
+  if (filter === undefined || paths.length === 0) return matched
+  // Streamed: three fields for each of up to every untracked file would pass a buffered read.
+  const fields: string[] = []
+  const entries = nulSeparatedEntries((field) => {
+    fields.push(field)
+    if (fields.length < CHECK_ATTR_FIELDS) return
+    const [entry, , value] = fields.splice(0, CHECK_ATTR_FIELDS)
+    if (entry !== undefined && value === filter) matched.add(entry)
+  })
+  const checked = await streamGit(
+    root,
+    ['check-attr', '-z', '--stdin', 'filter'],
+    (chunk) => entries.push(chunk),
+    { input: paths.join('\0') },
+  )
+  entries.end()
+  return checked.code === 0 ? matched : new Set<string>()
 }

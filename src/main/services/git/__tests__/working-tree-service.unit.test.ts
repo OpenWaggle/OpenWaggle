@@ -10,6 +10,9 @@ vi.mock('../shared', () => ({
   runGit: runGitMock,
 }))
 
+// status.showUntrackedFiles is unset: untracked files are staged and deleted as always.
+vi.mock('../repository-root', () => ({ untrackedFilesHidden: async () => false }))
+
 import { revertAllGitChanges, stageAllGitChanges } from '../working-tree-service'
 
 describe('Git working-tree action failures', () => {
@@ -28,7 +31,7 @@ describe('Git working-tree action failures', () => {
       .mockResolvedValueOnce({ stdout: '', stderr: '', code: 0 })
       .mockResolvedValueOnce({ stdout: '', stderr: 'permission denied\n', code: 1 })
 
-    await expect(revertAllGitChanges('/repo')).resolves.toEqual({
+    await expect(revertAllGitChanges('/repo', false)).resolves.toEqual({
       ok: false,
       code: 'partial-revert',
       message:
@@ -50,7 +53,7 @@ describe('Git working-tree action failures', () => {
   it('refuses destructive revert when the repository has no HEAD', async () => {
     runGitMock.mockResolvedValueOnce({ stdout: '', stderr: 'unknown revision\n', code: 1 })
 
-    await expect(revertAllGitChanges('/repo')).resolves.toEqual({
+    await expect(revertAllGitChanges('/repo', false)).resolves.toEqual({
       ok: false,
       code: 'no-head',
       message: 'Revert all requires a repository with at least one commit.',

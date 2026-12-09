@@ -91,11 +91,27 @@ export interface GitCommitFailure {
 
 export type GitCommitResult = GitCommitSuccess | GitCommitFailure
 
+/**
+ * Why a working-tree diff lists a file without its content: past the diff's size bound, a file Git
+ * treats as binary, a file that could not be read (it went away, or its name is not UTF-8), or a
+ * nested Git repository, which Git does not look into.
+ */
+export const GIT_DIFF_OMISSIONS = [
+  'too-large',
+  'binary',
+  'unreadable',
+  'nested-repository',
+] as const
+
+export type GitDiffOmission = (typeof GIT_DIFF_OMISSIONS)[number]
+
 export interface GitFileDiff {
   readonly path: string
   readonly diff: string
   readonly additions: number
   readonly deletions: number
+  /** Set when `diff` holds only the file's header, and why. */
+  readonly omitted?: GitDiffOmission
 }
 
 export const GIT_WORKING_TREE_ERROR_CODES = [
@@ -178,6 +194,16 @@ export interface GitDiffSuccess {
    * diff. Without this the panel silently showed a different scope than the one it advertised.
    */
   readonly automaticFellBackToWorkingTree?: boolean
+  /**
+   * Untracked files the working-tree diff counted but did not list, past its bound on untracked
+   * files. Absent when it listed them all.
+   */
+  readonly untrackedNotListed?: number
+  /**
+   * True when Git could not list the untracked files (it failed or ran out of time), so the
+   * working-tree diff shows tracked changes only.
+   */
+  readonly untrackedUnavailable?: boolean
 }
 
 export interface GitDiffFailure {

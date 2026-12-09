@@ -160,7 +160,9 @@ describe('small-cell suppression', () => {
     expect(fields.has('terminal')).toBe(false)
     expect(fields.has('mcp_servers')).toBe(false)
     expect(fields.has('entry_points')).toBe(false)
-    expect(publishedCount(records, 'install.active', 'install_age', '31-90d')).toBe(6)
+    expect(publishedCount(records, 'install.active', 'os', 'darwin')).toBe(6)
+    // Only the week publishes install ages (./flush-periods.ts).
+    expect(publishedCount(records, 'install.active', 'install_age', '31-90d')).toBeUndefined()
     expectNoSmallCells(records, counted)
   })
 

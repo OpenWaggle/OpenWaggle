@@ -37,23 +37,19 @@ afterEach(async () => {
 })
 
 describe('getGitDiff failures', () => {
-  it('returns a typed diff-too-large failure instead of throwing', async () => {
+  it('lists a file too large to show without its content instead of failing the diff', async () => {
     /*
-     * The working-tree diff path used to throw for every failure except "not a repo", so the
-     * renderer got a raw IPC rejection where the branch-diff path returned a typed failure for
-     * the same condition. An ordinary large change is enough: git's output exceeding the buffer
-     * is reported by Node with a non-numeric error code, which normalises to `code: 1` with an
-     * empty stderr, so the thrown message could not even say what went wrong.
+     * One large change used to fail the whole working-tree diff with diff-too-large, so the panel
+     * showed nothing at all. The diff is read as Git writes it, and a file past the budget is a
+     * row without content.
      */
     const repository = await createRepository()
     await writeFile(path.join(repository, 'big.txt'), PADDING_LINE.repeat(LINES_OVER_BUFFER))
 
     const result = await getGitDiff(repository)
 
-    expect(result.ok).toBe(false)
-    if (result.ok) throw new Error('expected the oversized diff to fail')
-    expect(result.code).toBe('diff-too-large')
-    expect(result.message).toContain('too large')
+    if (!result.ok) throw new Error('expected the oversized diff to list the file')
+    expect(result.files).toMatchObject([{ path: 'big.txt', omitted: 'too-large' }])
   })
 
   it('still returns changed files for a diff that fits', async () => {
@@ -81,12 +77,10 @@ describe('getGitDiff failures', () => {
     expect(result.files.map((file) => file.path)).toEqual(['new.txt'])
   })
 
-  it('fails an unborn-HEAD repository whose staged diff is too large, rather than truncating it', async () => {
+  it('lists a too-large staged file of an unborn-HEAD repository without content, never truncated', async () => {
     /*
-     * The guard used to require *both* the worktree and cached diffs to fail. One large staged file
-     * in a repository with no first commit makes only `--cached` blow the buffer, and Node hands the
-     * truncated stdout back on a maxBuffer kill - so a half-written patch was parsed as if complete
-     * and returned as success.
+     * A half-written patch presented as complete is worse than an error: the file is listed with
+     * no content rather than with the part of it that fitted.
      */
     const repository = await mkdtemp(path.join(tmpdir(), 'openwaggle-diff-unborn-big-'))
     repositoryPath = repository
@@ -96,8 +90,8 @@ describe('getGitDiff failures', () => {
 
     const result = await getGitDiff(repository)
 
-    expect(result.ok).toBe(false)
-    if (result.ok) throw new Error('expected the oversized staged diff to fail')
-    expect(result.code).toBe('diff-too-large')
+    if (!result.ok) throw new Error('expected the oversized staged diff to list the file')
+    expect(result.files).toMatchObject([{ path: 'big.txt', omitted: 'too-large' }])
+    expect(result.files[0]?.diff).not.toContain('@@')
   })
 })

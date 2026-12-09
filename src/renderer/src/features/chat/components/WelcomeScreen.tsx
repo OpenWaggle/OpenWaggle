@@ -2,6 +2,7 @@ import { ChevronDown, FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 // The startup frame's inlined mark, already decoded, so the launch screen's mark never blinks.
 import openwaggleMark from '@/assets/openwaggle-mark.png?inline'
+import { HeardFromQuestion } from '@/features/onboarding'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -105,6 +106,7 @@ export function WelcomeScreen({
           // With no project the draft is a new Chat, which asks for no folder (ADR 0076).
           <h2 className={`mt-5 ${WELCOME_KICKER_CLASS}`}>What can I help with?</h2>
         )}
+        <HeardFromQuestion />
       </div>
     </section>
   )

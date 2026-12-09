@@ -97,7 +97,14 @@ export function buildChangedFiles(
   numstat: ReadonlyMap<string, LineStats>,
 ) {
   const byPath = new Map<string, ParsedPorcelainEntry>()
-  for (const entry of porcelainEntries) byPath.set(entry.path, entry)
+  for (const entry of porcelainEntries) {
+    /*
+     * After `git rm --cached`, a file is both a staged deletion and untracked. The deletion is what
+     * a commit records and what the Changes panel shows, so it names the row.
+     */
+    if (entry.status === 'untracked' && byPath.has(entry.path)) continue
+    byPath.set(entry.path, entry)
+  }
   for (const path of numstat.keys()) {
     if (!byPath.has(path)) {
       byPath.set(path, { path, status: 'modified', staged: false, unstaged: true })
@@ -119,17 +126,6 @@ export function parseUnifiedDiff(stdout: string) {
   }
 
   return files
-}
-
-export function mergeDiffsByPath(diffs: readonly GitFileDiff[]) {
-  const merged = new Map<string, GitFileDiff>()
-
-  for (const diff of diffs) {
-    const existing = merged.get(diff.path)
-    merged.set(diff.path, existing ? mergeDiff(existing, diff) : diff)
-  }
-
-  return [...merged.values()].sort((a, b) => a.path.localeCompare(b.path))
 }
 
 function nonEmptyTrimmedLines(stdout: string) {
@@ -332,13 +328,4 @@ function countDiffStats(lines: readonly string[]) {
   }
 
   return { additions, deletions }
-}
-
-function mergeDiff(existing: GitFileDiff, diff: GitFileDiff) {
-  return {
-    path: diff.path,
-    diff: `${existing.diff}\n${diff.diff}`,
-    additions: existing.additions + diff.additions,
-    deletions: existing.deletions + diff.deletions,
-  }
 }

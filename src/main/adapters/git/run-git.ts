@@ -105,7 +105,7 @@ function execFileWithInput(args: string[], options: GitExecOptions, input: strin
 }
 
 /** A started child's pid, exit and output pipes; undefined for a test double without them. */
-function supervisedChild(child: unknown) {
+export function supervisedChild(child: unknown) {
   if (!(child instanceof EventEmitter)) return undefined
   const pid: unknown = Reflect.get(child, 'pid')
   const destroy = (name: 'stdout' | 'stderr') => {
@@ -193,7 +193,7 @@ function wasKilledForTimeout(value: UncheckedFields<GitExecFailure>) {
 }
 
 /** The child's timeout and signal: its own, bounded by the Git mutation it runs in, if any. */
-function childLimits(options: RunGitOptions) {
+export function childLimits(options: RunGitOptions) {
   const bound = gitMutationChildBound(options.timeoutMs)
   const timeoutMs = bound ? bound.timeoutMs : options.timeoutMs
   const signals = [options.signal, bound?.signal].filter((signal) => signal !== undefined)

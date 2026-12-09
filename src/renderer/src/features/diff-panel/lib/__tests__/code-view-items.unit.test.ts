@@ -75,3 +75,59 @@ describe('per-view CodeView item identity', () => {
     expect(createCodeViewItemDecorator()(parsed, new Map())[0]).not.toBe(initial[0])
   })
 })
+
+/*
+ * A file the Session Host lists without content (too large, binary, unreadable, a nested
+ * repository) sends a header-only patch. It still needs an item, or its tree row opens nothing.
+ */
+describe('header-only patches', () => {
+  it('gives each file listed without content an item to open', () => {
+    const rows: GitFileDiff[] = [
+      {
+        path: 'big.log',
+        additions: 9,
+        deletions: 0,
+        omitted: 'too-large',
+        diff: 'diff --git a/big.log b/big.log\nnew file mode 100644\n--- /dev/null\n+++ b/big.log\n',
+      },
+      {
+        path: 'x.png',
+        additions: 0,
+        deletions: 0,
+        omitted: 'binary',
+        diff: 'diff --git a/x.png b/x.png\nnew file mode 100644\nindex 0000000..1111111\nBinary files /dev/null and b/x.png differ\n',
+      },
+      {
+        path: 'gone.txt',
+        additions: 0,
+        deletions: 0,
+        omitted: 'unreadable',
+        diff: 'diff --git a/gone.txt b/gone.txt\nnew file mode 100644\n',
+      },
+      {
+        path: 'vendor/',
+        additions: 0,
+        deletions: 0,
+        omitted: 'nested-repository',
+        diff: 'diff --git a/vendor/ b/vendor/\nnew file mode 160000\n',
+      },
+      {
+        path: 'empty.txt',
+        additions: 0,
+        deletions: 0,
+        diff: 'diff --git a/empty.txt b/empty.txt\nnew file mode 100644\nindex 0000000..e69de29\n',
+      },
+      {
+        path: 'with space.txt',
+        additions: 0,
+        deletions: 0,
+        omitted: 'unreadable',
+        diff: 'diff --git a/with space.txt b/with space.txt\nnew file mode 100644\n',
+      },
+    ]
+
+    expect(parseCodeViewItems(rows).map((item) => item.filePath)).toEqual(
+      rows.map((row) => row.path),
+    )
+  })
+})

@@ -148,13 +148,15 @@ describe('registerGitHandlers working-tree actions', () => {
       },
     )
     /*
-     * Only reads may run before confirmation: the root lookup the dialog text needs and the
-     * fingerprint the Session Host checks again before it reverts (ADR 0079). The property worth
+     * Only reads may run before confirmation: the root lookup and the status.showUntrackedFiles
+     * setting the dialog text needs, and the fingerprint the Session Host checks again before it
+     * reverts (ADR 0079). The property worth
      * pinning is that nothing mutating does.
      */
     expect([...commands].sort()).toEqual([
       '--literal-pathspecs ls-files -z --modified --others --exclude-standard',
       '--literal-pathspecs status --porcelain=v2 -z --untracked-files=all --ignored=no',
+      'config --type=bool --get status.showUntrackedFiles',
       'rev-parse --show-toplevel',
       'rev-parse --verify --quiet HEAD',
     ])

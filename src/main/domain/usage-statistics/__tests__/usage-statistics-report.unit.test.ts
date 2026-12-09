@@ -195,6 +195,29 @@ describe('Usage statistics day report', () => {
     expectValidEvents([...sameWeekNewMonth.events, ...sameWeekSameMonth.events])
   })
 
+  it.each([
+    ['the first day carries it on install.onboarding', '2026-10-01', false, 'hacker_news', 1],
+    ['a skipped or declined question sends no heard_from', '2026-10-01', false, undefined, 0],
+    ['a later day sends it with no event', '2026-10-02', true, 'reddit', 0],
+  ] as const)('heard_from: %s', (_case, reportDay, onboardingReported, heardFrom, expected) => {
+    const report = buildUsageStatisticsDayReport({
+      day: reportDay,
+      observations: BUSY_FIRST_DAY,
+      install: install({ firstSeenDay: '2026-10-01', newReported: true, onboardingReported }),
+      ...(heardFrom === undefined ? {} : { heardFrom }),
+    })
+
+    const carrying = report.events.filter((event) => 'heard_from' in event.properties)
+    expect(carrying).toHaveLength(expected)
+    if (expected > 0) {
+      expect(carrying[0]).toMatchObject({
+        name: 'install.onboarding',
+        properties: { heard_from: heardFrom },
+      })
+    }
+    expectValidEvents(report.events)
+  })
+
   it('says nothing for a later day without observations', () => {
     const report = buildUsageStatisticsDayReport({
       day: '2026-10-01',

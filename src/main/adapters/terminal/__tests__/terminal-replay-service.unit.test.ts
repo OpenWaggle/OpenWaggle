@@ -108,6 +108,31 @@ describe('terminal replay service integration', () => {
     )
   })
 
+  // The shell's last output ends with a line break and then only sequences a replay drops.
+  it('adds no blank row above the banner of a restarted shell whose output ended in marks', async () => {
+    await open(workDirA)
+    await settle()
+    feed(0, 'old % exit\r\n\x1b[?2004l\x1b]133;D;0\x07')
+    await vi.advanceTimersByTimeAsync(OUTPUT_FLUSH_MS)
+    ptys[0]?.emitExit(0)
+    await settle()
+    await open(workDirA)
+    feed(1, 'new % ')
+    await vi.advanceTimersByTimeAsync(OUTPUT_FLUSH_MS)
+    await service.history.flush()
+
+    const saved = await service.history.read(TERMINAL_KEY)
+    // xterm parses on a real timer.
+    vi.useRealTimers()
+
+    expect(await renderedRows(coldTerminalReplay(saved))).toEqual([
+      'old % exit',
+      BANNER,
+      'new %',
+      BANNER,
+    ])
+  })
+
   it('drops a live program palette probe from a hot reattach snapshot (#385)', async () => {
     await open(workDirA)
     await settle()

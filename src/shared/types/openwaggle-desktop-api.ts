@@ -16,4 +16,7 @@ export interface OpenWaggleDesktopApi {
   onDesktopNativeAdmissionChanged: IpcEventMethod<'app:native-admission-changed'>
   /** Why this GUI process never sends Usage statistics whatever the Setting says (#356). */
   getUsageStatisticsBlock: IpcInvokeMethod<'app:get-usage-statistics-block'>
+  /** The optional onboarding question "How did you hear about OpenWaggle?" (ADR 0044). */
+  getUsageStatisticsHeardFromQuestion: IpcInvokeMethod<'app:get-usage-statistics-heard-from-question'>
+  answerUsageStatisticsHeardFrom: IpcInvokeMethod<'app:answer-usage-statistics-heard-from'>
 }

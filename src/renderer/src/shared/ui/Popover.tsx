@@ -177,8 +177,13 @@ export function Popover({
     }
   }, [isDialog, isOpen])
 
+  /*
+   * `no-drag`: Chromium passes `-webkit-app-region` down to descendants, top-layer ones included,
+   * so a panel opened from a trigger inside a window drag region (the header's Files button) was a
+   * drag region too, and macOS took every click on it as a window drag.
+   */
   const panelClass = cn(
-    'absolute z-50 cursor-default rounded-lg border border-border-light bg-bg-secondary shadow-lg',
+    'no-drag absolute z-50 cursor-default rounded-lg border border-border-light bg-bg-secondary shadow-lg',
     placementClasses[placement],
     className,
   )

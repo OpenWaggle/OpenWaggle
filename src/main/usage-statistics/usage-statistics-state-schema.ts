@@ -12,6 +12,10 @@ import {
   USAGE_STATISTICS_RUN_RESULTS,
   USAGE_STATISTICS_THINKING_LEVELS,
 } from '@shared/usage-statistics/contract'
+import {
+  USAGE_STATISTICS_HEARD_FROM_ANSWERS,
+  type UsageStatisticsHeardFromAnswer,
+} from '@shared/usage-statistics/heard-from'
 import { usageStatisticsEpochDay } from '@shared/usage-statistics/validation'
 import { USAGE_STATISTICS_STATE_SCHEMA_VERSION } from '../domain/usage-statistics/usage-statistics-host-state'
 import type { UsageStatisticsDay } from '../domain/usage-statistics/usage-statistics-observations'
@@ -93,6 +97,26 @@ export interface UsageStatisticsGuiSpool {
   readonly days: Readonly<Record<string, UsageStatisticsDay>>
 }
 
+const guiHeardFromSchema = Schema.Struct({
+  schemaVersion: Schema.Literal(USAGE_STATISTICS_STATE_SCHEMA_VERSION),
+  heardFrom: Schema.optionalKey(Schema.Literals(USAGE_STATISTICS_HEARD_FROM_ANSWERS)),
+})
+
+/**
+ * The answer to the onboarding question, kept for the whole Install rather than a day: the
+ * Session Host sends it with `install.onboarding`, whichever day that reports. It has a file of
+ * its own, which only the GUI writes, so an older build that does not know it still reads
+ * `gui-observations.json`.
+ */
+export interface UsageStatisticsGuiHeardFrom {
+  readonly schemaVersion: typeof USAGE_STATISTICS_STATE_SCHEMA_VERSION
+  readonly heardFrom?: UsageStatisticsHeardFromAnswer
+}
+
+export const EMPTY_USAGE_STATISTICS_GUI_HEARD_FROM: UsageStatisticsGuiHeardFrom = {
+  schemaVersion: USAGE_STATISTICS_STATE_SCHEMA_VERSION,
+}
+
 export const EMPTY_USAGE_STATISTICS_GUI_SPOOL: UsageStatisticsGuiSpool = {
   schemaVersion: USAGE_STATISTICS_STATE_SCHEMA_VERSION,
   days: {},
@@ -104,4 +128,8 @@ export function decodeUsageStatisticsHostState(value: unknown) {
 
 export function decodeUsageStatisticsGuiSpool(value: unknown) {
   return decodeUnknownOrThrow(guiSpoolSchema, value)
+}
+
+export function decodeUsageStatisticsGuiHeardFrom(value: unknown) {
+  return decodeUnknownOrThrow(guiHeardFromSchema, value)
 }

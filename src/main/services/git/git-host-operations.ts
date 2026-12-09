@@ -2,12 +2,17 @@ import { existsSync } from 'node:fs'
 import { GIT_CACHE } from '@shared/constants/time'
 import type {
   GitBranchCheckoutPayload,
+  GitDiffResult,
   GitBranchCreatePayload,
   GitBranchMutationResult,
   SessionWorktreeCheck,
 } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
-import { getOrLoadCachedGitStatus, invalidateGitStatusCache } from '../git-status-cache'
+import {
+  getOrLoadCachedGitStatus,
+  invalidateGitStatusCache,
+  subscribeGitStatusInvalidation,
+} from '../git-status-cache'
 import { readGitBranchList } from './branch-list-cache'
 import { checkoutGitBranch, createGitBranch, validateGitBranchName } from './branch-mutations'
 import {
@@ -16,6 +21,7 @@ import {
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
 } from './git-mutation-bounds'
 import { withGitMutationLock } from './mutation-lock'
+import { joinPendingGitRead, type PendingGitRead } from './pending-read'
 import { getGitBranchDiff, getGitDiff, getGitStatus } from './status-service'
 import { invalidateVcsStatus, readLocalVcsStatus, readRemoteVcsStatus } from './vcs-status-cache'
 import { stageAllGitChanges } from './working-tree-service'
@@ -27,6 +33,31 @@ import { listGitWorktrees } from './worktree-service'
  * away: interrupting it would release the lock while Git still runs.
  */
 
+const pendingDiffs = new Map<string, PendingGitRead<GitDiffResult>>()
+
+/**
+ * Joins a working-tree diff read of `projectPath` that is already running, as branch lists do:
+ * every panel refresh (turn end, window focus, a Host change broadcast) asks for the whole diff,
+ * about six Git processes. A read that ended is never reused, and a change the Host made drops
+ * the running one, so the next read starts afresh.
+ */
+export function readCoalescedWorkingTreeDiff(
+  projectPath: string,
+  load: () => Promise<GitDiffResult>,
+) {
+  const existing = joinPendingGitRead(pendingDiffs.get(projectPath))
+  if (existing) return existing
+  const pending = Promise.resolve().then(load)
+  pendingDiffs.set(projectPath, { promise: pending, startedAt: Date.now() })
+  const clear = () => {
+    if (pendingDiffs.get(projectPath)?.promise === pending) pendingDiffs.delete(projectPath)
+  }
+  void pending.then(clear, clear)
+  return pending
+}
+
+subscribeGitStatusInvalidation(() => pendingDiffs.clear())
+
 export function readGitStatus(projectPath: string) {
   return Effect.promise(() =>
     getOrLoadCachedGitStatus(projectPath, GIT_CACHE.STATUS_TTL_MS, () =>
@@ -36,7 +67,9 @@ export function readGitStatus(projectPath: string) {
 }
 
 export function readGitDiff(projectPath: string) {
-  return Effect.promise(() => boundGitRead(() => getGitDiff(projectPath)))
+  return Effect.promise(() =>
+    readCoalescedWorkingTreeDiff(projectPath, () => boundGitRead(() => getGitDiff(projectPath))),
+  )
 }
 
 export function readGitBranchDiff(projectPath: string, baseRef: string) {

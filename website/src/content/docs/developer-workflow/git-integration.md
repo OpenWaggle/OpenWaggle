@@ -40,7 +40,7 @@ The panel header names the checkout it shows, next to **Changes**. `Worktree · 
 
 The tabs at the top of the panel pick what you are reviewing:
 
-- **Working tree** shows uncommitted changes in the session's checkout, from `git diff HEAD`. A new file that Git does not track yet appears once you stage it.
+- **Working tree** shows uncommitted changes in the session's checkout, from `git diff HEAD`, and the files Git does not track yet as new files. Files your `.gitignore` excludes stay out, and an untracked folder lists each file in it. If your Git settings set `status.showUntrackedFiles` to `no`, untracked files stay out of the list, the change counts, **Stage all** and **Revert all**.
 - **Branch** shows what this branch changed since it split from a base branch. Use it to review everything a pull request would contain.
 - **Turns** shows the changes from one agent turn, when OpenWaggle saved a snapshot for that turn. The menu lists each turn with its `+` and `−` counts.
 
@@ -79,6 +79,21 @@ On the default branch itself, the branch and its base are the same commit, so **
 ## Read a diff
 
 Pick a file in the changed-file tree. The tree groups files by folder and shows a status letter, such as `A` for added, `M` for modified or `D` for deleted, with the added and removed line counts. Drag its edge to resize it, or focus the edge and use `ArrowLeft` and `ArrowRight`.
+
+Some files are listed without their lines, with a note in the tree saying why:
+
+| Note | What it means |
+| --- | --- |
+| **Too large to show** | The file is larger than about 8 MB, or its lines would pass the roughly 8 million characters the panel shows at once. |
+| **Binary** | Git sees no lines in the file, such as an image, and your Git settings set no text conversion (`textconv`) for that kind of file. |
+| **Could not be read** | The file went away before Git read it, OpenWaggle has no permission to read it, a Git filter it needs failed (such as Git LFS not being installed), Git could not read the untracked files, or its name is not valid UTF-8. |
+| **Nested repository** | The folder is a Git repository of its own, which **Revert all** keeps. |
+
+A file that is **Too large to show** still shows its line counts, the same counts as the panel header. A small change to a large file can show low counts, such as +1 −1.
+
+The **Working tree** tab lists up to 1,000 untracked files. Past that, a line under the tree says how many more there are, such as "25 more untracked files not listed". The change count in the panel header and the commit dialog still include them, and **Revert all** still deletes them. If Git cannot list the untracked files at all, the tree shows tracked changes only and says "Untracked files could not be listed".
+
+A file you move or rename without Git shows as a deleted file and a new untracked one, as in the commit dialog. A change to so many files that their list alone would be too large shows "This diff is too large to display" instead of a partial list.
 
 Switch between unified and side-by-side views, and turn on line wrapping for long lines. Added lines are green and removed lines are red, with Git's usual three lines of context around each change. Choose the syntax colors in **Settings > Appearance**.
 

@@ -1,5 +1,8 @@
 export { DIFF_GIT_MAX_BUFFER } from '../../adapters/git/run-git'
 
+export const DIFF_TOO_LARGE_MESSAGE =
+  'This diff is too large to display. Commit or stage part of the change, or exclude generated files.'
+
 export const GIT_STATUS_CODE_WIDTH = 3
 export const GIT_STATUS_PATH_OFFSET = 3
 export const GIT_NUMSTAT_PATH_OFFSET = 2

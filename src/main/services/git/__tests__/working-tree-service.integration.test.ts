@@ -74,7 +74,7 @@ describe('Git working-tree actions', () => {
     await execFileAsync('git', ['init'], { cwd: nestedRepositoryPath })
     await writeFile(path.join(nestedRepositoryPath, 'kept.txt'), 'nested\n')
 
-    const result = await revertAllGitChanges(repositoryPath)
+    const result = await revertAllGitChanges(repositoryPath, false)
 
     expect(result).toEqual({ ok: true, message: 'All eligible working-tree changes reverted.' })
     expect(await readFile(path.join(repositoryPath, 'modified.txt'), 'utf8')).toBe('before\n')
@@ -98,7 +98,7 @@ describe('Git working-tree actions', () => {
     expect(stageResult).toEqual({ ok: true, message: 'All working-tree changes staged.' })
     expect(await runGit(['diff', '--cached', '--name-status'])).toBe('A\troot-untracked.txt\n')
 
-    const result = await revertAllGitChanges(projectSubdirectory)
+    const result = await revertAllGitChanges(projectSubdirectory, false)
 
     expect(result).toEqual({ ok: true, message: 'All eligible working-tree changes reverted.' })
     expect(await pathExists(rootUntrackedPath)).toBe(false)
@@ -117,7 +117,7 @@ describe('Git working-tree actions', () => {
     await rm(protectedDirectory, { recursive: true })
     await writeFile(protectedDirectory, 'ignored obstruction\n')
 
-    const result = await revertAllGitChanges(repositoryPath)
+    const result = await revertAllGitChanges(repositoryPath, false)
 
     expect(result).toEqual({
       ok: false,
@@ -148,7 +148,7 @@ describe('Git working-tree actions', () => {
     await writeFile(overlappingPath, 'nested version\n')
     await execFileAsync('git', ['commit', '-am', 'Nested update'], { cwd: nestedRepositoryPath })
 
-    const result = await revertAllGitChanges(repositoryPath)
+    const result = await revertAllGitChanges(repositoryPath, false)
 
     expect(result).toEqual({
       ok: false,
@@ -172,7 +172,7 @@ describe('Git working-tree actions', () => {
     await runGit(['add', 'modified.txt/staged.txt'])
     await writeFile(ignoredInside, 'precious ignored data\n')
 
-    const result = await revertAllGitChanges(repositoryPath)
+    const result = await revertAllGitChanges(repositoryPath, false)
 
     expect(result).toEqual({
       ok: false,
@@ -200,7 +200,7 @@ describe('Git working-tree actions', () => {
       // An unrelated tracked change that revert-all must still handle.
       await writeFile(path.join(repositoryPath, 'modified.txt'), 'after\n')
 
-      const result = await revertAllGitChanges(repositoryPath)
+      const result = await revertAllGitChanges(repositoryPath, false)
 
       expect(result).toEqual({ ok: true, message: 'All eligible working-tree changes reverted.' })
       expect(await readFile(path.join(repositoryPath, 'modified.txt'), 'utf8')).toBe('before\n')
