@@ -2,10 +2,9 @@ import { access, constants, copyFile, lstat, mkdtemp, rm } from 'node:fs/promise
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { nulSeparatedEntries, streamGit } from '../../adapters/git/stream-git'
-import { readEnvironmentVariables } from '../../env'
 import { createLogger } from '../../logger'
 import { runGit } from './shared'
-import { filesOfFailedFilter } from './repository-root'
+import { EXCLUSION_LIMIT, englishGitMessages, filesOfFailedFilter } from './repository-root'
 import { GIT_LITERAL_PATHS, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
 import { parseNumstat } from './status-parse'
 
@@ -50,22 +49,8 @@ const UNKNOWN_SPARSE_OPTION = /unknown option.*sparse/u
 const OUTSIDE_SPARSE_CHECKOUT = /outside of your sparse-checkout definition/u
 /** Line counts tried: once, then after leaving out what made each failed attempt fail. */
 const COUNT_ATTEMPTS = 3
-/**
- * Paths a Status count leaves out (nested repositories, unreadable files, a failed filter's files):
- * Git matches every walked file against each one. Past it the count gives up, logged.
- */
-const EXCLUSION_LIMIT = 1_000
-
-/**
- * Git's messages in English whatever the person's locale, for the stderr matched here, with
- * `LC_ALL` emptied and `LC_MESSAGES=C` (gettext ignores `LANGUAGE` when that is `C`). `LC_ALL=C`
- * would also change a text converter's character set: emptied, the set comes from `LC_CTYPE` or
- * `LANG`, so the Host's own `LC_ALL` is passed on as `LC_CTYPE` when it was the set's source.
- */
 function scratchIndexEnv(index: string) {
-  const { LC_ALL } = readEnvironmentVariables(['LC_ALL'])
-  const characterSet = LC_ALL === undefined ? {} : { LC_CTYPE: LC_ALL }
-  return { GIT_INDEX_FILE: index, LC_ALL: '', LC_MESSAGES: 'C', ...characterSet }
+  return { GIT_INDEX_FILE: index, ...englishGitMessages() }
 }
 
 export interface UntrackedFile {

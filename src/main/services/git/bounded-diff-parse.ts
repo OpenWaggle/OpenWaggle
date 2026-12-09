@@ -285,3 +285,28 @@ export const PINNED_DIFF_OPTIONS = [
   '--no-relative',
   '--no-ext-diff',
 ] as const
+
+/** No lines counted: a row without content whose lines Git could not count. */
+export const NO_LINES = { additions: 0, deletions: 0 } as const
+
+/**
+ * A row for a file with no content to show: Git's header, a new file's unless `newFile` is false
+ * (a changed tracked file), and nothing else.
+ */
+export function headerOnlyRow(
+  filePath: string,
+  omitted: GitDiffOmission,
+  counts: { readonly additions: number; readonly deletions: number } = NO_LINES,
+  newFile = true,
+) {
+  const mode = omitted === 'nested-repository' ? '160000' : '100644'
+  const quoted = JSON.stringify(filePath).slice(1, -1)
+  const row: GitFileDiff = {
+    path: filePath,
+    diff: `diff --git a/${quoted} b/${quoted}\n${newFile ? `new file mode ${mode}\n` : ''}`,
+    additions: counts.additions,
+    deletions: counts.deletions,
+    omitted,
+  }
+  return row
+}
