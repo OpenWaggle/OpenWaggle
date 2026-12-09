@@ -1,5 +1,7 @@
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { WagglePresetId } from '@shared/types/brand'
+import { SupportedModelId, WagglePresetId } from '@shared/types/brand'
+import { generateDisplayName } from '@shared/types/llm'
+import { WAGGLE_INHERIT_MODEL } from '@shared/types/waggle'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { WaggleAgentSlotCard } from '../sections/WaggleAgentSlotCard'
@@ -74,5 +76,36 @@ describe('Settings > Waggle icon-only buttons', () => {
     expect(
       screen.getByRole('button', { name: /^Review Pair/u, pressed: false }),
     ).toBeInTheDocument()
+  })
+
+  /* QA round 5: a preset whose agents use the Session's model read "$inherit vs $inherit". */
+  it('names the model an inheriting agent uses, as the preset editor does', () => {
+    const preset = createPreset()
+    const inheriting = createPreset({
+      config: {
+        ...preset.config,
+        agents: [
+          { ...preset.config.agents[0], model: WAGGLE_INHERIT_MODEL },
+          { ...preset.config.agents[1], model: WAGGLE_INHERIT_MODEL },
+        ],
+      },
+    })
+    render(
+      <WagglePresetsPanel
+        presets={[inheriting]}
+        activePresetId={null}
+        inheritedModel={SupportedModelId('anthropic/claude-sonnet-4-5')}
+        isModified={false}
+        onLoadPreset={vi.fn()}
+        onDeletePreset={async () => {}}
+        onSaveEdits={async () => {}}
+        onNewCustom={async () => {}}
+      />,
+    )
+
+    const card = screen.getByRole('button', { name: /^Review Pair/u })
+    expect(card).not.toHaveTextContent(WAGGLE_INHERIT_MODEL)
+    const name = generateDisplayName(SupportedModelId('anthropic/claude-sonnet-4-5'))
+    expect(card).toHaveTextContent(`${name}vs${name}`)
   })
 })
