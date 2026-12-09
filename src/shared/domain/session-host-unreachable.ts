@@ -8,10 +8,11 @@ export const SESSION_HOST_STOPPING_MESSAGE =
 
 /**
  * The names of the errors a window's main process raises when it cannot reach the Session Host
- * yet: not running, not answering, its connection closed, or a handover to a newer version. Each
- * heals by waiting. A renderer sees them only as text, in front of the message Electron passes on
- * ("Error invoking remote method '<channel>': <name>: <message>").
- * `session-host-unreachable-names.unit.test.ts` keeps the list equal to the classes' names.
+ * yet: not running, not answering, a handover to a newer version, or its connection or client
+ * closed or replaced during the call. Each heals by waiting. A renderer sees them only as text,
+ * in front of the message Electron passes on ("Error invoking remote method '<channel>': <name>:
+ * <message>"). Each class extends the main process's `SessionHostUnreachableError`, and
+ * `session-host-unreachable-names.unit.test.ts` keeps this list equal to the classes that do.
  */
 export const SESSION_HOST_UNREACHABLE_ERROR_NAMES = [
   'LocalSessionHostUnavailableError',
@@ -20,8 +21,13 @@ export const SESSION_HOST_UNREACHABLE_ERROR_NAMES = [
   'LocalSessionHostUpgradePendingError',
   'GuiMachineConnectionLostError',
   'GuiMachineConnectionUnavailableError',
+  'GuiMachineRequestAbortedError',
   'GuiSessionHostNotAttachedError',
+  'GuiSessionCommandNotAttachedError',
+  'GuiSessionHostClientChangedError',
 ] as const
+
+export type SessionHostUnreachableErrorName = (typeof SESSION_HOST_UNREACHABLE_ERROR_NAMES)[number]
 
 const ELECTRON_INVOKE_ERROR_NAME = /^Error invoking remote method '[^']+': ([A-Za-z]+): /u
 

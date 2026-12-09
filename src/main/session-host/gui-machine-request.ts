@@ -7,6 +7,7 @@ import {
 } from '@shared/schemas/local-session-machine'
 import { MAX_LOCAL_SESSION_LOGICAL_MESSAGE_BYTES } from './local-session-framing'
 import { SerializedLocalSessionFrame } from './local-session-serialized-frame'
+import { SessionHostUnreachableError } from './session-host-unreachable-error'
 
 /**
  * How a caller stops waiting for a machine request. Stopping does not stop the Host: an area
@@ -20,18 +21,18 @@ export interface GuiMachineRequestOptions {
 }
 
 /** The machine connection went away before the Host answered; the request may have run. */
-export class GuiMachineConnectionLostError extends Error {
+export class GuiMachineConnectionLostError extends SessionHostUnreachableError {
+  override readonly name = 'GuiMachineConnectionLostError'
   constructor(channel: string) {
     super(`The Session Host connection closed before "${channel}" was answered.`)
-    this.name = 'GuiMachineConnectionLostError'
   }
 }
 
 /** The window is not attached to a Session Host, or detached while the request waited. */
-export class GuiMachineConnectionUnavailableError extends Error {
+export class GuiMachineConnectionUnavailableError extends SessionHostUnreachableError {
+  override readonly name = 'GuiMachineConnectionUnavailableError'
   constructor(channel: string) {
     super(`"${channel}" needs the Session Host, and this window is not connected to it.`)
-    this.name = 'GuiMachineConnectionUnavailableError'
   }
 }
 
@@ -48,9 +49,11 @@ export class GuiMachineRequestInvalidError extends Error {
 
 /**
  * The caller stopped waiting. When `sent` is false the Host never got the request; when true it
- * may still run it.
+ * may still run it. A wait that timed out is a Host that did not answer in time, so asking again
+ * later can succeed.
  */
-export class GuiMachineRequestAbortedError extends Error {
+export class GuiMachineRequestAbortedError extends SessionHostUnreachableError {
+  override readonly name = 'GuiMachineRequestAbortedError'
   readonly sent: boolean
 
   constructor(channel: string, sent: boolean, reason: unknown) {
@@ -60,7 +63,6 @@ export class GuiMachineRequestAbortedError extends Error {
         ? `"${channel}" was sent, and the Session Host may still run it: ${why}`
         : `"${channel}" was not sent: ${why}`,
     )
-    this.name = 'GuiMachineRequestAbortedError'
     this.sent = sent
   }
 }

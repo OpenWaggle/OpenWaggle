@@ -128,6 +128,9 @@ describe('retryFailedRead', () => {
     'GuiMachineConnectionUnavailableError: "x" needs the Session Host, and this window is not connected to it.',
     'GuiSessionHostNotAttachedError: "x" needs the Session Host, and this window is not attached to it.',
     'LocalSessionHostUpgradePendingError: The existing Local Session Host is releasing ownership for a safe version handoff.',
+    'GuiSessionCommandNotAttachedError: This window is not attached to the Session Host.',
+    'GuiSessionHostClientChangedError: The Session Host client of this window changed during the call.',
+    'GuiMachineRequestAbortedError: "x" was sent, and the Session Host may still run it: The operation was aborted due to timeout',
   ])('reads again a Host the window cannot reach yet (%s)', async (failure) => {
     const read = vi.fn(() =>
       Promise.reject(
