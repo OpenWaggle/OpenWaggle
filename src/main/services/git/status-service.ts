@@ -6,16 +6,15 @@ import { DIFF_GIT_MAX_BUFFER, GIT_PARSE_INT_RADIX, GIT_RAW_PATHS } from './statu
 import {
   buildChangedFiles,
   type LineStats,
-  mergeDiffsByPath,
   parseNumstat,
   parsePorcelain,
   parseUnifiedDiff,
 } from './status-parse'
 import { resolveUntrackedStatus } from './status-untracked-stats'
+import { getWorkingTreeDiff } from './working-tree-diff'
 
 const NOT_A_REPOSITORY_MESSAGE = 'Selected folder is not a Git repository.'
 const STATUS_READ_FAILED_MESSAGE = 'Could not read the working tree.'
-const FAILED_TO_LOAD_DIFF_MESSAGE = 'Failed to load Git diff.'
 const DIFF_TOO_LARGE_MESSAGE =
   'This diff is too large to display. Commit or stage part of the change, or exclude generated files.'
 
@@ -79,10 +78,7 @@ export async function getGitDiff(projectPath: string) {
     }
     return result
   }
-  const hasHead = await runGit(projectPath, ['rev-parse', '--verify', 'HEAD'])
-  return hasHead.code === 0
-    ? await getHeadDiff(projectPath)
-    : await getInitialCommitDiff(projectPath)
+  return getWorkingTreeDiff(projectPath)
 }
 
 /**
@@ -266,53 +262,4 @@ function sumChangedFiles(
   key: 'additions' | 'deletions',
 ) {
   return changedFiles.reduce((sum, file) => sum + file[key], 0)
-}
-
-async function getHeadDiff(projectPath: string) {
-  const headResult = await runGit(
-    projectPath,
-    [...GIT_RAW_PATHS, 'diff', '--patch', '--find-renames', '--no-ext-diff', 'HEAD'],
-    { maxBuffer: DIFF_GIT_MAX_BUFFER },
-  )
-  if (headResult.code !== 0) {
-    return diffCommandFailure(headResult, FAILED_TO_LOAD_DIFF_MESSAGE)
-  }
-  const result: GitDiffResult = {
-    ok: true,
-    files: headResult.stdout.trim() ? parseUnifiedDiff(headResult.stdout) : [],
-  }
-  return result
-}
-
-async function getInitialCommitDiff(projectPath: string) {
-  const [worktreeResult, cachedResult] = await Promise.all([
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--patch', '--no-ext-diff'], {
-      maxBuffer: DIFF_GIT_MAX_BUFFER,
-    }),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--patch', '--cached', '--no-ext-diff'], {
-      maxBuffer: DIFF_GIT_MAX_BUFFER,
-    }),
-  ])
-
-  /*
-   * Either command failing is a failure. Requiring *both* to fail meant that when one blew the diff
-   * buffer and the other returned cleanly - one large staged file in a repository with no first
-   * commit does exactly that - the truncated stdout Node hands back on a maxBuffer kill was parsed
-   * as if it were the whole patch and returned as success. A half-written diff presented as
-   * complete is worse than an error.
-   */
-  const failing = [worktreeResult, cachedResult].find((result) => result.code !== 0)
-  if (failing !== undefined) {
-    return diffCommandFailure(failing, FAILED_TO_LOAD_DIFF_MESSAGE)
-  }
-
-  const parsed = [
-    ...parseUnifiedDiff(worktreeResult.stdout),
-    ...parseUnifiedDiff(cachedResult.stdout),
-  ]
-  const value: GitDiffResult = {
-    ok: true,
-    files: parsed.length === 0 ? [] : mergeDiffsByPath(parsed),
-  }
-  return value
 }

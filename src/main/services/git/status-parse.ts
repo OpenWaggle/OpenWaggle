@@ -121,17 +121,6 @@ export function parseUnifiedDiff(stdout: string) {
   return files
 }
 
-export function mergeDiffsByPath(diffs: readonly GitFileDiff[]) {
-  const merged = new Map<string, GitFileDiff>()
-
-  for (const diff of diffs) {
-    const existing = merged.get(diff.path)
-    merged.set(diff.path, existing ? mergeDiff(existing, diff) : diff)
-  }
-
-  return [...merged.values()].sort((a, b) => a.path.localeCompare(b.path))
-}
-
 function nonEmptyTrimmedLines(stdout: string) {
   return stdout
     .split('\n')
@@ -332,13 +321,4 @@ function countDiffStats(lines: readonly string[]) {
   }
 
   return { additions, deletions }
-}
-
-function mergeDiff(existing: GitFileDiff, diff: GitFileDiff) {
-  return {
-    path: diff.path,
-    diff: `${existing.diff}\n${diff.diff}`,
-    additions: existing.additions + diff.additions,
-    deletions: existing.deletions + diff.deletions,
-  }
 }
