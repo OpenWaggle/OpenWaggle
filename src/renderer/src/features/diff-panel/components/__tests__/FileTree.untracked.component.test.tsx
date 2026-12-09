@@ -78,4 +78,30 @@ describe('Changed-file navigator rows for untracked files', () => {
     rerender(<FileTree files={[newFile('a.js', ['a'])]} onFileClick={vi.fn()} />)
     expect(screen.queryByText(/not listed/u)).not.toBeInTheDocument()
   })
+
+  it('shows and opens both a deleted file and the folder of new files that replaced it', () => {
+    const onFileClick = vi.fn()
+    render(
+      <FileTree
+        files={[
+          {
+            path: 'a.txt',
+            diff: 'diff --git a/a.txt b/a.txt\ndeleted file mode 100644\n@@ -1 +0,0 @@\n-old\n',
+            additions: 0,
+            deletions: 1,
+          },
+          newFile('a.txt/x', ['x']),
+          newFile('a.txt/y', ['y']),
+        ]}
+        onFileClick={onFileClick}
+      />,
+    )
+
+    for (const name of ['x', 'y']) fireEvent.click(screen.getByText(name))
+    const [folderRow, fileRow] = screen.getAllByRole('treeitem', { name: /^a\.txt/ })
+    expect(folderRow).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(fileRow ?? document.body)
+
+    expect(onFileClick.mock.calls).toEqual([['a.txt/x'], ['a.txt/y'], ['a.txt']])
+  })
 })

@@ -71,6 +71,15 @@ export function buildNavigatorTree(files: readonly GitFileDiff[]) {
     if (!existing.includes(child)) existing.push(child)
   }
 
+  /*
+   * A path can be a file and a folder at once: a tracked file replaced by a folder of untracked
+   * files lists `a.txt` deleted and `a.txt/x` added. The folder then gets its own id, `a.txt/`, or
+   * its children would hang under the file node, whose children are never rendered.
+   */
+  const filePaths = new Set(files.map((file) => file.path))
+  const folderId = (folderPath: string) =>
+    filePaths.has(folderPath) ? `${folderPath}/` : folderPath
+
   for (const file of files) {
     const parts = file.path.split('/').filter((part) => part !== '')
     let parent = NAVIGATOR_ROOT_ID
@@ -78,7 +87,7 @@ export function buildNavigatorTree(files: readonly GitFileDiff[]) {
     for (const [index, part] of parts.entries()) {
       const isFile = index === parts.length - 1
       // A file keeps its own path, so opening it finds its diff: a nested repository's is `vendor/`.
-      const path = isFile ? file.path : parts.slice(0, index + 1).join('/')
+      const path = isFile ? file.path : folderId(parts.slice(0, index + 1).join('/'))
 
       if (!nodes.has(path)) {
         nodes.set(path, {
