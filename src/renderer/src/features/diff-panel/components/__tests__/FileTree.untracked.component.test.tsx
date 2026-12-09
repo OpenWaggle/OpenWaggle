@@ -2,6 +2,7 @@ import type { GitFileDiff } from '@shared/types/git'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { FileTree } from '../FileTree'
+import { hiddenBelowAnEllipsis } from './diff-panel.test-harness'
 
 function newFile(path: string, lines: readonly string[], omitted?: GitFileDiff['omitted']) {
   const body =
@@ -109,7 +110,9 @@ describe('Changed-file navigator rows for untracked files', () => {
    * jsdom lays nothing out, so this pins what keeps the name whole in a narrow navigator. A shrink
    * ratio (the note 1,000 times faster) still left the name a sub-pixel share of the overflow, and
    * its ellipsis drew "…g.txt": the note now starts from nothing (basis 0) and grows into what the
-   * name leaves, and the name has no shrink of its own to weigh against it.
+   * name leaves, and the name has no shrink of its own to weigh against it. Its text is hidden
+   * below one ellipsis of room (`hiddenBelowAnEllipsis`), where an ellipsis no longer fits and the
+   * clipped text drew a stray dot after the name.
    */
   it('keeps the file name readable beside the longest note in a narrow navigator', () => {
     render(
@@ -120,8 +123,14 @@ describe('Changed-file navigator rows for untracked files', () => {
 
     const name = screen.getByText('big.txt')
     const note = screen.getByText('Too large to show')
-    expect(note).toHaveStyle({ flexGrow: '1', flexShrink: '1', flexBasis: '0px', minWidth: '0px' })
+    expect(note.parentElement).toHaveStyle({
+      flexGrow: '1',
+      flexShrink: '1',
+      flexBasis: '0px',
+      minWidth: '0px',
+    })
     expect([name.style.flex, name.style.flexShrink, name.style.flexBasis]).toEqual(['', '', ''])
+    hiddenBelowAnEllipsis(note)
     expect(note).toHaveAttribute('title', 'Too large to show')
     expect(screen.getByRole('treeitem', { name: /big\.txt/ })).toHaveTextContent(
       'big.txtToo large to show+1',

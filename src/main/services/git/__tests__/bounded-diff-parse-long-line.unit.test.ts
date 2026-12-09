@@ -1,3 +1,4 @@
+import v8 from 'node:v8'
 import { describe, expect, it } from 'vitest'
 import {
   createBoundedDiffParser,
@@ -12,16 +13,33 @@ const LINE_BYTES = 64 * MEBIBYTE
 const CHUNK_BYTES = 64 * 1024
 /** Kept content is at most the 8 Mi-unit budget (8 MiB of one-byte characters) and a chunk. */
 const HEAP_GROWTH_BOUND = 24 * MEBIBYTE
-/** Linear work over 64 MiB, with room for a loaded machine and the garbage collections. */
+/**
+ * The parser's linear work over 64 MiB, with room for a loaded machine and the collections it
+ * causes. The test's own forced collections are not counted: on Node each walks the whole
+ * worker's heap, which took the run past this bound under load.
+ */
 const TIME_BOUND_MS = 5_000
 const TEST_TIMEOUT_MS = 60_000
 
-/** The heap in use once garbage is collected. The unit tier runs on Bun. */
-function heapInUse() {
+/** A class nothing makes: asking V8 for its instances finds none, after a full collection. */
+class NeverConstructed {}
+
+/**
+ * A full, synchronous garbage collection on the runtime the test runs on: `Bun.gc(true)` in the
+ * unit tier, and in the Node run (`test:node-runtime:raw`) `v8.queryObjects`, which searches the
+ * heap after a full collection (Node 22 and later). Node's own `gc` needs `--expose-gc` at start
+ * or `node:vm`, which the repository standards rule out.
+ */
+function collectGarbage() {
   const bun: unknown = Reflect.get(globalThis, 'Bun')
-  const gc = typeof bun === 'object' && bun !== null ? Reflect.get(bun, 'gc') : undefined
-  if (typeof gc !== 'function') throw new Error('Bun.gc is needed to measure the heap.')
-  Reflect.apply(gc, bun, [true])
+  const bunGc = typeof bun === 'object' && bun !== null ? Reflect.get(bun, 'gc') : undefined
+  if (typeof bunGc === 'function') Reflect.apply(bunGc, bun, [true])
+  else v8.queryObjects(NeverConstructed, { format: 'count' })
+}
+
+/** The heap in use once garbage is collected. */
+function heapInUse() {
+  collectGarbage()
   return process.memoryUsage().heapUsed
 }
 
@@ -40,9 +58,13 @@ describe('a converted line longer than the diff may hold', () => {
         Buffer.from('diff --git a/a.dat b/a.dat\n--- a/a.dat\n+++ b/a.dat\n@@ -1 +1 @@\n-a\n+'),
       )
       let peak = 0
+      let measuring = 0
       for (let sent = 0; sent < LINE_BYTES; sent += CHUNK_BYTES) {
         parser.push(chunk)
-        if (sent % (16 * MEBIBYTE) === 0) peak = Math.max(peak, heapInUse() - before)
+        if (sent % (16 * MEBIBYTE) !== 0) continue
+        const measuredAt = performance.now()
+        peak = Math.max(peak, heapInUse() - before)
+        measuring += performance.now() - measuredAt
       }
       parser.push(
         Buffer.from(
@@ -50,7 +72,7 @@ describe('a converted line longer than the diff may hold', () => {
         ),
       )
       const files = parser.end()
-      const elapsed = performance.now() - startedAt
+      const elapsed = performance.now() - startedAt - measuring
 
       expect(files).toEqual([
         expect.objectContaining({

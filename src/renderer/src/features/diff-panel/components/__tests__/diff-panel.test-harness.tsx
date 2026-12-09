@@ -1,5 +1,6 @@
 import type { GitFileDiff, GitStatusSummary } from '@shared/types/git'
 import { type ReactNode, type Ref, useImperativeHandle, useState } from 'react'
+import { expect } from 'vitest'
 import { Button } from '@/shared/ui/Button'
 
 /**
@@ -157,4 +158,19 @@ export function gitStatus(changedFiles: GitStatusSummary['changedFiles']) {
     ahead: 0,
     behind: 0,
   } satisfies GitStatusSummary
+}
+
+/**
+ * jsdom lays nothing out, so this pins how a file's note hides its text below one ellipsis of
+ * room: the growing wrapper is one line high, wraps and clips; a spacer one line high starts it,
+ * and the text, at least 0.75 rem wide and titled with its whole, wraps whole onto the clipped second
+ * line when less than that is left.
+ */
+export function hiddenBelowAnEllipsis(text: HTMLElement) {
+  const wrapper = text.parentElement?.className.split(' ') ?? []
+  expect(wrapper).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'h-lh', 'overflow-hidden']))
+  expect(text.previousElementSibling).toHaveClass('h-lh')
+  expect(text.previousElementSibling).toHaveAttribute('aria-hidden', 'true')
+  expect(text).toHaveClass('min-w-3', 'grow', 'basis-0', 'truncate')
+  expect(text).toHaveAttribute('title', text.textContent)
 }

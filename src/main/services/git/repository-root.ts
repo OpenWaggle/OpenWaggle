@@ -10,6 +10,12 @@ const FAILED_CLEAN_FILTER = /clean filter '([^']+)' failed/u
  * files): Git matches every walked file against each one. Past it the read keeps its failure.
  */
 export const EXCLUSION_LIMIT = 1_000
+/**
+ * Characters a diff's exclusion pathspecs may take together. They are arguments, and Windows caps
+ * a whole command line at 32,767 characters (Node's spawn throws past it); the rest is left for
+ * Git's path and the diff's other arguments. Past it the read keeps its failure.
+ */
+const EXCLUSION_TEXT_LIMIT = 24_576
 
 /**
  * Git's messages in English whatever the person's locale, for the stderr matched here, with
@@ -77,7 +83,7 @@ export async function submoduleDiffConfig(projectPath: string, untrackedHidden: 
 
 /** `git check-attr -z` answers three fields a path: the path, the attribute and its value. */
 const CHECK_ATTR_FIELDS = 3
-/** `git diff --name-status -z` answers two fields a file: its change letter and its path. */
+/** `git diff --name-status -z` and `--raw -z` answer two fields a file: the change, then the path. */
 const NAME_STATUS_FIELDS = 2
 
 /**
@@ -111,21 +117,65 @@ export async function filesOfFailedFilter(root: string, stderr: string, paths: r
   return checked.code === 0 ? matched : new Set<string>()
 }
 
-/** Pathspecs for the whole repository but `paths`, taken literally from its top. */
+/** Characters a `glob` pathspec reads as wildcards or escapes. */
+const GLOB_SPECIAL = /[*?[\\]/gu
+
+/**
+ * A pathspec that leaves out the file `entry` and nothing else, from the repository's top. A
+ * literal pathspec also matches everything under a folder of that name (a tracked `data.bin/`
+ * a `data.bin` file replaced); a `glob` one with an escape in it is matched as a whole path.
+ */
+function fileExclusion(entry: string) {
+  const escaped = entry.slice(0, -1).replace(GLOB_SPECIAL, '\\$&')
+  return `:(top,exclude,glob)${escaped}\\${entry.slice(-1)}`
+}
+
+/** Pathspecs for the whole repository but the files `paths`. */
 export function everythingBut(paths: Iterable<string>) {
-  return ['--', ':/', ...[...paths].map((entry) => `:(top,exclude,literal)${entry}`)]
+  return ['--', ':/', ...[...paths].map(fileExclusion)]
+}
+
+/** Modes of a regular file: the only working copy a clean filter reads. */
+const REGULAR_FILE_MODES = new Set(['100644', '100755'])
+
+/**
+ * The working copies Git reads to compare them: the regular files whose stat data the index does
+ * not match (`git diff-files`, which does not refresh), not deleted ones. A file staged while its
+ * filter worked, or a symlink, is not among them. Listed from stat data alone, except for a racily
+ * clean entry (written and staged in the same second as the index): Git reads that one to tell,
+ * runs its filter and fails, and the caller keeps its failure, as on main.
+ */
+async function workingCopiesGitReads(root: string) {
+  const listed = await runGit(root, [
+    ...GIT_RAW_PATHS,
+    'diff-files',
+    '--raw',
+    '-z',
+    '--no-renames',
+    '--no-relative',
+  ])
+  if (listed.code !== 0) return null
+  const fields = listed.stdout.split('\0')
+  const paths = new Set<string>()
+  for (let index = 0; index + 1 < fields.length; index += NAME_STATUS_FIELDS) {
+    // `:<old mode> <new mode> <old id> <new id> <change>`, then the path.
+    const [, mode = ''] = (fields[index] ?? '').split(' ')
+    if (REGULAR_FILE_MODES.has(mode)) paths.add(fields[index + 1] ?? '')
+  }
+  return paths
 }
 
 /**
- * The tracked files changed against `base` that use the required clean filter whose failure
- * `stderr` reports (in English), each with its change letter, so a diff can leave them out and
- * list them as unreadable. Listed without reading a file (no refresh, `--name-status`); a deleted
- * file needs no filter, so it stays in the diff. Null when `stderr` reports another failure, Git
- * could not list them, or more than `EXCLUSION_LIMIT` would be left out: the caller keeps its
- * failure.
+ * The tracked files whose working copy Git reads through the required clean filter whose failure
+ * `stderr` reports (in English), each with its change against `base`, so a diff can leave them
+ * out and list them as unreadable. Null when `stderr` reports another failure, Git could not list
+ * them, or more than `EXCLUSION_LIMIT` files or `EXCLUSION_TEXT_LIMIT` characters would be left
+ * out: the caller keeps its failure.
  */
 export async function trackedFilesOfFailedFilter(root: string, stderr: string, base: string) {
   if (!FAILED_CLEAN_FILTER.test(stderr)) return null
+  const read = await workingCopiesGitReads(root)
+  if (read === null) return null
   const listed = await runGit(root, [
     ...GIT_RAW_PATHS,
     '-c',
@@ -144,7 +194,8 @@ export async function trackedFilesOfFailedFilter(root: string, stderr: string, b
   for (let index = 0; index + 1 < fields.length; index += NAME_STATUS_FIELDS) {
     changed.set(fields[index + 1] ?? '', fields[index] ?? '')
   }
-  const filtered = await filesOfFailedFilter(root, stderr, [...changed.keys()])
+  const filtered = await filesOfFailedFilter(root, stderr, [...read])
   if (filtered.size === 0 || filtered.size > EXCLUSION_LIMIT) return null
+  if (everythingBut(filtered).join(' ').length > EXCLUSION_TEXT_LIMIT) return null
   return new Map([...filtered].map((entry) => [entry, changed.get(entry) ?? 'M']))
 }

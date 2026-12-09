@@ -6,6 +6,7 @@ import { api } from '@/shared/lib/ipc'
 import { useReviewStore } from '../../state/review-store'
 import { codeViewItemId } from '../../lib/code-view-items'
 import { DiffPanel } from '../DiffPanel'
+import { hiddenBelowAnEllipsis } from './diff-panel.test-harness'
 
 vi.mock('@pierre/diffs/react', async () => ({
   CodeView: (await import('./diff-panel.test-harness')).StubCodeView,
@@ -168,7 +169,8 @@ describe('untracked files in the Changes panel', () => {
     const metadata = screen.getAllByTestId('card-metadata')
     const note = within(titles[0] ?? document.body).getByText('Too large to show')
     const renamed = within(titles[1] ?? document.body).getByText('Renamed from data/old.csv')
-    expect(note).toHaveStyle({ flexGrow: '1', flexBasis: '0px', minWidth: '0px' })
+    expect(note.parentElement).toHaveStyle({ flexGrow: '1', flexBasis: '0px', minWidth: '0px' })
+    hiddenBelowAnEllipsis(note)
     expect(renamed).toHaveStyle({ minWidth: '0px' })
     for (const shrinking of [note, renamed]) {
       expect(shrinking).toHaveAttribute('title', shrinking.textContent)
