@@ -84,12 +84,14 @@ Some files are listed without their lines, with a note in the tree saying why:
 
 | Note | What it means |
 | --- | --- |
-| Too large to show | The diff shown at once holds about 8 million characters. A file that would pass that is listed with its line counts but not its lines, and the files after it still show. |
-| Binary | Git sees no lines in the file, such as an image. |
-| Could not be read | The file went away before it was read, or its name is not valid UTF-8. |
-| Nested repository | The folder is a Git repository of its own. **Revert all** keeps it. |
+| **Too large to show** | The file would pass the roughly 8 million characters the panel shows at once, so it shows only its line counts, the same counts as the panel header. |
+| **Binary** | Git sees no lines in the file, such as an image. |
+| **Could not be read** | The file went away before Git read it, OpenWaggle may not open it, Git could not read the untracked files, or its name is not valid UTF-8. |
+| **Nested repository** | The folder is a Git repository of its own, which **Revert all** keeps. |
 
-The **Working tree** tab lists up to 1,000 untracked files. Past that, a line under the tree says how many more there are, such as "25 more untracked files not listed". The change count in the panel header and the commit dialog still include them, and **Revert all** still deletes them.
+The **Working tree** tab lists up to 1,000 untracked files. Past that, a line under the tree says how many more there are, such as "25 more untracked files not listed". The change count in the panel header and the commit dialog still include them, and **Revert all** still deletes them. If Git cannot list the untracked files at all, the tree shows tracked changes only and says "Untracked files could not be listed".
+
+A file you move or rename without Git shows as a deleted file and a new untracked one, as in the commit dialog. A change to so many files that their list alone would be too large shows "This diff is too large to display" instead of a partial list.
 
 Switch between unified and side-by-side views, and turn on line wrapping for long lines. Added lines are green and removed lines are red, with Git's usual three lines of context around each change. Choose the syntax colors in **Settings > Appearance**.
 

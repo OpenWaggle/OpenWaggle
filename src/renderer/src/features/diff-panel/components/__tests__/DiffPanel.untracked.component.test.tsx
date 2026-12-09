@@ -1,9 +1,10 @@
 import { RepositoryPath, WorkingPath } from '@shared/types/brand'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
 import { useReviewStore } from '../../state/review-store'
+import { codeViewItemId } from '../../lib/code-view-items'
 import { DiffPanel } from '../DiffPanel'
 
 vi.mock('@pierre/diffs/react', async () => ({
@@ -25,6 +26,16 @@ vi.mock('@/shared/lib/ipc', async () => ({
     showConfirm: vi.fn(),
   }),
 }))
+
+function renderPanel() {
+  return render(
+    <DiffPanel
+      workingPath={WorkingPath('/repo')}
+      repositoryPath={RepositoryPath('/repo')}
+      onSendMessage={vi.fn()}
+    />,
+  )
+}
 
 /* The working-tree diff's untracked rows and its not-listed count reach the Changes tree (Question 32). */
 describe('untracked files in the Changes panel', () => {
@@ -57,18 +68,44 @@ describe('untracked files in the Changes panel', () => {
       untrackedNotListed: 42,
     })
 
-    render(
-      <DiffPanel
-        workingPath={WorkingPath('/repo')}
-        repositoryPath={RepositoryPath('/repo')}
-        onSendMessage={vi.fn()}
-      />,
-    )
+    renderPanel()
 
     expect(await screen.findByText('42 more untracked files not listed')).toBeInTheDocument()
     expect(await screen.findByRole('treeitem', { name: /notes\.md/ })).toHaveTextContent('+1')
     expect(screen.getByRole('treeitem', { name: /dump\.sql/ })).toHaveTextContent(
       'Too large to show',
     )
+  })
+
+  it('opens a nested repository when its row is clicked', async () => {
+    vi.mocked(api.getGitDiff).mockResolvedValue({
+      ok: true,
+      files: [
+        {
+          path: 'vendor/',
+          additions: 0,
+          deletions: 0,
+          omitted: 'nested-repository',
+          diff: 'diff --git a/vendor/ b/vendor/\nnew file mode 160000\n',
+        },
+      ],
+    })
+    renderPanel()
+
+    fireEvent.click(await screen.findByRole('treeitem', { name: /vendor/ }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('code-view')).toHaveAttribute(
+        'data-scrolled-item-id',
+        codeViewItemId('vendor/'),
+      ),
+    )
+  })
+
+  it('says when the untracked files could not be listed', async () => {
+    vi.mocked(api.getGitDiff).mockResolvedValue({ ok: true, files: [], untrackedUnavailable: true })
+    renderPanel()
+
+    expect(await screen.findByText('Untracked files could not be listed')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createBoundedDiffParser, diffHeaderPath } from '../bounded-diff-parse'
+import { createBoundedDiffParser, createDiffBudget, diffHeaderPath } from '../bounded-diff-parse'
 
 function patch(file: string, lines: readonly string[]) {
   return [
@@ -12,9 +12,11 @@ function patch(file: string, lines: readonly string[]) {
   ].join('\n')
 }
 
+const LARGE_HEADER_BUDGET = 1_000_000
+
 /** Feeds `text` in pieces as small as `size` bytes, the way a pipe can hand it over. */
 function parse(text: string, budget: number, size = 7) {
-  const parser = createBoundedDiffParser(budget)
+  const parser = createBoundedDiffParser(createDiffBudget(budget, LARGE_HEADER_BUDGET))
   const bytes = Buffer.from(text)
   for (let start = 0; start < bytes.length; start += size) {
     parser.push(bytes.subarray(start, start + size))
@@ -68,5 +70,53 @@ describe('createBoundedDiffParser', () => {
     expect(diffHeaderPath('diff --git "a/latin1-\\351.txt" "b/latin1-\\351.txt"')).toBe(
       'latin1-\uFFFD.txt',
     )
+  })
+
+  it('names a file whose path contains " b/" by the second half of the header', () => {
+    expect(diffHeaderPath('diff --git a/Plan b/notes.md b/Plan b/notes.md')).toBe('Plan b/notes.md')
+    expect(diffHeaderPath('diff --git "a/Plan b/\\tx" "b/Plan b/\\tx"')).toBe('Plan b/\tx')
+  })
+
+  it('names a renamed or copied file by its "rename to" or "copy to" line', () => {
+    const renamed = [
+      'diff --git a/Plan b/old.txt b/new b/name.txt',
+      'similarity index 100%',
+      'rename from Plan b/old.txt',
+      'rename to new b/name.txt',
+      '',
+    ].join('\n')
+    const quoted = [
+      'diff --git "a/old\\tname" "b/new\\tname"',
+      'similarity index 100%',
+      'rename from "old\\tname"',
+      'rename to "new\\tname"',
+      '',
+    ].join('\n')
+    const copied = [
+      'diff --git a/x b/y z',
+      'similarity index 100%',
+      'copy from x',
+      'copy to y z',
+      '',
+    ].join('\n')
+
+    expect(parse(`${renamed}${quoted}${copied}`, 1_000).map((file) => file.path)).toEqual([
+      'new b/name.txt',
+      'new\tname',
+      'y z',
+    ])
+  })
+
+  it('counts headers against their own budget and says when it is spent', () => {
+    const budget = createDiffBudget(1_000, 200)
+    const parser = createBoundedDiffParser(budget)
+    parser.push(Buffer.from(`${patch('a.txt', ['one'])}\n`))
+    parser.end()
+    expect(budget.overflowed).toBe(false)
+
+    const more = createBoundedDiffParser(budget)
+    more.push(Buffer.from(`${patch('b.txt', ['two'])}\n${patch('c.txt', ['three'])}\n`))
+    more.end()
+    expect(budget.overflowed).toBe(true)
   })
 })

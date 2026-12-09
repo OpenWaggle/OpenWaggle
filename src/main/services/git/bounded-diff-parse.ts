@@ -1,9 +1,19 @@
 import { StringDecoder } from 'node:string_decoder'
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
+import { DIFF_GIT_MAX_BUFFER, GIT_RAW_PATHS } from './status-constants'
 
 const DIFF_HEADER_PREFIX = 'diff --git '
-const QUOTED_NEW_PATH_MARKER = ' "b/'
-const PLAIN_NEW_PATH = / b\/(.+)$/u
+/** The prefix of each half of the header: the diff is run with `--src-prefix=a/ --dst-prefix=b/`. */
+const SIDE_PREFIX_LENGTH = 2
+/** `a/<path> b/<path>`: two halves of equal length around one space. */
+const HEADER_HALVES = 2
+/** Header lines that name the new path of a renamed or copied file, where the halves differ. */
+const NEW_PATH_LINES = ['rename to ', 'copy to '] as const
+/**
+ * What a row costs in the answer besides its header and path: the JSON keys and counts. Counted
+ * against the header budget so the number of rows is bounded as well as their text.
+ */
+const ROW_OVERHEAD_UNITS = 64
 const OCTAL_RADIX = 8
 const OCTAL_DIGITS = 3
 const C_ESCAPES: Readonly<Record<string, number>> = {
@@ -41,18 +51,55 @@ function unquoteGitPath(quoted: string) {
   return new TextDecoder().decode(new Uint8Array(bytes))
 }
 
-/** The new path of a `diff --git a/<old> b/<new>` line, quoted or not. */
+/** A path as Git writes it in a header line: C-quoted when it has special characters. */
+function headerPathText(text: string) {
+  return text.startsWith('"') && text.endsWith('"') ? unquoteGitPath(text.slice(1, -1)) : text
+}
+
+/**
+ * The path of a `diff --git a/<path> b/<path>` line. Both halves name the same path unless the file
+ * was renamed or copied (then the `rename to` or `copy to` line names it), so the second half is
+ * the second half of the line: a path containing ` b/` cannot mislead it.
+ */
 export function diffHeaderPath(line: string) {
   const rest = line.slice(DIFF_HEADER_PREFIX.length)
-  if (rest.endsWith('"')) {
-    const start = rest.lastIndexOf(QUOTED_NEW_PATH_MARKER)
-    if (start !== -1) return unquoteGitPath(rest.slice(start + QUOTED_NEW_PATH_MARKER.length, -1))
-  }
-  return PLAIN_NEW_PATH.exec(rest)?.[1] ?? rest.trim()
+  const second = rest.slice(Math.ceil(rest.length / HEADER_HALVES))
+  const quoted = second.startsWith('"')
+  const withoutQuotes = quoted ? second.slice(1, -1) : second
+  const relative = withoutQuotes.slice(SIDE_PREFIX_LENGTH)
+  return quoted ? unquoteGitPath(relative) : relative
+}
+
+/** The new path a `rename to` or `copy to` header line names, or null for another line. */
+function newPathOf(line: string) {
+  const prefix = NEW_PATH_LINES.find((candidate) => line.startsWith(candidate))
+  return prefix === undefined ? null : headerPathText(line.slice(prefix.length))
+}
+
+/**
+ * What one working-tree diff may hold, shared by the parsers of its Git runs: content (the lines
+ * of each file) and headers (each row's header, path and keys), both in UTF-16 code units.
+ * `overflowed` says the headers passed theirs, so the answer cannot list every file.
+ */
+export interface DiffBudget {
+  contentUnits: number
+  headerUnits: number
+  overflowed: boolean
+}
+
+export function createDiffBudget(contentUnits: number, headerUnits: number) {
+  const budget: DiffBudget = { contentUnits, headerUnits, overflowed: false }
+  return budget
+}
+
+/** Counts a row's header, path and keys against the header units. */
+export function chargeRow(budget: DiffBudget, headerUnits: number, filePath: string) {
+  budget.headerUnits -= headerUnits + filePath.length + ROW_OVERHEAD_UNITS
+  if (budget.headerUnits < 0) budget.overflowed = true
 }
 
 interface FileBuilder {
-  readonly path: string
+  path: string
   readonly header: string[]
   body: string[]
   bodyUnits: number
@@ -76,34 +123,36 @@ function fileDiffOf(file: FileBuilder) {
 
 /**
  * Splits a unified diff that arrives in pieces into one entry per file, keeping the content of
- * files while all kept content stays within `budgetUnits` (UTF-16 code units). A file that would
- * pass it keeps only its header and is marked `too-large`; a file Git calls binary is marked
- * `binary`. Every file keeps its added and removed line counts, so one oversized file never fails
- * the whole diff and the answer never grows past the budget plus the headers.
+ * files while all kept content stays within the budget's content units. A file that would pass
+ * them keeps only its header and is marked `too-large`; a file Git calls binary is marked `binary`.
+ * Every file keeps its added and removed line counts, so one oversized file never fails the whole
+ * diff. Headers count against the header units; past them the budget is marked `overflowed`.
  */
-export function createBoundedDiffParser(budgetUnits: number) {
+export function createBoundedDiffParser(budget: DiffBudget) {
   const decoder = new StringDecoder('utf8')
   const files: GitFileDiff[] = []
-  let remaining = budgetUnits
   let pending = ''
   let current: FileBuilder | null = null
 
   const finishFile = () => {
-    if (current !== null) files.push(fileDiffOf(current))
+    if (current === null) return
+    const headerUnits = current.header.reduce((units, line) => units + line.length + 1, 0)
+    chargeRow(budget, headerUnits, current.path)
+    if (!budget.overflowed) files.push(fileDiffOf(current))
     current = null
   }
 
   const keepBodyLine = (file: FileBuilder, line: string) => {
     if (file.omitted !== undefined) return
     const units = line.length + 1
-    if (units <= remaining) {
+    if (units <= budget.contentUnits) {
       file.body.push(line)
       file.bodyUnits += units
-      remaining -= units
+      budget.contentUnits -= units
       return
     }
     // Too large: what this file already kept goes back to the budget for the files after it.
-    remaining += file.bodyUnits
+    budget.contentUnits += file.bodyUnits
     file.body = []
     file.bodyUnits = 0
     file.omitted = 'too-large'
@@ -128,6 +177,7 @@ export function createBoundedDiffParser(budgetUnits: number) {
     if (file === null) return
     if (file.inHeader && !line.startsWith('@@')) {
       file.header.push(line)
+      file.path = newPathOf(line) ?? file.path
       if (line.startsWith('Binary files ') || line === 'GIT binary patch') file.omitted = 'binary'
       return
     }
@@ -153,3 +203,49 @@ export function createBoundedDiffParser(budgetUnits: number) {
     },
   }
 }
+
+/**
+ * The content the working-tree diff keeps, in UTF-16 code units: the 8 MiB the whole diff was
+ * allowed before. A file past it is listed without content. Also Git's `core.bigFileThreshold`
+ * for the diff, so Git does not load a larger file to diff it and calls it binary instead.
+ */
+export const WORKING_TREE_DIFF_BUDGET = DIFF_GIT_MAX_BUFFER
+
+/**
+ * The headers, paths and keys of the rows, in UTF-16 code units: about 12,000 rows of a usual
+ * size. With the content budget, an answer whose every character JSON escapes to six bytes stays
+ * near 60 MiB, under the 64 MiB Local Session message limit. Past it the answer is diff-too-large.
+ */
+export const WORKING_TREE_DIFF_HEADER_BUDGET = 2 * 1024 * 1024
+
+/**
+ * Untracked files the working-tree diff lists and reads. Git reads each one under the 2-minute
+ * read limit, and 1,000 files already average 8 KiB each of the budget; past it, a folder of
+ * generated files would only add rows without content. The rest are counted, not listed.
+ */
+export const UNTRACKED_DIFF_FILE_LIMIT = 1_000
+
+/**
+ * Settings of the person's that would change the output the parser reads, pinned: the `a/` and
+ * `b/` prefixes (`diff.noprefix`, `diff.mnemonicPrefix`), colour, the submodule format
+ * (`diff.submodule=log` prints no `diff --git` header), paths relative to a folder, text
+ * conversion and external diff tools, and blank context lines written without their space.
+ */
+export const PINNED_DIFF_CONFIG = [
+  ...GIT_RAW_PATHS,
+  '-c',
+  'diff.suppressBlankEmpty=false',
+  '-c',
+  `core.bigFileThreshold=${String(WORKING_TREE_DIFF_BUDGET)}`,
+] as const
+
+export const PINNED_DIFF_OPTIONS = [
+  '--patch',
+  '--no-color',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  '--submodule=short',
+  '--no-relative',
+  '--no-textconv',
+  '--no-ext-diff',
+] as const

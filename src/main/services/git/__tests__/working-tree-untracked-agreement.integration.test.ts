@@ -1,4 +1,4 @@
-import { access, mkdir, writeFile } from 'node:fs/promises'
+import { access, mkdir, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,9 @@ const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 vi.mock('../untracked-files', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../untracked-files')>()
   return {
+    ...actual,
     listUntrackedFiles: async (projectPath: string, limit?: number) => {
+      if (ghost.listingFails) return null
       const listing = await actual.listUntrackedFiles(projectPath, limit)
       if (listing === null || !ghost.enabled) return listing
       // A file Git listed that is gone by the time it is read.
@@ -20,7 +22,18 @@ vi.mock('../untracked-files', async (importOriginal) => {
   }
 })
 
-const ghost = { enabled: false }
+const ghost = { enabled: false, listingFails: false }
+
+/** The tree lists what Status lists, with the line counts Status gives each file. */
+async function expectTreeToMatchStatus(repository: string) {
+  const diff = await getGitDiff(repository)
+  if (!diff.ok) throw new Error(diff.message)
+  const status = await getGitStatus(repository)
+  const counts = (files: readonly { path: string; additions?: number; deletions?: number }[]) =>
+    files.map((file) => `${file.path} +${String(file.additions)} -${String(file.deletions)}`).sort()
+  expect(counts(diff.files)).toEqual(counts(status.changedFiles))
+  return diff
+}
 
 async function exists(file: string) {
   return access(file).then(
@@ -95,6 +108,41 @@ describe(
         additions: 0,
       })
       expect(diff.files.find((file) => file.path === 'loose.txt')?.diff).toContain('+loose')
+    })
+
+    it('agrees with Status on a file moved without Git', async () => {
+      // Status and the commit dialog see a deleted file and an untracked one, not a rename.
+      const repository = await mixedTree()
+      await writeFile(path.join(repository, 'moving.txt'), 'one\ntwo\nthree\n')
+      await git(repository, ['add', 'moving.txt'])
+      await git(repository, ['commit', '-m', 'A file to move'])
+      await rename(path.join(repository, 'moving.txt'), path.join(repository, 'moved.txt'))
+
+      await expectTreeToMatchStatus(repository)
+    })
+
+    it('agrees with Status on a file taken out of the index but kept on disk', async () => {
+      const repository = await mixedTree()
+      await writeFile(path.join(repository, 'kept.txt'), 'kept\n')
+      await git(repository, ['add', 'kept.txt'])
+      await git(repository, ['commit', '-m', 'A file to untrack'])
+      await git(repository, ['rm', '--cached', '--quiet', 'kept.txt'])
+
+      const diff = await expectTreeToMatchStatus(repository)
+
+      expect(diff.files.find((file) => file.path === 'kept.txt')?.omitted).toBeUndefined()
+    })
+
+    it('says so when the untracked files could not be listed', async () => {
+      const repository = await mixedTree()
+      ghost.listingFails = true
+
+      const diff = await getGitDiff(repository)
+      ghost.listingFails = false
+
+      if (!diff.ok) throw new Error(diff.message)
+      expect(diff.untrackedUnavailable).toBe(true)
+      expect(diff.files.map((file) => file.path)).toEqual(['seed.txt'])
     })
   },
 )

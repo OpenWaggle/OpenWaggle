@@ -92,6 +92,7 @@ export function useDiffPanelDiffs(
       resolvedBaseRef: state.resolvedBaseRef,
       automaticFellBackToWorkingTree: state.automaticFellBackToWorkingTree,
       untrackedNotListed: state.untrackedNotListed,
+      untrackedUnavailable: state.untrackedUnavailable,
     })
   }, [state])
 
@@ -193,6 +194,7 @@ export function useDiffPanelDiffs(
     resolvedBaseRef: shown.resolvedBaseRef,
     automaticFellBackToWorkingTree: shown.automaticFellBackToWorkingTree,
     untrackedNotListed: shown.untrackedNotListed,
+    untrackedUnavailable: shown.untrackedUnavailable,
     refreshDiff,
   }
 }

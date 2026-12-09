@@ -56,6 +56,7 @@ export function useDisplayedDiff(input: {
       input.selection.kind === 'branch' && branchOrTreeDiffs.automaticFellBackToWorkingTree,
     /** Untracked files the working-tree diff counted but did not list; a turn lists none. */
     untrackedNotListed: isTurnScope ? 0 : branchOrTreeDiffs.untrackedNotListed,
+    untrackedUnavailable: !isTurnScope && branchOrTreeDiffs.untrackedUnavailable,
   }
 }
 
@@ -75,6 +76,7 @@ export function reviewBodyDiff(
     loadError: displayed.loadError,
     onRetryLoad: displayed.retryLoad,
     untrackedNotListed: displayed.untrackedNotListed,
+    untrackedUnavailable: displayed.untrackedUnavailable,
     contentKey: `${diffSelectionName(selection)}\u0000${workingPath ?? ''}`,
   }
 }

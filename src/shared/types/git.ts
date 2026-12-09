@@ -199,6 +199,11 @@ export interface GitDiffSuccess {
    * files. Absent when it listed them all.
    */
   readonly untrackedNotListed?: number
+  /**
+   * True when Git could not list the untracked files (it failed or ran out of time), so the
+   * working-tree diff shows tracked changes only.
+   */
+  readonly untrackedUnavailable?: boolean
 }
 
 export interface GitDiffFailure {

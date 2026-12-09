@@ -21,6 +21,8 @@ interface DiffPanelState {
   readonly automaticFellBackToWorkingTree: boolean
   /** Untracked files the Session Host counted past its listing bound; 0 when it listed them all. */
   readonly untrackedNotListed: number
+  /** The Session Host could not list the untracked files, so only tracked changes are shown. */
+  readonly untrackedUnavailable: boolean
 }
 
 /** A working path cannot hold NUL, so a key's path prefix names exactly one working path. */
@@ -28,7 +30,11 @@ const SCOPE_KEY_SEPARATOR = '\u0000'
 
 type DiffLoadResult = Pick<
   DiffPanelState,
-  'fileDiffs' | 'resolvedBaseRef' | 'automaticFellBackToWorkingTree' | 'untrackedNotListed'
+  | 'fileDiffs'
+  | 'resolvedBaseRef'
+  | 'automaticFellBackToWorkingTree'
+  | 'untrackedNotListed'
+  | 'untrackedUnavailable'
 >
 
 interface RememberedDiff {
@@ -115,6 +121,7 @@ export function initialDiffState(key: string | null) {
     resolvedBaseRef: remembered?.resolvedBaseRef ?? null,
     automaticFellBackToWorkingTree: remembered?.automaticFellBackToWorkingTree ?? false,
     untrackedNotListed: remembered?.untrackedNotListed ?? 0,
+    untrackedUnavailable: remembered?.untrackedUnavailable ?? false,
   }
   return state
 }
@@ -127,6 +134,7 @@ function loadSuccessAction(result: GitDiffSuccess) {
     resolvedBaseRef: result.resolvedBaseRef ?? null,
     automaticFellBackToWorkingTree: result.automaticFellBackToWorkingTree === true,
     untrackedNotListed: result.untrackedNotListed ?? 0,
+    untrackedUnavailable: result.untrackedUnavailable === true,
   }
   return action
 }
@@ -139,6 +147,7 @@ type DiffPanelAction =
       readonly resolvedBaseRef: string | null
       readonly automaticFellBackToWorkingTree: boolean
       readonly untrackedNotListed: number
+      readonly untrackedUnavailable: boolean
     }
   | { readonly type: 'load-failure'; readonly error: string | null }
 
@@ -193,6 +202,7 @@ export function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction)
         resolvedBaseRef: value.resolvedBaseRef,
         automaticFellBackToWorkingTree: value.automaticFellBackToWorkingTree,
         untrackedNotListed: value.untrackedNotListed,
+        untrackedUnavailable: value.untrackedUnavailable,
       }))
       .with('load-failure', (value) => ({
         ...state,
@@ -203,6 +213,7 @@ export function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction)
         resolvedBaseRef: null,
         automaticFellBackToWorkingTree: false,
         untrackedNotListed: 0,
+        untrackedUnavailable: false,
       }))
       .exhaustive()
   )
