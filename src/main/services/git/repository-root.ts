@@ -10,6 +10,12 @@ const FAILED_CLEAN_FILTER = /clean filter '([^']+)' failed/u
  * files): Git matches every walked file against each one. Past it the read keeps its failure.
  */
 export const EXCLUSION_LIMIT = 1_000
+/**
+ * Characters a diff's exclusion pathspecs may take together. They are arguments, and Windows caps
+ * a whole command line at 32,767 characters (Node's spawn throws past it); the rest is left for
+ * Git's path and the diff's other arguments. Past it the read keeps its failure.
+ */
+const EXCLUSION_TEXT_LIMIT = 24_576
 
 /**
  * Git's messages in English whatever the person's locale, for the stderr matched here, with
@@ -161,7 +167,8 @@ async function workingCopiesGitReads(root: string) {
  * The tracked files whose working copy Git reads through the required clean filter whose failure
  * `stderr` reports (in English), each with its change against `base`, so a diff can leave them
  * out and list them as unreadable. Null when `stderr` reports another failure, Git could not list
- * them, or more than `EXCLUSION_LIMIT` would be left out: the caller keeps its failure.
+ * them, or more than `EXCLUSION_LIMIT` files or `EXCLUSION_TEXT_LIMIT` characters would be left
+ * out: the caller keeps its failure.
  */
 export async function trackedFilesOfFailedFilter(root: string, stderr: string, base: string) {
   if (!FAILED_CLEAN_FILTER.test(stderr)) return null
@@ -187,5 +194,6 @@ export async function trackedFilesOfFailedFilter(root: string, stderr: string, b
   }
   const filtered = await filesOfFailedFilter(root, stderr, [...read])
   if (filtered.size === 0 || filtered.size > EXCLUSION_LIMIT) return null
+  if (everythingBut(filtered).join(' ').length > EXCLUSION_TEXT_LIMIT) return null
   return new Map([...filtered].map((entry) => [entry, changed.get(entry) ?? 'M']))
 }

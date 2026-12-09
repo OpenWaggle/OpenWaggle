@@ -9,6 +9,10 @@ const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 const PAST = new Date('2020-01-01T00:00:00Z')
 /** One more than the paths a retry leaves out. */
 const TOO_MANY_FILTERED = 1_001
+/** Files whose paths (about 330 characters each) pass the length a retry leaves out together. */
+const LONG_PATH_FILES = 80
+const LONG_FOLDER_LENGTH = 200
+const LONG_NAME_LENGTH = 100
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -108,6 +112,27 @@ describe(
       const diff = await getGitDiff(repository)
 
       expect(diff).toMatchObject({ ok: false, code: 'unknown' })
+      expect(diff.ok ? '' : diff.message).toContain("clean filter 'broken' failed")
+    })
+
+    /*
+     * Windows caps a command line at 32,767 characters and Node's spawn throws past it, so the
+     * exclusions, given as arguments, are capped by their length too: a few hundred long paths
+     * keep the first failure, with Git's message, as too many files do.
+     */
+    it('still fails, with Git’s message, when the paths to leave out are too long together', async () => {
+      const folder = `data/${'d'.repeat(LONG_FOLDER_LENGTH)}`
+      const names = Array.from(
+        { length: LONG_PATH_FILES },
+        (_, index) => `${folder}/f${String(index)}-${'x'.repeat(LONG_NAME_LENGTH)}.bin`,
+      )
+      const repository = await repositoryWithBrokenTrackedFilter(names)
+      for (const name of names) await appendFile(path.join(repository, name), 'changed\n')
+
+      const diff = await getGitDiff(repository)
+
+      expect(diff).toMatchObject({ ok: false, code: 'unknown' })
+      expect(diff.ok ? '' : diff.message).toContain("clean filter 'broken' failed")
     })
   },
 )
