@@ -9,8 +9,14 @@ import {
   BrowserPreviewActionRefusedError,
 } from '../../../../ports/browser-preview-automation-service'
 import type { SettingsServiceShape } from '../../../../services/settings-service'
-import { getBrowserPreviewOwnerRegistryMock } from './browser-preview-test-harness'
+import {
+  createOwner,
+  createWindow,
+  getBrowserPreviewElectronMocks,
+  getBrowserPreviewOwnerRegistryMock,
+} from './browser-preview-test-harness'
 
+const { browserPreviewManager } = await import('../browser-preview')
 const { makeBrowserPreviewAutomationService } =
   await import('../electron-browser-preview-automation-service')
 
@@ -81,6 +87,36 @@ describe('browser preview automation refusals', () => {
     expect(missingTab).toBeInstanceOf(BrowserPreviewActionRefusedError)
     expect(noUrl).toBeInstanceOf(BrowserPreviewActionRefusedError)
     expect(getBrowserPreviewOwnerRegistryMock().requestOpen).not.toHaveBeenCalled()
+  })
+
+  it('leaves the current preview alone when it refuses a resize of another tab', async () => {
+    const { owner } = createOwner(31)
+    getBrowserPreviewElectronMocks().windowFromWebContents.mockReturnValue(createWindow().window)
+    const withPreviews = { sessionId: SessionId('session-with-two-previews'), workingPath: '/p' }
+    const ownerKey = String(withPreviews.sessionId)
+    for (const previewId of ['preview-first', 'preview-current']) {
+      browserPreviewManager.open(owner, {
+        previewId,
+        ownerKey,
+        profileId: 'default',
+        url: 'https://example.com',
+        bounds: { x: 0, y: 0, width: 800, height: 600 },
+        visible: false,
+      })
+    }
+    const automation = service()
+
+    const refused = await failure(() =>
+      automation.resize(withPreviews, {
+        tabId: 'preview-first',
+        mode: 'freeform',
+        width: 1,
+        height: 1,
+      }),
+    )
+
+    expect(refused).toBeInstanceOf(BrowserPreviewActionRefusedError)
+    expect(browserPreviewManager.findOwnedPreview(ownerKey)?.previewId).toBe('preview-current')
   })
 
   it('passes on the refusal of a window that does not show the Session', async () => {
