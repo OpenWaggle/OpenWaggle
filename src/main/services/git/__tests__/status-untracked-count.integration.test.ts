@@ -2,6 +2,7 @@ import { chmod, mkdir, readFile, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
+import { filesOfFailedFilter } from '../repository-root'
 import { countAllUntrackedLines } from '../untracked-files'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 
@@ -159,6 +160,20 @@ describe('Status line counts of untracked files', { timeout: REAL_GIT_TEST_TIMEO
     for (const env of stand.scratchEnvs) {
       expect(env).toMatchObject({ LC_ALL: '', LC_MESSAGES: 'C', LC_CTYPE: 'en_US.UTF-8' })
     }
+  })
+
+  /* `check-attr -z` prints an empty field for `filter=`; dropping it shifted every later triple. */
+  it('finds a failed filter’s files after a file whose filter attribute is empty', async () => {
+    const { repository } = await createRepositoryWithWorktree()
+    await writeFile(path.join(repository, '.gitattributes'), 'a.txt filter=\n*.bin filter=broken\n')
+
+    const files = await filesOfFailedFilter(
+      repository,
+      "error: external filter 'openwaggle-missing-filter' failed\nfatal: b.bin: clean filter 'broken' failed",
+      ['a.txt', 'b.bin', 'c.txt'],
+    )
+
+    expect(files).toEqual(new Set(['b.bin']))
   })
 
   it('leaves out a failed filter’s files on a Git without pathspec attributes in add', async () => {

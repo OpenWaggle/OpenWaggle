@@ -70,12 +70,16 @@ export async function filesOfFailedFilter(root: string, stderr: string, paths: r
   if (filter === undefined || paths.length === 0) return matched
   // Streamed: three fields for each of up to every untracked file would pass a buffered read.
   const fields: string[] = []
-  const entries = nulSeparatedEntries((field) => {
-    fields.push(field)
-    if (fields.length < CHECK_ATTR_FIELDS) return
-    const [entry, , value] = fields.splice(0, CHECK_ATTR_FIELDS)
-    if (entry !== undefined && value === filter) matched.add(entry)
-  })
+  // An empty `filter=` is an empty field, kept so the triples stay aligned.
+  const entries = nulSeparatedEntries(
+    (field) => {
+      fields.push(field)
+      if (fields.length < CHECK_ATTR_FIELDS) return
+      const [entry, , value] = fields.splice(0, CHECK_ATTR_FIELDS)
+      if (entry !== undefined && value === filter) matched.add(entry)
+    },
+    { keepEmptyFields: true },
+  )
   const checked = await streamGit(
     root,
     ['check-attr', '-z', '--stdin', 'filter'],
