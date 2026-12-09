@@ -1,7 +1,6 @@
 import { resolveRepositoryRoot } from './repository-root'
 import type { LineStats, ParsedPorcelainEntry } from './status-parse'
-import { untrackedLineCounts } from './untracked-files'
-import { listUntrackedFiles } from './untracked-files'
+import { countAllUntrackedLines, listUntrackedFiles } from './untracked-files'
 
 function expandUntrackedDirectories(
   porcelain: readonly ParsedPorcelainEntry[],
@@ -27,16 +26,13 @@ function expandUntrackedDirectories(
 }
 
 /**
- * Line counts of the untracked files Git can read, from the same scratch index the Changes panel
- * diffs (`untracked-intent-index.ts`), so the header and the tree count a file alike. Paths are
- * repository-relative, so Git runs at the root. A nested repository is not counted: adding one
- * that has no commit ended the whole count with "does not have a commit checked out".
+ * Line counts of the untracked files, from `countAllUntrackedLines` in `untracked-files.ts`. Paths
+ * are repository-relative, so Git runs at the root.
  */
 async function loadUntrackedNumstat(projectPath: string, paths: readonly string[]) {
-  const files = paths.filter((entry) => !entry.endsWith('/'))
-  if (files.length === 0) return new Map<string, LineStats>()
+  if (paths.length === 0) return new Map<string, LineStats>()
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
-  return (await untrackedLineCounts(root, files)) ?? new Map<string, LineStats>()
+  return (await countAllUntrackedLines(root, paths)) ?? new Map<string, LineStats>()
 }
 
 export async function resolveUntrackedStatus(

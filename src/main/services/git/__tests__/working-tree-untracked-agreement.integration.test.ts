@@ -130,7 +130,12 @@ describe(
 
       const diff = await expectTreeToMatchStatus(repository)
 
-      expect(diff.files.find((file) => file.path === 'kept.txt')?.omitted).toBeUndefined()
+      const row = diff.files.find((file) => file.path === 'kept.txt')
+      expect(row?.omitted).toBeUndefined()
+      expect(row?.diff).toContain('\ndeleted file mode ')
+      // Status names the row as the tree shows it: the deletion a commit would record.
+      const status = await getGitStatus(repository)
+      expect(status.changedFiles.find((file) => file.path === 'kept.txt')?.status).toBe('deleted')
     })
 
     it('says so when the untracked files could not be listed', async () => {

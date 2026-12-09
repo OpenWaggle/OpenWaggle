@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
@@ -62,17 +62,25 @@ describe(
       expect(rows[1]?.diff).toContain('\n+changed\n')
     })
 
-    it('shows the file, not a text conversion of it', async () => {
+    it('shows a binary file through the person’s text conversion, tracked and untracked', async () => {
+      // `cat -v` turns the NUL byte that makes Git call these files binary into `^@`.
       const { repository } = await createRepositoryWithWorktree()
-      await writeFile(path.join(repository, '.gitattributes'), '*.txt diff=shout\n')
-      await git(repository, ['config', 'diff.shout.textconv', 'tr a-z A-Z <'])
-      await writeFile(path.join(repository, 'seed.txt'), 'seed changed\n')
-      await writeFile(path.join(repository, 'new.txt'), 'quiet\n')
+      await writeFile(path.join(repository, '.gitattributes'), '*.dat diff=visible\n')
+      await writeFile(path.join(repository, 'kept.dat'), 'before\0\n')
+      await git(repository, ['add', '--all'])
+      await git(repository, ['commit', '-m', 'A binary file'])
+      await git(repository, ['config', 'diff.visible.textconv', 'cat -v'])
+      await writeFile(path.join(repository, 'kept.dat'), 'after\0\n')
+      await writeFile(path.join(repository, 'new.dat'), 'fresh\0\n')
 
       const { rows } = await rowsAndStatus(repository)
 
-      expect(rows.find((row) => row.path === 'seed.txt')?.diff).toContain('\n+seed changed\n')
-      expect(rows.find((row) => row.path === 'new.txt')?.diff).toContain('\n+quiet\n')
+      const kept = rows.find((row) => row.path === 'kept.dat')
+      const fresh = rows.find((row) => row.path === 'new.dat')
+      expect(kept?.omitted).toBeUndefined()
+      expect(kept?.diff).toContain('\n-before^@\n+after^@\n')
+      expect(fresh?.omitted).toBeUndefined()
+      expect(fresh?.diff).toContain('\n+fresh^@\n')
     })
 
     it('lists a submodule with untracked content under diff.submodule=log', async () => {
@@ -100,5 +108,67 @@ describe(
       expect(paths).toEqual(['library', 'library-source/'])
       expect(paths).toEqual(statusPaths)
     })
+
+    it.each([undefined, 'all', 'dirty', 'untracked', 'none'])(
+      'lists a submodule with untracked or modified content as Status does, diff.ignoreSubmodules=%s',
+      async (value) => {
+        const repository = await repositoryWithSubmodule()
+        if (value !== undefined) await git(repository, ['config', 'diff.ignoreSubmodules', value])
+        await writeFile(path.join(repository, 'library', 'untracked.txt'), 'untracked\n')
+        const onlyUntracked = await treeAndStatusCounts(repository)
+        await writeFile(path.join(repository, 'library', 'lib.txt'), 'lib changed\n')
+        const modified = await treeAndStatusCounts(repository)
+
+        expect(onlyUntracked.tree).toEqual(onlyUntracked.status)
+        expect(modified.tree).toEqual(modified.status)
+      },
+    )
+
+    it('counts lines as the tree does with diff.relative and a project opened at a subfolder', async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      await mkdir(path.join(repository, 'sub'))
+      await writeFile(path.join(repository, 'sub', 'a.txt'), 'one\n')
+      await git(repository, ['add', '--all'])
+      await git(repository, ['commit', '-m', 'A subfolder'])
+      await git(repository, ['config', 'diff.relative', 'true'])
+      await writeFile(path.join(repository, 'sub', 'a.txt'), 'one\ntwo\n')
+
+      const status = await getGitStatus(path.join(repository, 'sub'))
+
+      expect(status.changedFiles.map((file) => [file.path, file.additions])).toEqual([
+        ['sub/a.txt', 1],
+      ])
+    })
   },
 )
+
+async function repositoryWithSubmodule() {
+  const { repository } = await createRepositoryWithWorktree()
+  const library = path.join(repository, 'library-source')
+  await mkdir(library)
+  await git(library, ['init', '--initial-branch=main'])
+  await writeFile(path.join(library, 'lib.txt'), 'lib\n')
+  await git(library, ['add', 'lib.txt'])
+  await git(library, ['-c', 'user.name=T', '-c', 'user.email=t@e', 'commit', '-m', 'Library'])
+  await git(repository, [
+    '-c',
+    'protocol.file.allow=always',
+    'submodule',
+    'add',
+    library,
+    'library',
+  ])
+  await git(repository, ['commit', '-m', 'Add the library'])
+  await rm(library, { recursive: true, force: true })
+  return repository
+}
+
+/** Each changed file of the tree and of Status, with its line counts. */
+async function treeAndStatusCounts(repository: string) {
+  const result = await getGitDiff(repository)
+  if (!result.ok) throw new Error(`The diff failed: ${result.message}`)
+  const status = await getGitStatus(repository)
+  const counts = (files: readonly { path: string; additions: number; deletions: number }[]) =>
+    files.map((file) => `${file.path} +${String(file.additions)} -${String(file.deletions)}`).sort()
+  return { tree: counts(result.files), status: counts(status.changedFiles) }
+}

@@ -171,6 +171,8 @@ async function assertGitRepository(projectPath: string) {
 }
 
 async function loadGitStatusCommandResults(projectPath: string) {
+  // Paths from the repository root, as the Changes panel reads them, whatever `diff.relative` says.
+  const numstat = [...GIT_RAW_PATHS, 'diff', '--no-relative']
   const [
     branchResult,
     porcelainResult,
@@ -181,9 +183,9 @@ async function loadGitStatusCommandResults(projectPath: string) {
   ] = await Promise.all([
     runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z']),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--numstat', '-z', 'HEAD']),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--cached', '--numstat', '-z']),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--numstat', '-z']),
+    runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD']),
+    runGit(projectPath, [...numstat, '--cached', '--numstat', '-z']),
+    runGit(projectPath, [...numstat, '--numstat', '-z']),
     runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}']),
   ])
   return {
