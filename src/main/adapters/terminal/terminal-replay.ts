@@ -36,8 +36,10 @@ export const PREVIOUS_TERMINAL_SESSION_SEPARATOR =
  * What separates a new shell's output from the history it starts below. The Host saves it after
  * that history too, so a later cold replay still shows this banner and the old shell's last row:
  * without it the new shell's first prompt, which starts with a carriage return, drew over that row.
+ * `history` is what the replay shows: sanitized, so a line break followed only by sequences the
+ * replay drops still counts as the last thing written.
  */
-export function coldReplaySessionBoundary(history: string) {
+function coldReplaySessionBoundary(history: string) {
   const trailingLineBreak = history.endsWith('\n') ? '' : COLD_REPLAY_TRAILING_LINE_BREAK
   return trailingLineBreak + COLD_REPLAY_STATE_BOUNDARY + PREVIOUS_TERMINAL_SESSION_SEPARATOR
 }
@@ -47,6 +49,11 @@ export function coldReplaySessionBoundary(history: string) {
  * The historical body comes first: even an unrecognized old control cannot
  * erase or restyle the boundary label or leak state into the new prompt.
  */
+/** The boundary the Host saves after `history`, built from the same text the replay shows. */
+export function savedColdReplaySessionBoundary(history: string) {
+  return coldReplaySessionBoundary(stripTerminalReplaySequences(history))
+}
+
 export function coldTerminalReplay(history: string) {
   if (history.length === 0) return ''
   const sanitized = stripTerminalReplaySequences(history)
