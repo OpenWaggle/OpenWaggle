@@ -56,7 +56,13 @@ function countLabel(files: ChatFolderFiles) {
 
 function moreFilesLabel(files: ChatFolderFiles) {
   const more = files.fileCount - files.addedByYou.length - files.madeHere.length
-  if (files.fileCountCapped) return `More than ${more.toLocaleString()} more files`
+  // A listing cut short knows only a lower bound: by the file limit the folder holds more, but by
+  // the folders or entries it may read, the unread part may hold no file at all.
+  if (files.fileCountCapped) {
+    return more > 0
+      ? `At least ${more.toLocaleString()} more files`
+      : 'Some files may not be listed'
+  }
   if (more <= 0) return null
   return more === 1 ? '1 more file' : `${more.toLocaleString()} more files`
 }
@@ -118,7 +124,7 @@ function ChatFolderFilesPanel({
   return (
     <>
       <div className="max-h-80 overflow-y-auto overscroll-contain">
-        {files.fileCount === 0 ? (
+        {files.fileCount === 0 && !files.fileCountCapped ? (
           <p className="px-2.5 py-2 text-sm text-text-tertiary">No files yet</p>
         ) : (
           <>

@@ -38,7 +38,10 @@ export interface ChatFolderFiles {
   readonly madeHere: readonly string[]
   /** Files in the folder, in every folder down, up to a limit. */
   readonly fileCount: number
-  /** The folder holds more files than `fileCount`, where counting stopped. */
+  /**
+   * Counting stopped before the end of the folder: at the file limit, so it holds more files than
+   * `fileCount`, or at a limit on folders or entries read, so it may.
+   */
   readonly fileCountCapped: boolean
 }
 
