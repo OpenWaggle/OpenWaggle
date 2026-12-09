@@ -154,6 +154,36 @@ describe('the working-tree diff of untracked files', { timeout: REAL_GIT_TEST_TI
     expect(fileOf(result, 'nested/').omitted).toBe('nested-repository')
   })
 
+  it('gives a submodule with an untracked file inside one row, not the file', async () => {
+    const { repository } = await createRepositoryWithWorktree()
+    const library = path.join(repository, 'library-source')
+    await mkdir(library)
+    await git(library, ['init', '--initial-branch=main'])
+    await writeFile(path.join(library, 'lib.txt'), 'lib\n')
+    await git(library, ['add', 'lib.txt'])
+    await git(library, ['-c', 'user.name=T', '-c', 'user.email=t@e', 'commit', '-m', 'Library'])
+    await git(repository, [
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      'add',
+      library,
+      'library',
+    ])
+    await git(repository, ['commit', '-m', 'Add the library'])
+    await writeFile(path.join(repository, 'library', 'inside.txt'), 'inside\n')
+
+    const result = await workingTreeDiff(repository)
+
+    // Status lists the submodule as changed, so the tree does too.
+    const listed = result.files.map((file) => file.path)
+    expect(listed).toEqual(['library', 'library-source/'])
+    expect(listed).toEqual(
+      (await getGitStatus(repository)).changedFiles.map((file) => file.path).sort(),
+    )
+    expect(fileOf(result, 'library').diff).toContain('-dirty')
+  })
+
   it('lists an untracked file in a repository with no commit yet', async () => {
     const { repository } = await createRepositoryWithWorktree()
     // Inside the fixture repository, so its teardown removes it.

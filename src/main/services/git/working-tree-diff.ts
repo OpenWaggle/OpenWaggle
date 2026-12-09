@@ -156,6 +156,13 @@ export async function getWorkingTreeDiff(projectPath: string) {
           ...GIT_RAW_PATHS,
           '-c',
           `core.bigFileThreshold=${String(WORKING_TREE_DIFF_BUDGET)}`,
+          /*
+           * `git diff` hides a submodule whose only change is an untracked file, which Status
+           * lists. As a default, not the flag, it still yields to `submodule.<name>.ignore`, as
+           * Status does.
+           */
+          '-c',
+          'diff.ignoreSubmodules=none',
           'diff',
           '--patch',
           '--find-renames',
