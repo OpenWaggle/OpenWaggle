@@ -56,11 +56,11 @@ function countLabel(files: ChatFolderFiles) {
 
 function moreFilesLabel(files: ChatFolderFiles) {
   const more = files.fileCount - files.addedByYou.length - files.madeHere.length
-  // A listing cut short by the folders or entries it may read can have found no file it did not
-  // list; it only knows it did not read everything.
+  // A listing cut short knows only a lower bound: by the file limit the folder holds more, but by
+  // the folders or entries it may read, the unread part may hold no file at all.
   if (files.fileCountCapped) {
     return more > 0
-      ? `More than ${more.toLocaleString()} more files`
+      ? `At least ${more.toLocaleString()} more files`
       : 'Some files may not be listed'
   }
   if (more <= 0) return null

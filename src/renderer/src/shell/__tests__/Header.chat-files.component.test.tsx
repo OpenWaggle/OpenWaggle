@@ -161,7 +161,7 @@ describe('The header Files button in a Chat', () => {
         fileCountCapped: true,
       }),
       'Files 1,000+',
-      'More than 998 more files',
+      'At least 998 more files',
     ],
     [
       'a folder whose listing stopped at the folders it may read, every file found listed',

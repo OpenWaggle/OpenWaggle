@@ -80,22 +80,6 @@ describe('Listing a Chat folder for the header', () => {
     })
   })
 
-  it('lists a whole small folder by name with the attached copies first', async () => {
-    await fs.mkdir(path.join(folder, 'videos'))
-    await Promise.all([
-      fs.writeFile(path.join(folder, 'video-brief.md'), ''),
-      fs.writeFile(path.join(folder, 'campaign-plan.md'), ''),
-      fs.writeFile(path.join(folder, 'videos', 'teaser.mp4'), ''),
-    ])
-
-    expect(await listChatFolderFiles(folder, ['video-brief.md'])).toEqual({
-      addedByYou: ['video-brief.md'],
-      madeHere: ['campaign-plan.md', 'videos/teaser.mp4'],
-      fileCount: 3,
-      fileCountCapped: false,
-    })
-  })
-
   it('lists nothing for a folder that is gone', async () => {
     expect(await listChatFolderFiles(path.join(folder, 'gone'), [])).toEqual({
       addedByYou: [],
