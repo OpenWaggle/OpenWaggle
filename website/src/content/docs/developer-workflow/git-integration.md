@@ -80,7 +80,7 @@ On the default branch itself, the branch and its base are the same commit, so **
 
 Pick a file in the changed-file tree. The tree groups files by folder and shows a status letter, such as `A` for added, `M` for modified or `D` for deleted, with the added and removed line counts. Drag its edge to resize it, or focus the edge and use `ArrowLeft` and `ArrowRight`.
 
-Some files are listed without their lines, with a note in the tree saying why:
+Some files are listed without their lines. The note in the tree, and on the file's card in the diff, says why:
 
 | Note | What it means |
 | --- | --- |
