@@ -20,12 +20,22 @@ const OMISSION_LABEL: Record<GitDiffOmission, string> = {
  */
 const NOTE_STYLE = { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 } as const
 
-/** Why a changed file is listed without its lines; its whole text stays its title. */
+/**
+ * Why a changed file is listed without its lines; its whole text stays its title. Below about one
+ * ellipsis of room (9.7 px at 12 px) Chromium drops the ellipsis and clips the text, which drew a
+ * stray dot after the name, so the text, at least `min-w-3` wide (0.75 rem, its `text-xs` size),
+ * wraps whole onto a second line the one-line wrapper clips, after a spacer that holds the first
+ * line's height. Not a size container: it would take the note out of the width Pierre's card
+ * header sizes to its content.
+ */
 export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmission }) {
   const label = OMISSION_LABEL[omitted]
   return (
-    <span title={label} style={NOTE_STYLE} className="truncate text-xs text-text-tertiary">
-      {label}
+    <span style={NOTE_STYLE} className="flex h-lh flex-wrap overflow-hidden text-xs">
+      <span aria-hidden="true" className="h-lh" />
+      <span title={label} className="min-w-3 grow basis-0 truncate text-text-tertiary">
+        {label}
+      </span>
     </span>
   )
 }
