@@ -12,10 +12,13 @@ const OMISSION_LABEL: Record<GitDiffOmission, string> = {
 }
 
 /**
- * The note's style beside a file name: it shrinks a thousand times faster than the name, down to
- * nothing, so in a narrow navigator (220 px) the name stays readable and the note truncates.
+ * The note's style beside a file name: it starts from nothing (basis 0) and grows into the room
+ * the name leaves, truncating at its end, so the name keeps its own width until the row is
+ * narrower than the name alone. Not a shrink ratio: flex shrink is weighted by base size, so a
+ * note shrinking even 1,000 times faster left the name a sub-pixel share of the overflow, and its
+ * ellipsis drew "…g.txt".
  */
-const NOTE_STYLE = { flexShrink: 1_000, minWidth: 0 } as const
+const NOTE_STYLE = { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 } as const
 
 /** Why a changed file is listed without its lines; its whole text stays its title. */
 export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmission }) {
@@ -27,13 +30,18 @@ export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmissio
   )
 }
 
+/** A rename's old name keeps its own width before the note, and truncates once the room is gone. */
+const RENAMED_STYLE = { minWidth: 0 } as const
+
 /**
  * Pierre wraps a card's filename-suffix content in a slotted element beside the title, which
- * keeps its content's width unless told otherwise. It gives way a thousand times faster than the
- * title, so a narrow diff column (about 210 px) truncates the note, never the file name.
+ * keeps its content's width unless told otherwise. As the tree's note does (`NOTE_STYLE`), it
+ * starts from nothing and grows into what the title leaves, so a narrow diff column (about 210 px)
+ * truncates the note, never the file name; a shrink ratio still cut the title by a sub-pixel.
+ * Pierre's title is untouched, and only a card without lines fills this slot.
  */
 export const OMITTED_CARD_HEADER_CSS = `
-slot[name="header-filename-suffix"]::slotted(*) { min-width: 0; flex-shrink: 1000; }
+slot[name="header-filename-suffix"]::slotted(*) { flex: 1 1 0; min-width: 0; }
 `
 
 /**
@@ -47,7 +55,7 @@ export function OmittedCardSuffix({ file }: { readonly file: GitFileDiff }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       {renamed === null ? null : (
-        <span title={renamed} style={NOTE_STYLE} className="truncate text-xs text-text-tertiary">
+        <span title={renamed} style={RENAMED_STYLE} className="truncate text-xs text-text-tertiary">
           {renamed}
         </span>
       )}
