@@ -28,6 +28,8 @@ OpenWaggle still opens and keeps updating on macOS 12 through 13.3, but those ve
 
 You also need access to an AI provider, through an API key, a sign-in or another supported setup (see [Providers and models](/docs/providers/overview)), and an internet connection when you use hosted models.
 
+The **Working tree** tab of the [diff panel](/docs/developer-workflow/git-integration) needs Git 2.28 or later.
+
 ## Install from a download
 
 Download the file for your platform from [GitHub Releases](https://github.com/OpenWaggle/OpenWaggle/releases) and install it:

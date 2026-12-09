@@ -2,10 +2,11 @@ import { access, constants, copyFile, lstat, mkdtemp, rm } from 'node:fs/promise
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { nulSeparatedEntries, streamGit } from '../../adapters/git/stream-git'
+import { readEnvironmentVariables } from '../../env'
 import { createLogger } from '../../logger'
 import { runGit } from './shared'
 import { filesOfFailedFilter } from './repository-root'
-import { GIT_LITERAL_PATHS, GIT_RAW_PATHS } from './status-constants'
+import { GIT_LITERAL_PATHS, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
 import { parseNumstat } from './status-parse'
 
 /**
@@ -56,21 +57,16 @@ const COUNT_ATTEMPTS = 3
 const EXCLUSION_LIMIT = 1_000
 
 /**
- * Git's messages in English whatever the person's locale, for the stderr matched here. `LC_ALL`
- * would also change a text converter's character set; with it empty, `LC_MESSAGES` decides the
- * messages, and gettext ignores `LANGUAGE` when that is `C`.
+ * Git's messages in English whatever the person's locale, for the stderr matched here, with
+ * `LC_ALL` emptied and `LC_MESSAGES=C` (gettext ignores `LANGUAGE` when that is `C`). `LC_ALL=C`
+ * would also change a text converter's character set: emptied, the set comes from `LC_CTYPE` or
+ * `LANG`, so the Host's own `LC_ALL` is passed on as `LC_CTYPE` when it was the set's source.
  */
-export const ENGLISH_GIT_MESSAGES = { LC_ALL: '', LC_MESSAGES: 'C' } as const
-
 function scratchIndexEnv(index: string) {
-  return { GIT_INDEX_FILE: index, ...ENGLISH_GIT_MESSAGES }
+  const { LC_ALL } = readEnvironmentVariables(['LC_ALL'])
+  const characterSet = LC_ALL === undefined ? {} : { LC_CTYPE: LC_ALL }
+  return { GIT_INDEX_FILE: index, LC_ALL: '', LC_MESSAGES: 'C', ...characterSet }
 }
-
-/**
- * A scratch index is written by `git add` and read by `git diff` only. With `core.splitIndex` each
- * write would also leave a `sharedindex.<hash>` in the repository's `.git`.
- */
-export const SCRATCH_INDEX_CONFIG = ['-c', 'core.splitIndex=false'] as const
 
 export interface UntrackedFile {
   readonly path: string

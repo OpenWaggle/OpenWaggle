@@ -1,6 +1,7 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
+import { submoduleDiffConfig, untrackedFilesHidden } from './repository-root'
 import { isGitRepository, runGit } from './shared'
 import {
   DIFF_GIT_MAX_BUFFER,
@@ -170,9 +171,16 @@ async function assertGitRepository(projectPath: string) {
   }
 }
 
+/** Under `status.showUntrackedFiles=no` the numstats leave out what `git status` hides. */
+async function statusSubmoduleConfig(projectPath: string) {
+  if (!(await untrackedFilesHidden(projectPath))) return []
+  return submoduleDiffConfig(projectPath, true)
+}
+
 async function loadGitStatusCommandResults(projectPath: string) {
   // Paths from the repository root, as the Changes panel reads them, whatever `diff.relative` says.
-  const numstat = [...GIT_RAW_PATHS, 'diff', '--no-relative']
+  const submodules = await statusSubmoduleConfig(projectPath)
+  const numstat = [...GIT_RAW_PATHS, ...submodules, 'diff', '--no-relative']
   const [
     branchResult,
     porcelainResult,

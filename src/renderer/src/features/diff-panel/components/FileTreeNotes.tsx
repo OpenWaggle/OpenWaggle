@@ -1,4 +1,5 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
+import { parseCodeViewItems } from '@/features/diff-panel/lib/code-view-items'
 import { fileChangeStats } from '@/features/diff-panel/lib/navigator-tree'
 import { FileChangeBadges } from './FileChangeBadges'
 
@@ -26,11 +27,19 @@ export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmissio
   )
 }
 
-/** A card without lines says what the tree row says: why, and the row's counts. */
+/**
+ * A card without lines says what the tree row says: why, and the row's counts and status. A file
+ * card has no change icon or old name of its own, so a rename's old name, read from the patch
+ * header, is said here too.
+ */
 export function OmittedCardNote({ file }: { readonly file: GitFileDiff }) {
   if (file.omitted === undefined) return null
+  const renamedFrom = parseCodeViewItems([file])[0]?.fileDiff.prevName
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex min-w-0 items-center gap-1.5">
+      {renamedFrom === undefined ? null : (
+        <span className="truncate text-xs text-text-tertiary">Renamed from {renamedFrom}</span>
+      )}
       <FileOmissionNote omitted={file.omitted} />
       <FileChangeBadges stats={fileChangeStats(file)} />
     </span>

@@ -30,6 +30,8 @@ vi.mock('../shared', async (importOriginal) => {
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 const FILES_PER_FOLDER = 500
 const WRITE_BATCH = 500
+/** A node_modules not ignored yet; one pathspec per file took 5.8 s here, one `add --all` 0.6 s. */
+const MANY_FILES = 20_000
 
 afterEach(() => {
   recorded.adds.length = 0
@@ -76,6 +78,16 @@ describe(
       expect(fewAdds).toHaveLength(1)
       expect(recorded.adds).toEqual(fewAdds)
       expect([few.additions, many.additions]).toEqual([20, 200])
+    })
+
+    it(`counts ${String(MANY_FILES)} untracked files with one add`, async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      await writeUntracked(repository, 0, MANY_FILES)
+
+      const status = await getGitStatus(repository)
+
+      expect(status.additions).toBe(MANY_FILES)
+      expect(recorded.adds).toHaveLength(1)
     })
   },
 )

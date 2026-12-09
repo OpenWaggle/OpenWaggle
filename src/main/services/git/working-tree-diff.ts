@@ -14,34 +14,16 @@ import {
   WORKING_TREE_DIFF_HEADER_BUDGET,
 } from './bounded-diff-parse'
 import { resolveRepositoryRoot } from './repository-root'
-import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS } from './status-constants'
+import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
 import { parseNumstat } from './status-parse'
-import {
-  inspectUntrackedFiles,
-  SCRATCH_INDEX_CONFIG,
-  type UntrackedFile,
-  withIntentToAddIndex,
-} from './untracked-files'
-import { filesOfFailedFilter, untrackedFilesHidden } from './repository-root'
+import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'
+import { filesOfFailedFilter, submoduleDiffConfig, untrackedFilesHidden } from './repository-root'
 import { listUntrackedFiles } from './untracked-files'
 
 const logger = createLogger('working-tree-diff')
 const FAILED_TO_LOAD_DIFF_MESSAGE = 'Failed to load Git diff.'
 
 type LineCounts = ReadonlyMap<string, { readonly additions: number; readonly deletions: number }>
-
-/**
- * How submodules are compared, as `git status` compares them: by the person's
- * `diff.ignoreSubmodules`, which both commands honour. Unset, `git diff` still hides a submodule
- * whose only change is untracked content while `git status` lists it, so `none` is set, or
- * `untracked` when `status.showUntrackedFiles=no` (`untrackedHidden`) makes `git status` hide that
- * submodule too. As config, not the flag, it still yields to `submodule.<name>.ignore`.
- */
-async function submoduleDiffConfig(projectPath: string, untrackedHidden: boolean) {
-  const configured = await runGit(projectPath, ['config', '--get', 'diff.ignoreSubmodules'])
-  if (configured.code === 0 && configured.stdout.trim() !== '') return []
-  return ['-c', `diff.ignoreSubmodules=${untrackedHidden ? 'untracked' : 'none'}`]
-}
 
 /** The untracked files the tree lists: none, with no walk, when the repository hides them. */
 async function listShownUntrackedFiles(root: string, untrackedHidden: boolean) {

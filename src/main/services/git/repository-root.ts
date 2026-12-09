@@ -35,6 +35,27 @@ export async function untrackedFilesHidden(projectPath: string) {
   return setting.code === 0 && setting.stdout.trim() === 'false'
 }
 
+/** `diff.ignoreSubmodules` values under which `git status` already hides untracked content. */
+const HIDES_UNTRACKED_CONTENT = new Set(['untracked', 'dirty', 'all'])
+
+/**
+ * How submodules are compared, as `git status` compares them: by the person's
+ * `diff.ignoreSubmodules`, which both commands honour. Unset, `git diff` still hides a submodule
+ * whose only change is untracked content while `git status` lists it, so `none` is set. When
+ * `status.showUntrackedFiles=no` (`untrackedHidden`), `git status` hides that submodule under any
+ * value, while `git diff` lists it under `none` (set or unset here), so `untracked` is set unless
+ * the value already hides more. As config, not the flag, it still yields to
+ * `submodule.<name>.ignore`.
+ */
+export async function submoduleDiffConfig(projectPath: string, untrackedHidden: boolean) {
+  const read = await runGit(projectPath, ['config', '--get', 'diff.ignoreSubmodules'])
+  const configured = read.code === 0 ? read.stdout.trim() : ''
+  if (untrackedHidden) {
+    return HIDES_UNTRACKED_CONTENT.has(configured) ? [] : ['-c', 'diff.ignoreSubmodules=untracked']
+  }
+  return configured === '' ? ['-c', 'diff.ignoreSubmodules=none'] : []
+}
+
 /** `git check-attr -z` answers three fields a path: the path, the attribute and its value. */
 const CHECK_ATTR_FIELDS = 3
 
@@ -49,12 +70,16 @@ export async function filesOfFailedFilter(root: string, stderr: string, paths: r
   if (filter === undefined || paths.length === 0) return matched
   // Streamed: three fields for each of up to every untracked file would pass a buffered read.
   const fields: string[] = []
-  const entries = nulSeparatedEntries((field) => {
-    fields.push(field)
-    if (fields.length < CHECK_ATTR_FIELDS) return
-    const [entry, , value] = fields.splice(0, CHECK_ATTR_FIELDS)
-    if (entry !== undefined && value === filter) matched.add(entry)
-  })
+  // An empty `filter=` is an empty field, kept so the triples stay aligned.
+  const entries = nulSeparatedEntries(
+    (field) => {
+      fields.push(field)
+      if (fields.length < CHECK_ATTR_FIELDS) return
+      const [entry, , value] = fields.splice(0, CHECK_ATTR_FIELDS)
+      if (entry !== undefined && value === filter) matched.add(entry)
+    },
+    { keepEmptyFields: true },
+  )
   const checked = await streamGit(
     root,
     ['check-attr', '-z', '--stdin', 'filter'],
