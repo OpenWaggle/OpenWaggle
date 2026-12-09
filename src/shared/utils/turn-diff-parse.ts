@@ -16,9 +16,11 @@ export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
   const chunks = normalized.split(/^diff --git /m).filter((chunk) => chunk.trim().length > 0)
 
   const byPath = new Map<string, TurnDiffFileSummary>()
+  const binaryPaths = new Set<string>()
   for (const chunk of chunks) {
     const summary = summarizeChunk(chunk)
     if (!summary) continue
+    if (BINARY_SECTION.test(chunk)) binaryPaths.add(summary.path)
     const known = byPath.get(summary.path)
     byPath.set(
       summary.path,
@@ -32,7 +34,11 @@ export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
     )
   }
 
-  const sorted: TurnDiffFileSummary[] = [...byPath.values()].toSorted((left, right) =>
+  // `--numstat` counts a path with a binary side as binary (`- -`), whatever its text side added.
+  const counted = [...byPath.values()].map((summary) =>
+    binaryPaths.has(summary.path) ? { path: summary.path, additions: 0, deletions: 0 } : summary,
+  )
+  const sorted: TurnDiffFileSummary[] = counted.toSorted((left, right) =>
     left.path.localeCompare(right.path),
   )
   return sorted
@@ -101,6 +107,8 @@ function resolveChunkPath(lines: readonly string[]) {
 }
 
 const HUNK_START = /^@@/mu
+/** The line Git prints for a binary section in place of its lines, with or without `--binary`. */
+const BINARY_SECTION = /^(?:Binary files .+ differ|GIT binary patch)$/mu
 
 /** One patch after another, each starting on its own line. */
 function joinPatches(first: string, second: string) {
@@ -117,6 +125,15 @@ function headerOf(file: GitFileDiff) {
 /** Git counts a path with a binary side as binary; otherwise the first section's reason stands. */
 function mergedOmission(first: GitDiffOmission | undefined, second: GitDiffOmission | undefined) {
   return first === 'binary' || second === 'binary' ? 'binary' : (first ?? second)
+}
+
+/**
+ * Why a section has no lines: its row's reason, or `binary` for a section Git printed as binary,
+ * which the Branch diff and a Turn do not mark. A binary section is so never taken as an empty
+ * file's side of a type change.
+ */
+function sectionOmission(file: GitFileDiff) {
+  return file.omitted ?? (BINARY_SECTION.test(headerOf(file)) ? 'binary' : undefined)
 }
 
 /** A whole file's deletion or creation, read from its section of a diff. */
@@ -156,9 +173,8 @@ function wholeFileSide(diff: string, sign: '-' | '+') {
   const lines = (diff.endsWith('\n') ? diff.slice(0, -1) : diff).split('\n')
   const firstHunk = lines.findIndex((line) => line.startsWith('@@'))
   const header = lines.slice(1, firstHunk === -1 ? undefined : firstHunk)
-  const body =
-    firstHunk === -1 ? [] : lines.slice(firstHunk).filter((line) => !line.startsWith('@@'))
-  // A context line, or the other side's, is no whole file's deletion or creation.
+  const body = firstHunk === -1 ? [] : lines.slice(firstHunk + 1)
+  // Git prints a whole file as one hunk: a context line, the other side's or a second hunk is not.
   if (body.some((line) => !line.startsWith(sign) && !line.startsWith('\\'))) return null
   const { mode, objectId, fileLine } = headerFields(header, sign)
   if (mode === undefined) return null
@@ -194,21 +210,23 @@ function typeChangePatch(first: GitFileDiff, second: GitFileDiff) {
     before.objectId === undefined || after.objectId === undefined
       ? []
       : [`index ${before.objectId}..${after.objectId}`]
-  const lines = [before.diffLine, `old mode ${before.mode}`, `new mode ${after.mode}`, ...ids]
-  if (before.count + after.count > 0) {
-    lines.push(
+  const header = [before.diffLine, `old mode ${before.mode}`, `new mode ${after.mode}`, ...ids]
+  if (before.count + after.count === 0) return `${header.join('\n')}\n`
+  // `concat`, not `push(...lines)`: V8 throws past about 120,000 call arguments, a file's lines.
+  const lines = header.concat(
+    [
       before.fileLine ?? (after.fileLine ?? '').replace(/^\+\+\+ ("?)b\//u, '--- $1a/'),
       after.fileLine ?? (before.fileLine ?? '').replace(/^--- ("?)a\//u, '+++ $1b/'),
       `@@ -${hunkRange(before.count)} +${hunkRange(after.count)} @@`,
-      ...before.lines,
-      ...after.lines,
-    )
-  }
+    ],
+    before.lines,
+    after.lines,
+  )
   return `${lines.join('\n')}\n`
 }
 
 function mergeFileDiff(first: GitFileDiff, second: GitFileDiff) {
-  const omitted = mergedOmission(first.omitted, second.omitted)
+  const omitted = mergedOmission(sectionOmission(first), sectionOmission(second))
   if (omitted === undefined) {
     const merged: GitFileDiff = {
       path: first.path,

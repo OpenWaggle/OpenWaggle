@@ -211,11 +211,6 @@ async function loadGitStatusCommandResults(projectPath: string) {
 }
 
 /**
- * The numstats again without the changed files of a required clean filter that failed, which
- * ended them: the Working tree list shows those files unreadable with no counts, and the others
- * keep theirs in both. Any other failure is kept, as before.
- */
-/**
  * The numstat against the tree the Working tree list compares with: HEAD, or before the first
  * commit the empty tree. Summing the staged and unstaged numstats there counted a staged file
  * edited again twice, so Status, the header and the commit dialog disagreed with the tree.
@@ -234,6 +229,11 @@ async function numstatAgainstBase(
   return { base, numstatHeadResult: counted }
 }
 
+/**
+ * The numstats again without the changed files of a required clean filter that failed, which
+ * ended them: the Working tree list shows those files unreadable with no counts, and the others
+ * keep theirs in both. Any other failure is kept, as before.
+ */
 async function numstatsWithoutFailedFilter(
   projectPath: string,
   numstat: readonly string[],

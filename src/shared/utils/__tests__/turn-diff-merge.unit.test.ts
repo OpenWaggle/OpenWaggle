@@ -1,6 +1,11 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import { describe, expect, it } from 'vitest'
 import { mergeFileDiffsByPath, splitUnifiedDiffIntoFileDiffs } from '../turn-diff-parse'
+import {
+  BINARY_MODIFIED_DIFF,
+  BINARY_TO_SYMLINK_DIFF,
+  SYMLINK_TO_BINARY_DIFF,
+} from './binary-type-change.test-fixtures'
 
 const file = (
   path: string,
@@ -88,7 +93,7 @@ describe('mergeFileDiffsByPath', () => {
     ])
   })
 
-  it('takes both object ids, several hunks, an empty side and CRLF lines into the one hunk', () => {
+  it('takes both object ids, an empty side and CRLF lines into the one hunk', () => {
     const emptyFile = 'diff --git a/e b/e\ndeleted file mode 100644\nindex e69de29..0000000\n'
     const link = [
       'diff --git a/e b/e',
@@ -98,13 +103,12 @@ describe('mergeFileDiffsByPath', () => {
       '+++ b/e',
       '@@ -0,0 +1,2 @@',
       '+a\r',
-      '@@ -0,0 +3 @@',
       '+b',
       '\\ No newline at end of file',
       '',
     ].join('\n')
 
-    const [merged] = mergeFileDiffsByPath([file('e', emptyFile, 0, 0), file('e', link, 3, 0)])
+    const [merged] = mergeFileDiffsByPath([file('e', emptyFile, 0, 0), file('e', link, 2, 0)])
 
     expect(merged?.diff).toBe(
       [
@@ -121,6 +125,38 @@ describe('mergeFileDiffsByPath', () => {
         '',
       ].join('\n'),
     )
+  })
+
+  /*
+   * The lines were passed to `push` as call arguments. V8 (the Host and the renderer) throws
+   * "Maximum call stack size exceeded" past about 120,000 of them, Bun only past 500,000, so this
+   * runs in the Node tier too (`test:node-runtime:raw` covers src/shared). 200,000 short lines fit
+   * the diff's budget, so such a file reaches the merge, and its failure failed the whole list.
+   */
+  it('writes a type change with more lines than a call takes arguments', () => {
+    const lineCount = 200_000
+    const deleted = `${DELETED}--- a/link.txt\n+++ /dev/null\n@@ -1,${String(lineCount)} +0,0 @@\n${'-x\n'.repeat(lineCount)}`
+
+    const [merged] = mergeFileDiffsByPath([
+      file('link.txt', deleted, 0, lineCount),
+      file('link.txt', `${ADDED}${ADDED_HUNK}`, 1, 0),
+    ])
+
+    expect(merged?.diff).toContain(`@@ -1,${String(lineCount)} +1 @@\n-x\n`)
+    expect(merged?.diff.endsWith('-x\n+target.txt\n')).toBe(true)
+  })
+
+  // Git prints a whole file's deletion or creation as one hunk; a section of two is not one.
+  it('joins two sections of one path as text when one has more than one hunk', () => {
+    const twoHunks = `${ADDED}--- /dev/null\n+++ b/link.txt\n@@ -0,0 +1 @@\n+a\n@@ -0,0 +2 @@\n+b\n`
+    const deleted = `${DELETED}${DELETED_HUNK}`
+
+    const [merged] = mergeFileDiffsByPath([
+      file('link.txt', deleted, 0, 1),
+      file('link.txt', twoHunks, 2, 0),
+    ])
+
+    expect(merged?.diff).toBe(`${deleted}${twoHunks}`)
   })
 
   it('joins two sections of one path as text when one is not a whole file', () => {
@@ -177,6 +213,28 @@ describe('mergeFileDiffsByPath', () => {
 
     expect(merged).toEqual([
       file('a.dat', `${link}--- /dev/null\n+++ b/a.dat\n${binary}`, 0, 0, 'binary'),
+    ])
+  })
+
+  /*
+   * The Branch diff and a Turn do not mark a binary section, so the merge reads the section's own
+   * "Binary files" line: before, the binary side was taken as an empty file and the row was a text
+   * modification "+1" drawing only the link, or a file emptied.
+   */
+  it.each([
+    ['a binary file a symlink replaced', BINARY_TO_SYMLINK_DIFF],
+    ['a symlink a binary file replaced', SYMLINK_TO_BINARY_DIFF],
+  ])('makes a binary row of %s in a Turn, as numstat counts it', (_name, diff) => {
+    const [row, ...rest] = splitUnifiedDiffIntoFileDiffs(diff)
+
+    expect(rest).toEqual([])
+    expect(row).toMatchObject({ path: 'bin.dat', additions: 0, deletions: 0, omitted: 'binary' })
+    expect(row?.diff).toMatch(/^Binary files .* differ$/mu)
+  })
+
+  it('leaves a binary file changed in place as Git prints it', () => {
+    expect(splitUnifiedDiffIntoFileDiffs(BINARY_MODIFIED_DIFF)).toEqual([
+      file('plain.dat', BINARY_MODIFIED_DIFF, 0, 0),
     ])
   })
 

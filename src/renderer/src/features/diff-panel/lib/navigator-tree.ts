@@ -28,17 +28,28 @@ export const NAVIGATOR_ROOT_ID = ''
 
 /**
  * Git reports add/delete through the patch's mode header rather than a status
- * field, so derive the status from the patch we already have.
+ * field, so derive the status from the patch we already have. A row with both
+ * a deleted and a new file mode is a type change kept as its two sections (a
+ * binary side has no lines to write as one modification), so it is modified.
  */
 export function fileChangeStats(file: GitFileDiff) {
-  if (file.diff.includes('\nnew file mode ')) {
+  const added = file.diff.includes('\nnew file mode ')
+  const deleted = file.diff.includes('\ndeleted file mode ')
+  if (added && deleted) {
+    return {
+      status: 'modified',
+      additions: file.additions,
+      deletions: file.deletions,
+    } satisfies FileChangeStats
+  }
+  if (added) {
     return {
       status: 'added',
       additions: file.additions,
       deletions: file.deletions,
     } satisfies FileChangeStats
   }
-  if (file.diff.includes('\ndeleted file mode ')) {
+  if (deleted) {
     return {
       status: 'deleted',
       additions: file.additions,

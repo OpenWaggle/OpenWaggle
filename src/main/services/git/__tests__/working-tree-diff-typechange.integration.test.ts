@@ -111,8 +111,9 @@ describe('a file whose type changed', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () 
     const diff = await getGitBranchDiff(repository, 'main')
 
     if (!diff.ok) throw new Error(diff.message)
-    // The branch diff does not mark a binary side, so the link's line is counted.
-    expect(counts(diff.files)).toEqual(['bin.dat +1 -0', 'link.txt +1 -1', 'sym.txt +2 -1'])
+    // A binary side makes the row binary, as numstat's `- -` and the working tree's row.
+    expect(counts(diff.files)).toEqual(['bin.dat +0 -0', 'link.txt +1 -1', 'sym.txt +2 -1'])
+    expect(diff.files.find((file) => file.path === 'bin.dat')?.omitted).toBe('binary')
     expect(patchOf(diff.files, 'link.txt')).toBe(FILE_TO_SYMLINK_PATCH)
     expect(patchOf(diff.files, 'sym.txt')).toBe(SYMLINK_TO_FILE_PATCH)
   })
