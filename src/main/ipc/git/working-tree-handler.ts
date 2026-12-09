@@ -13,9 +13,9 @@ import { broadcastGitWorkingTreeChanged } from './working-tree-change-broadcast'
 const REVERT_ALL_CONFIRMATION_DETAIL =
   'This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If either would obstruct restoring HEAD, nothing is changed. This cannot be undone.'
 
-/** For a repository whose Git sets `status.showUntrackedFiles` to `no`: the revert keeps them. */
+/** When the effective `status.showUntrackedFiles` is `no` (usually the global config): the revert keeps them. */
 const REVERT_ALL_KEEPS_UNTRACKED_DETAIL =
-  "This resets all tracked and staged changes to HEAD. Untracked files are kept, because this repository sets Git's status.showUntrackedFiles to no, and so are ignored files and nested Git repositories. If any of them would obstruct restoring HEAD, nothing is changed. This cannot be undone."
+  'This resets all tracked and staged changes to HEAD. Untracked files are kept, because your Git settings set status.showUntrackedFiles to no, and so are ignored files and nested Git repositories. If any of them would obstruct restoring HEAD, nothing is changed. This cannot be undone.'
 
 const revertAllCandidateSchema = Schema.Struct({
   fingerprint: Schema.NullOr(Schema.String),
