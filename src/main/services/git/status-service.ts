@@ -1,9 +1,9 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
+import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
 import {
   englishGitMessages,
-  everythingBut,
   resolveRepositoryRoot,
   submoduleDiffConfig,
   trackedFilesOfFailedFilter,
@@ -165,7 +165,7 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
   }
   const value: GitDiffResult = {
     ok: true,
-    files: result.stdout.trim() ? parseUnifiedDiff(result.stdout) : [],
+    files: result.stdout.trim() ? mergeFileDiffsByPath(parseUnifiedDiff(result.stdout)) : [],
     // Only report a ref the caller did not choose: Automatic has to be auditable.
     ...(automatic ? { resolvedBaseRef: trimmed } : {}),
   }
@@ -234,7 +234,7 @@ async function numstatsWithoutFailedFilter(
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
   const filtered = await trackedFilesOfFailedFilter(root, failed.stderr, 'HEAD')
   if (filtered === null) return first
-  const pathspecs = everythingBut(filtered.keys())
+  const { pathspecs } = filtered
   const [numstatHeadResult, unstagedNumstatResult] = await Promise.all([
     runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD', ...pathspecs]),
     runGit(projectPath, [...numstat, '--numstat', '-z', ...pathspecs]),

@@ -81,6 +81,11 @@ export function StubCodeView({
 }: StubCodeViewProps) {
   const [scrolledItemId, setScrolledItemId] = useState<string | null>(null)
   useImperativeHandle(ref, () => ({ scrollTo: (target) => setScrolledItemId(target.id) }), [])
+  // As Pierre's CodeView does: two items of one id take the whole panel down.
+  const duplicate = items.find(
+    (item, index) => items.findIndex((other) => other.id === item.id) < index,
+  )
+  if (duplicate !== undefined) throw new Error(`CodeView.addItem: duplicate id "${duplicate.id}"`)
   return (
     <div
       data-scrolled-item-id={scrolledItemId ?? undefined}
@@ -163,12 +168,15 @@ export function gitStatus(changedFiles: GitStatusSummary['changedFiles']) {
 /**
  * jsdom lays nothing out, so this pins how a file's note hides its text below one ellipsis of
  * room: the growing wrapper is one line high, wraps and clips; a spacer one line high starts it,
- * and the text, at least 0.75 rem wide and titled with its whole, wraps whole onto the clipped second
- * line when less than that is left.
+ * and the text, at least 0.75 rem wide and titled with its whole, wraps whole onto the clipped
+ * second line when less than that is left. At most its own width, so two notes share the room
+ * equally and a short one leaves the rest to the other.
  */
 export function hiddenBelowAnEllipsis(text: HTMLElement) {
   const wrapper = text.parentElement?.className.split(' ') ?? []
-  expect(wrapper).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'h-lh', 'overflow-hidden']))
+  expect(wrapper).toEqual(
+    expect.arrayContaining(['flex', 'flex-wrap', 'h-lh', 'max-w-max', 'overflow-hidden']),
+  )
   expect(text.previousElementSibling).toHaveClass('h-lh')
   expect(text.previousElementSibling).toHaveAttribute('aria-hidden', 'true')
   expect(text).toHaveClass('min-w-3', 'grow', 'basis-0', 'truncate')

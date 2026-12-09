@@ -1,4 +1,5 @@
 import type { GitDiffResult, GitFileDiff } from '@shared/types/git'
+import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import { runGit } from './shared'
 import { streamGit } from '../../adapters/git/stream-git'
 import { createLogger } from '../../logger'
@@ -20,7 +21,6 @@ import { parseNumstat, withSubmoduleCounts } from './status-parse'
 import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'
 import {
   englishGitMessages,
-  everythingBut,
   filesOfFailedFilter,
   resolveRepositoryRoot,
   submoduleDiffConfig,
@@ -92,7 +92,8 @@ async function diffTracked(
     Object.assign(budget, before)
     return { ok: false, message: diffed.stderr.trim() } as const
   }
-  const rows = parser.end()
+  // A file whose type changed is two sections of one path: one row, as the panel keys cards by path.
+  const rows = mergeFileDiffsByPath(parser.end())
   if (!rows.some((row) => row.omitted === 'binary')) return { ok: true, rows } as const
   const counted = await runGit(root, [
     ...GIT_RAW_PATHS,
@@ -122,9 +123,9 @@ async function readTrackedRows(
   if (first.ok) return first
   const filtered = await trackedFilesOfFailedFilter(root, first.message, base)
   if (filtered === null) return first
-  const retried = await diffTracked(root, base, submodules, budget, everythingBut(filtered.keys()))
+  const retried = await diffTracked(root, base, submodules, budget, filtered.pathspecs)
   if (!retried.ok) return retried
-  const unreadable = [...filtered].map(([entry, change]) =>
+  const unreadable = [...filtered.files].map(([entry, change]) =>
     headerOnlyRow(entry, 'unreadable', NO_LINES, change === 'A'),
   )
   for (const row of unreadable) chargeRow(budget, row.diff.length, row.path)

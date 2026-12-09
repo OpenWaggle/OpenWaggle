@@ -7,12 +7,20 @@ import { createRepositoryWithWorktree, git } from './commit.test-harness'
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 /** A modification time well before any index write, so no file is racily clean. */
 const PAST = new Date('2020-01-01T00:00:00Z')
-/** One more than the paths a retry leaves out. */
+/** The paths a retry leaves out at most, and one more. */
+const MOST_FILTERED = 1_000
 const TOO_MANY_FILTERED = 1_001
-/** Files whose paths (about 330 characters each) pass the length a retry leaves out together. */
-const LONG_PATH_FILES = 80
+/** Folders and a name of about 590 bytes together: 1,000 such exclusions pass 512 KiB. */
 const LONG_FOLDER_LENGTH = 200
-const LONG_NAME_LENGTH = 100
+const LONG_NAME_LENGTH = 170
+
+/** `count` paths of 47 characters, as a project's assets are named. */
+function ordinaryPaths(count: number) {
+  return Array.from(
+    { length: count },
+    (_, index) => `data/an-ordinary-folder-name/an-assets-${String(index).padStart(4, '0')}.bin`,
+  )
+}
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -101,11 +109,28 @@ describe(
       expect(counts(status.changedFiles)).toEqual(counts(diff.files))
     })
 
+    /*
+     * The exclusions' length cap was Windows' on every platform, so 450 such files failed on macOS.
+     * Elsewhere it is half of macOS's argument space: these 1,000 take about 70 KB.
+     */
+    it('lists as many of the filter’s files as a retry leaves out, at an ordinary path length', async () => {
+      const names = ordinaryPaths(MOST_FILTERED)
+      const repository = await repositoryWithBrokenTrackedFilter(names)
+      for (const name of names) await appendFile(path.join(repository, name), 'changed\n')
+      await appendFile(path.join(repository, 'other.txt'), 'two\n')
+
+      const diff = await getGitDiff(repository)
+
+      if (!diff.ok) throw new Error(diff.message)
+      expect(diff.files.filter((file) => file.omitted === 'unreadable')).toHaveLength(MOST_FILTERED)
+      expect(counts(diff.files.filter((file) => file.omitted === undefined))).toEqual([
+        'other.txt +1 -0',
+      ])
+    })
+
+    // The same paths, one more: within the length cap, so the count is what keeps the failure.
     it('still fails when more of the filter’s files changed than a retry leaves out', async () => {
-      const names = Array.from(
-        { length: TOO_MANY_FILTERED },
-        (_, index) => `data/f${String(index)}.bin`,
-      )
+      const names = ordinaryPaths(TOO_MANY_FILTERED)
       const repository = await repositoryWithBrokenTrackedFilter(names)
       for (const name of names) await appendFile(path.join(repository, name), 'changed\n')
 
@@ -116,14 +141,14 @@ describe(
     })
 
     /*
-     * Windows caps a command line at 32,767 characters and Node's spawn throws past it, so the
-     * exclusions, given as arguments, are capped by their length too: a few hundred long paths
+     * The exclusions are arguments, and a command line has a cap (Node's spawn throws past it), so
+     * they are capped by their length too: as many files as a retry leaves out, with long paths,
      * keep the first failure, with Git's message, as too many files do.
      */
     it('still fails, with Git’s message, when the paths to leave out are too long together', async () => {
-      const folder = `data/${'d'.repeat(LONG_FOLDER_LENGTH)}`
+      const folder = `data/${'d'.repeat(LONG_FOLDER_LENGTH)}/${'e'.repeat(LONG_FOLDER_LENGTH)}`
       const names = Array.from(
-        { length: LONG_PATH_FILES },
+        { length: MOST_FILTERED },
         (_, index) => `${folder}/f${String(index)}-${'x'.repeat(LONG_NAME_LENGTH)}.bin`,
       )
       const repository = await repositoryWithBrokenTrackedFilter(names)
@@ -159,23 +184,6 @@ async function breakFilter(repository: string) {
   await git(repository, ['config', 'filter.broken.required', 'true'])
 }
 
-/**
- * The tree's rows summed per path. Git prints a type change as a deletion and a new file, so the
- * tree has two rows where Status has one (as on main).
- */
-function countsByPath(files: readonly { path: string; additions: number; deletions: number }[]) {
-  const byPath = new Map<string, { path: string; additions: number; deletions: number }>()
-  for (const file of files) {
-    const known = byPath.get(file.path) ?? { path: file.path, additions: 0, deletions: 0 }
-    byPath.set(file.path, {
-      path: file.path,
-      additions: known.additions + file.additions,
-      deletions: known.deletions + file.deletions,
-    })
-  }
-  return counts([...byPath.values()])
-}
-
 /** The tree and Status list the same paths with the same counts, and the same totals. */
 async function treeAgreeingWithStatus(repository: string) {
   const diff = await getGitDiff(repository)
@@ -183,7 +191,7 @@ async function treeAgreeingWithStatus(repository: string) {
   const status = await getGitStatus(repository)
   const sum = (key: 'additions' | 'deletions') =>
     diff.files.reduce((total, file) => total + file[key], 0)
-  expect(counts(status.changedFiles)).toEqual(countsByPath(diff.files))
+  expect(counts(status.changedFiles)).toEqual(counts(diff.files))
   expect([status.additions, status.deletions]).toEqual([sum('additions'), sum('deletions')])
   const omitted = (file: string) => diff.files.find((row) => row.path === file)?.omitted ?? null
   return { diff, omitted }
@@ -247,6 +255,46 @@ describe(
       expect(diff.files.find((row) => row.path === 'data.bin')?.diff).toContain('new file mode')
     })
 
+    /*
+     * The exclusion escapes the name's last character. Split by UTF-16 unit, an emoji's two
+     * surrogates were split by the backslash, each half reached Git as U+FFFD and the exclusion
+     * matched nothing, so the retry failed as the first run had.
+     */
+    it('leaves out a filter file whose name ends in an emoji', async () => {
+      const repository = await repositoryWithFilterFiles({
+        'assets/logo😀': 'logo\n',
+        'other.txt': 'one\n',
+      })
+      await writePast(repository, '.gitattributes', 'assets/** filter=broken\n')
+      await git(repository, ['add', '.gitattributes'])
+      await git(repository, ['commit', '-m', 'Filter the assets'])
+      await breakFilter(repository)
+      await appendFile(path.join(repository, 'assets/logo😀'), 'changed\n')
+      await appendFile(path.join(repository, 'other.txt'), 'two\n')
+
+      const { diff, omitted } = await treeAgreeingWithStatus(repository)
+
+      expect(counts(diff.files)).toEqual(['assets/logo😀 +0 -0', 'other.txt +1 -0'])
+      expect(omitted('assets/logo😀')).toBe('unreadable')
+    })
+
+    /*
+     * Git compares a pathspec's text with each path before it matches it as a pattern, so the
+     * exclusion `data.bi\\n` also left out a changed file literally named `data.bi\\n`.
+     */
+    it('keeps a changed file named as the exclusion of a filter file reads', async () => {
+      const twin = 'data.bi\\n'
+      const repository = await repositoryWithFilterFiles({ 'data.bin': 'data\n', [twin]: 'a\n' })
+      await breakFilter(repository)
+      await appendFile(path.join(repository, 'data.bin'), 'changed\n')
+      await appendFile(path.join(repository, twin), 'b\n')
+
+      const { diff, omitted } = await treeAgreeingWithStatus(repository)
+
+      expect(counts(diff.files)).toEqual(['data.bi\\n +1 -0', 'data.bin +0 -0'])
+      expect([omitted('data.bin'), omitted(twin)]).toEqual(['unreadable', null])
+    })
+
     it('keeps a filter file a symlink replaced, which no filter reads', async () => {
       const repository = await repositoryWithFilterFiles({
         'data.bin': 'data\n',
@@ -260,7 +308,7 @@ describe(
       const { diff, omitted } = await treeAgreeingWithStatus(repository)
 
       expect([omitted('data.bin'), omitted('link.bin')]).toEqual(['unreadable', null])
-      expect(countsByPath(diff.files)).toEqual(['data.bin +0 -0', 'link.bin +1 -1'])
+      expect(counts(diff.files)).toEqual(['data.bin +0 -0', 'link.bin +1 -1'])
     })
   },
 )
