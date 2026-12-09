@@ -57,6 +57,12 @@ function headerPathText(text: string) {
 }
 
 /**
+ * A partial line is dropped as too long only past this many units too, so header lines (two paths
+ * of at most a few KiB) are read whole after the content budget is spent.
+ */
+const LONG_LINE_FLOOR_UNITS = 64 * 1024
+
+/**
  * The path of a `diff --git a/<path> b/<path>` line. Both halves name the same path unless the file
  * was renamed or copied (then the `rename to` or `copy to` line names it), so the second half is
  * the second half of the line: a path containing ` b/` cannot mislead it.
@@ -132,6 +138,8 @@ export function createBoundedDiffParser(budget: DiffBudget) {
   const decoder = new StringDecoder('utf8')
   const files: GitFileDiff[] = []
   let pending = ''
+  /** In a line longer than the content left, which is read up to its newline and dropped. */
+  let dropping = false
   let current: FileBuilder | null = null
 
   const finishFile = () => {
@@ -187,15 +195,42 @@ export function createBoundedDiffParser(budget: DiffBudget) {
     keepBodyLine(file, line)
   }
 
+  /*
+   * A text converter can print any amount with no newline, past the size checks Git makes. A line
+   * that already passes the content left is counted now (its file becomes too-large) and the rest
+   * of it is dropped as it arrives, so memory and time stay linear and bounded.
+   */
+  const dropLongLine = () => {
+    if (pending.length < Math.max(budget.contentUnits, LONG_LINE_FLOOR_UNITS)) return
+    if (current !== null) current.inHeader = false
+    readLine(pending)
+    pending = ''
+    dropping = true
+  }
+
   return {
     push(chunk: Buffer) {
-      const lines = (pending + decoder.write(chunk)).split('\n')
-      pending = lines.pop() ?? ''
+      let text = decoder.write(chunk)
+      if (dropping) {
+        const end = text.indexOf('\n')
+        if (end === -1) return
+        dropping = false
+        text = text.slice(end + 1)
+      }
+      const last = text.lastIndexOf('\n')
+      if (last === -1) {
+        pending += text
+        dropLongLine()
+        return
+      }
+      const lines = (pending + text.slice(0, last)).split('\n')
+      pending = text.slice(last + 1)
       for (const line of lines) readLine(line)
+      dropLongLine()
     },
     /** The files read so far, the last one included; call once Git's output ended. */
     end() {
-      pending += decoder.end()
+      pending += dropping ? '' : decoder.end()
       if (pending !== '') readLine(pending)
       pending = ''
       finishFile()
