@@ -60,6 +60,10 @@ Platform trust for v1:
   runner failure fails the job. Rerunning the failed jobs reuses the version job's result, but a
   rerun uses the workflow as it was at the release commit. A workflow fix only reaches the next
   release.
+- The macOS installer check runs on `macos-15`, the image that builds the installers, not on
+  `macos-latest`. In December 2026 `macos-latest` meant `macos-26` arm64, and GitHub left the
+  check without a runner for 15 minutes ("not acquired by Runner of type hosted") and cancelled
+  it, so the release was skipped. **Re-run failed jobs** recovers from that once a runner is free.
 - Windows code signing does not block `1.0.0`; it is tracked as post-v1 work (ADR 0069). Windows installers are unsigned, so SmartScreen warns on the first install of every version: Microsoft documents that an unsigned file starts at zero reputation and cannot carry reputation to the next release, so the warning does not fade as the app gains users. The SignPath Foundation declined the project's application in November 2026 for lack of public visibility signals and invited a reapplication once it has them, which is the free path. Azure Artifact Signing ($9.99/month Basic, 5,000 signatures) is the paid path, triggered by a sponsor covering it or by evidence that the warning costs Windows installs. The release publishes `SHA256SUMS.txt` for every artifact including the Windows installer, which is what a reader checks in place of a signature. EV certificates are not a path because Microsoft's SmartScreen documentation states EV no longer bypasses it.
 - Linux AppImage artifacts are not signed.
 
