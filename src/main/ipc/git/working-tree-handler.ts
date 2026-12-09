@@ -1,6 +1,6 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { WorkingPath } from '@shared/types/brand'
-import type { GitWorkingTreeMutationResult } from '@shared/types/git'
+import type { GitRevertAllCandidate, GitWorkingTreeMutationResult } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
 import { GuiSessionCommandNotAttachedError } from '../../application/gui-session-command'
 import { invokeConfiguredHostUi } from '../../application/gui-session-command-router'
@@ -13,10 +13,17 @@ import { broadcastGitWorkingTreeChanged } from './working-tree-change-broadcast'
 const REVERT_ALL_CONFIRMATION_DETAIL =
   'This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If either would obstruct restoring HEAD, nothing is changed. This cannot be undone.'
 
+/** For a repository whose Git sets `status.showUntrackedFiles` to `no`: the revert keeps them. */
+const REVERT_ALL_KEEPS_UNTRACKED_DETAIL =
+  "This resets all tracked and staged changes to HEAD. Untracked files are kept, because this repository sets Git's status.showUntrackedFiles to no, and so are ignored files and nested Git repositories. If any of them would obstruct restoring HEAD, nothing is changed. This cannot be undone."
+
 const revertAllCandidateSchema = Schema.Struct({
   fingerprint: Schema.NullOr(Schema.String),
   wholeRepository: Schema.Boolean,
+  keepsUntrackedFiles: Schema.optionalKey(Schema.Boolean),
 })
+
+type RevertAllScope = Pick<GitRevertAllCandidate, 'wholeRepository' | 'keepsUntrackedFiles'>
 
 const workingPathSchema = Schema.String
 
@@ -28,20 +35,24 @@ const workingPathSchema = Schema.String
  * `/repo` - verified against real git. The dialog is the only gate on the one irreversible action
  * in this feature, so it has to say which tree it is about to reset.
  */
-function revertAllDetail(wholeRepository: boolean) {
-  return wholeRepository
-    ? `This affects the whole repository, including files outside the folder you opened. ${REVERT_ALL_CONFIRMATION_DETAIL}`
-    : REVERT_ALL_CONFIRMATION_DETAIL
+function revertAllDetail(scope: RevertAllScope) {
+  const detail =
+    scope.keepsUntrackedFiles === true
+      ? REVERT_ALL_KEEPS_UNTRACKED_DETAIL
+      : REVERT_ALL_CONFIRMATION_DETAIL
+  return scope.wholeRepository
+    ? `This affects the whole repository, including files outside the folder you opened. ${detail}`
+    : detail
 }
 
-async function confirmRevertAll(event: IpcInvocation, wholeRepository: boolean) {
+async function confirmRevertAll(event: IpcInvocation, scope: RevertAllScope) {
   const dialogOptions = {
     type: 'warning',
     buttons: ['Cancel', 'Confirm'],
     defaultId: 0,
     cancelId: 0,
     message: 'Revert all changes?',
-    detail: revertAllDetail(wholeRepository),
+    detail: revertAllDetail(scope),
   } satisfies MessageBoxRequest
   const confirmation = await showMessageBox(
     browserWindowFromWebContents(event.sender),
@@ -62,9 +73,7 @@ function revertWorkingTreeEffect(event: IpcInvocation, rawPath: unknown) {
     )
     if (!remoteCandidate.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
     const candidate = decodeUnknownOrThrow(revertAllCandidateSchema, remoteCandidate.result)
-    const confirmed = yield* Effect.promise(() =>
-      confirmRevertAll(event, candidate.wholeRepository),
-    )
+    const confirmed = yield* Effect.promise(() => confirmRevertAll(event, candidate))
     if (!confirmed) {
       return {
         ok: false,

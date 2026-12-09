@@ -24,6 +24,7 @@ import {
   untrackedLineCounts,
   withIntentToAddIndex,
 } from './untracked-files'
+import { untrackedFilesHidden } from './repository-root'
 import { listUntrackedFiles } from './untracked-files'
 
 const logger = createLogger('working-tree-diff')
@@ -42,6 +43,12 @@ async function submoduleDiffConfig(projectPath: string) {
   return configured.code === 0 && configured.stdout.trim() !== ''
     ? []
     : ['-c', 'diff.ignoreSubmodules=none']
+}
+
+/** The untracked files the tree lists: none, with no walk, when the repository hides them. */
+async function listShownUntrackedFiles(root: string) {
+  if (await untrackedFilesHidden(root)) return { paths: [], total: 0 }
+  return listUntrackedFiles(root, UNTRACKED_DIFF_FILE_LIMIT)
 }
 
 /** The tree a repository with no commit yet is compared against: the empty tree. */
@@ -242,7 +249,7 @@ export async function getWorkingTreeDiff(projectPath: string) {
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
   const [base, listing, submodules] = await Promise.all([
     baseRevision(root),
-    listUntrackedFiles(root, UNTRACKED_DIFF_FILE_LIMIT),
+    listShownUntrackedFiles(root),
     submoduleDiffConfig(root),
   ])
   if (base === null) return failure('unknown', FAILED_TO_LOAD_DIFF_MESSAGE)

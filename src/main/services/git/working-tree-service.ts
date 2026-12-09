@@ -2,6 +2,12 @@ import { lstat } from 'node:fs/promises'
 import path from 'node:path'
 import type { GitWorkingTreeMutationFailure, GitWorkingTreeMutationResult } from '@shared/types/git'
 import { isGitRepository, runGit } from './shared'
+import { untrackedFilesHidden } from './repository-root'
+
+const REVERTED: GitWorkingTreeMutationResult = {
+  ok: true,
+  message: 'All eligible working-tree changes reverted.',
+}
 
 function workingTreeFailure(code: GitWorkingTreeMutationFailure['code'], message: string) {
   return { ok: false, code, message } satisfies GitWorkingTreeMutationFailure
@@ -38,10 +44,14 @@ async function isNestedRepository(filePath: string, isDirectory: boolean) {
  * file (a type change) can only be restored by `reset --hard` removing that directory
  * wholesale. `clean -fd` would retain ignored files and nested repositories beneath it,
  * but the reset deletes them regardless — breaking the retain promise. Refuse when the
- * directory holds any such retained content; plain untracked files are excluded because
- * revert-all deletes those anyway.
+ * directory holds any such retained content. Plain untracked files count only when the
+ * repository hides them (`keepUntracked`); otherwise revert-all deletes those anyway.
  */
-async function directoryObstructsRestore(repositoryPath: string, gitPath: string) {
+async function directoryObstructsRestore(
+  repositoryPath: string,
+  gitPath: string,
+  keepUntracked: boolean,
+) {
   const dir = `${gitPath}/`
   const ignored = await runGit(repositoryPath, [
     'ls-files',
@@ -65,6 +75,7 @@ async function directoryObstructsRestore(repositoryPath: string, gitPath: string
   ])
   if (others.code !== 0) return true
   for (const entry of nulSeparatedPaths(others.stdout)) {
+    if (keepUntracked) return true
     // Git emits a trailing slash for directories it will not descend into, i.e. nested repos.
     if (!entry.endsWith('/')) continue
     if ((await pathExistsWithType(path.join(repositoryPath, entry, '.git'))) !== null) return true
@@ -76,6 +87,7 @@ interface RestoreScanContext {
   repositoryPath: string
   indexPaths: ReadonlySet<string>
   submodulePaths: ReadonlySet<string>
+  keepUntracked: boolean
 }
 
 async function classifyRestoreSegment(
@@ -97,7 +109,7 @@ async function classifyRestoreSegment(
     return ctx.indexPaths.has(gitPath) ? ('stop' as const) : ('obstruction' as const)
   }
   if (!hasIndexedDescendant(ctx.indexPaths, gitPath)) return 'obstruction' as const
-  return (await directoryObstructsRestore(ctx.repositoryPath, gitPath))
+  return (await directoryObstructsRestore(ctx.repositoryPath, gitPath, ctx.keepUntracked))
     ? ('obstruction' as const)
     : ('stop' as const)
 }
@@ -139,7 +151,7 @@ function parseSubmodulePaths(stageStdout: string) {
   return submodulePaths
 }
 
-async function inspectTrackedRestore(projectPath: string) {
+async function inspectTrackedRestore(projectPath: string, keepUntracked: boolean) {
   const repositoryResult = await runGit(projectPath, ['rev-parse', '--show-toplevel'])
   if (repositoryResult.code !== 0) return null
 
@@ -160,7 +172,7 @@ async function inspectTrackedRestore(projectPath: string) {
   return {
     repositoryPath,
     obstruction: await findTrackedRestoreObstruction(
-      { repositoryPath, indexPaths, submodulePaths },
+      { repositoryPath, indexPaths, submodulePaths, keepUntracked },
       [...new Set([...headPaths, ...indexPaths])],
     ),
   }
@@ -171,7 +183,9 @@ export async function stageAllGitChanges(projectPath: string) {
     return workingTreeFailure('not-git-repo', 'Selected folder is not a Git repository.')
   }
 
-  const result = await runGit(projectPath, ['add', '--all', '--', ':/'])
+  // A repository that hides untracked files from Status gets its tracked changes staged only.
+  const scope = (await untrackedFilesHidden(projectPath)) ? '--update' : '--all'
+  const result = await runGit(projectPath, ['add', scope, '--', ':/'])
   if (result.code !== 0) {
     return workingTreeFailure('unknown', result.stderr.trim() || 'Failed to stage changes.')
   }
@@ -182,7 +196,12 @@ export async function stageAllGitChanges(projectPath: string) {
   } satisfies GitWorkingTreeMutationResult
 }
 
-export async function revertAllGitChanges(projectPath: string) {
+/**
+ * Restores HEAD and deletes the untracked files, unless `keepUntracked` (the repository hides them
+ * from Status with `status.showUntrackedFiles=no`): then they stay, and one that a restore would
+ * delete stops it.
+ */
+export async function revertAllGitChanges(projectPath: string, keepUntracked: boolean) {
   if (!(await isGitRepository(projectPath))) {
     return workingTreeFailure('not-git-repo', 'Selected folder is not a Git repository.')
   }
@@ -195,7 +214,7 @@ export async function revertAllGitChanges(projectPath: string) {
     )
   }
 
-  const inspection = await inspectTrackedRestore(projectPath)
+  const inspection = await inspectTrackedRestore(projectPath, keepUntracked)
   if (!inspection) {
     return workingTreeFailure('unknown', 'Failed to inspect paths before reverting changes.')
   }
@@ -214,6 +233,7 @@ export async function revertAllGitChanges(projectPath: string) {
     )
   }
 
+  if (keepUntracked) return REVERTED
   const cleanResult = await runGit(inspection.repositoryPath, ['clean', '-fd', '--', ':/'])
   if (cleanResult.code !== 0) {
     const detail = cleanResult.stderr.trim()
@@ -223,8 +243,5 @@ export async function revertAllGitChanges(projectPath: string) {
     )
   }
 
-  return {
-    ok: true,
-    message: 'All eligible working-tree changes reverted.',
-  } satisfies GitWorkingTreeMutationResult
+  return REVERTED
 }
