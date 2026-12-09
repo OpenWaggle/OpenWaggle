@@ -52,15 +52,22 @@ export class LocalSessionHostUnavailableError extends SessionHostUnreachableErro
 /**
  * The Session Host's socket refused, reset or closed the call (`ENOENT`, `ECONNREFUSED`,
  * `ECONNRESET`, `ECONNABORTED`, `EPIPE`): its process is gone or going. Node's own text names the
- * socket path and its code, so a window reads this sentence and this name instead; the code stays,
- * so `isLocalSessionHostUnavailable` still recognises it.
+ * socket path and its code, so a window reads one of two sentences and this name instead; the code
+ * stays, so `isLocalSessionHostUnavailable` still recognises it. A failed `connect` sent nothing;
+ * a failed `read` or `write` may follow a request the Host ran, so that sentence says a change may
+ * have been made. Both heal by waiting for a read, which is safe to read again.
  */
 export class LocalSessionHostSocketError extends SessionHostUnreachableError {
   override readonly name = 'LocalSessionHostSocketError'
   readonly code: string
 
-  constructor(code: string, cause: unknown) {
-    super('The Session Host could not be reached.', { cause })
+  constructor(code: string, syscall: unknown, cause: unknown) {
+    super(
+      syscall === 'connect'
+        ? 'The Session Host could not be reached.'
+        : 'The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.',
+      { cause },
+    )
     this.code = code
   }
 }
@@ -81,15 +88,25 @@ export function unavailableSocketCode(error: unknown) {
     : null
 }
 
+/** The calls a socket makes: a failure of any other (`open`, `spawn …`) is not the Host's socket. */
+const SOCKET_SYSCALLS: ReadonlySet<unknown> = new Set(['connect', 'read', 'write'])
+
 /**
- * The error a window's call ends with: a raw socket failure (`unavailableSocketCode`) becomes the
- * named, marked `LocalSessionHostSocketError`, so the renderer reads a plain sentence and can tell
- * a Host it cannot reach yet by name; any other error is returned as is.
+ * The error a window's call ends with: a raw failure of the Host's socket (one of
+ * `unavailableSocketCode`'s codes, raised by a socket call) becomes the named, marked
+ * `LocalSessionHostSocketError`, so the renderer reads a plain sentence and can tell a Host it
+ * cannot reach yet by name. Anything else is returned as is: a credential file that cannot be
+ * read, a Host executable that cannot be started, and the Host's own answer, whatever its code.
  */
 export function namedLocalSessionHostFailure(error: unknown) {
   if (error instanceof SessionHostUnreachableError) return error
+  if (error instanceof LocalSessionClientProtocolError) return error
   const code = unavailableSocketCode(error)
-  return code === null ? error : new LocalSessionHostSocketError(code, error)
+  if (code === null || typeof error !== 'object' || error === null) return error
+  const syscall = 'syscall' in error ? error.syscall : undefined
+  return SOCKET_SYSCALLS.has(syscall)
+    ? new LocalSessionHostSocketError(code, syscall, error)
+    : error
 }
 
 /** The Session Host did not answer within the client's wait. */

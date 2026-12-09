@@ -2,6 +2,7 @@ import { ERROR_REPORT_ORIGIN_TAG } from '@shared/error-reporting/error-report-co
 import { isStartupFailureSummaryMessage } from '@shared/error-reporting/error-report-rules'
 import { scrubErrorReportEvent } from '@shared/error-reporting/error-report-scrubbing'
 import { describe, expect, it } from 'vitest'
+import { LocalSessionHostSocketError } from '../session-host/local-session-client-protocol-error'
 import { StartupFailureSummary } from '../startup-failure-summary'
 
 class LocalSessionClientTimeoutError extends Error {
@@ -129,6 +130,20 @@ describe('Session Host startup failure summary', () => {
       expect(event.exception.values[0]?.value).toBe(summary.message)
       expect(event.tags[ERROR_REPORT_ORIGIN_TAG]).toBe('application')
     }
+  })
+
+  // Review of the named unreachable Host (P3a): a start that failed on settings:get said only
+  // "Error code=ECONNREFUSED <- Error code=ECONNREFUSED".
+  it('names every error a window reads as an unreachable Host', () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED /Users/me/host.sock'), {
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+    })
+    const failure = new LocalSessionHostSocketError('ECONNREFUSED', 'connect', refused)
+
+    expect(new StartupFailureSummary('gui-bootstrap', failure).message).toBe(
+      'gui-bootstrap: LocalSessionHostSocketError code=ECONNREFUSED <- Error code=ECONNREFUSED',
+    )
   })
 
   it('follows a restart wrapper’s failure and bounds the chain', () => {
