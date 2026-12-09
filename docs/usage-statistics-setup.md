@@ -101,7 +101,7 @@ The endpoint is the Pages Function in `functions/`, deployed with the website by
    - Then take action: **Block**, duration 10 seconds, also fixed on Free.
    - Click **Deploy**.
    The rule processes client IP addresses for abuse protection, and Cloudflare lists blocked requests under **Analytics > Events** for up to 31 days. The privacy notice already discloses this; keep it that way if you change the rule.
-7. Check the KV limits for your plan. On the free plan, writes per day are limited, and each app report costs one write plus a delete at flush time. Move to Workers Paid when the install base grows.
+7. Check the KV limits for your plan. On the free plan, writes, deletes and lists per day are limited. Each app report costs one write plus a delete at flush time; an install's first report of a week or month adds up to two more writes and deletes for its period entries, and every flush call also lists the `period:` keys. Move to Workers Paid when the install base grows.
 8. Deploy the website as you do today. A Git-connected Pages project redeploys on merge. Otherwise, run `bun run website:build` and then `npx wrangler pages deploy`.
 
 ## 6. GitHub (the daily snapshot and flush)

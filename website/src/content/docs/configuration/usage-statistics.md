@@ -80,7 +80,7 @@ Scrubbing can miss things. A report can still contain personal data, such as a n
 
 1. The app sends statistics to `https://openwaggle.ai/api/v1/events` and error reports to `https://openwaggle.ai/api/v1/errors`. OpenWaggle runs this endpoint on Cloudflare, with its website.
 2. The endpoint reads your country from Cloudflare's request data and drops your IP address.
-3. It stores each statistics request for a short time, at most 45 days after its day ends, and sends only totals for a day, a week or a month to PostHog's EU region in Frankfurt, Germany.
+3. It stores each statistics request for a short time, at most 45 days after its day ends, and the parts it adds up per week or month at most 45 days after that week or month ends. It sends only totals for a day, a week or a month to PostHog's EU region in Frankfurt, Germany.
 4. It scrubs error reports again and forwards them to Sentry's EU region.
 
 The app never contacts PostHog or Sentry directly and ships no key for either service. The endpoint holds the keys, so OpenWaggle can change the service behind it without an app update, and the rules on this page still apply.
