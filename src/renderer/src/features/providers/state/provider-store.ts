@@ -139,6 +139,15 @@ function withProviderCredential(
   )
 }
 
+/** Whether the store holds the list a load for `scope` and `projectPath` asked for. */
+function holdsCatalog(
+  loadedCatalog: ProviderState['loadedCatalog'],
+  scope: ProviderCatalogScope,
+  projectPath: string | null | undefined,
+) {
+  return loadedCatalog?.scope === scope && loadedCatalog.projectPath === projectPath
+}
+
 /** Settles older catalog loads after a newer one started, so a slow startup load cannot win. */
 let latestCatalogLoad = 0
 
@@ -177,8 +186,15 @@ interface ProviderState {
   projectSharedDefaultModel: string | undefined
   setProjectSharedDefaultModel: (model: string | undefined) => void
 
-  /** Loads the Pi catalog for the settings' project. It never changes a default model. */
-  loadProviderModels: (settingsSnapshot?: Settings) => Promise<void>
+  /**
+   * Loads the Pi catalog for the settings' project. It never changes a default model. A reload
+   * the user did not ask for (`keepError`) leaves the error shown until it settles, so the alert
+   * does not leave and come back with each automatic retry.
+   */
+  loadProviderModels: (
+    settingsSnapshot?: Settings,
+    options?: { readonly keepError?: boolean },
+  ) => Promise<void>
   /** Loads every provider's full model list unless the store already holds it. */
   ensureFullProviderCatalog: () => Promise<void>
   updateApiKey: (provider: Provider, apiKey: string) => Promise<void>
@@ -203,12 +219,15 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
   setProjectProviderOverride: (override) => set({ projectProviderOverride: override }),
   setProjectSharedDefaultModel: (model) => set({ projectSharedDefaultModel: model }),
 
-  async loadProviderModels(settingsSnapshot?: Settings) {
+  async loadProviderModels(
+    settingsSnapshot?: Settings,
+    options?: { readonly keepError?: boolean },
+  ) {
     latestCatalogLoad += 1
     const load = latestCatalogLoad
     const scope = get().catalogScope
     let projectPath: string | null | undefined
-    set({ isLoading: true, loadError: null })
+    set(options?.keepError ? { isLoading: true } : { isLoading: true, loadError: null })
     try {
       const currentSettings = settingsSnapshot ?? (await api.getSettings())
       projectPath = currentSettings.projectPath
@@ -238,10 +257,11 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
       // showed stays, with the write's answer in its row, rather than an error in its place. Only
       // when it is the list this load asked for: the startup list in place of every provider, or
       // another project's list, still says the load failed.
-      const held = get().loadedCatalog
-      const heldListAsked = held?.scope === scope && held.projectPath === projectPath
-      if (sessionHostFailureHealsByWaiting(message) && heldListAsked) {
-        set({ catalogHydrated: true })
+      if (
+        sessionHostFailureHealsByWaiting(message) &&
+        holdsCatalog(get().loadedCatalog, scope, projectPath)
+      ) {
+        set({ catalogHydrated: true, loadError: null })
         return
       }
       // The Host's reason, without the transport text Electron puts in front of it.

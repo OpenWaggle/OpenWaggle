@@ -184,4 +184,32 @@ describe('Connections once the Session Host is back', () => {
     expect(providersAlert()).not.toBeInTheDocument()
     expect(useProviderStore.getState().providerModels).toEqual([GROQ, DEEPSEEK])
   })
+  /*
+   * Review of QA round 4: each automatic retry cleared the error as it started, so with no list
+   * held the alert left and came back every 5 to 60 s, taking focus off Retry and announcing
+   * itself again.
+   */
+  it('keeps the same alert, and focus on Retry, across automatic retries', async () => {
+    render(<ConnectionsPage />)
+    await catalogRefusedWhileStopping()
+    const alert = screen.getByRole('alert')
+    const retry = screen.getByRole('button', { name: 'Retry loading providers' })
+    retry.focus()
+
+    for (const wait of [5, 10]) {
+      let refuse = (_error: Error) => {}
+      host.getProviderModels.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          refuse = reject
+        }),
+      )
+      await advance(wait * SECOND_MS)
+      expect(host.getProviderModels).toHaveBeenCalledTimes(wait === 5 ? 2 : 3)
+      expect(screen.getByRole('alert')).toBe(alert)
+      await act(async () => refuse(electronInvokeError('providers:get-models')))
+
+      expect(screen.getByRole('alert')).toBe(alert)
+      expect(retry).toHaveFocus()
+    }
+  })
 })
