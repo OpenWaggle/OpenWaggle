@@ -3,6 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { FileTree } from '../FileTree'
 
+/** How much faster than the name the note must shrink: in practice the name keeps its width. */
+const NOTE_GIVES_WAY_FACTOR = 100
+
 function newFile(path: string, lines: readonly string[], omitted?: GitFileDiff['omitted']) {
   const body =
     omitted === undefined
@@ -103,5 +106,27 @@ describe('Changed-file navigator rows for untracked files', () => {
     fireEvent.click(fileRow ?? document.body)
 
     expect(onFileClick.mock.calls).toEqual([['a.txt/x'], ['a.txt/y'], ['a.txt']])
+  })
+
+  /*
+   * jsdom lays nothing out, so this pins what keeps the name readable in a 220 px navigator: the
+   * note gives way long before the name does, and its whole text stays its title and in the row.
+   */
+  it('keeps the file name readable beside the longest note in a narrow navigator', () => {
+    render(
+      <div style={{ width: 220 }}>
+        <FileTree files={[newFile('big.txt', ['x'], 'too-large')]} onFileClick={vi.fn()} />
+      </div>,
+    )
+
+    const name = screen.getByText('big.txt')
+    const note = screen.getByText('Too large to show')
+    const shrink = (element: HTMLElement) => Number(getComputedStyle(element).flexShrink || 1)
+    expect(shrink(note)).toBeGreaterThanOrEqual(NOTE_GIVES_WAY_FACTOR * shrink(name))
+    expect(getComputedStyle(note).minWidth).toBe('0px')
+    expect(note).toHaveAttribute('title', 'Too large to show')
+    expect(screen.getByRole('treeitem', { name: /big\.txt/ })).toHaveTextContent(
+      'big.txtToo large to show+1',
+    )
   })
 })

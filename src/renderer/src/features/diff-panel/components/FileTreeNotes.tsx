@@ -1,4 +1,6 @@
-import type { GitDiffOmission } from '@shared/types/git'
+import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
+import { fileChangeStats } from '@/features/diff-panel/lib/navigator-tree'
+import { FileChangeBadges } from './FileChangeBadges'
 
 /** What a file listed without content says instead. */
 const OMISSION_LABEL: Record<GitDiffOmission, string> = {
@@ -8,10 +10,30 @@ const OMISSION_LABEL: Record<GitDiffOmission, string> = {
   'nested-repository': 'Nested repository',
 }
 
-/** Why a changed file is listed without its lines. */
+/**
+ * The note's style beside a file name: it shrinks a thousand times faster than the name, down to
+ * nothing, so in a narrow navigator (220 px) the name stays readable and the note truncates.
+ */
+const NOTE_STYLE = { flexShrink: 1_000, minWidth: 0 } as const
+
+/** Why a changed file is listed without its lines; its whole text stays its title. */
 export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmission }) {
+  const label = OMISSION_LABEL[omitted]
   return (
-    <span className="shrink-0 truncate text-xs text-text-tertiary">{OMISSION_LABEL[omitted]}</span>
+    <span title={label} style={NOTE_STYLE} className="truncate text-xs text-text-tertiary">
+      {label}
+    </span>
+  )
+}
+
+/** A card without lines says what the tree row says: why, and the row's counts. */
+export function OmittedCardNote({ file }: { readonly file: GitFileDiff }) {
+  if (file.omitted === undefined) return null
+  return (
+    <span className="flex items-center gap-1.5">
+      <FileOmissionNote omitted={file.omitted} />
+      <FileChangeBadges stats={fileChangeStats(file)} />
+    </span>
   )
 }
 

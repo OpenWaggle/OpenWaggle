@@ -102,6 +102,36 @@ describe('untracked files in the Changes panel', () => {
     )
   })
 
+  it('says on each card without lines why, with the counts the tree gives it', async () => {
+    const omitted = [
+      ['big.txt', 'too-large', 300_000, 'Too large to show'],
+      ['image.png', 'binary', 0, 'Binary'],
+      ['locked.txt', 'unreadable', 0, 'Could not be read'],
+      ['nested/', 'nested-repository', 0, 'Nested repository'],
+    ] as const
+    vi.mocked(api.getGitDiff).mockResolvedValue({
+      ok: true,
+      files: omitted.map(([path, reason, additions]) => ({
+        path,
+        additions,
+        deletions: 0,
+        omitted: reason,
+        diff: `diff --git a/${path} b/${path}\nnew file mode 100644\n`,
+      })),
+    })
+    renderPanel()
+
+    await screen.findByRole('treeitem', { name: /big\.txt/ })
+    const headers = await screen.findAllByTestId('card-header')
+    const header = (path: string) =>
+      headers.find((element) => element.dataset.cardId === codeViewItemId(path))
+    for (const [path, , additions, label] of omitted) {
+      expect(header(path)).toHaveTextContent(label)
+      expect(header(path)).not.toHaveTextContent('-0')
+      if (additions > 0) expect(header(path)).toHaveTextContent(`+${String(additions)}`)
+    }
+  })
+
   it('says when the untracked files could not be listed', async () => {
     vi.mocked(api.getGitDiff).mockResolvedValue({ ok: true, files: [], untrackedUnavailable: true })
     renderPanel()

@@ -122,7 +122,8 @@ describe('Git working-tree actions', () => {
     expect(result).toEqual({
       ok: false,
       code: 'unsafe-revert',
-      message: 'Revert all stopped because protected obstructs a tracked path.',
+      message:
+        'Revert all changed nothing, because protected is in the way of a tracked file it has to restore. Move or delete protected, then revert again.',
     })
     expect(await readFile(protectedDirectory, 'utf8')).toBe('ignored obstruction\n')
   })
@@ -153,7 +154,8 @@ describe('Git working-tree actions', () => {
     expect(result).toEqual({
       ok: false,
       code: 'unsafe-revert',
-      message: 'Revert all stopped because nested-overlap obstructs a tracked path.',
+      message:
+        'Revert all changed nothing, because nested-overlap is in the way of a tracked file it has to restore. Move or delete nested-overlap, then revert again.',
     })
     expect(await readFile(overlappingPath, 'utf8')).toBe('nested version\n')
   })
@@ -177,7 +179,8 @@ describe('Git working-tree actions', () => {
     expect(result).toEqual({
       ok: false,
       code: 'unsafe-revert',
-      message: 'Revert all stopped because modified.txt obstructs a tracked path.',
+      message:
+        'Revert all changed nothing, because modified.txt is in the way of a tracked file it has to restore. Move or delete modified.txt, then revert again.',
     })
     expect(await readFile(ignoredInside, 'utf8')).toBe('precious ignored data\n')
   })

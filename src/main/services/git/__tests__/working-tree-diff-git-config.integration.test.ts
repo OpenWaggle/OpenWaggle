@@ -1,8 +1,12 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
-import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import {
+  createRepositoryWithSubmodule,
+  createRepositoryWithWorktree,
+  git,
+} from './commit.test-harness'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 
@@ -126,7 +130,7 @@ describe(
     it.each([undefined, 'all', 'dirty', 'untracked', 'none'])(
       'lists a submodule with untracked or modified content as Status does, diff.ignoreSubmodules=%s',
       async (value) => {
-        const repository = await repositoryWithSubmodule()
+        const repository = await createRepositoryWithSubmodule()
         if (value !== undefined) await git(repository, ['config', 'diff.ignoreSubmodules', value])
         await writeFile(path.join(repository, 'library', 'untracked.txt'), 'untracked\n')
         const onlyUntracked = await treeAndStatusCounts(repository)
@@ -155,27 +159,6 @@ describe(
     })
   },
 )
-
-async function repositoryWithSubmodule() {
-  const { repository } = await createRepositoryWithWorktree()
-  const library = path.join(repository, 'library-source')
-  await mkdir(library)
-  await git(library, ['init', '--initial-branch=main'])
-  await writeFile(path.join(library, 'lib.txt'), 'lib\n')
-  await git(library, ['add', 'lib.txt'])
-  await git(library, ['-c', 'user.name=T', '-c', 'user.email=t@e', 'commit', '-m', 'Library'])
-  await git(repository, [
-    '-c',
-    'protocol.file.allow=always',
-    'submodule',
-    'add',
-    library,
-    'library',
-  ])
-  await git(repository, ['commit', '-m', 'Add the library'])
-  await rm(library, { recursive: true, force: true })
-  return repository
-}
 
 /** Each changed file of the tree and of Status, with its line counts. */
 async function treeAndStatusCounts(repository: string) {

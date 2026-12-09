@@ -20,13 +20,39 @@ export function StubWorkerPoolContextProvider({ children }: { readonly children:
   return children
 }
 
+/** What a card's header needs of an item: a diff's name and hunks, or a file's name. */
+export interface StubCodeViewItem {
+  readonly id: string
+  readonly type: 'diff' | 'file'
+  readonly fileDiff?: {
+    readonly name: string
+    readonly hunks?: readonly { readonly additionLines: number; readonly deletionLines: number }[]
+  }
+  readonly file?: { readonly name: string }
+  readonly annotations?: readonly StubAnnotation[]
+}
+
+function stubItemName(item: StubCodeViewItem) {
+  return item.fileDiff?.name ?? item.file?.name ?? ''
+}
+
+/** The counts Pierre's header draws for a diff item from its hunks (none for a file item). */
+function stubHeaderCounts(item: StubCodeViewItem) {
+  if (item.type !== 'diff') return ''
+  const hunks = item.fileDiff?.hunks ?? []
+  const additions = hunks.reduce((sum, hunk) => sum + hunk.additionLines, 0)
+  const deletions = hunks.reduce((sum, hunk) => sum + hunk.deletionLines, 0)
+  const shown = [
+    deletions > 0 || additions === 0 ? `-${String(deletions)}` : '',
+    additions > 0 || deletions === 0 ? `+${String(additions)}` : '',
+  ]
+  return shown.filter(Boolean).join(' ')
+}
+
 export interface StubCodeViewProps {
   ref?: Ref<StubCodeViewHandle>
-  items: readonly {
-    id: string
-    fileDiff: { name: string }
-    annotations?: readonly StubAnnotation[]
-  }[]
+  items: readonly StubCodeViewItem[]
+  renderHeaderMetadata?: (item: StubCodeViewItem) => ReactNode
   // @pierre/diffs 1.6 passes the file diff second and the item third.
   renderAnnotation?: (annotation: StubAnnotation, fileDiff: unknown, item: unknown) => ReactNode
   onSelectedLinesChange?: (selection: {
@@ -45,6 +71,7 @@ export function StubCodeView({
   ref,
   items,
   renderAnnotation,
+  renderHeaderMetadata,
   onSelectedLinesChange,
 }: StubCodeViewProps) {
   const [scrolledItemId, setScrolledItemId] = useState<string | null>(null)
@@ -54,6 +81,9 @@ export function StubCodeView({
       <code data-testid="code-view-ready" />
       {items.map((item) => (
         <div key={item.id}>
+          <div data-testid="card-header" data-card-id={item.id}>
+            {stubItemName(item)} {stubHeaderCounts(item)} {renderHeaderMetadata?.(item)}
+          </div>
           <Button
             variant="unstyled"
             type="button"
@@ -68,7 +98,7 @@ export function StubCodeView({
               })
             }
           >
-            select {item.fileDiff.name}
+            select {stubItemName(item)}
           </Button>
           {(item.annotations ?? []).map((annotation) => (
             <div

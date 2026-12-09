@@ -144,7 +144,7 @@ describe('registerGitHandlers working-tree actions', () => {
         cancelId: 0,
         message: 'Revert all changes?',
         detail:
-          'This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If either would obstruct restoring HEAD, nothing is changed. This cannot be undone.',
+          'This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If a file, folder or nested repository that Git does not track is in the way of a tracked file Revert all has to restore, nothing is changed. This cannot be undone.',
       },
     )
     /*
