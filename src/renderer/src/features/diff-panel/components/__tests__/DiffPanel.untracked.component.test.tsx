@@ -1,5 +1,5 @@
 import { RepositoryPath, WorkingPath } from '@shared/types/brand'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
@@ -130,6 +130,42 @@ describe('untracked files in the Changes panel', () => {
       expect(header(path)).not.toHaveTextContent('-0')
       if (additions > 0) expect(header(path)).toHaveTextContent(`+${String(additions)}`)
     }
+  })
+
+  it('says on a card without lines that its file was deleted, or renamed and from what', async () => {
+    vi.mocked(api.getGitDiff).mockResolvedValue({
+      ok: true,
+      files: [
+        {
+          path: 'logo.png',
+          additions: 0,
+          deletions: 0,
+          omitted: 'binary',
+          diff: 'diff --git a/logo.png b/logo.png\ndeleted file mode 100644\nindex 1234567..0000000\n',
+        },
+        {
+          path: 'data/new.csv',
+          additions: 3,
+          deletions: 1,
+          omitted: 'too-large',
+          diff: 'diff --git a/data/old.csv b/data/new.csv\nsimilarity index 90%\nrename from data/old.csv\nrename to data/new.csv\nindex 1234567..89abcde 100644\n',
+        },
+      ],
+    })
+    renderPanel()
+
+    await screen.findByRole('treeitem', { name: /logo\.png/ })
+    const headers = await screen.findAllByTestId('card-header')
+    const header = (path: string) => {
+      const found = headers.find((element) => element.dataset.cardId === codeViewItemId(path))
+      if (found === undefined) throw new Error(`No card for ${path}`)
+      return found
+    }
+    expect(within(header('logo.png')).getByRole('img', { name: 'deleted' })).toHaveTextContent('D')
+    expect(header('logo.png')).toHaveTextContent('Binary')
+    expect(within(header('data/new.csv')).getByText('Renamed from data/old.csv')).toBeVisible()
+    expect(header('data/new.csv')).toHaveTextContent('+3')
+    expect(header('data/new.csv')).toHaveTextContent('-1')
   })
 
   it('says when the untracked files could not be listed', async () => {
