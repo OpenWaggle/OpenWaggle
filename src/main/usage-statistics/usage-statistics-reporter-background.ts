@@ -12,12 +12,15 @@ import { SettingsService } from '../services/settings-service'
 import { isUsageStatisticsEnabled } from './usage-statistics-enablement'
 import { readUsageStatisticsJsonFile } from './usage-statistics-json-file'
 import {
+  USAGE_STATISTICS_GUI_HEARD_FROM_FILE_NAME,
   USAGE_STATISTICS_GUI_SPOOL_FILE_NAME,
   usageStatisticsHostRecorder,
 } from './usage-statistics-recorder'
 import { runUsageStatisticsReporter } from './usage-statistics-reporter'
 import {
+  decodeUsageStatisticsGuiHeardFrom,
   decodeUsageStatisticsGuiSpool,
+  EMPTY_USAGE_STATISTICS_GUI_HEARD_FROM,
   EMPTY_USAGE_STATISTICS_GUI_SPOOL,
 } from './usage-statistics-state-schema'
 
@@ -55,7 +58,15 @@ export const runUsageStatisticsReporterBackground = Effect.gen(function* () {
   const reporter = runUsageStatisticsReporter({
     file: host.file,
     readGuiDays: () => readGuiSpool().days,
-    readGuiHeardFrom: () => usageStatisticsHeardFromToSend(readGuiSpool().heardFrom),
+    readGuiHeardFrom: () =>
+      usageStatisticsHeardFromToSend(
+        readUsageStatisticsJsonFile({
+          filePath: host.guiHeardFromPath,
+          label: USAGE_STATISTICS_GUI_HEARD_FROM_FILE_NAME,
+          decode: decodeUsageStatisticsGuiHeardFrom,
+          fallback: EMPTY_USAGE_STATISTICS_GUI_HEARD_FROM,
+        }).heardFrom,
+      ),
     send: transport.send,
     context: () =>
       settings.get().pipe(

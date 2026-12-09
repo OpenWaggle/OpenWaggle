@@ -21,6 +21,9 @@ export const HeardFromConstants = {
     { value: 'other', label: 'Other' },
     { value: 'declined', label: 'Prefer not to say' },
   ] satisfies readonly HeardFromChoice[],
-  /** How often to look again while the Session Host has not settled whether the Install is new. */
-  PendingRefetchMs: 10_000,
+  /**
+   * How often to look again while the answer is open: until the Session Host settles whether the
+   * Install is new, and while the card shows, so it goes once the Host sends `install.onboarding`.
+   */
+  RefetchMs: 10_000,
 } as const

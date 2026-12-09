@@ -15,7 +15,9 @@ function heardFromQuestionQuery(usageStatisticsEnabled: boolean) {
     enabled: usageStatisticsEnabled,
     staleTime: Number.POSITIVE_INFINITY,
     refetchInterval: (query) =>
-      query.state.data === 'pending' ? HeardFromConstants.PendingRefetchMs : false,
+      query.state.data === 'pending' || query.state.data === 'ask'
+        ? HeardFromConstants.RefetchMs
+        : false,
   })
 }
 

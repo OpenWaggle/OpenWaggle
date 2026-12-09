@@ -7,7 +7,8 @@
  *   own observations (Runs, compactions, MCP, skills, extensions, project actions and so on).
  * - The GUI main process owns `gui-observations.json`: what only it sees (app opened, terminal,
  *   browser preview, voice, provider sign-in). The GUI is a single instance per user-data
- *   directory, so this file also has one writer.
+ *   directory, so this file also has one writer. It also owns `gui-heard-from.json`, the
+ *   answer to the onboarding question (./usage-statistics-gui-heard-from.ts).
  * The Session Host is the only sender. It merges the GUI file into its own day when it reports a
  * completed day and then closes that day. GUI entries for closed days are ignored and age out, so
  * a day is never counted twice, even if the GUI keeps an old day on disk. A process with no
@@ -37,9 +38,12 @@ import {
   type UsageStatisticsJsonFile,
 } from './usage-statistics-json-file'
 import {
+  decodeUsageStatisticsGuiHeardFrom,
   decodeUsageStatisticsGuiSpool,
   decodeUsageStatisticsHostState,
+  EMPTY_USAGE_STATISTICS_GUI_HEARD_FROM,
   EMPTY_USAGE_STATISTICS_GUI_SPOOL,
+  type UsageStatisticsGuiHeardFrom,
   type UsageStatisticsGuiSpool,
 } from './usage-statistics-state-schema'
 
@@ -47,6 +51,7 @@ export { USAGE_STATISTICS_DIRECTORY_NAME }
 
 export const USAGE_STATISTICS_HOST_STATE_FILE_NAME = 'host-state.json'
 export const USAGE_STATISTICS_GUI_SPOOL_FILE_NAME = 'gui-observations.json'
+export const USAGE_STATISTICS_GUI_HEARD_FROM_FILE_NAME = 'gui-heard-from.json'
 
 type Recorder =
   | {
@@ -60,6 +65,7 @@ type Recorder =
   | {
       readonly role: 'gui'
       readonly file: UsageStatisticsJsonFile<UsageStatisticsGuiSpool>
+      readonly heardFromFile: UsageStatisticsJsonFile<UsageStatisticsGuiHeardFrom>
       readonly directory: string
       readonly now: () => number
       readonly unsubscribe: () => void
@@ -152,12 +158,22 @@ export function configureUsageStatisticsGuiRecorder(input: {
     decode: decodeUsageStatisticsGuiSpool,
     initial: EMPTY_USAGE_STATISTICS_GUI_SPOOL,
   })
-  const clear = () => file.update(() => EMPTY_USAGE_STATISTICS_GUI_SPOOL)
+  const heardFromFile = openUsageStatisticsJsonFile({
+    filePath: path.join(directory, USAGE_STATISTICS_GUI_HEARD_FROM_FILE_NAME),
+    label: USAGE_STATISTICS_GUI_HEARD_FROM_FILE_NAME,
+    decode: decodeUsageStatisticsGuiHeardFrom,
+    initial: EMPTY_USAGE_STATISTICS_GUI_HEARD_FROM,
+  })
+  const clear = () => {
+    file.update(() => EMPTY_USAGE_STATISTICS_GUI_SPOOL)
+    heardFromFile.update(() => EMPTY_USAGE_STATISTICS_GUI_HEARD_FROM)
+  }
   if (isExplicitlyDisabled()) clear()
   const unsubscribe = onUsageStatisticsEnablementChange((enabled) => {
     if (!enabled && isExplicitlyDisabled()) clear()
   })
-  recorder = { role: 'gui', file, directory, now: input.now ?? Date.now, unsubscribe }
+  const now = input.now ?? Date.now
+  recorder = { role: 'gui', file, heardFromFile, directory, now, unsubscribe }
 }
 
 function recordHostObservation(
@@ -204,6 +220,7 @@ export function usageStatisticsHostRecorder() {
     ? {
         file: recorder.file,
         guiSpoolPath: usageStatisticsGuiSpoolPath(recorder.directory),
+        guiHeardFromPath: path.join(recorder.directory, USAGE_STATISTICS_GUI_HEARD_FROM_FILE_NAME),
         appVersion: recorder.appVersion,
         now: recorder.now,
       }
@@ -215,6 +232,7 @@ export function usageStatisticsGuiRecorder() {
   return recorder?.role === 'gui'
     ? {
         file: recorder.file,
+        heardFromFile: recorder.heardFromFile,
         hostStatePath: path.join(recorder.directory, USAGE_STATISTICS_HOST_STATE_FILE_NAME),
       }
     : null
@@ -235,4 +253,5 @@ export async function resetUsageStatisticsRecorderForTests() {
   recorder = null
   active?.unsubscribe()
   await active?.file.flush().catch(() => undefined)
+  if (active?.role === 'gui') await active.heardFromFile.flush().catch(() => undefined)
 }

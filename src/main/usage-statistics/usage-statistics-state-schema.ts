@@ -89,18 +89,32 @@ const hostStateSchema = Schema.Struct({
 const guiSpoolSchema = Schema.Struct({
   schemaVersion: Schema.Literal(USAGE_STATISTICS_STATE_SCHEMA_VERSION),
   days: daysSchema,
-  heardFrom: Schema.optionalKey(Schema.Literals(USAGE_STATISTICS_HEARD_FROM_ANSWERS)),
 })
 
 /** Observations the GUI main process recorded; only it writes this file. */
 export interface UsageStatisticsGuiSpool {
   readonly schemaVersion: typeof USAGE_STATISTICS_STATE_SCHEMA_VERSION
   readonly days: Readonly<Record<string, UsageStatisticsDay>>
-  /**
-   * The answer to the onboarding question, kept for the whole Install rather than a day: the
-   * Session Host sends it with `install.onboarding`, whichever day that reports.
-   */
+}
+
+const guiHeardFromSchema = Schema.Struct({
+  schemaVersion: Schema.Literal(USAGE_STATISTICS_STATE_SCHEMA_VERSION),
+  heardFrom: Schema.optionalKey(Schema.Literals(USAGE_STATISTICS_HEARD_FROM_ANSWERS)),
+})
+
+/**
+ * The answer to the onboarding question, kept for the whole Install rather than a day: the
+ * Session Host sends it with `install.onboarding`, whichever day that reports. It has a file of
+ * its own, which only the GUI writes, so an older build that does not know it still reads
+ * `gui-observations.json`.
+ */
+export interface UsageStatisticsGuiHeardFrom {
+  readonly schemaVersion: typeof USAGE_STATISTICS_STATE_SCHEMA_VERSION
   readonly heardFrom?: UsageStatisticsHeardFromAnswer
+}
+
+export const EMPTY_USAGE_STATISTICS_GUI_HEARD_FROM: UsageStatisticsGuiHeardFrom = {
+  schemaVersion: USAGE_STATISTICS_STATE_SCHEMA_VERSION,
 }
 
 export const EMPTY_USAGE_STATISTICS_GUI_SPOOL: UsageStatisticsGuiSpool = {
@@ -114,4 +128,8 @@ export function decodeUsageStatisticsHostState(value: unknown) {
 
 export function decodeUsageStatisticsGuiSpool(value: unknown) {
   return decodeUnknownOrThrow(guiSpoolSchema, value)
+}
+
+export function decodeUsageStatisticsGuiHeardFrom(value: unknown) {
+  return decodeUnknownOrThrow(guiHeardFromSchema, value)
 }

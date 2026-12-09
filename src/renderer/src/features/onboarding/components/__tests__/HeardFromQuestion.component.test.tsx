@@ -17,6 +17,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 
 import { usePreferencesStore } from '@/features/settings'
+import { HeardFromConstants } from '../../constants/heard-from'
 import { HeardFromQuestion } from '../HeardFromQuestion'
 
 const QUESTION = 'How did you hear about OpenWaggle?'
@@ -79,6 +80,22 @@ describe('HeardFromQuestion', () => {
 
     await waitFor(() => expect(answerMock).toHaveBeenCalled())
     expect(screen.queryByRole('region', { name: QUESTION })).toBeNull()
+  })
+
+  it('looks again while it shows, so it goes once the onboarding report is sent', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      renderWithQueryClient(<HeardFromQuestion />)
+      await screen.findByRole('region', { name: QUESTION })
+
+      questionMock.mockResolvedValue('skip')
+      await vi.advanceTimersByTimeAsync(HeardFromConstants.RefetchMs)
+
+      await waitFor(() => expect(screen.queryByRole('region', { name: QUESTION })).toBeNull())
+      expect(answerMock).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each(['pending', 'skip'] as const)(

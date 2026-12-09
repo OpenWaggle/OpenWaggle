@@ -1,6 +1,6 @@
 /**
  * The GUI side of the optional onboarding question "How did you hear about OpenWaggle?": whether
- * to ask it, and the answer, which this process keeps in its own observations file for the
+ * to ask it, and the answer, which this process keeps in its own `gui-heard-from.json` for the
  * Session Host to send with `install.onboarding` (usage-statistics-recorder.ts).
  */
 import type { UsageStatisticsHeardFromAnswer } from '@shared/usage-statistics/heard-from'
@@ -31,17 +31,19 @@ export function guiUsageStatisticsHeardFromQuestion() {
   return usageStatisticsHeardFromQuestion({
     enabled: isUsageStatisticsEnabled(),
     install: hostState.install,
-    answer: gui.file.read().heardFrom,
+    answer: gui.heardFromFile.read().heardFrom,
   })
 }
 
 /**
  * Saves the answer, only while statistics are on, and writes it now so the Session Host's next
- * report finds it. Turning statistics off empties this file, answer included.
+ * report finds it. Turning statistics off empties its file.
  */
 export async function saveGuiUsageStatisticsHeardFrom(answer: UsageStatisticsHeardFromAnswer) {
   const gui = usageStatisticsGuiRecorder()
   if (!gui || !isUsageStatisticsEnabled()) return
-  gui.file.update((spool) => (spool.heardFrom === answer ? spool : { ...spool, heardFrom: answer }))
-  await gui.file.flush().catch(() => undefined)
+  gui.heardFromFile.update((saved) =>
+    saved.heardFrom === answer ? saved : { ...saved, heardFrom: answer },
+  )
+  await gui.heardFromFile.flush().catch(() => undefined)
 }

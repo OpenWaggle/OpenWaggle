@@ -29,10 +29,14 @@ import {
 } from '../usage-statistics-gui-heard-from'
 import {
   configureUsageStatisticsGuiRecorder,
+  recordUsageStatistics,
   resetUsageStatisticsRecorderForTests,
   USAGE_STATISTICS_DIRECTORY_NAME,
 } from '../usage-statistics-recorder'
-import { decodeUsageStatisticsGuiSpool } from '../usage-statistics-state-schema'
+import {
+  decodeUsageStatisticsGuiHeardFrom,
+  decodeUsageStatisticsGuiSpool,
+} from '../usage-statistics-state-schema'
 
 let userData = ''
 const statisticsDirectory = () => path.join(userData, USAGE_STATISTICS_DIRECTORY_NAME)
@@ -55,8 +59,8 @@ async function writeHostInstall(
 }
 
 async function savedAnswer() {
-  const raw = await readFile(path.join(statisticsDirectory(), 'gui-observations.json'), 'utf8')
-  return decodeUsageStatisticsGuiSpool(JSON.parse(raw)).heardFrom
+  const raw = await readFile(path.join(statisticsDirectory(), 'gui-heard-from.json'), 'utf8')
+  return decodeUsageStatisticsGuiHeardFrom(JSON.parse(raw)).heardFrom
 }
 
 describe('GUI onboarding question', () => {
@@ -85,6 +89,18 @@ describe('GUI onboarding question', () => {
     await saveGuiUsageStatisticsHeardFrom('newsletter')
     expect(await savedAnswer()).toBe('newsletter')
     expect(guiUsageStatisticsHeardFromQuestion()).toBe('skip')
+  })
+
+  it('keeps the observations file readable by a build that does not know the answer', async () => {
+    await writeHostInstall({ evidenceChecked: true })
+    configureUsageStatisticsGuiRecorder({ userDataDirectory: userData })
+    recordUsageStatistics({ kind: 'app-opened' })
+    await saveGuiUsageStatisticsHeardFrom('youtube')
+    await resetUsageStatisticsRecorderForTests()
+
+    const raw = await readFile(path.join(statisticsDirectory(), 'gui-observations.json'), 'utf8')
+    expect(() => decodeUsageStatisticsGuiSpool(JSON.parse(raw))).not.toThrow()
+    expect(Object.keys(JSON.parse(raw))).not.toContain('heardFrom')
   })
 
   it('does not ask an Install whose onboarding report was sent', async () => {
