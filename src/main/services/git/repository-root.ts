@@ -126,8 +126,10 @@ const GLOB_SPECIAL = /[*?[\\]/gu
  * a `data.bin` file replaced); a `glob` one with an escape in it is matched as a whole path.
  */
 function fileExclusion(entry: string) {
-  const escaped = entry.slice(0, -1).replace(GLOB_SPECIAL, '\\$&')
-  return `:(top,exclude,glob)${escaped}\\${entry.slice(-1)}`
+  // The last code point, not UTF-16 unit: a backslash between an emoji's surrogates broke both.
+  const last = Array.from(entry).at(-1) ?? ''
+  const escaped = entry.slice(0, entry.length - last.length).replace(GLOB_SPECIAL, '\\$&')
+  return `:(top,exclude,glob)${escaped}\\${last}`
 }
 
 /** Pathspecs for the whole repository but the files `paths`. */

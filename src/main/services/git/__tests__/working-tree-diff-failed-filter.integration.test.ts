@@ -230,6 +230,29 @@ describe(
       expect(diff.files.find((row) => row.path === 'data.bin')?.diff).toContain('new file mode')
     })
 
+    /*
+     * The exclusion escapes the name's last character. Split by UTF-16 unit, an emoji's two
+     * surrogates were split by the backslash, each half reached Git as U+FFFD and the exclusion
+     * matched nothing, so the retry failed as the first run had.
+     */
+    it('leaves out a filter file whose name ends in an emoji', async () => {
+      const repository = await repositoryWithFilterFiles({
+        'assets/logo😀': 'logo\n',
+        'other.txt': 'one\n',
+      })
+      await writePast(repository, '.gitattributes', 'assets/** filter=broken\n')
+      await git(repository, ['add', '.gitattributes'])
+      await git(repository, ['commit', '-m', 'Filter the assets'])
+      await breakFilter(repository)
+      await appendFile(path.join(repository, 'assets/logo😀'), 'changed\n')
+      await appendFile(path.join(repository, 'other.txt'), 'two\n')
+
+      const { diff, omitted } = await treeAgreeingWithStatus(repository)
+
+      expect(counts(diff.files)).toEqual(['assets/logo😀 +0 -0', 'other.txt +1 -0'])
+      expect(omitted('assets/logo😀')).toBe('unreadable')
+    })
+
     it('keeps a filter file a symlink replaced, which no filter reads', async () => {
       const repository = await repositoryWithFilterFiles({
         'data.bin': 'data\n',
