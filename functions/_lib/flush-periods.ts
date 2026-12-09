@@ -13,7 +13,9 @@
  *
  * Every field a period publishes is left out of the daily totals, so no field of an event is
  * published for a day and for the period that contains it: the difference of the two would
- * describe the few Installs of the other days.
+ * describe the few Installs of the other days. A new Install's first-day report also keeps its
+ * context fields and country out of the day for every event, since `weekly.install.new`
+ * publishes them for the same Installs.
  */
 import { USAGE_STATISTICS_CONTEXT_FIELDS } from '../../src/shared/usage-statistics/contract'
 import { usageStatisticsEpochDay } from '../../src/shared/usage-statistics/validation'
@@ -129,20 +131,25 @@ function hasRow(entry: BufferEntry, event: string, field: string, value: string)
   )
 }
 
-/** Whether a row belongs to a period only, never to the daily totals. */
-function isPeriodOnlyRow([event, field]: CountRow) {
+/**
+ * Whether a row belongs to a period only, never to the daily totals. `weekly.install.new`
+ * publishes the context fields and country of a new install's first-day report, so every event
+ * of that report keeps them out of its day: a day's breakdown of any of its events could
+ * otherwise be subtracted from the week's.
+ */
+function isPeriodOnlyRow([event, field]: CountRow, firstDay: boolean) {
+  if (firstDay && CONTEXT_FIELDS.has(field)) return true
   if (event === ACTIVE) return PERIOD_ACTIVE_FIELDS.has(field)
-  // `install.new` and `install.onboarding` come from the same first-day report, so a breakdown
-  // of either for a day could be subtracted from `weekly.install.new`'s: both keep only totals.
   if (event === NEW || event === ONBOARDING) return field !== COUNT_FIELD
   return false
 }
 
 /** The entry as its day publishes it: without the fields only a week or month publishes. */
 export function dailyEntry(entry: BufferEntry) {
+  const firstDay = entry.counts.some(([event]) => event === NEW)
   const daily: BufferEntry = {
     ...entry,
-    counts: entry.counts.filter((row) => !isPeriodOnlyRow(row)),
+    counts: entry.counts.filter((row) => !isPeriodOnlyRow(row, firstDay)),
   }
   return daily
 }

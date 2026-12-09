@@ -65,7 +65,6 @@ describe('periods', () => {
       day: DAY,
       counts: [
         ['install.active', '_count', '1', 1],
-        ['install.active', 'os', 'darwin', 1],
         ['install.new', '_count', '1', 1],
         ['install.onboarding', '_count', '1', 1],
         ['run.finished', '_count', '1', 1],
@@ -95,7 +94,7 @@ describe('periods', () => {
     ])
   })
 
-  it('never publishes a field of install.new or install.onboarding for both a day and its week', () => {
+  it('never publishes a field of a first-day report for both a day and its week', () => {
     const entry: BufferEntry = {
       day: DAY,
       counts: [
@@ -135,24 +134,43 @@ describe('periods', () => {
     expect(daily).toEqual(new Set())
   })
 
-  it('keeps first-day install.active context daily, the known per-event limit', () => {
-    const entry: BufferEntry = {
+  it('keeps the context of a first-day report out of the day for every event', () => {
+    const context = (event: string) =>
+      ['os', 'version', 'arch', 'build_channel', 'update_channel', 'country'].map(
+        (field) => [event, field, 'x', 1] satisfies BufferEntry['counts'][number],
+      )
+    const firstDay: BufferEntry = {
       day: DAY,
       counts: [
-        ['install.active', '_count', '1', 1],
-        ['install.active', 'os', 'darwin', 1],
         ['install.new', '_count', '1', 1],
-        ['install.new', 'os', 'darwin', 1],
+        ...context('install.new'),
+        ['app.opened', '_count', '1', 1],
+        ...context('app.opened'),
+        ['install.active', '_count', '1', 1],
+        ...context('install.active'),
+        ['run.finished', '_count', '1', 1],
+        ['run.finished', 'provider', 'anthropic', 1],
+        ...context('run.finished'),
       ],
-      sums: [],
+      sums: [['run.finished', 'duration_s', 10, 1]],
     }
-    expect(dailyEntry(entry).counts).toContainEqual(['install.active', 'os', 'darwin', 1])
-    expect(periodEntries(entry)[0]?.entry.counts).toContainEqual([
-      'weekly.install.new',
-      'os',
-      'darwin',
-      1,
-    ])
+    const later: BufferEntry = {
+      ...firstDay,
+      counts: firstDay.counts.filter(([event]) => event !== 'install.new'),
+    }
+
+    expect(dailyEntry(firstDay)).toEqual({
+      day: DAY,
+      counts: [
+        ['install.new', '_count', '1', 1],
+        ['app.opened', '_count', '1', 1],
+        ['install.active', '_count', '1', 1],
+        ['run.finished', '_count', '1', 1],
+        ['run.finished', 'provider', 'anthropic', 1],
+      ],
+      sums: [['run.finished', 'duration_s', 10, 1]],
+    })
+    expect(dailyEntry(later)).toEqual(later)
   })
 
   it('adds nothing to a week or month the day is not the first active day of', () => {
