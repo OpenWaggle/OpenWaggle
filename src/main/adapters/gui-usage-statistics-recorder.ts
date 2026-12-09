@@ -2,7 +2,8 @@
  * The desktop window's Usage statistics recorder: it records the window's own observations into
  * its observations file (usage-statistics-gui.ts). Runs belong to the Session Host, which records
  * their start and finish itself, so those two do nothing here and no database is read (A-F5).
- * The window also asks the optional onboarding question and keeps its answer in the same file.
+ * The window also asks the optional onboarding question and keeps its answer in its own
+ * `gui-heard-from.json` (usage-statistics-gui-heard-from.ts).
  */
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'

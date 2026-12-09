@@ -95,7 +95,7 @@ describe('periods', () => {
     ])
   })
 
-  it('never publishes a field of a first-day report for both a day and its week', () => {
+  it('never publishes a field of install.new or install.onboarding for both a day and its week', () => {
     const entry: BufferEntry = {
       day: DAY,
       counts: [
@@ -133,6 +133,26 @@ describe('periods', () => {
 
     expect([...daily].filter((field) => weekly.has(field))).toEqual([])
     expect(daily).toEqual(new Set())
+  })
+
+  it('keeps first-day install.active context daily, the known per-event limit', () => {
+    const entry: BufferEntry = {
+      day: DAY,
+      counts: [
+        ['install.active', '_count', '1', 1],
+        ['install.active', 'os', 'darwin', 1],
+        ['install.new', '_count', '1', 1],
+        ['install.new', 'os', 'darwin', 1],
+      ],
+      sums: [],
+    }
+    expect(dailyEntry(entry).counts).toContainEqual(['install.active', 'os', 'darwin', 1])
+    expect(periodEntries(entry)[0]?.entry.counts).toContainEqual([
+      'weekly.install.new',
+      'os',
+      'darwin',
+      1,
+    ])
   })
 
   it('adds nothing to a week or month the day is not the first active day of', () => {

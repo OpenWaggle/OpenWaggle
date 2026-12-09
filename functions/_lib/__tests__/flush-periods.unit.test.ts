@@ -175,6 +175,40 @@ describe('weekly and monthly totals', () => {
     expect(periodKeys(store).filter((key) => key.startsWith('period:month:'))).toHaveLength(12)
   })
 
+  it('resends a week whose batch failed from its manifest, once', async () => {
+    const store = new MemoryKeyValueStore()
+    await bufferRequests(store, 1, DAY, () => [active(true, false)])
+    const day = await flush(store)
+    expect(day.body).toMatchObject({ processed: 1 })
+
+    const failed = await flush(store, {
+      respond: (url) => new Response(null, { status: url === BATCH_URL ? 500 : 200 }),
+    })
+    expect(failed.result.response.status).toBe(502)
+    expect(store.entries.get(FLUSH_MANIFEST_KEY)?.value).toContain(`"day":"${WEEK}"`)
+
+    const { records } = await drain(store)
+    expect(totalCount(records, 'weekly.install.active', '_count', '1')).toBe(1)
+    expect(store.entries.has(FLUSH_MANIFEST_KEY)).toBe(false)
+    expect(periodKeys(store)).toEqual([])
+  })
+
+  it('adds a late report to a week already published, in a batch of its own', async () => {
+    const store = new MemoryKeyValueStore()
+    await bufferRequests(store, 1, DAY, () => [active(true, false)])
+    const first = await drain(store)
+    expect(totalCount(first.records, 'weekly.install.active', '_count', '1')).toBe(1)
+
+    await bufferRequests(store, 1, DAY, () => [active(true, false)])
+    const late = await drain(store)
+
+    expect(totalCount(late.records, 'weekly.install.active', '_count', '1')).toBe(1)
+    const uuids = (records: readonly PublishedRecord[]) =>
+      records.filter(({ event }) => event === 'weekly.install.active').map(({ uuid }) => uuid)
+    expect(uuids(late.records)).not.toEqual(uuids(first.records))
+    expect(periodKeys(store)).toEqual([])
+  })
+
   it('writes the same period entries again when a failed batch is resent', async () => {
     const store = new MemoryKeyValueStore()
     await bufferRequests(store, 3, DAY, () => [active(true, true)])
