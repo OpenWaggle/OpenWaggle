@@ -40,7 +40,7 @@ describe('the Revert all confirmation of a repository that hides untracked files
     )
 
     expect(showMessageBoxMock.mock.calls[0]?.[1].detail).toBe(
-      'This resets all tracked and staged changes to HEAD. Untracked files are kept, because your Git settings set status.showUntrackedFiles to no, and so are ignored files and nested Git repositories. If any of them would obstruct restoring HEAD, nothing is changed. This cannot be undone.',
+      'This resets all tracked and staged changes to HEAD. Untracked files are kept, because your Git settings set status.showUntrackedFiles to no, and so are ignored files and nested Git repositories. If a file, folder or nested repository that Git does not track is in the way of a tracked file Revert all has to restore, nothing is changed. This cannot be undone.',
     )
   })
 })

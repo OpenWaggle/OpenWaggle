@@ -131,9 +131,9 @@ From the **Working tree** tab, the bottom bar also has:
 - **Stage all**, which stages every modified, added, deleted and untracked path in the repository.
 - **Revert all**, which puts tracked and staged files back to `HEAD` and deletes untracked files. It cannot be undone, so OpenWaggle asks first:
 
-  > This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If either would obstruct restoring HEAD, nothing is changed. This cannot be undone.
+  > This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If a file, folder or nested repository that Git does not track is in the way of a tracked file Revert all has to restore, nothing is changed. This cannot be undone.
 
-  Ignored files and nested Git repositories, including submodules, survive a revert. If putting back `HEAD` would mean destroying one of them, the revert stops and changes nothing.
+  Ignored files and nested Git repositories, including submodules, survive a revert. If a file or folder that Git does not track is in the way of a tracked file, the revert changes nothing and names it. Move or delete it, then click **Revert all** again.
 
 ## Commit with the commit dialog
 
