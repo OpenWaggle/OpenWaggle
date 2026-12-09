@@ -94,11 +94,16 @@ function summarizeChunk(chunk: string) {
   return { path, additions, deletions }
 }
 
+/**
+ * A section's path: from its file lines, else from its `diff --git` header. Git ends a file line
+ * with a tab when the name has a space (`+++ b/my file\t`), which is not the name's: a name that
+ * really ends in a tab is C-quoted (`+++ "b/x\t"`) and never matches these patterns.
+ */
 function resolveChunkPath(lines: readonly string[]) {
   for (const line of lines) {
-    const added = /^\+\+\+ b\/(.+)$/.exec(line)
+    const added = /^\+\+\+ b\/(.+?)\t?$/.exec(line)
     if (added?.[1] && added[1] !== '/dev/null') return added[1]
-    const removed = /^--- a\/(.+)$/.exec(line)
+    const removed = /^--- a\/(.+?)\t?$/.exec(line)
     if (removed?.[1] && removed[1] !== '/dev/null') return removed[1]
   }
   const header = lines[0] ?? ''

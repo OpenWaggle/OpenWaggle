@@ -4,6 +4,10 @@ import { mergeFileDiffsByPath, splitUnifiedDiffIntoFileDiffs } from '../turn-dif
 import {
   BINARY_MODIFIED_DIFF,
   BINARY_TO_SYMLINK_DIFF,
+  SPACED_BINARY_TO_SYMLINK_DIFF,
+  SPACED_EMPTY_TO_SYMLINK_DIFF,
+  SPACED_SYMLINK_TO_BINARY_DIFF,
+  SPACED_TEXT_EDIT_DIFF,
   SYMLINK_TO_BINARY_DIFF,
 } from './binary-type-change.test-fixtures'
 
@@ -222,14 +226,31 @@ describe('mergeFileDiffsByPath', () => {
    * modification "+1" drawing only the link, or a file emptied.
    */
   it.each([
-    ['a binary file a symlink replaced', BINARY_TO_SYMLINK_DIFF],
-    ['a symlink a binary file replaced', SYMLINK_TO_BINARY_DIFF],
-  ])('makes a binary row of %s in a Turn, as numstat counts it', (_name, diff) => {
+    ['a binary file a symlink replaced', BINARY_TO_SYMLINK_DIFF, 'bin.dat'],
+    ['a symlink a binary file replaced', SYMLINK_TO_BINARY_DIFF, 'bin.dat'],
+    ['a binary file with a space a symlink replaced', SPACED_BINARY_TO_SYMLINK_DIFF, 'my file.bin'],
+    ['a symlink with a space a binary file replaced', SPACED_SYMLINK_TO_BINARY_DIFF, 'my link'],
+  ])('makes a binary row of %s in a Turn, as numstat counts it', (_name, diff, path) => {
     const [row, ...rest] = splitUnifiedDiffIntoFileDiffs(diff)
 
     expect(rest).toEqual([])
-    expect(row).toMatchObject({ path: 'bin.dat', additions: 0, deletions: 0, omitted: 'binary' })
+    expect(row).toMatchObject({ path, additions: 0, deletions: 0, omitted: 'binary' })
     expect(row?.diff).toMatch(/^Binary files .* differ$/mu)
+  })
+
+  /*
+   * Git ends a file line with a tab when the name has a space (`+++ b/my empty\t`), and a section
+   * with no lines names its path only in its header, so the two sections had different paths.
+   */
+  it('names a Turn row with a space in its path without the tab Git adds', () => {
+    expect(
+      splitUnifiedDiffIntoFileDiffs(`${SPACED_EMPTY_TO_SYMLINK_DIFF}${SPACED_TEXT_EDIT_DIFF}`).map(
+        (row) => [row.path, row.additions, row.deletions, row.omitted],
+      ),
+    ).toEqual([
+      ['my empty', 1, 0, undefined],
+      ['my text.txt', 1, 1, undefined],
+    ])
   })
 
   it('leaves a binary file changed in place as Git prints it', () => {
