@@ -16,6 +16,7 @@ import { ensureLocalUserCredential } from '../../session-host/local-user-credent
 import {
   configureGuiSessionCommandClient,
   dispatchConfiguredGuiSessionCommand,
+  type GuiSessionCommandDependencies,
   invokeConfiguredHostUiRaw,
 } from '../gui-session-command-router'
 
@@ -40,8 +41,14 @@ function listScheduledTasks() {
   }
 }
 
-async function failureOf(ensure: () => Promise<unknown>) {
-  const command = dispatchConfiguredGuiSessionCommand(listScheduledTasks(), { ensure })
+async function failureOf(
+  ensure: () => Promise<unknown>,
+  execute?: GuiSessionCommandDependencies['execute'],
+) {
+  const command = dispatchConfiguredGuiSessionCommand(listScheduledTasks(), {
+    ensure,
+    ...(execute ? { execute } : {}),
+  })
   if (!command) throw new Error('Expected the configured GUI Session client.')
   return Effect.runPromise(Effect.flip(command))
 }
@@ -113,6 +120,50 @@ describe.skipIf(process.platform === 'win32')('a window command to an unreachabl
       `Error invoking remote method '${CHANNEL}': LocalSessionHostSocketError: The Session Host could not be reached.`,
     )
     expect(text).not.toContain(root)
+    expect(sessionHostFailureHealsByWaiting(text)).toBe(true)
+  })
+
+  /**
+   * Node's error when the Host's end closes after the request was written: `write EPIPE` under
+   * Node, `read ECONNRESET` under Bun. The Host may have run the request.
+   */
+  async function answerLost() {
+    const endpoint = path.join(root, 'drop.sock')
+    const server = net.createServer((socket) => {
+      socket.pause()
+      setTimeout(() => socket.destroy(), 20)
+    })
+    servers.push(server)
+    server.listen(endpoint)
+    await once(server, 'listening')
+    const client = net.connect(endpoint)
+    sockets.push(client)
+    await once(client, 'connect')
+    client.write(Buffer.alloc(1 << 20))
+    const [error] = await once(client, 'error')
+    return error
+  }
+
+  /*
+   * Review of the named unreachable Host (P2b): a reset after the request was written read "The
+   * Session Host could not be reached." under a Save button, which says nothing happened.
+   */
+  it('says a change may have been made when the connection is lost after the request', async () => {
+    await attach(await refusedSocket())
+    const lost = await answerLost()
+    expect(lost).toMatchObject({ syscall: expect.stringMatching(/^(?:read|write)$/u) })
+    const ensure = vi.fn(async () => undefined)
+
+    const failure = await failureOf(ensure, async () => {
+      throw lost
+    })
+
+    expect(ensure).not.toHaveBeenCalled()
+    const text = rendererText(failure)
+    expect(text).toBe(
+      `Error invoking remote method '${CHANNEL}': LocalSessionHostSocketError: The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.`,
+    )
+    // A read can simply be read again.
     expect(sessionHostFailureHealsByWaiting(text)).toBe(true)
   })
 

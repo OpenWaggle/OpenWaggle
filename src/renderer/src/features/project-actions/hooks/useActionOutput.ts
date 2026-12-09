@@ -35,7 +35,19 @@ export function useActionOutput(scope: ActionManagementScope, runId: string) {
     let truncated = false
     let failures = 0
     let timer: ReturnType<typeof setTimeout> | undefined
+    let inFlight = false
+    // A Host resync arrived during a read: the next read follows it at once.
+    let readNow = false
+    const scheduleNext = (milliseconds: number) => {
+      const delay = readNow ? 0 : milliseconds
+      readNow = false
+      timer = setTimeout(() => {
+        timer = undefined
+        void poll()
+      }, delay)
+    }
     const poll = async () => {
+      inFlight = true
       let hasMore = false
       let shouldPoll = true
       let wait = OUTPUT_REFRESH_MS
@@ -64,19 +76,26 @@ export function useActionOutput(scope: ActionManagementScope, runId: string) {
         wait = failedReadWait(error, failures)
         setState((previous) => ({ ...previous, error: failureText(error) }))
       }
-      if (!disposed && shouldPoll) {
-        timer = setTimeout(
-          () => {
-            void poll()
-          },
-          hasMore ? 0 : wait,
-        )
-      }
+      inFlight = false
+      if (!disposed && shouldPoll) scheduleNext(hasMore ? 0 : wait)
     }
+    // The Host is back (or restarted): read at once instead of waiting out the backoff. A view
+    // whose run ended has no timer and reads nothing more.
+    const unsubscribeResync = api.onSessionHostResyncRequired(() => {
+      failures = 0
+      if (inFlight) {
+        readNow = true
+        return
+      }
+      if (timer === undefined) return
+      clearTimeout(timer)
+      scheduleNext(0)
+    })
     void poll()
     return () => {
       disposed = true
       clearTimeout(timer)
+      unsubscribeResync()
     }
   }, [projectPath, sessionId, runId])
   return state

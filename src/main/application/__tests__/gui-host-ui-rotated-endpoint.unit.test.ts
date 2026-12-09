@@ -60,7 +60,7 @@ describe('GUI Host UI endpoint refresh', () => {
   })
 
   it('replays a read after the Host connection reset, but never a server inspection', async () => {
-    const reset = Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+    const reset = Object.assign(new Error('socket reset'), { code: 'ECONNRESET', syscall: 'read' })
     mocks.executeHostUi.mockRejectedValueOnce(reset).mockResolvedValue({ theme: 'dark' })
 
     await expect(invokeConfiguredHostUiRaw('settings:get', [])).resolves.toMatchObject({
@@ -207,7 +207,10 @@ describe('GUI Host UI endpoint refresh', () => {
   ] as const)(
     'never replays mutating %s %j after an ambiguous transport failure',
     async (channel, args) => {
-      const unavailable = Object.assign(new Error('Host exited'), { code: 'ECONNRESET' })
+      const unavailable = Object.assign(new Error('Host exited'), {
+        code: 'ECONNRESET',
+        syscall: 'read',
+      })
       mocks.executeHostUi.mockRejectedValueOnce(unavailable)
 
       // Unreplayed, it reaches the window named, with Node's error as its cause.
