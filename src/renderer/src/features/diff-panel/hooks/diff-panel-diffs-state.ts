@@ -19,6 +19,8 @@ interface DiffPanelState {
   readonly resolvedBaseRef: string | null
   /** True when Automatic resolved nothing and the working-tree diff was returned instead. */
   readonly automaticFellBackToWorkingTree: boolean
+  /** Untracked files the Session Host counted past its listing bound; 0 when it listed them all. */
+  readonly untrackedNotListed: number
 }
 
 /** A working path cannot hold NUL, so a key's path prefix names exactly one working path. */
@@ -26,7 +28,7 @@ const SCOPE_KEY_SEPARATOR = '\u0000'
 
 type DiffLoadResult = Pick<
   DiffPanelState,
-  'fileDiffs' | 'resolvedBaseRef' | 'automaticFellBackToWorkingTree'
+  'fileDiffs' | 'resolvedBaseRef' | 'automaticFellBackToWorkingTree' | 'untrackedNotListed'
 >
 
 interface RememberedDiff {
@@ -112,6 +114,7 @@ export function initialDiffState(key: string | null) {
     error: null,
     resolvedBaseRef: remembered?.resolvedBaseRef ?? null,
     automaticFellBackToWorkingTree: remembered?.automaticFellBackToWorkingTree ?? false,
+    untrackedNotListed: remembered?.untrackedNotListed ?? 0,
   }
   return state
 }
@@ -123,6 +126,7 @@ function loadSuccessAction(result: GitDiffSuccess) {
     fileDiffs: result.files,
     resolvedBaseRef: result.resolvedBaseRef ?? null,
     automaticFellBackToWorkingTree: result.automaticFellBackToWorkingTree === true,
+    untrackedNotListed: result.untrackedNotListed ?? 0,
   }
   return action
 }
@@ -134,6 +138,7 @@ type DiffPanelAction =
       readonly fileDiffs: readonly GitFileDiff[]
       readonly resolvedBaseRef: string | null
       readonly automaticFellBackToWorkingTree: boolean
+      readonly untrackedNotListed: number
     }
   | { readonly type: 'load-failure'; readonly error: string | null }
 
@@ -151,7 +156,8 @@ function reuseUnchangedFiles(previous: readonly GitFileDiff[], next: readonly Gi
       old !== undefined &&
       old.diff === file.diff &&
       old.additions === file.additions &&
-      old.deletions === file.deletions
+      old.deletions === file.deletions &&
+      old.omitted === file.omitted
     if (!same || previous[index] !== old) changed = true
     return same ? old : file
   })
@@ -186,6 +192,7 @@ export function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction)
         error: null,
         resolvedBaseRef: value.resolvedBaseRef,
         automaticFellBackToWorkingTree: value.automaticFellBackToWorkingTree,
+        untrackedNotListed: value.untrackedNotListed,
       }))
       .with('load-failure', (value) => ({
         ...state,
@@ -195,6 +202,7 @@ export function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction)
         // Reset, or the base-ref label keeps naming what a previous successful load resolved.
         resolvedBaseRef: null,
         automaticFellBackToWorkingTree: false,
+        untrackedNotListed: 0,
       }))
       .exhaustive()
   )
