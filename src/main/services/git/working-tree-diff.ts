@@ -17,14 +17,12 @@ import { resolveRepositoryRoot } from './repository-root'
 import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS } from './status-constants'
 import { parseNumstat } from './status-parse'
 import {
-  filesOfFailedFilter,
   inspectUntrackedFiles,
   SCRATCH_INDEX_CONFIG,
   type UntrackedFile,
-  untrackedLineCounts,
   withIntentToAddIndex,
 } from './untracked-files'
-import { untrackedFilesHidden } from './repository-root'
+import { filesOfFailedFilter, untrackedFilesHidden } from './repository-root'
 import { listUntrackedFiles } from './untracked-files'
 
 const logger = createLogger('working-tree-diff')
@@ -135,6 +133,34 @@ function splitBySize(files: readonly UntrackedFile[], contentUnits: number) {
     }
   }
   return { included, excluded }
+}
+
+/**
+ * Added lines Git counts for each untracked file it can read, as `git diff --numstat` does: a
+ * binary file counts 0. What Status adds to its totals, and what a row without content shows.
+ * Null when Git could not count them.
+ */
+async function untrackedLineCounts(root: string, paths: readonly string[]) {
+  const { readable } = await inspectUntrackedFiles(root, paths)
+  if (readable.length === 0) return new Map<string, { additions: number; deletions: number }>()
+  const count = (files: readonly string[]) =>
+    withIntentToAddIndex(root, files, (env) =>
+      runGit(
+        root,
+        [...GIT_RAW_PATHS, ...SCRATCH_INDEX_CONFIG, 'diff', '--numstat', '-z', '--no-renames'],
+        { env },
+      ),
+    )
+  const files = readable.map((file) => file.path)
+  let counted = await count(files)
+  const filtered = counted?.code ? await filesOfFailedFilter(root, counted.stderr, files) : null
+  if (filtered?.size) counted = await count(files.filter((entry) => !filtered.has(entry)))
+  if (counted === null) return null
+  if (counted.code !== 0) {
+    logger.warn('Could not count the lines of untracked files', { stderr: counted.stderr.trim() })
+    return null
+  }
+  return parseNumstat(counted.stdout)
 }
 
 /**

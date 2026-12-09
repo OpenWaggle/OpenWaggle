@@ -1,9 +1,10 @@
-import { access, constants, lstat, mkdtemp, rm } from 'node:fs/promises'
+import { access, constants, copyFile, lstat, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { nulSeparatedEntries, streamGit } from '../../adapters/git/stream-git'
 import { createLogger } from '../../logger'
 import { runGit } from './shared'
+import { filesOfFailedFilter } from './repository-root'
 import { GIT_LITERAL_PATHS, GIT_RAW_PATHS } from './status-constants'
 import { parseNumstat } from './status-parse'
 
@@ -44,10 +45,19 @@ const STAT_BATCH_SIZE = 64
 /** Adds tried: with `--sparse`, without it on a Git older than 2.34, then once more after a file went away. */
 const ADD_ATTEMPTS = 3
 const UNKNOWN_SPARSE_OPTION = /unknown option.*sparse/u
-/** Git's message when a required clean filter failed, as with git-lfs missing on the Host. */
-const FAILED_CLEAN_FILTER = /clean filter '([^']+)' failed/u
+/** `add` without `--sparse` (Git before 2.34) exits 1 after adding the files inside the cone. */
+const OUTSIDE_SPARSE_CHECKOUT = /outside of your sparse-checkout definition/u
 /** Line counts tried: once, then after leaving out what made each failed attempt fail. */
 const COUNT_ATTEMPTS = 3
+/**
+ * Paths a Status count leaves out (nested repositories, unreadable files, a failed filter's files):
+ * Git matches every walked file against each one. Past it the count gives up, logged.
+ */
+const EXCLUSION_LIMIT = 1_000
+
+function scratchIndexEnv(index: string) {
+  return { GIT_INDEX_FILE: index }
+}
 
 /**
  * A scratch index is written by `git add` and read by `git diff` only. With `core.splitIndex` each
@@ -118,7 +128,7 @@ async function addIntentToAdd(root: string, index: string, paths: readonly strin
         '--pathspec-from-file=-',
         '--pathspec-file-nul',
       ],
-      { env: { GIT_INDEX_FILE: index }, input: attempt.join('\0') },
+      { env: scratchIndexEnv(index), input: attempt.join('\0') },
     )
     // Outside a sparse checkout's cone, or with a path Git refused, it can exit 1 and still write.
     if (added.code === 0 || (await indexWritten(index))) return true
@@ -151,7 +161,7 @@ export async function withIntentToAddIndex<T>(
 ) {
   return withScratchIndex(async (index) => {
     if (!(await addIntentToAdd(root, index, paths))) return null
-    return read({ GIT_INDEX_FILE: index })
+    return read(scratchIndexEnv(index))
   })
 }
 
@@ -171,85 +181,61 @@ async function withScratchIndex<T>(read: (index: string) => Promise<T | null>) {
   }
 }
 
-/**
- * Added lines Git counts for each untracked file it can read, as `git diff --numstat` does: a
- * binary file counts 0. What Status adds to its totals, and what a row without content shows.
- * Null when Git could not count them.
- */
-export async function untrackedLineCounts(root: string, paths: readonly string[]) {
-  const { readable } = await inspectUntrackedFiles(root, paths)
-  if (readable.length === 0) return new Map<string, { additions: number; deletions: number }>()
-  const count = (files: readonly string[]) =>
-    withIntentToAddIndex(root, files, (env) =>
-      runGit(
-        root,
-        [...GIT_RAW_PATHS, ...SCRATCH_INDEX_CONFIG, 'diff', '--numstat', '-z', '--no-renames'],
-        { env },
-      ),
-    )
-  const files = readable.map((file) => file.path)
-  let counted = await count(files)
-  const filtered = counted?.code ? await filesOfFailedFilter(root, counted.stderr, files) : null
-  if (filtered?.size) counted = await count(files.filter((entry) => !filtered.has(entry)))
-  if (counted === null) return null
-  if (counted.code !== 0) {
-    logger.warn('Could not count the lines of untracked files', { stderr: counted.stderr.trim() })
-    return null
-  }
-  return parseNumstat(counted.stdout)
-}
-
-/** `git check-attr -z` answers three fields a path: the path, the attribute and its value. */
-const CHECK_ATTR_FIELDS = 3
-
-/**
- * The files among `paths` that use the required clean filter whose failure `stderr` reports (as
- * with git-lfs missing on the Host); none when it reports none. Git stops at the first such file,
- * so the caller leaves them all out and tries once more.
- */
-export async function filesOfFailedFilter(root: string, stderr: string, paths: readonly string[]) {
-  const filter = FAILED_CLEAN_FILTER.exec(stderr)?.[1]
-  const matched = new Set<string>()
-  if (filter === undefined || paths.length === 0) return matched
-  const checked = await runGit(root, ['check-attr', '-z', '--stdin', 'filter'], {
-    input: paths.join('\0'),
-  })
-  if (checked.code !== 0) return matched
-  const fields = checked.stdout.split('\0')
-  for (let start = 0; start + CHECK_ATTR_FIELDS <= fields.length; start += CHECK_ATTR_FIELDS) {
-    const [entry, , value] = fields.slice(start, start + CHECK_ATTR_FIELDS)
-    if (entry !== undefined && value === filter) matched.add(entry)
-  }
-  return matched
-}
-
 function literalExclusion(entry: string) {
   return `:(exclude,literal)${entry}`
 }
 
 /**
  * Pathspecs that leave out what made a count fail: the files of a required clean filter that
- * failed (git-lfs missing on the Host), or else the files the Host may not read.
+ * failed (git-lfs missing on the Host), or else the files the Host may not read. Literal paths,
+ * since `add` takes `:(attr:…)` only from Git 2.44.
  */
 async function exclusionsAfter(root: string, stderr: string, files: readonly string[]) {
-  const filter = FAILED_CLEAN_FILTER.exec(stderr)?.[1]
-  if (filter !== undefined) return [`:(exclude,attr:filter=${filter})`]
-  return (await inspectUntrackedFiles(root, files)).unreadable.map(literalExclusion)
+  const filtered = await filesOfFailedFilter(root, stderr, files)
+  const left =
+    filtered.size > 0 ? [...filtered] : (await inspectUntrackedFiles(root, files)).unreadable
+  return left.map(literalExclusion)
 }
 
 /**
- * The numstat of a scratch index seeded from HEAD (empty before the first commit), so tracked files
- * keep their identity, with every untracked file but `exclusions` added by `add --intent-to-add
- * --all`: one walk of the tree, where a pathspec per file made Git match every file against every
- * pathspec (20,000 files: 5.8 s against 0.6 s).
+ * Seeds the scratch index with a copy of the repository's index, whose stat data lets Git pass
+ * over unchanged tracked files (20,000 of them: 64 ms against 314 ms). A failed copy falls back to
+ * `read-tree HEAD` (`--empty` before the first commit): slower, the same answer. Null once seeded.
+ */
+async function seedScratchIndex(
+  root: string,
+  index: string,
+  env: Readonly<Record<string, string>>,
+) {
+  const located = await runGit(root, ['rev-parse', '--git-path', 'index'])
+  const source = located.code === 0 ? path.resolve(root, located.stdout.trim()) : null
+  if (
+    source !== null &&
+    (await copyFile(source, index).then(
+      () => true,
+      () => false,
+    ))
+  ) {
+    return null
+  }
+  const seeded = await runGit(root, [...SCRATCH_INDEX_CONFIG, 'read-tree', 'HEAD'], { env })
+  if (seeded.code === 0) return null
+  const emptied = await runGit(root, [...SCRATCH_INDEX_CONFIG, 'read-tree', '--empty'], { env })
+  return emptied.code === 0 ? null : emptied
+}
+
+/**
+ * The numstat of a seeded scratch index with every untracked file but `exclusions` added by `add
+ * --intent-to-add --all`: one walk of the tree, where a pathspec per file made Git match every file
+ * against every pathspec (20,000 files: 5.8 s against 0.6 s). The pathspecs go on stdin, so no
+ * number of them passes the argument limit. The numstat shows only the added files
+ * (`--diff-filter=A`), and without `diff.autoRefreshIndex` it reads no tracked file whose stat data
+ * changed, so a tracked file under a failed filter does not end the count.
  */
 async function seededNumstat(root: string, index: string, exclusions: readonly string[]) {
-  const env = { GIT_INDEX_FILE: index }
-  const seeded = await runGit(root, [...SCRATCH_INDEX_CONFIG, 'read-tree', 'HEAD'], { env })
-  if (seeded.code !== 0) {
-    const emptied = await runGit(root, [...SCRATCH_INDEX_CONFIG, 'read-tree', '--empty'], { env })
-    if (emptied.code !== 0) return emptied
-  }
+  const env = scratchIndexEnv(index)
+  const unseeded = await seedScratchIndex(root, index, env)
+  if (unseeded !== null) return unseeded
   const addAll = (sparse: boolean) =>
     runGit(
       root,
@@ -259,26 +245,27 @@ async function seededNumstat(root: string, index: string, exclusions: readonly s
         ...(sparse ? ['--sparse'] : []),
         '--intent-to-add',
         '--all',
-        '--',
-        ':/',
-        ...exclusions,
+        '--pathspec-from-file=-',
+        '--pathspec-file-nul',
       ],
-      { env },
+      { env, input: [':/', ...exclusions].join('\0') },
     )
   let added = await addAll(true)
   if (added.code !== 0 && UNKNOWN_SPARSE_OPTION.test(added.stderr)) added = await addAll(false)
-  // Outside a sparse checkout's cone Git can exit 1 and still write the index.
-  if (added.code !== 0 && !(await indexWritten(index))) return added
+  if (added.code !== 0 && !OUTSIDE_SPARSE_CHECKOUT.test(added.stderr)) return added
   return runGit(
     root,
     [
       ...GIT_RAW_PATHS,
       ...SCRATCH_INDEX_CONFIG,
+      '-c',
+      'diff.autoRefreshIndex=false',
       'diff',
       '--numstat',
       '-z',
       '--no-renames',
       '--no-relative',
+      '--diff-filter=A',
     ],
     { env },
   )
@@ -297,6 +284,10 @@ export async function countAllUntrackedLines(root: string, untracked: readonly s
   const exclusions = new Set(untracked.filter((entry) => entry.endsWith('/')).map(literalExclusion))
   let failure = ''
   for (let attempt = 0; attempt < COUNT_ATTEMPTS; attempt += 1) {
+    if (exclusions.size > EXCLUSION_LIMIT) {
+      failure = `More than ${String(EXCLUSION_LIMIT)} paths to leave out`
+      break
+    }
     const counted = await withScratchIndex((index) => seededNumstat(root, index, [...exclusions]))
     if (counted === null) return null
     if (counted.code === 0) {
