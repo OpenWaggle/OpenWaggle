@@ -12,7 +12,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 
 import { useProviderStore } from '@/features/providers/state'
-import { sessionModelSendError } from '../session-answered-by'
+import { sessionModelActionableAfterReload, sessionModelSendError } from '../session-answered-by'
 
 const MODEL = SupportedModelId('qa-faux/qa-model')
 
@@ -100,5 +100,57 @@ describe('the model check before a send', () => {
       new Error('Select a model before sending.'),
     )
     expect(apiMock.getProviderModels).not.toHaveBeenCalled()
+  })
+})
+
+/*
+ * Review of QA round 4: the reload before refusing awaited its own catalog load, which returns
+ * early once a newer load (a recovery or resync reload) replaces it. The check then read the
+ * catalog that load was meant to replace, and refused a model the newer load lists.
+ */
+describe('the reload before refusing, overtaken by a newer load', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    apiMock.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+    useProviderStore.setState({
+      ...useProviderStore.getInitialState(),
+      providerModels: qaFaux(false),
+      baseProviderModels: qaFaux(false),
+      catalogHydrated: true,
+    })
+  })
+
+  function answers() {
+    const resolvers: ((catalog: ProviderInfo[]) => void)[] = []
+    apiMock.getProviderModels.mockImplementation(
+      () =>
+        new Promise<ProviderInfo[]>((resolve) => {
+          resolvers.push(resolve)
+        }),
+    )
+    return resolvers
+  }
+
+  it.each([
+    {
+      name: 'a branch switch or compact',
+      check: () => sessionModelActionableAfterReload(null, MODEL),
+      allowed: MODEL,
+    },
+    { name: 'a send', check: () => sessionModelSendError(null, MODEL), allowed: undefined },
+  ])('waits for the newest load before refusing $name', async ({ check, allowed }) => {
+    const answer = answers()
+    const checked = check()
+    await vi.waitFor(() => expect(apiMock.getProviderModels).toHaveBeenCalledTimes(1))
+    const newer = useProviderStore.getState().loadProviderModels(undefined, { keepError: true })
+    await vi.waitFor(() => expect(apiMock.getProviderModels).toHaveBeenCalledTimes(2))
+
+    // The first load answers while the newer one is still out, and is set aside.
+    answer[0]?.(qaFaux(false))
+    await new Promise((settle) => setTimeout(settle, 0))
+    answer[1]?.(qaFaux(true))
+    await newer
+
+    await expect(checked).resolves.toBe(allowed)
   })
 })

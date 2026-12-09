@@ -5,6 +5,7 @@ import { generateDisplayName, parseModelRef } from '@shared/types/llm'
 import type { Provider, Settings } from '@shared/types/settings'
 import { create } from 'zustand'
 import type { ProviderRestrictionScope } from '@shared/utils/provider-restriction'
+import { holdsCatalog, type LoadedCatalog, startCatalogLoad } from './provider-catalog-loads'
 import { catalogModel } from './project-model-selection'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
@@ -139,15 +140,6 @@ function withProviderCredential(
   )
 }
 
-/** Whether the store holds the list a load for `scope` and `projectPath` asked for. */
-function holdsCatalog(
-  loadedCatalog: ProviderState['loadedCatalog'],
-  scope: ProviderCatalogScope,
-  projectPath: string | null | undefined,
-) {
-  return loadedCatalog?.scope === scope && loadedCatalog.projectPath === projectPath
-}
-
 /** Settles older catalog loads after a newer one started, so a slow startup load cannot win. */
 let latestCatalogLoad = 0
 
@@ -166,10 +158,7 @@ interface ProviderState {
    * The scope and project of the list the store holds, from its last successful load. A failed
    * load for another scope or project is shown as an error, even over a held list.
    */
-  loadedCatalog: {
-    readonly scope: ProviderCatalogScope
-    readonly projectPath: string | null
-  } | null
+  loadedCatalog: LoadedCatalog | null
   isLoading: boolean
   testingProviders: Partial<Record<Provider, boolean>>
   testResults: Partial<Record<Provider, { success: boolean; error?: string } | null>>
@@ -225,6 +214,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
   ) {
     latestCatalogLoad += 1
     const load = latestCatalogLoad
+    const settle = startCatalogLoad()
     const scope = get().catalogScope
     let projectPath: string | null | undefined
     set(options?.keepError ? { isLoading: true } : { isLoading: true, loadError: null })
@@ -268,6 +258,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
       set({ loadError: ipcFailureMessage(error, message), catalogHydrated: true })
     } finally {
       if (load === latestCatalogLoad) set({ isLoading: false })
+      settle()
     }
   },
 

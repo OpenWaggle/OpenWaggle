@@ -4,6 +4,7 @@ import {
   isModelActionable,
   latestAnsweringModel,
   modelActionError,
+  newestCatalogLoadSettled,
   useProviderStore,
 } from '@/features/providers/state'
 import { useChatStore } from '../state/chat-store'
@@ -19,6 +20,12 @@ export function sessionModelActionError(
   return modelActionError(model, latestAnsweringModel(session?.messages ?? []))
 }
 
+/** Reads the catalog again, and waits for a newer load that replaces this one to settle. */
+async function reloadProviderCatalog() {
+  await useProviderStore.getState().loadProviderModels()
+  await newestCatalogLoadSettled()
+}
+
 /**
  * sessionModelActionError for a send, which reads the catalog again before it refuses a model.
  * Nothing reloads the window's catalog until a setting changes, and the one loaded at startup can
@@ -31,7 +38,7 @@ export async function sessionModelSendError(
 ) {
   const unavailable = sessionModelActionError(session, model)
   if (!unavailable || !model) return unavailable
-  await useProviderStore.getState().loadProviderModels()
+  await reloadProviderCatalog()
   return sessionModelActionError(session, model)
 }
 
@@ -64,6 +71,6 @@ export async function sessionModelActionableAfterReload(
 ) {
   if (isSessionModelActionable(session, model)) return model
   if (!model) return undefined
-  await useProviderStore.getState().loadProviderModels()
+  await reloadProviderCatalog()
   return isSessionModelActionable(session, model) ? model : undefined
 }
