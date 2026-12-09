@@ -65,8 +65,11 @@ describe('periods', () => {
       day: DAY,
       counts: [
         ['install.active', '_count', '1', 1],
+        ['install.active', 'os', 'darwin', 1],
         ['install.new', '_count', '1', 1],
+        ['install.new', 'os', 'darwin', 1],
         ['install.onboarding', '_count', '1', 1],
+        ['install.onboarding', 'os', 'darwin', 1],
         ['run.finished', '_count', '1', 1],
       ],
       sums: [['run.finished', 'duration_s', 10, 1]],
@@ -79,8 +82,6 @@ describe('periods', () => {
           counts: [
             ['weekly.install.active', '_count', '1', 1],
             ['weekly.install.active', 'install_age', '0-7d', 1],
-            ['weekly.install.new', '_count', '1', 1],
-            ['weekly.install.new', 'os', 'darwin', 1],
             ['weekly.install.onboarding', '_count', '1', 1],
             ['weekly.install.onboarding', 'run_within_first_day', 'true', 1],
           ],
@@ -94,83 +95,38 @@ describe('periods', () => {
     ])
   })
 
-  it('never publishes a field of a first-day report for both a day and its week', () => {
+  it('never publishes a field for both a day and its week or month', () => {
+    const context = (event: string) =>
+      ['os', 'version', 'arch', 'build_channel', 'update_channel', 'country'].map(
+        (field) => [event, field, 'x', 1] satisfies BufferEntry['counts'][number],
+      )
     const entry: BufferEntry = {
       day: DAY,
       counts: [
         ['install.active', '_count', '1', 1],
         ['install.active', 'first_this_week', 'true', 1],
+        ['install.active', 'first_this_month', 'true', 1],
         ['install.active', 'install_age', '0-7d', 1],
+        ...context('install.active'),
         ['install.new', '_count', '1', 1],
+        ...context('install.new'),
         ['install.onboarding', '_count', '1', 1],
-        ...['os', 'version', 'arch', 'build_channel', 'update_channel', 'country'].flatMap(
-          (field) =>
-            ['install.new', 'install.onboarding'].map(
-              (event) => [event, field, 'x', 1] satisfies BufferEntry['counts'][number],
-            ),
-        ),
+        ...context('install.onboarding'),
         ['install.onboarding', 'run_within_first_day', 'true', 1],
         ['install.onboarding', 'heard_from', 'reddit', 1],
+        ['app.opened', '_count', '1', 1],
+        ...context('app.opened'),
       ],
       sums: [],
     }
-    const firstDayEvents = new Set(['install.new', 'install.onboarding'])
+    // Any two events of one report describe the same install, so compare fields across events.
     const fields = (rows: readonly (readonly [string, string, string, number])[]) =>
-      new Set(
-        rows
-          .filter(([, field]) => field !== '_count')
-          .map(([event, field]) => `${firstDayEvents.has(event) ? 'first-day' : event}:${field}`),
-      )
+      new Set(rows.map(([, field]) => field).filter((field) => field !== '_count'))
     const daily = fields(dailyEntry(entry).counts)
-    const weekly = fields(
-      periodEntries(entry).flatMap((period) =>
-        period.entry.counts.map(
-          ([event, ...rest]) => [event.replace(/^(weekly|monthly)\./u, ''), ...rest] as const,
-        ),
-      ),
-    )
+    const periods = fields(periodEntries(entry).flatMap((period) => period.entry.counts))
 
-    expect([...daily].filter((field) => weekly.has(field))).toEqual([])
-    expect(daily).toEqual(new Set())
-  })
-
-  it('keeps the context of a first-day report out of the day for every event', () => {
-    const context = (event: string) =>
-      ['os', 'version', 'arch', 'build_channel', 'update_channel', 'country'].map(
-        (field) => [event, field, 'x', 1] satisfies BufferEntry['counts'][number],
-      )
-    const firstDay: BufferEntry = {
-      day: DAY,
-      counts: [
-        ['install.new', '_count', '1', 1],
-        ...context('install.new'),
-        ['app.opened', '_count', '1', 1],
-        ...context('app.opened'),
-        ['install.active', '_count', '1', 1],
-        ...context('install.active'),
-        ['run.finished', '_count', '1', 1],
-        ['run.finished', 'provider', 'anthropic', 1],
-        ...context('run.finished'),
-      ],
-      sums: [['run.finished', 'duration_s', 10, 1]],
-    }
-    const later: BufferEntry = {
-      ...firstDay,
-      counts: firstDay.counts.filter(([event]) => event !== 'install.new'),
-    }
-
-    expect(dailyEntry(firstDay)).toEqual({
-      day: DAY,
-      counts: [
-        ['install.new', '_count', '1', 1],
-        ['app.opened', '_count', '1', 1],
-        ['install.active', '_count', '1', 1],
-        ['run.finished', '_count', '1', 1],
-        ['run.finished', 'provider', 'anthropic', 1],
-      ],
-      sums: [['run.finished', 'duration_s', 10, 1]],
-    })
-    expect(dailyEntry(later)).toEqual(later)
+    expect([...periods].filter((field) => daily.has(field))).toEqual([])
+    expect([...periods].sort()).toEqual(['heard_from', 'install_age', 'run_within_first_day'])
   })
 
   it('adds nothing to a week or month the day is not the first active day of', () => {

@@ -105,7 +105,7 @@ describe('weekly and monthly totals', () => {
     expect(daily.some((record) => record.properties.field === 'install_age')).toBe(false)
     expect(daily.some((record) => record.properties.field === 'first_this_week')).toBe(false)
     expect(publishedCount(records, 'weekly.install.active', '_count', '1')).toBe(2)
-    expect(publishedCount(records, 'weekly.install.new', '_count', '1')).toBe(1)
+    expect(records.some((record) => record.event === 'weekly.install.new')).toBe(false)
     expect(publishedCount(records, 'weekly.install.onboarding', '_count', '1')).toBe(1)
     expect(publishedCount(records, 'monthly.install.active', '_count', '1')).toBe(1)
     // Two installs are too few for a breakdown.
@@ -132,7 +132,7 @@ describe('weekly and monthly totals', () => {
     expect(publishedCount(records, 'install.onboarding', 'run_within_first_day', 'true')).toBe(
       undefined,
     )
-    expect(publishedCount(records, 'install.onboarding', 'os', 'darwin')).toBeUndefined()
+    expect(publishedCount(records, 'install.onboarding', 'os', 'darwin')).toBe(10)
   })
 
   it('holds the period entries of a week that has not ended', async () => {

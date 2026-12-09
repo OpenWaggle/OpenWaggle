@@ -1,7 +1,7 @@
 /**
  * Weekly and monthly totals (ADR 0044). A few app facts happen at most once per Install in a
  * UTC ISO week or a UTC month: the first `install.active` of the week (`first_this_week`) or of
- * the month (`first_this_month`), `install.new` and `install.onboarding`. Among the entries that
+ * the month (`first_this_month`), and `install.onboarding`. Among the entries that
  * hold one of them, distinct entries of one period are distinct Installs, so the small-cell
  * rules of ./flush-totals.ts keep the guarantee they give a day when applied to a whole period.
  *
@@ -13,9 +13,10 @@
  *
  * Every field a period publishes is left out of the daily totals, so no field of an event is
  * published for a day and for the period that contains it: the difference of the two would
- * describe the few Installs of the other days. A new Install's first-day report also keeps its
- * context fields and country out of the day for every event, since `weekly.install.new`
- * publishes them for the same Installs.
+ * describe the few Installs of the other days. No period publishes a context field or country:
+ * every event of a first-day report carries them daily, so a period breakdown by them could be
+ * subtracted from the days', and dropping them from those days would leave a small group that
+ * an event total minus its breakdown reveals.
  */
 import { USAGE_STATISTICS_CONTEXT_FIELDS } from '../../src/shared/usage-statistics/contract'
 import { usageStatisticsEpochDay } from '../../src/shared/usage-statistics/validation'
@@ -37,7 +38,6 @@ export const WEEKLY_PREFIX = 'weekly.'
 export const MONTHLY_PREFIX = 'monthly.'
 
 const ACTIVE = 'install.active'
-const NEW = 'install.new'
 const ONBOARDING = 'install.onboarding'
 const TRUE = 'true'
 const FIRST_THIS_WEEK = 'first_this_week'
@@ -50,7 +50,7 @@ const PERIOD_ACTIVE_FIELDS: ReadonlySet<string> = new Set([
   INSTALL_AGE,
 ])
 
-/** The request context and country, which `weekly.install.new` publishes for the same installs. */
+/** The request context and country, which stay in the daily totals and no period publishes. */
 const CONTEXT_FIELDS: ReadonlySet<string> = new Set([
   'country',
   ...Object.keys(USAGE_STATISTICS_CONTEXT_FIELDS),
@@ -131,25 +131,22 @@ function hasRow(entry: BufferEntry, event: string, field: string, value: string)
   )
 }
 
-/**
- * Whether a row belongs to a period only, never to the daily totals. `weekly.install.new`
- * publishes the context fields and country of a new install's first-day report, so every event
- * of that report keeps them out of its day: a day's breakdown of any of its events could
- * otherwise be subtracted from the week's.
- */
-function isPeriodOnlyRow([event, field]: CountRow, firstDay: boolean) {
-  if (firstDay && CONTEXT_FIELDS.has(field)) return true
+/** Whether an `install.onboarding` row is a step or the answer, which only its week publishes. */
+function isOnboardingPeriodField(field: string) {
+  return field !== COUNT_FIELD && !CONTEXT_FIELDS.has(field)
+}
+
+/** Whether a row belongs to a period only, never to the daily totals. */
+function isPeriodOnlyRow([event, field]: CountRow) {
   if (event === ACTIVE) return PERIOD_ACTIVE_FIELDS.has(field)
-  if (event === NEW || event === ONBOARDING) return field !== COUNT_FIELD
-  return false
+  return event === ONBOARDING && isOnboardingPeriodField(field)
 }
 
 /** The entry as its day publishes it: without the fields only a week or month publishes. */
 export function dailyEntry(entry: BufferEntry) {
-  const firstDay = entry.counts.some(([event]) => event === NEW)
   const daily: BufferEntry = {
     ...entry,
-    counts: entry.counts.filter((row) => !isPeriodOnlyRow(row, firstDay)),
+    counts: entry.counts.filter((row) => !isPeriodOnlyRow(row)),
   }
   return daily
 }
@@ -165,11 +162,10 @@ function weekRows(entry: BufferEntry) {
     rows.push([ACTIVE, COUNT_FIELD, '1', 1])
     rows.push(...entry.counts.filter(([event, field]) => event === ACTIVE && field === INSTALL_AGE))
   }
-  rows.push(...entry.counts.filter(([event]) => event === NEW))
   rows.push(
     ...entry.counts.filter(
       ([event, field]) =>
-        event === ONBOARDING && (field === COUNT_FIELD || !CONTEXT_FIELDS.has(field)),
+        event === ONBOARDING && (field === COUNT_FIELD || isOnboardingPeriodField(field)),
     ),
   )
   return rows.map((row) => renamed(WEEKLY_PREFIX, row))
@@ -183,8 +179,8 @@ function monthRows(entry: BufferEntry) {
 /**
  * The period entries an Install's day adds to its week and month, each a buffer entry of the
  * period's first day holding the published rows: `weekly.install.active` (its count and
- * `install_age`) on the first active day of the week, `weekly.install.new` and
- * `weekly.install.onboarding`, and `monthly.install.active` (its count only) on the first
+ * `install_age`) on the first active day of the week, `weekly.install.onboarding` (its count,
+ * steps and answer), and `monthly.install.active` (its count only) on the first
  * active day of the month. The monthly total publishes no breakdown, because its Installs
  * overlap the weeks' and the two breakdowns could be subtracted.
  */

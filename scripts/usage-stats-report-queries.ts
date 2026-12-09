@@ -25,7 +25,6 @@ export const REPORT_APP_EVENTS = [
   'update.installed',
   'run.finished',
   `${WEEKLY_PREFIX}install.active`,
-  `${WEEKLY_PREFIX}install.new`,
   `${WEEKLY_PREFIX}install.onboarding`,
   `${MONTHLY_PREFIX}install.active`,
 ] as const
@@ -44,8 +43,6 @@ export const REPORT_APP_FIELDS = [
   'run_within_first_day',
   'project_within_first_day',
   'heard_from',
-  'os',
-  'country',
 ] as const
 
 /** The UTC date of a time, whatever time zone the PostHog project uses. */

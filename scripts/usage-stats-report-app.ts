@@ -14,7 +14,6 @@ import { BUFFERED_REQUESTS_EVENT_NAME } from '../functions/_lib/request-log'
 import type { AppTotal } from './usage-stats-report-queries'
 
 const ACTIVE = 'install.active'
-const NEW = 'install.new'
 const ONBOARDING = 'install.onboarding'
 const MONTH_LENGTH = 7
 const TRUE = 'true'
@@ -199,11 +198,6 @@ export function weekInstallAges(week: DayTotals | undefined, days: readonly DayT
   if (week === undefined || week.count(event) === 0) return periodInstallAges(days)
   const ages = INSTALL_AGES.map((age) => [age, week.breakdown(event, 'install_age', age)] as const)
   return ages.every(([, count]) => count === undefined) ? undefined : new Map(ages)
-}
-
-/** The week's new installs by `os` or `country`, as published, largest first. */
-export function weekNewInstalls(week: DayTotals | undefined, field: string) {
-  return week?.values(`${WEEKLY_PREFIX}${NEW}`, field) ?? []
 }
 
 /** How the installs whose first day ended in the week heard about OpenWaggle, as published. */

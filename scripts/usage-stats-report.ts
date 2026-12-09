@@ -23,7 +23,6 @@ import {
   weekActives,
   weekHeardFrom,
   weekInstallAges,
-  weekNewInstalls,
   weekOnboarding,
 } from './usage-stats-report-app'
 import { estimate, groupBy, maybe, monthOf, table, weekOf } from './usage-stats-report-format'
@@ -122,15 +121,13 @@ function breakdownText(values: readonly (readonly [string, number])[]) {
     : values.map(([value, count]) => `${value} ${String(count)}`).join(', ')
 }
 
-/** New installs of each week by OS and country, and how they heard about OpenWaggle. */
-function newInstallLines(totals: Totals) {
+/** How the installs whose first day ended in each week heard about OpenWaggle. */
+function heardFromLines(totals: Totals) {
   const rows = [...totals.weeks].map(([week, weekly]) => [
     week,
-    breakdownText(weekNewInstalls(weekly, 'os')),
-    breakdownText(weekNewInstalls(weekly, 'country')),
     breakdownText(weekHeardFrom(weekly)),
   ])
-  return table(['Week of', 'New by OS', 'New by country', 'Heard about OpenWaggle from'], rows)
+  return table(['Week of', 'Heard about OpenWaggle from'], rows)
 }
 
 function appMonthlyLines(totals: Totals) {
@@ -169,8 +166,8 @@ function appLines(data: ReportData, today: string) {
     '  By ISO week (weekly active installs):',
     ...appWeeklyLines(totals),
     '',
-    '  New installs and first days, by ISO week:',
-    ...newInstallLines(totals),
+    '  How new installs heard about OpenWaggle, by ISO week:',
+    ...heardFromLines(totals),
     '',
     '  By month (monthly active installs):',
     ...appMonthlyLines(totals),

@@ -40,9 +40,6 @@ const APP: Rows = [
 /** Weekly and monthly totals, filed on the period's first day. */
 const PERIODS: Rows = [
   ['2026-11-23', 'weekly.install.active', '_count', '1', 3],
-  ['2026-11-23', 'weekly.install.new', '_count', '1', 6],
-  ['2026-11-23', 'weekly.install.new', 'os', 'darwin', 5],
-  ['2026-11-23', 'weekly.install.new', 'os', '(other)', 1],
   ['2026-11-23', 'weekly.install.onboarding', '_count', '1', 5],
   ['2026-11-23', 'weekly.install.onboarding', 'run_within_first_day', 'true', 5],
   ['2026-11-23', 'weekly.install.onboarding', 'heard_from', 'hacker_news', 5],
@@ -169,7 +166,7 @@ describe('usage statistics report', () => {
     expect(row(lines, '2026-12', 'By month')).toEqual(['2026-12', '1', '12', '10', '2'])
   })
 
-  it('takes actives, onboarding and new installs from the weekly and monthly totals', async () => {
+  it('takes actives, onboarding and answers from the weekly and monthly totals', async () => {
     const { lines } = await report([], [...APP, ...PERIODS])
 
     expect(row(lines, '2026-11-23', 'By ISO week')).toEqual([
@@ -185,10 +182,8 @@ describe('usage statistics report', () => {
       'withheld',
     ])
     expect(row(lines, '2026-11', 'By month')).toEqual(['2026-11', '2', '3-5', '4', '1'])
-    expect(row(lines, '2026-11-23', 'New installs and first days')).toEqual([
+    expect(row(lines, '2026-11-23', 'How new installs heard')).toEqual([
       '2026-11-23',
-      'darwin 5, (other) 1',
-      'withheld',
       'hacker_news 5',
     ])
   })
