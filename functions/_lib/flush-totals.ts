@@ -21,9 +21,10 @@ import { type BufferEntry, COUNT_FIELD, type CountRow, type SumRow } from './buf
  *
  * Fields an entry can leave out, such as feature flags, MCP servers, skills, `heard_from` and any
  * list item, are covered value by value, since the entries lacking a value include those that
- * omitted the field. The entries that hold none of a field's values are not checked as a group of
- * their own, so `_count` minus a published breakdown can show how many entries left the field
- * out (docs/specs/usage-statistics-campaign-measurement.md, Known limit). A day with fewer
+ * omitted the field. A feature flag has one value, so that covers it whole. For an optional
+ * single-choice field such as `heard_from`, the entries that hold none of its values are not
+ * checked as a group of their own, so `_count` minus a published breakdown shows how many left it
+ * out (docs/specs/usage-statistics-campaign-measurement.md, Known limits). A day with fewer
  * entries than this publishes event totals and nothing else.
  */
 export const MIN_CONTRIBUTING_ENTRIES = 5
