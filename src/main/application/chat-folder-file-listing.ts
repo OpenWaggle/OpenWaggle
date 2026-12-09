@@ -1,26 +1,39 @@
-import { lstat, readdir } from 'node:fs/promises'
+import type { Dirent } from 'node:fs'
+import { lstat, opendir } from 'node:fs/promises'
 import path from 'node:path'
 
 /** Where the header stops counting a Chat folder's files; it then says "more than". */
 export const CHAT_FOLDER_FILES_COUNT_LIMIT = 1_000
 /** The most files the header's Files popover lists; it says how many more there are. */
 export const CHAT_FOLDER_FILES_LIST_LIMIT = 50
+/**
+ * The most folders one listing reads. Files alone did not bound the walk: a tree of folders that
+ * hold no files, or only hidden ones, was read to its end.
+ */
+export const CHAT_FOLDER_FILES_FOLDER_LIMIT = 1_000
+/**
+ * The most entries read from one folder. A folder of a million files is read no further, and its
+ * names are sorted only after this many, so neither the read nor the sort grows with the folder.
+ */
+export const CHAT_FOLDER_FILES_ENTRIES_PER_FOLDER_LIMIT = 10_000
 /** Folders read at once while listing, so a folder of many small folders lists quickly. */
 const PARALLEL_FOLDER_READS = 16
 
-function isMissing(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
+/** How far one listing reads; the defaults are the header's. */
+export interface ChatFolderListingLimits {
+  readonly files: number
+  readonly folders: number
+  readonly entriesPerFolder: number
 }
 
-/** The entries of `directory` by name, or none when it is gone. */
-async function entriesOf(directory: string) {
-  try {
-    const entries = await readdir(directory, { withFileTypes: true })
-    return entries.toSorted((left, right) => left.name.localeCompare(right.name))
-  } catch (error) {
-    if (isMissing(error)) return []
-    throw error
-  }
+const HEADER_LIMITS: ChatFolderListingLimits = {
+  files: CHAT_FOLDER_FILES_COUNT_LIMIT,
+  folders: CHAT_FOLDER_FILES_FOLDER_LIMIT,
+  entriesPerFolder: CHAT_FOLDER_FILES_ENTRIES_PER_FOLDER_LIMIT,
+}
+
+function isMissing(error: unknown) {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
 }
 
 /** A hidden entry, such as `.DS_Store` or `.git`, is a tool's, not a file someone made. */
@@ -29,31 +42,68 @@ function isHidden(name: string) {
 }
 
 /**
- * The files under `folder` as `/`-separated paths inside it, shallowest first and by name within a
- * folder, leaving hidden entries out. Reading stops once more than `limit` are found, so a huge
- * folder costs no more than the limit. Symbolic links count as files and are not followed.
+ * Up to `limit` entries of `directory` that are not hidden, by name, or none when it is gone, and
+ * whether more were left unread. A streamed read stops at the limit: `readdir` read every entry.
  */
-async function walkChatFolder(folder: string, limit: number) {
+async function entriesOf(directory: string, limit: number) {
+  const entries: Dirent[] = []
+  let truncated = false
+  try {
+    // Leaving the loop, by `break` or by an error, closes the directory.
+    for await (const entry of await opendir(directory)) {
+      if (isHidden(entry.name)) continue
+      if (entries.length === limit) {
+        truncated = true
+        break
+      }
+      entries.push(entry)
+    }
+  } catch (error) {
+    if (isMissing(error)) return { entries: [], truncated: false }
+    throw error
+  }
+  return {
+    entries: entries.toSorted((left, right) => left.name.localeCompare(right.name)),
+    truncated,
+  }
+}
+
+/**
+ * The files under `folder` as `/`-separated paths inside it, shallowest first and by name within a
+ * folder, leaving hidden entries out. Reading stops once more than `limits.files` are found, after
+ * `limits.folders` folders, and after `limits.entriesPerFolder` entries of one folder, so a huge
+ * folder or a deep tree costs no more than the limits; `capped` then says the walk did not finish.
+ * Symbolic links count as files and are not followed.
+ */
+async function walkChatFolder(folder: string, limits: ChatFolderListingLimits) {
   const files: string[] = []
   const pending: string[] = ['']
-  while (pending.length > 0 && files.length <= limit) {
-    const batch = pending.splice(0, PARALLEL_FOLDER_READS)
+  let foldersRead = 0
+  let truncated = false
+  while (pending.length > 0 && files.length <= limits.files) {
+    if (foldersRead >= limits.folders) {
+      truncated = true
+      break
+    }
+    const batch = pending.splice(0, Math.min(PARALLEL_FOLDER_READS, limits.folders - foldersRead))
+    foldersRead += batch.length
     const listings = await Promise.all(
       batch.map(async (relative) => ({
         relative,
-        entries: await entriesOf(path.join(folder, relative)),
+        ...(await entriesOf(path.join(folder, relative), limits.entriesPerFolder)),
       })),
     )
-    for (const { relative, entries } of listings) {
-      for (const entry of entries) {
-        if (isHidden(entry.name)) continue
-        const entryPath = relative === '' ? entry.name : `${relative}/${entry.name}`
+    for (const listing of listings) {
+      if (listing.truncated) truncated = true
+      for (const entry of listing.entries) {
+        const entryPath = listing.relative === '' ? entry.name : `${listing.relative}/${entry.name}`
         if (entry.isDirectory()) pending.push(entryPath)
         else files.push(entryPath)
       }
     }
   }
-  return { files: files.slice(0, limit), capped: files.length > limit }
+  const capped = truncated || files.length > limits.files
+  return { files: files.slice(0, limits.files), capped }
 }
 
 async function isFile(filePath: string) {
@@ -68,21 +118,27 @@ async function isFile(filePath: string) {
 /**
  * The files in a Chat folder for the header's Files popover (ADR 0076): the copies of attached
  * files still in it apart from the rest, listed up to `CHAT_FOLDER_FILES_LIST_LIMIT` with the
- * copies first, and counted up to `CHAT_FOLDER_FILES_COUNT_LIMIT`.
+ * copies first, and counted up to `CHAT_FOLDER_FILES_COUNT_LIMIT`. A walk the limits cut short
+ * says how many files it found, as a lower bound (`fileCountCapped`).
  */
-export async function listChatFolderFiles(folder: string, attachedFileNames: readonly string[]) {
+export async function listChatFolderFiles(
+  folder: string,
+  attachedFileNames: readonly string[],
+  limits: ChatFolderListingLimits = HEADER_LIMITS,
+) {
   const attached = [...new Set(attachedFileNames)]
   const present = await Promise.all(attached.map((name) => isFile(path.join(folder, name))))
   const addedByYou = attached.filter((_name, index) => present[index])
   const added = new Set(addedByYou)
-  const walk = await walkChatFolder(folder, CHAT_FOLDER_FILES_COUNT_LIMIT)
+  const walk = await walkChatFolder(folder, limits)
   const others = walk.files.filter((file) => !added.has(file))
   const listedAdded = addedByYou.slice(0, CHAT_FOLDER_FILES_LIST_LIMIT)
-  const capped = walk.capped || others.length + addedByYou.length > CHAT_FOLDER_FILES_COUNT_LIMIT
+  const found = others.length + addedByYou.length
+  const capped = walk.capped || found > limits.files
   return {
     addedByYou: listedAdded,
     madeHere: others.slice(0, CHAT_FOLDER_FILES_LIST_LIMIT - listedAdded.length),
-    fileCount: capped ? CHAT_FOLDER_FILES_COUNT_LIMIT : others.length + addedByYou.length,
+    fileCount: Math.min(found, limits.files),
     fileCountCapped: capped,
   }
 }
