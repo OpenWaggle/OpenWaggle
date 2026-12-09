@@ -2,7 +2,7 @@ import type { Dirent } from 'node:fs'
 import { lstat, opendir } from 'node:fs/promises'
 import path from 'node:path'
 
-/** Where the header stops counting a Chat folder's files; it then says "more than". */
+/** Where the header stops counting a Chat folder's files; the count then shows as "1,000+". */
 export const CHAT_FOLDER_FILES_COUNT_LIMIT = 1_000
 /** The most files the header's Files popover lists; it says how many more there are. */
 export const CHAT_FOLDER_FILES_LIST_LIMIT = 50
