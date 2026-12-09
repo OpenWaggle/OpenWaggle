@@ -10,6 +10,8 @@ const stand = vi.hoisted(() => ({
   refuseAttrMagic: false,
   /** Fail every `git add --all` before it starts, as an argument list past the system limit does. */
   failAddAll: false,
+  /** The environment overrides of each Git command run on a scratch index. */
+  scratchEnvs: new Array<Readonly<Record<string, string>>>(),
 }))
 
 vi.mock('../shared', async (importOriginal) => {
@@ -19,6 +21,7 @@ vi.mock('../shared', async (importOriginal) => {
     runGit: async (...args: Parameters<typeof actual.runGit>) => {
       const [, gitArgs, options] = args
       const pathspecs = [...gitArgs, ...(options?.input?.split('\0') ?? [])]
+      if (options?.env?.GIT_INDEX_FILE !== undefined) stand.scratchEnvs.push(options.env)
       if (gitArgs.includes('add') && stand.failAddAll && gitArgs.includes('--all')) {
         return { code: 1, stdout: '', stderr: 'spawn E2BIG' }
       }
@@ -47,6 +50,7 @@ function isAttrMagic(pathspec: string) {
 afterEach(() => {
   stand.refuseAttrMagic = false
   stand.failAddAll = false
+  stand.scratchEnvs.length = 0
   vi.unstubAllEnvs()
 })
 
@@ -136,6 +140,25 @@ describe('Status line counts of untracked files', { timeout: REAL_GIT_TEST_TIMEO
     if (!diff.ok) throw new Error(diff.message)
     expect(diff.files.find((file) => file.path === 'notes.txt')?.omitted).toBeUndefined()
     expect(diff.files.find((file) => file.path === 'asset.bin')?.omitted).toBe('unreadable')
+  })
+
+  /*
+   * `LC_ALL=` for English messages also cleared the character set a text converter of an untracked
+   * file runs under when `LC_ALL` was its only source: `C`, where a tracked file's had UTF-8.
+   */
+  it('keeps the Host’s LC_ALL character set for the Git it gives English messages', async () => {
+    vi.stubEnv('LC_ALL', 'en_US.UTF-8')
+    vi.stubEnv('LC_CTYPE', undefined)
+    vi.stubEnv('LANG', undefined)
+    const { repository } = await createRepositoryWithWorktree()
+    await writeFile(path.join(repository, 'notes.txt'), 'one\n')
+
+    await countAllUntrackedLines(repository, ['notes.txt'])
+
+    expect(stand.scratchEnvs.length).toBeGreaterThan(0)
+    for (const env of stand.scratchEnvs) {
+      expect(env).toMatchObject({ LC_ALL: '', LC_MESSAGES: 'C', LC_CTYPE: 'en_US.UTF-8' })
+    }
   })
 
   it('leaves out a failed filter’s files on a Git without pathspec attributes in add', async () => {
