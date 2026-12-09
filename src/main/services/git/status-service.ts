@@ -4,6 +4,7 @@ import { resolveDefaultBranchRevision } from './default-ref'
 import {
   englishGitMessages,
   everythingBut,
+  resolveRepositoryRoot,
   submoduleDiffConfig,
   trackedFilesOfFailedFilter,
   untrackedFilesHidden,
@@ -229,7 +230,9 @@ async function numstatsWithoutFailedFilter(
 ) {
   const failed = first.numstatHeadResult.code !== 0 ? first.numstatHeadResult : null
   if (failed === null) return first
-  const filtered = await trackedFilesOfFailedFilter(projectPath, failed.stderr, 'HEAD')
+  // Root-relative paths, checked from the root: a project may be a subfolder of its repository.
+  const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
+  const filtered = await trackedFilesOfFailedFilter(root, failed.stderr, 'HEAD')
   if (filtered === null) return first
   const pathspecs = everythingBut(filtered.keys())
   const [numstatHeadResult, unstagedNumstatResult] = await Promise.all([

@@ -67,6 +67,34 @@ describe(
       expect(counts(status.changedFiles)).toEqual(counts(diff.files))
     })
 
+    it('agrees with Status in a project opened at a subfolder, under a pattern anchored above it', async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      const project = path.join(repository, 'packages', 'app')
+      await mkdir(path.join(project, 'public'), { recursive: true })
+      await writeFile(
+        path.join(repository, '.gitattributes'),
+        'packages/app/public/*.bin filter=broken\n',
+      )
+      await writeFile(path.join(project, 'public', 'data.bin'), 'data\n')
+      await writeFile(path.join(project, 'other.txt'), 'one\n')
+      await git(repository, ['add', '--all'])
+      await git(repository, ['commit', '-m', 'Filtered data in a package'])
+      await git(repository, ['config', 'filter.broken.clean', 'false'])
+      await git(repository, ['config', 'filter.broken.required', 'true'])
+      await appendFile(path.join(project, 'public', 'data.bin'), 'changed\n')
+      await appendFile(path.join(project, 'other.txt'), 'two\n')
+
+      const diff = await getGitDiff(project)
+      const status = await getGitStatus(project)
+
+      if (!diff.ok) throw new Error(diff.message)
+      expect(counts(diff.files)).toEqual([
+        'packages/app/other.txt +1 -0',
+        'packages/app/public/data.bin +0 -0',
+      ])
+      expect(counts(status.changedFiles)).toEqual(counts(diff.files))
+    })
+
     it('still fails when more of the filter’s files changed than a retry leaves out', async () => {
       const names = Array.from(
         { length: TOO_MANY_FILTERED },
