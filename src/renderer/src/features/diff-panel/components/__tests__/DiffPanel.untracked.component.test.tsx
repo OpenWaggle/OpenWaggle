@@ -171,9 +171,15 @@ describe('untracked files in the Changes panel', () => {
     const renamed = within(titles[1] ?? document.body).getByText('Renamed from data/old.csv')
     expect(note.parentElement).toHaveStyle({ flexGrow: '1', flexBasis: '0px', minWidth: '0px' })
     hiddenBelowAnEllipsis(note)
-    expect(renamed).toHaveStyle({ minWidth: '0px' })
-    for (const shrinking of [note, renamed]) {
-      expect(shrinking).toHaveAttribute('title', shrinking.textContent)
+    /*
+     * A rename's old name and the reason share what the title leaves, both growing from nothing:
+     * with its own width the old name kept all of it, and the reason gave way entirely ("Renamed
+     * from data/…" and no "Too large to show"), and below one ellipsis it drew a cut "R".
+     */
+    const renamedReason = within(titles[1] ?? document.body).getByText('Too large to show')
+    for (const shared of [renamed, renamedReason]) {
+      expect(shared.parentElement).toHaveStyle({ flexGrow: '1', flexBasis: '0px', minWidth: '0px' })
+      hiddenBelowAnEllipsis(shared)
     }
     expect(metadata[0]).toHaveTextContent('+300000')
     expect(metadata[0]).not.toHaveTextContent('Too large to show')
