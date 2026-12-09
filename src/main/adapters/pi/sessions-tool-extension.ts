@@ -22,7 +22,10 @@ import {
   type SessionsToolActionGrant,
   sessionsToolSchemaForGrant,
 } from './sessions-tool-capability-schema'
-import { parseSessionsToolActionArguments } from './sessions-tool-flat-schema'
+import {
+  decodeJsonArrayArguments,
+  parseSessionsToolActionArguments,
+} from './sessions-tool-flat-schema'
 import {
   sessionsToolEssentialGuidelines,
   sessionsToolPromptGuidelines,
@@ -193,10 +196,11 @@ export function createSessionsToolExtension(input: SessionsToolExtensionInput) {
         'Use hive to spawn and coordinate durable Worker Sessions when parallel or delegated work is useful.',
       promptGuidelines: sessionsToolEssentialGuidelines(grant),
       parameters: sessionsToolSchemaForGrant(grant),
-      // Runs before schema validation, so an action outside the grant is refused by name.
+      // Runs before schema validation, so an action outside the grant is refused by name, and
+      // an array sent as JSON text is decoded before Pi's coercion wraps it as one item.
       prepareArguments: (args) => {
         assertSessionsToolActionPermitted(args, grant)
-        return args
+        return decodeJsonArrayArguments(args)
       },
       executionMode: 'sequential',
       async execute(toolCallId, params, signal, _onUpdate, ctx) {
