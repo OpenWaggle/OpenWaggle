@@ -2,6 +2,7 @@
 import * as SqlClient from 'effect/sql/SqlClient'
 import { BUILD_CHANNEL } from '@shared/build-identity-runtime'
 import type { UpdateChannel } from '@shared/types/update-channel'
+import { usageStatisticsHeardFromToSend } from '@shared/usage-statistics/heard-from'
 import { validateUsageStatisticsContext } from '@shared/usage-statistics/validation'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
@@ -44,15 +45,17 @@ export const runUsageStatisticsReporterBackground = Effect.gen(function* () {
   const transport = yield* UsageStatisticsTransport
   const settings = yield* SettingsService
   const sql = yield* SqlClient.SqlClient
+  const readGuiSpool = () =>
+    readUsageStatisticsJsonFile({
+      filePath: host.guiSpoolPath,
+      label: USAGE_STATISTICS_GUI_SPOOL_FILE_NAME,
+      decode: decodeUsageStatisticsGuiSpool,
+      fallback: EMPTY_USAGE_STATISTICS_GUI_SPOOL,
+    })
   const reporter = runUsageStatisticsReporter({
     file: host.file,
-    readGuiDays: () =>
-      readUsageStatisticsJsonFile({
-        filePath: host.guiSpoolPath,
-        label: USAGE_STATISTICS_GUI_SPOOL_FILE_NAME,
-        decode: decodeUsageStatisticsGuiSpool,
-        fallback: EMPTY_USAGE_STATISTICS_GUI_SPOOL,
-      }).days,
+    readGuiDays: () => readGuiSpool().days,
+    readGuiHeardFrom: () => usageStatisticsHeardFromToSend(readGuiSpool().heardFrom),
     send: transport.send,
     context: () =>
       settings.get().pipe(

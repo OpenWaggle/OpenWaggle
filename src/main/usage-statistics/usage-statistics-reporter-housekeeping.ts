@@ -4,6 +4,7 @@
  */
 import type {
   UsageStatisticsContext,
+  UsageStatisticsHeardFrom,
   UsageStatisticsRequest,
 } from '@shared/usage-statistics/contract'
 import { usageStatisticsDay } from '@shared/usage-statistics/validation'
@@ -35,6 +36,8 @@ const logger = createLogger('usage-statistics')
 export interface UsageStatisticsReporterDependencies {
   readonly file: UsageStatisticsJsonFile<UsageStatisticsHostState>
   readonly readGuiDays: () => Readonly<Record<string, UsageStatisticsDay>>
+  /** The onboarding answer the GUI saved, or `undefined` when there is none to send. */
+  readonly readGuiHeardFrom: () => UsageStatisticsHeardFrom | undefined
   readonly send: (request: UsageStatisticsRequest) => Effect.Effect<UsageStatisticsDelivery>
   /** The request context, or `undefined` when this platform or build cannot be described. */
   readonly context: () => Effect.Effect<UsageStatisticsContext | undefined, unknown>
@@ -48,11 +51,13 @@ export function dayReport(
   state: UsageStatisticsHostState,
   guiDays: Readonly<Record<string, UsageStatisticsDay>>,
   day: string,
+  heardFrom?: UsageStatisticsHeardFrom,
 ) {
   return buildUsageStatisticsDayReport({
     day,
     observations: observationsForDay(state.days, guiDays, day),
     install: state.install,
+    ...(heardFrom === undefined ? {} : { heardFrom }),
   })
 }
 

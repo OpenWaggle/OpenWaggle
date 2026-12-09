@@ -45,7 +45,7 @@ import {
 
 export { USAGE_STATISTICS_DIRECTORY_NAME }
 
-const HOST_STATE_FILE_NAME = 'host-state.json'
+export const USAGE_STATISTICS_HOST_STATE_FILE_NAME = 'host-state.json'
 export const USAGE_STATISTICS_GUI_SPOOL_FILE_NAME = 'gui-observations.json'
 
 type Recorder =
@@ -122,8 +122,8 @@ export function configureUsageStatisticsHostRecorder(input: {
   const directory = path.join(input.userDataDirectory, USAGE_STATISTICS_DIRECTORY_NAME)
   const now = input.now ?? Date.now
   const file = openUsageStatisticsJsonFile({
-    filePath: path.join(directory, HOST_STATE_FILE_NAME),
-    label: HOST_STATE_FILE_NAME,
+    filePath: path.join(directory, USAGE_STATISTICS_HOST_STATE_FILE_NAME),
+    label: USAGE_STATISTICS_HOST_STATE_FILE_NAME,
     decode: decodeUsageStatisticsHostState,
     initial: INITIAL_USAGE_STATISTICS_HOST_STATE,
     recover: () => recoveredUsageStatisticsHostState(usageStatisticsDay(now())),
@@ -206,6 +206,16 @@ export function usageStatisticsHostRecorder() {
         guiSpoolPath: usageStatisticsGuiSpoolPath(recorder.directory),
         appVersion: recorder.appVersion,
         now: recorder.now,
+      }
+    : null
+}
+
+/** The GUI's observations file and where the Session Host keeps its state; `null` elsewhere. */
+export function usageStatisticsGuiRecorder() {
+  return recorder?.role === 'gui'
+    ? {
+        file: recorder.file,
+        hostStatePath: path.join(recorder.directory, USAGE_STATISTICS_HOST_STATE_FILE_NAME),
       }
     : null
 }

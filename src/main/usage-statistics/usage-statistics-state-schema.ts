@@ -12,6 +12,10 @@ import {
   USAGE_STATISTICS_RUN_RESULTS,
   USAGE_STATISTICS_THINKING_LEVELS,
 } from '@shared/usage-statistics/contract'
+import {
+  USAGE_STATISTICS_HEARD_FROM_ANSWERS,
+  type UsageStatisticsHeardFromAnswer,
+} from '@shared/usage-statistics/heard-from'
 import { usageStatisticsEpochDay } from '@shared/usage-statistics/validation'
 import { USAGE_STATISTICS_STATE_SCHEMA_VERSION } from '../domain/usage-statistics/usage-statistics-host-state'
 import type { UsageStatisticsDay } from '../domain/usage-statistics/usage-statistics-observations'
@@ -85,12 +89,18 @@ const hostStateSchema = Schema.Struct({
 const guiSpoolSchema = Schema.Struct({
   schemaVersion: Schema.Literal(USAGE_STATISTICS_STATE_SCHEMA_VERSION),
   days: daysSchema,
+  heardFrom: Schema.optionalKey(Schema.Literals(USAGE_STATISTICS_HEARD_FROM_ANSWERS)),
 })
 
 /** Observations the GUI main process recorded; only it writes this file. */
 export interface UsageStatisticsGuiSpool {
   readonly schemaVersion: typeof USAGE_STATISTICS_STATE_SCHEMA_VERSION
   readonly days: Readonly<Record<string, UsageStatisticsDay>>
+  /**
+   * The answer to the onboarding question, kept for the whole Install rather than a day: the
+   * Session Host sends it with `install.onboarding`, whichever day that reports.
+   */
+  readonly heardFrom?: UsageStatisticsHeardFromAnswer
 }
 
 export const EMPTY_USAGE_STATISTICS_GUI_SPOOL: UsageStatisticsGuiSpool = {
