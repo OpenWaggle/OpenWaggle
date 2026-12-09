@@ -1,4 +1,4 @@
-import { resolveRepositoryRoot } from './repository-root'
+import { resolveRepositoryRoot, untrackedFilesHidden } from './repository-root'
 import type { LineStats, ParsedPorcelainEntry } from './status-parse'
 import { countAllUntrackedLines, listUntrackedFiles } from './untracked-files'
 
@@ -35,11 +35,26 @@ async function loadUntrackedNumstat(projectPath: string, paths: readonly string[
   return (await countAllUntrackedLines(root, paths)) ?? new Map<string, LineStats>()
 }
 
+/**
+ * Whether there can be untracked files to count. `git status` names each untracked file or
+ * folder, but not a folder that replaced a deleted tracked file (` D thing` alone for
+ * `thing/inner.txt`), so a deletion lists them too, unless the repository hides untracked files.
+ * A tree with neither costs no walk; one with a deletion costs one `git config` read, or the walk.
+ */
+async function mayHaveUntrackedFiles(
+  projectPath: string,
+  porcelain: readonly ParsedPorcelainEntry[],
+) {
+  if (porcelain.some((entry) => entry.status === 'untracked')) return true
+  if (!porcelain.some((entry) => entry.status === 'deleted')) return false
+  return !(await untrackedFilesHidden(projectPath))
+}
+
 export async function resolveUntrackedStatus(
   projectPath: string,
   porcelain: readonly ParsedPorcelainEntry[],
 ) {
-  if (!porcelain.some((entry) => entry.status === 'untracked')) {
+  if (!(await mayHaveUntrackedFiles(projectPath, porcelain))) {
     return { porcelain, numstat: new Map<string, LineStats>() }
   }
   const paths = (await listUntrackedFiles(projectPath))?.paths ?? []

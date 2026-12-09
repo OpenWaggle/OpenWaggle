@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -124,6 +124,19 @@ describe(
         for (const file of UNTRACKED) expect(await exists(path.join(repository, file))).toBe(true)
       },
     )
+
+    it('lists no untracked folder that replaced a deleted tracked file', async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      await git(repository, ['config', 'status.showUntrackedFiles', 'no'])
+      await rm(path.join(repository, 'seed.txt'))
+      await mkdir(path.join(repository, 'seed.txt'))
+      await writeFile(path.join(repository, 'seed.txt', 'inner.txt'), 'inner\n')
+
+      const listed = await listedPaths(repository)
+
+      expect([listed.tree, listed.status]).toEqual([['seed.txt'], ['seed.txt']])
+      expect(recorded.commands.filter(walksUntrackedFiles)).toEqual([])
+    })
 
     it('follows the setting from the global config', async () => {
       const repository = await treeWithUntrackedFiles()

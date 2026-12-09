@@ -1,4 +1,4 @@
-import { access, mkdir, rename, writeFile } from 'node:fs/promises'
+import { access, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
@@ -119,6 +119,24 @@ describe(
       await rename(path.join(repository, 'moving.txt'), path.join(repository, 'moved.txt'))
 
       await expectTreeToMatchStatus(repository)
+    })
+
+    /*
+     * `git status` does not report `?? thing/` for an untracked folder that replaced the deleted
+     * tracked file `thing`, so Status, seeing no untracked entry, counted none of its files.
+     */
+    it('agrees with Status on an untracked folder that replaced a deleted tracked file', async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      await writeFile(path.join(repository, 'thing'), 'thing\n')
+      await git(repository, ['add', 'thing'])
+      await git(repository, ['commit', '-m', 'A file a folder replaces'])
+      await rm(path.join(repository, 'thing'))
+      await mkdir(path.join(repository, 'thing'))
+      await writeFile(path.join(repository, 'thing', 'inner.txt'), 'one\ntwo\n')
+
+      const diff = await expectTreeToMatchStatus(repository)
+
+      expect(diff.files.map((file) => file.path)).toEqual(['thing', 'thing/inner.txt'])
     })
 
     it('agrees with Status on a file taken out of the index but kept on disk', async () => {
