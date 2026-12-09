@@ -4,7 +4,7 @@ import { api } from '@/shared/lib/ipc'
 import { useProviderStore } from '../state/provider-store'
 
 function reloadProviderCatalog() {
-  void useProviderStore.getState().loadProviderModels()
+  void useProviderStore.getState().loadProviderModels(undefined, { keepError: true })
 }
 
 /**
