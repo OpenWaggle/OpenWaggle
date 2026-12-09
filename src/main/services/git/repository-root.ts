@@ -10,12 +10,39 @@ const FAILED_CLEAN_FILTER = /clean filter '([^']+)' failed/u
  * files): Git matches every walked file against each one. Past it the read keeps its failure.
  */
 export const EXCLUSION_LIMIT = 1_000
-/**
- * Characters a diff's exclusion pathspecs may take together. They are arguments, and Windows caps
- * a whole command line at 32,767 characters (Node's spawn throws past it); the rest is left for
- * Git's path and the diff's other arguments. Past it the read keeps its failure.
+/*
+ * A diff's exclusion pathspecs are arguments, and past a command line's cap Node's spawn throws.
+ * Past these the read keeps its failure.
  */
-const EXCLUSION_TEXT_LIMIT = 24_576
+/**
+ * UTF-16 characters on Windows, one separator each: it caps a whole command line at 32,767, and
+ * the rest is left for Git's path and the diff's other arguments.
+ */
+const WINDOWS_EXCLUSION_CHARACTERS = 24_576
+/**
+ * Bytes elsewhere: macOS caps arguments and environment together at 1,048,576 (ARG_MAX), half of
+ * it left for the environment; Linux allows a quarter of the stack limit (2 MiB by default), and
+ * 131,072 for one argument, more than a path on disk can take.
+ */
+const POSIX_EXCLUSION_BYTES = 524_288
+/** What each argument costs besides its text outside Windows: its NUL and its pointer. */
+const POSIX_ARGUMENT_OVERHEAD_BYTES = 9
+
+/** Whether `pathspecs` fit the command line of `platform` with room for the rest. */
+export function exclusionsFitCommandLine(
+  pathspecs: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+) {
+  if (platform === 'win32') {
+    const characters = pathspecs.reduce((total, spec) => total + spec.length + 1, 0)
+    return characters <= WINDOWS_EXCLUSION_CHARACTERS
+  }
+  const bytes = pathspecs.reduce(
+    (total, spec) => total + Buffer.byteLength(spec) + POSIX_ARGUMENT_OVERHEAD_BYTES,
+    0,
+  )
+  return bytes <= POSIX_EXCLUSION_BYTES
+}
 
 /**
  * Git's messages in English whatever the person's locale, for the stderr matched here, with
@@ -191,8 +218,8 @@ async function workingCopiesGitReads(root: string) {
  * `stderr` reports (in English), each with its change against `base`, and the pathspecs of the
  * whole repository but them, so a diff can leave them out and list them as unreadable. Null when
  * `stderr` reports another failure, Git could not list them, no pathspec leaves one out alone, or
- * more than `EXCLUSION_LIMIT` files or `EXCLUSION_TEXT_LIMIT` characters would be left out: the
- * caller keeps its failure.
+ * more than `EXCLUSION_LIMIT` files or a command line's worth (`exclusionsFitCommandLine`) would
+ * be left out: the caller keeps its failure.
  */
 export async function trackedFilesOfFailedFilter(root: string, stderr: string, base: string) {
   if (!FAILED_CLEAN_FILTER.test(stderr)) return null
@@ -219,7 +246,7 @@ export async function trackedFilesOfFailedFilter(root: string, stderr: string, b
   if (filtered.size === 0 || filtered.size > EXCLUSION_LIMIT) return null
   // Every path the diff against `base` or the index could list: no exclusion may match one.
   const pathspecs = everythingBut(filtered, new Set([...changed.keys(), ...working.unstaged]))
-  if (pathspecs === null || pathspecs.join(' ').length > EXCLUSION_TEXT_LIMIT) return null
+  if (pathspecs === null || !exclusionsFitCommandLine(pathspecs)) return null
   const files = new Map([...filtered].map((entry) => [entry, changed.get(entry) ?? 'M']))
   return { files, pathspecs }
 }

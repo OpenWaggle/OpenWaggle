@@ -7,12 +7,20 @@ import { createRepositoryWithWorktree, git } from './commit.test-harness'
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 /** A modification time well before any index write, so no file is racily clean. */
 const PAST = new Date('2020-01-01T00:00:00Z')
-/** One more than the paths a retry leaves out. */
+/** The paths a retry leaves out at most, and one more. */
+const MOST_FILTERED = 1_000
 const TOO_MANY_FILTERED = 1_001
-/** Files whose paths (about 330 characters each) pass the length a retry leaves out together. */
-const LONG_PATH_FILES = 80
+/** Folders and a name of about 590 bytes together: 1,000 such exclusions pass 512 KiB. */
 const LONG_FOLDER_LENGTH = 200
-const LONG_NAME_LENGTH = 100
+const LONG_NAME_LENGTH = 170
+
+/** `count` paths of 47 characters, as a project's assets are named. */
+function ordinaryPaths(count: number) {
+  return Array.from(
+    { length: count },
+    (_, index) => `data/an-ordinary-folder-name/an-assets-${String(index).padStart(4, '0')}.bin`,
+  )
+}
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -101,11 +109,28 @@ describe(
       expect(counts(status.changedFiles)).toEqual(counts(diff.files))
     })
 
+    /*
+     * The exclusions' length cap was Windows' on every platform, so 450 such files failed on macOS.
+     * Elsewhere it is half of macOS's argument space: these 1,000 take about 70 KB.
+     */
+    it('lists as many of the filter’s files as a retry leaves out, at an ordinary path length', async () => {
+      const names = ordinaryPaths(MOST_FILTERED)
+      const repository = await repositoryWithBrokenTrackedFilter(names)
+      for (const name of names) await appendFile(path.join(repository, name), 'changed\n')
+      await appendFile(path.join(repository, 'other.txt'), 'two\n')
+
+      const diff = await getGitDiff(repository)
+
+      if (!diff.ok) throw new Error(diff.message)
+      expect(diff.files.filter((file) => file.omitted === 'unreadable')).toHaveLength(MOST_FILTERED)
+      expect(counts(diff.files.filter((file) => file.omitted === undefined))).toEqual([
+        'other.txt +1 -0',
+      ])
+    })
+
+    // The same paths, one more: within the length cap, so the count is what keeps the failure.
     it('still fails when more of the filter’s files changed than a retry leaves out', async () => {
-      const names = Array.from(
-        { length: TOO_MANY_FILTERED },
-        (_, index) => `data/f${String(index)}.bin`,
-      )
+      const names = ordinaryPaths(TOO_MANY_FILTERED)
       const repository = await repositoryWithBrokenTrackedFilter(names)
       for (const name of names) await appendFile(path.join(repository, name), 'changed\n')
 
@@ -116,14 +141,14 @@ describe(
     })
 
     /*
-     * Windows caps a command line at 32,767 characters and Node's spawn throws past it, so the
-     * exclusions, given as arguments, are capped by their length too: a few hundred long paths
+     * The exclusions are arguments, and a command line has a cap (Node's spawn throws past it), so
+     * they are capped by their length too: as many files as a retry leaves out, with long paths,
      * keep the first failure, with Git's message, as too many files do.
      */
     it('still fails, with Git’s message, when the paths to leave out are too long together', async () => {
-      const folder = `data/${'d'.repeat(LONG_FOLDER_LENGTH)}`
+      const folder = `data/${'d'.repeat(LONG_FOLDER_LENGTH)}/${'e'.repeat(LONG_FOLDER_LENGTH)}`
       const names = Array.from(
-        { length: LONG_PATH_FILES },
+        { length: MOST_FILTERED },
         (_, index) => `${folder}/f${String(index)}-${'x'.repeat(LONG_NAME_LENGTH)}.bin`,
       )
       const repository = await repositoryWithBrokenTrackedFilter(names)
