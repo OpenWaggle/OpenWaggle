@@ -12,8 +12,9 @@ export const CHAT_FOLDER_FILES_LIST_LIMIT = 50
  */
 export const CHAT_FOLDER_FILES_FOLDER_LIMIT = 1_000
 /**
- * The most entries read from one folder. A folder of a million files is read no further, and its
- * names are sorted only after this many, so neither the read nor the sort grows with the folder.
+ * The most entries, hidden ones included, read from one folder. A folder of a million files is
+ * read no further, and only the names read are sorted, so neither the read nor the sort grows with
+ * the folder.
  */
 export const CHAT_FOLDER_FILES_ENTRIES_PER_FOLDER_LIMIT = 10_000
 /** Folders read at once while listing, so a folder of many small folders lists quickly. */
@@ -42,21 +43,24 @@ function isHidden(name: string) {
 }
 
 /**
- * Up to `limit` entries of `directory` that are not hidden, by name, or none when it is gone, and
- * whether more were left unread. A streamed read stops at the limit: `readdir` read every entry.
+ * The entries of `directory` that are not hidden, by name, among the first `limit` read, or none
+ * when it is gone, and whether more were left unread. A streamed read stops at the limit, hidden
+ * entries counted, so a folder of a million dot-files is not read to its end either: `readdir`
+ * read every entry.
  */
 async function entriesOf(directory: string, limit: number) {
   const entries: Dirent[] = []
+  let read = 0
   let truncated = false
   try {
     // Leaving the loop, by `break` or by an error, closes the directory.
     for await (const entry of await opendir(directory)) {
-      if (isHidden(entry.name)) continue
-      if (entries.length === limit) {
+      if (read === limit) {
         truncated = true
         break
       }
-      entries.push(entry)
+      read += 1
+      if (!isHidden(entry.name)) entries.push(entry)
     }
   } catch (error) {
     if (isMissing(error)) return { entries: [], truncated: false }

@@ -163,6 +163,18 @@ describe('The header Files button in a Chat', () => {
       'Files 1,000+',
       'More than 998 more files',
     ],
+    [
+      'a folder whose listing stopped at the folders it may read, every file found listed',
+      folderFiles({ madeHere: ['brief.md'], fileCount: 1, fileCountCapped: true }),
+      'Files 1+',
+      'Some files may not be listed',
+    ],
+    [
+      'a folder whose listing stopped before it found a file',
+      folderFiles({ fileCount: 0, fileCountCapped: true }),
+      'Files',
+      'Some files may not be listed',
+    ],
   ])('says what %s holds in one line', async (_case, files, buttonName, line) => {
     mocks.getChatFolderFiles.mockResolvedValue(files)
     openSession(CHAT)

@@ -60,7 +60,7 @@ describe('Listing a Chat folder for the header', () => {
     expect(listing).toMatchObject({ fileCount: 12, fileCountCapped: true })
   })
 
-  it('leaves hidden entries out of the limit of one folder', async () => {
+  it('counts hidden entries against the limit of one folder, though it never lists them', async () => {
     await Promise.all([
       ...Array.from({ length: 5 }, (_unused, index) =>
         fs.writeFile(path.join(folder, `.cache-${String(index)}`), ''),
@@ -69,11 +69,14 @@ describe('Listing a Chat folder for the header', () => {
       fs.writeFile(path.join(folder, 'video-brief.md'), ''),
     ])
 
-    expect(await listChatFolderFiles(folder, [], { ...SMALL, entriesPerFolder: 2 })).toEqual({
+    expect(await listChatFolderFiles(folder, [], { ...SMALL, entriesPerFolder: 7 })).toEqual({
       addedByYou: [],
       madeHere: ['plan.md', 'video-brief.md'],
       fileCount: 2,
       fileCountCapped: false,
+    })
+    expect(await listChatFolderFiles(folder, [], { ...SMALL, entriesPerFolder: 6 })).toMatchObject({
+      fileCountCapped: true,
     })
   })
 
