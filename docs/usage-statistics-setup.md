@@ -44,18 +44,13 @@ The agreements:
 6. Choose the plan, and put its retention in the notice (step 1). The free plan keeps events 1 year and stops at its monthly limit, so it cannot bill you. A paid plan keeps them 7 years; if you add a card, set a billing limit on each product in the organization's **Billing** settings.
 7. Copy the **project token** (`phc_...`). PostHog treats it as public, but keep it out of the repository; it goes into Cloudflare in step 5.
 
-Reading the data: app statistics arrive once a day, after the flush, as one event per original event name, for example `install.active` or `run.finished`. The properties are `field`, `value` and `count`; integer fields carry `sum` and `count` instead. Some example insights:
-- **Daily active installs:** Trends, event `install.active`, filter `field = _count`, aggregate by the property sum of `count`.
-- **Weekly or monthly actives:** the same, with `field = first_this_week` (or `first_this_month`) and `value = true`.
-- **Feature adoption:** event `install.active`, filter `field = terminal` (any feature flag) and `value = true`.
-- **Model mix:** event `run.finished`, filter `field = model`, broken down by `value`.
-
-A value counted by fewer than 5 installs that day appears as `(other)`, and a whole breakdown is dropped when `(other)`, or the group of installs that lack a value, would stand for 1 to 4 reports. While OpenWaggle has a handful of installs, expect mostly totals; breakdowns appear as more installs report. The threshold is `MIN_CONTRIBUTING_ENTRIES` in `functions/_lib/flush-totals.ts`. Lowering it is a privacy decision recorded in ADR 0044, so change the ADR and the privacy notice with it.
+Reading the data: app statistics arrive once a day, after the flush, as one event per original event name, for example `install.active` or `run.finished`, plus `weekly.install.active`, `weekly.install.new`, `weekly.install.onboarding` and `monthly.install.active`, filed on the first day of their week or month. The properties are `field`, `value` and `count`; integer fields carry `sum` and `count` instead. Every insight on them must add up the `count` property (**Property value sum**), never count events, because each event is one published total, not one install. [Reading the numbers](#reading-the-numbers) lists what each number means and how far to trust it.
 
 Other events in the same project:
 - `github.download`, `github.traffic`, `github.referrer`, `npm.downloads`: the daily snapshot.
 - `$pageview`, `download_click`: openwaggle.ai, without cookies.
-- `endpoint.request`, `endpoint.requests`: endpoint health.
+- `install_script.fetch`: one event per fetch of `https://openwaggle.ai/install`, with `ref`, `client` and `country`. Count events; it has no `count` property.
+- `endpoint.request`, `endpoint.requests`: endpoint health. `endpoint.requests` with `field = _count` is also the number of installs that reported that day.
 
 ## 4. Sentry (error reports)
 
@@ -124,9 +119,74 @@ The endpoint is the Pages Function in `functions/`, deployed with the website by
 ## 8. Verify before release
 
 1. **Endpoint health.** Run `npx wrangler pages deployment tail --project-name openwaggle` and load openwaggle.ai in a browser without Do Not Track. You should see a `/api/v1/web` line with outcome `accepted`, and a `$pageview` in PostHog within a minute.
-2. **App statistics.** Install a release build, use it for a day, and wait for the next 05:23 UTC run. A flush publishes a day once at least 5 reports of it are buffered, or once it is 7 days old. A single test install therefore appears in PostHog after about a week, as totals only.
+2. **App statistics.** Install a release build, use it for a day, and wait for the next 05:23 UTC run. A flush publishes a day once at least 5 reports of it are buffered, or once it is 2 days old. A single test install therefore appears in PostHog 2 to 3 days later, as totals only, and in `weekly.install.active` 2 to 3 days after its week ends.
 3. **Error reports.** In Sentry, check that events have no IP address, no message text (only type and code), and file paths such as `~/...` or `<external>`.
 4. **Turning statistics off.** In the app, switch off **Settings > General > Share anonymous usage statistics and error reports**. Check that nothing more reaches `/api/v1/events` from that install.
+
+## Reading the numbers
+
+`bun run stats:report` prints the numbers below for the last 35 days, or another window with `--days N`. It reads PostHog's query API and never writes. Set two variables first:
+
+- `POSTHOG_PERSONAL_API_KEY`: a personal API key from **Settings > User > Personal API keys** with only the **Query Read** permission, scoped to the OpenWaggle project. Keep it in your shell or password manager, never in the repository.
+- `POSTHOG_PROJECT_ID`: the number in the project's URL, `https://eu.posthog.com/project/<id>`.
+
+### What you can trust while few installs report
+
+A day of app statistics reaches PostHog once 5 installs reported it, or 2 full days after it ends. Within a day, a breakdown appears only when at least 5 installs had the value and at least 5 lacked it (`MIN_CONTRIBUTING_ENTRIES`, ADR 0044). While 1 to 4 installs report a day, each day arrives 2 to 3 days late with event totals only. Facts that happen at most once per install in a week or month are published per week or month instead, 2 to 3 days after it ends, under the same rule, so their totals are exact at any size. Lowering either threshold changes ADR 0044 and the privacy notice.
+
+| Number | Event and field | Today |
+| --- | --- | --- |
+| Installs that reported a day | `endpoint.requests`, `_count` | Exact, 2 to 3 days late. An install reports any day it opens the app |
+| Installs that ran a run (daily active) | `install.active`, `_count` | Exact, 2 to 3 days late |
+| Weekly active installs | `weekly.install.active`, `_count` | Exact, 2 to 3 days after the week. Weeks before December 2026 show a range in the report: at least the busiest day, at most the sum of the days |
+| Monthly active installs | `monthly.install.active`, `_count` | Exact, 2 to 3 days after the month |
+| New installs | `install.new`, `_count` | Exact, 2 to 3 days late. Installs with statistics off, and those that never open the app, are missing |
+| New installs by OS, version and country | `weekly.install.new` | From 5 new installs a week with the value and 5 without |
+| Installs whose first day ended | `install.onboarding`, `_count` | Exact, 2 to 3 days late |
+| Onboarding steps, how they heard about OpenWaggle | `weekly.install.onboarding`, the three steps and `heard_from` | From 5 installs a week whose first day ended. `heard_from` needs the app release that asks the question |
+| Retention by install age | `weekly.install.active`, `install_age` | From 5 weekly active installs in an age bucket and 5 outside it |
+| App opens, runs, updates | `app.opened`, `run.finished`, `update.installed`, `_count` | Exact totals, 2 to 3 days late. They count events, not installs |
+| Token and duration sums, provider, model, OS, version, country of daily events | | Withheld until 5 installs report a day |
+| Release downloads | `github.download`, `count` by `asset_kind` | Exact, each run. `.dmg` downloads are new macOS installs and reinstalls. The macOS `.zip` and the update feeds (`update_check`) follow running installs |
+| Install script fetches | `install_script.fetch`, by `ref` | Live. Includes re-runs that update, CI and scripts |
+| Repository traffic and referrers | `github.traffic`, `github.referrer` | Missing until `STATS_GITHUB_TOKEN` is set (step 6) |
+| Website visitors, page views, UTM tags, download clicks | `$pageview`, `download_click` | Live. A visitor is one browser on one UTC day. Visitors with Do Not Track or Global Privacy Control are not counted |
+
+Nothing connects a website visit to an install. Read a campaign as website visitors and download actions by `utm_source`, install script fetches by `ref`, and, once the app asks, `heard_from` of the week's new installs; then compare the week's new installs and `.dmg` downloads with the weeks before. `docs/specs/usage-statistics-campaign-measurement.md` records how each of these was chosen.
+
+### Campaign links
+
+- Point every campaign link at openwaggle.ai, the home page or `/docs/getting-started/installation/`, with `utm_source`, `utm_medium` and `utm_campaign`. A link straight to GitHub Releases skips the website, so nothing can attribute it.
+- In a post aimed at terminal users, such as a Show HN, give the install command with a `ref` tag, the same lowercase value as that place's `utm_source`. Quote the address, or zsh reads the `?` as a glob and stops with "no matches found":
+  ```bash
+  curl -fsSL "https://openwaggle.ai/install?ref=hn" | bash
+  ```
+  Each fetch of the script becomes one `install_script.fetch` event with `ref`, `client` (`curl`, `wget` or `other`) and `country`, live and with no visitor key. It counts install attempts, re-runs that update, CI jobs and scripts, but not crawlers or `HEAD` requests. A tag outside 1 to 32 lowercase letters, digits and `-` arrives as `(invalid)`, and the plain command has no `ref`.
+- Use one lowercase `utm_source` per place, such as `hn`, `reddit`, `x`, `linkedin`, `youtube`, `discord` or `newsletter-<name>`. The endpoint files `hn`, `reddit`, `x`, `linkedin`, `youtube`, `discord` and a few others under the `social` channel.
+- A download counts for a campaign when the same browser opened a campaign link and downloaded on the same UTC day. The visitor key changes every day, so a visitor who comes back the next day, or installs from another device, counts as `(direct)` or under their referrer.
+- Download actions are clicks on a release, release asset or install-script link, and copies of the install or Homebrew command with a docs **Copy** button. A click on a link to the installation page is counted apart, as **Opened install page**.
+
+### PostHog dashboard
+
+`bun run stats:report` prints all of this. To keep the same numbers on a PostHog dashboard, create these insights in Product analytics. Every app insight uses **Property value sum** of `count`.
+
+| Insight | Type and event | Filters | Breakdown and interval |
+| --- | --- | --- | --- |
+| Installs reporting | Trends, `endpoint.requests` | `field` = `_count` | Day |
+| Installs that ran a run | Trends, `install.active` | `field` = `_count` | Day |
+| Weekly active installs | Trends, `weekly.install.active` | `field` = `_count` | Week |
+| Monthly active installs | Trends, `monthly.install.active` | `field` = `_count` | Month |
+| New installs | Trends, `install.new` | `field` = `_count` | Week |
+| New installs by country | Trends, `weekly.install.new` | `field` = `country` | Breakdown `value`, week |
+| Onboarding | Trends, `weekly.install.onboarding` | A: `field` = `_count`. B: `field` = `run_within_first_day`, `value` = `true`. Formula `B / A` | Week. Empty until 5 installs a week finish their first day |
+| Heard about OpenWaggle from | Trends, `weekly.install.onboarding` | `field` = `heard_from` | Breakdown `value`, week |
+| Retention by install age | Trends, `weekly.install.active` | `field` = `install_age` | Breakdown `value`, week |
+| Install script fetches | Trends, `install_script.fetch`, total count | | Breakdown `ref`, day |
+| Release downloads | Trends, `github.download`, sum of `count` | `baseline` is not set | Breakdown `asset_kind`, week |
+| Website visitors by source | Trends, `$pageview`, unique users | `traffic_channel` is set | Breakdown `utm_source`, day |
+| Download actions | Trends, `download_click`, total count | `target` is not `installation_page` | Breakdown `target`, day |
+
+PostHog's unique users here are visitor keys, which change every UTC day, so a weekly unique count adds up daily visitors. The campaign attribution of downloads needs a SQL insight, because a download usually happens on a later page than the one that carried the UTM tags. The `websiteVisitsQuery` in `scripts/usage-stats-report-queries.ts` is the query to paste, grouped by its `utm_source` column.
 
 ## Changing vendors later
 

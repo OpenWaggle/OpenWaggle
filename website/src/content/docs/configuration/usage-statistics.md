@@ -14,13 +14,13 @@ Released builds of OpenWaggle send both from the first time you open the app, wi
 
 The maintainer uses usage statistics to see how many installs are active and which features, providers and models they use. Error reports show what to fix.
 
-Statistics count installs, not people. No report carries an install, person, session, thread or turn identifier, so nothing links one report to another or to you. OpenWaggle's dashboard receives only daily totals.
+Statistics count installs, not people. No report carries an install, person, session, thread or turn identifier, so nothing links one report to another or to you. OpenWaggle's dashboard receives only totals for a day, a week or a month.
 
 Usage statistics hold:
 
 - the app version, build and update channel, operating system and CPU architecture, and the UTC date, never a time of day
 - your country, which the endpoint adds from the request before it drops your IP address
-- when the app opens, when a new install first reports, when a higher version first runs, and whether a new install connected a provider, started a run and opened a project on its first day
+- when the app opens, when a new install first reports, when a higher version first runs, and whether a new install connected a provider, started a run and opened a project on its first day, and how you heard about OpenWaggle if you answered that question
 - for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals
 - once a day, which features the install used, which catalog MCP servers and built-in skills it used, and how many extensions are enabled
 
@@ -32,7 +32,7 @@ Usage statistics never contain:
 - install, session, thread or turn identifiers
 - error text
 
-The app asks no survey questions either, so OpenWaggle does not know how you heard about it.
+The app asks one optional question. Until a new install sends its first-day report, the new-chat screen asks "How did you hear about OpenWaggle?". You pick one of a fixed set of answers, never free text, and the app sends your choice once, with the onboarding report. **Prefer not to say** and **Skip** send nothing. The question never appears while statistics are off, and turning them off deletes an answer that has not gone out yet.
 
 A provider, model, MCP server or skill that is not in the public catalogs becomes `custom`. [Usage statistics fields](/docs/reference/usage-statistics-fields) lists every event, field and value. The statistics endpoint rejects anything that is not on that page.
 
@@ -80,12 +80,12 @@ Scrubbing can miss things. A report can still contain personal data, such as a n
 
 1. The app sends statistics to `https://openwaggle.ai/api/v1/events` and error reports to `https://openwaggle.ai/api/v1/errors`. OpenWaggle runs this endpoint on Cloudflare, with its website.
 2. The endpoint reads your country from Cloudflare's request data and drops your IP address.
-3. It stores each statistics request for a short time, at most 45 days after its day ends, and sends only daily totals to PostHog's EU region in Frankfurt, Germany.
+3. It stores each statistics request for a short time, at most 45 days after its day ends, and sends only totals for a day, a week or a month to PostHog's EU region in Frankfurt, Germany.
 4. It scrubs error reports again and forwards them to Sentry's EU region.
 
 The app never contacts PostHog or Sentry directly and ships no key for either service. The endpoint holds the keys, so OpenWaggle can change the service behind it without an app update, and the rules on this page still apply.
 
-Once a day, a job adds up the stored requests into totals. A value appears in the totals only when at least 5 distinct reports contributed to it, so no one can pick out a single install. While OpenWaggle has few installs, the dashboard mostly shows how many times each event happened. Breakdowns by version, operating system, provider and the other fields appear as more installs report. [Storage and publishing](/docs/reference/usage-statistics-fields#storage-and-publishing) describes the job step by step, and [Endpoint logs](/docs/reference/usage-statistics-fields#endpoint-logs) lists what the endpoint logs about each request. It never logs your IP address.
+Once a day, a job adds up the stored requests into totals. A value appears in the totals only when at least 5 distinct reports contributed to it, so no one can pick out a single install. While OpenWaggle has few installs, the dashboard mostly shows how many times each event happened. Breakdowns by version, operating system, provider and the other fields appear as more installs report. A day goes out once 5 installs reported it, or 2 days after it ends. A few facts happen at most once per install in a week or month: an install's first run of the week or month and its install age that day, a new install's version, operating system and country, and its first-day steps and answer to how it heard about OpenWaggle. The job adds those up per week or month instead of per day, with the same 5-report rule, and publishes them 2 days after the week or month ends. [Storage and publishing](/docs/reference/usage-statistics-fields#storage-and-publishing) describes the job step by step, and [Endpoint logs](/docs/reference/usage-statistics-fields#endpoint-logs) lists what the endpoint logs about each request. It never logs your IP address.
 
 ## Provider requests
 
@@ -101,11 +101,13 @@ GitHub receives your IP address with these requests, and [GitHub's privacy state
 
 ## The openwaggle.ai website
 
-The website reports to the same endpoint and PostHog project as the app. It sets no cookies, uses no local storage, and loads no third-party analytics script. For each visit it records the pages you view, the referring domain, whether you came from search, social, a referral or directly, the UTM tags in the link you followed, your country, and clicks on download and release links. [Website statistics](/docs/reference/usage-statistics-fields#website-statistics) gives the exact form of each.
+The website reports to the same endpoint and PostHog project as the app. It sets no cookies, uses no local storage, and loads no third-party analytics script. For each visit it records the pages you view, the referring domain, whether you came from search, social, a referral or directly, the UTM tags in the link you followed, your country, clicks on download and release links, and copies of the install command or the Homebrew command with a **Copy** button. [Website statistics](/docs/reference/usage-statistics-fields#website-statistics) gives the exact form of each.
 
 To count visitors, and to connect a landing page with a download click later that day, the endpoint derives a visitor key from your IP address, your browser's User-Agent, and a random value that changes every UTC day. PostHog receives the key, never the address or User-Agent, with person profiles and location lookup turned off. Because the random value changes every day and the endpoint never stores your IP address, nobody can link a key to another day's keys or trace it back to an address. App reports never use a visitor key.
 
 If your browser sends a Do Not Track or Global Privacy Control signal, the site's script sends nothing, and the endpoint drops any beacon that carries `DNT: 1` or `Sec-GPC: 1`.
+
+Downloading the install script from `{{install-url}}` counts too. For each download, the endpoint records the campaign tag a post added to the address, such as `?ref=hn`, whether the client was `curl`, `wget` or something else, and your country. It never stores or forwards your IP address or User-Agent, and it skips obvious crawlers. A terminal cannot send Do Not Track, so the endpoint cannot honor it here. To download the script without being counted, fetch it from `{{install-script-raw-url}}` instead.
 
 Search terms that bring people to the site come from Google Search Console, which reports them only in aggregate. A daily job also reads release download counts and repository traffic from GitHub, and package download counts from npm. These are totals that GitHub and npm publish or show the maintainer, and they describe no individual person.
 
@@ -116,6 +118,7 @@ The totals PostHog receives identify no one, so they are not personal data under
 - your IP address, while the endpoint handles a request
 - your IP address in Cloudflare's rate-limiting rule for `/api/v1/`, which counts requests per address, briefly blocks an address that sends too many, and lists blocked requests in Cloudflare's security events for the maintainer
 - a stored statistics entry, which holds one install's report for one UTC day until the daily job publishes it, at most 45 days after that day ends
+- a weekly or monthly entry, which holds only the once-per-week or once-per-month facts of one install's day until its week or month is published, at most 45 days after the week or month ends
 - a website visitor key, until that day's random value expires
 - personal data that scrubbing missed in an error report
 
@@ -129,7 +132,7 @@ The controller is the OpenWaggle maintainer, Diego Garcia Brisa, acting in perso
 
 Usage statistics show the maintainer what to build next, and error reports show what to fix. Website statistics show how people find OpenWaggle and whether they download it. The endpoint uses your IP address only to handle the request, look up your country, and, on the website, compute that day's visitor key. Cloudflare's rate-limiting rule also uses it to protect the endpoint from abuse.
 
-The legal basis is legitimate interest, under Article 6(1)(f) GDPR. The interests are building and fixing OpenWaggle based on how people use it, and protecting the endpoint from abuse. The design keeps the effect on you small. Reports carry no identifier, the endpoint drops your IP address, statistics contain nothing about your work, and the dashboard receives only daily totals.
+The legal basis is legitimate interest, under Article 6(1)(f) GDPR. The interests are building and fixing OpenWaggle based on how people use it, and protecting the endpoint from abuse. The design keeps the effect on you small. Reports carry no identifier, the endpoint drops your IP address, statistics contain nothing about your work, and the dashboard receives only totals.
 
 You can object at any time. In the app, turn statistics off as described in [Turn them off](#turn-them-off). On the website, send a Do Not Track or Global Privacy Control signal. You do not have to provide this data, and OpenWaggle works the same without it. OpenWaggle makes no automated decisions about anyone from it.
 
@@ -140,7 +143,7 @@ The data goes only to these processors, each under a data processing agreement w
 | Processor | Role | Location |
 | --- | --- | --- |
 | Cloudflare | Hosts openwaggle.ai, runs the endpoint, and holds the short-lived statistics entries | Cloudflare's global network, usually the data center nearest you |
-| PostHog | Stores and charts the daily statistics totals and website statistics | EU region, Frankfurt, Germany |
+| PostHog | Stores and charts the statistics totals and website statistics | EU region, Frankfurt, Germany |
 | Sentry | Stores error reports | EU region |
 
 When a processor or one of its subprocessors handles data outside the EU, the transfer relies on the processor's data processing agreement and, where the company is certified, on the EU-US Data Privacy Framework.
@@ -149,7 +152,7 @@ When a processor or one of its subprocessors handles data outside the EU, the tr
 
 - On your machine, a day of statistics waits at most 35 days to be sent. Turning statistics off deletes it.
 - The endpoint never stores your IP address. It holds it only while it handles your request. Cloudflare keeps rate-limit counters only for the counting period, and keeps blocked-request events for the retention its plan sets, currently 31 days.
-- Cloudflare KV keeps each stored statistics entry until the daily job publishes it, and at most 45 days after its day ends. Its `flushed:` marker and the flush manifest expire at the same time.
+- Cloudflare KV keeps each stored statistics entry until the daily job publishes it, and at most 45 days after its day ends. Its `flushed:` marker and the flush manifest expire at the same time. A weekly or monthly entry stays until its week or month is published, and at most 45 days after the week or month ends.
 - Nobody can recompute a website visitor key after its day. The endpoint never uses a day's random value after that day ends, and Cloudflare deletes it at the next UTC midnight, or at most a minute later.
 - PostHog keeps the statistics totals for the longest period the PostHog plan allows, currently 1 year. They identify no one, so OpenWaggle sets no shorter limit.
 - Sentry keeps error reports for the period its plan sets, currently 30 days.
@@ -164,4 +167,4 @@ Neither a stored entry nor a published total carries an identifier, so OpenWaggl
 
 This page and [Usage statistics fields](/docs/reference/usage-statistics-fields) describe everything the endpoint accepts. When that changes, they change with it.
 
-Last updated on 3 October 2026.
+Last updated on 8 December 2026.
