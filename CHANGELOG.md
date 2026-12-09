@@ -214,6 +214,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **chat:** make the Files popover in a Chat clickable and accept hive attachment lists sent as JSON text ([#608](https://github.com/OpenWaggle/OpenWaggle/pull/608))
 - **main:** stop the Session Host showing a second Dock icon and blocking reopen on macOS ([#606](https://github.com/OpenWaggle/OpenWaggle/pull/606))
 
 ## [1.0.0-beta.53] - 2026-12-08
