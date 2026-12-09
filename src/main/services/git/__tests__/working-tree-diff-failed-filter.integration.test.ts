@@ -114,20 +114,26 @@ describe(
      * The exclusions' length cap was Windows' on every platform, so 450 such files failed on macOS.
      * Elsewhere it is half of macOS's argument space: these 1,000 take about 70 KB.
      */
-    it('lists as many of the filter’s files as a retry leaves out, at an ordinary path length', async () => {
-      const names = ordinaryPaths(MOST_FILTERED)
-      const repository = await repositoryWithBrokenTrackedFilter(names)
-      for (const name of names) await appendFile(path.join(repository, name), 'changed\n')
-      await appendFile(path.join(repository, 'other.txt'), 'two\n')
+    // About 70,000 characters: past Windows' command line, where the length cap keeps the failure.
+    it.skipIf(process.platform === 'win32')(
+      'lists as many of the filter’s files as a retry leaves out, at an ordinary path length',
+      async () => {
+        const names = ordinaryPaths(MOST_FILTERED)
+        const repository = await repositoryWithBrokenTrackedFilter(names)
+        for (const name of names) await appendFile(path.join(repository, name), 'changed\n')
+        await appendFile(path.join(repository, 'other.txt'), 'two\n')
 
-      const diff = await getGitDiff(repository)
+        const diff = await getGitDiff(repository)
 
-      if (!diff.ok) throw new Error(diff.message)
-      expect(diff.files.filter((file) => file.omitted === 'unreadable')).toHaveLength(MOST_FILTERED)
-      expect(counts(diff.files.filter((file) => file.omitted === undefined))).toEqual([
-        'other.txt +1 -0',
-      ])
-    })
+        if (!diff.ok) throw new Error(diff.message)
+        expect(diff.files.filter((file) => file.omitted === 'unreadable')).toHaveLength(
+          MOST_FILTERED,
+        )
+        expect(counts(diff.files.filter((file) => file.omitted === undefined))).toEqual([
+          'other.txt +1 -0',
+        ])
+      },
+    )
 
     // The same paths, one more: within the length cap, so the count is what keeps the failure.
     it('still fails when more of the filter’s files changed than a retry leaves out', async () => {

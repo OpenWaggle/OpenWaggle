@@ -47,18 +47,22 @@ describe(
      * Git compares a pathspec's text with each path before it matches it as a pattern, so the
      * exclusion `data.bi\\n` also left out a changed file literally named `data.bi\\n`.
      */
-    it('keeps a changed file named as the exclusion of a filter file reads', async () => {
-      const twin = 'data.bi\\n'
-      const repository = await repositoryWithFilterFiles({ 'data.bin': 'data\n', [twin]: 'a\n' })
-      await breakFilter(repository)
-      await appendFile(path.join(repository, 'data.bin'), 'changed\n')
-      await appendFile(path.join(repository, twin), 'b\n')
+    // No name has a backslash on Windows.
+    it.skipIf(process.platform === 'win32')(
+      'keeps a changed file named as the exclusion of a filter file reads',
+      async () => {
+        const twin = 'data.bi\\n'
+        const repository = await repositoryWithFilterFiles({ 'data.bin': 'data\n', [twin]: 'a\n' })
+        await breakFilter(repository)
+        await appendFile(path.join(repository, 'data.bin'), 'changed\n')
+        await appendFile(path.join(repository, twin), 'b\n')
 
-      const { diff, omitted } = await treeAgreeingWithStatus(repository)
+        const { diff, omitted } = await treeAgreeingWithStatus(repository)
 
-      expect(counts(diff.files)).toEqual(['data.bi\\n +1 -0', 'data.bin +0 -0'])
-      expect([omitted('data.bin'), omitted(twin)]).toEqual(['unreadable', null])
-    })
+        expect(counts(diff.files)).toEqual(['data.bi\\n +1 -0', 'data.bin +0 -0'])
+        expect([omitted('data.bin'), omitted(twin)]).toEqual(['unreadable', null])
+      },
+    )
 
     /*
      * Git's literal comparison also takes the pattern's text as a folder, so the exclusion
