@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = process.cwd()
 const FUNCTIONS_DIRECTORY = path.join(ROOT, 'functions')
-const ENTRY = 'functions/api/v1/[[path]].ts'
+/** Every route file; wrangler bundles them into one Worker. */
+const ENTRIES = ['functions/api/v1/[[path]].ts', 'functions/install.sh.ts', 'functions/install.ts']
 const BUILTINS: ReadonlySet<string> = new Set(builtinModules)
 /** Wrangler turns every `onRequest*` export of any file under functions/ into a route. */
 const ROUTE_EXPORT =
@@ -34,7 +35,7 @@ function typeScriptFiles(directory: string): string[] {
   })
 }
 
-async function bundleEntry() {
+async function bundleEntry(entry: string) {
   const result = await build({
     configFile: false,
     root: ROOT,
@@ -45,7 +46,7 @@ async function bundleEntry() {
       write: false,
       minify: false,
       emptyOutDir: false,
-      lib: { entry: path.join(ROOT, ENTRY), formats: ['es'], fileName: 'functions-worker' },
+      lib: { entry: path.join(ROOT, entry), formats: ['es'], fileName: 'functions-worker' },
       rolldownOptions: { platform: 'neutral' },
     },
   })
@@ -54,20 +55,23 @@ async function bundleEntry() {
 }
 
 describe('Pages Functions bundle', () => {
-  it('bundles the endpoint for the Workers runtime without Node built-ins or externals', async () => {
-    const chunks = (await bundleEntry()).filter((output) => output.type === 'chunk')
+  it.each(ENTRIES)(
+    'bundles %s for the Workers runtime without Node built-ins or externals',
+    async (entry) => {
+      const chunks = (await bundleEntry(entry)).filter((output) => output.type === 'chunk')
 
-    expect(chunks).toHaveLength(1)
-    const [chunk] = chunks
-    expect(chunk?.type === 'chunk' && chunk.exports).toEqual(['onRequest'])
-    expect(chunk?.type === 'chunk' && [...chunk.imports, ...chunk.dynamicImports]).toEqual([])
-  })
+      expect(chunks).toHaveLength(1)
+      const [chunk] = chunks
+      expect(chunk?.type === 'chunk' && chunk.exports).toEqual(['onRequest'])
+      expect(chunk?.type === 'chunk' && [...chunk.imports, ...chunk.dynamicImports]).toEqual([])
+    },
+  )
 
-  it('declares a route only in the catch-all entry', () => {
+  it('declares routes only in the API catch-all and the install shortcut', () => {
     const routeFiles = typeScriptFiles(FUNCTIONS_DIRECTORY)
       .filter((file) => ROUTE_EXPORT.test(fs.readFileSync(file, 'utf8')))
       .map((file) => path.relative(ROOT, file).split(path.sep).join('/'))
 
-    expect(routeFiles).toEqual([ENTRY])
+    expect(routeFiles.sort()).toEqual([...ENTRIES].sort())
   })
 })

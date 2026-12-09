@@ -24,6 +24,7 @@
     "perf:startup": "bun scripts/perf/startup.ts",
     "perf:streaming": "bun scripts/perf/streaming.ts",
     "perf:idle-host": "bun scripts/perf/idle-host.ts",
+    "stats:report": "bun scripts/usage-stats-report.ts",
     "perf:session-open": "bun scripts/perf/session-open.ts",
     "pr:create": "bun scripts/pr/create.ts",
     "pr:ready": "bun scripts/pr/ready.ts",

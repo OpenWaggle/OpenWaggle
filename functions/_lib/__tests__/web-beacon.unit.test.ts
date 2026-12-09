@@ -1,6 +1,12 @@
+import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { referrerDetails, validateWebBeacon } from '../web-beacon'
-import type { WebBeacon } from '../web-beacon-contract'
+import { WEB_DOWNLOAD_TARGETS, type WebBeacon } from '../web-beacon-contract'
+
+const FIELDS_PAGE = new URL(
+  '../../../website/src/content/docs/reference/usage-statistics-fields.md',
+  import.meta.url,
+)
 
 function pageview(
   referrer: string,
@@ -51,6 +57,14 @@ describe('website referrers', () => {
 })
 
 describe('website beacon validation', () => {
+  it('accepts only the download targets the Website statistics section of the fields page lists', () => {
+    const page = fs.readFileSync(FIELDS_PAGE, 'utf8')
+    const section = page.slice(page.indexOf('## Website statistics'))
+    const listed = [...section.matchAll(/`([a-z_]+)`/gu)].map(([, value]) => value)
+
+    for (const target of WEB_DOWNLOAD_TARGETS) expect(listed).toContain(target)
+  })
+
   it('accepts a minimal page view and a download click', () => {
     expect(validateWebBeacon({ type: 'pageview', path: '/', referrer: '' })).toEqual({
       ok: true,
