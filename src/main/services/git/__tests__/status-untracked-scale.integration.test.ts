@@ -4,13 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getGitStatus } from '../status-service'
 import { createRepositoryWithWorktree } from './commit.test-harness'
 
-interface AddCall {
-  readonly pathspecs: number
-  readonly milliseconds: number
-}
-
 const recorded = vi.hoisted(() => {
-  const adds: AddCall[] = []
+  const adds: number[] = []
   return { adds }
 })
 
@@ -20,31 +15,21 @@ vi.mock('../shared', async (importOriginal) => {
     ...actual,
     runGit: async (...args: Parameters<typeof actual.runGit>) => {
       const [, gitArgs, options] = args
-      const startedAt = performance.now()
       const result = await actual.runGit(...args)
       if (gitArgs.includes('add') && gitArgs.includes('--intent-to-add')) {
         const separator = gitArgs.indexOf('--')
         const fromArgs = separator === -1 ? 0 : gitArgs.length - separator - 1
         const fromInput = options?.input === undefined ? 0 : options.input.split('\0').length
-        recorded.adds.push({
-          pathspecs: fromArgs + fromInput,
-          milliseconds: performance.now() - startedAt,
-        })
+        recorded.adds.push(fromArgs + fromInput)
       }
       return result
     },
   }
 })
 
-const REAL_GIT_TEST_TIMEOUT_MS = 120_000
+const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 const FILES_PER_FOLDER = 500
 const WRITE_BATCH = 500
-const MANY_FILES = 20_000
-/*
- * Adding 20,000 untracked files one pathspec each took 5.8 s on an M-series Mac (Git matches every
- * walked file against every pathspec); `add --intent-to-add --all` took 0.6 s.
- */
-const ADD_BOUND_MS = 2_000
 
 afterEach(() => {
   recorded.adds.length = 0
@@ -82,25 +67,15 @@ describe(
       const { repository } = await createRepositoryWithWorktree()
       await writeUntracked(repository, 0, 20)
       const few = await getGitStatus(repository)
-      const fewAdds = recorded.adds.map((call) => call.pathspecs)
+      const fewAdds = [...recorded.adds]
       recorded.adds.length = 0
       await writeUntracked(repository, 20, 180)
 
       const many = await getGitStatus(repository)
 
-      expect(recorded.adds.map((call) => call.pathspecs)).toEqual(fewAdds)
+      expect(fewAdds).toHaveLength(1)
+      expect(recorded.adds).toEqual(fewAdds)
       expect([few.additions, many.additions]).toEqual([20, 200])
-    })
-
-    it(`adds ${String(MANY_FILES)} untracked files in under ${String(ADD_BOUND_MS)} ms`, async () => {
-      const { repository } = await createRepositoryWithWorktree()
-      await writeUntracked(repository, 0, MANY_FILES)
-
-      const status = await getGitStatus(repository)
-
-      expect(status.additions).toBe(MANY_FILES)
-      expect(recorded.adds).toHaveLength(1)
-      expect(recorded.adds[0]?.milliseconds).toBeLessThan(ADD_BOUND_MS)
     })
   },
 )

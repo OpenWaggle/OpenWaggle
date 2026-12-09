@@ -17,14 +17,12 @@ import { resolveRepositoryRoot } from './repository-root'
 import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS } from './status-constants'
 import { parseNumstat } from './status-parse'
 import {
-  filesOfFailedFilter,
   inspectUntrackedFiles,
   SCRATCH_INDEX_CONFIG,
   type UntrackedFile,
-  untrackedLineCounts,
   withIntentToAddIndex,
 } from './untracked-files'
-import { untrackedFilesHidden } from './repository-root'
+import { filesOfFailedFilter, untrackedFilesHidden } from './repository-root'
 import { listUntrackedFiles } from './untracked-files'
 
 const logger = createLogger('working-tree-diff')
@@ -138,6 +136,34 @@ function splitBySize(files: readonly UntrackedFile[], contentUnits: number) {
 }
 
 /**
+ * Added lines Git counts for each untracked file it can read, as `git diff --numstat` does: a
+ * binary file counts 0. What Status adds to its totals, and what a row without content shows.
+ * Null when Git could not count them.
+ */
+async function untrackedLineCounts(root: string, paths: readonly string[]) {
+  const { readable } = await inspectUntrackedFiles(root, paths)
+  if (readable.length === 0) return new Map<string, { additions: number; deletions: number }>()
+  const count = (files: readonly string[]) =>
+    withIntentToAddIndex(root, files, (env) =>
+      runGit(
+        root,
+        [...GIT_RAW_PATHS, ...SCRATCH_INDEX_CONFIG, 'diff', '--numstat', '-z', '--no-renames'],
+        { env },
+      ),
+    )
+  const files = readable.map((file) => file.path)
+  let counted = await count(files)
+  const filtered = counted?.code ? await filesOfFailedFilter(root, counted.stderr, files) : null
+  if (filtered?.size) counted = await count(files.filter((entry) => !filtered.has(entry)))
+  if (counted === null) return null
+  if (counted.code !== 0) {
+    logger.warn('Could not count the lines of untracked files', { stderr: counted.stderr.trim() })
+    return null
+  }
+  return parseNumstat(counted.stdout)
+}
+
+/**
  * The untracked files' patches, or null (logged) when Git could not show them. A required clean
  * filter that fails ends the whole diff, so its files are left out (unreadable rows) and the rest
  * are diffed once more.
@@ -216,13 +242,19 @@ async function readUntrackedRows(root: string, untracked: readonly string[], bud
 
 /** `-Subproject commit <sha>` then `+Subproject commit <sha>-dirty`: the commit did not change. */
 const DIRTY_ONLY_SUBMODULE = /^-Subproject commit ([0-9a-f]+)\n\+Subproject commit \1-dirty$/mu
+/**
+ * A header's `index <old>..<new>` line. Every changed file has one; a submodule whose commit did
+ * not change has none (and no mode lines, so `160000` is nowhere). A hunk line never starts with
+ * `index`, so a file's own text cannot pass for it.
+ */
+const INDEX_HEADER_LINE = /^index /mu
 
 /**
  * A submodule whose commit did not change, only its content, is +1 -1 in the patch (the `-dirty`
  * line) but 0 0 in `git diff --numstat`, which Status counts. Its row counts as Status does.
  */
 function withSubmoduleCounts(row: GitFileDiff) {
-  if (!DIRTY_ONLY_SUBMODULE.test(row.diff)) return row
+  if (INDEX_HEADER_LINE.test(row.diff) || !DIRTY_ONLY_SUBMODULE.test(row.diff)) return row
   const counted: GitFileDiff = { ...row, additions: 0, deletions: 0 }
   return counted
 }

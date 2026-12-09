@@ -10,8 +10,8 @@ export interface GitRevertAllCandidate {
   /** The revert covers files outside the opened folder, because that folder is not the root. */
   readonly wholeRepository: boolean
   /**
-   * The repository's Git sets `status.showUntrackedFiles` to `no`, so the revert keeps untracked
-   * files. Optional for a Host that predates it, which always deletes them.
+   * The effective `status.showUntrackedFiles` (usually the person's global config) is `no`, so the
+   * revert keeps untracked files. Optional for a Host that predates it, which always deletes them.
    */
   readonly keepsUntrackedFiles?: boolean
 }

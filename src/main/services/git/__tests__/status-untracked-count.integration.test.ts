@@ -1,0 +1,135 @@
+import { chmod, readFile, utimes, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getGitDiff } from '../status-service'
+import { countAllUntrackedLines } from '../untracked-files'
+import { createRepositoryWithWorktree, git } from './commit.test-harness'
+
+const stand = vi.hoisted(() => ({
+  /** Fail every `git add` as Git older than 2.44 fails one given `:(attr:…)` pathspec magic. */
+  refuseAttrMagic: false,
+  /** Fail every `git add --all` before it starts, as an argument list past the system limit does. */
+  failAddAll: false,
+}))
+
+vi.mock('../shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../shared')>()
+  return {
+    ...actual,
+    runGit: async (...args: Parameters<typeof actual.runGit>) => {
+      const [, gitArgs, options] = args
+      const pathspecs = [...gitArgs, ...(options?.input?.split('\0') ?? [])]
+      if (gitArgs.includes('add') && stand.failAddAll && gitArgs.includes('--all')) {
+        return { code: 1, stdout: '', stderr: 'spawn E2BIG' }
+      }
+      if (gitArgs.includes('add') && stand.refuseAttrMagic && pathspecs.some(isAttrMagic)) {
+        return {
+          code: 128,
+          stdout: '',
+          stderr: "fatal: pathspec magic not supported by this command: 'attr'",
+        }
+      }
+      return actual.runGit(...args)
+    },
+  }
+})
+
+const REAL_GIT_TEST_TIMEOUT_MS = 60_000
+/** A modification time well before the index was written, so Git trusts its stat data. */
+const PAST = new Date('2020-01-01T00:00:00Z')
+/** More than the exclusion pathspecs a count gives Git. */
+const TOO_MANY_UNREADABLE = 1_001
+
+function isAttrMagic(pathspec: string) {
+  return pathspec.startsWith(':(') && pathspec.includes('attr:')
+}
+
+afterEach(() => {
+  stand.refuseAttrMagic = false
+  stand.failAddAll = false
+  vi.unstubAllEnvs()
+})
+
+/** A repository whose `*.bin` files need a required clean filter that is not installed. */
+async function repositoryWithBrokenFilter() {
+  const { repository } = await createRepositoryWithWorktree()
+  await writeFile(path.join(repository, '.gitattributes'), '*.bin filter=broken\n')
+  await writeFile(path.join(repository, 'tracked.bin'), 'tracked\n')
+  await utimes(path.join(repository, 'tracked.bin'), PAST, PAST)
+  await git(repository, ['add', '.gitattributes', 'tracked.bin'])
+  await git(repository, ['commit', '-m', 'A filter'])
+  await git(repository, ['config', 'filter.broken.clean', 'openwaggle-missing-filter %f'])
+  await git(repository, ['config', 'filter.broken.required', 'true'])
+  await writeFile(path.join(repository, 'asset.bin'), 'data\n')
+  await writeFile(path.join(repository, 'notes.txt'), 'one\ntwo\n')
+  return repository
+}
+
+describe('Status line counts of untracked files', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () => {
+  it('reads no tracked file to count the untracked ones', async () => {
+    const { repository } = await createRepositoryWithWorktree()
+    const calls = path.join(repository, '.git', 'filter-calls')
+    await writeFile(path.join(repository, '.gitattributes'), '*.dat filter=record\n')
+    for (const name of ['kept.dat', 'edited.dat']) {
+      await writeFile(path.join(repository, name), `${name}\n`)
+      await utimes(path.join(repository, name), PAST, PAST)
+    }
+    await git(repository, ['add', '--all'])
+    await git(repository, ['commit', '-m', 'Tracked data'])
+    await git(repository, ['config', 'filter.record.clean', `echo %f >> '${calls}'; cat`])
+    await writeFile(path.join(repository, 'edited.dat'), 'edited\n')
+    await writeFile(path.join(repository, 'new.dat'), 'new\n')
+
+    const counts = await countAllUntrackedLines(repository, ['new.dat'])
+
+    expect(counts?.get('new.dat')).toEqual({ additions: 1, deletions: 0 })
+    const read = (await readFile(calls, 'utf8')).split('\n').filter(Boolean)
+    expect(new Set(read)).toEqual(new Set(['new.dat']))
+  })
+
+  it('counts the other files when a failed filter is reported in another language', async () => {
+    vi.stubEnv('LC_ALL', 'de_DE.UTF-8')
+    const repository = await repositoryWithBrokenFilter()
+
+    const counts = await countAllUntrackedLines(repository, ['asset.bin', 'notes.txt'])
+    const diff = await getGitDiff(repository)
+
+    expect(counts?.get('notes.txt')).toEqual({ additions: 2, deletions: 0 })
+    if (!diff.ok) throw new Error(diff.message)
+    expect(diff.files.find((file) => file.path === 'notes.txt')?.omitted).toBeUndefined()
+    expect(diff.files.find((file) => file.path === 'asset.bin')?.omitted).toBe('unreadable')
+  })
+
+  it('leaves out a failed filter’s files on a Git without pathspec attributes in add', async () => {
+    stand.refuseAttrMagic = true
+    const repository = await repositoryWithBrokenFilter()
+
+    const counts = await countAllUntrackedLines(repository, ['asset.bin', 'notes.txt'])
+
+    expect(counts?.get('notes.txt')).toEqual({ additions: 2, deletions: 0 })
+  })
+
+  it('counts nothing, rather than nothing per file, when Git could not add the files', async () => {
+    stand.failAddAll = true
+    const { repository } = await createRepositoryWithWorktree()
+    await writeFile(path.join(repository, 'notes.txt'), 'one\n')
+
+    expect(await countAllUntrackedLines(repository, ['notes.txt'])).toBeNull()
+  })
+
+  it('counts nothing when more files would be left out than Git is given', async () => {
+    const { repository } = await createRepositoryWithWorktree()
+    const names = Array.from({ length: TOO_MANY_UNREADABLE }, (_, index) => `locked${index}.txt`)
+    for (const name of names) {
+      await writeFile(path.join(repository, name), 'x\n')
+      await chmod(path.join(repository, name), 0o000)
+    }
+    await writeFile(path.join(repository, 'open.txt'), 'open\n')
+
+    try {
+      expect(await countAllUntrackedLines(repository, [...names, 'open.txt'])).toBeNull()
+    } finally {
+      for (const name of names) await chmod(path.join(repository, name), 0o644)
+    }
+  })
+})

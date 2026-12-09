@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { GitDiffSuccess } from '@shared/types/git'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -22,6 +22,9 @@ const injected = vi.hoisted(() => {
   }
   return state
 })
+
+/** A modification time well before the index was written, so Git trusts its stat data. */
+const PAST = new Date('2020-01-01T00:00:00Z')
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -156,7 +159,10 @@ describe(
     it('isolates a file whose required clean filter fails, as git-lfs missing on the Host does', async () => {
       const { repository } = await createRepositoryWithWorktree()
       await writeFile(path.join(repository, '.gitattributes'), '*.bin filter=broken\n')
-      await git(repository, ['add', '.gitattributes'])
+      // A tracked file under the filter, older than the index as in a real LFS repository.
+      await writeFile(path.join(repository, 'tracked.bin'), 'tracked\n')
+      await utimes(path.join(repository, 'tracked.bin'), PAST, PAST)
+      await git(repository, ['add', '.gitattributes', 'tracked.bin'])
       await git(repository, ['commit', '-m', 'A filter'])
       await git(repository, ['config', 'filter.broken.clean', 'openwaggle-missing-filter %f'])
       await git(repository, ['config', 'filter.broken.required', 'true'])
