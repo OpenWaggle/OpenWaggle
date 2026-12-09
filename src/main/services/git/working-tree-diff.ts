@@ -33,19 +33,19 @@ type LineCounts = ReadonlyMap<string, { readonly additions: number; readonly del
 /**
  * How submodules are compared, as `git status` compares them: by the person's
  * `diff.ignoreSubmodules`, which both commands honour. Unset, `git diff` still hides a submodule
- * whose only change is untracked content while `git status` lists it, so `none` is set; as config,
- * not the flag, it still yields to `submodule.<name>.ignore`, as Status does.
+ * whose only change is untracked content while `git status` lists it, so `none` is set, or
+ * `untracked` when `status.showUntrackedFiles=no` (`untrackedHidden`) makes `git status` hide that
+ * submodule too. As config, not the flag, it still yields to `submodule.<name>.ignore`.
  */
-async function submoduleDiffConfig(projectPath: string) {
+async function submoduleDiffConfig(projectPath: string, untrackedHidden: boolean) {
   const configured = await runGit(projectPath, ['config', '--get', 'diff.ignoreSubmodules'])
-  return configured.code === 0 && configured.stdout.trim() !== ''
-    ? []
-    : ['-c', 'diff.ignoreSubmodules=none']
+  if (configured.code === 0 && configured.stdout.trim() !== '') return []
+  return ['-c', `diff.ignoreSubmodules=${untrackedHidden ? 'untracked' : 'none'}`]
 }
 
 /** The untracked files the tree lists: none, with no walk, when the repository hides them. */
-async function listShownUntrackedFiles(root: string) {
-  if (await untrackedFilesHidden(root)) return { paths: [], total: 0 }
+async function listShownUntrackedFiles(root: string, untrackedHidden: boolean) {
+  if (untrackedHidden) return { paths: [], total: 0 }
   return listUntrackedFiles(root, UNTRACKED_DIFF_FILE_LIMIT)
 }
 
@@ -279,10 +279,11 @@ function failure(code: 'unknown' | 'diff-too-large', message: string) {
  */
 export async function getWorkingTreeDiff(projectPath: string) {
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
+  const untrackedHidden = untrackedFilesHidden(root)
   const [base, listing, submodules] = await Promise.all([
     baseRevision(root),
-    listShownUntrackedFiles(root),
-    submoduleDiffConfig(root),
+    untrackedHidden.then((hidden) => listShownUntrackedFiles(root, hidden)),
+    untrackedHidden.then((hidden) => submoduleDiffConfig(root, hidden)),
   ])
   if (base === null) return failure('unknown', FAILED_TO_LOAD_DIFF_MESSAGE)
   const budget = createDiffBudget(WORKING_TREE_DIFF_BUDGET, WORKING_TREE_DIFF_HEADER_BUDGET)
