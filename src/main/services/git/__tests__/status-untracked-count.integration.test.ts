@@ -1,6 +1,7 @@
 import { chmod, readFile, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getGitDiff } from '../status-service'
 import { countAllUntrackedLines } from '../untracked-files'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 
@@ -84,6 +85,19 @@ describe('Status line counts of untracked files', { timeout: REAL_GIT_TEST_TIMEO
     expect(counts?.get('new.dat')).toEqual({ additions: 1, deletions: 0 })
     const read = (await readFile(calls, 'utf8')).split('\n').filter(Boolean)
     expect(new Set(read)).toEqual(new Set(['new.dat']))
+  })
+
+  it('counts the other files when a failed filter is reported in another language', async () => {
+    vi.stubEnv('LC_ALL', 'de_DE.UTF-8')
+    const repository = await repositoryWithBrokenFilter()
+
+    const counts = await countAllUntrackedLines(repository, ['asset.bin', 'notes.txt'])
+    const diff = await getGitDiff(repository)
+
+    expect(counts?.get('notes.txt')).toEqual({ additions: 2, deletions: 0 })
+    if (!diff.ok) throw new Error(diff.message)
+    expect(diff.files.find((file) => file.path === 'notes.txt')?.omitted).toBeUndefined()
+    expect(diff.files.find((file) => file.path === 'asset.bin')?.omitted).toBe('unreadable')
   })
 
   it('leaves out a failed filter’s files on a Git without pathspec attributes in add', async () => {

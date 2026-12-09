@@ -55,8 +55,15 @@ const COUNT_ATTEMPTS = 3
  */
 const EXCLUSION_LIMIT = 1_000
 
+/**
+ * Git's messages in English whatever the person's locale, for the stderr matched here. `LC_ALL`
+ * would also change a text converter's character set; with it empty, `LC_MESSAGES` decides the
+ * messages, and gettext ignores `LANGUAGE` when that is `C`.
+ */
+export const ENGLISH_GIT_MESSAGES = { LC_ALL: '', LC_MESSAGES: 'C' } as const
+
 function scratchIndexEnv(index: string) {
-  return { GIT_INDEX_FILE: index }
+  return { GIT_INDEX_FILE: index, ...ENGLISH_GIT_MESSAGES }
 }
 
 /**
