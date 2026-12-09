@@ -116,7 +116,7 @@ Search terms that bring people to the site come from Google Search Console, whic
 The totals PostHog receives identify no one, so they are not personal data under the GDPR. Five things can be personal data:
 
 - your IP address, while the endpoint handles a request
-- your IP address in Cloudflare's rate-limiting rule for `/api/v1/`, which counts requests per address, briefly blocks an address that sends too many, and lists blocked requests in Cloudflare's security events for the maintainer
+- your IP address in Cloudflare's rate-limiting rule for `/api/v1/` and the install script address, which counts requests per address, briefly blocks an address that sends too many, and lists blocked requests in Cloudflare's security events for the maintainer
 - a stored statistics entry, which holds one install's report for one UTC day until the daily job publishes it, at most 45 days after that day ends
 - a weekly or monthly entry, which holds only the once-per-week or once-per-month facts of one install's day until its week or month is published, at most 45 days after the week or month ends
 - a website visitor key, until that day's random value expires
