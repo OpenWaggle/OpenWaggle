@@ -53,17 +53,18 @@ export class LocalSessionHostUnavailableError extends SessionHostUnreachableErro
  * The Session Host's socket refused, reset or closed the call (`ENOENT`, `ECONNREFUSED`,
  * `ECONNRESET`, `ECONNABORTED`, `EPIPE`): its process is gone or going. Node's own text names the
  * socket path and its code, so a window reads one of two sentences and this name instead; the code
- * stays, so `isLocalSessionHostUnavailable` still recognises it. A failed `connect` sent nothing;
- * a failed `read` or `write` may follow a request the Host ran, so that sentence says a change may
- * have been made. Both heal by waiting for a read, which is safe to read again.
+ * stays, so `isLocalSessionHostUnavailable` still recognises it. A call that could change
+ * something and failed on a `read` or `write` may have been run by the Host, so that sentence says
+ * a change may have been made; a read, or a failed `connect`, which sent nothing, says only that
+ * the Host could not be reached. Both heal by waiting for a read, which is safe to read again.
  */
 export class LocalSessionHostSocketError extends SessionHostUnreachableError {
   override readonly name = 'LocalSessionHostSocketError'
   readonly code: string
 
-  constructor(code: string, syscall: unknown, cause: unknown) {
+  constructor(code: string, changeMayBeLost: boolean, cause: unknown) {
     super(
-      syscall === 'connect'
+      !changeMayBeLost
         ? 'The Session Host could not be reached.'
         : 'The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.',
       { cause },
@@ -97,16 +98,16 @@ const SOCKET_SYSCALLS: ReadonlySet<unknown> = new Set(['connect', 'read', 'write
  * `LocalSessionHostSocketError`, so the renderer reads a plain sentence and can tell a Host it
  * cannot reach yet by name. Anything else is returned as is: a credential file that cannot be
  * read, a Host executable that cannot be started, and the Host's own answer, whatever its code.
+ * `mayChange` says whether the call could have changed something (it is not a read).
  */
-export function namedLocalSessionHostFailure(error: unknown) {
+export function namedLocalSessionHostFailure(error: unknown, mayChange: boolean) {
   if (error instanceof SessionHostUnreachableError) return error
   if (error instanceof LocalSessionClientProtocolError) return error
   const code = unavailableSocketCode(error)
   if (code === null || typeof error !== 'object' || error === null) return error
   const syscall = 'syscall' in error ? error.syscall : undefined
-  return SOCKET_SYSCALLS.has(syscall)
-    ? new LocalSessionHostSocketError(code, syscall, error)
-    : error
+  if (!SOCKET_SYSCALLS.has(syscall)) return error
+  return new LocalSessionHostSocketError(code, mayChange && syscall !== 'connect', error)
 }
 
 /** The Session Host did not answer within the client's wait. */

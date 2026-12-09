@@ -17,6 +17,7 @@ import { SessionHostUnreachableError } from '../session-host/session-host-unreac
 import { userFacingErrorDetail } from '../utils/describe-error'
 import { executeConfiguredHostUi } from './configured-host-ui-client'
 import { isReadOnlyHostUiInvocation } from './host-ui-read-only-invocation'
+import { requiredCapability as scheduledTaskCapability } from './scheduled-task-commands'
 
 type GuiSessionClientInput = Omit<
   LocalSessionClientConnectionInput,
@@ -122,14 +123,19 @@ export async function invokeConfiguredHostUiRaw(
   channel: HostBackedGuiChannel,
   args: readonly unknown[],
 ) {
+  const replaySafe = isReadOnlyHostUiInvocation(channel, args)
   try {
-    return await relayConfiguredHostUi(channel, args)
+    return await relayConfiguredHostUi(channel, args, replaySafe)
   } catch (error) {
-    throw namedLocalSessionHostFailure(error)
+    throw namedLocalSessionHostFailure(error, !replaySafe)
   }
 }
 
-async function relayConfiguredHostUi(channel: HostBackedGuiChannel, args: readonly unknown[]) {
+async function relayConfiguredHostUi(
+  channel: HostBackedGuiChannel,
+  args: readonly unknown[],
+  replaySafe: boolean,
+) {
   const route = guiSessionCommandRoute
   if (route.mode === 'local') {
     const invocation: ConfiguredHostUiInvocation = { handled: false }
@@ -137,7 +143,6 @@ async function relayConfiguredHostUi(channel: HostBackedGuiChannel, args: readon
   }
   if (route.mode === 'retired-for-upgrade') throw new GuiSessionHostRetiredForUpgradeError()
   const expectedEpoch = guiSessionCommandRouteEpoch
-  const replaySafe = isReadOnlyHostUiInvocation(channel, args)
   const client = await refreshConfiguredHostUiRoute(expectedEpoch, replaySafe)
   try {
     const result = await executeConfiguredHostUi({ client, channel, args })
@@ -175,8 +180,18 @@ export function dispatchConfiguredGuiSessionCommand(
   const expectedEpoch = guiSessionCommandRouteEpoch
   return Effect.tryPromise({
     try: () => executeConfiguredGuiSessionCommand(input, dependencies, expectedEpoch),
-    catch: userFacingCommandFailure,
+    catch: (error) => userFacingCommandFailure(error, input.payload),
   })
+}
+
+/**
+ * Whether a command could have changed something when its answer is lost: a Session query and a
+ * Scheduled tasks read (the Host's `schedules:read` operations) cannot; anything else may.
+ */
+function commandMayChange(payload: LocalSessionCommandPayload) {
+  if (payload.contract === 'session-query-v2') return false
+  if (payload.contract !== 'scheduled-tasks-v1') return true
+  return scheduledTaskCapability(payload.request.command) !== 'schedules:read'
 }
 
 /**
@@ -186,8 +201,8 @@ export function dispatchConfiguredGuiSessionCommand(
  * the window cannot reach yet keeps its error's name, which the renderer tells it by
  * (`sessionHostFailureHealsByWaiting`), and a raw socket failure becomes that named error first.
  */
-function userFacingCommandFailure(error: unknown) {
-  const named = namedLocalSessionHostFailure(error)
+function userFacingCommandFailure(error: unknown, payload: LocalSessionCommandPayload) {
+  const named = namedLocalSessionHostFailure(error, commandMayChange(payload))
   const detail = userFacingErrorDetail(named instanceof Error ? named.message : String(named))
   const failure = new Error(detail, { cause: named })
   if (named instanceof SessionHostUnreachableError) failure.name = named.name

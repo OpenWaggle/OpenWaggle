@@ -27,15 +27,17 @@ function rendererText(error: unknown, channel: string = CHANNEL) {
   return `Error invoking remote method '${channel}': ${String(error)}`
 }
 
-function listScheduledTasks() {
+const LIST = { operation: 'list' }
+
+function scheduledTasks(command: unknown) {
   return {
     caller: { callerId: 'gui:local-user' as const },
     payload: {
       contract: 'scheduled-tasks-v1' as const,
       request: decodeScheduledTasksRequest({
         contractVersion: SCHEDULED_TASKS_CONTRACT_VERSION,
-        requestId: 'list',
-        command: { operation: 'list' },
+        requestId: 'request',
+        command,
       }),
     },
   }
@@ -44,13 +46,14 @@ function listScheduledTasks() {
 async function failureOf(
   ensure: () => Promise<unknown>,
   execute?: GuiSessionCommandDependencies['execute'],
+  command: unknown = LIST,
 ) {
-  const command = dispatchConfiguredGuiSessionCommand(listScheduledTasks(), {
+  const dispatched = dispatchConfiguredGuiSessionCommand(scheduledTasks(command), {
     ensure,
     ...(execute ? { execute } : {}),
   })
-  if (!command) throw new Error('Expected the configured GUI Session client.')
-  return Effect.runPromise(Effect.flip(command))
+  if (!dispatched) throw new Error('Expected the configured GUI Session client.')
+  return Effect.runPromise(Effect.flip(dispatched))
 }
 
 /*
@@ -146,26 +149,41 @@ describe.skipIf(process.platform === 'win32')('a window command to an unreachabl
 
   /*
    * Review of the named unreachable Host (P2b): a reset after the request was written read "The
-   * Session Host could not be reached." under a Save button, which says nothing happened.
+   * Session Host could not be reached." under a Save button, which says nothing happened. Final
+   * review (P3): a read cannot have changed anything, so it keeps the plain sentence.
    */
-  it('says a change may have been made when the connection is lost after the request', async () => {
-    await attach(await refusedSocket())
-    const lost = await answerLost()
-    expect(lost).toMatchObject({ syscall: expect.stringMatching(/^(?:read|write)$/u) })
-    const ensure = vi.fn(async () => undefined)
+  it.each([
+    ['a read', LIST, 'The Session Host could not be reached.'],
+    [
+      'a change',
+      { operation: 'delete', taskId: 'task-1' },
+      'The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.',
+    ],
+  ])(
+    'when the connection is lost after %s is sent, says so plainly',
+    async (_label, command, sentence) => {
+      await attach(await refusedSocket())
+      const lost = await answerLost()
+      expect(lost).toMatchObject({ syscall: expect.stringMatching(/^(?:read|write)$/u) })
+      const ensure = vi.fn(async () => undefined)
 
-    const failure = await failureOf(ensure, async () => {
-      throw lost
-    })
+      const failure = await failureOf(
+        ensure,
+        async () => {
+          throw lost
+        },
+        command,
+      )
 
-    expect(ensure).not.toHaveBeenCalled()
-    const text = rendererText(failure)
-    expect(text).toBe(
-      `Error invoking remote method '${CHANNEL}': LocalSessionHostSocketError: The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.`,
-    )
-    // A read can simply be read again.
-    expect(sessionHostFailureHealsByWaiting(text)).toBe(true)
-  })
+      expect(ensure).not.toHaveBeenCalled()
+      const text = rendererText(failure)
+      expect(text).toBe(
+        `Error invoking remote method '${CHANNEL}': LocalSessionHostSocketError: ${sentence}`,
+      )
+      // A read can simply be read again.
+      expect(sessionHostFailureHealsByWaiting(text)).toBe(true)
+    },
+  )
 
   it('keeps the timeout error name through the user-facing detail', async () => {
     await attach(await silentHost(), 200)
