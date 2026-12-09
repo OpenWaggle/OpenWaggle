@@ -38,6 +38,7 @@ function input(
     vcsStatus: GITHUB_STATUS,
     remoteVcsState,
     localVcsState: 'loaded' as const,
+    localVcsProblem: null,
     branches: [],
     branchBusy: false,
     branchError: null,
@@ -61,6 +62,25 @@ function input(
     onQuickAction: vi.fn(),
   }
 }
+
+describe('Session Summary branch row of a deleted Session folder', () => {
+  // QA round 5 (P6-14): the row said "Loading branch…" for a worktree folder that was gone.
+  it('shows the sentence the Host gave instead of a branch', () => {
+    render(
+      <WorkspaceSummarySection
+        input={{
+          ...input('unavailable'),
+          vcsStatus: null,
+          localVcsState: 'unavailable',
+          localVcsProblem: "This Session's worktree folder no longer exists.",
+        }}
+      />,
+    )
+
+    expect(screen.getByText("This Session's worktree folder no longer exists.")).toBeVisible()
+    expect(screen.queryByText('Loading branch…')).toBeNull()
+  })
+})
 
 describe('Session Summary remote change-request state', () => {
   it.each(['loading', 'error'] as const)(

@@ -12,6 +12,7 @@ import {
   resolvePrimaryRemoteResult,
 } from './primary-remote'
 import { resolveDefaultRef } from './default-ref'
+import { missingSessionFolderSentence } from './missing-session-folder'
 import { runGit } from './shared'
 import { GIT_PARSE_INT_RADIX, GIT_RAW_PATHS } from './status-constants'
 import { buildChangedFiles, parseNumstat, parsePorcelain } from './status-parse'
@@ -34,6 +35,9 @@ function localReadFailure(label: string, stderr: string) {
 async function repositoryProbeFailure(projectPath: string) {
   const result = await runGit(projectPath, ['rev-parse', '--is-inside-work-tree'])
   if (result.executionFailed) {
+    // Git cannot start in a folder that is gone; say so rather than offer a retry.
+    const missing = await missingSessionFolderSentence(projectPath)
+    if (missing) return { ok: false, code: 'folder-missing', message: missing } as const
     const detail = result.stderr.trim()
     return {
       ok: false,
