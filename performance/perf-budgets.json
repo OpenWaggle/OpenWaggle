@@ -42,7 +42,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5040,
+      "value": 5056,
       "quantum": 16
     },
     "main.startup.package-modules": {
@@ -66,7 +66,7 @@
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
-      "value": 786432,
+      "value": 790528,
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {

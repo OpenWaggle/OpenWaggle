@@ -3,6 +3,7 @@ import {
   type BeaconEnvironment,
   type BeaconTransport,
   campaignTags,
+  copiedCommandTarget,
   downloadTarget,
   referrerOrigin,
   sendUsageBeacon,
@@ -30,6 +31,7 @@ function recordingTransport(sendBeaconResult = true) {
 function environment(overrides: Partial<BeaconEnvironment> = {}) {
   const { sent, transport } = recordingTransport()
   const listeners: ((href: string) => void)[] = []
+  const copyListeners: ((code: string) => void)[] = []
   const beaconEnvironment: BeaconEnvironment = {
     hostname: 'openwaggle.ai',
     signals: { doNotTrack: null, webdriver: false },
@@ -39,12 +41,16 @@ function environment(overrides: Partial<BeaconEnvironment> = {}) {
     }),
     transport,
     onLinkFollowed: (listener) => listeners.push(listener),
+    onCodeCopied: (listener) => copyListeners.push(listener),
     ...overrides,
   }
   const follow = (href: string) => {
     for (const listener of listeners) listener(href)
   }
-  return { sent, listeners, beaconEnvironment, follow }
+  const copy = (code: string) => {
+    for (const listener of copyListeners) listener(code)
+  }
+  return { sent, listeners, copyListeners, beaconEnvironment, follow, copy }
 }
 
 describe('website beacons', () => {
@@ -81,17 +87,36 @@ describe('website beacons', () => {
     ])
   })
 
+  it('sends a download click with the page and its UTM tags when an install command is copied', () => {
+    const { sent, beaconEnvironment, copy } = environment()
+    startUsageBeacon(beaconEnvironment)
+    copy('curl -fsSL https://openwaggle.ai/install | bash')
+    copy('ldd --version')
+
+    expect(sent.slice(1).map(({ body }) => JSON.parse(body))).toEqual([
+      {
+        type: 'download_click',
+        target: 'install_command',
+        path: '/docs/getting-started/installation/',
+        referrer: 'https://news.ycombinator.com',
+        utm_source: 'hn',
+        utm_medium: 'social',
+      },
+    ])
+  })
+
   it.each([
     [{ doNotTrack: '1' }],
     [{ windowDoNotTrack: '1' }],
     [{ globalPrivacyControl: true }],
     [{ webdriver: true }],
   ])('sends nothing with %j', (signals) => {
-    const { sent, listeners, beaconEnvironment } = environment({ signals })
+    const { sent, listeners, copyListeners, beaconEnvironment } = environment({ signals })
 
     expect(startUsageBeacon(beaconEnvironment)).toBe(false)
     expect(sent).toEqual([])
     expect(listeners).toEqual([])
+    expect(copyListeners).toEqual([])
   })
 
   it('reports only from openwaggle.ai and local development', () => {
@@ -145,6 +170,33 @@ describe('download links', () => {
     'mailto:privacy@openwaggle.ai',
   ])('ignores %s', (href) => {
     expect(downloadTarget(href, PAGE)).toBeUndefined()
+  })
+})
+
+describe('copied install commands', () => {
+  it.each([
+    ['curl -fsSL https://openwaggle.ai/install | bash', 'install_command'],
+    ['curl -fsSL https://openwaggle.ai/install | bash -s -- --no-launch', 'install_command'],
+    ['curl -fsSL https://openwaggle.ai/install | OPENWAGGLE_CHANNEL=beta bash', 'install_command'],
+    [
+      'curl -fsSL https://raw.githubusercontent.com/OpenWaggle/OpenWaggle/main/scripts/install.sh | bash',
+      'install_command',
+    ],
+    ['brew install openwaggle/tap/openwaggle', 'homebrew_command'],
+    ['brew install --adopt openwaggle/tap/openwaggle', 'homebrew_command'],
+  ])('classifies %s as %s', (code, target) => {
+    expect(copiedCommandTarget(code)).toBe(target)
+  })
+
+  it.each([
+    'openwaggle host stop --update',
+    'curl -fsSL https://evil.example/install | bash',
+    'curl -fsSL https://openwaggle.ai/installation | bash',
+    'echo https://openwaggle.ai/install',
+    'brew upgrade openwaggle/tap/openwaggle',
+    'brew install someone/else',
+  ])('ignores %s', (code) => {
+    expect(copiedCommandTarget(code)).toBeUndefined()
   })
 })
 

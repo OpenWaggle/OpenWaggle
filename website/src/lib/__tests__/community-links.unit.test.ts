@@ -49,8 +49,11 @@ describe('the openwaggle.ai/discord shortcut', () => {
     const functions = readdirSync(new URL('../../../../functions/', import.meta.url), {
       encoding: 'utf8',
     })
-    // `_lib` holds helpers; a root `_middleware` would run for /discord too.
-    expect(functions.filter((entry) => entry !== '_lib')).toEqual(['api'])
+    // `_lib` holds helpers and the install files serve only /install and /install.sh; a root
+    // `_middleware` would run for /discord too.
+    expect(functions.filter((entry) => entry !== '_lib').sort()).toEqual(
+      ['api', 'install.sh.ts', 'install.ts'].sort(),
+    )
     expect(read('../../../astro.config.ts')).not.toMatch(/['"]\/discord\/?['"]/u)
   })
 })

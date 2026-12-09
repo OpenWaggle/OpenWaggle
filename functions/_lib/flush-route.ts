@@ -1,4 +1,3 @@
-import type { BufferEntry } from './buffer-entry'
 import type { KeyValueStore } from './cloudflare'
 import { aggregatedEvents } from './flush-aggregate'
 import {
@@ -23,14 +22,15 @@ import {
   readManifestEntries,
   writeFlushManifest,
 } from './flush-manifest'
+import { preparedSet, withPeriods } from './flush-period-flow'
 import {
   type BufferListing,
   type FlushSelection,
   listBufferKeys,
+  type ReadEntry,
   readFlushCursor,
   selectEntries,
 } from './flush-selection'
-import { addUpEntries } from './flush-totals'
 import { HTTP_STATUS, jsonResponse } from './http'
 import { admitJobRequest } from './job-request'
 import { type PostHogTarget, sendPostHogEvents } from './posthog'
@@ -92,7 +92,7 @@ async function writeManifestKey(call: FlushCall, write: () => Promise<boolean>) 
  * is up to the caller.
  */
 async function finishManifest(call: FlushCall, manifest: FlushManifest, keys: readonly string[]) {
-  const retired = await retireEntries(call.store, manifest.day, keys)
+  const retired = await retireEntries(call.store, manifest.group, keys)
   const manifestDeleted =
     retired.unretired === 0 &&
     (await writeManifestKey(call, () => attempt(() => call.store.delete(FLUSH_MANIFEST_KEY))))
@@ -103,28 +103,30 @@ async function finishManifest(call: FlushCall, manifest: FlushManifest, keys: re
 async function publish(
   call: FlushCall,
   manifest: FlushManifest,
-  entries: readonly BufferEntry[],
+  entries: readonly ReadEntry[],
   counts: FlushCounts,
 ) {
+  const now = call.context.dependencies.now()
+  const prepared = await preparedSet(call.store, manifest.group, entries, epochDay(now))
+  if (prepared === undefined) {
+    const error = 'the weekly and monthly entries could not be stored'
+    return answer(HTTP_STATUS.serviceUnavailable, { error }, 'forward_failed')
+  }
   const summary = { outcome: 'accepted', accepted: entries.length } as const
   const events = [
-    ...(await aggregatedEvents(addUpEntries(manifest.day, entries), manifest.keys)),
+    ...(await aggregatedEvents(prepared.totals, manifest.keys)),
     pendingRequestEvent(call.context, { ...summary, status: HTTP_STATUS.ok }),
   ]
   const forwarded = await sendPostHogEvents(events, call.target, call.context.dependencies.fetch)
   if (!forwarded.ok) {
-    const response = jsonResponse(HTTP_STATUS.badGateway, { error: forwarded.reason })
-    return {
-      response,
-      outcome: 'forward_failed',
-      accepted: 0,
-      accounted: true,
-    } satisfies RouteResult
+    const failed = answer(HTTP_STATUS.badGateway, { error: forwarded.reason }, 'forward_failed')
+    return { ...failed, accepted: 0, accounted: true } satisfies RouteResult
   }
   const finished = await finishManifest(call, manifest, manifest.keys)
   const body = {
     processed: entries.length,
     ...counts,
+    remaining: counts.remaining + prepared.ended,
     undeleted: counts.undeleted + finished.undeleted,
   }
   return { ...summary, response: jsonResponse(HTTP_STATUS.ok, body), accounted: true }
@@ -140,9 +142,8 @@ async function resumeManifest(call: FlushCall, manifest: FlushManifest) {
   if (read.complete) {
     const lease = await leaseState(call.store, call.nonce)
     if (lease !== 'held') return { result: leaseRefusal(lease) }
-    const entries = read.entries.map(({ entry }) => entry)
     const counts = { remaining: 1, held: 0, discarded: 0, cleaned: 0, undeleted: 0 }
-    return { result: await publish(call, manifest, entries, counts) }
+    return { result: await publish(call, manifest, read.entries, counts) }
   }
   const finished = await finishManifest(call, manifest, read.present)
   if (finished.finished) return { result: undefined, undeleted: finished.undeleted }
@@ -245,12 +246,12 @@ function flushCounts(
 
 /** Records the selected set, checks the lease once more, and publishes it. */
 async function publishSelection(call: FlushCall, selection: FlushSelection, counts: FlushCounts) {
-  if (selection.day === undefined || selection.entries.length === 0) {
+  if (selection.group === undefined || selection.entries.length === 0) {
     return { ...answer(HTTP_STATUS.ok, { processed: 0, ...counts }, 'skipped'), accepted: 0 }
   }
   const lease = await leaseState(call.store, call.nonce)
   if (lease !== 'held') return leaseRefusal(lease)
-  const manifest = { day: selection.day, keys: selection.entries.map(({ key }) => key) }
+  const manifest = { group: selection.group, keys: selection.entries.map(({ key }) => key) }
   if (!(await writeManifestKey(call, () => writeFlushManifest(call.store, manifest)))) {
     return answer(
       HTTP_STATUS.serviceUnavailable,
@@ -258,12 +259,7 @@ async function publishSelection(call: FlushCall, selection: FlushSelection, coun
       'forward_failed',
     )
   }
-  return publish(
-    call,
-    manifest,
-    selection.entries.map(({ entry }) => entry),
-    counts,
-  )
+  return publish(call, manifest, selection.entries, counts)
 }
 
 /**
@@ -276,6 +272,8 @@ async function publishSelection(call: FlushCall, selection: FlushSelection, coun
  *   fewer than `FLUSH_MIN_DAY_ENTRIES` entries are left for later when they could go together;
  * - small cells are suppressed (./flush-totals.ts), and every record carries a UUID derived from
  *   the exact set it adds up;
+ * - a day's set first stores what its week and month publish (./flush-periods.ts); with no day
+ *   left to send, a week or month whose last day is aged is sent the same way;
  * - the call takes a best-effort lease (`flush-lease:v1`) before selecting, retrying once a
  *   second later when KV refuses the write, and checks it before publishing; when another call
  *   took it over, it answers 409 and publishes nothing, and when it cannot be read, 503;
@@ -302,8 +300,9 @@ export async function handleFlushRequest(context: RouteContext) {
   if (resumed?.result !== undefined) return resumed.result
   const listing = await listBufferKeys(call.store, budget, opened.cursor)
   const today = epochDay(context.dependencies.now())
-  const selection = await selectEntries(call.store, listing.keys, today, budget)
-  const publishing = selection.day !== undefined && selection.entries.length > 0
+  const days = await selectEntries(call.store, listing.keys, today, budget)
+  const selection = await withPeriods(call.store, budget, listing, days, today)
+  const publishing = selection.group !== undefined && selection.entries.length > 0
   const leftovers = [...selection.published, ...selection.corrupt]
   const cleanup = await cleanUp(call.store, budget, leftovers, publishing)
   const counts = flushCounts(listing, selection, cleanup, resumed?.undeleted ?? 0)

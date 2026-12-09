@@ -972,7 +972,9 @@ jobs:
           - os: ubuntu-latest
             platform: linux
             artifact_name: linux-artifacts
-          - os: macos-latest
+          # Same image as build-macos. macos-latest (macos-26 arm64) once had no free runner,
+          # so GitHub cancelled this job and the release was skipped.
+          - os: macos-15
             platform: macos
             artifact_name: macos-artifacts
           - os: windows-latest

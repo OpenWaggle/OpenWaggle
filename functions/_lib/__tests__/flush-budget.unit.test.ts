@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { BufferEntryBuilder, bufferKey, flushedKey, serializeBufferEntry } from '../buffer-entry'
-import { FLUSH_KV_OPERATIONS } from '../flush-budget'
+import { FLUSH_KV_OPERATIONS, PUBLISH_RESERVE } from '../flush-budget'
 import { FLUSH_MANIFEST_KEY } from '../flush-manifest'
 import { bufferedKeys, bufferRequests, flush } from './flush-test-support'
-import { MemoryKeyValueStore, testUuid, YESTERDAY } from './test-support'
+import { FakeClock, MemoryKeyValueStore, testUuid, YESTERDAY } from './test-support'
 
 const EARLIER = '2026-09-30'
 const OLDER = '2026-09-28'
@@ -66,7 +66,7 @@ describe('flush KV budget', () => {
 
     const { costs, statuses } = await drain(store)
 
-    expect(Math.max(...costs)).toBeGreaterThan(FLUSH_KV_OPERATIONS - 150)
+    expect(Math.max(...costs)).toBeGreaterThan(FLUSH_KV_OPERATIONS - PUBLISH_RESERVE)
     expect(Math.max(...costs)).toBeLessThanOrEqual(FLUSH_KV_OPERATIONS)
     expect(statuses.every((status) => status === 200)).toBe(true)
     expect(bufferedKeys(store)).toEqual([])
@@ -87,13 +87,18 @@ describe('flush KV budget', () => {
   })
 })
 
+/** The listings of buffer keys, leaving out those of week and month entries. */
+function bufferLists(store: MemoryKeyValueStore) {
+  return store.lists.filter((options) => options.prefix === 'buf:')
+}
+
 describe('flush listing', () => {
   it('follows the cursor past an empty page', async () => {
     const store = new MemoryKeyValueStore({ emptyFirstPage: true })
     await bufferRequests(store, 5)
 
     expect((await flush(store)).body).toMatchObject({ processed: 5, remaining: 0 })
-    expect(store.lists.map((options) => options.cursor)).toEqual([undefined, '0'])
+    expect(bufferLists(store).map((options) => options.cursor)).toEqual([undefined, '0'])
   })
 
   it('reads a day spread over several short pages', async () => {
@@ -101,7 +106,7 @@ describe('flush listing', () => {
     await bufferRequests(store, 5)
 
     expect((await flush(store)).body).toMatchObject({ processed: 5, remaining: 0 })
-    expect(store.lists).toHaveLength(3)
+    expect(bufferLists(store)).toHaveLength(3)
   })
 
   it('hands back a cursor so more than five pages of waiting entries cannot stall the flush', async () => {
@@ -110,11 +115,13 @@ describe('flush listing', () => {
       await bufferRequests(store, 3, day)
     }
     await bufferRequests(store, 5, YESTERDAY)
+    // On 26 September none of those days is aged yet, so each waits for more entries.
+    const clock = new FakeClock(Date.parse('2026-09-26T12:00:00.000Z'))
 
-    const first = await flush(store)
+    const first = await flush(store, { clock })
     expect(first.body).toMatchObject({ processed: 0, held: 10, cursor: expect.any(String) })
-    expect((await flush(store)).body).toMatchObject({ processed: 0 })
-    const next = await flush(store, { cursor: first.body.cursor })
+    expect((await flush(store, { clock })).body).toMatchObject({ processed: 0 })
+    const next = await flush(store, { clock, cursor: first.body.cursor })
     expect(next.body).toMatchObject({ processed: 5 })
     expect(bufferedKeys(store)).toHaveLength(12)
   })
