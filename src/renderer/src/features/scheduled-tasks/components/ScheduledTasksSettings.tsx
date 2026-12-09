@@ -17,6 +17,7 @@ import {
 import { BackgroundStartSetting } from './BackgroundStartSetting'
 import { ScheduledTaskRows } from './ScheduledTaskRows'
 import { ScheduledTasksViewBody } from './ScheduledTasksViewBody'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 const ALL_PROJECTS = ''
 /** The filter for tasks with no project; never a project path, which is absolute. */
@@ -131,7 +132,7 @@ export function ScheduledTasksSettings() {
         <div className="w-72 shrink-0 overflow-y-auto border-r border-border p-2">
           {tasksQuery.isError ? (
             <p role="alert" className="px-2 text-xs text-error-text">
-              Scheduled tasks could not be loaded: {tasksQuery.error.message}
+              Scheduled tasks could not be loaded: {ipcErrorMessage(tasksQuery.error)}
             </p>
           ) : null}
           <ScheduledTaskRows

@@ -8,9 +8,10 @@ import {
   useRunScheduledTaskNow,
   useSetScheduledTaskEnabled,
 } from '../hooks/useScheduledTaskMutations'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 function errorText(error: unknown) {
-  return error instanceof Error ? error.message : null
+  return error instanceof Error ? ipcErrorMessage(error) : null
 }
 
 function DeleteTaskControl({
@@ -51,7 +52,7 @@ function DeleteTaskControl({
       </Button>
       {remove.error ? (
         <span role="alert" className="text-xs text-error-text">
-          {remove.error.message}
+          {ipcErrorMessage(remove.error)}
         </span>
       ) : null}
     </span>

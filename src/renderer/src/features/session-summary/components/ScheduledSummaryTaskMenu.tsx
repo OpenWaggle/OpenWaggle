@@ -10,6 +10,7 @@ import {
 } from '@/features/scheduled-tasks'
 import { Button } from '@/shared/ui/Button'
 import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 function MenuItem({
   icon,
@@ -109,8 +110,8 @@ export function DeleteConfirmation({
         Cancel
       </Button>
       {remove.error ? (
-        <span className="min-w-0 truncate text-error-text" title={remove.error.message}>
-          {remove.error.message}
+        <span className="min-w-0 truncate text-error-text" title={ipcErrorMessage(remove.error)}>
+          {ipcErrorMessage(remove.error)}
         </span>
       ) : null}
     </div>

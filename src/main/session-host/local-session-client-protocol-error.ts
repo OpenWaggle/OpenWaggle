@@ -49,6 +49,49 @@ export class LocalSessionHostUnavailableError extends SessionHostUnreachableErro
   override readonly name = 'LocalSessionHostUnavailableError'
 }
 
+/**
+ * The Session Host's socket refused, reset or closed the call (`ENOENT`, `ECONNREFUSED`,
+ * `ECONNRESET`, `ECONNABORTED`, `EPIPE`): its process is gone or going. Node's own text names the
+ * socket path and its code, so a window reads this sentence and this name instead; the code stays,
+ * so `isLocalSessionHostUnavailable` still recognises it.
+ */
+export class LocalSessionHostSocketError extends SessionHostUnreachableError {
+  override readonly name = 'LocalSessionHostSocketError'
+  readonly code: string
+
+  constructor(code: string, cause: unknown) {
+    super('The Session Host could not be reached.', { cause })
+    this.code = code
+  }
+}
+
+const UNAVAILABLE_SOCKET_CODES: ReadonlySet<unknown> = new Set([
+  'ENOENT',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ECONNABORTED',
+  'EPIPE',
+])
+
+/** The code of a socket failure that means the Host is not answering, else null. */
+export function unavailableSocketCode(error: unknown) {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return null
+  return typeof error.code === 'string' && UNAVAILABLE_SOCKET_CODES.has(error.code)
+    ? error.code
+    : null
+}
+
+/**
+ * The error a window's call ends with: a raw socket failure (`unavailableSocketCode`) becomes the
+ * named, marked `LocalSessionHostSocketError`, so the renderer reads a plain sentence and can tell
+ * a Host it cannot reach yet by name; any other error is returned as is.
+ */
+export function namedLocalSessionHostFailure(error: unknown) {
+  if (error instanceof SessionHostUnreachableError) return error
+  const code = unavailableSocketCode(error)
+  return code === null ? error : new LocalSessionHostSocketError(code, error)
+}
+
 /** The Session Host did not answer within the client's wait. */
 export class LocalSessionClientTimeoutError extends SessionHostUnreachableError {
   override readonly name = 'LocalSessionClientTimeoutError'

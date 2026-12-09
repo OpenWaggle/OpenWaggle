@@ -72,7 +72,11 @@ describe('GUI Host UI endpoint refresh', () => {
     mocks.executeHostUi.mockReset().mockRejectedValueOnce(reset)
     await expect(
       invokeConfiguredHostUiRaw('mcp:inspect-server', [{ projectPath: null, name: 'docs' }]),
-    ).rejects.toBe(reset)
+    ).rejects.toMatchObject({
+      name: 'LocalSessionHostSocketError',
+      code: 'ECONNRESET',
+      cause: reset,
+    })
     expect(mocks.executeHostUi).toHaveBeenCalledTimes(1)
   })
 
@@ -206,7 +210,12 @@ describe('GUI Host UI endpoint refresh', () => {
       const unavailable = Object.assign(new Error('Host exited'), { code: 'ECONNRESET' })
       mocks.executeHostUi.mockRejectedValueOnce(unavailable)
 
-      await expect(invokeConfiguredHostUiRaw(channel, args)).rejects.toBe(unavailable)
+      // Unreplayed, it reaches the window named, with Node's error as its cause.
+      await expect(invokeConfiguredHostUiRaw(channel, args)).rejects.toMatchObject({
+        name: 'LocalSessionHostSocketError',
+        code: 'ECONNRESET',
+        cause: unavailable,
+      })
       expect(mocks.ensureHost).not.toHaveBeenCalled()
       expect(mocks.executeHostUi).toHaveBeenCalledOnce()
     },
