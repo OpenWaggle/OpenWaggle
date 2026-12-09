@@ -141,7 +141,9 @@ const REGULAR_FILE_MODES = new Set(['100644', '100755'])
 /**
  * The working copies Git reads to compare them: the regular files whose stat data the index does
  * not match (`git diff-files`, which does not refresh), not deleted ones. A file staged while its
- * filter worked, or a symlink, is not among them.
+ * filter worked, or a symlink, is not among them. Listed from stat data alone, except for a racily
+ * clean entry (written and staged in the same second as the index): Git reads that one to tell,
+ * runs its filter and fails, and the caller keeps its failure, as on main.
  */
 async function workingCopiesGitReads(root: string) {
   const listed = await runGit(root, [
