@@ -10,10 +10,19 @@ const OMISSION_LABEL: Record<GitDiffOmission, string> = {
   'nested-repository': 'Nested repository',
 }
 
-/** Why a changed file is listed without its lines. */
+/**
+ * The note's style beside a file name: it shrinks a thousand times faster than the name, down to
+ * nothing, so in a narrow navigator (220 px) the name stays readable and the note truncates.
+ */
+const NOTE_STYLE = { flexShrink: 1_000, minWidth: 0 } as const
+
+/** Why a changed file is listed without its lines; its whole text stays its title. */
 export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmission }) {
+  const label = OMISSION_LABEL[omitted]
   return (
-    <span className="shrink-0 truncate text-xs text-text-tertiary">{OMISSION_LABEL[omitted]}</span>
+    <span title={label} style={NOTE_STYLE} className="truncate text-xs text-text-tertiary">
+      {label}
+    </span>
   )
 }
 
