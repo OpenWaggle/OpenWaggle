@@ -116,6 +116,19 @@ describe('The header Files button in a Chat', () => {
     expect(screen.queryByRole('dialog', { name: 'Files in this chat' })).toBeNull()
   })
 
+  it('opens a popover that is no part of the header drag region, so clicks reach its rows', async () => {
+    mocks.getChatFolderFiles.mockResolvedValue(folderFiles({ madeHere: ['a.md'], fileCount: 1 }))
+    openSession(CHAT)
+    await renderAtRoute(<Header />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Files 1' }))
+
+    // The popover sits inside the header, a window drag region whose app region Chromium passes
+    // down, so without its own `no-drag` macOS took each click on it as a window drag.
+    expect(screen.getByRole('banner')).toHaveClass('drag-region')
+    expect(screen.getByRole('dialog', { name: 'Files in this chat' })).toHaveClass('no-drag')
+  })
+
   it('opens the folder and copies its path', async () => {
     mocks.getChatFolderFiles.mockResolvedValue(folderFiles({ madeHere: ['a.md'], fileCount: 1 }))
     openSession(CHAT)
