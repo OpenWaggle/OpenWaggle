@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { WagglePresetId } from '@shared/types/brand'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { WaggleAgentSlotCard } from '../sections/WaggleAgentSlotCard'
@@ -52,5 +53,26 @@ describe('Settings > Waggle icon-only buttons', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Agent A color: amber' }))
     expect(dispatchForm).toHaveBeenCalledWith({ type: 'set-agent-color', index: 0, color: 'amber' })
+  })
+
+  /* QA round 4: the chosen preset was shown only by its border, so a screen reader could not tell. */
+  it('marks the chosen preset card as pressed and the others as not', () => {
+    const second = createPreset({ id: WagglePresetId('preset-2'), name: 'Pair Two' })
+    render(
+      <WagglePresetsPanel
+        presets={[createPreset(), second]}
+        activePresetId="preset-2"
+        isModified={false}
+        onLoadPreset={vi.fn()}
+        onDeletePreset={async () => {}}
+        onSaveEdits={async () => {}}
+        onNewCustom={async () => {}}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: /^Pair Two/u, pressed: true })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /^Review Pair/u, pressed: false }),
+    ).toBeInTheDocument()
   })
 })

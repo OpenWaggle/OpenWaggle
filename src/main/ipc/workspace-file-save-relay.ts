@@ -9,7 +9,7 @@ import { createLogger } from '../logger'
 import { LocalSessionClientTimeoutError } from '../session-host/local-session-client-protocol-error'
 import { isLocalSessionHostUnavailable } from '../session-host/local-session-host-launcher'
 import { workspaceFileRevisionHolds } from '../utils/workspace-file-revision'
-import { GuiSessionHostNotAttachedError } from './typed-ipc'
+import { GuiSessionHostNotAttachedError } from './gui-session-host-not-attached-error'
 
 /**
  * Sends a save to the Session Host (ADR 0079). The Host finishes a save once it started, even

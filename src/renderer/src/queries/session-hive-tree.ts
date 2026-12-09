@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { api } from '@/shared/lib/ipc'
-import { retryFailedRead } from './failed-read-retry'
+import { refetchFailedReadOnFocus, retryFailedRead } from './failed-read-retry'
 import { queryKeys } from './query-keys'
 import type { HiveSession } from './session-hive-contract'
 
@@ -52,6 +52,7 @@ export function sessionHiveTreeQueryOptions(sessionId: SessionId) {
     initialPageParam: undefined,
     getNextPageParam: (page) => page.nextCursor,
     refetchInterval: (query) => retryFailedRead(query),
+    refetchOnWindowFocus: refetchFailedReadOnFocus,
   })
 }
 

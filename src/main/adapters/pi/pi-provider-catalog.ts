@@ -18,7 +18,6 @@ import {
 } from './openwaggle-pi-settings-storage'
 import { registerPiBundledBedrockProvider } from './pi-bundled-bedrock'
 import { findPiToolCapableModel } from './pi-model-reference'
-import { createPiModelRuntime } from './pi-model-runtime'
 import {
   createOpenWaggleGlobalPiResourceLoaderOptions,
   createOpenWagglePiResourceLoaderOptions,
@@ -238,25 +237,6 @@ export async function createPiProviderCatalogSnapshot(
       })
     : await createPiGlobalProviderCatalogServices()
   return await createPiProviderCatalogSnapshotFromServices(services)
-}
-
-export async function setPiProviderApiKey(providerId: string, apiKey: string) {
-  const provider = providerId.trim()
-  if (!provider) {
-    throw new Error('Provider is required')
-  }
-
-  const modelRuntime = await createPiModelRuntime()
-  const trimmedKey = apiKey.trim()
-  if (trimmedKey) {
-    await modelRuntime.login(provider, 'api_key', {
-      notify() {},
-      prompt: async () => trimmedKey,
-    })
-    return
-  }
-
-  await modelRuntime.logout(provider)
 }
 
 function fallbackModel(

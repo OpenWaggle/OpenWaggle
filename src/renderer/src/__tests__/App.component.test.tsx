@@ -23,6 +23,8 @@ vi.mock('@/shared/lib/ipc', () => ({
     },
     retryStartup: startup.retryStartup,
     openLogsDir: startup.openLogsDir,
+    // The provider catalog reads again when the Session Host asks the window to.
+    onSessionHostResyncRequired: () => () => {},
   },
 }))
 

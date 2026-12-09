@@ -23,9 +23,13 @@ interface FailedReadQuery {
 const errorsAtLastSuccess = new WeakMap<FailedReadQuery, number>()
 
 /**
- * A query's refetch interval: `interval` while it holds an answer, and a backoff while it failed
- * in a way waiting can heal (`sessionHostFailureHealsByWaiting`). Any other failure is not read
- * again on a timer: it would answer the same, and a Host resync or the window's focus reads it.
+ * A query's refetch interval. A query that polls (`interval` is a number, such as an active action
+ * run, a running Workspace setup or a working agent) keeps polling at it whatever its last read
+ * answered. Otherwise a failed query is read again after a backoff when waiting can heal its
+ * failure (`sessionHostFailureHealsByWaiting`), and any other failure is not read again on a
+ * timer: it would answer the same. A Host resync reads it again, and so does the window becoming
+ * visible again where the query asks for it (`refetchFailedReadOnFocus`, or Project Actions'
+ * `refetchOnWindowFocus: true`).
  */
 export function retryFailedRead(query: FailedReadQuery, interval: number | false = false) {
   const { state } = query
@@ -33,6 +37,7 @@ export function retryFailedRead(query: FailedReadQuery, interval: number | false
     if (state.status === 'success') errorsAtLastSuccess.set(query, state.errorUpdateCount)
     return interval
   }
+  if (interval !== false) return interval
   const message = state.error instanceof Error ? state.error.message : String(state.error)
   if (!sessionHostFailureHealsByWaiting(message)) return false
   const failures = state.errorUpdateCount - (errorsAtLastSuccess.get(query) ?? 0)
@@ -40,4 +45,14 @@ export function retryFailedRead(query: FailedReadQuery, interval: number | false
     FAILED_READ_RETRY_MS * FAILED_READ_BACKOFF_FACTOR ** Math.max(failures - 1, 0),
     FAILED_READ_RETRY_MAX_MS,
   )
+}
+
+/**
+ * Whether a query is read again when the window becomes visible again (React Query's focus): only
+ * while its last read failed, so a panel stuck on a refusal waiting cannot heal reads again when
+ * the person comes back to it, and a healthy panel makes no read it did not make before. `always`
+ * because a query that failed after an answer may still hold that answer, fresh by its stale time.
+ */
+export function refetchFailedReadOnFocus(query: { readonly state: Pick<QueryState, 'status'> }) {
+  return query.state.status === 'error' ? 'always' : false
 }

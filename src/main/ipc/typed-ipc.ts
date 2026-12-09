@@ -25,6 +25,7 @@ import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
 import { requestGuiMachine } from '../session-host/gui-machine-client'
 import { GuiMachineConnectionUnavailableError } from '../session-host/gui-machine-request'
 import { GatedSenderGoneError, rememberGatedSender } from './gated-ipc-sender'
+import { GuiSessionHostNotAttachedError } from './gui-session-host-not-attached-error'
 import * as Result from 'effect/Result'
 
 const logger = createLogger('ipc')
@@ -206,14 +207,6 @@ export function relayingHandle<C extends IpcInvokeChannel>(
 
     throw new Error('An unexpected Effect failure occurred.')
   })
-}
-
-/** A Host-backed channel before the GUI attached, or after it detached for quit. */
-export class GuiSessionHostNotAttachedError extends Error {
-  constructor(channel: string) {
-    super(`"${channel}" needs the Session Host, and this window is not attached to it.`)
-    this.name = 'GuiSessionHostNotAttachedError'
-  }
 }
 
 /**

@@ -20,13 +20,8 @@ import { validateProjectPath } from '../utils/project-path-validation'
 import { assertBoundedDocumentEditWorkload } from '../utils/workspace-document-edit-workload'
 import { fromWorkspaceFileReadWire } from '../utils/workspace-file-read-wire'
 import { broadcastGitWorkingTreeChanged } from './git/working-tree-change-broadcast'
-import {
-  GuiSessionHostNotAttachedError,
-  hostHandle,
-  RelayedHostResult,
-  relayingHandle,
-  typedHandle,
-} from './typed-ipc'
+import { GuiSessionHostNotAttachedError } from './gui-session-host-not-attached-error'
+import { hostHandle, RelayedHostResult, relayingHandle, typedHandle } from './typed-ipc'
 import {
   installWorkspaceFileWatchRelay,
   unwatchWorkspaceFolder,
