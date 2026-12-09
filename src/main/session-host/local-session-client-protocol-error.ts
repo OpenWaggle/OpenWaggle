@@ -2,6 +2,7 @@ import {
   isSessionHostErrorKind,
   type SessionHostErrorKind,
 } from '@shared/domain/session-host-refusals'
+import { SessionHostUnreachableError } from './session-host-unreachable-error'
 
 interface LocalSessionClientProtocolErrorOptions extends ErrorOptions {
   readonly retryable?: boolean
@@ -44,17 +45,18 @@ export function localSessionClientProtocolError(value: unknown, fallbackMessage:
 }
 
 /** The Session Host cannot be reached, started, or spoken to by this client. */
-export class LocalSessionHostUnavailableError extends Error {
+export class LocalSessionHostUnavailableError extends SessionHostUnreachableError {
   override readonly name = 'LocalSessionHostUnavailableError'
 }
 
 /** The Session Host did not answer within the client's wait. */
-export class LocalSessionClientTimeoutError extends Error {
+export class LocalSessionClientTimeoutError extends SessionHostUnreachableError {
   override readonly name = 'LocalSessionClientTimeoutError'
 }
 
 /** An older Session Host is handing over to this version and is not serving requests yet. */
-export class LocalSessionHostUpgradePendingError extends Error {
+export class LocalSessionHostUpgradePendingError extends SessionHostUnreachableError {
+  override readonly name = 'LocalSessionHostUpgradePendingError'
   readonly code = 'host_upgrade_pending'
 
   readonly hostInstanceId: string
@@ -83,6 +85,5 @@ export class LocalSessionHostUpgradePendingError extends Error {
     this.hostInstanceId = hostInstanceId
     this.blockingRuns = blockingRuns
     this.blockingOperations = blockingOperations
-    this.name = 'LocalSessionHostUpgradePendingError'
   }
 }

@@ -12,6 +12,7 @@ import {
   isLocalSessionHostUnavailable,
 } from '../session-host/local-session-host-launcher'
 import { refreshLocalSessionHostEndpoint } from '../session-host/local-session-paths'
+import { SessionHostUnreachableError } from '../session-host/session-host-unreachable-error'
 import { userFacingErrorDetail } from '../utils/describe-error'
 import { executeConfiguredHostUi } from './configured-host-ui-client'
 import { isReadOnlyHostUiInvocation } from './host-ui-read-only-invocation'
@@ -33,6 +34,18 @@ export class GuiSessionHostRetiredForUpgradeError extends Error {
   constructor() {
     super('This OpenWaggle window retired its Session Host for an upgrade. Restart it to continue.')
     this.name = 'GuiSessionHostRetiredForUpgradeError'
+  }
+}
+
+/**
+ * The window's Session Host client was replaced while a call waited, such as by a reattach after
+ * the Host restarted. The call is abandoned rather than sent to a client it did not start on; the
+ * next call uses the new one.
+ */
+export class GuiSessionHostClientChangedError extends SessionHostUnreachableError {
+  override readonly name = 'GuiSessionHostClientChangedError'
+  constructor() {
+    super('The Session Host client of this window changed during the call.')
   }
 }
 
@@ -67,7 +80,7 @@ function requireActiveGuiSessionCommandRoute(expectedEpoch: number) {
     throw new GuiSessionHostRetiredForUpgradeError()
   }
   if (route.mode !== 'remote' || guiSessionCommandRouteEpoch !== expectedEpoch) {
-    throw new Error('The GUI Session Host client changed during command dispatch.')
+    throw new GuiSessionHostClientChangedError()
   }
   return route
 }

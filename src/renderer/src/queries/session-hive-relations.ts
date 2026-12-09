@@ -5,7 +5,7 @@ import {
   type UseInfiniteQueryOptions,
 } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
-import { retryFailedRead } from './failed-read-retry'
+import { refetchFailedReadOnFocus, retryFailedRead } from './failed-read-retry'
 import { queryKeys } from './query-keys'
 import type {
   HiveCatalogPage,
@@ -87,6 +87,7 @@ export function sessionHiveRelationsQueryOptions(sessionId: SessionId) {
     initialPageParam: undefined,
     getNextPageParam: (page) => page.nextCursor,
     refetchInterval: (query) => retryFailedRead(query),
+    refetchOnWindowFocus: refetchFailedReadOnFocus,
   })
   return options
 }

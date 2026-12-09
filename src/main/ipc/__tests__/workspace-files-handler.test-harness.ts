@@ -57,7 +57,6 @@ const hoistedHarness = vi.hoisted<WorkspaceFilesHarness>(() => ({
 export const harness: WorkspaceFilesHarness = hoistedHarness
 
 vi.mock('../typed-ipc', () => ({
-  GuiSessionHostNotAttachedError: class extends Error {},
   RelayedHostResult: class {
     readonly value: unknown
     constructor(value: unknown) {

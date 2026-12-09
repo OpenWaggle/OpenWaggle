@@ -20,7 +20,8 @@ vi.mock('../../session-host/gui-machine-client', () => ({
 }))
 
 import { GuiMachineConnectionUnavailableError } from '../../session-host/gui-machine-request'
-import { GuiSessionHostNotAttachedError, machineHandle } from '../typed-ipc'
+import { GuiSessionHostNotAttachedError } from '../gui-session-host-not-attached-error'
+import { machineHandle } from '../typed-ipc'
 
 describe('machineHandle', () => {
   beforeEach(() => {
