@@ -6,6 +6,43 @@ import { createRepositoryWithWorktree, git } from './commit.test-harness'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 
+/**
+ * A type change as one modification: both modes, then one hunk holding the old side's lines and
+ * the new side's, each with its own missing-newline marker, as the diff library reads a change.
+ */
+const FILE_TO_SYMLINK_PATCH = [
+  'diff --git a/link.txt b/link.txt',
+  'old mode 100644',
+  'new mode 120000',
+  'index ce01362..4cbb553',
+  '--- a/link.txt',
+  '+++ b/link.txt',
+  '@@ -1 +1 @@',
+  '-hello',
+  '+target.txt',
+  '\\ No newline at end of file',
+  '',
+].join('\n')
+const SYMLINK_TO_FILE_PATCH = [
+  'diff --git a/sym.txt b/sym.txt',
+  'old mode 120000',
+  'new mode 100644',
+  'index 4cbb553..814f4a4',
+  '--- a/sym.txt',
+  '+++ b/sym.txt',
+  '@@ -1 +1,2 @@',
+  '-target.txt',
+  '\\ No newline at end of file',
+  '+one',
+  '+two',
+  '',
+].join('\n')
+
+/** The patch of `file` in `files`. */
+function patchOf(files: readonly { path: string; diff: string }[], file: string) {
+  return files.find((row) => row.path === file)?.diff
+}
+
 function counts(files: readonly { path: string; additions: number; deletions: number }[]) {
   return files.map((file) => `${file.path} +${String(file.additions)} -${String(file.deletions)}`)
 }
@@ -49,9 +86,8 @@ describe('a file whose type changed', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () 
     expect(counts(diff.files)).toEqual(['bin.dat +0 -0', 'link.txt +1 -1', 'sym.txt +2 -1'])
     expect(counts(status.changedFiles)).toEqual(counts(diff.files))
     expect([status.additions, status.deletions]).toEqual([3, 2])
-    const link = diff.files.find((file) => file.path === 'link.txt')
-    expect(link?.diff).toMatch(/deleted file mode 100644[\s\S]*new file mode 120000/u)
-    expect(link?.omitted).toBeUndefined()
+    expect(patchOf(diff.files, 'link.txt')).toBe(FILE_TO_SYMLINK_PATCH)
+    expect(patchOf(diff.files, 'sym.txt')).toBe(SYMLINK_TO_FILE_PATCH)
     // A binary side makes the path binary, as `--numstat` and Status count it.
     expect(diff.files.find((file) => file.path === 'bin.dat')?.omitted).toBe('binary')
   })
@@ -77,5 +113,7 @@ describe('a file whose type changed', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () 
     if (!diff.ok) throw new Error(diff.message)
     // The branch diff does not mark a binary side, so the link's line is counted, as on main.
     expect(counts(diff.files)).toEqual(['bin.dat +1 -0', 'link.txt +1 -1', 'sym.txt +2 -1'])
+    expect(patchOf(diff.files, 'link.txt')).toBe(FILE_TO_SYMLINK_PATCH)
+    expect(patchOf(diff.files, 'sym.txt')).toBe(SYMLINK_TO_FILE_PATCH)
   })
 })

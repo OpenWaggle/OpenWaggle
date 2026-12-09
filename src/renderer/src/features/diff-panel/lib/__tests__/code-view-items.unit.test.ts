@@ -1,10 +1,12 @@
 import type { GitFileDiff } from '@shared/types/git'
+import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import { describe, expect, it } from 'vitest'
 import {
   createCodeViewItemDecorator,
   parseCodeViewItems,
   type ReviewAnnotation,
 } from '../code-view-items'
+import { fileChangeStats } from '../navigator-tree'
 
 const FILE: GitFileDiff = {
   path: 'src/example.ts',
@@ -129,5 +131,128 @@ describe('header-only patches', () => {
     expect(parseCodeViewItems(rows).map((item) => item.filePath)).toEqual(
       rows.map((row) => row.path),
     )
+  })
+})
+
+/** A section as Git prints it, as one row. */
+const section = (diff: readonly string[], additions: number, deletions: number) => {
+  const row: GitFileDiff = {
+    path: diff[0]?.split(' b/')[1] ?? '',
+    diff: `${diff.join('\n')}\n`,
+    additions,
+    deletions,
+  }
+  return row
+}
+
+/** A symlink to `target.txt` replaced by a two-line file: its deletion, then its creation. */
+const SYMLINK_TO_FILE = [
+  section(
+    [
+      'diff --git a/sym.txt b/sym.txt',
+      'deleted file mode 120000',
+      'index 4cbb553..0000000',
+      '--- a/sym.txt',
+      '+++ /dev/null',
+      '@@ -1 +0,0 @@',
+      '-target.txt',
+      '\\ No newline at end of file',
+    ],
+    0,
+    1,
+  ),
+  section(
+    [
+      'diff --git a/sym.txt b/sym.txt',
+      'new file mode 100644',
+      'index 0000000..814f4a4',
+      '--- /dev/null',
+      '+++ b/sym.txt',
+      '@@ -0,0 +1,2 @@',
+      '+one',
+      '+two',
+    ],
+    2,
+    0,
+  ),
+]
+
+/** A one-line file replaced by a symlink to `target.txt`. */
+const FILE_TO_SYMLINK = [
+  section(
+    [
+      'diff --git a/link.txt b/link.txt',
+      'deleted file mode 100644',
+      'index ce01362..0000000',
+      '--- a/link.txt',
+      '+++ /dev/null',
+      '@@ -1 +0,0 @@',
+      '-hello',
+    ],
+    0,
+    1,
+  ),
+  section(
+    [
+      'diff --git a/link.txt b/link.txt',
+      'new file mode 120000',
+      'index 0000000..4cbb553',
+      '--- /dev/null',
+      '+++ b/link.txt',
+      '@@ -0,0 +1 @@',
+      '+target.txt',
+      '\\ No newline at end of file',
+    ],
+    1,
+    0,
+  ),
+]
+
+/*
+ * A merged type change joined the two sections as text, and the card kept only the first file the
+ * diff library parsed: the deletion, so a file the agent wrote showed as lines removed.
+ */
+describe('the card of a file whose type changed', () => {
+  it('is one change holding the old side’s lines and the new side’s, from a symlink to a file', () => {
+    const [item, ...rest] = parseCodeViewItems(mergeFileDiffsByPath(SYMLINK_TO_FILE))
+
+    expect(rest).toEqual([])
+    expect(item?.fileDiff).toMatchObject({
+      name: 'sym.txt',
+      type: 'change',
+      prevMode: '120000',
+      mode: '100644',
+      deletionLines: ['target.txt'],
+      additionLines: ['one\n', 'two\n'],
+    })
+    expect(item?.fileDiff.hunks).toMatchObject([
+      { additionCount: 2, deletionCount: 1, noEOFCRDeletions: true, noEOFCRAdditions: false },
+    ])
+  })
+
+  it('is one change from a file to a symlink, the link’s missing newline on its own side', () => {
+    const [item, ...rest] = parseCodeViewItems(mergeFileDiffsByPath(FILE_TO_SYMLINK))
+
+    expect(rest).toEqual([])
+    expect(item?.fileDiff).toMatchObject({
+      type: 'change',
+      prevMode: '100644',
+      mode: '120000',
+      deletionLines: ['hello\n'],
+      additionLines: ['target.txt'],
+    })
+    expect(item?.fileDiff.hunks).toMatchObject([
+      { additionCount: 1, deletionCount: 1, noEOFCRDeletions: false, noEOFCRAdditions: true },
+    ])
+  })
+
+  it('is a modified row in the navigator, with both sides counted', () => {
+    const [merged] = mergeFileDiffsByPath(SYMLINK_TO_FILE)
+
+    expect(merged === undefined ? null : fileChangeStats(merged)).toEqual({
+      status: 'modified',
+      additions: 2,
+      deletions: 1,
+    })
   })
 })
