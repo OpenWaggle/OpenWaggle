@@ -84,9 +84,9 @@ Some files are listed without their lines, with a note in the tree saying why:
 
 | Note | What it means |
 | --- | --- |
-| **Too large to show** | The file would pass the roughly 8 million characters the panel shows at once, so it shows only its line counts, the same counts as the panel header. |
-| **Binary** | Git sees no lines in the file, such as an image. |
-| **Could not be read** | The file went away before Git read it, OpenWaggle may not open it, Git could not read the untracked files, or its name is not valid UTF-8. |
+| **Too large to show** | The file is larger than about 8 MB, or its lines would pass the roughly 8 million characters the panel shows at once. The tree shows only its line counts, the same counts as the panel header. A small change to a large file can show low counts, such as +1 −1. |
+| **Binary** | Git sees no lines in the file, such as an image, and your Git settings set no text conversion (`textconv`) for that kind of file. |
+| **Could not be read** | The file went away before Git read it, OpenWaggle has no permission to read it, a Git filter it needs failed (such as Git LFS not being installed), Git could not read the untracked files, or its name is not valid UTF-8. |
 | **Nested repository** | The folder is a Git repository of its own, which **Revert all** keeps. |
 
 The **Working tree** tab lists up to 1,000 untracked files. Past that, a line under the tree says how many more there are, such as "25 more untracked files not listed". The change count in the panel header and the commit dialog still include them, and **Revert all** still deletes them. If Git cannot list the untracked files at all, the tree shows tracked changes only and says "Untracked files could not be listed".
