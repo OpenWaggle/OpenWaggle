@@ -11,6 +11,7 @@ import {
   ensureLocalSessionHost,
   isLocalSessionHostUnavailable,
 } from '../session-host/local-session-host-launcher'
+import { namedLocalSessionHostFailure } from '../session-host/local-session-client-protocol-error'
 import { refreshLocalSessionHostEndpoint } from '../session-host/local-session-paths'
 import { SessionHostUnreachableError } from '../session-host/session-host-unreachable-error'
 import { userFacingErrorDetail } from '../utils/describe-error'
@@ -113,10 +114,22 @@ export async function invokeConfiguredHostUi<C extends HostBackedGuiChannel>(
   return invokeConfiguredHostUiRaw(channel, args)
 }
 
+/**
+ * Relays one Host-backed call. A raw socket failure ends it as the named
+ * `LocalSessionHostSocketError`, so the window reads a plain sentence, not Node's socket path.
+ */
 export async function invokeConfiguredHostUiRaw(
   channel: HostBackedGuiChannel,
   args: readonly unknown[],
 ) {
+  try {
+    return await relayConfiguredHostUi(channel, args)
+  } catch (error) {
+    throw namedLocalSessionHostFailure(error)
+  }
+}
+
+async function relayConfiguredHostUi(channel: HostBackedGuiChannel, args: readonly unknown[]) {
   const route = guiSessionCommandRoute
   if (route.mode === 'local') {
     const invocation: ConfiguredHostUiInvocation = { handled: false }
@@ -162,14 +175,23 @@ export function dispatchConfiguredGuiSessionCommand(
   const expectedEpoch = guiSessionCommandRouteEpoch
   return Effect.tryPromise({
     try: () => executeConfiguredGuiSessionCommand(input, dependencies, expectedEpoch),
-    // Surface the Host's reason (for example "Nothing to compact (session too small)") instead of
-    // Effect's generic UnknownError message. The text reaches the renderer, so it is redacted
-    // and bounded; the original error stays available as the cause for logs and classification.
-    catch: (error) =>
-      new Error(userFacingErrorDetail(error instanceof Error ? error.message : String(error)), {
-        cause: error,
-      }),
+    catch: userFacingCommandFailure,
   })
+}
+
+/**
+ * Surfaces the Host's reason (for example "Nothing to compact (session too small)") instead of
+ * Effect's generic UnknownError message. The text reaches the renderer, so it is redacted and
+ * bounded; the original error stays available as the cause for logs and classification. A Host
+ * the window cannot reach yet keeps its error's name, which the renderer tells it by
+ * (`sessionHostFailureHealsByWaiting`), and a raw socket failure becomes that named error first.
+ */
+function userFacingCommandFailure(error: unknown) {
+  const named = namedLocalSessionHostFailure(error)
+  const detail = userFacingErrorDetail(named instanceof Error ? named.message : String(named))
+  const failure = new Error(detail, { cause: named })
+  if (named instanceof SessionHostUnreachableError) failure.name = named.name
+  return failure
 }
 
 async function executeConfiguredGuiSessionCommand(
