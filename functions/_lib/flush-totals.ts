@@ -19,9 +19,12 @@ import { type BufferEntry, COUNT_FIELD, type CountRow, type SumRow } from './buf
  * - an integer field's sum and count are published only when the entries that reported it pass
  *   the same rule.
  *
- * Fields an entry can leave out, such as feature flags, MCP servers, skills and any list item,
- * are covered by the same rule, since the entries lacking a value include those that omitted
- * the field. A day with fewer entries than this publishes event totals and nothing else.
+ * Fields an entry can leave out, such as feature flags, MCP servers, skills, `heard_from` and any
+ * list item, are covered value by value, since the entries lacking a value include those that
+ * omitted the field. The entries that hold none of a field's values are not checked as a group of
+ * their own, so `_count` minus a published breakdown can show how many entries left the field
+ * out (docs/specs/usage-statistics-campaign-measurement.md, Known limit). A day with fewer
+ * entries than this publishes event totals and nothing else.
  */
 export const MIN_CONTRIBUTING_ENTRIES = 5
 export const OTHER_VALUE = '(other)'
