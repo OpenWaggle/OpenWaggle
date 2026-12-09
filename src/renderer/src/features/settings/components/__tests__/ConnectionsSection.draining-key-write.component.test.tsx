@@ -90,6 +90,7 @@ describe('ConnectionsSection writing a key while the Session Host drains', () =>
       providerModels: CATALOG,
       catalogScope: 'all',
       catalogHydrated: true,
+      loadedCatalog: { scope: 'all', projectPath: DEFAULT_SETTINGS.projectPath },
     })
     useAuthStore.setState(useAuthStore.getInitialState())
     render(<ConnectionsSection />)

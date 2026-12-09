@@ -105,12 +105,10 @@ describe('a provider catalog that fails to load', () => {
     expect(useProviderStore.getState().isLoading).toBe(false)
   })
   describe('over a list it loaded before', () => {
-    beforeEach(() => {
-      useProviderStore.setState({
-        baseProviderModels: PROVIDER_MODELS,
-        providerModels: PROVIDER_MODELS,
-        catalogHydrated: true,
-      })
+    beforeEach(async () => {
+      // The startup catalog (`available`) of the project in DEFAULT_SETTINGS.
+      apiMock.getProviderModels.mockResolvedValueOnce(PROVIDER_MODELS)
+      await useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS)
     })
 
     it('keeps the list without an error while the Session Host is stopping', async () => {
@@ -126,6 +124,40 @@ describe('a provider catalog that fails to load', () => {
         // Still recorded, so the window reads the catalog again once the Host is back.
         catalogLoadFailure: { error: refusal, failures: 1 },
       })
+    })
+
+    /*
+     * Review of QA round 4: opening Connections for the first time during a drain asks for every
+     * provider. The held list is only the startup one, so the page must say the full list did not
+     * load, and Settings must ask for it again.
+     */
+    it('says the full list did not load when Settings first asks for it during a drain', async () => {
+      apiMock.getProviderModels.mockRejectedValue(electronInvokeError('providers:get-models'))
+      apiMock.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+
+      await useProviderStore.getState().ensureFullProviderCatalog()
+
+      expect(apiMock.getProviderModels).toHaveBeenLastCalledWith(
+        DEFAULT_SETTINGS.projectPath,
+        'all',
+      )
+      expect(useProviderStore.getState()).toMatchObject({
+        loadError: HOST_STOPPING_SENTENCE,
+        // The startup list may stay in view under the error.
+        providerModels: PROVIDER_MODELS,
+      })
+      await useProviderStore.getState().ensureFullProviderCatalog()
+      expect(apiMock.getProviderModels).toHaveBeenCalledTimes(3)
+    })
+
+    it("says another project's list did not load during a drain", async () => {
+      apiMock.getProviderModels.mockRejectedValue(electronInvokeError('providers:get-models'))
+
+      await useProviderStore
+        .getState()
+        .loadProviderModels({ ...DEFAULT_SETTINGS, projectPath: '/tmp/other-project' })
+
+      expect(useProviderStore.getState().loadError).toBe(HOST_STOPPING_SENTENCE)
     })
 
     it('says why when waiting cannot heal the failure', async () => {

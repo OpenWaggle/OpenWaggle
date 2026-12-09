@@ -2,7 +2,7 @@ import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useProviderCatalogRecovery } from '@/features/providers/hooks'
+import { useFullProviderCatalog, useProviderCatalogRecovery } from '@/features/providers/hooks'
 import { useAuthStore, useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
 import { electronInvokeError, HOST_STOPPING_SENTENCE } from '@/test-utils/electron-invoke-error'
@@ -48,9 +48,18 @@ const GROQ: ProviderInfo = {
   models: [],
 }
 
+const DEEPSEEK: ProviderInfo = { ...GROQ, provider: 'deepseek', displayName: 'DeepSeek' }
+
 /** Connections in a window whose app root keeps the provider catalog recovering. */
 function ConnectionsPage() {
   useProviderCatalogRecovery()
+  return <ConnectionsSection />
+}
+
+/** The same, opened from Settings, which asks for every provider (SettingsPage). */
+function SettingsConnectionsPage() {
+  useProviderCatalogRecovery()
+  useFullProviderCatalog()
   return <ConnectionsSection />
 }
 
@@ -151,5 +160,56 @@ describe('Connections once the Session Host is back', () => {
 
     expect(host.getProviderModels).toHaveBeenCalledTimes(1)
     expect(providersAlert()).toHaveTextContent('Pi catalog unavailable')
+  })
+  /*
+   * Review of QA round 4: opened for the first time during a drain, Connections asked for every
+   * provider, was refused, and showed the startup list (only the providers that can run) with no
+   * error and no Retry for the whole drain.
+   */
+  it('says the full list did not load when first opened during a drain, then loads it', async () => {
+    host.getProviderModels.mockResolvedValueOnce([GROQ])
+    await act(() => useProviderStore.getState().loadProviderModels(DEFAULT_SETTINGS))
+    host.getProviderModels.mockRejectedValueOnce(electronInvokeError('providers:get-models'))
+    host.getProviderModels.mockResolvedValue([GROQ, DEEPSEEK])
+
+    render(<SettingsConnectionsPage />)
+    await advance(0)
+
+    expect(host.getProviderModels).toHaveBeenLastCalledWith(DEFAULT_SETTINGS.projectPath, 'all')
+    expect(providersAlert()).toHaveTextContent(HOST_STOPPING_SENTENCE)
+    expect(screen.getByRole('button', { name: 'Retry loading providers' })).toBeInTheDocument()
+    expect(useProviderStore.getState().providerModels).toEqual([GROQ])
+    await advance(5 * SECOND_MS)
+
+    expect(providersAlert()).not.toBeInTheDocument()
+    expect(useProviderStore.getState().providerModels).toEqual([GROQ, DEEPSEEK])
+  })
+  /*
+   * Review of QA round 4: each automatic retry cleared the error as it started, so with no list
+   * held the alert left and came back every 5 to 60 s, taking focus off Retry and announcing
+   * itself again.
+   */
+  it('keeps the same alert, and focus on Retry, across automatic retries', async () => {
+    render(<ConnectionsPage />)
+    await catalogRefusedWhileStopping()
+    const alert = screen.getByRole('alert')
+    const retry = screen.getByRole('button', { name: 'Retry loading providers' })
+    retry.focus()
+
+    for (const wait of [5, 10]) {
+      let refuse = (_error: Error) => {}
+      host.getProviderModels.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          refuse = reject
+        }),
+      )
+      await advance(wait * SECOND_MS)
+      expect(host.getProviderModels).toHaveBeenCalledTimes(wait === 5 ? 2 : 3)
+      expect(screen.getByRole('alert')).toBe(alert)
+      await act(async () => refuse(electronInvokeError('providers:get-models')))
+
+      expect(screen.getByRole('alert')).toBe(alert)
+      expect(retry).toHaveFocus()
+    }
   })
 })

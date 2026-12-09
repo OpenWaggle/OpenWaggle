@@ -5,6 +5,7 @@ import { generateDisplayName, parseModelRef } from '@shared/types/llm'
 import type { Provider, Settings } from '@shared/types/settings'
 import { create } from 'zustand'
 import type { ProviderRestrictionScope } from '@shared/utils/provider-restriction'
+import { holdsCatalog, type LoadedCatalog, startCatalogLoad } from './provider-catalog-loads'
 import { catalogModel } from './project-model-selection'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
@@ -153,6 +154,11 @@ interface ProviderState {
   catalogScope: ProviderCatalogScope
   /** True once loadProviderModels settled, even with zero providers — separates "empty" from "not loaded yet". */
   catalogHydrated: boolean
+  /**
+   * The scope and project of the list the store holds, from its last successful load. A failed
+   * load for another scope or project is shown as an error, even over a held list.
+   */
+  loadedCatalog: LoadedCatalog | null
   isLoading: boolean
   testingProviders: Partial<Record<Provider, boolean>>
   testResults: Partial<Record<Provider, { success: boolean; error?: string } | null>>
@@ -169,8 +175,15 @@ interface ProviderState {
   projectSharedDefaultModel: string | undefined
   setProjectSharedDefaultModel: (model: string | undefined) => void
 
-  /** Loads the Pi catalog for the settings' project. It never changes a default model. */
-  loadProviderModels: (settingsSnapshot?: Settings) => Promise<void>
+  /**
+   * Loads the Pi catalog for the settings' project. It never changes a default model. A reload
+   * the user did not ask for (`keepError`) leaves the error shown until it settles, so the alert
+   * does not leave and come back with each automatic retry.
+   */
+  loadProviderModels: (
+    settingsSnapshot?: Settings,
+    options?: { readonly keepError?: boolean },
+  ) => Promise<void>
   /** Loads every provider's full model list unless the store already holds it. */
   ensureFullProviderCatalog: () => Promise<void>
   updateApiKey: (provider: Provider, apiKey: string) => Promise<void>
@@ -183,6 +196,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
   providerModels: [],
   catalogScope: 'available',
   catalogHydrated: false,
+  loadedCatalog: null,
   isLoading: false,
   testingProviders: {},
   testResults: {},
@@ -194,13 +208,19 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
   setProjectProviderOverride: (override) => set({ projectProviderOverride: override }),
   setProjectSharedDefaultModel: (model) => set({ projectSharedDefaultModel: model }),
 
-  async loadProviderModels(settingsSnapshot?: Settings) {
+  async loadProviderModels(
+    settingsSnapshot?: Settings,
+    options?: { readonly keepError?: boolean },
+  ) {
     latestCatalogLoad += 1
     const load = latestCatalogLoad
+    const settle = startCatalogLoad()
     const scope = get().catalogScope
-    set({ isLoading: true, loadError: null })
+    let projectPath: string | null | undefined
+    set(options?.keepError ? { isLoading: true } : { isLoading: true, loadError: null })
     try {
       const currentSettings = settingsSnapshot ?? (await api.getSettings())
+      projectPath = currentSettings.projectPath
       const baseProviderModels = normalizeProviderGroups(
         await api.getProviderModels(currentSettings.projectPath, scope),
       )
@@ -214,6 +234,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
         loadError: null,
         catalogLoadFailure: null,
         catalogHydrated: true,
+        loadedCatalog: { scope, projectPath },
       })
     } catch (error) {
       if (load !== latestCatalogLoad) return
@@ -223,21 +244,27 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
       const failure = error instanceof Error ? error : new Error(message)
       set({ catalogLoadFailure: { error: failure, failures } })
       // A Host that is stopping refuses the catalog but not a key write (ADR 0079): the list it
-      // showed stays, with the write's answer in its row, rather than an error in its place.
-      if (sessionHostFailureHealsByWaiting(message) && get().baseProviderModels.length > 0) {
-        set({ catalogHydrated: true })
+      // showed stays, with the write's answer in its row, rather than an error in its place. Only
+      // when it is the list this load asked for: the startup list in place of every provider, or
+      // another project's list, still says the load failed.
+      if (
+        sessionHostFailureHealsByWaiting(message) &&
+        holdsCatalog(get().loadedCatalog, scope, projectPath)
+      ) {
+        set({ catalogHydrated: true, loadError: null })
         return
       }
       // The Host's reason, without the transport text Electron puts in front of it.
       set({ loadError: ipcFailureMessage(error, message), catalogHydrated: true })
     } finally {
       if (load === latestCatalogLoad) set({ isLoading: false })
+      settle()
     }
   },
 
   async ensureFullProviderCatalog() {
     const state = get()
-    if (state.catalogScope === 'all' && state.catalogHydrated && state.loadError === null) return
+    if (state.loadedCatalog?.scope === 'all' && state.loadError === null) return
     set({ catalogScope: 'all' })
     await get().loadProviderModels()
   },
