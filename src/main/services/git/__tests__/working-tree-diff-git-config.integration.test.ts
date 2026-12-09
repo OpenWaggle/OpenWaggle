@@ -109,6 +109,20 @@ describe(
       expect(paths).toEqual(statusPaths)
     })
 
+    it('counts a text file whose line reads like a dirty submodule', async () => {
+      const { repository } = await createRepositoryWithWorktree()
+      const line = `Subproject commit ${'a'.repeat(40)}`
+      await writeFile(path.join(repository, 'saved.patch'), `${line}\n`)
+      await git(repository, ['add', 'saved.patch'])
+      await git(repository, ['commit', '-m', 'A saved patch'])
+      await writeFile(path.join(repository, 'saved.patch'), `${line}-dirty\n`)
+
+      const counts = await treeAndStatusCounts(repository)
+
+      expect(counts.tree).toEqual(['saved.patch +1 -1'])
+      expect(counts.status).toEqual(counts.tree)
+    })
+
     it.each([undefined, 'all', 'dirty', 'untracked', 'none'])(
       'lists a submodule with untracked or modified content as Status does, diff.ignoreSubmodules=%s',
       async (value) => {
