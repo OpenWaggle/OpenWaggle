@@ -31,12 +31,13 @@ Adding up a whole week of daily entries for every field would be simpler and is 
 Shipped (`functions/_lib/flush-periods.ts`, `flush-period-flow.ts`), with these changes to the plan:
 
 - `first_this_month` can be true twice in one ISO week that spans two months, so months get their own `period:month:` entries and `monthly.install.active`, a total with no breakdown: its installs overlap the weeks', and two overlapping breakdowns could be subtracted.
-- Published as their own events, `weekly.install.active` (total and `install_age`), `weekly.install.new` (context fields and country), `weekly.install.onboarding` (steps and `heard_from`) and `monthly.install.active`, so daily insights do not double count.
-- The daily totals no longer publish `first_this_week`, `first_this_month`, `install_age`, the onboarding steps or `install.new`'s breakdowns. A field published for a day and for its week would let the week minus the day describe the few installs of the other days.
+- Published as their own events, `weekly.install.active` (total and `install_age`), `weekly.install.onboarding` (steps and `heard_from`) and `monthly.install.active`, so daily insights do not double count.
+- The daily totals no longer publish `first_this_week`, `first_this_month`, `install_age` or the onboarding steps. A field published for a day and for its week would let the week minus the day describe the few installs of the other days.
+- No weekly breakdown of new installs by OS, version or country. Every event of a new install's first-day report carries those fields daily, so the week minus the days would describe a small day's new installs. Leaving them out of those reports' daily totals instead was tried and rejected in review: `_count` minus the published breakdown then reveals the left-out reports, such as one new install's number of app opens. New installs by OS and country appear daily once 5 new installs report a day.
 - Period keys derive from the buffer key, so a resent day writes the same entry again. A day is not sent until its period entries are stored. A week or month goes out once its last day is aged (`FLUSH_AGED_DAY_DAYS`), from a call with no day left to send.
 - Weekly actives are exact at any size, because event totals are always published.
 
-Known limit, unchanged by this work: the small-cell rules apply per event, so two events of the same installs on the same day (for example `install.active` and `app.opened` by `os`) can in principle be subtracted once both pass the threshold, from about 10 installs a day. Weekly totals add no day-versus-week pair: every event of a new install's first-day report leaves its context fields and country out of the day, because `weekly.install.new` publishes them. Daily breakdowns by OS, version or country therefore describe returning installs only.
+Known limit, unchanged by this work: the small-cell rules apply per event, so two events of the same installs on the same day (for example `install.active` and `install.new` by `os`) can in principle be subtracted once both pass the threshold, from about 10 installs a day. Within one breakdown, the rules check each value, not the reports that lack every value, so an optional field such as `heard_from` can show how many reports left it out.
 
 ## Proposal 2: an optional "How did you hear about OpenWaggle?" choice
 

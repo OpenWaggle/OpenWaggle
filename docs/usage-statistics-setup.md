@@ -44,7 +44,7 @@ The agreements:
 6. Choose the plan, and put its retention in the notice (step 1). The free plan keeps events 1 year and stops at its monthly limit, so it cannot bill you. A paid plan keeps them 7 years; if you add a card, set a billing limit on each product in the organization's **Billing** settings.
 7. Copy the **project token** (`phc_...`). PostHog treats it as public, but keep it out of the repository; it goes into Cloudflare in step 5.
 
-Reading the data: app statistics arrive once a day, after the flush, as one event per original event name, for example `install.active` or `run.finished`, plus `weekly.install.active`, `weekly.install.new`, `weekly.install.onboarding` and `monthly.install.active`, filed on the first day of their week or month. The properties are `field`, `value` and `count`; integer fields carry `sum` and `count` instead. Every insight on them must add up the `count` property (**Property value sum**), never count events, because each event is one published total, not one install. [Reading the numbers](#reading-the-numbers) lists what each number means and how far to trust it.
+Reading the data: app statistics arrive once a day, after the flush, as one event per original event name, for example `install.active` or `run.finished`, plus `weekly.install.active`, `weekly.install.onboarding` and `monthly.install.active`, filed on the first day of their week or month. The properties are `field`, `value` and `count`; integer fields carry `sum` and `count` instead. Every insight on them must add up the `count` property (**Property value sum**), never count events, because each event is one published total, not one install. [Reading the numbers](#reading-the-numbers) lists what each number means and how far to trust it.
 
 Other events in the same project:
 - `github.download`, `github.traffic`, `github.referrer`, `npm.downloads`: the daily snapshot.
@@ -141,7 +141,7 @@ A day of app statistics reaches PostHog once 5 installs reported it, or 2 full d
 | Weekly active installs | `weekly.install.active`, `_count` | Exact, 2 to 3 days after the week. Weeks before December 2026 show a range in the report: at least the busiest day, at most the sum of the days |
 | Monthly active installs | `monthly.install.active`, `_count` | Exact, 2 to 3 days after the month |
 | New installs | `install.new`, `_count` | Exact, 2 to 3 days late. Installs with statistics off, and those that never open the app, are missing |
-| New installs by OS, version and country | `weekly.install.new` | From 5 new installs a week with the value and 5 without |
+| New installs by OS, version and country | `install.new` | From 5 new installs a day with the value and 5 without |
 | Installs whose first day ended | `install.onboarding`, `_count` | Exact, 2 to 3 days late |
 | Onboarding steps, how they heard about OpenWaggle | `weekly.install.onboarding`, the three steps and `heard_from` | From 5 installs a week whose first day ended. `heard_from` needs the app release that asks the question |
 | Retention by install age | `weekly.install.active`, `install_age` | From 5 weekly active installs in an age bucket and 5 outside it |
@@ -177,7 +177,7 @@ Nothing connects a website visit to an install. Read a campaign as website visit
 | Weekly active installs | Trends, `weekly.install.active` | `field` = `_count` | Week |
 | Monthly active installs | Trends, `monthly.install.active` | `field` = `_count` | Month |
 | New installs | Trends, `install.new` | `field` = `_count` | Week |
-| New installs by country | Trends, `weekly.install.new` | `field` = `country` | Breakdown `value`, week |
+| New installs by country | Trends, `install.new` | `field` = `country` | Breakdown `value`, week. Empty until 5 new installs report a day |
 | Onboarding | Trends, `weekly.install.onboarding` | A: `field` = `_count`. B: `field` = `run_within_first_day`, `value` = `true`. Formula `B / A` | Week. Empty until 5 installs a week finish their first day |
 | Heard about OpenWaggle from | Trends, `weekly.install.onboarding` | `field` = `heard_from` | Breakdown `value`, week |
 | Retention by install age | Trends, `weekly.install.active` | `field` = `install_age` | Breakdown `value`, week |
