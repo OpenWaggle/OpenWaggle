@@ -228,8 +228,10 @@ export const UNTRACKED_DIFF_FILE_LIMIT = 1_000
 /**
  * Settings of the person's that would change the output the parser reads, pinned: the `a/` and
  * `b/` prefixes (`diff.noprefix`, `diff.mnemonicPrefix`), colour, the submodule format
- * (`diff.submodule=log` prints no `diff --git` header), paths relative to a folder, text
- * conversion and external diff tools, and blank context lines written without their space.
+ * (`diff.submodule=log` prints no `diff --git` header), paths relative to a folder, external diff
+ * tools, and blank context lines written without their space. A text conversion
+ * (`diff.<driver>.textconv`) is kept, as the Branch tab keeps it: it changes the lines of a
+ * hunk, not the header grammar, and a converted binary file is read as text.
  */
 export const PINNED_DIFF_CONFIG = [
   ...GIT_RAW_PATHS,
@@ -246,6 +248,5 @@ export const PINNED_DIFF_OPTIONS = [
   '--dst-prefix=b/',
   '--submodule=short',
   '--no-relative',
-  '--no-textconv',
   '--no-ext-diff',
 ] as const

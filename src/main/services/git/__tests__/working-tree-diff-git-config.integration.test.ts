@@ -62,17 +62,25 @@ describe(
       expect(rows[1]?.diff).toContain('\n+changed\n')
     })
 
-    it('shows the file, not a text conversion of it', async () => {
+    it('shows a binary file through the person’s text conversion, tracked and untracked', async () => {
+      // `cat -v` turns the NUL byte that makes Git call these files binary into `^@`.
       const { repository } = await createRepositoryWithWorktree()
-      await writeFile(path.join(repository, '.gitattributes'), '*.txt diff=shout\n')
-      await git(repository, ['config', 'diff.shout.textconv', 'tr a-z A-Z <'])
-      await writeFile(path.join(repository, 'seed.txt'), 'seed changed\n')
-      await writeFile(path.join(repository, 'new.txt'), 'quiet\n')
+      await writeFile(path.join(repository, '.gitattributes'), '*.dat diff=visible\n')
+      await writeFile(path.join(repository, 'kept.dat'), 'before\0\n')
+      await git(repository, ['add', '--all'])
+      await git(repository, ['commit', '-m', 'A binary file'])
+      await git(repository, ['config', 'diff.visible.textconv', 'cat -v'])
+      await writeFile(path.join(repository, 'kept.dat'), 'after\0\n')
+      await writeFile(path.join(repository, 'new.dat'), 'fresh\0\n')
 
       const { rows } = await rowsAndStatus(repository)
 
-      expect(rows.find((row) => row.path === 'seed.txt')?.diff).toContain('\n+seed changed\n')
-      expect(rows.find((row) => row.path === 'new.txt')?.diff).toContain('\n+quiet\n')
+      const kept = rows.find((row) => row.path === 'kept.dat')
+      const fresh = rows.find((row) => row.path === 'new.dat')
+      expect(kept?.omitted).toBeUndefined()
+      expect(kept?.diff).toContain('\n-before^@\n+after^@\n')
+      expect(fresh?.omitted).toBeUndefined()
+      expect(fresh?.diff).toContain('\n+fresh^@\n')
     })
 
     it('lists a submodule with untracked content under diff.submodule=log', async () => {
