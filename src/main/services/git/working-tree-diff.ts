@@ -140,10 +140,10 @@ async function diffUntracked(root: string, paths: readonly string[], budget: Dif
   if (first === null || Array.isArray(first)) return first
   const filtered = await filesOfFailedFilter(root, first.stderr, paths)
   const retried =
-    filtered.length > 0
+    filtered.size > 0
       ? await diffUntrackedOnce(
           root,
-          paths.filter((entry) => !filtered.includes(entry)),
+          paths.filter((entry) => !filtered.has(entry)),
           budget,
         )
       : first

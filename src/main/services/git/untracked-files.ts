@@ -189,8 +189,8 @@ export async function untrackedLineCounts(root: string, paths: readonly string[]
     )
   const files = readable.map((file) => file.path)
   let counted = await count(files)
-  const filtered = counted?.code ? await filesOfFailedFilter(root, counted.stderr, files) : []
-  if (filtered.length > 0) counted = await count(files.filter((entry) => !filtered.includes(entry)))
+  const filtered = counted?.code ? await filesOfFailedFilter(root, counted.stderr, files) : null
+  if (filtered?.size) counted = await count(files.filter((entry) => !filtered.has(entry)))
   if (counted === null) return null
   if (counted.code !== 0) {
     logger.warn('Could not count the lines of untracked files', { stderr: counted.stderr.trim() })
@@ -209,16 +209,16 @@ const CHECK_ATTR_FIELDS = 3
  */
 export async function filesOfFailedFilter(root: string, stderr: string, paths: readonly string[]) {
   const filter = FAILED_CLEAN_FILTER.exec(stderr)?.[1]
-  if (filter === undefined || paths.length === 0) return []
+  const matched = new Set<string>()
+  if (filter === undefined || paths.length === 0) return matched
   const checked = await runGit(root, ['check-attr', '-z', '--stdin', 'filter'], {
     input: paths.join('\0'),
   })
-  if (checked.code !== 0) return []
+  if (checked.code !== 0) return matched
   const fields = checked.stdout.split('\0')
-  const matched: string[] = []
   for (let start = 0; start + CHECK_ATTR_FIELDS <= fields.length; start += CHECK_ATTR_FIELDS) {
     const [entry, , value] = fields.slice(start, start + CHECK_ATTR_FIELDS)
-    if (entry !== undefined && value === filter) matched.push(entry)
+    if (entry !== undefined && value === filter) matched.add(entry)
   }
   return matched
 }
