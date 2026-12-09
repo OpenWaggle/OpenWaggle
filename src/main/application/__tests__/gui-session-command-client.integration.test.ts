@@ -246,7 +246,10 @@ describe('GUI Session Host command client', () => {
       paths: resolveLocalSessionHostPaths({ userDataRoot: temporaryRoot }),
       clientVersion: 'test',
     })
-    const reset = Object.assign(new Error('connection reset'), { code: 'ECONNRESET' })
+    const reset = Object.assign(new Error('connection reset'), {
+      code: 'ECONNRESET',
+      syscall: 'read',
+    })
     const execute = vi.fn().mockRejectedValue(reset)
     const ensure = vi.fn(async () => undefined)
     const remote = dispatchConfiguredGuiSessionCommand(

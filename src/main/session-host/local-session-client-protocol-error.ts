@@ -81,15 +81,23 @@ export function unavailableSocketCode(error: unknown) {
     : null
 }
 
+/** The calls a socket makes: a failure of any other (`open`, `spawn …`) is not the Host's socket. */
+const SOCKET_SYSCALLS: ReadonlySet<unknown> = new Set(['connect', 'read', 'write'])
+
 /**
- * The error a window's call ends with: a raw socket failure (`unavailableSocketCode`) becomes the
- * named, marked `LocalSessionHostSocketError`, so the renderer reads a plain sentence and can tell
- * a Host it cannot reach yet by name; any other error is returned as is.
+ * The error a window's call ends with: a raw failure of the Host's socket (one of
+ * `unavailableSocketCode`'s codes, raised by a socket call) becomes the named, marked
+ * `LocalSessionHostSocketError`, so the renderer reads a plain sentence and can tell a Host it
+ * cannot reach yet by name. Anything else is returned as is: a credential file that cannot be
+ * read, a Host executable that cannot be started, and the Host's own answer, whatever its code.
  */
 export function namedLocalSessionHostFailure(error: unknown) {
   if (error instanceof SessionHostUnreachableError) return error
+  if (error instanceof LocalSessionClientProtocolError) return error
   const code = unavailableSocketCode(error)
-  return code === null ? error : new LocalSessionHostSocketError(code, error)
+  if (code === null || typeof error !== 'object' || error === null) return error
+  const syscall = 'syscall' in error ? error.syscall : undefined
+  return SOCKET_SYSCALLS.has(syscall) ? new LocalSessionHostSocketError(code, error) : error
 }
 
 /** The Session Host did not answer within the client's wait. */
