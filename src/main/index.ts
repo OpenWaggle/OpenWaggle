@@ -18,7 +18,12 @@ import { appPaths } from './desktop-shell/app-paths'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { webSecurity } from './desktop-shell/web-security'
 import { isAutomationMode } from './desktop-ui'
-import { configureDesktopUiAfterReady, prepareDesktopUi } from './desktop-window-policy'
+import { forwardDesktopAppReopenFromBackgroundProcess } from './desktop-app-reopen-forwarding'
+import {
+  configureDesktopUiAfterReady,
+  joinDockAsDesktopApp,
+  prepareDesktopUi,
+} from './desktop-window-policy'
 import { env } from './env'
 import { openExternalFromRenderer as openLink } from './external-navigation'
 import { describeError } from './error-description'
@@ -286,6 +291,7 @@ function startApp(launch: Extract<TopLevelCliLaunch, { readonly kind: 'gui' }>) 
     else appLifecycle.quit()
     return
   }
+  joinDockAsDesktopApp()
 
   installSessionLinkProtocol({
     host: sessionLinkHost(),
@@ -303,4 +309,7 @@ const cliArguments = applicationCliArguments(process.argv, {
 
 const launch = startTopLevelCli(cliArguments)
 if (launch.kind === 'gui') startApp(launch)
-else forwardSessionLinksFromBackgroundProcess(sessionLinkHost())
+else {
+  forwardSessionLinksFromBackgroundProcess(sessionLinkHost())
+  forwardDesktopAppReopenFromBackgroundProcess()
+}
