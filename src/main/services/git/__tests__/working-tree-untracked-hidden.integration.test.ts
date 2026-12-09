@@ -181,17 +181,26 @@ describe(
       for (const file of UNTRACKED) expect(await exists(path.join(repository, file))).toBe(true)
     })
 
-    it('leaves out a submodule whose only change is untracked content, as Status does', async () => {
-      const repository = await createRepositoryWithSubmodule()
-      await git(repository, ['config', 'status.showUntrackedFiles', 'no'])
-      await writeFile(path.join(repository, 'library', 'untracked.txt'), 'untracked\n')
+    it.each([
+      ['unset', null],
+      ['none', 'none'],
+    ])(
+      'leaves out a submodule whose only change is untracked content, as Status does (diff.ignoreSubmodules %s)',
+      async (_label, ignoreSubmodules) => {
+        const repository = await createRepositoryWithSubmodule()
+        await git(repository, ['config', 'status.showUntrackedFiles', 'no'])
+        if (ignoreSubmodules !== null) {
+          await git(repository, ['config', 'diff.ignoreSubmodules', ignoreSubmodules])
+        }
+        await writeFile(path.join(repository, 'library', 'untracked.txt'), 'untracked\n')
 
-      const onlyUntracked = await listedPaths(repository)
-      await writeFile(path.join(repository, 'library', 'lib.txt'), 'lib changed\n')
-      const modified = await listedPaths(repository)
+        const onlyUntracked = await listedPaths(repository)
+        await writeFile(path.join(repository, 'library', 'lib.txt'), 'lib changed\n')
+        const modified = await listedPaths(repository)
 
-      expect([onlyUntracked.tree, onlyUntracked.status]).toEqual([[], []])
-      expect([modified.tree, modified.status]).toEqual([['library'], ['library']])
-    })
+        expect([onlyUntracked.tree, onlyUntracked.status]).toEqual([[], []])
+        expect([modified.tree, modified.status]).toEqual([['library'], ['library']])
+      },
+    )
   },
 )
