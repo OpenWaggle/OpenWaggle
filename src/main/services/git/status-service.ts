@@ -4,7 +4,6 @@ import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
 import {
   englishGitMessages,
-  everythingBut,
   resolveRepositoryRoot,
   submoduleDiffConfig,
   trackedFilesOfFailedFilter,
@@ -235,7 +234,7 @@ async function numstatsWithoutFailedFilter(
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
   const filtered = await trackedFilesOfFailedFilter(root, failed.stderr, 'HEAD')
   if (filtered === null) return first
-  const pathspecs = everythingBut(filtered.keys())
+  const { pathspecs } = filtered
   const [numstatHeadResult, unstagedNumstatResult] = await Promise.all([
     runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD', ...pathspecs]),
     runGit(projectPath, [...numstat, '--numstat', '-z', ...pathspecs]),

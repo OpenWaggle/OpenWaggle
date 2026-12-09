@@ -21,7 +21,6 @@ import { parseNumstat, withSubmoduleCounts } from './status-parse'
 import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'
 import {
   englishGitMessages,
-  everythingBut,
   filesOfFailedFilter,
   resolveRepositoryRoot,
   submoduleDiffConfig,
@@ -124,9 +123,9 @@ async function readTrackedRows(
   if (first.ok) return first
   const filtered = await trackedFilesOfFailedFilter(root, first.message, base)
   if (filtered === null) return first
-  const retried = await diffTracked(root, base, submodules, budget, everythingBut(filtered.keys()))
+  const retried = await diffTracked(root, base, submodules, budget, filtered.pathspecs)
   if (!retried.ok) return retried
-  const unreadable = [...filtered].map(([entry, change]) =>
+  const unreadable = [...filtered.files].map(([entry, change]) =>
     headerOnlyRow(entry, 'unreadable', NO_LINES, change === 'A'),
   )
   for (const row of unreadable) chargeRow(budget, row.diff.length, row.path)
