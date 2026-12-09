@@ -52,15 +52,22 @@ export class LocalSessionHostUnavailableError extends SessionHostUnreachableErro
 /**
  * The Session Host's socket refused, reset or closed the call (`ENOENT`, `ECONNREFUSED`,
  * `ECONNRESET`, `ECONNABORTED`, `EPIPE`): its process is gone or going. Node's own text names the
- * socket path and its code, so a window reads this sentence and this name instead; the code stays,
- * so `isLocalSessionHostUnavailable` still recognises it.
+ * socket path and its code, so a window reads one of two sentences and this name instead; the code
+ * stays, so `isLocalSessionHostUnavailable` still recognises it. A failed `connect` sent nothing;
+ * a failed `read` or `write` may follow a request the Host ran, so that sentence says a change may
+ * have been made. Both heal by waiting for a read, which is safe to read again.
  */
 export class LocalSessionHostSocketError extends SessionHostUnreachableError {
   override readonly name = 'LocalSessionHostSocketError'
   readonly code: string
 
-  constructor(code: string, cause: unknown) {
-    super('The Session Host could not be reached.', { cause })
+  constructor(code: string, syscall: unknown, cause: unknown) {
+    super(
+      syscall === 'connect'
+        ? 'The Session Host could not be reached.'
+        : 'The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.',
+      { cause },
+    )
     this.code = code
   }
 }
@@ -97,7 +104,9 @@ export function namedLocalSessionHostFailure(error: unknown) {
   const code = unavailableSocketCode(error)
   if (code === null || typeof error !== 'object' || error === null) return error
   const syscall = 'syscall' in error ? error.syscall : undefined
-  return SOCKET_SYSCALLS.has(syscall) ? new LocalSessionHostSocketError(code, error) : error
+  return SOCKET_SYSCALLS.has(syscall)
+    ? new LocalSessionHostSocketError(code, syscall, error)
+    : error
 }
 
 /** The Session Host did not answer within the client's wait. */

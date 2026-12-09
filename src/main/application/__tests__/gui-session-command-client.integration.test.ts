@@ -258,11 +258,12 @@ describe('GUI Session Host command client', () => {
     )
     if (!remote) throw new Error('Expected the configured GUI Session client.')
 
-    // Unreplayed, the reset reaches the window as the named unreachable-Host error.
+    // Unreplayed, the reset reaches the window named, saying the change may have been made.
     const failure = await Effect.runPromise(Effect.flip(remote))
     expect(failure).toMatchObject({
       name: 'LocalSessionHostSocketError',
-      message: 'The Session Host could not be reached.',
+      message:
+        'The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again.',
       cause: expect.objectContaining({ cause: reset }),
     })
     expect(execute).toHaveBeenCalledOnce()
