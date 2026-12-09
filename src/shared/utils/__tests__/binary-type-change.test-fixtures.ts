@@ -91,3 +91,37 @@ index 7898192..6178079 100644
 -a
 +b
 `
+
+/*
+ * Text that a multiline pattern reads as Git's binary line, which Git does not: a line whose
+ * content is `first\rGIT binary patch\rlast\r` (numstat 1 1), and a file named with U+2028 (a
+ * line separator to JavaScript, not to Git) around "GIT binary patch" that a symlink replaced.
+ */
+export const CR_CONTENT_DIFF = `diff --git a/cr.txt b/cr.txt
+index 7898192..27a39c0 100644
+--- a/cr.txt
++++ b/cr.txt
+@@ -1 +1 @@
+-a
++first\rGIT binary patch\rlast\r
+\\ No newline at end of file
+`
+
+export const LINE_SEPARATOR_NAME = 'x\u2028GIT binary patch\u2028y.txt'
+
+export const LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF = `diff --git a/${LINE_SEPARATOR_NAME} b/${LINE_SEPARATOR_NAME}
+deleted file mode 100644
+index ce01362..0000000
+--- a/${LINE_SEPARATOR_NAME}\t
++++ /dev/null
+@@ -1 +0,0 @@
+-hello
+diff --git a/${LINE_SEPARATOR_NAME} b/${LINE_SEPARATOR_NAME}
+new file mode 120000
+index 0000000..4cbb553
+--- /dev/null
++++ b/${LINE_SEPARATOR_NAME}\t
+@@ -0,0 +1 @@
++target.txt
+\\ No newline at end of file
+`

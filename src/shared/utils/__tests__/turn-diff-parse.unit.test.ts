@@ -7,6 +7,7 @@ import {
 } from '../turn-diff-parse'
 import {
   BINARY_TO_SYMLINK_DIFF,
+  CR_CONTENT_DIFF,
   SPACED_BINARY_TO_SYMLINK_DIFF,
   SPACED_EMPTY_TO_SYMLINK_DIFF,
   SPACED_SYMLINK_TO_BINARY_DIFF,
@@ -89,6 +90,16 @@ describe('parseTurnDiffFilesFromUnifiedDiff', () => {
     [SPACED_SYMLINK_TO_BINARY_DIFF, 'my link'],
   ])('counts no lines for a type change with a binary side', (diff, path) => {
     expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([{ path, additions: 0, deletions: 0 }])
+  })
+
+  /*
+   * Only a section's header holds Git's binary line, and Git ends lines only at LF: a line of
+   * content with CRs around "GIT binary patch" counted +0 -0 where numstat says 1 1.
+   */
+  it('counts the lines of a text section whose content reads like a binary line', () => {
+    expect(parseTurnDiffFilesFromUnifiedDiff(CR_CONTENT_DIFF)).toEqual([
+      { path: 'cr.txt', additions: 1, deletions: 1 },
+    ])
   })
 
   // Git ends a file line with a tab when the name has a space; a section without lines has none.

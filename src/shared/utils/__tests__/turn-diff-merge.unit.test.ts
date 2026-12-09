@@ -4,6 +4,8 @@ import { mergeFileDiffsByPath, splitUnifiedDiffIntoFileDiffs } from '../turn-dif
 import {
   BINARY_MODIFIED_DIFF,
   BINARY_TO_SYMLINK_DIFF,
+  LINE_SEPARATOR_NAME,
+  LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF,
   SPACED_BINARY_TO_SYMLINK_DIFF,
   SPACED_EMPTY_TO_SYMLINK_DIFF,
   SPACED_SYMLINK_TO_BINARY_DIFF,
@@ -251,6 +253,21 @@ describe('mergeFileDiffsByPath', () => {
       ['my empty', 1, 0, undefined],
       ['my text.txt', 1, 1, undefined],
     ])
+  })
+
+  // Git ends a line only at LF: U+2028 in a name is no line start, so it holds no binary line.
+  it('does not read a name with U+2028 around "GIT binary patch" as a binary section', () => {
+    const [deleted = '', created = ''] = LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF.split(/(?=^diff )/mu)
+
+    const [row, ...rest] = mergeFileDiffsByPath([
+      file(LINE_SEPARATOR_NAME, deleted, 0, 1),
+      file(LINE_SEPARATOR_NAME, created, 1, 0),
+    ])
+
+    expect(rest).toEqual([])
+    expect(row).toMatchObject({ path: LINE_SEPARATOR_NAME, additions: 1, deletions: 1 })
+    expect(row?.omitted).toBeUndefined()
+    expect(row?.diff).toContain('\nold mode 100644\nnew mode 120000\n')
   })
 
   it('leaves a binary file changed in place as Git prints it', () => {
