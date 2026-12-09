@@ -285,6 +285,7 @@ export function setupSessionSummaryHubHarness() {
   useCombinedVcsStatus.mockReset().mockReturnValue({
     local: null,
     localState: 'loaded',
+    localProblem: null,
     remote: null,
     remoteState: 'loaded',
     status: hubVcsStatus(),

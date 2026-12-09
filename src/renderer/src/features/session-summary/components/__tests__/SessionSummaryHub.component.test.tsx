@@ -89,6 +89,7 @@ describe('SessionSummaryHub', () => {
     useCombinedVcsStatus.mockReturnValue({
       local: null,
       localState: 'error',
+      localProblem: null,
       remote: null,
       remoteState: 'error',
       status: null,

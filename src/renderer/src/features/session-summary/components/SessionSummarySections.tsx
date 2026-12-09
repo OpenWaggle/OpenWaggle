@@ -28,6 +28,8 @@ interface WorkspaceSummarySectionInput {
   readonly vcsStatus: VcsStatus | null
   readonly remoteVcsState: 'loading' | 'loaded' | 'error' | 'unavailable'
   readonly localVcsState: 'loading' | 'loaded' | 'error' | 'unavailable'
+  /** The Host's sentence when the Session folder itself is gone, such as a deleted worktree. */
+  readonly localVcsProblem?: string | null
   readonly branches: readonly GitBranchInfo[]
   readonly branchBusy: boolean
   readonly branchError: string | null
@@ -52,6 +54,12 @@ function sectionTrigger(element: HTMLElement) {
   return element.closest('section')?.querySelector<HTMLElement>('button[aria-expanded]') ?? null
 }
 
+/** In place of the branch: the Host's sentence for a Session folder that is gone. */
+function MissingFolderRow({ problem }: { readonly problem: string | null | undefined }) {
+  if (!problem) return null
+  return <SessionSummaryRow icon={<GitBranch className="size-4" />} label={problem} />
+}
+
 export function WorkspaceSummarySection({
   input,
 }: {
@@ -65,6 +73,7 @@ export function WorkspaceSummarySection({
     vcsStatus,
     remoteVcsState,
     localVcsState,
+    localVcsProblem,
     branches,
     branchBusy,
     branchError,
@@ -111,6 +120,7 @@ export function WorkspaceSummarySection({
         />
       ) : null}
       <WorkspaceKindRow workspaceKind={workspaceKind} workingPath={workingPath} />
+      <MissingFolderRow problem={localVcsProblem} />
       {gitAvailable ? (
         <>
           {branchKnown ? (
