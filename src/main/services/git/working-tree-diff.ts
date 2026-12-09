@@ -31,6 +31,19 @@ const FAILED_TO_LOAD_DIFF_MESSAGE = 'Failed to load Git diff.'
 
 type LineCounts = ReadonlyMap<string, { readonly additions: number; readonly deletions: number }>
 
+/**
+ * How submodules are compared, as `git status` compares them: by the person's
+ * `diff.ignoreSubmodules`, which both commands honour. Unset, `git diff` still hides a submodule
+ * whose only change is untracked content while `git status` lists it, so `none` is set; as config,
+ * not the flag, it still yields to `submodule.<name>.ignore`, as Status does.
+ */
+async function submoduleDiffConfig(projectPath: string) {
+  const configured = await runGit(projectPath, ['config', '--get', 'diff.ignoreSubmodules'])
+  return configured.code === 0 && configured.stdout.trim() !== ''
+    ? []
+    : ['-c', 'diff.ignoreSubmodules=none']
+}
+
 /** The tree a repository with no commit yet is compared against: the empty tree. */
 async function baseRevision(root: string) {
   const head = await runGit(root, ['rev-parse', '--verify', '--quiet', 'HEAD'])
@@ -74,23 +87,16 @@ function withThresholdCounts(rows: readonly GitFileDiff[], counts: LineCounts) {
  * Tracked and staged changes against `base`, with the repository's own index: renames between
  * tracked files are paired, and an untracked file never is, as in Status and the commit dialog.
  */
-async function readTrackedRows(root: string, base: string, budget: DiffBudget) {
+async function readTrackedRows(
+  root: string,
+  base: string,
+  submodules: readonly string[],
+  budget: DiffBudget,
+) {
   const parser = createBoundedDiffParser(budget)
   const diffed = await streamGit(
     root,
-    [
-      ...PINNED_DIFF_CONFIG,
-      /*
-       * `git diff` hides a submodule whose only change is an untracked file, which Status lists. As
-       * a default, not the flag, it still yields to `submodule.<name>.ignore`, as Status does.
-       */
-      '-c',
-      'diff.ignoreSubmodules=none',
-      'diff',
-      ...PINNED_DIFF_OPTIONS,
-      '--find-renames',
-      base,
-    ],
+    [...PINNED_DIFF_CONFIG, ...submodules, 'diff', ...PINNED_DIFF_OPTIONS, '--find-renames', base],
     (chunk) => parser.push(chunk),
   )
   if (diffed.code !== 0) return { ok: false, message: diffed.stderr.trim() } as const
@@ -201,6 +207,19 @@ async function readUntrackedRows(root: string, untracked: readonly string[], bud
   return [...shown, ...rowsWithoutContent]
 }
 
+/** `-Subproject commit <sha>` then `+Subproject commit <sha>-dirty`: the commit did not change. */
+const DIRTY_ONLY_SUBMODULE = /^-Subproject commit ([0-9a-f]+)\n\+Subproject commit \1-dirty$/mu
+
+/**
+ * A submodule whose commit did not change, only its content, is +1 -1 in the patch (the `-dirty`
+ * line) but 0 0 in `git diff --numstat`, which Status counts. Its row counts as Status does.
+ */
+function withSubmoduleCounts(row: GitFileDiff) {
+  if (!DIRTY_ONLY_SUBMODULE.test(row.diff)) return row
+  const counted: GitFileDiff = { ...row, additions: 0, deletions: 0 }
+  return counted
+}
+
 function byPath(left: GitFileDiff, right: GitFileDiff) {
   if (left.path === right.path) return 0
   return left.path < right.path ? -1 : 1
@@ -221,13 +240,14 @@ function failure(code: 'unknown' | 'diff-too-large', message: string) {
  */
 export async function getWorkingTreeDiff(projectPath: string) {
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
-  const [base, listing] = await Promise.all([
+  const [base, listing, submodules] = await Promise.all([
     baseRevision(root),
     listUntrackedFiles(root, UNTRACKED_DIFF_FILE_LIMIT),
+    submoduleDiffConfig(root),
   ])
   if (base === null) return failure('unknown', FAILED_TO_LOAD_DIFF_MESSAGE)
   const budget = createDiffBudget(WORKING_TREE_DIFF_BUDGET, WORKING_TREE_DIFF_HEADER_BUDGET)
-  const tracked = await readTrackedRows(root, base, budget)
+  const tracked = await readTrackedRows(root, base, submodules, budget)
   if (!tracked.ok) return failure('unknown', tracked.message || FAILED_TO_LOAD_DIFF_MESSAGE)
   const untracked = listing?.paths ?? []
   const trackedPaths = new Set(tracked.rows.map((row) => row.path))
@@ -239,7 +259,7 @@ export async function getWorkingTreeDiff(projectPath: string) {
   const notListed = (listing?.total ?? 0) - untracked.length
   const result: GitDiffResult = {
     ok: true,
-    files: [...tracked.rows, ...untrackedRows].sort(byPath),
+    files: [...tracked.rows.map(withSubmoduleCounts), ...untrackedRows].sort(byPath),
     ...(notListed > 0 ? { untrackedNotListed: notListed } : {}),
     ...(listing === null ? { untrackedUnavailable: true } : {}),
   }
