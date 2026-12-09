@@ -23,6 +23,30 @@ new file mode 100644
 +second
 `
 
+/** `link.txt` replaced by a symlink, as Git prints it, and one other file. */
+const TYPE_CHANGE_DIFF = [
+  'diff --git a/link.txt b/link.txt',
+  'deleted file mode 100644',
+  '--- a/link.txt',
+  '+++ /dev/null',
+  '@@ -1 +0,0 @@',
+  '-hello',
+  'diff --git a/link.txt b/link.txt',
+  'new file mode 120000',
+  '--- /dev/null',
+  '+++ b/link.txt',
+  '@@ -0,0 +1 @@',
+  '+target.txt',
+  '\\ No newline at end of file',
+  'diff --git a/other.txt b/other.txt',
+  '--- a/other.txt',
+  '+++ b/other.txt',
+  '@@ -1 +1 @@',
+  '-a',
+  '+b',
+  '',
+].join('\n')
+
 describe('parseTurnDiffFilesFromUnifiedDiff', () => {
   it('returns per-file additions/deletions sorted by path', () => {
     const files = parseTurnDiffFilesFromUnifiedDiff(SAMPLE_DIFF)
@@ -30,6 +54,20 @@ describe('parseTurnDiffFilesFromUnifiedDiff', () => {
       { path: 'src/a.ts', additions: 2, deletions: 0 },
       { path: 'src/b.ts', additions: 1, deletions: 1 },
     ])
+  })
+
+  /*
+   * Git prints a file whose type changed as two sections of one path, so a Turn's summary listed
+   * it twice and the transcript's card counted one file more than the Turns tab.
+   */
+  it('lists a file whose type changed once, its two sections summed', () => {
+    const files = parseTurnDiffFilesFromUnifiedDiff(TYPE_CHANGE_DIFF)
+
+    expect(files).toEqual([
+      { path: 'link.txt', additions: 1, deletions: 1 },
+      { path: 'other.txt', additions: 1, deletions: 1 },
+    ])
+    expect([sumInsertions(files), sumDeletions(files)]).toEqual([2, 2])
   })
 
   it('totals insertions/deletions across files', () => {

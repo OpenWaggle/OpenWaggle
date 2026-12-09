@@ -16,15 +16,9 @@ import {
   GIT_PARSE_INT_RADIX,
   GIT_RAW_PATHS,
 } from './status-constants'
-import {
-  buildChangedFiles,
-  type LineStats,
-  parseNumstat,
-  parsePorcelain,
-  parseUnifiedDiff,
-} from './status-parse'
-import { resolveUntrackedStatus } from './status-untracked-stats'
-import { getWorkingTreeDiff } from './working-tree-diff'
+import { buildChangedFiles, type LineStats, parsePorcelain, parseUnifiedDiff } from './status-parse'
+import { resolveNumstat, resolveUntrackedStatus, successfulNumstat } from './status-untracked-stats'
+import { baseRevision, getWorkingTreeDiff } from './working-tree-diff'
 
 const NOT_A_REPOSITORY_MESSAGE = 'Selected folder is not a Git repository.'
 const STATUS_READ_FAILED_MESSAGE = 'Could not read the working tree.'
@@ -203,11 +197,12 @@ async function loadGitStatusCommandResults(projectPath: string) {
     runGit(projectPath, [...numstat, '--numstat', '-z'], { env: englishGitMessages() }),
     runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}']),
   ])
+  const counted = await numstatAgainstBase(projectPath, numstat, numstatHeadResult)
   return {
     branchResult,
     porcelainResult,
-    ...(await numstatsWithoutFailedFilter(projectPath, numstat, {
-      numstatHeadResult,
+    ...(await numstatsWithoutFailedFilter(projectPath, numstat, submodules, counted.base, {
+      numstatHeadResult: counted.numstatHeadResult,
       unstagedNumstatResult,
     })),
     stagedNumstatResult,
@@ -220,9 +215,30 @@ async function loadGitStatusCommandResults(projectPath: string) {
  * ended them: the Working tree list shows those files unreadable with no counts, and the others
  * keep theirs in both. Any other failure is kept, as before.
  */
+/**
+ * The numstat against the tree the Working tree list compares with: HEAD, or before the first
+ * commit the empty tree. Summing the staged and unstaged numstats there counted a staged file
+ * edited again twice, so Status, the header and the commit dialog disagreed with the tree.
+ */
+async function numstatAgainstBase(
+  projectPath: string,
+  numstat: readonly string[],
+  numstatHeadResult: GitExecResult,
+) {
+  if (numstatHeadResult.code === 0) return { base: 'HEAD', numstatHeadResult }
+  const base = await baseRevision(projectPath)
+  if (base === null || base === 'HEAD') return { base: 'HEAD', numstatHeadResult }
+  const counted = await runGit(projectPath, [...numstat, '--numstat', '-z', base], {
+    env: englishGitMessages(),
+  })
+  return { base, numstatHeadResult: counted }
+}
+
 async function numstatsWithoutFailedFilter(
   projectPath: string,
   numstat: readonly string[],
+  submodules: readonly string[],
+  base: string,
   first: {
     readonly numstatHeadResult: GitExecResult
     readonly unstagedNumstatResult: GitExecResult
@@ -232,11 +248,11 @@ async function numstatsWithoutFailedFilter(
   if (failed === null) return first
   // Root-relative paths, checked from the root: a project may be a subfolder of its repository.
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
-  const filtered = await trackedFilesOfFailedFilter(root, failed.stderr, 'HEAD')
+  const filtered = await trackedFilesOfFailedFilter(root, failed.stderr, base, submodules)
   if (filtered === null) return first
   const { pathspecs } = filtered
   const [numstatHeadResult, unstagedNumstatResult] = await Promise.all([
-    runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD', ...pathspecs]),
+    runGit(projectPath, [...numstat, '--numstat', '-z', base, ...pathspecs]),
     runGit(projectPath, [...numstat, '--numstat', '-z', ...pathspecs]),
   ])
   return { numstatHeadResult, unstagedNumstatResult }
@@ -261,33 +277,6 @@ function parseAheadBehind(upstreamResult: Awaited<ReturnType<typeof runGit>>) {
     ahead: Number.parseInt(aheadStr ?? '0', GIT_PARSE_INT_RADIX) || 0,
     behind: Number.parseInt(behindStr ?? '0', GIT_PARSE_INT_RADIX) || 0,
   }
-}
-
-function successfulNumstat(result: Awaited<ReturnType<typeof runGit>>) {
-  return result.code === 0 ? parseNumstat(result.stdout) : new Map<string, LineStats>()
-}
-
-function resolveNumstat(
-  numstatHeadResult: Awaited<ReturnType<typeof runGit>>,
-  staged: ReadonlyMap<string, LineStats>,
-  unstaged: ReadonlyMap<string, LineStats>,
-  untracked: ReadonlyMap<string, LineStats>,
-) {
-  if (numstatHeadResult.code === 0) {
-    const combined = parseNumstat(numstatHeadResult.stdout)
-    // A file taken out of the index but kept on disk keeps the counts of its deletion, as the tree does.
-    for (const [path, stats] of untracked) if (!combined.has(path)) combined.set(path, stats)
-    return combined
-  }
-  const merged = new Map(staged)
-  for (const [path, stats] of unstaged) {
-    const current = merged.get(path)
-    merged.set(path, {
-      additions: (current?.additions ?? 0) + stats.additions,
-      deletions: (current?.deletions ?? 0) + stats.deletions,
-    })
-  }
-  return merged
 }
 
 function summarizeChangeKind(

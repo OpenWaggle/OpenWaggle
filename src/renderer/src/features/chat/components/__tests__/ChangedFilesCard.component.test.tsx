@@ -1,5 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import type { TurnCheckpointSummary } from '@shared/types/turn-diff'
+import { parseTurnDiffFilesFromUnifiedDiff } from '@shared/utils/turn-diff-parse'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChangedFilesCardStore } from '../../state/changed-files-card-store'
@@ -24,6 +25,30 @@ vi.mock('@/shared/lib/ipc', () => ({
 vi.mock('@/shared/lib/logger', () => ({
   createRendererLogger: () => ({ warn: vi.fn() }),
 }))
+
+/** `link.txt` replaced by a symlink, as Git prints it, and one other file. */
+const TYPE_CHANGE_DIFF = [
+  'diff --git a/link.txt b/link.txt',
+  'deleted file mode 100644',
+  '--- a/link.txt',
+  '+++ /dev/null',
+  '@@ -1 +0,0 @@',
+  '-hello',
+  'diff --git a/link.txt b/link.txt',
+  'new file mode 120000',
+  '--- /dev/null',
+  '+++ b/link.txt',
+  '@@ -0,0 +1 @@',
+  '+target.txt',
+  '\\ No newline at end of file',
+  'diff --git a/other.txt b/other.txt',
+  '--- a/other.txt',
+  '+++ b/other.txt',
+  '@@ -1 +1 @@',
+  '-a',
+  '+b',
+  '',
+].join('\n')
 
 function turn(overrides: Partial<TurnCheckpointSummary> = {}) {
   return {
@@ -108,6 +133,21 @@ describe('ChangedFilesCard', () => {
     expect(screen.getByText('60 additions, 12 deletions')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open diff' }))
     expect(onOpenTurnDiff).toHaveBeenCalledWith('anchor-1', 'src/a.ts')
+  })
+
+  /*
+   * Main reads a card's files from the Turn's stored diff (`parseTurnDiffFilesFromUnifiedDiff`).
+   * Git prints a file whose type changed as two sections, so the card listed it twice, under one
+   * React key, and said "3 changed files" where the Turns tab listed 2.
+   */
+  it('counts a file whose type changed once, with both of its sides', async () => {
+    mockGetTurnDiffFiles.mockResolvedValue(parseTurnDiffFilesFromUnifiedDiff(TYPE_CHANGE_DIFF))
+    renderCard({ turn: turn({ insertions: 2, deletions: 2 }) })
+
+    await waitFor(() => expect(screen.getByText('2 changed files')).toBeInTheDocument())
+    const rows = screen.getAllByRole('button', { name: /^link\.txt/ })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent(/\+1.*1/u)
   })
 
   it('groups expanded rows under directory rows that toggle their subtree', async () => {

@@ -152,28 +152,44 @@ const GLOB_SPECIAL = /^[*?[\\]$/u
  * `inDiff`; null when no form does. A literal pathspec also matches everything under a folder of
  * that name (a tracked `data.bin/` a `data.bin` file replaced), so it is a `glob` one with one
  * code point escaped, which Git matches as a whole path. Git also compares a pathspec's text with
- * each path before it matches it as a pattern, so `data.bi\\n` leaves out a file literally named
- * `data.bi\\n` too (no name has a backslash on Windows): the escape moves to an earlier code point
- * while that text is a path the diff could list. A path outside the diff is never shown anyway.
+ * each path before it matches it as a pattern, as a file and as a folder, so `data.bi\\n` leaves
+ * out a file literally named `data.bi\\n` and everything under a folder of that name too (no name
+ * has a backslash on Windows): the escape moves to an earlier code point while that text is a path
+ * the diff could list or one of its folders (`taken`). A path outside the diff is never shown.
  * Code points, not UTF-16 units: a backslash between an emoji's surrogates broke both halves.
  */
-function fileExclusion(entry: string, inDiff: ReadonlySet<string>) {
+function fileExclusion(entry: string, taken: ReadonlySet<string>) {
   const points = Array.from(entry)
   const escaped = points.map((point) => (GLOB_SPECIAL.test(point) ? `\\${point}` : point))
   for (let index = points.length - 1; index >= 0; index -= 1) {
     const point = points[index] ?? ''
     if (point === '/' || GLOB_SPECIAL.test(point)) continue
     const pattern = escaped.with(index, `\\${point}`).join('')
-    if (!inDiff.has(pattern)) return `:(top,exclude,glob)${pattern}`
+    if (!taken.has(pattern)) return `:(top,exclude,glob)${pattern}`
   }
-  return null
+  // A name of glob characters only (`*`, `?/[`): their own escapes already make it a pattern.
+  const pattern = escaped.join('')
+  return pattern !== entry && !taken.has(pattern) ? `:(top,exclude,glob)${pattern}` : null
+}
+
+/** The paths `inDiff` and every folder above one: the texts no exclusion may have. */
+function takenTexts(inDiff: Iterable<string>) {
+  const taken = new Set<string>()
+  for (const entry of inDiff) {
+    taken.add(entry)
+    for (let slash = entry.indexOf('/'); slash !== -1; slash = entry.indexOf('/', slash + 1)) {
+      taken.add(entry.slice(0, slash))
+    }
+  }
+  return taken
 }
 
 /** Pathspecs for the whole repository but the files `paths`, or null if one cannot be made. */
-function everythingBut(paths: Iterable<string>, inDiff: ReadonlySet<string>) {
+function everythingBut(paths: Iterable<string>, inDiff: Iterable<string>) {
+  const taken = takenTexts(inDiff)
   const exclusions: string[] = []
   for (const entry of paths) {
-    const exclusion = fileExclusion(entry, inDiff)
+    const exclusion = fileExclusion(entry, taken)
     if (exclusion === null) return null
     exclusions.push(exclusion)
   }
@@ -221,12 +237,19 @@ async function workingCopiesGitReads(root: string) {
  * more than `EXCLUSION_LIMIT` files or a command line's worth (`exclusionsFitCommandLine`) would
  * be left out: the caller keeps its failure.
  */
-export async function trackedFilesOfFailedFilter(root: string, stderr: string, base: string) {
+export async function trackedFilesOfFailedFilter(
+  root: string,
+  stderr: string,
+  base: string,
+  submodules: readonly string[],
+) {
   if (!FAILED_CLEAN_FILTER.test(stderr)) return null
   const working = await workingCopiesGitReads(root)
   if (working === null) return null
   const listed = await runGit(root, [
     ...GIT_RAW_PATHS,
+    // The retry's submodule configuration, so it lists the paths the retry can show.
+    ...submodules,
     '-c',
     'diff.autoRefreshIndex=false',
     'diff',
@@ -245,7 +268,7 @@ export async function trackedFilesOfFailedFilter(root: string, stderr: string, b
   const filtered = await filesOfFailedFilter(root, stderr, [...working.read])
   if (filtered.size === 0 || filtered.size > EXCLUSION_LIMIT) return null
   // Every path the diff against `base` or the index could list: no exclusion may match one.
-  const pathspecs = everythingBut(filtered, new Set([...changed.keys(), ...working.unstaged]))
+  const pathspecs = everythingBut(filtered, [...changed.keys(), ...working.unstaged])
   if (pathspecs === null || !exclusionsFitCommandLine(pathspecs)) return null
   const files = new Map([...filtered].map((entry) => [entry, changed.get(entry) ?? 'M']))
   return { files, pathspecs }

@@ -41,7 +41,7 @@ async function listShownUntrackedFiles(root: string, untrackedHidden: boolean) {
 }
 
 /** The tree a repository with no commit yet is compared against: the empty tree. */
-async function baseRevision(root: string) {
+export async function baseRevision(root: string) {
   const head = await runGit(root, ['rev-parse', '--verify', '--quiet', 'HEAD'])
   if (head.code === 0) return 'HEAD'
   const empty = await runGit(root, ['hash-object', '-t', 'tree', '--stdin'], { input: '' })
@@ -121,7 +121,7 @@ async function readTrackedRows(
 ) {
   const first = await diffTracked(root, base, submodules, budget, [])
   if (first.ok) return first
-  const filtered = await trackedFilesOfFailedFilter(root, first.message, base)
+  const filtered = await trackedFilesOfFailedFilter(root, first.message, base, submodules)
   if (filtered === null) return first
   const retried = await diffTracked(root, base, submodules, budget, filtered.pathspecs)
   if (!retried.ok) return retried

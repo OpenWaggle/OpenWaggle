@@ -1,12 +1,17 @@
-import { appendFile, mkdir, rm, symlink, utimes, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import {
+  breakFilter,
+  counts,
+  repositoryWithFilterFiles,
+  treeAgreeingWithStatus,
+  writePast,
+} from './failed-filter.test-harness'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
-/** A modification time well before any index write, so no file is racily clean. */
-const PAST = new Date('2020-01-01T00:00:00Z')
 /** The paths a retry leaves out at most, and one more. */
 const MOST_FILTERED = 1_000
 const TOO_MANY_FILTERED = 1_001
@@ -43,10 +48,6 @@ async function repositoryWithBrokenTrackedFilter(filtered: readonly string[]) {
   await git(repository, ['config', 'filter.broken.clean', 'false'])
   await git(repository, ['config', 'filter.broken.required', 'true'])
   return repository
-}
-
-function counts(files: readonly { path: string; additions: number; deletions: number }[]) {
-  return files.map((file) => `${file.path} +${String(file.additions)} -${String(file.deletions)}`)
 }
 
 /*
@@ -113,20 +114,26 @@ describe(
      * The exclusions' length cap was Windows' on every platform, so 450 such files failed on macOS.
      * Elsewhere it is half of macOS's argument space: these 1,000 take about 70 KB.
      */
-    it('lists as many of the filter’s files as a retry leaves out, at an ordinary path length', async () => {
-      const names = ordinaryPaths(MOST_FILTERED)
-      const repository = await repositoryWithBrokenTrackedFilter(names)
-      for (const name of names) await appendFile(path.join(repository, name), 'changed\n')
-      await appendFile(path.join(repository, 'other.txt'), 'two\n')
+    // About 70,000 characters: past Windows' command line, where the length cap keeps the failure.
+    it.skipIf(process.platform === 'win32')(
+      'lists as many of the filter’s files as a retry leaves out, at an ordinary path length',
+      async () => {
+        const names = ordinaryPaths(MOST_FILTERED)
+        const repository = await repositoryWithBrokenTrackedFilter(names)
+        for (const name of names) await appendFile(path.join(repository, name), 'changed\n')
+        await appendFile(path.join(repository, 'other.txt'), 'two\n')
 
-      const diff = await getGitDiff(repository)
+        const diff = await getGitDiff(repository)
 
-      if (!diff.ok) throw new Error(diff.message)
-      expect(diff.files.filter((file) => file.omitted === 'unreadable')).toHaveLength(MOST_FILTERED)
-      expect(counts(diff.files.filter((file) => file.omitted === undefined))).toEqual([
-        'other.txt +1 -0',
-      ])
-    })
+        if (!diff.ok) throw new Error(diff.message)
+        expect(diff.files.filter((file) => file.omitted === 'unreadable')).toHaveLength(
+          MOST_FILTERED,
+        )
+        expect(counts(diff.files.filter((file) => file.omitted === undefined))).toEqual([
+          'other.txt +1 -0',
+        ])
+      },
+    )
 
     // The same paths, one more: within the length cap, so the count is what keeps the failure.
     it('still fails when more of the filter’s files changed than a retry leaves out', async () => {
@@ -161,41 +168,6 @@ describe(
     })
   },
 )
-
-/** Writes `content` to `file` with a modification time Git trusts. */
-async function writePast(repository: string, file: string, content: string) {
-  await mkdir(path.dirname(path.join(repository, file)), { recursive: true })
-  await writeFile(path.join(repository, file), content)
-  await utimes(path.join(repository, file), PAST, PAST)
-}
-
-/** A repository with `files` committed under `*.bin filter=broken`, the filter still working. */
-async function repositoryWithFilterFiles(files: Readonly<Record<string, string>>) {
-  const { repository } = await createRepositoryWithWorktree()
-  await writePast(repository, '.gitattributes', '*.bin filter=broken\n')
-  for (const [file, content] of Object.entries(files)) await writePast(repository, file, content)
-  await git(repository, ['add', '--all'])
-  await git(repository, ['commit', '-m', 'Filter files'])
-  return repository
-}
-
-async function breakFilter(repository: string) {
-  await git(repository, ['config', 'filter.broken.clean', 'false'])
-  await git(repository, ['config', 'filter.broken.required', 'true'])
-}
-
-/** The tree and Status list the same paths with the same counts, and the same totals. */
-async function treeAgreeingWithStatus(repository: string) {
-  const diff = await getGitDiff(repository)
-  if (!diff.ok) throw new Error(diff.message)
-  const status = await getGitStatus(repository)
-  const sum = (key: 'additions' | 'deletions') =>
-    diff.files.reduce((total, file) => total + file[key], 0)
-  expect(counts(status.changedFiles)).toEqual(counts(diff.files))
-  expect([status.additions, status.deletions]).toEqual([sum('additions'), sum('deletions')])
-  const omitted = (file: string) => diff.files.find((row) => row.path === file)?.omitted ?? null
-  return { diff, omitted }
-}
 
 /*
  * The retry left out every file of the failed filter that differs from HEAD, and a literal
@@ -253,46 +225,6 @@ describe(
       expect(counts(diff.files)).toEqual(['data.bin +0 -0', 'data.bin/inner.txt +0 -2'])
       expect(omitted('data.bin')).toBe('unreadable')
       expect(diff.files.find((row) => row.path === 'data.bin')?.diff).toContain('new file mode')
-    })
-
-    /*
-     * The exclusion escapes the name's last character. Split by UTF-16 unit, an emoji's two
-     * surrogates were split by the backslash, each half reached Git as U+FFFD and the exclusion
-     * matched nothing, so the retry failed as the first run had.
-     */
-    it('leaves out a filter file whose name ends in an emoji', async () => {
-      const repository = await repositoryWithFilterFiles({
-        'assets/logo😀': 'logo\n',
-        'other.txt': 'one\n',
-      })
-      await writePast(repository, '.gitattributes', 'assets/** filter=broken\n')
-      await git(repository, ['add', '.gitattributes'])
-      await git(repository, ['commit', '-m', 'Filter the assets'])
-      await breakFilter(repository)
-      await appendFile(path.join(repository, 'assets/logo😀'), 'changed\n')
-      await appendFile(path.join(repository, 'other.txt'), 'two\n')
-
-      const { diff, omitted } = await treeAgreeingWithStatus(repository)
-
-      expect(counts(diff.files)).toEqual(['assets/logo😀 +0 -0', 'other.txt +1 -0'])
-      expect(omitted('assets/logo😀')).toBe('unreadable')
-    })
-
-    /*
-     * Git compares a pathspec's text with each path before it matches it as a pattern, so the
-     * exclusion `data.bi\\n` also left out a changed file literally named `data.bi\\n`.
-     */
-    it('keeps a changed file named as the exclusion of a filter file reads', async () => {
-      const twin = 'data.bi\\n'
-      const repository = await repositoryWithFilterFiles({ 'data.bin': 'data\n', [twin]: 'a\n' })
-      await breakFilter(repository)
-      await appendFile(path.join(repository, 'data.bin'), 'changed\n')
-      await appendFile(path.join(repository, twin), 'b\n')
-
-      const { diff, omitted } = await treeAgreeingWithStatus(repository)
-
-      expect(counts(diff.files)).toEqual(['data.bi\\n +1 -0', 'data.bin +0 -0'])
-      expect([omitted('data.bin'), omitted(twin)]).toEqual(['unreadable', null])
     })
 
     it('keeps a filter file a symlink replaced, which no filter reads', async () => {

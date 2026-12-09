@@ -1,6 +1,6 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import { describe, expect, it } from 'vitest'
-import { mergeFileDiffsByPath } from '../turn-diff-parse'
+import { mergeFileDiffsByPath, splitUnifiedDiffIntoFileDiffs } from '../turn-diff-parse'
 
 const file = (
   path: string,
@@ -20,9 +20,10 @@ const ADDED = 'diff --git a/link.txt b/link.txt\nnew file mode 120000\n'
 const ADDED_HUNK = '--- /dev/null\n+++ b/link.txt\n@@ -0,0 +1 @@\n+target.txt\n'
 
 /*
- * Ported from main's `mergeDiffsByPath` (status-handler-merge.unit.test.ts at 8d12df6ff), whose
- * loss let a file whose type changed reach the diff panel as two rows with one card id. Sorting
- * is no longer the merge's: each caller keeps the order it gives.
+ * Ported from main's `mergeDiffsByPath` (status-handler-merge.unit.test.ts at 8d12df6ff), which
+ * main ran only before the first commit, so a file whose type changed reached the diff panel as
+ * two rows with one card id in any repository with a commit. Sorting is no longer the merge's:
+ * each caller keeps the order it gives.
  */
 describe('mergeFileDiffsByPath', () => {
   it.each([
@@ -57,14 +58,86 @@ describe('mergeFileDiffsByPath', () => {
     expect(mergeFileDiffsByPath(input)).toEqual(expected)
   })
 
-  it('keeps both sections of a type change, each once, with the counts summed', () => {
+  /*
+   * The diff library reads the first file of a patch, so two sections of a type change drew only
+   * the deletion. One modification holds both: both modes, one hunk of the old lines then the new.
+   */
+  it('writes a type change as one modification holding both sides, with the counts summed', () => {
     const merged = mergeFileDiffsByPath([
       file('link.txt', `${DELETED}${DELETED_HUNK}`, 0, 1),
       file('link.txt', `${ADDED}${ADDED_HUNK}`, 1, 0),
     ])
 
     expect(merged).toEqual([
-      file('link.txt', `${DELETED}${DELETED_HUNK}${ADDED}${ADDED_HUNK}`, 1, 1),
+      file(
+        'link.txt',
+        [
+          'diff --git a/link.txt b/link.txt',
+          'old mode 100644',
+          'new mode 120000',
+          '--- a/link.txt',
+          '+++ b/link.txt',
+          '@@ -1 +1 @@',
+          '-hello',
+          '+target.txt',
+          '',
+        ].join('\n'),
+        1,
+        1,
+      ),
+    ])
+  })
+
+  it('takes both object ids, several hunks, an empty side and CRLF lines into the one hunk', () => {
+    const emptyFile = 'diff --git a/e b/e\ndeleted file mode 100644\nindex e69de29..0000000\n'
+    const link = [
+      'diff --git a/e b/e',
+      'new file mode 120000',
+      'index 0000000..4cbb553',
+      '--- /dev/null',
+      '+++ b/e',
+      '@@ -0,0 +1,2 @@',
+      '+a\r',
+      '@@ -0,0 +3 @@',
+      '+b',
+      '\\ No newline at end of file',
+      '',
+    ].join('\n')
+
+    const [merged] = mergeFileDiffsByPath([file('e', emptyFile, 0, 0), file('e', link, 3, 0)])
+
+    expect(merged?.diff).toBe(
+      [
+        'diff --git a/e b/e',
+        'old mode 100644',
+        'new mode 120000',
+        'index e69de29..4cbb553',
+        '--- a/e',
+        '+++ b/e',
+        '@@ -0,0 +1,2 @@',
+        '+a\r',
+        '+b',
+        '\\ No newline at end of file',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('joins two sections of one path as text when one is not a whole file', () => {
+    const changed = 'diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,2 +1,2 @@\n x\n-y\n+z\n'
+    const merged = mergeFileDiffsByPath([file('a', DELETED, 0, 0), file('a', changed, 1, 1)])
+
+    expect(merged).toEqual([file('a', `${DELETED}${changed}`, 1, 1)])
+  })
+
+  it('writes a Turn’s type change the same way', () => {
+    const patch = `${DELETED}${DELETED_HUNK}${ADDED}${ADDED_HUNK}`
+
+    expect(splitUnifiedDiffIntoFileDiffs(patch).map((row) => row.diff)).toEqual([
+      mergeFileDiffsByPath([
+        file('link.txt', `${DELETED}${DELETED_HUNK}`, 0, 1),
+        file('link.txt', `${ADDED}${ADDED_HUNK}`, 1, 0),
+      ])[0]?.diff,
     ])
   })
 

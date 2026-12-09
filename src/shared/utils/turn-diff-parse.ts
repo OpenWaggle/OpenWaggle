@@ -2,24 +2,37 @@ import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
 
 /**
- * Parse a unified diff into per-file additions/deletions summaries, sorted by path.
+ * Parse a unified diff into per-file additions/deletions summaries, one per path, sorted by path.
+ * Git prints a file whose type changed as two sections of one path; their counts are summed, as
+ * `--numstat` counts the path and the Turns tab lists it once.
  *
  * Self-contained by design: counts +/- hunk lines and ignores the +++/--- file
  * headers, so it needs no git invocation and no diff library.
  */
 export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
   const normalized = diff.replace(/\r\n/g, '\n').trim()
-  const files: TurnDiffFileSummary[] = []
-  if (normalized.length === 0) return files
+  if (normalized.length === 0) return []
 
   const chunks = normalized.split(/^diff --git /m).filter((chunk) => chunk.trim().length > 0)
 
+  const byPath = new Map<string, TurnDiffFileSummary>()
   for (const chunk of chunks) {
     const summary = summarizeChunk(chunk)
-    if (summary) files.push(summary)
+    if (!summary) continue
+    const known = byPath.get(summary.path)
+    byPath.set(
+      summary.path,
+      known === undefined
+        ? summary
+        : {
+            path: summary.path,
+            additions: known.additions + summary.additions,
+            deletions: known.deletions + summary.deletions,
+          },
+    )
   }
 
-  const sorted: TurnDiffFileSummary[] = files.toSorted((left, right) =>
+  const sorted: TurnDiffFileSummary[] = [...byPath.values()].toSorted((left, right) =>
     left.path.localeCompare(right.path),
   )
   return sorted
@@ -106,12 +119,100 @@ function mergedOmission(first: GitDiffOmission | undefined, second: GitDiffOmiss
   return first === 'binary' || second === 'binary' ? 'binary' : (first ?? second)
 }
 
+/** A whole file's deletion or creation, read from its section of a diff. */
+interface WholeFileSide {
+  readonly diffLine: string
+  readonly mode: string
+  readonly objectId: string | undefined
+  readonly fileLine: string | undefined
+  /** Its `-` or `+` lines, each missing-newline marker after its own line. */
+  readonly lines: readonly string[]
+  readonly count: number
+}
+
+const WHOLE_FILE_MODE = {
+  '-': /^deleted file mode (?<mode>\d+)$/u,
+  '+': /^new file mode (?<mode>\d+)$/u,
+}
+const INDEX_LINE = /^index (?<before>[0-9a-f]+)\.\.(?<after>[0-9a-f]+)/u
+const FILE_LINE_PREFIX = { '-': '--- ', '+': '+++ ' }
+
+/** The mode, object id and file line a section's header gives the side `sign`. */
+function headerFields(header: readonly string[], sign: '-' | '+') {
+  let mode: string | undefined
+  let objectId: string | undefined
+  let fileLine: string | undefined
+  for (const line of header) {
+    mode = WHOLE_FILE_MODE[sign].exec(line)?.groups?.mode ?? mode
+    const ids = INDEX_LINE.exec(line)?.groups
+    objectId = (sign === '-' ? ids?.before : ids?.after) ?? objectId
+    if (line.startsWith(FILE_LINE_PREFIX[sign])) fileLine = line
+  }
+  return { mode, objectId, fileLine }
+}
+
+/** The section `diff` as the whole file's deletion (`-`) or creation (`+`), or null. */
+function wholeFileSide(diff: string, sign: '-' | '+') {
+  const lines = (diff.endsWith('\n') ? diff.slice(0, -1) : diff).split('\n')
+  const firstHunk = lines.findIndex((line) => line.startsWith('@@'))
+  const header = lines.slice(1, firstHunk === -1 ? undefined : firstHunk)
+  const body =
+    firstHunk === -1 ? [] : lines.slice(firstHunk).filter((line) => !line.startsWith('@@'))
+  // A context line, or the other side's, is no whole file's deletion or creation.
+  if (body.some((line) => !line.startsWith(sign) && !line.startsWith('\\'))) return null
+  const { mode, objectId, fileLine } = headerFields(header, sign)
+  if (mode === undefined) return null
+  const count = body.filter((line) => line.startsWith(sign)).length
+  const side: WholeFileSide = {
+    diffLine: lines[0] ?? '',
+    mode,
+    objectId,
+    fileLine,
+    lines: body,
+    count,
+  }
+  return side
+}
+
+/** A hunk header's range for `count` lines from the first. */
+function hunkRange(count: number) {
+  if (count === 0) return '0,0'
+  return count === 1 ? '1' : `1,${String(count)}`
+}
+
+/**
+ * A type change as one modification, so a card draws both sides (the diff library reads the
+ * first file of a patch, and two sections drew only the deletion): both modes, the two object
+ * ids, and one hunk with the old side's lines then the new side's, each missing-newline marker
+ * kept after its own line. Null unless `first` deletes the whole file and `second` creates it.
+ */
+function typeChangePatch(first: GitFileDiff, second: GitFileDiff) {
+  const before = wholeFileSide(first.diff, '-')
+  const after = wholeFileSide(second.diff, '+')
+  if (before === null || after === null) return null
+  const ids =
+    before.objectId === undefined || after.objectId === undefined
+      ? []
+      : [`index ${before.objectId}..${after.objectId}`]
+  const lines = [before.diffLine, `old mode ${before.mode}`, `new mode ${after.mode}`, ...ids]
+  if (before.count + after.count > 0) {
+    lines.push(
+      before.fileLine ?? (after.fileLine ?? '').replace(/^\+\+\+ ("?)b\//u, '--- $1a/'),
+      after.fileLine ?? (before.fileLine ?? '').replace(/^--- ("?)a\//u, '+++ $1b/'),
+      `@@ -${hunkRange(before.count)} +${hunkRange(after.count)} @@`,
+      ...before.lines,
+      ...after.lines,
+    )
+  }
+  return `${lines.join('\n')}\n`
+}
+
 function mergeFileDiff(first: GitFileDiff, second: GitFileDiff) {
   const omitted = mergedOmission(first.omitted, second.omitted)
   if (omitted === undefined) {
     const merged: GitFileDiff = {
       path: first.path,
-      diff: joinPatches(first.diff, second.diff),
+      diff: typeChangePatch(first, second) ?? joinPatches(first.diff, second.diff),
       additions: first.additions + second.additions,
       deletions: first.deletions + second.deletions,
     }
@@ -133,7 +234,8 @@ function mergeFileDiff(first: GitFileDiff, second: GitFileDiff) {
  * file a symlink replaced, or the reverse) as two sections, its deletion and its creation; the
  * diff panel keys a card by path, and two cards of one path take the whole panel down.
  *
- * A merged row keeps both patches and sums their counts, as main's working-tree diff did. If a
+ * A merged row sums the counts, as `--numstat` and Status count the path, and a type change is
+ * written as one modification holding both sides (`typeChangePatch`); other sections are joined. If a
  * section has no lines the row has none either: its headers, so no partial file passes for a
  * whole one. A binary side makes the row binary with no line counts, as `git diff --numstat`
  * (`-`) and Status count it; a row too large to show keeps both sections' counts.
