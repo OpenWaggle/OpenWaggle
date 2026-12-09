@@ -26,7 +26,7 @@ import {
   waitForTerminalScopeOperation,
 } from './terminal-operation-queue'
 import type { TerminalRecord } from './terminal-records'
-import { coldReplaySessionBoundary, coldTerminalReplay } from './terminal-replay'
+import { coldTerminalReplay, savedColdReplaySessionBoundary } from './terminal-replay'
 import type { TerminalRuntime } from './terminal-runtime'
 import { clampReplay, endedSnapshot, missingCwdSnapshot } from './terminal-open-snapshots'
 import { validateTerminalCwd } from './terminal-shell'
@@ -215,7 +215,7 @@ function createTerminalRecord(
   const persisted = coldTerminalReplay(decision.persisted)
   created.scrollback.append(persisted)
   if (decision.persisted.length > 0) {
-    context.runtime.history.append(created.key, coldReplaySessionBoundary(decision.persisted))
+    context.runtime.history.append(created.key, savedColdReplaySessionBoundary(decision.persisted))
   }
   adoptPreOpenInput(context, created)
   context.runtime.spawn(created, input.cols, input.rows)
@@ -233,7 +233,9 @@ async function restartExistingTerminal(
   const replay = coldTerminalReplay(previous)
   record.scrollback.reset()
   record.scrollback.append(replay)
-  if (previous.length > 0) runtime.history.append(record.key, coldReplaySessionBoundary(previous))
+  if (previous.length > 0) {
+    runtime.history.append(record.key, savedColdReplaySessionBoundary(previous))
+  }
   runtime.spawn(record, input.cols, input.rows)
   return runningSnapshot(record, replay)
 }

@@ -23,13 +23,17 @@ interface FailedReadQuery {
 const errorsAtLastSuccess = new WeakMap<FailedReadQuery, number>()
 
 /**
- * A query's refetch interval. A query that polls (`interval` is a number, such as an active action
- * run, a running Workspace setup or a working agent) keeps polling at it whatever its last read
- * answered. Otherwise a failed query is read again after a backoff when waiting can heal its
- * failure (`sessionHostFailureHealsByWaiting`), and any other failure is not read again on a
- * timer: it would answer the same. A Host resync reads it again, and so does the window becoming
- * visible again where the query asks for it (`refetchFailedReadOnFocus`, or Project Actions'
- * `refetchOnWindowFocus: true`).
+ * A query's refetch interval. While its last read succeeded, that is `interval`. A failed read
+ * never polls faster than the backoff for that many failures in a row (5 s, 10 s, 20 s, 40 s, then
+ * every 60 s). A query that polls (`interval` is a number, such as an active action run, a running
+ * Workspace setup or a working agent) reads again after the longer of the two whatever the failure,
+ * since its interval comes from the data of its last successful read, which a refusal never
+ * changes: an active run or setup is not stuck on one failed read, and a lasting refusal costs at
+ * most one request a minute. The first successful read returns it to `interval`. A query that does
+ * not poll is read again after the backoff only when waiting can heal its failure
+ * (`sessionHostFailureHealsByWaiting`); any other failure would answer the same. A Host resync
+ * reads a failed query again at once, and so does the window becoming visible again where the
+ * query asks for it (`refetchFailedReadOnFocus`, or Project Actions' `refetchOnWindowFocus: true`).
  */
 export function retryFailedRead(query: FailedReadQuery, interval: number | false = false) {
   const { state } = query
@@ -37,14 +41,14 @@ export function retryFailedRead(query: FailedReadQuery, interval: number | false
     if (state.status === 'success') errorsAtLastSuccess.set(query, state.errorUpdateCount)
     return interval
   }
-  if (interval !== false) return interval
-  const message = state.error instanceof Error ? state.error.message : String(state.error)
-  if (!sessionHostFailureHealsByWaiting(message)) return false
   const failures = state.errorUpdateCount - (errorsAtLastSuccess.get(query) ?? 0)
-  return Math.min(
+  const backoff = Math.min(
     FAILED_READ_RETRY_MS * FAILED_READ_BACKOFF_FACTOR ** Math.max(failures - 1, 0),
     FAILED_READ_RETRY_MAX_MS,
   )
+  if (interval !== false) return Math.max(interval, backoff)
+  const message = state.error instanceof Error ? state.error.message : String(state.error)
+  return sessionHostFailureHealsByWaiting(message) ? backoff : false
 }
 
 /**

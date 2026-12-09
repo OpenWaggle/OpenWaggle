@@ -110,10 +110,11 @@ export function makeBrowserPreviewAutomationLifecycleOperations(
       ),
     resize: (scope, input) =>
       withAgentAccess(
-        browserPreviewAutomationPrecondition(() => ({
-          record: requireBrowserPreviewAutomationRecord(scope, input),
-          viewport: resolveBrowserPreviewAutomationViewport(input),
-        })).pipe(
+        // The size first: finding a named tab makes it current, which a refusal must not do.
+        browserPreviewAutomationPrecondition(() => {
+          const viewport = resolveBrowserPreviewAutomationViewport(input)
+          return { record: requireBrowserPreviewAutomationRecord(scope, input), viewport }
+        }).pipe(
           Effect.flatMap(({ record, viewport }) =>
             browserPreviewAutomationSyncEffect(() => {
               browserPreviewManager.setViewport(record.owner.sender, record.previewId, viewport)
