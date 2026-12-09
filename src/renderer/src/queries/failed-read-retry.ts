@@ -23,9 +23,11 @@ interface FailedReadQuery {
 const errorsAtLastSuccess = new WeakMap<FailedReadQuery, number>()
 
 /**
- * A query's refetch interval: `interval` while it holds an answer, and a backoff while it failed
- * in a way waiting can heal (`sessionHostFailureHealsByWaiting`). Any other failure is not read
- * again on a timer: it would answer the same, and a Host resync or the window's focus reads it.
+ * A query's refetch interval. A query that polls (`interval` is a number, such as an active action
+ * run, a running Workspace setup or a working agent) keeps polling at it whatever its last read
+ * answered. Otherwise a failed query is read again after a backoff when waiting can heal its
+ * failure (`sessionHostFailureHealsByWaiting`), and any other failure is not read again on a
+ * timer: it would answer the same, and a Host resync or the window's focus reads it.
  */
 export function retryFailedRead(query: FailedReadQuery, interval: number | false = false) {
   const { state } = query
@@ -33,6 +35,7 @@ export function retryFailedRead(query: FailedReadQuery, interval: number | false
     if (state.status === 'success') errorsAtLastSuccess.set(query, state.errorUpdateCount)
     return interval
   }
+  if (interval !== false) return interval
   const message = state.error instanceof Error ? state.error.message : String(state.error)
   if (!sessionHostFailureHealsByWaiting(message)) return false
   const failures = state.errorUpdateCount - (errorsAtLastSuccess.get(query) ?? 0)
