@@ -200,6 +200,39 @@ function refusesNull(schema: unknown) {
   return isMatching(P.record(P.string, P._), schema) && !Check(schema, null)
 }
 
+function jsonArrayIn(text: string) {
+  if (!text.trimStart().startsWith('[')) return undefined
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return Array.isArray(parsed) ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The arguments with each array a model sent as JSON text (`attachmentPaths: "[\"/a.md\"]"`)
+ * decoded, for the properties the action takes an array in. Coercion, Pi's and `Value.Convert`
+ * alike, wraps a lone value as the array's one item, so the whole text became one attachment path
+ * and the launch failed with ENOENT. Pi's own `edit` tool decodes its `edits` the same way. Any
+ * other value, and text that is no JSON array, is left for the check to judge.
+ */
+export function decodeJsonArrayArguments(params: unknown) {
+  if (!isMatching(P.record(P.string, P._), params) || Array.isArray(params)) return params
+  const action = typeof params.action === 'string' ? params.action : undefined
+  const variant = sessionsToolParameterVariants.find(
+    (candidate) => variantActionName(candidate) === action,
+  )
+  if (variant === undefined) return params
+  const decoded = Object.entries(variant.properties).flatMap(([key, schema]) => {
+    const value = params[key]
+    if (typeof value !== 'string' || keywordsOf(schema).type !== 'array') return []
+    const array = jsonArrayIn(value)
+    return array === undefined ? [] : [[key, array] as const]
+  })
+  return decoded.length === 0 ? params : { ...params, ...Object.fromEntries(decoded) }
+}
+
 /**
  * The flattened provider schema cannot express per-action required fields, so enforce the
  * selected variant's contract here with an error the model can act on.
@@ -220,7 +253,7 @@ export function assertSessionsToolActionArguments(
  */
 export function parseSessionsToolActionArguments(params: unknown) {
   const { action, variant } = variantForAction(params)
-  const normalized: unknown = structuredClone(params)
+  const normalized: unknown = structuredClone(decodeJsonArrayArguments(params))
   dropOptionalNulls(normalized, variant)
   const converted: unknown = Value.Convert(variant, normalized)
   checkVariant(action, variant, converted)
