@@ -47,9 +47,9 @@ const PERIOD_ACTIVE_FIELDS: ReadonlySet<string> = new Set([
   FIRST_THIS_MONTH,
   INSTALL_AGE,
 ])
-/** Fields `install.onboarding` keeps in its daily totals: the request context and country. */
-const DAILY_ONBOARDING_FIELDS: ReadonlySet<string> = new Set([
-  COUNT_FIELD,
+
+/** The request context and country, which `weekly.install.new` publishes for the same installs. */
+const CONTEXT_FIELDS: ReadonlySet<string> = new Set([
   'country',
   ...Object.keys(USAGE_STATISTICS_CONTEXT_FIELDS),
 ])
@@ -132,8 +132,9 @@ function hasRow(entry: BufferEntry, event: string, field: string, value: string)
 /** Whether a row belongs to a period only, never to the daily totals. */
 function isPeriodOnlyRow([event, field]: CountRow) {
   if (event === ACTIVE) return PERIOD_ACTIVE_FIELDS.has(field)
-  if (event === NEW) return field !== COUNT_FIELD
-  if (event === ONBOARDING) return !DAILY_ONBOARDING_FIELDS.has(field)
+  // `install.new` and `install.onboarding` come from the same first-day report, so a breakdown
+  // of either for a day could be subtracted from `weekly.install.new`'s: both keep only totals.
+  if (event === NEW || event === ONBOARDING) return field !== COUNT_FIELD
   return false
 }
 
@@ -161,7 +162,7 @@ function weekRows(entry: BufferEntry) {
   rows.push(
     ...entry.counts.filter(
       ([event, field]) =>
-        event === ONBOARDING && (field === COUNT_FIELD || !DAILY_ONBOARDING_FIELDS.has(field)),
+        event === ONBOARDING && (field === COUNT_FIELD || !CONTEXT_FIELDS.has(field)),
     ),
   )
   return rows.map((row) => renamed(WEEKLY_PREFIX, row))

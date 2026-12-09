@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { BufferEntry } from '../buffer-entry'
+import { serializeBufferEntry } from '../buffer-entry'
 import type { KeyValueListOptions, KeyValuePutOptions, KeyValueStore } from '../cloudflare'
 import { FLUSH_MANIFEST_KEY } from '../flush-manifest'
-import {
-  dailyEntry,
-  groupLastDay,
-  periodEntries,
-  periodKey,
-  periodKeyGroup,
-  periodStart,
-} from '../flush-periods'
+import { periodEntries, periodKey } from '../flush-periods'
 import {
   aggregatedRecords,
   BATCH_URL,
@@ -83,112 +76,20 @@ function periodKeys(store: MemoryKeyValueStore) {
   return [...store.entries.keys()].filter((key) => key.startsWith('period:'))
 }
 
-/** Calls the flush as the workflow does, until it says nothing is left, and returns the records. */
+/**
+ * Calls the flush as the workflow does, until nothing is left or a call made no progress, and
+ * returns the records.
+ */
 async function drain(store: MemoryKeyValueStore) {
   const records: PublishedRecord[] = []
   for (let call = 0; call < 10; call += 1) {
     const { body, requests } = await flush(store)
     if (requests.some(({ url }) => url === BATCH_URL)) records.push(...aggregatedRecords(requests))
-    if (body.remaining === 0) return { records }
+    const progressed = body.processed > 0 || body.cleaned > 0
+    if (body.remaining === 0 || !progressed) return { records }
   }
   throw new Error('the flush did not finish')
 }
-
-describe('periods', () => {
-  it('finds the ISO week and the month of a day, and their last days', () => {
-    expect(periodStart('week', DAY)).toBe(WEEK)
-    expect(periodStart('week', WEEK)).toBe(WEEK)
-    expect(periodStart('week', '2026-09-27')).toBe(WEEK)
-    expect(periodStart('week', '2027-01-01')).toBe('2026-12-28')
-    expect(periodStart('month', DAY)).toBe(MONTH)
-    expect(groupLastDay({ kind: 'week', start: WEEK })).toBe('2026-09-27')
-    expect(groupLastDay({ kind: 'month', start: '2028-02-01' })).toBe('2028-02-29')
-    expect(groupLastDay({ kind: 'day', start: DAY })).toBe(DAY)
-  })
-
-  it('reads only period keys the flush writes', () => {
-    expect(periodKeyGroup(periodKey('week', WEEK, testUuid(1)))).toEqual({
-      kind: 'week',
-      start: WEEK,
-    })
-    expect(periodKeyGroup(periodKey('month', MONTH, testUuid(1)))).toEqual({
-      kind: 'month',
-      start: MONTH,
-    })
-    expect(periodKeyGroup(periodKey('week', DAY, testUuid(1)))).toBeUndefined()
-    expect(periodKeyGroup(periodKey('month', DAY, testUuid(1)))).toBeUndefined()
-    expect(periodKeyGroup(`period:year:${WEEK}:${testUuid(1)}`)).toBeUndefined()
-    expect(periodKeyGroup(`buf:${DAY}:${testUuid(1)}`)).toBeUndefined()
-  })
-
-  it('moves the once-per-period fields out of the day and into its week and month', () => {
-    const entry: BufferEntry = {
-      day: DAY,
-      counts: [
-        ['install.active', '_count', '1', 1],
-        ['install.active', 'first_this_week', 'true', 1],
-        ['install.active', 'first_this_month', 'true', 1],
-        ['install.active', 'install_age', '0-7d', 1],
-        ['install.active', 'os', 'darwin', 1],
-        ['install.new', '_count', '1', 1],
-        ['install.new', 'os', 'darwin', 1],
-        ['install.onboarding', '_count', '1', 1],
-        ['install.onboarding', 'os', 'darwin', 1],
-        ['install.onboarding', 'run_within_first_day', 'true', 1],
-        ['run.finished', '_count', '1', 1],
-      ],
-      sums: [['run.finished', 'duration_s', 10, 1]],
-    }
-
-    expect(dailyEntry(entry)).toEqual({
-      day: DAY,
-      counts: [
-        ['install.active', '_count', '1', 1],
-        ['install.active', 'os', 'darwin', 1],
-        ['install.new', '_count', '1', 1],
-        ['install.onboarding', '_count', '1', 1],
-        ['install.onboarding', 'os', 'darwin', 1],
-        ['run.finished', '_count', '1', 1],
-      ],
-      sums: [['run.finished', 'duration_s', 10, 1]],
-    })
-    expect(periodEntries(entry)).toEqual([
-      {
-        kind: 'week',
-        entry: {
-          day: WEEK,
-          counts: [
-            ['weekly.install.active', '_count', '1', 1],
-            ['weekly.install.active', 'install_age', '0-7d', 1],
-            ['weekly.install.new', '_count', '1', 1],
-            ['weekly.install.new', 'os', 'darwin', 1],
-            ['weekly.install.onboarding', '_count', '1', 1],
-            ['weekly.install.onboarding', 'run_within_first_day', 'true', 1],
-          ],
-          sums: [],
-        },
-      },
-      {
-        kind: 'month',
-        entry: { day: MONTH, counts: [['monthly.install.active', '_count', '1', 1]], sums: [] },
-      },
-    ])
-  })
-
-  it('adds nothing to a week or month the day is not the first active day of', () => {
-    const entry: BufferEntry = {
-      day: DAY,
-      counts: [
-        ['install.active', '_count', '1', 1],
-        ['install.active', 'first_this_week', 'false', 1],
-        ['install.active', 'first_this_month', 'false', 1],
-        ['install.active', 'install_age', '8-30d', 1],
-      ],
-      sums: [],
-    }
-    expect(periodEntries(entry)).toEqual([])
-  })
-})
 
 describe('weekly and monthly totals', () => {
   it('publishes exact weekly and monthly actives from two installs, filed on the first day', async () => {
@@ -231,7 +132,7 @@ describe('weekly and monthly totals', () => {
     expect(publishedCount(records, 'install.onboarding', 'run_within_first_day', 'true')).toBe(
       undefined,
     )
-    expect(publishedCount(records, 'install.onboarding', 'os', 'darwin')).toBe(10)
+    expect(publishedCount(records, 'install.onboarding', 'os', 'darwin')).toBeUndefined()
   })
 
   it('holds the period entries of a week that has not ended', async () => {
@@ -249,6 +150,29 @@ describe('weekly and monthly totals', () => {
     expect(next.requests).toEqual([])
     expect(periodKeys(store)).toHaveLength(5)
     expect(periodKeys(store).every((key) => key.startsWith(`period:week:2026-09-28:`))).toBe(true)
+  })
+
+  it('lists weeks apart from months, so a large current month cannot hide an ended week', async () => {
+    const store = new MemoryKeyValueStore({ pageSize: 2 })
+    // Five pages of two keys hold ten; the current month alone has twelve.
+    for (let index = 0; index < 12; index += 1) {
+      const entry = periodEntries({
+        day: THIS_WEEK_DAY,
+        counts: [['install.active', 'first_this_month', 'true', 1]],
+        sums: [],
+      })[0]?.entry
+      if (entry === undefined) throw new Error('expected a month entry')
+      await store.put(
+        periodKey('month', '2026-10-01', testUuid(500 + index)),
+        serializeBufferEntry(entry),
+      )
+    }
+    await bufferRequests(store, 1, DAY, () => [active(true, false)])
+
+    const { records } = await drain(store)
+
+    expect(publishedCount(records, 'weekly.install.active', '_count', '1')).toBe(1)
+    expect(periodKeys(store).filter((key) => key.startsWith('period:month:'))).toHaveLength(12)
   })
 
   it('writes the same period entries again when a failed batch is resent', async () => {

@@ -12,6 +12,7 @@ import {
   groupExpiration,
   groupLastDay,
   PERIOD_KEY_PREFIX,
+  PERIOD_KINDS,
   periodEntries,
   periodKey,
 } from './flush-periods'
@@ -61,9 +62,11 @@ async function writePeriodEntries(
 }
 
 /**
- * The weeks and months, once every buffer key is listed. Their keys are listed afresh each call.
- * A call that sends a day only counts them, so the workflow calls again for an ended one; a call
- * with no day to send sends the oldest ended week or month.
+ * The weeks and months, once every buffer key is listed. Their keys are listed afresh each call,
+ * weeks and months apart, so a month with more keys than the listed pages cannot hide the weeks;
+ * within a kind, ended periods sort before the current one. A call that sends a day only counts
+ * them, so the workflow calls again for an ended one; a call with no day to send sends the
+ * oldest ended week or month.
  */
 export async function withPeriods(
   store: KeyValueStore,
@@ -73,9 +76,14 @@ export async function withPeriods(
   today: number,
 ) {
   if (!listing.complete) return days
-  const periods = await listBufferKeys(store, budget, undefined, PERIOD_KEY_PREFIX)
+  const listings = await Promise.all(
+    PERIOD_KINDS.map((kind) =>
+      listBufferKeys(store, budget, undefined, `${PERIOD_KEY_PREFIX}${kind}:`),
+    ),
+  )
+  const periods = { keys: listings.flatMap(({ keys }) => keys) }
   // Period keys past the listed pages make the workflow call again once this call progressed.
-  const unlisted = periods.complete ? 0 : 1
+  const unlisted = listings.every(({ complete }) => complete) ? 0 : 1
   if (days.group !== undefined) {
     const waiting = waitingPeriodKeys(periods.keys, today)
     return {
