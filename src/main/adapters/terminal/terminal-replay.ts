@@ -33,6 +33,16 @@ export const PREVIOUS_TERMINAL_SESSION_SEPARATOR =
   '\x1b[2m── Previous terminal session ──\x1b[0m\r\n'
 
 /**
+ * What separates a new shell's output from the history it starts below. The Host saves it after
+ * that history too, so a later cold replay still shows this banner and the old shell's last row:
+ * without it the new shell's first prompt, which starts with a carriage return, drew over that row.
+ */
+export function coldReplaySessionBoundary(history: string) {
+  const trailingLineBreak = history.endsWith('\n') ? '' : COLD_REPLAY_TRAILING_LINE_BREAK
+  return trailingLineBreak + COLD_REPLAY_STATE_BOUNDARY + PREVIOUS_TERMINAL_SESSION_SEPARATOR
+}
+
+/**
  * Builds a bounded, inert transcript for a fresh emulator/PTY generation.
  * The historical body comes first: even an unrecognized old control cannot
  * erase or restyle the boundary label or leak state into the new prompt.
@@ -51,6 +61,5 @@ export function coldTerminalReplay(history: string) {
     TERMINAL.MAX_SCROLLBACK_LINES - COLD_REPLAY_RESERVED_LINES,
     TERMINAL.MAX_SCROLLBACK_BYTES - reservedBytes,
   ).text
-  const trailingLineBreak = body.endsWith('\n') ? '' : COLD_REPLAY_TRAILING_LINE_BREAK
-  return body + trailingLineBreak + COLD_REPLAY_STATE_BOUNDARY + PREVIOUS_TERMINAL_SESSION_SEPARATOR
+  return body + coldReplaySessionBoundary(body)
 }
