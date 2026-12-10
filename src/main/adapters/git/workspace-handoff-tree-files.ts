@@ -1,0 +1,147 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { runGit } from './run-git'
+import { nulSeparatedEntries, streamGit } from './stream-git'
+
+export const SYMLINK_MODE = '120000'
+const REGULAR_FILE_MODES = new Set(['100644', '100755'])
+/** `:<old mode> <new mode> <old object> <new object> <status>`, one changed path of `diff-tree`. */
+const RAW_CHANGE =
+  /^:(?<oldMode>\d{6}) (?<newMode>\d{6}) (?<oldObject>[0-9a-f]+) (?<newObject>[0-9a-f]+) (?<status>[A-Z])/u
+
+/** One path that differs between two trees. With renames off: added, deleted, modified, retyped. */
+export interface TreeChange {
+  readonly path: string
+  readonly status: string
+  readonly oldMode: string
+  readonly newMode: string
+  readonly oldObject: string
+  readonly newObject: string
+}
+
+type ChangeHeader = Omit<TreeChange, 'path'>
+
+function changeHeader(entry: string) {
+  const groups = RAW_CHANGE.exec(entry)?.groups
+  if (!groups?.oldMode || !groups.newMode || !groups.status) return null
+  if (!groups.oldObject || !groups.newObject) return null
+  const header: ChangeHeader = {
+    oldMode: groups.oldMode,
+    newMode: groups.newMode,
+    oldObject: groups.oldObject,
+    newObject: groups.newObject,
+    status: groups.status,
+  }
+  return header
+}
+
+/** The paths that differ between two trees, read with plumbing no `diff.*` setting reaches. */
+export async function treeChanges(projectPath: string, from: string, to: string) {
+  const changes: TreeChange[] = []
+  let header: ChangeHeader | null = null
+  const entries = nulSeparatedEntries((entry) => {
+    if (header === null) {
+      header = changeHeader(entry)
+      return
+    }
+    changes.push({ path: entry, ...header })
+    header = null
+  })
+  const listed = await streamGit(
+    projectPath,
+    // With --ignore-submodules given, Git does not read a submodule's settings from .gitmodules.
+    [
+      ...['diff-tree', '-r', '-z', '--raw', '--no-abbrev', '--no-renames'],
+      ...['--ignore-submodules=none', from, to],
+    ],
+    (chunk) => entries.push(chunk),
+  )
+  entries.end()
+  if (listed.code !== 0) {
+    throw new Error(`Listing the changed files failed: ${listed.stderr.trim()}`)
+  }
+  return changes
+}
+
+/** Whether `change` leaves a regular file behind: a file a checkout writes through its filters. */
+export function writesRegularFile(change: TreeChange) {
+  return change.status !== 'D' && REGULAR_FILE_MODES.has(change.newMode)
+}
+
+async function treeGit(
+  cwd: string,
+  args: string[],
+  options: { readonly env: Readonly<Record<string, string>>; readonly input?: string },
+) {
+  const result = await runGit(cwd, args, options)
+  if (result.code === 0) return result.stdout.trim()
+  throw new Error(
+    `Git ${args[0] ?? ''} failed for a Workspace handoff: ${result.stderr.trim() || 'Git returned an error.'}`,
+  )
+}
+
+/** Runs `run` with the environment of an index of its own, read from `tree`. */
+async function withIndexOf<Result>(
+  cwd: string,
+  tree: string,
+  run: (env: Readonly<Record<string, string>>) => Promise<Result>,
+) {
+  const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-tree-'))
+  const env = { GIT_INDEX_FILE: path.join(scratchRoot, 'index') }
+  try {
+    await treeGit(cwd, ['read-tree', tree], { env })
+    return await run(env)
+  } finally {
+    await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+function nulList(paths: readonly string[]) {
+  return `${paths.join('\0')}\0`
+}
+
+/** `tree` without `paths`, written to the repository of `projectPath`. */
+export async function treeWithout(projectPath: string, tree: string, paths: readonly string[]) {
+  return withIndexOf(projectPath, tree, async (env) => {
+    await treeGit(projectPath, ['update-index', '--force-remove', '-z', '--stdin'], {
+      env,
+      input: nulList(paths),
+    })
+    return treeGit(projectPath, ['write-tree'], { env })
+  })
+}
+
+/**
+ * Writes `paths` as a checkout of `tree` writes them, over what is there. The paths are ones the
+ * handoff has just written or checked, so nothing a person holds is replaced.
+ */
+export async function checkOutFromTree(
+  workingPath: string,
+  tree: string,
+  paths: readonly string[],
+) {
+  if (paths.length === 0) return
+  await withIndexOf(workingPath, tree, async (env) => {
+    const top = await treeGit(workingPath, ['rev-parse', '--show-toplevel'], { env })
+    await treeGit(top, ['checkout-index', '--force', '-z', '--stdin'], {
+      env,
+      input: nulList(paths),
+    })
+  })
+}
+
+/**
+ * The object each of `paths` holds on disk in `workingPath`, in order: through the checkout's
+ * filters, or its bytes as they are with `raw`.
+ */
+export async function hashFiles(workingPath: string, paths: readonly string[], raw: boolean) {
+  if (paths.length === 0) return []
+  const top = await treeGit(workingPath, ['rev-parse', '--show-toplevel'], { env: {} })
+  const hashed = await treeGit(
+    top,
+    ['hash-object', ...(raw ? ['--no-filters'] : []), '--stdin-paths'],
+    { env: {}, input: `${paths.join('\n')}\n` },
+  )
+  return hashed.split('\n')
+}
