@@ -29,21 +29,25 @@ describe('a Workspace handoff refused after its patches reached the target', () 
 
   beforeEach(async () => {
     ;({ temporaryRoot, repository } = await createHandoffRepository())
-    await fs.writeFile(localIgnoreRules(), 'private.txt\n*.log\n')
+    await fs.writeFile(localIgnoreRules(), '*.log\n')
   })
 
   afterEach(async () => {
     await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
 
-  /**
-   * An edit, and a staged file an ignore rule matches. The check after apply reads the target
-   * without that file, so it refuses the handoff: the mismatch these cases use, with no submodule.
-   */
-  async function editSourceAndStageAnIgnoredFile() {
+  /** An edit and a new file, which {@link ignoreTheNewFile} turns into a refused handoff. */
+  async function editSourceAndAddAFile() {
     await fs.writeFile(at('src', 'e.txt'), 'two\n')
     await fs.writeFile(at('private.txt'), 'private\n')
-    await git(repository, ['add', '--force', 'private.txt'])
+  }
+
+  /**
+   * An ignore rule added after the capture: the check after apply then reads the target without
+   * the new file, so it refuses the handoff. The mismatch these cases use, with no submodule.
+   */
+  async function ignoreTheNewFile() {
+    await fs.writeFile(localIgnoreRules(), '*.log\nprivate.txt\n')
   }
 
   /** A worktree of the repository at its HEAD, as a person's other checkout. */
@@ -71,8 +75,9 @@ describe('a Workspace handoff refused after its patches reached the target', () 
   it(
     'leaves a new worktree clean at its HEAD, so the next send applies again',
     async () => {
-      await editSourceAndStageAnIgnoredFile()
+      await editSourceAndAddAFile()
       const seed = await capture(repository, 'refused-new')
+      await ignoreTheNewFile()
       const target = path.join(temporaryRoot, 'target')
       const created = await createGitWorktree(repository, {
         path: target,
@@ -97,7 +102,7 @@ describe('a Workspace handoff refused after its patches reached the target', () 
       await expect(statusWithIgnored(target)).resolves.toBe('')
 
       // With the cause of the refusal gone, the same retry carries the work.
-      await fs.writeFile(localIgnoreRules(), '')
+      await fs.writeFile(localIgnoreRules(), '*.log\n')
       await expect(refusalOf(apply)).resolves.toBe('applied')
       await expect(git(target, ['status', '--porcelain'])).resolves.toBe(
         await git(repository, ['status', '--porcelain']),
@@ -111,9 +116,10 @@ describe('a Workspace handoff refused after its patches reached the target', () 
     async () => {
       const target = await existingCheckout()
       await fs.writeFile(path.join(target, 'debug.log'), 'mine\n')
-      await editSourceAndStageAnIgnoredFile()
+      await editSourceAndAddAFile()
       const source = await capture(repository, 'refused-existing-source')
       const targetBefore = await capture(target, 'refused-existing-target')
+      await ignoreTheNewFile()
 
       const refusal = await refusalOf(() =>
         applyWorkspaceHandoffSeed({

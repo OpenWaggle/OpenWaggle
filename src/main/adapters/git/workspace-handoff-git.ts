@@ -60,23 +60,30 @@ export async function indexTree(workingPath: string) {
   return requiredGit(workingPath, ['write-tree'], 'Writing Workspace index snapshot')
 }
 
-export async function worktreeTree(workingPath: string, baseTree?: string) {
+/** The tree of a checkout's files: `baseTree`, then every file as `git add -A` reads it. */
+async function worktreeTree(workingPath: string, baseTree: string) {
   const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-'))
   const indexFile = path.join(scratchRoot, 'index')
   const env = { GIT_INDEX_FILE: indexFile }
   try {
-    await requiredGitWithEnv(
-      workingPath,
-      ['read-tree', baseTree ?? 'HEAD'],
-      env,
-      'Reading Workspace index',
-    )
+    await requiredGitWithEnv(workingPath, ['read-tree', baseTree], env, 'Reading Workspace index')
     // No pathspec: -A alone takes the whole tree, and GIT_LITERAL_PATHSPECS makes ":/" a file name.
     await requiredGitWithEnv(workingPath, ['add', '-A'], env, 'Snapshotting Workspace files')
     return await requiredGitWithEnv(workingPath, ['write-tree'], env, 'Writing Workspace snapshot')
   } finally {
     await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
   }
+}
+
+/**
+ * A checkout's index tree and the tree of its files, read over that index. A capture and every
+ * comparison with it read both this way: `git add -A` leaves a path it does not read as its base
+ * has it (a staged file an ignore rule matches, a submodule that is not checked out), so over
+ * another base the same files gave another tree.
+ */
+export async function workspaceTrees(workingPath: string) {
+  const index = await indexTree(workingPath)
+  return { indexTree: index, worktreeTree: await worktreeTree(workingPath, index) }
 }
 
 export async function applyTreeDelta(input: {

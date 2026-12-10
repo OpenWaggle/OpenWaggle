@@ -152,6 +152,24 @@ describe("a Workspace handoff under a person's Git configuration", () => {
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // The check after apply read the target's files over HEAD, where an ignored file is left out.
+  it(
+    'carries a staged file that core.excludesFile ignores',
+    async () => {
+      const ignoreRules = path.join(temporaryRoot, 'ignore')
+      await fs.writeFile(ignoreRules, 'private.txt\n')
+      await git(repository, ['config', 'core.excludesFile', ignoreRules])
+      await fs.writeFile(at('private.txt'), 'private\n')
+      await git(repository, ['add', '--force', 'private.txt'])
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'private.txt'), 'utf8')).resolves.toBe('private\n')
+      await expect(git(target, ['status', '--porcelain'])).resolves.toBe('A  private.txt')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   // The snapshot's commits were written as the person, who under user.useConfigOnly may be no one.
   it(
     'carries an edit for a person with no Git identity',

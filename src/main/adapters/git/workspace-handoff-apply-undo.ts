@@ -1,4 +1,4 @@
-import { applyTreeDelta, indexTree, worktreeTree } from './workspace-handoff-git'
+import { applyTreeDelta, workspaceTrees } from './workspace-handoff-git'
 
 /** Where a refused handoff apply stands, and the target's trees read before it. */
 interface RefusedApply {
@@ -37,14 +37,11 @@ async function undoRefusedApply(refused: RefusedApply) {
     cached: true,
     operation: 'Workspace handoff index undo patch',
   })
-  const [currentIndexTree, currentWorktreeTree] = await Promise.all([
-    indexTree(refused.workingPath),
-    worktreeTree(refused.workingPath),
-  ])
-  if (currentIndexTree !== refused.before.indexTree) {
+  const current = await workspaceTrees(refused.workingPath)
+  if (current.indexTree !== refused.before.indexTree) {
     throw new Error('its index still differs from the one it had.')
   }
-  if (currentWorktreeTree !== refused.before.worktreeTree) {
+  if (current.worktreeTree !== refused.before.worktreeTree) {
     throw new Error('its files still differ from the ones it had.')
   }
 }

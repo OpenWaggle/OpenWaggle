@@ -2,10 +2,9 @@ import { runGit } from './run-git'
 import { refusalAfterUndo } from './workspace-handoff-apply-undo'
 import {
   applyTreeDelta,
-  indexTree,
   requiredGit,
   snapshotCommit,
-  worktreeTree,
+  workspaceTrees,
 } from './workspace-handoff-git'
 
 const ZERO_OBJECT_ID = '0'.repeat(40)
@@ -48,8 +47,9 @@ export async function captureWorkspaceHandoffSeed(input: {
     ['rev-parse', '--verify', 'HEAD'],
     'Resolving Workspace HEAD',
   )
-  const stagedTree = await indexTree(input.workingPath)
-  const worktreeSnapshotTree = await worktreeTree(input.workingPath, stagedTree)
+  const { indexTree: stagedTree, worktreeTree: worktreeSnapshotTree } = await workspaceTrees(
+    input.workingPath,
+  )
   const stagedCommit = await snapshotCommit({
     workingPath: input.workingPath,
     tree: stagedTree,
@@ -81,27 +81,42 @@ export async function captureWorkspaceHandoffSeed(input: {
   return { sourceHead, snapshotRef }
 }
 
+/** The index tree and the worktree tree a handoff snapshot holds; `label` names it in an error. */
+async function snapshotTrees(projectPath: string, snapshotRef: string, label: string) {
+  const [indexTree, worktreeTree] = await Promise.all([
+    requiredGit(
+      projectPath,
+      ['rev-parse', `${snapshotRef}^1^{tree}`],
+      `Reading ${label} index tree`,
+    ),
+    requiredGit(
+      projectPath,
+      ['rev-parse', `${snapshotRef}^{tree}`],
+      `Reading ${label} worktree tree`,
+    ),
+  ])
+  return { indexTree, worktreeTree }
+}
+
+interface Trees {
+  readonly indexTree: string
+  readonly worktreeTree: string
+}
+
+function sameTrees(left: Trees, right: Trees) {
+  return left.indexTree === right.indexTree && left.worktreeTree === right.worktreeTree
+}
+
 export async function assertWorkspaceMatchesHandoffSeed(input: {
   readonly projectPath: string
   readonly workingPath: string
   readonly snapshotRef: string
 }) {
-  const [currentIndexTree, currentWorktreeTree, seedIndexTree, seedWorktreeTree] =
-    await Promise.all([
-      indexTree(input.workingPath),
-      worktreeTree(input.workingPath),
-      requiredGit(
-        input.projectPath,
-        ['rev-parse', `${input.snapshotRef}^1^{tree}`],
-        'Reading reserved handoff index tree',
-      ),
-      requiredGit(
-        input.projectPath,
-        ['rev-parse', `${input.snapshotRef}^{tree}`],
-        'Reading reserved handoff worktree tree',
-      ),
-    ])
-  if (currentIndexTree !== seedIndexTree || currentWorktreeTree !== seedWorktreeTree) {
+  const [current, seed] = await Promise.all([
+    workspaceTrees(input.workingPath),
+    snapshotTrees(input.projectPath, input.snapshotRef, 'reserved handoff'),
+  ])
+  if (!sameTrees(current, seed)) {
     throw new Error('Source Workspace changed after handoff admission.')
   }
 }
@@ -120,24 +135,13 @@ export async function applyWorkspaceHandoffSeed(input: {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed before the handoff state was applied.')
   }
-  const [currentIndexTree, currentWorktreeTree, headTree, seedIndexTree, seedWorktreeTree] =
-    await Promise.all([
-      indexTree(input.workingPath),
-      worktreeTree(input.workingPath),
-      requiredGit(input.workingPath, ['rev-parse', `${targetHead}^{tree}`], 'Reading target tree'),
-      requiredGit(
-        input.projectPath,
-        ['rev-parse', `${input.snapshotRef}^1^{tree}`],
-        'Reading handoff index tree',
-      ),
-      requiredGit(
-        input.projectPath,
-        ['rev-parse', `${input.snapshotRef}^{tree}`],
-        'Reading handoff worktree tree',
-      ),
-    ])
-  if (currentIndexTree === seedIndexTree && currentWorktreeTree === seedWorktreeTree) return
-  if (currentIndexTree !== headTree || currentWorktreeTree !== headTree) {
+  const [before, headTree, seed] = await Promise.all([
+    workspaceTrees(input.workingPath),
+    requiredGit(input.workingPath, ['rev-parse', `${targetHead}^{tree}`], 'Reading target tree'),
+    snapshotTrees(input.projectPath, input.snapshotRef, 'handoff'),
+  ])
+  if (sameTrees(before, seed)) return
+  if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
 
@@ -162,11 +166,7 @@ export async function applyWorkspaceHandoffSeed(input: {
       operation: 'Workspace handoff worktree patch',
     })
     applied.worktree = true
-    const [appliedIndexTree, appliedWorktreeTree] = await Promise.all([
-      indexTree(input.workingPath),
-      worktreeTree(input.workingPath),
-    ])
-    if (appliedIndexTree !== seedIndexTree || appliedWorktreeTree !== seedWorktreeTree) {
+    if (!sameTrees(await workspaceTrees(input.workingPath), seed)) {
       throw new Error('Target Workspace did not match the handoff snapshot after apply.')
     }
   } catch (refusal) {
@@ -174,7 +174,7 @@ export async function applyWorkspaceHandoffSeed(input: {
       projectPath: input.projectPath,
       workingPath: input.workingPath,
       snapshotRef: input.snapshotRef,
-      before: { indexTree: currentIndexTree, worktreeTree: currentWorktreeTree },
+      before,
       applied,
     })
   }
@@ -195,39 +195,13 @@ export async function restoreWorkspaceHandoffSeed(input: {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed after the handoff state was applied.')
   }
-  const [
-    currentIndexTree,
-    currentWorktreeTree,
-    appliedIndexTree,
-    appliedWorktreeTree,
-    targetIndexTree,
-    targetWorktreeTree,
-  ] = await Promise.all([
-    indexTree(input.workingPath),
-    worktreeTree(input.workingPath),
-    requiredGit(
-      input.projectPath,
-      ['rev-parse', `${input.appliedSnapshotRef}^1^{tree}`],
-      'Reading applied handoff index tree',
-    ),
-    requiredGit(
-      input.projectPath,
-      ['rev-parse', `${input.appliedSnapshotRef}^{tree}`],
-      'Reading applied handoff worktree tree',
-    ),
-    requiredGit(
-      input.projectPath,
-      ['rev-parse', `${input.targetSnapshotRef}^1^{tree}`],
-      'Reading target rollback index tree',
-    ),
-    requiredGit(
-      input.projectPath,
-      ['rev-parse', `${input.targetSnapshotRef}^{tree}`],
-      'Reading target rollback worktree tree',
-    ),
+  const [current, applied, target] = await Promise.all([
+    workspaceTrees(input.workingPath),
+    snapshotTrees(input.projectPath, input.appliedSnapshotRef, 'applied handoff'),
+    snapshotTrees(input.projectPath, input.targetSnapshotRef, 'target rollback'),
   ])
-  if (currentIndexTree === targetIndexTree && currentWorktreeTree === targetWorktreeTree) return
-  if (currentIndexTree !== appliedIndexTree || currentWorktreeTree !== appliedWorktreeTree) {
+  if (sameTrees(current, target)) return
+  if (!sameTrees(current, applied)) {
     throw new Error('Target Workspace changed after handoff apply; rollback preserved user edits.')
   }
 
@@ -247,11 +221,7 @@ export async function restoreWorkspaceHandoffSeed(input: {
     cached: false,
     operation: 'Workspace handoff rollback worktree patch',
   })
-  const [restoredIndexTree, restoredWorktreeTree] = await Promise.all([
-    indexTree(input.workingPath),
-    worktreeTree(input.workingPath),
-  ])
-  if (restoredIndexTree !== targetIndexTree || restoredWorktreeTree !== targetWorktreeTree) {
+  if (!sameTrees(await workspaceTrees(input.workingPath), target)) {
     throw new Error('Target Workspace did not match its snapshot after handoff rollback.')
   }
 }
