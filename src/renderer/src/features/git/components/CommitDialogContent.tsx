@@ -82,7 +82,7 @@ function CommitStatusSummary({
     <div className="flex items-center justify-between rounded-md border border-border bg-bg px-3 py-2">
       <div className="text-sm text-text-secondary">
         {status
-          ? `${selectedCount}/${status.filesChanged} files selected • +${status.additions} / -${status.deletions}`
+          ? `${selectedCount}/${status.filesChanged} files selected • +${status.additions} -${status.deletions}`
           : 'Git status unavailable'}
       </div>
       <Button
@@ -168,7 +168,7 @@ function ChangedFilesSelector({
                 </span>
                 <span className="shrink-0 text-xs text-text-tertiary">
                   {file.additions > 0 ? `+${file.additions}` : ''}
-                  {file.additions > 0 && file.deletions > 0 ? ' / ' : ''}
+                  {file.additions > 0 && file.deletions > 0 ? ' ' : ''}
                   {file.deletions > 0 ? `-${file.deletions}` : ''}
                 </span>
               </>

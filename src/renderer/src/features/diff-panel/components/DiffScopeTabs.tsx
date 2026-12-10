@@ -154,7 +154,7 @@ export function DiffScopeTabs({
 function turnLabel(turn: TurnCheckpointSummary) {
   const name = `Turn ${String(turn.turnIndex + 1)}`
   if (turn.insertions === 0 && turn.deletions === 0) return name
-  return `${name} (+${String(turn.insertions)} −${String(turn.deletions)})`
+  return `${name} (+${String(turn.insertions)} -${String(turn.deletions)})`
 }
 
 function tabClass(active: boolean) {

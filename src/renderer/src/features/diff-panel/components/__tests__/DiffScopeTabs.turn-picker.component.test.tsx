@@ -32,7 +32,7 @@ describe('turn picker', () => {
     )
 
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Turn 1 (+3 −1)',
+      'Turn 1 (+3 -1)',
       'Turn 2',
     ])
   })
