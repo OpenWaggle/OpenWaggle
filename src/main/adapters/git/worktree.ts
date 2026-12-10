@@ -12,7 +12,7 @@ import {
 } from '../../services/git/git-mutation-bounds'
 import { runWithGitMutationLock, runWithGitMutationLocks } from '../../services/git/mutation-lock'
 import { isGitRepository, runGit } from './run-git'
-import { classifyRemoveError, worktreeFailure } from './worktree-failures'
+import { createFailure, removeFailure, worktreeFailure } from './worktree-failures'
 import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
 
 function runWorktreeGit(projectPath: string, args: string[], signal?: AbortSignal) {
@@ -25,20 +25,6 @@ function throwIfGitAborted(signal?: AbortSignal, result?: { readonly aborted?: b
   const error = new Error('Git operation was aborted.')
   error.name = 'AbortError'
   throw error
-}
-
-function classifyCreateError(stderr: string) {
-  const lower = stderr.toLowerCase()
-  if (lower.includes('is not a valid ref') || lower.includes('invalid reference')) {
-    return worktreeFailure('base-ref-not-found', stderr.trim() || 'Base ref not found.')
-  }
-  if (lower.includes('already exists')) {
-    if (lower.includes('branch')) {
-      return worktreeFailure('branch-exists', stderr.trim() || 'Worktree branch already exists.')
-    }
-    return worktreeFailure('worktree-exists', stderr.trim() || 'Worktree path already exists.')
-  }
-  return worktreeFailure('unknown', stderr.trim() || 'Failed to create worktree.')
 }
 
 /**
@@ -220,7 +206,16 @@ async function createGitWorktreeUnlocked(
 
   const result = await runWorktreeGit(projectPath, addArgs, options.signal)
   throwIfGitAborted(options.signal, result)
-  if (result.code !== 0) return classifyCreateError(result.stderr)
+  if (result.code !== 0) {
+    return createFailure({
+      projectPath,
+      worktreePath,
+      branch,
+      baseRef,
+      createsBranch: branchExists.code !== 0,
+      failed: result,
+    })
+  }
 
   const value: GitWorktreeMutationResult = {
     ok: true,
@@ -257,7 +252,14 @@ async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktr
   const args = ['worktree', 'remove', worktreePath, ...checked.force]
 
   const result = await runGit(projectPath, args)
-  if (result.code !== 0) return classifyRemoveError(result.stderr)
+  if (result.code !== 0) {
+    return removeFailure({
+      projectPath,
+      worktreePath,
+      forced: checked.force.length > 0,
+      failed: result,
+    })
+  }
 
   const value: GitWorktreeMutationResult = {
     ok: true,
