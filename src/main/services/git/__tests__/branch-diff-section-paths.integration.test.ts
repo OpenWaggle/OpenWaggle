@@ -1,10 +1,11 @@
-import { rename, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getGitBranchDiff } from '../status-service'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
+const EXECUTABLE_MODE = 0o755
 
 interface Row {
   readonly path: string
@@ -19,18 +20,17 @@ function counted(rows: readonly Row[]) {
     .toSorted(([left], [right]) => (left < right ? -1 : 1))
 }
 
+type Change = (at: (name: string) => string, repository: string) => Promise<void>
+
 /** Commits `before` on main, then `after` on a feature branch, and reads the Branch diff. */
-async function branchRows(
-  before: Readonly<Record<string, string>>,
-  after: (at: (name: string) => string) => Promise<void>,
-) {
+async function branchRows(before: Change, after: Change) {
   const { repository } = await createRepositoryWithWorktree()
   const at = (name: string) => path.join(repository, name)
-  for (const [name, text] of Object.entries(before)) await writeFile(at(name), text)
+  await before(at, repository)
   await git(repository, ['add', '--all'])
   await git(repository, ['commit', '-m', 'Before'])
   await git(repository, ['switch', '--create', 'feature'])
-  await after(at)
+  await after(at, repository)
   await git(repository, ['add', '--all'])
   await git(repository, ['commit', '-m', 'After'])
   const diff = await getGitBranchDiff(repository, 'main')
@@ -46,7 +46,10 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
   it.skipIf(process.platform === 'win32')('unquotes the names Git quotes', async () => {
     const names = ['\u0001ctl.txt', 'back\\slash.txt', 'quote"name.txt', 'tab\there.txt']
     const rows = await branchRows(
-      { ...Object.fromEntries(names.map((name) => [name, 'one\n'])), 'tab\tmove.txt': 'r\n' },
+      async (at) => {
+        for (const name of names) await writeFile(at(name), 'one\n')
+        await writeFile(at('tab\tmove.txt'), 'r\n')
+      },
       async (at) => {
         for (const name of names) await writeFile(at(name), 'two\n')
         await rename(at('tab\tmove.txt'), at('tab\tmoved.txt'))
@@ -54,5 +57,41 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
     )
 
     expect(rows).toEqual([...names.map((name) => [name, 1, 1]), ['tab\tmoved.txt', 0, 0]])
+  })
+
+  /*
+   * "diff --git a/X b/Y" is ambiguous when X holds " b/". The Branch tab read every path from it,
+   * so each row under "a b/c" was named like "c/edit.txt b/a b/c/edit.txt".
+   */
+  it('names each file under a folder whose name holds " b/"', async () => {
+    const rows = await branchRows(
+      async (at) => {
+        await mkdir(at('a b/c'), { recursive: true })
+        await writeFile(at('a b/c/edit.txt'), 'x\n')
+        await writeFile(at('a b/c/gone.txt'), 'g\n')
+        await writeFile(at('a b/c/move.txt'), 'm1\nm2\nm3\n')
+        await writeFile(at('a b/c/mode.sh'), 'echo\n')
+        await writeFile(at('a b/c/bin.dat'), Buffer.from([0, 1]))
+      },
+      async (at, repository) => {
+        await writeFile(at('a b/c/edit.txt'), 'y\n')
+        await rm(at('a b/c/gone.txt'))
+        await rename(at('a b/c/move.txt'), at('a b/c/moved.txt'))
+        await writeFile(at('a b/c/bin.dat'), Buffer.from([0, 2]))
+        await writeFile(at('a b/c/new.txt'), 'n\n')
+        // On disk where Git reads modes, and through the index where it does not (Windows).
+        await chmod(at('a b/c/mode.sh'), EXECUTABLE_MODE)
+        await git(repository, ['update-index', '--chmod=+x', 'a b/c/mode.sh'])
+      },
+    )
+
+    expect(rows).toEqual([
+      ['a b/c/bin.dat', 0, 0],
+      ['a b/c/edit.txt', 1, 1],
+      ['a b/c/gone.txt', 0, 1],
+      ['a b/c/mode.sh', 0, 0],
+      ['a b/c/moved.txt', 0, 0],
+      ['a b/c/new.txt', 1, 0],
+    ])
   })
 })

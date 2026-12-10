@@ -66,9 +66,12 @@ function fileLinePath(line: string, marker: '--- ' | '+++ ') {
   return text.startsWith(side) ? text.slice(side.length) : null
 }
 
-/** The path of a `diff --git` header's rest, `a/<path> b/<path>`, quoted alike on both sides. */
+/**
+ * The path of a `diff --git` header's rest, `a/<path> b/<path>`. Ambiguous when the path holds
+ * " b/", but both sides name one path unless a rename or copy line says otherwise, quoted alike,
+ * so the second half of the rest is `b/<path>`: the Working tree's rule (`diffHeaderPath`).
+ */
 function headerSidesPath(rest: string) {
-  if (!rest.startsWith('"')) return / b\/(.+)$/su.exec(rest)?.[1] ?? null
   const side = headerPathText(rest.slice(Math.ceil(rest.length / HEADER_HALVES)))
   return side.startsWith('b/') ? side.slice('b/'.length) : null
 }

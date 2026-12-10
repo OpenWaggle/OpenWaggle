@@ -7,6 +7,7 @@ import {
   QUOTED_HEADER_ONLY_DIFF,
   QUOTED_NAMES_DIFF,
   RENAMED_AND_EDITED_DIFF,
+  SPACED_FOLDER_DIFF,
 } from './git-section-paths.test-fixtures'
 
 interface Counted {
@@ -52,5 +53,23 @@ describe("a Turn section's path", () => {
 
     expect(counted(splitUnifiedDiffIntoFileDiffs(diff))).toEqual(expected)
     expect(counted(parseTurnDiffFilesFromUnifiedDiff(diff))).toEqual(expected)
+  })
+
+  /*
+   * "diff --git a/X b/Y" is ambiguous when X holds " b/": a section with no file or rename line
+   * (a mode-only change, a binary file) read "c/mode.sh b/a b/c/mode.sh". Both sides name one path.
+   */
+  it('names each file under a folder whose name holds " b/"', () => {
+    const expected = [
+      ['a b/c/bin.dat', 0, 0],
+      ['a b/c/edit.txt', 1, 1],
+      ['a b/c/gone.txt', 0, 1],
+      ['a b/c/mode.sh', 0, 0],
+      ['a b/c/moved.txt', 0, 0],
+      ['a b/c/new.txt', 1, 0],
+    ]
+
+    expect(counted(splitUnifiedDiffIntoFileDiffs(SPACED_FOLDER_DIFF))).toEqual(expected)
+    expect(counted(parseTurnDiffFilesFromUnifiedDiff(SPACED_FOLDER_DIFF))).toEqual(expected)
   })
 })
