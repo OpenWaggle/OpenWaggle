@@ -1,0 +1,91 @@
+import { createLogger } from '../../logger'
+import { runGit } from './run-git'
+import { clearApplyMarker, readApplyMarker } from './workspace-handoff-apply-marker'
+import { undoRefusedApply } from './workspace-handoff-apply-undo'
+import { snapshotTrees, workspaceTrees } from './workspace-handoff-git'
+import { asGitMutation } from './workspace-handoff-mutation'
+import { interruptedCarries } from './workspace-handoff-submodule-recovery'
+import { undoSubmoduleCarries } from './workspace-handoff-submodule-undo'
+
+const logger = createLogger('session-workspace-handoff')
+
+interface Checkout {
+  readonly projectPath: string
+  readonly workingPath: string
+}
+
+/*
+ * An apply writes a checkout in steps, and the app can stop between two of them. The record the
+ * apply leaves while it runs ({@link readApplyMarker}) is then still there, and whatever handles
+ * the checkout next takes the apply back first: the same undo a refused apply gets, from the
+ * trees the record holds. After it the checkout is as it was before the apply, so the handoff
+ * that is tried again, or another one, starts from there.
+ */
+
+/**
+ * Takes back an apply that began in the checkout and never finished. The caller holds the
+ * repository's mutation lock. Throws, and keeps the record, when the checkout cannot be put back:
+ * the next handoff tries again, once the person has committed or discarded what is in the way.
+ */
+export async function recoverInterruptedApply(checkout: Checkout) {
+  const marker = await readApplyMarker(checkout.workingPath)
+  if (marker === null) return
+  const head = await runGit(checkout.workingPath, ['rev-parse', '--verify', '--quiet', 'HEAD'])
+  if (head.stdout.trim() !== marker.head) {
+    // Someone has committed or switched branches there since: the checkout is theirs now, and
+    // the trees of the commit the apply began on say nothing about what to put back.
+    await clearApplyMarker(checkout.workingPath)
+    logger.warn('Left a Workspace handoff apply that never finished: its checkout has moved on', {
+      workingPath: checkout.workingPath,
+      snapshot: marker.snapshot,
+    })
+    return
+  }
+  try {
+    // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
+    await undoSubmoduleCarries(await interruptedCarries({ ...checkout, marker }))
+    // Read after them: a submodule's commit is part of the tree of the project's files.
+    const [now, snapshot] = await Promise.all([
+      workspaceTrees(checkout.workingPath),
+      snapshotTrees(checkout.projectPath, marker.snapshot, 'interrupted handoff'),
+    ])
+    await undoRefusedApply({
+      ...checkout,
+      snapshotRef: marker.snapshot,
+      before: { indexTree: marker.indexTree, worktreeTree: marker.worktreeTree },
+      emptyFolders: marker.emptyFolders,
+      flagsBefore: marker.flags,
+      applied: {
+        // `git apply --cached` writes the index whole or not at all.
+        index: now.indexTree !== marker.indexTree,
+        // Whole only when every file is the snapshot's; anything less is taken back path by path.
+        worktree: now.worktreeTree === snapshot.worktreeTree,
+        flags: marker.flags !== null,
+      },
+      submodules: [],
+    })
+  } catch (failure) {
+    const detail = failure instanceof Error ? failure.message : String(failure)
+    throw new Error(
+      `A handoff into the Workspace at ${checkout.workingPath} was not finished, and the Workspace could not be put back as it was before that handoff: ${detail} Commit or discard what the Workspace holds now, then hand off again.`,
+      { cause: failure },
+    )
+  }
+  await clearApplyMarker(checkout.workingPath)
+  logger.info('Took back a Workspace handoff apply that never finished', {
+    workingPath: checkout.workingPath,
+    snapshot: marker.snapshot,
+  })
+}
+
+/**
+ * The same for a caller that holds no lock, such as a capture: it reads the checkout, so an
+ * apply that never finished is taken back before it does. With no record this is one Git child.
+ */
+export async function recoverInterruptedApplyUnlocked(checkout: Checkout) {
+  // A record that cannot be read is one all the same: the read under the lock says so.
+  const found = await readApplyMarker(checkout.workingPath).catch(() => 'unreadable')
+  if (found === null) return
+  // An apply that is running holds the lock; by the time this has it, that apply's record is gone.
+  await asGitMutation(checkout.workingPath, () => recoverInterruptedApply(checkout))
+}

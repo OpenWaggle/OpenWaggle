@@ -12,6 +12,7 @@ import {
   commitInSubmodule,
   createHandoffRepository,
   filesUnder,
+  gitDirFiles,
   git,
   gitAsTester,
   projectState,
@@ -80,8 +81,7 @@ describe('a Workspace handoff refused while it carried a submodule', () => {
 
   /** Every file of a checkout and of its own Git directory, by name. */
   async function everythingIn(target: string) {
-    const gitDir = await git(target, ['rev-parse', '--absolute-git-dir'])
-    return { files: await filesUnder(target), gitDir: await filesUnder(gitDir) }
+    return { files: await filesUnder(target), gitDir: await gitDirFiles(target) }
   }
 
   it(

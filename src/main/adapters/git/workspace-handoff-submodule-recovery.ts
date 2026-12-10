@@ -1,0 +1,194 @@
+import { createHash } from 'node:crypto'
+import { access, readdir, readlink } from 'node:fs/promises'
+import path from 'node:path'
+import type { ApplyMarker } from './workspace-handoff-apply-marker'
+import { workspaceTrees } from './workspace-handoff-git'
+import {
+  type CarryProgress,
+  planSubmoduleCarries,
+  type SubmoduleCarry,
+} from './workspace-handoff-submodule-carry'
+import { submoduleGit } from './workspace-handoff-submodule-state'
+import { hashFiles } from './workspace-handoff-tree-files'
+
+/*
+ * How far an interrupted apply got with each submodule is not recorded step by step: a record
+ * written after a step would be one step behind whenever the app stopped between the two. It is
+ * read from the submodule itself instead, against what the target had before, which is recorded.
+ */
+
+const SHA256_HEX_LENGTH = 64
+const GIT_FILE = '.git'
+
+function exists(target: string) {
+  return access(target).then(
+    () => true,
+    () => false,
+  )
+}
+
+/** The object a symbolic link's text is, in the hash `like` is in. */
+function linkObject(text: string, like: string) {
+  const bytes = Buffer.from(text)
+  return createHash(like.length === SHA256_HEX_LENGTH ? 'sha256' : 'sha1')
+    .update(`blob ${String(bytes.length)}\0`)
+    .update(bytes)
+    .digest('hex')
+}
+
+/** Every object the handoff could have written at each path: the commit's, and its snapshot's. */
+async function objectsTheHandoffBrought(carry: SubmoduleCarry) {
+  const { head, seed } = carry.entry
+  const objects = new Map<string, Set<string>>()
+  const listings = await Promise.all(
+    [head, `${seed.commit}^`, seed.commit].map((tree) =>
+      submoduleGit(carry.folder, ['ls-tree', '-r', '-z', tree]),
+    ),
+  )
+  for (const listed of listings) {
+    // A tree that is not there yet was not checked out either.
+    if (listed.code !== 0) continue
+    for (const entry of listed.stdout.split('\0')) {
+      const tab = entry.indexOf('\t')
+      if (tab < 0) continue
+      const name = entry.slice(tab + 1)
+      const object = entry.slice(0, tab).split(' ').at(-1) ?? ''
+      objects.set(name, (objects.get(name) ?? new Set()).add(object))
+    }
+  }
+  return objects
+}
+
+/** The files and links under a submodule's folder, as paths from it, without its `.git`. */
+async function filesOf(folder: string) {
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => [])
+  return entries
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => ({
+      name: path
+        .relative(folder, path.join(entry.parentPath, entry.name))
+        .split(path.sep)
+        .join('/'),
+      link: entry.isSymbolicLink(),
+    }))
+    .filter((file) => file.name !== GIT_FILE)
+}
+
+/**
+ * Throws unless everything in a checkout the apply created is what the handoff brought. Removing
+ * it deletes its files and its repository, and since the app stopped a person may have written a
+ * file or made a commit there.
+ */
+async function assertOnlyWhatTheHandoffBrought(carry: SubmoduleCarry) {
+  const kept = new Error(
+    `submodule ${carry.entry.path} holds files or commits the interrupted handoff did not bring.`,
+  )
+  const files = await filesOf(carry.folder)
+  if (files.some((file) => file.name.includes('\n'))) throw kept
+  const brought = await objectsTheHandoffBrought(carry)
+  const plain = files.filter((file) => !file.link)
+  const links = files.filter((file) => file.link)
+  const [hashed, texts] = await Promise.all([
+    plain.length === 0
+      ? []
+      : hashFiles(
+          carry.folder,
+          plain.map((file) => file.name),
+          { raw: false },
+        ),
+    Promise.all(links.map((file) => readlink(path.join(carry.folder, file.name)))),
+  ])
+  const foreign =
+    plain.some((file, index) => !brought.get(file.name)?.has(hashed[index] ?? '')) ||
+    links.some(
+      (file, index) =>
+        !brought.get(file.name)?.has(linkObject(texts[index] ?? '', carry.entry.seed.commit)),
+    )
+  if (foreign) throw kept
+  if (!(await exists(carry.moduleDir))) return
+  const { seed } = carry.entry
+  const fetched = await submoduleGit(carry.moduleDir, ['cat-file', '-e', `${seed.commit}^{commit}`])
+  const own = await submoduleGit(carry.moduleDir, [
+    ...['rev-list', '--all', '--max-count=1'],
+    ...(fetched.code === 0 ? ['--not', seed.commit, '--remotes'] : []),
+  ])
+  if (own.code !== 0 || own.stdout.trim() !== '') throw kept
+}
+
+/** Whether the apply began a checkout the target did not have, and nothing else is in it. */
+async function createdProgress(carry: SubmoduleCarry) {
+  const [entries, repository] = await Promise.all([
+    readdir(carry.folder).catch(() => []),
+    exists(carry.moduleDir),
+  ])
+  const created = entries.length > 0 || repository
+  if (created) await assertOnlyWhatTheHandoffBrought(carry)
+  return { carry, created, moved: false, index: false, worktree: false } satisfies CarryProgress
+}
+
+async function treeOf(folder: string, revision: string) {
+  const tree = await submoduleGit(folder, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    `${revision}^{tree}`,
+  ])
+  return tree.code === 0 ? tree.stdout.trim() : null
+}
+
+/** Which whole steps the apply took in a checkout the target already had. */
+async function existingProgress(
+  carry: SubmoduleCarry,
+  before: NonNullable<SubmoduleCarry['target']>,
+  now: SubmoduleCarry['target'],
+) {
+  const untouched = now?.head === before.head && now.headRef === before.headRef && !now.dirty
+  if (now === null || untouched) {
+    return { carry, created: false, moved: false, index: false, worktree: false }
+  }
+  const { entry, folder } = carry
+  const [trees, seedIndexTree, seedWorktreeTree] = await Promise.all([
+    workspaceTrees(folder),
+    treeOf(folder, `${entry.seed.commit}^`),
+    treeOf(folder, entry.seed.commit),
+  ])
+  return {
+    carry,
+    created: false,
+    moved: before.head !== entry.head,
+    index: trees.indexTree === seedIndexTree,
+    worktree: trees.worktreeTree === seedWorktreeTree,
+  } satisfies CarryProgress
+}
+
+/**
+ * The submodule carries of an interrupted apply, each with the checkout the target had before it
+ * and how far the apply got, in the order the apply took them.
+ */
+export async function interruptedCarries(input: {
+  readonly projectPath: string
+  readonly workingPath: string
+  readonly marker: ApplyMarker
+}) {
+  const planned = await planSubmoduleCarries({ ...input, snapshotRef: input.marker.snapshot })
+  return Promise.all(
+    planned.map(async (now) => {
+      const recorded = input.marker.submodules.find((entry) => entry.path === now.entry.path)
+      if (recorded === undefined) {
+        throw new Error(`submodule ${now.entry.path} is not in the record of that handoff.`)
+      }
+      if (recorded.target === null) return createdProgress({ ...now, target: null })
+      const before = {
+        gitDir: now.target?.gitDir ?? now.moduleDir,
+        ...recorded.target,
+        dirty: false,
+      }
+      const progress: CarryProgress = await existingProgress(
+        { ...now, target: before },
+        before,
+        now.target,
+      )
+      return progress
+    }),
+  )
+}

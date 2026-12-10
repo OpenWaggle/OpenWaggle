@@ -1,3 +1,4 @@
+import { recoverInterruptedApply } from './workspace-handoff-apply-recovery'
 import { asGitMutation } from './workspace-handoff-mutation'
 import { indexFlagsInPlace, planIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
 import {
@@ -33,6 +34,8 @@ export async function restoreWorkspaceHandoffSeed(input: SeedRestore) {
 }
 
 async function restoreSeed(input: SeedRestore) {
+  // An apply that never finished is taken back first; the target may then already be back.
+  await recoverInterruptedApply(input)
   const targetHead = await requiredGit(
     input.workingPath,
     ['rev-parse', '--verify', 'HEAD'],

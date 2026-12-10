@@ -1,4 +1,9 @@
 import { runGit } from './run-git'
+import { clearApplyMarker, writeApplyMarker } from './workspace-handoff-apply-marker'
+import {
+  recoverInterruptedApply,
+  recoverInterruptedApplyUnlocked,
+} from './workspace-handoff-apply-recovery'
 import { refusalAfterUndo } from './workspace-handoff-apply-undo'
 import { emptyFoldersOnPaths } from './workspace-handoff-empty-folders'
 import { snapshotCommits } from './workspace-handoff-file-bytes'
@@ -71,6 +76,8 @@ export async function captureWorkspaceHandoffSeed(input: {
   /** The part this Workspace has in the handoff, for a refusal's sentence; the source unless said. */
   readonly role?: WorkspaceRole
 }) {
+  // The checkout is read here: an apply into it that never finished is taken back first.
+  await recoverInterruptedApplyUnlocked(input)
   const retained = await existingSeed(input.projectPath, input.workspaceId)
   if (retained) return retained
   const sourceHead = await requiredGit(
@@ -170,6 +177,7 @@ export async function applyWorkspaceHandoffSeed(input: SeedApply) {
 }
 
 async function applySeed(input: SeedApply) {
+  await recoverInterruptedApply(input)
   const targetHead = await requiredGit(
     input.workingPath,
     ['rev-parse', '--verify', 'HEAD'],
@@ -211,6 +219,22 @@ async function applySeed(input: SeedApply) {
   const applied = { index: false, worktree: false, flags: false }
   const submodules: CarryProgress[] = []
   try {
+    // Before the first write, and gone after the last: found later, it is of an apply cut short.
+    await writeApplyMarker(input.workingPath, {
+      head: targetHead,
+      snapshot: await requiredGit(
+        input.projectPath,
+        ['rev-parse', `${input.snapshotRef}^{commit}`],
+        'Reading handoff snapshot',
+      ),
+      ...before,
+      flags: flags?.before ?? null,
+      emptyFolders,
+      submodules: carries.map((carry) => ({
+        path: carry.entry.path,
+        target: carry.target && { head: carry.target.head, headRef: carry.target.headRef },
+      })),
+    })
     await applyTreeDelta({
       projectPath: input.projectPath,
       workingPath: input.workingPath,
@@ -238,6 +262,7 @@ async function applySeed(input: SeedApply) {
     if (!carried || !(await indexFlagsSet(input.workingPath, flags))) {
       throw new Error('Target Workspace did not match the handoff snapshot after apply.')
     }
+    await clearApplyMarker(input.workingPath)
   } catch (refusal) {
     throw await refusalAfterUndo(refusal, {
       projectPath: input.projectPath,

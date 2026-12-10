@@ -11,6 +11,7 @@ import {
   commitInSubmodule,
   createHandoffRepository,
   filesUnder,
+  gitDirFiles,
   git,
   gitAsTester,
   projectState,
@@ -57,12 +58,11 @@ describe('the rollback of a Workspace handoff that carried a submodule', () => {
 
   /** Every file of the target and of its own Git directory, by name, with its state. */
   async function everythingInTarget() {
-    const gitDir = await git(target, ['rev-parse', '--absolute-git-dir'])
     return {
       state: await projectState(target),
       files: await filesUnder(target),
       // Reading a checkout's files writes objects, and Git logs what it does: neither is state.
-      gitDir: (await filesUnder(gitDir)).filter(
+      gitDir: (await gitDirFiles(target)).filter(
         (name) => !/(^|\/)(logs|objects)(\/|$)/u.test(name),
       ),
     }

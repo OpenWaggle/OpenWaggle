@@ -142,15 +142,28 @@ export async function filesUnder(folder: string) {
     .toSorted()
 }
 
+/** The folder Git makes for a checkout's own refs, and keeps, empty, once the last one is deleted. */
+const OWN_REFS_FOLDER = 'refs/worktree'
+
+/**
+ * Every file of a checkout's own Git directory, by name. An apply records itself in a ref of the
+ * checkout while it runs: the ref would be listed, the empty folder Git keeps after it is not.
+ */
+export async function gitDirFiles(checkout: string) {
+  const gitDir = await git(checkout, ['rev-parse', '--absolute-git-dir'])
+  return (await filesUnder(gitDir)).filter((name) => name !== OWN_REFS_FOLDER)
+}
+
 /**
  * Every file of a checkout and of its own Git directory, by name, with its state. Reading a
  * checkout writes objects and Git logs what it does, so neither is listed.
  */
 export async function everythingIn(checkout: string) {
-  const gitDir = await git(checkout, ['rev-parse', '--absolute-git-dir'])
   return {
     state: await projectState(checkout),
     files: await filesUnder(checkout),
-    gitDir: (await filesUnder(gitDir)).filter((name) => !/(^|\/)(logs|objects)(\/|$)/u.test(name)),
+    gitDir: (await gitDirFiles(checkout)).filter(
+      (name) => !/(^|\/)(logs|objects)(\/|$)/u.test(name),
+    ),
   }
 }

@@ -1,3 +1,4 @@
+import { clearApplyMarker } from './workspace-handoff-apply-marker'
 import { recreateFolders } from './workspace-handoff-empty-folders'
 import { applyTreeDelta, workspaceTrees } from './workspace-handoff-git'
 import { type IndexFlags, readIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
@@ -36,7 +37,7 @@ interface RefusedApply {
  * changed one of the files since, all stay as they are. A worktree patch that Git stopped halfway
  * is taken back path by path ({@link undoWrittenPaths}), under the same rule for each path.
  */
-async function undoRefusedApply(refused: RefusedApply) {
+export async function undoRefusedApply(refused: RefusedApply) {
   // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
   await undoSubmoduleCarries(refused.submodules)
   if (refused.applied.flags && refused.flagsBefore) {
@@ -61,14 +62,16 @@ async function undoRefusedApply(refused: RefusedApply) {
   }
   // Taking a file out of a folder that held nothing before the apply took the folder with it.
   await recreateFolders(refused.workingPath, refused.emptyFolders)
-  await applyTreeDelta({
-    projectPath: refused.projectPath,
-    workingPath: refused.workingPath,
-    from: `${refused.snapshotRef}^`,
-    to: refused.before.indexTree,
-    cached: true,
-    operation: 'Workspace handoff index undo patch',
-  })
+  if (refused.applied.index) {
+    await applyTreeDelta({
+      projectPath: refused.projectPath,
+      workingPath: refused.workingPath,
+      from: `${refused.snapshotRef}^`,
+      to: refused.before.indexTree,
+      cached: true,
+      operation: 'Workspace handoff index undo patch',
+    })
+  }
   const current = await workspaceTrees(refused.workingPath)
   if (current.indexTree !== refused.before.indexTree) {
     throw new Error('its index still differs from the one it had.')
@@ -85,10 +88,12 @@ async function undoRefusedApply(refused: RefusedApply) {
  */
 export async function refusalAfterUndo(refusal: unknown, refused: RefusedApply) {
   const reason = refusal instanceof Error ? refusal : new Error(String(refusal))
-  // Neither patch was written: `git apply --cached` writes the index whole or not at all.
-  if (!refused.applied.index) return reason
   try {
-    await undoRefusedApply(refused)
+    // Neither patch was written: `git apply --cached` writes the index whole or not at all.
+    if (refused.applied.index) await undoRefusedApply(refused)
+    // The target is as it was, so the record that an apply is under way goes; otherwise it
+    // stays, and the next handoff that opens this checkout tries the undo again.
+    await clearApplyMarker(refused.workingPath)
     return reason
   } catch (failure) {
     const detail = failure instanceof Error ? failure.message : String(failure)
