@@ -172,6 +172,24 @@ describe("a Workspace handoff under a person's Git configuration", () => {
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // Without context lines git apply refuses a hunk inside a file, so the handoff failed.
+  it(
+    'carries an edit inside a file under diff.context=0',
+    async () => {
+      await fs.writeFile(at('src', 'e.txt'), 'one\ntwo\nthree\n')
+      await git(repository, ['commit', '--all', '-m', 'three lines'])
+      await git(repository, ['config', 'diff.context', '0'])
+      await fs.writeFile(at('src', 'e.txt'), 'one\nTWO\nthree\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe(
+        'one\nTWO\nthree\n',
+      )
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   /*
    * A handoff that moves a submodule's commit is refused before and after, since the target has no
    * submodule checkout; under diff.submodule=log the patch was a log git apply read as empty.

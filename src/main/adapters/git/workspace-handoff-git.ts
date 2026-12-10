@@ -67,10 +67,12 @@ export async function applyTreeDelta(input: {
       input.projectPath,
       // Pinned against a person's configuration, so `git apply` reads every changed path's real
       // bytes: the a/ and b/ prefixes, no color, paths from the repository root (not relative to
-      // a subfolder), no text conversion, no external diff, and the short submodule format.
+      // a subfolder), no text conversion, no external diff, the short submodule format, and three
+      // context lines (with none, `git apply` refuses a hunk inside a file).
       [
         ...['diff', '--binary', '--full-index', ...GIT_PATCH_PREFIX_OPTIONS],
         ...['--no-color', '--no-relative', '--no-textconv', '--no-ext-diff', '--submodule=short'],
+        '--unified=3',
         ...[`--output=${patchPath}`, input.from, input.to, '--'],
       ],
       `Preparing ${input.operation}`,
