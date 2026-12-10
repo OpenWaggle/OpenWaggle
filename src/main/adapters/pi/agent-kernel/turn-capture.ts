@@ -290,6 +290,8 @@ async function computeIncrementalDiff(
     // Paths are parsed out of this diff, so git must not C-quote them.
     [
       ...['-c', 'core.quotePath=false', 'diff', '--patch', '--find-renames', '--no-ext-diff'],
+      // Stored and read as Git writes it plain: color.diff=always put a color code before each line.
+      '--no-color',
       ...GIT_PATCH_PREFIX_OPTIONS,
       ...[from, to, '--', ':/'],
       ...excludedFolders.map((folder) => `:(exclude,literal)${folder}`),

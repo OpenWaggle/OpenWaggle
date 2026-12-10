@@ -207,4 +207,19 @@ describe("a turn's changed files", () => {
     expect(named(splitUnifiedDiffIntoFileDiffs(diff))).toEqual(expected)
     expect(named(parseTurnDiffFilesFromUnifiedDiff(diff))).toEqual(expected)
   })
+
+  // Colored, no line of the stored patch started `diff --git `, so the Turn had no rows.
+  it('are named and counted under color.diff=always', async () => {
+    const repo = await createRepository()
+    await git(['config', 'color.diff', 'always'])
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+
+    const diff = await turnDiffForTests(repo, null, snapshot, [])
+
+    expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => [row.path, row.additions])).toEqual([
+      ['tracked.txt', 1],
+    ])
+    expect(diff).not.toContain('\u001b[')
+  })
 })

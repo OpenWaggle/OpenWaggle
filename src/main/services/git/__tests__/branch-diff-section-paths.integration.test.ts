@@ -164,4 +164,23 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
       ['g.txt', 3, 0],
     ])
   })
+
+  // Colored, no line started `diff --git `, so the Branch tab had no rows.
+  it('names and counts each file under color.diff=always', async () => {
+    const rows = await branchRows(
+      async (at, repository) => {
+        await git(repository, ['config', 'color.diff', 'always'])
+        await writeFile(at('edited.txt'), 'one\n')
+      },
+      async (at) => {
+        await writeFile(at('edited.txt'), 'two\n')
+        await writeFile(at('new.txt'), 'n\n')
+      },
+    )
+
+    expect(rows).toEqual([
+      ['edited.txt', 1, 1],
+      ['new.txt', 1, 0],
+    ])
+  })
 })

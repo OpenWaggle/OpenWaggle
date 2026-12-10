@@ -158,6 +158,8 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
       '--patch',
       '--find-renames',
       '--no-ext-diff',
+      // Read as Git writes it plain: color.diff=always put a color code before each line.
+      '--no-color',
       ...GIT_PATCH_PREFIX_OPTIONS,
       `${trimmed}...HEAD`,
     ],
