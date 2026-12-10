@@ -25,6 +25,7 @@ import {
 } from './application/pi-session-discovery'
 import { runSessionExportRecoveryBackground } from './application/session-export-recovery'
 import { installSessionTitleWorker } from './application/session-title-scheduler'
+import { runProviderSignInChecksBackground } from './auth/provider-sign-in-operations'
 import { runDesktopNotificationsBackground } from './session-host/desktop-notification-background'
 import { runHiveAncestorRefreshBackground } from './session-host/hive-ancestor-refresh-background'
 import { installHiveParentWake } from './session-host/hive-parent-wake-installer'
@@ -96,7 +97,8 @@ function afterQuietStart<A, E, R>(indexer: Effect.Effect<A, E, R>) {
  * Host services that start once the Host serves clients, in the scope of the services above
  * (A-F8). None of them answers a client request: export recovery, the scratch sweep, Desktop
  * notifications, the scheduler (it settles interrupted firings before it forks), Pi session discovery, the Usage
- * statistics reporter, the Hive ancestor refresh, Automatic worktree removal, the background indexers after a quiet delay, and
+ * statistics reporter, the Hive ancestor refresh, Automatic worktree removal, the provider sign-in checks while a desktop app is
+ * connected, the background indexers after a quiet delay, and
  * trusted-main extension activation, which runs user code for as long as it takes.
  */
 export function startHostServicesOnceListening<R = never>(options: HostServiceOptions<R> = {}) {
@@ -114,6 +116,8 @@ export function startHostServicesOnceListening<R = never>(options: HostServiceOp
     }
     yield* runUsageStatisticsReporterBackground
     yield* runAutomaticWorktreeRemovalBackground
+    // Expired provider sign-ins, checked only while a desktop app shows them (ADR 0079).
+    yield* runProviderSignInChecksBackground
     yield* afterQuietStart(runTranscriptTermRepairBackground)
     yield* afterQuietStart(runSessionSemanticDiscoveryBackground)
     yield* activateTrustedMainExtensionsForActiveProjectSafely()

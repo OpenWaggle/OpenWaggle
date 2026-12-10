@@ -16,6 +16,7 @@ Each line names a topic file and when to load it:
 - [`compaction`](.agents/memory/compaction.md): touching compaction (automatic, manual `/compact`, native checkpoints) or the context meter.
 - [`providers-and-models`](.agents/memory/providers-and-models.md): touching provider auth, model selection, thinking levels or provider credentials.
 - [`mcp`](.agents/memory/mcp.md): touching `src/main/adapters/mcp/`, MCP config, OAuth, approval or the MCP pool.
+- [`remote-access`](.agents/memory/remote-access.md): planning or building the standalone Session Host, Environments, pairing, Routes, the Network Session transport, the browser client or OpenWaggle Portal; what PR 1 moved into the Host, and the PR 2 ledger of Electron calls Host code still makes.
 - [`session-host`](.agents/memory/session-host.md): touching `src/main/session-host/`, the Local Session protocol, Host database, connections or Host performance.
 - [`sessions`](.agents/memory/sessions.md): touching Session Control, Follow-ups, steering, Run lifecycle, fork/clone, titles, notifications, archiving/deleting a Session with its Hive, or Chats and their Workers (ADR 0076).
 - [`session-search-and-discovery`](.agents/memory/session-search-and-discovery.md): touching Session search, FTS/semantic discovery, archived-items search or Pi session discovery.
@@ -30,6 +31,7 @@ Each line names a topic file and when to load it:
 - [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: composer, sidebar, Summary, focus, shortcuts, React Compiler.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
 - [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): touching Git operations, managed worktrees, worktree removal, source control or change requests.
+- [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): touching the Changes panel's diffs, Status counts, untracked files, the clean-filter retry, or diff-panel rows, cards and notes.
 - [`project-actions`](.agents/memory/project-actions.md): touching Project Actions, Setup/cleanup preparation, action bindings or action output.
 - [`terminals-and-browser-preview`](.agents/memory/terminals-and-browser-preview.md): touching Session-bound terminals, node-pty/xterm, or the Session-owned Browser preview.
 - [`session-resources`](.agents/memory/session-resources.md): touching Session resources, captured images, the resource protocol or extension resource contributions.

@@ -22,6 +22,8 @@ import {
   HOST_UI_REVISION_30_REQUIRED_CHANNELS,
   HOST_UI_REVISION_31_REQUIRED_CHANNELS,
   HOST_UI_REVISION_33_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_35_ARGUMENT_COUNTS,
+  HOST_UI_REVISION_35_REQUIRED_CHANNELS,
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
@@ -35,6 +37,7 @@ import {
   LOCAL_SESSION_FOLLOW_UP_EDIT_REVISION,
   LOCAL_SESSION_HOST_CONTROL_REVISION,
   LOCAL_SESSION_LEGACY_HOST_UI_REVISION,
+  LOCAL_SESSION_MACHINE_WORK_REVISION,
   LOCAL_SESSION_MCP_AUTH_REVISION,
   LOCAL_SESSION_MCP_CONFIGURATION_REVISION,
   LOCAL_SESSION_MCP_HOST_UI_REVISION,
@@ -55,6 +58,11 @@ import {
   LOCAL_SESSION_WORKTREE_INVENTORY_REVISION,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
+
+/** Whether `channels` lists `channel`; an area that lists none yet holds no channel. */
+function includesChannel(channels: readonly string[], channel: string) {
+  return channels.includes(channel)
+}
 
 /** Whether the request passes an argument its channel gained in the revision with `counts`. */
 function usesArgumentAddedIn(
@@ -80,10 +88,17 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * Desktop notifications ship with revision 31, Settings > Worktrees across projects with 30, bounded Session reads with 29,
- * Settings > Archived items with 25, MCP configuration and more with 24.
+ * Machine work ships with revision 35, Chats with 33, Desktop notifications with 31, Settings >
+ * Worktrees across projects with 30, bounded Session reads with 29, Settings > Archived items with
+ * 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  if (
+    includesChannel(HOST_UI_REVISION_35_REQUIRED_CHANNELS, request.channel) ||
+    usesArgumentAddedIn(HOST_UI_REVISION_35_ARGUMENT_COUNTS, request)
+  ) {
+    return LOCAL_SESSION_MACHINE_WORK_REVISION
+  }
   if (HOST_UI_REVISION_33_REQUIRED_CHANNELS.some((candidate) => candidate === request.channel)) {
     return LOCAL_SESSION_CHATS_REVISION
   }

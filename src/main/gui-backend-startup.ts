@@ -13,6 +13,7 @@ import { env } from './env'
 import { startErrorReporting } from './error-reporting'
 import { startGuiAutoUpdater } from './gui-auto-updater'
 import { releaseGuiBackendGate } from './gui-backend-gate'
+import { dropPendingStartupHostWrites, makeStartupHostWrite } from './gui-startup-host-writes'
 import type * as GuiRuntimeModule from './gui-runtime'
 import { type GuiStartupProgress, GuiStartupRestartRequiredError } from './gui-startup-coordinator'
 import { applyInstallerUpdateChannelIntent } from './installer-update-channel-intent'
@@ -47,17 +48,33 @@ export function clearGuiBackend() {
   cleanupDesktopServicesOnce = null
 }
 
-async function hydrateSettingsFromHost(settingsStore: typeof SettingsStore) {
-  await applyInstallerUpdateChannelIntent(appPaths.userData(), async (channel) => {
-    const update = await invokeConfiguredHostUi('settings:update', [{ updateChannel: channel }])
-    if (!update.handled) throw new Error('Attached GUI lost its Session Host settings route.')
+async function updateHostSettings(
+  patch: Parameters<typeof invokeConfiguredHostUi<'settings:update'>>[1][0],
+) {
+  const update = await invokeConfiguredHostUi('settings:update', [patch])
+  if (!update.handled) throw new Error('Attached GUI lost its Session Host settings route.')
+}
+
+/**
+ * The window's only writes to the Host as it starts. A stopping Host refuses both: each waits for
+ * the next Host (`makeStartupHostWrite`) rather than being admitted, since a project path change
+ * reconciles trusted extensions on the Host. The installer's channel stays in its file until made.
+ */
+async function writeStartupSettings() {
+  await makeStartupHostWrite('installer Update channel', async () => {
+    await applyInstallerUpdateChannelIntent(appPaths.userData(), (channel) =>
+      updateHostSettings({ updateChannel: channel }),
+    )
   })
   const automationProjectPath = isAutomationMode() ? env.OPENWAGGLE_AUTOMATION_PROJECT_PATH : null
   if (automationProjectPath) {
     const patch = { projectPath: automationProjectPath, recentProjects: [automationProjectPath] }
-    const update = await invokeConfiguredHostUi('settings:update', [patch])
-    if (!update.handled) throw new Error('Attached GUI lost its Session Host settings route.')
+    await makeStartupHostWrite('automation project', () => updateHostSettings(patch))
   }
+}
+
+async function hydrateSettingsFromHost(settingsStore: typeof SettingsStore) {
+  await writeStartupSettings()
   const settings = await invokeConfiguredHostUi('settings:get', [])
   if (!settings.handled) throw new Error('Attached GUI lost its Session Host settings route.')
   settingsStore.hydrateSettingsStoreFromHost(settings.result)
@@ -124,6 +141,8 @@ export async function startGuiBackend(input: {
     // The last point an aborted attempt can stop at: desktop services are not undone.
     signal.throwIfAborted()
   } catch (error) {
+    // Its Retry makes any write this attempt left pending again.
+    dropPendingStartupHostWrites()
     // Detach, so a Retry attaches once more instead of beside this attachment.
     await lifecycle.stop().catch(() => undefined)
     throw error

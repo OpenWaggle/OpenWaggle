@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Options as FastGlobOptions } from 'fast-glob'
 import ignore, { type Ignore } from 'ignore'
+import { makeAsyncEventLoopSlicer } from '../utils/event-loop-slice'
 
 export const WORKSPACE_FILE_GLOB_IGNORES = [
   '**/node_modules/**',
@@ -80,5 +81,13 @@ export async function filterGitignoredWorkspacePaths(
   glob: (source: string, options: FastGlobOptions) => Promise<string[]>,
 ) {
   const matchers = await gitignoreMatchers(projectRoot, glob)
-  return paths.filter((entry) => !isGitignored(entry, matchers))
+  // About 45 ms for this repository's 10,000 files: the Session Host's Runs stream meanwhile.
+  const slice = makeAsyncEventLoopSlicer()
+  const kept: string[] = []
+  for (const entry of paths) {
+    const pause = slice()
+    if (pause) await pause
+    if (!isGitignored(entry, matchers)) kept.push(entry)
+  }
+  return kept
 }

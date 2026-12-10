@@ -3,6 +3,7 @@ import type { ShortcutCommand, ShortcutRules } from '@shared/types/shortcuts'
 import { activeShortcutRuleForCommand } from '@shared/utils/shortcut-rules'
 import { usePreferencesStore } from '@/features/settings/state'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import {
   formatAriaShortcutBinding,
   formatShortcutBinding,
@@ -112,10 +113,7 @@ export function TerminalPanelHeader(props: TerminalPanelHeaderProps) {
           onClear: () => {
             if (searchTarget === null) return
             void api.clearTerminal(model.runtimeOwnerKey, searchTarget).catch((error: unknown) => {
-              showToast(
-                error instanceof Error ? error.message : 'Terminal could not be cleared.',
-                'error',
-              )
+              showToast(ipcFailureMessage(error, 'Terminal could not be cleared.'), 'error')
             })
           },
         }}

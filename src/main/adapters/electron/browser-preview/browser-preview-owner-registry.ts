@@ -7,6 +7,7 @@ import type {
 } from '@shared/types/browser-preview-owner'
 import type { Event, WebContents, WebContentsDidStartNavigationEventParams } from 'electron'
 import { browserWindowFromWebContents } from '../electron-window-policy'
+import { BrowserPreviewActionRefusedError } from '../../../ports/browser-preview-automation-service'
 import { isTrustedRendererDocument } from '../../../renderer-document-trust'
 
 const DEFAULT_MATERIALIZATION_TIMEOUT_MS = 15_000
@@ -139,7 +140,9 @@ export class BrowserPreviewOwnerRegistry {
     const owner = this.owners.get(input.ownerKey)
     if (!owner || owner.sender.isDestroyed()) {
       return Promise.reject(
-        new Error('No renderer is registered for this browser-preview owner.'),
+        new BrowserPreviewActionRefusedError(
+          'No renderer is registered for this browser-preview owner.',
+        ),
       ) satisfies Promise<void>
     }
     if (options.signal?.aborted) {
@@ -148,12 +151,12 @@ export class BrowserPreviewOwnerRegistry {
     const key = previewKey(input.ownerKey, input.previewId)
     if (this.pendingRequestByPreview.has(key)) {
       return Promise.reject(
-        new Error('This browser preview is already being opened.'),
+        new BrowserPreviewActionRefusedError('This browser preview is already being opened.'),
       ) satisfies Promise<void>
     }
     if (this.pendingByRequestId.size >= MAX_PENDING_OPENS) {
       return Promise.reject(
-        new Error('Too many browser previews are waiting to open.'),
+        new BrowserPreviewActionRefusedError('Too many browser previews are waiting to open.'),
       ) satisfies Promise<void>
     }
 

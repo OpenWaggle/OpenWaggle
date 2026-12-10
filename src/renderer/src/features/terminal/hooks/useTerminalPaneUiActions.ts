@@ -35,10 +35,7 @@ export function useTerminalLinkActivation(runtimeOwnerKey: string) {
           openWorkspaceFile,
         }),
       ).catch((error: unknown) => {
-        showToast(
-          error instanceof Error ? error.message : 'Terminal link could not be opened.',
-          'error',
-        )
+        showToast(ipcFailureMessage(error, 'Terminal link could not be opened.'), 'error')
       })
     },
     [openWorkspaceFile, runtimeOwnerKey, showToast],
@@ -74,10 +71,7 @@ export function useTerminalPaneUiActions(options: TerminalPaneUiActionOptions) {
       }
       return true
     } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : 'Terminal could not be restarted.',
-        'error',
-      )
+      showToast(ipcFailureMessage(error, 'Terminal could not be restarted.'), 'error')
       return false
     }
   }
@@ -113,10 +107,7 @@ export function useTerminalPaneUiActions(options: TerminalPaneUiActionOptions) {
       session.clearSelection()
       showToast('Added terminal selection to chat.', 'success')
     } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : 'Terminal selection could not be attached.',
-        'error',
-      )
+      showToast(ipcFailureMessage(error, 'Terminal selection could not be attached.'), 'error')
     }
   }
 
@@ -126,13 +117,13 @@ export function useTerminalPaneUiActions(options: TerminalPaneUiActionOptions) {
       api.copyToClipboard(selectedText)
       showToast('Copied terminal selection.', 'success')
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Clipboard could not be copied.', 'error')
+      showToast(ipcFailureMessage(error, 'Clipboard could not be copied.'), 'error')
     }
   }
 
   const pasteFromClipboard = () => {
     void session.paste().catch((error: unknown) => {
-      showToast(error instanceof Error ? error.message : 'Clipboard could not be pasted.', 'error')
+      showToast(ipcFailureMessage(error, 'Clipboard could not be pasted.'), 'error')
     })
   }
 

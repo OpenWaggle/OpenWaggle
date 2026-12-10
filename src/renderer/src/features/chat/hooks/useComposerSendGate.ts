@@ -28,15 +28,13 @@ interface UseComposerSendGateInput {
 export function useComposerSendGate(input: UseComposerSendGateInput) {
   const savedProjectPath = usePreferencesStore((s) => s.settings.projectPath)
   const projectPath = useComposerProjectPathFrom(savedProjectPath)
-  const defaultEnvironmentMode = usePreferencesStore(
-    (s) => s.settings.defaultSessionEnvironmentMode,
-  )
+  const defaultWorkspaceKind = usePreferencesStore((s) => s.settings.defaultWorkspaceKind)
   const strip = useSessionContextRow({
     sessionId: input.activeSessionId,
     projectPath,
     isFirstMessage: input.isFirstMessage,
     session: input.session,
-    defaultEnvironmentMode,
+    defaultWorkspaceKind,
   })
   // Both blocking outcomes stop a send. 'worktree-missing' additionally offers recover-or-switch
   // actions in the context row, so the user is not stuck.
@@ -54,7 +52,7 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
     // (created inside onSend) is born with the user's pre-send choice.
     if (input.activeSessionId === null && projectPath) {
       stashDraftWorktreePlan(projectPath, {
-        envMode: strip.envMode,
+        workspaceKind: strip.workspaceKind,
         baseRef: strip.baseRef,
         startFromOrigin: strip.startFromOrigin,
       })

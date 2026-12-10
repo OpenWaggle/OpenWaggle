@@ -321,6 +321,20 @@
     --diffs-fg-conflict-marker-override: var(--color-diff-remove-text);
   }
 
+  /*
+   * The note beside the title of a card without lines. Pierre renders the filename-suffix slot's
+   * content inside a light-DOM <div slot="header-filename-suffix">, the flex item beside the
+   * title, so this outer rule reaches it; only a card without lines fills that slot. As the
+   * tree's note does (NOTE_STYLE in FileTreeNotes.tsx), it starts from nothing (basis 0) and
+   * grows into what the title leaves, so the file name keeps its width; a shrink ratio still cut
+   * the title by a sub-pixel. Not Pierre's unsafeCSS: any of it moves every card's code onto the
+   * library's custom-styles layout path.
+   */
+  .diff-chrome [slot='header-filename-suffix'] {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
   .diff-scroll::-webkit-scrollbar {
     width: 4px;
     height: 4px;

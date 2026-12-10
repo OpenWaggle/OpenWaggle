@@ -19,7 +19,7 @@ function prepareSourceForExistingSession(sessionId: SessionId) {
     return {
       id: owner.id,
       projectPath: owner.projectPath,
-      ...(owner.environmentMode === undefined ? {} : { environmentMode: owner.environmentMode }),
+      ...(owner.workspaceKind === undefined ? {} : { workspaceKind: owner.workspaceKind }),
       ...(owner.worktreePath === undefined ? {} : { worktreePath: owner.worktreePath }),
     } satisfies InlineVisualizationSourceOwner
   })

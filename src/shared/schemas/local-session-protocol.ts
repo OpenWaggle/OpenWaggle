@@ -16,6 +16,10 @@ import { desktopServiceRequestSchema } from './desktop-service'
 import { hostUiV1RequestSchema } from './host-ui-protocol'
 import { localHostRequestSchema } from './local-host'
 import { requiredLocalSessionCommandRevision } from './local-session-command-revision'
+import {
+  localSessionMachineFrameSchema,
+  localSessionStreamAckFrameSchema,
+} from './local-session-machine'
 import { localSessionNegotiationResultSchema } from './local-session-negotiation'
 import { localSessionProfileAuthoritySchema } from './local-session-profile'
 import { localSessionProfileManagementRequestSchema } from './local-session-profile-management'
@@ -88,6 +92,8 @@ export const localSessionClientFrameSchema = Schema.Union([
     requestId: sessionInputIdSchema,
     subscriptionId: sessionInputIdSchema,
   }),
+  localSessionMachineFrameSchema,
+  localSessionStreamAckFrameSchema,
 ])
 
 /** A Scheduled tasks command, as the window, the CLI and the Hive tool send it to the Host. */

@@ -7,6 +7,7 @@ import { runMigrations } from '../database-migration-runner'
 import { APP_MIGRATIONS } from '../database-migrations'
 import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../session-host-schema-identity'
 import { SESSION_PROJECT_MOVE_MIGRATION } from '../session-project-move-migration'
+import { TERMINAL_OWNERSHIP_MIGRATION } from '../terminal-ownership-migration'
 import { withMigrationDatabase } from './database-migrations.test-harness'
 
 let tmpRoot = ''
@@ -20,10 +21,14 @@ afterEach(async () => {
 })
 
 describe('Session project move migration', () => {
-  it('is the newest migration this binary supports', () => {
+  it('keeps id 94 and directly precedes the terminal ownership journal', () => {
     expect(SESSION_PROJECT_MOVE_MIGRATION.id).toBe(94)
-    expect(APP_MIGRATIONS.at(-1)).toBe(SESSION_PROJECT_MOVE_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(SESSION_PROJECT_MOVE_MIGRATION.id)
+    expect(APP_MIGRATIONS.indexOf(TERMINAL_OWNERSHIP_MIGRATION)).toBe(
+      APP_MIGRATIONS.indexOf(SESSION_PROJECT_MOVE_MIGRATION) + 1,
+    )
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThan(
+      SESSION_PROJECT_MOVE_MIGRATION.id,
+    )
   })
 
   it('records one move per Session, and forgets it with the Session', async () => {

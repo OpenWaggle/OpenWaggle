@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { useEffect, useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
+import { electronInvokeError, HOST_STOPPING_SENTENCE } from '@/test-utils/electron-invoke-error'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { WorkspaceFileEditor } from '../WorkspaceFileEditor'
 import { workspaceTextFileFixture as file } from './workspace-file-editor-test-fixtures'
@@ -199,6 +200,25 @@ describe('WorkspaceFileEditor', () => {
     expect(screen.getByText('Save failed')).toHaveAttribute('title', 'Disk is full')
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Use Disk' })).not.toBeInTheDocument()
+  })
+
+  it('shows only the Host sentence when the Host refuses a save', async () => {
+    vi.useFakeTimers()
+    applyWorkspaceDocumentEditsMock.mockRejectedValueOnce(
+      electronInvokeError('workspace-files:apply-document-edits'),
+    )
+    renderWithQueryClient(
+      <WorkspaceFileEditor projectPath="/project" file={file} targetLine={null} />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await act(async () => Promise.resolve())
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit src/example.ts' }), {
+      target: { value: 'unsaved draft' },
+    })
+    await act(() => vi.advanceTimersByTimeAsync(500))
+
+    expect(screen.getByText('Save failed')).toHaveAttribute('title', HOST_STOPPING_SENTENCE)
   })
 
   it('keeps search results in review mode until focused editing is explicit', async () => {

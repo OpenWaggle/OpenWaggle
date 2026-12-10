@@ -34,7 +34,7 @@ type Command = ScheduledTasksRequest['command']
  * `reportHeartbeatOutcome` accepts it only from that Run's Session (ADR 0057), and a Worker, which
  * never gets a schedule capability, may be the Session a Heartbeat fires into.
  */
-function requiredCapability(command: Command) {
+export function requiredCapability(command: Command) {
   if (command.operation === 'report-outcome') return undefined
   return command.operation === 'list' ||
     command.operation === 'read' ||

@@ -92,13 +92,77 @@ _Avoid_: inherited desktop permissions
 The first-party OpenWaggle domain service through which authorized agents or adapters list, read, create, fork, steer, wait for, interrupt, hand off, and organize sessions.
 _Avoid_: MCP-owned sessions, loopback MCP orchestration
 
+**Environment**:
+One user's OpenWaggle state on one computer (its projects, Sessions, Workspaces and credentials), which a client connects to and which exactly one **Session Host** serves. A client may be connected to several.
+_Avoid_: server, machine, remote, Session environment mode (that is **Workspace kind**)
+
+**Environment identity**:
+The stable identifier an **Environment** creates once and keeps across restarts, address changes and renames. It is never derived from a hostname, network address or hardware.
+_Avoid_: machine ID, hostname, Host instance (that changes on every Session Host start)
+
+**Environment name**:
+The label people see for an **Environment**. It defaults to the computer's name, can be changed, and plays no part in authorization.
+_Avoid_: hostname, Environment identity
+
+**Pairing link**:
+A one-time, expiring secret an **Environment** issues so that one client can become a **Paired client**. It is spent on first use and is never shown again after it is created.
+_Avoid_: invite, access token, password
+
+**Paired client**:
+A desktop or browser client holding its own revocable credential for one **Environment**, obtained by redeeming a **Pairing link** or through **Client approval**. It has the local desktop app's full authority unless the pairing was narrowed to chosen capabilities and projects.
+_Avoid_: device (one device can hold several), CLI client profile (a local tool's identity), Local-user identity (proved by the operating system, not by pairing)
+
+**Repository identity**:
+What makes project folders on different **Environments** the same project: the Git repository they are clones of. A folder name never does, and a folder that is not a Git repository has none.
+_Avoid_: project name, project path (that identifies a project inside one Environment)
+
+**OpenWaggle Portal**:
+The hosted service that introduces a person's clients to their **Environments** so they connect from any network without setup. Traffic is sealed end to end between client and Environment, so the service cannot read it, and it admits no client to an Environment without **Client approval**.
+_Avoid_: portal (unqualified or lowercase), Connect, Remote, relay (only its fallback path), cloud (agents never run on it)
+
+**Route**:
+One way a client reaches an **Environment**: a direct address, Tailscale, SSH, or **OpenWaggle Portal**. A route is an untrusted hint, never an identity: the client checks the **Environment identity** before it sends a credential, and an Environment may have several routes that are tried in order.
+_Avoid_: endpoint, connection (a connection is what a route produces), host address
+
+**Sealed connection**:
+A connection encrypted between a client and an **Environment** with keys only those two hold, so nothing that carries it, including **OpenWaggle Portal** and its relay, can read it. Connections through Portal are sealed from its first release; the other **Routes** rely on their own encryption until sealing covers every route.
+_Avoid_: encrypted connection (HTTPS to a relay is encrypted and still readable by the relay), secure connection
+
+**Portal plan**:
+The set of limits an **OpenWaggle account** has on **OpenWaggle Portal**: how many **Environments** it may link and its **Relay allowance**. Every account has one from the start; "Free" is the only plan until a paid one is decided. Limits are data on the Portal that the app reads, never values built into the app.
+_Avoid_: tier, subscription (no plan is paid for yet), quota
+
+**Relay allowance**:
+The relay data a **Portal plan** carries at full speed each month. Past it the relay slows to a speed that still carries conversations and terminals. Direct connections never count towards it and are never limited.
+_Avoid_: bandwidth cap, data cap (the relay slows, it does not cut off)
+
+**Relay ceiling**:
+The most relay data **OpenWaggle Portal** carries in a month across all accounts, set by the project so its cost cannot pass a chosen amount. When it is reached, the relay slows for accounts on the Free plan until the month ends.
+_Avoid_: budget (the ceiling is what enforces one), global quota
+
+**OpenWaggle account**:
+The identity a person signs in to **OpenWaggle Portal** with, so that their clients can find and reach their **Environments** without network setup. Signing in alone opens no Environment; that takes **Client approval**.
+_Avoid_: account (unqualified, it collides with **Provider account**), login, profile
+
+**Client approval**:
+The one-time confirmation, given at the **Environment** or from an existing **Paired client**, that turns a client signed in to the same **OpenWaggle account** into a **Paired client** of that Environment.
+_Avoid_: device approval, authorization request (that holds a run), pairing (that redeems a **Pairing link**)
+
 **Session Host**:
-The single per-user OpenWaggle process that owns Session Control, live agent runs, durable Follow-up queues, and their ordered live event stream.
-_Avoid_: Electron window process, CLI daemon, MCP session server
+The single OpenWaggle process that serves one **Environment**: it owns Session Control, live agent runs, durable Follow-up queues, and their ordered live event stream.
+_Avoid_: Electron window process, CLI daemon, MCP session server, Environment (the Host is the process, the Environment is what it serves)
+
+**Session protocol**:
+The versioned commands, subscriptions, canonical snapshots and bounded **Session event cursors** a client speaks to a **Session Host**. It is the same on every connection; what differs between transports is who is trusted and why.
+_Avoid_: Local Session protocol (it is not only local), host API, WebSocket API
 
 **Local Session transport**:
-The authenticated local full-duplex connection through which out-of-process OpenWaggle clients call and subscribe to the Session Host.
+The authenticated full-duplex connection that carries the **Session protocol** between out-of-process OpenWaggle clients and the Session Host on the same computer, trusted through the operating system's peer user identity.
 _Avoid_: WebSocket API, database coordination, loopback MCP
+
+**Network Session transport**:
+The connection that carries the **Session protocol** between a **Paired client** and a Session Host over a **Route**, trusted through pairing and never through the operating system's peer identity.
+_Avoid_: remote API, WebSocket API (a WebSocket is one carrier), Local Session transport
 
 **Hive tool**:
 The compact capability-scoped Pi-native surface, named `hive`, through which an OpenWaggle-hosted agent invokes Session Control: coordinating its Workers first, and reaching other authorized Sessions in service of that work.
@@ -1114,6 +1178,10 @@ _Avoid_: stability guarantee, API freeze (the promise covers more than APIs and 
 A known bug that loses user data, prevents launch, or blocks updating. It blocks entering a release candidate, and a release blocker found during a release candidate requires a new one. A bug that only presents intact data incorrectly is not a release blocker.
 _Avoid_: P0, critical bug, v1-required (v1-required work is planned scope, not a defect)
 
+**Compatibility window**:
+The period, at least three months, during which a newer client still connects to an older **Session Host** over the network, with features that Host lacks hidden. A release with a known security hole can be refused inside the window. It starts when an **Environment** can first be reached over the network.
+_Avoid_: version match, protocol compatibility (the **Session protocol** revision is how it is checked, not what is promised)
+
 **Covered surface**:
 A user-relied-on part of OpenWaggle that the **Compatibility promise** protects: user data, the Hive and Access CLIs and their machine output, Session Control over the OpenWaggle MCP server, the Agent-definition schema, **Scheduled tasks** (their contract, `schedules:*` capabilities, `openwaggle schedules` CLI, agent tool actions, and **Background start**), and the supported platforms with their stated minimum OS versions. The extension host contract follows the extension SDK's own version, and Pi-owned resources follow Pi's compatibility; neither is a Covered surface of the app.
 _Avoid_: public API (user data and platforms are covered too), stable surface
@@ -1218,10 +1286,10 @@ _Avoid_: enterprise account (an account signs in to a host), forge instance, ser
 One identity signed in to a **Source control host** through that provider's CLI; a host may hold several, and the one able to see a repository is remembered privately for that repository across all its checkouts and Sessions.
 _Avoid_: enterprise account, CLI user, token
 
-The Session Summary's Environment section uses provider-specific language and exposes separate change, environment, branch, Git-action, and Change request rows while delegating mutations to the existing guarded Git workflows.
+The Session Summary's Workspace section uses provider-specific language and exposes separate change, Workspace kind, branch, Git-action, and Change request rows while delegating mutations to the existing guarded Git workflows.
 
 **Change request composer**:
-The compact Environment-section popover that prepares a GitHub pull request or GitLab merge request, showing source and target refs, editable title and description, optional commit-and-push of local changes, draft and standard creation actions, and an open-in-browser escape hatch. It prepares an editable unique source branch when the working path is on the default ref and otherwise reuses the existing feature ref. Empty generated fields may be completed from the session changes before creation. Native creation is available only through an installed, authenticated provider CLI; otherwise the composer explains the prerequisite and retains its browser fallback.
+The compact Workspace-section popover that prepares a GitHub pull request or GitLab merge request, showing source and target refs, editable title and description, optional commit-and-push of local changes, draft and standard creation actions, and an open-in-browser escape hatch. It prepares an editable unique source branch when the working path is on the default ref and otherwise reuses the existing feature ref. Empty generated fields may be completed from the session changes before creation. Native creation is available only through an installed, authenticated provider CLI; otherwise the composer explains the prerequisite and retains its browser fallback.
 _Avoid_: full review dialog, immediate unreviewable change-request creation
 
 **Change request inspector**:
@@ -1292,9 +1360,10 @@ _Avoid_: share-parent, root isolation mode, implicit new worktree
 The filesystem path of the Workspace resource currently bound to a session. Distinct from the project path, which identifies the repository and still keys repository-level data such as branch lists, worktree lists, and remotes.
 _Avoid_: project path (that is the repository), cwd, workdir
 
-**Session environment mode**:
+**Workspace kind**:
 The `local` or `worktree` kind of the Workspace resource currently bound to a session; it describes placement, not exclusive ownership.
-_Avoid_: sandbox, isolation level
+`workspace.kind` in CLI output and the Session identity, and SQL aliases named `workspace_kind`, are the Workspace resource's own kind (`local`, `managed-worktree`, `chat-folder`), not the Workspace kind.
+_Avoid_: sandbox, isolation level, Session environment mode, environment (an **Environment** is what a client connects to)
 
 **Work-locally fallback**:
 The first-send transition that changes a session from `worktree` to `local` while continuing its already-submitted turn exactly once in the opened checkout.
@@ -1332,7 +1401,7 @@ _Avoid_: theme (ambiguous with the extension theme object), skin
 
 **Colour scheme**:
 The light-or-dark polarity flag carried inside an Appearance, used by consumers that only need to know the polarity rather than individual role values.
-_Avoid_: appearance (that is the full instance), mode (ambiguous with Session environment mode)
+_Avoid_: appearance (that is the full instance), mode (ambiguous with Workspace kind)
 
 **Semantic role**:
 One named entry in the Design token contract, such as `surfaceRaised` or `textMuted`, defined by the meaning of its use rather than by a literal value.
@@ -1359,11 +1428,11 @@ The diff panel's list of files in the active diff scope, used to jump to a file'
 _Avoid_: worktree sidebar (worktree means a git worktree here), file tree (it is scoped to changed files, not the repository), sidebar (that is the app-level surface)
 
 **Session context row**:
-The pre-launch row stating which project, environment, and ref the first send will use. Its **Project picker**, **Session environment mode**, and **Run target picker** remain separate controls. Deliberately one fixed-height row, so changing mode never shifts the composer. After first send it collapses out of the composer; the transcript's worktree-launch trace records worktree creation when applicable.
+The pre-launch row stating which project, Workspace kind, and ref the first send will use. Its **Project picker**, **Workspace kind**, and **Run target picker** remain separate controls. Deliberately one fixed-height row, so changing mode never shifts the composer. After first send it collapses out of the composer; the transcript's worktree-launch trace records worktree creation when applicable.
 _Avoid_: branch toolbar, composer context strip, Composer extension surface (that is for extension controls)
 
 **Project picker**:
-The selection-only chooser for the project a draft session belongs to. It offers known recent projects and the operating-system folder chooser, and remains distinct from **Session environment mode** and **Run target**.
+The selection-only chooser for the project a draft session belongs to. It offers known recent projects and the operating-system folder chooser, and remains distinct from **Workspace kind** and **Run target**.
 _Avoid_: environment picker, run target picker, repository picker
 
 **Run target**:
@@ -1371,7 +1440,7 @@ The ref the next send will run on. In `local` mode that is the checked-out branc
 _Avoid_: current branch (only true in local mode), base branch (only true in worktree mode), run context
 
 **Run target picker**:
-The selection-only ref chooser in the **Session context row**. Selecting an existing ref resolves against the **Session environment mode**: it checks the ref out in `local` mode and records it as the **Worktree base ref** in `worktree` mode.
+The selection-only ref chooser in the **Session context row**. Selecting an existing ref resolves against the **Workspace kind**: it checks the ref out in `local` mode and records it as the **Worktree base ref** in `worktree` mode.
 _Avoid_: branch picker (it picks a run target, not a branch to manage), branch manager, Options popover (removed)
 
 **Syntax theme**:
@@ -1396,7 +1465,7 @@ _Avoid_: chunk, block, section
 
 **Diff view**:
 The layout the diff is drawn in — unified (one column) or split (side-by-side). A user-selectable Diff view setting.
-_Avoid_: diff mode (ambiguous with Session environment mode), stacked (reads as a third mode rather than a synonym for unified)
+_Avoid_: diff mode (ambiguous with Workspace kind), stacked (reads as a third mode rather than a synonym for unified)
 
 **Review comment**:
 A piece of feedback a user anchors to a line or line range in the Changed-file navigator's diff, addressed to the agent rather than to a remote change request. Carries the anchored diff snippet so the agent sees the code being discussed.
@@ -1558,6 +1627,16 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 
 ## Relationships
 
+- An **Environment** is served by exactly one **Session Host**, and a client may be connected to several **Environments** at once.
+- A Session belongs to exactly one **Environment**: its files, terminals and credentials are that computer's. It never moves to another Environment without an explicit action.
+- A client lists projects once across its connected **Environments**. Project folders with the same **Repository identity** are shown as one project whose Sessions each name their Environment; a folder without one is never merged with another.
+- Project settings, actions and setup belong to the **Environment** that holds the folder, so the same project can differ between Environments.
+- A Hive lives in one **Environment**: a Worker always runs in its parent's Environment.
+- **OpenWaggle Portal** holds only what it needs to introduce clients to Environments: the **OpenWaggle account**, its Environments (identity, public key, **Environment name**, online state) and its signed-in devices (public key, label). Nothing about a person's projects, Sessions or activity reaches it unsealed, and it keeps no connection history.
+- Until every **Route** carries a **Sealed connection**, Tailscale, SSH and HTTPS routes rely on their own encryption, and a plain HTTP address is the one unencrypted case: off until the person allows it for that network, and labelled "Not encrypted" wherever the connection is shown. A credential is tied to the client's own key on every route, and a route is never downgraded from HTTPS to HTTP.
+- **OpenWaggle Portal** is a closed service that only the OpenWaggle project runs; it has no self-hosted form. The app's side of it, including the sealing of traffic, is in the open app. Someone who cannot use a third party's service reaches their **Environments** by a direct, Tailscale or SSH route, none of which involve Portal.
+- What **OpenWaggle Portal** records to improve the service (versions, platform, route used, success or failure, timings, relay load) is kept as totals with no account attached, under the same rule as **Usage statistics**, and is never joined to them or to an account. The one per-account figure is the relay data total that limits need.
+- A client becomes a **Paired client** of an **Environment** either by redeeming a **Pairing link** or, when both are signed in to the same **OpenWaggle account**, through **Client approval**. **OpenWaggle Portal** alone admits no client.
 - Installing a server from the **MCP catalog** writes an ordinary entry to OpenWaggle's MCP file for the chosen scope (`~/.openwaggle/mcp.json` or `.openwaggle/mcp.json`); it then behaves like any other configured server.
 - Plaintext secret-like values in server definitions are permitted everywhere; a vault secret reference is an opt-in upgrade, never a prerequisite to connect.
 - Adding a project to OpenWaggle is the only trust decision for that project's Pi resources, including its MCP configuration; servers carry no separate trust or grant records.
@@ -1782,7 +1861,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - Defaults apply only when neither the request, an Agent definition, nor a parent Session names a model: a Worker keeps its parent's model even when spawned into a project with a **Project default model**.
 - A new Session's default comes from the personal **Project default model**, then the shared **Project default model**, then the app-wide **Default model**, then OpenWaggle's built-in model. Unlike source-control settings, a shared project value outranks the person's app-wide choice.
 - A default that cannot run for this person (Pi does not report it available, or the project's **Provider restriction** refuses its provider) is skipped for the next one in that order, and the **In use** column of Settings → Connections → **Default model** says which default was skipped and why; being outside the person's **Enabled models** does not make a default unusable. Only when none can run does the **Provider restriction** fallback pick the first enabled model of an allowed provider.
-- **Spawn profile inheritance** uses the parent's current model, thinking level, project, environment mode, tools, MCP, skills, sandbox, and approval mode when the spawn request supplies no authorized specialization.
+- **Spawn profile inheritance** uses the parent's current model, thinking level, project, Workspace kind, tools, MCP, skills, sandbox, and approval mode when the spawn request supplies no authorized specialization.
 - **Spawn profile inheritance** carries the parent run's **Authorization ceiling** into the derived child-management grant.
 - Child-specific model, thinking, instructions, or agent-profile specialization may replace inherited defaults, while sandbox, approval, Authorization ceiling, filesystem, network, and credential settings may only stay equal or become more restrictive.
 - **Spawn profile inheritance** applies only to a new child; messaging an existing session resolves that session's own **Target execution profile**.
@@ -2119,7 +2198,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - A **Derived token** is computed from **Semantic roles**, so it re-themes with an **Appearance** without appearing in the public contract.
 - Every session has exactly one active **Workspace binding**, while one **Workspace resource** may have multiple session members.
 - A project's primary checkout is represented by one local **Workspace resource**; each OpenWaggle-managed git worktree is represented by its own worktree-backed Workspace resource.
-- A session's git reads and writes target its bound Workspace's **Working path**; **Session environment mode** reports whether that Workspace is local or worktree-backed. Repository-level data remains project-keyed because linked worktrees share refs.
+- A session's git reads and writes target its bound Workspace's **Working path**; **Workspace kind** reports whether that Workspace is local or worktree-backed. Repository-level data remains project-keyed because linked worktrees share refs.
 - Under the **Codex parity baseline**, a **Session spawn** defaults to **Spawn workspace selection** `share-parent`, preserving the exact parent Working path and uncommitted state; `new-worktree` explicitly creates a distinct Workspace resource, and `local` explicitly binds the child to the primary checkout Workspace.
 - **Session launch** defaults **Launch workspace selection** to `current`: an internal agent resolves its initiating Session's exact Workspace, the CLI resolves its current Working path, and the GUI resolves its selected Workspace or project context.
 - An authorized launch may explicitly select `new-worktree`, `local`, or a specific existing Workspace resource; choosing an independent root changes lineage and authority, not filesystem placement by itself.
@@ -2127,7 +2206,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - A **Turn diff** captured during overlapping runs in one Workspace is marked as shared-concurrent Workspace observation rather than exclusive authorship, while isolated Workspaces retain ordinary attribution semantics.
 - A managed **Session worktree** remains alive while any **Workspace binding** references it; archiving or moving one member releases only that binding, and cleanup becomes eligible only after the final binding is removed.
 - Worktree path and temporary branch identity derive from the **Workspace resource** identity, so membership changes never rename, recreate, or strand the checkout.
-- A **Work-locally fallback** preserves the session and submitted user turn, records `local` **Session environment mode**, and starts that turn in the opened checkout without duplicating it.
+- A **Work-locally fallback** preserves the session and submitted user turn, records `local` **Workspace kind**, and starts that turn in the opened checkout without duplicating it.
 - Cancelling first-send worktree creation removes the optimistic transcript turn and restores the exact pre-send composer draft, including its attachments and skill or Waggle invocation.
 - **Worktree launch progress** advances through `Preparing workspace`, `Checking out files`, `Worktree created`, and `Starting a task`; completed, active, and pending stages use the corresponding semantic design-token roles.
 - **Worktree launch progress** includes only stages that correspond to real operations. A percentage is shown only when the underlying operation reports measurable progress, and `More details` exposes real operation output and diagnostics rather than fabricated activity.
@@ -2195,7 +2274,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - A **Chat** is a Session, so its agent has the same access to the computer as in a project; the **Chat folder** is where it works, not a boundary on what it can reach.
 - Each **Chat** has its own **Chat folder**. Archiving the Chat keeps the folder; deleting the Chat moves the folder to the operating system's Trash.
 - The sidebar lists **Chats** in their own section, apart from the project list. A Session in a project is never called a chat.
-- A **Chat folder** is a **Workspace resource** that belongs to no project, so a **Chat** has no **Session environment mode** and uses app-wide settings only.
+- A **Chat folder** is a **Workspace resource** that belongs to no project, so a **Chat** has no **Workspace kind** and uses app-wide settings only.
 - A **Chat** can be moved to a project. From then on it is a Session in that project and no longer a Chat; the conversation is the same one.
 - A moved **Chat** keeps its **Chat folder**: nothing is copied into the project, and deleting the Session still moves that folder to the Trash.
 - A file attached in a **Chat** is also copied into its **Chat folder**, whatever its type, so the agent can work on the copy; attaching never changes the original.
@@ -2210,10 +2289,10 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - Moving a **Chat** to a project moves that one Session: its Worker Sessions stay where they are, and Worker Sessions started afterwards work in the project.
 - A **Failed worktree launch** keeps the submitted user message visible and presents `Retry`, `Work locally`, `Cancel`, and `More details`. Retry and Work locally continue the retained turn exactly once; Cancel removes it and restores its exact pre-send draft.
 - A **Failed worktree launch** does not also restore the retained message into the composer, because representing the same intent as both a transcript turn and a draft invites a duplicate send.
-- The **Session context row** states which project, environment, and ref the next send uses: its **Project picker** chooses the project, its environment control owns the **Session environment mode**, and its **Run target picker** owns the **Run target**, which resolves to the checked-out branch or the **Worktree base ref** depending on the mode. It is distinct from the **Branch-diff base ref** chosen in the diff panel.
-- Before first send, **Session environment mode** and **Run target** are separate editable controls. Submitting freezes the launch plan and collapses the setup row out of the composer. A worktree launch leaves its compact trace in the transcript instead of keeping a second toolbar beside every later prompt.
+- The **Session context row** states which project, Workspace kind, and ref the next send uses: its **Project picker** chooses the project, its Workspace kind control owns the **Workspace kind**, and its **Run target picker** owns the **Run target**, which resolves to the checked-out branch or the **Worktree base ref** depending on the mode. It is distinct from the **Branch-diff base ref** chosen in the diff panel.
+- Before first send, **Workspace kind** and **Run target** are separate editable controls. Submitting freezes the launch plan and collapses the setup row out of the composer. A worktree launch leaves its compact trace in the transcript instead of keeping a second toolbar beside every later prompt.
 - The frozen **Worktree base ref** remains birth provenance. If Git changes the checked-out branch later, the read-only branch value follows the working tree without rewriting that provenance or turning the composer into branch administration.
-- **Work-locally fallback** is the only environment change offered during worktree birth because it atomically redirects the retained launch; it is not an unlocked **Session environment mode** control.
+- **Work-locally fallback** is the only **Workspace kind** change offered during worktree birth because it atomically redirects the retained launch; it is not an unlocked **Workspace kind** control.
 - The **Run target picker** only searches and selects existing refs; branch creation, copy-name, origin policy, change-request checkout, and branch administration live outside that focused choice (ADR 0017).
 - The **Changed-file navigator** lists files within the active diff scope, so its contents change with **Working-tree diff**, **Branch diff**, or **Turn diff** selection.
 - The **Diff chrome** is a set of **Derived tokens**, so it always matches the active **Appearance**; the **Syntax theme** is independent and selectable on its own.
@@ -2513,6 +2592,10 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - "notification" was then also wanted for the operating-system notices that tell the person a Session needs them or is ready to read. Resolved: those are **Desktop notifications**; write **Desktop notification** or **Agent notification** whenever one is meant, and use the bare word only as a UI label, such as the Notifications settings section.
 - "title" was used both for a stable label and for a summary that tracks the conversation. Resolved: a **Session title** is a stable recognition label; it changes after its start only by rename, **Title regeneration**, or one bounded **Title refinement**. Titling deliberately follows T3Code rather than the **Codex parity baseline** (ADR 0043).
 
+- "environment" named the local-or-worktree placement of a Session ("Session environment mode", the Session Summary's Environment section) and was then wanted for the thing a client connects to when OpenWaggle runs on several computers. Resolved: an **Environment** is the latter, as in T3 Code. The placement sense is **Workspace kind**, and the Session Summary section is named Workspace. The operating-system senses (**Terminal shell environment**, **Prepared workspace environment**, environment variables) keep their qualifier and are unaffected.
+
+- The hosted service behind the **OpenWaggle account** needed a name. "Connect" (T3 Code's name for its equivalent), "Remote" (Git remotes), "Link" (**Session link**, **Pairing link**), "Relay" (the relay is only the fallback path) and the bee names were considered. Resolved: **OpenWaggle Portal**, always written as a name. "OpenWaggle Cloud" is kept for hosted Environments, where agents would run on machines the project provides; Portal never runs agents. It lives under `openwaggle.ai` on an origin of its own. "OpenWaggle" is not a registered trademark yet, and the Portal name is checked and registered with it.
+
 - "MCP extension" can imply that MCP lifecycle belongs to a Pi or OpenWaggle extension package. Resolved: use **OpenWaggle MCP integration** for the product and **MCP runtime** for the per-session client lifecycle. Since Pi 1.0 the **MCP runtime** is Pi's built-in MCP extension, loaded by OpenWaggle rather than by the Pi CLI.
 - "MCP enabled" can mean MCP as a whole or one server. Resolved: there is no MCP-wide switch; a server is on or off through `enabled` in the file that defines or overrides it, and a Session can turn MCP off for itself as Session state.
 - "trusted MCP server" implied a per-server approval layered on top of Pi. Resolved: there is no server trust; adding a project to OpenWaggle is the trust decision for everything the project configures, matching Pi's single project trust.
@@ -2552,7 +2635,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - "turn diff" could imply either a git commit range or exclusive authorship. Resolved: a **Turn diff** is computed from persisted per-turn **Turn checkpoints** over the bound Workspace. It works for uncommitted edits, but an overlapping shared-Workspace interval is marked as observation rather than exclusive attribution.
 - "worktree sidebar" was used for the diff panel's file list, which collides with **Session worktree** (a git worktree). Resolved: that list is the **Changed-file navigator**; it is scoped to the active diff and has no relationship to git worktrees.
 - "theme" is ambiguous between the contract, a selectable instance, and the object handed to extensions. Resolved: the **Design token contract** is the versioned role set, an **Appearance** is a selectable instance of it, and the extension theme object is one projection of an Appearance across the SDK boundary.
-- "mode" is ambiguous between appearance polarity and git isolation. Resolved: **Colour scheme** is light-or-dark polarity; **Session environment mode** is `local` versus `worktree` git isolation.
+- "mode" is ambiguous between appearance polarity and git isolation. Resolved: **Colour scheme** is light-or-dark polarity; **Workspace kind** is `local` versus `worktree` git isolation.
 - "pin" was used for both projects and sessions (issue #97 was written as project pinning). Resolved: only sessions are pinnable. A **Pinned session** is reachable by one **Pinned shortcut**, whereas a pinned project never could be — it has no single thing to open.
 - "pinned order" conflated two ideas. Resolved: **Manual order** is the sequence the user drags and owns; **Pinned sort** is the rule currently ordering the section. Switching **Pinned sort** away from Manual and back must return the user's **Manual order** unchanged.
 - "green CI" was used to mean both the three enforced merge checks and the whole pipeline including Electron E2E. Resolved: there is one **CI gate** (ADR 0033 removed the merge queue and the Electron E2E suite); it runs on PRs and on the push to `main`, and passing it merges a PR directly.
@@ -2590,7 +2673,7 @@ The complete terminal behaviour in T3 Code's latest stable Electron desktop plus
 _Avoid_: parity subset, parity checklist (a hand-picked subset is not parity)
 
 **Terminal transport adapter**:
-The implementation behind OpenWaggle's Terminal service port that owns PTY placement and output delivery. The shipped desktop adapter runs in Electron main; a future remote OpenWaggle product may supply another adapter without changing Session terminal semantics.
+The implementation behind OpenWaggle's Terminal service port that owns PTY placement and output delivery. The shipped adapter runs in the Session Host and streams output to the desktop app over its machine connection (ADR 0079); a future remote OpenWaggle product may supply another adapter without changing Session terminal semantics.
 _Avoid_: terminal backend (ambiguous with the PTY), remote terminal mode (not yet a product decision)
 
 **Terminal subscriber cursor**:
@@ -2663,7 +2746,7 @@ _Avoid_: copied script (the reference follows the source definition), action nam
 
 **Project configuration storage**:
 The per-definition choice between private local storage for a project's command and storage in that project's files for sharing.
-_Avoid_: global actions (local definitions still belong to one project), Session environment mode (storage does not select where commands execute)
+_Avoid_: global actions (local definitions still belong to one project), Workspace kind (storage does not select where commands execute)
 
 **Local definition override**:
 A private, project-scoped customization that takes precedence over an existing shared command definition.
@@ -2699,7 +2782,7 @@ _Avoid_: setup action (conflates preparation with on-demand Project actions), se
 
 **Prepared workspace environment**:
 The locally retained exported environment changes from successful Workspace setup, inherited by subsequent processes in that workspace.
-_Avoid_: global environment (values do not apply to other workspaces), Session environment mode (that selects local or worktree placement)
+_Avoid_: global environment (values do not apply to other workspaces), Workspace kind (that selects local or worktree placement)
 
 **Workspace cleanup**:
 The optional commands in a Preparation profile that release a managed worktree's resources before its removal.
@@ -2707,7 +2790,7 @@ _Avoid_: session cleanup (several sessions may share the worktree), worktree del
 
 **Preparation profile**:
 A named, project-scoped combination of optional Workspace setup and Workspace cleanup selected for a workspace.
-_Avoid_: Session environment mode (that selects local or worktree placement), agent profile (preparation does not select an agent)
+_Avoid_: Workspace kind (that selects local or worktree placement), agent profile (preparation does not select an agent)
 
 **Preparation snapshot**:
 The copy of a selected Preparation profile's setup and cleanup definitions and execution settings retained by a worktree until explicitly updated.

@@ -32,7 +32,7 @@ export function terminalSidePanelLayoutKey(ownerKey: TerminalOwnerKey) {
 export function terminalOwnerContext(
   activeSession: Pick<
     SessionDetail,
-    'id' | 'environmentMode' | 'worktreePath' | 'projectPath' | 'chatFolderPath'
+    'id' | 'workspaceKind' | 'worktreePath' | 'projectPath' | 'chatFolderPath'
   > | null,
   projectPath: string | null,
 ) {
@@ -51,7 +51,7 @@ export function terminalOwnerContext(
       ownerKey: String(activeSession.id),
       defaultCwd: workingPath,
       defaultProvenance:
-        activeSession.environmentMode === 'worktree' ? 'session-worktree' : 'opened-checkout',
+        activeSession.workspaceKind === 'worktree' ? 'session-worktree' : 'opened-checkout',
     } satisfies TerminalOwnerContext
   }
   if (projectPath === null) {

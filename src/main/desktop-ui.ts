@@ -70,10 +70,6 @@ export function showItemInFolder(targetPath: string) {
   return osShell.showItemInFolder(targetPath)
 }
 
-export function trashItem(targetPath: string) {
-  return osShell.trashItem(targetPath)
-}
-
 /**
  * Launch an OpenWaggle-owned process that is guaranteed not to create native UI.
  *

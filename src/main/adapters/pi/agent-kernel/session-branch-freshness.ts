@@ -70,7 +70,7 @@ export function refreshFirstRunBranch(
   onProgress?: (progress: WorktreeLaunchProgress) => void,
 ) {
   if (
-    input.session.environmentMode === 'worktree' ||
+    input.session.workspaceKind === 'worktree' ||
     input.session.messages.length !== 0 ||
     // A Chat has no checkout; its folder may still sit inside a repository, such as a home folder
     // kept in Git, which a pull must never touch (ADR 0076).

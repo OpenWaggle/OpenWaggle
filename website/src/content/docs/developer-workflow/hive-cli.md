@@ -491,10 +491,11 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 34, and the Session Host accepts only revision 34. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 35, and the Session Host accepts only revision 35. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
+| 35 | Machine work in the Session Host |
 | 34 | Setting a session's model from `message` or `start` |
 | 33 | Chats: sessions with no project |
 | 32 | Refusal kinds: every refusal names its error kind |
@@ -524,7 +525,9 @@ The current local session protocol revision is 34, and the Session Host accepts 
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
 
-Revision 34 added setting a session's model from `message` and `start`. With `--model`, they change the model when they start a run on an idle session, as `--thinking` changes the thinking level. A client sends a model only to a revision 34 Session Host.
+Revision 35 added machine work in the Session Host. The desktop app keeps one more connection open to the Session Host, for terminals and workspace files. Other work that moved into the Session Host, such as git, uses ordinary Host UI calls. Requests on it carry a `laneKey`. Requests with the same lane key run in order, and different lanes run at the same time. A connection holds at most 256 lanes, 64 waiting requests per lane, and 1,024 requests or 16 MiB of requests that are not answered yet. Past any of these, the Session Host refuses the request with `machine_lane_backpressure` and keeps the connection open. The desktop app holds its own requests inside these bounds, so it never meets that refusal. Only the desktop app may send these requests. The Session Host closes any other connection that sends one, with `machine_work_requires_desktop_user`. Terminal output and file changes reach the app as streams on that connection. Git progress, provider sign-in status and requests to open a sign-in page in your browser are sessionless events. Only the desktop app's unscoped subscription receives them, so `openwaggle hive watch` never shows a sign-in link.
+
+Revision 34 added setting a session's model from `message` and `start`. With `--model`, they change the model when they start a run on an idle session, as `--thinking` changes the thinking level. A client sends a model only to a Session Host at revision 34 or later.
 
 Revision 33 added chats. A chat is a session with no project that works in a folder of its own under `~/.openwaggle/chats/`. The desktop app creates one with `sessions:create-chat`, and session summaries and details name the chat's folder in `chatFolderPath`. Before it deletes a chat, the app reads the folder the chat owns, with its file count, through `sessions:chat-folder-contents`. Before it deletes several sessions at once or removes a project, it asks `sessions:owned-chat-folder-count` how many of them own a chat folder.
 

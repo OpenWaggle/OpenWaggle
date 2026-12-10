@@ -34,7 +34,7 @@ describe('buildDiffSection', () => {
    * turn that was actively writing files. The working path must be the worktree.
    */
   it('points the panel at the Session worktree in worktree mode', () => {
-    const section = build({ environmentMode: 'worktree', worktreePath: WORKTREE_PATH })
+    const section = build({ workspaceKind: 'worktree', worktreePath: WORKTREE_PATH })
 
     expect(section.workingPath).toBe(WORKTREE_PATH)
   })
@@ -45,14 +45,14 @@ describe('buildDiffSection', () => {
    * working path the header would claim "Opened checkout" for every worktree session.
    */
   it('keeps the repository path distinct from the working path', () => {
-    const section = build({ environmentMode: 'worktree', worktreePath: WORKTREE_PATH })
+    const section = build({ workspaceKind: 'worktree', worktreePath: WORKTREE_PATH })
 
     expect(section.repositoryPath).toBe(PROJECT_PATH)
     expect(section.repositoryPath).not.toBe(section.workingPath)
   })
 
   it('uses the opened checkout for local-mode sessions', () => {
-    const section = build({ environmentMode: 'local', worktreePath: null })
+    const section = build({ workspaceKind: 'local', worktreePath: null })
 
     expect(section.workingPath).toBe(PROJECT_PATH)
     expect(section.repositoryPath).toBe(PROJECT_PATH)
@@ -61,7 +61,7 @@ describe('buildDiffSection', () => {
   // A worktree path recorded on a session that has been switched back to local mode must
   // not be resurrected: the session runs in the checkout, so the panel must read it.
   it('ignores a recorded worktree path when the session is in local mode', () => {
-    const section = build({ environmentMode: 'local', worktreePath: WORKTREE_PATH })
+    const section = build({ workspaceKind: 'local', worktreePath: WORKTREE_PATH })
 
     expect(section.workingPath).toBe(PROJECT_PATH)
   })

@@ -62,6 +62,9 @@
     // Maintainer scripts run by path with bun (their doc comments, docs/, or the
     // electron-automation allowlist in scripts/standards/electron-automation.ts).
     "scripts/benchmark-terminal-output.ts",
+    "scripts/benchmark-terminal-echo-latency.ts",
+    // benchmark-terminal-echo-latency.ts runs it by path as the desktop app's process.
+    "scripts/benchmark-terminal-echo-client.ts",
     // `benchmark:syntax` runs it through `scripts/node-script-bundle.ts --run`.
     "scripts/benchmarks/syntax-highlighting.ts",
     "scripts/check-session-hive-api-compatibility.ts",

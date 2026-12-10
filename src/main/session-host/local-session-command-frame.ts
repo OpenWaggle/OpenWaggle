@@ -6,6 +6,10 @@ import type { LocalSessionClientFrame } from '@shared/types/local-session-client
 import type { LocalSessionServerFrame } from '@shared/types/local-session-protocol'
 import type { SessionHostEventCursor } from '@shared/types/session-host-event'
 import { isInterruptedRunRejection } from '../utils/describe-error'
+import {
+  commandLivenessKind,
+  isDesktopServiceAdmittedWhileDraining,
+} from './local-session-desktop-drain-admission'
 import { isAdmittedWhileDraining } from './local-session-drain-admission'
 import { localSessionErrorFrameCode } from './local-session-error-frame'
 import type { LocalSessionCursorResolution } from './local-session-event-cursor-projection'
@@ -49,7 +53,7 @@ async function settleInvalidationResponse(response: Promise<void>) {
  * The code and kind of a thrown failure (ADR 0063). The kind is always the refusal table's for
  * the code, and a code it does not list is `internal`.
  */
-function commandFailure(error: unknown) {
+export function commandFailure(error: unknown) {
   const failure = isInterruptedRunRejection(error) ? undefined : error
   if (typeof failure !== 'object' || failure === null) {
     return { ...localSessionErrorFrameCode('command_failed'), retryable: false } satisfies {
@@ -86,9 +90,12 @@ export async function executeLocalSessionCommandFrame(input: {
 }) {
   let releaseOperation: () => void
   try {
-    releaseOperation = input.dependencies.liveness.acquire('operation', {
+    const { payload } = input.frame
+    releaseOperation = input.dependencies.liveness.acquire(commandLivenessKind(payload), {
       whileDraining:
-        input.dependencies.liveness.isDraining() && isAdmittedWhileDraining(input.frame.payload),
+        input.dependencies.liveness.isDraining() &&
+        (isAdmittedWhileDraining(payload) ||
+          isDesktopServiceAdmittedWhileDraining(payload, input.caller)),
     })
   } catch (error) {
     // A stopping Host refuses this one request; the connection stays usable.

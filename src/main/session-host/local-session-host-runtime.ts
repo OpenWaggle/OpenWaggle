@@ -7,6 +7,7 @@ import {
   type LocalSessionServerHandle,
   listenLocalSessionServer,
 } from './local-session-server'
+import { logSessionHostDrain, logSessionHostListening } from './session-host-drain-log'
 import { monitorSessionHostEventLoop } from './session-host-event-loop-monitor'
 import { installSessionHostEventRuntime } from './session-host-events'
 import { observeIdleGracePeriod } from './session-host-idle-grace-period'
@@ -47,6 +48,7 @@ export interface StartLocalSessionHostInput {
   readonly snapshotActiveRuns?: LocalSessionServerDependencies['snapshotActiveRuns']
   readonly authorizeActiveRun?: LocalSessionServerDependencies['authorizeActiveRun']
   readonly dispatch: LocalSessionServerDependencies['dispatch']
+  readonly dispatchMachine?: LocalSessionServerDependencies['dispatchMachine']
   readonly describeUpgradeBlockers?: LocalSessionServerDependencies['describeUpgradeBlockers']
   /** Interrupts active Runs when a drain reaches its deadline (ADR 0047). */
   readonly interruptRunsAtDrainDeadline?: () => Promise<void>
@@ -200,6 +202,7 @@ function createServerDependencies(input: {
       : {}),
     requestUpgradeDrain: () => liveness.requestDrain('upgrade'),
     dispatch: host.dispatch,
+    ...(host.dispatchMachine ? { dispatchMachine: host.dispatchMachine } : {}),
   }
 }
 
@@ -220,6 +223,7 @@ export async function startLocalSessionHost(input: StartLocalSessionHostInput) {
     idleGracePeriodMs: input.idleGracePeriodMs,
     clientHandoffGracePeriodMs: SESSION_HOST_CLIENT_HANDOFF_GRACE_PERIOD_MS,
     requestShutdown: () => runtime?.stop(),
+    observeDrain: logSessionHostDrain(eventHub.hostInstanceId),
     ...(input.interruptRunsAtDrainDeadline
       ? { interruptRunsAtDrainDeadline: input.interruptRunsAtDrainDeadline }
       : {}),
@@ -263,6 +267,7 @@ export async function startLocalSessionHost(input: StartLocalSessionHostInput) {
       releaseBackgroundObservers,
       input.stopOwnedServices,
     )
+    logSessionHostListening(eventHub.hostInstanceId)
     liveness.armIdleShutdown(
       input.startupGracePeriodMs ??
         Math.max(input.idleGracePeriodMs, SESSION_HOST_STARTUP_GRACE_PERIOD_MS),

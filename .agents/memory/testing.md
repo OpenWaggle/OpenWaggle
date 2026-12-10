@@ -26,6 +26,8 @@ In a `// @vitest-environment jsdom` file, `await import(path)` of a file the tes
 
 The unit tests that import the app runtime (`settings-*.unit.test.ts`, `runtime-usage-statistics`, `runtime-idle-cache-warming`) reset it in a `beforeEach` that can pass its 60 s hook limit when the machine is busy (load average above about 20, for example several agent Sessions building at once). `bun run verify` and the pre-push hook then fail on files the change never touched. An earlier note blamed `build/session-embedding-model/`. That was wrong: they also fail without it, and pass alone once the load drops. Rerun them alone, or rely on CI, before suspecting the change.
 
+A Mac that sleeps does the same with no load. "Test timed out in 60000ms" in a file whose run Vitest reports as a few seconds, in a different file each time, matched a system sleep in `pmset -g log` ("Entering Sleep state due to 'Maintenance Sleep'") every time (December 2026, PR 1 of #597): a run that spanned an 82 s sleep failed, one that spanned 904 s passed by luck. Eight such files ran 10 times each, alone, with 0 failures on the PR 1 branch and on main while awake. `caffeinate -dims <command>` holds most sleeps off, but a closed lid still sleeps.
+
 ## `fromPartial` hides fixture mismatches as well as expressing them
 
 `fromPartial` from `@total-typescript/shoehorn` casts. Wrapping a whole test fixture in it

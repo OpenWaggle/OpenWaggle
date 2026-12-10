@@ -1,3 +1,4 @@
+import { Context } from 'effect'
 import type {
   AggregateUsageCostViewInput,
   UsageCostScanStats,
@@ -18,3 +19,9 @@ export interface UsageCostScanner {
     readonly stats: UsageCostScanStats
   }>
 }
+
+/** The Session Host's scanner, one per process: its per-file cache is instance state. */
+export class UsageCostScannerService extends Context.Service<
+  UsageCostScannerService,
+  UsageCostScanner
+>()('@openwaggle/UsageCostScanner') {}

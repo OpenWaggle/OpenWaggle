@@ -63,6 +63,12 @@ export const terminalOpenInputSchema = Schema.Struct({
    * the same nonce and therefore preserve accepted startup input.
    */
   inputGeneration: Schema.optionalKey(terminalInputGenerationSchema),
+  /**
+   * A reattach: attach to the shell the Session Host runs, and start none. When it no longer runs
+   * one (it exited, or the Host restarted meanwhile), the open answers with its scrollback and
+   * `running: false`, so the pane says the shell ended and offers Restart (ADR 0079).
+   */
+  attachOnly: Schema.optionalKey(Schema.Boolean),
 })
 
 /** Idempotency identity for one ordered renderer-to-terminal input chunk. */

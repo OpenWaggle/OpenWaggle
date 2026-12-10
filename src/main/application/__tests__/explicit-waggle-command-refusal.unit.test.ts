@@ -61,6 +61,8 @@ function runWaggleCommand() {
         Effect.provideService(
           SessionControlAttachmentService,
           SessionControlAttachmentService.of({
+            assertCapacity: () => Effect.void,
+            discardUnbound: () => Effect.void,
             prepare: () => Effect.die('unused'),
             bind: () => Effect.die('unused'),
             cleanupUnreferenced: () => Effect.void,

@@ -67,7 +67,7 @@ describe('worktree birth progress', () => {
     const onProgress = vi.fn()
 
     const result = await ensureSessionWorktreeProjectPath(
-      session({ environmentMode: 'worktree', worktreeBaseRef: 'develop' }),
+      session({ workspaceKind: 'worktree', worktreeBaseRef: 'develop' }),
       { onProgress },
     )
 
@@ -104,7 +104,7 @@ describe('worktree birth progress', () => {
   it('reports a recorded worktree on a retried first run, so its creation is recorded', async () => {
     const onProgress = vi.fn()
     await ensureSessionWorktreeProjectPath(
-      session({ environmentMode: 'worktree', worktreePath: '/wt/existing' }),
+      session({ workspaceKind: 'worktree', worktreePath: '/wt/existing' }),
       { onProgress },
     )
     expect(onProgress.mock.calls.map(([progress]) => progress.stage)).toEqual([
@@ -117,7 +117,7 @@ describe('worktree birth progress', () => {
     const onProgress = vi.fn()
     await ensureSessionWorktreeProjectPath(
       {
-        ...session({ environmentMode: 'worktree', worktreePath: '/wt/existing' }),
+        ...session({ workspaceKind: 'worktree', worktreePath: '/wt/existing' }),
         messages: [fromPartial<Message>({ id: MessageId('m-1') })],
       },
       { onProgress },

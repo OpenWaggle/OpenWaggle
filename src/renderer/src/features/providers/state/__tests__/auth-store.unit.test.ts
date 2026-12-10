@@ -145,11 +145,13 @@ describe('auth-store', () => {
       expect(apiMock.showConfirm).not.toHaveBeenCalled()
     })
 
-    it('still loads account info when startOAuth rejects', async () => {
-      apiMock.startOAuth.mockRejectedValueOnce(new Error('OAuth flow failed'))
+    it('still loads account info when startOAuth rejects, and shows its reason', async () => {
+      const reason = 'The Session Host is stopping; try again once it has stopped.'
+      apiMock.startOAuth.mockRejectedValueOnce(
+        new Error(`Error invoking remote method 'auth:start-oauth': Error: ${reason}`),
+      )
       await useAuthStore.getState().startOAuth('openrouter')
-
-      // The catch block should still call loadAuthAccount
+      expect(useAuthStore.getState().oauthStatuses.openrouter).toMatchObject({ message: reason })
       expect(apiMock.getAuthAccountInfo).toHaveBeenCalledWith('openrouter')
     })
 

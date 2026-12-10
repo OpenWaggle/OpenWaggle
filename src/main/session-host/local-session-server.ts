@@ -1,11 +1,13 @@
 import net, { type Server, type Socket } from 'node:net'
 import type { BackgroundRunSnapshot } from '@shared/types/background-run'
+import type { HostUiWireValue } from '@shared/types/host-ui-protocol'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionClientHello } from '@shared/types/local-session-protocol'
 import type {
   SessionHostEventCursor,
   SessionHostEventEnvelope,
 } from '@shared/types/session-host-event'
+import type { HostMachineConnection } from '../application/host-machine-connection'
 import type { SessionHostEventHub } from '../application/session-host-event-hub'
 import type {
   SessionHostDrainOptions,
@@ -63,6 +65,15 @@ export interface LocalSessionServerDependencies {
       readonly hostInstanceId: string
       readonly runningActions: number
     }
+  }) => Promise<unknown>
+  /** Answers a `machine` frame (revision 35); without it, every machine frame fails. */
+  readonly dispatchMachine?: (input: {
+    readonly caller: AuthenticatedLocalSessionCaller
+    readonly negotiatedRevision: number
+    readonly channel: string
+    readonly args: readonly HostUiWireValue[]
+    readonly connection: HostMachineConnection
+    readonly signal: AbortSignal
   }) => Promise<unknown>
   readonly authorizeEvent?: (
     caller: AuthenticatedLocalSessionCaller,

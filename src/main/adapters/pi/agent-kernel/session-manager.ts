@@ -77,7 +77,7 @@ export function resolveSessionWorkingPath(session: SessionDetail) {
     throw new Error(`The Chat folder ${session.chatFolderPath} is missing.`)
   }
   const projectPath = requireSessionProjectPath(session)
-  if (session.environmentMode !== 'worktree') return resolveLocalWorkingPath(session, projectPath)
+  if (session.workspaceKind !== 'worktree') return resolveLocalWorkingPath(session, projectPath)
 
   const worktreePath = session.worktreePath?.trim()
   if (!worktreePath) return projectPath

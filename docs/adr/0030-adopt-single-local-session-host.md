@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Amended 2026-11-06: an idle parent is woken when its Workers report. Amended 2026-11-09: the run ceiling counts and limits Worker Runs only, never refusing the person. Amended 2026-11-10: it also counts and limits an agent's Run in a Session the person made. Amended 2026-12-02: the desktop app archives, restores and deletes a Session with the Workers under it (see the Amendments at the end).
+Amended 2026-11-06: an idle parent is woken when its Workers report. Amended 2026-11-09: the run ceiling counts and limits Worker Runs only, never refusing the person. Amended 2026-11-10: it also counts and limits an agent's Run in a Session the person made. Amended 2026-12-02: the desktop app archives, restores and deletes a Session with the Workers under it (see the Amendments at the end). Amended 2026-12-07: the Host becomes a standalone program that owns terminals and machine work, and gains a network transport ([ADR 0079](0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md), [ADR 0080](0080-clients-reach-environments-over-the-network-in-stages.md)).
 
 OpenWaggle uses one per-user local process as the authority for live agent runs and cross-session control. Electron, CLI, MCP, and internal agents share that authority instead of coordinating through renderer memory, direct database writes, or loopback MCP.
 
@@ -322,3 +322,11 @@ Now a pending report counts like an orchestration update for the wake (`selectHi
 This narrows the alternative the 2026-11-16 amendment rejected, and avoids each reason given there. A Worker still on its task (`working`, `waiting`, `revision_requested`, `needs_attention`) answers with its result, and its reports never wake, so progress notes start no parent Run. A report wakes only once the Run that sent it ended, so a Run's reports give at most one wake, and a Run that delivers a result wakes the parent once for both. Reports only go up: a parent's report never starts a Worker Run, so a parent and its Workers still cannot wake each other without the parent's agent sending new work. A `cancelled` Worker is closed and its reports never wake. Heartbeat Runs that find nothing and do not report leave the parent idle, which keeps the point of putting a watch on a cheap Worker instead of the Queen (ADR 0057).
 
 Considered and rejected: treating a Heartbeat the parent's agent created on its Worker as the parent's new work, reopening the Delegation on each firing. Every Heartbeat Run would then wake the Queen with a result to accept, including keep-alive Runs that report nothing (the eight idle Queen turns ADR 0057 was written against), a Queen that left one result unreviewed would miss every later one (settlement captures no reply on `ready_for_review`), and the task records only its creator, not which agent last wrote its prompt.
+
+## Amendment (2026-12-07): the Host owns machine work and can be reached over the network
+
+Two statements in the Decision change.
+
+"The GUI owns PTYs and browser WebContents" no longer holds for terminals. [ADR 0079](0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md) moves terminals, git, workspace files, provider sign-in and attachments into the Host, which becomes a program with no Electron API, and gives the Host a headless browser of its own. The desktop app still loads the person's own browser tabs natively.
+
+The alternative "Expose a loopback WebSocket or HTTP service" was rejected as the default local path, with remote control left to "an explicit separately authenticated adapter". [ADR 0080](0080-clients-reach-environments-over-the-network-in-stages.md) adds that adapter as the Network Session transport, which carries the same Session protocol to a Paired client. The Local Session transport, its socket or named pipe, and its OS peer identity check are unchanged, and the Host opens a network listener only when the person turns network access on.

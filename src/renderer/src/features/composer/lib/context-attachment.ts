@@ -1,5 +1,6 @@
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { api } from '@/shared/lib/ipc'
+import { discardPreparedAttachments } from '../state/composer-attachment-lifecycle'
 import { useComposerStore } from '../state/composer-store'
 
 export interface ContextAttachment {
@@ -31,6 +32,8 @@ export async function appendContextAttachmentToComposer(attachment: ContextAttac
   )
   const currentComposer = useComposerStore.getState()
   if (currentComposer.activeDraftContextKey !== draftContextKey) {
+    // Never added, so the Host's copy stops counting against its quota.
+    discardPreparedAttachments([prepared])
     throw new Error(`The active draft changed before ${attachment.subject} was attached.`)
   }
   currentComposer.addAttachments([prepared])

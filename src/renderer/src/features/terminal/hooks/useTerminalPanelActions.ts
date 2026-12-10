@@ -1,3 +1,4 @@
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 import { confirmAndCloseTerminals, type TerminalCloseTarget } from '../lib/terminal-close'
 import { terminalTabTitle } from '../lib/terminal-owner'
@@ -28,7 +29,7 @@ export function useTerminalPanelCloseActions(options: TerminalPanelCloseOptions)
         removeLayout()
       }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Terminal could not be closed.', 'error')
+      showToast(ipcFailureMessage(error, 'Terminal could not be closed.'), 'error')
     }
   }
 

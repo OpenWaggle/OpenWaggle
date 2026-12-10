@@ -1,4 +1,5 @@
 import { Effect } from 'effect'
+import { BrowserPreviewActionRefusedError } from '../../../ports/browser-preview-automation-service'
 import type { SettingsServiceShape } from '../../../services/settings-service'
 
 export type BrowserPreviewAutomationAccessGuard = <A>(
@@ -17,16 +18,29 @@ export function browserPreviewAutomationSyncEffect<A>(run: () => A) {
   return Effect.try({ try: run, catch: toError })
 }
 
+/** Checks that run before an operation acts: any failure is a refusal, the desktop unchanged. */
+export function browserPreviewAutomationPrecondition<A>(run: () => A) {
+  return Effect.try({
+    try: run,
+    catch: (cause) =>
+      cause instanceof BrowserPreviewActionRefusedError
+        ? cause
+        : new BrowserPreviewActionRefusedError(toError(cause).message),
+  })
+}
+
 export function createBrowserPreviewAutomationAccessGuard(settings: SettingsServiceShape) {
   return function withAgentAccess<A>(operation: Effect.Effect<A, Error>) {
     return settings.get().pipe(
       Effect.catchCause(() =>
-        Effect.fail(new Error('Agent browser access could not be verified.')),
+        Effect.fail(
+          new BrowserPreviewActionRefusedError('Agent browser access could not be verified.'),
+        ),
       ),
       Effect.flatMap((snapshot) =>
         snapshot.enableAgentBrowserAccess
           ? operation
-          : Effect.fail(new Error('Agent browser access is disabled.')),
+          : Effect.fail(new BrowserPreviewActionRefusedError('Agent browser access is disabled.')),
       ),
     )
   }
@@ -39,7 +53,9 @@ export function browserPreviewAutomationDefaults(settings: SettingsServiceShape)
       autoShow: snapshot.browserAutoShowFloatingPreview,
     })),
     Effect.catchCause(() =>
-      Effect.fail(new Error('Browser preview preferences could not be verified.')),
+      Effect.fail(
+        new BrowserPreviewActionRefusedError('Browser preview preferences could not be verified.'),
+      ),
     ),
   )
 }

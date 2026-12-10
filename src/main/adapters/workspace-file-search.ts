@@ -1,4 +1,5 @@
 import type { WorkspaceFileEntry } from '@shared/types/workspace-files'
+import { makeAsyncEventLoopSlicer } from '../utils/event-loop-slice'
 
 const MAX_INITIAL_RECENT_FILES = 20
 const BASENAME_PREFIX_SCORE = 5
@@ -53,17 +54,25 @@ function recentRank(projectRoot: string, relativePath: string) {
   return index < 0 ? Number.MAX_SAFE_INTEGER : index
 }
 
-export function searchIndexedFiles(
+/**
+ * The best `limit` files for `query`. Scoring gives the Session Host's event loop turns, as its
+ * Runs stream meanwhile; only the sort of the matches runs whole.
+ */
+export async function searchIndexedFiles(
   projectRoot: string,
   entries: readonly WorkspaceFileEntry[],
   query: string,
   limit: number,
 ) {
-  return entries
-    .flatMap((entry) => {
-      const score = fileSearchScore(entry, query)
-      return score === null ? [] : [{ entry, score, recent: recentRank(projectRoot, entry.path) }]
-    })
+  const slice = makeAsyncEventLoopSlicer()
+  const scored: { entry: WorkspaceFileEntry; score: number; recent: number }[] = []
+  for (const entry of entries) {
+    const pause = slice()
+    if (pause) await pause
+    const score = fileSearchScore(entry, query)
+    if (score !== null) scored.push({ entry, score, recent: recentRank(projectRoot, entry.path) })
+  }
+  return scored
     .sort((left, right) => {
       if (!query.trim() && left.recent !== right.recent) return left.recent - right.recent
       return left.score - right.score || left.entry.path.localeCompare(right.entry.path)

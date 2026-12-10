@@ -23,7 +23,7 @@ export function sessionResourceTestSessionLayer(sessionWorkingPath?: string) {
                 tree: {
                   session: {
                     projectPath: sessionWorkingPath,
-                    environmentMode: 'local',
+                    workspaceKind: 'local',
                   },
                 },
                 activeBranchId: null,

@@ -22,6 +22,7 @@ import {
   ScheduledTaskScheduleLine,
 } from './ScheduledTaskParts'
 import { ScheduledTaskRunHistory } from './ScheduledTaskRunHistory'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 function TargetLine({ task }: { readonly task: ScheduledTask }) {
   const openSession = useOpenScheduledSession()
@@ -128,7 +129,7 @@ export function ScheduledTaskDetail({
   if (taskQuery.isError) {
     return (
       <p role="alert" className="p-4 text-sm text-error-text">
-        {taskQuery.error.message}
+        {ipcErrorMessage(taskQuery.error)}
       </p>
     )
   }

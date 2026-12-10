@@ -172,6 +172,8 @@ describe('SQLite Session Control queue and operation journal', () => {
       Layer.merge(
         Layer.succeed(AgentSteeringService, { steer, ...noUndeliveredSteers }),
         Layer.succeed(SessionControlAttachmentService, {
+          assertCapacity: () => Effect.void,
+          discardUnbound: () => Effect.void,
           prepare: () => Effect.succeed([]),
           bind: () => Effect.void,
           cleanupUnreferenced: () => Effect.void,

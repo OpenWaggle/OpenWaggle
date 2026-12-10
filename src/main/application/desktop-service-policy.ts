@@ -43,13 +43,11 @@ export function desktopCommandTouchesFence(
 
 /**
  * Read-only presence queries. With a proven native-free desktop (never adopted or cleanly
- * closed) they have a definite answer without a GUI: nothing native exists.
+ * closed) they have a definite answer without a GUI: nothing native exists. Terminals run in the
+ * Session Host since revision 35 (ADR 0079), so only browser tabs are asked about here.
  */
 export function isDesktopPresenceInspection(command: DesktopServiceCommand) {
-  return (
-    (command.service === 'terminal' && command.operation === 'getActivitySnapshot') ||
-    (command.service === 'browser' && command.operation === 'inspectOwner')
-  )
+  return command.service === 'browser' && command.operation === 'inspectOwner'
 }
 
 /** Only narrow cleanup can execute without a native owner or during orderly shutdown. */
@@ -58,16 +56,10 @@ export function desktopCleanupMatchesFence(
   fence: DesktopFenceRecord,
 ) {
   if (fence.state !== 'active') return false
-  if (command.service === 'browser' && command.operation === 'deleteOwner') {
-    return fence.scope.kind === 'owner' && command.ownerKey === fence.scope.ownerKey
-  }
-  if (command.service !== 'terminal') return false
-  if (command.operation === 'closeAllForOwner') {
-    return fence.scope.kind === 'owner' && command.input.ownerKey === fence.scope.ownerKey
-  }
   return (
-    command.operation === 'closeAllUnderPath' &&
-    fence.scope.kind === 'path' &&
-    desktopPathContains(fence.scope.directoryPath, command.input.directoryPath)
+    command.service === 'browser' &&
+    command.operation === 'deleteOwner' &&
+    fence.scope.kind === 'owner' &&
+    command.ownerKey === fence.scope.ownerKey
   )
 }

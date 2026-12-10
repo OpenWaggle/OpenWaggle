@@ -1,41 +1,14 @@
-import { GIT_CACHE } from '@shared/constants/time'
-import { decodeUnknownOrThrow } from '@shared/schema'
-import * as Effect from 'effect/Effect'
-import { typedHandle } from '../typed-ipc'
-import { branchDiffBaseRefSchema, projectPathSchema } from './shared'
-import { getOrLoadCachedGitStatus } from './status-cache'
-import { getGitBranchDiff, getGitDiff, getGitStatus } from './status-service'
+import { hostHandle } from '../typed-ipc'
+import { rememberGitStatusPath } from './working-tree-change-broadcast'
 
-export { invalidateGitStatusCache } from './status-cache'
-export { normalizeGitPath } from './status-parse'
-
+/** Git status and diffs come from the Session Host, which holds the status cache (ADR 0079). */
 export function registerGitStatusHandlers() {
-  typedHandle('git:status', (_event, rawPath: unknown) =>
-    Effect.gen(function* () {
-      const projectPath = decodeUnknownOrThrow(projectPathSchema, rawPath)
-      return yield* Effect.promise(() =>
-        getOrLoadCachedGitStatus(projectPath, GIT_CACHE.STATUS_TTL_MS, () =>
-          getGitStatus(projectPath),
-        ),
-      )
-    }),
-  )
-
-  typedHandle('git:diff', (_event, rawPath: unknown) =>
-    Effect.gen(function* () {
-      const projectPath = decodeUnknownOrThrow(projectPathSchema, rawPath)
-      return yield* Effect.promise(() => getGitDiff(projectPath))
-    }),
-  )
-
-  typedHandle('git:branch-diff', (_event, rawPath: unknown, rawBaseRef: unknown) =>
-    Effect.gen(function* () {
-      const projectPath = decodeUnknownOrThrow(projectPathSchema, rawPath)
-      // Decoded, not typeof-checked: every other handler goes through the schema
-      // layer, and a non-string here means a renderer bug that should be loud
-      // rather than silently collapsing to the automatic-base empty string.
-      const baseRef = decodeUnknownOrThrow(branchDiffBaseRefSchema, rawBaseRef)
-      return yield* Effect.promise(() => getGitBranchDiff(projectPath, baseRef))
-    }),
-  )
+  hostHandle('git:status', {
+    prepareRemoteArgs: (_event, workingPath) => {
+      rememberGitStatusPath(workingPath)
+      return [workingPath]
+    },
+  })
+  hostHandle('git:diff')
+  hostHandle('git:branch-diff')
 }

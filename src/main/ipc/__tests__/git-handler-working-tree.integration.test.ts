@@ -72,6 +72,15 @@ describe('registerGitHandlers working-tree actions', () => {
           .with('ls-files --stage -z', () => callback(null, '', ''))
           .with('reset --hard HEAD', () => callback(null, 'HEAD is now at abc123\n', ''))
           .with('clean -fd -- :/', () => callback(null, 'Removing untracked.txt\n', ''))
+          // The fingerprint the Host checks again before it reverts (ADR 0079).
+          .with('rev-parse --verify --quiet HEAD', () => callback(null, 'abc123\n', ''))
+          .with(
+            '--literal-pathspecs status --porcelain=v2 -z --untracked-files=all --ignored=no',
+            () => callback(null, '', ''),
+          )
+          .with('--literal-pathspecs ls-files -z --modified --others --exclude-standard', () =>
+            callback(null, '', ''),
+          )
           .otherwise(() =>
             callback(new Error(`Unexpected Git arguments: ${args.join(' ')}`), '', ''),
           )
@@ -135,14 +144,22 @@ describe('registerGitHandlers working-tree actions', () => {
         cancelId: 0,
         message: 'Revert all changes?',
         detail:
-          'This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If either would obstruct restoring HEAD, nothing is changed. This cannot be undone.',
+          'This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If a file, folder or nested repository that Git does not track is in the way of a tracked file Revert all has to restore, nothing is changed. This cannot be undone.',
       },
     )
     /*
-     * Only the read-only root lookup that the dialog text needs may run before confirmation.
-     * The property worth pinning is that nothing mutating does.
+     * Only reads may run before confirmation: the root lookup and the status.showUntrackedFiles
+     * setting the dialog text needs, and the fingerprint the Session Host checks again before it
+     * reverts (ADR 0079). The property worth
+     * pinning is that nothing mutating does.
      */
-    expect(commands).toEqual(['rev-parse --show-toplevel'])
+    expect([...commands].sort()).toEqual([
+      '--literal-pathspecs ls-files -z --modified --others --exclude-standard',
+      '--literal-pathspecs status --porcelain=v2 -z --untracked-files=all --ignored=no',
+      'config --type=bool --get status.showUntrackedFiles',
+      'rev-parse --show-toplevel',
+      'rev-parse --verify --quiet HEAD',
+    ])
   })
 
   it('explains repository-wide scope without exposing absolute paths', async () => {

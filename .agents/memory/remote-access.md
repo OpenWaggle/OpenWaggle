@@ -1,0 +1,217 @@
+# Remote access
+
+The plan for reaching OpenWaggle on other computers (ADR 0079, ADR 0080, ADR 0081, December
+2026): the standalone Session Host, Environments, pairing, Routes, the Network Session transport,
+the browser client and OpenWaggle Portal, what PR 1 built, and the facts about the code that shaped it.
+Load when planning or building any of those, or when a change touches what moves into the Host
+(git, workspace files, terminals, provider sign-in, attachments, Browser preview, secure storage).
+
+## What is decided
+
+- Issue #597 is the one place that lists every decision and tracks the work. Stage 1 ships as
+  three PRs: the Host owns machine work, the Host runs with no Electron API, the standalone
+  Host for servers. Each links to #597 with "Part of".
+- Stage 1, a standalone Session Host that owns machine work, blocks `1.0.0-rc.1` (ADR 0079,
+  ADR 0040 amendment). Stages 2 to 5 are post-v1 minors (ADR 0080): network access for the desktop
+  app, the browser client, OpenWaggle Portal with sealing on every route, then extras.
+- Vocabulary is in `CONTEXT.md`: Environment, Environment identity, Pairing link, Paired client,
+  Route, Sealed connection, Session protocol, Network Session transport, Compatibility window,
+  Repository identity, OpenWaggle Portal, Portal plan, Relay allowance, Relay ceiling. "Session
+  environment mode" is Workspace kind in the glossary, the code, the UI and the docs.
+- Portal is closed source and lives outside this repository. Do not add its server code here.
+- Stage 1 includes a server form of the install command; stage 2 adds setup from the desktop app
+  over SSH. A standalone Host never updates itself unless the person opts in.
+- The standalone build is Linux only: x64 supported, ARM64 a preview outside the Compatibility
+  promise. The installer never installs the Host as root unless a flag says so. With no app
+  connected the Host starts the installed app briefly to show a Desktop notification.
+- The rule for what moves: anything acting on the computer where the work lives runs in the Host;
+  anything acting on the client's window or desktop stays. The audit of the 179 GUI-main handlers
+  (68 move, 14 split, 87 stay, 10 deferred to stage 2) is attached to issue #597's work. Git moves
+  as one unit because its mutation lock is per process. Agents keep driving the app's visible
+  tab when the app is connected locally and use the Host's headless browser otherwise.
+- PR 1 is built on `ow/remote-access-host-owns-machine-work` in eight packages (A foundation with
+  Session protocol revision 35, B terminals, C git, D workspace files, E sign-in and keys, F
+  attachments, G config reads, H the Workspace kind rename), each on its own branch and merged
+  back by an integrator. Issue #597 tracks it; draft PR #599.
+- Terminals outlive an app crash for 10 minutes and close at once on a clean quit. The paused
+  notice covers terminals only after an unclean Host stop and blocks only archive, delete and
+  worktree removal for the affected Sessions (ADR 0079).
+- No dependency for it has been approved.
+
+## What is built (PR 1, December 2026)
+
+- Built, on the PR 1 branch: Session protocol revision 35 only; the Session Host runs git and
+  source control, workspace files and their watcher, terminals, provider sign-in and API and web
+  search keys, attachments, and the Pi and project config reads; the window relays them
+  (`hostHandle`, `relayingHandle`, `machineHandle`) and keeps windows, dialogs, the clipboard,
+  Browser preview and the 10 deferred handlers. Host migrations 95 (terminal journal) and 96
+  (`defaultWorkspaceKind`). The ADR 0079 implementation notes hold the details.
+- Not built: the Host without Electron (PR 2), the standalone Linux Host and server install
+  (PR 3), and everything of stages 2 to 5 (Environments, pairing, Routes, the network transport,
+  the browser client, Portal).
+- Integration check (December 2026): no `typedHandle` in `src/main/ipc` does a revision 35 channel's
+  work; `sessions:resources:prepare-attachment` is a `typedHandle` that only relays, to keep its
+  current-Session checks. Call sites against main: `typedHandle` 183 to 105, `hostHandle` 123 to
+  175, `relayingHandle` 1 to 13, `machineHandle` 0 to 10. `gui-composition-root.unit.test.ts`
+  fails if the window's startup graph reaches node-pty, the PTY service, the git services,
+  provider sign-in or the Host attachment and workspace file operations.
+
+## PR 2 ledger: Electron the Host-run code still reaches
+
+PR 1 adds no `electron` import to Host code. These paths reach Electron through a
+`src/main/desktop-shell` binding or `desktop-ui`, and PR 2 gives each a non-Electron adapter.
+
+| Area | Call | Through | PR 2 replacement |
+|---|---|---|---|
+| Terminals | `appLifecycle.version` in `adapters/terminal/host-terminal-service-factory.ts` | app-lifecycle binding | build identity constant |
+| Terminals | `appPaths.userData` in `adapters/terminal/terminal-history-directory.ts` | app-paths binding | Host state root |
+| Terminals | node-pty built for the Electron ABI | native build | Node or Bun build (PR 3 spike) |
+| Terminals | `DISPLAY`/`WAYLAND_DISPLAY` when the Host starts outside a graphical session | inherited environment | take them from the connected desktop app |
+| Workspace files, Chat delete | `osShell.trashItem` in `adapters/workspace-entry-mutations.ts` and `trashChatFolder` (`adapters/sqlite-session-projection-repository.ts`) | os-shell binding | freedesktop trash or a Host trash folder |
+| Web search keys | `secureStorage` (`safeStorage`) and `appPaths` in `adapters/web-search/web-search-key-store.ts` | secure-storage, app-paths bindings | owner-only file store |
+| Attachments | `appPaths.userData` in `utils/attachment-temp-files.ts` and `utils/attachment-temp-directory.ts` | app-paths binding | Host state root |
+| Attachments | sharp, heic-decode | native build | native rebuild per runtime |
+| MCP and provider sign-in, no app connected | `openExternal` in `session-host/host-browser-page.ts` | `desktop-ui` | print the link |
+| Profile staging | `appPaths.userData` in `application/access-profile-operation.ts` | app-paths binding | Host state root |
+| Profile staging | `secureStorage` in `session-host/profile-credential-storage.ts` and `profile-credential-destination-support.ts` | secure-storage binding | owner-only file store |
+| Profile staging and workers | `utils/child-script-spawn.ts` (bound installer, owned files) | child-runtime binding | Node child runtime |
+| Feedback | `appLifecycle.version` and `process.versions.electron` in `utils/feedback-report-sources.ts`, read by `application/session-host-diagnostics-operation.ts` | app-lifecycle binding; process info | build identity; report the runtime |
+| Git | `isPackaged`, `appRoot` in `adapters/git-worktree-service.ts` | app-lifecycle, app-paths bindings | build identity, install root |
+| Git | revert all and stacked-action confirmations are window dialogs (`desktop-ui`), and a stacked-action cancel comes only from a live window | window | a client confirms and cancels over the protocol |
+| Browser bridge | the app's own tabs | stays in the client | none |
+| Every binding | each `desktop-shell/*` module imports its `adapters/electron/*` adapter at load, so any row here loads `electron` | binding modules | a Host composition root that binds Node adapters |
+| Host start | `appLifecycle` (`disableHardwareAcceleration`, `exit`, `onBeforeQuit`, `version`), `appPaths.logs` and `userData`, `desktopWindows.installWindowPolicy`, `systemIntegration.setActivationPolicy` in `session-host-cli-entry.ts`; `appPaths` in `session-data.ts`; `appLifecycle.commandLine` in `startup-timing.ts` | app-lifecycle, app-paths, desktop-windows, system-integration bindings | a Node entry point with signal handlers and the Host state root |
+| Host start | `systemIntegration` as the single-instance lock in `session-host/legacy-session-writer-fence.ts` | system-integration binding | a lock file |
+| Error reporting | `@sentry/electron/main` and `electron` in `adapters/electron/error-reporting/sentry-main-error-reporter.ts`; `appLifecycle.version`, `appPaths.userData` in `error-reporting.ts` | direct import; bindings | `@sentry/node` |
+| Database, stores | `appPaths.userData` in `services/database-service.ts`, `adapters/filesystem-session-resource-store.ts`, `adapters/filesystem-inline-visualization-service.ts`, `adapters/filesystem-automatic-worktree-removal-log.ts`, `adapters/session-scratch-sweep-background.ts` | app-paths binding | Host state root |
+| Workspace files | `showItemInFolder` in `adapters/filesystem-workspace-file-service.ts`; `launchExternalApplication` in `adapters/workspace-external-editor-launcher.ts` | `desktop-ui` | the client reveals and opens; a server refuses |
+| MCP | `secureStorage` in `adapters/mcp/encrypted-mcp-secret-vault-service.ts` and `adapters/pi/mcp/openwaggle-mcp-credentials.ts`; `appPaths.userData` in `adapters/mcp/credentials/mcp-build-state-paths.ts` | secure-storage, app-paths bindings | owner-only file store; Host state root |
+| Project actions | `appLifecycle.version`, `appPaths.userData` in `adapters/project-actions/host-action-run-service.ts` and `host-workspace-preparation-service.ts` | app-lifecycle, app-paths bindings | build identity; Host state root |
+| Scheduled tasks | `appLifecycle.version` in `adapters/scheduled-tasks/wake-check-process.ts` | app-lifecycle binding | build identity |
+| Docs bundle | `appLifecycle.isPackaged` in `adapters/filesystem-docs-bundle-service.ts` | app-lifecycle binding | build identity |
+| Extensions | `appPaths.userData` in `adapters/filesystem-extension-manager-service.ts` and `filesystem-extension-package-repository.ts`; `networkFetch.guardExtensionEgress` (Electron `net` session) in `extensions/trusted-main-network-egress.ts` | app-paths, network-fetch bindings | Host state root; an egress guard on Node `fetch` |
+| Desktop notifications | `showNativeNotification`, `removeDeliveredNativeNotification`, `launchExternalApplication` in `adapters/electron-desktop-notification-host-presenter.ts` and `session-link-forwarding.ts` | `desktop-ui` | start the installed app to post it (ADR 0079); a server shows nothing |
+| Desktop app reopen | `appLifecycle.isPackaged`, `appLifecycle.onActivate`, `systemIntegration.setActivationPolicy`, `launchExternalApplication` in `desktop-app-reopen-forwarding.ts`, which `index.ts` runs in the Session Host and CLI processes (#606) | app-lifecycle, system-integration bindings; `desktop-ui` | start the installed app from the client; a server does nothing |
+| Loaded, not called by the Host | `session-host/local-session-host-launcher.ts` (`launchHeadlessBackgroundProcess`, `appLifecycle`, `appPaths`), reached through `application/source-control-settings-access.ts` and `gui-session-command-router.ts` | `desktop-ui`; bindings | split the window-only router out of the Host graph |
+
+How the table was checked (package C revision 3): an import walk from `session-host-cli-entry.ts`
+through `runtime.ts` and every static or literal dynamic import, type-only imports dropped,
+listing each module that imports `electron`, a `desktop-shell/*` binding or `desktop-ui`. The
+window modules it also reaches (`adapters/electron/electron-main-window.ts`,
+`renderer-protocol.ts`) come only through the `desktop-shell/desktop-windows` binding, which
+the Host uses for `installWindowPolicy` alone.
+
+Checked and gone: the Host's `invalidateGitStatusCache` no longer calls `broadcastToWindows`; the
+window broadcasts `git:working-tree-changed` after a relayed mutation.
+
+## Where a Host drain comes from (question 30, decided December 2026)
+
+- Decision (answer A): quick actions (commit, checkout, new terminal, attachments) keep working
+  while an update waits for a Run, and a draining Host refuses them only while it really stops.
+- Waiting is not draining. **Restart when idle** (`update-restart.ts`, `ipc/updater-handler.ts`)
+  asks `agent:list-active-runs` every 3 s and installs at zero; `updater-handler.unit.test.ts`
+  pins that it sends nothing else. `host-update-stop.ts` `waitForRuns` polls the same way before
+  its stop. **Restart now** interrupts the Runs through Session commands, not a drain.
+- `requestDrain` callers: `'stop'` from the host command (`local-session-command-frame.ts`), no
+  deadline for `host stop` (CLI only; the desktop app is refused), 10 s
+  (`UPDATE_HOST_STOP_DEADLINE_MS`) for the update stop the app sends as it quits to install or
+  `host stop --update` sends; `'upgrade'` from a newer local client's handshake
+  (`local-session-handshake.ts`); `'recovery'` from Run coordination, export supervision and
+  recovery, explicit Waggle command failures, context delivery acknowledgement and a failed
+  claimed operation.
+- A same-revision app stays connected to a draining Host for long after a CLI `host stop` while
+  Runs continue, during a recovery drain, and when a newer CLI meets the Host while the older app
+  still runs (a package manager replaced the app files). The install script does not cause it:
+  `host stop --update` leaves a Host alone while the app is open.
+
+## Stage 2 notes from the PR 1 reviews
+
+- "Desktop only" is routing, not authorization: any holder of `local-user.credential` that says
+  `clientKind: 'gui'` becomes `gui:local-user` and may send machine frames.
+- Image uploads are keyed by upload id only, and content searches by window (`window:<id>`) only.
+  With more than one client the key must gain the caller.
+- `requestClientAction` sets `expiresAt` on the Host's clock and the client compares it with its
+  own, which breaks across machines with skewed clocks.
+- `composer:file-suggest` authorizes its folder like every other workspace file channel; a remote
+  client needs the same folder authorization the desktop has.
+- Terminal environment: a Host started by the CLI drops the launching terminal's session variables
+  (`launching-terminal-environment.ts`); one started outside a graphical session has no `DISPLAY`
+  (ledger row above).
+
+## Facts about the code when this was decided (1.0.0-beta.43)
+
+- About 118 IPC handlers were Host-routed (`hostHandle`) and about 179 ran in the GUI main process
+  (`typedHandle`): browser-preview 38, git 19, workspace-files 18, terminal 11, app 11, auth 7,
+  attachments 4, source-control 4, and smaller groups. The renderer reaches main through one seam,
+  `src/renderer/src/shared/lib/ipc.ts`.
+- Electron `safeStorage` (`src/main/desktop-shell/secure-storage.ts`) was used by the MCP secret
+  vault, MCP credentials and CLI profile credentials. Provider credentials are Pi's owner-only
+  `~/.pi/agent/auth.json`, and `local-user.credential` is an owner-only file.
+- The Host accepted exactly one Session protocol revision (`LOCAL_SESSION_SUPPORTED_REVISIONS` has
+  one entry), so the Compatibility window is new work, not a setting.
+- Host UI commands (settings, MCP, extensions, worktrees) were accepted only from `gui:local-user`.
+- `environmentMode` was in 59 source files, the `sessions.environment_mode` column and the
+  `defaultSessionEnvironmentMode` setting, and in no CLI, MCP or docs surface, so the rename breaks
+  no Covered surface.
+- There was no durable Host identity, only a per-start host instance ID.
+- Provider sign-in already had device-code, manual-code and "Copy sign-in link" flows, and parked
+  requests hold a Run with an optional `interactionTimeoutMs`. Both cover a server with no browser
+  and nobody watching.
+- ADR 0079 lists what still relied on the Host being an Electron process: Desktop notifications
+  with no app connected (ADR 0062, behind the `DesktopNotificationHostPresenter` port) and updating
+  a standalone Host. Background start does not: `src/main/background-start.ts` writes a
+  LaunchAgent, an XDG autostart entry or the Windows Run key that runs `<app> -- host start`. Those
+  start at login, so a server still needs a start-at-boot form.
+
+## Checked outside the repository (2026-12-07)
+
+- T3 Code's server keeps its secrets in owner-only plain files on every platform
+  (`apps/server/src/auth/ServerSecretStore.ts`) and uses ACP only between its server and
+  third-party agents.
+- Agent Client Protocol defined one transport, stdio; a remote transport was still being specified.
+- npm had `node-datachannel` 0.33.7 (MPL 2.0), `werift` 0.29.3 (MIT) and
+  `@chainsafe/libp2p-noise` 17.0.0 (Apache-2.0 or MIT). None is tested in this codebase.
+- Cloudflare Realtime TURN was 0.05 USD per GB with the first 1,000 GB a month free. Idle Durable
+  Objects that can hibernate were not billed for duration.
+
+## Rex, for comparison (public docs read 2026-12-07, version 0.1.0, source not seen)
+
+- Rex (Superlogical, Mitchell Hashimoto) has the same shape as stages 1 and 2: a server that owns
+  the work, a local app that is a client of its own server, Unix socket or named pipe only by
+  default, SSH as the recommended route with no open port, plain HTTP refused without a flag, and
+  a connection with full power.
+- It has no pairing, accounts or relay. It trusts the SSH login or the Tailscale identity, and
+  its docs say a full authentication and authorization system is planned.
+- Two ideas are recorded in ADR 0080 as stage 2 questions: Tailscale built into the server, and
+  a CLI that builds itself from the connected server's API description.
+
+## Unverified
+
+- `better-sqlite3` and the Pi SDK under Bun, for the standalone Host build.
+- Trademark availability for "OpenWaggle Portal". "OpenWaggle" itself is not registered yet; the
+  maintainer registers both together. The domain is settled: Portal lives under `openwaggle.ai`
+  on an origin of its own (`portal.openwaggle.ai`).
+
+## Machine work runs on its own connection, lanes and streams (revision 35, ADR 0079)
+
+- Revision 35 is the only supported revision. Revision 34 shipped in beta.53 as the run-start model revision (#601) before PR 1 merged, so machine work took 35; `LOCAL_SESSION_RUN_START_MODEL_REVISION` stays 34. A revision-33 or 34 client (beta.52, beta.53) gets `incompatible_protocol`, and a revision-35 client that meets a revision-33 or 34 Host gets `host_upgrade_pending`, with or without blocking Runs, and waits for it to drain (`local-session-machine-host-update.integration.test.ts`). Its channels live per area in `src/shared/types/host-ui-machine-channels/<area>.ts`; `revision-35.ts` folds them into `HOST_UI_REVISION_35_*` and `MACHINE_V1_*`, and the revision mapping and read-only union already take them in. An area adds lines to its own file and routes them in `src/main/application/host-ui-<area>-dispatcher.ts`, never in the shared lists.
+- `machine` and `stream-ack` frames from any caller but the unscoped `gui:local-user` close the connection in the read loop (`machine_work_requires_desktop_user`), before a lane sees them. `dispatchHostMachineRequest` checks the caller again and refuses an unknown channel; the wire accepts any bounded channel name so lanes work while the lists are empty.
+- `machine` frames run in `LocalSessionMachineLanes`, not in the read loop: one lane in order, lanes side by side. Bounds per connection: 256 lanes, 64 queued per lane, 1,024 frames and 16 MiB of decoded frames held from the read until the answer is written. Past one, the read loop writes a `machine_lane_backpressure` refusal and waits for it, so a client that floods and does not read stops being read. Before this a flood held 1.3 GB (`local-session-machine-flood.integration.test.ts`).
+- `LocalSessionMachineOutbox` hands at most 8 serialized frames to the writer, strictly first in, first out: a freed slot starts the next waiter's send in the same turn (a resolver handover let a later write reach the writer first). It counts every frame's bytes from `write` until the write ends and closes the connection past 256 MiB, or past 32 MiB once no write ended for 4 s (a timer). Before this, unread 4 MiB answers on 256 lanes held +1,030 MB with the connection open. Answers are serialized once; one over its 1 MiB bound keeps its payload for the reserved path.
+- While the Host drains, machine frames on channels an area lists as interactive or read-only (`MACHINE_V1_<AREA>_{INTERACTIVE,READ_ONLY}_CHANNELS`) still run; the rest get `host_draining`. A Host UI read-only channel of an area (`HOST_UI_REVISION_35_<AREA>_READ_ONLY_CHANNELS`) needs its drain decision, `admitted` or `refused`, in `src/main/session-host/__tests__/drain-decisions/<area>.ts`; the type fails until every listed channel has one, and `local-session-drain-admission.unit.test.ts` checks each against `isAdmittedWhileDraining`. A refused one goes in `WORKING_HOST_UI_READS` too. A Host UI channel that changes state but starts no work, such as answering or cancelling work already running or one short file write, goes in `HOST_UI_REVISION_35_<AREA>_SETTLING_CHANNELS`; the Host admits it while draining, and the same decisions file marks it `settles` with a comment.
+- Startup cost: with `codeSplitting: false`, `import()` is inlined, so laziness inside the bundle changes neither `main.startup.*.bytes` nor `main.startup.modules`. Package A added 31 KB and 31 modules of its own source (base f146de717: 9,610,909 bytes, 4,935 modules). A lazy module file would duplicate the logger, schema and Effect modules it shares with the bundle, so the integrator raises the budgets instead. The Host makes a connection's machine state only on the desktop app's first machine frame.
+- Machine streams (`connection.openStream`) write bounded 1 MiB frames inside the 256 MB outbound budget and share a credit of 8 MiB and 1,024 frames per connection. The client returns it with `stream-ack { kind: 'received', through }` once per stream per turn, also for a frame whose data it could not decode. A producer awaits `send`; a stream with 64 frames waiting for credit closes. A closed stream's frames still in the outbox keep their credit until written. Without credit a paused reader let the Host queue a whole 64 MiB burst in memory; the stream budget test fails then.
+- The window's machine connection (`gui-machine-connection.ts`, module API in `gui-machine-client.ts`) opens on first use, rereads the endpoint before each attach, and reconnects with the event pump's backoff. The backoff resets only after a connection stayed up 10 s or answered a request. A waiting request shortens a sleep to 250 ms from its start, never less and never after an authentication refusal (each attempt counts toward the Host-wide throttle that also locks the CLI out); before this a request every 5 ms made 847 attempts in 5 s. `GuiMachineRequests` holds a request while its lane has 64 unanswered, the connection 1,024, 256 lanes or 16 MiB, so the Host never refuses the app for backpressure and a lane keeps its order. Requests are checked and serialized before sending, so a bad or oversized one fails alone as `GuiMachineRequestInvalidError`. `onGuiMachineReconnected` runs on every reconnect after the first connect, because the Host drops every stream of the old connection.
+- Cancellation: `request(..., { signal, timeoutMs })` and `machineHandle`'s `signal` and `timeoutMs` end the caller's wait only (`GuiMachineRequestAbortedError.sent` says whether the Host got it). There is no cancel frame. An area that must stop Host work, such as a stacked git action or a terminal close, declares a cancel channel and sends it on another lane, keyed by an id the caller chose.
+- Stream kinds come from the areas: `src/shared/schemas/machine-streams/<area>.ts` declares each kind's event schema and the area's `stream-ack` kinds, and `local-session-machine.ts` folds them into `MACHINE_STREAM_KINDS`, `MachineStreamData` and `machineStreamAckSchema`. `onGuiMachineStream` checks each event against its kind's schema. A new area stream file is one line in the fold, which the integrator adds.
+- Sessionless `client-request`, `provider-sign-in-status` and `git-operation-progress` reach only the `gui:local-user` caller with no profile and no Session filter (`receivesSessionlessHostEvent`, from the one list `DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS`; a new kind there is a foundation change the integrator makes), never `openwaggle hive watch`, and never the renderer's Host event stream: `session-host-sessionless-relay.ts` handles them in GUI main. A `client-request` is opened once per request id (the hub replays on resubscribe) and never after `expiresAt`. `requestClientAction` publishes nothing when no desktop app holds the unscoped subscription.
+- Known risks for the area packages: stream credit returns when GUI main reads a frame, not when the renderer consumes it, so B and D must bound GUI main's own buffering. A lost machine connection fails pending requests as "may have run" (`GuiMachineConnectionLostError`), and read-only machine channels get no replay.
+- A held desktop connection keeps its operation holds, so it blocks a drain until the drain's deadline, as commands do.
+
+## A Host argument schema must accept what the renderer really sends (package G QA, 2027)
+
+- Settings > Waggle > New Custom Preset sends `id: ''` and `createdAt: 0`. The repository validates a preset before it assigns an id, with a schema that refuses an empty one, so the button failed on main too. `saveWagglePresetOperation` now gives a preset with an empty or missing id a new UUID before decoding, and its argument schema requires a non-empty id.
+- A moved channel's types say what the renderer may send; only its callers say what it does send. `src/renderer/src/__tests__/host-config-*-arguments.component.test.tsx` render the real callers with `host-config-api.test-support.ts`, which clones each call's arguments as Electron IPC does and answers it through `dispatchHostUiRequest` (JSON round trip and `hostUiV1RequestSchema` included). Use the same pattern when moving another renderer channel to the Host.
+- `access-profiles:manage` and `standards:get-effective-agents` have no renderer caller (none on main either); they are tested with the preload API's types.
+- A Summary or side panel read the stopping Session Host refuses must come back by itself (QA round 2 of #599). `session-host:resync-required` reaches the window after a Host restart: `invalidateSessionHostResyncQueries` (`shell/session-host-resync-queries.ts`) reads Project Actions again and every query in error, and `useGitRefresh` refreshes Git status, branches and the diff key as on focus. For a refusal no resync follows, the panel queries read again through `retryFailedRead` (`queries/failed-read-retry.ts`), backing off 5 s, 10 s, 20 s, 40 s, then every 60 s, and only for a failure waiting can heal (`sessionHostFailureHealsByWaiting` in `shared/domain/session-host-unreachable.ts`: the stopping sentence, or an unreachable-Host error name in Electron's text. Each such class extends `SessionHostUnreachableError` (`session-host/session-host-unreachable-error.ts`), whose `name` type is the shared list; `session-host-unreachable-names.unit.test.ts` reads `src/main` and checks the list equals the classes that extend it, and that every error class on a window's call path to the Host either extends it or is listed with why waiting does not heal it). Both ends of a window's call keep that name (QA round 6 of #599: with the Host killed or frozen, every `scheduled-tasks:execute` failure reached the renderer as a plain "Error: connect ECONNREFUSED <socket path>" or "Error: Timed out waiting for the Local Session Host.", so the Scheduled tasks poll stopped after one failure): `dispatchConfiguredGuiSessionCommand` wraps a failure in the user-facing detail but copies a marked error's `name`, and it and the Host UI relay (`invokeConfiguredHostUiRaw`) turn a raw failure of the Host's socket (one of the codes `isLocalSessionHostUnavailable` recognises, raised by a `connect`, `read` or `write` call) into `LocalSessionHostSocketError` ("The connection to the Session Host was lost before it answered, so a change may or may not have been made; check before you try again." only for a call that could change something whose `read` or `write` failed, so a Save does not read as if nothing happened; "The Session Host could not be reached." for a failed `connect`, which sent nothing, and for a read: a Host UI channel `isReadOnlyHostUiInvocation` accepts, a `session-query-v2` command, or a Scheduled tasks operation the Host files under `schedules:read`. A failed `read` or `write` can also come before the command frame is written, during negotiation in `openLocalSessionConnection`, and nothing tells the two apart, so a change that fails there still gets the cautious sentence; the code kept, so `isLocalSessionHostUnavailable` still recognises it) through `namedLocalSessionHostFailure`. The syscall matters: a code alone also comes from a credential file that cannot be read (`open`), a Host executable that cannot be started (`spawn`) and the Host's own answer (`LocalSessionClientProtocolError` keeps any code), and those show their own reason and do not heal by waiting. Replay still decides by code alone. A surface shows these through `ipcErrorMessage`, which drops Electron's prefix and the name; the Scheduled tasks surfaces do. "This Session has no active Workspace." and other refusals are not polled on a backoff; a 5 s poll for any error made a read that can never succeed cost the Host a request per query every 5 s. A failed read never polls faster than that backoff. A query that polls anyway (an active action run, a running Workspace setup, a working agent) reads again after the longer of its interval and the backoff for that many failures in a row, whatever the failure, and returns to its 1 s or 3 s interval on the first successful read. Keeping its interval for any failure (review of the round 4 and 5 batches) read a lasting refusal each second with no end: `useActionRuns` and `useWorkspacePreparation` compute the interval from `query.state.data`, which React Query keeps from the last successful read while the query is in error, so stale "running" data never changed, and during a drain a working agent's two reads were refused every 3 s. React Query's focus is a `visibilitychange` to visible, and the renderer default is `refetchOnWindowFocus: false`: Project Actions set it to `true`, and the Hive tree and relations, the resource catalog and the change request panel set `refetchFailedReadOnFocus` (`always` while in error, else `false`), so a panel stuck on a lasting refusal reads again when the window is shown again without adding reads to healthy panels. The retried reads: action runs, catalog and Workspace setup, the Action output panel (`useActionOutput`, its own 0.75 s timer, which passes a failure count to `retryFailedRead` with its interval and, having no query to invalidate, reads at once on `onSessionHostResyncRequired` with the count reset; QA round 6 measured it reading 0.75 s after each 10 s timeout of a frozen Host; the Terminal's Action output view, `createActionOutputFeed`, still retries every 2 s), the resource catalog (Outputs, Sources, change requests), the Hive section and panel, the change request panel. Scheduled tasks poll every 30 s and, after a failed read, back off by the same rule but never faster than 30 s (`scheduledTasksRefetchInterval` in `queries/scheduled-tasks.ts`, QA round 5: it failed every 30 s while the Host was down); the Host fires the tasks and collapses firings missed while it was down into one catch-up run (`firingTiming`), so the window's poll never skips or repeats one. The terminals list is re-sent on reconnect. The provider catalog is a Zustand store, not a query: `useProviderCatalogRecovery` (mounted in `App`) reloads it on `session-host:resync-required` and, while `catalogLoadFailure` holds a failure waiting can heal, after `retryFailedRead`'s backoff for that many failures in a row (QA round 4: Connections kept "Failed to load providers" after the Host was back until Retry). Those reloads pass `keepError`, so `loadError` stays until they settle: clearing it as each one started made the `role="alert"` banner leave and come back on every backoff tick, losing focus on Retry and announcing itself again. Before, `retry: false` and no interval while idle left Summary > Actions on "Reconnecting to actions…" until another Session was opened. `useQuery` results are tracked: a test hook must read `isError` during render or it never sees the change.
+- What the window shows when it cannot reach or start its Host after startup (QA round 5 of #599, ownership lock held for 2 min): no window-level indicator exists. `GuiStartupStatus` (`app:startup-status-changed`, the startup error screen) is published only by the startup coordinator and never leaves `ready`; the renderer event bridge (`session-host-renderer-recovery.ts`) only logs while it retries (250 ms doubling to 4 s, then every 30 s after 10 failures) and sends `session-host:resync-required` when it is back; the desktop-tools paused notice is about quarantine, not reachability. A person sees only what a read or action that runs meanwhile reports: a panel read's error text, "Reconnecting to actions…" in Summary > Actions while the runs read is in error, "Failed to load providers: …" in Connections. A send goes through `dispatchGuiSessionCommand`, whose replay-safe retry calls `ensureLocalSessionHost` with the default 15 min takeover wait (`HOST_TAKEOVER_TIMEOUT_MS`), so the composer waits with the Run starting and no message until the Host answers or that wait ends.

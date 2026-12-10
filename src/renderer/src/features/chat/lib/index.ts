@@ -14,6 +14,6 @@ export {
 } from './message-delivery'
 export { focusPendingRequest } from './pending-request-focus'
 export { isScrollContainerNearBottom, scrollElementToBottom } from './scroll-to-bottom'
-export { isSessionModelActionable } from './session-answered-by'
+export { isSessionModelActionable, sessionModelActionableAfterReload } from './session-answered-by'
 export { runSessionCopyOnce } from './session-copy-in-flight'
 export { prefetchSession } from './session-prefetch'

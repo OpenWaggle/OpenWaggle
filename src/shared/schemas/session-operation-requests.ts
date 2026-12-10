@@ -8,7 +8,7 @@
 import { Schema, SchemaCheck } from '@shared/schema'
 import { isSessionInputTextWithinLimit, SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import { SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
-import { SESSION_ENVIRONMENT_MODES } from '@shared/types/git'
+import { WORKSPACE_KINDS } from '@shared/types/git'
 import * as Struct from 'effect/Struct'
 
 /** A non-blank id within the Session input limit, refused with `label` in the message. */
@@ -112,8 +112,8 @@ export const sessionNavigateTreeOptionsSchema = Schema.Struct({
 
 /** Per-session worktree birth plan persisted by the composer strip (WS1b). */
 export const sessionWorktreePlanSchema = Schema.Struct({
-  environmentMode: Schema.Literals(SESSION_ENVIRONMENT_MODES).annotate({
-    message: 'Session environment mode must be local or worktree.',
+  workspaceKind: Schema.Literals(WORKSPACE_KINDS).annotate({
+    message: 'Workspace kind must be local or worktree.',
   }),
   baseRef: Schema.NullOr(
     Schema.String.annotate({

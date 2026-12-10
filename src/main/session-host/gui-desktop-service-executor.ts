@@ -16,10 +16,11 @@ import * as Exit from 'effect/Exit'
 import { desktopCommandTouchesFence } from '../application/desktop-service-policy'
 import { isReadOnlyDesktopCommand } from '../application/desktop-service-read-only'
 import { createLogger } from '../logger'
-import type { BrowserPreviewAutomationServiceShape } from '../ports/browser-preview-automation-service'
-import type { TerminalServiceShape } from '../ports/terminal-service'
+import {
+  BrowserPreviewActionRefusedError,
+  type BrowserPreviewAutomationServiceShape,
+} from '../ports/browser-preview-automation-service'
 import { executeDesktopBrowserCommand } from './desktop-browser-executor'
-import { executeDesktopTerminalCommand } from './desktop-terminal-executor'
 import { makeGuiDesktopMutationFences } from './gui-desktop-mutation-fences'
 
 const logger = createLogger('session-host/desktop-executor')
@@ -33,8 +34,9 @@ function causeMessage(cause: Cause.Cause<Error>) {
 }
 
 /**
- * A read that failed changed nothing, so it fails plainly with its reason. Any other operation may
- * have acted before it failed, so the Host keeps it uncertain and never replays it.
+ * A read that failed changed nothing, so it fails plainly with its reason, as does an operation the
+ * desktop refused before acting. Any other operation may have acted before it failed, so the Host
+ * keeps it uncertain and never replays it.
  */
 function failedCompletion(
   commandId: string,
@@ -43,13 +45,15 @@ function failedCompletion(
 ) {
   const interrupted = Cause.hasInterruptsOnly(cause)
   const reason = interrupted ? 'interrupted' : causeMessage(cause)
+  // The desktop refused before it acted, so even an action changed nothing.
+  const refused = !interrupted && Cause.squash(cause) instanceof BrowserPreviewActionRefusedError
   logger.warn('A desktop operation failed', {
     service: command.service,
     operation: command.operation,
     interrupted,
     error: reason,
   })
-  if (!isReadOnlyDesktopCommand(command)) {
+  if (!refused && !isReadOnlyDesktopCommand(command)) {
     return {
       commandId,
       outcome: 'failure',
@@ -67,7 +71,6 @@ function failedCompletion(
 
 /** Retain this executor for the GUI process lifetime, including Host reconnects. */
 export function makeGuiDesktopServiceExecutor(services: {
-  readonly terminal: TerminalServiceShape
   readonly browser: BrowserPreviewAutomationServiceShape
   readonly acquireBrowserMutationFence: (scope: DesktopMutationScope) => Promise<() => void>
   readonly deleteBrowserOwner: (ownerKey: string) => Promise<void>
@@ -83,7 +86,6 @@ export function makeGuiDesktopServiceExecutor(services: {
   >()
   const finished = new Set<string>()
   const fences = makeGuiDesktopMutationFences({
-    terminal: services.terminal,
     acquireBrowserMutationFence: services.acquireBrowserMutationFence,
     drainBrowser: async (record) => {
       await Promise.all(
@@ -95,9 +97,6 @@ export function makeGuiDesktopServiceExecutor(services: {
   })
 
   function dispatch(command: DesktopServiceCommand) {
-    if (command.service === 'terminal') {
-      return executeDesktopTerminalCommand(services.terminal, command)
-    }
     if (command.service === 'fence') {
       return Effect.tryPromise({
         try: () => {

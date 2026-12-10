@@ -111,4 +111,38 @@ describe('KeyEditor', () => {
     expect(screen.getByText('Connection successful')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Testing/ })).toBeDisabled()
   })
+
+  /*
+   * Review of #599: the editor's close and show-key buttons were icons with no name, so a screen
+   * reader announced only "button".
+   */
+  it('names its close and show-key buttons', () => {
+    const onClose = vi.fn()
+    render(
+      <KeyEditor
+        providerInfo={providerInfo(apiKeyAuth('none'))}
+        onSave={vi.fn()}
+        onClear={vi.fn()}
+        onTest={vi.fn()}
+        isTesting={false}
+        testResult={null}
+        onClose={onClose}
+      />,
+    )
+    const field = screen.getByPlaceholderText('Enter your OpenAI API key')
+
+    const show = screen.getByRole('button', { name: 'Show the OpenAI key' })
+    expect(show).toHaveAttribute('aria-label', 'Show the OpenAI key')
+    fireEvent.click(show)
+    expect(field).toHaveAttribute('type', 'text')
+    const hide = screen.getByRole('button', { name: 'Hide the OpenAI key' })
+    expect(hide).toHaveAttribute('aria-label', 'Hide the OpenAI key')
+    fireEvent.click(hide)
+    expect(field).toHaveAttribute('type', 'password')
+
+    const close = screen.getByRole('button', { name: 'Close the OpenAI key editor' })
+    expect(close).toHaveAttribute('aria-label', 'Close the OpenAI key editor')
+    fireEvent.click(close)
+    expect(onClose).toHaveBeenCalledOnce()
+  })
 })

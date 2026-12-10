@@ -3,8 +3,11 @@ import { useRef, useState } from 'react'
 import { withFinally } from '@/shared/lib/async-outcome'
 import { registerAttachmentPreviewUrls } from '@/shared/lib/attachment-preview-urls'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { DRAFT_CHANGED_MESSAGE } from '../lib/attachment-refusal-messages'
 import { trackAttachmentPreparation } from '../state/composer-activity-store'
+import { discardPreparedAttachments } from '../state/composer-attachment-lifecycle'
 import { useComposerInputGuard } from './useComposerInputGuard'
 
 const logger = createRendererLogger('file-attachment')
@@ -57,17 +60,34 @@ function pastedFiles(event: ClipboardEvent) {
     .filter((file): file is File => file !== null)
 }
 
-function describeAttachmentError(err: unknown) {
-  return err instanceof Error ? err.message : 'Failed to prepare attachments.'
-}
+const ATTACHMENT_FAILED_MESSAGE = 'Failed to prepare attachments.'
+const CAPACITY_MESSAGE = `A message can include up to ${String(MAX_ATTACHMENTS)} attachments.`
+const NOTHING_ATTACHABLE_MESSAGE =
+  'Nothing here could be attached: only files on disk and images can be.'
 
+/**
+ * Tells the person why an attachment was refused: the Host's reason without Electron's transport
+ * prefix, as a toast always and in the composer when the draft that took the paste is still the
+ * one shown. A refusal is never dropped silently, even after the person moved to another draft.
+ */
 function reportAttachmentError(
   err: unknown,
   setAttachmentError: (error: string | null) => void,
   onToast: ((message: string) => void) | undefined,
+  isCurrentDraft: () => boolean = () => true,
 ) {
-  const message = describeAttachmentError(err)
+  const message = ipcFailureMessage(err, ATTACHMENT_FAILED_MESSAGE)
   logger.warn('Failed to prepare selected file attachments', { error: message })
+  if (isCurrentDraft()) setAttachmentError(message)
+  onToast?.(message)
+}
+
+/** A refusal the composer decides itself, before anything is sent. */
+function reportRefusal(
+  message: string,
+  setAttachmentError: (error: string | null) => void,
+  onToast: ((message: string) => void) | undefined,
+) {
   setAttachmentError(message)
   onToast?.(message)
 }
@@ -79,25 +99,49 @@ function prepareSelectedFiles(projectPath: string | null, files: readonly File[]
     : api.prepareAttachments(projectPath, files)
 }
 
-async function prepareAndAttach(
-  projectPath: string | null,
-  files: readonly File[],
-  addAttachments: (attachments: PreparedAttachment[]) => void,
-  setAttachmentError: (error: string | null) => void,
-  onToast: ((message: string) => void) | undefined,
-  isCurrentDraft: () => boolean,
-) {
+/** What attached, and what was refused for its type or for the attachment limit. */
+function attachedMessage(attached: number, skipped: number, overCapacity: number) {
+  const parts = [`Attached ${String(attached)} file${attached === 1 ? '' : 's'}.`]
+  if (skipped > 0) {
+    parts.push(`${String(skipped)} could not be attached: only files on disk and images can be.`)
+  }
+  if (overCapacity > 0) parts.push(CAPACITY_MESSAGE)
+  return parts.join(' ')
+}
+
+interface PrepareAndAttachInput {
+  readonly projectPath: string | null
+  readonly files: readonly File[]
+  /** Files past the attachment limit, refused before anything was sent. */
+  readonly overCapacity: number
+  readonly addAttachments: (attachments: PreparedAttachment[]) => void
+  readonly setAttachmentError: (error: string | null) => void
+  readonly onToast: ((message: string) => void) | undefined
+  readonly isCurrentDraft: () => boolean
+}
+
+async function prepareAndAttach(input: PrepareAndAttachInput) {
+  const { files, setAttachmentError, onToast, isCurrentDraft } = input
   try {
     setAttachmentError(null)
-    const prepared = await trackAttachmentPreparation(prepareSelectedFiles(projectPath, files))
-    if (!isCurrentDraft()) return
-    if (prepared.length === 0) return
+    const prepared = await trackAttachmentPreparation(
+      prepareSelectedFiles(input.projectPath, files),
+    )
+    if (!isCurrentDraft()) {
+      // The draft that took them is gone: the Host's copies stop counting against its quota.
+      discardPreparedAttachments(prepared.map(({ attachment }) => attachment))
+      if (prepared.length > 0) onToast?.(DRAFT_CHANGED_MESSAGE)
+      return
+    }
+    if (prepared.length === 0) {
+      reportRefusal(NOTHING_ATTACHABLE_MESSAGE, setAttachmentError, onToast)
+      return
+    }
     registerAttachmentPreviewUrls(prepared, files)
-    addAttachments(prepared.map(({ attachment }) => attachment))
-    onToast?.(`Attached ${String(prepared.length)} file${prepared.length === 1 ? '' : 's'}.`)
+    input.addAttachments(prepared.map(({ attachment }) => attachment))
+    onToast?.(attachedMessage(prepared.length, files.length - prepared.length, input.overCapacity))
   } catch (err) {
-    if (!isCurrentDraft()) return
-    reportAttachmentError(err, setAttachmentError, onToast)
+    reportAttachmentError(err, setAttachmentError, onToast, isCurrentDraft)
   }
 }
 
@@ -120,12 +164,15 @@ async function attachClipboardImageFromShell(input: {
       PASTED_IMAGE_NAME,
       image.mimeType,
     )
-    if (!input.isCurrentDraft()) return
+    if (!input.isCurrentDraft()) {
+      discardPreparedAttachments([attachment])
+      input.onToast?.(DRAFT_CHANGED_MESSAGE)
+      return
+    }
     input.addAttachments([attachment])
     input.onToast?.('Attached 1 file.')
   } catch (err) {
-    if (!input.isCurrentDraft()) return
-    reportAttachmentError(err, input.setAttachmentError, input.onToast)
+    reportAttachmentError(err, input.setAttachmentError, input.onToast, input.isCurrentDraft)
   }
 }
 
@@ -173,26 +220,26 @@ export function useFileAttachment({
   async function validateAndAttach(files: readonly File[]) {
     if (disabled) return
     if (files.length === 0) return
-    if (isAtCapacity) return
-
-    // Silently trim to remaining capacity
-    const trimmed = files.slice(0, remainingSlots)
-    await prepareAndAttach(
+    if (isAtCapacity) {
+      reportRefusal(CAPACITY_MESSAGE, setAttachmentError, onToast)
+      return
+    }
+    // The files past the remaining slots are refused, and the toast says so.
+    await prepareAndAttach({
       projectPath,
-      trimmed,
+      files: files.slice(0, remainingSlots),
+      overCapacity: Math.max(0, files.length - remainingSlots),
       addAttachments,
       setAttachmentError,
       onToast,
-      captureInputGuard(),
-    )
+      isCurrentDraft: captureInputGuard(),
+    })
   }
 
   async function handleDrop(event: React.DragEvent) {
     event.preventDefault()
     dragCounterRef.current = 0
     setIsDragOver(false)
-
-    if (isAtCapacity) return
 
     try {
       await validateAndAttach(Array.from(event.dataTransfer.files))
@@ -207,7 +254,11 @@ export function useFileAttachment({
    * blocks inside one in the hook's scope leave the whole composer uncompiled.
    */
   function attachClipboardImage() {
-    if (disabled || isAtCapacity) return
+    if (disabled) return
+    if (isAtCapacity) {
+      reportRefusal(CAPACITY_MESSAGE, setAttachmentError, onToast)
+      return
+    }
     void attachClipboardImageFromShell({
       addAttachments,
       isCurrentDraft: captureInputGuard(),

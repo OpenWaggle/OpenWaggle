@@ -3,9 +3,11 @@ import {
   sessionResourceIdSchema,
   sessionResourceSessionIdSchema,
 } from '@shared/schemas/session-resource'
+import { preparedAttachmentSchema } from '@shared/schemas/validation'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { GuiSessionCommandNotAttachedError } from '../application/gui-session-command'
+import { invokeConfiguredHostUiRaw } from '../application/gui-session-command-router'
 import {
   readHostSessionResourceContent,
   readHostSessionResourceThumbnail,
@@ -17,10 +19,6 @@ import {
   beginSessionResourceContentRequest,
 } from '../session-resource-owner-lifecycle'
 import { registerSessionResourceContentReference } from '../session-resource-protocol'
-import {
-  discardRegisteredImageAttachment,
-  prepareRegisteredImageAttachmentFromBytes,
-} from './attachments-handler'
 import { typedHandle, typedOn } from './typed-ipc'
 
 function readAvailableImageContent(sessionId: SessionId, resourceId: string) {
@@ -131,22 +129,27 @@ export function registerSessionResourceImageHandlers() {
         const { sessionId, resourceId } = decodeResourceTarget(rawSessionId, rawResourceId)
         const request = beginSessionResourceContentRequest(event.sender, sessionId)
         if (!request.isCurrent()) return yield* Effect.fail(inactiveSessionResourceError())
-        const content = yield* readAvailableImageContent(sessionId, resourceId)
-        if (!content) {
-          return yield* Effect.fail(
-            new Error('The requested Session image has no managed attachment copy.'),
-          )
-        }
-        if (!request.isCurrent()) return yield* Effect.fail(inactiveSessionResourceError())
-        const prepared = yield* Effect.promise(() =>
-          prepareRegisteredImageAttachmentFromBytes({
-            bytes: content.bytes,
-            fileName: preferredSessionResourceFileName(rawPreferredFileName) ?? content.fileName,
-            mimeType: content.mimeType,
-          }),
-        )
+        // The Session Host reads the image from its own store and writes the copy (ADR 0079).
+        const remote = yield* Effect.tryPromise({
+          try: () =>
+            invokeConfiguredHostUiRaw(
+              'sessions:resources:prepare-attachment',
+              typeof rawPreferredFileName === 'string'
+                ? [sessionId, resourceId, rawPreferredFileName]
+                : [sessionId, resourceId],
+            ),
+          catch: hostReadError,
+        })
+        if (!remote.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
+        const prepared = yield* Effect.try({
+          try: () => decodeUnknownOrThrow(preparedAttachmentSchema, remote.result),
+          catch: hostReadError,
+        })
         if (request.isCurrent()) return prepared
-        yield* Effect.promise(() => discardRegisteredImageAttachment(prepared))
+        yield* Effect.tryPromise({
+          try: () => invokeConfiguredHostUiRaw('attachments:discard', [prepared]),
+          catch: hostReadError,
+        })
         return yield* Effect.fail(inactiveSessionResourceError())
       }),
   )

@@ -91,7 +91,7 @@ export async function captureTurnCheckpoint(input: {
       snapshotRef,
       startedAt: input.startedAt,
     })
-    if (input.session.environmentMode === 'worktree') {
+    if (input.session.workspaceKind === 'worktree') {
       const files = parseTurnDiffFilesFromUnifiedDiff(diff)
       await recordDelegationTurnWrites({
         workerSessionId: sessionId,

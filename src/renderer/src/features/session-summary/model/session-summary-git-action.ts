@@ -17,7 +17,7 @@ const unavailable = (hint: string) =>
   }) satisfies SessionSummaryGitAction
 
 /**
- * Resolve the Environment section's Git row without absorbing PR or MR creation.
+ * Resolve the Workspace section's Git row without absorbing PR or MR creation.
  * Codex keeps "Commit or push" and the change-request row separate. That matters
  * here too: one click must never create a remote review request as a side effect of
  * what reads like a commit or push action.

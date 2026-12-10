@@ -68,7 +68,7 @@ export async function captureHiveNextActor(context: CaptureContext) {
   await closeRightPanel(context.page)
 }
 
-/** The Queen's Summary: Environment, Sources, Outputs, Scheduled and the Hive row. */
+/** The Queen's Summary: Workspace, Sources, Outputs, Scheduled and the Hive row. */
 export async function captureSessionSummary(context: CaptureContext) {
   await openSession(context.page, HIVE_QUEEN_TITLE)
   await closeRightPanel(context.page)

@@ -1,5 +1,6 @@
 import type { GitBranchMutationResult } from '@shared/types/git'
 import { useComposerActionStore } from '@/features/composer/state'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 
 /**
  * Runs a branch mutation, updating the composer store's branch message
@@ -16,7 +17,7 @@ export async function runBranchMutation(
     onToast?.(result.message)
     return result
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Branch operation failed.'
+    const message = ipcFailureMessage(error, 'Branch operation failed.')
     useComposerActionStore.getState().setBranchMessage(message)
     onToast?.(message)
     return { ok: false, code: 'unknown', message } satisfies GitBranchMutationResult

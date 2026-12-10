@@ -17,6 +17,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
+import { refetchFailedReadOnFocus, retryFailedRead } from '@/queries/failed-read-retry'
 import { api } from '@/shared/lib/ipc'
 
 const SESSION_RESOURCE_CATALOG_PAGE_SIZE = 40
@@ -135,6 +136,8 @@ function catalogInfiniteOptions(
         ? previousData
         : undefined,
     initialPageParam: INITIAL_CATALOG_CURSOR,
+    refetchInterval: (query) => retryFailedRead(query),
+    refetchOnWindowFocus: refetchFailedReadOnFocus,
     queryFn: ({ pageParam }) => {
       if (!sessionId) {
         return Promise.resolve<SessionResourceCatalogPage>({
