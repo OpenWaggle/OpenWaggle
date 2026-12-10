@@ -133,12 +133,20 @@ export function createCodeViewItemDecorator() {
  * A file listed without its lines is a collapsed file card: Pierre draws a diff card's counts from
  * its hunks, which a header-only patch lacks (`-0 +0`), and draws none for a file card. The header
  * metadata then shows the tree's note and counts (`DiffCodeView`).
+ *
+ * The cache key is the patch's, as a diff item's is. Without one Pierre tells two files apart by
+ * name and contents, so another Session's or tab's card at the same path, also empty, counted as
+ * the same file, and its card threw "rendered a different file than its prepared layout".
  */
 function omittedFileItem(parsed: ParsedReviewCodeViewItem) {
   const item: ReviewCodeViewItem = {
     id: codeViewItemId(parsed.filePath),
     type: 'file',
-    file: { name: parsed.filePath, contents: '' },
+    file: {
+      name: parsed.filePath,
+      contents: '',
+      cacheKey: `file:${parsed.filePath}-${parsed.patchHash}`,
+    },
     collapsed: true,
     version: versionFor(parsed.patchHash, []),
   }
