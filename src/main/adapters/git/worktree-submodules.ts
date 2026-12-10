@@ -10,7 +10,11 @@ import {
 } from './workspace-handoff-submodule-state'
 import type { GitWorktreeRemovePayload } from '@shared/types/git'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
-import { uncommittedWorkRefusal, worktreeFailure } from './worktree-failures'
+import {
+  submoduleUncommittedRefusal,
+  uncommittedWorkRefusal,
+  worktreeFailure,
+} from './worktree-failures'
 
 /**
  * Submodules read at once for one worktree. Reading one runs up to three Git processes, and the
@@ -91,10 +95,7 @@ async function submoduleWorkRefusal(submodules: readonly CheckedOutSubmodule[]) 
   for (const submodule of submodules) {
     const name = path.posix.normalize(submodule.path)
     if (submodule.checkout.dirty) {
-      return worktreeFailure(
-        'dirty-worktree',
-        `Submodule ${name} has uncommitted changes. Commit and push them, or force-remove to discard them.`,
-      )
+      return submoduleUncommittedRefusal(name)
     }
     if (submodule.ownsRepository && (await holdsCommitsOfItsOwn(submodule))) {
       return worktreeFailure(

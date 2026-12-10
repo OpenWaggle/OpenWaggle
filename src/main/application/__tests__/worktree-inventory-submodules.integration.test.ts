@@ -147,8 +147,11 @@ describe('Settings > Worktrees and the work in a submodule', () => {
 
       const entry = (await inventory([worktree])).entries.find((listed) => listed.path === worktree)
 
+      // The row names the submodule: the project's own status, which the count reads, is clean.
       const refusal = await removalRefusal(worktree)
-      expect(refusal).not.toBeNull()
+      expect(refusal).toBe(
+        'Submodule lib has uncommitted changes. Commit and push them, or force-remove to discard them.',
+      )
       expect(entry).toMatchObject({
         uncommittedChangeCount: 0,
         group: 'decide',

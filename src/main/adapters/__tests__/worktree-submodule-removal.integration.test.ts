@@ -14,6 +14,7 @@ import {
 
 const UNPUSHED = 'Submodule lib has commits that are not on its remote.'
 const UNCOMMITTED = 'Worktree has uncommitted changes.'
+const IN_SUBMODULE = 'Submodule lib has uncommitted changes.'
 
 /*
  * `git worktree remove` refuses every worktree that has a submodule checked out, so a Session
@@ -69,22 +70,33 @@ describe('removing a worktree that has a submodule checked out', () => {
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // The sentence names the submodule when the work is only there, and the worktree when the
+  // project has a change of its own, such as the commit it records for the submodule.
   it.each([
-    ['an untracked file', () => fs.writeFile(lib('untracked.txt'), 'mine\n')],
-    ['a modified file', () => fs.writeFile(lib('lib.txt'), 'mine\n')],
+    ['an untracked file', () => fs.writeFile(lib('untracked.txt'), 'mine\n'), IN_SUBMODULE],
+    ['a modified file', () => fs.writeFile(lib('lib.txt'), 'mine\n'), IN_SUBMODULE],
     [
       'a commit the project has not staged',
       async () => void (await commitInSubmodule(lib(), 'mine\n')),
+      UNCOMMITTED,
+    ],
+    [
+      'a modified file, and the project a file of its own',
+      async () => {
+        await fs.writeFile(lib('lib.txt'), 'mine\n')
+        await fs.writeFile(path.join(worktree, 'own.txt'), 'mine\n')
+      },
+      UNCOMMITTED,
     ],
   ])(
     'keeps it when the submodule holds %s',
-    async (_work, change) => {
+    async (_work, change, sentence) => {
       await change()
 
       const result = await remove()
 
       expect(result).toMatchObject({ ok: false, code: 'dirty-worktree' })
-      expect(result.message).toContain(UNCOMMITTED)
+      expect(result.message).toContain(sentence)
       await expect(exists(lib('lib.txt'))).resolves.toBe(true)
       await expect(listed()).resolves.toBe(true)
     },
