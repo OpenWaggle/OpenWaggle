@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runGit } from '../git/run-git'
+import { applyTreeDelta } from '../git/workspace-handoff-git'
 import {
   applyWorkspaceHandoffSeed,
   captureWorkspaceHandoffSeed,
@@ -167,6 +168,48 @@ describe("a Workspace handoff under a person's Git configuration", () => {
 
       await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
       await expect(fs.readFile(path.join(target, 'old.txt'), 'utf8')).resolves.toBe('edited\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /*
+   * A handoff that moves a submodule's commit is refused before and after, since the target has no
+   * submodule checkout; under diff.submodule=log the patch was a log git apply read as empty.
+   */
+  it(
+    'moves a submodule’s gitlink in the index under diff.submodule=log',
+    async () => {
+      const library = path.join(temporaryRoot, 'library')
+      const identity = ['-c', 'user.name=OpenWaggle Test', '-c', 'user.email=test@openwaggle.local']
+      await git(temporaryRoot, ['init', '-b', 'main', library])
+      await git(library, [...identity, 'commit', '--allow-empty', '-m', 'one'])
+      await git(repository, [
+        '-c',
+        'protocol.file.allow=always',
+        'submodule',
+        'add',
+        library,
+        'lib',
+      ])
+      await git(repository, ['commit', '-m', 'add the submodule'])
+      await git(at('lib'), [...identity, 'commit', '--allow-empty', '-m', 'two'])
+      const moved = await git(at('lib'), ['rev-parse', 'HEAD'])
+      await git(repository, ['add', 'lib'])
+      const staged = await git(repository, ['write-tree'])
+      await git(repository, ['config', 'diff.submodule', 'log'])
+      const target = path.join(temporaryRoot, 'target')
+      await git(repository, ['worktree', 'add', '--detach', target, 'HEAD'])
+
+      await applyTreeDelta({
+        projectPath: repository,
+        workingPath: target,
+        from: 'HEAD',
+        to: staged,
+        cached: true,
+        operation: 'Submodule index patch',
+      })
+
+      await expect(git(target, ['ls-files', '--stage', 'lib'])).resolves.toContain(moved)
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
