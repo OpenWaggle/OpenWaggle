@@ -40,7 +40,7 @@ describe('Local Session Chats protocol revision', () => {
   })
 
   it('sends sessions:create-chat only to a revision-33 Host', () => {
-    expect(supportedRevisionsForCommand(CREATE_CHAT)).toEqual([35])
+    expect(supportedRevisionsForCommand(CREATE_CHAT)).toEqual([36])
     expect(() => decodeLocalSessionCommandPayloadForRevision(CREATE_CHAT, 32)).toThrow(
       /revision 33/,
     )
@@ -48,7 +48,7 @@ describe('Local Session Chats protocol revision', () => {
   })
 
   it('sends a move of a Chat to a project only to a revision-33 Host', () => {
-    expect(supportedRevisionsForCommand(MOVE_CHAT)).toEqual([35])
+    expect(supportedRevisionsForCommand(MOVE_CHAT)).toEqual([36])
     expect(() => decodeLocalSessionCommandPayloadForRevision(MOVE_CHAT, 32)).toThrow(/revision 33/)
   })
 

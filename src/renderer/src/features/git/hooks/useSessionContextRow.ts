@@ -1,9 +1,15 @@
 import { RepositoryPath } from '@shared/types/brand'
 import type { WorkspaceKind, VcsChangeRequest } from '@shared/types/git'
 import type { ChangeRequestAdoption } from '@shared/types/ipc-invoke-git'
-import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import { sessionWorktreeBranch } from '@shared/utils/worktree'
 import { useEffect, useState } from 'react'
+import {
+  beginPlanPick,
+  refusedPickRollback,
+  type SessionWorkspacePlan,
+  SessionWorkspacePlanRefusal,
+  writeSessionWorkspacePlan,
+} from '@/features/git/lib/session-workspace-plan-write'
 import { resolveWorktreeSendPlan } from '@/features/git/lib/worktree-send-plan'
 import {
   PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY,
@@ -13,6 +19,7 @@ import {
 import { trackWorktreePlanWrite, worktreePlanKey } from '@/features/git/state/worktree-plan-writes'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { useUIStore } from '@/shell/ui-store'
 import { type ProjectBranchStatus, useProjectBranchState } from './useProjectBranchState'
 
 const logger = createRendererLogger('composer-context-strip')
@@ -112,62 +119,36 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     branches.currentBranch,
   )
 
-  const persist = (next: {
-    workspaceKind: WorkspaceKind
-    baseRef: string | null
-    startFromOrigin: boolean
-  }) => {
+  const previous: SessionWorkspacePlan = { workspaceKind, baseRef, startFromOrigin }
+  /*
+   * A pick on an existing Session is a handoff the Host may refuse, for example for a submodule
+   * it cannot carry. The pick then goes back, so the row never shows a plan the Session does not
+   * have, and a toast says why, as a refused model pick does.
+   */
+  const pick = (picked: WorktreePlanOverride) => {
+    if (!sessionKey) return
+    writeOverride(picked)
     if (!sessionId) return
-    const requestId = crypto.randomUUID()
-    trackWorktreePlanWrite(
-      sessionKey,
-      api
-        .mutateSessionControl({
-          contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-          requestId,
-          idempotencyKey: requestId,
-          command: {
-            operation: 'handoff',
-            sessionId,
-            workspace:
-              next.workspaceKind === 'local'
-                ? { mode: 'local' }
-                : {
-                    mode: 'new-worktree',
-                    ...(next.baseRef ? { baseRef: next.baseRef } : {}),
-                    ...(next.startFromOrigin ? { startFromOrigin: true } : {}),
-                  },
-          },
-        })
-        .then((response) => {
-          if (response.outcome.effect === 'rejected') {
-            throw new Error(`Session handoff was rejected: ${response.outcome.code}`)
-          }
-        })
-        .catch((error: unknown) =>
-          logger.warn('Failed to hand off Session Workspace', { error: String(error) }),
-        ),
+    const pickId = beginPlanPick(sessionKey)
+    const write = writeSessionWorkspacePlan(sessionId, { ...previous, ...picked }).catch(
+      (error: unknown) => {
+        logger.warn('Failed to hand off Session Workspace', { error: String(error) })
+        if (!(error instanceof SessionWorkspacePlanRefusal)) return
+        const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
+        if (rollback) setOverride(sessionKey, rollback)
+        useUIStore
+          .getState()
+          .showToast(`Could not change where this Session runs: ${error.message}`, 'error')
+      },
     )
+    trackWorktreePlanWrite(sessionKey, write)
   }
 
-  const setWorkspaceKind = (mode: WorkspaceKind) => {
-    if (!sessionKey) return
-    writeOverride({ workspaceKind: mode })
-    persist({ workspaceKind: mode, baseRef, startFromOrigin })
-  }
+  const setWorkspaceKind = (mode: WorkspaceKind) => pick({ workspaceKind: mode })
 
-  const setBaseRef = (nextBaseRef: string) => {
-    if (!sessionKey) return
-    const normalized = nextBaseRef.trim() || null
-    writeOverride({ baseRef: normalized })
-    persist({ workspaceKind, baseRef: normalized, startFromOrigin })
-  }
+  const setBaseRef = (nextBaseRef: string) => pick({ baseRef: nextBaseRef.trim() || null })
 
-  const setStartFromOrigin = (next: boolean) => {
-    if (!sessionKey) return
-    writeOverride({ startFromOrigin: next })
-    persist({ workspaceKind, baseRef, startFromOrigin: next })
-  }
+  const setStartFromOrigin = (next: boolean) => pick({ startFromOrigin: next })
 
   const loadChangeRequests = async () => {
     if (!projectPath) return
@@ -247,13 +228,9 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     }
   }
 
-  const switchToLocalMode = () => {
-    // Running in the opened checkout is a real change of isolation, so it is recorded
-    // on the session rather than only reflected in this row.
-    const next = { workspaceKind: 'local' as const, baseRef, startFromOrigin }
-    writeOverride(next)
-    persist(next)
-  }
+  // Running in the opened checkout is a real change of isolation, so it is recorded on the
+  // session rather than only reflected in this row.
+  const switchToLocalMode = () => pick({ workspaceKind: 'local', baseRef, startFromOrigin })
 
   return {
     /*

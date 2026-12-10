@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 35 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 36 as const
+export const LOCAL_SESSION_REFUSAL_MESSAGES_REVISION = 36 as const
 export const LOCAL_SESSION_MACHINE_WORK_REVISION = 35 as const
 export const LOCAL_SESSION_RUN_START_MODEL_REVISION = 34 as const
 export const LOCAL_SESSION_CHATS_REVISION = 33 as const
@@ -132,6 +133,10 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * no terminal, so it cannot serve an older Host's terminal operations, and an older app is refused.
  * A revision-35 app that finds an older Host offers only 35; the older Host answers
  * `host_upgrade_pending` and the app waits for it to drain and hand over.
+ * Revision 36 lets a rejected outcome say why in a sentence for the person (`message`): a refused
+ * Workspace handoff names the submodule, or the state of the target Workspace, that stopped it,
+ * and the desktop app shows that sentence where the handoff was asked for. A revision-35 client
+ * decodes rejected outcomes exactly and would reject one that carries it.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
@@ -312,4 +317,9 @@ export const LOCAL_SESSION_REVISION_35_CAPABILITIES = [
   'host:machine-work-v1',
 ] as const
 
-export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_35_CAPABILITIES
+export const LOCAL_SESSION_REVISION_36_CAPABILITIES = [
+  ...LOCAL_SESSION_REVISION_35_CAPABILITIES,
+  'sessions:refusal-messages-v1',
+] as const
+
+export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_36_CAPABILITIES

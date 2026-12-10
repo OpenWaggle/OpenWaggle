@@ -2,6 +2,7 @@ import type { AgentSendPayload, AgentSendReport } from '@shared/types/agent'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { SessionControlMutationRequest } from '@shared/types/session-control'
 import type { WaggleConfig } from '@shared/types/waggle'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useComposerStore } from '@/features/composer/state'
 import { useWaggleStore } from '@/features/waggle/state'
@@ -154,6 +155,35 @@ describe('worktree launch recovery', () => {
       model: MODEL,
     })
     expect(useBackgroundRunStore.getState().getWorktreeLaunch(SESSION_ID)).toBeNull()
+  })
+
+  /*
+   * A refused move to the current checkout said only "Session handoff was rejected: <code>" in the
+   * launch row. The row now says why, in the Session Host's words.
+   */
+  it('says why the Session Host refused to work locally, and sends nothing', async () => {
+    const message = 'Target Workspace became dirty before the handoff state was applied.'
+    apiMock.mutateSessionControl.mockImplementationOnce(async (request) =>
+      fromAny({
+        contractVersion: 2,
+        requestId: request.requestId,
+        idempotencyKey: request.idempotencyKey,
+        replayed: false,
+        outcome: {
+          operation: 'handoff',
+          effect: 'rejected',
+          sessionId: request.command.sessionId,
+          code: 'workspace_target_transfer_failed',
+          kind: 'internal',
+          message,
+        },
+      }),
+    )
+
+    await expect(retryFirstSend(SESSION_ID, true)).rejects.toThrow(
+      `Could not move this Session to the current checkout: ${message}`,
+    )
+    expect(apiMock.sendMessage).not.toHaveBeenCalled()
   })
 
   it('cancels the run, removes the optimistic turn, and restores text and attachments', async () => {

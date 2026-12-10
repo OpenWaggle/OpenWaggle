@@ -221,7 +221,7 @@ A failure that stops the command before it has a result prints a `type: "error"`
 
 Every `openwaggle` command (`hive`, `access`, `agents`, `recovery`, `schedules`, `status`, `host`, `run`, `update` and `mcp`) reports a failure with one of the kinds below and exits with its code. With `--json` or `--jsonl` the kind is in the error envelope. Without them, the message starts with `error [<kind>]:`. The kind comes from what failed, never from the wording of the message.
 
-When the Session Host refuses a request, it names the kind itself. A rejected outcome and a query's `outcome.error` carry `kind` next to `code`, and the CLI exits with the code for that kind. From 1.0 a refusal code keeps its kind for the whole major version, and a later version may add kinds.
+When the Session Host refuses a request, it names the kind itself. A rejected outcome and a query's `outcome.error` carry `kind` next to `code`, and the CLI exits with the code for that kind. A rejected outcome may also carry `message`, a sentence that says why. From 1.0 a refusal code keeps its kind for the whole major version, and a later version may add kinds.
 
 | Kind | Exit code | Meaning |
 | --- | --- | --- |
@@ -491,10 +491,11 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 35, and the Session Host accepts only revision 35. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 36, and the Session Host accepts only revision 36. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
+| 36 | A sentence that says why in a rejected outcome |
 | 35 | Machine work in the Session Host |
 | 34 | Setting a session's model from `message` or `start` |
 | 33 | Chats: sessions with no project |
@@ -524,6 +525,8 @@ The current local session protocol revision is 35, and the Session Host accepts 
 | 9 | Workspace authorization and preparing visualization sources. |
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
+
+Revision 36 added a sentence to a rejected outcome. When the Session Host can say why it refused, the outcome carries `message` next to `code` and `kind`. A refused workspace handoff names the submodule, or the state of the target workspace, that stopped it, and says what to do. The desktop app shows that sentence where you asked for the handoff. A revision 35 client reads outcomes strictly and would fail on the new field, so the Session Host refuses it when it connects.
 
 Revision 35 added machine work in the Session Host. The desktop app keeps one more connection open to the Session Host, for terminals and workspace files. Other work that moved into the Session Host, such as git, uses ordinary Host UI calls. Requests on it carry a `laneKey`. Requests with the same lane key run in order, and different lanes run at the same time. A connection holds at most 256 lanes, 64 waiting requests per lane, and 1,024 requests or 16 MiB of requests that are not answered yet. Past any of these, the Session Host refuses the request with `machine_lane_backpressure` and keeps the connection open. The desktop app holds its own requests inside these bounds, so it never meets that refusal. Only the desktop app may send these requests. The Session Host closes any other connection that sends one, with `machine_work_requires_desktop_user`. Terminal output and file changes reach the app as streams on that connection. Git progress, provider sign-in status and requests to open a sign-in page in your browser are sessionless events. Only the desktop app's unscoped subscription receives them, so `openwaggle hive watch` never shows a sign-in link.
 

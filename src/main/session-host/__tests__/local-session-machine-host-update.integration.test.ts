@@ -16,7 +16,8 @@ import { type LocalSessionServerHandle, listenLocalSessionServer } from '../loca
 const LIVE_RUN = { sessionId: 'session-live', runId: 'run-live' }
 
 /**
- * A released Host, revision 33 (beta.52) or 34 (beta.53), with or without a Run to finish: it
+ * A released Host, revision 33 (beta.52), 34 (beta.53) or 35 (beta.54), with or without a Run to
+ * finish: it
  * refuses every newer client with `host_upgrade_pending` until it drains, as those releases do
  * (`negotiateLocalSessionProtocol`).
  */
@@ -83,15 +84,17 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
     [33, 'beta.52', []],
     [34, 'beta.53', [LIVE_RUN]],
     [34, 'beta.53', []],
+    [35, 'beta.54', [LIVE_RUN]],
+    [35, 'beta.54', []],
   ] as const)(
-    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-35 Host',
+    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-36 Host',
     async (revision, _release, blockingRuns) => {
       const offered: unknown[] = []
       const oldHost = await listenReleasedHost(paths.endpoint, offered, revision, blockingRuns)
       const launch = vi.fn(async () => {
         replacement = await listenLocalSessionServer(paths.endpoint, {
-          hostInstanceId: 'host-revision-35',
-          eventHub: new SessionHostEventHub({ hostInstanceId: 'host-revision-35' }),
+          hostInstanceId: 'host-current',
+          eventHub: new SessionHostEventHub({ hostInstanceId: 'host-current' }),
           liveness: new SessionHostLiveness({
             idleGracePeriodMs: 60_000,
             requestShutdown: vi.fn(),
@@ -121,13 +124,13 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
         },
       )
 
-      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [35] })])
+      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [36] })])
       expect(onUpgradePending).toHaveBeenCalledOnce()
       expect(launch).toHaveBeenCalledOnce()
       expect(negotiation).toMatchObject({
         accepted: true,
-        revision: 35,
-        hostInstanceId: 'host-revision-35',
+        revision: 36,
+        hostInstanceId: 'host-current',
         capabilities: expect.arrayContaining(['host:machine-work-v1']),
       })
     },

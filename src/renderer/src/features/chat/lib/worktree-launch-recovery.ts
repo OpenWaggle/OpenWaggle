@@ -8,6 +8,7 @@ import { setEditorDraft } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state'
 import { useWaggleStore } from '@/features/waggle/state'
 import { api } from '@/shared/lib/ipc'
+import { sessionHandoffRefusalMessage } from '@/shared/lib/session-handoff-refusal'
 import { useBackgroundRunStore } from '../state/background-run-store'
 import { useOptimisticUserMessageStore } from '../state/optimistic-user-message-store'
 
@@ -83,7 +84,9 @@ export async function retryFirstSend(sessionIdValue: string, workLocally = false
       },
     })
     if (response.outcome.effect === 'rejected') {
-      throw new Error(`Session handoff was rejected: ${response.outcome.code}`)
+      throw new Error(
+        `Could not move this Session to the current checkout: ${sessionHandoffRefusalMessage(response.outcome)}`,
+      )
     }
   }
 
