@@ -130,26 +130,26 @@ describe('ChatDiffPane error boundary', () => {
   it.each([
     {
       name: 'another Session in the same checkout',
-      before: ['session-a', '/repo', '/repo'],
-      after: ['session-b', '/repo', '/repo'],
+      before: { session: 'session-a', path: '/repo', repository: '/repo' },
+      after: { session: 'session-b', path: '/repo', repository: '/repo' },
     },
     {
       name: 'the same Session in another worktree',
-      before: ['session-a', '/repo', '/repo'],
-      after: ['session-a', '/worktree-a', '/repo'],
+      before: { session: 'session-a', path: '/repo', repository: '/repo' },
+      after: { session: 'session-a', path: '/worktree-a', repository: '/repo' },
     },
     {
       name: 'the same worktree in another repository',
-      before: ['session-a', '/worktree-a', '/repo-1'],
-      after: ['session-a', '/worktree-a', '/repo-2'],
+      before: { session: 'session-a', path: '/worktree-a', repository: '/repo-1' },
+      after: { session: 'session-a', path: '/worktree-a', repository: '/repo-2' },
     },
-  ] as const)('shows the diff of $name after a diff that failed', async ({ before, after }) => {
-    broken.add(before[1])
-    const { rerender } = render(pane(...before))
+  ])('shows the diff of $name after a diff that failed', async ({ before, after }) => {
+    broken.add(before.path)
+    const { rerender } = render(pane(before.session, before.path, before.repository))
     await shownError()
     broken.clear()
 
-    rerender(pane(...after))
+    rerender(pane(after.session, after.path, after.repository))
 
     expect(await shownDiff()).toHaveTextContent('src/app.ts')
   })
