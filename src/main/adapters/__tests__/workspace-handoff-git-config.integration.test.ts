@@ -1,24 +1,16 @@
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { runGit } from '../git/run-git'
 import { applyTreeDelta } from '../git/workspace-handoff-git'
 import {
-  applyWorkspaceHandoffSeed,
-  captureWorkspaceHandoffSeed,
-} from '../git/workspace-handoff-snapshot'
-import { createGitWorktree } from '../git/worktree'
+  createHandoffRepository,
+  git,
+  handOffToNewWorktree,
+  REAL_GIT_TEST_TIMEOUT_MS,
+} from './workspace-handoff-git.test-support'
 
-const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 const EXECUTABLE_MODE = 0o755
 const OWNER_EXECUTE = 0o100
-
-async function git(cwd: string, args: string[]) {
-  const result = await runGit(cwd, args)
-  if (result.code !== 0) throw new Error(result.stderr)
-  return result.stdout.trim()
-}
 
 /*
  * `git apply` reads the handoff patch as the files' real bytes under Git's a/ and b/. A person's
@@ -30,44 +22,15 @@ describe("a Workspace handoff under a person's Git configuration", () => {
   const at = (...names: string[]) => path.join(repository, ...names)
 
   beforeEach(async () => {
-    temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-handoff-config-'))
-    repository = path.join(temporaryRoot, 'repository')
-    await fs.mkdir(path.join(repository, 'src'), { recursive: true })
-    await git(repository, ['init', '-b', 'main'])
-    await git(repository, ['config', 'user.name', 'OpenWaggle Test'])
-    await git(repository, ['config', 'user.email', 'test@openwaggle.local'])
-    await fs.writeFile(at('src', 'e.txt'), 'one\n')
-    await fs.writeFile(at('old.txt'), 'moved\n')
-    await git(repository, ['add', '.'])
-    await git(repository, ['commit', '-m', 'initial'])
+    ;({ temporaryRoot, repository } = await createHandoffRepository())
   })
 
   afterEach(async () => {
     await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
 
-  /** Hands the repository's Workspace off to a new worktree, which it returns. */
-  async function handOff(projectPath = repository) {
-    const seed = await captureWorkspaceHandoffSeed({
-      projectPath,
-      workingPath: repository,
-      workspaceId: 'workspace-config',
-    })
-    const target = path.join(temporaryRoot, 'target')
-    const created = await createGitWorktree(repository, {
-      path: target,
-      branch: 'ow/session-workspace-config',
-      baseRef: seed.sourceHead,
-    })
-    expect(created.ok).toBe(true)
-    await applyWorkspaceHandoffSeed({
-      projectPath,
-      workingPath: target,
-      sourceHead: seed.sourceHead,
-      snapshotRef: seed.snapshotRef,
-    })
-    return target
-  }
+  const handOff = (projectPath = repository) =>
+    handOffToNewWorktree({ temporaryRoot, repository, projectPath })
 
   // `git apply` strips Git's a/ and b/; diff.noprefix dropped them ("e.txt: No such file").
   it(

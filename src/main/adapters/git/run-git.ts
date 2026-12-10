@@ -9,7 +9,7 @@ import { jsonObjectSchema } from '@shared/schemas/validation'
 import { errorCode } from '@shared/utils/node-error'
 import type { UncheckedFields } from '@shared/types/unchecked-fields'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
-import { getEnvWithOverrides } from '../../env'
+import { gitChildEnvironment } from './git-child-environment'
 import { type GitChildStop, type SupervisedChild, superviseGitChild } from './git-process-tree'
 import {
   gitMutationChildBound,
@@ -214,11 +214,8 @@ export async function runGit(projectPath: string, args: string[], options: RunGi
   // Hooks and credential helpers run with the user's PATH.
   await desktopShellEnvironmentReady()
   const limits = childLimits(options)
-  const execOptions: GitExecOptions = {
-    cwd: projectPath,
-    maxBuffer,
-    ...(options.env ? { env: getEnvWithOverrides(options.env) } : {}),
-  }
+  const env = gitChildEnvironment(options.env)
+  const execOptions: GitExecOptions = { cwd: projectPath, maxBuffer, ...(env ? { env } : {}) }
   const started = startGit(args, execOptions, options.input)
   // A stopped child ends with every process it started, such as a hook and its children.
   const supervision = superviseGitChild(started.child, limits)

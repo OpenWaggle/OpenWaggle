@@ -1,8 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
-import { getEnvWithOverrides } from '../../env'
 import { noteGitMutationChildStopped } from '../../services/git/git-mutation-bounds'
+import { gitChildEnvironment } from './git-child-environment'
 import { superviseGitChild } from './git-process-tree'
 import { childLimits, type GitExecResult, type RunGitOptions, supervisedChild } from './run-git'
 
@@ -41,9 +41,10 @@ export async function streamGit(
   // Hooks, filters and credential helpers run with the user's PATH.
   await desktopShellEnvironmentReady()
   const limits = childLimits(options)
+  const env = gitChildEnvironment(options.env)
   const child = spawn('git', args, {
     cwd: projectPath,
-    ...(options.env ? { env: getEnvWithOverrides(options.env) } : {}),
+    ...(env ? { env } : {}),
     stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
   })
   const supervision = superviseGitChild(supervisedChild(child), limits)

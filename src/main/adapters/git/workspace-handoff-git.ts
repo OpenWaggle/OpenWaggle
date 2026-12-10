@@ -4,6 +4,9 @@ import path from 'node:path'
 import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
 import { runGit } from './run-git'
 
+/** Git's default context. With none, `git apply` refuses a hunk inside a file. */
+const PATCH_CONTEXT = '--unified=3'
+
 export async function requiredGit(projectPath: string, args: string[], operation: string) {
   const result = await runGit(projectPath, args)
   if (result.code !== 0) {
@@ -40,12 +43,8 @@ export async function worktreeTree(workingPath: string, baseTree?: string) {
       env,
       'Reading Workspace index',
     )
-    await requiredGitWithEnv(
-      workingPath,
-      ['add', '-A', '--', ':/'],
-      env,
-      'Snapshotting Workspace files',
-    )
+    // No pathspec: -A alone takes the whole tree, and GIT_LITERAL_PATHSPECS makes ":/" a file name.
+    await requiredGitWithEnv(workingPath, ['add', '-A'], env, 'Snapshotting Workspace files')
     return await requiredGitWithEnv(workingPath, ['write-tree'], env, 'Writing Workspace snapshot')
   } finally {
     await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
@@ -63,18 +62,20 @@ export async function applyTreeDelta(input: {
   const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-patch-'))
   const patchPath = path.join(scratchRoot, 'state.patch')
   try {
-    await requiredGit(
+    await requiredGitWithEnv(
       input.projectPath,
-      // Pinned against a person's configuration, so `git apply` reads every changed path's real
-      // bytes: the a/ and b/ prefixes, no color, paths from the repository root (not relative to
-      // a subfolder), no text conversion, no external diff, the short submodule format, and three
-      // context lines (with none, `git apply` refuses a hunk inside a file).
+      // Pinned against a person's configuration and environment, so `git apply` reads every
+      // changed path's real bytes: the a/ and b/ prefixes, no color, paths from the repository
+      // root (not relative to a subfolder), no text conversion, no external diff, the short
+      // submodule format, and three context lines, as an option and in GIT_DIFF_OPTS, which wins
+      // over the option.
       [
         ...['diff', '--binary', '--full-index', ...GIT_PATCH_PREFIX_OPTIONS],
         ...['--no-color', '--no-relative', '--no-textconv', '--no-ext-diff', '--submodule=short'],
-        '--unified=3',
+        PATCH_CONTEXT,
         ...[`--output=${patchPath}`, input.from, input.to, '--'],
       ],
+      { GIT_DIFF_OPTS: PATCH_CONTEXT },
       `Preparing ${input.operation}`,
     )
     await requiredGit(
