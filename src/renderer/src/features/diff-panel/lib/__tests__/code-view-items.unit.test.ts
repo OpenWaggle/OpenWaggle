@@ -1,5 +1,8 @@
 import type { GitFileDiff } from '@shared/types/git'
-import { RENAMED_AND_EDITED_DIFF } from '@shared/utils/__tests__/git-section-paths.test-fixtures'
+import {
+  RENAMED_AND_EDITED_DIFF,
+  SPACED_FOLDER_DIFF,
+} from '@shared/utils/__tests__/git-section-paths.test-fixtures'
 import { mergeFileDiffsByPath, splitUnifiedDiffIntoFileDiffs } from '@shared/utils/turn-diff-parse'
 import { describe, expect, it } from 'vitest'
 import {
@@ -272,5 +275,44 @@ describe('the card of a file renamed and edited in a Turn', () => {
       prevName: 'old.txt',
       type: 'rename-changed',
     })
+  })
+})
+
+/** Real Git output: a binary file deleted under the same folder, also with no --- or +++ line. */
+const SPACED_FOLDER_DELETED_BINARY =
+  'diff --git a/a b/c/gone.bin b/a b/c/gone.bin\ndeleted file mode 100644\nindex c85d031..0000000\nBinary files a/a b/c/gone.bin and /dev/null differ\n'
+
+/** The title Pierre draws on a card: a diff's name, after its old name for a rename. */
+function cardTitle(item: ReturnType<ReturnType<typeof createCodeViewItemDecorator>>[number]) {
+  if (item.type === 'file') return item.file.name
+  const { name, prevName } = item.fileDiff
+  return prevName === undefined ? name : `${prevName} → ${name}`
+}
+
+describe('the card title under a folder whose name holds " b/"', () => {
+  // Every tab builds its cards here, from its rows. With no --- or +++ line, Pierre reads the
+  // name from the ambiguous "diff --git a/X b/Y" line.
+  it('is the row’s path, and a rename’s old and new path', () => {
+    const rows = splitUnifiedDiffIntoFileDiffs(SPACED_FOLDER_DIFF + SPACED_FOLDER_DELETED_BINARY)
+    const items = createCodeViewItemDecorator()(parseCodeViewItems(rows), new Map())
+
+    expect(items.map(cardTitle)).toEqual([
+      'a b/c/bin.dat',
+      'a b/c/edit.txt',
+      'a b/c/gone.bin',
+      'a b/c/gone.txt',
+      'a b/c/mode.sh',
+      'a b/c/move.txt → a b/c/moved.txt',
+      'a b/c/new.txt',
+    ])
+    expect(items.map((item) => item.type)).toEqual([
+      'file',
+      'diff',
+      'file',
+      'diff',
+      'diff',
+      'diff',
+      'diff',
+    ])
   })
 })

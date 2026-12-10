@@ -55,12 +55,16 @@ export function codeViewItemId(filePath: string) {
  * Parse one file's unified patch into renderer metadata. Returns null when the
  * patch yields no file (empty diff, or a mode-only change git reports with no
  * hunks) so callers can skip the item rather than render an empty section.
+ *
+ * The card is titled by the row's path. With no ---, +++ or rename line (a mode-only change), Pierre
+ * reads the name from "diff --git a/X b/Y", which a folder named with " b/" makes ambiguous. A
+ * rename keeps Pierre's old name, so its title stays "old → new".
  */
 function parseFileDiff(file: GitFileDiff, patchHash: string) {
   const patches = parsePatchFiles(file.diff, { cacheKeyPrefix: `${file.path}-${patchHash}` })
   for (const patch of patches) {
     const [first] = patch.files
-    if (first !== undefined) return first
+    if (first !== undefined) return first.name === file.path ? first : { ...first, name: file.path }
   }
   return null
 }
