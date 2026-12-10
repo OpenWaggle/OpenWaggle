@@ -1,3 +1,4 @@
+import { recreateFolders } from './workspace-handoff-empty-folders'
 import { applyTreeDelta, workspaceTrees } from './workspace-handoff-git'
 import { type IndexFlags, readIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
 import { undoWrittenPaths } from './workspace-handoff-path-undo'
@@ -12,6 +13,8 @@ interface RefusedApply {
   readonly snapshotRef: string
   /** The target's index and worktree trees before the apply. */
   readonly before: { readonly indexTree: string; readonly worktreeTree: string }
+  /** The folders the apply was to write into that held nothing before it, from the top. */
+  readonly emptyFolders: readonly string[]
   /** The target's index flags before the apply; null when the handoff sets none. */
   readonly flagsBefore: IndexFlags | null
   /** Which of the handoff's two patches `git apply` wrote whole, and whether it reached the flags. */
@@ -56,6 +59,8 @@ async function undoRefusedApply(refused: RefusedApply) {
       written: refused.snapshotRef,
     })
   }
+  // Taking a file out of a folder that held nothing before the apply took the folder with it.
+  await recreateFolders(refused.workingPath, refused.emptyFolders)
   await applyTreeDelta({
     projectPath: refused.projectPath,
     workingPath: refused.workingPath,

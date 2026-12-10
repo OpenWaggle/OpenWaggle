@@ -1,5 +1,6 @@
 import { runGit } from './run-git'
 import { refusalAfterUndo } from './workspace-handoff-apply-undo'
+import { emptyFoldersOnPaths } from './workspace-handoff-empty-folders'
 import { snapshotCommits } from './workspace-handoff-file-bytes'
 import {
   applyTreeDelta,
@@ -179,10 +180,14 @@ export async function applyWorkspaceHandoffSeed(input: {
   if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
-  await assertFiltersCanWrite(input.workingPath, async () => {
-    const changes = await treeChanges(input.projectPath, input.sourceHead, input.snapshotRef)
-    return changes.filter(writesRegularFile).map((change) => change.path)
-  })
+  const changes = await treeChanges(input.projectPath, input.sourceHead, input.snapshotRef)
+  await assertFiltersCanWrite(input.workingPath, async () =>
+    changes.filter(writesRegularFile).map((change) => change.path),
+  )
+  const emptyFolders = await emptyFoldersOnPaths(
+    input.workingPath,
+    changes.map((change) => change.path),
+  )
 
   // A refusal from here on leaves the target as it was: what was applied is taken back first.
   const applied = { index: false, worktree: false, flags: false }
@@ -222,6 +227,7 @@ export async function applyWorkspaceHandoffSeed(input: {
       snapshotRef: input.snapshotRef,
       before,
       flagsBefore: flags?.before ?? null,
+      emptyFolders,
       applied,
       submodules,
     })
