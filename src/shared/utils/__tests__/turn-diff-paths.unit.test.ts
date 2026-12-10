@@ -4,6 +4,8 @@ import {
   splitUnifiedDiffIntoFileDiffs,
 } from '../turn-diff-parse'
 import {
+  BARE_RENAME_AND_MODE_DIFF,
+  PREFIXED_RENAME_AND_MODE_DIFF,
   QUOTED_HEADER_ONLY_DIFF,
   QUOTED_NAMES_DIFF,
   RENAMED_AND_EDITED_DIFF,
@@ -85,5 +87,23 @@ describe("a Turn section's path", () => {
   ])('keeps the end of a name a last-section rename gives', (diff, path) => {
     expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => row.path)).toEqual([path])
     expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([{ path, additions: 0, deletions: 0 }])
+  })
+
+  /*
+   * A header names one path twice unless a rename or copy line follows, so two matching halves
+   * mean no prefixes; `a/x b/x` is a bare rename only with its rename line, which names b/x.
+   */
+  it.each([
+    ['without prefixes', BARE_RENAME_AND_MODE_DIFF],
+    ["with Git's prefixes", PREFIXED_RENAME_AND_MODE_DIFF],
+  ])('reads the header both forms can write by its rename line, %s', (_form, diff) => {
+    expect(counted(splitUnifiedDiffIntoFileDiffs(diff))).toEqual([
+      ['b/x', 0, 0],
+      ['x', 0, 0],
+    ])
+    expect(counted(parseTurnDiffFilesFromUnifiedDiff(diff))).toEqual([
+      ['b/x', 0, 0],
+      ['x', 0, 0],
+    ])
   })
 })

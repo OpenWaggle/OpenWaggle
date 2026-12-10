@@ -32,3 +32,13 @@ export const RENAMED_TO_TRAILING_SPACE_DIFF =
 
 export const RENAMED_TO_TRAILING_LINE_SEPARATOR_DIFF =
   'diff --git a/other.txt b/zz end\u2028\nsimilarity index 100%\nrename from other.txt\nrename to zz end\u2028\n'
+
+/*
+ * a/x moved to b/x and x made executable, under diff.noprefix and with Git's prefixes: the bare
+ * rename's header reads exactly as the prefixed mode change's, `a/x b/x`.
+ */
+export const BARE_RENAME_AND_MODE_DIFF =
+  'diff --git a/x b/x\nsimilarity index 100%\nrename from a/x\nrename to b/x\ndiff --git x x\nold mode 100644\nnew mode 100755\n'
+
+export const PREFIXED_RENAME_AND_MODE_DIFF =
+  'diff --git a/a/x b/b/x\nsimilarity index 100%\nrename from a/x\nrename to b/x\ndiff --git a/x b/x\nold mode 100644\nnew mode 100755\n'

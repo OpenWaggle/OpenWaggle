@@ -1,7 +1,7 @@
 import { match } from '@diegogbrisa/ts-match'
 import type { GitChangedFile, GitFileDiff, GitFileStatus } from '@shared/types/git'
 import { sectionPath } from '@shared/utils/git-patch-paths'
-import { isBinarySection } from '@shared/utils/turn-diff-parse'
+import { isBinarySection, patchSections } from '@shared/utils/turn-diff-parse'
 import { stripSurroundingQuotes } from './shared'
 import {
   GIT_NUMSTAT_PATH_OFFSET,
@@ -122,8 +122,7 @@ export function buildChangedFiles(
 
 export function parseUnifiedDiff(stdout: string) {
   const files: GitFileDiff[] = []
-  // Lines end only at LF, as in Git: a multiline `^` and `.` stop at a CR, U+2028 or U+2029.
-  const chunks = stdout.split(/(?<=^|\n)diff --git /u).filter(Boolean)
+  const chunks = patchSections(stdout).filter(Boolean)
 
   for (const chunk of chunks) {
     const parsed = parseUnifiedDiffChunk(chunk)

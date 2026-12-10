@@ -1,6 +1,6 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
-import { sectionPath } from './git-patch-paths'
+import { isBareHeader, sectionPath } from './git-patch-paths'
 
 /**
  * Where a section starts: "diff --git " at the start of a line. Git ends lines only at LF, and a
@@ -8,6 +8,14 @@ import { sectionPath } from './git-patch-paths'
  * keeps the LF that ends its last line, as with the multiline pattern.
  */
 const SECTION_START = /(?<=^|\n)diff --git /u
+
+/**
+ * A patch's sections, each without its `diff --git `. What comes before the first is no section,
+ * and is dropped: read as one, a line of it could pass for a header written without prefixes.
+ */
+export function patchSections(patch: string) {
+  return patch.split(SECTION_START).slice(1)
+}
 
 /**
  * Parse a unified diff into per-file additions/deletions summaries, one per path, sorted by path.
@@ -21,7 +29,7 @@ export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
   const normalized = withoutOuterLineFeeds(diff.replace(/\r\n/g, '\n'))
   if (normalized.length === 0) return []
 
-  const chunks = normalized.split(SECTION_START).filter((chunk) => chunk.trim().length > 0)
+  const chunks = patchSections(normalized).filter((chunk) => chunk.trim().length > 0)
 
   const byPath = new Map<string, TurnDiffFileSummary>()
   const binaryPaths = new Set<string>()
@@ -71,7 +79,7 @@ export function splitUnifiedDiffIntoFileDiffs(diff: string) {
   const files: GitFileDiff[] = []
   if (normalized.length === 0) return files
 
-  const chunks = normalized.split(SECTION_START).filter((chunk) => chunk.trim().length > 0)
+  const chunks = patchSections(normalized).filter((chunk) => chunk.trim().length > 0)
   for (const chunk of chunks) {
     const summary = summarizeChunk(chunk)
     if (summary) {
@@ -212,6 +220,19 @@ function wholeFileSide(diff: string, sign: '-' | '+') {
   return side
 }
 
+/**
+ * The file line of a side Git wrote none for (an empty file's), from the other side's: its marker
+ * swapped and, in a prefixed patch, b/ for a/ or a/ for b/. A bare patch's line names the path as
+ * it is (`isBareHeader`).
+ */
+function otherSideFileLine(line: string, sign: '-' | '+', bare: boolean) {
+  const [marker, other] = sign === '+' ? ['+++ ', '--- '] : ['--- ', '+++ ']
+  if (bare) return line.startsWith(marker) ? `${other}${line.slice(marker.length)}` : line
+  return sign === '+'
+    ? line.replace(/^\+\+\+ ("?)b\//u, '--- $1a/')
+    : line.replace(/^--- ("?)a\//u, '+++ $1b/')
+}
+
 /** A hunk header's range for `count` lines from the first. */
 function hunkRange(count: number) {
   if (count === 0) return '0,0'
@@ -235,10 +256,11 @@ function typeChangePatch(first: GitFileDiff, second: GitFileDiff) {
   const header = [before.diffLine, `old mode ${before.mode}`, `new mode ${after.mode}`, ...ids]
   if (before.count + after.count === 0) return `${header.join('\n')}\n`
   // `concat`, not `push(...lines)`: V8 throws past about 120,000 call arguments, a file's lines.
+  const bare = isBareHeader(before.diffLine.slice('diff --git '.length))
   const lines = header.concat(
     [
-      before.fileLine ?? (after.fileLine ?? '').replace(/^\+\+\+ ("?)b\//u, '--- $1a/'),
-      after.fileLine ?? (before.fileLine ?? '').replace(/^--- ("?)a\//u, '+++ $1b/'),
+      before.fileLine ?? otherSideFileLine(after.fileLine ?? '', '+', bare),
+      after.fileLine ?? otherSideFileLine(before.fileLine ?? '', '-', bare),
       `@@ -${hunkRange(before.count)} +${hunkRange(after.count)} @@`,
     ],
     before.lines,

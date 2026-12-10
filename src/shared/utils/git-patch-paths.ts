@@ -83,10 +83,36 @@ function headerSidesPath(rest: string) {
 }
 
 /**
+ * The path of a header written without prefixes (`diff.noprefix`, which builds before the pinned
+ * prefixes stored in a Turn's patch): `<path> <path>`, its two halves the same text. Null for any
+ * other header.
+ *
+ * The rule, so no prefixed section reads otherwise: a header names one path twice unless a rename
+ * or copy line follows, and a prefixed header's halves never match (`a/` against `b/`), so
+ * matching halves mean no prefixes. The one header both forms can write is `a/<x> b/<x>`:
+ * prefixed it is <x>; bare it is a rename or copy of a/<x> to b/<x>, whose `rename to` or
+ * `copy to` line, which Git never prefixes, names the path first. A file under a folder named a/
+ * or b/ is so read whole when bare (`b/inb.txt b/inb.txt`) and without the prefix when prefixed.
+ */
+function barePath(rest: string) {
+  const middle = Math.floor(rest.length / HEADER_HALVES)
+  if (rest.length % HEADER_HALVES === 0 || rest.charAt(middle) !== ' ') return null
+  const first = rest.slice(0, middle)
+  return first === rest.slice(middle + 1) ? headerPathText(first) : null
+}
+
+/** Whether a section's header, after `diff --git `, was written without prefixes (`barePath`). */
+export function isBareHeader(rest: string) {
+  return barePath(rest) !== null
+}
+
+/**
  * A section's path, `lines` its lines after `diff --git `: the new path a rename or copy names,
- * else its file lines' (`+++` unless `/dev/null`), else its header's.
+ * else, without prefixes, its header's (`barePath`); else its file lines' (`+++` unless
+ * `/dev/null`), else its header's second half.
  */
 export function sectionPath(lines: readonly string[]) {
+  const bare = barePath(lines[0] ?? '')
   let added: string | null = null
   let removed: string | null = null
   for (let index = 1; index < lines.length; index += 1) {
@@ -97,5 +123,5 @@ export function sectionPath(lines: readonly string[]) {
     added ??= fileLinePath(line, '+++ ')
     removed ??= fileLinePath(line, '--- ')
   }
-  return added ?? removed ?? headerSidesPath(lines[0] ?? '')
+  return bare ?? added ?? removed ?? headerSidesPath(lines[0] ?? '')
 }
