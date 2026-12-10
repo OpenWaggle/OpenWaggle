@@ -11,6 +11,7 @@ import {
   submodulesRolledBack,
   submodulesStillApplied,
 } from './workspace-handoff-submodule-rollback'
+import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
 /**
  * Puts a target back as its own snapshot, taken before the handoff was applied, holds it. It
@@ -54,12 +55,11 @@ export async function restoreWorkspaceHandoffSeed(input: {
     cached: true,
     operation: 'Workspace handoff rollback index patch',
   })
-  await applyTreeDelta({
+  await applyWorktreeDelta({
     projectPath: input.projectPath,
     workingPath: input.workingPath,
     from: input.appliedSnapshotRef,
     to: input.targetSnapshotRef,
-    cached: false,
     operation: 'Workspace handoff rollback worktree patch',
   })
   if (!sameTrees(await workspaceTrees(input.workingPath), target)) {

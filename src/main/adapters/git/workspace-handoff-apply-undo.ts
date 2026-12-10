@@ -1,6 +1,7 @@
 import { applyTreeDelta, workspaceTrees } from './workspace-handoff-git'
 import type { CarryProgress } from './workspace-handoff-submodule-carry'
 import { undoSubmoduleCarries } from './workspace-handoff-submodule-undo'
+import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
 /** Where a refused handoff apply stands, and the target's trees read before it. */
 interface RefusedApply {
@@ -27,12 +28,11 @@ async function undoRefusedApply(refused: RefusedApply) {
   // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
   await undoSubmoduleCarries(refused.submodules)
   if (refused.applied.worktree) {
-    await applyTreeDelta({
+    await applyWorktreeDelta({
       projectPath: refused.projectPath,
       workingPath: refused.workingPath,
       from: refused.snapshotRef,
       to: refused.before.worktreeTree,
-      cached: false,
       operation: 'Workspace handoff worktree undo patch',
     })
   }

@@ -8,6 +8,7 @@ import {
   type SubmoduleCarry,
 } from './workspace-handoff-submodule-carry'
 import { inspectSubmoduleCheckout, moduleGitDir } from './workspace-handoff-submodule-state'
+import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
 /** Removes a checkout the apply created: the folder's content, then its repository. */
 async function removeCreatedSubmodule(carry: SubmoduleCarry) {
@@ -39,10 +40,9 @@ async function restoreExistingSubmodule(progress: CarryProgress, before: { head:
   const { entry, folder } = carry
   const patch = { projectPath: folder, workingPath: folder, to: entry.head }
   if (progress.worktree) {
-    await applyTreeDelta({
+    await applyWorktreeDelta({
       ...patch,
       from: entry.seed.commit,
-      cached: false,
       operation: `submodule ${entry.path} worktree undo patch`,
     })
   }

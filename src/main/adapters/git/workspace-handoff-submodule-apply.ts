@@ -14,6 +14,7 @@ import {
   type SubmoduleCarry,
   submoduleMatchesSeed,
 } from './workspace-handoff-submodule-carry'
+import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
 const BRANCH_PREFIX = 'refs/heads/'
 
@@ -131,10 +132,9 @@ async function carrySubmodule(progress: CarryProgress) {
     operation: `submodule ${entry.path} handoff index patch`,
   })
   progress.index = true
-  await applyTreeDelta({
+  await applyWorktreeDelta({
     ...patch,
     to: entry.seed.commit,
-    cached: false,
     operation: `submodule ${entry.path} handoff worktree patch`,
   })
   progress.worktree = true

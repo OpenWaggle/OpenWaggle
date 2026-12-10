@@ -26,6 +26,7 @@ import {
 } from './workspace-handoff-submodule-capture'
 import { assertSubmodulesFitTarget } from './workspace-handoff-submodule-guard'
 import { submoduleLinks } from './workspace-handoff-submodule-state'
+import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
 export interface WorkspaceHandoffSeed {
   readonly sourceHead: string
@@ -189,12 +190,11 @@ export async function applyWorkspaceHandoffSeed(input: {
       operation: 'Workspace handoff index patch',
     })
     applied.index = true
-    await applyTreeDelta({
+    await applyWorktreeDelta({
       projectPath: input.projectPath,
       workingPath: input.workingPath,
       from: input.sourceHead,
       to: input.snapshotRef,
-      cached: false,
       operation: 'Workspace handoff worktree patch',
     })
     applied.worktree = true
