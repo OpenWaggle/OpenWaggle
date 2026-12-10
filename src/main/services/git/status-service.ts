@@ -1,5 +1,5 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
-import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
+import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
@@ -152,19 +152,7 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
   }
   const result = await runGit(
     projectPath,
-    [
-      ...GIT_RAW_PATHS,
-      'diff',
-      '--patch',
-      '--find-renames',
-      '--no-ext-diff',
-      // Read as Git writes it plain: color.diff=always put a color code before each line.
-      '--no-color',
-      // Every path from the repository root: diff.relative listed only a subfolder project's own.
-      '--no-relative',
-      ...GIT_PATCH_PREFIX_OPTIONS,
-      `${trimmed}...HEAD`,
-    ],
+    [...GIT_RAW_PATHS, 'diff', ...PINNED_DIFF_OPTIONS, '--find-renames', `${trimmed}...HEAD`],
     { maxBuffer: DIFF_GIT_MAX_BUFFER },
   )
   if (result.code !== 0) {

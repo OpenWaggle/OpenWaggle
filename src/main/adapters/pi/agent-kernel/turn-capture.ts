@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
-import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
+import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { turnCheckpointRef } from '@shared/utils/turn-checkpoint-ref'
 import { parseTurnDiffFilesFromUnifiedDiff } from '@shared/utils/turn-diff-parse'
 import { createLogger } from '../../../logger'
@@ -289,12 +289,7 @@ async function computeIncrementalDiff(
     projectPath,
     // Paths are parsed out of this diff, so git must not C-quote them.
     [
-      ...['-c', 'core.quotePath=false', 'diff', '--patch', '--find-renames', '--no-ext-diff'],
-      // Stored and read as Git writes it plain: color.diff=always put a color code before each line.
-      '--no-color',
-      // Every path from the repository root: diff.relative wrote only a subfolder project's own.
-      '--no-relative',
-      ...GIT_PATCH_PREFIX_OPTIONS,
+      ...['-c', 'core.quotePath=false', 'diff', ...PINNED_DIFF_OPTIONS, '--find-renames'],
       ...[from, to, '--', ':/'],
       ...excludedFolders.map((folder) => `:(exclude,literal)${folder}`),
     ],

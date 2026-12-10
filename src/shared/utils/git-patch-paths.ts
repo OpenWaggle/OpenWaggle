@@ -11,6 +11,22 @@
  */
 export const GIT_PATCH_PREFIX_OPTIONS = ['--src-prefix=a/', '--dst-prefix=b/'] as const
 
+/**
+ * The options every `git diff` whose patch these readers take passes (the Working tree, the Branch
+ * diff and a Turn's patch), so a person's configuration cannot change the patch's form: a patch,
+ * no color codes, Git's a/ and b/, a moved submodule as a section (`diff.submodule=log` wrote a log
+ * with no `diff --git` line), every path from the repository root (`diff.relative` wrote only a
+ * subfolder project's own), and no external diff.
+ */
+export const PINNED_DIFF_OPTIONS = [
+  '--patch',
+  '--no-color',
+  ...GIT_PATCH_PREFIX_OPTIONS,
+  '--submodule=short',
+  '--no-relative',
+  '--no-ext-diff',
+] as const
+
 const OCTAL_RADIX = 8
 /** `a/<path> b/<path>`: a header's two sides, of equal length when they name one path. */
 const HEADER_HALVES = 2

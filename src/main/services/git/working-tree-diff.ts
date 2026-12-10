@@ -11,11 +11,11 @@ import {
   createDiffBudget,
   type DiffBudget,
   PINNED_DIFF_CONFIG,
-  PINNED_DIFF_OPTIONS,
   UNTRACKED_DIFF_FILE_LIMIT,
   WORKING_TREE_DIFF_BUDGET,
   WORKING_TREE_DIFF_HEADER_BUDGET,
 } from './bounded-diff-parse'
+import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
 import { parseNumstat, withSubmoduleCounts } from './status-parse'
 import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'

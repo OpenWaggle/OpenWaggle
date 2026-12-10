@@ -207,4 +207,22 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
       ['top.txt', 1, 1],
     ])
   })
+
+  // Git wrote a moved submodule as a log with no `diff --git` line, so it had no row.
+  it('lists a submodule whose commit moved under diff.submodule=log', async () => {
+    const identity = ['-c', 'user.name=OpenWaggle Test', '-c', 'user.email=test@openwaggle.local']
+    const rows = await branchRows(
+      async (at, repository) => {
+        await git(repository, ['config', 'diff.submodule', 'log'])
+        await mkdir(at('lib'))
+        await git(at('lib'), ['init', '--initial-branch=main'])
+        await git(at('lib'), [...identity, 'commit', '--allow-empty', '-m', 'one'])
+      },
+      async (at) => {
+        await git(at('lib'), [...identity, 'commit', '--allow-empty', '-m', 'two'])
+      },
+    )
+
+    expect(rows).toEqual([['lib', 1, 1]])
+  })
 })

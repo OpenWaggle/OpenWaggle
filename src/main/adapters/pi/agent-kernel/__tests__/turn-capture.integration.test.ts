@@ -242,4 +242,29 @@ describe("a turn's changed files", () => {
       ['tracked.txt', 1],
     ])
   })
+
+  // Git wrote a moved submodule as a log with no `diff --git` line, so it had no row.
+  it('list a submodule whose commit moved under diff.submodule=log', async () => {
+    const repo = await createRepository()
+    const library = path.join(repo, 'lib')
+    await mkdir(library)
+    const identity = ['-c', 'user.name=OpenWaggle Test', '-c', 'user.email=test@openwaggle.local']
+    await execFileAsync('git', ['init', '--initial-branch=main'], { cwd: library })
+    await execFileAsync('git', [...identity, 'commit', '--allow-empty', '-m', 'one'], {
+      cwd: library,
+    })
+    await git(['add', '--all'])
+    await git(['commit', '-m', 'A submodule'])
+    await git(['config', 'diff.submodule', 'log'])
+    await execFileAsync('git', [...identity, 'commit', '--allow-empty', '-m', 'two'], {
+      cwd: library,
+    })
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+
+    const diff = await turnDiffForTests(repo, null, snapshot, [])
+
+    expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => [row.path, row.additions])).toEqual([
+      ['lib', 1],
+    ])
+  })
 })
