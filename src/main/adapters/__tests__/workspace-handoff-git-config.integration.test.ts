@@ -46,9 +46,9 @@ describe("a Workspace handoff under a person's Git configuration", () => {
   })
 
   /** Hands the repository's Workspace off to a new worktree, which it returns. */
-  async function handOff() {
+  async function handOff(projectPath = repository) {
     const seed = await captureWorkspaceHandoffSeed({
-      projectPath: repository,
+      projectPath,
       workingPath: repository,
       workspaceId: 'workspace-config',
     })
@@ -60,7 +60,7 @@ describe("a Workspace handoff under a person's Git configuration", () => {
     })
     expect(created.ok).toBe(true)
     await applyWorkspaceHandoffSeed({
-      projectPath: repository,
+      projectPath,
       workingPath: target,
       sourceHead: seed.sourceHead,
       snapshotRef: seed.snapshotRef,
@@ -137,6 +137,36 @@ describe("a Workspace handoff under a person's Git configuration", () => {
       )
       const { mode } = await fs.stat(path.join(target, 'run.sh'))
       expect(mode & OWNER_EXECUTE).toBe(OWNER_EXECUTE)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Colored, the patch had no line git apply reads, so it applied nothing (color.ui=always is fine).
+  it(
+    'carries an edit under color.diff=always',
+    async () => {
+      await git(repository, ['config', 'color.diff', 'always'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // A project opened at src/ diffed only src/, relative to it: the apply looked for e.txt at the root.
+  it(
+    'carries the whole repository under diff.relative for a project opened at a subfolder',
+    async () => {
+      await git(repository, ['config', 'diff.relative', 'true'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+      await fs.writeFile(at('old.txt'), 'edited\n')
+
+      const target = await handOff(at('src'))
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+      await expect(fs.readFile(path.join(target, 'old.txt'), 'utf8')).resolves.toBe('edited\n')
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
