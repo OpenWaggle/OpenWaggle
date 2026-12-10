@@ -12,7 +12,8 @@ import {
 } from '../../services/git/git-mutation-bounds'
 import { runWithGitMutationLock, runWithGitMutationLocks } from '../../services/git/mutation-lock'
 import { isGitRepository, runGit } from './run-git'
-import { classifyRemoveError, uncommittedWorkRefusal, worktreeFailure } from './worktree-failures'
+import { classifyRemoveError, worktreeFailure } from './worktree-failures'
+import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
 
 function runWorktreeGit(projectPath: string, args: string[], signal?: AbortSignal) {
   return signal ? runGit(projectPath, args, { signal }) : runGit(projectPath, args)
@@ -250,19 +251,10 @@ async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktr
   const worktreePath = payload.path.trim()
   if (!worktreePath) return worktreeFailure('not-found', 'A worktree path is required.')
 
-  /*
-   * Git has no flag that ignores a lock but keeps changes, so a lock-only force checks them
-   * here, under the mutation lock and just before the forced remove.
-   */
-  if (payload.force && payload.lockOnly) {
-    const refusal = await uncommittedWorkRefusal(worktreePath)
-    if (refusal) return refusal
-  }
-  // Rely on git's native refusal for dirty worktrees; only force on explicit request.
-  const args = ['worktree', 'remove', worktreePath]
-  // Git requires the flag twice for a locked worktree. This path is only used after an
-  // explicit force request; one flag is insufficient for a lock created during Cleanup.
-  if (payload.force) args.push('--force', '--force')
+  const checked = await checkWorktreeRemoval(worktreePath, payload)
+  if (checked.refusal) return checked.refusal
+  // Otherwise rely on git's native refusal for dirty worktrees; only force on explicit request.
+  const args = ['worktree', 'remove', worktreePath, ...checked.force]
 
   const result = await runGit(projectPath, args)
   if (result.code !== 0) return classifyRemoveError(result.stderr)
@@ -315,7 +307,7 @@ export async function validateGitWorktreeRemoval(
     return result
   }
   // A lock-only force still keeps uncommitted work: it is checked here, before and after cleanup.
-  const result: GitWorktreeMutationResult = (await uncommittedWorkRefusal(worktreePath)) ?? {
+  const result: GitWorktreeMutationResult = (await keptWorkRefusal(worktreePath)) ?? {
     ok: true,
     message: 'Worktree can be removed.',
     path: worktreePath,

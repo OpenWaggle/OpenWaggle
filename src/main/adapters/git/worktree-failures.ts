@@ -23,7 +23,10 @@ export function classifyRemoveError(stderr: string) {
 
 /** Why a worktree with uncommitted work, or whose work Git cannot report, must be kept. */
 export async function uncommittedWorkRefusal(worktreePath: string) {
-  const status = await runGit(worktreePath, ['status', '--porcelain=v1', '--untracked-files=all'])
+  // Pinned as `git worktree remove` pins it: diff.ignoreSubmodules must not hide a submodule's work.
+  const status = await runGit(worktreePath, [
+    ...['status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none'],
+  ])
   if (status.code !== 0) {
     return worktreeFailure('unknown', status.stderr || 'Worktree check failed.')
   }
