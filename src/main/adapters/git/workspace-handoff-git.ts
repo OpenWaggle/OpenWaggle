@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
 import { runGit } from './run-git'
 
 export async function requiredGit(projectPath: string, args: string[], operation: string) {
@@ -64,7 +65,11 @@ export async function applyTreeDelta(input: {
   try {
     await requiredGit(
       input.projectPath,
-      ['diff', '--binary', '--full-index', `--output=${patchPath}`, input.from, input.to, '--'],
+      // `git apply` strips Git's a/ and b/, which a person's diff.noprefix would drop.
+      [
+        ...['diff', '--binary', '--full-index', ...GIT_PATCH_PREFIX_OPTIONS],
+        ...[`--output=${patchPath}`, input.from, input.to, '--'],
+      ],
       `Preparing ${input.operation}`,
     )
     await requiredGit(

@@ -166,4 +166,45 @@ describe('Workspace handoff snapshots', () => {
       }),
     ).rejects.toThrow('Source Workspace changed after handoff admission.')
   }, 60_000)
+
+  // Git's a/ and b/ are what `git apply` strips; a person's diff.noprefix dropped them, and the
+  // apply failed with "e.txt: No such file or directory" for an edit of src/e.txt.
+  it('carries an edit in a subfolder, a new file and a rename under diff.noprefix', async () => {
+    await git(repository, ['config', 'diff.noprefix', 'true'])
+    await fs.mkdir(path.join(repository, 'src'))
+    await fs.writeFile(path.join(repository, 'src', 'e.txt'), 'one\n')
+    await fs.writeFile(path.join(repository, 'old.txt'), 'moved\n')
+    await git(repository, ['add', '.'])
+    await git(repository, ['commit', '-m', 'files to change'])
+    await fs.writeFile(path.join(repository, 'src', 'e.txt'), 'two\n')
+    await fs.writeFile(path.join(repository, 'new.txt'), 'new\n')
+    await git(repository, ['mv', 'old.txt', 'renamed.txt'])
+    const seed = await captureWorkspaceHandoffSeed({
+      projectPath: repository,
+      workingPath: repository,
+      workspaceId: 'workspace-noprefix',
+    })
+    const target = path.join(temporaryRoot, 'target')
+    const created = await createGitWorktree(repository, {
+      path: target,
+      branch: 'ow/session-workspace-noprefix',
+      baseRef: seed.sourceHead,
+    })
+    expect(created.ok).toBe(true)
+
+    await applyWorkspaceHandoffSeed({
+      projectPath: repository,
+      workingPath: target,
+      sourceHead: seed.sourceHead,
+      snapshotRef: seed.snapshotRef,
+    })
+
+    await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    await expect(fs.readFile(path.join(target, 'new.txt'), 'utf8')).resolves.toBe('new\n')
+    await expect(fs.readFile(path.join(target, 'renamed.txt'), 'utf8')).resolves.toBe('moved\n')
+    await expect(fs.access(path.join(target, 'old.txt'))).rejects.toThrow()
+    await expect(git(target, ['status', '--porcelain'])).resolves.toBe(
+      ['R  old.txt -> renamed.txt', ' M src/e.txt', '?? new.txt'].join('\n'),
+    )
+  }, 60_000)
 })
