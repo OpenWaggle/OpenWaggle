@@ -1,7 +1,7 @@
 /**
  * The path of a section of a `git diff` patch, read as the Working tree, Branch and Turns tabs all
  * need it: Git C-quotes some names, ends some file lines with a tab, and a rename names its new
- * path only in its header.
+ * path only in its header. Also the lines a section's hunks add and remove (`countHunkLines`).
  */
 
 /**
@@ -124,4 +124,36 @@ export function sectionPath(lines: readonly string[]) {
     removed ??= fileLinePath(line, '--- ')
   }
   return bare ?? added ?? removed ?? headerSidesPath(lines[0] ?? '')
+}
+
+/** A hunk's header: the old side's line count after `-` and the new side's after `+`, 1 if left out. */
+const HUNK_HEADER = /^@@ -\d+(?:,(?<old>\d+))? \+\d+(?:,(?<new>\d+))? @@/u
+
+/**
+ * The lines a section's hunks add and remove, `lines` its lines. A hunk holds as many lines as its
+ * header counts, each a context line (` `, or empty under `diff.suppressBlankEmpty`), an added or a
+ * removed one, and a missing-newline marker (`\`) after any of them; so no line of content is read
+ * as a header, as `-- a/x` was once Git wrote it `--- a/x`.
+ */
+export function countHunkLines(lines: readonly string[]) {
+  let additions = 0
+  let deletions = 0
+  let oldLeft = 0
+  let newLeft = 0
+  for (const line of lines) {
+    if (oldLeft <= 0 && newLeft <= 0) {
+      const counts = HUNK_HEADER.exec(line)?.groups
+      if (counts === undefined) continue
+      oldLeft = Number(counts.old ?? 1)
+      newLeft = Number(counts.new ?? 1)
+      continue
+    }
+    const sign = line.charAt(0)
+    if (sign === '\\') continue
+    if (sign === '+') additions += 1
+    else oldLeft -= 1
+    if (sign === '-') deletions += 1
+    else newLeft -= 1
+  }
+  return { additions, deletions }
 }

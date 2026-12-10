@@ -42,3 +42,18 @@ export const BARE_RENAME_AND_MODE_DIFF =
 
 export const PREFIXED_RENAME_AND_MODE_DIFF =
   'diff --git a/a/x b/b/x\nsimilarity index 100%\nrename from a/x\nrename to b/x\ndiff --git a/x b/x\nold mode 100644\nnew mode 100755\n'
+
+/**
+ * Lines of content that read like a section's header once Git adds its sign: `-- a/x` removed and
+ * `++ b/x` added in f.txt (`--- a/x`, `+++ b/x`), and `+++ b/y`, `--- a/z` and `@@ -1 +1 @@` added
+ * in g.txt. `git diff --numstat` counts f.txt 1 1 and g.txt 3 0.
+ */
+export const HEADER_LIKE_CONTENT_DIFF =
+  'diff --git a/f.txt b/f.txt\nindex 9d9d084..ddc4b52 100644\n--- a/f.txt\n+++ b/f.txt\n@@ -1,3 +1,3 @@\n keep\n--- a/x\n+++ b/x\n mid\ndiff --git a/g.txt b/g.txt\nindex 5626abf..88311fd 100644\n--- a/g.txt\n+++ b/g.txt\n@@ -1 +1,4 @@\n one\n++++ b/y\n+--- a/z\n+@@ -1 +1 @@\n'
+
+/**
+ * Under `diff.suppressBlankEmpty` Git writes a blank context line empty, and each side's last line
+ * here has no newline; the new one is `--- x`. `git diff --numstat` counts 3 2.
+ */
+export const BLANK_CONTEXT_NO_NEWLINE_DIFF =
+  'diff --git a/f.txt b/f.txt\nindex 841bec6..9a8f70d 100644\n--- a/f.txt\n+++ b/f.txt\n@@ -1,4 +1,5 @@\n a\n\n-b\n-c\n\\ No newline at end of file\n+B\n+c\n+--- x\n\\ No newline at end of file\n'

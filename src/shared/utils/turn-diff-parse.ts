@@ -1,6 +1,6 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
-import { isBareHeader, sectionPath } from './git-patch-paths'
+import { countHunkLines, isBareHeader, sectionPath } from './git-patch-paths'
 
 /**
  * Where a section starts: "diff --git " at the start of a line. Git ends lines only at LF, and a
@@ -105,13 +105,7 @@ function summarizeChunk(chunk: string) {
   const path = sectionPath(lines)
   if (!path) return null
 
-  let additions = 0
-  let deletions = 0
-  for (const line of lines) {
-    if (line.startsWith('+') && !line.startsWith('+++')) additions += 1
-    if (line.startsWith('-') && !line.startsWith('---')) deletions += 1
-  }
-  return { path, additions, deletions }
+  return { path, ...countHunkLines(lines) }
 }
 
 // At the start of a line, as Git ends lines: only after LF, not after a CR, U+2028 or U+2029.

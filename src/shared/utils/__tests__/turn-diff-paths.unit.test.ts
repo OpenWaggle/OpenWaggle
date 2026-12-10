@@ -5,6 +5,8 @@ import {
 } from '../turn-diff-parse'
 import {
   BARE_RENAME_AND_MODE_DIFF,
+  BLANK_CONTEXT_NO_NEWLINE_DIFF,
+  HEADER_LIKE_CONTENT_DIFF,
   PREFIXED_RENAME_AND_MODE_DIFF,
   QUOTED_HEADER_ONLY_DIFF,
   QUOTED_NAMES_DIFF,
@@ -104,6 +106,22 @@ describe("a Turn section's path", () => {
     expect(counted(parseTurnDiffFilesFromUnifiedDiff(diff))).toEqual([
       ['b/x', 0, 0],
       ['x', 0, 0],
+    ])
+  })
+
+  // A content line `-- a/x` is the patch line `--- a/x`, which was skipped as a file line.
+  it('counts lines of content that read like a header, by each hunk’s own counts', () => {
+    const expected = [
+      ['f.txt', 1, 1],
+      ['g.txt', 3, 0],
+    ]
+    expect(counted(splitUnifiedDiffIntoFileDiffs(HEADER_LIKE_CONTENT_DIFF))).toEqual(expected)
+    expect(counted(parseTurnDiffFilesFromUnifiedDiff(HEADER_LIKE_CONTENT_DIFF))).toEqual(expected)
+  })
+
+  it('counts a hunk with an empty context line and missing-newline markers, as numstat does', () => {
+    expect(counted(splitUnifiedDiffIntoFileDiffs(BLANK_CONTEXT_NO_NEWLINE_DIFF))).toEqual([
+      ['f.txt', 3, 2],
     ])
   })
 })

@@ -1,6 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import type { GitChangedFile, GitFileDiff, GitFileStatus } from '@shared/types/git'
-import { sectionPath } from '@shared/utils/git-patch-paths'
+import { countHunkLines, sectionPath } from '@shared/utils/git-patch-paths'
 import { isBinarySection, patchSections } from '@shared/utils/turn-diff-parse'
 import { stripSurroundingQuotes } from './shared'
 import {
@@ -313,7 +313,7 @@ function parseUnifiedDiffChunk(chunk: string) {
   const filePath = sectionPath(lines) ?? (lines[0] ?? '').trim()
   if (!filePath) return null
 
-  const stats = countDiffStats(lines.slice(1))
+  const stats = countHunkLines(lines.slice(1))
   return {
     path: filePath,
     diff: `diff --git ${chunk}`,
@@ -321,18 +321,6 @@ function parseUnifiedDiffChunk(chunk: string) {
     deletions: stats.deletions,
     ...(isBinarySection(chunk) ? { omitted: 'binary' as const } : {}),
   }
-}
-
-function countDiffStats(lines: readonly string[]) {
-  let additions = 0
-  let deletions = 0
-
-  for (const line of lines) {
-    if (line.startsWith('+') && !line.startsWith('+++')) additions++
-    if (line.startsWith('-') && !line.startsWith('---')) deletions++
-  }
-
-  return { additions, deletions }
 }
 
 /** `-Subproject commit <sha>` then `+Subproject commit <sha>-dirty`: the commit did not change. */

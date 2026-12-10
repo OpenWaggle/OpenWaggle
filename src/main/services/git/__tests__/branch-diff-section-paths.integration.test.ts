@@ -145,4 +145,23 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
       ['renamed.txt', 0, 0],
     ])
   })
+
+  // A content line `-- a/x` is the patch line `--- a/x`, which was skipped as a file line.
+  it('counts lines of content that read like a header, as numstat does', async () => {
+    const rows = await branchRows(
+      async (at) => {
+        await writeFile(at('f.txt'), 'keep\n-- a/x\nmid\n')
+        await writeFile(at('g.txt'), 'one\n')
+      },
+      async (at) => {
+        await writeFile(at('f.txt'), 'keep\n++ b/x\nmid\n')
+        await writeFile(at('g.txt'), 'one\n+++ b/y\n--- a/z\n@@ -1 +1 @@\n')
+      },
+    )
+
+    expect(rows).toEqual([
+      ['f.txt', 1, 1],
+      ['g.txt', 3, 0],
+    ])
+  })
 })
