@@ -16,6 +16,8 @@ export interface NavigatorNode {
   readonly stats?: FileChangeStats
   /** Why the file is listed without content. */
   readonly omitted?: GitDiffOmission
+  /** What changed in a file whose mode alone changed, said where a binary file says "Binary". */
+  readonly modeNote?: string
 }
 
 export interface NavigatorTree {
@@ -42,6 +44,18 @@ function changeStatus(diff: string) {
   if (deleted) return 'deleted'
   if (diff.includes('\nrename from ') || diff.includes('\ncopy from ')) return 'renamed'
   return 'modified'
+}
+
+/**
+ * What a change of file mode alone says: "Mode 100644 → 100755" from the patch's mode lines, or
+ * "Mode changed" without them. Null for any other file, which its lines or its note describe.
+ */
+export function modeOnlyChangeNote(file: GitFileDiff) {
+  if (file.omitted !== undefined || /^@@ /m.test(file.diff)) return null
+  const from = /^old mode (\d+)$/m.exec(file.diff)?.[1]
+  const to = /^new mode (\d+)$/m.exec(file.diff)?.[1]
+  if (from === undefined && to === undefined) return null
+  return from === undefined || to === undefined ? 'Mode changed' : `Mode ${from} → ${to}`
 }
 
 export function fileChangeStats(file: GitFileDiff) {
@@ -90,12 +104,14 @@ export function buildNavigatorTree(files: readonly GitFileDiff[]) {
       const path = isFile ? file.path : folderId(parts.slice(0, index + 1).join('/'))
 
       if (!nodes.has(path)) {
+        const modeNote = isFile ? modeOnlyChangeNote(file) : null
         nodes.set(path, {
           path,
           name: part,
           isFile,
           ...(isFile ? { stats: fileChangeStats(file) } : {}),
           ...(isFile && file.omitted !== undefined ? { omitted: file.omitted } : {}),
+          ...(modeNote === null ? {} : { modeNote }),
         })
       }
       addChild(parent, path)

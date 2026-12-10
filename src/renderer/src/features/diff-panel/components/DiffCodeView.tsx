@@ -17,6 +17,7 @@ import {
 import { useProgressiveCodeViewItems } from '@/features/diff-panel/hooks/useProgressiveCodeViewItems'
 import type { ReviewAnnotationMetadata } from '@/features/diff-panel/lib/code-view-items'
 import { hideCountsOfLinelessCard } from '@/features/diff-panel/lib/lineless-card-counts'
+import { modeOnlyChangeNote } from '@/features/diff-panel/lib/navigator-tree'
 import { buildAnnotationsByPath } from '@/features/diff-panel/lib/review-annotations'
 import type { ReviewCommentWithSnippet } from '@/features/diff-panel/lib/review-comment-payload'
 import type { ReviewCommentLocation } from '@/features/diff-panel/state/review-store'
@@ -24,7 +25,7 @@ import { registerPendingPierreSyntaxResources } from '@/shared/lib/syntax/pierre
 import { PIERRE_WORKER_POOL_OPTIONS } from '@/shared/lib/syntax/pierre-worker-pool'
 import { Spinner } from '@/shared/ui/Spinner'
 import { DiffLoadError } from './DiffLoadError'
-import { OmittedCardCounts, OmittedCardSuffix } from './FileTreeNotes'
+import { FileModeNote, OmittedCardCounts, OmittedCardSuffix } from './FileTreeNotes'
 import { InlineComment } from './InlineComment'
 import { PendingComment } from './PendingComment'
 
@@ -165,7 +166,10 @@ function buildPatchByPath(files: readonly GitFileDiff[]) {
   return new Map(files.map((file) => [file.path, file.diff] as const))
 }
 
-/** The header of a card without lines (a collapsed file item): the tree's note, then its counts. */
+/**
+ * The header of a card without lines: a collapsed file item's note and counts, as its tree row
+ * shows them, or a mode-only diff's mode, where a binary card says "Binary".
+ */
 function useOmittedCardHeader(files: readonly GitFileDiff[]) {
   const fileByPath = useMemo(() => new Map(files.map((file) => [file.path, file])), [files])
   const fileOf = useCallback(
@@ -175,6 +179,11 @@ function useOmittedCardHeader(files: readonly GitFileDiff[]) {
   )
   return {
     renderHeaderFilenameSuffix: (item: CodeViewItem<ReviewAnnotationMetadata>) => {
+      if (item.type === 'diff') {
+        const diffFile = fileByPath.get(item.fileDiff.name)
+        const modeNote = diffFile === undefined ? null : modeOnlyChangeNote(diffFile)
+        return modeNote === null ? null : <FileModeNote text={modeNote} />
+      }
       const file = fileOf(item)
       return file === undefined ? null : <OmittedCardSuffix file={file} />
     },

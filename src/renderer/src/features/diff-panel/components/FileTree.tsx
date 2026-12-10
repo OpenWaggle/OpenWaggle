@@ -25,6 +25,7 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { FileChangeBadges } from './FileChangeBadges'
 import {
+  FileModeNote,
   FileOmissionNote,
   NO_UNTRACKED_NOTE,
   UntrackedNote,
@@ -302,6 +303,7 @@ export function FileTree({ files, untracked = NO_UNTRACKED_NOTE, onFileClick }: 
                   {data.name}
                 </span>
                 {data.omitted ? <FileOmissionNote omitted={data.omitted} /> : null}
+                {data.modeNote ? <FileModeNote text={data.modeNote} /> : null}
                 {data.stats ? <FileChangeBadges stats={data.stats} /> : null}
               </Button>
             )

@@ -46,6 +46,11 @@ export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmissio
   return <ClippedNote text={OMISSION_LABEL[omitted]} />
 }
 
+/** What changed in a file whose mode alone changed, as a binary file's note says "Binary". */
+export function FileModeNote({ text }: { readonly text: string }) {
+  return <ClippedNote text={text} />
+}
+
 /**
  * Beside the title of a card without lines, what the tree row says: why. Pierre puts it in the
  * filename-suffix slot, whose wrapper the app's stylesheet sizes (`globals.css`, `.diff-chrome`).
