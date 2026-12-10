@@ -125,13 +125,12 @@ export async function assertSubmodulesFitTarget(input: {
         [submodulePath, await uncarriedRefusal(root, links, submodulePath)] as const,
     ),
   ])
-  for (const [submodulePath, reason] of refusals.toSorted(([left], [right]) =>
-    left.localeCompare(right),
-  )) {
-    if (reason === null) continue
-    throw new WorkspaceHandoffSubmoduleRefusal(reason, submodulePath, {
-      source: await readSnapshotCheckout(input.projectPath, input.snapshotRef),
-      target: input.workingPath,
-    })
-  }
+  const refused = refusals
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .find(([, reason]) => reason !== null)
+  if (refused === undefined || refused[1] === null) return
+  throw new WorkspaceHandoffSubmoduleRefusal(refused[1], refused[0], {
+    source: await readSnapshotCheckout(input.projectPath, input.snapshotRef),
+    target: input.workingPath,
+  })
 }
