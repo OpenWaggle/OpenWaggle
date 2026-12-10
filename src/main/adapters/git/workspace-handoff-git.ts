@@ -4,6 +4,11 @@ import path from 'node:path'
 import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
 import { runGit } from './run-git'
 
+export const ZERO_OBJECT_ID = '0'.repeat(40)
+/** The subjects of a snapshot's two commits: the index's, then the files' on top of it. */
+export const SNAPSHOT_INDEX_SUBJECT = 'openwaggle-workspace-handoff-index'
+export const SNAPSHOT_WORKTREE_SUBJECT = 'openwaggle-workspace-handoff-worktree'
+
 /** Git's default context. With none, `git apply` refuses a hunk inside a file. */
 const PATCH_CONTEXT = '--unified=3'
 

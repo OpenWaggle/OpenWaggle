@@ -1,0 +1,79 @@
+import { parseJsonUnknown, safeDecodeUnknown, Schema, type SchemaType } from '@shared/schema'
+import { requiredGit } from './workspace-handoff-git'
+
+/*
+ * What a handoff snapshot records about the submodules checked out in its checkout. It is the
+ * body of the snapshot commit's message, so it is written with the snapshot and released with it,
+ * and a deferred apply finds it from the snapshot ref alone.
+ */
+
+const submoduleSeedSchema = Schema.Struct({
+  /** The ref that keeps the submodule's own snapshot alive, in the submodule's repository. */
+  ref: Schema.String,
+  /** The snapshot commit that ref was created at. */
+  commit: Schema.String,
+})
+
+const submoduleEntrySchema = Schema.Struct({
+  /** The submodule's path in the project, as its tree names it. */
+  path: Schema.String,
+  /** The submodule's own Git directory in the captured checkout. */
+  gitDir: Schema.String,
+  /** Its name under the checkout's `modules`, or null when its repository is not kept there. */
+  moduleName: Schema.NullOr(Schema.String),
+  /** Whether its repository is a `.git` folder inside its own folder. */
+  embedded: Schema.Boolean,
+  /** The commit it was checked out at. */
+  head: Schema.String,
+  /** The branch its HEAD was on, or null when detached. */
+  headRef: Schema.NullOr(Schema.String),
+  /** The URL of its `origin` remote, for a submodule the handoff carries. */
+  originUrl: Schema.NullOr(Schema.String),
+  /** Its own snapshot when the handoff carries it: it moved, is new, or has edits inside. */
+  seed: Schema.NullOr(submoduleSeedSchema),
+})
+
+const manifestSchema = Schema.Struct({ submodules: Schema.Array(submoduleEntrySchema) })
+
+export type SubmoduleEntry = SchemaType<typeof submoduleEntrySchema>
+/** An entry the handoff carries: it has a snapshot of its own. */
+export type CarriedSubmodule = SubmoduleEntry & {
+  readonly seed: NonNullable<SubmoduleEntry['seed']>
+}
+
+export function isCarried(entry: SubmoduleEntry): entry is CarriedSubmodule {
+  return entry.seed !== null
+}
+
+/** A snapshot commit's message: its subject, then the manifest when a submodule is checked out. */
+export function snapshotMessage(subject: string, submodules: readonly SubmoduleEntry[]) {
+  return submodules.length === 0 ? subject : `${subject}\n\n${JSON.stringify({ submodules })}`
+}
+
+function decodeManifest(body: string) {
+  try {
+    return safeDecodeUnknown(manifestSchema, parseJsonUnknown(body))
+  } catch {
+    return { success: false } as const
+  }
+}
+
+/** The submodules a snapshot commit records; none for a snapshot taken before they were. */
+export async function readSnapshotSubmodules(projectPath: string, snapshot: string) {
+  const commit = await requiredGit(
+    projectPath,
+    ['cat-file', 'commit', `${snapshot}^{commit}`],
+    'Reading handoff snapshot',
+  )
+  // A commit is its headers, a blank line, then its message: subject, blank line, body.
+  const message = commit.slice(commit.indexOf('\n\n') + '\n\n'.length)
+  const bodyStart = message.indexOf('\n\n')
+  if (bodyStart < 0) return []
+  const decoded = decodeManifest(message.slice(bodyStart))
+  if (!decoded.success) {
+    throw new Error(
+      `Handoff snapshot ${snapshot} records its submodules in a form that cannot be read.`,
+    )
+  }
+  return decoded.data.submodules
+}

@@ -3,11 +3,27 @@ import { refusalAfterUndo } from './workspace-handoff-apply-undo'
 import {
   applyTreeDelta,
   requiredGit,
+  SNAPSHOT_INDEX_SUBJECT,
+  SNAPSHOT_WORKTREE_SUBJECT,
   snapshotCommit,
   workspaceTrees,
+  ZERO_OBJECT_ID,
 } from './workspace-handoff-git'
+import {
+  readSnapshotSubmodules,
+  snapshotMessage,
+  type SubmoduleEntry,
+} from './workspace-handoff-manifest'
+import {
+  captureSubmoduleSeeds,
+  releaseSubmoduleSeeds,
+  submoduleLinks,
+} from './workspace-handoff-submodule-capture'
 
-const ZERO_OBJECT_ID = '0'.repeat(40)
+interface Trees {
+  readonly indexTree: string
+  readonly worktreeTree: string
+}
 
 export interface WorkspaceHandoffSeed {
   readonly sourceHead: string
@@ -47,21 +63,45 @@ export async function captureWorkspaceHandoffSeed(input: {
     ['rev-parse', '--verify', 'HEAD'],
     'Resolving Workspace HEAD',
   )
-  const { indexTree: stagedTree, worktreeTree: worktreeSnapshotTree } = await workspaceTrees(
-    input.workingPath,
-  )
+  const trees = await workspaceTrees(input.workingPath)
+  const submodules = await captureSubmoduleSeeds({
+    workingPath: input.workingPath,
+    workspaceId: input.workspaceId,
+    links: await submoduleLinks(input.workingPath, {
+      head: sourceHead,
+      index: trees.indexTree,
+      worktree: trees.worktreeTree,
+    }),
+  })
+  try {
+    return await anchorSnapshot({ ...input, sourceHead, trees, submodules })
+  } catch (error) {
+    await releaseSubmoduleSeeds(submodules)
+    throw error
+  }
+}
+
+/** Commits a captured checkout as a snapshot and anchors it; a capture that lost a race answers the winner's. */
+async function anchorSnapshot(input: {
+  readonly projectPath: string
+  readonly workingPath: string
+  readonly workspaceId: string
+  readonly sourceHead: string
+  readonly trees: Trees
+  readonly submodules: readonly SubmoduleEntry[]
+}) {
   const stagedCommit = await snapshotCommit({
     workingPath: input.workingPath,
-    tree: stagedTree,
-    parent: sourceHead,
-    message: 'openwaggle-workspace-handoff-index',
+    tree: input.trees.indexTree,
+    parent: input.sourceHead,
+    message: SNAPSHOT_INDEX_SUBJECT,
     operation: 'Creating Workspace index handoff snapshot',
   })
   const worktreeCommit = await snapshotCommit({
     workingPath: input.workingPath,
-    tree: worktreeSnapshotTree,
+    tree: input.trees.worktreeTree,
     parent: stagedCommit,
-    message: 'openwaggle-workspace-handoff-worktree',
+    message: snapshotMessage(SNAPSHOT_WORKTREE_SUBJECT, input.submodules),
     operation: 'Creating Workspace handoff snapshot',
   })
   const snapshotRef = handoffRef(input.workspaceId)
@@ -71,14 +111,16 @@ export async function captureWorkspaceHandoffSeed(input: {
     worktreeCommit,
     ZERO_OBJECT_ID,
   ])
-  if (anchored.code !== 0) {
-    const raced = await existingSeed(input.projectPath, input.workspaceId)
-    if (raced) return raced
+  if (anchored.code === 0) return { sourceHead: input.sourceHead, snapshotRef }
+  const raced = await existingSeed(input.projectPath, input.workspaceId)
+  if (!raced) {
     throw new Error(
       `Anchoring Workspace handoff snapshot failed: ${anchored.stderr.trim() || 'Git returned an error.'}`,
     )
   }
-  return { sourceHead, snapshotRef }
+  // The other capture's snapshot stands, with its own submodule snapshots: these are not used.
+  await releaseSubmoduleSeeds(input.submodules)
+  return raced
 }
 
 /** The index tree and the worktree tree a handoff snapshot holds; `label` names it in an error. */
@@ -96,11 +138,6 @@ async function snapshotTrees(projectPath: string, snapshotRef: string, label: st
     ),
   ])
   return { indexTree, worktreeTree }
-}
-
-interface Trees {
-  readonly indexTree: string
-  readonly worktreeTree: string
 }
 
 function sameTrees(left: Trees, right: Trees) {
@@ -226,7 +263,12 @@ export async function restoreWorkspaceHandoffSeed(input: {
   }
 }
 
+/** Deletes a snapshot's ref, and first the refs of the submodule snapshots it records. */
 export async function releaseWorkspaceHandoffSeed(projectPath: string, snapshotRef: string) {
+  const anchored = await runGit(projectPath, ['rev-parse', '--verify', '--quiet', snapshotRef])
+  if (anchored.code === 0) {
+    await releaseSubmoduleSeeds(await readSnapshotSubmodules(projectPath, snapshotRef))
+  }
   await requiredGit(
     projectPath,
     ['update-ref', '-d', snapshotRef],

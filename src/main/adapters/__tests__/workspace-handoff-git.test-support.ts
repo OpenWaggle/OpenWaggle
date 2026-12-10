@@ -59,3 +59,45 @@ export async function handOffToNewWorktree(input: {
   })
   return target
 }
+
+const TEST_IDENTITY = ['-c', 'user.name=OpenWaggle Test', '-c', 'user.email=test@openwaggle.local']
+
+/** Runs Git in a submodule of the test repository, which has no identity of its own. */
+export function gitAsTester(cwd: string, args: string[]) {
+  return git(cwd, [...TEST_IDENTITY, ...args])
+}
+
+/**
+ * Adds a submodule to the repository and commits it: a clone of a library with one commit that
+ * holds `lib.txt`, on its `main` branch, with the library as its `origin`.
+ */
+export async function addSubmodule(
+  input: { readonly temporaryRoot: string; readonly repository: string },
+  name = 'lib',
+) {
+  const library = path.join(input.temporaryRoot, `${name}-origin`)
+  await git(input.temporaryRoot, ['init', '-b', 'main', library])
+  await fs.writeFile(path.join(library, 'lib.txt'), 'one\n')
+  await git(library, ['add', '.'])
+  await gitAsTester(library, ['commit', '-m', 'one'])
+  await stageSubmodule(input.repository, library, name)
+  await git(input.repository, ['commit', '-m', `add the ${name} submodule`])
+  return { library, folder: path.join(input.repository, name) }
+}
+
+/** `git submodule add`, left staged. The test's own setup may clone from a folder. */
+export async function stageSubmodule(repository: string, library: string, name: string) {
+  await git(repository, ['-c', 'protocol.file.allow=always', 'submodule', 'add', library, name])
+}
+
+/** Commits an edit of `lib.txt` in a submodule's checkout and returns the new commit. */
+export async function commitInSubmodule(folder: string, content: string) {
+  await fs.writeFile(path.join(folder, 'lib.txt'), content)
+  await gitAsTester(folder, ['commit', '--all', '-m', content.trim()])
+  return git(folder, ['rev-parse', 'HEAD'])
+}
+
+/** The refs OpenWaggle keeps in a repository, one per line. */
+export function openWaggleRefs(repositoryPath: string) {
+  return git(repositoryPath, ['for-each-ref', '--format=%(refname)', 'refs/openwaggle'])
+}

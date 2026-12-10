@@ -1,0 +1,133 @@
+import { realpath } from 'node:fs/promises'
+import path from 'node:path'
+import { runGit, type RunGitOptions } from './run-git'
+import { nulSeparatedEntries, streamGit } from './stream-git'
+
+/** The mode of a tree entry that names a submodule's commit. */
+const GITLINK_ENTRY_PREFIX = '160000 commit '
+const MODULES_FOLDER = 'modules'
+
+/**
+ * Runs Git in a submodule's folder and nowhere else. Git looks for a repository in the folders
+ * above the one it runs in, so in a submodule folder that is not checked out it would act on the
+ * project around it: the ceiling stops it there, and the command fails instead.
+ */
+export function submoduleGit(folder: string, args: string[], options: RunGitOptions = {}) {
+  return runGit(folder, args, {
+    ...options,
+    env: { ...options.env, GIT_CEILING_DIRECTORIES: path.dirname(folder) },
+  })
+}
+
+/** The top folder of the checkout `workingPath` is in, which a tree's paths start from. */
+export async function checkoutRoot(workingPath: string) {
+  const result = await runGit(workingPath, ['rev-parse', '--show-toplevel'])
+  if (result.code !== 0) {
+    throw new Error(`Finding the top of the Workspace failed: ${result.stderr.trim()}`)
+  }
+  return realpath(result.stdout.trim())
+}
+
+/** A checkout's own Git directory: a linked worktree's is under the repository's `worktrees`. */
+export async function checkoutGitDir(workingPath: string) {
+  const result = await runGit(workingPath, ['rev-parse', '--absolute-git-dir'])
+  if (result.code !== 0) {
+    throw new Error(`Finding the Workspace's Git directory failed: ${result.stderr.trim()}`)
+  }
+  return realpath(result.stdout.trim())
+}
+
+/**
+ * The folder of the submodule a tree names at `submodulePath`, under the checkout's top folder.
+ * A tree comes from a commit, so its paths are not trusted to stay inside the checkout.
+ */
+export function submoduleFolder(root: string, submodulePath: string) {
+  const segments = submodulePath.split('/')
+  const unsafe = segments.some((segment) => segment === '' || segment === '.' || segment === '..')
+  if (unsafe || path.isAbsolute(submodulePath) || segments.includes('.git')) {
+    throw new Error(`Submodule path "${submodulePath}" does not stay inside the Workspace.`)
+  }
+  return path.join(root, ...segments)
+}
+
+/** The commit each submodule path of `tree` names. */
+export async function gitlinksOf(projectPath: string, tree: string) {
+  const links = new Map<string, string>()
+  const entries = nulSeparatedEntries((entry) => {
+    if (!entry.startsWith(GITLINK_ENTRY_PREFIX)) return
+    const tab = entry.indexOf('\t')
+    links.set(entry.slice(tab + 1), entry.slice(GITLINK_ENTRY_PREFIX.length, tab))
+  })
+  const listed = await streamGit(projectPath, ['ls-tree', '-r', '-z', tree], (chunk) =>
+    entries.push(chunk),
+  )
+  entries.end()
+  if (listed.code !== 0) {
+    throw new Error(`Listing the submodules of a snapshot failed: ${listed.stderr.trim()}`)
+  }
+  return links
+}
+
+/** A submodule that is checked out: its repository, where its HEAD is, and whether it has edits. */
+export interface SubmoduleCheckout {
+  /** The submodule's own Git directory. */
+  readonly gitDir: string
+  /** The commit its HEAD is at, or null before its first commit. */
+  readonly head: string | null
+  /** The branch its HEAD is on (`refs/heads/main`), or null when detached. */
+  readonly headRef: string | null
+  /** Modified, staged or untracked files, or a submodule of its own that has them or moved. */
+  readonly dirty: boolean
+}
+
+/** The checkout in a submodule's folder, or null when the folder holds none. */
+export async function inspectSubmoduleCheckout(folder: string) {
+  const located = await submoduleGit(folder, ['rev-parse', '--absolute-git-dir']).catch(() => null)
+  if (located?.code !== 0) return null
+  const [head, headRef, status] = await Promise.all([
+    submoduleGit(folder, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']),
+    submoduleGit(folder, ['symbolic-ref', '--quiet', 'HEAD']),
+    submoduleGit(folder, [
+      'status',
+      '--porcelain',
+      '--untracked-files=normal',
+      '--ignore-submodules=none',
+    ]),
+  ])
+  if (status.code !== 0) {
+    throw new Error(
+      `Reading the state of the submodule in ${folder} failed: ${status.stderr.trim()}`,
+    )
+  }
+  const checkout: SubmoduleCheckout = {
+    gitDir: await realpath(located.stdout.trim()),
+    head: head.code === 0 ? head.stdout.trim() : null,
+    headRef: headRef.code === 0 ? headRef.stdout.trim() : null,
+    dirty: status.stdout.trim() !== '',
+  }
+  return checkout
+}
+
+/**
+ * Where a submodule keeps its repository, relative to the checkout around it: under that
+ * checkout's `modules` (its name there), inside its own folder, or somewhere else.
+ */
+export type SubmoduleLayout =
+  | { readonly kind: 'module'; readonly name: string }
+  | { readonly kind: 'embedded' }
+  | { readonly kind: 'elsewhere' }
+
+export function submoduleLayout(input: {
+  readonly parentGitDir: string
+  readonly folder: string
+  readonly gitDir: string
+}) {
+  if (input.gitDir === path.join(input.folder, '.git')) {
+    return { kind: 'embedded' } satisfies SubmoduleLayout
+  }
+  const name = path.relative(path.join(input.parentGitDir, MODULES_FOLDER), input.gitDir)
+  const segments = name.split(path.sep)
+  const outside = name === '' || path.isAbsolute(name) || segments.includes('..')
+  if (outside) return { kind: 'elsewhere' } satisfies SubmoduleLayout
+  return { kind: 'module', name: segments.join('/') } satisfies SubmoduleLayout
+}
