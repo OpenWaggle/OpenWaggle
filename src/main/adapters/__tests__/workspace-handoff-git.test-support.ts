@@ -101,3 +101,43 @@ export async function commitInSubmodule(folder: string, content: string) {
 export function openWaggleRefs(repositoryPath: string) {
   return git(repositoryPath, ['for-each-ref', '--format=%(refname)', 'refs/openwaggle'])
 }
+
+const FULL_STATUS = [
+  'status',
+  '--porcelain=v1',
+  '--untracked-files=all',
+  '--ignore-submodules=none',
+]
+
+/** What `git status` prints for a checkout, every untracked file and submodule change included. */
+export function statusOf(checkout: string) {
+  return git(checkout, FULL_STATUS)
+}
+
+/** A checkout's status, and its submodule's commit, branch and status when that is checked out. */
+export async function projectState(checkout: string, name = 'lib') {
+  const folder = path.join(checkout, name)
+  const populated = await fs.stat(path.join(folder, '.git')).then(
+    () => true,
+    () => false,
+  )
+  const branch = populated ? await runGit(folder, ['symbolic-ref', '--quiet', 'HEAD']) : null
+  return {
+    status: await statusOf(checkout),
+    submodule: populated
+      ? {
+          head: await git(folder, ['rev-parse', 'HEAD']),
+          branch: branch?.code === 0 ? branch.stdout.trim() : null,
+          status: await statusOf(folder),
+        }
+      : null,
+  }
+}
+
+/** Every file under a folder, as paths from it, with the folders that hold nothing. */
+export async function filesUnder(folder: string) {
+  const entries = await fs.readdir(folder, { recursive: true, withFileTypes: true })
+  return entries
+    .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)))
+    .toSorted()
+}

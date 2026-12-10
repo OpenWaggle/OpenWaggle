@@ -14,6 +14,13 @@ import {
   snapshotMessage,
   type SubmoduleEntry,
 } from './workspace-handoff-manifest'
+import { carrySubmodules } from './workspace-handoff-submodule-apply'
+import {
+  assertCarriesFitTarget,
+  type CarryProgress,
+  planSubmoduleCarries,
+  submodulesCarried,
+} from './workspace-handoff-submodule-carry'
 import {
   captureSubmoduleSeeds,
   releaseSubmoduleSeeds,
@@ -153,7 +160,7 @@ export async function assertWorkspaceMatchesHandoffSeed(input: {
     workspaceTrees(input.workingPath),
     snapshotTrees(input.projectPath, input.snapshotRef, 'reserved handoff'),
   ])
-  if (!sameTrees(current, seed)) {
+  if (!sameTrees(current, seed) || !(await submodulesCarried(await planSubmoduleCarries(input)))) {
     throw new Error('Source Workspace changed after handoff admission.')
   }
 }
@@ -172,18 +179,22 @@ export async function applyWorkspaceHandoffSeed(input: {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed before the handoff state was applied.')
   }
-  const [before, headTree, seed] = await Promise.all([
+  const [before, headTree, seed, carries] = await Promise.all([
     workspaceTrees(input.workingPath),
     requiredGit(input.workingPath, ['rev-parse', `${targetHead}^{tree}`], 'Reading target tree'),
     snapshotTrees(input.projectPath, input.snapshotRef, 'handoff'),
+    planSubmoduleCarries(input),
   ])
-  if (sameTrees(before, seed)) return
+  // Edits inside a submodule change no tree of the project, so the submodules are compared too.
+  if (sameTrees(before, seed) && (await submodulesCarried(carries))) return
   if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
+  assertCarriesFitTarget(carries)
 
   // A refusal from here on leaves the target as it was: what was applied is taken back first.
   const applied = { index: false, worktree: false }
+  const submodules: CarryProgress[] = []
   try {
     await applyTreeDelta({
       projectPath: input.projectPath,
@@ -203,6 +214,7 @@ export async function applyWorkspaceHandoffSeed(input: {
       operation: 'Workspace handoff worktree patch',
     })
     applied.worktree = true
+    await carrySubmodules(carries, submodules)
     if (!sameTrees(await workspaceTrees(input.workingPath), seed)) {
       throw new Error('Target Workspace did not match the handoff snapshot after apply.')
     }
@@ -213,6 +225,7 @@ export async function applyWorkspaceHandoffSeed(input: {
       snapshotRef: input.snapshotRef,
       before,
       applied,
+      submodules,
     })
   }
 }

@@ -1,4 +1,6 @@
 import { applyTreeDelta, workspaceTrees } from './workspace-handoff-git'
+import type { CarryProgress } from './workspace-handoff-submodule-carry'
+import { undoSubmoduleCarries } from './workspace-handoff-submodule-undo'
 
 /** Where a refused handoff apply stands, and the target's trees read before it. */
 interface RefusedApply {
@@ -9,16 +11,21 @@ interface RefusedApply {
   readonly before: { readonly indexTree: string; readonly worktreeTree: string }
   /** Which of the handoff's two patches `git apply` wrote whole. */
   readonly applied: { readonly index: boolean; readonly worktree: boolean }
+  /** The submodule carries that were begun, in order. */
+  readonly submodules: readonly CarryProgress[]
 }
 
 /**
- * Puts a target back as it was before a refused apply, and throws when it is not. Each patch that
+ * Puts a target back as it was before a refused apply, and throws when it is not. A submodule the
+ * apply checked out is removed with its repository; one it moved is moved back. Each patch that
  * was written whole is applied in reverse, from the handoff's tree to the target's tree before
  * the apply. `git apply` writes a patch only when every file it names holds what that patch
  * expects, here what the handoff wrote, so nothing the target held before is discarded: a file
  * someone changed since, or a patch Git stopped halfway through writing, stays as it is.
  */
 async function undoRefusedApply(refused: RefusedApply) {
+  // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
+  await undoSubmoduleCarries(refused.submodules)
   if (refused.applied.worktree) {
     await applyTreeDelta({
       projectPath: refused.projectPath,

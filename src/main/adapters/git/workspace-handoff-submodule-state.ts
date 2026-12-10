@@ -131,3 +131,11 @@ export function submoduleLayout(input: {
   if (outside) return { kind: 'elsewhere' } satisfies SubmoduleLayout
   return { kind: 'module', name: segments.join('/') } satisfies SubmoduleLayout
 }
+/** The Git directory a submodule named `name` has in the checkout whose Git directory is given. */
+export function moduleGitDir(parentGitDir: string, name: string) {
+  const segments = name.split('/')
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    throw new Error(`Submodule name "${name}" does not stay inside the Git directory.`)
+  }
+  return path.join(parentGitDir, MODULES_FOLDER, ...segments)
+}
