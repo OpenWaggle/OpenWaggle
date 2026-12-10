@@ -116,6 +116,9 @@ describe('diff loading returns typed results', () => {
       '--patch',
       '--find-renames',
       '--no-ext-diff',
+      // The paths are read after Git's a/ and b/, which a person's diff.noprefix would drop.
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
       'origin/main...HEAD',
     ])
   })
