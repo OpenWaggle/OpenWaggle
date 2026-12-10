@@ -57,3 +57,7 @@ export const HEADER_LIKE_CONTENT_DIFF =
  */
 export const BLANK_CONTEXT_NO_NEWLINE_DIFF =
   'diff --git a/f.txt b/f.txt\nindex 841bec6..9a8f70d 100644\n--- a/f.txt\n+++ b/f.txt\n@@ -1,4 +1,5 @@\n a\n\n-b\n-c\n\\ No newline at end of file\n+B\n+c\n+--- x\n\\ No newline at end of file\n'
+
+/** A file with CRLF line ends edited: Git ends each line at LF, the CR is the content's own. */
+export const CRLF_CONTENT_DIFF =
+  'diff --git a/w.txt b/w.txt\nindex 0aa0f34..1525a06 100644\n--- a/w.txt\n+++ b/w.txt\n@@ -1,2 +1,2 @@\n x\r\n-y\r\n+z\r\n'

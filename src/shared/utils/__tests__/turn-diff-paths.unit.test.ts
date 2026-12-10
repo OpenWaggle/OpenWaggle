@@ -6,6 +6,7 @@ import {
 import {
   BARE_RENAME_AND_MODE_DIFF,
   BLANK_CONTEXT_NO_NEWLINE_DIFF,
+  CRLF_CONTENT_DIFF,
   HEADER_LIKE_CONTENT_DIFF,
   PREFIXED_RENAME_AND_MODE_DIFF,
   QUOTED_HEADER_ONLY_DIFF,
@@ -123,5 +124,18 @@ describe("a Turn section's path", () => {
     expect(counted(splitUnifiedDiffIntoFileDiffs(BLANK_CONTEXT_NO_NEWLINE_DIFF))).toEqual([
       ['f.txt', 3, 2],
     ])
+  })
+
+  // The Turn readers turned CRLF into LF, so a CRLF file's card lost its CRs the Branch card keeps.
+  it('keeps the CRs of a file with CRLF line ends in its row’s patch', () => {
+    const [row, ...rest] = splitUnifiedDiffIntoFileDiffs(CRLF_CONTENT_DIFF)
+
+    expect(rest).toEqual([])
+    expect(row).toMatchObject({
+      path: 'w.txt',
+      additions: 1,
+      deletions: 1,
+      diff: CRLF_CONTENT_DIFF,
+    })
   })
 })
