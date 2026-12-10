@@ -1,10 +1,16 @@
 import { access, mkdir, readdir } from 'node:fs/promises'
 import path from 'node:path'
+import {
+  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+  gitMutationChildBound,
+  runBoundedGitMutation,
+} from '../../services/git/git-mutation-bounds'
 import { applyTreeDelta } from './workspace-handoff-git'
 import {
   type CarryProgress,
   carryGit,
   moveCheckout,
+  STOPPED,
   type SubmoduleCarry,
   submoduleMatchesSeed,
 } from './workspace-handoff-submodule-carry'
@@ -137,14 +143,7 @@ async function carrySubmodule(progress: CarryProgress) {
   }
 }
 
-/**
- * Carries each submodule in turn. `started` gets every carry that was begun, the failed one too,
- * so the caller can take them back.
- */
-export async function carrySubmodules(
-  carries: readonly SubmoduleCarry[],
-  started: CarryProgress[],
-) {
+async function carryEach(carries: readonly SubmoduleCarry[], started: CarryProgress[]) {
   for (const carry of carries) {
     const progress: CarryProgress = {
       carry,
@@ -156,4 +155,34 @@ export async function carrySubmodules(
     started.push(progress)
     await carrySubmodule(progress)
   }
+}
+
+/**
+ * Carries each submodule in turn. `started` gets every carry that was begun, the failed one too,
+ * so the caller can take them back.
+ *
+ * Every Git child of a carry is stopped at the limit of a local Git mutation, the patches and the
+ * comparisons too: a filter that waits while `git apply` writes a file (an LFS download) ends as
+ * a refusal. A caller that already runs under a mutation's limit keeps its own.
+ */
+export async function carrySubmodules(
+  carries: readonly SubmoduleCarry[],
+  started: CarryProgress[],
+) {
+  if (carries.length === 0) return
+  if (gitMutationChildBound(undefined) !== undefined) {
+    await carryEach(carries, started)
+    return
+  }
+  const { value: failure, stopped } = await runBoundedGitMutation(
+    GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+    () =>
+      carryEach(carries, started).then(
+        () => null,
+        (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+      ),
+  )
+  if (failure === null) return
+  if (stopped === null) throw failure
+  throw new Error(`${failure.message}\n${STOPPED}`, { cause: failure })
 }

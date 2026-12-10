@@ -47,6 +47,10 @@ export interface CarryProgress {
  */
 const OFFLINE = { GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' }
 
+/** What a refusal says when Git was stopped at the limit instead of failing on its own. */
+export const STOPPED =
+  'Git did not finish in time and was stopped. A filter or a download may be waiting.'
+
 /**
  * Runs Git in a carried submodule's folder, stopped at the limit of a local Git mutation so a
  * filter that waits (an LFS download) ends as a refusal. Answers its output, or throws a
@@ -62,9 +66,7 @@ export async function carryGit(
     timeoutMs: GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
   })
   if (result.code === 0) return result.stdout.trim()
-  const reason = result.timedOut
-    ? 'Git did not finish in time and was stopped. A filter or a download may be waiting.'
-    : result.stderr.trim() || 'Git returned an error.'
+  const reason = result.timedOut ? STOPPED : result.stderr.trim() || 'Git returned an error.'
   throw new Error(`${operation} submodule ${carry.entry.path} failed: ${reason}`)
 }
 
