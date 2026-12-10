@@ -152,6 +152,22 @@ describe("a Workspace handoff under a person's Git configuration", () => {
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // The snapshot's commits were written as the person, who under user.useConfigOnly may be no one.
+  it(
+    'carries an edit for a person with no Git identity',
+    async () => {
+      await git(repository, ['config', '--unset', 'user.name'])
+      await git(repository, ['config', '--unset', 'user.email'])
+      await git(repository, ['config', 'user.useConfigOnly', 'true'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   /** Adds a submodule at lib and commits it. */
   async function commitSubmodule() {
     const library = path.join(temporaryRoot, 'library')

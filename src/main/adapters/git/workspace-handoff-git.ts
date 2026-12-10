@@ -28,6 +28,34 @@ async function requiredGitWithEnv(
   return result.stdout.trim()
 }
 
+/**
+ * Who a handoff snapshot's commits name. They sit under refs/openwaggle and reach no branch, and a
+ * person with no Git identity (user.useConfigOnly, an empty GIT_AUTHOR_NAME) cannot write a commit
+ * as themselves.
+ */
+const SNAPSHOT_IDENTITY = {
+  GIT_AUTHOR_NAME: 'OpenWaggle',
+  GIT_AUTHOR_EMAIL: 'workspace-handoff@openwaggle.invalid',
+  GIT_COMMITTER_NAME: 'OpenWaggle',
+  GIT_COMMITTER_EMAIL: 'workspace-handoff@openwaggle.invalid',
+}
+
+/** Commits `tree` on `parent` for a handoff snapshot, and answers the commit. */
+export async function snapshotCommit(input: {
+  readonly workingPath: string
+  readonly tree: string
+  readonly parent: string
+  readonly message: string
+  readonly operation: string
+}) {
+  return requiredGitWithEnv(
+    input.workingPath,
+    ['commit-tree', input.tree, '-p', input.parent, '-m', input.message],
+    SNAPSHOT_IDENTITY,
+    input.operation,
+  )
+}
+
 export async function indexTree(workingPath: string) {
   return requiredGit(workingPath, ['write-tree'], 'Writing Workspace index snapshot')
 }

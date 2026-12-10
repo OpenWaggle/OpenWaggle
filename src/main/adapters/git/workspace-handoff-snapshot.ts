@@ -1,5 +1,11 @@
 import { runGit } from './run-git'
-import { applyTreeDelta, indexTree, requiredGit, worktreeTree } from './workspace-handoff-git'
+import {
+  applyTreeDelta,
+  indexTree,
+  requiredGit,
+  snapshotCommit,
+  worktreeTree,
+} from './workspace-handoff-git'
 
 const ZERO_OBJECT_ID = '0'.repeat(40)
 
@@ -43,28 +49,25 @@ export async function captureWorkspaceHandoffSeed(input: {
   )
   const stagedTree = await indexTree(input.workingPath)
   const worktreeSnapshotTree = await worktreeTree(input.workingPath, stagedTree)
-  const stagedCommit = await requiredGit(
-    input.workingPath,
-    ['commit-tree', stagedTree, '-p', sourceHead, '-m', 'openwaggle-workspace-handoff-index'],
-    'Creating Workspace index handoff snapshot',
-  )
-  const snapshotCommit = await requiredGit(
-    input.workingPath,
-    [
-      'commit-tree',
-      worktreeSnapshotTree,
-      '-p',
-      stagedCommit,
-      '-m',
-      'openwaggle-workspace-handoff-worktree',
-    ],
-    'Creating Workspace handoff snapshot',
-  )
+  const stagedCommit = await snapshotCommit({
+    workingPath: input.workingPath,
+    tree: stagedTree,
+    parent: sourceHead,
+    message: 'openwaggle-workspace-handoff-index',
+    operation: 'Creating Workspace index handoff snapshot',
+  })
+  const worktreeCommit = await snapshotCommit({
+    workingPath: input.workingPath,
+    tree: worktreeSnapshotTree,
+    parent: stagedCommit,
+    message: 'openwaggle-workspace-handoff-worktree',
+    operation: 'Creating Workspace handoff snapshot',
+  })
   const snapshotRef = handoffRef(input.workspaceId)
   const anchored = await runGit(input.projectPath, [
     'update-ref',
     snapshotRef,
-    snapshotCommit,
+    worktreeCommit,
     ZERO_OBJECT_ID,
   ])
   if (anchored.code !== 0) {
