@@ -134,3 +134,30 @@ export async function applyTreeDelta(input: {
     await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
   }
 }
+
+/** A checkout's index tree and the tree of its files. */
+export interface Trees {
+  readonly indexTree: string
+  readonly worktreeTree: string
+}
+
+/** The index tree and the worktree tree a handoff snapshot holds; `label` names it in an error. */
+export async function snapshotTrees(projectPath: string, snapshotRef: string, label: string) {
+  const [indexTree, worktreeTree] = await Promise.all([
+    requiredGit(
+      projectPath,
+      ['rev-parse', `${snapshotRef}^1^{tree}`],
+      `Reading ${label} index tree`,
+    ),
+    requiredGit(
+      projectPath,
+      ['rev-parse', `${snapshotRef}^{tree}`],
+      `Reading ${label} worktree tree`,
+    ),
+  ])
+  return { indexTree, worktreeTree }
+}
+
+export function sameTrees(left: Trees, right: Trees) {
+  return left.indexTree === right.indexTree && left.worktreeTree === right.worktreeTree
+}

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   applyWorkspaceHandoffSeed,
   captureWorkspaceHandoffSeed,
-  restoreWorkspaceHandoffSeed,
 } from '../git/workspace-handoff-snapshot'
+import { restoreWorkspaceHandoffSeed } from '../git/workspace-handoff-restore'
 import { createGitWorktree } from '../git/worktree'
 import {
   createHandoffRepository,

@@ -67,7 +67,7 @@ async function restoreExistingSubmodule(progress: CarryProgress, before: { head:
 }
 
 /** Why a carried submodule is not as the target had it before the apply, or null when it is. */
-async function submoduleCarryIsUndone(carry: SubmoduleCarry) {
+export async function submoduleCarryIsUndone(carry: SubmoduleCarry) {
   const checkout = await inspectSubmoduleCheckout(carry.folder)
   if (carry.target === null) {
     const repository = await access(carry.moduleDir).then(

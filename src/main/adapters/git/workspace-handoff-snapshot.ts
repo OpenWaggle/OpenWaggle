@@ -3,9 +3,12 @@ import { refusalAfterUndo } from './workspace-handoff-apply-undo'
 import {
   applyTreeDelta,
   requiredGit,
+  sameTrees,
   SNAPSHOT_INDEX_SUBJECT,
   SNAPSHOT_WORKTREE_SUBJECT,
   snapshotCommit,
+  snapshotTrees,
+  type Trees,
   workspaceTrees,
   ZERO_OBJECT_ID,
 } from './workspace-handoff-git'
@@ -26,11 +29,6 @@ import {
   releaseSubmoduleSeeds,
   submoduleLinks,
 } from './workspace-handoff-submodule-capture'
-
-interface Trees {
-  readonly indexTree: string
-  readonly worktreeTree: string
-}
 
 export interface WorkspaceHandoffSeed {
   readonly sourceHead: string
@@ -130,27 +128,6 @@ async function anchorSnapshot(input: {
   return raced
 }
 
-/** The index tree and the worktree tree a handoff snapshot holds; `label` names it in an error. */
-async function snapshotTrees(projectPath: string, snapshotRef: string, label: string) {
-  const [indexTree, worktreeTree] = await Promise.all([
-    requiredGit(
-      projectPath,
-      ['rev-parse', `${snapshotRef}^1^{tree}`],
-      `Reading ${label} index tree`,
-    ),
-    requiredGit(
-      projectPath,
-      ['rev-parse', `${snapshotRef}^{tree}`],
-      `Reading ${label} worktree tree`,
-    ),
-  ])
-  return { indexTree, worktreeTree }
-}
-
-function sameTrees(left: Trees, right: Trees) {
-  return left.indexTree === right.indexTree && left.worktreeTree === right.worktreeTree
-}
-
 export async function assertWorkspaceMatchesHandoffSeed(input: {
   readonly projectPath: string
   readonly workingPath: string
@@ -227,52 +204,6 @@ export async function applyWorkspaceHandoffSeed(input: {
       applied,
       submodules,
     })
-  }
-}
-
-export async function restoreWorkspaceHandoffSeed(input: {
-  readonly projectPath: string
-  readonly workingPath: string
-  readonly sourceHead: string
-  readonly appliedSnapshotRef: string
-  readonly targetSnapshotRef: string
-}) {
-  const targetHead = await requiredGit(
-    input.workingPath,
-    ['rev-parse', '--verify', 'HEAD'],
-    'Resolving target Workspace HEAD for rollback',
-  )
-  if (targetHead !== input.sourceHead) {
-    throw new Error('Target Workspace history changed after the handoff state was applied.')
-  }
-  const [current, applied, target] = await Promise.all([
-    workspaceTrees(input.workingPath),
-    snapshotTrees(input.projectPath, input.appliedSnapshotRef, 'applied handoff'),
-    snapshotTrees(input.projectPath, input.targetSnapshotRef, 'target rollback'),
-  ])
-  if (sameTrees(current, target)) return
-  if (!sameTrees(current, applied)) {
-    throw new Error('Target Workspace changed after handoff apply; rollback preserved user edits.')
-  }
-
-  await applyTreeDelta({
-    projectPath: input.projectPath,
-    workingPath: input.workingPath,
-    from: `${input.appliedSnapshotRef}^`,
-    to: `${input.targetSnapshotRef}^`,
-    cached: true,
-    operation: 'Workspace handoff rollback index patch',
-  })
-  await applyTreeDelta({
-    projectPath: input.projectPath,
-    workingPath: input.workingPath,
-    from: input.appliedSnapshotRef,
-    to: input.targetSnapshotRef,
-    cached: false,
-    operation: 'Workspace handoff rollback worktree patch',
-  })
-  if (!sameTrees(await workspaceTrees(input.workingPath), target)) {
-    throw new Error('Target Workspace did not match its snapshot after handoff rollback.')
   }
 }
 

@@ -8,8 +8,8 @@ import {
   assertWorkspaceMatchesHandoffSeed,
   captureWorkspaceHandoffSeed,
   releaseWorkspaceHandoffSeed,
-  restoreWorkspaceHandoffSeed,
 } from '../git/workspace-handoff-snapshot'
+import { restoreWorkspaceHandoffSeed } from '../git/workspace-handoff-restore'
 import { createGitWorktree } from '../git/worktree'
 
 async function git(cwd: string, args: string[]) {
