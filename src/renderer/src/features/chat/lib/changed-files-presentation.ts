@@ -119,7 +119,10 @@ export interface TurnDiffTreeFileNode {
   kind: 'file'
   name: string
   path: string
+  /** Null for a binary file, which has no lines to count. */
   stat: TurnDiffStat | null
+  /** Said in place of the counts, as the Changes panel says it. */
+  binary: boolean
 }
 
 export type TurnDiffTreeNode = TurnDiffTreeDirectoryNode | TurnDiffTreeFileNode
@@ -138,7 +141,9 @@ function compareByName(a: { name: string }, b: { name: string }) {
   return a.name.localeCompare(b.name, undefined, SORT_LOCALE_OPTIONS)
 }
 
+/** A file's line counts; none for a binary file, so no total counts it as lines. */
 function statOf(file: TurnDiffFileSummary) {
+  if (file.binary === true) return null
   if (typeof file.additions !== 'number' || typeof file.deletions !== 'number') return null
   return { additions: file.additions, deletions: file.deletions }
 }
@@ -226,7 +231,13 @@ export function buildTurnDiffTree(files: readonly TurnDiffFileSummary[]) {
       }
       ancestors.push(currentDirectory)
     }
-    currentDirectory.files.push({ kind: 'file', name: fileName, path: segments.join('/'), stat })
+    currentDirectory.files.push({
+      kind: 'file',
+      name: fileName,
+      path: segments.join('/'),
+      stat,
+      binary: file.binary === true,
+    })
     if (stat) {
       for (const ancestor of ancestors) {
         ancestor.stat.additions += stat.additions
