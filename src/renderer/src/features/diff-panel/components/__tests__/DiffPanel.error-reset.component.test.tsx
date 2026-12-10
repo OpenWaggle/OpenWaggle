@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { loadChatDiffPane } from '@/features/chat/components'
 import { api } from '@/shared/lib/ipc'
 import { useUIStore } from '@/shell/ui-store'
+import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import { fileDiff, gitStatus } from './diff-panel.test-harness'
 
 // Pierre's code view measures what jsdom cannot lay out; its stand-in throws on two items of one
@@ -65,13 +66,13 @@ async function shownDiff() {
 }
 
 /*
- * Item 5: once the Diff panel's boundary caught a render error for one Session, every other
+ * Once the Diff panel's boundary caught a render error for one Session, every other
  * Session, project or checkout showed the same error screen until Retry was clicked.
  */
 describe('ChatDiffPane error boundary', () => {
   beforeAll(async () => {
     ChatDiffPane = (await loadChatDiffPane()).default
-  })
+  }, COLD_IMPORT_TIMEOUT_MS)
   beforeEach(() => {
     vi.resetAllMocks()
     broken.clear()
