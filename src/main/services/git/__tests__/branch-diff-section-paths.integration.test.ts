@@ -183,4 +183,28 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
       ['new.txt', 1, 0],
     ])
   })
+
+  // For a project opened at a subfolder Git listed only that folder, its paths relative to it.
+  it('names each file from the repository root under diff.relative', async () => {
+    const { repository } = await createRepositoryWithWorktree()
+    const at = (name: string) => path.join(repository, name)
+    await mkdir(at('sub'))
+    await writeFile(at('top.txt'), 'a\n')
+    await writeFile(at('sub/s.txt'), 's\n')
+    await git(repository, ['add', '--all'])
+    await git(repository, ['commit', '-m', 'Before'])
+    await git(repository, ['switch', '--create', 'feature'])
+    await writeFile(at('top.txt'), 'A\n')
+    await writeFile(at('sub/s.txt'), 'S\n')
+    await git(repository, ['commit', '--all', '-m', 'After'])
+    await git(repository, ['config', 'diff.relative', 'true'])
+
+    const diff = await getGitBranchDiff(at('sub'), 'main')
+
+    if (!diff.ok) throw new Error(diff.message)
+    expect(counted(diff.files)).toEqual([
+      ['sub/s.txt', 1, 1],
+      ['top.txt', 1, 1],
+    ])
+  })
 })

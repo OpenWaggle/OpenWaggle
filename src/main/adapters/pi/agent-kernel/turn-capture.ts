@@ -292,6 +292,8 @@ async function computeIncrementalDiff(
       ...['-c', 'core.quotePath=false', 'diff', '--patch', '--find-renames', '--no-ext-diff'],
       // Stored and read as Git writes it plain: color.diff=always put a color code before each line.
       '--no-color',
+      // Every path from the repository root: diff.relative wrote only a subfolder project's own.
+      '--no-relative',
       ...GIT_PATCH_PREFIX_OPTIONS,
       ...[from, to, '--', ':/'],
       ...excludedFolders.map((folder) => `:(exclude,literal)${folder}`),

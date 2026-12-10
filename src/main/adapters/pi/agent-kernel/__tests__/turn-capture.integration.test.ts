@@ -222,4 +222,24 @@ describe("a turn's changed files", () => {
     ])
     expect(diff).not.toContain('\u001b[')
   })
+
+  // For a project opened at a subfolder Git wrote only that folder, its paths relative to it.
+  it('are named from the repository root under diff.relative', async () => {
+    const repo = await createRepository()
+    await mkdir(path.join(repo, 'sub'))
+    await writeFile(path.join(repo, 'sub', 's.txt'), 's\n')
+    await git(['add', '--all'])
+    await git(['commit', '-m', 'A subfolder'])
+    await git(['config', 'diff.relative', 'true'])
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    await writeFile(path.join(repo, 'sub', 's.txt'), 'S\n')
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+
+    const diff = await turnDiffForTests(path.join(repo, 'sub'), null, snapshot, [])
+
+    expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => [row.path, row.additions])).toEqual([
+      ['sub/s.txt', 1],
+      ['tracked.txt', 1],
+    ])
+  })
 })

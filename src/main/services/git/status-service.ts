@@ -160,6 +160,8 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
       '--no-ext-diff',
       // Read as Git writes it plain: color.diff=always put a color code before each line.
       '--no-color',
+      // Every path from the repository root: diff.relative listed only a subfolder project's own.
+      '--no-relative',
       ...GIT_PATCH_PREFIX_OPTIONS,
       `${trimmed}...HEAD`,
     ],
