@@ -153,6 +153,35 @@ describe("a Workspace handoff under a person's Git configuration", () => {
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  /** Adds a submodule at lib and commits it. */
+  async function commitSubmodule() {
+    const library = path.join(temporaryRoot, 'library')
+    const identity = ['-c', 'user.name=OpenWaggle Test', '-c', 'user.email=test@openwaggle.local']
+    await git(temporaryRoot, ['init', '-b', 'main', library])
+    await git(library, [...identity, 'commit', '--allow-empty', '-m', 'one'])
+    await git(repository, ['-c', 'protocol.file.allow=always', 'submodule', 'add', library, 'lib'])
+    await git(repository, ['commit', '-m', 'add the submodule'])
+  }
+
+  // Each setting kept the gitlink's section out of the patch, so lib stayed in the target's index.
+  it.each([
+    // The submodule's change was not listed at all.
+    ['diff.ignoreSubmodules', 'all'],
+  ])(
+    'removes a submodule under %s=%s',
+    async (setting, value) => {
+      await commitSubmodule()
+      await git(repository, ['rm', 'lib'])
+      await git(repository, ['config', setting, value])
+
+      const target = await handOff()
+
+      await expect(git(target, ['ls-files', 'lib'])).resolves.toBe('')
+      await expect(fs.access(path.join(target, 'lib'))).rejects.toThrow()
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   /*
    * A handoff that moves a submodule's commit is refused before and after, since the target has no
    * submodule checkout; under diff.submodule=log the patch was a log git apply read as empty.
