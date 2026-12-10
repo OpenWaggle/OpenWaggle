@@ -45,11 +45,12 @@ const CHANGED = [
 /** The Changes panel as the chat route shows it, around the real diff panel. */
 let ChatDiffPane: Awaited<ReturnType<typeof loadChatDiffPane>>['default']
 
-function pane(sessionId: string, path: string) {
+/** A Session in its opened checkout, or in a worktree of `repositoryPath` when that is given. */
+function pane(sessionId: string, path: string, repositoryPath = path) {
   const section = {
     session: null,
     workingPath: WorkingPath(path),
-    repositoryPath: RepositoryPath(path),
+    repositoryPath: RepositoryPath(repositoryPath),
     sessionId: SessionId(sessionId),
     onSendMessage: async () => {},
   }
@@ -116,6 +117,45 @@ describe('ChatDiffPane error boundary', () => {
     await shownError()
 
     rerender(pane('session-a', '/repo'))
+
+    expect(await shownDiff()).toHaveTextContent('src/app.ts')
+  })
+
+  /*
+   * Each of the three can change alone, and each alone names another diff screen: two Sessions
+   * share the opened checkout in local mode, a Session moves from the checkout into its worktree,
+   * and a worktree Session's repository is the opened project, which is read apart from the
+   * Session. The good answer comes first, so only the reset key can bring the diff back.
+   */
+  it('shows another Session’s diff in the same checkout after a Session whose diff failed', async () => {
+    broken.add('/repo')
+    const { rerender } = render(pane('session-a', '/repo'))
+    await shownError()
+    broken.clear()
+
+    rerender(pane('session-b', '/repo'))
+
+    expect(await shownDiff()).toHaveTextContent('src/app.ts')
+  })
+
+  it('shows the same Session’s other working tree of one repository after its diff failed', async () => {
+    broken.add('/repo')
+    const { rerender } = render(pane('session-a', '/repo'))
+    await shownError()
+    broken.clear()
+
+    rerender(pane('session-a', '/worktree-a', '/repo'))
+
+    expect(await shownDiff()).toHaveTextContent('src/app.ts')
+  })
+
+  it('shows the same Session’s working tree under another repository after its diff failed', async () => {
+    broken.add('/worktree-a')
+    const { rerender } = render(pane('session-a', '/worktree-a', '/repo-1'))
+    await shownError()
+    broken.clear()
+
+    rerender(pane('session-a', '/worktree-a', '/repo-2'))
 
     expect(await shownDiff()).toHaveTextContent('src/app.ts')
   })
