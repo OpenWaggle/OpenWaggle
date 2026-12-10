@@ -158,6 +158,31 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // The handoff leaves this submodule alone, but the target would not read as the source does.
+  const ownStates: readonly (readonly [string, string, () => Promise<void>])[] = [
+    [
+      'edits of its own',
+      'target-has-edits',
+      () => fs.writeFile(path.join(target, 'lib', 'mine.txt'), 'mine\n'),
+    ],
+    [
+      'another commit',
+      'target-at-another-commit',
+      async () => void (await commitInSubmodule(path.join(target, 'lib'), 'theirs\n')),
+    ],
+  ]
+  it.each(ownStates)(
+    'refuses a target whose submodule has %s when the handoff does not carry that submodule',
+    async (_state, reason, change) => {
+      await existingCheckout('checked out')
+      await change()
+      await fs.writeFile(path.join(repository, 'src', 'e.txt'), 'two\n')
+
+      await expect(refusalOfHandOff()).resolves.toMatchObject({ submodule: 'lib', reason })
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   it(
     'refuses a submodule the target has checked out at a third commit',
     async () => {

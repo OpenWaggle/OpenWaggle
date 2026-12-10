@@ -72,16 +72,22 @@ async function carryRefusal(carry: SubmoduleCarry, headLink: string | undefined)
 }
 
 /**
- * Why a submodule the handoff does not carry cannot change in the target, or null. It is not
- * carried because the source has no checkout of it, so only its commit in the project changes:
- * that is exact for a target with no checkout either, and wrong for one that has its files.
+ * Why a submodule the handoff does not carry cannot stay or change in the target, or null.
+ *
+ * One that moved is not carried because the source has no checkout of it, so only its commit in
+ * the project changes: that is exact for a target with no checkout either, and wrong for one that
+ * has its files. One that did not move is left alone, and a target that has it checked out must
+ * have it as its HEAD names it, or the target would not read as the source does afterwards.
  */
-async function pointerRefusal(root: string, links: SubmoduleLinks, submodulePath: string) {
-  if (!submoduleMoved(links, submodulePath)) return null
+async function uncarriedRefusal(root: string, links: SubmoduleLinks, submodulePath: string) {
   const checkout = await inspectSubmoduleCheckout(submoduleFolder(root, submodulePath))
   if (checkout === null) return null
-  const removed = !links.index.has(submodulePath) || !links.worktree.has(submodulePath)
-  return removed ? 'removed-in-source' : 'moved-without-checkout'
+  if (submoduleMoved(links, submodulePath)) {
+    const removed = !links.index.has(submodulePath) || !links.worktree.has(submodulePath)
+    return removed ? 'removed-in-source' : 'moved-without-checkout'
+  }
+  if (checkout.head !== links.head.get(submodulePath)) return 'target-at-another-commit'
+  return checkout.dirty ? 'target-has-edits' : null
 }
 
 /**
@@ -111,7 +117,7 @@ export async function assertSubmodulesFitTarget(input: {
     ),
     ...others.map(
       async (submodulePath) =>
-        [submodulePath, await pointerRefusal(root, links, submodulePath)] as const,
+        [submodulePath, await uncarriedRefusal(root, links, submodulePath)] as const,
     ),
   ])
   for (const [submodulePath, reason] of refusals.toSorted(([left], [right]) =>

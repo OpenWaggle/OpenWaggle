@@ -175,6 +175,21 @@ describe('a Workspace handoff that carries a submodule', () => {
   )
 
   it(
+    'gives a new worktree the removal of a submodule',
+    async () => {
+      await git(repository, ['rm', '--quiet', 'lib'])
+      const source = await projectState(repository)
+      expect(source.status).toBe('M  .gitmodules\nD  lib')
+
+      const target = await handOff()
+
+      await expect(projectState(target)).resolves.toEqual(source)
+      await expect(fs.stat(path.join(target, 'lib'))).rejects.toMatchObject({ code: 'ENOENT' })
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it(
     'gives a new worktree a commit of the submodule that no branch holds any more',
     async () => {
       const unpushed = await commitInSubmodule(folder, 'two\n')
