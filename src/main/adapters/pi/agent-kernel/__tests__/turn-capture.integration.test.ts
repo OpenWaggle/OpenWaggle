@@ -2,6 +2,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { turnCheckpointRef } from '@shared/utils/turn-checkpoint-ref'
+import {
+  parseTurnDiffFilesFromUnifiedDiff,
+  splitUnifiedDiffIntoFileDiffs,
+} from '@shared/utils/turn-diff-parse'
 import { afterEach, describe, expect, it } from 'vitest'
 import { execFileAsync } from '../../../git/run-git'
 import { captureWorktreeSnapshotForTests, turnDiffForTests } from '../turn-capture'
@@ -182,5 +186,25 @@ describe("a turn's changed files", () => {
     ])
 
     expect(diff).toContain('agent-output.ts')
+  })
+
+  // A person's diff.noprefix drops Git's a/ and b/, and a Turn's patch then had no rows.
+  it('are named under diff.noprefix', async () => {
+    const repo = await createRepository()
+    await git(['config', 'diff.noprefix', 'true'])
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    await writeFile(path.join(repo, 'agent-output.ts'), 'export const done = true\n')
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+
+    const diff = await turnDiffForTests(repo, null, snapshot, [])
+    const named = (rows: readonly { readonly path: string; readonly additions: number }[]) =>
+      rows.map((row) => [row.path, row.additions])
+
+    const expected = [
+      ['agent-output.ts', 1],
+      ['tracked.txt', 1],
+    ]
+    expect(named(splitUnifiedDiffIntoFileDiffs(diff))).toEqual(expected)
+    expect(named(parseTurnDiffFilesFromUnifiedDiff(diff))).toEqual(expected)
   })
 })

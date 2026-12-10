@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
+import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
 import { turnCheckpointRef } from '@shared/utils/turn-checkpoint-ref'
 import { parseTurnDiffFilesFromUnifiedDiff } from '@shared/utils/turn-diff-parse'
 import { createLogger } from '../../../logger'
@@ -289,6 +290,7 @@ async function computeIncrementalDiff(
     // Paths are parsed out of this diff, so git must not C-quote them.
     [
       ...['-c', 'core.quotePath=false', 'diff', '--patch', '--find-renames', '--no-ext-diff'],
+      ...GIT_PATCH_PREFIX_OPTIONS,
       ...[from, to, '--', ':/'],
       ...excludedFolders.map((folder) => `:(exclude,literal)${folder}`),
     ],

@@ -1,4 +1,5 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
+import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
 import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
@@ -151,7 +152,15 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
   }
   const result = await runGit(
     projectPath,
-    [...GIT_RAW_PATHS, 'diff', '--patch', '--find-renames', '--no-ext-diff', `${trimmed}...HEAD`],
+    [
+      ...GIT_RAW_PATHS,
+      'diff',
+      '--patch',
+      '--find-renames',
+      '--no-ext-diff',
+      ...GIT_PATCH_PREFIX_OPTIONS,
+      `${trimmed}...HEAD`,
+    ],
     { maxBuffer: DIFF_GIT_MAX_BUFFER },
   )
   if (result.code !== 0) {

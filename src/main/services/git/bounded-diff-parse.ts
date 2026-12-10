@@ -1,6 +1,10 @@
 import { StringDecoder } from 'node:string_decoder'
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
-import { renamedPathOf, unquoteGitPath } from '@shared/utils/git-patch-paths'
+import {
+  GIT_PATCH_PREFIX_OPTIONS,
+  renamedPathOf,
+  unquoteGitPath,
+} from '@shared/utils/git-patch-paths'
 import { DIFF_GIT_MAX_BUFFER, GIT_RAW_PATHS } from './status-constants'
 
 const DIFF_HEADER_PREFIX = 'diff --git '
@@ -230,8 +234,7 @@ export const PINNED_DIFF_CONFIG = [
 export const PINNED_DIFF_OPTIONS = [
   '--patch',
   '--no-color',
-  '--src-prefix=a/',
-  '--dst-prefix=b/',
+  ...GIT_PATCH_PREFIX_OPTIONS,
   '--submodule=short',
   '--no-relative',
   '--no-ext-diff',

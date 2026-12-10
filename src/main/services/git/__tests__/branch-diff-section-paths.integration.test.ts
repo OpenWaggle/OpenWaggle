@@ -123,4 +123,26 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
     ])
     expect(rows(branch.files)).toEqual(rows(tree.files))
   })
+
+  // A person's diff.noprefix drops Git's a/ and b/; the Branch tab named an edit "f.txt f.txt".
+  it('names each file under diff.noprefix', async () => {
+    const rows = await branchRows(
+      async (at, repository) => {
+        await git(repository, ['config', 'diff.noprefix', 'true'])
+        await writeFile(at('edited.txt'), 'one\n')
+        await writeFile(at('moved.txt'), 'r\n')
+      },
+      async (at) => {
+        await writeFile(at('edited.txt'), 'two\n')
+        await writeFile(at('new.txt'), 'n\n')
+        await rename(at('moved.txt'), at('renamed.txt'))
+      },
+    )
+
+    expect(rows).toEqual([
+      ['edited.txt', 1, 1],
+      ['new.txt', 1, 0],
+      ['renamed.txt', 0, 0],
+    ])
+  })
 })

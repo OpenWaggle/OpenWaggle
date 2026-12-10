@@ -4,6 +4,12 @@
  * path only in its header.
  */
 
+/**
+ * The prefixes these paths are read under, pinned on every `git diff` whose patch is read: a
+ * person's `diff.noprefix` would drop them.
+ */
+export const GIT_PATCH_PREFIX_OPTIONS = ['--src-prefix=a/', '--dst-prefix=b/'] as const
+
 const OCTAL_RADIX = 8
 /** `a/<path> b/<path>`: a header's two sides, of equal length when they name one path. */
 const HEADER_HALVES = 2
