@@ -222,7 +222,7 @@ function findPlainRenameTarget(trimmed: string) {
 
 function mapStatusCode(code: string) {
   return match(code)
-    .with('M', () => 'modified' as const)
+    .with('M', 'T', () => 'modified' as const)
     .with('A', () => 'added' as const)
     .with('D', () => 'deleted' as const)
     .with('R', () => 'renamed' as const)

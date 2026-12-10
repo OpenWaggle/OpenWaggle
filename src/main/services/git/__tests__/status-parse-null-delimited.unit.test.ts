@@ -10,6 +10,25 @@ describe('NUL-delimited Git status parsing', () => {
     expect(parsePorcelain(porcelain).map((entry) => entry.path)).toEqual(CONTROL_CHARACTER_PATHS)
   })
 
+  /*
+   * Git's letter T is a type change (file to symlink or back), which the panel draws as one
+   * modification with the badge M; Status named it unknown.
+   */
+  it('names a staged or unstaged type change modified', () => {
+    expect(
+      parsePorcelain('T  staged.txt\0 T unstaged.txt\0TM both.txt\0').map((entry) => [
+        entry.path,
+        entry.status,
+        entry.staged,
+        entry.unstaged,
+      ]),
+    ).toEqual([
+      ['staged.txt', 'modified', true, false],
+      ['unstaged.txt', 'modified', false, true],
+      ['both.txt', 'modified', true, true],
+    ])
+  })
+
   it('reads both exact paths from a NUL-delimited rename', () => {
     const target = 'new\tname\\file.txt'
     const source = 'old\nname\\file.txt'
