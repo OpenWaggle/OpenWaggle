@@ -42,7 +42,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5072,
+      "value": 5088,
       "quantum": 16
     },
     "main.startup.package-modules": {
