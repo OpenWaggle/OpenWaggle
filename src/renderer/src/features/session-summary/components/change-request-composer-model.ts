@@ -18,7 +18,7 @@ function generatedDescription(session: SessionDetail, status: GitStatusSummary |
   const lines = ['## Summary', '', `- ${session.title}`]
   if (status && status.filesChanged > 0) {
     lines.push('', '## Changes', '', `- ${String(status.filesChanged)} changed files`)
-    lines.push(`- +${String(status.additions)} / -${String(status.deletions)}`)
+    lines.push(`- +${String(status.additions)} -${String(status.deletions)}`)
   }
   return lines.join('\n')
 }

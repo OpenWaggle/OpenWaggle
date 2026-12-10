@@ -265,7 +265,20 @@ describe('ChangeRequestComposer', () => {
     const options = runStackedGitAction.mock.calls[0]?.[1]
     expect(options.changeRequestBody).toContain(`- ${SESSION.title}`)
     expect(options.changeRequestBody).not.toContain('changed files')
-    expect(options.changeRequestBody).not.toContain('+30 / -0')
+    expect(options.changeRequestBody).not.toContain('+30 -0')
+  })
+
+  it('describes the working changes it includes with their counts as the app writes them', async () => {
+    renderComposer({
+      vcs: { ...vcsStatus('github', true), aheadCount: 1 },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create PR' }))
+
+    await waitFor(() => expect(runStackedGitAction).toHaveBeenCalledOnce())
+    const options = runStackedGitAction.mock.calls[0]?.[1]
+    // "+a -d", as the Changes panel, the chat card and the commit dialog write counts.
+    expect(options.changeRequestBody).toContain('- 1 changed files\n- +30 -0')
   })
 
   it('does not create a second branch when the default ref is unknown', async () => {
