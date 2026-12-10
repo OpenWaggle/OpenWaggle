@@ -92,21 +92,16 @@ async function uncarriedRefusal(root: string, links: SubmoduleLinks, submodulePa
 
 /**
  * Refuses, before the apply writes anything, every submodule the handoff cannot put into this
- * target safely, by name. `links` are the submodule commits of the target's HEAD and of the
- * snapshot's index and files.
+ * target safely, by name.
  */
 export async function assertSubmodulesFitTarget(input: {
   readonly projectPath: string
   readonly workingPath: string
-  readonly targetHead: string
-  readonly snapshotRef: string
+  /** The trees of the target's HEAD and of the snapshot's index and files. */
+  readonly trees: { readonly head: string; readonly index: string; readonly worktree: string }
   readonly carries: readonly SubmoduleCarry[]
 }) {
-  const links = await submoduleLinks(input.projectPath, {
-    head: input.targetHead,
-    index: `${input.snapshotRef}^`,
-    worktree: input.snapshotRef,
-  })
+  const links = await submoduleLinks(input.projectPath, input.trees)
   const carried = new Set(input.carries.map((carry) => carry.entry.path))
   const others = linkedPaths(links).filter((submodulePath) => !carried.has(submodulePath))
   const root = others.length === 0 ? '' : await checkoutRoot(input.workingPath)

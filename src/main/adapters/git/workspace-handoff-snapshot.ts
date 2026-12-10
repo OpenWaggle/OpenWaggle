@@ -69,8 +69,13 @@ export async function captureWorkspaceHandoffSeed(input: {
   const submodules = await captureSubmoduleSeeds({
     workingPath: input.workingPath,
     workspaceId: input.workspaceId,
+    // By tree, so trees that are equal, as HEAD's and a clean index's are, are listed once.
     links: await submoduleLinks(input.workingPath, {
-      head: sourceHead,
+      head: await requiredGit(
+        input.workingPath,
+        ['rev-parse', `${sourceHead}^{tree}`],
+        'Reading Workspace HEAD tree',
+      ),
       index: trees.indexTree,
       worktree: trees.worktreeTree,
     }),
@@ -162,7 +167,11 @@ export async function applyWorkspaceHandoffSeed(input: {
   // Edits inside a submodule change no tree of the project, so the submodules are compared too.
   if (sameTrees(before, seed) && (await submodulesCarried(carries))) return
   // Before the first write, and before the plain "dirty": a refusal names the submodule it is about.
-  await assertSubmodulesFitTarget({ ...input, targetHead, carries })
+  await assertSubmodulesFitTarget({
+    ...input,
+    trees: { head: headTree, index: seed.indexTree, worktree: seed.worktreeTree },
+    carries,
+  })
   if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
