@@ -1,6 +1,7 @@
 import { match } from '@diegogbrisa/ts-match'
 import type { GitChangedFile, GitFileDiff, GitFileStatus } from '@shared/types/git'
 import { sectionPath } from '@shared/utils/git-patch-paths'
+import { isBinarySection } from '@shared/utils/turn-diff-parse'
 import { stripSurroundingQuotes } from './shared'
 import {
   GIT_NUMSTAT_PATH_OFFSET,
@@ -319,6 +320,7 @@ function parseUnifiedDiffChunk(chunk: string) {
     diff: `diff --git ${chunk}`,
     additions: stats.additions,
     deletions: stats.deletions,
+    ...(isBinarySection(chunk) ? { omitted: 'binary' as const } : {}),
   }
 }
 

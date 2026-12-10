@@ -28,7 +28,7 @@ export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
   for (const chunk of chunks) {
     const summary = summarizeChunk(chunk)
     if (!summary) continue
-    if (BINARY_SECTION.test(beforeFirstHunk(chunk))) binaryPaths.add(summary.path)
+    if (isBinarySection(chunk)) binaryPaths.add(summary.path)
     const known = byPath.get(summary.path)
     byPath.set(
       summary.path,
@@ -78,6 +78,8 @@ export function splitUnifiedDiffIntoFileDiffs(diff: string) {
         diff: `diff --git ${chunk.replace(/\n+$/, '')}\n`,
         additions: summary.additions,
         deletions: summary.deletions,
+        // As the Working tree marks it, so its card says "Binary"; stored Turns need no migration.
+        ...(isBinarySection(chunk) ? { omitted: 'binary' as const } : {}),
       })
     }
   }
@@ -110,6 +112,11 @@ const HUNK_START = /(?<=^|\n)@@/u
  * U+2029, which a line of content or a name may hold.
  */
 const BINARY_SECTION = /(?:^|\n)(?:Binary files [^\n]+ differ|GIT binary patch)(?=\n|$)/u
+
+/** Whether Git printed a section as binary: its binary line, before any hunk, in place of lines. */
+export function isBinarySection(section: string) {
+  return BINARY_SECTION.test(beforeFirstHunk(section))
+}
 
 /** One patch after another, each starting on its own line. */
 function joinPatches(first: string, second: string) {

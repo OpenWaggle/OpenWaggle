@@ -1,7 +1,7 @@
 import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { getGitBranchDiff } from '../status-service'
+import { getGitBranchDiff, getGitDiff } from '../status-service'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
@@ -93,5 +93,34 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
       ['a b/c/moved.txt', 0, 0],
       ['a b/c/new.txt', 1, 0],
     ])
+  })
+
+  /*
+   * The Working tree marks a binary file `binary` (a "Binary" card, +0 -0); the Branch tab gave a
+   * binary file changed in place an unmarked row, a diff card without lines.
+   */
+  it('marks a binary file binary, as the Working tree does', async () => {
+    const { repository } = await createRepositoryWithWorktree()
+    const at = (name: string) => path.join(repository, name)
+    await writeFile(at('plain.dat'), Buffer.from([0, 1]))
+    await git(repository, ['add', '--all'])
+    await git(repository, ['commit', '-m', 'A binary file'])
+    await git(repository, ['switch', '--create', 'feature'])
+    await writeFile(at('plain.dat'), Buffer.from([0, 2]))
+    await writeFile(at('new.dat'), Buffer.from([0, 3]))
+    const rows = (files: readonly (Row & { readonly omitted?: string })[]) =>
+      files.map((file) => [file.path, file.additions, file.deletions, file.omitted])
+    const tree = await getGitDiff(repository)
+    await git(repository, ['add', '--all'])
+    await git(repository, ['commit', '-m', 'Change it'])
+
+    const branch = await getGitBranchDiff(repository, 'main')
+
+    if (!tree.ok || !branch.ok) throw new Error('A diff failed')
+    expect(rows(branch.files)).toEqual([
+      ['new.dat', 0, 0, 'binary'],
+      ['plain.dat', 0, 0, 'binary'],
+    ])
+    expect(rows(branch.files)).toEqual(rows(tree.files))
   })
 })

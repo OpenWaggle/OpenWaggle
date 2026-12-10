@@ -37,6 +37,13 @@ index 00ffac9..3472ad8 100644
 Binary files a/plain.dat and b/plain.dat differ
 `
 
+/** A new binary file, as Git prints it. */
+export const NEW_BINARY_DIFF = `diff --git a/n.dat b/n.dat
+new file mode 100644
+index 0000000..8352675
+Binary files /dev/null and b/n.dat differ
+`
+
 /*
  * The same with a space in each name: Git then ends a `---` or `+++` line with a tab
  * (`+++ b/my file.bin\t`), and a section without file lines names the path only in its header.
