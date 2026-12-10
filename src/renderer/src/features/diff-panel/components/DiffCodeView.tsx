@@ -16,6 +16,7 @@ import {
 } from '@/features/diff-panel/hooks/usePreparedDiffFileNavigation'
 import { useProgressiveCodeViewItems } from '@/features/diff-panel/hooks/useProgressiveCodeViewItems'
 import type { ReviewAnnotationMetadata } from '@/features/diff-panel/lib/code-view-items'
+import { hideCountsOfLinelessCard } from '@/features/diff-panel/lib/lineless-card-counts'
 import { buildAnnotationsByPath } from '@/features/diff-panel/lib/review-annotations'
 import type { ReviewCommentWithSnippet } from '@/features/diff-panel/lib/review-comment-payload'
 import type { ReviewCommentLocation } from '@/features/diff-panel/state/review-store'
@@ -256,6 +257,7 @@ export function DiffCodeView({
       stickyHeaders: true,
       enableLineSelection: true,
       layout: CODE_VIEW_LAYOUT,
+      onPostRender: hideCountsOfLinelessCard,
     }),
     [viewOptions.syntaxTheme, viewOptions.diffView, viewOptions.wrapLines],
   )
