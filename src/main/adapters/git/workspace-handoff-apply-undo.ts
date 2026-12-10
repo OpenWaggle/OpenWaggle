@@ -1,0 +1,71 @@
+import { applyTreeDelta, indexTree, worktreeTree } from './workspace-handoff-git'
+
+/** Where a refused handoff apply stands, and the target's trees read before it. */
+interface RefusedApply {
+  readonly projectPath: string
+  readonly workingPath: string
+  readonly snapshotRef: string
+  /** The target's index and worktree trees before the apply. */
+  readonly before: { readonly indexTree: string; readonly worktreeTree: string }
+  /** Which of the handoff's two patches `git apply` wrote whole. */
+  readonly applied: { readonly index: boolean; readonly worktree: boolean }
+}
+
+/**
+ * Puts a target back as it was before a refused apply, and throws when it is not. Each patch that
+ * was written whole is applied in reverse, from the handoff's tree to the target's tree before
+ * the apply. `git apply` writes a patch only when every file it names holds what that patch
+ * expects, here what the handoff wrote, so nothing the target held before is discarded: a file
+ * someone changed since, or a patch Git stopped halfway through writing, stays as it is.
+ */
+async function undoRefusedApply(refused: RefusedApply) {
+  if (refused.applied.worktree) {
+    await applyTreeDelta({
+      projectPath: refused.projectPath,
+      workingPath: refused.workingPath,
+      from: refused.snapshotRef,
+      to: refused.before.worktreeTree,
+      cached: false,
+      operation: 'Workspace handoff worktree undo patch',
+    })
+  }
+  await applyTreeDelta({
+    projectPath: refused.projectPath,
+    workingPath: refused.workingPath,
+    from: `${refused.snapshotRef}^`,
+    to: refused.before.indexTree,
+    cached: true,
+    operation: 'Workspace handoff index undo patch',
+  })
+  const [currentIndexTree, currentWorktreeTree] = await Promise.all([
+    indexTree(refused.workingPath),
+    worktreeTree(refused.workingPath),
+  ])
+  if (currentIndexTree !== refused.before.indexTree) {
+    throw new Error('its index still differs from the one it had.')
+  }
+  if (currentWorktreeTree !== refused.before.worktreeTree) {
+    throw new Error('its files still differ from the ones it had.')
+  }
+}
+
+/**
+ * The error a refused handoff apply ends with, after its target is put back as it was: the
+ * refusal itself, so a retry starts from a clean target, or one that also says the target is not
+ * back.
+ */
+export async function refusalAfterUndo(refusal: unknown, refused: RefusedApply) {
+  const reason = refusal instanceof Error ? refusal : new Error(String(refusal))
+  // Neither patch was written: `git apply --cached` writes the index whole or not at all.
+  if (!refused.applied.index) return reason
+  try {
+    await undoRefusedApply(refused)
+    return reason
+  } catch (failure) {
+    const detail = failure instanceof Error ? failure.message : String(failure)
+    return new Error(
+      `${reason.message}\nThe target Workspace could not be put back as it was before the apply: ${detail}`,
+      { cause: reason },
+    )
+  }
+}

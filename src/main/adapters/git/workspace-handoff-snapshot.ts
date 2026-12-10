@@ -1,4 +1,5 @@
 import { runGit } from './run-git'
+import { refusalAfterUndo } from './workspace-handoff-apply-undo'
 import {
   applyTreeDelta,
   indexTree,
@@ -140,28 +141,42 @@ export async function applyWorkspaceHandoffSeed(input: {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
 
-  await applyTreeDelta({
-    projectPath: input.projectPath,
-    workingPath: input.workingPath,
-    from: input.sourceHead,
-    to: `${input.snapshotRef}^`,
-    cached: true,
-    operation: 'Workspace handoff index patch',
-  })
-  await applyTreeDelta({
-    projectPath: input.projectPath,
-    workingPath: input.workingPath,
-    from: input.sourceHead,
-    to: input.snapshotRef,
-    cached: false,
-    operation: 'Workspace handoff worktree patch',
-  })
-  const [appliedIndexTree, appliedWorktreeTree] = await Promise.all([
-    indexTree(input.workingPath),
-    worktreeTree(input.workingPath),
-  ])
-  if (appliedIndexTree !== seedIndexTree || appliedWorktreeTree !== seedWorktreeTree) {
-    throw new Error('Target Workspace did not match the handoff snapshot after apply.')
+  // A refusal from here on leaves the target as it was: what was applied is taken back first.
+  const applied = { index: false, worktree: false }
+  try {
+    await applyTreeDelta({
+      projectPath: input.projectPath,
+      workingPath: input.workingPath,
+      from: input.sourceHead,
+      to: `${input.snapshotRef}^`,
+      cached: true,
+      operation: 'Workspace handoff index patch',
+    })
+    applied.index = true
+    await applyTreeDelta({
+      projectPath: input.projectPath,
+      workingPath: input.workingPath,
+      from: input.sourceHead,
+      to: input.snapshotRef,
+      cached: false,
+      operation: 'Workspace handoff worktree patch',
+    })
+    applied.worktree = true
+    const [appliedIndexTree, appliedWorktreeTree] = await Promise.all([
+      indexTree(input.workingPath),
+      worktreeTree(input.workingPath),
+    ])
+    if (appliedIndexTree !== seedIndexTree || appliedWorktreeTree !== seedWorktreeTree) {
+      throw new Error('Target Workspace did not match the handoff snapshot after apply.')
+    }
+  } catch (refusal) {
+    throw await refusalAfterUndo(refusal, {
+      projectPath: input.projectPath,
+      workingPath: input.workingPath,
+      snapshotRef: input.snapshotRef,
+      before: { indexTree: currentIndexTree, worktreeTree: currentWorktreeTree },
+      applied,
+    })
   }
 }
 

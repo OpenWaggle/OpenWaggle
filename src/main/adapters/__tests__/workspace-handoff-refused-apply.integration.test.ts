@@ -1,0 +1,207 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  applyWorkspaceHandoffSeed,
+  captureWorkspaceHandoffSeed,
+  restoreWorkspaceHandoffSeed,
+} from '../git/workspace-handoff-snapshot'
+import { createGitWorktree } from '../git/worktree'
+import {
+  createHandoffRepository,
+  git,
+  REAL_GIT_TEST_TIMEOUT_MS,
+} from './workspace-handoff-git.test-support'
+
+const MISMATCH = 'Target Workspace did not match the handoff snapshot after apply.'
+const NOT_PUT_BACK = 'The target Workspace could not be put back as it was before the apply'
+
+/*
+ * A refused handoff left its target half applied: a new worktree every later send refused as
+ * dirty, an existing checkout the rollback could not restore. The target is now put back first.
+ */
+describe('a Workspace handoff refused after its patches reached the target', () => {
+  let temporaryRoot = ''
+  let repository = ''
+  const at = (...names: string[]) => path.join(repository, ...names)
+  /** Ignore rules of the repository and its worktrees that no commit holds. */
+  const localIgnoreRules = () => at('.git', 'info', 'exclude')
+
+  beforeEach(async () => {
+    ;({ temporaryRoot, repository } = await createHandoffRepository())
+    await fs.writeFile(localIgnoreRules(), 'private.txt\n*.log\n')
+  })
+
+  afterEach(async () => {
+    await fs.rm(temporaryRoot, { recursive: true, force: true })
+  })
+
+  /**
+   * An edit, and a staged file an ignore rule matches. The check after apply reads the target
+   * without that file, so it refuses the handoff: the mismatch these cases use, with no submodule.
+   */
+  async function editSourceAndStageAnIgnoredFile() {
+    await fs.writeFile(at('src', 'e.txt'), 'two\n')
+    await fs.writeFile(at('private.txt'), 'private\n')
+    await git(repository, ['add', '--force', 'private.txt'])
+  }
+
+  /** A worktree of the repository at its HEAD, as a person's other checkout. */
+  async function existingCheckout() {
+    const target = path.join(temporaryRoot, 'existing')
+    await git(repository, ['worktree', 'add', '-b', 'existing', target, 'HEAD'])
+    return target
+  }
+
+  function capture(workingPath: string, workspaceId: string) {
+    return captureWorkspaceHandoffSeed({ projectPath: repository, workingPath, workspaceId })
+  }
+
+  /** The message a handoff's apply is refused with. */
+  async function refusalOf(apply: () => Promise<void>) {
+    return apply().then(
+      () => 'applied',
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    )
+  }
+
+  const statusWithIgnored = (workingPath: string) =>
+    git(workingPath, ['status', '--porcelain', '--ignored'])
+
+  it(
+    'leaves a new worktree clean at its HEAD, so the next send applies again',
+    async () => {
+      await editSourceAndStageAnIgnoredFile()
+      const seed = await capture(repository, 'refused-new')
+      const target = path.join(temporaryRoot, 'target')
+      const created = await createGitWorktree(repository, {
+        path: target,
+        branch: 'ow/session-refused-new',
+        baseRef: seed.sourceHead,
+      })
+      expect(created.ok).toBe(true)
+      const apply = () =>
+        applyWorkspaceHandoffSeed({
+          projectPath: repository,
+          workingPath: target,
+          sourceHead: seed.sourceHead,
+          snapshotRef: seed.snapshotRef,
+        })
+
+      await expect(refusalOf(apply)).resolves.toBe(MISMATCH)
+      await expect(statusWithIgnored(target)).resolves.toBe('')
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('one\n')
+
+      // The retry was refused as "Target Workspace became dirty before the handoff state was applied."
+      await expect(refusalOf(apply)).resolves.toBe(MISMATCH)
+      await expect(statusWithIgnored(target)).resolves.toBe('')
+
+      // With the cause of the refusal gone, the same retry carries the work.
+      await fs.writeFile(localIgnoreRules(), '')
+      await expect(refusalOf(apply)).resolves.toBe('applied')
+      await expect(git(target, ['status', '--porcelain'])).resolves.toBe(
+        await git(repository, ['status', '--porcelain']),
+      )
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'puts an existing checkout back as it was, so the rollback has nothing left to restore',
+    async () => {
+      const target = await existingCheckout()
+      await fs.writeFile(path.join(target, 'debug.log'), 'mine\n')
+      await editSourceAndStageAnIgnoredFile()
+      const source = await capture(repository, 'refused-existing-source')
+      const targetBefore = await capture(target, 'refused-existing-target')
+
+      const refusal = await refusalOf(() =>
+        applyWorkspaceHandoffSeed({
+          projectPath: repository,
+          workingPath: target,
+          sourceHead: source.sourceHead,
+          snapshotRef: source.snapshotRef,
+        }),
+      )
+
+      expect(refusal).toBe(MISMATCH)
+      // It ended in "Target Workspace changed after handoff apply; rollback preserved user edits."
+      await expect(
+        restoreWorkspaceHandoffSeed({
+          projectPath: repository,
+          workingPath: target,
+          sourceHead: source.sourceHead,
+          appliedSnapshotRef: source.snapshotRef,
+          targetSnapshotRef: targetBefore.snapshotRef,
+        }),
+      ).resolves.toBeUndefined()
+      await expect(statusWithIgnored(target)).resolves.toBe('!! debug.log')
+      await expect(fs.readFile(path.join(target, 'debug.log'), 'utf8')).resolves.toBe('mine\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /*
+   * A clean filter that changes its own output: the check after apply reads n.sec as "xxa", and
+   * so does the undo, which finds no file holding what the handoff wrote ("xa") and leaves all.
+   */
+  it(
+    'takes nothing back when a file no longer reads as what the handoff wrote',
+    async () => {
+      await fs.writeFile(at('.git', 'info', 'attributes'), '*.sec filter=prefix\n')
+      await git(repository, ['config', 'filter.prefix.clean', 'sed s/^/x/'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+      await fs.writeFile(at('n.sec'), 'a\n')
+      const seed = await capture(repository, 'refused-changed-since')
+      const target = await existingCheckout()
+
+      const refusal = await refusalOf(() =>
+        applyWorkspaceHandoffSeed({
+          projectPath: repository,
+          workingPath: target,
+          sourceHead: seed.sourceHead,
+          snapshotRef: seed.snapshotRef,
+        }),
+      )
+
+      expect(refusal).toContain(MISMATCH)
+      expect(refusal).toContain(`${NOT_PUT_BACK}: Applying Workspace handoff worktree undo patch`)
+      await expect(fs.readFile(path.join(target, 'n.sec'), 'utf8')).resolves.toBe('xa\n')
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Git stops halfway through writing: a.txt is written, then notes cannot replace a folder.
+  it(
+    'says the target is not back, and forces nothing, when a half-written apply cannot be undone',
+    async () => {
+      const target = await existingCheckout()
+      await fs.mkdir(path.join(target, 'notes'))
+      await fs.writeFile(path.join(target, 'notes', 'keep.log'), 'mine\n')
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+      await git(repository, ['add', 'src/e.txt'])
+      await fs.writeFile(at('a.txt'), 'a\n')
+      await fs.writeFile(at('notes'), 'a file where the target has a folder\n')
+      const source = await capture(repository, 'refused-half-written')
+
+      const refusal = await refusalOf(() =>
+        applyWorkspaceHandoffSeed({
+          projectPath: repository,
+          workingPath: target,
+          sourceHead: source.sourceHead,
+          snapshotRef: source.snapshotRef,
+        }),
+      )
+
+      expect(refusal).toContain('Applying Workspace handoff worktree patch failed')
+      expect(refusal).toContain(NOT_PUT_BACK)
+      await expect(fs.readFile(path.join(target, 'notes', 'keep.log'), 'utf8')).resolves.toBe(
+        'mine\n',
+      )
+      // The index patch had applied whole, so it is taken back; what Git wrote of the other stays.
+      await expect(git(target, ['diff', '--cached', '--name-only'])).resolves.toBe('')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+})
