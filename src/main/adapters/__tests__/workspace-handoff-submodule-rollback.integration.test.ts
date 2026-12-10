@@ -156,7 +156,7 @@ describe('the rollback of a Workspace handoff that carried a submodule', () => {
       const kept = await everythingInTarget()
 
       await expect(rollBack()).rejects.toThrow(
-        'Submodule lib has commits of its own in the target Workspace; rollback kept it.',
+        `Submodule lib has commits of its own in the target Workspace (${target}); rollback kept it.`,
       )
 
       await expect(everythingInTarget()).resolves.toEqual(kept)

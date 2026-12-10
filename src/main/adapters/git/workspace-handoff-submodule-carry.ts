@@ -18,6 +18,8 @@ import {
 /** One submodule a handoff carries, and where it goes in the target. */
 export interface SubmoduleCarry {
   readonly entry: CarriedSubmodule
+  /** The target Workspace's folder, as the handoff names it. */
+  readonly workspace: string
   /** The submodule's folder in the target. */
   readonly folder: string
   /** The checkout the target has there before the apply, or null when the apply creates one. */
@@ -107,6 +109,7 @@ export async function planSubmoduleCarries(input: {
       const folder = submoduleFolder(root, entry.path)
       const carry: SubmoduleCarry = {
         entry,
+        workspace: input.workingPath,
         folder,
         target: await inspectSubmoduleCheckout(folder),
         parentGitDir,

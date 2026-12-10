@@ -8,6 +8,7 @@ import {
   type SubmoduleCarry,
   submoduleMatchesSeed,
 } from './workspace-handoff-submodule-carry'
+import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
 const BRANCH_PREFIX = 'refs/heads/'
@@ -30,7 +31,7 @@ async function createSubmoduleRepository(progress: CarryProgress) {
   const inUse = (await readdir(carry.folder).catch(() => [])).length > 0
   if (inUse || (await exists(carry.moduleDir))) {
     throw new Error(
-      `Submodule ${carry.entry.path} cannot be checked out in the target Workspace: its folder or its repository there is already in use.`,
+      `Submodule ${carry.entry.path} cannot be checked out in ${namedWorkspace('target', carry.workspace)}: its folder or its repository there is already in use.`,
     )
   }
   await mkdir(path.dirname(carry.moduleDir), { recursive: true })

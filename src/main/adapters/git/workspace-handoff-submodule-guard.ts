@@ -1,8 +1,10 @@
 import { access, readdir } from 'node:fs/promises'
+import { readSnapshotCheckout } from './workspace-handoff-manifest'
 import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
 import {
   type SubmoduleRefusalReason,
   WorkspaceHandoffSubmoduleRefusal,
+  type WorkspaceRole,
 } from './workspace-handoff-submodule-refusal'
 import {
   checkoutRoot,
@@ -13,6 +15,12 @@ import {
   submoduleLinks,
   submoduleMoved,
 } from './workspace-handoff-submodule-state'
+
+/** A Workspace a capture reads, by its part in the handoff and its folder. */
+export interface CapturedWorkspace {
+  readonly role: WorkspaceRole
+  readonly folder: string
+}
 
 function exists(target: string) {
   return access(target).then(
@@ -32,6 +40,8 @@ function linkedPaths(links: SubmoduleLinks) {
 export async function refuseNestedChanges(input: {
   readonly folder: string
   readonly submodulePath: string
+  /** The Workspace being captured: the handoff's source, or its target before the apply. */
+  readonly workspace: CapturedWorkspace
   readonly trees: { readonly head: string; readonly index: string; readonly worktree: string }
 }) {
   const links = await submoduleLinks(input.folder, input.trees)
@@ -44,11 +54,10 @@ export async function refuseNestedChanges(input: {
   )
   const nested = changed.find((name) => name !== null)
   if (nested === undefined) return
-  throw new WorkspaceHandoffSubmoduleRefusal(
-    'nested-submodule-changed',
-    input.submodulePath,
-    `${input.submodulePath}/${nested}`,
-  )
+  throw new WorkspaceHandoffSubmoduleRefusal('nested-submodule-changed', input.submodulePath, {
+    [input.workspace.role]: input.workspace.folder,
+    nested: { in: input.workspace.role, path: `${input.submodulePath}/${nested}` },
+  })
 }
 
 /** Whether the source's repository still holds the snapshot the handoff recorded for a carry. */
@@ -97,6 +106,7 @@ async function uncarriedRefusal(root: string, links: SubmoduleLinks, submodulePa
 export async function assertSubmodulesFitTarget(input: {
   readonly projectPath: string
   readonly workingPath: string
+  readonly snapshotRef: string
   /** The trees of the target's HEAD and of the snapshot's index and files. */
   readonly trees: { readonly head: string; readonly index: string; readonly worktree: string }
   readonly carries: readonly SubmoduleCarry[]
@@ -118,6 +128,10 @@ export async function assertSubmodulesFitTarget(input: {
   for (const [submodulePath, reason] of refusals.toSorted(([left], [right]) =>
     left.localeCompare(right),
   )) {
-    if (reason !== null) throw new WorkspaceHandoffSubmoduleRefusal(reason, submodulePath)
+    if (reason === null) continue
+    throw new WorkspaceHandoffSubmoduleRefusal(reason, submodulePath, {
+      source: await readSnapshotCheckout(input.projectPath, input.snapshotRef),
+      target: input.workingPath,
+    })
   }
 }

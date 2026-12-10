@@ -118,7 +118,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
         cause: { submodule: 'lib', reason: 'nested-submodule-changed' },
       })
       expect(String(Reflect.get(Object(refusal), 'cause'))).toContain(
-        'Submodule lib has a submodule of its own, lib/deep, with changes or at another commit.',
+        `Submodule lib in the source Workspace (${repository}) has a submodule of its own, lib/deep, with changes or at another commit.`,
       )
       await expect(openWaggleRefs(folder)).resolves.toBe('')
       await expect(openWaggleRefs(repository)).resolves.toBe('')
@@ -151,8 +151,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
       await expect(refusalOfHandOff()).resolves.toEqual({
         submodule: 'lib',
         reason: 'target-has-edits',
-        sentence:
-          'Submodule lib has uncommitted changes of its own in the target Workspace. Commit or discard them there first.',
+        sentence: `Submodule lib has uncommitted changes of its own in the target Workspace (${target}). Commit or discard them there first.`,
       })
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -194,7 +193,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
 
       expect(refusal.reason).toBe('target-at-another-commit')
       expect(refusal.sentence).toContain(
-        "Submodule lib is checked out in the target Workspace at a commit that the target's HEAD does not name.",
+        `Submodule lib is checked out in the target Workspace (${target}) at a commit that the target's HEAD does not name.`,
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -211,7 +210,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
 
       expect(refusal.reason).toBe('target-repository-without-checkout')
       expect(refusal.sentence).toContain(
-        'The target Workspace keeps a repository for submodule lib without its files.',
+        `A repository for submodule lib is kept in the target Workspace (${target}) without its files.`,
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -227,7 +226,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
 
       expect(refusal.reason).toBe('removed-in-source')
       expect(refusal.sentence).toContain(
-        'Submodule lib was removed in the source Workspace and is checked out in the target Workspace.',
+        `Submodule lib was removed in the source Workspace (${repository}) and is checked out in the target Workspace (${target}).`,
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -253,7 +252,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
 
         expect(refusal.reason).toBe('moved-without-checkout')
         expect(refusal.sentence).toContain(
-          'Submodule lib points at another commit in the source Workspace without being checked out there',
+          `Submodule lib points at another commit in the source Workspace (${repository}) without being checked out there, so its files cannot be brought to the target Workspace (${target})`,
         )
       },
       REAL_GIT_TEST_TIMEOUT_MS,
@@ -305,7 +304,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
       expect(refusal).toBeInstanceOf(WorkspaceHandoffSubmoduleRefusal)
       expect(refusal).toMatchObject({ submodule: 'lib', reason: 'source-snapshot-gone' })
       expect(String(refusal)).toContain(
-        'Submodule lib is no longer in the source Workspace as it was when the handoff was captured',
+        `Submodule lib is no longer in the source Workspace (${repository}) as it was when the handoff was captured`,
       )
       await expect(everythingIn(target)).resolves.toEqual(before)
     },

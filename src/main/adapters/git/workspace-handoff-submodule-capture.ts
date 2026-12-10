@@ -9,7 +9,8 @@ import {
   readSnapshotSubmodules,
   type SubmoduleEntry,
 } from './workspace-handoff-manifest'
-import { refuseNestedChanges } from './workspace-handoff-submodule-guard'
+import { type CapturedWorkspace, refuseNestedChanges } from './workspace-handoff-submodule-guard'
+import { namedWorkspace, type WorkspaceRole } from './workspace-handoff-submodule-refusal'
 import {
   checkoutGitDir,
   checkoutRoot,
@@ -33,12 +34,14 @@ async function captureSubmoduleSeed(input: {
   readonly submodulePath: string
   readonly head: string
   readonly workspaceId: string
+  readonly workspace: CapturedWorkspace
 }) {
   const { folder, head, workspaceId } = input
   const trees = await workspaceTrees(folder)
   await refuseNestedChanges({
     folder,
     submodulePath: input.submodulePath,
+    workspace: input.workspace,
     trees: { head, index: trees.indexTree, worktree: trees.worktreeTree },
   })
   const commit = await snapshotCommits({
@@ -72,12 +75,15 @@ async function captureSubmodule(input: {
   readonly submodulePath: string
   readonly links: SubmoduleLinks
   readonly workspaceId: string
+  readonly workspace: CapturedWorkspace
 }) {
   const folder = submoduleFolder(input.root, input.submodulePath)
   const checkout = await inspectSubmoduleCheckout(folder)
   if (!checkout || checkout.head === null) return null
   if (checkout.head !== input.links.worktree.get(input.submodulePath)) {
-    throw new Error(`Submodule ${input.submodulePath} changed while its Workspace was captured.`)
+    throw new Error(
+      `Submodule ${input.submodulePath} changed while ${namedWorkspace(input.workspace.role, input.workspace.folder)} was captured.`,
+    )
   }
   const layout = submoduleLayout({
     parentGitDir: input.parentGitDir,
@@ -99,6 +105,7 @@ async function captureSubmodule(input: {
           submodulePath: input.submodulePath,
           head: checkout.head,
           workspaceId: input.workspaceId,
+          workspace: input.workspace,
         })
       : null,
   }
@@ -112,6 +119,8 @@ async function captureSubmodule(input: {
 export async function captureSubmoduleSeeds(input: {
   readonly workingPath: string
   readonly workspaceId: string
+  /** The part the captured Workspace has in the handoff, for a refusal's sentence. */
+  readonly role: WorkspaceRole
   readonly links: SubmoduleLinks
 }) {
   const paths = [
@@ -134,6 +143,7 @@ export async function captureSubmoduleSeeds(input: {
         submodulePath,
         links: input.links,
         workspaceId: input.workspaceId,
+        workspace: { role: input.role, folder: input.workingPath },
       }),
     ),
   )

@@ -104,6 +104,7 @@ export async function captureExistingWorkspaceSeeds(input: {
       projectPath: input.projectPath,
       workingPath: input.targetWorkingPath,
       workspaceId: `${input.transferId}-target`,
+      role: 'target',
     })
     if (target.sourceHead !== source.sourceHead) {
       throw new Error('Target Workspace history changed before handoff admission.')

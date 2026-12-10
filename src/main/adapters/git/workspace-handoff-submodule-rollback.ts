@@ -1,3 +1,4 @@
+import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { readSnapshotSubmodules, type SubmoduleEntry } from './workspace-handoff-manifest'
 import {
   type CarryProgress,
@@ -75,7 +76,7 @@ async function assertNothingOfItsOwn(carry: SubmoduleCarry) {
   )
   if (own !== '') {
     throw new Error(
-      `Submodule ${carry.entry.path} has commits of its own in the target Workspace; rollback kept it.`,
+      `Submodule ${carry.entry.path} has commits of its own in ${namedWorkspace('target', carry.workspace)}; rollback kept it.`,
     )
   }
 }

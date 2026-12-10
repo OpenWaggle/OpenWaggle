@@ -33,6 +33,7 @@ import {
   releaseSubmoduleSeeds,
 } from './workspace-handoff-submodule-capture'
 import { assertSubmodulesFitTarget } from './workspace-handoff-submodule-guard'
+import type { WorkspaceRole } from './workspace-handoff-submodule-refusal'
 import { submoduleLinks } from './workspace-handoff-submodule-state'
 import { treeChanges, writesRegularFile } from './workspace-handoff-tree-files'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
@@ -67,6 +68,8 @@ export async function captureWorkspaceHandoffSeed(input: {
   readonly projectPath: string
   readonly workingPath: string
   readonly workspaceId: string
+  /** The part this Workspace has in the handoff, for a refusal's sentence; the source unless said. */
+  readonly role?: WorkspaceRole
 }) {
   const retained = await existingSeed(input.projectPath, input.workspaceId)
   if (retained) return retained
@@ -79,6 +82,7 @@ export async function captureWorkspaceHandoffSeed(input: {
   const submodules = await captureSubmoduleSeeds({
     workingPath: input.workingPath,
     workspaceId: input.workspaceId,
+    role: input.role ?? 'source',
     // By tree, so trees that are equal, as HEAD's and a clean index's are, are listed once.
     links: await submoduleLinks(input.workingPath, {
       head: await requiredGit(
@@ -111,7 +115,10 @@ async function anchorSnapshot(input: {
     workingPath: input.workingPath,
     head: input.sourceHead,
     trees: input.trees,
-    message: snapshotMessage(SNAPSHOT_WORKTREE_SUBJECT, input.submodules),
+    message: snapshotMessage(SNAPSHOT_WORKTREE_SUBJECT, {
+      checkout: input.workingPath,
+      submodules: input.submodules,
+    }),
     label: 'Workspace',
   })
   const snapshotRef = handoffRef(input.workspaceId)

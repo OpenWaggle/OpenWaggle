@@ -33,7 +33,11 @@ const submoduleEntrySchema = Schema.Struct({
   seed: Schema.NullOr(submoduleSeedSchema),
 })
 
-const manifestSchema = Schema.Struct({ submodules: Schema.Array(submoduleEntrySchema) })
+const manifestSchema = Schema.Struct({
+  /** The folder of the captured checkout, as its Workspace names it. Absent before it was kept. */
+  checkout: Schema.optionalKey(Schema.String),
+  submodules: Schema.Array(submoduleEntrySchema),
+})
 
 export type SubmoduleEntry = SchemaType<typeof submoduleEntrySchema>
 /** An entry the handoff carries: it has a snapshot of its own. */
@@ -45,9 +49,12 @@ export function isCarried(entry: SubmoduleEntry): entry is CarriedSubmodule {
   return entry.seed !== null
 }
 
-/** A snapshot commit's message: its subject, then the manifest when a submodule is checked out. */
-export function snapshotMessage(subject: string, submodules: readonly SubmoduleEntry[]) {
-  return submodules.length === 0 ? subject : `${subject}\n\n${JSON.stringify({ submodules })}`
+/** A snapshot commit's message: its subject, then the manifest. */
+export function snapshotMessage(
+  subject: string,
+  manifest: { readonly checkout: string; readonly submodules: readonly SubmoduleEntry[] },
+) {
+  return `${subject}\n\n${JSON.stringify(manifest)}`
 }
 
 function decodeManifest(body: string) {
@@ -58,8 +65,8 @@ function decodeManifest(body: string) {
   }
 }
 
-/** The submodules a snapshot commit records; none for a snapshot taken before they were. */
-export async function readSnapshotSubmodules(projectPath: string, snapshot: string) {
+/** The manifest of a snapshot commit; null for a snapshot taken before it had one. */
+async function readManifest(projectPath: string, snapshot: string) {
   const commit = await requiredGit(
     projectPath,
     ['cat-file', 'commit', `${snapshot}^{commit}`],
@@ -68,12 +75,23 @@ export async function readSnapshotSubmodules(projectPath: string, snapshot: stri
   // A commit is its headers, a blank line, then its message: subject, blank line, body.
   const message = commit.slice(commit.indexOf('\n\n') + '\n\n'.length)
   const bodyStart = message.indexOf('\n\n')
-  if (bodyStart < 0) return []
+  if (bodyStart < 0) return null
   const decoded = decodeManifest(message.slice(bodyStart))
   if (!decoded.success) {
     throw new Error(
       `Handoff snapshot ${snapshot} records its submodules in a form that cannot be read.`,
     )
   }
-  return decoded.data.submodules
+  return decoded.data
+}
+
+/** The submodules a snapshot commit records; none for a snapshot taken before they were. */
+export async function readSnapshotSubmodules(projectPath: string, snapshot: string) {
+  return (await readManifest(projectPath, snapshot))?.submodules ?? []
+}
+
+/** The folder of the checkout a snapshot was taken of, for a sentence; null when it is not known. */
+export async function readSnapshotCheckout(projectPath: string, snapshot: string) {
+  const manifest = await readManifest(projectPath, snapshot).catch(() => null)
+  return manifest?.checkout ?? null
 }
