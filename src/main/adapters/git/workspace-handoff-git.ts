@@ -2,6 +2,7 @@ import { copyFile, mkdtemp, rm, stat, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
+import { openWaggleCommitIdentity } from './openwaggle-commit-identity'
 import { runGit } from './run-git'
 import { missingFilterPrograms, missingFilterSentence } from './workspace-handoff-required-filters'
 
@@ -36,25 +37,6 @@ async function requiredGitWithEnv(
 
 const MILLISECONDS_PER_SECOND = 1000
 
-/**
- * Who a snapshot's commits name, and when. They sit under refs/openwaggle and reach no branch, and
- * a person with no Git identity (user.useConfigOnly, an empty GIT_AUTHOR_NAME) cannot write a
- * commit as themselves. The dates are written here too, in the one form Git cannot misread, so a
- * date in the environment has no say. They are the time of the capture and no constant: a commit
- * dated long before its parent is the clock skew Git's history walks are not built for.
- */
-export function snapshotIdentity(now = Date.now()) {
-  const date = `@${Math.floor(now / MILLISECONDS_PER_SECOND)} +0000`
-  return {
-    GIT_AUTHOR_NAME: 'OpenWaggle',
-    GIT_AUTHOR_EMAIL: 'workspace-handoff@openwaggle.invalid',
-    GIT_AUTHOR_DATE: date,
-    GIT_COMMITTER_NAME: 'OpenWaggle',
-    GIT_COMMITTER_EMAIL: 'workspace-handoff@openwaggle.invalid',
-    GIT_COMMITTER_DATE: date,
-  }
-}
-
 /** Commits `tree` on `parents` for a handoff snapshot, and answers the commit. */
 export async function snapshotCommit(input: {
   readonly workingPath: string
@@ -72,7 +54,7 @@ export async function snapshotCommit(input: {
       ...input.parents.flatMap((parent) => ['-p', parent]),
       ...['-F', '-'],
     ],
-    { env: snapshotIdentity(), input: `${input.message}\n` },
+    { env: openWaggleCommitIdentity('workspace-handoff'), input: `${input.message}\n` },
   )
   if (committed.code !== 0) {
     throw new Error(

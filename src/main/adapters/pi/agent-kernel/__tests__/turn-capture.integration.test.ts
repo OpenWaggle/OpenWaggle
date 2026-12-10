@@ -6,7 +6,7 @@ import {
   parseTurnDiffFilesFromUnifiedDiff,
   splitUnifiedDiffIntoFileDiffs,
 } from '@shared/utils/turn-diff-parse'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { execFileAsync } from '../../../git/run-git'
 import { captureWorktreeSnapshotForTests, turnDiffForTests } from '../turn-capture'
 
@@ -31,6 +31,7 @@ async function createRepository() {
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   if (projectPath) await rm(projectPath, { recursive: true, force: true })
   projectPath = null
 })
@@ -46,6 +47,45 @@ describe('turn checkpoint worktree snapshot', () => {
     const diff = await git(['diff', 'HEAD', String(snapshot)])
     expect(diff).toContain('brand-new.ts')
     expect(diff).toContain('export const created = true')
+  })
+
+  // The snapshot named the whole tree as ":/", which this variable makes a literal file name:
+  // staging failed and the Turn had no snapshot.
+  it('snapshots the whole tree under GIT_LITERAL_PATHSPECS=1', async () => {
+    const repo = await createRepository()
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    vi.stubEnv('GIT_LITERAL_PATHSPECS', '1')
+
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+    vi.unstubAllEnvs()
+
+    expect(snapshot).toBeTruthy()
+    expect(await git(['diff', 'HEAD', String(snapshot)])).toContain('+after')
+  })
+
+  // A person whose Git refuses to guess an identity (user.useConfigOnly, none configured) cannot
+  // write a commit as themselves: commit-tree failed and the Turn had no snapshot.
+  it('snapshots as OpenWaggle, with its own dates, for a person with no Git identity', async () => {
+    const repo = await createRepository()
+    await git(['config', '--unset', 'user.name'])
+    await git(['config', '--unset', 'user.email'])
+    await git(['config', 'user.useConfigOnly', 'true'])
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    vi.stubEnv('GIT_CONFIG_GLOBAL', path.join(repo, 'no-global-configuration'))
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+    vi.unstubAllEnvs()
+
+    expect(snapshot).toBeTruthy()
+    const written = await git([
+      ...['log', '-1', '--date=raw', '--format=%an <%ae> %ad / %cn <%ce> %cd'],
+      String(snapshot),
+    ])
+    expect(written.trim()).toMatch(
+      /^OpenWaggle <turn-checkpoint@openwaggle\.invalid> \d+ \+0000 \/ OpenWaggle <turn-checkpoint@openwaggle\.invalid> \d+ \+0000$/u,
+    )
   })
 
   it('includes tracked modifications and deletions', async () => {

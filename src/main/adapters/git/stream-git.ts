@@ -91,8 +91,10 @@ export async function streamGitOutput(
   // Hooks and credential helpers run with the user's PATH.
   await desktopShellEnvironmentReady()
   return new Promise<number>((resolve) => {
+    const env = gitChildEnvironment()
     const child = spawn('git', args, {
       cwd,
+      ...(env ? { env } : {}),
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: timeoutMs,
     })
