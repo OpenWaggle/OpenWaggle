@@ -34,7 +34,7 @@ export const NAVIGATOR_ROOT_ID = ''
  * A rename, pure or with edits, is renamed, as its card's "old → new" says. Pierre's card reads a
  * copy as a rename too, so the navigator does; no diff the panel reads asks Git for copies.
  */
-function changeStatus(diff: string): FileChangeStatus {
+function changeStatus(diff: string) {
   const added = diff.includes('\nnew file mode ')
   const deleted = diff.includes('\ndeleted file mode ')
   if (added && deleted) return 'modified'
