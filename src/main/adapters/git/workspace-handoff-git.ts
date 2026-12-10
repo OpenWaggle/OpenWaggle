@@ -1,13 +1,16 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { copyFile, mkdtemp, rm, stat, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
 import { runGit } from './run-git'
+import { missingFilterPrograms, missingFilterSentence } from './workspace-handoff-required-filters'
 
 export const ZERO_OBJECT_ID = '0'.repeat(40)
 /** The subjects of a snapshot's two commits: the index's, then the files' on top of it. */
 export const SNAPSHOT_INDEX_SUBJECT = 'openwaggle-workspace-handoff-index'
 export const SNAPSHOT_WORKTREE_SUBJECT = 'openwaggle-workspace-handoff-worktree'
+
+const MILLISECONDS_PER_SECOND = 1000
 
 /** Git's default context. With none, `git apply` refuses a hunk inside a file. */
 const PATCH_CONTEXT = '--unified=3'
@@ -61,23 +64,34 @@ export async function snapshotCommit(input: {
   )
 }
 
-export async function indexTree(workingPath: string) {
-  return requiredGit(workingPath, ['write-tree'], 'Writing Workspace index snapshot')
+/**
+ * A copy of the checkout's index at `indexFile`, so a command reads the index with what it knows
+ * of each file (size, times, the flags a person set) and writes none of it back. Its time is the
+ * index's own, cut to the second: Git reads again any file not older than its index.
+ */
+async function copyIndex(workingPath: string, indexFile: string) {
+  const real = await requiredGit(
+    workingPath,
+    ['rev-parse', '--path-format=absolute', '--git-path', 'index'],
+    'Finding the Workspace index',
+  )
+  // A checkout with nothing staged yet has no index file; Git reads a missing one as empty.
+  const written = await stat(real).catch(() => null)
+  if (!written) return
+  await copyFile(real, indexFile)
+  await utimes(indexFile, written.atime, Math.floor(written.mtimeMs / MILLISECONDS_PER_SECOND))
 }
 
-/** The tree of a checkout's files: `baseTree`, then every file as `git add -A` reads it. */
-async function worktreeTree(workingPath: string, baseTree: string) {
-  const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-'))
-  const indexFile = path.join(scratchRoot, 'index')
-  const env = { GIT_INDEX_FILE: indexFile }
-  try {
-    await requiredGitWithEnv(workingPath, ['read-tree', baseTree], env, 'Reading Workspace index')
-    // No pathspec: -A alone takes the whole tree, and GIT_LITERAL_PATHSPECS makes ":/" a file name.
-    await requiredGitWithEnv(workingPath, ['add', '-A'], env, 'Snapshotting Workspace files')
-    return await requiredGitWithEnv(workingPath, ['write-tree'], env, 'Writing Workspace snapshot')
-  } finally {
-    await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
-  }
+/** Reads every file into the index copy, as `git add -A` reads them. */
+async function addFiles(workingPath: string, env: Readonly<Record<string, string>>) {
+  // No pathspec: -A alone takes the whole tree, and GIT_LITERAL_PATHSPECS makes ":/" a file name.
+  const added = await runGit(workingPath, ['add', '-A'], { env })
+  if (added.code === 0) return
+  const [missing] = await missingFilterPrograms(workingPath, 'clean')
+  if (missing) throw new Error(missingFilterSentence(missing, 'this Workspace'))
+  throw new Error(
+    `Snapshotting Workspace files failed: ${added.stderr.trim() || 'Git returned an error.'}`,
+  )
 }
 
 /**
@@ -85,10 +99,34 @@ async function worktreeTree(workingPath: string, baseTree: string) {
  * comparison with it read both this way: `git add -A` leaves a path it does not read as its base
  * has it (a staged file an ignore rule matches, a submodule that is not checked out), so over
  * another base the same files gave another tree.
+ *
+ * Both are read through a copy of the index, which holds what Git knows of each file. A file that
+ * has not changed since Git last read it is therefore not read again: its filter does not run, so
+ * a checkout whose large files go through a filter hands off without it. And a file a person
+ * marked assume-unchanged or skip-worktree is taken as the index has it, as `git status` takes it.
  */
 export async function workspaceTrees(workingPath: string) {
-  const index = await indexTree(workingPath)
-  return { indexTree: index, worktreeTree: await worktreeTree(workingPath, index) }
+  const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-'))
+  const env = { GIT_INDEX_FILE: path.join(scratchRoot, 'index') }
+  try {
+    await copyIndex(workingPath, env.GIT_INDEX_FILE)
+    const indexTree = await requiredGitWithEnv(
+      workingPath,
+      ['write-tree'],
+      env,
+      'Writing Workspace index snapshot',
+    )
+    await addFiles(workingPath, env)
+    const worktreeTree = await requiredGitWithEnv(
+      workingPath,
+      ['write-tree'],
+      env,
+      'Writing Workspace snapshot',
+    )
+    return { indexTree, worktreeTree }
+  } finally {
+    await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
+  }
 }
 
 export async function applyTreeDelta(input: {

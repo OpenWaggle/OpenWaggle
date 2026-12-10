@@ -13,6 +13,7 @@ import {
   ZERO_OBJECT_ID,
 } from './workspace-handoff-git'
 import { snapshotMessage, type SubmoduleEntry } from './workspace-handoff-manifest'
+import { assertFiltersCanWrite } from './workspace-handoff-required-filters'
 import { carrySubmodules } from './workspace-handoff-submodule-apply'
 import {
   type CarryProgress,
@@ -26,6 +27,7 @@ import {
 } from './workspace-handoff-submodule-capture'
 import { assertSubmodulesFitTarget } from './workspace-handoff-submodule-guard'
 import { submoduleLinks } from './workspace-handoff-submodule-state'
+import { treeChanges, writesRegularFile } from './workspace-handoff-tree-files'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
 export interface WorkspaceHandoffSeed {
@@ -176,6 +178,10 @@ export async function applyWorkspaceHandoffSeed(input: {
   if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
+  await assertFiltersCanWrite(input.workingPath, async () => {
+    const changes = await treeChanges(input.projectPath, input.sourceHead, input.snapshotRef)
+    return changes.filter(writesRegularFile).map((change) => change.path)
+  })
 
   // A refusal from here on leaves the target as it was: what was applied is taken back first.
   const applied = { index: false, worktree: false }
