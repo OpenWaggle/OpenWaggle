@@ -12,6 +12,7 @@ import {
   commitInSubmodule,
   createHandoffRepository,
   git,
+  gitAsTester,
   openWaggleRefs,
   REAL_GIT_TEST_TIMEOUT_MS,
   stageSubmodule,
@@ -158,6 +159,24 @@ describe('a Workspace handoff capture with submodules', () => {
 
       await expect(openWaggleRefs(first.folder)).resolves.toBe('')
       await expect(openWaggleRefs(second.folder)).resolves.toBe('')
+      await expect(openWaggleRefs(repository)).resolves.toBe('')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // A snapshot ref must not stay because the record in its commit cannot be read.
+  it(
+    'releases a snapshot whose record of its submodules cannot be read',
+    async () => {
+      const odd = await gitAsTester(repository, [
+        ...['commit-tree', '-p', 'HEAD', '-m', 'openwaggle-workspace-handoff-worktree'],
+        ...['-m', 'not a record', 'HEAD^{tree}'],
+      ])
+      const snapshotRef = 'refs/openwaggle/workspace-handoffs/odd'
+      await git(repository, ['update-ref', snapshotRef, odd])
+
+      await releaseWorkspaceHandoffSeed(repository, snapshotRef)
+
       await expect(openWaggleRefs(repository)).resolves.toBe('')
     },
     REAL_GIT_TEST_TIMEOUT_MS,

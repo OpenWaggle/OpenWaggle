@@ -12,18 +12,18 @@ import {
   workspaceTrees,
   ZERO_OBJECT_ID,
 } from './workspace-handoff-git'
-import {
-  readSnapshotSubmodules,
-  snapshotMessage,
-  type SubmoduleEntry,
-} from './workspace-handoff-manifest'
+import { snapshotMessage, type SubmoduleEntry } from './workspace-handoff-manifest'
 import { carrySubmodules } from './workspace-handoff-submodule-apply'
 import {
   type CarryProgress,
   planSubmoduleCarries,
   submodulesCarried,
 } from './workspace-handoff-submodule-carry'
-import { captureSubmoduleSeeds, releaseSubmoduleSeeds } from './workspace-handoff-submodule-capture'
+import {
+  captureSubmoduleSeeds,
+  releaseRecordedSubmoduleSeeds,
+  releaseSubmoduleSeeds,
+} from './workspace-handoff-submodule-capture'
 import { assertSubmodulesFitTarget } from './workspace-handoff-submodule-guard'
 import { submoduleLinks } from './workspace-handoff-submodule-state'
 
@@ -207,10 +207,7 @@ export async function applyWorkspaceHandoffSeed(input: {
 
 /** Deletes a snapshot's ref, and first the refs of the submodule snapshots it records. */
 export async function releaseWorkspaceHandoffSeed(projectPath: string, snapshotRef: string) {
-  const anchored = await runGit(projectPath, ['rev-parse', '--verify', '--quiet', snapshotRef])
-  if (anchored.code === 0) {
-    await releaseSubmoduleSeeds(await readSnapshotSubmodules(projectPath, snapshotRef))
-  }
+  await releaseRecordedSubmoduleSeeds(projectPath, snapshotRef)
   await requiredGit(
     projectPath,
     ['update-ref', '-d', snapshotRef],

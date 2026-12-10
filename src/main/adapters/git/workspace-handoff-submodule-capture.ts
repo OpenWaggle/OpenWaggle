@@ -8,7 +8,12 @@ import {
   workspaceTrees,
   ZERO_OBJECT_ID,
 } from './workspace-handoff-git'
-import { isCarried, type SubmoduleEntry } from './workspace-handoff-manifest'
+import { runGit } from './run-git'
+import {
+  isCarried,
+  readSnapshotSubmodules,
+  type SubmoduleEntry,
+} from './workspace-handoff-manifest'
 import { refuseNestedChanges } from './workspace-handoff-submodule-guard'
 import {
   checkoutGitDir,
@@ -173,4 +178,21 @@ export async function releaseSubmoduleSeeds(entries: readonly SubmoduleEntry[]) 
       })
     }),
   )
+}
+
+/**
+ * Releases the submodule snapshots a handoff snapshot records. A snapshot whose record cannot be
+ * read is released all the same: its ref must not stay because of it.
+ */
+export async function releaseRecordedSubmoduleSeeds(projectPath: string, snapshotRef: string) {
+  const anchored = await runGit(projectPath, ['rev-parse', '--verify', '--quiet', snapshotRef])
+  if (anchored.code !== 0) return
+  try {
+    await releaseSubmoduleSeeds(await readSnapshotSubmodules(projectPath, snapshotRef))
+  } catch (error) {
+    logger.warn('Could not read the submodules of a handoff snapshot to release them', {
+      snapshotRef,
+      error: String(error),
+    })
+  }
 }
