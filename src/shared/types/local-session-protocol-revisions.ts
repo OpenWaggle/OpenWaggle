@@ -136,7 +136,9 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 36 lets a rejected outcome say why in a sentence for the person (`message`): a refused
  * Workspace handoff names the submodule, or the state of the target Workspace, that stopped it,
  * and the desktop app shows that sentence where the handoff was asked for. A revision-35 client
- * decodes rejected outcomes exactly and would reject one that carries it.
+ * decodes rejected outcomes exactly and would reject one that carries it. Settings > Worktrees
+ * also names work in a submodule that Remove would refuse (`submodule-work`, which Automatic
+ * worktree removal keeps), a kind a revision-35 window does not know.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

@@ -9,7 +9,15 @@ import {
   submoduleLayout,
 } from './workspace-handoff-submodule-state'
 import type { GitWorktreeRemovePayload } from '@shared/types/git'
+import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { uncommittedWorkRefusal, worktreeFailure } from './worktree-failures'
+
+/**
+ * Submodules read at once for one worktree. Reading one runs up to three Git processes, and the
+ * Settings > Worktrees list reads several worktrees, so a repository with many submodules must
+ * not start a process for every one of them at once.
+ */
+const SUBMODULE_READ_CONCURRENCY = 4
 
 /** The mode of an index entry that names a submodule's commit. */
 const GITLINK_MODE = '160000 '
@@ -39,8 +47,10 @@ async function checkedOutSubmodules(worktreePath: string) {
       checkoutRoot(worktreePath),
       checkoutGitDir(worktreePath),
     ])
-    const found = await Promise.all(
-      paths.map(async (submodulePath) => {
+    const found = await mapWithConcurrency(
+      paths,
+      SUBMODULE_READ_CONCURRENCY,
+      async (submodulePath) => {
         const folder = submoduleFolder(root, submodulePath)
         const checkout = await inspectSubmoduleCheckout(folder)
         if (checkout === null) return null
@@ -52,7 +62,7 @@ async function checkedOutSubmodules(worktreePath: string) {
           checkout,
           ownsRepository: layout.kind !== 'elsewhere',
         }
-      }),
+      },
     )
     return found.filter((submodule) => submodule !== null)
   } catch {
@@ -124,4 +134,16 @@ export async function checkWorktreeRemoval(
   const refusal =
     (await uncommittedWorkRefusal(worktreePath)) ?? (await submoduleWorkRefusal(submodules))
   return { refusal, force: payload.force ? ['--force', '--force'] : ['--force'] }
+}
+
+/**
+ * What Remove would refuse a worktree with for its submodules, from the same check, or null. The
+ * Settings > Worktrees list asks it, so it never calls a worktree safe that Remove then refuses.
+ */
+export function submoduleRemovalRefusal(worktreePath: string) {
+  return checkWorktreeRemoval(worktreePath, { path: worktreePath }).then(
+    (checked) => checked.refusal?.message ?? null,
+    // A worktree whose submodules cannot be read is kept, as removal keeps it.
+    () => 'Its submodules could not be checked, so removing it could lose their work.',
+  )
 }

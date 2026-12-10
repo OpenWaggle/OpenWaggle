@@ -42,6 +42,7 @@ const gitLayer = Layer.succeed(
     validateRemoval: () => Effect.die('not used'),
     countUnpublishedCommits: () => Effect.die('not used'),
     countUncommittedChanges: () => Effect.die('not used'),
+    checkSubmoduleRemoval: () => Effect.die('not used'),
     applicationCheckout: () => Effect.die('not used'),
     inspectLinkedWorktree: () => Effect.die('not used'),
   }),

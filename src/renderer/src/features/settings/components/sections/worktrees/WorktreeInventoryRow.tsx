@@ -11,6 +11,7 @@ import { api } from '@/shared/lib/ipc'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
 import type { WorktreeRemovalRequest } from './use-worktree-removal'
+import { forcedLabel, forcedRemoval } from './worktree-forced-removal'
 import {
   archivedAgo,
   attentionLabel,
@@ -40,13 +41,6 @@ function request(entry: WorktreeInventoryEntry, options: Partial<WorktreeRemoval
     force: false,
     ...options,
   }
-}
-
-function hasAttention(
-  entry: WorktreeInventoryEntry,
-  kind: WorktreeInventoryEntry['attention'][number]['kind'],
-) {
-  return entry.attention.some((attention) => attention.kind === kind)
 }
 
 /** What stops even Archive & remove: a Run, a terminal, an Action, the open project, the app. */
@@ -188,23 +182,6 @@ function InlineRemove(props: {
       </Button>
     </span>
   )
-}
-
-/**
- * The forced removal a row offers: discarding changes, ignoring Git's lock, or both. A locked
- * worktree whose changes Git could not report may have some, so it is offered as a discard.
- */
-function forcedRemoval(entry: WorktreeInventoryEntry) {
-  const ignoresLock = hasAttention(entry, 'locked')
-  const discardsChanges =
-    hasAttention(entry, 'uncommitted-changes') ||
-    (ignoresLock && entry.uncommittedChangeCount === null)
-  return { force: discardsChanges || ignoresLock, discardsChanges, ignoresLock }
-}
-
-function forcedLabel(forced: ReturnType<typeof forcedRemoval>) {
-  if (forced.discardsChanges) return 'Discard & remove'
-  return forced.ignoresLock ? 'Unlock & remove' : 'Remove'
 }
 
 function RowAction(props: Pick<WorktreeRowProps, 'entry' | 'busy' | 'onRemove' | 'onConfirm'>) {

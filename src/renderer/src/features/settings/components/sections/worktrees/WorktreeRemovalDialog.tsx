@@ -61,6 +61,9 @@ function forcedConsequence(request: WorktreeRemovalRequest) {
   if (request.ignoresLock && !request.discardsChanges) {
     return `Its folder is deleted, including ignored files such as .env and node_modules.${lock} OpenWaggle still refuses if it has uncommitted changes. The branch is kept.`
   }
+  if (request.submoduleWork) {
+    return `Its folder is deleted with any uncommitted changes, and with the repositories of its submodules and any commits only they hold, which cannot be undone.${lock} The branch and its commits are kept.`
+  }
   return `Its folder is deleted with any uncommitted changes, which cannot be undone.${lock} The branch and its commits are kept.`
 }
 
@@ -190,6 +193,11 @@ export function WorktreeRemovalDialog(props: {
         <p className="mt-2 text-xs leading-5 text-text-secondary">
           {removalConsequence(props.request)}
         </p>
+        {props.request.submoduleWork && forcedFor(props.request) ? (
+          <p role="alert" className="mt-2 text-xs leading-5 text-warning">
+            {props.request.submoduleWork}
+          </p>
+        ) : null}
         {preview.isPending ? (
           <p className="mt-3 flex items-center gap-2 text-xs text-text-tertiary">
             <Spinner size="sm" /> Checking the worktree…

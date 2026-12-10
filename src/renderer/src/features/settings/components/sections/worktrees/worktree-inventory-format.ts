@@ -32,25 +32,29 @@ export function archivedAgo(archivedAt: number, now: number) {
 
 /** One short reason a worktree needs a decision before it can go. */
 export function attentionLabel(attention: WorktreeAttention) {
-  return match(attention)
-    .with({ kind: 'open-sessions' }, ({ count }) =>
-      count === 1
-        ? 'A Session that is not archived uses it'
-        : `${String(count)} open Sessions use it`,
-    )
-    .with({ kind: 'uncommitted-changes' }, ({ count }) =>
-      plural(count, 'uncommitted change', 'uncommitted changes'),
-    )
-    .with(
-      { kind: 'unpublished-commits' },
-      ({ count }) => `${plural(count, 'commit is', 'commits are')} not on a remote`,
-    )
-    .with({ kind: 'cleanup-failed' }, () => 'Workspace cleanup failed')
-    .with({ kind: 'locked' }, () => 'Locked by Git')
-    .with({ kind: 'unknown-state' }, () => 'Git could not report its changes')
-    .with({ kind: 'unmanaged' }, () => 'Created outside OpenWaggle')
-    .with({ kind: 'unrecorded' }, () => 'Not recorded by this OpenWaggle profile')
-    .exhaustive()
+  return (
+    match(attention)
+      .with({ kind: 'open-sessions' }, ({ count }) =>
+        count === 1
+          ? 'A Session that is not archived uses it'
+          : `${String(count)} open Sessions use it`,
+      )
+      .with({ kind: 'uncommitted-changes' }, ({ count }) =>
+        plural(count, 'uncommitted change', 'uncommitted changes'),
+      )
+      .with(
+        { kind: 'unpublished-commits' },
+        ({ count }) => `${plural(count, 'commit is', 'commits are')} not on a remote`,
+      )
+      // What Remove would refuse it with, so the row and the button say the same thing.
+      .with({ kind: 'submodule-work' }, ({ message }) => message)
+      .with({ kind: 'cleanup-failed' }, () => 'Workspace cleanup failed')
+      .with({ kind: 'locked' }, () => 'Locked by Git')
+      .with({ kind: 'unknown-state' }, () => 'Git could not report its changes')
+      .with({ kind: 'unmanaged' }, () => 'Created outside OpenWaggle')
+      .with({ kind: 'unrecorded' }, () => 'Not recorded by this OpenWaggle profile')
+      .exhaustive()
+  )
 }
 
 /** Why Automatic worktree removal kept a worktree that is past its days. */
@@ -59,6 +63,7 @@ export function keptReasonLabel(reason: AutomaticWorktreeRemovalKeptReason) {
     .with('in-use', () => 'it is in use')
     .with('uncommitted-changes', () => 'it has uncommitted changes')
     .with('unpublished-commits', () => 'it has commits that are not on a remote')
+    .with('submodule-work', () => 'a submodule holds work that removing it would lose')
     .with('cleanup-failed', () => 'its Workspace cleanup failed')
     .with('locked', () => 'Git has it locked')
     .with('unknown-state', () => 'Git could not report its changes')
