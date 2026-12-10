@@ -81,7 +81,7 @@ describe("a Turn section's path", () => {
    */
   it.each([
     [RENAMED_TO_TRAILING_SPACE_DIFF, 'zz end '],
-    [RENAMED_TO_TRAILING_LINE_SEPARATOR_DIFF, 'zz end '],
+    [RENAMED_TO_TRAILING_LINE_SEPARATOR_DIFF, 'zz end\u2028'],
   ])('keeps the end of a name a last-section rename gives', (diff, path) => {
     expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => row.path)).toEqual([path])
     expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([{ path, additions: 0, deletions: 0 }])
