@@ -182,9 +182,13 @@ describe('a Workspace handoff refused after its patches reached the target', () 
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
-  // Git stops halfway through writing: a.txt is written, then notes cannot replace a folder.
+  /*
+   * Git stops halfway through writing: src/e.txt is removed to be written again, a.txt and
+   * deep/b.txt are written, then notes cannot replace a folder. Git's reverse apply refused all
+   * of it, and the target kept the two files and lost the third.
+   */
   it(
-    'says the target is not back, and forces nothing, when a half-written apply cannot be undone',
+    'puts back, path by path, what a half-written apply left',
     async () => {
       const target = await existingCheckout()
       await fs.mkdir(path.join(target, 'notes'))
@@ -192,8 +196,54 @@ describe('a Workspace handoff refused after its patches reached the target', () 
       await fs.writeFile(at('src', 'e.txt'), 'two\n')
       await git(repository, ['add', 'src/e.txt'])
       await fs.writeFile(at('a.txt'), 'a\n')
+      await fs.mkdir(at('deep'))
+      await fs.writeFile(at('deep', 'b.txt'), 'b\n')
       await fs.writeFile(at('notes'), 'a file where the target has a folder\n')
       const source = await capture(repository, 'refused-half-written')
+      const apply = () =>
+        applyWorkspaceHandoffSeed({
+          projectPath: repository,
+          workingPath: target,
+          sourceHead: source.sourceHead,
+          snapshotRef: source.snapshotRef,
+        })
+
+      const refusal = await refusalOf(apply)
+
+      expect(refusal).toContain('Applying Workspace handoff worktree patch failed')
+      expect(refusal).not.toContain(NOT_PUT_BACK)
+      await expect(statusWithIgnored(target)).resolves.toBe('!! notes/')
+      await expect(fs.readFile(path.join(target, 'notes', 'keep.log'), 'utf8')).resolves.toBe(
+        'mine\n',
+      )
+      await expect(fs.access(path.join(target, 'deep'))).rejects.toThrow()
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('one\n')
+
+      // With the folder out of the way, the same handoff now applies.
+      await fs.rm(path.join(target, 'notes'), { recursive: true })
+      await expect(refusalOf(apply)).resolves.toBe('applied')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Someone wrote a.txt after the apply stopped: it is theirs now, and it alone stays.
+  it(
+    'leaves a path that no longer holds what the half-written apply wrote, and says so',
+    async () => {
+      const target = await existingCheckout()
+      await fs.mkdir(path.join(target, 'notes'))
+      await fs.writeFile(path.join(target, 'notes', 'keep.log'), 'mine\n')
+      await fs.writeFile(at('a.txt'), 'a\n')
+      await fs.mkdir(at('deep'))
+      await fs.writeFile(at('deep', 'b.txt'), 'b\n')
+      await fs.writeFile(at('notes'), 'a file where the target has a folder\n')
+      const source = await capture(repository, 'refused-half-written-changed')
+      // Stands in for the person, who cannot write between the apply and its undo in a test: a
+      // filter that puts other bytes on disk for a.txt than the handoff holds for it.
+      await fs.writeFile(at('.git', 'info', 'attributes'), 'a.txt filter=theirs\n')
+      await git(repository, ['config', 'filter.theirs.clean', 'cat'])
+      await git(repository, ['config', 'filter.theirs.smudge', 'cat >/dev/null; echo theirs'])
+      const theirs = path.join(target, 'a.txt')
 
       const refusal = await refusalOf(() =>
         applyWorkspaceHandoffSeed({
@@ -205,12 +255,9 @@ describe('a Workspace handoff refused after its patches reached the target', () 
       )
 
       expect(refusal).toContain('Applying Workspace handoff worktree patch failed')
-      expect(refusal).toContain(NOT_PUT_BACK)
-      await expect(fs.readFile(path.join(target, 'notes', 'keep.log'), 'utf8')).resolves.toBe(
-        'mine\n',
-      )
-      // The index patch had applied whole, so it is taken back; what Git wrote of the other stays.
-      await expect(git(target, ['diff', '--cached', '--name-only'])).resolves.toBe('')
+      expect(refusal).toContain(`${NOT_PUT_BACK}: its files still differ from the ones it had.`)
+      await expect(fs.readFile(theirs, 'utf8')).resolves.toBe('theirs\n')
+      await expect(fs.access(path.join(target, 'deep'))).rejects.toThrow()
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

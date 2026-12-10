@@ -1,5 +1,6 @@
 import { applyTreeDelta, workspaceTrees } from './workspace-handoff-git'
 import { type IndexFlags, readIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
+import { undoWrittenPaths } from './workspace-handoff-path-undo'
 import type { CarryProgress } from './workspace-handoff-submodule-carry'
 import { undoSubmoduleCarries } from './workspace-handoff-submodule-undo'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
@@ -25,11 +26,12 @@ interface RefusedApply {
 
 /**
  * Puts a target back as it was before a refused apply, and throws when it is not. A submodule the
- * apply checked out is removed with its repository; one it moved is moved back. Each patch that
- * was written whole is applied in reverse, from the handoff's tree to the target's tree before
- * the apply. `git apply` writes a patch only when every file it names holds what that patch
- * expects, here what the handoff wrote, so nothing the target held before is discarded: a file
- * someone changed since, or a patch Git stopped halfway through writing, stays as it is.
+ * apply checked out is removed with its repository; one it moved is moved back. A patch that was
+ * written whole is applied in reverse, from the handoff's tree to the target's tree before the
+ * apply. `git apply` writes a patch only when every file it names holds what that patch expects,
+ * here what the handoff wrote, so nothing the target held before is discarded: when someone has
+ * changed one of the files since, all stay as they are. A worktree patch that Git stopped halfway
+ * is taken back path by path ({@link undoWrittenPaths}), under the same rule for each path.
  */
 async function undoRefusedApply(refused: RefusedApply) {
   // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
@@ -45,6 +47,13 @@ async function undoRefusedApply(refused: RefusedApply) {
       from: refused.snapshotRef,
       to: refused.before.worktreeTree,
       operation: 'Workspace handoff worktree undo patch',
+    })
+  } else {
+    await undoWrittenPaths({
+      projectPath: refused.projectPath,
+      workingPath: refused.workingPath,
+      before: refused.before.worktreeTree,
+      written: refused.snapshotRef,
     })
   }
   await applyTreeDelta({
