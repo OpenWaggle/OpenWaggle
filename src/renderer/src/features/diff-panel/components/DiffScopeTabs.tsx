@@ -138,13 +138,23 @@ export function DiffScopeTabs({
         >
           {turns.map((turn) => (
             <option key={turn.turnId} value={turn.turnId}>
-              {`Turn ${String(turn.turnIndex + 1)} (+${String(turn.insertions)} −${String(turn.deletions)})`}
+              {turnLabel(turn)}
             </option>
           ))}
         </Select>
       ) : null}
     </div>
   )
+}
+
+/**
+ * A turn that added and removed no line (only a binary file, a file mode or a name changed) is
+ * named without counts, as the chat card shows no total and the navigator no counts for it.
+ */
+function turnLabel(turn: TurnCheckpointSummary) {
+  const name = `Turn ${String(turn.turnIndex + 1)}`
+  if (turn.insertions === 0 && turn.deletions === 0) return name
+  return `${name} (+${String(turn.insertions)} −${String(turn.deletions)})`
 }
 
 function tabClass(active: boolean) {
