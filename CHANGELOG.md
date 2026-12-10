@@ -210,10 +210,11 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
-## [1.0.0-beta.54] - 2026-12-09
+## [1.0.0-beta.54] - 2026-12-10
 
 ### Features
 
+- **session-host:** the Session Host owns git, files, terminals and sign-in ([#599](https://github.com/OpenWaggle/OpenWaggle/pull/599))
 - **stats:** measure campaigns with weekly totals, install script counts and a heard-from question ([#609](https://github.com/OpenWaggle/OpenWaggle/pull/609))
 
 ### Fixes
