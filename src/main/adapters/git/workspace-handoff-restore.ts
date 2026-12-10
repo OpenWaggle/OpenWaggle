@@ -1,3 +1,4 @@
+import { indexFlagsInPlace, planIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
 import {
   applyTreeDelta,
   requiredGit,
@@ -33,16 +34,21 @@ export async function restoreWorkspaceHandoffSeed(input: {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed after the handoff state was applied.')
   }
-  const [current, applied, target, submodules] = await Promise.all([
+  const [current, applied, target, submodules, flags] = await Promise.all([
     workspaceTrees(input.workingPath),
     snapshotTrees(input.projectPath, input.appliedSnapshotRef, 'applied handoff'),
     snapshotTrees(input.projectPath, input.targetSnapshotRef, 'target rollback'),
     planSubmoduleRollback(input),
+    planIndexFlags({ ...input, snapshotRef: input.targetSnapshotRef }),
   ])
-  if (sameTrees(current, target) && (await submodulesRolledBack(submodules))) return
-  if (!sameTrees(current, applied) || !(await submodulesStillApplied(submodules))) {
+  const isBack = sameTrees(current, target) && (await submodulesRolledBack(submodules))
+  if (isBack && indexFlagsInPlace(flags)) return
+  const stillApplied = sameTrees(current, applied) && (await submodulesStillApplied(submodules))
+  if (!isBack && !stillApplied) {
     throw new Error('Target Workspace changed after handoff apply; rollback preserved user edits.')
   }
+  if (flags) await setIndexFlags(input.workingPath, flags.before, flags.wanted)
+  if (isBack) return
 
   // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
   await rollBackSubmodules(submodules)

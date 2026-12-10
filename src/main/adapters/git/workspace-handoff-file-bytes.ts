@@ -7,6 +7,7 @@ import {
   snapshotCommit,
   type Trees,
 } from './workspace-handoff-git'
+import { indexFlagsRecord, readIndexFlags } from './workspace-handoff-index-flags'
 import {
   checkoutTop,
   hashFiles,
@@ -55,7 +56,7 @@ async function sourceBytesTree(workingPath: string, head: string, worktreeTree: 
 /**
  * The commits of a snapshot of a checkout at `head`, and the last of them, which a ref keeps: the
  * index on `head`, then the files on the index. The files' commit has a second parent whose tree
- * is {@link sourceBytesTree}.
+ * is {@link sourceBytesTree}, and whose message records the index's flags.
  */
 export async function snapshotCommits(input: {
   readonly workingPath: string
@@ -76,7 +77,7 @@ export async function snapshotCommits(input: {
     workingPath,
     tree: await sourceBytesTree(workingPath, input.head, input.trees.worktreeTree),
     parents: [index],
-    message: SNAPSHOT_FILES_SUBJECT,
+    message: `${SNAPSHOT_FILES_SUBJECT}\n\n${indexFlagsRecord(await readIndexFlags(workingPath))}`,
     operation: `Keeping the files of the ${input.label} handoff snapshot`,
   })
   return snapshotCommit({

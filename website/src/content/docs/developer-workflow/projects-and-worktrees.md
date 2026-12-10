@@ -14,6 +14,8 @@ The row above the message box has two controls. The left one picks the workspace
 
 Both are editable until you send the first message, and read-only after that. To work somewhere else, start another session. An agent or the CLI can still move a session with `handoff`. New sessions start with the default from **Settings > Worktrees**, which is **Current checkout** unless you change it.
 
+A handoff takes the session's uncommitted changes to the other workspace, staged and unstaged edits and new files included. Files that an ignore rule matches stay where they are, so a `.env` file or a `node_modules` folder is never copied to another checkout without you asking.
+
 Your checkout and a worktree are two folders on two branches, backed by one repository:
 
 ```mermaid

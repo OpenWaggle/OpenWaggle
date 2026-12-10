@@ -56,16 +56,23 @@ export async function snapshotCommit(input: {
   readonly message: string
   readonly operation: string
 }) {
-  return requiredGitWithEnv(
+  const committed = await runGit(
     input.workingPath,
+    // The message goes in on standard input: one that records many paths passes any argument's
+    // length.
     [
       ...['commit-tree', input.tree],
       ...input.parents.flatMap((parent) => ['-p', parent]),
-      ...['-m', input.message],
+      ...['-F', '-'],
     ],
-    SNAPSHOT_IDENTITY,
-    input.operation,
+    { env: SNAPSHOT_IDENTITY, input: `${input.message}\n` },
   )
+  if (committed.code !== 0) {
+    throw new Error(
+      `${input.operation} failed: ${committed.stderr.trim() || 'Git returned an error.'}`,
+    )
+  }
+  return committed.stdout.trim()
 }
 
 /**

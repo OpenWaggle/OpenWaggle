@@ -11,6 +11,12 @@ import {
   workspaceTrees,
   ZERO_OBJECT_ID,
 } from './workspace-handoff-git'
+import {
+  indexFlagsInPlace,
+  indexFlagsSet,
+  planIndexFlags,
+  setIndexFlags,
+} from './workspace-handoff-index-flags'
 import { snapshotMessage, type SubmoduleEntry } from './workspace-handoff-manifest'
 import { assertFiltersCanWrite } from './workspace-handoff-required-filters'
 import { carrySubmodules } from './workspace-handoff-submodule-apply'
@@ -153,14 +159,17 @@ export async function applyWorkspaceHandoffSeed(input: {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed before the handoff state was applied.')
   }
-  const [before, headTree, seed, carries] = await Promise.all([
+  const [before, headTree, seed, carries, flags] = await Promise.all([
     workspaceTrees(input.workingPath),
     requiredGit(input.workingPath, ['rev-parse', `${targetHead}^{tree}`], 'Reading target tree'),
     snapshotTrees(input.projectPath, input.snapshotRef, 'handoff'),
     planSubmoduleCarries(input),
+    planIndexFlags(input),
   ])
-  // Edits inside a submodule change no tree of the project, so the submodules are compared too.
-  if (sameTrees(before, seed) && (await submodulesCarried(carries))) return
+  // Edits inside a submodule and the index's flags change no tree of the project, so they are
+  // compared too.
+  const inPlace = sameTrees(before, seed) && indexFlagsInPlace(flags)
+  if (inPlace && (await submodulesCarried(carries))) return
   // Before the first write, and before the plain "dirty": a refusal names the submodule it is about.
   await assertSubmodulesFitTarget({
     ...input,
@@ -176,7 +185,7 @@ export async function applyWorkspaceHandoffSeed(input: {
   })
 
   // A refusal from here on leaves the target as it was: what was applied is taken back first.
-  const applied = { index: false, worktree: false }
+  const applied = { index: false, worktree: false, flags: false }
   const submodules: CarryProgress[] = []
   try {
     await applyTreeDelta({
@@ -198,7 +207,12 @@ export async function applyWorkspaceHandoffSeed(input: {
     })
     applied.worktree = true
     await carrySubmodules(carries, submodules)
-    if (!sameTrees(await workspaceTrees(input.workingPath), seed)) {
+    if (flags) {
+      applied.flags = true
+      await setIndexFlags(input.workingPath, flags.before, flags.wanted)
+    }
+    const carried = sameTrees(await workspaceTrees(input.workingPath), seed)
+    if (!carried || !(await indexFlagsSet(input.workingPath, flags))) {
       throw new Error('Target Workspace did not match the handoff snapshot after apply.')
     }
   } catch (refusal) {
@@ -207,6 +221,7 @@ export async function applyWorkspaceHandoffSeed(input: {
       workingPath: input.workingPath,
       snapshotRef: input.snapshotRef,
       before,
+      flagsBefore: flags?.before ?? null,
       applied,
       submodules,
     })

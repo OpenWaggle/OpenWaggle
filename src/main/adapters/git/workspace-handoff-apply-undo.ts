@@ -1,4 +1,5 @@
 import { applyTreeDelta, workspaceTrees } from './workspace-handoff-git'
+import { type IndexFlags, readIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
 import type { CarryProgress } from './workspace-handoff-submodule-carry'
 import { undoSubmoduleCarries } from './workspace-handoff-submodule-undo'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
@@ -10,8 +11,14 @@ interface RefusedApply {
   readonly snapshotRef: string
   /** The target's index and worktree trees before the apply. */
   readonly before: { readonly indexTree: string; readonly worktreeTree: string }
-  /** Which of the handoff's two patches `git apply` wrote whole. */
-  readonly applied: { readonly index: boolean; readonly worktree: boolean }
+  /** The target's index flags before the apply; null when the handoff sets none. */
+  readonly flagsBefore: IndexFlags | null
+  /** Which of the handoff's two patches `git apply` wrote whole, and whether it reached the flags. */
+  readonly applied: {
+    readonly index: boolean
+    readonly worktree: boolean
+    readonly flags: boolean
+  }
   /** The submodule carries that were begun, in order. */
   readonly submodules: readonly CarryProgress[]
 }
@@ -27,6 +34,10 @@ interface RefusedApply {
 async function undoRefusedApply(refused: RefusedApply) {
   // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
   await undoSubmoduleCarries(refused.submodules)
+  if (refused.applied.flags && refused.flagsBefore) {
+    const current = await readIndexFlags(refused.workingPath)
+    await setIndexFlags(refused.workingPath, current, refused.flagsBefore)
+  }
   if (refused.applied.worktree) {
     await applyWorktreeDelta({
       projectPath: refused.projectPath,
