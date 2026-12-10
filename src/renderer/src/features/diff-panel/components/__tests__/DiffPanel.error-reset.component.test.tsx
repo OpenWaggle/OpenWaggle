@@ -119,7 +119,7 @@ describe('ChatDiffPane error boundary', () => {
     expect(await shownDiff()).toHaveTextContent('src/app.ts')
   })
 
-  it('still catches a new Session’s own error, and Retry still renders again', async () => {
+  it('still catches a new Session’s own error, and Retry renders it once its answer is good', async () => {
     broken.add('/worktree-b')
     const { rerender } = render(pane('session-a', '/worktree-a'))
     await shownDiff()
@@ -129,26 +129,53 @@ describe('ChatDiffPane error boundary', () => {
 
     // The checkout's next answer lists the path once.
     broken.clear()
-    useUIStore.setState({ diffRefreshKey: 2 })
-    rerender(pane('session-b', '/worktree-b'))
-    expect(screen.getByRole('alert')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await shownDiff()).toHaveTextContent('src/app.ts')
   })
 
-  it('keeps the error screen on a refresh of the same Session, and the panel on a refetch', async () => {
+  /*
+   * QA round 15 (defect 14): the rows that threw were remembered for the checkout, so every
+   * remount drew them and threw again before its read answered. Retry, Refresh, leaving and coming
+   * back and a Turn all failed; only reloading the renderer recovered the panel.
+   */
+  it('reads again on Retry, and shows the error again after one read while the answer is bad', async () => {
     broken.add('/worktree-a')
-    const { rerender } = render(pane('session-a', '/worktree-a'))
+    render(pane('session-a', '/worktree-a'))
     await shownError()
-    useUIStore.setState({ diffRefreshKey: 2 })
-    rerender(pane('session-a', '/worktree-a'))
+    const reads = vi.mocked(api.getGitDiff).mock.calls.length
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await shownError()).toHaveTextContent('duplicate id')
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(api.getGitDiff).toHaveBeenCalledTimes(reads + 1)
     expect(screen.getByRole('alert')).toBeInTheDocument()
 
     broken.clear()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await shownDiff()).toHaveTextContent('src/app.ts')
+    expect(api.getGitDiff).toHaveBeenCalledTimes(reads + 2)
+  })
+
+  it('reads again on Refresh while the error screen is up', async () => {
+    broken.add('/worktree-a')
+    render(pane('session-a', '/worktree-a'))
+    await shownError()
+    broken.clear()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh diff' }))
+
+    expect(await shownDiff()).toHaveTextContent('src/app.ts')
+  })
+
+  it('does not remount a shown diff on a refetch of the same Session', async () => {
+    const { rerender } = render(pane('session-a', '/worktree-a'))
     const codeView = await shownDiff()
     const reads = vi.mocked(api.getGitDiff).mock.calls.length
-    act(() => useUIStore.setState({ diffRefreshKey: 3 }))
+
+    act(() => useUIStore.setState({ diffRefreshKey: 2 }))
     rerender(pane('session-a', '/worktree-a'))
 
     // The refetch ran into the same code view: the panel was not remounted.

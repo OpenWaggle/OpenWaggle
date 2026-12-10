@@ -1,6 +1,7 @@
 import { formatWorktreePathForDisplay } from '@shared/utils/worktree'
 import { RefreshCw, X } from 'lucide-react'
 import { DiffPanel } from '@/features/diff-panel/components'
+import { forgetDiffsOfTree } from '@/features/diff-panel/hooks'
 import { Button } from '@/shared/ui/Button'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
@@ -64,11 +65,24 @@ export function ChatDiffPane({ section, onClose, onOpenChangeRequest }: ChatDiff
         </div>
       </header>
 
-      {/* An error caught for one Session's diff is not the next Session's or checkout's. */}
+      {/*
+        An error caught for one Session's diff is not the next Session's or checkout's, and a
+        Refresh while it shows tries again; a new key clears only the error, so a shown diff is not
+        remounted. The rows that threw were remembered for the checkout and would throw again on
+        every remount, so a caught error forgets them and the next try reads git again.
+      */}
       <PanelErrorBoundary
         name="Diff"
         className="min-h-0 flex-1 overflow-hidden"
-        resetKey={JSON.stringify([section.sessionId, section.workingPath, section.repositoryPath])}
+        resetKey={JSON.stringify([
+          section.sessionId,
+          section.workingPath,
+          section.repositoryPath,
+          diffRefreshKey,
+        ])}
+        onError={() => {
+          if (section.workingPath !== null) forgetDiffsOfTree(section.workingPath)
+        }}
       >
         <DiffPanel
           session={section.session}

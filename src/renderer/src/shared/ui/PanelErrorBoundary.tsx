@@ -16,6 +16,8 @@ interface PanelErrorBoundaryProps {
    * new value clears the error screen; the children are not remounted.
    */
   readonly resetKey?: string
+  /** Called once a render error is caught, before anything renders the panel again. */
+  readonly onError?: () => void
 }
 
 interface PanelErrorBoundaryState {
@@ -56,6 +58,7 @@ export class PanelErrorBoundary extends Component<
       message: error.message,
       stack: errorInfo.componentStack,
     })
+    this.props.onError?.()
   }
 
   private readonly handleRetry = () => {
