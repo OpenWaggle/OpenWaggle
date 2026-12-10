@@ -18,7 +18,7 @@ const SECTION_START = /(?<=^|\n)diff --git /u
  * headers, so it needs no git invocation and no diff library.
  */
 export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
-  const normalized = diff.replace(/\r\n/g, '\n').trim()
+  const normalized = withoutOuterLineFeeds(diff.replace(/\r\n/g, '\n'))
   if (normalized.length === 0) return []
 
   const chunks = normalized.split(SECTION_START).filter((chunk) => chunk.trim().length > 0)
@@ -65,7 +65,7 @@ export function sumDeletions(files: readonly TurnDiffFileSummary[]) {
  * diff block + counts), so a Turn diff can render in the file-oriented panel.
  */
 export function splitUnifiedDiffIntoFileDiffs(diff: string) {
-  const normalized = diff.replace(/\r\n/g, '\n').trim()
+  const normalized = withoutOuterLineFeeds(diff.replace(/\r\n/g, '\n'))
   const files: GitFileDiff[] = []
   if (normalized.length === 0) return files
 
@@ -116,6 +116,14 @@ const BINARY_SECTION = /(?:^|\n)(?:Binary files [^\n]+ differ|GIT binary patch)(
 /** Whether Git printed a section as binary: its binary line, before any hunk, in place of lines. */
 export function isBinarySection(section: string) {
   return BINARY_SECTION.test(beforeFirstHunk(section))
+}
+
+/**
+ * The patch without the LFs around it, and nothing else: a trailing space, tab, CR, U+2028 or U+2029
+ * belongs to the last line, which is a pure rename's `rename to` line and so ends a name.
+ */
+function withoutOuterLineFeeds(patch: string) {
+  return patch.replace(/^\n+|\n+$/gu, '')
 }
 
 /** One patch after another, each starting on its own line. */

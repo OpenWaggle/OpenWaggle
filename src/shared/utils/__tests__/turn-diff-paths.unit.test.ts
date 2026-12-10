@@ -7,6 +7,8 @@ import {
   QUOTED_HEADER_ONLY_DIFF,
   QUOTED_NAMES_DIFF,
   RENAMED_AND_EDITED_DIFF,
+  RENAMED_TO_TRAILING_LINE_SEPARATOR_DIFF,
+  RENAMED_TO_TRAILING_SPACE_DIFF,
   SPACED_FOLDER_DIFF,
 } from './git-section-paths.test-fixtures'
 
@@ -71,5 +73,17 @@ describe("a Turn section's path", () => {
 
     expect(counted(splitUnifiedDiffIntoFileDiffs(SPACED_FOLDER_DIFF))).toEqual(expected)
     expect(counted(parseTurnDiffFilesFromUnifiedDiff(SPACED_FOLDER_DIFF))).toEqual(expected)
+  })
+
+  /*
+   * A pure rename ends with its `rename to` line, so as a Turn's last section its new name ends
+   * the patch, and trimming the whole patch cut a trailing space or U+2028 off the name.
+   */
+  it.each([
+    [RENAMED_TO_TRAILING_SPACE_DIFF, 'zz end '],
+    [RENAMED_TO_TRAILING_LINE_SEPARATOR_DIFF, 'zz end '],
+  ])('keeps the end of a name a last-section rename gives', (diff, path) => {
+    expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => row.path)).toEqual([path])
+    expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([{ path, additions: 0, deletions: 0 }])
   })
 })

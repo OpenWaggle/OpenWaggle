@@ -22,3 +22,13 @@ export const QUOTED_HEADER_ONLY_DIFF =
  */
 export const SPACED_FOLDER_DIFF =
   'diff --git a/a b/c/bin.dat b/a b/c/bin.dat\nindex bdc955b..8835708 100644\nBinary files a/a b/c/bin.dat and b/a b/c/bin.dat differ\ndiff --git a/a b/c/edit.txt b/a b/c/edit.txt\nindex 587be6b..975fbec 100644\n--- a/a b/c/edit.txt\t\n+++ b/a b/c/edit.txt\t\n@@ -1 +1 @@\n-x\n+y\ndiff --git a/a b/c/gone.txt b/a b/c/gone.txt\ndeleted file mode 100644\nindex 01058d8..0000000\n--- a/a b/c/gone.txt\t\n+++ /dev/null\n@@ -1 +0,0 @@\n-g\ndiff --git a/a b/c/mode.sh b/a b/c/mode.sh\nold mode 100644\nnew mode 100755\ndiff --git a/a b/c/move.txt b/a b/c/moved.txt\nsimilarity index 100%\nrename from a b/c/move.txt\nrename to a b/c/moved.txt\ndiff --git a/a b/c/new.txt b/a b/c/new.txt\nnew file mode 100644\nindex 0000000..8ba3a16\n--- /dev/null\n+++ b/a b/c/new.txt\t\n@@ -0,0 +1 @@\n+n\n'
+
+/*
+ * Pure renames whose new name ends in a space or in U+2028: a pure rename's last line is its
+ * `rename to` line, so as a Turn's last section its name ends the whole patch.
+ */
+export const RENAMED_TO_TRAILING_SPACE_DIFF =
+  'diff --git a/plain.txt b/zz end \nsimilarity index 100%\nrename from plain.txt\nrename to zz end \n'
+
+export const RENAMED_TO_TRAILING_LINE_SEPARATOR_DIFF =
+  'diff --git a/other.txt b/zz end\u2028\nsimilarity index 100%\nrename from other.txt\nrename to zz end\u2028\n'
