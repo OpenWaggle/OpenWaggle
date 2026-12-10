@@ -1,5 +1,6 @@
 import { StringDecoder } from 'node:string_decoder'
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
+import { renamedPathOf, unquoteGitPath } from '@shared/utils/git-patch-paths'
 import { DIFF_GIT_MAX_BUFFER, GIT_RAW_PATHS } from './status-constants'
 
 const DIFF_HEADER_PREFIX = 'diff --git '
@@ -7,55 +8,11 @@ const DIFF_HEADER_PREFIX = 'diff --git '
 const SIDE_PREFIX_LENGTH = 2
 /** `a/<path> b/<path>`: two halves of equal length around one space. */
 const HEADER_HALVES = 2
-/** Header lines that name the new path of a renamed or copied file, where the halves differ. */
-const NEW_PATH_LINES = ['rename to ', 'copy to '] as const
 /**
  * What a row costs in the answer besides its header and path: the JSON keys and counts. Counted
  * against the header budget so the number of rows is bounded as well as their text.
  */
 const ROW_OVERHEAD_UNITS = 64
-const OCTAL_RADIX = 8
-const OCTAL_DIGITS = 3
-const C_ESCAPES: Readonly<Record<string, number>> = {
-  a: 7,
-  b: 8,
-  t: 9,
-  n: 10,
-  v: 11,
-  f: 12,
-  r: 13,
-  '"': 34,
-  '\\': 92,
-}
-
-/** Git's C quoting of a path with special characters: `"b/a\nb"`, octal escapes for raw bytes. */
-function unquoteGitPath(quoted: string) {
-  const bytes: number[] = []
-  const encoder = new TextEncoder()
-  for (let index = 0; index < quoted.length; index += 1) {
-    const character = quoted.charAt(index)
-    if (character !== '\\') {
-      bytes.push(...encoder.encode(character))
-      continue
-    }
-    const next = quoted.charAt(index + 1)
-    const octal = quoted.slice(index + 1, index + 1 + OCTAL_DIGITS)
-    if (/^[0-7]{3}$/u.test(octal)) {
-      bytes.push(Number.parseInt(octal, OCTAL_RADIX))
-      index += OCTAL_DIGITS
-      continue
-    }
-    bytes.push(C_ESCAPES[next] ?? next.charCodeAt(0))
-    index += 1
-  }
-  return new TextDecoder().decode(new Uint8Array(bytes))
-}
-
-/** A path as Git writes it in a header line: C-quoted when it has special characters. */
-function headerPathText(text: string) {
-  return text.startsWith('"') && text.endsWith('"') ? unquoteGitPath(text.slice(1, -1)) : text
-}
-
 /**
  * A partial line is dropped as too long only past this many units too, so header lines (two paths
  * of at most a few KiB) are read whole after the content budget is spent.
@@ -74,12 +31,6 @@ export function diffHeaderPath(line: string) {
   const withoutQuotes = quoted ? second.slice(1, -1) : second
   const relative = withoutQuotes.slice(SIDE_PREFIX_LENGTH)
   return quoted ? unquoteGitPath(relative) : relative
-}
-
-/** The new path a `rename to` or `copy to` header line names, or null for another line. */
-function newPathOf(line: string) {
-  const prefix = NEW_PATH_LINES.find((candidate) => line.startsWith(candidate))
-  return prefix === undefined ? null : headerPathText(line.slice(prefix.length))
 }
 
 /**
@@ -185,7 +136,7 @@ export function createBoundedDiffParser(budget: DiffBudget) {
     if (file === null) return
     if (file.inHeader && !line.startsWith('@@')) {
       file.header.push(line)
-      file.path = newPathOf(line) ?? file.path
+      file.path = renamedPathOf(line) ?? file.path
       if (line.startsWith('Binary files ') || line === 'GIT binary patch') file.omitted = 'binary'
       return
     }

@@ -1,5 +1,6 @@
 import type { GitFileDiff } from '@shared/types/git'
-import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
+import { RENAMED_AND_EDITED_DIFF } from '@shared/utils/__tests__/git-section-paths.test-fixtures'
+import { mergeFileDiffsByPath, splitUnifiedDiffIntoFileDiffs } from '@shared/utils/turn-diff-parse'
 import { describe, expect, it } from 'vitest'
 import {
   createCodeViewItemDecorator,
@@ -253,6 +254,23 @@ describe('the card of a file whose type changed', () => {
       status: 'modified',
       additions: 2,
       deletions: 1,
+    })
+  })
+})
+
+describe('the card of a file renamed and edited in a Turn', () => {
+  // As in the Working tree and Branch tabs: the card is the new path's, Pierre names the old.
+  it('is the new path’s card, renamed from the old path', () => {
+    const [item, ...rest] = parseCodeViewItems(
+      splitUnifiedDiffIntoFileDiffs(RENAMED_AND_EDITED_DIFF),
+    )
+
+    expect(rest).toEqual([])
+    expect(item?.filePath).toBe('new.txt')
+    expect(item?.fileDiff).toMatchObject({
+      name: 'new.txt',
+      prevName: 'old.txt',
+      type: 'rename-changed',
     })
   })
 })

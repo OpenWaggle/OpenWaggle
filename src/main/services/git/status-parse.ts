@@ -1,5 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import type { GitChangedFile, GitFileDiff, GitFileStatus } from '@shared/types/git'
+import { sectionPath } from '@shared/utils/git-patch-paths'
 import { stripSurroundingQuotes } from './shared'
 import {
   GIT_NUMSTAT_PATH_OFFSET,
@@ -309,7 +310,7 @@ function buildChangedFile(entry: ParsedPorcelainEntry, lineStats: LineStats | un
 
 function parseUnifiedDiffChunk(chunk: string) {
   const lines = chunk.split('\n')
-  const filePath = getDiffChunkPath(lines[0] ?? '')
+  const filePath = sectionPath(lines) ?? (lines[0] ?? '').trim()
   if (!filePath) return null
 
   const stats = countDiffStats(lines.slice(1))
@@ -319,10 +320,6 @@ function parseUnifiedDiffChunk(chunk: string) {
     additions: stats.additions,
     deletions: stats.deletions,
   }
-}
-
-function getDiffChunkPath(header: string) {
-  return / b\/(.+)$/su.exec(header)?.[1] ?? header.trim()
 }
 
 function countDiffStats(lines: readonly string[]) {

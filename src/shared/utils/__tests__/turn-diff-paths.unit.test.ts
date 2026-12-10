@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import {
+  parseTurnDiffFilesFromUnifiedDiff,
+  splitUnifiedDiffIntoFileDiffs,
+} from '../turn-diff-parse'
+import {
+  QUOTED_HEADER_ONLY_DIFF,
+  QUOTED_NAMES_DIFF,
+  RENAMED_AND_EDITED_DIFF,
+} from './git-section-paths.test-fixtures'
+
+interface Counted {
+  readonly path: string
+  readonly additions: number
+  readonly deletions: number
+}
+
+/** Each row's path and counts, in code-unit order so the expectation does not hang on a locale. */
+function counted(rows: readonly Counted[]) {
+  return rows
+    .map((row) => [row.path, row.additions, row.deletions] as const)
+    .toSorted(([left], [right]) => (left < right ? -1 : 1))
+}
+
+describe("a Turn section's path", () => {
+  // The --- line came first and named the old path; the Working tree and Branch tabs name the new.
+  it('names a file renamed and edited by its new path, its patch keeping the old', () => {
+    const [row, ...rest] = splitUnifiedDiffIntoFileDiffs(RENAMED_AND_EDITED_DIFF)
+
+    expect(rest).toEqual([])
+    expect(row).toMatchObject({ path: 'new.txt', additions: 1, deletions: 1 })
+    expect(row?.diff).toContain('\nrename from old.txt\nrename to new.txt\n')
+    expect(parseTurnDiffFilesFromUnifiedDiff(RENAMED_AND_EDITED_DIFF)).toEqual([
+      { path: 'new.txt', additions: 1, deletions: 1 },
+    ])
+  })
+
+  /*
+   * Git C-quotes a name with a tab, a double quote, a backslash or a control character even with
+   * core.quotePath=false ("b/tab\there.txt"), and no path pattern matched it, so the file had no row.
+   */
+  it('gives a file whose name Git quotes its row, the name unquoted', () => {
+    const diff = `${QUOTED_NAMES_DIFF}${QUOTED_HEADER_ONLY_DIFF}`
+    const expected = [
+      ['\u0001ctl.txt', 1, 1],
+      ['back\\slash.txt', 1, 1],
+      ['quote"name.txt', 1, 1],
+      ['quoted\tbin.dat', 0, 0],
+      ['tab\there.txt', 1, 1],
+      ['tab\tmoved.txt', 0, 0],
+    ]
+
+    expect(counted(splitUnifiedDiffIntoFileDiffs(diff))).toEqual(expected)
+    expect(counted(parseTurnDiffFilesFromUnifiedDiff(diff))).toEqual(expected)
+  })
+})

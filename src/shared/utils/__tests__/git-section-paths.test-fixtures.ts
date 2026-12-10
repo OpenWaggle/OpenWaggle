@@ -1,0 +1,31 @@
+/**
+ * Real Git 2.53 output (`git -c core.quotePath=false diff --patch --find-renames main feature`) for
+ * the names a section's path must survive. Git C-quotes a name with a tab, a double quote, a
+ * backslash or a control character even with core.quotePath=false.
+ */
+
+/** old.txt renamed to new.txt and edited: its --- line names the old path. */
+export const RENAMED_AND_EDITED_DIFF =
+  'diff --git a/old.txt b/new.txt\nsimilarity index 79%\nrename from old.txt\nrename to new.txt\nindex b2f931a..17eb8c9 100644\n--- a/old.txt\n+++ b/new.txt\n@@ -2,4 +2,4 @@ one\n two\n three\n four\n-five\n+FIVE\n'
+
+/** Names Git quotes, each edited: one line removed, one added. */
+export const QUOTED_NAMES_DIFF =
+  'diff --git "a/\\001ctl.txt" "b/\\001ctl.txt"\nindex f2ad6c7..5ea2ed4 100644\n--- "a/\\001ctl.txt"\n+++ "b/\\001ctl.txt"\n@@ -1 +1 @@\n-c\n+changed\ndiff --git "a/back\\\\slash.txt" "b/back\\\\slash.txt"\nindex 6178079..5ea2ed4 100644\n--- "a/back\\\\slash.txt"\n+++ "b/back\\\\slash.txt"\n@@ -1 +1 @@\n-b\n+changed\ndiff --git "a/quote\\"name.txt" "b/quote\\"name.txt"\nindex bca70f3..5ea2ed4 100644\n--- "a/quote\\"name.txt"\n+++ "b/quote\\"name.txt"\n@@ -1 +1 @@\n-q\n+changed\ndiff --git "a/tab\\there.txt" "b/tab\\there.txt"\nindex 718f4d2..5ea2ed4 100644\n--- "a/tab\\there.txt"\n+++ "b/tab\\there.txt"\n@@ -1 +1 @@\n-t\n+changed\n'
+
+/** A quoted binary edit and a quoted pure rename: no --- or +++ line names either. */
+export const QUOTED_HEADER_ONLY_DIFF =
+  'diff --git "a/quoted\\tbin.dat" "b/quoted\\tbin.dat"\nindex bdc955b..8835708 100644\nBinary files "a/quoted\\tbin.dat" and "b/quoted\\tbin.dat" differ\ndiff --git "a/tab\\tmove.txt" "b/tab\\tmoved.txt"\nsimilarity index 100%\nrename from "tab\\tmove.txt"\nrename to "tab\\tmoved.txt"\n'
+
+export const QUOTED_NAMES = [
+  '\u0001ctl.txt',
+  'back\\slash.txt',
+  'quote"name.txt',
+  'tab\there.txt',
+] as const
+
+/**
+ * Under a folder whose name holds " b/": an edit, a binary edit, a deletion, a mode-only change, a
+ * rename and a new file. "diff --git a/X b/Y" is ambiguous when X holds " b/".
+ */
+export const SPACED_FOLDER_DIFF =
+  'diff --git a/a b/c/bin.dat b/a b/c/bin.dat\nindex bdc955b..8835708 100644\nBinary files a/a b/c/bin.dat and b/a b/c/bin.dat differ\ndiff --git a/a b/c/edit.txt b/a b/c/edit.txt\nindex 587be6b..975fbec 100644\n--- a/a b/c/edit.txt\t\n+++ b/a b/c/edit.txt\t\n@@ -1 +1 @@\n-x\n+y\ndiff --git a/a b/c/gone.txt b/a b/c/gone.txt\ndeleted file mode 100644\nindex 01058d8..0000000\n--- a/a b/c/gone.txt\t\n+++ /dev/null\n@@ -1 +0,0 @@\n-g\ndiff --git a/a b/c/mode.sh b/a b/c/mode.sh\nold mode 100644\nnew mode 100755\ndiff --git a/a b/c/move.txt b/a b/c/moved.txt\nsimilarity index 100%\nrename from a b/c/move.txt\nrename to a b/c/moved.txt\ndiff --git a/a b/c/new.txt b/a b/c/new.txt\nnew file mode 100644\nindex 0000000..8ba3a16\n--- /dev/null\n+++ b/a b/c/new.txt\t\n@@ -0,0 +1 @@\n+n\n'

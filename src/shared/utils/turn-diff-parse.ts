@@ -1,5 +1,6 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
+import { sectionPath } from './git-patch-paths'
 
 /**
  * Where a section starts: "diff --git " at the start of a line. Git ends lines only at LF, and a
@@ -89,7 +90,7 @@ export function splitUnifiedDiffIntoFileDiffs(diff: string) {
 
 function summarizeChunk(chunk: string) {
   const lines = chunk.split('\n')
-  const path = resolveChunkPath(lines)
+  const path = sectionPath(lines)
   if (!path) return null
 
   let additions = 0
@@ -99,24 +100,6 @@ function summarizeChunk(chunk: string) {
     if (line.startsWith('-') && !line.startsWith('---')) deletions += 1
   }
   return { path, additions, deletions }
-}
-
-/**
- * A section's path: from its file lines, else from its `diff --git` header. Git ends a file line
- * with a tab when the name has a space (`+++ b/my file\t`), which is not the name's: a name that
- * really ends in a tab is C-quoted (`+++ "b/x\t"`) and never matches these patterns.
- */
-function resolveChunkPath(lines: readonly string[]) {
-  // `s`: each line is split at LF, and `.` alone stops at a CR, U+2028 or U+2029, which a name may hold.
-  for (const line of lines) {
-    const added = /^\+\+\+ b\/(.+?)\t?$/su.exec(line)
-    if (added?.[1] && added[1] !== '/dev/null') return added[1]
-    const removed = /^--- a\/(.+?)\t?$/su.exec(line)
-    if (removed?.[1] && removed[1] !== '/dev/null') return removed[1]
-  }
-  const header = lines[0] ?? ''
-  const headerMatch = / b\/(.+)$/su.exec(header)
-  return headerMatch?.[1] ?? null
 }
 
 // At the start of a line, as Git ends lines: only after LF, not after a CR, U+2028 or U+2029.
