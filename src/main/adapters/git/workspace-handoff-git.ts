@@ -10,8 +10,6 @@ export const ZERO_OBJECT_ID = '0'.repeat(40)
 export const SNAPSHOT_INDEX_SUBJECT = 'openwaggle-workspace-handoff-index'
 export const SNAPSHOT_WORKTREE_SUBJECT = 'openwaggle-workspace-handoff-worktree'
 
-const MILLISECONDS_PER_SECOND = 1000
-
 /** Git's default context. With none, `git apply` refuses a hunk inside a file. */
 const PATCH_CONTEXT = '--unified=3'
 
@@ -36,16 +34,25 @@ async function requiredGitWithEnv(
   return result.stdout.trim()
 }
 
+const MILLISECONDS_PER_SECOND = 1000
+
 /**
- * Who a handoff snapshot's commits name. They sit under refs/openwaggle and reach no branch, and a
- * person with no Git identity (user.useConfigOnly, an empty GIT_AUTHOR_NAME) cannot write a commit
- * as themselves.
+ * Who a snapshot's commits name, and when. They sit under refs/openwaggle and reach no branch, and
+ * a person with no Git identity (user.useConfigOnly, an empty GIT_AUTHOR_NAME) cannot write a
+ * commit as themselves. The dates are written here too, in the one form Git cannot misread, so a
+ * date in the environment has no say. They are the time of the capture and no constant: a commit
+ * dated long before its parent is the clock skew Git's history walks are not built for.
  */
-const SNAPSHOT_IDENTITY = {
-  GIT_AUTHOR_NAME: 'OpenWaggle',
-  GIT_AUTHOR_EMAIL: 'workspace-handoff@openwaggle.invalid',
-  GIT_COMMITTER_NAME: 'OpenWaggle',
-  GIT_COMMITTER_EMAIL: 'workspace-handoff@openwaggle.invalid',
+export function snapshotIdentity(now = Date.now()) {
+  const date = `@${Math.floor(now / MILLISECONDS_PER_SECOND)} +0000`
+  return {
+    GIT_AUTHOR_NAME: 'OpenWaggle',
+    GIT_AUTHOR_EMAIL: 'workspace-handoff@openwaggle.invalid',
+    GIT_AUTHOR_DATE: date,
+    GIT_COMMITTER_NAME: 'OpenWaggle',
+    GIT_COMMITTER_EMAIL: 'workspace-handoff@openwaggle.invalid',
+    GIT_COMMITTER_DATE: date,
+  }
 }
 
 /** Commits `tree` on `parents` for a handoff snapshot, and answers the commit. */
@@ -65,7 +72,7 @@ export async function snapshotCommit(input: {
       ...input.parents.flatMap((parent) => ['-p', parent]),
       ...['-F', '-'],
     ],
-    { env: SNAPSHOT_IDENTITY, input: `${input.message}\n` },
+    { env: snapshotIdentity(), input: `${input.message}\n` },
   )
   if (committed.code !== 0) {
     throw new Error(

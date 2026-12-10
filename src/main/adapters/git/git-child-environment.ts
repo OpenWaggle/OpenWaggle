@@ -1,26 +1,54 @@
 import { getEnvWithOverrides, readEnvironmentVariables } from '../../env'
 
 /**
- * Git's variables that bind a command to a repository, an index or a work tree, whatever folder it
- * runs in. Git sets them for its hooks, so a process started from a hook inherits them.
+ * What Git sets in the environment of a hook, or of a command it runs for another repository, and
+ * a process started from there inherits. Each belongs to the one Git command that set it, and none
+ * to a command this app runs later in a folder of its own choosing:
+ *
+ * - the repository, index, work tree and object store that command was bound to, whatever folder
+ *   it ran in (Git's own list of these is `git rev-parse --local-env-vars`), and the quarantine
+ *   of a push being received, inside which no ref can be written;
+ * - the tree its attributes were read from, the `-c` settings it was given, the folder it was
+ *   started in and the name it gave its reflog entries;
+ * - the dates of the commit it was making. A malformed one stops every commit.
+ *
+ * Kept, because a person sets them for all their Git commands: the author and committer names and
+ * emails, GIT_CONFIG_COUNT with its keys and values, GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM,
+ * GIT_EXEC_PATH (a relocated Git needs it), the editors and GIT_SSH_COMMAND.
  */
-const GIT_REPOSITORY_VARIABLES = [
+export const INHERITED_GIT_COMMAND_VARIABLES = [
   'GIT_DIR',
   'GIT_WORK_TREE',
+  'GIT_IMPLICIT_WORK_TREE',
   'GIT_INDEX_FILE',
   'GIT_COMMON_DIR',
   'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_QUARANTINE_PATH',
+  'GIT_GRAFT_FILE',
+  'GIT_SHALLOW_FILE',
+  'GIT_REPLACE_REF_BASE',
+  'GIT_NO_REPLACE_OBJECTS',
+  'GIT_NAMESPACE',
+  'GIT_ATTR_SOURCE',
+  'GIT_CONFIG_PARAMETERS',
+  'GIT_PREFIX',
+  'GIT_INTERNAL_SUPER_PREFIX',
+  'GIT_REFLOG_ACTION',
+  'GIT_PUSH_OPTION_COUNT',
+  'GIT_AUTHOR_DATE',
+  'GIT_COMMITTER_DATE',
 ] as const
 
 /**
  * The environment of a child Git command, so the folder it runs in decides its repository: the
- * current one without {@link GIT_REPOSITORY_VARIABLES}, plus `overrides`. Undefined when the child
+ * current one without {@link INHERITED_GIT_COMMAND_VARIABLES}, plus `overrides`. Undefined when the child
  * can inherit the current environment as it is.
  */
 export function gitChildEnvironment(overrides?: Readonly<Record<string, string>>) {
-  const inherited = readEnvironmentVariables(GIT_REPOSITORY_VARIABLES)
+  const inherited = readEnvironmentVariables(INHERITED_GIT_COMMAND_VARIABLES)
   if (!overrides && Object.keys(inherited).length === 0) return undefined
   const environment: Record<string, string | undefined> = getEnvWithOverrides({})
-  for (const name of GIT_REPOSITORY_VARIABLES) delete environment[name]
+  for (const name of INHERITED_GIT_COMMAND_VARIABLES) delete environment[name]
   return { ...environment, ...overrides }
 }
