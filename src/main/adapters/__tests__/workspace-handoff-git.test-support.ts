@@ -141,3 +141,16 @@ export async function filesUnder(folder: string) {
     .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)))
     .toSorted()
 }
+
+/**
+ * Every file of a checkout and of its own Git directory, by name, with its state. Reading a
+ * checkout writes objects and Git logs what it does, so neither is listed.
+ */
+export async function everythingIn(checkout: string) {
+  const gitDir = await git(checkout, ['rev-parse', '--absolute-git-dir'])
+  return {
+    state: await projectState(checkout),
+    files: await filesUnder(checkout),
+    gitDir: (await filesUnder(gitDir)).filter((name) => !/(^|\/)(logs|objects)(\/|$)/u.test(name)),
+  }
+}

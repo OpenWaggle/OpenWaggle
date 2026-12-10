@@ -9,57 +9,38 @@ import {
   ZERO_OBJECT_ID,
 } from './workspace-handoff-git'
 import { isCarried, type SubmoduleEntry } from './workspace-handoff-manifest'
+import { refuseNestedChanges } from './workspace-handoff-submodule-guard'
 import {
   checkoutGitDir,
   checkoutRoot,
-  gitlinksOf,
   inspectSubmoduleCheckout,
   submoduleFolder,
   submoduleGit,
   submoduleLayout,
+  type SubmoduleLinks,
+  submoduleMoved,
 } from './workspace-handoff-submodule-state'
 
 const logger = createLogger('workspace-handoff-submodules')
-
-/** The commit each submodule path has in a checkout's HEAD, its index and its files. */
-export interface SubmoduleLinks {
-  readonly head: ReadonlyMap<string, string>
-  readonly index: ReadonlyMap<string, string>
-  readonly worktree: ReadonlyMap<string, string>
-}
-
-/** The submodule commits of a snapshot's three trees; equal trees are listed once. */
-export async function submoduleLinks(
-  projectPath: string,
-  trees: { readonly head: string; readonly index: string; readonly worktree: string },
-) {
-  const listed = new Map<string, Promise<Map<string, string>>>()
-  const linksOf = (tree: string) => {
-    const known = listed.get(tree) ?? gitlinksOf(projectPath, tree)
-    listed.set(tree, known)
-    return known
-  }
-  const [head, index, worktree] = await Promise.all([
-    linksOf(trees.head),
-    linksOf(trees.index),
-    linksOf(trees.worktree),
-  ])
-  return { head, index, worktree } satisfies SubmoduleLinks
-}
-
-/** Whether a submodule's commit differs between HEAD, the index and the files. */
-export function submoduleMoved(links: SubmoduleLinks, submodulePath: string) {
-  const inIndex = links.index.get(submodulePath)
-  return links.head.get(submodulePath) !== inIndex || inIndex !== links.worktree.get(submodulePath)
-}
 
 /**
  * A snapshot of a submodule's own index and files on its HEAD, kept alive by a ref in the
  * submodule's repository. It also keeps a commit of the submodule that no branch holds, so a
  * deferred apply can still fetch it.
  */
-async function captureSubmoduleSeed(folder: string, head: string, workspaceId: string) {
+async function captureSubmoduleSeed(input: {
+  readonly folder: string
+  readonly submodulePath: string
+  readonly head: string
+  readonly workspaceId: string
+}) {
+  const { folder, head, workspaceId } = input
   const trees = await workspaceTrees(folder)
+  await refuseNestedChanges({
+    folder,
+    submodulePath: input.submodulePath,
+    trees: { head, index: trees.indexTree, worktree: trees.worktreeTree },
+  })
   const staged = await snapshotCommit({
     workingPath: folder,
     tree: trees.indexTree,
@@ -119,7 +100,14 @@ async function captureSubmodule(input: {
     head: checkout.head,
     headRef: checkout.headRef,
     originUrl: carried ? await originUrlOf(folder) : null,
-    seed: carried ? await captureSubmoduleSeed(folder, checkout.head, input.workspaceId) : null,
+    seed: carried
+      ? await captureSubmoduleSeed({
+          folder,
+          submodulePath: input.submodulePath,
+          head: checkout.head,
+          workspaceId: input.workspaceId,
+        })
+      : null,
   }
   return entry
 }

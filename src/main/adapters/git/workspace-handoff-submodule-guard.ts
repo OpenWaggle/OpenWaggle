@@ -1,0 +1,122 @@
+import { access, readdir } from 'node:fs/promises'
+import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
+import {
+  type SubmoduleRefusalReason,
+  WorkspaceHandoffSubmoduleRefusal,
+} from './workspace-handoff-submodule-refusal'
+import {
+  checkoutRoot,
+  inspectSubmoduleCheckout,
+  submoduleFolder,
+  submoduleGit,
+  type SubmoduleLinks,
+  submoduleLinks,
+  submoduleMoved,
+} from './workspace-handoff-submodule-state'
+
+function exists(target: string) {
+  return access(target).then(
+    () => true,
+    () => false,
+  )
+}
+
+function linkedPaths(links: SubmoduleLinks) {
+  return [...new Set([...links.head.keys(), ...links.index.keys(), ...links.worktree.keys()])]
+}
+
+/**
+ * Refuses a submodule whose own submodules moved or have edits: its snapshot would name commits
+ * and miss files that the one level a handoff carries does not bring.
+ */
+export async function refuseNestedChanges(input: {
+  readonly folder: string
+  readonly submodulePath: string
+  readonly trees: { readonly head: string; readonly index: string; readonly worktree: string }
+}) {
+  const links = await submoduleLinks(input.folder, input.trees)
+  const changed = await Promise.all(
+    linkedPaths(links).map(async (nested) => {
+      if (submoduleMoved(links, nested)) return nested
+      const checkout = await inspectSubmoduleCheckout(submoduleFolder(input.folder, nested))
+      return checkout?.dirty ? nested : null
+    }),
+  )
+  const nested = changed.find((name) => name !== null)
+  if (nested === undefined) return
+  throw new WorkspaceHandoffSubmoduleRefusal(
+    'nested-submodule-changed',
+    input.submodulePath,
+    `${input.submodulePath}/${nested}`,
+  )
+}
+
+/** Whether the source's repository still holds the snapshot the handoff recorded for a carry. */
+async function sourceSnapshotKept(carry: SubmoduleCarry) {
+  const { gitDir, seed } = carry.entry
+  if (!(await exists(gitDir))) return false
+  const kept = await submoduleGit(gitDir, ['rev-parse', '--verify', '--quiet', seed.ref])
+  return kept.code === 0 && kept.stdout.trim() === seed.commit
+}
+
+/** Why one carry cannot go into the target as it is now, or null. */
+async function carryRefusal(carry: SubmoduleCarry, headLink: string | undefined) {
+  if (!(await sourceSnapshotKept(carry))) return 'source-snapshot-gone'
+  const { target } = carry
+  if (target !== null) {
+    if (target.head === null || target.head !== headLink) return 'target-at-another-commit'
+    return target.dirty ? 'target-has-edits' : null
+  }
+  if ((await readdir(carry.folder).catch(() => [])).length > 0) return 'target-folder-in-use'
+  return (await exists(carry.moduleDir)) ? 'target-repository-without-checkout' : null
+}
+
+/**
+ * Why a submodule the handoff does not carry cannot change in the target, or null. It is not
+ * carried because the source has no checkout of it, so only its commit in the project changes:
+ * that is exact for a target with no checkout either, and wrong for one that has its files.
+ */
+async function pointerRefusal(root: string, links: SubmoduleLinks, submodulePath: string) {
+  if (!submoduleMoved(links, submodulePath)) return null
+  const checkout = await inspectSubmoduleCheckout(submoduleFolder(root, submodulePath))
+  if (checkout === null) return null
+  const removed = !links.index.has(submodulePath) || !links.worktree.has(submodulePath)
+  return removed ? 'removed-in-source' : 'moved-without-checkout'
+}
+
+/**
+ * Refuses, before the apply writes anything, every submodule the handoff cannot put into this
+ * target safely, by name. `links` are the submodule commits of the target's HEAD and of the
+ * snapshot's index and files.
+ */
+export async function assertSubmodulesFitTarget(input: {
+  readonly projectPath: string
+  readonly workingPath: string
+  readonly targetHead: string
+  readonly snapshotRef: string
+  readonly carries: readonly SubmoduleCarry[]
+}) {
+  const links = await submoduleLinks(input.projectPath, {
+    head: input.targetHead,
+    index: `${input.snapshotRef}^`,
+    worktree: input.snapshotRef,
+  })
+  const carried = new Set(input.carries.map((carry) => carry.entry.path))
+  const others = linkedPaths(links).filter((submodulePath) => !carried.has(submodulePath))
+  const root = others.length === 0 ? '' : await checkoutRoot(input.workingPath)
+  const refusals: (readonly [string, SubmoduleRefusalReason | null])[] = await Promise.all([
+    ...input.carries.map(
+      async (carry) =>
+        [carry.entry.path, await carryRefusal(carry, links.head.get(carry.entry.path))] as const,
+    ),
+    ...others.map(
+      async (submodulePath) =>
+        [submodulePath, await pointerRefusal(root, links, submodulePath)] as const,
+    ),
+  ])
+  for (const [submodulePath, reason] of refusals.toSorted(([left], [right]) =>
+    left.localeCompare(right),
+  )) {
+    if (reason !== null) throw new WorkspaceHandoffSubmoduleRefusal(reason, submodulePath)
+  }
+}

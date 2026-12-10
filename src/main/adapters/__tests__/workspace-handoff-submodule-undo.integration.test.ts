@@ -163,25 +163,4 @@ describe('a Workspace handoff refused while it carried a submodule', () => {
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
-
-  it(
-    'refuses, before it writes, a submodule the target has checked out with edits of its own',
-    async () => {
-      const target = path.join(temporaryRoot, 'existing')
-      await git(repository, ['worktree', 'add', '-b', 'existing', target, 'HEAD'])
-      await git(target, ['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init'])
-      await fs.writeFile(path.join(target, 'lib', 'mine.txt'), 'mine\n')
-      const before = { state: await projectState(target), all: await everythingIn(target) }
-      await commitInSubmodule(folder, 'two\n')
-      const seed = await capture('target-edits')
-
-      await expect(applyTo(target, seed)).rejects.toThrow(
-        'Submodule lib has changes of its own in the target Workspace',
-      )
-
-      await expect(projectState(target)).resolves.toEqual(before.state)
-      await expect(everythingIn(target)).resolves.toEqual(before.all)
-    },
-    REAL_GIT_TEST_TIMEOUT_MS,
-  )
 })

@@ -149,17 +149,3 @@ export async function submodulesCarried(carries: readonly SubmoduleCarry[]) {
   )
   return matches.every(Boolean)
 }
-
-/**
- * Refuses, before anything is written, a carry into a submodule the target has checked out with
- * edits of its own: the handoff would have to merge into them or discard them.
- */
-export function assertCarriesFitTarget(carries: readonly SubmoduleCarry[]) {
-  for (const { entry, target } of carries) {
-    if (target !== null && (target.dirty || target.head === null)) {
-      throw new Error(
-        `Submodule ${entry.path} has changes of its own in the target Workspace, so the handoff cannot carry it there.`,
-      )
-    }
-  }
-}

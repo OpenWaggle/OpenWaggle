@@ -68,6 +68,38 @@ export async function gitlinksOf(projectPath: string, tree: string) {
   return links
 }
 
+/** The commit each submodule path has in a checkout's HEAD, its index and its files. */
+export interface SubmoduleLinks {
+  readonly head: ReadonlyMap<string, string>
+  readonly index: ReadonlyMap<string, string>
+  readonly worktree: ReadonlyMap<string, string>
+}
+
+/** The submodule commits of a snapshot's three trees; equal trees are listed once. */
+export async function submoduleLinks(
+  projectPath: string,
+  trees: { readonly head: string; readonly index: string; readonly worktree: string },
+) {
+  const listed = new Map<string, Promise<Map<string, string>>>()
+  const linksOf = (tree: string) => {
+    const known = listed.get(tree) ?? gitlinksOf(projectPath, tree)
+    listed.set(tree, known)
+    return known
+  }
+  const [head, index, worktree] = await Promise.all([
+    linksOf(trees.head),
+    linksOf(trees.index),
+    linksOf(trees.worktree),
+  ])
+  return { head, index, worktree } satisfies SubmoduleLinks
+}
+
+/** Whether a submodule's commit differs between HEAD, the index and the files. */
+export function submoduleMoved(links: SubmoduleLinks, submodulePath: string) {
+  const inIndex = links.index.get(submodulePath)
+  return links.head.get(submodulePath) !== inIndex || inIndex !== links.worktree.get(submodulePath)
+}
+
 /** A submodule that is checked out: its repository, where its HEAD is, and whether it has edits. */
 export interface SubmoduleCheckout {
   /** The submodule's own Git directory. */

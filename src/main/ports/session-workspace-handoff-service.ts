@@ -50,6 +50,8 @@ export class SessionWorkspaceHandoffPreparationError extends Data.TaggedError(
     | 'workspace_snapshot_failed'
     | 'workspace_base_ref_mismatch'
     | 'workspace_target_transfer_failed'
+    /** A submodule the handoff cannot carry safely; the cause's message names it and says why. */
+    | 'workspace_submodule_refused'
   readonly cause: unknown
 }> {}
 

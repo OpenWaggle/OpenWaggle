@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto'
 import { SessionWorkspaceHandoffPreparationError } from '../../ports/session-workspace-handoff-service'
+import { createLogger } from '../../logger'
 import { runGit } from './run-git'
+import { WorkspaceHandoffSubmoduleRefusal } from './workspace-handoff-submodule-refusal'
 import {
   captureWorkspaceHandoffSeed,
   releaseWorkspaceHandoffSeed,
 } from './workspace-handoff-snapshot'
 
+const logger = createLogger('session-workspace-handoff')
 const WORKSPACE_ID_DIGEST_LENGTH = 32
 
 export function preparedWorkspaceId(input: {
@@ -20,11 +23,24 @@ export function preparedWorkspaceId(input: {
   return `workspace-${digest}`
 }
 
+/**
+ * A refused handoff as the Session Host reports it. A submodule that cannot be carried gets a
+ * code of its own instead of the caller's, and the sentence that names it goes to the log: a
+ * rejected outcome carries a code and no text.
+ */
 export function handoffPreparationError(
   code: SessionWorkspaceHandoffPreparationError['code'],
   cause: unknown,
 ) {
-  return new SessionWorkspaceHandoffPreparationError({ code, cause })
+  if (!(cause instanceof WorkspaceHandoffSubmoduleRefusal)) {
+    return new SessionWorkspaceHandoffPreparationError({ code, cause })
+  }
+  logger.warn('Workspace handoff refused for a submodule', {
+    submodule: cause.submodule,
+    reason: cause.reason,
+    message: cause.message,
+  })
+  return new SessionWorkspaceHandoffPreparationError({ code: 'workspace_submodule_refused', cause })
 }
 
 async function assertRequestedBaseRef(

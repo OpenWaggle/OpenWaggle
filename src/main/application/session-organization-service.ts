@@ -58,10 +58,12 @@ function executeExistingWorkspaceHandoff(input: {
     const applied = yield* handoff.apply(input.preparedHandoff).pipe(Effect.result)
     if (applied._tag === 'Failure') {
       const rollback = yield* handoff.rollback(input.preparedHandoff).pipe(Effect.result)
+      const refused = classifyPreparationFailure(applied.failure)
       const response = yield* repository.abortExistingHandoff({
         ...input,
         handoff: admission.handoff,
         targetRestored: rollback._tag === 'Success',
+        ...(refused.kind === 'rejected' ? { rejectionCode: refused.code } : {}),
       })
       if (rollback._tag === 'Success') yield* handoff.complete(input.preparedHandoff, false)
       return response

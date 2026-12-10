@@ -201,6 +201,8 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   chat_worker_not_movable: 'conflict',
   workspace_unavailable: 'conflict',
   workspace_base_ref_mismatch: 'conflict',
+  // A handoff carries submodules one level deep, into a target that has none or a clean one.
+  workspace_submodule_refused: 'conflict',
   pi_session_file_unusable: 'conflict',
   session_worktree_missing: 'conflict',
   // Terminals a stopped Host or an older desktop app left may still run there (ADR 0079).

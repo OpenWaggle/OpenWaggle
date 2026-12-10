@@ -19,16 +19,13 @@ import {
 } from './workspace-handoff-manifest'
 import { carrySubmodules } from './workspace-handoff-submodule-apply'
 import {
-  assertCarriesFitTarget,
   type CarryProgress,
   planSubmoduleCarries,
   submodulesCarried,
 } from './workspace-handoff-submodule-carry'
-import {
-  captureSubmoduleSeeds,
-  releaseSubmoduleSeeds,
-  submoduleLinks,
-} from './workspace-handoff-submodule-capture'
+import { captureSubmoduleSeeds, releaseSubmoduleSeeds } from './workspace-handoff-submodule-capture'
+import { assertSubmodulesFitTarget } from './workspace-handoff-submodule-guard'
+import { submoduleLinks } from './workspace-handoff-submodule-state'
 
 export interface WorkspaceHandoffSeed {
   readonly sourceHead: string
@@ -164,10 +161,11 @@ export async function applyWorkspaceHandoffSeed(input: {
   ])
   // Edits inside a submodule change no tree of the project, so the submodules are compared too.
   if (sameTrees(before, seed) && (await submodulesCarried(carries))) return
+  // Before the first write, and before the plain "dirty": a refusal names the submodule it is about.
+  await assertSubmodulesFitTarget({ ...input, targetHead, carries })
   if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
-  assertCarriesFitTarget(carries)
 
   // A refusal from here on leaves the target as it was: what was applied is taken back first.
   const applied = { index: false, worktree: false }
