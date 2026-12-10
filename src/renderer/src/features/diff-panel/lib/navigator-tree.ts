@@ -1,6 +1,6 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 
-export type FileChangeStatus = 'added' | 'modified' | 'deleted'
+export type FileChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed'
 
 export interface FileChangeStats {
   readonly status: FileChangeStatus
@@ -31,33 +31,22 @@ export const NAVIGATOR_ROOT_ID = ''
  * field, so derive the status from the patch we already have. A row with both
  * a deleted and a new file mode is a type change kept as its two sections (a
  * binary side has no lines to write as one modification), so it is modified.
+ * A rename, pure or with edits, is renamed, as its card's "old → new" says. Pierre's card reads a
+ * copy as a rename too, so the navigator does; no diff the panel reads asks Git for copies.
  */
+function changeStatus(diff: string): FileChangeStatus {
+  const added = diff.includes('\nnew file mode ')
+  const deleted = diff.includes('\ndeleted file mode ')
+  if (added && deleted) return 'modified'
+  if (added) return 'added'
+  if (deleted) return 'deleted'
+  if (diff.includes('\nrename from ') || diff.includes('\ncopy from ')) return 'renamed'
+  return 'modified'
+}
+
 export function fileChangeStats(file: GitFileDiff) {
-  const added = file.diff.includes('\nnew file mode ')
-  const deleted = file.diff.includes('\ndeleted file mode ')
-  if (added && deleted) {
-    return {
-      status: 'modified',
-      additions: file.additions,
-      deletions: file.deletions,
-    } satisfies FileChangeStats
-  }
-  if (added) {
-    return {
-      status: 'added',
-      additions: file.additions,
-      deletions: file.deletions,
-    } satisfies FileChangeStats
-  }
-  if (deleted) {
-    return {
-      status: 'deleted',
-      additions: file.additions,
-      deletions: file.deletions,
-    } satisfies FileChangeStats
-  }
   return {
-    status: 'modified',
+    status: changeStatus(file.diff),
     additions: file.additions,
     deletions: file.deletions,
   } satisfies FileChangeStats
