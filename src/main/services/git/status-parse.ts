@@ -338,13 +338,13 @@ function countDiffStats(lines: readonly string[]) {
 }
 
 /** `-Subproject commit <sha>` then `+Subproject commit <sha>-dirty`: the commit did not change. */
-const DIRTY_ONLY_SUBMODULE = /^-Subproject commit ([0-9a-f]+)\n\+Subproject commit \1-dirty$/mu
+const DIRTY_ONLY_SUBMODULE =
+  /(?<=^|\n)-Subproject commit ([0-9a-f]+)\n\+Subproject commit \1-dirty(?=\n|$)/u
 /**
- * A header's `index <old>..<new>` line. Every changed file has one; a submodule whose commit did
- * not change has none (and no mode lines, so `160000` is nowhere). A hunk line never starts with
- * `index`, so a file's own text cannot pass for it.
+ * A header's `index <old>..<new>` line: every changed file has one, a dirty-only submodule none.
+ * Both patterns start a line only after LF, as Git does, so a hunk line or a U+2028 path cannot.
  */
-const INDEX_HEADER_LINE = /^index /mu
+const INDEX_HEADER_LINE = /(?<=^|\n)index /u
 
 /**
  * A submodule whose commit did not change, only its content, is +1 -1 in the patch (the `-dirty`
