@@ -148,9 +148,9 @@ function mergedOmission(first: GitDiffOmission | undefined, second: GitDiffOmiss
 }
 
 /**
- * Why a section has no lines: its row's reason, or `binary` for a section Git printed as binary,
- * which the Branch diff and a Turn do not mark. A binary section is so never taken as an empty
- * file's side of a type change.
+ * Why a section has no lines: its row's reason, or `binary` for a section Git printed as binary
+ * that reaches the merge unmarked (the Branch parser and the Turn split mark theirs when they read
+ * them). A binary section is so never taken as an empty file's side of a type change.
  */
 function sectionOmission(file: GitFileDiff) {
   return file.omitted ?? (BINARY_SECTION.test(headerOf(file)) ? 'binary' : undefined)
