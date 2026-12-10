@@ -1,7 +1,6 @@
 import { formatWorktreePathForDisplay } from '@shared/utils/worktree'
 import { RefreshCw, X } from 'lucide-react'
-import { DiffPanel } from '@/features/diff-panel/components'
-import { forgetDiffsOfTree } from '@/features/diff-panel/hooks'
+import { DiffPanel, forgetDiffsOfTree } from '@/features/diff-panel/components'
 import { Button } from '@/shared/ui/Button'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
