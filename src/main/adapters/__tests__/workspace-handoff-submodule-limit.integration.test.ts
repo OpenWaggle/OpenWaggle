@@ -22,9 +22,9 @@ vi.mock('../../services/git/git-mutation-bounds', async (importOriginal) => ({
 }))
 
 /*
- * No caller of a handoff apply runs it under a Git mutation's limit, so the carry of a submodule
- * sets one itself. A filter that waits, which is what an LFS download that never answers does,
- * then ends as a refusal that says so, with the target as it was.
+ * A handoff apply runs as a Git mutation, each of its Git children stopped at the limit. A filter
+ * that waits, which is what an LFS download that never answers does, then ends as a refusal that
+ * says so, with the target as it was.
  */
 describe('a Workspace handoff whose submodule filter never answers', () => {
   let temporaryRoot = ''

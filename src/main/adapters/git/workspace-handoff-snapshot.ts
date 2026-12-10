@@ -19,6 +19,7 @@ import {
   setIndexFlags,
 } from './workspace-handoff-index-flags'
 import { snapshotMessage, type SubmoduleEntry } from './workspace-handoff-manifest'
+import { asGitMutation } from './workspace-handoff-mutation'
 import { assertFiltersCanWrite } from './workspace-handoff-required-filters'
 import { carrySubmodules } from './workspace-handoff-submodule-apply'
 import {
@@ -146,12 +147,22 @@ export async function assertWorkspaceMatchesHandoffSeed(input: {
   }
 }
 
-export async function applyWorkspaceHandoffSeed(input: {
+interface SeedApply {
   readonly projectPath: string
   readonly workingPath: string
   readonly sourceHead: string
   readonly snapshotRef: string
-}) {
+}
+
+/**
+ * Brings a checkout at the snapshot's HEAD to the snapshot, or refuses and leaves it as it was.
+ * The apply and the undo of a refused one run as one Git mutation of the repository.
+ */
+export async function applyWorkspaceHandoffSeed(input: SeedApply) {
+  await asGitMutation(input.workingPath, () => applySeed(input))
+}
+
+async function applySeed(input: SeedApply) {
   const targetHead = await requiredGit(
     input.workingPath,
     ['rev-parse', '--verify', 'HEAD'],

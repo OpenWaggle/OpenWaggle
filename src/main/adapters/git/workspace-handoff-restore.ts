@@ -1,3 +1,4 @@
+import { asGitMutation } from './workspace-handoff-mutation'
 import { indexFlagsInPlace, planIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
 import {
   applyTreeDelta,
@@ -14,18 +15,24 @@ import {
 } from './workspace-handoff-submodule-rollback'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
-/**
- * Puts a target back as its own snapshot, taken before the handoff was applied, holds it. It
- * does so only while the target is still exactly what the handoff made it, so an edit made since
- * is never discarded.
- */
-export async function restoreWorkspaceHandoffSeed(input: {
+interface SeedRestore {
   readonly projectPath: string
   readonly workingPath: string
   readonly sourceHead: string
   readonly appliedSnapshotRef: string
   readonly targetSnapshotRef: string
-}) {
+}
+
+/**
+ * Puts a target back as its own snapshot, taken before the handoff was applied, holds it. It
+ * does so only while the target is still exactly what the handoff made it, so an edit made since
+ * is never discarded. It runs as one Git mutation of the repository.
+ */
+export async function restoreWorkspaceHandoffSeed(input: SeedRestore) {
+  await asGitMutation(input.workingPath, () => restoreSeed(input))
+}
+
+async function restoreSeed(input: SeedRestore) {
   const targetHead = await requiredGit(
     input.workingPath,
     ['rev-parse', '--verify', 'HEAD'],
