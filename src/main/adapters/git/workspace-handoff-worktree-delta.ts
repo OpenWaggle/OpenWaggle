@@ -1,10 +1,12 @@
 import path from 'node:path'
+import { deletionsToMakeFirst } from './workspace-handoff-case-renames'
 import { applyTreeDelta } from './workspace-handoff-git'
 import { holdsLinksAsFiles, splitLinkChanges, touchesLink } from './workspace-handoff-symlink-files'
 import {
   checkOutFromTree,
   type TreeChange,
   treeChanges,
+  treeWithout,
   writesRegularFile,
 } from './workspace-handoff-tree-files'
 
@@ -22,16 +24,43 @@ function isAttributesFile(change: TreeChange) {
   return path.posix.basename(change.path) === ATTRIBUTES_FILE
 }
 
-/** The patch of `delta`, without the link changes a checkout that holds links as files needs. */
-async function applyPatch(delta: Delta, changes: readonly TreeChange[]) {
-  if (!changes.some(touchesLink) || !(await holdsLinksAsFiles(delta.workingPath))) {
+/**
+ * The patch of `delta` for `changes`. A deletion the disk needs before the rest (a rename that
+ * only changes case, on a disk that ignores case) goes in a patch of its own first; that patch is
+ * reversed when the second one is refused, so a refusal still leaves the files as they were.
+ */
+async function applyFilePatch(delta: Delta, changes: readonly TreeChange[]) {
+  if (changes.length === 0) return
+  const first = await deletionsToMakeFirst(delta.workingPath, changes)
+  if (first.length === 0) {
     await applyTreeDelta({ ...delta, cached: false })
     return
   }
-  const links = await splitLinkChanges({ ...delta, changes })
-  if (links.from !== links.to) {
-    await applyTreeDelta({ ...delta, from: links.from, to: links.to, cached: false })
+  const removed = await treeWithout(
+    delta.projectPath,
+    delta.from,
+    first.map((change) => change.path),
+  )
+  await applyTreeDelta({ ...delta, to: removed, cached: false })
+  try {
+    await applyTreeDelta({ ...delta, from: removed, cached: false })
+  } catch (error) {
+    await applyTreeDelta({ ...delta, from: removed, to: delta.from, cached: false })
+    throw error
   }
+}
+
+/** The patch of `delta`, without the link changes a checkout that holds links as files needs. */
+async function applyPatch(delta: Delta, changes: readonly TreeChange[]) {
+  if (!changes.some(touchesLink) || !(await holdsLinksAsFiles(delta.workingPath))) {
+    await applyFilePatch(delta, changes)
+    return
+  }
+  const links = await splitLinkChanges({ ...delta, changes })
+  await applyFilePatch(
+    { ...delta, from: links.from, to: links.to },
+    changes.filter((change) => !touchesLink(change)),
+  )
   await links.write()
 }
 
