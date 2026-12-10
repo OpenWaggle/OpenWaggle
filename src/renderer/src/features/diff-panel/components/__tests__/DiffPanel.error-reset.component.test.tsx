@@ -127,35 +127,29 @@ describe('ChatDiffPane error boundary', () => {
    * and a worktree Session's repository is the opened project, which is read apart from the
    * Session. The good answer comes first, so only the reset key can bring the diff back.
    */
-  it('shows another Session’s diff in the same checkout after a Session whose diff failed', async () => {
-    broken.add('/repo')
-    const { rerender } = render(pane('session-a', '/repo'))
+  it.each([
+    {
+      name: 'another Session in the same checkout',
+      before: ['session-a', '/repo', '/repo'],
+      after: ['session-b', '/repo', '/repo'],
+    },
+    {
+      name: 'the same Session in another worktree',
+      before: ['session-a', '/repo', '/repo'],
+      after: ['session-a', '/worktree-a', '/repo'],
+    },
+    {
+      name: 'the same worktree in another repository',
+      before: ['session-a', '/worktree-a', '/repo-1'],
+      after: ['session-a', '/worktree-a', '/repo-2'],
+    },
+  ] as const)('shows the diff of $name after a diff that failed', async ({ before, after }) => {
+    broken.add(before[1])
+    const { rerender } = render(pane(...before))
     await shownError()
     broken.clear()
 
-    rerender(pane('session-b', '/repo'))
-
-    expect(await shownDiff()).toHaveTextContent('src/app.ts')
-  })
-
-  it('shows the same Session’s other working tree of one repository after its diff failed', async () => {
-    broken.add('/repo')
-    const { rerender } = render(pane('session-a', '/repo'))
-    await shownError()
-    broken.clear()
-
-    rerender(pane('session-a', '/worktree-a', '/repo'))
-
-    expect(await shownDiff()).toHaveTextContent('src/app.ts')
-  })
-
-  it('shows the same Session’s working tree under another repository after its diff failed', async () => {
-    broken.add('/worktree-a')
-    const { rerender } = render(pane('session-a', '/worktree-a', '/repo-1'))
-    await shownError()
-    broken.clear()
-
-    rerender(pane('session-a', '/worktree-a', '/repo-2'))
+    rerender(pane(...after))
 
     expect(await shownDiff()).toHaveTextContent('src/app.ts')
   })
