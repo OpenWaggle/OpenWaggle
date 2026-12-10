@@ -6,8 +6,10 @@ import {
 import {
   BARE_RENAME_AND_MODE_DIFF,
   BLANK_CONTEXT_NO_NEWLINE_DIFF,
+  COLORED_TURN_DIFF,
   CRLF_CONTENT_DIFF,
   HEADER_LIKE_CONTENT_DIFF,
+  PLAIN_TURN_DIFF,
   PREFIXED_RENAME_AND_MODE_DIFF,
   QUOTED_HEADER_ONLY_DIFF,
   QUOTED_NAMES_DIFF,
@@ -137,5 +139,18 @@ describe("a Turn section's path", () => {
       deletions: 1,
       diff: CRLF_CONTENT_DIFF,
     })
+  })
+
+  // A Turn stored under color.diff=always had no rows: no line started `diff --git `.
+  it('reads a Turn stored in color as the same patch written plain', () => {
+    expect(splitUnifiedDiffIntoFileDiffs(COLORED_TURN_DIFF)).toEqual(
+      splitUnifiedDiffIntoFileDiffs(PLAIN_TURN_DIFF),
+    )
+    expect(parseTurnDiffFilesFromUnifiedDiff(COLORED_TURN_DIFF)).toEqual([
+      { path: 'bin.dat', additions: 0, deletions: 0, binary: true },
+      { path: 'm.c', additions: 2, deletions: 2 },
+      { path: 'moved.txt', additions: 0, deletions: 0 },
+      { path: 'new.txt', additions: 1, deletions: 0 },
+    ])
   })
 })

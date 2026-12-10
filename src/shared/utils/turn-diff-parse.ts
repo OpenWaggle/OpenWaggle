@@ -1,6 +1,6 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
-import { countHunkLines, isBareHeader, sectionPath } from './git-patch-paths'
+import { countHunkLines, isBareHeader, plainPatchText, sectionPath } from './git-patch-paths'
 
 /**
  * Where a section starts: "diff --git " at the start of a line. Git ends lines only at LF, and a
@@ -26,7 +26,7 @@ export function patchSections(patch: string) {
  * headers, so it needs no git invocation and no diff library.
  */
 export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
-  const normalized = withoutOuterLineFeeds(withLineFeedEnds(diff))
+  const normalized = plainPatchText(diff)
   if (normalized.length === 0) return []
 
   const chunks = patchSections(normalized).filter((chunk) => chunk.trim().length > 0)
@@ -75,7 +75,7 @@ export function sumDeletions(files: readonly TurnDiffFileSummary[]) {
  * diff block + counts), so a Turn diff can render in the file-oriented panel.
  */
 export function splitUnifiedDiffIntoFileDiffs(diff: string) {
-  const normalized = withoutOuterLineFeeds(withLineFeedEnds(diff))
+  const normalized = plainPatchText(diff)
   const files: GitFileDiff[] = []
   if (normalized.length === 0) return files
 
@@ -120,23 +120,6 @@ const BINARY_SECTION = /(?:^|\n)(?:Binary files [^\n]+ differ|GIT binary patch)(
 /** Whether Git printed a section as binary: its binary line, before any hunk, in place of lines. */
 export function isBinarySection(section: string) {
   return BINARY_SECTION.test(beforeFirstHunk(section))
-}
-
-/**
- * A patch with Git's LF line ends. One whose first line ends CRLF was written with CRLF ends and is
- * read with LF ones: Git ends a header line at LF, and quotes a name that ends in a CR. Any other
- * CR is the content's own, a CRLF file's, and stays, as in the Branch and Working tree tabs.
- */
-function withLineFeedEnds(patch: string) {
-  return /^[^\n]*\r\n/u.test(patch) ? patch.replace(/\r\n/gu, '\n') : patch
-}
-
-/**
- * The patch without the LFs around it, and nothing else: a trailing space, tab, CR, U+2028 or U+2029
- * belongs to the last line, which is a pure rename's `rename to` line and so ends a name.
- */
-function withoutOuterLineFeeds(patch: string) {
-  return patch.replace(/^\n+|\n+$/gu, '')
 }
 
 /** One patch after another, each starting on its own line. */

@@ -61,3 +61,14 @@ export const BLANK_CONTEXT_NO_NEWLINE_DIFF =
 /** A file with CRLF line ends edited: Git ends each line at LF, the CR is the content's own. */
 export const CRLF_CONTENT_DIFF =
   'diff --git a/w.txt b/w.txt\nindex 0aa0f34..1525a06 100644\n--- a/w.txt\n+++ b/w.txt\n@@ -1,2 +1,2 @@\n x\r\n-y\r\n+z\r\n'
+
+/**
+ * One Turn's patch as Git wrote it under color.diff=always, before the Turn command passed
+ * --no-color, and plain: a binary file, an edit with trailing whitespace Git highlights, a rename
+ * and a new file.
+ */
+export const COLORED_TURN_DIFF =
+  '\u001b[1mdiff --git a/bin.dat b/bin.dat\u001b[m\n\u001b[1mindex 28eacf2..fbdb77c 100644\u001b[m\nBinary files a/bin.dat and b/bin.dat differ\n\u001b[1mdiff --git a/m.c b/m.c\u001b[m\n\u001b[1mindex 88f1965..5864ae1 100644\u001b[m\n\u001b[1m--- a/m.c\u001b[m\n\u001b[1m+++ b/m.c\u001b[m\n\u001b[36m@@ -1,4 +1,4 @@\u001b[m\n int main() {\u001b[m\n\u001b[31m-  a;\u001b[m\n\u001b[31m-  b;\u001b[m\n\u001b[32m+\u001b[m\u001b[32m  a;\u001b[m\u001b[41m  \u001b[m\n\u001b[32m+\u001b[m\u001b[32m  B;\u001b[m\n }\u001b[m\n\u001b[1mdiff --git a/ren.txt b/moved.txt\u001b[m\n\u001b[1msimilarity index 100%\u001b[m\n\u001b[1mrename from ren.txt\u001b[m\n\u001b[1mrename to moved.txt\u001b[m\n\u001b[1mdiff --git a/new.txt b/new.txt\u001b[m\n\u001b[1mnew file mode 100644\u001b[m\n\u001b[1mindex 0000000..8ba3a16\u001b[m\n\u001b[1m--- /dev/null\u001b[m\n\u001b[1m+++ b/new.txt\u001b[m\n\u001b[36m@@ -0,0 +1 @@\u001b[m\n\u001b[32m+\u001b[m\u001b[32mn\u001b[m\n'
+
+export const PLAIN_TURN_DIFF =
+  'diff --git a/bin.dat b/bin.dat\nindex 28eacf2..fbdb77c 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/m.c b/m.c\nindex 88f1965..5864ae1 100644\n--- a/m.c\n+++ b/m.c\n@@ -1,4 +1,4 @@\n int main() {\n-  a;\n-  b;\n+  a;  \n+  B;\n }\ndiff --git a/ren.txt b/moved.txt\nsimilarity index 100%\nrename from ren.txt\nrename to moved.txt\ndiff --git a/new.txt b/new.txt\nnew file mode 100644\nindex 0000000..8ba3a16\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1 @@\n+n\n'

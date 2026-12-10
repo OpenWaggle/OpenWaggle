@@ -1,7 +1,8 @@
 /**
  * The path of a section of a `git diff` patch, read as the Working tree, Branch and Turns tabs all
  * need it: Git C-quotes some names, ends some file lines with a tab, and a rename names its new
- * path only in its header. Also the lines a section's hunks add and remove (`countHunkLines`).
+ * path only in its header. Also the lines a section's hunks add and remove (`countHunkLines`), and
+ * a stored patch as Git writes it plain (`plainPatchText`).
  */
 
 /**
@@ -156,4 +157,49 @@ export function countHunkLines(lines: readonly string[]) {
     else newLeft -= 1
   }
   return { additions, deletions }
+}
+
+/** ESC, which starts each of Git's color codes, `ESC[<numbers>m`. */
+const ESCAPE_CODE = 0x1b
+const COLOR_START = `${String.fromCharCode(ESCAPE_CODE)}[`
+const COLOR_CODE_REST = /^[0-9;]*m/u
+
+/**
+ * A Turn stored under color.diff=always, before the Turn command passed --no-color, as Git writes
+ * it plain: its color codes removed, which gives that patch byte for byte. Only a patch with a line
+ * that starts with a color code is read so, as every line of a plain patch starts as Git writes it;
+ * a code a file's own content holds is then lost too.
+ */
+function withoutColor(patch: string) {
+  if (!patch.startsWith(COLOR_START) && !patch.includes(`\n${COLOR_START}`)) return patch
+  const [first = '', ...rest] = patch.split(COLOR_START)
+  const kept = rest.map((part) =>
+    COLOR_CODE_REST.test(part) ? part.replace(COLOR_CODE_REST, '') : `${COLOR_START}${part}`,
+  )
+  return first + kept.join('')
+}
+
+/**
+ * A patch with Git's LF line ends. One whose first line ends CRLF was written with CRLF ends and is
+ * read with LF ones: Git ends a header line at LF, and quotes a name that ends in a CR. Any other
+ * CR is the content's own, a CRLF file's, and stays, as in the Branch and Working tree tabs.
+ */
+function withLineFeedEnds(patch: string) {
+  return /^[^\n]*\r\n/u.test(patch) ? patch.replace(/\r\n/gu, '\n') : patch
+}
+
+/**
+ * The patch without the LFs around it, and nothing else: a trailing space, tab, CR, U+2028 or U+2029
+ * belongs to the last line, which is a pure rename's `rename to` line and so ends a name.
+ */
+function withoutOuterLineFeeds(patch: string) {
+  return patch.replace(/^\n+|\n+$/gu, '')
+}
+
+/**
+ * A stored patch as these readers take it: as Git writes it plain (`withoutColor`), with LF line
+ * ends (`withLineFeedEnds`), without the LFs around it (`withoutOuterLineFeeds`).
+ */
+export function plainPatchText(patch: string) {
+  return withoutOuterLineFeeds(withLineFeedEnds(withoutColor(patch)))
 }
