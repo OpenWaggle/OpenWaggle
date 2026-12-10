@@ -64,7 +64,12 @@ export function ChatDiffPane({ section, onClose, onOpenChangeRequest }: ChatDiff
         </div>
       </header>
 
-      <PanelErrorBoundary name="Diff" className="min-h-0 flex-1 overflow-hidden">
+      {/* An error caught for one Session's diff is not the next Session's or checkout's. */}
+      <PanelErrorBoundary
+        name="Diff"
+        className="min-h-0 flex-1 overflow-hidden"
+        resetKey={JSON.stringify([section.sessionId, section.workingPath, section.repositoryPath])}
+      >
         <DiffPanel
           session={section.session}
           refreshToken={diffRefreshKey}
