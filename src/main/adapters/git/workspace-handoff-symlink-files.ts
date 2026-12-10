@@ -50,17 +50,14 @@ async function assertLinksAtBase(input: {
 }) {
   const unnameable = input.links.find((change) => !nameable(change))
   if (unnameable) throw refusal(input.operation, unnameable, 'its name holds a line break')
-  for (const added of input.links.filter((change) => change.status === 'A')) {
-    if (await existsOnDisk(input.workingPath, added)) {
-      throw refusal(input.operation, added, 'already exists in working directory')
-    }
-  }
+  const onDisk = await Promise.all(
+    input.links.map((change) => existsOnDisk(input.workingPath, change)),
+  )
+  const inTheWay = input.links.find((change, index) => change.status === 'A' && onDisk[index])
+  if (inTheWay) throw refusal(input.operation, inTheWay, 'already exists in working directory')
+  const absent = input.links.find((change, index) => change.status !== 'A' && !onDisk[index])
+  if (absent) throw refusal(input.operation, absent, 'No such file or directory')
   const held = input.links.filter((change) => change.status !== 'A')
-  for (const change of held) {
-    if (!(await existsOnDisk(input.workingPath, change))) {
-      throw refusal(input.operation, change, 'No such file or directory')
-    }
-  }
   const asLinks = held.filter((change) => change.oldMode === SYMLINK_MODE)
   const asFiles = held.filter((change) => change.oldMode !== SYMLINK_MODE)
   const [linkObjects, fileObjects] = await Promise.all([

@@ -23,16 +23,13 @@ export async function deletionsToMakeFirst(workingPath: string, changes: readonl
   const deletions = changes.filter((change) => change.status === 'D')
   const additions = changes.filter((change) => change.status === 'A')
   if (deletions.length === 0 || additions.length === 0) return []
-  const present = new Set<string>()
-  for (const added of additions) {
-    const identity = await fileIdentity(workingPath, added.path)
-    if (identity !== null) present.add(identity)
-  }
+  const identities = (of: readonly TreeChange[]) =>
+    Promise.all(of.map((change) => fileIdentity(workingPath, change.path)))
+  const present = new Set((await identities(additions)).filter((identity) => identity !== null))
   if (present.size === 0) return []
-  const first: TreeChange[] = []
-  for (const deleted of deletions) {
-    const identity = await fileIdentity(workingPath, deleted.path)
-    if (identity !== null && present.has(identity)) first.push(deleted)
-  }
-  return first
+  const deleted = await identities(deletions)
+  return deletions.filter((_change, index) => {
+    const identity = deleted[index] ?? null
+    return identity !== null && present.has(identity)
+  })
 }

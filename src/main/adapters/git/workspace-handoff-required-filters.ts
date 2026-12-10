@@ -65,13 +65,15 @@ async function shellFinds(workingPath: string, program: string) {
  * command that is more than a plainly named program followed by arguments is not judged.
  */
 export async function missingFilterPrograms(workingPath: string, direction: FilterDirection) {
-  const missing: MissingFilterProgram[] = []
-  for (const [filter, settings] of await filterSettings(workingPath)) {
-    if (!TRUE_VALUES.has((settings.required ?? 'false').toLowerCase())) continue
+  const required = [...(await filterSettings(workingPath))].flatMap(([filter, settings]) => {
+    if (!TRUE_VALUES.has((settings.required ?? 'false').toLowerCase())) return []
     const program = (settings.process ?? settings[direction] ?? '').trim().split(/\s+/u)[0] ?? ''
-    if (!PLAIN_PROGRAM.test(program)) continue
-    if (!(await shellFinds(workingPath, program))) missing.push({ filter, program })
-  }
+    return PLAIN_PROGRAM.test(program) ? [{ filter, program }] : []
+  })
+  const found = await Promise.all(
+    required.map((candidate) => shellFinds(workingPath, candidate.program)),
+  )
+  const missing: MissingFilterProgram[] = required.filter((_candidate, index) => !found[index])
   return missing
 }
 

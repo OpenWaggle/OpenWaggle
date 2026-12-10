@@ -28,8 +28,8 @@ describe('a Workspace handoff under a required filter whose program is missing',
 
   /**
    * `big.bin` is committed under the required filter `big` and checked out in a second worktree,
-   * while the filter's program is there. Both checkouts hold it older than their index, as any
-   * file that is not being written this second is.
+   * while the filter's program is there. Both checkouts hold it older than their index, like
+   * every file that is not being written this second.
    */
   beforeEach(async () => {
     ;({ temporaryRoot, repository } = await createHandoffRepository())
