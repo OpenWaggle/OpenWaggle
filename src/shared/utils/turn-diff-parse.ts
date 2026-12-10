@@ -44,7 +44,9 @@ export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
 
   // `--numstat` counts a path with a binary side as binary (`- -`), whatever its text side added.
   const counted = [...byPath.values()].map((summary) =>
-    binaryPaths.has(summary.path) ? { path: summary.path, additions: 0, deletions: 0 } : summary,
+    binaryPaths.has(summary.path)
+      ? { path: summary.path, additions: 0, deletions: 0, binary: true as const }
+      : summary,
   )
   const sorted: TurnDiffFileSummary[] = counted.toSorted((left, right) =>
     left.path.localeCompare(right.path),

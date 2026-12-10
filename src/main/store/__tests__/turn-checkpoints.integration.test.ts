@@ -9,6 +9,7 @@ import {
   getTurnDiff,
   getTurnDiffFiles,
   listTurnCheckpoints,
+  listTurnDiffFiles,
   pruneTurnCheckpoints,
   recordTurnCheckpoint,
   setTurnCheckpointAnchor,
@@ -57,6 +58,12 @@ const DIFF_B = `diff --git a/b.ts b/b.ts
 @@ -1,1 +1,1 @@
 +beta
 -old
+`
+
+/** A binary file changed in place, as Git prints it. */
+const BINARY_DIFF = `diff --git a/img.png b/img.png
+index 00ffac9..3472ad8 100644
+Binary files a/img.png and b/img.png differ
 `
 
 async function makeSession(suffix: string) {
@@ -148,5 +155,18 @@ describe('turn checkpoints store', () => {
     const summaries = await listTurnCheckpoints(sessionId)
     expect(summaries).toHaveLength(1)
     expect(summaries[0]).toMatchObject({ turnId: 't0', insertions: 1, deletions: 1 })
+  })
+
+  // Derived when the stored patch is read, so a Turn recorded before the field existed has it too.
+  it('says which files of a Turn are binary when it reads them', async () => {
+    const sessionId = await makeSession('binary')
+    await recordTurnCheckpoint({ sessionId, turnId: 'turn-1', diff: `${DIFF_A}${BINARY_DIFF}` })
+    const expected = [
+      { path: 'a.ts', additions: 1, deletions: 0 },
+      { path: 'img.png', additions: 0, deletions: 0, binary: true },
+    ]
+
+    await expect(getTurnDiffFiles(sessionId, 'turn-1')).resolves.toEqual(expected)
+    await expect(listTurnDiffFiles(sessionId, ['turn-1'])).resolves.toEqual({ 'turn-1': expected })
   })
 })

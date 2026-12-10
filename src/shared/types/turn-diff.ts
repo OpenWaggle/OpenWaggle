@@ -7,6 +7,11 @@ export interface TurnDiffFileSummary {
   readonly path: string
   readonly additions: number
   readonly deletions: number
+  /**
+   * A binary file, counted +0 -0 as `--numstat` counts it (`- -`). Read from the stored patch each
+   * time, as the Turns tab reads it, so a Turn recorded before this field existed has it too.
+   */
+  readonly binary?: true
 }
 
 export interface TurnDiff {

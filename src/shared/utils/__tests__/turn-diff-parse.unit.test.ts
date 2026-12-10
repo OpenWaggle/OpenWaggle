@@ -6,6 +6,7 @@ import {
   sumInsertions,
 } from '../turn-diff-parse'
 import {
+  BINARY_MODIFIED_DIFF,
   BINARY_TO_SYMLINK_DIFF,
   CR_CONTENT_DIFF,
   HUNK_SIGN_BINARY_TO_SYMLINK_DIFF,
@@ -14,6 +15,7 @@ import {
   LINE_SEPARATOR_NAME_TYPE_CHANGE_DIFF,
   LINE_SEPARATOR_TEXT_EDIT_DIFF,
   LINE_SEPARATOR_TEXT_NAME,
+  NEW_BINARY_DIFF,
   SPACED_BINARY_TO_SYMLINK_DIFF,
   SPACED_EMPTY_TO_SYMLINK_DIFF,
   SPACED_SYMLINK_TO_BINARY_DIFF,
@@ -95,8 +97,25 @@ describe('parseTurnDiffFilesFromUnifiedDiff', () => {
     [SPACED_BINARY_TO_SYMLINK_DIFF, 'my file.bin'],
     [SPACED_SYMLINK_TO_BINARY_DIFF, 'my link'],
     [HUNK_SIGN_BINARY_TO_SYMLINK_DIFF, HUNK_SIGN_NAME],
-  ])('counts no lines for a type change with a binary side', (diff, path) => {
-    expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([{ path, additions: 0, deletions: 0 }])
+  ])(
+    'counts no lines for a type change with a binary side, and says it is binary',
+    (diff, path) => {
+      expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([
+        { path, additions: 0, deletions: 0, binary: true },
+      ])
+    },
+  )
+
+  // The chat's card showed +0 -0 for a binary file: the summary did not say it was binary.
+  it('says a binary file changed in place or added is binary, and a text file is not', () => {
+    expect(
+      parseTurnDiffFilesFromUnifiedDiff(`${BINARY_MODIFIED_DIFF}${NEW_BINARY_DIFF}${SAMPLE_DIFF}`),
+    ).toEqual([
+      { path: 'n.dat', additions: 0, deletions: 0, binary: true },
+      { path: 'plain.dat', additions: 0, deletions: 0, binary: true },
+      { path: 'src/a.ts', additions: 2, deletions: 0 },
+      { path: 'src/b.ts', additions: 1, deletions: 1 },
+    ])
   })
 
   // Git ends a line only at LF, not at U+2028 or U+2029, which a name may hold.
