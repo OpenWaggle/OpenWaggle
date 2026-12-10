@@ -16,13 +16,6 @@ export const QUOTED_NAMES_DIFF =
 export const QUOTED_HEADER_ONLY_DIFF =
   'diff --git "a/quoted\\tbin.dat" "b/quoted\\tbin.dat"\nindex bdc955b..8835708 100644\nBinary files "a/quoted\\tbin.dat" and "b/quoted\\tbin.dat" differ\ndiff --git "a/tab\\tmove.txt" "b/tab\\tmoved.txt"\nsimilarity index 100%\nrename from "tab\\tmove.txt"\nrename to "tab\\tmoved.txt"\n'
 
-export const QUOTED_NAMES = [
-  '\u0001ctl.txt',
-  'back\\slash.txt',
-  'quote"name.txt',
-  'tab\there.txt',
-] as const
-
 /**
  * Under a folder whose name holds " b/": an edit, a binary edit, a deletion, a mode-only change, a
  * rename and a new file. "diff --git a/X b/Y" is ambiguous when X holds " b/".
