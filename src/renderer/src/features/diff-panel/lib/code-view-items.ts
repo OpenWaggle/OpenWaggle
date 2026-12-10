@@ -1,6 +1,6 @@
 import type { CodeViewItem, DiffLineAnnotation, FileDiffMetadata } from '@pierre/diffs'
 import { parsePatchFiles } from '@pierre/diffs'
-import type { GitFileDiff } from '@shared/types/git'
+import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 
 /** Metadata carried on each rendered annotation so the renderer can dispatch back to us. */
 export interface ReviewAnnotationMetadata {
@@ -17,6 +17,8 @@ export interface ParsedReviewCodeViewItem {
   readonly filePath: string
   readonly patchHash: string
   readonly fileDiff: FileDiffMetadata
+  /** Why the file is listed without its lines; its card is then a header only. */
+  readonly omitted?: GitDiffOmission
 }
 
 export interface DiffParserWorkerRequest {
@@ -86,6 +88,7 @@ export function parseCodeViewItems(files: readonly GitFileDiff[]) {
       filePath: file.path,
       patchHash,
       fileDiff,
+      ...(file.omitted === undefined ? {} : { omitted: file.omitted }),
     })
   }
   return items
@@ -109,16 +112,37 @@ export function createCodeViewItemDecorator() {
       const previous = cache.get(parsed)
       if (previous && previous.annotations === annotations) return previous.item
       const currentAnnotations = annotations ?? []
-      const item: ReviewCodeViewItem = {
+      const item = parsed.omitted === undefined ? null : omittedFileItem(parsed)
+      if (item !== null) {
+        cache.set(parsed, { annotations, item })
+        return item
+      }
+      const diffItem: ReviewCodeViewItem = {
         id: codeViewItemId(parsed.filePath),
         type: 'diff',
         fileDiff: parsed.fileDiff,
         annotations: [...currentAnnotations],
         version: versionFor(parsed.patchHash, currentAnnotations),
       }
-      cache.set(parsed, { annotations, item })
-      return item
+      cache.set(parsed, { annotations, item: diffItem })
+      return diffItem
     })
+}
+
+/**
+ * A file listed without its lines is a collapsed file card: Pierre draws a diff card's counts from
+ * its hunks, which a header-only patch lacks (`-0 +0`), and draws none for a file card. The header
+ * metadata then shows the tree's note and counts (`DiffCodeView`).
+ */
+function omittedFileItem(parsed: ParsedReviewCodeViewItem) {
+  const item: ReviewCodeViewItem = {
+    id: codeViewItemId(parsed.filePath),
+    type: 'file',
+    file: { name: parsed.filePath, contents: '' },
+    collapsed: true,
+    version: versionFor(parsed.patchHash, []),
+  }
+  return item
 }
 
 function versionFor(patchHash: string, annotations: readonly ReviewAnnotation[]) {

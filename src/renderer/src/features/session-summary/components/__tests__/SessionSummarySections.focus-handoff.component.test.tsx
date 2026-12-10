@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRendererQueryClient } from '@/queries/query-client'
 import type { ChangeRequestOpener } from '../ChangeRequestLinkRow'
-import { EnvironmentSummarySection } from '../SessionSummarySections'
+import { WorkspaceSummarySection } from '../SessionSummarySections'
 
 const configureSourceControl = vi.hoisted(() => vi.fn())
 
@@ -30,10 +30,10 @@ const UNKNOWN_HOST = fromPartial<VcsStatus>({
 
 function section(vcsStatus: VcsStatus) {
   return (
-    <EnvironmentSummarySection
+    <WorkspaceSummarySection
       input={{
         expanded: true,
-        environmentMode: 'local',
+        workspaceKind: 'local',
         workingPath: null,
         gitStatus: null,
         vcsStatus,
@@ -105,7 +105,7 @@ describe('Session Summary focus after a source-control fix', () => {
       fromPartial<VcsStatus>({ ...UNKNOWN_HOST, sourceControlAttention: null }),
     )
 
-    expect(screen.getByRole('button', { name: 'Environment' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Workspace' })).toHaveFocus()
   })
 
   it('leaves focus alone when the user had moved elsewhere', async () => {

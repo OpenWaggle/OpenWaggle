@@ -1,7 +1,8 @@
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
+import { WORKSPACE_FILES_CHANGED_PATH_LIMIT } from '@shared/utils/workspace-files-changed'
 import { createLogger } from '../logger'
-import type { RendererSurface } from '../ports/desktop-shell/renderer-surfaces'
-import { invalidateWorkspaceFileIndex } from './filesystem-workspace-file-service'
+import type { WorkspaceFileWatchSubscriber } from '../ports/workspace-file-service'
+import { invalidateWorkspaceFileIndex } from './workspace-file-index'
 import {
   type BackendEvents,
   chokidarBackend,
@@ -15,16 +16,9 @@ import {
 } from './workspace-file-watcher-backends'
 import { WorkspaceGitIgnoreFilter } from './workspace-git-ignore-filter'
 
-const WATCH_BATCH_PATH_LIMIT = 1_000
 const logger = createLogger('workspace-file-watcher')
 
-/** A page watching a root, with the one listener that stops its watch when the page closes. */
-interface WorkspaceSubscriber {
-  readonly surface: RendererSurface
-  readonly onDestroyed: () => void
-}
-
-type WorkspaceSubscribers = Map<number, WorkspaceSubscriber>
+type WorkspaceSubscribers = Map<string, WorkspaceFileWatchSubscriber>
 
 interface WorkspaceWatcher {
   readonly backend: WatchBackend
@@ -59,12 +53,9 @@ async function flush(projectRoot: string, entry: WorkspaceWatcher) {
   }
   const payload: WorkspaceFilesChangedEvent = { workingPath: projectRoot, paths, overflow }
   invalidateWorkspaceFileIndex(projectRoot)
-  for (const [id, { surface }] of entry.subscribers) {
-    if (surface.isDestroyed()) {
-      entry.subscribers.delete(id)
-    } else {
-      surface.send('workspace-files:changed', payload)
-    }
+  for (const [id, subscriber] of entry.subscribers) {
+    if (subscriber.isClosed()) entry.subscribers.delete(id)
+    else subscriber.deliver(payload)
   }
 }
 
@@ -82,7 +73,7 @@ function queueChange(projectRoot: string, entry: WorkspaceWatcher, changedPath: 
   ) {
     return
   }
-  if (entry.changedPaths.size < WATCH_BATCH_PATH_LIMIT) entry.changedPaths.add(relative)
+  if (entry.changedPaths.size < WORKSPACE_FILES_CHANGED_PATH_LIMIT) entry.changedPaths.add(relative)
   else entry.overflow = true
   scheduleFlush(projectRoot, entry)
 }
@@ -149,38 +140,17 @@ async function createWatcher(projectRoot: string, subscribers: WorkspaceSubscrib
   return entry
 }
 
-/**
- * Adds a page to a root's subscribers. A page gets one `destroyed` listener per root it watches,
- * however often it asks, and `removeSubscriber` takes it off again: a listener per call stayed on
- * the window until it closed, and Node warned once eleven had piled up (#592).
- */
-function addSubscriber(
+/** Adds `subscriber` to the root's watcher, starting the watcher for its first subscriber. */
+export async function watchWorkspaceFiles(
   projectRoot: string,
-  subscribers: WorkspaceSubscribers,
-  surface: RendererSurface,
+  subscriber: WorkspaceFileWatchSubscriber,
 ) {
-  if (subscribers.has(surface.id)) return
-  const onDestroyed = () => {
-    void unwatchWorkspaceFiles(projectRoot, surface.id)
-  }
-  surface.once('destroyed', onDestroyed)
-  subscribers.set(surface.id, { surface, onDestroyed })
-}
-
-function removeSubscriber(subscribers: WorkspaceSubscribers, subscriberId: number) {
-  const subscriber = subscribers.get(subscriberId)
-  if (!subscriber) return
-  subscriber.surface.removeListener('destroyed', subscriber.onDestroyed)
-  subscribers.delete(subscriberId)
-}
-
-export async function watchWorkspaceFiles(projectRoot: string, subscriber: RendererSurface) {
   let subscribers = subscribersByProject.get(projectRoot)
   if (!subscribers) {
     subscribers = new Map()
     subscribersByProject.set(projectRoot, subscribers)
   }
-  addSubscriber(projectRoot, subscribers, subscriber)
+  subscribers.set(subscriber.id, subscriber)
   if (watchers.has(projectRoot)) return
   let pending = pendingWatchers.get(projectRoot)
   let ownsPending = false
@@ -194,7 +164,7 @@ export async function watchWorkspaceFiles(projectRoot: string, subscriber: Rende
     entry = await pending
   } catch (error) {
     if (ownsPending && subscribersByProject.get(projectRoot) === subscribers) {
-      for (const id of [...subscribers.keys()]) removeSubscriber(subscribers, id)
+      subscribers.clear()
       subscribersByProject.delete(projectRoot)
     }
     throw error
@@ -212,9 +182,10 @@ export async function watchWorkspaceFiles(projectRoot: string, subscriber: Rende
   watchers.set(projectRoot, entry)
 }
 
-export async function unwatchWorkspaceFiles(projectRoot: string, subscriberId: number) {
+/** Removes a subscriber, closing the root's watcher when it was the last one. */
+export async function unwatchWorkspaceFiles(projectRoot: string, subscriberId: string) {
   const subscribers = subscribersByProject.get(projectRoot)
-  if (subscribers) removeSubscriber(subscribers, subscriberId)
+  subscribers?.delete(subscriberId)
   const entry = watchers.get(projectRoot)
   if (!entry) {
     if (subscribers?.size === 0 && !pendingWatchers.has(projectRoot)) {

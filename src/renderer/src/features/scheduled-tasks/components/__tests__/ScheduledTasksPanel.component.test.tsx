@@ -147,4 +147,20 @@ describe('Scheduled panel', () => {
     rerender({ projectPath: '/projects/beta', sessionId: 'session-9' })
     expect(result.current).toEqual({ label: 'Scheduled' })
   })
+
+  /* QA round 6 (F4): the list read "…: Error: connect ECONNREFUSED <socket path>". */
+  it('says plainly that the Session Host could not be reached', async () => {
+    mocks.execute.mockRejectedValue(
+      new Error(
+        "Error invoking remote method 'scheduled-tasks:execute': LocalSessionHostSocketError: The Session Host could not be reached.",
+      ),
+    )
+    renderWithQueryClient(
+      <ScheduledTasksPanel sessionId="session-1" projectPath="/projects/alpha" />,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Scheduled tasks could not be loaded: The Session Host could not be reached\.$/u,
+    )
+  })
 })

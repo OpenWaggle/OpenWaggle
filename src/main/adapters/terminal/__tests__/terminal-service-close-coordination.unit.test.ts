@@ -15,6 +15,7 @@ import {
   TERMINAL_ID,
   TERMINAL_KEY,
   teardownTerminalServiceActionsTest,
+  testSurface,
   workDirA,
 } from './terminal-service-actions-test-harness'
 
@@ -84,7 +85,7 @@ describe('makeNodePtyTerminalService close coordination', () => {
     await vi.advanceTimersByTimeAsync(OUTPUT_FLUSH_MS)
     expect(service.records.get(TERMINAL_KEY)?.inFlightOutput).not.toBeNull()
 
-    await Effect.runPromise(service.detachTerminal(OWNER, TERMINAL_ID, 42))
+    await Effect.runPromise(service.detachTerminal(OWNER, TERMINAL_ID, testSurface(42)))
 
     expect(service.records.get(TERMINAL_KEY)?.inFlightOutput).toBeNull()
   })

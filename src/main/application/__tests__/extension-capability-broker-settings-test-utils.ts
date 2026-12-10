@@ -65,10 +65,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.extensionPanelShortcutBindings,
       partial.extensionPanelShortcutBindings,
     ),
-    defaultSessionEnvironmentMode: nextSetting(
-      current.defaultSessionEnvironmentMode,
-      partial.defaultSessionEnvironmentMode,
-    ),
+    defaultWorkspaceKind: nextSetting(current.defaultWorkspaceKind, partial.defaultWorkspaceKind),
     browserLinkTarget: nextSetting(current.browserLinkTarget, partial.browserLinkTarget),
     browserProfiles: nextSetting(current.browserProfiles, partial.browserProfiles),
     browserDefaultProfileId: nextSetting(

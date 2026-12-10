@@ -31,10 +31,8 @@ const globMock = vi.hoisted(() =>
 
 vi.mock('fast-glob', () => ({ default: globMock }))
 
-import {
-  FilesystemWorkspaceFileLive,
-  invalidateWorkspaceFileIndex,
-} from '../filesystem-workspace-file-service'
+import { FilesystemWorkspaceFileLive } from '../filesystem-workspace-file-service'
+import { invalidateWorkspaceFileIndex } from '../workspace-file-index'
 
 function search(projectPath: string) {
   return Effect.runPromise(

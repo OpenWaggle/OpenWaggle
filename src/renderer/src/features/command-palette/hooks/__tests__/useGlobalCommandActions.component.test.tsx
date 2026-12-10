@@ -1,4 +1,5 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
+import type { ProviderInfo } from '@shared/types/llm'
 import type { SessionDetail } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -25,6 +26,8 @@ const ipc = vi.hoisted(() => ({
   getSessionWorkspace: vi.fn(),
   selectProjectFolder: vi.fn(),
   updateSettings: vi.fn(),
+  getSettings: vi.fn(),
+  getProviderModels: vi.fn(),
   navigate: vi.fn(),
 }))
 
@@ -35,6 +38,8 @@ vi.mock('@/shared/lib/ipc', async () => ({
     getSessionWorkspace: ipc.getSessionWorkspace,
     selectProjectFolder: ipc.selectProjectFolder,
     updateSettings: ipc.updateSettings,
+    getSettings: ipc.getSettings,
+    getProviderModels: ipc.getProviderModels,
   }),
 }))
 // The palette navigates the app route tree, which a hook test does not build.
@@ -120,6 +125,34 @@ describe('useGlobalCommandActions', () => {
       variant: 'error',
     })
     expect(useChatStore.getState().activeSession?.title).toBe('Before')
+  })
+
+  // #603: the window's catalog can show a provider signed out that Pi signed in since.
+  it.each([
+    { name: 'compacts once the catalog read again lists the model', listed: true },
+    { name: 'refuses when the catalog read again still lacks the model', listed: false },
+  ])('$name', async ({ listed }) => {
+    const openai = (available: boolean) =>
+      fromPartial<ProviderInfo>({
+        provider: 'openai',
+        displayName: 'OpenAI',
+        auth: { configured: available },
+        models: available ? [fromPartial({ id: MODEL, name: 'GPT-5', available: true })] : [],
+      })
+    useProviderStore.setState({ providerModels: [openai(false)], catalogHydrated: true })
+    ipc.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+    ipc.getProviderModels.mockResolvedValue([openai(listed)])
+    const { result } = renderHook(() => useGlobalCommandActions())
+
+    await act(() => result.current.actions.compactSession())
+
+    expect(ipc.getProviderModels).toHaveBeenCalledTimes(1)
+    expect(ipc.compactSession).toHaveBeenCalledTimes(listed ? 1 : 0)
+    expect(toast()).toMatchObject(
+      listed
+        ? { message: 'Session compacted.', variant: 'success' }
+        : { message: 'Select a model before compacting.', variant: 'error' },
+    )
   })
 
   it('toggles the available active Session Summary from the command surface', () => {

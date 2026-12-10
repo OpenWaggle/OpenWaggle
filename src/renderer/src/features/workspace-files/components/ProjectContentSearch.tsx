@@ -5,6 +5,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { workspaceContentQueryOptions } from '@/queries/workspace-files'
 import { projectName } from '@/shared/lib/format'
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { CommandDialog } from '@/shared/ui/CommandDialog'
 import { TextInput } from '@/shared/ui/TextInput'
 import { useUIStore } from '@/shell/ui-store'
@@ -91,7 +92,7 @@ function contentSearchNotice(input: {
     }
   }
   if (input.error) {
-    return { text: input.error.message, error: true } satisfies {
+    return { text: ipcErrorMessage(input.error), error: true } satisfies {
       readonly text: string
       readonly error?: boolean
     }

@@ -97,10 +97,10 @@ export function createPreferencesMock() {
   const state = {
     settings: {
       projectPath: PROJECT,
-      defaultSessionEnvironmentMode: 'local',
+      defaultWorkspaceKind: 'local',
       automaticWorktreeRemoval: rule,
     },
-    setDefaultSessionEnvironmentMode: vi.fn(async () => undefined),
+    setDefaultWorkspaceKind: vi.fn(async () => undefined),
     setAutomaticWorktreeRemoval: vi.fn(async () => undefined),
   }
   return state

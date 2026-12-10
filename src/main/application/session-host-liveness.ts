@@ -1,33 +1,13 @@
+import { SESSION_HOST_STOPPING_MESSAGE } from '@shared/domain/session-host-unreachable'
 import { hostBackgroundGate } from './host-background-gate'
+import {
+  IDLE_CLOCK_NEUTRAL_KINDS,
+  NON_BLOCKING_DRAIN_KINDS,
+  type SessionHostDrainObservation,
+  type SessionHostDrainReason,
+  type SessionHostLivenessKind,
+} from './session-host-liveness-kinds'
 
-export const SESSION_HOST_LIVENESS_KINDS = [
-  'client',
-  'run',
-  'action-run',
-  'follow-up-delivery',
-  'semantic-preparation',
-  'export',
-  'wait',
-  'subscription',
-  'operation',
-  'scheduled-task',
-] as const
-
-export type SessionHostLivenessKind = (typeof SESSION_HOST_LIVENESS_KINDS)[number]
-
-const IDLE_NEUTRAL_KINDS = ['semantic-preparation', 'scheduled-task'] as const
-const DRAIN_NEUTRAL_KINDS = ['client', 'subscription', 'scheduled-task'] as const
-
-/**
- * Background maintenance that polls on its own schedule. It holds the Host open while it works but
- * is not activity: the idle grace keeps counting from the last real work, or a poll every few
- * seconds would keep an idle Host alive forever.
- */
-const IDLE_CLOCK_NEUTRAL_KINDS = new Set<SessionHostLivenessKind>(IDLE_NEUTRAL_KINDS)
-
-/** Holds that keep an idle Host running but never hold up a drain (ADR 0057). */
-const NON_BLOCKING_DRAIN_KINDS = new Set<SessionHostLivenessKind>(DRAIN_NEUTRAL_KINDS)
-export type SessionHostDrainReason = 'recovery' | 'upgrade' | 'stop'
 const SHUTDOWN_RETRY_DELAY_MS = 250
 /** How long Runs interrupted at a drain deadline get to settle before the Host stops anyway. */
 export const SESSION_HOST_DRAIN_DEADLINE_SETTLE_MS = 3_000
@@ -48,6 +28,7 @@ export interface SessionHostLivenessOptions {
   /** Interrupts active Runs when a drain reaches its deadline, so they end as interrupted. */
   readonly interruptRunsAtDrainDeadline?: () => void | Promise<void>
   readonly drainDeadlineSettleMs?: number
+  readonly observeDrain?: (observation: SessionHostDrainObservation) => void
 }
 
 function nonNegativeSafeInteger(value: number, description: string) {
@@ -88,6 +69,19 @@ export class SessionHostLiveness {
     nonNegativeSafeInteger(options.clientHandoffGracePeriodMs ?? 0, 'idle grace period')
     this.idleGracePeriodMs = options.idleGracePeriodMs
     this.clientHandoffGracePeriodMs = options.clientHandoffGracePeriodMs ?? 0
+  }
+
+  /** What holds the Host now, by kind. */
+  holds() {
+    return [...this.owners.entries()].map(([kind, count]) => ({ kind, count }))
+  }
+
+  private observe(observation: SessionHostDrainObservation) {
+    try {
+      this.options.observeDrain?.(observation)
+    } catch {
+      // Observing a drain never changes it.
+    }
   }
 
   private totalOwners() {
@@ -188,6 +182,7 @@ export class SessionHostLiveness {
     const deadlineEndsDrain =
       this.drainDeadlinePassed || (this.drainDeadlineReached && !this.hasRunOwners())
     if (this.hasBlockingDrainOwners() && !deadlineEndsDrain) return
+    this.observe({ step: 'stopping', reason: this.activeDrainReason, holds: this.holds() })
     this.requestShutdownSafely()
   }
 
@@ -225,9 +220,7 @@ export class SessionHostLiveness {
   acquire(kind: SessionHostLivenessKind, options: { readonly whileDraining?: boolean } = {}) {
     const admittedByDrain = kind === 'client' || kind === 'subscription' || options.whileDraining
     if (this.closed || this.shutdownRequested || (this.draining && !admittedByDrain)) {
-      throw new Error(
-        'The Session Host is stopping and is no longer accepting new work; try again once it has stopped.',
-      )
+      throw new Error(SESSION_HOST_STOPPING_MESSAGE)
     }
     this.cancelIdleTimer()
     if (!IDLE_CLOCK_NEUTRAL_KINDS.has(kind)) {
@@ -272,6 +265,12 @@ export class SessionHostLiveness {
       this.cancelIdleTimer()
     }
     if (options.deadlineMs !== undefined) this.armDrainDeadline(options.deadlineMs)
+    this.observe({
+      step: 'requested',
+      reason,
+      deadlineMs: options.deadlineMs ?? null,
+      holds: this.holds(),
+    })
     this.requestShutdownWhenDrained()
   }
 

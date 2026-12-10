@@ -7,7 +7,7 @@
 
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import type {
   PinnedSession,
   PinnedSessionMove,
@@ -53,7 +53,7 @@ export interface SessionProjectionRepositoryShape {
     readonly projectPath: string
     readonly piSessionId: string
     readonly piSessionFile?: string
-    readonly environmentMode?: SessionEnvironmentMode
+    readonly workspaceKind?: WorkspaceKind
     readonly authorizationMode?: AgentAuthorizationMode
     /** The Session a fork or clone copies; it keeps that Session's MCP off when it was off. */
     readonly copyMcpSwitchFrom?: SessionId

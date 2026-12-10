@@ -62,10 +62,10 @@ interface SendMessageDeps {
 }
 
 function sessionWorktreePlan(snapshot: ReturnType<typeof snapshotDraftWorktreePlan>) {
-  const environmentMode = snapshot?.plan.envMode
-  if (!snapshot || !environmentMode) return undefined
+  const workspaceKind = snapshot?.plan.workspaceKind
+  if (!snapshot || !workspaceKind) return undefined
   return {
-    environmentMode,
+    workspaceKind,
     baseRef: snapshot.plan.baseRef ?? null,
     startFromOrigin: snapshot.plan.startFromOrigin ?? false,
   } satisfies SessionWorktreePlan
@@ -109,7 +109,7 @@ export function createSendHandlers(deps: SendMessageDeps) {
     try {
       const worktreePlan = snapshotDraftWorktreePlan(draftProjectPath)
       const preparationProfileId =
-        worktreePlan?.plan.envMode === 'worktree'
+        worktreePlan?.plan.workspaceKind === 'worktree'
           ? await validateDraftWorkspacePreparation(
               draftProjectPath,
               worktreePlan.plan.preparationProfileId,

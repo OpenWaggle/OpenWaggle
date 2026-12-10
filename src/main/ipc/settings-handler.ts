@@ -2,18 +2,9 @@ import { isMatching, P } from '@diegogbrisa/ts-match'
 import * as Effect from 'effect/Effect'
 import { getSettingsOperation } from '../application/settings-operations'
 import { refreshDesktopNotificationBadge } from '../desktop-notification-presenter'
-import { SessionTreePreferencesService } from '../ports/session-tree-preferences-service'
 import { createAppCliShimService } from '../services/cli-shim-service'
 import { getAppCliShimStatus } from '../services/cli-shim-startup'
-import { validateProjectPath } from './project-path-validation'
 import { hostHandle, typedHandle } from './typed-ipc'
-
-function validateTreeFilterMode(value: unknown) {
-  if (isMatching(P.union('default', 'no-tools', 'user-only', 'labeled-only', 'all'), value)) {
-    return Effect.succeed(value)
-  }
-  return Effect.fail(new Error('Invalid tree filter mode'))
-}
 
 /**
  * The attached GUI reads Usage statistics enablement from its Host-hydrated settings cache, so a
@@ -42,33 +33,11 @@ function registerSettingsCrudHandlers() {
   hostHandle('settings:set-enabled-models')
 }
 
+/** Pi's Session-tree preferences live in its `settings.json` on the Session Host's disk. */
 function registerTreePreferenceHandlers() {
-  typedHandle('pi-settings:get-tree-filter-mode', (_event, projectPath?: string | null) =>
-    Effect.gen(function* () {
-      const validatedProjectPath = yield* validateProjectPath(projectPath)
-      const preferences = yield* SessionTreePreferencesService
-      return yield* preferences.getTreeFilterMode(validatedProjectPath)
-    }),
-  )
-
-  typedHandle(
-    'pi-settings:set-tree-filter-mode',
-    (_event, mode: unknown, projectPath?: string | null) =>
-      Effect.gen(function* () {
-        const validatedMode = yield* validateTreeFilterMode(mode)
-        const validatedProjectPath = yield* validateProjectPath(projectPath)
-        const preferences = yield* SessionTreePreferencesService
-        return yield* preferences.setTreeFilterMode(validatedMode, validatedProjectPath)
-      }),
-  )
-
-  typedHandle('pi-settings:get-branch-summary-skip-prompt', (_event, projectPath?: string | null) =>
-    Effect.gen(function* () {
-      const validatedProjectPath = yield* validateProjectPath(projectPath)
-      const preferences = yield* SessionTreePreferencesService
-      return yield* preferences.getBranchSummarySkipPrompt(validatedProjectPath)
-    }),
-  )
+  hostHandle('pi-settings:get-tree-filter-mode')
+  hostHandle('pi-settings:set-tree-filter-mode')
+  hostHandle('pi-settings:get-branch-summary-skip-prompt')
 }
 
 function registerSettingsUtilityHandlers() {

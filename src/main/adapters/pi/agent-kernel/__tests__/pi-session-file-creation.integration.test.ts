@@ -22,7 +22,7 @@ let projectPath = ''
 function session(fields: Partial<SessionDetail>) {
   return fromPartial<SessionDetail>({
     projectPath,
-    environmentMode: 'local',
+    workspaceKind: 'local',
     messages: [],
     ...fields,
   })
@@ -143,7 +143,7 @@ describe('Pi session file creation (Pi 0.99+ writes the file at the first user m
     }
 
     const manager = createSessionManagerForSession(
-      session({ piSessionId: PRE_CREATED_PI_SESSION_ID, environmentMode: 'worktree' }),
+      session({ piSessionId: PRE_CREATED_PI_SESSION_ID, workspaceKind: 'worktree' }),
       worktree,
     )
 
@@ -307,7 +307,7 @@ describe('A recorded Pi file that is missing after it was written', () => {
     const removed = session({
       piSessionId: PRE_CREATED_PI_SESSION_ID,
       piSessionFile: inWorktree,
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
       worktreePath: worktree,
       ...createdWithEntries,
     })

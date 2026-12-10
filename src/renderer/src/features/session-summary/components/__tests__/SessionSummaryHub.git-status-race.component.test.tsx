@@ -29,7 +29,7 @@ const ACTIVE_SESSION: SessionDetail = {
   title: 'Session owner',
   projectPath: '/project',
   messages: [],
-  environmentMode: 'local',
+  workspaceKind: 'local',
   createdAt: 1000,
   updatedAt: 1000,
 }

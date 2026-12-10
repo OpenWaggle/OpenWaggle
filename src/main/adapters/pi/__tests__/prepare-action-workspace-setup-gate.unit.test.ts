@@ -41,7 +41,7 @@ describe('a worktree birth the run records', () => {
     const result = await Effect.runPromise(
       prepareActionWorkspace(
         fromPartial<AgentKernelRunInput>({
-          session: { id: SessionId('session'), projectPath, environmentMode: 'worktree' },
+          session: { id: SessionId('session'), projectPath, workspaceKind: 'worktree' },
           signal: new AbortController().signal,
         }),
         {

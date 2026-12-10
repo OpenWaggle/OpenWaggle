@@ -1,4 +1,5 @@
 import { SessionId } from '@shared/types/brand'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,163 +10,147 @@ import {
   configureGuiSessionCommandClient,
   retireGuiSessionCommandClientForUpgrade,
 } from '../gui-session-command-router'
+import { readInlineVisualizationSourceOperation } from '../inline-visualization-source-read'
 import { readInlineVisualizationSource } from '../inline-visualization-source-service'
-import { emptySessionCatalogMethods } from './session-repository-test-support'
 
 const { executeConfiguredHostUi } = vi.hoisted(() => ({ executeConfiguredHostUi: vi.fn() }))
 vi.mock('../configured-host-ui-client', () => ({ executeConfiguredHostUi }))
 
 const sessionId = SessionId('visualization-worktree-session')
+const sourcePath = '/session-worktree/.openwaggle/visualizations/map.html'
 const ownerSession = {
   id: sessionId,
   title: 'Worktree visualization',
   projectPath: '/opened-checkout',
   createdAt: 1,
   updatedAt: 1,
-  environmentMode: 'worktree',
+  workspaceKind: 'worktree',
   worktreePath: '/session-worktree',
 } as const
-const getTree = vi.fn<SessionRepositoryShape['getTree']>()
-const readSource = vi.fn(() =>
-  Effect.succeed({ status: 'loaded', contents: '<main>Worktree</main>', sizeBytes: 21 } as const),
-)
+const LOADED = { status: 'loaded', contents: '<main>Worktree</main>', sizeBytes: 21 } as const
 
-const SessionLayer = Layer.succeed(SessionRepository, {
-  ...emptySessionCatalogMethods,
-  list: () => Effect.succeed([]),
-  listArchivedBranches: () => Effect.succeed([]),
-  getTree,
-  getWorkspace: () => Effect.succeed(null),
-  persistSnapshot: () => Effect.void,
-  updateRuntime: () => Effect.void,
-  renameBranch: () => Effect.void,
-  archiveBranch: () => Effect.void,
-  restoreBranch: () => Effect.void,
-  updateTreeUiState: () => Effect.void,
-  recordActiveRun: () => Effect.void,
-  clearActiveRun: () => Effect.void,
-  clearInterruptedRuns: () => Effect.void,
-  listActiveRunsForRecovery: () => Effect.succeed([]),
-  markActiveRunInterrupted: () => Effect.void,
-})
-
-const VisualizationLayer = Layer.succeed(InlineVisualizationService, {
-  prepareSession: () => Effect.die(new Error('prepareSession is not used')),
-  deleteSession: () => Effect.die(new Error('deleteSession is not used')),
-  stageSessionDeletion: () => Effect.die(new Error('stageSessionDeletion is not used')),
-  readSource,
-})
-
-function configureOwnerResponse(response: unknown) {
-  configureGuiSessionCommandClient({
-    paths: resolveLocalSessionHostPaths({ userDataRoot: '/isolated-gui' }),
-    clientVersion: 'test',
-  })
-  executeConfiguredHostUi.mockResolvedValue(response)
-}
-
-function readVisualization() {
-  return Effect.runPromise(
-    readInlineVisualizationSource({
-      sessionId,
-      sourcePath: '/session-worktree/.openwaggle/visualizations/map.html',
-    }).pipe(Effect.provide(Layer.merge(SessionLayer, VisualizationLayer))),
-  )
-}
-
-describe('readInlineVisualizationSource', () => {
+describe('readInlineVisualizationSource in the window', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
     executeConfiguredHostUi.mockReset()
-    getTree.mockReturnValue(
-      Effect.succeed({
-        session: ownerSession,
-        nodes: [],
-        branches: [],
-        branchStates: [],
-        uiState: null,
-      }),
-    )
   })
 
   afterEach(() => configureGuiSessionCommandClient(null))
 
+  function attachHost(response: unknown) {
+    configureGuiSessionCommandClient({
+      paths: resolveLocalSessionHostPaths({ userDataRoot: '/isolated-gui' }),
+      clientVersion: 'test',
+    })
+    executeConfiguredHostUi.mockResolvedValue(response)
+  }
+
+  function read() {
+    return Effect.runPromise(readInlineVisualizationSource({ sessionId, sourcePath }))
+  }
+
   it('reads nothing when no Session Host answers: the window has no Session store (A-F5)', async () => {
-    const sourcePath = '/session-worktree/.openwaggle/visualizations/map.html'
+    await expect(read()).resolves.toEqual({ status: 'unavailable', reason: 'session-missing' })
+    expect(executeConfiguredHostUi).not.toHaveBeenCalled()
+  })
 
-    const result = await Effect.runPromise(
-      readInlineVisualizationSource({ sessionId, sourcePath }).pipe(
-        Effect.provide(Layer.merge(SessionLayer, VisualizationLayer)),
-      ),
+  // The Session Host reads the file (ADR 0079); the window relays what it read.
+  it('asks the Session Host for the source and relays its answer', async () => {
+    attachHost(LOADED)
+
+    await expect(read()).resolves.toEqual(LOADED)
+    expect(executeConfiguredHostUi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel: 'inline-visualization:read-source',
+        args: [sessionId, sourcePath],
+      }),
     )
-
-    expect(result).toEqual({ status: 'unavailable', reason: 'session-missing' })
-    expect(getTree).not.toHaveBeenCalled()
-    expect(readSource).not.toHaveBeenCalled()
   })
 
   it.each([
-    { projectPath: '/opened-checkout', expectedRoots: ['/opened-checkout'] },
-    { projectPath: null, expectedRoots: [] },
-  ])(
-    'preserves local-mode roots for Host project $projectPath',
-    async ({ projectPath, expectedRoots }) => {
-      configureOwnerResponse({ ...ownerSession, environmentMode: 'local', projectPath })
+    { reason: 'an unknown status', response: { status: 'other' } },
+    { reason: 'an unknown refusal', response: { status: 'unavailable', reason: 'other' } },
+    { reason: 'contents that are not text', response: { ...LOADED, contents: 42 } },
+  ])('fails closed when the Host returns $reason', async ({ response }) => {
+    attachHost(response)
 
-      await expect(readVisualization()).resolves.toMatchObject({ status: 'loaded' })
-      expect(readSource).toHaveBeenCalledWith(
-        expect.objectContaining({ workspaceRoots: expectedRoots }),
-      )
-    },
-  )
-
-  it.each([
-    { reason: 'missing', owners: null },
-    { reason: 'a different session', owners: { ...ownerSession, id: 'different-session' } },
-  ])(
-    'does not authorize stale local ownership when the Host returns $reason',
-    async ({ owners }) => {
-      configureOwnerResponse(owners)
-
-      await expect(readVisualization()).resolves.toEqual({
-        status: 'unavailable',
-        reason: 'session-missing',
-      })
-      expect(getTree).not.toHaveBeenCalled()
-      expect(readSource).not.toHaveBeenCalled()
-    },
-  )
-
-  it.each([
-    { reason: 'malformed paths', owners: { ...ownerSession, worktreePath: 42 } },
-    { reason: 'an invalid environment', owners: { ...ownerSession, environmentMode: 'other' } },
-    {
-      reason: 'multiple owners',
-      owners: [ownerSession, { ...ownerSession, id: 'different-session' }],
-    },
-  ])('fails closed when the Host returns $reason', async ({ owners }) => {
-    configureOwnerResponse(owners)
-
-    await expect(readVisualization()).rejects.toThrow()
-    expect(getTree).not.toHaveBeenCalled()
-    expect(readSource).not.toHaveBeenCalled()
+    await expect(read()).rejects.toThrow()
   })
 
-  it('does not fall back to local ownership after a Host transport failure', async () => {
-    configureOwnerResponse(ownerSession)
+  it('does not read locally after a Host transport failure', async () => {
+    attachHost(LOADED)
     executeConfiguredHostUi.mockRejectedValue(new Error('Host disconnected'))
 
-    await expect(readVisualization()).rejects.toThrow()
-    expect(getTree).not.toHaveBeenCalled()
+    await expect(read()).rejects.toThrow()
+  })
+
+  it('does not read locally after the Host is retired for upgrade', async () => {
+    retireGuiSessionCommandClientForUpgrade()
+
+    await expect(read()).rejects.toThrow()
+    expect(executeConfiguredHostUi).not.toHaveBeenCalled()
+  })
+})
+
+describe('readInlineVisualizationSourceOperation in the Session Host', () => {
+  const listByIds = vi.fn<SessionRepositoryShape['listByIds']>()
+  const readSource = vi.fn(() => Effect.succeed(LOADED))
+  const prepareSession = vi.fn(() => Effect.succeed('/visualizations/session'))
+  const layer = Layer.merge(
+    Layer.succeed(SessionRepository, fromPartial<SessionRepositoryShape>({ listByIds })),
+    Layer.succeed(InlineVisualizationService, {
+      prepareSession,
+      deleteSession: () => Effect.die(new Error('deleteSession is not used')),
+      stageSessionDeletion: () => Effect.die(new Error('stageSessionDeletion is not used')),
+      readSource,
+    }),
+  )
+
+  beforeEach(() => {
+    listByIds.mockReset()
+    readSource.mockClear()
+    prepareSession.mockClear()
+  })
+
+  function read(rawSourcePath: unknown = sourcePath) {
+    return Effect.runPromise(
+      readInlineVisualizationSourceOperation(sessionId, rawSourcePath).pipe(Effect.provide(layer)),
+    )
+  }
+
+  it.each([
+    { workspaceKind: 'worktree', projectPath: '/opened-checkout', roots: ['/session-worktree'] },
+    { workspaceKind: 'local', projectPath: '/opened-checkout', roots: ['/opened-checkout'] },
+    { workspaceKind: 'local', projectPath: null, roots: [] },
+  ] as const)(
+    'reads within the owner Session working directory: $workspaceKind, project $projectPath',
+    async ({ workspaceKind, projectPath, roots }) => {
+      listByIds.mockReturnValue(
+        Effect.succeed([fromPartial({ ...ownerSession, workspaceKind, projectPath })]),
+      )
+
+      await expect(read()).resolves.toEqual(LOADED)
+      // Recovering a deleted folder is the owner check's work; the read never restores one.
+      expect(readSource).toHaveBeenCalledWith({
+        sessionId,
+        sourcePath,
+        workspaceRoots: roots,
+        readOnly: true,
+      })
+    },
+  )
+
+  it.each([
+    { reason: 'no owner', owners: [] },
+    { reason: 'a different Session', owners: [{ ...ownerSession, id: 'different-session' }] },
+  ])('reads nothing for $reason', async ({ owners }) => {
+    listByIds.mockReturnValue(Effect.succeed(owners.map((owner) => fromPartial(owner))))
+
+    await expect(read()).resolves.toEqual({ status: 'unavailable', reason: 'session-missing' })
     expect(readSource).not.toHaveBeenCalled()
   })
 
-  it('does not fall back to local ownership after the Host is retired for upgrade', async () => {
-    retireGuiSessionCommandClientForUpgrade()
-
-    await expect(readVisualization()).rejects.toThrow()
-    expect(executeConfiguredHostUi).not.toHaveBeenCalled()
-    expect(getTree).not.toHaveBeenCalled()
-    expect(readSource).not.toHaveBeenCalled()
+  it('refuses a source path that is not a path before it checks the owner', async () => {
+    await expect(read('')).rejects.toThrow('Visualization source path must be a non-empty path.')
+    expect(listByIds).not.toHaveBeenCalled()
   })
 })

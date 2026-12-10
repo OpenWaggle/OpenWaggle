@@ -1,13 +1,16 @@
-import type { TerminalKey } from '@shared/types/terminal'
+import type { TerminalKey, TerminalSurfaceId } from '@shared/types/terminal'
 
 interface AttachmentState {
-  readonly surfaces: ReadonlySet<number>
+  readonly surfaces: ReadonlySet<TerminalSurfaceId>
 }
 
 export interface TerminalAttachmentTracker {
-  readonly attach: (key: TerminalKey, surfaceId: number) => void
-  readonly detach: (key: TerminalKey, surfaceId: number, orphaned: boolean) => void
-  readonly detachSurface: (surfaceId: number, orphanedKeys: readonly TerminalKey[]) => void
+  readonly attach: (key: TerminalKey, surfaceId: TerminalSurfaceId) => void
+  readonly detach: (key: TerminalKey, surfaceId: TerminalSurfaceId, orphaned: boolean) => void
+  readonly detachSurface: (
+    surfaceId: TerminalSurfaceId,
+    orphanedKeys: readonly TerminalKey[],
+  ) => void
   readonly move: (fromKey: TerminalKey, toKey: TerminalKey) => void
   readonly capture: (key: TerminalKey) => AttachmentState | undefined
   readonly orphanIfUnchanged: (key: TerminalKey, captured: AttachmentState | undefined) => boolean
@@ -19,7 +22,7 @@ export interface TerminalAttachmentTracker {
 export function makeTerminalAttachmentTracker() {
   const attached = new Map<TerminalKey, AttachmentState>()
 
-  const replace = (key: TerminalKey, surfaces: ReadonlySet<number>) => {
+  const replace = (key: TerminalKey, surfaces: ReadonlySet<TerminalSurfaceId>) => {
     if (surfaces.size === 0) attached.delete(key)
     else attached.set(key, { surfaces })
   }

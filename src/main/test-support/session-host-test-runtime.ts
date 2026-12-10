@@ -16,11 +16,13 @@ export async function installSessionHostTestRuntime() {
   const [
     { installSessionHostEventRuntime },
     { SessionHostEventHub },
-    { SessionHostLiveness, SESSION_HOST_LIVENESS_KINDS },
+    { SessionHostLiveness },
+    { SESSION_HOST_LIVENESS_KINDS },
   ] = await Promise.all([
     import('../session-host/session-host-events'),
     import('../application/session-host-event-hub'),
     import('../application/session-host-liveness'),
+    import('../application/session-host-liveness-kinds'),
   ])
   const drained = Promise.withResolvers<void>()
   const eventHub = new SessionHostEventHub()

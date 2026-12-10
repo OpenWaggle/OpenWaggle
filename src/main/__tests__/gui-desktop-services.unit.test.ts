@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Admission from '../desktop-native-admission'
 import { startAppGuiDesktopServices } from '../gui-desktop-services'
 import { BrowserPreviewAutomationService } from '../ports/browser-preview-automation-service'
-import { TerminalService } from '../ports/terminal-service'
 import {
   DesktopNativeQuarantinedError,
   DesktopServiceAttachmentError,
@@ -41,6 +40,10 @@ vi.mock('../desktop-native-admission', async () => ({
   ).DesktopNativeRecoveryUnavailableError,
   quarantineDesktopNativeAdmission: (...args: unknown[]) => mocks.quarantine(...args),
 }))
+// The Session Host closes terminals on a clean quit (ADR 0079); the window asks it to.
+vi.mock('../ipc/terminal-handler', () => ({
+  cleanupTerminals: () => mocks.closeTerminals(),
+}))
 vi.mock('../session-host/gui-desktop-service-executor', () => ({
   makeGuiDesktopServiceExecutor: (...args: unknown[]) => mocks.makeExecutor(...args),
 }))
@@ -50,15 +53,11 @@ vi.mock('../session-host/gui-desktop-service-bridge', async () => ({
 }))
 
 function input() {
-  const context = Context.make(
-    TerminalService,
-    fromPartial({ closeAll: () => Effect.promise(() => mocks.closeTerminals()) }),
-  ).pipe(Context.add(BrowserPreviewAutomationService, fromPartial({})))
+  const context = Context.make(BrowserPreviewAutomationService, fromPartial({}))
   return {
     client: { paths: fromPartial<LocalSessionHostPaths>({}), clientVersion: 'test' },
-    runEffect: <A, E>(
-      effect: Effect.Effect<A, E, TerminalService | BrowserPreviewAutomationService>,
-    ) => Effect.runPromise(Effect.provide(effect, context)),
+    runEffect: <A, E>(effect: Effect.Effect<A, E, BrowserPreviewAutomationService>) =>
+      Effect.runPromise(Effect.provide(effect, context)),
     disposeRuntime: () => mocks.disposeRuntime(),
   }
 }

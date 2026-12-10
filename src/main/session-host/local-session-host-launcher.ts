@@ -11,7 +11,10 @@ import {
   type LocalSessionClientConnectionInput,
   LocalSessionHostUpgradePendingError,
 } from './local-session-client-connection'
-import { LocalSessionHostUnavailableError } from './local-session-client-protocol-error'
+import {
+  LocalSessionHostUnavailableError,
+  unavailableSocketCode,
+} from './local-session-client-protocol-error'
 import { HOST_POLL_INTERVAL_MS, waitForCondition } from './local-session-host-polling'
 import { type LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './local-session-paths'
 import {
@@ -75,14 +78,7 @@ export interface LocalSessionHostLauncherDependencies {
 }
 
 export function isLocalSessionHostUnavailable(error: unknown) {
-  if (typeof error !== 'object' || error === null || !('code' in error)) return false
-  return (
-    error.code === 'ENOENT' ||
-    error.code === 'ECONNREFUSED' ||
-    error.code === 'ECONNRESET' ||
-    error.code === 'ECONNABORTED' ||
-    error.code === 'EPIPE'
-  )
+  return unavailableSocketCode(error) !== null
 }
 
 /** The real socket, probe, ownership lock, launch and clock. */

@@ -13,6 +13,7 @@ import {
 import { BackgroundStartOffer } from './BackgroundStartOffer'
 import { type ScheduledTaskRowGroup, ScheduledTaskRows } from './ScheduledTaskRows'
 import { ScheduledTasksViewBody } from './ScheduledTasksViewBody'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 interface PanelScope {
   readonly sessionId: string | null
@@ -116,7 +117,7 @@ function PanelList({
       <BackgroundStartOffer />
       {tasksQuery.isError ? (
         <p role="alert" className="px-2 text-xs text-error-text">
-          Scheduled tasks could not be loaded: {tasksQuery.error.message}
+          Scheduled tasks could not be loaded: {ipcErrorMessage(tasksQuery.error)}
         </p>
       ) : null}
       {groups ? (

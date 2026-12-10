@@ -1,5 +1,6 @@
 import type { GitFileDiff, GitStatusSummary } from '@shared/types/git'
 import { type ReactNode, type Ref, useImperativeHandle, useState } from 'react'
+import { expect } from 'vitest'
 import { Button } from '@/shared/ui/Button'
 
 /**
@@ -20,13 +21,41 @@ export function StubWorkerPoolContextProvider({ children }: { readonly children:
   return children
 }
 
+/** What a card's header needs of an item: a diff's name and hunks, or a file's name. */
+export interface StubCodeViewItem {
+  readonly id: string
+  readonly type: 'diff' | 'file'
+  readonly fileDiff?: {
+    readonly name: string
+    readonly hunks?: readonly { readonly additionLines: number; readonly deletionLines: number }[]
+  }
+  readonly file?: { readonly name: string }
+  readonly annotations?: readonly StubAnnotation[]
+}
+
+function stubItemName(item: StubCodeViewItem) {
+  return item.fileDiff?.name ?? item.file?.name ?? ''
+}
+
+/** The counts Pierre's header draws for a diff item from its hunks (none for a file item). */
+function stubHeaderCounts(item: StubCodeViewItem) {
+  if (item.type !== 'diff') return ''
+  const hunks = item.fileDiff?.hunks ?? []
+  const additions = hunks.reduce((sum, hunk) => sum + hunk.additionLines, 0)
+  const deletions = hunks.reduce((sum, hunk) => sum + hunk.deletionLines, 0)
+  const shown = [
+    deletions > 0 || additions === 0 ? `-${String(deletions)}` : '',
+    additions > 0 || deletions === 0 ? `+${String(additions)}` : '',
+  ]
+  return shown.filter(Boolean).join(' ')
+}
+
 export interface StubCodeViewProps {
   ref?: Ref<StubCodeViewHandle>
-  items: readonly {
-    id: string
-    fileDiff: { name: string }
-    annotations?: readonly StubAnnotation[]
-  }[]
+  items: readonly StubCodeViewItem[]
+  renderHeaderFilenameSuffix?: (item: StubCodeViewItem) => ReactNode
+  renderHeaderMetadata?: (item: StubCodeViewItem) => ReactNode
+  options?: { readonly unsafeCSS?: string }
   // @pierre/diffs 1.6 passes the file diff second and the item third.
   renderAnnotation?: (annotation: StubAnnotation, fileDiff: unknown, item: unknown) => ReactNode
   onSelectedLinesChange?: (selection: {
@@ -45,15 +74,36 @@ export function StubCodeView({
   ref,
   items,
   renderAnnotation,
+  renderHeaderFilenameSuffix,
+  renderHeaderMetadata,
+  options,
   onSelectedLinesChange,
 }: StubCodeViewProps) {
   const [scrolledItemId, setScrolledItemId] = useState<string | null>(null)
   useImperativeHandle(ref, () => ({ scrollTo: (target) => setScrolledItemId(target.id) }), [])
+  // As Pierre's CodeView does: two items of one id take the whole panel down.
+  const duplicate = items.find(
+    (item, index) => items.findIndex((other) => other.id === item.id) < index,
+  )
+  if (duplicate !== undefined) throw new Error(`CodeView.addItem: duplicate id "${duplicate.id}"`)
   return (
-    <div data-scrolled-item-id={scrolledItemId ?? undefined} data-testid="code-view">
+    <div
+      data-scrolled-item-id={scrolledItemId ?? undefined}
+      data-unsafe-css={options?.unsafeCSS}
+      data-testid="code-view"
+    >
       <code data-testid="code-view-ready" />
       {items.map((item) => (
         <div key={item.id}>
+          {/* Pierre's header: the title and its suffix slot, then the counts and the metadata slot. */}
+          <div data-testid="card-header" data-card-id={item.id}>
+            <span data-testid="card-title">
+              {stubItemName(item)} {renderHeaderFilenameSuffix?.(item)}
+            </span>{' '}
+            <span data-testid="card-metadata">
+              {stubHeaderCounts(item)} {renderHeaderMetadata?.(item)}
+            </span>
+          </div>
           <Button
             variant="unstyled"
             type="button"
@@ -68,7 +118,7 @@ export function StubCodeView({
               })
             }
           >
-            select {item.fileDiff.name}
+            select {stubItemName(item)}
           </Button>
           {(item.annotations ?? []).map((annotation) => (
             <div
@@ -113,4 +163,22 @@ export function gitStatus(changedFiles: GitStatusSummary['changedFiles']) {
     ahead: 0,
     behind: 0,
   } satisfies GitStatusSummary
+}
+
+/**
+ * jsdom lays nothing out, so this pins how a file's note hides its text below one ellipsis of
+ * room: the growing wrapper is one line high, wraps and clips; a spacer one line high starts it,
+ * and the text, at least 0.75 rem wide and titled with its whole, wraps whole onto the clipped
+ * second line when less than that is left. At most its own width, so two notes share the room
+ * equally and a short one leaves the rest to the other.
+ */
+export function hiddenBelowAnEllipsis(text: HTMLElement) {
+  const wrapper = text.parentElement?.className.split(' ') ?? []
+  expect(wrapper).toEqual(
+    expect.arrayContaining(['flex', 'flex-wrap', 'h-lh', 'max-w-max', 'overflow-hidden']),
+  )
+  expect(text.previousElementSibling).toHaveClass('h-lh')
+  expect(text.previousElementSibling).toHaveAttribute('aria-hidden', 'true')
+  expect(text).toHaveClass('min-w-3', 'grow', 'basis-0', 'truncate')
+  expect(text).toHaveAttribute('title', text.textContent)
 }

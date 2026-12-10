@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { type Mock, vi } from 'vitest'
 
@@ -9,7 +10,7 @@ interface ProfileAccessMocks {
   readonly refresh: Mock
   readonly remove: Mock
   readonly stage: Mock
-  readonly typedHandle: Mock
+  readonly hostHandle: Mock
   readonly ProfileCredentialCommitError: new (
     message: string,
     recoveryLocation: string,
@@ -24,7 +25,7 @@ const mocks: ProfileAccessMocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   remove: vi.fn(),
   stage: vi.fn(),
-  typedHandle: vi.fn(),
+  hostHandle: vi.fn(),
   ProfileCredentialCommitError: class ProfileCredentialCommitError extends Error {
     readonly recoveryLocation: string
 
@@ -37,13 +38,11 @@ const mocks: ProfileAccessMocks = vi.hoisted(() => ({
 
 export { mocks }
 
-vi.mock('../../application/local-session-command-dispatcher', () => ({
-  dispatchLocalSessionCommand: mocks.dispatch,
+// The Session Host runs `access-profiles:manage` (ADR 0079): its profile command runs in process.
+vi.mock('../../application/local-access-command', () => ({
+  dispatchLocalAccessCommand: mocks.dispatch,
 }))
-vi.mock('../../application/gui-session-command', () => ({
-  dispatchGuiSessionCommand: mocks.dispatch,
-}))
-vi.mock('../typed-ipc', () => ({ typedHandle: mocks.typedHandle }))
+vi.mock('../typed-ipc', () => ({ hostHandle: mocks.hostHandle }))
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/openwaggle-user-data' } }))
 vi.mock('../../session-host/local-session-paths', () => ({
   resolveLocalSessionHostPaths: () => ({ stateRoot: '/tmp/openwaggle-state' }),
@@ -64,7 +63,7 @@ vi.mock('../../session-host/profile-credential-destination', () => ({
 export function resetProfileAccessMocks() {
   mocks.commit.mockReset().mockResolvedValue(undefined)
   mocks.disconnect.mockReset()
-  mocks.typedHandle.mockReset()
+  mocks.hostHandle.mockReset()
   mocks.discard.mockReset().mockResolvedValue(undefined)
   mocks.refresh.mockReset().mockResolvedValue(undefined)
   mocks.remove.mockReset().mockResolvedValue(undefined)
@@ -88,4 +87,16 @@ export function resetProfileAccessMocks() {
       },
     }),
   )
+}
+
+const { manageAccessProfilesOperation } = await import('../../application/access-profile-operation')
+
+/** The Session Host operation behind `access-profiles:manage`, called as the relay calls it. */
+export function profileAccessOperation(_event: unknown, command: unknown) {
+  const effect = manageAccessProfilesOperation(command)
+  // The profile command is mocked above, so none of the Host services it names is reached.
+  return fromAny<
+    Effect.Effect<Effect.Success<typeof effect>, Effect.Error<typeof effect>>,
+    typeof effect
+  >(effect)
 }

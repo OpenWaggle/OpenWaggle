@@ -169,3 +169,64 @@ describe('Title model refusal event validation', () => {
     })
   })
 })
+
+function sessionlessEnvelope(payload: object) {
+  return { cursor: { hostInstanceId: 'host-1', sequence: 9 }, timestamp: 10, payload }
+}
+
+const OPEN_URL_REQUEST = {
+  requestId: 'request-1',
+  kind: 'open-url',
+  url: 'https://auth.example.com/sign-in',
+  purpose: 'mcp-sign-in',
+  expiresAt: 1_000,
+}
+
+describe('machine work events (revision 35)', () => {
+  it.each([
+    ['client-request', { kind: 'client-request', request: OPEN_URL_REQUEST }],
+    [
+      'provider-sign-in-status',
+      {
+        kind: 'provider-sign-in-status',
+        status: {
+          type: 'awaiting-code',
+          provider: 'openai',
+          deviceCode: { userCode: 'ABCD', verificationUri: 'https://example.com/device' },
+          prompt: { message: 'Paste the code', secret: true },
+          authUrl: 'https://auth.example.com/sign-in',
+          instructions: 'Open the link.',
+        },
+      },
+    ],
+    [
+      'git-operation-progress',
+      {
+        kind: 'git-operation-progress',
+        operationId: 'operation-1',
+        workingPath: '/project',
+        progress: { phase: 'push', label: 'Pushing', index: 2, total: 3 },
+      },
+    ],
+  ])('relays a %s event', (_kind, payload) => {
+    const envelope = sessionlessEnvelope(payload)
+    expect(decideSessionHostEvent(envelope)).toEqual({
+      action: 'relay',
+      envelope,
+      droppedUserMessage: false,
+    })
+  })
+
+  it.each([
+    [
+      'a URL that is not https',
+      { kind: 'client-request', request: { ...OPEN_URL_REQUEST, url: 'file:///etc/passwd' } },
+    ],
+    [
+      'a status field the schema does not know',
+      { kind: 'provider-sign-in-status', status: { type: 'success', account: 'me' } },
+    ],
+  ])('skips an event with %s', (_case, payload) => {
+    expect(decideSessionHostEvent(sessionlessEnvelope(payload))).toMatchObject({ action: 'skip' })
+  })
+})

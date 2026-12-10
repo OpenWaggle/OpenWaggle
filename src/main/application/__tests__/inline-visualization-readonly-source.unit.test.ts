@@ -5,62 +5,61 @@ import { SessionId } from '@shared/types/brand'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
+import {
+  commitDeletionTombstone,
+  stageVisualizationSessionDeletion,
+} from '../../adapters/filesystem-inline-visualization-deletion'
 import { makeFilesystemInlineVisualizationService } from '../../adapters/filesystem-inline-visualization-service'
 import { InlineVisualizationService } from '../../ports/inline-visualization-service'
 import { SessionRepository, type SessionRepositoryShape } from '../../ports/session-repository'
-import { resolveLocalSessionHostPaths } from '../../session-host/local-session-paths'
-import { configureGuiSessionCommandClient } from '../gui-session-command-router'
-import { readInlineVisualizationSource } from '../inline-visualization-source-service'
-
-const { executeConfiguredHostUi } = vi.hoisted(() => ({ executeConfiguredHostUi: vi.fn() }))
-vi.mock('../configured-host-ui-client', () => ({ executeConfiguredHostUi }))
+import { readInlineVisualizationSourceOperation } from '../inline-visualization-source-read'
 
 let temporaryRoot = ''
 afterEach(async () => {
-  configureGuiSessionCommandClient(null)
   if (temporaryRoot) await fs.rm(temporaryRoot, { recursive: true, force: true })
 })
 
-it('does not restore a Host-active deletion after an in-flight ownership reply', async () => {
+// The owner check may recover an abandoned deletion; the read after it must not restore a
+// folder a delete staged in between (the Host's own active deletion).
+it('does not restore a deletion staged between the owner check and the read', async () => {
   temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-visualization-readonly-'))
   const sessionId = SessionId('deleting-visualization')
   const filesystem = makeFilesystemInlineVisualizationService(temporaryRoot)
   const directory = await Effect.runPromise(filesystem.prepareSession(sessionId))
   const sourcePath = path.join(directory, 'deleted-map.html')
   await fs.writeFile(sourcePath, '<main>Delete me</main>')
-  configureGuiSessionCommandClient({
-    paths: resolveLocalSessionHostPaths({ userDataRoot: temporaryRoot }),
-    clientVersion: 'test',
-  })
-  const capturedReply = Promise.withResolvers<unknown>()
-  executeConfiguredHostUi.mockReturnValue(capturedReply.promise)
+  const staged: { current: Awaited<ReturnType<typeof stageVisualizationSessionDeletion>> | null } =
+    { current: null }
   const layer = Layer.merge(
     Layer.succeed(
       SessionRepository,
-      fromPartial<SessionRepositoryShape>({ getTree: () => Effect.succeed(null) }),
+      fromPartial<SessionRepositoryShape>({
+        listByIds: () => Effect.succeed([fromPartial({ id: sessionId, projectPath: null })]),
+      }),
     ),
-    Layer.succeed(InlineVisualizationService, filesystem),
+    Layer.succeed(InlineVisualizationService, {
+      ...filesystem,
+      readSource: (input) =>
+        Effect.promise(async () => {
+          staged.current = await stageVisualizationSessionDeletion(temporaryRoot, sessionId)
+        }).pipe(Effect.andThen(filesystem.readSource(input))),
+    }),
   )
-  const reading = Effect.runPromise(
-    readInlineVisualizationSource({ sessionId, sourcePath }).pipe(Effect.provide(layer)),
-  )
-  await vi.waitFor(() => expect(executeConfiguredHostUi).toHaveBeenCalledOnce())
 
-  // Separate module state reproduces the Host's process-local active-deletion lock.
-  vi.resetModules()
-  const host = await import('../../adapters/filesystem-inline-visualization-deletion')
-  const staged = await host.stageVisualizationSessionDeletion(temporaryRoot, sessionId)
-  capturedReply.resolve({ id: sessionId, projectPath: null })
-  const result = await reading
+  const result = await Effect.runPromise(
+    readInlineVisualizationSourceOperation(sessionId, sourcePath).pipe(Effect.provide(layer)),
+  )
   const directoryRestoredByRead = await fs.stat(directory).then(
     () => true,
     () => false,
   )
-  await host.commitDeletionTombstone(staged.tombstone, staged.directory, staged.staged)
+  const deletion = staged.current
+  if (!deletion) throw new Error('Expected the deletion to be staged.')
+  await commitDeletionTombstone(deletion.tombstone, deletion.directory, deletion.staged)
 
   expect(result.status).toBe('unavailable')
   expect(directoryRestoredByRead).toBe(false)
   await expect(fs.stat(directory)).rejects.toMatchObject({ code: 'ENOENT' })
-  await expect(fs.stat(staged.tombstone)).rejects.toMatchObject({ code: 'ENOENT' })
+  await expect(fs.stat(deletion.tombstone)).rejects.toMatchObject({ code: 'ENOENT' })
 })

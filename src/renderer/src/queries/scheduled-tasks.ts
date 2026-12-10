@@ -6,6 +6,7 @@ import type {
 import { SCHEDULED_TASK_RUN_PAGE_LIMIT } from '@shared/types/scheduled-task'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
+import { retryFailedRead } from './failed-read-retry'
 
 /**
  * Scheduled tasks (ADR 0057) live in the Session Host. The GUI polls the list while it is open,
@@ -13,6 +14,18 @@ import { api } from '@/shared/lib/ipc'
  * runs that happened meanwhile.
  */
 const SCHEDULED_TASKS_REFRESH_INTERVAL_MS = 30_000
+
+/**
+ * Every 30 s while the Host answers. A failed read backs off as a panel read does
+ * (`retryFailedRead`: only for a failure waiting heals, and never faster than every 30 s here),
+ * and the Host's resync reads it again at once. These are reads only: the Host fires each task,
+ * so a poll that waits longer never skips or repeats a firing.
+ */
+function scheduledTasksRefetchInterval(query: Parameters<typeof retryFailedRead>[0]) {
+  const wait = retryFailedRead(query)
+  if (query.state.status !== 'error') return SCHEDULED_TASKS_REFRESH_INTERVAL_MS
+  return wait === false ? false : Math.max(wait, SCHEDULED_TASKS_REFRESH_INTERVAL_MS)
+}
 
 export const scheduledTasksQueryKeys = {
   all: ['scheduledTasks'] as const,
@@ -78,7 +91,7 @@ export function scheduledTasksListQueryOptions() {
   return queryOptions({
     queryKey: scheduledTasksQueryKeys.list(),
     queryFn: () => listScheduledTasks(),
-    refetchInterval: SCHEDULED_TASKS_REFRESH_INTERVAL_MS,
+    refetchInterval: scheduledTasksRefetchInterval,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   })
@@ -88,7 +101,7 @@ export function scheduledTaskDetailQueryOptions(taskId: string) {
   return queryOptions({
     queryKey: scheduledTasksQueryKeys.detail(taskId),
     queryFn: () => readScheduledTask(taskId),
-    refetchInterval: SCHEDULED_TASKS_REFRESH_INTERVAL_MS,
+    refetchInterval: scheduledTasksRefetchInterval,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   })
@@ -98,7 +111,7 @@ export function scheduledTaskRunsQueryOptions(taskId: string) {
   return queryOptions({
     queryKey: scheduledTasksQueryKeys.runs(taskId),
     queryFn: () => listScheduledTaskRuns(taskId),
-    refetchInterval: SCHEDULED_TASKS_REFRESH_INTERVAL_MS,
+    refetchInterval: scheduledTasksRefetchInterval,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   })

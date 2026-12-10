@@ -79,6 +79,8 @@ export function liveSession() {
 }
 
 const noAttachments = Layer.succeed(SessionControlAttachmentService, {
+  assertCapacity: () => Effect.void,
+  discardUnbound: () => Effect.void,
   prepare: () => Effect.succeed([]),
   bind: () => Effect.void,
   cleanupUnreferenced: () => Effect.void,

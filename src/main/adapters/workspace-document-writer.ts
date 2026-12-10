@@ -13,7 +13,8 @@ import {
   storeWorkspaceDocumentSession,
   workspaceDocumentSession,
 } from './workspace-document-sessions'
-import { encodeWorkspaceText, workspaceFileRevision } from './workspace-file-content'
+import { workspaceFileRevision } from '../utils/workspace-file-revision'
+import { encodeWorkspaceText } from './workspace-file-content'
 import { resolveExistingWorkspaceFile } from './workspace-file-paths'
 import { readWorkspaceFile } from './workspace-file-reader'
 import { rememberWorkspaceFile } from './workspace-file-search'

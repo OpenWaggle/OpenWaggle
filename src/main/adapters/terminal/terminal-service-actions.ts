@@ -1,12 +1,11 @@
-import { TERMINAL } from '@shared/constants/resource-limits'
 import type { TerminalAttachResult, TerminalKey, TerminalOpenInput } from '@shared/types/terminal'
 import { terminalKeyOf } from '@shared/types/terminal'
 import { normalizeTerminalEnvironment } from '@shared/utils/terminal-environment'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
+import type { TerminalOpenOptions } from '../../ports/terminal-service'
 import { assertTerminalRecordCapacity } from './terminal-capacity'
 import { ownerKeyFromTerminalKey } from './terminal-history-files'
-import { retainTerminalHistorySuffix } from './terminal-history-retention'
 import { createTerminalHistorySanitizer } from './terminal-history-sanitizer'
 import type { PendingTerminalInput } from './terminal-input-idempotency'
 import { resolveTerminalAlias } from './terminal-key-aliases'
@@ -15,7 +14,11 @@ import {
   adoptPreOpenInput,
   discardEmptyPendingLaunchState,
 } from './terminal-launch-input-state'
-import { decideTerminalOpen } from './terminal-open-semantics'
+import {
+  decideTerminalAttach,
+  decideTerminalOpen,
+  refuseRefusedShellStart,
+} from './terminal-open-semantics'
 import {
   enqueueTerminalOperation,
   type TerminalOperationQueue,
@@ -23,8 +26,9 @@ import {
   waitForTerminalScopeOperation,
 } from './terminal-operation-queue'
 import type { TerminalRecord } from './terminal-records'
-import { coldTerminalReplay } from './terminal-replay'
+import { coldTerminalReplay, savedColdReplaySessionBoundary } from './terminal-replay'
 import type { TerminalRuntime } from './terminal-runtime'
+import { clampReplay, endedSnapshot, missingCwdSnapshot } from './terminal-open-snapshots'
 import { validateTerminalCwd } from './terminal-shell'
 
 const logger = createLogger('terminal-service-actions')
@@ -89,7 +93,8 @@ function liveReplay(record: TerminalRecord) {
 export function openTerminalAction(
   context: TerminalActionContext,
   input: TerminalOpenInput,
-): Effect.Effect<TerminalAttachResult> {
+  options: TerminalOpenOptions = {},
+): Effect.Effect<TerminalAttachResult, Error> {
   return Effect.suspend(() => {
     const requestedKey = terminalKeyOf(input.ownerKey, input.terminalId)
     const key = resolveTerminalKey(context, requestedKey)
@@ -114,10 +119,9 @@ export function openTerminalAction(
       return Effect.succeed(CLOSED_SNAPSHOT)
     }
     if (blockDispositions.includes('retry')) {
-      return Effect.promise(async () => {
-        await waitForTerminalScopeOperation(context.operationQueue)
-        return Effect.runPromise(openTerminalAction(context, input))
-      })
+      return Effect.promise(() => waitForTerminalScopeOperation(context.operationQueue)).pipe(
+        Effect.andThen(openTerminalAction(context, input, options)),
+      )
     }
     assertTerminalRecordCapacity(context, key, normalizedInput.ownerKey)
     // Register the newest renderer stream before the queued open operation
@@ -130,7 +134,7 @@ export function openTerminalAction(
     const started = enqueueTerminalOperation(
       context.operationQueue,
       key,
-      () => Effect.runPromise(openOnce(context, normalizedInput)),
+      () => Effect.runPromise(openOnce(context, normalizedInput, options)),
       normalizedInput.cwd,
     )
     context.inFlightOpens.set(key, started)
@@ -142,11 +146,17 @@ export function openTerminalAction(
         }
       })
       .catch(() => undefined)
-    return Effect.promise(() => started)
+    return Effect.tryPromise({ try: () => started, catch: asError })
   })
 }
 
-const openOnce = (context: TerminalActionContext, input: TerminalOpenInput) =>
+const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
+
+const openOnce = (
+  context: TerminalActionContext,
+  input: TerminalOpenInput,
+  options: TerminalOpenOptions,
+) =>
   Effect.promise(async () => {
     if (context.isClosing()) return CLOSED_SNAPSHOT
     const { runtime } = context
@@ -155,7 +165,10 @@ const openOnce = (context: TerminalActionContext, input: TerminalOpenInput) =>
     const cwd = validateTerminalCwd(input.cwd)
     const cwdExists = cwd !== null
     const persistedForNew = record === undefined ? await runtime.history.read(key) : ''
-    const decision = decideTerminalOpen(record, input, cwdExists, persistedForNew)
+    const decide = input.attachOnly === true ? decideTerminalAttach : decideTerminalOpen
+    const decision = decide(record, input, cwdExists, persistedForNew)
+    refuseRefusedShellStart(decision, options)
+    if (decision.kind === 'ended') return endedSnapshot(record, decision.persisted)
     if (record === undefined && cwd !== null) {
       await runtime.history.registerWorkingDirectory(key, cwd)
     }
@@ -166,14 +179,6 @@ const openOnce = (context: TerminalActionContext, input: TerminalOpenInput) =>
     }
     return snapshot
   })
-
-export function clampReplay(history: string) {
-  return retainTerminalHistorySuffix(
-    history,
-    TERMINAL.MAX_SCROLLBACK_LINES,
-    TERMINAL.MAX_SCROLLBACK_BYTES,
-  ).text
-}
 
 export async function resetPersistedHistory(runtime: TerminalRuntime, key: TerminalKey) {
   await Promise.resolve(runtime.history.truncate(key))
@@ -199,31 +204,6 @@ function reuseSpawningTerminal(record: TerminalRecord | undefined) {
 
 type TerminalOpenDecision = ReturnType<typeof decideTerminalOpen>
 
-function missingCwdSnapshot(
-  record: TerminalRecord | undefined,
-  decision: Extract<TerminalOpenDecision, { readonly kind: 'cwd-missing' }>,
-) {
-  const activity = record?.activity
-  const portPreviews = activity?.portPreviews ?? []
-  // The decision is made before shutdown. Re-read the live record after its
-  // resource/public drain so final PTY output is included in this snapshot.
-  const persisted = record?.scrollback.toString() ?? decision.persisted
-  const result: TerminalAttachResult = {
-    history: clampReplay(coldTerminalReplay(persisted)),
-    outputBytes: 0,
-    outputGeneration: record?.outputGeneration ?? 0,
-    readiness: null,
-    pendingInputBytes: 0,
-    running: false,
-    cwdMissing: true,
-    processName: activity?.processName ?? null,
-    ports: activity?.ports ?? [],
-    ...(portPreviews.length === 0 ? {} : { portPreviews }),
-    projectActionPending: Boolean(record?.projectAction),
-  }
-  return result
-}
-
 function createTerminalRecord(
   context: TerminalActionContext,
   input: TerminalOpenInput,
@@ -234,6 +214,9 @@ function createTerminalRecord(
   context.runtime.records.set(created.key, created)
   const persisted = coldTerminalReplay(decision.persisted)
   created.scrollback.append(persisted)
+  if (decision.persisted.length > 0) {
+    context.runtime.history.append(created.key, savedColdReplaySessionBoundary(decision.persisted))
+  }
   adoptPreOpenInput(context, created)
   context.runtime.spawn(created, input.cols, input.rows)
   return runningSnapshot(created, persisted)
@@ -246,9 +229,13 @@ async function restartExistingTerminal(
 ) {
   if (!(await runtime.killLive(record))) throw new Error('Terminal process could not be stopped.')
   await requireDetachedOutputDrain(runtime, [record])
-  const replay = coldTerminalReplay(record.scrollback.toString())
+  const previous = record.scrollback.toString()
+  const replay = coldTerminalReplay(previous)
   record.scrollback.reset()
   record.scrollback.append(replay)
+  if (previous.length > 0) {
+    runtime.history.append(record.key, savedColdReplaySessionBoundary(previous))
+  }
   runtime.spawn(record, input.cols, input.rows)
   return runningSnapshot(record, replay)
 }

@@ -1,4 +1,4 @@
-import type { GitBranchInfo, GitStatusSummary, VcsStatus } from '@shared/types/git'
+import type { GitBranchInfo, GitStatusSummary, VcsStatus, WorkspaceKind } from '@shared/types/git'
 import type { SessionResource } from '@shared/types/session-resource'
 import { ChevronRight, FileOutput, FolderOpen, GitBranch, GitCommit, Images } from 'lucide-react'
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
@@ -8,11 +8,7 @@ import type { SessionSummaryGitAction } from '../model/session-summary-git-actio
 import type { ChangeRequestOpener } from './ChangeRequestLinkRow'
 import { ChangeRequestSummaryRow } from './SessionChangeRequestSections'
 import { SessionSourceAddMenu } from './SessionSourceAddMenu'
-import {
-  SessionBranchRow,
-  SessionEnvironmentActions,
-  SessionEnvironmentRow,
-} from './SessionSummaryEnvironmentRows'
+import { SessionBranchRow, WorkspaceActions, WorkspaceKindRow } from './SessionSummaryWorkspaceRows'
 import {
   SessionSummaryPaginatedList,
   SessionSummaryRow,
@@ -24,14 +20,16 @@ const SUMMARY_RESOURCE_LIMIT = 3
 
 export { SessionChangeRequestsSection } from './SessionChangeRequestSections'
 
-interface EnvironmentSummarySectionInput {
+interface WorkspaceSummarySectionInput {
   readonly expanded: boolean
-  readonly environmentMode: 'local' | 'worktree'
+  readonly workspaceKind: WorkspaceKind
   readonly workingPath: string | null
   readonly gitStatus: GitStatusSummary | null
   readonly vcsStatus: VcsStatus | null
   readonly remoteVcsState: 'loading' | 'loaded' | 'error' | 'unavailable'
   readonly localVcsState: 'loading' | 'loaded' | 'error' | 'unavailable'
+  /** The Host's sentence when the Session folder itself is gone, such as a deleted worktree. */
+  readonly localVcsProblem?: string | null
   readonly branches: readonly GitBranchInfo[]
   readonly branchBusy: boolean
   readonly branchError: string | null
@@ -56,19 +54,26 @@ function sectionTrigger(element: HTMLElement) {
   return element.closest('section')?.querySelector<HTMLElement>('button[aria-expanded]') ?? null
 }
 
-export function EnvironmentSummarySection({
+/** In place of the branch: the Host's sentence for a Session folder that is gone. */
+function MissingFolderRow({ problem }: { readonly problem: string | null | undefined }) {
+  if (!problem) return null
+  return <SessionSummaryRow icon={<GitBranch className="size-4" />} label={problem} />
+}
+
+export function WorkspaceSummarySection({
   input,
 }: {
-  readonly input: EnvironmentSummarySectionInput
+  readonly input: WorkspaceSummarySectionInput
 }) {
   const {
     expanded,
-    environmentMode,
+    workspaceKind,
     workingPath,
     gitStatus,
     vcsStatus,
     remoteVcsState,
     localVcsState,
+    localVcsProblem,
     branches,
     branchBusy,
     branchError,
@@ -95,13 +100,11 @@ export function EnvironmentSummarySection({
   const gitAvailable = branchKnown || localVcsState === 'loading' || localVcsState === 'error'
   return (
     <SessionSummarySection
-      id="environment"
-      title="Environment"
+      id="workspace"
+      title="Workspace"
       expanded={expanded}
       onExpandedChange={onExpandedChange}
-      actions={
-        <SessionEnvironmentActions workingPath={workingPath} onToggleTerminal={onToggleTerminal} />
-      }
+      actions={<WorkspaceActions workingPath={workingPath} onToggleTerminal={onToggleTerminal} />}
     >
       {gitStatus ? (
         <SessionSummaryRow
@@ -116,7 +119,8 @@ export function EnvironmentSummarySection({
           onClick={onOpenDiff}
         />
       ) : null}
-      <SessionEnvironmentRow environmentMode={environmentMode} workingPath={workingPath} />
+      <WorkspaceKindRow workspaceKind={workspaceKind} workingPath={workingPath} />
+      <MissingFolderRow problem={localVcsProblem} />
       {gitAvailable ? (
         <>
           {branchKnown ? (

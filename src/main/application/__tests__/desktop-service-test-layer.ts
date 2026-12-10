@@ -11,6 +11,8 @@ export const NoopSessionDesktopLayer = Layer.mergeAll(
   Layer.succeed(
     DesktopServiceBroker,
     fromPartial<DesktopServiceBroker['Service']>({
+      runWithMutationFence: <A, E, R>(_scope: unknown, operation: Effect.Effect<A, E, R>) =>
+        operation,
       execute: (command: DesktopServiceCommand) => {
         if (command.service === 'browser' && command.operation === 'deleteOwner') {
           return Effect.succeed({ service: 'browser', operation: 'deleteOwner', value: null })

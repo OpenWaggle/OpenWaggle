@@ -22,20 +22,20 @@ vi.mock('electron', () => ({
 }))
 
 /*
- * The window reads a visualization's owning Session from the Session Host (A-F5). The Host's own
- * operation answers here, in this process's runtime, after the restart below.
+ * The window reads a visualization through the Session Host (ADR 0079), which checks its owning
+ * Session. The Host's own operation answers here, in this process's runtime, after the restart.
  */
 vi.mock('../../application/gui-session-command-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../application/gui-session-command-router')>()),
   invokeConfiguredHostUi: async (channel: string, args: readonly unknown[]) => {
-    if (channel !== 'inline-visualization:prepare-source') return { handled: false }
-    const [{ runAppEffect }, { prepareInlineVisualizationSourceOwner }] = await Promise.all([
+    if (channel !== 'inline-visualization:read-source') return { handled: false }
+    const [{ runAppEffect }, { readInlineVisualizationSourceOperation }] = await Promise.all([
       import('../../runtime'),
-      import('../../application/inline-visualization-source-owner'),
+      import('../../application/inline-visualization-source-read'),
     ])
     return {
       handled: true,
-      result: await runAppEffect(prepareInlineVisualizationSourceOwner(args[0])),
+      result: await runAppEffect(readInlineVisualizationSourceOperation(args[0], args[1])),
     }
   },
 }))

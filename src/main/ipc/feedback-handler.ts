@@ -1,17 +1,19 @@
 import { execFile } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
+import { isMatching, P } from '@diegogbrisa/ts-match'
 import { BASE_TEN } from '@shared/constants/math'
 import { BYTES_PER_KIBIBYTE, FEEDBACK } from '@shared/constants/resource-limits'
-import { createErrorReportPathScrubber } from '@shared/error-reporting/error-report-rules'
-import type { FeedbackPayload, FeedbackSubmitResult } from '@shared/types/feedback'
+import type {
+  FeedbackPayload,
+  FeedbackSubmitResult,
+  SessionHostDiagnostics,
+} from '@shared/types/feedback'
 import * as Effect from 'effect/Effect'
-import { appLifecycle } from '../desktop-shell/app-lifecycle'
+import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { getSourceControlCliEnv } from '../env'
 import { createLogger, getLogFilePath, sessionHostLogPathFor } from '../logger'
 import { userFacingErrorDetail } from '../utils/describe-error'
-import { redactSensitiveText } from '../utils/redact'
+import { collectDiagnostics, readLogTail, redactForReport } from '../utils/feedback-report-sources'
 import { typedHandle } from './typed-ipc'
 
 const logger = createLogger('ipc:feedback')
@@ -38,123 +40,100 @@ function execFilePromise(command: string, args: string[], options?: { env?: Node
   })
 }
 
-function humanOsName() {
-  const platform = process.platform
-  if (platform === 'darwin') return `macOS ${os.release()}`
-  if (platform === 'win32') return `Windows ${os.release()}`
-  if (platform === 'linux') return `Linux ${os.release()}`
-  return `${platform} ${os.release()}`
-}
+/** How long a report waits for the Session Host's half before it reads the Host log itself. */
+const HOST_DIAGNOSTICS_TIMEOUT_MS = 5_000
 
-function collectDiagnostics() {
-  return {
-    os: humanOsName(),
-    appVersion: appLifecycle.version(),
-    electronVersion: process.versions.electron,
-    nodeVersion: process.versions.node,
-    arch: process.arch,
-  }
-}
-
-/** How many of a log's last lines are read to find its most recent distinct lines. */
-const LOG_SCAN_LINE_COUNT = 5000
-const LOG_LINE_TIME = /^\d{2}:\d{2}:\d{2}\.\d{3}Z /u
-
-interface DistinctLogLine {
-  readonly line: string
-  readonly position: number
-  repeats: number
-  earliestTime?: string
-}
-
-/** A measured JSON field (`"stalledMs":995838`, `"suppressedStalls":2`), whose value varies per repeat. */
-const MEASURED_LOG_FIELD = /("[A-Za-z]*(?:Ms|Count|Bytes|Stalls)"\s*:\s*)\d+(?:\.\d+)?/gu
-
-/**
- * A line without its time and its measured fields, so repeats of one event compare equal. Other
- * numbers stay: lines that differ by a status code, exit code or version are different evidence.
- */
-function logLineShape(line: string) {
-  return line.replace(LOG_LINE_TIME, '').replace(MEASURED_LOG_FIELD, '$1#')
-}
-
-function describeDistinctLine(entry: DistinctLogLine) {
-  if (entry.repeats === 0) return entry.line
-  const since = entry.earliestTime ? ` since ${entry.earliestTime}` : ''
-  return `${entry.line} (and ${entry.repeats} more like it${since})`
+const hostDiagnosticsPattern = {
+  os: P.string,
+  appVersion: P.string,
+  electronVersion: P.string,
+  nodeVersion: P.string,
+  arch: P.string,
+  logName: P.string,
+  recentLogs: P.string,
 }
 
 /**
- * The `lineCount` most recent distinct lines, oldest first. A line that repeats (a sleeping Mac
- * logs the same stall every 15 minutes, #442 and #504) is kept once, where it last appeared, with
- * how often and since when it appeared before, so it cannot push every other line out.
+ * The Session Host's versions and recent log lines, from the Host itself (ADR 0079). Undefined
+ * when it does not answer in time, so a report about a stuck or stopped Host still works.
  */
-function recentDistinctLines(lines: readonly string[], lineCount: number) {
-  const distinct = new Map<string, DistinctLogLine>()
-  for (let position = lines.length - 1; position >= 0; position -= 1) {
-    const line = lines[position] ?? ''
-    if (line.trim() === '') continue
-    const shape = logLineShape(line)
-    const seen = distinct.get(shape)
-    if (!seen) {
-      if (distinct.size < lineCount) distinct.set(shape, { line, position, repeats: 0 })
-      continue
-    }
-    seen.repeats += 1
-    const time = LOG_LINE_TIME.exec(line)?.[0].trim()
-    if (time) seen.earliestTime = time
-  }
-  return [...distinct.values()]
-    .sort((left, right) => left.position - right.position)
-    .map(describeDistinctLine)
-}
-
-async function readLogTail(filePath: string, lineCount: number) {
-  try {
-    const content = await readFile(filePath, 'utf8')
-    const lines = content.split('\n').slice(-LOG_SCAN_LINE_COUNT)
-    return recentDistinctLines(lines, lineCount).join('\n')
-  } catch {
-    return ''
-  }
-}
-
-/**
- * Removes what a public issue must not carry from text the app wrote: secrets, the home directory
- * (it names the account), and temporary and scratch folders.
- */
-function redactForReport(text: string) {
-  const scrubPaths = createErrorReportPathScrubber({
-    homeDirectory: os.homedir(),
-    temporaryDirectory: os.tmpdir(),
+async function readHostDiagnostics(lineCount: number) {
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), HOST_DIAGNOSTICS_TIMEOUT_MS)
   })
-  return scrubPaths(redactSensitiveText(text))
+  const answer = invokeConfiguredHostUi('feedback:get-host-diagnostics', [lineCount]).then(
+    (remote) => (remote.handled ? remote.result : undefined),
+    (error: unknown) => {
+      logger.warn('Session Host diagnostics were not available for a feedback report', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+      return undefined
+    },
+  )
+  try {
+    const result = await Promise.race([answer, timeout])
+    return isMatching(hostDiagnosticsPattern, result) ? result : undefined
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Without an answer from the Session Host, its log beside the window's, read here as before
+ * ADR 0079: the same folder holds both when the Host runs on this computer.
+ */
+async function readLocalHostLog(guiLogPath: string, lineCount: number) {
+  const hostLogPath = sessionHostLogPathFor(guiLogPath)
+  if (hostLogPath === guiLogPath) return { logName: '', recentLogs: '' }
+  return {
+    logName: path.basename(hostLogPath),
+    recentLogs: await readLogTail(hostLogPath, lineCount),
+  }
 }
 
 /** Recent GUI and Session Host log lines; run failures are recorded by the Host (ADR 0037). */
-async function readRecentLogs(lineCount: number) {
+async function readRecentLogs(
+  lineCount: number,
+  host: Pick<SessionHostDiagnostics, 'logName' | 'recentLogs'> | undefined,
+) {
   const logPath = getLogFilePath()
   if (!logPath) return ''
 
-  const hostLogPath = sessionHostLogPathFor(logPath)
-  const [guiLines, hostLines] = await Promise.all([
+  const [guiLines, hostLog] = await Promise.all([
     readLogTail(logPath, lineCount),
-    hostLogPath === logPath ? Promise.resolve('') : readLogTail(hostLogPath, lineCount),
+    host ?? readLocalHostLog(logPath, lineCount),
   ])
-  const combined = hostLines
-    ? `${guiLines}\n--- Session Host (${path.basename(hostLogPath)}) ---\n${hostLines}`
+  const combined = hostLog.recentLogs
+    ? `${guiLines}\n--- Session Host (${hostLog.logName}) ---\n${hostLog.recentLogs}`
     : guiLines
   return redactForReport(combined)
+}
+
+/** The parts of a report that come from the Session Host, fetched once per report. */
+interface ReportSources {
+  readonly host: SessionHostDiagnostics | undefined
+}
+
+async function readReportSources(payload: FeedbackPayload) {
+  const needsHost = payload.includeSystemInfo || payload.includeLogs
+  const sources: ReportSources = {
+    host: needsHost
+      ? await readHostDiagnostics(payload.includeLogs ? FEEDBACK.DEFAULT_LOG_LINE_COUNT : 0)
+      : undefined,
+  }
+  return sources
 }
 
 function buildDescriptionSection(payload: FeedbackPayload) {
   return `## Description\n\n${payload.description || '_No description provided._'}`
 }
 
-function buildSystemInfoSection(payload: FeedbackPayload) {
+function buildSystemInfoSection(payload: FeedbackPayload, sources: ReportSources) {
   if (!payload.includeSystemInfo) return undefined
 
   const info = collectDiagnostics()
+  const host = sources.host
   return [
     '## System Info',
     '',
@@ -165,6 +144,11 @@ function buildSystemInfoSection(payload: FeedbackPayload) {
     `| Electron | ${info.electronVersion} |`,
     `| Node.js | ${info.nodeVersion} |`,
     `| Arch | ${info.arch} |`,
+    ...(host
+      ? [
+          `| Session Host | ${host.appVersion} on ${host.os} ${host.arch}, Node.js ${host.nodeVersion} |`,
+        ]
+      : []),
   ].join('\n')
 }
 
@@ -220,10 +204,10 @@ function buildLastMessageSection(payload: FeedbackPayload) {
   ].join('\n')
 }
 
-async function buildLogsSection(payload: FeedbackPayload) {
+async function buildLogsSection(payload: FeedbackPayload, sources: ReportSources) {
   if (!payload.includeLogs) return undefined
 
-  const logs = await readRecentLogs(FEEDBACK.DEFAULT_LOG_LINE_COUNT)
+  const logs = await readRecentLogs(FEEDBACK.DEFAULT_LOG_LINE_COUNT, sources.host)
   if (!logs) return undefined
 
   return [
@@ -244,12 +228,13 @@ function appendMarkdownSection(sections: string[], section: string | undefined) 
 }
 
 async function buildMarkdownBody(payload: FeedbackPayload) {
+  const sources = await readReportSources(payload)
   const sections = [buildDescriptionSection(payload)]
-  appendMarkdownSection(sections, buildSystemInfoSection(payload))
+  appendMarkdownSection(sections, buildSystemInfoSection(payload, sources))
   appendMarkdownSection(sections, buildModelInfoSection(payload))
   appendMarkdownSection(sections, buildErrorContextSection(payload))
   appendMarkdownSection(sections, buildLastMessageSection(payload))
-  appendMarkdownSection(sections, await buildLogsSection(payload))
+  appendMarkdownSection(sections, await buildLogsSection(payload, sources))
 
   return sections.join('\n\n')
 }
@@ -281,7 +266,7 @@ export function registerFeedbackHandlers() {
   typedHandle('feedback:collect-diagnostics', () => Effect.sync(() => collectDiagnostics()))
 
   typedHandle('feedback:get-recent-logs', (_event, lineCount) =>
-    Effect.promise(() => readRecentLogs(lineCount)),
+    Effect.promise(async () => readRecentLogs(lineCount, await readHostDiagnostics(lineCount))),
   )
 
   typedHandle('feedback:generate-markdown', (_event, payload) =>

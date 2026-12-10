@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
+import { decodeUnknownOrThrow, safeDecodeUnknown, Schema, SchemaCheck } from '@shared/schema'
+import { syntaxResourceCatalogSchema } from '@shared/schemas/syntax-resources'
 import type { SyntaxThemeImportPreview } from '@shared/types/syntax-resources'
 import * as Effect from 'effect/Effect'
 import {
@@ -9,10 +10,12 @@ import {
   parseSyntaxThemeSource,
   removeInstalledSyntaxTheme,
 } from '../adapters/syntax-theme-import'
-import { authorizeWorkspaceProject } from '../application/workspace-project-authorization'
+import { mergeSyntaxResourceCatalogs } from '../adapters/syntax-resource-project-catalog'
+import { GuiSessionCommandNotAttachedError } from '../application/gui-session-command'
+import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { appPaths } from '../desktop-shell/app-paths'
 import { browserWindowFromWebContents, showOpenDialog } from '../desktop-ui'
-import { typedHandle } from './typed-ipc'
+import { relayingHandle, typedHandle } from './typed-ipc'
 
 const IMPORT_PREVIEW_TTL_MS = 10 * 60 * 1_000
 const IMPORT_PREVIEW_LIMIT = 2
@@ -55,16 +58,23 @@ function retainPendingPreview(preview: SyntaxThemeImportPreview, ownerId: number
 }
 
 export function registerSyntaxThemeHandlers() {
-  typedHandle('syntax-themes:list', (_event, rawProjectPath) =>
+  relayingHandle('syntax-themes:list', (_event, rawProjectPath) =>
     Effect.gen(function* () {
-      const projectPath = rawProjectPath
-        ? yield* authorizeWorkspaceProject(
-            decodeUnknownOrThrow(nonEmptyStringSchema, rawProjectPath),
-          )
-        : null
-      return yield* Effect.tryPromise(() =>
-        listInstalledSyntaxThemes(resourcesDirectory(), projectPath),
+      const installed = yield* Effect.tryPromise(() =>
+        listInstalledSyntaxThemes(resourcesDirectory()),
       )
+      if (!rawProjectPath) return installed
+      const projectPath = decodeUnknownOrThrow(nonEmptyStringSchema, rawProjectPath)
+      // A project's own resources are read by the Session Host, where the project lives (ADR 0079).
+      const project = yield* Effect.promise(() =>
+        invokeConfiguredHostUi('syntax-themes:list-project', [projectPath]),
+      )
+      if (!project.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
+      const decoded = safeDecodeUnknown(syntaxResourceCatalogSchema, project.result)
+      if (!decoded.success) {
+        return yield* Effect.fail(new Error('Session Host returned an invalid syntax catalog.'))
+      }
+      return mergeSyntaxResourceCatalogs(installed, decoded.data)
     }),
   )
 

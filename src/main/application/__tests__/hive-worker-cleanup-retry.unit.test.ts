@@ -20,6 +20,8 @@ const SETTLE_TIMEOUT_MS = 2_000
 function openInApp() {
   const state = { registered: true, inspections: 0 }
   const broker = fromPartial<DesktopServiceBroker['Service']>({
+    runWithMutationFence: <A, E, R>(_scope: unknown, operation: Effect.Effect<A, E, R>) =>
+      operation,
     execute: (command: DesktopServiceCommand) => {
       if (command.service === 'browser' && command.operation === 'inspectOwner') {
         state.inspections += 1

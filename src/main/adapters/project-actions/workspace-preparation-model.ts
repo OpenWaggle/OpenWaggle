@@ -1,3 +1,4 @@
+import type { SESSION_FOLDER_MISSING_CODE } from '@shared/domain/session-worktree-messages'
 import type { ActionCatalog } from '@shared/types/action-definitions'
 import type { PreparationExecution } from '@shared/types/workspace-preparation'
 import type { StoredWorkspacePreparation } from './preparation-persistence'
@@ -32,6 +33,7 @@ export function preparationProjection(
   state: StoredWorkspacePreparation,
   catalog: ActionCatalog | null,
   catalogError?: string,
+  catalogErrorCode?: typeof SESSION_FOLDER_MISSING_CODE,
 ) {
   const current = catalog?.profiles.find(
     ({ definition }) => definition.id === state.snapshot.profile.id,
@@ -51,6 +53,7 @@ export function preparationProjection(
         JSON.stringify(definitions) !==
           JSON.stringify(state.snapshot.definitions.map(({ definition }) => definition))),
     ...(catalogError ? { catalogError } : {}),
+    ...(catalogErrorCode ? { catalogErrorCode } : {}),
   }
 }
 export function requirePreparationRevision(

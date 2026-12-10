@@ -1,4 +1,4 @@
-import type { GitFileDiff } from '@shared/types/git'
+import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 
 export type FileChangeStatus = 'added' | 'modified' | 'deleted'
 
@@ -14,6 +14,8 @@ export interface NavigatorNode {
   readonly name: string
   readonly isFile: boolean
   readonly stats?: FileChangeStats
+  /** Why the file is listed without content. */
+  readonly omitted?: GitDiffOmission
 }
 
 export interface NavigatorTree {
@@ -26,17 +28,28 @@ export const NAVIGATOR_ROOT_ID = ''
 
 /**
  * Git reports add/delete through the patch's mode header rather than a status
- * field, so derive the status from the patch we already have.
+ * field, so derive the status from the patch we already have. A row with both
+ * a deleted and a new file mode is a type change kept as its two sections (a
+ * binary side has no lines to write as one modification), so it is modified.
  */
 export function fileChangeStats(file: GitFileDiff) {
-  if (file.diff.includes('\nnew file mode ')) {
+  const added = file.diff.includes('\nnew file mode ')
+  const deleted = file.diff.includes('\ndeleted file mode ')
+  if (added && deleted) {
+    return {
+      status: 'modified',
+      additions: file.additions,
+      deletions: file.deletions,
+    } satisfies FileChangeStats
+  }
+  if (added) {
     return {
       status: 'added',
       additions: file.additions,
       deletions: file.deletions,
     } satisfies FileChangeStats
   }
-  if (file.diff.includes('\ndeleted file mode ')) {
+  if (deleted) {
     return {
       status: 'deleted',
       additions: file.additions,
@@ -69,13 +82,23 @@ export function buildNavigatorTree(files: readonly GitFileDiff[]) {
     if (!existing.includes(child)) existing.push(child)
   }
 
+  /*
+   * A path can be a file and a folder at once: a tracked file replaced by a folder of untracked
+   * files lists `a.txt` deleted and `a.txt/x` added. The folder then gets its own id, `a.txt/`, or
+   * its children would hang under the file node, whose children are never rendered.
+   */
+  const filePaths = new Set(files.map((file) => file.path))
+  const folderId = (folderPath: string) =>
+    filePaths.has(folderPath) ? `${folderPath}/` : folderPath
+
   for (const file of files) {
     const parts = file.path.split('/').filter((part) => part !== '')
     let parent = NAVIGATOR_ROOT_ID
 
     for (const [index, part] of parts.entries()) {
       const isFile = index === parts.length - 1
-      const path = parts.slice(0, index + 1).join('/')
+      // A file keeps its own path, so opening it finds its diff: a nested repository's is `vendor/`.
+      const path = isFile ? file.path : folderId(parts.slice(0, index + 1).join('/'))
 
       if (!nodes.has(path)) {
         nodes.set(path, {
@@ -83,6 +106,7 @@ export function buildNavigatorTree(files: readonly GitFileDiff[]) {
           name: part,
           isFile,
           ...(isFile ? { stats: fileChangeStats(file) } : {}),
+          ...(isFile && file.omitted !== undefined ? { omitted: file.omitted } : {}),
         })
       }
       addChild(parent, path)

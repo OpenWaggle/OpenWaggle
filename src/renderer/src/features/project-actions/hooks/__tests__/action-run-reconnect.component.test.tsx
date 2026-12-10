@@ -5,7 +5,9 @@ import { TEST_ACTION } from '../../components/__tests__/native-action-fixtures'
 import { useProjectActionStore } from '../../state/project-action-store'
 
 const mocks = vi.hoisted(() => ({ manage: vi.fn(), preview: vi.fn() }))
-vi.mock('@/shared/lib/ipc', () => ({ api: { manageProjectActions: mocks.manage } }))
+vi.mock('@/shared/lib/ipc', () => ({
+  api: { manageProjectActions: mocks.manage, onSessionHostResyncRequired: () => () => {} },
+}))
 vi.mock('@/shell/workspace-panel-actions', () => ({ openWorkspacePreview: mocks.preview }))
 
 import { useActionOutput } from '../useActionOutput'
@@ -63,7 +65,8 @@ describe('Action output and preview reconnect', () => {
     expect(result.current.output).toBe('first')
     await act(() => vi.advanceTimersByTimeAsync(750))
     expect(result.current).toMatchObject({ output: 'first', error: 'Host reconnecting' })
-    await act(() => vi.advanceTimersByTimeAsync(750))
+    // A failed read waits as a failed panel read does: 5 s after the first failure.
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(result.current.output).toContain('Output gap')
     expect(result.current.output).toContain('next')
     expect(result.current.truncated).toBe(true)

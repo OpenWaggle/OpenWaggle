@@ -2,13 +2,13 @@ import { SessionId } from '@shared/types/brand'
 import type {
   DesktopCommandEnvelope,
   DesktopFenceRecord,
+  DesktopMutationScope,
   DesktopServiceCommand,
 } from '@shared/types/desktop-service'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { Effect } from 'effect'
 import { vi } from 'vitest'
 import type { BrowserPreviewAutomationServiceShape } from '../../ports/browser-preview-automation-service'
-import type { TerminalServiceShape } from '../../ports/terminal-service'
 import { makeGuiDesktopServiceExecutor } from '../gui-desktop-service-executor'
 
 export const browserStatus = {
@@ -61,24 +61,18 @@ export function executorHarness(
 ) {
   const nativeActive = new Set<string>()
   const nativeEvents: string[] = []
-  const runWithMutationFence: TerminalServiceShape['runWithMutationFence'] = (scope, operation) =>
-    Effect.andThen(
-      options.acquireGate ?? Effect.void,
-      Effect.acquireUseRelease(
-        Effect.sync(() => {
-          const key = JSON.stringify(scope)
-          nativeEvents.push(`acquire:${key}`)
-          nativeActive.add(key)
-          return key
-        }),
-        () => operation,
-        (key) =>
-          Effect.sync(() => {
-            nativeEvents.push(`release:${key}`)
-            nativeActive.delete(key)
-          }),
-      ),
-    )
+  // The window's native fence is its browser fence; terminals are fenced in the Host (ADR 0079).
+  const acquireBrowserMutationFence = async (scope: DesktopMutationScope) => {
+    await Effect.runPromise(options.acquireGate ?? Effect.void)
+    const key = JSON.stringify(scope)
+    nativeEvents.push(`acquire:${key}`)
+    nativeActive.add(key)
+    return () => {
+      nativeEvents.push(`release:${key}`)
+      nativeActive.delete(key)
+      options.releaseBrowser?.()
+    }
+  }
   const status = vi.fn(() => Effect.succeed(browserStatus))
   const browser: BrowserPreviewAutomationServiceShape = fromPartial({ status, ...options.browser })
   const deleteBrowserOwner = vi.fn(async () => undefined)
@@ -87,11 +81,10 @@ export function executorHarness(
     previews: 0,
   }))
   const executor = makeGuiDesktopServiceExecutor({
-    terminal: fromPartial({ runWithMutationFence }),
     browser,
     deleteBrowserOwner,
     inspectBrowserOwner,
-    acquireBrowserMutationFence: async () => options.releaseBrowser ?? (() => undefined),
+    acquireBrowserMutationFence,
   })
   return {
     executor,

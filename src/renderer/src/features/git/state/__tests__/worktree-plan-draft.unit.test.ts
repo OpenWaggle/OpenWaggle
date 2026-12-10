@@ -10,7 +10,7 @@ describe('draft worktree plan handoff', () => {
 
   it('keeps the submitted plan stable while session creation is in flight', () => {
     stashDraftWorktreePlan('/repo', {
-      envMode: 'worktree',
+      workspaceKind: 'worktree',
       baseRef: 'main',
       startFromOrigin: true,
     })
@@ -22,7 +22,7 @@ describe('draft worktree plan handoff', () => {
 
     expect(submittedPlan).toEqual({
       projectPath: '/repo',
-      plan: { envMode: 'worktree', baseRef: 'main', startFromOrigin: true },
+      plan: { workspaceKind: 'worktree', baseRef: 'main', startFromOrigin: true },
     })
   })
 })

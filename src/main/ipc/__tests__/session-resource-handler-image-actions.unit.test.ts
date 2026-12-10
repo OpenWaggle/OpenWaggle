@@ -29,10 +29,18 @@ vi.mock('electron', () => ({
   nativeImage: { createFromBuffer: actionMocks.createFromBuffer },
 }))
 
-vi.mock('../attachments-handler', () => ({
-  discardRegisteredImageAttachment: actionMocks.discardRegisteredImageAttachment,
-  prepareRegisteredImageAttachmentFromBytes: actionMocks.prepareRegisteredImageAttachmentFromBytes,
-}))
+// The Session Host writes and prepares the copy (ADR 0079); its file work is not this test's.
+vi.mock('../../application/host-image-attachment-operations', async () => {
+  const { Effect } = await import('effect')
+  return {
+    prepareImageAttachmentFromBytes: (input: unknown) =>
+      Effect.promise(() => actionMocks.prepareRegisteredImageAttachmentFromBytes(input)),
+    discardAttachmentOperation: (attachment: unknown) =>
+      Effect.promise(() => actionMocks.discardRegisteredImageAttachment(attachment)),
+    prepareImageAttachmentOperation: () => Effect.die(new Error('not used')),
+    appendImageUploadChunkOperation: () => Effect.die(new Error('not used')),
+  }
+})
 
 const handlerMocks = getSessionResourceHandlerMocks()
 

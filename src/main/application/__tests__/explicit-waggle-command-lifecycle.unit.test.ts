@@ -71,6 +71,8 @@ import {
 
 const SESSION_ID = SessionId('session-lifecycle')
 const attachmentService = SessionControlAttachmentService.of({
+  assertCapacity: () => Effect.void,
+  discardUnbound: () => Effect.void,
   prepare: () => Effect.die('unused'),
   bind: () => Effect.die('unused'),
   cleanupUnreferenced: attachmentCleanupMock,

@@ -27,7 +27,7 @@ function session(overrides: Partial<SessionDetail> = {}) {
     projectPath: path.join(root, 'project'),
     piSessionId: PI_SESSION_ID,
     piSessionFile: path.join(root, 'recorded', `2026-01-01T00-00-00-000Z_${PI_SESSION_ID}.jsonl`),
-    environmentMode: 'worktree',
+    workspaceKind: 'worktree',
     worktreePath: path.join(root, 'worktree-gone'),
     messages: [],
     createdAt: 1,

@@ -1,5 +1,6 @@
 import type { SchemaType } from '@shared/schema'
 import type { sessionHostEventCursorSchema } from '@shared/schemas/session-host-event-cursor'
+import type { OAuthFlowStatus } from './auth'
 import type { RunMode, WorktreeLaunchProgress } from './background-run'
 import type { SupportedModelId } from './brand'
 import type { DesktopNotification } from './desktop-notification'
@@ -10,6 +11,7 @@ import type {
 import type { SemanticDiscoveryReadiness } from './session-query'
 import type { ThinkingLevel } from './settings'
 import type { AgentTransportEvent } from './stream'
+import type { GitActionProgressEvent } from './vcs'
 import type { WaggleStreamMetadata, WaggleTurnEvent } from './waggle'
 
 export type SessionRunTerminalStatus =
@@ -19,6 +21,23 @@ export type SessionRunTerminalStatus =
   | 'interrupted-by-interaction-timeout'
 
 export type SessionHostEventCursor = SchemaType<typeof sessionHostEventCursorSchema>
+
+/** Why the Host asks a client to open a URL. */
+export type ClientRequestPurpose = 'provider-sign-in' | 'mcp-sign-in'
+
+/**
+ * Something the Session Host asks a connected desktop app to do, because only a client can
+ * (ADR 0079). Revision 35 has one kind: opening a URL in the person's browser. A client handles a
+ * `requestId` once and ignores a request after `expiresAt` (epoch milliseconds), since the event
+ * stream replays recent events when a client subscribes again.
+ */
+export interface ClientOpenUrlRequest {
+  readonly requestId: string
+  readonly kind: 'open-url'
+  readonly url: string
+  readonly purpose: ClientRequestPurpose
+  readonly expiresAt: number
+}
 
 export type SessionHostEventPayload =
   | {
@@ -110,6 +129,23 @@ export type SessionHostEventPayload =
       readonly revision: number
     }
   | {
+      /** The Host asks a connected desktop app to act for it, such as opening a sign-in page. */
+      readonly kind: 'client-request'
+      readonly request: ClientOpenUrlRequest
+    }
+  | {
+      /** A provider sign-in the Host runs changed state; every window's Settings shows it. */
+      readonly kind: 'provider-sign-in-status'
+      readonly status: OAuthFlowStatus
+    }
+  | {
+      /** A stacked git action moved on; the window that started `operationId` shows it. */
+      readonly kind: 'git-operation-progress'
+      readonly operationId: string
+      readonly workingPath: string
+      readonly progress: GitActionProgressEvent
+    }
+  | {
       readonly kind: 'session-export-changed'
       readonly sessionId: string
       readonly exportOperationId: string
@@ -127,6 +163,9 @@ export type SessionlessHostEventPayload = Extract<
       | 'session-title-model-refused'
       | 'desktop-notification-shown'
       | 'desktop-notification-withdrawn'
+      | 'client-request'
+      | 'provider-sign-in-status'
+      | 'git-operation-progress'
   }
 >
 
@@ -138,8 +177,39 @@ export function isSessionlessHostEvent(
     payload.kind === 'default-thinking-level-changed' ||
     payload.kind === 'session-title-model-refused' ||
     payload.kind === 'desktop-notification-shown' ||
-    payload.kind === 'desktop-notification-withdrawn'
+    payload.kind === 'desktop-notification-withdrawn' ||
+    payload.kind === 'client-request' ||
+    payload.kind === 'provider-sign-in-status' ||
+    payload.kind === 'git-operation-progress'
   )
+}
+
+/** The caller the desktop app authenticates as. */
+const DESKTOP_APP_CALLER_ID = 'gui:local-user'
+
+/**
+ * Sessionless events only the desktop app receives (ADR 0079), not `openwaggle hive watch`: sign-in
+ * links, device codes, open-URL requests and machine progress. The one list event admission and
+ * authorization both read; adding a kind is a foundation change.
+ */
+export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
+  'client-request',
+  'provider-sign-in-status',
+  'git-operation-progress',
+] as const satisfies readonly SessionlessHostEventPayload['kind'][]
+
+const desktopOnlyKinds: ReadonlySet<string> = new Set(DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS)
+
+/**
+ * Whether a caller receives a sessionless event: a desktop-only kind reaches the desktop app
+ * alone, and every other one reaches any caller without profile authority.
+ */
+export function receivesSessionlessHostEvent(
+  caller: { readonly callerId: string; readonly profileAuthority?: unknown },
+  payload: SessionlessHostEventPayload,
+) {
+  if (caller.profileAuthority) return false
+  return !desktopOnlyKinds.has(payload.kind) || caller.callerId === DESKTOP_APP_CALLER_ID
 }
 
 export interface SessionHostEventEnvelope {

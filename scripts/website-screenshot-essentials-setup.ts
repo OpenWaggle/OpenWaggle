@@ -119,7 +119,8 @@ export async function openDraft(page: Page) {
     .getByText(ESSENTIALS_PROJECT_NAME, { exact: true })
     .waitFor({ timeout: UI_TIMEOUT_MS })
   await page
-    .getByRole('button', { name: /^Session environment mode/ })
+    .getByRole('group', { name: 'Session setup' })
+    .getByRole('button', { name: /^Workspace kind/ })
     .waitFor({ timeout: UI_TIMEOUT_MS })
   await page
     .getByTestId('composer-toolbar')

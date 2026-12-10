@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   GIT_SELECTED_PATH_BYTE_LIMIT,
   GIT_SELECTED_PATH_COUNT_LIMIT,
-} from '../git/commit-path-contract'
+} from '../../services/git/commit-path-contract'
 import {
   execFileMock,
   loadGitHandlers,

@@ -19,6 +19,10 @@ interface DiffReviewBodyDiff {
   readonly onRetryLoad: () => void
   /** Which diff this is (scope and tree), so a refresh keeps it on screen while it is prepared. */
   readonly contentKey: string
+  /** Untracked files counted but not listed, for the navigator to say so. */
+  readonly untrackedNotListed: number
+  /** The untracked files could not be listed, for the navigator to say so. */
+  readonly untrackedUnavailable: boolean
 }
 
 interface DiffReviewBodyProps {
@@ -106,7 +110,14 @@ export function DiffReviewBody({
           }}
         />
         <WorkspaceTreePanel open={workspaceTreeOpen}>
-          <FileTree files={deferredTreeFiles} onFileClick={onFileClick} />
+          <FileTree
+            files={deferredTreeFiles}
+            untracked={{
+              notListed: diff.untrackedNotListed,
+              unavailable: diff.untrackedUnavailable,
+            }}
+            onFileClick={onFileClick}
+          />
         </WorkspaceTreePanel>
       </div>
       <ReviewBar

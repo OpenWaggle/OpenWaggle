@@ -13,7 +13,7 @@ import {
   parseExtensionSlashCommand,
   parseSessionCopyCommand,
 } from '@/features/composer/commands'
-import { discardSessionResourceAttachments } from '@/features/composer/state'
+import { discardPreparedAttachments } from '@/features/composer/state'
 import { invokeBoundExtension } from '@/features/extensions'
 import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
@@ -194,7 +194,7 @@ export function useChatSendWorkflow(params: ChatSendWorkflowParams) {
     sendWithWaggle: async (payload: AgentSendPayload) => {
       const composerRetainsDraft = useBranchSummaryStore.getState().prompt?.mode === 'custom'
       if (await handleSendCommand(params, payload.text)) {
-        if (!composerRetainsDraft) discardSessionResourceAttachments(payload.attachments)
+        if (!composerRetainsDraft) discardPreparedAttachments(payload.attachments)
         return
       }
       const followBranchHead = params.activeSessionId

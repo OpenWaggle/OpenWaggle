@@ -2,6 +2,7 @@ import type { ProviderInfo } from '@shared/types/llm'
 import { Check, ExternalLink, Eye, EyeOff, Loader2, X } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
 
@@ -26,17 +27,19 @@ export function KeyEditor({
 }: KeyEditorProps) {
   const [value, setValue] = useState('')
   const [showKey, setShowKey] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
   const draftValue = value.trim()
   const hasStoredKey = providerInfo.auth.apiKeySource === 'api-key'
 
-  async function handleSave() {
-    await onSave(draftValue)
-    setValue('')
-    onClose()
-  }
-
-  async function handleClear() {
-    await onClear()
+  /** Closes the editor once the Host stored the change; a refusal keeps the field and says why. */
+  async function store(change: () => Promise<void>, fallback: string) {
+    setFailure(null)
+    try {
+      await change()
+    } catch (cause) {
+      setFailure(ipcFailureMessage(cause, fallback))
+      return
+    }
     setValue('')
     onClose()
   }
@@ -58,12 +61,17 @@ export function KeyEditor({
           state={{ draftValue, hasStoredKey, isTesting }}
           actions={{
             onTest: () => void onTest(draftValue),
-            onSave: () => void handleSave(),
-            onClear: () => void handleClear(),
+            onSave: () => void store(() => onSave(draftValue), 'Could not save the key.'),
+            onClear: () => void store(onClear, 'Could not clear the key.'),
           }}
         />
       </div>
       <KeyTestResult result={testResult} />
+      {failure ? (
+        <p role="alert" className="text-xs text-error-text">
+          {failure}
+        </p>
+      ) : null}
       {providerInfo.auth.apiKeySource === 'environment-or-custom' && <EnvironmentKeyNotice />}
     </div>
   )
@@ -95,6 +103,7 @@ function KeyEditorHeader({
           variant="unstyled"
           type="button"
           onClick={onClose}
+          aria-label={`Close the ${providerInfo.displayName} key editor`}
           className="rounded p-0.5 text-text-tertiary hover:text-text-secondary hover:bg-bg-hover transition-colors"
         >
           <X className="size-3.5" />
@@ -136,6 +145,7 @@ function KeyInput({
         variant="unstyled"
         type="button"
         onClick={actions.onToggleVisibility}
+        aria-label={`${state.showKey ? 'Hide' : 'Show'} the ${providerInfo.displayName} key`}
         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-secondary"
       >
         {state.showKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}

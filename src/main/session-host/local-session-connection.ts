@@ -6,10 +6,13 @@ import { LocalSessionAdmissionGate } from './local-session-admission-gate'
 import {
   type ActiveLocalSessionCommand,
   abortProfileFencedCommands,
-  isSelfProfileCredentialMutation,
 } from './local-session-command-admission'
-import { executeLocalSessionCommandFrame } from './local-session-command-frame'
+import { runLocalSessionConnectionCommand } from './local-session-connection-command'
 import { bindLocalSessionConnectionInput } from './local-session-connection-input'
+import {
+  isDesktopMachineCaller,
+  LocalSessionConnectionMachine,
+} from './local-session-connection-machine'
 import { LocalSessionConnectionSubscriptions } from './local-session-connection-subscriptions'
 import { localSessionErrorFrame, type SessionHostRefusalCode } from './local-session-error-frame'
 import type { LocalSessionEventCursorProjection } from './local-session-event-cursor-projection'
@@ -40,6 +43,8 @@ export class LocalSessionConnection {
   private readonly inbound: LocalSessionInboundRetention
   private readonly admission = new LocalSessionAdmissionGate()
   private readonly subscriptions: LocalSessionConnectionSubscriptions
+  /** Made on the desktop app's first machine frame; other callers never need one. */
+  private machine: LocalSessionConnectionMachine | null = null
   private readonly commandControllers = new Map<string, ActiveLocalSessionCommand>()
   private caller: AuthenticatedLocalSessionCaller | null = null
   private negotiatedRevision: number | null = null
@@ -222,67 +227,56 @@ export class LocalSessionConnection {
   }
 
   private async handleClientFrame(frame: LocalSessionClientFrame) {
-    if (frame.kind === 'command') return this.handleCommand(frame)
+    // The connection reported a failure and is ending; frames read with that one are dropped.
+    if (this.failing) return
+    if (frame.kind === 'command') {
+      return runLocalSessionConnectionCommand({
+        frame,
+        dependencies: this.dependencies,
+        admission: this.admission,
+        cursorProjection: this.cursorProjection,
+        outbound: this.outbound,
+        commandControllers: this.commandControllers,
+        caller: () => this.caller,
+        negotiatedRevision: () => this.negotiatedRevision,
+        closed: () => this.closed,
+      })
+    }
+    if (frame.kind === 'machine' || frame.kind === 'stream-ack') {
+      // Checked here, awaited, so no lane ever holds a frame of another caller.
+      if (!isDesktopMachineCaller(this.caller)) {
+        return this.fail(
+          'machine_work_requires_desktop_user',
+          'Only the desktop app sends machine frames.',
+          false,
+          'destroy',
+        )
+      }
+      // Machine frames run in lanes; the read loop waits only for a refusal to be written.
+      this.machine ??= new LocalSessionConnectionMachine({
+        dependencies: this.dependencies,
+        caller: () => this.caller,
+        negotiatedRevision: () => this.negotiatedRevision,
+        send: (value, options) => this.outbound.send(value, options),
+        destroy: () => this.socket.destroy(),
+      })
+      if (frame.kind === 'machine') return this.machine.admit(frame)
+      return this.machine.acknowledge(frame)
+    }
     if (frame.kind === 'subscribe') {
       return this.subscriptions.subscribe(frame.requestId, frame.after, frame.sessionIds)
     }
     return this.subscriptions.unsubscribe(frame.requestId, frame.subscriptionId)
   }
 
-  private async handleCommand(frame: Extract<LocalSessionClientFrame, { kind: 'command' }>) {
-    if (!this.caller || this.negotiatedRevision === null) return
-    const controller = new AbortController()
-    const activeCommand = { controller, abortOnProfileFence: false }
-    this.commandControllers.set(frame.requestId, activeCommand)
-    const untrack = this.dependencies.inflightCommands?.track(frame.payload)
-    try {
-      while (!this.closed) {
-        await this.admission.waitUntilReady()
-        const releaseGateReader = this.admission.acquireReader(this.closed)
-        if (!releaseGateReader) continue
-        activeCommand.abortOnProfileFence = true
-        const releaseAdmissionReader = () => {
-          activeCommand.abortOnProfileFence = false
-          releaseGateReader()
-        }
-        const caller = this.caller
-        const negotiatedRevision = this.negotiatedRevision
-        if (!caller || negotiatedRevision === null) {
-          releaseAdmissionReader()
-          return
-        }
-        const selfCredentialMutation = isSelfProfileCredentialMutation({
-          caller,
-          frame,
-          negotiatedRevision,
-        })
-        if (selfCredentialMutation) releaseAdmissionReader()
-        try {
-          await executeLocalSessionCommandFrame({
-            frame,
-            caller,
-            negotiatedRevision,
-            dependencies: this.dependencies,
-            eventCursor: this.cursorProjection.expose(caller, this.dependencies.eventHub.cursor()),
-            resolveEventCursor: (cursor) => this.cursorProjection.resolve(caller, cursor),
-            exposeEventCursor: (cursor) => this.cursorProjection.expose(caller, cursor),
-            signal: controller.signal,
-            send: (response) => this.outbound.send(response),
-            ...(!selfCredentialMutation ? { releaseAdmissionReader } : {}),
-          })
-        } finally {
-          releaseAdmissionReader()
-        }
-        return
-      }
-    } finally {
-      untrack?.()
-      this.commandControllers.delete(frame.requestId)
-    }
-  }
-
   /** Reports a connection-level failure, then ends the connection. */
-  private async fail(code: SessionHostRefusalCode, message: string, retryable = false) {
+  private async fail(
+    code: SessionHostRefusalCode,
+    message: string,
+    retryable = false,
+    /** `destroy` stops reading at once, for a peer that must not be read any further. */
+    ending: 'end' | 'destroy' = 'end',
+  ) {
     if (this.closed || this.failing) return
     this.failing = true
     try {
@@ -293,7 +287,8 @@ export class LocalSessionConnection {
         .sendHandshakeFrame(localSessionErrorFrame(code, message, retryable))
         .catch(() => undefined)
     } finally {
-      this.socket.end()
+      if (ending === 'destroy') this.socket.destroy()
+      else this.socket.end()
     }
   }
 
@@ -310,6 +305,7 @@ export class LocalSessionConnection {
     }
     this.commandControllers.clear()
     this.subscriptions.close()
+    this.machine?.close()
     this.releaseClientLiveness?.()
     this.releaseClientLiveness = null
   }

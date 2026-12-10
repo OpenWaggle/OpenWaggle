@@ -134,8 +134,9 @@ export function sameTerminalActivitySnapshotContent(
 export function makeTerminalActivitySnapshotPublisher(
   records: () => Iterable<TerminalRecord>,
   onChanged?: (snapshot: TerminalActivitySnapshot) => void,
+  initialRevision = 0,
 ) {
-  let revision = 0
+  let revision = initialRevision
   let latest: TerminalActivitySnapshot = { revision, summaries: [], truncated: false }
 
   const refresh = (notify: boolean) => {
