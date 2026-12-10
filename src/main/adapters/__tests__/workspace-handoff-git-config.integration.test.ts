@@ -1,0 +1,143 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { runGit } from '../git/run-git'
+import {
+  applyWorkspaceHandoffSeed,
+  captureWorkspaceHandoffSeed,
+} from '../git/workspace-handoff-snapshot'
+import { createGitWorktree } from '../git/worktree'
+
+const REAL_GIT_TEST_TIMEOUT_MS = 60_000
+const EXECUTABLE_MODE = 0o755
+const OWNER_EXECUTE = 0o100
+
+async function git(cwd: string, args: string[]) {
+  const result = await runGit(cwd, args)
+  if (result.code !== 0) throw new Error(result.stderr)
+  return result.stdout.trim()
+}
+
+/*
+ * `git apply` reads the handoff patch as the files' real bytes under Git's a/ and b/. A person's
+ * Git configuration can change what `git diff` writes: these cases set it in the repository.
+ */
+describe("a Workspace handoff under a person's Git configuration", () => {
+  let temporaryRoot = ''
+  let repository = ''
+  const at = (...names: string[]) => path.join(repository, ...names)
+
+  beforeEach(async () => {
+    temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-handoff-config-'))
+    repository = path.join(temporaryRoot, 'repository')
+    await fs.mkdir(path.join(repository, 'src'), { recursive: true })
+    await git(repository, ['init', '-b', 'main'])
+    await git(repository, ['config', 'user.name', 'OpenWaggle Test'])
+    await git(repository, ['config', 'user.email', 'test@openwaggle.local'])
+    await fs.writeFile(at('src', 'e.txt'), 'one\n')
+    await fs.writeFile(at('old.txt'), 'moved\n')
+    await git(repository, ['add', '.'])
+    await git(repository, ['commit', '-m', 'initial'])
+  })
+
+  afterEach(async () => {
+    await fs.rm(temporaryRoot, { recursive: true, force: true })
+  })
+
+  /** Hands the repository's Workspace off to a new worktree, which it returns. */
+  async function handOff() {
+    const seed = await captureWorkspaceHandoffSeed({
+      projectPath: repository,
+      workingPath: repository,
+      workspaceId: 'workspace-config',
+    })
+    const target = path.join(temporaryRoot, 'target')
+    const created = await createGitWorktree(repository, {
+      path: target,
+      branch: 'ow/session-workspace-config',
+      baseRef: seed.sourceHead,
+    })
+    expect(created.ok).toBe(true)
+    await applyWorkspaceHandoffSeed({
+      projectPath: repository,
+      workingPath: target,
+      sourceHead: seed.sourceHead,
+      snapshotRef: seed.snapshotRef,
+    })
+    return target
+  }
+
+  // `git apply` strips Git's a/ and b/; diff.noprefix dropped them ("e.txt: No such file").
+  it(
+    'carries an edit in a subfolder, a new file and a rename under diff.noprefix',
+    async () => {
+      await git(repository, ['config', 'diff.noprefix', 'true'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+      await fs.writeFile(at('new.txt'), 'new\n')
+      await git(repository, ['mv', 'old.txt', 'renamed.txt'])
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+      await expect(fs.readFile(path.join(target, 'new.txt'), 'utf8')).resolves.toBe('new\n')
+      await expect(fs.readFile(path.join(target, 'renamed.txt'), 'utf8')).resolves.toBe('moved\n')
+      await expect(fs.access(path.join(target, 'old.txt'))).rejects.toThrow()
+      await expect(git(target, ['status', '--porcelain'])).resolves.toBe(
+        ['R  old.txt -> renamed.txt', ' M src/e.txt', '?? new.txt'].join('\n'),
+      )
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // A text conversion wrote its converted lines (-ONE +TWO) into the patch, which did not apply.
+  it(
+    'carries the real content of a file a textconv driver converts',
+    async () => {
+      await fs.writeFile(path.join(repository, '.git', 'info', 'attributes'), '*.txt diff=upper\n')
+      await git(repository, ['config', 'diff.upper.textconv', 'tr a-z A-Z <'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // An external diff command wrote the patch instead of Git (here nothing): the handoff failed.
+  it(
+    'carries an edit when diff.external names a command',
+    async () => {
+      await git(repository, ['config', 'diff.external', 'true'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Windows has no executable bit to carry.
+  it.skipIf(process.platform === 'win32')(
+    'carries a binary file and a mode change',
+    async () => {
+      await fs.writeFile(at('data.bin'), Buffer.from([0, 1, 2, 255]))
+      await fs.writeFile(at('run.sh'), 'echo run\n')
+      await git(repository, ['add', '.'])
+      await git(repository, ['commit', '-m', 'binary and script'])
+      await fs.writeFile(at('data.bin'), Buffer.from([0, 9, 2, 255, 7]))
+      await fs.chmod(at('run.sh'), EXECUTABLE_MODE)
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'data.bin'))).resolves.toEqual(
+        Buffer.from([0, 9, 2, 255, 7]),
+      )
+      const { mode } = await fs.stat(path.join(target, 'run.sh'))
+      expect(mode & OWNER_EXECUTE).toBe(OWNER_EXECUTE)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+})

@@ -65,9 +65,11 @@ export async function applyTreeDelta(input: {
   try {
     await requiredGit(
       input.projectPath,
-      // `git apply` strips Git's a/ and b/, which a person's diff.noprefix would drop.
+      // `git apply` reads the files' real bytes under Git's a/ and b/, whatever a person's
+      // configuration says: no prefix change, text conversion, external diff or submodule log.
       [
         ...['diff', '--binary', '--full-index', ...GIT_PATCH_PREFIX_OPTIONS],
+        ...['--no-textconv', '--no-ext-diff', '--submodule=short'],
         ...[`--output=${patchPath}`, input.from, input.to, '--'],
       ],
       `Preparing ${input.operation}`,
