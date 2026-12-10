@@ -10,9 +10,10 @@ import {
   rowTitled,
 } from './worktree-inventory-fixtures'
 
+// Filled in each test, so the mocked modules read the test's own API and preferences.
 const mocks = vi.hoisted(() => {
-  const api: Record<string, unknown> = {}
-  const preferences: Record<string, unknown> = {}
+  const api: object = {}
+  const preferences: object = {}
   return { api, preferences }
 })
 vi.mock('@/features/settings/state/preferences-store', () => ({
