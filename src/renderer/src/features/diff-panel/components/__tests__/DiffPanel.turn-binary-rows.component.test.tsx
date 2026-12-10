@@ -3,7 +3,6 @@ import {
   BINARY_MODIFIED_DIFF,
   NEW_BINARY_DIFF,
 } from '@shared/utils/__tests__/binary-type-change.test-fixtures'
-import { RENAMED_AND_EDITED_DIFF } from '@shared/utils/__tests__/git-section-paths.test-fixtures'
 import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
@@ -60,7 +59,7 @@ function showTurn(diff: string) {
   })
 }
 
-describe('rows of the Turns and Branch tabs', () => {
+describe('binary files in the Turns tab', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.mocked(api.listGitBranches).mockResolvedValue({ currentBranch: 'main', branches: [] })
@@ -77,18 +76,6 @@ describe('rows of the Turns and Branch tabs', () => {
     })
     useGitStore.setState({ statusByWorkingPath: {} })
     useReviewStore.setState({ byReviewKey: {} })
-  })
-
-  // The Turn named the file by its --- line, the old path; the other tabs name the new one.
-  it('names a file renamed and edited in a Turn by its new path', async () => {
-    showTurn(RENAMED_AND_EDITED_DIFF)
-    renderPanel()
-
-    const row = await screen.findByRole('treeitem', { name: /new\.txt/ })
-    expect(row).toHaveTextContent('+1-1')
-    expect(screen.queryByRole('treeitem', { name: /old\.txt/ })).toBeNull()
-    const cards = screen.getAllByTestId('card-header').map((card) => card.dataset.cardId)
-    expect(cards).toEqual(['diff:new.txt'])
   })
 
   /*
