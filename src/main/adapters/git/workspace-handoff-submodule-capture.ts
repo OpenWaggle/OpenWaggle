@@ -1,13 +1,8 @@
+import { snapshotCommits } from './workspace-handoff-file-bytes'
 import { randomUUID } from 'node:crypto'
 import { access } from 'node:fs/promises'
 import { createLogger } from '../../logger'
-import {
-  SNAPSHOT_INDEX_SUBJECT,
-  SNAPSHOT_WORKTREE_SUBJECT,
-  snapshotCommit,
-  workspaceTrees,
-  ZERO_OBJECT_ID,
-} from './workspace-handoff-git'
+import { SNAPSHOT_WORKTREE_SUBJECT, workspaceTrees, ZERO_OBJECT_ID } from './workspace-handoff-git'
 import { runGit } from './run-git'
 import {
   isCarried,
@@ -46,19 +41,12 @@ async function captureSubmoduleSeed(input: {
     submodulePath: input.submodulePath,
     trees: { head, index: trees.indexTree, worktree: trees.worktreeTree },
   })
-  const staged = await snapshotCommit({
+  const commit = await snapshotCommits({
     workingPath: folder,
-    tree: trees.indexTree,
-    parent: head,
-    message: SNAPSHOT_INDEX_SUBJECT,
-    operation: 'Creating submodule index handoff snapshot',
-  })
-  const commit = await snapshotCommit({
-    workingPath: folder,
-    tree: trees.worktreeTree,
-    parent: staged,
+    head,
+    trees,
     message: SNAPSHOT_WORKTREE_SUBJECT,
-    operation: 'Creating submodule handoff snapshot',
+    label: 'submodule',
   })
   // Its own name per capture: two captures of one Workspace never share or replace a ref.
   const ref = `refs/openwaggle/workspace-handoffs/${workspaceId}-${randomUUID()}`

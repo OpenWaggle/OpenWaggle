@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { deletionsToMakeFirst } from './workspace-handoff-case-renames'
+import { writeSnapshotBytes } from './workspace-handoff-file-bytes'
 import { applyTreeDelta } from './workspace-handoff-git'
 import { holdsLinksAsFiles, splitLinkChanges, touchesLink } from './workspace-handoff-symlink-files'
 import {
@@ -18,6 +19,11 @@ interface Delta {
   readonly from: string
   readonly to: string
   readonly operation: string
+}
+
+/** A delta whose `to` is the files of the snapshot `bytesOf`, when it is one's. */
+interface SnapshotDelta extends Delta {
+  readonly bytesOf?: string
 }
 
 function isAttributesFile(change: TreeChange) {
@@ -73,15 +79,21 @@ async function applyPatch(delta: Delta, changes: readonly TreeChange[]) {
  * its line endings or its encoding, and an edited one kept the form of a rule that is gone. So
  * when a `.gitattributes` is among the changes, every file the patch wrote is written again as a
  * checkout of `to` writes it, with the attributes that are there now.
+ *
+ * Last, each file written gets the bytes the snapshot `bytesOf` keeps for it, which are the ones
+ * its checkout had on disk.
  */
-export async function applyWorktreeDelta(delta: Delta) {
+export async function applyWorktreeDelta(delta: SnapshotDelta) {
   const changes = await treeChanges(delta.projectPath, delta.from, delta.to)
   if (changes.length === 0) return
   await applyPatch(delta, changes)
-  if (!changes.some(isAttributesFile)) return
-  await checkOutFromTree(
-    delta.workingPath,
-    delta.to,
-    changes.filter(writesRegularFile).map((change) => change.path),
-  )
+  if (changes.some(isAttributesFile)) {
+    await checkOutFromTree(
+      delta.workingPath,
+      delta.to,
+      changes.filter(writesRegularFile).map((change) => change.path),
+    )
+  }
+  if (delta.bytesOf === undefined) return
+  await writeSnapshotBytes({ ...delta, bytesOf: delta.bytesOf, changes })
 }

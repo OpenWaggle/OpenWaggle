@@ -48,17 +48,21 @@ const SNAPSHOT_IDENTITY = {
   GIT_COMMITTER_EMAIL: 'workspace-handoff@openwaggle.invalid',
 }
 
-/** Commits `tree` on `parent` for a handoff snapshot, and answers the commit. */
+/** Commits `tree` on `parents` for a handoff snapshot, and answers the commit. */
 export async function snapshotCommit(input: {
   readonly workingPath: string
   readonly tree: string
-  readonly parent: string
+  readonly parents: readonly string[]
   readonly message: string
   readonly operation: string
 }) {
   return requiredGitWithEnv(
     input.workingPath,
-    ['commit-tree', input.tree, '-p', input.parent, '-m', input.message],
+    [
+      ...['commit-tree', input.tree],
+      ...input.parents.flatMap((parent) => ['-p', parent]),
+      ...['-m', input.message],
+    ],
     SNAPSHOT_IDENTITY,
     input.operation,
   )

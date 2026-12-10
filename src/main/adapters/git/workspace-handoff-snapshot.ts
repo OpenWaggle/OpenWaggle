@@ -1,12 +1,11 @@
 import { runGit } from './run-git'
 import { refusalAfterUndo } from './workspace-handoff-apply-undo'
+import { snapshotCommits } from './workspace-handoff-file-bytes'
 import {
   applyTreeDelta,
   requiredGit,
   sameTrees,
-  SNAPSHOT_INDEX_SUBJECT,
   SNAPSHOT_WORKTREE_SUBJECT,
-  snapshotCommit,
   snapshotTrees,
   type Trees,
   workspaceTrees,
@@ -100,19 +99,12 @@ async function anchorSnapshot(input: {
   readonly trees: Trees
   readonly submodules: readonly SubmoduleEntry[]
 }) {
-  const stagedCommit = await snapshotCommit({
+  const worktreeCommit = await snapshotCommits({
     workingPath: input.workingPath,
-    tree: input.trees.indexTree,
-    parent: input.sourceHead,
-    message: SNAPSHOT_INDEX_SUBJECT,
-    operation: 'Creating Workspace index handoff snapshot',
-  })
-  const worktreeCommit = await snapshotCommit({
-    workingPath: input.workingPath,
-    tree: input.trees.worktreeTree,
-    parent: stagedCommit,
+    head: input.sourceHead,
+    trees: input.trees,
     message: snapshotMessage(SNAPSHOT_WORKTREE_SUBJECT, input.submodules),
-    operation: 'Creating Workspace handoff snapshot',
+    label: 'Workspace',
   })
   const snapshotRef = handoffRef(input.workspaceId)
   const anchored = await runGit(input.projectPath, [
@@ -201,6 +193,7 @@ export async function applyWorkspaceHandoffSeed(input: {
       workingPath: input.workingPath,
       from: input.sourceHead,
       to: input.snapshotRef,
+      bytesOf: input.snapshotRef,
       operation: 'Workspace handoff worktree patch',
     })
     applied.worktree = true

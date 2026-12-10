@@ -67,12 +67,12 @@ async function assertLinksAtBase(input: {
     hashFiles(
       input.workingPath,
       asLinks.map((change) => change.path),
-      true,
+      { raw: true },
     ),
     hashFiles(
       input.workingPath,
       asFiles.map((change) => change.path),
-      false,
+      { raw: false },
     ),
   ])
   const changed =

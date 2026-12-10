@@ -148,17 +148,21 @@ describe('a Workspace handoff refused after its patches reached the target', () 
   )
 
   /*
-   * A clean filter that changes its own output: the check after apply reads n.sec as "xxa", and
-   * so does the undo, which finds no file holding what the handoff wrote ("xa") and leaves all.
+   * A clean filter whose output changed since the capture: the check after apply reads n.sec
+   * with the new ending, and so does the undo, which finds no file holding what the handoff wrote
+   * and leaves all.
    */
   it(
     'takes nothing back when a file no longer reads as what the handoff wrote',
     async () => {
-      await fs.writeFile(at('.git', 'info', 'attributes'), '*.sec filter=prefix\n')
-      await git(repository, ['config', 'filter.prefix.clean', 'sed s/^/x/'])
+      const ending = path.join(temporaryRoot, 'ending')
+      await fs.writeFile(at('.git', 'info', 'attributes'), '*.sec filter=ending\n')
+      await git(repository, ['config', 'filter.ending.clean', `cat - '${ending}'`])
+      await fs.writeFile(ending, 'one\n')
       await fs.writeFile(at('src', 'e.txt'), 'two\n')
       await fs.writeFile(at('n.sec'), 'a\n')
       const seed = await capture(repository, 'refused-changed-since')
+      await fs.writeFile(ending, 'another\n')
       const target = await existingCheckout()
 
       const refusal = await refusalOf(() =>
@@ -172,7 +176,7 @@ describe('a Workspace handoff refused after its patches reached the target', () 
 
       expect(refusal).toContain(MISMATCH)
       expect(refusal).toContain(`${NOT_PUT_BACK}: Applying Workspace handoff worktree undo patch`)
-      await expect(fs.readFile(path.join(target, 'n.sec'), 'utf8')).resolves.toBe('xa\n')
+      await expect(fs.readFile(path.join(target, 'n.sec'), 'utf8')).resolves.toBe('a\n')
       await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
     },
     REAL_GIT_TEST_TIMEOUT_MS,

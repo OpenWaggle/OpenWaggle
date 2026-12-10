@@ -123,7 +123,7 @@ export async function checkOutFromTree(
 ) {
   if (paths.length === 0) return
   await withIndexOf(workingPath, tree, async (env) => {
-    const top = await treeGit(workingPath, ['rev-parse', '--show-toplevel'], { env })
+    const top = await checkoutTop(workingPath)
     await treeGit(top, ['checkout-index', '--force', '-z', '--stdin'], {
       env,
       input: nulList(paths),
@@ -131,16 +131,45 @@ export async function checkOutFromTree(
   })
 }
 
+/** `tree` with `entries` in place of what it holds at their paths. */
+export async function treeWith(
+  projectPath: string,
+  tree: string,
+  entries: readonly { readonly mode: string; readonly object: string; readonly path: string }[],
+) {
+  return withIndexOf(projectPath, tree, async (env) => {
+    await treeGit(projectPath, ['update-index', '-z', '--index-info'], {
+      env,
+      input: entries.map((entry) => `${entry.mode} ${entry.object}\t${entry.path}\0`).join(''),
+    })
+    return treeGit(projectPath, ['write-tree'], { env })
+  })
+}
+
+/** The top folder of the checkout `workingPath` is in. */
+export function checkoutTop(workingPath: string) {
+  return treeGit(workingPath, ['rev-parse', '--show-toplevel'], { env: {} })
+}
+
 /**
  * The object each of `paths` holds on disk in `workingPath`, in order: through the checkout's
- * filters, or its bytes as they are with `raw`.
+ * filters, or its bytes as they are with `raw`. With `write`, the objects are kept. No path may
+ * hold a line break.
  */
-export async function hashFiles(workingPath: string, paths: readonly string[], raw: boolean) {
+export async function hashFiles(
+  workingPath: string,
+  paths: readonly string[],
+  how: { readonly raw: boolean; readonly write?: boolean },
+) {
   if (paths.length === 0) return []
-  const top = await treeGit(workingPath, ['rev-parse', '--show-toplevel'], { env: {} })
   const hashed = await treeGit(
-    top,
-    ['hash-object', ...(raw ? ['--no-filters'] : []), '--stdin-paths'],
+    await checkoutTop(workingPath),
+    [
+      'hash-object',
+      ...(how.write ? ['-w'] : []),
+      ...(how.raw ? ['--no-filters'] : []),
+      '--stdin-paths',
+    ],
     { env: {}, input: `${paths.join('\n')}\n` },
   )
   return hashed.split('\n')

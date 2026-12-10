@@ -135,6 +135,7 @@ async function carrySubmodule(progress: CarryProgress) {
   await applyWorktreeDelta({
     ...patch,
     to: entry.seed.commit,
+    bytesOf: entry.seed.commit,
     operation: `submodule ${entry.path} handoff worktree patch`,
   })
   progress.worktree = true
