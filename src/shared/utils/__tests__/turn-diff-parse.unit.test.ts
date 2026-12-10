@@ -99,10 +99,6 @@ describe('parseTurnDiffFilesFromUnifiedDiff', () => {
     expect(parseTurnDiffFilesFromUnifiedDiff(diff)).toEqual([{ path, additions: 0, deletions: 0 }])
   })
 
-  /*
-   * Only a section's header holds Git's binary line, and Git ends lines only at LF: a line of
-   * content with CRs around "GIT binary patch" counted +0 -0 where numstat says 1 1.
-   */
   // Git ends a line only at LF, not at U+2028 or U+2029, which a name may hold.
   it('keeps a file whose name holds U+2028 or U+2029, with its counts', () => {
     expect(
@@ -115,6 +111,10 @@ describe('parseTurnDiffFilesFromUnifiedDiff', () => {
     ])
   })
 
+  /*
+   * Only a section's header holds Git's binary line, and Git ends lines only at LF: a line of
+   * content with CRs around "GIT binary patch" counted +0 -0 where numstat says 1 1.
+   */
   it('counts the lines of a text section whose content reads like a binary line', () => {
     expect(parseTurnDiffFilesFromUnifiedDiff(CR_CONTENT_DIFF)).toEqual([
       { path: 'cr.txt', additions: 1, deletions: 1 },
