@@ -124,8 +124,14 @@ export function ChangeRequestChangedFiles({
               <span className="min-w-0 flex-1 truncate font-mono text-text-secondary">
                 {file.path}
               </span>
-              <span className="shrink-0 text-success">+{file.additions}</span>
-              <span className="shrink-0 text-error">-{file.deletions}</span>
+              {/* A binary, mode-only or renamed file without line changes has no counts, as in
+                  the Changes panel's navigator and the commit dialog. */}
+              {file.additions === 0 && file.deletions === 0 ? null : (
+                <>
+                  <span className="shrink-0 text-success">+{file.additions}</span>
+                  <span className="shrink-0 text-error">-{file.deletions}</span>
+                </>
+              )}
             </li>
           ))}
         </ul>
