@@ -38,6 +38,7 @@ function stopping<Args extends readonly unknown[], Result>(
 
 export const RECORD_WRITTEN = 'the record of the apply'
 export const HIDDEN_EDITS_WRITTEN = 'the edits Git does not look at'
+export const BYTES_OUT_OF_GIT = 'the bytes of a file, out of Git'
 export const FLAGS_SET = 'the index flags'
 export const SUBMODULES_BACK = 'the submodules, back'
 export const HIDDEN_EDITS_BACK = 'the edits Git does not look at, back'
@@ -60,6 +61,16 @@ vi.doMock('../git/workspace-handoff-worktree-delta', async (importOriginal) => {
   return {
     ...real,
     applyWorktreeDelta: stopping(real.applyWorktreeDelta, (input) => input.operation),
+  }
+})
+vi.doMock('../git/stream-git', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../git/stream-git')>()
+  return {
+    ...real,
+    // Git has written a file's bytes to a new file, which is not yet moved onto its path.
+    streamGit: stopping(real.streamGit, (_cwd, args) =>
+      args[0] === 'cat-file' && args[1] === 'blob' ? BYTES_OUT_OF_GIT : '',
+    ),
   }
 })
 vi.doMock('../git/workspace-handoff-hidden-edits', async (importOriginal) => {

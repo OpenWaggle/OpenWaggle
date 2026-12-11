@@ -2,6 +2,7 @@ import { createLogger } from '../../logger'
 import { runGit } from './run-git'
 import { clearApplyMarker, readApplyMarker } from './workspace-handoff-apply-marker'
 import { undoRefusedApply } from './workspace-handoff-apply-undo'
+import { removeLeftoverByteFiles } from './workspace-handoff-byte-files'
 import { snapshotTrees, workspaceTrees } from './workspace-handoff-git'
 import { asGitMutation } from './workspace-handoff-mutation'
 import { interruptedCarries } from './workspace-handoff-submodule-recovery'
@@ -44,6 +45,8 @@ export async function recoverInterruptedApply(checkout: Checkout) {
   try {
     // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
     await undoSubmoduleCarries(await interruptedCarries({ ...checkout, marker }))
+    // Before the files are read: a file of ours left among them is not the person's.
+    await removeLeftoverByteFiles({ ...checkout, snapshotRef: marker.snapshot })
     // Read after them: a submodule's commit is part of the tree of the project's files.
     const [now, snapshot] = await Promise.all([
       workspaceTrees(checkout.workingPath),

@@ -1,6 +1,6 @@
 import { lstat } from 'node:fs/promises'
 import path from 'node:path'
-import { writeBlob } from './workspace-handoff-file-bytes'
+import { writeBlobs } from './workspace-handoff-byte-files'
 import { readSnapshotIndexFlags } from './workspace-handoff-index-flags'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import {
@@ -112,10 +112,10 @@ export function assertHiddenEditsFitTarget(edits: readonly HiddenEdit[], working
 
 /** Writes the source's bytes over the files that hold what a checkout wrote. */
 export async function writeHiddenEdits(workingPath: string, edits: readonly HiddenEdit[]) {
-  const toWrite = hiddenEditsToWrite(edits)
-  if (toWrite.length === 0) return
-  const top = await checkoutTop(workingPath)
-  await Promise.all(toWrite.map((edit) => writeBlob(top, edit.path, edit.bytes)))
+  await writeBlobs(
+    workingPath,
+    hiddenEditsToWrite(edits).map((edit) => ({ path: edit.path, blob: edit.bytes })),
+  )
 }
 
 /**

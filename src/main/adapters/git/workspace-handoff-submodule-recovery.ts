@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { access, readdir, readlink } from 'node:fs/promises'
 import path from 'node:path'
 import type { ApplyMarker } from './workspace-handoff-apply-marker'
+import { removeLeftoverByteFiles } from './workspace-handoff-byte-files'
 import { workspaceTrees } from './workspace-handoff-git'
 import {
   type CarryProgress,
@@ -173,6 +174,12 @@ export async function interruptedCarries(input: {
   const planned = await planSubmoduleCarries({ ...input, snapshotRef: input.marker.snapshot })
   return Promise.all(
     planned.map(async (now) => {
+      // A byte write that never finished in the submodule left its file there, not in the project.
+      await removeLeftoverByteFiles({
+        projectPath: now.folder,
+        workingPath: now.folder,
+        snapshotRef: now.entry.seed.commit,
+      }).catch(() => undefined)
       const recorded = input.marker.submodules.find((entry) => entry.path === now.entry.path)
       if (recorded === undefined) {
         throw new Error(`submodule ${now.entry.path} is not in the record of that handoff.`)
