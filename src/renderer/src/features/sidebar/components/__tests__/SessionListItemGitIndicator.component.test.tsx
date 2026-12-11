@@ -53,6 +53,7 @@ function actions() {
     archive: vi.fn(),
     markUnread: vi.fn(),
     togglePin: vi.fn(),
+    popOut: vi.fn(),
     clone: vi.fn(),
   }
 }

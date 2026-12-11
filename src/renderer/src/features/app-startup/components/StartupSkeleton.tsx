@@ -22,8 +22,14 @@ export function StartupSkeleton({ notice }: { readonly notice?: string }) {
       aria-label="OpenWaggle is starting"
       className="flex size-full overflow-hidden bg-bg"
     >
-      {/* The sidebar's width (SIDEBAR_LAYOUT.WIDTH_CLASS), so the frame does not jump. */}
-      <div className="flex h-full w-79 shrink-0 flex-col border-r border-border bg-bg-secondary">
+      {/*
+        The sidebar's width (SIDEBAR_LAYOUT.WIDTH_CLASS), so the frame does not jump. A Session
+        pop-out has no sidebar: the stylesheet hides it there (`html[data-window='pop-out']`).
+      */}
+      <div
+        data-startup-sidebar=""
+        className="flex h-full w-79 shrink-0 flex-col border-r border-border bg-bg-secondary"
+      >
         {/* The sidebar's own brand area: drag region, then the 28px lockup. */}
         <div className="drag-region h-8 shrink-0" />
         <div className="drag-region flex shrink-0 items-center px-3.5 pt-2.5 pb-1.5">

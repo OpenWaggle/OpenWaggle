@@ -1,14 +1,37 @@
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { DEFAULT_SHORTCUT_RULES } from '@shared/types/shortcuts'
 import { act, renderHook } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePreferencesStore } from '@/features/settings/state'
 import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import {
   getWorkspaceLifecycleMocks,
   loadUseWorkspaceLifecycle,
   resetWorkspaceLifecycleMocks,
-  runWorkspaceHotkey,
 } from './useWorkspaceLifecycle.test-harness'
+import { runWorkspaceHotkey } from './workspace-hotkeys.test-harness'
 
 const lifecycleMocks = getWorkspaceLifecycleMocks()
+const popOut = vi.hoisted(() => vi.fn(async (_sessionId: string) => undefined))
+
+vi.mock('@/features/session-pop-out', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/session-pop-out')>()),
+  usePopOutSession: () => popOut,
+}))
+
+/** Pop out has no default key (decision 16); these tests give it one. */
+function bindPopOut() {
+  usePreferencesStore.setState({
+    settings: {
+      ...DEFAULT_SETTINGS,
+      projectPath: '/repo',
+      shortcutRules: [
+        ...DEFAULT_SHORTCUT_RULES,
+        { command: 'session.popOut', shortcut: { key: 'P', mod: true, alt: true } },
+      ],
+    },
+  })
+}
 
 describe('useWorkspaceLifecycle Session link shortcut', () => {
   let useWorkspaceLifecycle: Awaited<
@@ -22,6 +45,27 @@ describe('useWorkspaceLifecycle Session link shortcut', () => {
 
   beforeEach(() => {
     resetWorkspaceLifecycleMocks()
+    popOut.mockClear()
+  })
+
+  it('pops out the Session the route shows on the key bound to Pop out session', () => {
+    bindPopOut()
+    lifecycleMocks.viewedSessionId = 'session-shown'
+    renderHook(() => useWorkspaceLifecycle())
+
+    act(() => runWorkspaceHotkey('Mod+Alt+P'))
+
+    expect(popOut).toHaveBeenCalledExactlyOnceWith('session-shown')
+  })
+
+  it('leaves the Pop out key to the focused field on a page that shows no Session', () => {
+    bindPopOut()
+    lifecycleMocks.viewedSessionId = null
+    renderHook(() => useWorkspaceLifecycle())
+
+    act(() => runWorkspaceHotkey('Mod+Alt+P'))
+
+    expect(popOut).not.toHaveBeenCalled()
   })
 
   it('copies the link of the Session the route shows', () => {

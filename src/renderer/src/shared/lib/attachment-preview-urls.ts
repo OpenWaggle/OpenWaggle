@@ -1,8 +1,18 @@
-import type { PreparedAttachment } from '@shared/types/agent'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { PreparedSelectedAttachment } from '@shared/types/openwaggle-api'
 
 const previewUrls = new Map<string, string>()
+/**
+ * The image behind each preview URL. A preview URL works only in the window that made it, so a
+ * draft moving to a Session pop-out or back carries these bytes, and the other window makes its
+ * own URL (`docs/specs/session-pop-out.md`).
+ */
+const previewImages = new Map<string, Blob>()
+
+function keepPreview(attachmentId: string, image: Blob) {
+  previewImages.set(attachmentId, image)
+  previewUrls.set(attachmentId, URL.createObjectURL(image))
+}
 
 export function registerAttachmentPreviewUrls(
   prepared: readonly PreparedSelectedAttachment[],
@@ -11,23 +21,36 @@ export function registerAttachmentPreviewUrls(
   for (const { attachment, fileIndex } of prepared) {
     const file = files[fileIndex]
     if (attachment.kind !== 'image' || !file) continue
-    previewUrls.set(attachment.id, URL.createObjectURL(file))
+    keepPreview(attachment.id, file)
   }
 }
 
 export function takeAttachmentPreviewUrl(attachmentId: string) {
   const url = previewUrls.get(attachmentId)
   if (url) previewUrls.delete(attachmentId)
+  previewImages.delete(attachmentId)
   return url
 }
 
-export function releaseAttachmentPreviewUrls(attachments: readonly PreparedAttachment[]) {
+export function releaseAttachmentPreviewUrls(attachments: readonly { readonly id: string }[]) {
   for (const attachment of attachments) {
+    previewImages.delete(attachment.id)
     const url = previewUrls.get(attachment.id)
     if (!url) continue
     previewUrls.delete(attachment.id)
     URL.revokeObjectURL(url)
   }
+}
+
+/** The image behind an attachment's preview, to hand to another window. */
+export function attachmentPreviewImage(attachmentId: string) {
+  return previewImages.get(attachmentId) ?? null
+}
+
+/** Makes this window's preview of an image another window handed over. */
+export function adoptAttachmentPreview(attachmentId: string, bytes: Uint8Array, mimeType: string) {
+  if (previewUrls.has(attachmentId)) return
+  keepPreview(attachmentId, new Blob([new Uint8Array(bytes)], { type: mimeType }))
 }
 
 export function releaseMessageImagePreviewUrls(message: Pick<UIMessage, 'parts'>) {

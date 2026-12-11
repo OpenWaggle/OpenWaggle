@@ -38,6 +38,7 @@ export const SHORTCUT_COMMANDS = [
   'rightPanel.resources',
   'rightPanel.hive',
   'session.copyLink',
+  'session.popOut',
 ] as const
 
 export type ShortcutCommand = SchemaType<typeof shortcutCommandSchema>

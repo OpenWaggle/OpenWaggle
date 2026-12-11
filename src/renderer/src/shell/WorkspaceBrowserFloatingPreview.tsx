@@ -5,7 +5,7 @@ import {
 } from '@/features/browser-preview'
 import { BrowserPreviewFloatingPanel } from '@/features/browser-preview/components'
 import { useChat } from '@/features/chat/hooks'
-import { isSessionSummaryPanelVisible, useSessionSummaryUIStore } from '@/features/session-summary'
+import { isSessionSummaryPanelShown, useSessionSummaryUIStore } from '@/features/session-summary'
 import { useOpenProjectPath } from '@/features/sessions/hooks'
 import { terminalOwnerContext } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
@@ -67,9 +67,8 @@ export function WorkspaceBrowserFloatingPreview() {
   )
   const group = useWorkspacePanelStore((state) => state.groups[ownerKey])
   const activeClaim = useRightSidebarClaim().claim
-  const summaryVisible = useSessionSummaryUIStore((state) =>
-    isSessionSummaryPanelVisible(state.panels[ownerKey]),
-  )
+  const summaryPanel = useSessionSummaryUIStore((state) => state.panels[ownerKey])
+  const summaryVisible = isSessionSummaryPanelShown(ownerKey, summaryPanel)
   const inspectorVisible = activeClaim?.kind === 'route' && activeClaim.scopeKey === ownerKey
   const showToast = useUIStore((state) => state.showToast)
   const candidate = group?.browserTabs.find((tab) => tab.id === floating?.previewId)

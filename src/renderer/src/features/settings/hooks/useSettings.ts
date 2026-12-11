@@ -3,6 +3,7 @@ import type { Settings } from '@shared/types/settings'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuthStore, useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
+import { applyChangedSettings } from '@/features/settings/state/settings-change-sync'
 import { useSyntaxThemeCatalogStore } from '@/features/settings/state/syntax-theme-store'
 import { api } from '@/shared/lib/ipc'
 
@@ -28,7 +29,8 @@ async function hydrateProviderCatalog(loaders: ProviderCatalogLoaders) {
 }
 
 /**
- * Load settings and provider models on mount. Call once at the app root.
+ * Load settings and provider models on mount, and again when another window changes Settings.
+ * Call once at the app root.
  */
 export function useSettingsSetup() {
   const loadSettings = usePreferencesStore((s) => s.loadSettings)
@@ -73,6 +75,9 @@ export function useSettingsSetup() {
       active = false
     }
   }, [attempt, loadSyntaxThemeCatalog, loadSettings, loadProviderModels, loadAllAuthAccounts])
+
+  // Both windows hear the Settings the other one changed (`docs/specs/session-pop-out.md`).
+  useEffect(() => api.onSettingsChanged(() => void applyChangedSettings()), [])
 
   // Subscribe to OAuth status events from main process (per-provider)
   useEffect(() => {

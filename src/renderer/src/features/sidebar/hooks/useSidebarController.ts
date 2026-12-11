@@ -2,7 +2,8 @@ import type { RepositoryPath, SessionId } from '@shared/types/brand'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { useBranchSummaryStore, useChatStore } from '@/features/chat/state'
+import { sessionSelectionAllowed, useBranchSummaryStore, useChatStore } from '@/features/chat/state'
+import { usePopOutSession } from '@/features/session-pop-out'
 import { resolvePinnedDropNeighbours } from '../lib/pinned-sessions'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { createSidebarBranchActions } from './sidebar-branch-actions'
@@ -42,7 +43,9 @@ function createDomainActions(
       getActiveSessionId: () => useChatStore.getState().activeSessionId,
       hasDraftSession: () => useChatStore.getState().draftSession !== null,
       getVisibleSessionIds: () => visibleSectionSessionIds(state),
+      // A Session this window may not show, as one popped out, is no neighbour to land on.
       isSessionListed: (id: SessionId) =>
+        sessionSelectionAllowed(id) &&
         useChatStore
           .getState()
           .sessions.some((session) => String(session.id) === String(id) && !session.archived),
@@ -116,7 +119,9 @@ function createDomainActions(
 
 function buildControllerOutput(
   state: ReturnType<typeof useSidebarState>,
-  actions: ReturnType<typeof createDomainActions>,
+  actions: ReturnType<typeof createDomainActions> & {
+    readonly session: { readonly popOut: (id: SessionId) => void }
+  },
   clearTransientDraftContext: () => void,
 ) {
   return {
@@ -157,6 +162,7 @@ function buildControllerOutput(
     handleSelectSession: actions.session.select,
     handleToggleBranches: actions.branch.toggle,
     handleTogglePinnedSession: actions.session.togglePin,
+    handlePopOutSession: actions.session.popOut,
     handleToggleProjectCollapsed: (path: string) => {
       state.toggleProjectExpanded(path)
     },
@@ -181,6 +187,7 @@ export function useSidebarController() {
   const state = useSidebarState()
   const queryClient = useQueryClient()
   const loadPins = usePinnedSessionsStore((s) => s.loadPins)
+  const popOut = usePopOutSession()
 
   useEffect(() => {
     void loadPins()
@@ -208,13 +215,18 @@ export function useSidebarController() {
     await state.sessions.refreshSessionTree(sessionId)
   }
 
-  const actions = createDomainActions(
+  const domainActions = createDomainActions(
     state,
     clearTransientDraftContext,
     refreshGit,
     refreshAfterSessionMutation,
     queryClient,
   )
+  // The header button's path, so a Session is handed over once however it pops out.
+  const actions = {
+    ...domainActions,
+    session: { ...domainActions.session, popOut: (id: SessionId) => void popOut(id) },
+  }
   // Hive panel rows reuse these exact handlers (ADR 0051); registration is a side effect of the
   // Sidebar owning the domain actions, so the registry never creates a second source of truth.
   useRegisterSidebarSessionActions(actions.session)

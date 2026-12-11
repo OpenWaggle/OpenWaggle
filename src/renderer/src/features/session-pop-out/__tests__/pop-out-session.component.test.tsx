@@ -1,0 +1,159 @@
+import type { SessionId } from '@shared/types/brand'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useChatStore } from '@/features/chat/state'
+import { useComposerStore } from '@/features/composer/state'
+import { useUIStore } from '@/shell/ui-store'
+import { PopOutSessionButton } from '../components/PopOutSessionButton'
+import { useMainWindowSessionPopOut } from '../hooks/useSessionPopOutGuards'
+import { guardMainWindowNavigation } from '../lib/main-window-guards'
+import { useSessionPopOutStore } from '../state/session-pop-out-store'
+import {
+  OTHER,
+  POPPED_OUT,
+  popOutApiMocks,
+  renderWindowRouter,
+  resetWindowState,
+  StoreComposer,
+} from './session-pop-out-router.test-harness'
+
+const apiMocks: { current: object } = vi.hoisted(() => ({ current: {} }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi(
+    new Proxy({}, { get: (_target, name) => Reflect.get(apiMocks.current, name) }),
+  ),
+}))
+
+let mocks: ReturnType<typeof popOutApiMocks>
+
+/** A Session the button pops out instead of the shown one, as the row's hover icon will. */
+let buttonSession: SessionId | null = null
+
+/** The main window's header button for the store's Session, beside what the window shows. */
+function MainWindowShell({ outlet }: { readonly outlet: ReactNode }) {
+  useMainWindowSessionPopOut()
+  const active = useChatStore((state) => state.activeSessionId)
+  return (
+    <>
+      <PopOutSessionButton sessionId={buttonSession ?? active} />
+      <StoreComposer />
+      {outlet}
+    </>
+  )
+}
+
+async function renderMainWindow(initialPath: string) {
+  return renderWindowRouter({
+    initialPath,
+    beforeLoad: guardMainWindowNavigation,
+    shell: (outlet) => <MainWindowShell outlet={outlet} />,
+  })
+}
+
+beforeEach(() => {
+  buttonSession = null
+  mocks = popOutApiMocks()
+  apiMocks.current = mocks
+  resetWindowState(null)
+})
+
+describe('Pop out from the main window', () => {
+  // Decision 19: the main window that showed the Session goes home, and does not bounce back.
+  it('pops out the shown Session at its branch and node, then shows the home screen', async () => {
+    const view = await renderMainWindow(`/sessions/${POPPED_OUT}?branch=b&node=n`)
+    await screen.findByLabelText(`Composer for ${POPPED_OUT}`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
+
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/'))
+    expect(mocks.openSessionPopOut).toHaveBeenCalledExactlyOnceWith({
+      sessionId: POPPED_OUT,
+      branchId: 'b',
+      nodeId: 'n',
+    })
+    expect(screen.getByText('Home')).toBeTruthy()
+    expect(screen.queryByLabelText(`Composer for ${POPPED_OUT}`)).toBeNull()
+    // The chat route's effects select the routed Session again as it leaves; it is refused.
+    act(() => useChatStore.getState().setActiveSession(POPPED_OUT))
+    expect(useChatStore.getState().activeSessionId).toBeNull()
+  })
+
+  it('pops out a Session the window is not showing and stays where it is', async () => {
+    mocks.openSessionPopOut.mockResolvedValueOnce({ sessionId: OTHER })
+    buttonSession = OTHER
+    const view = await renderMainWindow(`/sessions/${POPPED_OUT}`)
+    await screen.findByLabelText(`Composer for ${POPPED_OUT}`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
+
+    await waitFor(() =>
+      expect(mocks.openSessionPopOut).toHaveBeenCalledExactlyOnceWith({ sessionId: OTHER }),
+    )
+    await waitFor(() => expect(useSessionPopOutStore.getState().poppedOutSessionId).toBe(OTHER))
+    expect(view.router.state.location.pathname).toBe(`/sessions/${POPPED_OUT}`)
+    expect(screen.getByLabelText(`Composer for ${POPPED_OUT}`)).toBeTruthy()
+  })
+
+  // Its pop-out owns its drafts; this window gives none up for it.
+  it('only brings the pop-out forward for a Session already popped out, and keeps its drafts', async () => {
+    const draftKey = `project:/p:session:${OTHER}:main`
+    useComposerStore.getState().saveScopedDraft(draftKey, { input: 'kept', attachments: [] })
+    act(() => useSessionPopOutStore.setState({ poppedOutSessionId: OTHER, known: true }))
+    mocks.openSessionPopOut.mockResolvedValueOnce({ sessionId: OTHER })
+    buttonSession = OTHER
+    await renderMainWindow(`/sessions/${POPPED_OUT}`)
+    await screen.findByLabelText(`Composer for ${POPPED_OUT}`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
+
+    await waitFor(() =>
+      expect(mocks.openSessionPopOut).toHaveBeenCalledExactlyOnceWith({ sessionId: OTHER }),
+    )
+    expect(useComposerStore.getState().scopedDrafts[draftKey]?.input).toBe('kept')
+  })
+
+  // Where the window is is read again once the pop-out opened.
+  it('stays on another Session the reader opened while the pop-out opened', async () => {
+    let opened: (state: { sessionId: SessionId }) => void = () => {}
+    mocks.openSessionPopOut.mockImplementationOnce(
+      () => new Promise((resolve) => (opened = resolve)),
+    )
+    const view = await renderMainWindow(`/sessions/${POPPED_OUT}`)
+    await screen.findByLabelText(`Composer for ${POPPED_OUT}`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
+    await waitFor(() => expect(mocks.openSessionPopOut).toHaveBeenCalledOnce())
+    await act(() =>
+      view.router.navigate({ to: '/sessions/$sessionId', params: { sessionId: OTHER } }),
+    )
+    act(() => useChatStore.getState().setActiveSession(OTHER))
+    await act(async () => opened({ sessionId: POPPED_OUT }))
+
+    await waitFor(() =>
+      expect(useSessionPopOutStore.getState().poppedOutSessionId).toBe(POPPED_OUT),
+    )
+    expect(view.router.state.location.pathname).toBe(`/sessions/${OTHER}`)
+    expect(useChatStore.getState().activeSessionId).toBe(OTHER)
+  })
+
+  it('says so when the Session cannot pop out, and stays', async () => {
+    mocks.openSessionPopOut.mockRejectedValueOnce(new Error('no window'))
+    const view = await renderMainWindow(`/sessions/${POPPED_OUT}`)
+    await screen.findByLabelText(`Composer for ${POPPED_OUT}`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
+
+    await waitFor(() =>
+      expect(useUIStore.getState().toastData?.message).toBe('Could not pop out this session.'),
+    )
+    expect(view.router.state.location.pathname).toBe(`/sessions/${POPPED_OUT}`)
+  })
+
+  // Decision 21: a new session draft has no Session to pop out.
+  it('offers no Pop out without a Session', async () => {
+    await renderMainWindow('/')
+
+    expect(screen.getByRole('button', { name: 'Pop out' }).hasAttribute('disabled')).toBe(true)
+  })
+})

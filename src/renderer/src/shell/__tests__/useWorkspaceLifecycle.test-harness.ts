@@ -3,7 +3,6 @@ import type { ExtensionContributionRegistryView } from '@shared/types/extensions
 import type { IpcEventChannelMap } from '@shared/types/ipc-events'
 import type { SessionHostEventEnvelope } from '@shared/types/session-host-event'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { act } from '@testing-library/react'
 import { type Mock, vi } from 'vitest'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { usePreferencesStore, useSyntaxThemeCatalogStore } from '@/features/settings'
@@ -130,6 +129,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
 // The consumers assert the New session navigation; they render without a router.
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => lifecycleMocks.navigate,
+  useRouter: () => ({ state: { location: { pathname: '/', search: {} } } }),
   useLocation: () => ({ pathname: '/' }),
 }))
 
@@ -165,7 +165,6 @@ vi.mock('@/features/chat/hooks', () => ({
 // Other features read the active Session from the store; it must be the mocked one above.
 vi.mock('@/features/chat/state', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/features/chat/state')>()
-  // Hooks of other features read the active Session from the store; give them the mocked one.
   const { useChat } = await import('@/features/chat/hooks')
   return {
     ...original,
@@ -242,29 +241,6 @@ vi.mock('@/shared/lib/ipc', async () => ({
 
 export function getWorkspaceTerminalState() {
   return useTerminalStore.getState()
-}
-
-/** Dispatches `event` on `target` inside act, so the shortcut handlers' updates flush. */
-export function dispatchInAct(target: EventTarget, event: Event) {
-  act(() => {
-    target.dispatchEvent(event)
-  })
-}
-
-export function runWorkspaceHotkey(hotkey: string, target?: Element) {
-  const parts = hotkey.split('+')
-  const key = parts.at(-1) ?? ''
-  ;(target ?? window).dispatchEvent(
-    new KeyboardEvent('keydown', {
-      key: key.toLowerCase(),
-      code: key.length === 1 ? `Key${key.toUpperCase()}` : key,
-      ctrlKey: parts.includes('Mod'),
-      altKey: parts.includes('Alt'),
-      shiftKey: parts.includes('Shift'),
-      cancelable: true,
-      bubbles: true,
-    }),
-  )
 }
 
 export function resetWorkspaceLifecycleMocks() {

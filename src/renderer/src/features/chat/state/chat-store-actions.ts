@@ -39,6 +39,7 @@ import {
   invalidateDraftMaterialization,
   recordDraftMaterialization,
 } from './draft-session-materialization'
+import { draftSessionAllowed, sessionSelectionAllowed } from './session-selection-guard'
 
 type ChatSet = (partial: Partial<ChatState> | ((state: ChatState) => Partial<ChatState>)) => void
 type ChatGet = () => ChatState
@@ -143,6 +144,7 @@ async function createSession(
 }
 
 function setActiveSession(id: SessionId | null, set: ChatSet, get: ChatGet) {
+  if (!sessionSelectionAllowed(id)) return
   if (id !== get().activeSessionId) invalidateDraftMaterialization()
   if (!id || get().missingSessionIds.has(id)) {
     set({ activeSessionId: null, activeSession: null, draftSession: null })
@@ -281,6 +283,7 @@ export function createChatActions(set: ChatSet, get: ChatGet) {
     createSession: (projectPath, worktreePlan, thinkingLevel) =>
       createSession(projectPath, set, get, worktreePlan, thinkingLevel),
     startDraftSession: (projectPath = null) => {
+      if (!draftSessionAllowed()) return
       invalidateDraftMaterialization()
       const state = get()
       const previousProjectPath =

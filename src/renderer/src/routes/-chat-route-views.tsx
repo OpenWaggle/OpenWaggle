@@ -36,7 +36,7 @@ function useSessionWorkspaceFileOpen(sessionId: string) {
   }
 }
 
-function useChatSessionSidebarActions(sessionId: string) {
+export function useChatSessionSidebarActions(sessionId: string) {
   const navigate = useNavigate()
   const setWorkspaceFileOpen = useSessionWorkspaceFileOpen(sessionId)
 

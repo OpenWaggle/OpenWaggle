@@ -53,6 +53,7 @@ function handlers() {
     'sessionTree.toggle': vi.fn(),
     'request.focus': vi.fn(),
     'session.copyLink': vi.fn(),
+    'session.popOut': vi.fn(),
     'rightPanel.allPanels': vi.fn(),
     'rightPanel.projectActions': vi.fn(),
     'rightPanel.files': vi.fn(),

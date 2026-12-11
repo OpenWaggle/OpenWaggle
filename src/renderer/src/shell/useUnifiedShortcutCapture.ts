@@ -42,6 +42,11 @@ interface UnifiedShortcutCaptureOptions {
   readonly onToggleExtensionPanel?: (surfaceId: ExtensionRightPanelSurfaceId) => void
   readonly shouldHandleBuiltIn?: (command: ShortcutCommand) => boolean
   readonly terminalOpen: boolean
+  /**
+   * False in a window with no Browser preview (a Session pop-out): it registers no preview bindings,
+   * which the main process keeps per window, and listens for no preview keys.
+   */
+  readonly browserPreview?: boolean
 }
 
 /** A field, editor, or terminal that receives typed characters. */
@@ -123,11 +128,13 @@ export function browserPreviewShortcutBindings(
  * an unchanged list is not sent again.
  */
 function useBrowserPreviewShortcutBindingSync(
+  enabled: boolean,
   ...inputs: Parameters<typeof browserPreviewShortcutBindings>
 ) {
   const sentBindingsRef = useRef<string | null>(null)
   const [builtInRules, actions, terminalOpen, extensionPanels] = inputs
   useEffect(() => {
+    if (!enabled) return
     const bindings = browserPreviewShortcutBindings(
       builtInRules,
       actions,
@@ -141,7 +148,7 @@ function useBrowserPreviewShortcutBindingSync(
       sentBindingsRef.current = null
       logger.error('Failed to register browser preview bindings.', { error })
     })
-  }, [actions, builtInRules, terminalOpen, extensionPanels])
+  }, [actions, builtInRules, enabled, terminalOpen, extensionPanels])
 }
 
 export function useUnifiedShortcutCapture(options: UnifiedShortcutCaptureOptions) {
@@ -171,7 +178,9 @@ export function useUnifiedShortcutCapture(options: UnifiedShortcutCaptureOptions
     )
   })
 
+  const browserPreview = options.browserPreview ?? true
   useBrowserPreviewShortcutBindingSync(
+    browserPreview,
     options.builtInRules,
     options.actions,
     options.terminalOpen,
@@ -248,7 +257,9 @@ export function useUnifiedShortcutCapture(options: UnifiedShortcutCaptureOptions
         ),
       )
     }
-    const unsubscribeBrowserPreview = api.onBrowserPreviewKeyEvent(onBrowserPreviewKeyEvent)
+    const unsubscribeBrowserPreview = browserPreview
+      ? api.onBrowserPreviewKeyEvent(onBrowserPreviewKeyEvent)
+      : () => {}
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('keyup', onKeyUp, true)
     window.addEventListener('blur', clearHeldKeys)
@@ -259,5 +270,5 @@ export function useUnifiedShortcutCapture(options: UnifiedShortcutCaptureOptions
       unsubscribeBrowserPreview()
       clearHeldKeys()
     }
-  }, [])
+  }, [browserPreview])
 }

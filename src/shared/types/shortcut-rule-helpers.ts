@@ -70,6 +70,7 @@ export function shortcutBindingsFromRules(rules: ShortcutRules) {
     'rightPanel.resources': null,
     'rightPanel.hive': null,
     'session.copyLink': null,
+    'session.popOut': null,
   }
   for (const rule of rules) bindings[rule.command] = rule.shortcut
   return bindings
