@@ -68,7 +68,7 @@ export function CommandPalette({
       ref={containerRef}
       role="menu"
       aria-label="Slash command menu"
-      className="w-full overflow-hidden rounded-xl border border-input-card-border bg-bg shadow-xl"
+      className="w-full overflow-hidden rounded-xl border border-input-card-border bg-bg shadow-xl chat-small:flex chat-small:min-h-0 chat-small:flex-col"
     >
       <CommandPaletteList
         items={items}

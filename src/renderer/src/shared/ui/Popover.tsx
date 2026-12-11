@@ -10,6 +10,7 @@ import {
   useRef,
 } from 'react'
 import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
+import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
 import { useMenuKeyboard } from '@/shared/hooks/useMenuKeyboard'
 import { usePopover } from '@/shared/hooks/usePopover'
 import { type PopoverPlacement, useTopLayerPopover } from '@/shared/hooks/useTopLayerPopover'
@@ -31,7 +32,11 @@ interface PopoverProps {
   open?: boolean
   /** Called when the popover wants to change its open state (controlled mode). */
   onOpenChange?: (open: boolean) => void
-  /** Dropdown placement relative to the trigger. */
+  /**
+   * Dropdown placement relative to the trigger. A panel that would draw past the window's edge, or
+   * past an ancestor that clips it, moves to the trigger's other edge or side instead
+   * (`useKeepPanelInsideWindow`).
+   */
   placement?: PopoverPlacement
   /** Keep menus usable inside clipped or scrolling panels through the native top layer. */
   escapeClipping?: boolean
@@ -50,6 +55,12 @@ interface PopoverProps {
    * keys that do nothing, so the two are deliberately not separable.
    */
   role?: 'menu' | 'listbox' | 'dialog'
+  /**
+   * A `menu` opens on its checked item, the current choice, by default. An action menu that only
+   * holds a checked switch opens on its first item instead: on the switch, a short window scrolled
+   * the menu to its end.
+   */
+  focusChecked?: boolean
   /** Accessible name for the panel, such as a menu with grouped items or a picker dialog. */
   ariaLabel?: string
 }
@@ -104,6 +115,42 @@ function PopoverPanel({
     .exhaustive()
 }
 
+/**
+ * A clipping-escaping panel goes to the top layer. Any other stays where its classes place it when
+ * it fits, and moves inside the window when not.
+ */
+function usePopoverPanelPlacement(input: {
+  readonly open: boolean
+  readonly escapeClipping: boolean
+  readonly containerRef: RefObject<HTMLDivElement | null>
+  readonly panelRef: RefObject<HTMLElement | null>
+  readonly placement: PopoverPlacement
+}) {
+  const { open, escapeClipping, containerRef, panelRef, placement } = input
+  useTopLayerPopover({ enabled: escapeClipping && open, containerRef, panelRef, placement })
+  useKeepPanelInsideWindow({ enabled: !escapeClipping && open, panelRef, anchorRef: containerRef })
+}
+
+/** An open dialog panel takes focus on its first control and gives it back as it closes. */
+function useDialogPanelFocus(
+  open: boolean,
+  isDialog: boolean,
+  dialogPanelRef: RefObject<HTMLDialogElement | null>,
+) {
+  useEffect(() => {
+    if (!open || !isDialog) return
+    const restoreFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const firstFocusable = dialogPanelRef.current?.querySelector<HTMLElement>(
+      'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )
+    firstFocusable?.focus()
+    return () => {
+      if (restoreFocus?.isConnected) restoreFocus.focus()
+    }
+  }, [dialogPanelRef, isDialog, open])
+}
+
 export function Popover({
   trigger,
   children,
@@ -113,6 +160,7 @@ export function Popover({
   escapeClipping = false,
   className,
   role,
+  focusChecked,
   ariaLabel,
 }: PopoverProps) {
   const isControlled = controlledOpen !== undefined
@@ -132,12 +180,8 @@ export function Popover({
   const menuPanelRef = useRef<HTMLDivElement>(null)
   const dialogPanelRef = useRef<HTMLDialogElement>(null)
   const plainPanelRef = useRef<HTMLDivElement>(null)
-  useTopLayerPopover({
-    enabled: escapeClipping && isOpen,
-    containerRef,
-    panelRef: isMenu ? menuPanelRef : isDialog ? dialogPanelRef : plainPanelRef,
-    placement,
-  })
+  const panelRef = isMenu ? menuPanelRef : isDialog ? dialogPanelRef : plainPanelRef
+  usePopoverPanelPlacement({ open: isOpen, escapeClipping, containerRef, panelRef, placement })
 
   function toggle() {
     if (isControlled) {
@@ -160,22 +204,12 @@ export function Popover({
     isOpen,
     panelRef: menuPanelRef,
     onClose: close,
+    ...(focusChecked === undefined ? {} : { focusChecked }),
   })
 
   useEscapeHotkey(close, { enabled: isOpen })
 
-  useEffect(() => {
-    if (!isOpen || !isDialog) return
-    const restoreFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const firstFocusable = dialogPanelRef.current?.querySelector<HTMLElement>(
-      'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )
-    firstFocusable?.focus()
-    return () => {
-      if (restoreFocus?.isConnected) restoreFocus.focus()
-    }
-  }, [isDialog, isOpen])
+  useDialogPanelFocus(isOpen, isDialog, dialogPanelRef)
 
   /*
    * `no-drag`: Chromium passes `-webkit-app-region` down to descendants, top-layer ones included,

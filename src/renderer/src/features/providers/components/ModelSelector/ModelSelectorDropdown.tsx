@@ -3,8 +3,10 @@ import { useProviderStore } from '../../state/provider-store'
 import { ModelSelectorList } from './ModelSelectorList'
 import type { FlatModel } from './types'
 
-const DROPDOWN_WIDTH = 220
-const DROPDOWN_MAX_HEIGHT = 320
+// In rem, so the list grows with the interface scale as its text does: a fixed 220px cut a model's
+// name to its first six letters at 125%. The window's fit narrows it.
+const DROPDOWN_WIDTH = '13.75rem'
+const DROPDOWN_MAX_HEIGHT = '20rem'
 const VERTICAL_GAP = 4
 
 interface ModelSelectorDropdownProps {

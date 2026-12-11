@@ -2,6 +2,7 @@ import type { FileSuggestion } from '@shared/types/composer'
 import { FileText, Folder } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
@@ -25,6 +26,14 @@ export function MentionTypeaheadDropdown({
   onClose,
 }: MentionTypeaheadDropdownProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  // The list hangs from the caret, so near a narrow window's right edge it moves left.
+  const noAnchorElement = useRef<Element>(null)
+  useKeepPanelInsideWindow({
+    enabled: items.length > 0,
+    panelRef: containerRef,
+    anchorRef: noAnchorElement,
+    anchorPoint: position,
+  })
 
   useEffect(() => {
     const highlighted = containerRef.current?.children[highlightIndex]
