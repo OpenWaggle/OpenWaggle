@@ -147,14 +147,18 @@ async function treeGit(
   )
 }
 
-/** Runs `run` with the environment of an index of its own, read from `tree`. */
+/**
+ * Runs `run` with the environment of an index of its own, read from `tree`. `around` is added to
+ * that environment, as to read `tree` from another repository's objects.
+ */
 export async function withIndexOf<Result>(
   cwd: string,
   tree: string,
   run: (env: Readonly<Record<string, string>>) => Promise<Result>,
+  around: Readonly<Record<string, string>> = {},
 ) {
   const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-tree-'))
-  const env = { GIT_INDEX_FILE: path.join(scratchRoot, 'index') }
+  const env = { ...around, GIT_INDEX_FILE: path.join(scratchRoot, 'index') }
   try {
     await treeGit(cwd, ['read-tree', tree], { env })
     return await run(env)

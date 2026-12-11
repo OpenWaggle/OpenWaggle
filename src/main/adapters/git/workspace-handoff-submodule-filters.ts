@@ -14,6 +14,7 @@ import {
   namedSubmodule,
   WorkspaceHandoffSubmoduleRefusal,
 } from './workspace-handoff-submodule-refusal'
+import { withSourceObjects } from './workspace-handoff-submodule-objects'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 import {
   regularFilesOf,
@@ -56,26 +57,56 @@ async function filesCheckedOut(carry: SubmoduleCarry) {
     : [...(await regularFilesOf(entry.gitDir, entry.head)).keys()]
 }
 
-/** The filters `paths` are under by the attribute files `commit` holds. */
-async function filtersAt(repository: string, commit: string, paths: readonly string[]) {
+/**
+ * The filters `paths` are under by the attribute files `commit` holds, as the repository at
+ * `repository` reads them: with its own `info/attributes`. `env` lets it read a commit it does
+ * not have yet.
+ */
+async function filtersAt(
+  repository: string,
+  commit: string,
+  paths: readonly string[],
+  env?: Readonly<Record<string, string>>,
+) {
   if (paths.length === 0) return []
-  const filters = await withIndexOf(repository, commit, (env) =>
-    filterOfEach(repository, paths, env),
+  const filters = await withIndexOf(
+    repository,
+    commit,
+    (indexEnv) => filterOfEach(repository, paths, indexEnv),
+    env,
   )
   return [...filters.values()]
 }
 
-/** The filters the files this carry writes go through, each by the attribute files it is written under. */
-async function filtersUsed(carry: SubmoduleCarry) {
+/** The files this carry writes: the ones a checkout of its commit writes, and its patches'. */
+async function filesWritten(carry: SubmoduleCarry) {
   const { entry } = carry
   const [checkedOut, patched] = await Promise.all([
     filesCheckedOut(carry),
     writtenBetween(entry.gitDir, entry.head, entry.seed.commit),
   ])
-  return new Set([
-    ...(await filtersAt(entry.gitDir, entry.head, checkedOut)),
-    ...(await filtersAt(entry.gitDir, entry.seed.commit, patched)),
+  return { checkedOut, patched }
+}
+
+/**
+ * The filters the files this carry writes go through, each by the attribute files it is written
+ * under, as the source's repository of the submodule reads them and as the target's does. The
+ * two differ by the `info/attributes` each keeps for itself. A repository the carry is still to
+ * create has none.
+ */
+async function filtersUsed(carry: SubmoduleCarry) {
+  const { entry } = carry
+  const written = await filesWritten(carry)
+  const read = async (repository: string, env?: Readonly<Record<string, string>>) => [
+    ...(await filtersAt(repository, entry.head, written.checkedOut, env)),
+    ...(await filtersAt(repository, entry.seed.commit, written.patched, env)),
+  ]
+  const fromTheSource = await withSourceObjects(carry)
+  const [inSource, inTarget] = await Promise.all([
+    read(entry.gitDir),
+    carry.target === null || fromTheSource === null ? [] : read(carry.folder, fromTheSource),
   ])
+  return { inSource: new Set(inSource), inTarget: new Set([...inSource, ...inTarget]) }
 }
 
 /** Whether the settings name something for Git to run on a file. */
@@ -112,13 +143,15 @@ async function filterRefusal(
     .map(([name]) => name)
   if (missing.length === 0 && onlyInSource.length === 0) return null
   const used = await filtersUsed(carry)
-  const withoutProgram = missing.find((candidate) => used.has(candidate.filter))
+  // What Git would run in the target, and so stop at.
+  const withoutProgram = missing.find((candidate) => used.inTarget.has(candidate.filter))
   if (withoutProgram) {
     return new Error(
       missingFilterSentence(withoutProgram, namedSubmodule(entry.path, 'target', carry.workspace)),
     )
   }
-  const filter = onlyInSource.find((name) => used.has(name))
+  // What the source ran on the files it has, and the target would not.
+  const filter = onlyInSource.find((name) => used.inSource.has(name))
   if (filter === undefined) return null
   return new WorkspaceHandoffSubmoduleRefusal('filter-only-in-source', entry.path, {
     source: where.source,
