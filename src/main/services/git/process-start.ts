@@ -1,9 +1,19 @@
 import { execFile } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 
 /*
  * When a process started, as the system tells it. A process number is given to another program
  * once its process has ended, so a number alone does not say that the process that wrote it down
- * is still running: the number together with the start time does.
+ * is still running: the number together with the start does.
+ *
+ * The start has to read the same for as long as the process runs, whoever asks and whenever. On
+ * Linux the time `ps` prints does not: it is the time the machine started, by the wall clock,
+ * plus how long after that the process started, and the first moves whenever the wall clock is
+ * set (NTP, a person, a virtual machine or WSL catching up). A lock's holder then read as another
+ * process and its lock was taken over while it ran. Linux is asked for what does not move: how
+ * many clock ticks after the machine started the process did, and which start of the machine
+ * that was. macOS keeps the time itself with the process, so `ps` is right there.
  */
 
 const PS = '/bin/ps'
@@ -11,13 +21,36 @@ const PS = '/bin/ps'
 const SAME_FOR_EVERY_ASKER = { LC_ALL: 'C', TZ: 'UTC' }
 const READ_LIMIT_MS = 5000
 
+const LINUX_PROC = '/proc'
+const LINUX_START = 'linux:'
+/** Field 22 of `/proc/<pid>/stat`, `starttime`, counted among the fields after the name. */
+const START_TICKS_AFTER_NAME = 19
+
 /**
- * When the process numbered `pid` started, to the second, or null when no such process runs or
- * the system cannot be asked. Two answers are compared as text, and only with each other. Windows
- * has no `ps`: there the answer is always null, and callers go by the number alone.
+ * A Linux process's start from the text of its `/proc/<pid>/stat` and of
+ * `/proc/sys/kernel/random/boot_id`: the ticks between the machine's start and the process's,
+ * and the name the kernel gave that start of the machine, so the same count after another start
+ * is another process. Null for text that does not hold both.
  */
-export function readProcessStart(pid: number) {
-  if (process.platform === 'win32') return Promise.resolve(null)
+export function linuxProcessStart(stat: string, bootId: string) {
+  // The second field is the program's name in brackets, and a name may hold spaces and brackets.
+  const afterName = stat.slice(stat.lastIndexOf(')') + 1).trim()
+  const ticks = afterName.split(/\s+/u)[START_TICKS_AFTER_NAME]
+  const boot = bootId.trim()
+  if (ticks === undefined || !/^\d+$/u.test(ticks) || !/^[\da-f-]+$/iu.test(boot)) return null
+  return `${LINUX_START}${boot}:${ticks}`
+}
+
+/** Reads a Linux process's start below `proc`, which a test points at a folder of its own. */
+export async function readLinuxProcessStart(pid: number, proc = LINUX_PROC) {
+  const texts = await Promise.all([
+    readFile(path.join(proc, String(pid), 'stat'), 'utf8'),
+    readFile(path.join(proc, 'sys', 'kernel', 'random', 'boot_id'), 'utf8'),
+  ]).catch(() => null)
+  return texts === null ? null : linuxProcessStart(...texts)
+}
+
+function readStartWithPs(pid: number) {
   return new Promise<string | null>((resolve) => {
     execFile(
       PS,
@@ -31,6 +64,17 @@ export function readProcessStart(pid: number) {
   })
 }
 
+/**
+ * When the process numbered `pid` started, or null when no such process runs or the system
+ * cannot be asked. Two answers are compared as text, and only with each other. Windows has no
+ * `ps`: there the answer is always null, and callers go by the number alone.
+ */
+export function readProcessStart(pid: number) {
+  if (process.platform === 'win32') return Promise.resolve(null)
+  if (process.platform === 'linux') return readLinuxProcessStart(pid)
+  return readStartWithPs(pid)
+}
+
 let own: Promise<string | null> | undefined
 
 /** When this process started, read once. */
@@ -39,9 +83,16 @@ export function ownProcessStart() {
   return own
 }
 
+/** Which reader wrote a start: one reader's answer says nothing about another's. */
+function readerOf(start: string) {
+  return start.startsWith(LINUX_START) ? 'linux' : 'ps'
+}
+
 /**
- * Whether the process that wrote down `pid` and `systemStart` is still running. Without a start
- * time, as an older version or Windows writes it, any process with that number counts.
+ * Whether the process that wrote down `pid` and `systemStart` is still running. Without a start,
+ * as an older version or Windows writes it, any process with that number counts. So it does for
+ * a start this system reads another way: an OpenWaggle that read it with `ps` on Linux wrote a
+ * time, and the count this one reads cannot be held against it.
  */
 export async function isSameProcessRunning(writer: {
   readonly pid: number
@@ -56,5 +107,6 @@ export async function isSameProcessRunning(writer: {
   if (writer.systemStart === undefined) return true
   const now = await readProcessStart(writer.pid)
   // A start that cannot be read proves nothing: the process is taken to be running.
-  return now === null || now === writer.systemStart
+  if (now === null || readerOf(now) !== readerOf(writer.systemStart)) return true
+  return now === writer.systemStart
 }

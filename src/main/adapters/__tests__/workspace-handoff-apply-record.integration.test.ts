@@ -1,4 +1,9 @@
 import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
+import { readProcessStart } from '../../services/git/process-start'
+import {
+  anotherStartThan,
+  SYSTEM_START_SHAPE,
+} from '../../services/git/__tests__/process-start.test-support'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -145,13 +150,6 @@ describe('the record of a Workspace handoff apply that never finished', () => {
     readonly systemStart?: string
   }) => rewriteRecord((recorded) => JSON.stringify({ ...Object(JSON.parse(recorded)), writer }))
 
-  /** When the system says a process started, asked as the handoff asks: in UTC, in English. */
-  const systemStartOf = (pid: number) =>
-    spawnSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], {
-      encoding: 'utf8',
-      env: { LC_ALL: 'C', TZ: 'UTC' },
-    }).stdout.trim()
-
   it(
     'names the process that writes it, and when that process started',
     async () => {
@@ -163,12 +161,9 @@ describe('the record of a Workspace handoff apply that never finished', () => {
         return recorded
       })
 
-      expect(systemStartOf(process.pid)).toMatch(/^\w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d \d{4}$/u)
-      expect(writer).toEqual({
-        pid: process.pid,
-        started: expect.any(Number),
-        systemStart: systemStartOf(process.pid),
-      })
+      const systemStart = await readProcessStart(process.pid)
+      expect(systemStart).toMatch(SYSTEM_START_SHAPE)
+      expect(writer).toEqual({ pid: process.pid, started: expect.any(Number), systemStart })
       expect(Reflect.get(Object(writer), 'started')).toBeLessThanOrEqual(startedBy)
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -183,7 +178,7 @@ describe('the record of a Workspace handoff apply that never finished', () => {
       await writtenBy({
         pid: process.ppid,
         started: Date.now(),
-        systemStart: systemStartOf(process.ppid),
+        systemStart: (await readProcessStart(process.ppid)) ?? '',
       })
       const halfWritten = await everythingIn(target)
 
@@ -194,6 +189,31 @@ describe('the record of a Workspace handoff apply that never finished', () => {
       )
 
       expect(refusal).toBe(
+        `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into ${workspaceFolderName(target)}. Hand off again when it has finished.`,
+      )
+      await expect(everythingIn(target)).resolves.toEqual(halfWritten)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /*
+   * The writer's own time of its start and the machine's are both by the wall clock. One that was
+   * set forward since the writer started puts the writer before the machine's start, and its
+   * apply was taken back while it wrote. The system's word on the start does not move.
+   */
+  it(
+    'leaves an apply whose running writer the wall clock puts before the machine’s start',
+    async () => {
+      const handoff = await interruptedHandoff()
+      await writtenBy({
+        pid: process.ppid,
+        started: 1,
+        systemStart: (await readProcessStart(process.ppid)) ?? '',
+      })
+      const halfWritten = await everythingIn(target)
+
+      const app = await startApp()
+      await expect(app.apply(handoff)).rejects.toThrow(
         `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into ${workspaceFolderName(target)}. Hand off again when it has finished.`,
       )
       await expect(everythingIn(target)).resolves.toEqual(halfWritten)
@@ -225,10 +245,10 @@ describe('the record of a Workspace handoff apply that never finished', () => {
     [
       // A running process has the number, and it started at another time than the writer did.
       'has ended and whose number another program has now',
-      () => ({
+      async () => ({
         pid: process.ppid,
         started: Date.now(),
-        systemStart: 'Thu Jan  1 00:00:01 2026',
+        systemStart: anotherStartThan(await readProcessStart(process.ppid)),
       }),
     ],
   ])(
@@ -236,7 +256,7 @@ describe('the record of a Workspace handoff apply that never finished', () => {
     async (_why, writer) => {
       const before = await everythingIn(target)
       const handoff = await interruptedHandoff()
-      await writtenBy(writer())
+      await writtenBy(await writer())
 
       const app = await startApp()
       await app.capture({

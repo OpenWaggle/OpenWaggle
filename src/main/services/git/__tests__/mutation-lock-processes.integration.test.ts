@@ -7,7 +7,9 @@ import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { refusedGitMutation, runWithGitMutationLock, withGitMutationLock } from '../mutation-lock'
 import { gitMutationLockFile } from '../mutation-lock-file'
+import { readProcessStart } from '../process-start'
 import { startProcessHolding } from './mutation-lock-other-process.test-support'
+import { anotherStartThan } from './process-start.test-support'
 
 /** As a local mutation waits for another OpenWaggle process. */
 const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
@@ -15,20 +17,11 @@ const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
 const TEST_TIMEOUT_MS = 60_000
 const LONG_ENOUGH_TO_SEE_A_WAIT_MS = 400
 const ONE_SECOND_MS = 1000
-const ANOTHER_START = 'Thu Jan  1 00:00:01 2026'
 
 function git(cwd: string, args: readonly string[]) {
   const ran = spawnSync('git', args, { cwd, encoding: 'utf8' })
   if (ran.status !== 0) throw new Error(ran.stderr)
   return ran.stdout.trim()
-}
-
-/** When the system says a process started, asked as the lock asks. */
-function systemStartOf(pid: number) {
-  return spawnSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], {
-    encoding: 'utf8',
-    env: { LC_ALL: 'C', TZ: 'UTC' },
-  }).stdout.trim()
 }
 
 function sleep(ms: number) {
@@ -87,7 +80,7 @@ describe('the Git mutation lock between two processes', () => {
       expect(events).toEqual([])
       await expect(holderIn()).resolves.toEqual({
         pid: other.pid,
-        systemStart: systemStartOf(other.pid),
+        systemStart: await readProcessStart(other.pid),
       })
 
       events.push('the other gave it back')
@@ -96,7 +89,7 @@ describe('the Git mutation lock between two processes', () => {
       // While it ran, the file named this process; afterwards the file is gone.
       await expect(mutation).resolves.toEqual({
         pid: process.pid,
-        systemStart: systemStartOf(process.pid),
+        systemStart: await readProcessStart(process.pid),
       })
       expect(events).toEqual(['the other gave it back', 'mutation'])
       await expect(fs.access(lock)).rejects.toThrow()
@@ -153,7 +146,8 @@ describe('the Git mutation lock between two processes', () => {
   it(
     'takes over a lock whose process number another program has now',
     async () => {
-      await fs.writeFile(lock, JSON.stringify({ pid: process.ppid, systemStart: ANOTHER_START }))
+      const systemStart = anotherStartThan(await readProcessStart(process.ppid))
+      await fs.writeFile(lock, JSON.stringify({ pid: process.ppid, systemStart }))
 
       await expect(runWithGitMutationLock(repository, holderIn, LOCK_WAIT)).resolves.toMatchObject({
         pid: process.pid,

@@ -82,13 +82,18 @@ const PROCESS_STARTED = Date.now() - Math.round(process.uptime() * MILLISECONDS_
 
 /**
  * Whether the apply that wrote a record may still be running, in another OpenWaggle process.
- * This process holds the repository's mutation lock, so an apply of its own is not. A process
- * that started before the machine did is gone, whoever has its number now. Otherwise the process
- * with that number decides, and only while it is the one that started when the writer says it
- * did: a program that got the number of an OpenWaggle that stopped is not it.
+ * This process holds the repository's mutation lock, so an apply of its own is not. The process
+ * with the writer's number decides, and only while it is the one that started when the writer
+ * says it did: a program that got the number of an OpenWaggle that stopped is not it.
+ *
+ * A record without the system's word on that start has only the wall clock's: its writer is gone
+ * when it started before the machine did, whoever has its number now. That is not asked of a
+ * record that has the system's word. Both times are by the wall clock, and one that was set
+ * forward since the writer started puts a running writer before the machine's start.
  */
 export async function writerMayBeRunning(writer: ApplyMarker['writer']) {
   if (writer === undefined || writer.pid === process.pid) return false
+  if (writer.systemStart !== undefined) return isSameProcessRunning(writer)
   const machineStarted = Date.now() - Math.round(uptime() * MILLISECONDS_PER_SECOND)
   if (writer.started < machineStarted - CLOCK_SLACK_MS) return false
   return isSameProcessRunning(writer)
