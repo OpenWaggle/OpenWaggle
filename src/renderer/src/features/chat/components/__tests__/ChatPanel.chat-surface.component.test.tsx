@@ -31,6 +31,8 @@ const FOLLOWS = Node.DOCUMENT_POSITION_FOLLOWING
 const PHONE = { width: 320, height: 568 }
 const LANDSCAPE_PHONE = { width: 568, height: 320 }
 const ROOMY = { width: 750, height: 740 }
+/** A chat height under the 40rem cap, still past the short chat's 30rem. */
+const SHRUNK_HEIGHT = 600
 
 /** What each observer watches, so only the chat surface's is told it was resized. */
 const surfaceObservers: (() => void)[] = []
@@ -148,18 +150,23 @@ describe('the size marks on the chat surface', () => {
   })
 
   // Past 40rem every share is at its cap: a resize there writes nothing, as each write restyles the
-  // whole chat.
+  // whole chat. A resize back under it writes the new height.
   it('writes no more than 40rem, and nothing again while a resize keeps that', () => {
     const surface = measuredAt(ROOMY)
     expect(surface?.style.getPropertyValue('--chat-block-size')).toBe('640px')
     const writes = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty')
+    const resizedTo = (height: number) => {
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(height)
+      act(() => {
+        for (const callback of surfaceObservers) callback()
+      })
+    }
 
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(ROOMY.height + 100)
-    act(() => {
-      for (const callback of surfaceObservers) callback()
-    })
-
+    resizedTo(ROOMY.height + 100)
     expect(writes).not.toHaveBeenCalledWith('--chat-block-size', expect.anything())
+
+    resizedTo(SHRUNK_HEIGHT)
+    expect(surface?.style.getPropertyValue('--chat-block-size')).toBe(`${String(SHRUNK_HEIGHT)}px`)
   })
 
   it('leaves the height unwritten while the chat is not laid out', () => {
