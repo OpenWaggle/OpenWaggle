@@ -246,16 +246,16 @@ const AGAIN: readonly (readonly [string, () => Promise<void>, string | undefined
     ['first', 'one', 'three'],
   ],
   [
-    'after a Pop out refused for a draft too large to join with it, then filing and sending that',
+    'after a Pop out refused for a draft too large to join with it, then filing and shortening',
     async () => {
       test.main.pieces.push(NEARLY_ALL_TEXT)
       await expect(test.popOutFromMain()).rejects.toThrow('too large to move')
       await test.file()
-      // Filed, the returned text is joined to the draft, which is sent whole.
-      test.main.pieces = []
+      // Filed, the returned text joins the draft past what a message holds: the user shortens it.
+      test.main.pieces = test.main.pieces.filter((piece) => piece !== NEARLY_ALL_TEXT)
     },
     'hold-pop-out',
-    ['three'],
+    ['first', 'one', 'three'],
   ],
   [
     'after a Pop out with an edit refused for a draft too large to join, then filing and shortening',
