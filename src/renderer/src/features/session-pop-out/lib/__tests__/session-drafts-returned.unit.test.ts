@@ -22,16 +22,21 @@ const ipc = vi.hoisted(() => ({
       (request: SessionPopOutTakeReturnedDrafts) => Promise<readonly ReturnedSessionDrafts[]>
     >(),
 }))
-const toast = vi.hoisted(() => vi.fn<(message: string, kind: string) => void>())
 
 vi.mock('../returned-drafts-filing', () => handover)
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi(ipc),
 }))
-vi.mock('@/shell/ui-store', () => ({ useUIStore: { getState: () => ({ showToast: toast }) } }))
 
 const { receiveReturnedSessionDrafts, RETURNED_DRAFTS_RETRY_DELAYS_MS, unnamedFiledReturnOf } =
   await import('../session-drafts')
+const { useUIStore } = await import('@/shell/ui-store')
+
+/** The toast the window shows, as the user reads it. */
+function toast() {
+  const shown = useUIStore.getState().toastData
+  return shown === null ? null : { message: shown.message, variant: shown.variant }
+}
 
 const returned = (sessionId: string, returnId: number, input: string) => {
   const value: ReturnedSessionDrafts = {
@@ -70,7 +75,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   handover.fileReturnedSessionDrafts.mockReset().mockImplementation(fileAll)
   ipc.takeReturnedSessionDrafts.mockReset()
-  toast.mockReset()
+  useUIStore.setState({ toastMessage: null, toastData: null })
 })
 
 afterEach(() => {
@@ -108,7 +113,7 @@ describe('receiving returned drafts', () => {
     await vi.advanceTimersByTimeAsync(RETURNED_DRAFTS_RETRY_DELAYS_MS[0])
     expect(handover.fileReturnedSessionDrafts).toHaveBeenLastCalledWith([returned('b', 2, 'b')])
     expect(main.waiting()).toEqual([])
-    expect(toast).not.toHaveBeenCalled()
+    expect(toast()).toBeNull()
   })
 
   it('tries again when the handover chunk does not load, then tells the user', async () => {
@@ -121,10 +126,10 @@ describe('receiving returned drafts', () => {
     expect(handover.fileReturnedSessionDrafts).toHaveBeenCalledTimes(
       RETURNED_DRAFTS_RETRY_DELAYS_MS.length + 1,
     )
-    expect(toast).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining('could not be put back'),
-      'error',
-    )
+    expect(toast()).toEqual({
+      message: expect.stringContaining('could not be put back'),
+      variant: 'error',
+    })
     // They still wait in the main process, for the next start.
     expect(main.waiting()).toEqual([returned('a', 1, 'a')])
   })
