@@ -12,7 +12,10 @@ import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { useChatStore } from '../../state'
 
 const mocks = vi.hoisted(() => {
-  const state: { setupStatus: PreparationStatus } = { setupStatus: 'review-required' }
+  const state: { setupStatus: PreparationStatus; review: 'required' | 'enabled' } = {
+    setupStatus: 'review-required',
+    review: 'required',
+  }
   return state
 })
 
@@ -41,7 +44,7 @@ function preparation() {
       definitions: [
         {
           source: 'local',
-          review: 'required',
+          review: mocks.review,
           definition: {
             id: 'setup',
             profileId: 'default',
@@ -106,6 +109,7 @@ function stepState(label: string) {
 }
 
 beforeEach(() => {
+  mocks.review = 'required'
   useChatStore.setState({
     activeSessionId: SessionId(SESSION),
     activeSession: {
@@ -163,5 +167,86 @@ describe('a launch stopped by setup that waits to be checked', () => {
     await waitFor(() => expect(screen.getByText('Worktree setup failed')).toBeInTheDocument())
     expect(screen.queryByText('Project setup is waiting to be checked')).not.toBeInTheDocument()
     expect(stepState('Starting task')).toBe('failed')
+  })
+})
+
+/*
+ * Review of the D4 fix: once the person chose "Continue anyway", checked the setup or ran it, the
+ * card still read "Worktree setup failed", above a sentence that asked them to check the setup.
+ * It now says where the setup stands, read from its own state, and that Retry starts the task.
+ */
+describe('a launch stopped by setup the person has since settled', () => {
+  it.each([
+    [
+      'chose Continue anyway',
+      'skipped',
+      'required',
+      'Worktree setup is accepted',
+      'Project setup skipped',
+      'complete',
+      'Workspace setup was skipped. Retry to start the task.',
+    ],
+    [
+      'checked the setup',
+      'review-required',
+      'enabled',
+      'Worktree setup is accepted',
+      'Project setup runs when you retry',
+      'pending',
+      'Workspace setup is checked. Retry to run it and start the task.',
+    ],
+    [
+      'ran the setup',
+      'succeeded',
+      'enabled',
+      'Worktree setup finished',
+      'Project setup finished',
+      'complete',
+      'Workspace setup finished. Retry to start the task.',
+    ],
+    [
+      'started the setup, still running',
+      'running',
+      'enabled',
+      'Worktree setup is running',
+      'Running project setup',
+      'active',
+      'Workspace setup is running. Retry when it has finished.',
+    ],
+  ] as const)(
+    'says so when the person %s, and offers Retry',
+    async (_name, status, review, heading, step, stepShown, sentence) => {
+      mocks.setupStatus = status
+      mocks.review = review
+      renderWithQueryClient(
+        <WorktreeLaunchRow sessionId={SESSION} launch={stoppedAtSetup('review-required')} />,
+      )
+
+      expect(await screen.findByRole('region', { name: heading })).toBeInTheDocument()
+      expect(screen.queryByText('Worktree setup failed')).not.toBeInTheDocument()
+      expect(stepState(step)).toBe(stepShown)
+      expect(stepState('Starting task')).toBe('pending')
+      expect(screen.getByText(sentence)).toBeInTheDocument()
+      expect(screen.queryByText(/needs you to check it/u)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
+    },
+  )
+
+  it('turns from waiting to accepted as the person continues, without reading as failed', async () => {
+    mocks.setupStatus = 'review-required'
+    const view = renderWithQueryClient(
+      <WorktreeLaunchRow sessionId={SESSION} launch={stoppedAtSetup('review-required')} />,
+    )
+    await screen.findByRole('region', { name: 'Worktree setup is waiting to be checked' })
+
+    // "Continue anyway" in Workspace setup: the shared preparation query reads the new state.
+    mocks.setupStatus = 'skipped'
+    await view.client.invalidateQueries()
+
+    expect(
+      await screen.findByRole('region', { name: 'Worktree setup is accepted' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Worktree setup failed')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
   })
 })

@@ -2,7 +2,8 @@ import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import { ChevronRight, Laptop, RotateCcw, Split, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/shared/ui/Button'
-import { useLaunchSetupWaiting } from '../hooks/useLaunchSetupWaiting'
+import { useLaunchSetupState } from '../hooks/useLaunchSetupState'
+import { LAUNCH_SETUP_VIEW, type LaunchSetupState } from '../lib/worktree-launch-setup'
 import { cancelFirstSend, retryFirstSend } from '../lib/worktree-launch-recovery'
 import {
   isLocalLaunch,
@@ -103,8 +104,8 @@ function worktreeProgressAnnouncement(
   return 'Preparing workspace'
 }
 
-function launchHeading(launch: WorktreeLaunchSnapshot, setupWaiting: boolean) {
-  if (setupWaiting) return 'Worktree setup is waiting to be checked'
+function launchHeading(launch: WorktreeLaunchSnapshot, setup: LaunchSetupState | null) {
+  if (setup) return LAUNCH_SETUP_VIEW[setup].heading
   if (isLocalLaunch(launch)) {
     return launch.status === 'failed' ? 'Session setup failed' : 'Starting session'
   }
@@ -207,26 +208,30 @@ interface LaunchCardProps {
   readonly launch: WorktreeLaunchSnapshot
 }
 
-/** A launch that stopped at its setup: the setup's own state says whether it failed or waits. */
+/** A launch that stopped at its setup: the setup's own state says where it stands now. */
 function SetupStoppedLaunchCard(props: LaunchCardProps) {
-  return <LaunchProgressCard {...props} setupWaiting={useLaunchSetupWaiting(props.sessionId)} />
+  return <LaunchProgressCard {...props} setup={useLaunchSetupState(props.sessionId)} />
 }
 
 function LaunchProgressCard({
   sessionId,
   launch,
-  setupWaiting = false,
-}: LaunchCardProps & { readonly setupWaiting?: boolean }) {
+  setup = null,
+}: LaunchCardProps & { readonly setup?: LaunchSetupState | null }) {
   const [showDetails, setShowDetails] = useState(false)
   const recovery = useLaunchRecoveryAction()
   const worktreeCreated = launch.stage === 'worktree-created' || launch.stage === 'starting-task'
-  const steps = launchStepViews(launch, setupWaiting)
-  const heading = launchHeading(launch, setupWaiting)
-  const displayErrorMessage = useChatDisplayText(launch.errorMessage ?? '')
+  const steps = launchStepViews(launch, setup)
+  const heading = launchHeading(launch, setup)
+  // Where the setup stands replaces the sentence the launch stopped with, once it is out of date.
+  const message = (setup && LAUNCH_SETUP_VIEW[setup].message) ?? launch.errorMessage ?? ''
+  const displayErrorMessage = useChatDisplayText(message)
   const displayActionError = useChatDisplayText(recovery.error ?? '')
-  const progressAnnouncement = steps
-    ? launchStepAnnouncement(steps, heading, displayErrorMessage)
-    : worktreeProgressAnnouncement(launch, worktreeCreated, displayErrorMessage)
+  const progressAnnouncement = setup
+    ? `${heading}: ${displayErrorMessage}`
+    : steps
+      ? launchStepAnnouncement(steps, heading, displayErrorMessage)
+      : worktreeProgressAnnouncement(launch, worktreeCreated, displayErrorMessage)
   const HeadingIcon = isLocalLaunch(launch) ? Laptop : Split
 
   return (
@@ -243,9 +248,7 @@ function LaunchProgressCard({
           <WorktreeProgressSteps launch={launch} steps={steps} worktreeCreated={worktreeCreated} />
         </div>
         {displayErrorMessage && (
-          <p
-            className={`mt-3 text-xs ${setupWaiting ? 'text-text-secondary' : 'text-status-error'}`}
-          >
+          <p className={`mt-3 text-xs ${setup ? 'text-text-secondary' : 'text-status-error'}`}>
             {displayErrorMessage}
           </p>
         )}

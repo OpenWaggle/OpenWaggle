@@ -8,6 +8,7 @@ import type { AgentKernelRunInput } from '../../ports/agent-kernel-service'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../ports/session-workspace-resource-repository'
 import type { WorkspacePreparationServiceShape } from '../../ports/workspace-preparation-service'
 import { readPreparedWorkspaceEnvironment } from '../project-actions/action-workspace-environment'
+import { runsSetupOnSend } from '../project-actions/preparation-review-commit'
 import {
   requireSessionProjectPath,
   resolveSessionWorkingPath,
@@ -27,8 +28,7 @@ const SETUP_FINISHED: WorktreeLaunchProgress = {
 
 /** Only a Setup action that will actually run is worth a launch step; an empty profile is instant. */
 function runsSetupAction(preparation: WorkspacePreparation | null) {
-  if (!preparation) return false
-  if (preparation.setup.status !== 'idle' && preparation.setup.status !== 'running') return false
+  if (!preparation || !runsSetupOnSend(preparation)) return false
   return preparation.snapshot.definitions.some(
     (entry) =>
       entry.definition.phase === 'setup' &&

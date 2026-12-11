@@ -17,7 +17,7 @@ import { completeRunWorktreeBirth } from './preparation-birth-recovery'
 import { executeWorkspacePreparation } from './preparation-execution'
 import type { StoredWorkspacePreparation } from './preparation-persistence'
 import { recoverPreparationAfterHostLoss } from './preparation-recovery'
-import { commitReviewedSnapshot } from './preparation-review-commit'
+import { commitReviewedSnapshot, runsSetupOnSend } from './preparation-review-commit'
 import {
   completePreparationBirth,
   freshPreparationState,
@@ -284,7 +284,7 @@ export class ManagedWorkspacePreparation {
   async requireSetup(workspace: ActionRunWorkspace) {
     let state = await this.read(workspace)
     if (!state) return
-    if (state.setup.status === 'idle' || state.setup.status === 'running') {
+    if (runsSetupOnSend(state)) {
       state = await this.run(workspace, 'setup')
     }
     if (state.setup.status !== 'succeeded' && state.setup.status !== 'skipped') {
