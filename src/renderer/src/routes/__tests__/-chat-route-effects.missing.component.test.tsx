@@ -12,12 +12,12 @@ vi.mock('@tanstack/react-router', async () => ({
   useRouterState: (await import('./-chat-route-router-status')).useTestRouterState,
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     updateSessionTreeUiState: vi.fn().mockResolvedValue(undefined),
     getGitStatus: vi.fn(() => new Promise(() => {})),
     listGitBranches: vi.fn(() => new Promise(() => {})),
-  },
+  }),
 }))
 
 const GONE = SessionId('gone-session')

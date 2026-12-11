@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useProviderStore } from '@/features/providers/state/provider-store'
 import { ModelSelector } from '../ModelSelector/ModelSelector'
 
-vi.mock('@/shared/lib/ipc', () => ({ api: {} }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({}),
+}))
 
 const SONNET = SupportedModelId('anthropic/claude-sonnet-4-5')
 

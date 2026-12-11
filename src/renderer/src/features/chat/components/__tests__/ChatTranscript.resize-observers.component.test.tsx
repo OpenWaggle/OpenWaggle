@@ -4,7 +4,9 @@ import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 
 vi.mock('../ChatRowRenderer', () => ({ ChatRowRenderer: () => <div /> }))
 vi.mock('../WelcomeScreen', () => ({ WelcomeScreen: () => <div>welcome</div> }))
-vi.mock('@/shared/lib/ipc', () => ({ api: {} }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({}),
+}))
 vi.mock('@/features/extensions', () => ({ ExtensionAgentLoopSurface: () => null }))
 
 import { stubMotionPreference } from '../../lib/__tests__/prompt-rail-dom.fixtures'

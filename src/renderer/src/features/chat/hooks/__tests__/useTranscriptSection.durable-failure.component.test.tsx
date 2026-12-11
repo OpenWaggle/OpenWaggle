@@ -16,8 +16,11 @@ import { type TranscriptSectionParams, useTranscriptSection } from '../useTransc
 
 const copyToClipboard = vi.hoisted(() => vi.fn())
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: { copyToClipboard, getHomeDirectory: () => '/Users/qa' },
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    copyToClipboard,
+    getHomeDirectory: () => '/Users/qa',
+  }),
 }))
 
 /*

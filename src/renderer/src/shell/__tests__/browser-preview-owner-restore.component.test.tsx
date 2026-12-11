@@ -13,7 +13,9 @@ const api = vi.hoisted(() => ({
   unregisterBrowserPreviewOwner: vi.fn(),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({ api }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi(api),
+}))
 
 type Leases = typeof import('../browser-preview-owner-leases')
 let leases: Leases

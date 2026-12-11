@@ -6,8 +6,12 @@ import type { SidebarSessionActions } from '../../model'
 import { SessionItemContextMenu } from '../SessionItemContextMenu'
 import { SessionListItem } from '../SessionListItem'
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: { copyToClipboard: vi.fn(), showConfirm: vi.fn(), getChatFolderContents: async () => null },
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    copyToClipboard: vi.fn(),
+    showConfirm: vi.fn(),
+    getChatFolderContents: async () => null,
+  }),
 }))
 
 const SESSION_ID = SessionId('session-1')

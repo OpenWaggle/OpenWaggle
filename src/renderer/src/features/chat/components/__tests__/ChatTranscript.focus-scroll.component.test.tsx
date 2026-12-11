@@ -9,11 +9,11 @@ vi.mock('../WelcomeScreen', () => ({
   WelcomeScreen: () => <div>welcome</div>,
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     registerExtensionFrame: vi.fn(() => Promise.resolve({ frameUrl: '', registrationId: '' })),
     unregisterExtensionFrame: vi.fn(() => Promise.resolve(undefined)),
-  },
+  }),
 }))
 
 import { ChatTranscript } from '../ChatTranscript'

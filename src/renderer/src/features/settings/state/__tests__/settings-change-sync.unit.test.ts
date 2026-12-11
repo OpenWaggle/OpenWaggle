@@ -7,7 +7,9 @@ const apiMock = vi.hoisted(() => ({
   getProjectPreferences: vi.fn(async () => null),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({ api: apiMock }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi(apiMock),
+}))
 
 const { usePreferencesStore } = await import('../preferences-store')
 const { applyChangedSettings } = await import('../settings-change-sync')

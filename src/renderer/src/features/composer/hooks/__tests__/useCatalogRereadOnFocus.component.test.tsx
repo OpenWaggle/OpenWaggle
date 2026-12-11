@@ -12,8 +12,10 @@ const ipc = vi.hoisted(() => ({
     vi.fn<(projectPath: string | null, scope: string) => Promise<ProviderInfo[]>>(),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: { getProviderModels: ipc.getProviderModels },
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    getProviderModels: ipc.getProviderModels,
+  }),
 }))
 
 import { useCatalogRereadOnFocus } from '../useCatalogRereadOnFocus'

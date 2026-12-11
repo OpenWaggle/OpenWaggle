@@ -12,12 +12,12 @@ import { createRendererQueryClient } from '@/queries/query-client'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ThinkingLevelMenu } from '../ThinkingLevelMenu'
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     getSettings: vi.fn().mockResolvedValue({}),
     getProviderModels: vi.fn().mockResolvedValue([]),
     getDefaultThinkingLevel: vi.fn().mockResolvedValue('medium'),
-  },
+  }),
 }))
 
 const MODEL = SupportedModelId('openai/gpt-5')

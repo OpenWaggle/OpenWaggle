@@ -6,8 +6,12 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SidebarSessionActions } from '../../model'
 import { SessionListItem } from '../SessionListItem'
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: { copyToClipboard: vi.fn(), showConfirm: vi.fn(), getChatFolderContents: async () => null },
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    copyToClipboard: vi.fn(),
+    showConfirm: vi.fn(),
+    getChatFolderContents: async () => null,
+  }),
 }))
 
 function session(id: string, title: string) {

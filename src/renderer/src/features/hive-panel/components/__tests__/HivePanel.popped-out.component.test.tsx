@@ -10,7 +10,9 @@ import { hivePage, summary, workerLineage } from './hive-panel.test-utils'
 
 const listHiveTreeSessionCatalogPage = vi.hoisted(() => vi.fn())
 
-vi.mock('@/shared/lib/ipc', () => ({ api: { listHiveTreeSessionCatalogPage } }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({ listHiveTreeSessionCatalogPage }),
+}))
 
 function worker(id: string) {
   const session: SessionSummary = summary(id, {

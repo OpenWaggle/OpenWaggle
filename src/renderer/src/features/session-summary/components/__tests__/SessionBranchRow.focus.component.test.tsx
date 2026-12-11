@@ -4,7 +4,9 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionBranchRow } from '../SessionSummaryWorkspaceRows'
 
-vi.mock('@/shared/lib/ipc', () => ({ api: { copyToClipboard: vi.fn() } }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({ copyToClipboard: vi.fn() }),
+}))
 
 /*
  * The Summary's branch picker is a dialog panel in the top layer. Like the other popover menus,

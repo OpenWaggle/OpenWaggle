@@ -24,7 +24,9 @@ const api = vi.hoisted(() => ({
   }),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({ api }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi(api),
+}))
 
 const { usePoppedOutSessionBrowserOwner } = await import('../usePoppedOutSessionBrowserOwner')
 const { acquireBrowserPreviewOwner } = await import('../browser-preview-owner-leases')

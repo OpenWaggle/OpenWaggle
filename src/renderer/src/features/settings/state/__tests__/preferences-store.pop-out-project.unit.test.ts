@@ -10,7 +10,9 @@ const { apiMock, role } = vi.hoisted(() => ({
   role: { popOut: true },
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({ api: apiMock }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi(apiMock),
+}))
 vi.mock('@/shared/lib/window-role', () => ({ isPopOutWindow: () => role.popOut }))
 
 const { usePreferencesStore } = await import('../preferences-store')

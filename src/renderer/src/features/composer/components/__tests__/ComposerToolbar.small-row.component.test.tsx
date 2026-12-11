@@ -5,13 +5,13 @@ import { createRendererQueryClient } from '@/queries/query-client'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ComposerToolbar } from '../ComposerToolbar'
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     getSettings: vi.fn().mockResolvedValue({}),
     updateSettings: vi.fn().mockResolvedValue({ ok: true }),
     getProviderModels: vi.fn().mockResolvedValue([]),
     getDefaultThinkingLevel: vi.fn().mockResolvedValue('medium'),
-  },
+  }),
 }))
 
 const SMALL_ROW = '@max-[18rem]/composer-row'
