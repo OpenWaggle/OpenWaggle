@@ -1,4 +1,5 @@
 import { RETURNED_DRAFTS_PAST_BOUNDS_ERROR_NAME } from '@shared/domain/session-pop-out-refusals'
+import { SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionDraftHandover } from '@shared/types/session-pop-out'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -30,6 +31,9 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 
 let mocks: ReturnType<typeof popOutApiMocks>
+
+const TOO_LARGE =
+  "This session's drafts are too large to move together. Send or shorten a draft, then pop out again."
 
 /** A Session the button pops out instead of the shown one, as the row's hover icon will. */
 let buttonSession: SessionId | null = null
@@ -201,11 +205,7 @@ describe('Pop out from the main window', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
 
-    await waitFor(() =>
-      expect(useUIStore.getState().toastData?.message).toBe(
-        "This session's drafts are too large to move together. Send or shorten a draft, then pop out again.",
-      ),
-    )
+    await waitFor(() => expect(useUIStore.getState().toastData?.message).toBe(TOO_LARGE))
     await waitFor(() =>
       expect(mocks.takeReturnedSessionDrafts).toHaveBeenLastCalledWith({
         filed: [{ sessionId: POPPED_OUT, returnId: 7 }],
@@ -214,6 +214,26 @@ describe('Pop out from the main window', () => {
     expect(useComposerStore.getState().scopedDrafts[draftKey]?.input).toBe(
       'typed here\n\ncame back',
     )
+    expect(view.router.state.location.pathname).toBe(`/sessions/${POPPED_OUT}`)
+  })
+
+  // Past a handover's bounds on their own, the request's schema would refuse them unread, with no
+  // reason to show. Nothing waits to be filed for them.
+  it('says why without asking when its own drafts are too large to move, and keeps them', async () => {
+    const draftKey = keyOf(POPPED_OUT, { position: 'main', projectPath: null })
+    const input = 'x'.repeat(SESSION_INPUT_LIMITS.persistedTextBytes + 1)
+    useComposerStore.getState().saveScopedDraft(draftKey, { input, attachments: [] })
+    const view = await renderMainWindow(`/sessions/${POPPED_OUT}`)
+    await screen.findByLabelText(`Composer for ${POPPED_OUT}`)
+    await waitFor(() => expect(mocks.takeReturnedSessionDrafts).toHaveBeenCalledOnce())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
+
+    await waitFor(() => expect(useUIStore.getState().toastData?.message).toBe(TOO_LARGE))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(mocks.openSessionPopOut).not.toHaveBeenCalled()
+    expect(mocks.takeReturnedSessionDrafts).toHaveBeenCalledOnce()
+    expect(useComposerStore.getState().scopedDrafts[draftKey]?.input).toBe(input)
     expect(view.router.state.location.pathname).toBe(`/sessions/${POPPED_OUT}`)
   })
 

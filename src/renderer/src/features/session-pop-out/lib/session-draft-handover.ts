@@ -1,4 +1,7 @@
-import { previewsWithinLimit } from '@shared/session-draft-handover-limits'
+import {
+  previewsWithinLimit,
+  sessionDraftHandoverOverLimit,
+} from '@shared/session-draft-handover-limits'
 import type { SessionId } from '@shared/types/brand'
 import type {
   SessionDraft,
@@ -149,6 +152,10 @@ export async function sessionDraftPreviews(
   )
   return previewsWithinLimit(previews.filter((preview) => preview !== null))
 }
+
+/** Whether the drafts this window gives up are past a handover's bounds together, on their own. */
+export const isPastHandoverBounds = (handover: SessionDraftHandover) =>
+  sessionDraftHandoverOverLimit(handover) !== null
 
 export function releaseGivenPreviews(handover: SessionDraftHandover) {
   releaseAttachmentPreviewUrls(handover.drafts.flatMap((draft) => draft.attachments))

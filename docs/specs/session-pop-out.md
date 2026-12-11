@@ -549,9 +549,9 @@ Worker link in a popped-out Queen opens in the main window.
 ### Entry points and shortcuts
 
 - `usePopOutSession` (`features/session-pop-out/hooks/usePopOutSession.ts`) pops a Session out from
-  the main window. It says "Could not pop out this session." when that fails, and when the drafts
-  are too large to move it files the waiting return and says "This session's drafts are too large
-  to move together. Send or shorten a draft, then pop out again."
+  the main window, or says "Could not pop out this session." Drafts too large to move, on their
+  own (checked before it asks) or with a waiting return (which it then files), get "This session's
+  drafts are too large to move together. Send or shorten a draft, then pop out again."
 - The sidebar row: `popOut` on `SidebarSessionActions`, the hover icon
   (`features/sidebar/components/SessionRowPopOutButton.tsx`) and the row menu's item
   (`SessionPopOutMenuItem` in `SessionItemContextMenu`). The popped-out row shows Return to app.

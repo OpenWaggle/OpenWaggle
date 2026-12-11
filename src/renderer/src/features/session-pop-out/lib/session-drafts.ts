@@ -94,6 +94,14 @@ export function receiveReturnedSessionDrafts() {
   return receiving
 }
 
+/**
+ * Whether the drafts this window gives up are past a handover's bounds on their own: the main
+ * process refuses such an open request unread, with no reason the window can tell apart.
+ */
+export async function draftsPastHandoverBounds(drafts: SessionDraftHandover) {
+  return (await loadHandover()).isPastHandoverBounds(drafts)
+}
+
 /** The hand-over under way for each Session: one at a time, or a second would give up nothing. */
 const handingOver = new Map<SessionId, Promise<unknown>>()
 

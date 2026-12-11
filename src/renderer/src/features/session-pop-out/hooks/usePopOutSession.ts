@@ -7,6 +7,7 @@ import { createRendererLogger } from '@/shared/lib/logger'
 import { sessionIdOfPath } from '@/shared/lib/session-route-path'
 import { useUIStore } from '@/shell/ui-store'
 import {
+  draftsPastHandoverBounds,
   popOutWithDrafts,
   receiveReturnedSessionDrafts,
   unnamedFiledReturnOf,
@@ -25,15 +26,22 @@ function shownTreePosition(search: object) {
   }
 }
 
+/** The drafts this window gives up are too large to move on their own. */
+class DraftsPastHandoverBoundsError extends Error {}
+
 /**
  * Pops the Session out with the drafts this window gives up. A Session that already is only has
  * its window brought forward, and this window gives nothing up: its pop-out owns its drafts, and
- * the controller would drop any it was sent.
+ * the controller would drop any it was sent. Drafts too large to move on their own are not sent:
+ * the request's schema would refuse them with no reason to show. The hand-over puts them back.
  */
 function openPopOut(sessionId: SessionId, position: { branchId?: string; nodeId?: string }) {
   if (poppedOutSessionId() === sessionId) return api.openSessionPopOut({ sessionId })
-  return popOutWithDrafts(sessionId, (drafts) => {
+  return popOutWithDrafts(sessionId, async (drafts) => {
     const filedReturnId = unnamedFiledReturnOf(sessionId)
+    if (drafts && (await draftsPastHandoverBounds(drafts))) {
+      throw new DraftsPastHandoverBoundsError()
+    }
     return api.openSessionPopOut({
       sessionId,
       ...position,
@@ -44,13 +52,14 @@ function openPopOut(sessionId: SessionId, position: { branchId?: string; nodeId?
 }
 
 /**
- * Tells the user a Pop out failed. Refused because this window's drafts, joined with ones an
- * earlier pop-out gave back that it has not filed, are too large to move, it says what to do and
- * files those now: they join this window's own, where the user can send or shorten them.
+ * Tells the user a Pop out failed. With drafts too large to move, on their own or joined with ones
+ * an earlier pop-out gave back that this window has not filed, it says what to do. For the join,
+ * it files those now: they join this window's own, where the user can send or shorten them.
  */
 function showPopOutFailure(error: unknown) {
   const { showToast } = useUIStore.getState()
-  if (!isReturnedDraftsPastBoundsRefusal(error)) {
+  const refusedJoin = isReturnedDraftsPastBoundsRefusal(error)
+  if (!refusedJoin && !(error instanceof DraftsPastHandoverBoundsError)) {
     showToast('Could not pop out this session.', 'error')
     return
   }
@@ -58,7 +67,7 @@ function showPopOutFailure(error: unknown) {
     "This session's drafts are too large to move together. Send or shorten a draft, then pop out again.",
     'error',
   )
-  void receiveReturnedSessionDrafts()
+  if (refusedJoin) void receiveReturnedSessionDrafts()
 }
 
 /**
