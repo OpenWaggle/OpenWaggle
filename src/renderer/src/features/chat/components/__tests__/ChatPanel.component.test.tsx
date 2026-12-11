@@ -95,9 +95,11 @@ describe('ChatPanel', () => {
     expect(screen.queryByText('Build a coding game in this repo')).not.toBeInTheDocument()
     expect(screen.queryByText('Draft a one-page summary of this app')).not.toBeInTheDocument()
     expect(screen.queryByText('Create a refactor plan for this codebase')).not.toBeInTheDocument()
+    // Safe centring: taller than its chat (the heard-from question in a short window), it starts
+    // at the top, where scrolling reaches, instead of overflowing above the scroll's start.
     expect(screen.getByRole('region', { name: 'Welcome' })).toHaveClass(
       'flex-1',
-      'items-center',
+      'items-center-safe',
       'justify-center',
     )
   })
