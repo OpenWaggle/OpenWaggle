@@ -1,3 +1,4 @@
+import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../../services/git/git-mutation-bounds'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
@@ -19,6 +20,9 @@ import {
   REAL_GIT_TEST_TIMEOUT_MS,
   statusOf,
 } from './workspace-handoff-git.test-support'
+
+/** As a local mutation waits for another OpenWaggle process. */
+const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
 
 /** Long enough for an apply that does not wait to have written its files. */
 const WOULD_HAVE_WRITTEN_MS = 1500
@@ -62,10 +66,14 @@ describe('a Workspace handoff and the other Git mutations of its repository', ()
     const otherIsRunning = new Promise<void>((resolve) => {
       otherStarted = resolve
     })
-    const other = runWithGitMutationLock(repository, async () => {
-      otherStarted()
-      await otherCanFinish
-    })
+    const other = runWithGitMutationLock(
+      repository,
+      async () => {
+        otherStarted()
+        await otherCanFinish
+      },
+      LOCK_WAIT,
+    )
     await otherIsRunning
     const writing = write()
     await new Promise((resolve) => setTimeout(resolve, WOULD_HAVE_WRITTEN_MS))
@@ -132,9 +140,13 @@ describe('a Workspace handoff and the other Git mutations of its repository', ()
         order.push(`refused: ${error instanceof Error ? error.message : String(error)}`)
       })
       await new Promise((resolve) => setTimeout(resolve, 100))
-      const other = runWithGitMutationLock(repository, async () => {
-        order.push(`the other mutation finds: "${await statusOf(target)}"`)
-      })
+      const other = runWithGitMutationLock(
+        repository,
+        async () => {
+          order.push(`the other mutation finds: "${await statusOf(target)}"`)
+        },
+        LOCK_WAIT,
+      )
       await Promise.all([applying, other])
 
       expect(order).toEqual([

@@ -1,3 +1,4 @@
+import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../git-mutation-bounds'
 import { type ChildProcess, spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -7,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { refusedGitMutation, runWithGitMutationLock, withGitMutationLock } from '../mutation-lock'
 import { gitMutationLockFile } from '../mutation-lock-file'
 import { startProcessHolding } from './mutation-lock-other-process.test-support'
+
+/** As a local mutation waits for another OpenWaggle process. */
+const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
 
 const TEST_TIMEOUT_MS = 60_000
 const LONG_ENOUGH_TO_SEE_A_WAIT_MS = 400
@@ -71,10 +75,14 @@ describe('the Git mutation lock between two processes', () => {
     async () => {
       const other = await anotherProcessHolding()
       const events: string[] = []
-      const mutation = runWithGitMutationLock(repository, async () => {
-        events.push('mutation')
-        return holderIn()
-      })
+      const mutation = runWithGitMutationLock(
+        repository,
+        async () => {
+          events.push('mutation')
+          return holderIn()
+        },
+        LOCK_WAIT,
+      )
       await sleep(LONG_ENOUGH_TO_SEE_A_WAIT_MS)
       expect(events).toEqual([])
       await expect(holderIn()).resolves.toEqual({
@@ -111,7 +119,7 @@ describe('the Git mutation lock between two processes', () => {
         withGitMutationLock(
           worktree,
           Effect.sync(() => events.push('mutation')),
-          { refused: refusedGitMutation },
+          { ...LOCK_WAIT, refused: refusedGitMutation },
         ),
       )
       await sleep(LONG_ENOUGH_TO_SEE_A_WAIT_MS)
@@ -132,7 +140,7 @@ describe('the Git mutation lock between two processes', () => {
       await other.kill()
       await expect(holderIn()).resolves.toMatchObject({ pid: other.pid })
 
-      await expect(runWithGitMutationLock(repository, holderIn)).resolves.toMatchObject({
+      await expect(runWithGitMutationLock(repository, holderIn, LOCK_WAIT)).resolves.toMatchObject({
         pid: process.pid,
       })
 
@@ -147,7 +155,7 @@ describe('the Git mutation lock between two processes', () => {
     async () => {
       await fs.writeFile(lock, JSON.stringify({ pid: process.ppid, systemStart: ANOTHER_START }))
 
-      await expect(runWithGitMutationLock(repository, holderIn)).resolves.toMatchObject({
+      await expect(runWithGitMutationLock(repository, holderIn, LOCK_WAIT)).resolves.toMatchObject({
         pid: process.pid,
       })
     },
@@ -177,7 +185,9 @@ describe('the Git mutation lock between two processes', () => {
       await expect(fs.readFile(lock, 'utf8')).resolves.toBe(held)
       // The refused mutation does not keep this process's own lock: the next one gets its turn.
       await other.giveBack()
-      await expect(runWithGitMutationLock(repository, async () => 'ran')).resolves.toBe('ran')
+      await expect(runWithGitMutationLock(repository, async () => 'ran', LOCK_WAIT)).resolves.toBe(
+        'ran',
+      )
     },
     TEST_TIMEOUT_MS,
   )
@@ -194,7 +204,9 @@ describe('the Git mutation lock between two processes', () => {
       const aMinuteAgo = new Date(Date.now() - 60 * ONE_SECOND_MS)
       await fs.utimes(lock, aMinuteAgo, aMinuteAgo)
 
-      await expect(runWithGitMutationLock(repository, async () => 'ran')).resolves.toBe('ran')
+      await expect(runWithGitMutationLock(repository, async () => 'ran', LOCK_WAIT)).resolves.toBe(
+        'ran',
+      )
     },
     TEST_TIMEOUT_MS,
   )
@@ -204,12 +216,16 @@ describe('the Git mutation lock between two processes', () => {
     async () => {
       const events: string[] = []
       const mutate = (name: string) =>
-        runWithGitMutationLock(repository, async () => {
-          events.push(`${name} starts`)
-          expect(await holderIn()).toMatchObject({ pid: process.pid })
-          await sleep(LONG_ENOUGH_TO_SEE_A_WAIT_MS / 2)
-          events.push(`${name} ends`)
-        })
+        runWithGitMutationLock(
+          repository,
+          async () => {
+            events.push(`${name} starts`)
+            expect(await holderIn()).toMatchObject({ pid: process.pid })
+            await sleep(LONG_ENOUGH_TO_SEE_A_WAIT_MS / 2)
+            events.push(`${name} ends`)
+          },
+          LOCK_WAIT,
+        )
 
       await Promise.all([mutate('one'), mutate('other')])
 
@@ -229,7 +245,9 @@ describe('the Git mutation lock between two processes', () => {
       const folder = path.join(root, 'plain')
       await fs.mkdir(folder)
 
-      await expect(runWithGitMutationLock(folder, async () => 'ran')).resolves.toBe('ran')
+      await expect(runWithGitMutationLock(folder, async () => 'ran', LOCK_WAIT)).resolves.toBe(
+        'ran',
+      )
 
       await expect(fs.readdir(folder)).resolves.toEqual([])
     },

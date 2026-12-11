@@ -22,6 +22,29 @@ export const GIT_LOCAL_MUTATION_CHILD_LIMIT_MS = TIME_UNIT.FIVE_MINUTES_MS
 export const GIT_READ_CHILD_LIMIT_MS = TIME_UNIT.TWO_MINUTES_MS
 /** How long a running child may go on after the Host started draining or was asked to stop. */
 export const GIT_DRAIN_GRACE_MS = TIME_UNIT.THIRTY_SECONDS_MS
+/*
+ * How long a mutation waits for one that another OpenWaggle process runs in the repository (the
+ * lock file, `mutation-lock-file.ts`); then it is refused with a sentence that names that process.
+ * A mutation of this process is waited for as long as it takes.
+ *
+ * The wait is the waiting mutation's own bound: as long as its own Git may run. One number for
+ * all refused a commit here after the five minutes of a local mutation, while the commit it
+ * waited for in the other process may run a hook for fifteen.
+ */
+
+/** Stage, revert, a branch change, a change-request checkout or merge, a worktree made or removed. */
+export const GIT_LOCAL_MUTATION_WAIT_LIMIT_MS = GIT_LOCAL_MUTATION_CHILD_LIMIT_MS
+/** A commit. */
+export const GIT_COMMIT_WAIT_LIMIT_MS = GIT_COMMIT_CHILD_LIMIT_MS
+/** A stacked action: its commit, and the branch, the push and the change request around it. */
+export const GIT_STACKED_ACTION_WAIT_LIMIT_MS =
+  GIT_COMMIT_CHILD_LIMIT_MS + GIT_LOCAL_MUTATION_CHILD_LIMIT_MS
+/**
+ * A Workspace handoff's apply or rollback: many Git children one after the other, for a Session
+ * that can do nothing else until it is moved. It waits as long as a commit elsewhere may take.
+ */
+export const GIT_HANDOFF_WAIT_LIMIT_MS = GIT_COMMIT_CHILD_LIMIT_MS
+
 /** How often a running mutation looks whether the Host started draining. */
 const DRAIN_PROBE_INTERVAL_MS = SECOND_MS
 

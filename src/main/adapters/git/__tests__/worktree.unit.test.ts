@@ -1,8 +1,12 @@
+import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../../../services/git/git-mutation-bounds'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runWithGitMutationLock } from '../../../services/git/mutation-lock'
+
+/** As a local mutation waits for another OpenWaggle process. */
+const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
 
 const { isGitRepositoryMock, runGitMock } = vi.hoisted(() => ({
   isGitRepositoryMock: vi.fn(async () => true),
@@ -216,11 +220,15 @@ describe('worktree service', () => {
         order.push('removal')
         return true
       })
-      const targetMutation = runWithGitMutationLock(nestedWorktreePath, async () => {
-        markTargetStarted?.()
-        await targetGate
-        order.push('target mutation')
-      })
+      const targetMutation = runWithGitMutationLock(
+        nestedWorktreePath,
+        async () => {
+          markTargetStarted?.()
+          await targetGate
+          order.push('target mutation')
+        },
+        LOCK_WAIT,
+      )
       await targetStarted
 
       const removal = removeGitWorktree(repositoryPath, { path: worktreePath })

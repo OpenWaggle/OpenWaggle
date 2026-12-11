@@ -1,3 +1,4 @@
+import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../git-mutation-bounds'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -9,6 +10,9 @@ import {
   runWithGitNetworkLock,
   withGitMutationLock,
 } from '../mutation-lock'
+
+/** As a local mutation waits for another OpenWaggle process. */
+const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
 
 /**
  * A folder of the test's own, which is no repository: these cases are about the order of one
@@ -24,7 +28,7 @@ async function ownFolder() {
 
 /** The lock as a mutation that answers `{ ok, code, message }` takes it. */
 function locked<A, E>(workingPath: string, effect: Effect.Effect<A, E>) {
-  return withGitMutationLock(workingPath, effect, { refused: refusedGitMutation })
+  return withGitMutationLock(workingPath, effect, { ...LOCK_WAIT, refused: refusedGitMutation })
 }
 
 describe('withGitMutationLock', () => {
@@ -51,9 +55,13 @@ describe('withGitMutationLock', () => {
       events.push('network:end')
     })
     await networkStarted
-    await runWithGitMutationLock(workingPath, async () => {
-      events.push('mutation')
-    })
+    await runWithGitMutationLock(
+      workingPath,
+      async () => {
+        events.push('mutation')
+      },
+      LOCK_WAIT,
+    )
 
     expect(events).toEqual(['network:start', 'mutation'])
     releaseNetwork?.()

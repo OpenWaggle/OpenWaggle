@@ -13,15 +13,17 @@ import { gitMutationLockFile } from '../mutation-lock-file'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 import { startProcessHolding } from './mutation-lock-other-process.test-support'
 
-// How long a mutation waits for another process is one of these limits: a second here, so that no
-// case waits minutes. Everything else is the product's own, and so is the other process.
+// How long each mutation waits for another process is its own limit: a second here for all of
+// them, so that no case waits minutes. Everything else is the product's own, and so is the other
+// process.
 vi.mock('../git-mutation-bounds', async (importOriginal) => {
   const real = await importOriginal<typeof import('../git-mutation-bounds')>()
   const ONE_SECOND_MS = 1000
   return {
     ...real,
-    GIT_LOCAL_MUTATION_CHILD_LIMIT_MS: ONE_SECOND_MS,
-    GIT_COMMIT_CHILD_LIMIT_MS: ONE_SECOND_MS,
+    GIT_LOCAL_MUTATION_WAIT_LIMIT_MS: ONE_SECOND_MS,
+    GIT_COMMIT_WAIT_LIMIT_MS: ONE_SECOND_MS,
+    GIT_STACKED_ACTION_WAIT_LIMIT_MS: ONE_SECOND_MS,
   }
 })
 

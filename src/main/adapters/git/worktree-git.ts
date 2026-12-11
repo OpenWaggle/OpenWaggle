@@ -1,4 +1,13 @@
+import type { GitWorktreeMutationResult } from '@shared/types/git'
+import {
+  boundGitMutation,
+  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+  GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
+} from '../../services/git/git-mutation-bounds'
+import { runWithGitMutationLocks } from '../../services/git/mutation-lock'
+import { GitMutationLockBusyError } from '../../services/git/mutation-lock-file'
 import { runGit } from './run-git'
+import { worktreeFailure } from './worktree-failures'
 
 export interface WorktreeCreateOptions {
   readonly signal?: AbortSignal
@@ -20,4 +29,24 @@ export function throwIfGitAborted(signal?: AbortSignal, result?: { readonly abor
   const error = new Error('Git operation was aborted.')
   error.name = 'AbortError'
   throw error
+}
+
+/**
+ * Runs what adds or removes a worktree as a Git mutation of every repository it touches: alone
+ * under their locks, with each Git child stopped at a local mutation's limit (a `post-checkout`
+ * hook or an LFS filter that waits must not hold the lock forever). A lock another OpenWaggle
+ * process kept past a local mutation's wait is a refusal like any other, with its sentence.
+ */
+export function asWorktreeMutation(
+  workingPaths: readonly string[],
+  mutate: () => Promise<GitWorktreeMutationResult>,
+) {
+  return runWithGitMutationLocks(
+    workingPaths,
+    () => boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, mutate),
+    { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
+  ).catch((error: unknown) => {
+    if (error instanceof GitMutationLockBusyError) return worktreeFailure('unknown', error.message)
+    throw error
+  })
 }

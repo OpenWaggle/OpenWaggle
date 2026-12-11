@@ -11,6 +11,8 @@ import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { commitFailure, commitGitReportingTreeChange } from '../services/git/commit'
 import {
   GIT_COMMIT_CHILD_LIMIT_MS,
+  GIT_COMMIT_WAIT_LIMIT_MS,
+  GIT_STACKED_ACTION_WAIT_LIMIT_MS,
   type GitMutationStop,
   gitMutationStopMessage,
   installGitDrainProbe,
@@ -84,7 +86,7 @@ export function commitGitOperation(projectPath: string, payload: GitCommitPayloa
       })
       return recorded.commitOutput ? { ...result, commitOutput: recorded.commitOutput } : result
     }),
-    { refused: refusedGitMutation },
+    { refused: refusedGitMutation, waitLimitMs: GIT_COMMIT_WAIT_LIMIT_MS },
   ).pipe(Effect.uninterruptible)
 }
 
@@ -153,6 +155,7 @@ export function runConfirmedStackedGitActionOperation(input: {
       return { kind: 'ran', result } satisfies GitStackedActionRunConfirmedResult
     }),
     {
+      waitLimitMs: GIT_STACKED_ACTION_WAIT_LIMIT_MS,
       refused: (sentence) =>
         ({
           kind: 'ran',

@@ -1,5 +1,6 @@
 import { access } from 'node:fs/promises'
 import {
+  GIT_HANDOFF_WAIT_LIMIT_MS,
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
   gitMutationChildBound,
   gitMutationStopMessage,
@@ -19,13 +20,16 @@ import {
  * Runs what a handoff writes into a checkout as every other Git mutation of the repository runs
  * (ADR 0079): alone, under the repository's mutation lock, so a commit, a revert or a worktree
  * change of the same repository waits for it and it waits for them, and with each Git child
- * stopped at the limit of a local mutation. A refusal whose Git was stopped says so.
+ * stopped at the limit of a local mutation. A refusal whose Git was stopped says so. A mutation
+ * another OpenWaggle process runs is waited for as long as a commit may take, then refused.
  *
  * The lock is not one a holder can take again: nothing called from `mutate` may take it.
  */
 export function asGitMutation<Result>(workingPath: string, mutate: () => Promise<Result>) {
-  return runWithGitMutationLock(workingPath, () =>
-    namingIndexLock(workingPath, () => bounded(mutate)),
+  return runWithGitMutationLock(
+    workingPath,
+    () => namingIndexLock(workingPath, () => bounded(mutate)),
+    { waitLimitMs: GIT_HANDOFF_WAIT_LIMIT_MS },
   )
 }
 

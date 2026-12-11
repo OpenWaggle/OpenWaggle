@@ -6,16 +6,15 @@ import type {
   GitWorktreeMutationResult,
   GitWorktreeRemovePayload,
 } from '@shared/types/git'
-import {
-  boundGitMutation,
-  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
-} from '../../services/git/git-mutation-bounds'
-import { runWithGitMutationLock, runWithGitMutationLocks } from '../../services/git/mutation-lock'
-import { GitMutationLockBusyError } from '../../services/git/mutation-lock-file'
 import { isGitRepository, runGit } from './run-git'
 import { writeLfsFilesOf } from './workspace-handoff-lfs'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
-import { runWorktreeGit, throwIfGitAborted, type WorktreeCreateOptions } from './worktree-git'
+import {
+  asWorktreeMutation,
+  runWorktreeGit,
+  throwIfGitAborted,
+  type WorktreeCreateOptions,
+} from './worktree-git'
 import { createFailure, removeFailure, worktreeFailure } from './worktree-failures'
 import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
 
@@ -223,23 +222,15 @@ async function createGitWorktreeUnlocked(
   return value
 }
 
-/** A lock another OpenWaggle process kept is a refusal like any other, with its sentence. */
-function refusedByLock(error: unknown) {
-  if (error instanceof GitMutationLockBusyError) return worktreeFailure('unknown', error.message)
-  throw error
-}
-
 export function createGitWorktree(
   projectPath: string,
   payload: GitWorktreeCreatePayload,
   options: WorktreeCreateOptions = {},
 ) {
   // A `post-checkout` hook or an LFS filter that waits must not hold the lock forever.
-  return runWithGitMutationLock(projectPath, () =>
-    boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
-      createGitWorktreeUnlocked(projectPath, payload, options),
-    ),
-  ).catch(refusedByLock)
+  return asWorktreeMutation([projectPath], () =>
+    createGitWorktreeUnlocked(projectPath, payload, options),
+  )
 }
 
 async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktreeRemovePayload) {
@@ -276,11 +267,7 @@ async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktr
 export function removeGitWorktree(projectPath: string, payload: GitWorktreeRemovePayload) {
   const worktreePath = payload.path.trim()
   const mutationPaths = worktreePath ? [projectPath, worktreePath] : [projectPath]
-  return runWithGitMutationLocks(mutationPaths, () =>
-    boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
-      removeGitWorktreeUnlocked(projectPath, payload),
-    ),
-  ).catch(refusedByLock)
+  return asWorktreeMutation(mutationPaths, () => removeGitWorktreeUnlocked(projectPath, payload))
 }
 
 export async function validateGitWorktreeRemoval(
