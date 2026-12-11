@@ -176,3 +176,4 @@ No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: tr
 - CI's "Integration tests of the main process on Node.js" step is `bun run test:node-runtime:integration:raw`; the Bun integration tier does not cover it. A module a plain-Node child script loads in a test must import relative `.ts` files by name and no path alias.
 - CI's ubuntu runner had Git 2.56.1 while this Mac had 2.53.0: Git 2.56 stops `git add` over a `.gitmodules` that sets `update = !command`. A Git-facing change can be run against a newer Git built in a scratch folder (not installed) before pushing.
 - A real-Git test with thousands of long paths commits with `--quiet`: the test harness's `git()` has Node's 1 MiB buffer. Building Git 2.56.1 without cargo needs `NO_RUST=YesPlease`.
+- A Session's scratch folder is emptied when the Session is archived, so a tool built there (the Git 2.56.1 build) must be checked with `--version` before each run.
