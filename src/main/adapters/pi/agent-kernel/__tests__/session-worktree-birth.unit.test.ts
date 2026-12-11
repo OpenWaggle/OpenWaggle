@@ -179,6 +179,21 @@ describe('ensureSessionWorktreeProjectPath', () => {
     expect(setSessionWorktreeMock).not.toHaveBeenCalled()
   })
 
+  it('says why the worktree could not be created, as one sentence after the other', async () => {
+    createGitWorktreeMock.mockResolvedValue({
+      ok: false,
+      code: 'unknown',
+      message:
+        'The files kept with Git LFS could not be given their content in the new worktree: ENOSPC: no space left on device. The worktree was removed again.',
+    })
+    await expect(
+      ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' })),
+    ).rejects.toThrow(
+      'Could not create a worktree for this session (unknown): The files kept with Git LFS could not be given their content in the new worktree: ENOSPC: no space left on device. The worktree was removed again. Fix the repository state or switch this session to Local mode.',
+    )
+    expect(setSessionWorktreeMock).not.toHaveBeenCalled()
+  })
+
   it('throws when no base branch is resolvable (detached HEAD)', async () => {
     resolveFreshWorktreeBaseRefMock.mockResolvedValue(null)
     await expect(

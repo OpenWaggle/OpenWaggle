@@ -7,7 +7,6 @@ import type {
   GitWorktreeRemovePayload,
 } from '@shared/types/git'
 import { isGitRepository, runGit } from './run-git'
-import { writeLfsFilesOf } from './workspace-handoff-lfs'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import {
   asWorktreeMutation,
@@ -16,6 +15,7 @@ import {
   type WorktreeCreateOptions,
 } from './worktree-git'
 import { createFailure, removeFailure, worktreeFailure } from './worktree-failures'
+import { giveNewWorktreeLfsBytes } from './worktree-lfs-bytes'
 import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
 
 /**
@@ -213,7 +213,15 @@ async function createGitWorktreeUnlocked(
   }
 
   // Git wrote the files kept with LFS as their pointers, so that nothing was downloaded.
-  if (options.withoutLfsDownloads) await writeLfsFilesOf(worktreePath, 'HEAD')
+  const withoutBytes = options.withoutLfsDownloads
+    ? await giveNewWorktreeLfsBytes({
+        projectPath,
+        worktreePath,
+        branch,
+        createdBranch: branchExists.code !== 0,
+      })
+    : null
+  if (withoutBytes) return withoutBytes
   const value: GitWorktreeMutationResult = {
     ok: true,
     message: `Created worktree on ${branch}.`,

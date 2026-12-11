@@ -229,8 +229,10 @@ async function createSessionWorktree(input: {
   })
   input.options.signal?.throwIfAborted()
   if (!result.ok) {
+    // A refusal that is a sentence already ends with its own full stop.
+    const why = result.message.replace(/\.$/u, '')
     throw new Error(
-      `Could not create a worktree for this session (${result.code}): ${result.message}. Fix the repository state or switch this session to Local mode.`,
+      `Could not create a worktree for this session (${result.code}): ${why}. Fix the repository state or switch this session to Local mode.`,
     )
   }
   await applyPendingHandoffSeed(input.primaryPath, input.worktreePath, input.workspace)
