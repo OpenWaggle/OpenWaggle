@@ -21,6 +21,13 @@ export const DOCKED_FOLDED_ATTRIBUTE = 'data-docked-folded'
  */
 const FOLDED_CARD_SELECTOR = `[data-docked-card="collapsed"], [data-request-folded], [${DOCKED_FOLDED_ATTRIBUTE}]`
 
+/**
+ * What an opened docked card has: its heading, its decisions, or the opened queue's line. What else
+ * the dock holds has none: an extension's status widget, the queue's unavailable notice, an
+ * announcer.
+ */
+const OPENED_CARD_PART_SELECTOR = `[${DOCKED_HEADER_ATTRIBUTE}], [${DOCKED_ACTIONS_ATTRIBUTE}], [data-docked-card="line"]`
+
 /** Whether `element` is an opened card in the dock: a `contents` wrapper by its children. */
 function opensInDock(element: Element): boolean {
   // A card folded to its line is not one to show first (opening a card folds the others).
@@ -29,7 +36,11 @@ function opensInDock(element: Element): boolean {
   if (style.display === 'contents') return [...element.children].some(opensInDock)
   // An announcer is a 1px absolute box (`sr-only`), not a card.
   if (style.position === 'absolute' || style.position === 'fixed') return false
-  return element.getBoundingClientRect().height > 1
+  // A status widget above the queue kept an opened queue from starting at its first message.
+  const isCard =
+    element.matches(OPENED_CARD_PART_SELECTOR) ||
+    element.querySelector(OPENED_CARD_PART_SELECTOR) !== null
+  return isCard && element.getBoundingClientRect().height > 1
 }
 
 /** Whether an opened card is docked after `card`, nearer the composer, in `scroller`. */

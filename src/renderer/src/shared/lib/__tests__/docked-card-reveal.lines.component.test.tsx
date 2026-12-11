@@ -116,10 +116,28 @@ describe('openedAfter', () => {
   ])('says the queue shell below the card %s', (_what, folded, opened) => {
     const { scroller, card } = dock()
     const shell = document.createElement('div')
+    const line = document.createElement('div')
+    line.setAttribute('data-docked-card', folded ? 'collapsed' : 'line')
+    shell.append(line)
     if (folded) shell.setAttribute('data-docked-folded', '')
     scroller.append(shell)
     place(shell, { top: 70, height: LINE_HEIGHT })
 
     expect(openedAfter(card, scroller)).toBe(opened)
+  })
+
+  // A status widget below a request counted as a card opened below it, so the request started at
+  // its top as it does once the queue below it opens.
+  it.each([
+    ["an extension's status widget", 'Extension status'],
+    ["the queue's unavailable notice", 'The queue is unavailable. Retry'],
+  ])('says %s below the card is no opened card', (_what, text) => {
+    const { scroller, card } = dock()
+    const box = document.createElement('section')
+    box.textContent = text
+    scroller.append(box)
+    place(box, { top: 70, height: LINE_HEIGHT })
+
+    expect(openedAfter(card, scroller)).toBe(false)
   })
 })

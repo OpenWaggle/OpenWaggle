@@ -58,12 +58,26 @@ function scrollOf(dock: HTMLElement) {
   return () => scrollTop
 }
 
-function renderInDock(requestAbove: boolean) {
+/**
+ * The queue opened in a small chat's dock, below an opened request with its heading, an extension's
+ * status widget, which is no card, or nothing.
+ */
+function renderInDock(above: boolean | 'status widget') {
+  const requestAbove = above !== false
   render(
     <ChatSurfaceSizeContext value={{ narrow: true, short: false }}>
       <div style={{ overflowY: 'auto' }} data-testid="dock">
         <div>
-          {requestAbove ? <section data-testid="request">A request</section> : null}
+          {above === true ? (
+            <section data-testid="request">
+              <p data-docked-header="">Needs decision</p>A request
+            </section>
+          ) : null}
+          {above === 'status widget' ? (
+            <section aria-label="Extension status widgets" data-testid="request">
+              Extension status
+            </section>
+          ) : null}
           <QueuedMessages sessionId={SESSION} onSteer={vi.fn()} isStreaming onToast={vi.fn()} />
         </div>
       </div>
@@ -128,5 +142,15 @@ describe('an opened queue in a small chat', () => {
     await nextFrame()
 
     expect(scrolled()).toBe(0)
+  })
+
+  // A status widget counted as a card opened above: at 125% in a 420 x 400 pop-out the queue
+  // opened on its second and third messages.
+  it("starts at its first message below an extension's status widget, which is no card", async () => {
+    const { scrolled } = renderInDock('status widget')
+
+    await nextFrame()
+
+    expect(scrolled()).toBe(-100)
   })
 })
