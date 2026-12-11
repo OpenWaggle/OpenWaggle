@@ -53,8 +53,14 @@ export function submoduleFolder(root: string, submodulePath: string) {
   return path.join(root, ...segments)
 }
 
-/** The submodule paths in a checkout's index. */
-export async function indexedSubmodulePaths(workingPath: string) {
+/**
+ * The submodule paths in a checkout's index. An index that cannot be read lists none, or throws
+ * when the caller `required` it.
+ */
+export async function indexedSubmodulePaths(
+  workingPath: string,
+  options: { readonly required?: boolean } = {},
+) {
   const paths: string[] = []
   const entries = nulSeparatedEntries((entry) => {
     if (entry.startsWith(GITLINK_MODE)) paths.push(entry.slice(entry.indexOf('\t') + 1))
@@ -63,7 +69,9 @@ export async function indexedSubmodulePaths(workingPath: string) {
     entries.push(chunk),
   )
   entries.end()
-  return listed.code === 0 ? paths : []
+  if (listed.code === 0) return paths
+  if (options.required) throw new Error(`Listing the submodules failed: ${listed.stderr.trim()}`)
+  return []
 }
 
 /** The commit each submodule path of `tree` names. */
