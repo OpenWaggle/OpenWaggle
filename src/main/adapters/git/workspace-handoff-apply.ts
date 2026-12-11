@@ -1,3 +1,4 @@
+import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { clearApplyMarker, writeApplyMarker } from './workspace-handoff-apply-marker'
 import { recoverInterruptedApply } from './workspace-handoff-apply-recovery'
 import { refusalAfterUndo } from './workspace-handoff-apply-undo'
@@ -24,6 +25,7 @@ import {
 } from './workspace-handoff-index-flags'
 import { assertFiltersCanWrite } from './workspace-handoff-required-filters'
 import { carrySubmodules } from './workspace-handoff-submodule-apply'
+import { assertSubmoduleFiltersCanWrite } from './workspace-handoff-submodule-filters'
 import {
   type CarryProgress,
   planSubmoduleCarries,
@@ -57,7 +59,7 @@ export async function applySeed(input: SeedApply) {
     throw new Error('Target Workspace history changed before the handoff state was applied.')
   }
   const [before, headTree, seed, planned, flags, hidden] = await Promise.all([
-    workspaceTrees(input.workingPath),
+    workspaceTrees(input.workingPath, { around: namedWorkspace('target', input.workingPath) }),
     requiredGit(input.workingPath, ['rev-parse', `${targetHead}^{tree}`], 'Reading target tree'),
     snapshotTrees(input.projectPath, input.snapshotRef, 'handoff'),
     planSubmoduleCarries(input),
@@ -88,6 +90,7 @@ export async function applySeed(input: SeedApply) {
   await assertFiltersCanWrite(input.workingPath, async () =>
     changes.filter(writesRegularFile).map((change) => change.path),
   )
+  await assertSubmoduleFiltersCanWrite(carries)
   const emptyFolders = await emptyFoldersOnPaths(
     input.workingPath,
     changes.map((change) => change.path),

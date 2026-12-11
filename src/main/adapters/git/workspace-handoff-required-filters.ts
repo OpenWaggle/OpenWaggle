@@ -1,4 +1,4 @@
-import { runGit } from './run-git'
+import { type GitExecResult, runGit, type RunGitOptions } from './run-git'
 
 /*
  * A filter marked `required` whose program is not installed stops Git in the middle of whatever
@@ -25,10 +25,13 @@ export interface MissingFilterProgram {
 
 type FilterSettings = Partial<Record<'required' | 'clean' | 'smudge' | 'process', string>>
 
+/** How Git is run where the settings are read: `runGit`, or in a submodule's folder alone. */
+type GitRunner = (cwd: string, args: string[], options?: RunGitOptions) => Promise<GitExecResult>
+
 /** The checkout's filters, by name, with the settings that decide what a required one runs. */
-async function filterSettings(workingPath: string) {
+async function filterSettings(workingPath: string, git: GitRunner) {
   const filters = new Map<string, FilterSettings>()
-  const listed = await runGit(workingPath, [
+  const listed = await git(workingPath, [
     'config',
     '-z',
     '--get-regexp',
@@ -49,8 +52,8 @@ async function filterSettings(workingPath: string) {
 }
 
 /** Asks the shell Git runs filters with, through Git itself, whether it finds `program`. */
-async function shellFinds(workingPath: string, program: string) {
-  const found = await runGit(workingPath, [
+async function shellFinds(workingPath: string, program: string, git: GitRunner) {
+  const found = await git(workingPath, [
     '-c',
     'alias.openwaggle-finds=!command -v',
     'openwaggle-finds',
@@ -64,14 +67,18 @@ async function shellFinds(workingPath: string, program: string) {
  * The required filters of a checkout whose program for `direction` the shell does not find. A
  * command that is more than a plainly named program followed by arguments is not judged.
  */
-export async function missingFilterPrograms(workingPath: string, direction: FilterDirection) {
-  const required = [...(await filterSettings(workingPath))].flatMap(([filter, settings]) => {
+export async function missingFilterPrograms(
+  workingPath: string,
+  direction: FilterDirection,
+  git: GitRunner = runGit,
+) {
+  const required = [...(await filterSettings(workingPath, git))].flatMap(([filter, settings]) => {
     if (!TRUE_VALUES.has((settings.required ?? 'false').toLowerCase())) return []
     const program = (settings.process ?? settings[direction] ?? '').trim().split(/\s+/u)[0] ?? ''
     return PLAIN_PROGRAM.test(program) ? [{ filter, program }] : []
   })
   const found = await Promise.all(
-    required.map((candidate) => shellFinds(workingPath, candidate.program)),
+    required.map((candidate) => shellFinds(workingPath, candidate.program, git)),
   )
   const missing: MissingFilterProgram[] = required.filter((_candidate, index) => !found[index])
   return missing
@@ -81,13 +88,23 @@ export function missingFilterSentence(missing: MissingFilterProgram, workspace: 
   return `Files in ${workspace} go through the "${missing.filter}" filter, which is marked required, and its program, ${missing.program}, is not installed or not on the PATH. Install ${missing.program}, then hand the Workspace off again.`
 }
 
-/** The filter each of `paths` is under in `workingPath`, by path, for the paths that have one. */
-export async function filterOfEach(workingPath: string, paths: readonly string[]) {
+/**
+ * The filter each of `paths` is under in `workingPath`, by path, for the paths that have one:
+ * by the attribute files the checkout holds, or, with `indexEnv`, by the ones in the index that
+ * environment names.
+ */
+export async function filterOfEach(
+  workingPath: string,
+  paths: readonly string[],
+  indexEnv?: Readonly<Record<string, string>>,
+) {
   const filters = new Map<string, string>()
   if (paths.length === 0) return filters
-  const checked = await runGit(workingPath, ['check-attr', '-z', '--stdin', 'filter'], {
-    input: `${paths.join('\0')}\0`,
-  })
+  const checked = await runGit(
+    workingPath,
+    ['check-attr', ...(indexEnv ? ['--cached'] : []), '-z', '--stdin', 'filter'],
+    { input: `${paths.join('\0')}\0`, ...(indexEnv ? { env: indexEnv } : {}) },
+  )
   if (checked.code !== 0) return filters
   // `<path>\0<attribute>\0<value>\0` for each path.
   const fields = checked.stdout.split('\0')

@@ -1,3 +1,4 @@
+import { namedSubmodule } from './workspace-handoff-submodule-refusal'
 import { GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from '../../services/git/git-mutation-bounds'
 import { workspaceTrees } from './workspace-handoff-git'
 import { hiddenEditsInPlace, planHiddenEdits } from './workspace-handoff-hidden-edits'
@@ -147,7 +148,10 @@ export async function planSubmoduleCarries(input: {
         entry,
         workspace: input.workingPath,
         folder,
-        target: await inspectSubmoduleCheckout(folder),
+        target: await inspectSubmoduleCheckout(
+          folder,
+          namedSubmodule(entry.path, 'target', input.workingPath),
+        ),
         parentGitDir,
         moduleDir: moduleGitDir(parentGitDir, entry.moduleName ?? entry.path),
       }

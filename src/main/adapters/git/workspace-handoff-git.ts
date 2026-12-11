@@ -5,7 +5,10 @@ import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
 import { openWaggleCommitIdentity } from './openwaggle-commit-identity'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import { runGit } from './run-git'
-import { missingFilterPrograms, missingFilterSentence } from './workspace-handoff-required-filters'
+import {
+  type UnreadableFilesNames,
+  unreadableFilesRefusal,
+} from './workspace-handoff-unreadable-files'
 
 export const ZERO_OBJECT_ID = '0'.repeat(40)
 /** The subjects of a snapshot's two commits: the index's, then the files' on top of it. */
@@ -84,12 +87,16 @@ async function copyIndex(workingPath: string, indexFile: string) {
 }
 
 /** Reads every file into the index copy, as `git add -A` reads them. */
-async function addFiles(workingPath: string, env: Readonly<Record<string, string>>) {
+async function addFiles(
+  workingPath: string,
+  env: Readonly<Record<string, string>>,
+  names: UnreadableFilesNames,
+) {
   // No pathspec: -A alone takes the whole tree, and GIT_LITERAL_PATHSPECS makes ":/" a file name.
   const added = await runGit(workingPath, ['add', '-A'], { env })
   if (added.code === 0) return
-  const [missing] = await missingFilterPrograms(workingPath, 'clean')
-  if (missing) throw new Error(missingFilterSentence(missing, 'this Workspace'))
+  const refusal = await unreadableFilesRefusal(workingPath, names)
+  if (refusal !== null) throw new Error(refusal)
   throw new Error(
     `Snapshotting Workspace files failed: ${added.stderr.trim() || 'Git returned an error.'}`,
   )
@@ -105,8 +112,10 @@ async function addFiles(workingPath: string, env: Readonly<Record<string, string
  * has not changed since Git last read it is therefore not read again: its filter does not run, so
  * a checkout whose large files go through a filter hands off without it. And a file a person
  * marked assume-unchanged or skip-worktree is taken as the index has it, as `git status` takes it.
+ *
+ * `names` is how a refusal names the checkout whose files could not be read.
  */
-export async function workspaceTrees(workingPath: string) {
+export async function workspaceTrees(workingPath: string, names: UnreadableFilesNames = {}) {
   const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-'))
   const env = { GIT_INDEX_FILE: path.join(scratchRoot, 'index') }
   try {
@@ -117,7 +126,7 @@ export async function workspaceTrees(workingPath: string) {
       env,
       'Writing Workspace index snapshot',
     )
-    await addFiles(workingPath, env)
+    await addFiles(workingPath, env, names)
     const worktreeTree = await requiredGitWithEnv(
       workingPath,
       ['write-tree'],

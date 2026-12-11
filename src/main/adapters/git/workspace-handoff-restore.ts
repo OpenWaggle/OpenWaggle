@@ -1,3 +1,4 @@
+import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { clearApplyMarker, writeApplyMarker } from './workspace-handoff-apply-marker'
 import { recoverInterruptedApply } from './workspace-handoff-apply-recovery'
 import { recreateFolders } from './workspace-handoff-empty-folders'
@@ -66,7 +67,7 @@ async function restoreSeed(input: SeedRestore) {
   }
   const [current, applied, target, submodules, flags, hiddenEdits, emptyFolders] =
     await Promise.all([
-      workspaceTrees(input.workingPath),
+      workspaceTrees(input.workingPath, { around: namedWorkspace('target', input.workingPath) }),
       snapshotTrees(input.projectPath, input.appliedSnapshotRef, 'applied handoff'),
       snapshotTrees(input.projectPath, input.targetSnapshotRef, 'target rollback'),
       planSubmoduleRollback(input),

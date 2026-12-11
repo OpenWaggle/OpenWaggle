@@ -20,6 +20,15 @@ export function namedWorkspace(role: WorkspaceRole, folder: string | null | unde
   return folder ? `the ${role} Workspace (${folder})` : `the ${role} Workspace`
 }
 
+/** "submodule lib of the target Workspace (/its/folder)". */
+export function namedSubmodule(
+  submodulePath: string,
+  role: WorkspaceRole,
+  folder: string | null | undefined,
+) {
+  return `submodule ${submodulePath} of ${namedWorkspace(role, folder)}`
+}
+
 function named(role: WorkspaceRole, workspaces: RefusalWorkspaces) {
   return namedWorkspace(role, workspaces[role])
 }

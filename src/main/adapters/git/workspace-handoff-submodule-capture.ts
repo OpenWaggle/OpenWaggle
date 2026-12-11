@@ -12,7 +12,11 @@ import {
 } from './workspace-handoff-manifest'
 import { type CapturedWorkspace, refuseNestedChanges } from './workspace-handoff-submodule-guard'
 import { hasFilesGitDoesNotLookAt } from './workspace-handoff-submodule-hidden'
-import { namedWorkspace, type WorkspaceRole } from './workspace-handoff-submodule-refusal'
+import {
+  namedSubmodule,
+  namedWorkspace,
+  type WorkspaceRole,
+} from './workspace-handoff-submodule-refusal'
 import {
   checkoutGitDir,
   checkoutRoot,
@@ -39,7 +43,9 @@ async function captureSubmoduleSeed(input: {
   readonly workspace: CapturedWorkspace
 }) {
   const { folder, head, workspaceId } = input
-  const trees = await workspaceTrees(folder)
+  const trees = await workspaceTrees(folder, {
+    checkout: namedSubmodule(input.submodulePath, input.workspace.role, input.workspace.folder),
+  })
   await refuseNestedChanges({
     folder,
     submodulePath: input.submodulePath,
@@ -81,7 +87,10 @@ async function captureSubmodule(input: {
   readonly workspace: CapturedWorkspace
 }) {
   const folder = submoduleFolder(input.root, input.submodulePath)
-  const checkout = await inspectSubmoduleCheckout(folder)
+  const checkout = await inspectSubmoduleCheckout(
+    folder,
+    namedSubmodule(input.submodulePath, input.workspace.role, input.workspace.folder),
+  )
   if (!checkout || checkout.head === null) return null
   if (checkout.head !== input.links.worktree.get(input.submodulePath)) {
     throw new Error(

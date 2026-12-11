@@ -1,3 +1,4 @@
+import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { runGit } from './run-git'
 import { applySeed, type SeedApply } from './workspace-handoff-apply'
 import { recoverInterruptedApplyUnlocked } from './workspace-handoff-apply-recovery'
@@ -68,11 +69,14 @@ export async function captureWorkspaceHandoffSeed(input: {
     ['rev-parse', '--verify', 'HEAD'],
     'Resolving Workspace HEAD',
   )
-  const trees = await workspaceTrees(input.workingPath)
+  const role = input.incoming === undefined ? 'source' : 'target'
+  const trees = await workspaceTrees(input.workingPath, {
+    around: namedWorkspace(role, input.workingPath),
+  })
   const submodules = await captureSubmoduleSeeds({
     workingPath: input.workingPath,
     workspaceId: input.workspaceId,
-    role: input.incoming === undefined ? 'source' : 'target',
+    role,
     // By tree, so trees that are equal, as HEAD's and a clean index's are, are listed once.
     links: await submoduleLinks(input.workingPath, {
       head: await requiredGit(

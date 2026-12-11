@@ -118,7 +118,7 @@ async function treeGit(
 }
 
 /** Runs `run` with the environment of an index of its own, read from `tree`. */
-async function withIndexOf<Result>(
+export async function withIndexOf<Result>(
   cwd: string,
   tree: string,
   run: (env: Readonly<Record<string, string>>) => Promise<Result>,

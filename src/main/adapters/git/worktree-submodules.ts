@@ -1,7 +1,7 @@
 import path from 'node:path'
-import { nulSeparatedEntries, streamGit } from './stream-git'
 import {
   checkoutGitDir,
+  indexedSubmodulePaths,
   checkoutRoot,
   inspectSubmoduleCheckout,
   submoduleFolder,
@@ -22,22 +22,6 @@ import {
  * not start a process for every one of them at once.
  */
 const SUBMODULE_READ_CONCURRENCY = 4
-
-/** The mode of an index entry that names a submodule's commit. */
-const GITLINK_MODE = '160000 '
-
-/** The submodule paths in a checkout's index. */
-async function indexedSubmodulePaths(worktreePath: string) {
-  const paths: string[] = []
-  const entries = nulSeparatedEntries((entry) => {
-    if (entry.startsWith(GITLINK_MODE)) paths.push(entry.slice(entry.indexOf('\t') + 1))
-  })
-  const listed = await streamGit(worktreePath, ['ls-files', '--stage', '-z'], (chunk) =>
-    entries.push(chunk),
-  )
-  entries.end()
-  return listed.code === 0 ? paths : []
-}
 
 /**
  * The submodules checked out in a worktree. A worktree that cannot be read answers none, and Git

@@ -1,10 +1,13 @@
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { runGit, type RunGitOptions } from './run-git'
+import { missingFilterPrograms, missingFilterSentence } from './workspace-handoff-required-filters'
 import { nulSeparatedEntries, streamGit } from './stream-git'
 
 /** The mode of a tree entry that names a submodule's commit. */
 const GITLINK_ENTRY_PREFIX = '160000 commit '
+/** The mode of an index entry that names a submodule's commit. */
+const GITLINK_MODE = '160000 '
 const MODULES_FOLDER = 'modules'
 
 /**
@@ -48,6 +51,19 @@ export function submoduleFolder(root: string, submodulePath: string) {
     throw new Error(`Submodule path "${submodulePath}" does not stay inside the Workspace.`)
   }
   return path.join(root, ...segments)
+}
+
+/** The submodule paths in a checkout's index. */
+export async function indexedSubmodulePaths(workingPath: string) {
+  const paths: string[] = []
+  const entries = nulSeparatedEntries((entry) => {
+    if (entry.startsWith(GITLINK_MODE)) paths.push(entry.slice(entry.indexOf('\t') + 1))
+  })
+  const listed = await streamGit(workingPath, ['ls-files', '--stage', '-z'], (chunk) =>
+    entries.push(chunk),
+  )
+  entries.end()
+  return listed.code === 0 ? paths : []
 }
 
 /** The commit each submodule path of `tree` names. */
@@ -112,8 +128,11 @@ export interface SubmoduleCheckout {
   readonly dirty: boolean
 }
 
-/** The checkout in a submodule's folder, or null when the folder holds none. */
-export async function inspectSubmoduleCheckout(folder: string) {
+/**
+ * The checkout in a submodule's folder, or null when the folder holds none. `named` is how a
+ * refusal names the submodule: "submodule lib of the target Workspace (/its/folder)".
+ */
+export async function inspectSubmoduleCheckout(folder: string, named?: string) {
   const located = await submoduleGit(folder, ['rev-parse', '--absolute-git-dir']).catch(() => null)
   if (located?.code !== 0) return null
   const [head, headRef, status] = await Promise.all([
@@ -127,6 +146,11 @@ export async function inspectSubmoduleCheckout(folder: string) {
     ]),
   ])
   if (status.code !== 0) {
+    // Git reads a file it cannot tell from the index through its filter, to compare the two.
+    const [missing] = await missingFilterPrograms(folder, 'clean', submoduleGit)
+    if (missing) {
+      throw new Error(missingFilterSentence(missing, named ?? `the submodule in ${folder}`))
+    }
     throw new Error(
       `Reading the state of the submodule in ${folder} failed: ${status.stderr.trim()}`,
     )
