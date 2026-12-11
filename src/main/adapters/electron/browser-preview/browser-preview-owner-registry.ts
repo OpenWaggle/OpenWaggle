@@ -5,21 +5,15 @@ import type {
   BrowserPreviewOpenRequestCancellation,
   BrowserPreviewOpenRequestInput,
 } from '@shared/types/browser-preview-owner'
-import type { Event, WebContents, WebContentsDidStartNavigationEventParams } from 'electron'
+import type { WebContents } from 'electron'
 import { browserWindowFromWebContents } from '../electron-window-policy'
+import { type OwnerPage, watchOwnerPage } from './browser-preview-owner-page'
 import { BrowserPreviewActionRefusedError } from '../../../ports/browser-preview-automation-service'
-import { isTrustedRendererDocument } from '../../../renderer-document-trust'
 
 const DEFAULT_MATERIALIZATION_TIMEOUT_MS = 15_000
 const MAX_MATERIALIZATION_TIMEOUT_MS = 60_000
 const MAX_REGISTERED_OWNERS = 64
 const MAX_PENDING_OPENS = 64
-
-/** A renderer page holding owners, and the one set of listeners that ends them all with it. */
-interface OwnerPage {
-  readonly ownerKeys: Set<string>
-  readonly removeListeners: readonly (() => void)[]
-}
 
 interface PendingOpen {
   readonly request: BrowserPreviewOpenRequest
@@ -52,14 +46,6 @@ function errorFromUnknown(cause: unknown, fallback: string) {
   return cause instanceof Error ? cause : new Error(fallback)
 }
 
-function attemptOwnerCleanup(action: () => void) {
-  try {
-    action()
-  } catch {
-    // Continue releasing pending requests after an Electron listener race.
-  }
-}
-
 /**
  * Binds durable workspace-session keys to trusted renderer processes and coordinates
  * main-to-renderer preview materialization. An open succeeds only after both sides
@@ -74,7 +60,10 @@ export class BrowserPreviewOwnerRegistry {
 
   register(ownerKey: string, sender: WebContents) {
     const existing = this.owners.get(ownerKey)
-    if (existing === sender) return
+    if (existing === sender) {
+      this.pages.get(sender)?.claim(ownerKey)
+      return
+    }
     if (existing) throw new Error('This browser-preview owner is already registered.')
     if (this.owners.size >= MAX_REGISTERED_OWNERS) {
       throw new Error('Too many browser-preview owners are registered.')
@@ -82,45 +71,16 @@ export class BrowserPreviewOwnerRegistry {
     if (sender.isDestroyed()) throw new Error('Browser-preview owner has been destroyed.')
     const page = this.pages.get(sender) ?? this.watchPage(sender)
     page.ownerKeys.add(ownerKey)
+    page.claim(ownerKey)
     this.owners.set(ownerKey, sender)
   }
 
-  /**
-   * One set of listeners per page, whatever number of owners it holds: a main window holds every
-   * Session it keeps for a Run, tabs, or a pop-out, and four listeners each passed Node's limit of
-   * ten per event.
-   */
   private watchPage(sender: WebContents) {
     const window = browserWindowFromWebContents(sender)
     if (!window || window.isDestroyed()) {
       throw new Error('Browser-preview owner requires a live window.')
     }
-    const ownerKeys = new Set<string>()
-    const unregisterAll = () => {
-      for (const ownerKey of [...ownerKeys]) this.unregister(ownerKey, sender)
-    }
-    const onNavigation = (details: Event<WebContentsDidStartNavigationEventParams>) => {
-      if (
-        details.isMainFrame &&
-        !details.isSameDocument &&
-        !isTrustedRendererDocument(details.url)
-      ) {
-        unregisterAll()
-      }
-    }
-    sender.once('destroyed', unregisterAll)
-    sender.once('render-process-gone', unregisterAll)
-    sender.on('did-start-navigation', onNavigation)
-    window.once('closed', unregisterAll)
-    const page: OwnerPage = {
-      ownerKeys,
-      removeListeners: [
-        () => sender.removeListener('destroyed', unregisterAll),
-        () => sender.removeListener('render-process-gone', unregisterAll),
-        () => sender.removeListener('did-start-navigation', onNavigation),
-        () => window.removeListener('closed', unregisterAll),
-      ],
-    }
+    const page = watchOwnerPage(sender, window, (ownerKey) => this.unregister(ownerKey, sender))
     this.pages.set(sender, page)
     return page
   }
@@ -132,7 +92,7 @@ export class BrowserPreviewOwnerRegistry {
     page?.ownerKeys.delete(ownerKey)
     if (page?.ownerKeys.size === 0) {
       this.pages.delete(sender)
-      for (const removeListener of page.removeListeners) attemptOwnerCleanup(removeListener)
+      page.dispose()
     }
     for (const operation of [...this.pendingByRequestId.values()]) {
       if (operation.request.ownerKey !== ownerKey || operation.sender !== sender) continue

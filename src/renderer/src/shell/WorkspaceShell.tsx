@@ -13,6 +13,7 @@ import { ToastOverlay } from '@/shell/ToastOverlay'
 import { useUIStore } from '@/shell/ui-store'
 import { useShellNotices } from '@/shell/useShellNotices'
 import { usePoppedOutSessionBrowserOwner } from './usePoppedOutSessionBrowserOwner'
+import { useRestoredBrowserPreviewOwners } from './useRestoredBrowserPreviewOwners'
 import { useDesktopNativeAdmissionStore } from './desktop-native-admission-store'
 import { RightSidebarClaimProvider } from './RightSidebarClaim'
 import { RightPanelCommandPalette } from './right-panel/RightPanelCommandPalette'
@@ -72,6 +73,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   useScheduledTasksMonitor()
   useShellNotices()
   usePoppedOutSessionBrowserOwner()
+  useRestoredBrowserPreviewOwners()
   const loadDesktopNativeAdmission = useDesktopNativeAdmissionStore((state) => state.load)
   useEffect(loadDesktopNativeAdmission, [loadDesktopNativeAdmission])
   const feedbackModalOpen = useUIStore((s) => s.feedbackModalOpen)

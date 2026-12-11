@@ -894,7 +894,6 @@ Problems found while building the pop-out, left for changes of their own.
 - A failed turn's error card and Retry are lost on a Session switch, reload, pop-out or return.
 - Edit on a queued message leaves focus on the Edit button, so typing goes nowhere.
 - A provider catalog read before Pi's model registry settles shows stale models in both windows.
-- Browser preview owners stay registered after a main-window reload, so cleanup sees them open.
 - Arriving replies log "ResizeObserver loop completed with undelivered notifications".
 - A click outside an open menu closes it and also acts on what is under the pointer.
 - The Files editor's language and encoding menus never show, because the toolbar clips them.
