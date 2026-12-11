@@ -599,28 +599,32 @@ page.
 - The main window's first load carries only what it runs: the role module, its guards, the pop-out
   store, the header button and row state, the navigation requests, the returned drafts and the
   redirect (`pop-out-redirect.ts`).
-- A module both the first load and a lazy chunk reach becomes a chunk of its own. Thirteen such
-  chunks are on the chat-ready path, among them `session-pop-out`, `ContextMenu`,
-  `useUnifiedShortcutCapture` and three icons. Grouping them with Rolldown's chunk options would
-  change how every renderer module is chunked, so it is the maintainer's call.
+- A module both the first load and a lazy chunk reach becomes a chunk of its own. Eight more are on
+  the chat-ready path, among them `session-pop-out`, `ContextMenu` and `useUnifiedShortcutCapture`.
+  Grouping them with Rolldown's chunk options would change how every renderer module is chunked, so
+  it is the maintainer's call.
+- Three build changes cut what the first load already carried: a lazy chunk's preload list leaves
+  out what `index.html` loaded (`initial-chunk-preloads.ts`), the first load's icons share one chunk
+  (`renderer-chunk-groups.ts`), and the stylesheet drops Tailwind's `@layer properties` fallback,
+  which Electron never uses (`tailwind-property-fallback.ts`).
 - `session-pop-out:get-state` is exempt from the backend gate (`GUI_BACKEND_GATE_EXEMPT_CHANNELS`),
   since only the main process answers it. On a fresh profile a Session route at launch waited up to
   about 130 ms for it.
 
-Budgets against `performance/perf-budgets.json` on `main`. Fourteen are raised, each through
-`bun run perf:budgets:update` and by whole steps.
+Budgets against `performance/perf-budgets.json` on `main`, each changed by
+`bun run perf:budgets:update` in whole steps. Ten are raised and four are lowered.
 
 | Budget | Main | Now | Step | Why |
 | --- | --- | --- | --- | --- |
-| `main.startup.<mode>.bytes`, five modes (`gui`, `session-host`, `hive`, `run`, `mcp`) | 9,633,792 | 9,699,328 | +65,536 | Pop-out code the main process loads at start, one main bundle |
-| `main.startup.modules` | 4,944 | 4,960 | +16 | The pop-out's main modules (one main chunk) |
-| `preload.bytes` | 25,088 | 26,112 | +1,024 | The pop-out's preload API |
-| `renderer.initial.entry.bytes` | 245,760 | 247,808 | +2,048 | The page query fix, the unreadable role, the main window's pop-out code |
-| `renderer.initial.bytes` | 1,769,472 | 1,802,240 | +32,768 | Guards, navigation requests, returned drafts, the Pop out items, the panel fit |
-| `renderer.chat-surface.bytes` | 790,528 | 843,776 | +53,248 | The chat at small sizes (measured 841,431) |
-| `renderer.assets.files` | 580 | 600 | +20 | The pop-out's chunks and the shared chunks |
-| `renderer.assets.bytes` | 17,760,256 | 17,891,328 | +131,072 | The pop-out's code and the stylesheet's new rules |
-| `renderer.chat-ready.requests` and `.chunks` | 161 and 155 | 174 and 168 | +13 | The thirteen shared chunks |
+| `main.startup.<mode>.bytes`, five modes (`gui`, `session-host`, `hive`, `run`, `mcp`) | 9,764,864 | 9,830,400 | +65,536 | The pop-out's main code in the one main bundle (measured 9,782,300) |
+| `main.startup.modules` | 5,056 | 5,072 | +16 | The pop-out's 19 main modules, two from its fixes and one split out of `typed-ipc.ts` |
+| `preload.bytes` | 25,088 | 26,368 | +1,280 | The pop-out's preload API, 14 typed calls |
+| `renderer.initial.entry.bytes` | 245,760 | 241,664 | -4,096 | Preload lists without what `index.html` loaded |
+| `renderer.initial.bytes` | 1,777,664 | 1,794,048 | +16,384 | Guards, navigation requests, returned drafts, the Pop out items, the panel fit. The icons chunk and the preload lists cut 16,510 |
+| `renderer.chat-surface.bytes` | 790,528 | 835,584 | +45,056 | The chat at small sizes and the docked cards (measured 832,890) |
+| `renderer.assets.files` | 580 | 564 | -16 | One chunk for 34 icons, then the pop-out's chunks and the shared chunks |
+| `renderer.assets.bytes` | 17,825,792 | 17,891,328 | +65,536 | The pop-out's code and the stylesheet's new rules |
+| `renderer.chat-ready.requests` and `.chunks` | 161 and 155 | 136 and 130 | -25 | One chunk for 34 icons, then the eight shared chunks |
 
 Open time on the production build run hidden, for a Session of 30 turns with tables and code blocks,
 from the Pop out click to the pop-out's paint entries and to two animation frames after its first
