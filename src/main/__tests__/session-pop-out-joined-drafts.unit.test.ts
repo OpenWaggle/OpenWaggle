@@ -1,3 +1,4 @@
+import { isReturnedDraftsPastBoundsRefusal } from '@shared/domain/session-pop-out-refusals'
 import { SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import type { SessionDraft, SessionDraftHandover } from '@shared/types/session-pop-out'
 import { describe, expect, it } from 'vitest'
@@ -257,6 +258,19 @@ describe('returned drafts that would join past a handover’s bounds', () => {
     expect(harness.controller.state()).toEqual({ sessionId: null })
     await expect(readReturned()).resolves.toEqual(before)
     expect(harness.dependencies.releaseParkedFollowUpEditHolds).not.toHaveBeenCalled()
+  })
+
+  // The main window tells the user why: it reads the refusal's name as Electron passes it on.
+  it('reach the main window as a refusal it can tell apart', async () => {
+    await returnedWith(handoverOf(draftAt('main', HALF_TEXT)))
+
+    const refusal: unknown = await openFromMain(handoverOf(draftAt('main', HALF_TEXT))).then(
+      () => null,
+      (error: unknown) => error,
+    )
+
+    const passedOn = `Error invoking remote method 'session-pop-out:open': ${String(refusal)}`
+    expect(isReturnedDraftsPastBoundsRefusal(new Error(passedOn))).toBe(true)
   })
 
   // A Pop out first closes the pop-out another Session is in. A refused one leaves that open.

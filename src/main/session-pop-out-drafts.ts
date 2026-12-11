@@ -1,3 +1,4 @@
+import { RETURNED_DRAFTS_PAST_BOUNDS_ERROR_NAME } from '@shared/domain/session-pop-out-refusals'
 import { previewsWithinLimit } from '@shared/session-draft-handover-limits'
 import type { SessionId } from '@shared/types/brand'
 import type {
@@ -33,13 +34,14 @@ function keptPreviews(previous: SessionDraftHandover | undefined, next: SessionD
  * window has not filed, and joined they would pass a handover's bounds, which the pop-out's page
  * could neither read nor sync back. The return keeps waiting, for the main window to file as it
  * would have, and the main window keeps its own drafts: a Session has one return waiting at most.
+ * The main window tells the user why and files the return (`usePopOutSession`).
  */
 export class ReturnedDraftsPastBoundsError extends Error {
   constructor() {
     super(
       'This Session’s drafts from its last pop-out are not filed yet, and joined with these they are too large to move.',
     )
-    this.name = 'ReturnedDraftsPastBoundsError'
+    this.name = RETURNED_DRAFTS_PAST_BOUNDS_ERROR_NAME
   }
 }
 

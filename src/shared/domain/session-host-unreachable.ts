@@ -32,6 +32,11 @@ export type SessionHostUnreachableErrorName = (typeof SESSION_HOST_UNREACHABLE_E
 
 const ELECTRON_INVOKE_ERROR_NAME = /^Error invoking remote method '[^']+': ([A-Za-z]+): /u
 
+/** The name of the main-process error a renderer call failed with, which Electron passes as text. */
+export function electronInvokeErrorName(message: string) {
+  return ELECTRON_INVOKE_ERROR_NAME.exec(message)?.[1]
+}
+
 /**
  * Whether a failed call can succeed by trying again later: the Host was stopping, or the window
  * could not reach it. Any other refusal (a Session without a Workspace, a wrong project) answers
@@ -41,6 +46,6 @@ const ELECTRON_INVOKE_ERROR_NAME = /^Error invoking remote method '[^']+': ([A-Z
  */
 export function sessionHostFailureHealsByWaiting(message: string) {
   if (message.includes(SESSION_HOST_STOPPING_MESSAGE)) return true
-  const name = ELECTRON_INVOKE_ERROR_NAME.exec(message)?.[1]
+  const name = electronInvokeErrorName(message)
   return SESSION_HOST_UNREACHABLE_ERROR_NAMES.some((candidate) => candidate === name)
 }

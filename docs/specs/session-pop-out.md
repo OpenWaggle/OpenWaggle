@@ -413,11 +413,10 @@ Docked cards:
   whole question as its tooltip (`PINNED_QUESTION_LINES`).
 - Keyboard focus is kept clear of the pinned rows, and focus from a mouse press moves nothing
   (`revealInDock`, `focusedByKeyboard`).
-- An opened card starts at its title, a request or question in a roomy chat too, and an opened
-  queue at its first message unless a card opened above it shows first, until the user scrolls the
-  dock (`useDockedCardTopInView`, `keyScrolls`). Each starts again once it may, a card above the
-  queue as the queue opens, and a first message taller than the room shows from its top
-  (`showFromTop`).
+- An opened card starts at its title, a request or question in a roomy chat too, and an opened queue
+  at its first message unless a card opened above it shows first, until the user scrolls the dock
+  (`useDockedCardTopInView`, `keyScrolls`). Each starts again once it may, a card above the queue as
+  the queue opens, and a first message taller than the room shows from its top (`showFromTop`).
 - Beside an opened queue a folded request's line stays pinned at the dock's top above the queue's
   heading. The folded queue's line pins on the composer, in a narrow chat too, where the opened card
   keeps a 2.5rem row of body beside a notice at its title and one line (`roomToPinLine`,
@@ -491,6 +490,7 @@ read, since the Session Host has no Settings event.
 is the only writer of the saved open project and recent projects.
 
 **`localStorage`.** Most renderer stores write a whole value from memory, so the last writer wins.
+`-pop-out-local-storage.component.test.tsx` fails when the pop-out root writes a key outside its list.
 
 - Reading positions and prompt history read what is stored and write only the keys this window
   changed (`storeReadingPosition`, `storedPromptHistory`).
@@ -500,8 +500,6 @@ is the only writer of the saved open project and recent projects.
   first send in the pop-out, to an existing Session with no messages, keeps its recovery in memory.
 - The window a Session returns to reads the Session Summary's stored open or closed choice as it
   renders (`isSessionSummaryPanelShown`), so both windows agree from the first frame.
-- `routes/__tests__/-pop-out-local-storage.component.test.tsx` fails when the real pop-out root
-  writes a key outside its list.
 
 **Follow-up edits.** Two windows never show one Session, so a hold is not contested. Holds are
 leased to a window's page (ADR 0044), and a destroyed page releases its holds, so an open edit
@@ -551,7 +549,9 @@ Worker link in a popped-out Queen opens in the main window.
 ### Entry points and shortcuts
 
 - `usePopOutSession` (`features/session-pop-out/hooks/usePopOutSession.ts`) pops a Session out from
-  the main window, and shows "Could not pop out this session." when it fails.
+  the main window. It says "Could not pop out this session." when that fails, and when the drafts
+  are too large to move it files the waiting return and says "This session's drafts are too large
+  to move together. Send or shorten a draft, then pop out again."
 - The sidebar row: `popOut` on `SidebarSessionActions`, the hover icon
   (`features/sidebar/components/SessionRowPopOutButton.tsx`) and the row menu's item
   (`SessionPopOutMenuItem` in `SessionItemContextMenu`). The popped-out row shows Return to app.

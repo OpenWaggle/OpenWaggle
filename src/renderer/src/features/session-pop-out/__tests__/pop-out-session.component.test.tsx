@@ -1,13 +1,17 @@
+import { RETURNED_DRAFTS_PAST_BOUNDS_ERROR_NAME } from '@shared/domain/session-pop-out-refusals'
 import type { SessionId } from '@shared/types/brand'
+import type { SessionDraftHandover } from '@shared/types/session-pop-out'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { useComposerStore } from '@/features/composer/state'
 import { useUIStore } from '@/shell/ui-store'
+import { electronInvokeError } from '@/test-utils/electron-invoke-error'
 import { PopOutSessionButton } from '../components/PopOutSessionButton'
 import { useMainWindowSessionPopOut } from '../hooks/useSessionPopOutGuards'
 import { guardMainWindowNavigation } from '../lib/main-window-guards'
+import { keyOf } from '../lib/session-draft-places'
 import { useSessionPopOutStore } from '../state/session-pop-out-store'
 import {
   OTHER,
@@ -137,15 +141,78 @@ describe('Pop out from the main window', () => {
     expect(useChatStore.getState().activeSessionId).toBe(OTHER)
   })
 
-  it('says so when the Session cannot pop out, and stays', async () => {
-    mocks.openSessionPopOut.mockRejectedValueOnce(new Error('no window'))
+  it.each([
+    ['opens no window', new Error('no window')],
+    [
+      'is refused for another reason',
+      electronInvokeError(
+        'session-pop-out:open',
+        'Already popped out.',
+        'SessionAlreadyPoppedOutError',
+      ),
+    ],
+  ])('says so when the Session %s, and stays', async (_why, failure) => {
+    mocks.openSessionPopOut.mockRejectedValueOnce(failure)
     const view = await renderMainWindow(`/sessions/${POPPED_OUT}`)
     await screen.findByLabelText(`Composer for ${POPPED_OUT}`)
+    await waitFor(() => expect(mocks.takeReturnedSessionDrafts).toHaveBeenCalledOnce())
 
     fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
 
     await waitFor(() =>
       expect(useUIStore.getState().toastData?.message).toBe('Could not pop out this session.'),
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(mocks.takeReturnedSessionDrafts).toHaveBeenCalledOnce()
+    expect(view.router.state.location.pathname).toBe(`/sessions/${POPPED_OUT}`)
+  })
+
+  // The drafts it gives up, joined with ones the last pop-out gave back that it has not filed (a
+  // take that failed), are too large to move. Filed, they are this window's, to send or shorten.
+  it('says why a Pop out is refused for drafts too large to move, and files the returned ones', async () => {
+    const draftKey = keyOf(POPPED_OUT, { position: 'main', projectPath: null })
+    useComposerStore.getState().saveScopedDraft(draftKey, { input: 'typed here', attachments: [] })
+    mocks.openSessionPopOut.mockRejectedValueOnce(
+      electronInvokeError(
+        'session-pop-out:open',
+        'Too large.',
+        RETURNED_DRAFTS_PAST_BOUNDS_ERROR_NAME,
+      ),
+    )
+    const view = await renderMainWindow(`/sessions/${POPPED_OUT}`)
+    await screen.findByLabelText(`Composer for ${POPPED_OUT}`)
+    await waitFor(() => expect(mocks.takeReturnedSessionDrafts).toHaveBeenCalledOnce())
+    const returned: SessionDraftHandover = {
+      drafts: [
+        {
+          position: 'main',
+          projectPath: null,
+          input: 'came back',
+          attachments: [],
+          wagglePreset: null,
+        },
+      ],
+      editedPending: false,
+      previews: [],
+    }
+    mocks.takeReturnedSessionDrafts.mockResolvedValue([
+      { sessionId: POPPED_OUT, returnId: 7, handover: returned },
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
+
+    await waitFor(() =>
+      expect(useUIStore.getState().toastData?.message).toBe(
+        "This session's drafts are too large to move together. Send or shorten a draft, then pop out again.",
+      ),
+    )
+    await waitFor(() =>
+      expect(mocks.takeReturnedSessionDrafts).toHaveBeenLastCalledWith({
+        filed: [{ sessionId: POPPED_OUT, returnId: 7 }],
+      }),
+    )
+    expect(useComposerStore.getState().scopedDrafts[draftKey]?.input).toBe(
+      'typed here\n\ncame back',
     )
     expect(view.router.state.location.pathname).toBe(`/sessions/${POPPED_OUT}`)
   })
