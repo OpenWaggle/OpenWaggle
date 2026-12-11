@@ -73,18 +73,23 @@ function readStartWithPs(pid: number) {
 }
 
 /** A cold PowerShell takes a second or two to start; one that takes this long is given up on. */
-const WINDOWS_READ_LIMIT_MS = 10_000
+const WINDOWS_READ_LIMIT_MS = 20_000
 
 /**
  * Prints the process's creation time as a count of 100-nanosecond steps since 1601 in UTC, which
- * reads the same in every culture and time zone. Prints nothing when no such process runs or it
- * may not be asked about.
+ * reads the same in every culture and time zone. Prints nothing, and an error on standard error,
+ * when no such process runs or it may not be asked about.
+ *
+ * It names no cmdlet, only .NET types. The helper's environment has no `PSModulePath`, and there
+ * Windows PowerShell takes 12 to 15 seconds to find a cmdlet whose module is not loaded yet
+ * (`windows-user-only-security.ts`): with `ConvertFrom-Json` and `Get-Process` no answer came
+ * within the limit. So the request is the process number itself, which needs no JSON reader.
  */
 const WINDOWS_SCRIPT = [
   'param([string]$RequestJson)',
-  '$request = ConvertFrom-Json $RequestJson',
-  '$found = Get-Process -Id $request.processId -ErrorAction Stop',
-  '$found.StartTime.ToFileTimeUtc()',
+  "$ErrorActionPreference = 'Stop'",
+  '$found = [System.Diagnostics.Process]::GetProcessById([int]$RequestJson)',
+  '[Console]::Out.Write($found.StartTime.ToFileTimeUtc().ToString())',
 ].join('\n')
 
 /** The start in what the Windows helper printed, `printed`, or null when that is no count. */
@@ -97,26 +102,48 @@ export function windowsProcessStart(printed: string) {
  * command line for a behaviour shield to judge (`windows-powershell-helper.ts`). Those modules
  * are loaded here, on Windows and on first use, so a child script of the tests that imports this
  * file on another system needs none of what they import.
+ *
+ * Answers the start with everything the helper did, which a test on Windows shows when no start
+ * was read: this cannot be tried on another system.
  */
-async function readWindowsProcessStart(pid: number) {
+export async function askWindowsProcessStart(pid: number) {
   const [{ getWindowsSecurityChildEnv }, helper] = await Promise.all([
     import('../../env.ts'),
     import('../../windows-powershell-helper.ts'),
   ])
   const env = getWindowsSecurityChildEnv()
-  return new Promise<string | null>((resolve) => {
+  const command = helper.windowsPowerShellExecutable(env.SystemRoot)
+  const askedAt = Date.now()
+  return new Promise<{
+    readonly start: string | null
+    readonly command: string
+    readonly tookMs: number
+    readonly stdout: string
+    readonly stderr: string
+    readonly failure: { message: string; code: unknown; killed: unknown; signal: unknown } | null
+  }>((resolve) => {
     const child = execFile(
-      helper.windowsPowerShellExecutable(env.SystemRoot),
+      command,
       [...helper.WINDOWS_POWERSHELL_HELPER_ARGUMENTS],
       { env, timeout: WINDOWS_READ_LIMIT_MS, windowsHide: true },
-      (error, stdout) => {
-        resolve(error ? null : windowsProcessStart(helper.windowsPowerShellHelperOutput(stdout)))
+      (error, stdout, stderr) => {
+        const start = error
+          ? null
+          : windowsProcessStart(helper.windowsPowerShellHelperOutput(stdout))
+        const failure = error
+          ? { message: error.message, code: error.code, killed: error.killed, signal: error.signal }
+          : null
+        resolve({ start, command, tookMs: Date.now() - askedAt, stdout, stderr, failure })
       },
     )
     // A helper that could not start, or ended early, answers through the callback above.
     child.stdin?.on('error', () => undefined)
-    child.stdin?.end(helper.windowsPowerShellHelperInput(WINDOWS_SCRIPT, { processId: pid }))
+    child.stdin?.end(helper.windowsPowerShellHelperInput(WINDOWS_SCRIPT, pid))
   })
+}
+
+async function readWindowsProcessStart(pid: number) {
+  return (await askWindowsProcessStart(pid)).start
 }
 
 /**

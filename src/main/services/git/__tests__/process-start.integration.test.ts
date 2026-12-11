@@ -1,10 +1,15 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CHILD_SCRIPT } from '../../../test-support/script-fixtures'
-import { isSameProcessRunning, ownProcessStart, readProcessStart } from '../process-start'
+import {
+  askWindowsProcessStart,
+  isSameProcessRunning,
+  ownProcessStart,
+  readProcessStart,
+} from '../process-start'
 import { anotherStartThan, SYSTEM_START_SHAPE } from './process-start.test-support'
 
-const TEST_TIMEOUT_MS = 30_000
+const TEST_TIMEOUT_MS = 90_000
 
 /*
  * The system's word on when a process started, read on the system the tests run on: a count of
@@ -29,6 +34,30 @@ describe('when a running process started', () => {
     })
     return child.pid ?? 0
   }
+
+  /*
+   * Runs on Windows only, in the Windows Native Helpers lane: the one place the reader's helper
+   * really starts. When no start is read, the failure shows everything Windows PowerShell did
+   * (its path, how long it took, what it printed, its error and how it ended).
+   */
+  it.runIf(process.platform === 'win32')(
+    'is answered by Windows PowerShell, for this process and for another',
+    async () => {
+      const own = await askWindowsProcessStart(process.pid)
+      expect(own, JSON.stringify(own)).toMatchObject({
+        start: expect.stringMatching(SYSTEM_START_SHAPE),
+        failure: null,
+      })
+
+      const other = await askWindowsProcessStart(await anotherProcess())
+      expect(other, JSON.stringify(other)).toMatchObject({
+        start: expect.stringMatching(SYSTEM_START_SHAPE),
+        failure: null,
+      })
+      expect(other.start).not.toBe(own.start)
+    },
+    TEST_TIMEOUT_MS,
+  )
 
   it(
     'reads in the form this system keeps, and the same each time it is asked',

@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { windowsPowerShellHelperOutput } from '../../../windows-powershell-helper'
-import { isSameProcessRunning, readProcessStart, windowsProcessStart } from '../process-start'
+import {
+  askWindowsProcessStart,
+  isSameProcessRunning,
+  readProcessStart,
+  windowsProcessStart,
+} from '../process-start'
 
 type ChildProcesses = typeof import('node:child_process')
 
@@ -12,8 +17,17 @@ const helper = vi.hoisted(() => {
     options: unknown
     input: string
     prints: string
+    complains: string
     fails: boolean
-  } = { command: '', arguments: [], options: null, input: '', prints: '', fails: false }
+  } = {
+    command: '',
+    arguments: [],
+    options: null,
+    input: '',
+    prints: '',
+    complains: '',
+    fails: false,
+  }
   return state
 })
 
@@ -23,14 +37,16 @@ vi.mock('node:child_process', async (importOriginal) => {
     command: string,
     args: readonly string[],
     options: unknown,
-    done: (error: Error | null, stdout: string) => void,
+    done: (error: Error | null, stdout: string, stderr: string) => void,
   ) => {
     Object.assign(helper, { command, arguments: args, options })
     const stdin = {
       on: () => stdin,
       end: (input: string) => {
         helper.input = input
-        queueMicrotask(() => done(helper.fails ? new Error('timed out') : null, helper.prints))
+        queueMicrotask(() =>
+          done(helper.fails ? new Error('timed out') : null, helper.prints, helper.complains),
+        )
       },
     }
     return { stdin }
@@ -73,7 +89,7 @@ describe('when a Windows process started', () => {
   describe('asked of Windows', () => {
     afterEach(() => {
       vi.restoreAllMocks()
-      Object.assign(helper, { prints: '', fails: false })
+      Object.assign(helper, { prints: '', complains: '', fails: false })
     })
 
     const onWindows = () => vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
@@ -89,7 +105,7 @@ describe('when a Windows process started', () => {
         ...['-NoLogo', '-NoProfile', '-NonInteractive'],
         ...['-Command', '-'],
       ])
-      expect(helper.options).toMatchObject({ timeout: 10_000, windowsHide: true })
+      expect(helper.options).toMatchObject({ timeout: 20_000, windowsHide: true })
     })
 
     it('hands the process number over on standard input, as data in one line', async () => {
@@ -97,9 +113,36 @@ describe('when a Windows process started', () => {
 
       await readProcessStart(4127)
 
-      expect(helper.input.endsWith('\'{"processId":4127}\'\n')).toBe(true)
+      expect(helper.input.endsWith("'4127'\n")).toBe(true)
       expect(helper.input.trimEnd().split('\n')).toHaveLength(1)
       expect(helper.input).toContain('$found.StartTime.ToFileTimeUtc()')
+    })
+
+    /*
+     * The helper starts without `PSModulePath`, and Windows PowerShell then takes 12 to 15 seconds
+     * to find a cmdlet whose module is not loaded: longer than the reader waits. The reader named
+     * `ConvertFrom-Json` and `Get-Process` and read no start on Windows.
+     */
+    it('names no cmdlet for Windows PowerShell to go and find', async () => {
+      onWindows()
+
+      await readProcessStart(4127)
+
+      expect(helper.input).not.toMatch(/\b[A-Z][a-z]+-[A-Z][a-z]+/u)
+      expect(helper.input).toContain('[System.Diagnostics.Process]::GetProcessById(')
+    })
+
+    it('says everything the helper did, for a test on Windows to show', async () => {
+      onWindows()
+      Object.assign(helper, { prints: '', complains: 'no such process', fails: true })
+
+      await expect(askWindowsProcessStart(4127)).resolves.toMatchObject({
+        start: null,
+        command: expect.stringMatching(/powershell\.exe$/u),
+        stdout: '',
+        stderr: 'no such process',
+        failure: { message: 'timed out' },
+      })
     })
 
     it('is unknown when the helper does not answer in time', async () => {
