@@ -299,6 +299,26 @@ describe('returned drafts that would join past a handover’s bounds', () => {
     expect(harness.dependencies.releaseParkedFollowUpEditHolds).not.toHaveBeenCalled()
   })
 
+  // Named as filed, the return's text is in the main window's drafts already: the check made
+  // before another Session's pop-out closes joins it no more than the open does.
+  it('open, closing another Session’s pop-out, once the main window names them as filed', async () => {
+    await returnedWith(handoverOf(draftAt('main', HALF_TEXT)))
+    const [waiting] = await readReturned()
+    const other = await popOut(OTHER_SESSION, draftsWith('typed in the other'))
+    harness.popOutDrafts = draftsWith('typed in the other')
+
+    await openFromMain(
+      handoverOf(draftAt('main', HALF_TEXT)),
+      Reflect.get(Object(waiting), 'returnId'),
+    )
+
+    expect(other.window.isDestroyed()).toBe(true)
+    expect(harness.controller.state()).toEqual({ sessionId: SESSION })
+    expect(harness.controller.readDrafts({ sessionId: SESSION })).toEqual(
+      handoverOf(draftAt('main', HALF_TEXT)),
+    )
+  })
+
   // A pop-out of the Session still closing gives its drafts back only once closed, after the
   // check made before a close: the join is refused then, before the store changes.
   it('refuse the drafts a closing pop-out of the Session gives back as it closes', async () => {
