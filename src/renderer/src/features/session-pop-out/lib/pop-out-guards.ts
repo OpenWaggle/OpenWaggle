@@ -8,6 +8,7 @@ import { createRendererLogger } from '@/shared/lib/logger'
 import { popOutSessionId } from '@/shared/lib/window-role'
 import { useUIStore } from '@/shell/ui-store'
 import { type GuardedLocation, popOutNavigationDecision } from './pop-out-navigation'
+import type { PopOutPosition } from './pop-out-redirect'
 
 /**
  * The Session pop-out's two guards (`docs/specs/session-pop-out.md`, "Renderer: the pop-out"). The
@@ -121,8 +122,6 @@ export function installPopOutStoreGuard(sessionId: SessionId) {
       ),
   })
 }
-
-import type { PopOutPosition } from './pop-out-redirect'
 
 function shownPositionOf(search: object) {
   const branch: unknown = Reflect.get(search, 'branch')

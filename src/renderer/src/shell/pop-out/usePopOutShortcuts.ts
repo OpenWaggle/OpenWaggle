@@ -1,7 +1,6 @@
 import type { SessionId } from '@shared/types/brand'
 import type { ShortcutRules } from '@shared/types/shortcuts'
 import { useRouter } from '@tanstack/react-router'
-import { useMemo } from 'react'
 import { focusPendingRequest } from '@/features/chat/lib'
 import { handOffNewSession } from '@/features/chat/state'
 import { returnPoppedOutSession } from '@/features/session-pop-out/lib'
@@ -93,10 +92,9 @@ export function usePopOutShortcuts(sessionId: SessionId) {
   const router = useRouter()
   const projectPath = useSessionProjectPath()
   const shortcutRules = usePreferencesStore((state) => state.settings.shortcutRules)
-  const rules = useMemo(() => popOutShortcutRules(shortcutRules), [shortcutRules])
   useUnifiedShortcutCapture({
     actions: [],
-    builtInRules: rules,
+    builtInRules: popOutShortcutRules(shortcutRules),
     handlers: popOutShortcutHandlers({
       close: () => {
         void api.closeSessionPopOut({ sessionId }).catch((error: unknown) => {
