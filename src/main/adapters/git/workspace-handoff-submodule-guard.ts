@@ -1,4 +1,6 @@
 import { access, readdir } from 'node:fs/promises'
+import { editedFlaggedFiles } from './workspace-handoff-flagged-files'
+import { readIndexFlags } from './workspace-handoff-index-flags'
 import { readSnapshotCheckout } from './workspace-handoff-manifest'
 import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
 import {
@@ -8,6 +10,7 @@ import {
 } from './workspace-handoff-submodule-refusal'
 import {
   checkoutRoot,
+  indexedSubmodulePaths,
   inspectSubmoduleCheckout,
   submoduleFolder,
   submoduleGit,
@@ -57,6 +60,52 @@ export async function refuseNestedChanges(input: {
   throw new WorkspaceHandoffSubmoduleRefusal('nested-submodule-changed', input.submodulePath, {
     [input.workspace.role]: input.workspace.folder,
     nested: { in: input.workspace.role, path: `${input.submodulePath}/${nested}` },
+  })
+}
+
+/**
+ * The first submodule under the checkout in `folder`, at any depth, that is checked out and has
+ * a file with an edit Git is told not to look at, with that file; null when there is none.
+ */
+async function hiddenEditBelow(
+  folder: string,
+  within: string,
+): Promise<{ readonly path: string; readonly file: string } | null> {
+  const found = await Promise.all(
+    (await indexedSubmodulePaths(folder)).map(async (name) => {
+      const nested = submoduleFolder(folder, name)
+      const head = await submoduleGit(nested, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'])
+      if (head.code !== 0) return null
+      const flags = await readIndexFlags(nested)
+      // Its index is at its HEAD wherever `git status` reads it clean, and a file that shows in
+      // `git status` is refused as a change of the nested submodule already.
+      const [edited] = await editedFlaggedFiles({
+        workingPath: nested,
+        tree: head.stdout.trim(),
+        flags,
+      })
+      const nestedPath = `${within}/${name}`
+      return edited ? { path: nestedPath, file: edited.path } : hiddenEditBelow(nested, nestedPath)
+    }),
+  )
+  return found.find((nested) => nested !== null) ?? null
+}
+
+/**
+ * Refuses a submodule that has, in a submodule of its own at any depth, an edit Git is told not
+ * to look at. `git status` reads such a submodule clean, so nothing else would carry the edit or
+ * say that it stays behind.
+ */
+export async function refuseNestedHiddenEdits(input: {
+  readonly folder: string
+  readonly submodulePath: string
+  readonly workspace: CapturedWorkspace
+}) {
+  const nested = await hiddenEditBelow(input.folder, input.submodulePath)
+  if (nested === null) return
+  throw new WorkspaceHandoffSubmoduleRefusal('nested-submodule-hidden-edit', input.submodulePath, {
+    [input.workspace.role]: input.workspace.folder,
+    nested: { in: input.workspace.role, ...nested },
   })
 }
 

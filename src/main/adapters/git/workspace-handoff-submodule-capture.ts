@@ -10,7 +10,11 @@ import {
   readSnapshotSubmodules,
   type SubmoduleEntry,
 } from './workspace-handoff-manifest'
-import { type CapturedWorkspace, refuseNestedChanges } from './workspace-handoff-submodule-guard'
+import {
+  type CapturedWorkspace,
+  refuseNestedChanges,
+  refuseNestedHiddenEdits,
+} from './workspace-handoff-submodule-guard'
 import { hasFilesGitDoesNotLookAt } from './workspace-handoff-submodule-hidden'
 import {
   namedSubmodule,
@@ -97,6 +101,12 @@ async function captureSubmodule(input: {
       `Submodule ${input.submodulePath} changed while ${namedWorkspace(input.workspace.role, input.workspace.folder)} was captured.`,
     )
   }
+  // Whether or not the submodule itself changed: Git reads it clean with such an edit below it.
+  await refuseNestedHiddenEdits({
+    folder,
+    submodulePath: input.submodulePath,
+    workspace: input.workspace,
+  })
   const layout = submoduleLayout({
     parentGitDir: input.parentGitDir,
     folder,

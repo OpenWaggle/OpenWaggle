@@ -2,14 +2,12 @@ import { readlink } from 'node:fs/promises'
 import path from 'node:path'
 import { runGit } from './run-git'
 import { writeBlobs } from './workspace-handoff-byte-files'
-import { diskEntries, isMode } from './workspace-handoff-disk-entries'
+import { editedFlaggedFiles } from './workspace-handoff-flagged-files'
 import { SNAPSHOT_INDEX_SUBJECT, snapshotCommit, type Trees } from './workspace-handoff-git'
 import { type IndexFlags, indexFlagsRecord, readIndexFlags } from './workspace-handoff-index-flags'
 import {
   checkoutTop,
-  filesAndLinksOf,
   hashFiles,
-  PLAIN_MODE,
   SYMLINK_MODE,
   type TreeChange,
   treeChanges,
@@ -46,11 +44,9 @@ async function keepLinkText(workingPath: string, top: string, name: string) {
 }
 
 /**
- * The files Git is told not to look at (assume-unchanged, skip-worktree) that are on disk and are
- * not what a checkout of `tree` writes, each as an entry of what the disk holds: other bytes,
- * another mode, a symbolic link where a file was or the other way round. The patch does not
- * write them: `patched` are the files it does write, whose bytes are kept already. A file that is
- * not on disk, as a sparse checkout leaves it, has nothing to keep.
+ * The files Git is told not to look at that hold an edit ({@link editedFlaggedFiles}), each as an
+ * entry of what the disk holds, kept in the repository. The patch does not write them: `patched`
+ * are the files it does write, whose bytes are kept already.
  */
 async function hiddenEdits(input: {
   readonly workingPath: string
@@ -59,23 +55,8 @@ async function hiddenEdits(input: {
   readonly patched: ReadonlySet<string>
 }) {
   const { workingPath } = input
-  const names = [...new Set([...input.flags.assumeUnchanged, ...input.flags.skipWorktree])].filter(
-    (name) => !input.patched.has(name),
-  )
-  if (names.length === 0) return []
-  const [stored, onDisk] = await Promise.all([
-    filesAndLinksOf(workingPath, input.tree),
-    diskEntries(workingPath, names, input.tree),
-  ])
-  const edited = names.flatMap((name, index) => {
-    const entry = stored.get(name)
-    const found = onDisk[index]
-    if (entry === undefined || found === null || found === undefined || found === 'other') return []
-    if (isMode(found.mode, entry.mode) && found.stored === entry.object) return []
-    // A checkout that does not track modes holds a file under the mode Git stores for it.
-    const mode = found.mode ?? (entry.mode === SYMLINK_MODE ? PLAIN_MODE : entry.mode)
-    return [{ path: name, mode }]
-  })
+  const edited = await editedFlaggedFiles(input)
+  if (edited.length === 0) return []
   const unnameable = edited.find((edit) => edit.path.includes('\n'))
   if (unnameable) {
     throw new Error(

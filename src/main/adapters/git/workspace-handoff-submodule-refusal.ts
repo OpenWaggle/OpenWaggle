@@ -12,7 +12,12 @@ export interface RefusalWorkspaces {
   readonly source?: string | null
   readonly target?: string | null
   /** The Workspace whose capture found a changed nested submodule, and that submodule's path. */
-  readonly nested?: { readonly in: WorkspaceRole; readonly path: string }
+  readonly nested?: {
+    readonly in: WorkspaceRole
+    readonly path: string
+    /** The file there that holds an edit Git is told not to look at. */
+    readonly file?: string
+  }
 }
 
 /** "the source Workspace (/its/folder)": the folder tells two checkouts of one project apart. */
@@ -37,6 +42,11 @@ const SENTENCES = {
   'nested-submodule-changed': (submodule: string, workspaces: RefusalWorkspaces) => {
     const nested = workspaces.nested?.path ?? ''
     return `Submodule ${submodule} in ${named(workspaces.nested?.in ?? 'source', workspaces)} has a submodule of its own, ${nested}, with changes or at another commit. A handoff carries submodules one level deep: commit or discard the changes in ${nested} there first.`
+  },
+  'nested-submodule-hidden-edit': (submodule: string, workspaces: RefusalWorkspaces) => {
+    const nested = workspaces.nested?.path ?? ''
+    const file = workspaces.nested?.file ?? ''
+    return `Submodule ${submodule} in ${named(workspaces.nested?.in ?? 'source', workspaces)} has a submodule of its own, ${nested}, where file ${file} has changes that Git is told not to look at (assume-unchanged or skip-worktree). A handoff carries submodules one level deep: commit or discard the changes to ${file} in ${nested} there first.`
   },
   'target-has-edits': (submodule: string, workspaces: RefusalWorkspaces) =>
     `Submodule ${submodule} has uncommitted changes of its own in ${named('target', workspaces)}. Commit or discard them there first.`,
