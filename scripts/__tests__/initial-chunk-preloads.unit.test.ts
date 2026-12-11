@@ -52,6 +52,24 @@ describe('initialChunkFiles', () => {
     ).toEqual(['assets/shiki/langs/markdown.js', 'assets/shiki/langs/css.js'])
   })
 
+  // On Windows the page comes from `path.resolve` with backslashes and Vite's ids have forward
+  // slashes: every renderer build there threw, with no entry built from the page.
+  it("finds a Windows page's entry, whose id has forward slashes", () => {
+    const windows = {
+      'assets/index.js': {
+        type: 'chunk',
+        isEntry: true,
+        facadeModuleId: 'C:/repo/src/renderer/index.html',
+        imports: ['assets/react.js'],
+      },
+      'assets/react.js': { type: 'chunk' },
+    } as const
+    expect([...initialChunkFiles(windows, 'C:\\repo\\src\\renderer\\index.html')].sort()).toEqual([
+      'assets/index.js',
+      'assets/react.js',
+    ])
+  })
+
   it('fails when no entry is built from the page', () => {
     expect(() => initialChunkFiles(bundle, '/repo/src/renderer/other.html')).toThrow(
       'No entry chunk is built from /repo/src/renderer/other.html',

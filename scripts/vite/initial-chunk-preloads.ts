@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite'
+import { comparablePath } from './comparable-path'
 
 /** The part of a Rolldown output chunk this plugin reads. */
 interface BundleFile {
@@ -11,12 +12,18 @@ interface BundleFile {
 /**
  * Every chunk the page's entry imports statically, the entry included: what `index.html` has
  * loaded and evaluated before any of the renderer's code can call `import()`. `page` is the HTML
- * input. Other entry chunks are not loaded by the page: the Shiki grammars, themes and engines that
- * `shared-shiki-resources.ts` emits are entries too, and load only when a highlighter imports them.
+ * input, as `path.resolve` gives it: with backslashes on Windows, where Vite's ids have forward
+ * slashes, so both are compared as `comparablePath`. Other entry chunks are not loaded by the page:
+ * the Shiki grammars, themes and engines that `shared-shiki-resources.ts` emits are entries too, and
+ * load only when a highlighter imports them.
  */
 export function initialChunkFiles(bundle: Readonly<Record<string, BundleFile>>, page: string) {
+  const pageId = comparablePath(page)
   const pending = Object.entries(bundle).flatMap(([file, output]) =>
-    output.type === 'chunk' && output.isEntry === true && output.facadeModuleId === page
+    output.type === 'chunk' &&
+    output.isEntry === true &&
+    typeof output.facadeModuleId === 'string' &&
+    comparablePath(output.facadeModuleId) === pageId
       ? [file]
       : [],
   )
