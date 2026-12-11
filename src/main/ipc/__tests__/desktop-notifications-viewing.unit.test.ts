@@ -36,14 +36,13 @@ vi.mock('../../desktop-notification-presenter', () => ({
   requestDesktopNotificationPermission: vi.fn(),
   sendTestDesktopNotification: vi.fn(),
 }))
-// The window with keyboard focus, which only Electron knows.
-vi.mock('../../desktop-ui', () => ({
-  openSystemNotificationSettings: vi.fn(),
-  getFocusedBrowserWindow: () => fakes.focus.window,
-  getFocusedRendererWindow: () => fakes.focus.window,
+// The window with keyboard focus, which only Electron knows, at the desktop shell's port.
+vi.mock('../../desktop-shell/desktop-windows', () => ({
+  desktopWindows: { focused: () => fakes.focus.window },
 }))
 vi.mock('../../application/settings-operations', () => ({ getSettingsOperation: vi.fn() }))
-// Every decode the handler makes is recorded, so a test sees whether it decoded at all.
+// Every decode the handler makes is recorded, so a test sees whether it decoded at all. A counting
+// Proxy argument cannot show it: the Session id is a string, whose decode reads no property.
 vi.mock('@shared/schema', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@shared/schema')>()
   return {
@@ -110,6 +109,23 @@ describe('a window reports the Session it shows', () => {
 
     await report(main.webContents, null)
     expect(viewingIn(main)).toBeNull()
+  })
+
+  // The focused window is read at the desktop shell's port: a pop-out reads as itself, and a window
+  // with no app page, as a picture-in-picture viewer, stands for the main window.
+  it('is read from the focused renderer window, or the main window for another', async () => {
+    const main = openWindow()
+    registerMainWindow(main.window)
+    const popOut = openWindow()
+    registerPopOutWindow(popOut.window, SessionId('session-2'))
+    await report(main.webContents, 'session-1')
+    await report(popOut.webContents, 'session-2')
+
+    expect([viewingIn(main), viewingIn(popOut), viewingIn(openWindow())]).toEqual([
+      SessionId('session-1'),
+      SessionId('session-2'),
+      SessionId('session-1'),
+    ])
   })
 
   it('is ignored from a window that is not a renderer window, whatever it sent', async () => {
