@@ -892,7 +892,6 @@ monitors in the main window. Not before version 1 has real use.
 Problems found while building the pop-out, left for changes of their own.
 
 - A failed turn's error card and Retry are lost on a Session switch, reload, pop-out or return.
-- In the composer, the second Up repeats the recalled prompt instead of going back further.
 - Edit on a queued message leaves focus on the Edit button, so typing goes nowhere.
 - A provider catalog read before Pi's model registry settles shows stale models in both windows.
 - Browser preview owners stay registered after a main-window reload, so cleanup sees them open.

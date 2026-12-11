@@ -88,8 +88,8 @@ These keys cannot be changed. If you give another command `Cmd/Ctrl+F` or `Cmd/C
 | --- | --- | --- | --- |
 | `Enter` | `Enter` | Sends the message | Message box |
 | `Shift+Enter` | `Shift+Enter` | Starts a new line | Message box |
-| `ArrowUp` | `ArrowUp` | Recalls your previous message | Message box, cursor at the start |
-| `ArrowDown` | `ArrowDown` | Recalls your next message | Message box, cursor at the end |
+| `ArrowUp` | `ArrowUp` | Recalls your previous message | Message box, cursor at the start, or at the end of a recalled message you have not edited |
+| `ArrowDown` | `ArrowDown` | Recalls your next message, back to your draft | Message box, cursor at the end |
 | `Escape` | `Escape` | Stops editing a queued message | Message box, while editing a queued message |
 | `Cmd+F` | `Ctrl+F` | Filters projects and sessions | Outside Settings |
 | `Escape` | `Escape` | Clears the filter | Sidebar filter field |
