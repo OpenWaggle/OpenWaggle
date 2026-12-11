@@ -50,6 +50,15 @@ export function isMode(found: Pick<DiskEntry, 'mode' | 'mayStandForLink'>, wante
   return found.mode === null || found.mode === wanted
 }
 
+/**
+ * The object of what is on disk as a checkout writes a path of the mode `wanted`. A link's text
+ * goes through no filter and no line-ending rule, and neither does the plain file that stands
+ * for a link in a checkout that makes none: Git writes that file with the link's text as it is.
+ */
+export function objectAs(found: Pick<DiskEntry, 'raw' | 'stored'>, wanted: string) {
+  return wanted === SYMLINK_MODE ? found.raw : found.stored
+}
+
 /** Whether a setting of the checkout that is on unless it says otherwise is on. */
 async function isOn(workingPath: string, setting: string) {
   const read = await runGit(workingPath, ['config', '--type=bool', '--get', setting])

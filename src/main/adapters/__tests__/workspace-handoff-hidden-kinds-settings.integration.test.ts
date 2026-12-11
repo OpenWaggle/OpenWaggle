@@ -186,6 +186,78 @@ describe('a Workspace handoff of an edit Git is told not to look at, where Git d
       REAL_GIT_TEST_TIMEOUT_MS,
     )
 
+    /** Puts `current` under a filter of the person's, as an attribute file of their own does. */
+    async function filterTheLink(clean: string) {
+      await fs.writeFile(
+        path.join(repository, '.git', 'info', 'attributes'),
+        'current filter=own\n',
+      )
+      await git(repository, ['config', 'filter.own.clean', clean])
+      await git(repository, ['config', 'filter.own.smudge', 'cat'])
+    }
+
+    // Through the filter the file reads as the link Git stores. Git writes a link's text through
+    // no filter, so what a checkout writes there is another file than the one on disk.
+    it(
+      'brings a retargeted link whose file reads through a filter as the link Git stores',
+      async () => {
+        await filterTheLink('sed s,src/e.txt,old.txt,')
+
+        const target = await handOffToNewWorktree({ temporaryRoot, repository })
+
+        expect(await kinds(target)).toEqual(CARRIED)
+      },
+      REAL_GIT_TEST_TIMEOUT_MS,
+    )
+
+    // The other way round: the target's file is the link as Git stores it, and reads otherwise
+    // through the filter. It is no edit of the target's own.
+    it(
+      'takes a target’s link that reads otherwise through a filter for what a checkout wrote',
+      async () => {
+        await fs.writeFile(path.join(repository, 'current'), 'old.txt')
+        const target = await existingCheckout()
+        await git(target, ['update-index', '--assume-unchanged', 'current'])
+        await filterTheLink('tr a-z A-Z')
+
+        await expect(handOffAndRollBack(target)).resolves.toEqual({
+          ...CARRIED,
+          current: 'a plain file: old.txt',
+        })
+      },
+      REAL_GIT_TEST_TIMEOUT_MS,
+    )
+
+    // The same for the file the handoff writes over: it is what a checkout wrote there.
+    it(
+      'writes a retargeted link over a target’s link that reads otherwise through a filter',
+      async () => {
+        const target = await existingCheckout()
+        await git(target, ['update-index', '--assume-unchanged', 'current'])
+        const before = await kinds(target)
+        await filterTheLink('tr a-z A-Z')
+
+        await expect(handOffAndRollBack(target)).resolves.toEqual(CARRIED)
+
+        expect(await kinds(target)).toEqual(before)
+      },
+      REAL_GIT_TEST_TIMEOUT_MS,
+    )
+
+    // A link's text is bytes, and need not be text in any encoding.
+    it(
+      'brings a retargeted link byte for byte',
+      async () => {
+        const bytes = Buffer.from([0x73, 0x72, 0x63, 0x2f, 0xff, 0xfe, 0x00, 0x80])
+        await fs.writeFile(path.join(repository, 'current'), bytes)
+
+        const target = await handOffToNewWorktree({ temporaryRoot, repository })
+
+        await expect(fs.readFile(path.join(target, 'current'))).resolves.toEqual(bytes)
+      },
+      REAL_GIT_TEST_TIMEOUT_MS,
+    )
+
     // The link's own file is untouched: only the other edit travels.
     it(
       'leaves a marked link nobody retargeted as the file that stands for it',

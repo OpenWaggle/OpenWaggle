@@ -1,5 +1,5 @@
 import { type FileKind, writeBlobs } from './workspace-handoff-byte-files'
-import { diskEntries, isMode } from './workspace-handoff-disk-entries'
+import { diskEntries, isMode, objectAs } from './workspace-handoff-disk-entries'
 import { readSnapshotIndexFlags } from './workspace-handoff-index-flags'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { checkOutFilesFromTree } from './workspace-handoff-lfs'
@@ -94,7 +94,9 @@ export async function planHiddenEdits(input: Snapshot & { readonly checkedOutAt?
     if (found === 'other') return 'other'
     if (isMode(found, edit.newMode) && found.raw === edit.newObject) return 'bytes'
     const asWritten =
-      written !== undefined && isMode(found, written.mode) && found.stored === written.object
+      written !== undefined &&
+      isMode(found, written.mode) &&
+      objectAs(found, written.mode) === written.object
     return asWritten ? 'checkout' : 'other'
   }
   return edits.map((edit, index) => {

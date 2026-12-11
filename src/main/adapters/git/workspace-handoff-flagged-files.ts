@@ -1,4 +1,4 @@
-import { diskEntries, isMode } from './workspace-handoff-disk-entries'
+import { diskEntries, isMode, objectAs } from './workspace-handoff-disk-entries'
 import { type IndexFlags, readIndexFlags } from './workspace-handoff-index-flags'
 import { filesAndLinksOf, indexEntries, PLAIN_MODE } from './workspace-handoff-tree-files'
 
@@ -34,7 +34,7 @@ async function editedAmong(
     const found = onDisk[index]
     if (entry === undefined || found === null || found === undefined || found === 'other') return []
     const sameKind = isMode(found, entry.mode)
-    if (sameKind && found.stored === entry.object) return []
+    if (sameKind && objectAs(found, entry.mode) === entry.object) return []
     // Other bytes under the mode Git stores, which is the one Git reads where it does not take
     // modes or links from disk. Otherwise the kind the disk shows.
     const mode = sameKind ? entry.mode : (found.mode ?? PLAIN_MODE)

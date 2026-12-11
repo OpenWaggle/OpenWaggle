@@ -1,4 +1,4 @@
-import { lstat, readFile, readlink } from 'node:fs/promises'
+import { lstat, readlink } from 'node:fs/promises'
 import path from 'node:path'
 import { runGit } from './run-git'
 import { writeBlobs } from './workspace-handoff-byte-files'
@@ -41,9 +41,10 @@ function carriesBytes(change: TreeChange) {
 async function keepLinkText(workingPath: string, top: string, name: string) {
   const file = path.join(top, name)
   const isLink = (await lstat(file)).isSymbolicLink()
-  const kept = await runGit(workingPath, ['hash-object', '-w', '--stdin'], {
-    input: isLink ? await readlink(file) : await readFile(file, 'utf8'),
-  })
+  // The file that stands for a link is kept byte for byte: Git reads its bytes as the text.
+  const kept = isLink
+    ? await runGit(workingPath, ['hash-object', '-w', '--stdin'], { input: await readlink(file) })
+    : await runGit(top, ['hash-object', '-w', '--no-filters', '--', name])
   if (kept.code !== 0) throw new Error(`Keeping a link's text failed: ${kept.stderr.trim()}`)
   return kept.stdout.trim()
 }
