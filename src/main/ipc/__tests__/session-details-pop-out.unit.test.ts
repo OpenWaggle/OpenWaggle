@@ -84,7 +84,8 @@ describe('the Archived list’s removals', () => {
       [OTHER, 'delete'],
     ])
 
-    const after = options?.afterRemote?.(undefined, [SESSION, OTHER])
+    const answer = { deleted: [SESSION, OTHER], skipped: [], missing: [], failed: [] }
+    const after = options?.afterRemote?.(answer, [SESSION, OTHER])
     if (after) await Effect.runPromise(after)
     expect(access.discard.mock.calls).toEqual([
       [SESSION, 'delete'],
@@ -93,6 +94,79 @@ describe('the Archived list’s removals', () => {
     options?.afterRemoteFailure?.([SESSION])
     expect(access.settle).toHaveBeenCalledExactlyOnceWith(SESSION, 'delete')
   })
+
+  // Regression: the Host answers which Sessions it skipped, and their pop-outs closed anyway.
+  it.each([
+    [
+      'Delete',
+      'sessions:delete-archived-sessions',
+      'delete',
+      [SESSION, OTHER],
+      { deleted: [SESSION], skipped: [OTHER], missing: [], failed: [], keptChatFolders: [] },
+    ],
+    [
+      'Delete, failed',
+      'sessions:delete-archived-sessions',
+      'delete',
+      [SESSION, OTHER],
+      {
+        deleted: [SESSION],
+        skipped: [],
+        missing: [],
+        failed: [{ sessionId: OTHER, message: 'x' }],
+      },
+    ],
+    [
+      'Archive again',
+      'sessions:set-archived-items',
+      'archive',
+      {
+        archived: true,
+        items: [
+          { ref: { kind: 'session', sessionId: SESSION } },
+          { ref: { kind: 'session', sessionId: OTHER } },
+        ],
+      },
+      {
+        changed: [{ ref: { kind: 'session', sessionId: SESSION }, archivedAt: null }],
+        skipped: [{ kind: 'session', sessionId: OTHER }],
+        failed: [],
+      },
+    ],
+  ])(
+    '%s closes only the pop-outs of Sessions the Host removed, and unmarks the rest',
+    async (_name, channel, kind, request, answer) => {
+      const options = captured.get(channel)
+      options?.prepareRemoteArgs?.({}, request)
+
+      const after = options?.afterRemote?.(answer, request)
+      if (after) await Effect.runPromise(after)
+
+      expect(access.discard.mock.calls).toEqual([[SESSION, kind]])
+      expect(access.settle.mock.calls).toEqual([[OTHER, kind]])
+    },
+  )
+
+  it.each([
+    ['sessions:delete-archived-sessions', [SESSION], 'delete'],
+    [
+      'sessions:set-archived-items',
+      { archived: true, items: [{ ref: { kind: 'session', sessionId: SESSION } }] },
+      'archive',
+    ],
+  ] as const)(
+    '%s closes no pop-out for an answer it cannot read',
+    async (channel, request, kind) => {
+      const options = captured.get(channel)
+      options?.prepareRemoteArgs?.({}, request)
+
+      const after = options?.afterRemote?.(undefined, request)
+      if (after) await Effect.runPromise(after)
+
+      expect(access.discard).not.toHaveBeenCalled()
+      expect(access.settle).toHaveBeenCalledExactlyOnceWith(SESSION, kind)
+    },
+  )
 
   it('marks the Sessions "Archive again" names, and nothing for a restore or a branch', () => {
     const options = captured.get('sessions:set-archived-items')

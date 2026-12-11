@@ -1,5 +1,9 @@
-import { safeDecodeUnknown } from '@shared/schema'
-import { archivedItemsChangeSchema, archivedSessionIdsSchema } from '@shared/schemas/archived-items'
+import { Schema, safeDecodeUnknown } from '@shared/schema'
+import {
+  archivedItemRefSchema,
+  archivedItemsChangeSchema,
+  archivedSessionIdsSchema,
+} from '@shared/schemas/archived-items'
 import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
@@ -20,6 +24,7 @@ import type { UserRemovalKind } from '../session-pop-out-removal'
 function removalHooks<Args extends readonly unknown[]>(
   kind: UserRemovalKind,
   sessionIdsOf: (...args: Args) => readonly SessionId[],
+  removedByAnswer: (result: unknown) => ReadonlySet<string> | 'all-named' = () => 'all-named',
 ) {
   return {
     prepareRemoteArgs: (_event: IpcInvocation, ...args: Args) => {
@@ -28,9 +33,16 @@ function removalHooks<Args extends readonly unknown[]>(
       }
       return args
     },
-    afterRemote: (_result: unknown, ...args: Args) =>
+    afterRemote: (result: unknown, ...args: Args) =>
       Effect.sync(() => {
-        for (const sessionId of sessionIdsOf(...args)) discardRemovedSessionPopOut(sessionId, kind)
+        const removed = removedByAnswer(result)
+        for (const sessionId of sessionIdsOf(...args)) {
+          if (removed === 'all-named' || removed.has(sessionId)) {
+            discardRemovedSessionPopOut(sessionId, kind)
+          } else {
+            settleUserRemovalOfSessionPopOut(sessionId, kind)
+          }
+        }
       }),
     afterRemoteFailure: (...args: Args) => {
       for (const sessionId of sessionIdsOf(...args)) {
@@ -54,10 +66,40 @@ function deletedArchivedSessionIds(sessionIds: unknown) {
   return decoded.success ? decoded.data : []
 }
 
-/** The removal channels' hooks, by channel. */
+/*
+ * The Archived list's channels answer instead of throwing: a Session whose state moved elsewhere
+ * (restored in another window) is skipped, and one can fail alone. Only the Sessions the answer
+ * names as archived or deleted lose their pop-out; an answer that cannot be read names none.
+ */
+const archivedAgainAnswerSchema = Schema.Struct({
+  changed: Schema.Array(Schema.Struct({ ref: archivedItemRefSchema })),
+})
+const deletedArchivedAnswerSchema = Schema.Struct({ deleted: Schema.Array(Schema.String) })
+
+function archivedAgainByAnswer(result: unknown) {
+  const decoded = safeDecodeUnknown(archivedAgainAnswerSchema, result)
+  if (!decoded.success) return new Set<string>()
+  return new Set(
+    decoded.data.changed.flatMap(({ ref }) => (ref.kind === 'session' ? [ref.sessionId] : [])),
+  )
+}
+
+function deletedArchivedByAnswer(result: unknown) {
+  const decoded = safeDecodeUnknown(deletedArchivedAnswerSchema, result)
+  return new Set(decoded.success ? decoded.data.deleted : [])
+}
+
+/**
+ * The removal channels' hooks, by channel. A single archive or delete throws when the Host
+ * refuses it, so its answer means the Session it names is removed.
+ */
 export const sessionPopOutRemovalHooks = {
   archive: removalHooks('archive', (sessionId: SessionId) => [sessionId]),
   delete: removalHooks('delete', (sessionId: SessionId) => [sessionId]),
-  setArchivedItems: removalHooks('archive', archivedSessionIds),
-  deleteArchivedSessions: removalHooks('delete', deletedArchivedSessionIds),
+  setArchivedItems: removalHooks('archive', archivedSessionIds, archivedAgainByAnswer),
+  deleteArchivedSessions: removalHooks(
+    'delete',
+    deletedArchivedSessionIds,
+    deletedArchivedByAnswer,
+  ),
 }

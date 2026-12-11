@@ -222,7 +222,9 @@ The flows:
 5. Archive and delete (decision 20). The four removal channels take hooks from
    `ipc/session-removal-pop-out-hooks.ts`. Each marks the named Sessions before the Host call
    (`expectUserRemoval`), closes their pop-out as `discarded` once the Host answers
-   (`discardSession`), and clears the mark when it refuses (`settleUserRemoval`).
+   (`discardSession`), and clears the mark when it refuses (`settleUserRemoval`). From Archived
+   items only the Sessions the answer names as archived or deleted close (`removedByAnswer`), and
+   an answer that does not decode closes none.
    - A Host `deleted` event closes the pop-out as `session-gone`
      (`session-host-renderer-bridge.ts`), and an `archived` event alone leaves it open with
      `ArchivedSessionNotice`.
@@ -893,4 +895,3 @@ monitors in the main window. Not before version 1 has real use.
 Problems found while building the pop-out, left for changes of their own.
 
 - A provider catalog read before Pi's model registry settles shows stale models in both windows.
-- Settings > Archived items closes a pop-out even when the Host skipped its Session.
