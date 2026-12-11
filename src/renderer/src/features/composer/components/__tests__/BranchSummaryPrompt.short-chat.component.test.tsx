@@ -87,4 +87,16 @@ describe('the branch summary choices in a short chat', () => {
     expect(screen.getByText('Keep context from the abandoned branch?')).toHaveClass('min-w-24')
     expect(line).toBeTruthy()
   })
+
+  // The line was 48px, not the 40px of the dock's other lines: its card's py-2 won over its py-0.
+  it('start as a line with no padding above or below, and open with it', () => {
+    renderInShortChat()
+    const line = screen.getByRole('group', { name: /^Branch summary\./ })
+    expect(line.className).not.toMatch(/\b(py|pt|pb)-/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show branch summary choices' }))
+
+    const card = screen.getByText('Branch summary').closest('[data-docked-header]')?.parentElement
+    expect(card?.className.match(/\b(py|pt|pb)-\S+/g)).toEqual(['pt-2'])
+  })
 })

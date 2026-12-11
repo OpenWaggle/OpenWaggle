@@ -18,7 +18,7 @@ interface QueuedMessageEditBarProps {
 // With a coarse pointer the bar is at least 44px tall: Cancel's 40px hit area reached 3px above
 // the composer, over the bottom of the queue's line with its toggle.
 const ABOVE_TEXT_CLASS =
-  'flex items-center gap-1.5 border-b border-border px-4 py-1.5 chat-small:py-1 chat-short:py-0 pointer-coarse:min-h-touch-bar'
+  'flex items-center gap-1.5 border-b border-border px-4 py-1.5 chat-small:py-1 pointer-coarse:min-h-touch-bar'
 
 const PHASE_COPY = {
   beginning: 'Opening queued message…',

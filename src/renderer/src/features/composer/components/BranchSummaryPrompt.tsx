@@ -98,8 +98,12 @@ function BranchSummaryQuestion({
   return <div className={cn('text-text-tertiary wrap-anywhere', className)}>{modeCopy(mode)}</div>
 }
 
+/**
+ * The card without its padding: `cn` only joins classes, and of two utilities for one property the
+ * stylesheet's order wins, not the later class, so each use gives its padding whole.
+ */
 const CARD_CLASS =
-  'mb-2 rounded-3xl border border-accent/20 bg-accent/7 px-3 py-2 text-xs text-text-secondary'
+  'mb-2 rounded-3xl border border-accent/20 bg-accent/7 text-xs text-text-secondary'
 /** With a coarse pointer the buttons are whole 40px targets, 8px apart. */
 const BUTTON_ROW_CLASS = 'justify-end gap-1.5 pointer-coarse:gap-2'
 const FOLD_LABELS = {
@@ -180,7 +184,7 @@ function BranchSummaryCard({
     return (
       <DockedCardLine
         ref={cardRef}
-        className={cn(CARD_CLASS, 'py-0 pr-1')}
+        className={cn(CARD_CLASS, 'pr-1 pl-3')}
         description={`Branch summary. ${modeCopy(mode)}`}
         icon={<GitBranch aria-hidden="true" className="size-3.5 shrink-0 text-accent" />}
         label={
@@ -206,7 +210,11 @@ function BranchSummaryCard({
     choiceLayout.pinned ? cn(PINNED_ROW_CLASS, toggled ? '-mr-1 pr-1' : '-mr-3 pr-3') : 'mt-2',
   )
   return (
-    <div className={cn(CARD_CLASS, toggled && 'pr-1 pb-0')} onFocus={layout.onFocus} ref={cardRef}>
+    <div
+      className={cn(CARD_CLASS, toggled ? 'pt-2 pr-1 pl-3' : 'px-3 py-2')}
+      onFocus={layout.onFocus}
+      ref={cardRef}
+    >
       <BranchSummaryHeading layout={layout} mode={mode} toggled={toggled} />
 
       {mode === 'choice' ? (
