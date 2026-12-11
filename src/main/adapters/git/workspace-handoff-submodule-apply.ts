@@ -13,6 +13,7 @@ import {
   submoduleMatchesSeed,
 } from './workspace-handoff-submodule-carry'
 import { carryHidden } from './workspace-handoff-submodule-hidden'
+import { lfsSettingArguments, ownLfsSettings } from './workspace-handoff-submodule-lfs-settings'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
@@ -29,7 +30,8 @@ function exists(target: string) {
  * Creates the submodule's repository under the target's `modules` and connects its folder to it.
  * `--template=` leaves the new repository without a hook, and nothing here runs `git submodule`,
  * so no command from `.gitmodules` or from `submodule.<name>.update` runs either. Its `origin` is
- * the URL the source's has; the commits come from the source's repository on disk.
+ * the URL the source's has; the commits come from the source's repository on disk. Of the
+ * settings the source's repository keeps for itself, it gets the ones of Git LFS and no other.
  */
 async function createSubmoduleRepository(progress: CarryProgress) {
   const { carry } = progress
@@ -50,6 +52,14 @@ async function createSubmoduleRepository(progress: CarryProgress) {
   )
   const worktree = path.relative(carry.moduleDir, carry.folder)
   await carryGit(carry, ['config', 'core.worktree', worktree], 'Configuring')
+  // Git LFS as the source's repository of the submodule has it set up for itself alone. One
+  // setting at a time: each write locks the config file.
+  const settings = await ownLfsSettings(carry.entry.gitDir)
+  await settings.reduce(
+    (written, setting) =>
+      written.then(() => carryGit(carry, lfsSettingArguments(setting), 'Configuring')),
+    Promise.resolve(''),
+  )
   if (carry.entry.originUrl === null) return
   // "--" keeps a URL that starts with a dash from being read as an option.
   await carryGit(carry, ['config', '--', 'remote.origin.url', carry.entry.originUrl], 'Configuring')

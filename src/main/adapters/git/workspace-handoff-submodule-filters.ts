@@ -7,6 +7,7 @@ import {
   missingFilterSentence,
 } from './workspace-handoff-required-filters'
 import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
+import { gitWithLfsFilter, ownLfsSettings } from './workspace-handoff-submodule-lfs-settings'
 import { namedSubmodule } from './workspace-handoff-submodule-refusal'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 import {
@@ -59,9 +60,16 @@ async function filtersAt(repository: string, commit: string, paths: readonly str
 async function filterThatCannotWrite(carry: SubmoduleCarry, outsideEveryRepository: string) {
   const { entry } = carry
   // As the submodule's repository in the target reads its settings. One the carry is still to
-  // create has the settings the person keeps for every repository, and no others.
-  const settingsOf = carry.target === null ? outsideEveryRepository : carry.folder
-  const missing = await missingFilterPrograms(settingsOf, 'smudge', submoduleGit)
+  // create has the settings the person keeps for every repository, and the ones of Git LFS
+  // that the source's repository keeps for itself, which the carry copies.
+  const missing =
+    carry.target === null
+      ? await missingFilterPrograms(
+          outsideEveryRepository,
+          'smudge',
+          gitWithLfsFilter(await ownLfsSettings(entry.gitDir)),
+        )
+      : await missingFilterPrograms(carry.folder, 'smudge', submoduleGit)
   if (missing.length === 0) return null
   const [checkedOut, patched] = await Promise.all([
     filesCheckedOut(carry),
