@@ -618,7 +618,7 @@ Budgets against `performance/perf-budgets.json` on `main`, each changed by
 
 | Budget | Main | Now | Step | Why |
 | --- | --- | --- | --- | --- |
-| `main.startup.<mode>.bytes`, five modes (`gui`, `session-host`, `hive`, `run`, `mcp`) | 9,764,864 | 9,830,400 | +65,536 | The pop-out's main code in the one main bundle (measured 9,785,044) |
+| `main.startup.<mode>.bytes`, five modes (`gui`, `session-host`, `hive`, `run`, `mcp`) | 9,764,864 | 9,830,400 | +65,536 | The pop-out's main code in the one main bundle (measured 9,784,696) |
 | `main.startup.modules` | 5,056 | 5,072 | +16 | The pop-out's 19 main modules, two from its fixes and one split out of `typed-ipc.ts` |
 | `preload.bytes` | 25,088 | 26,368 | +1,280 | The pop-out's preload API, 14 typed calls |
 | `renderer.initial.entry.bytes` | 245,760 | 241,664 | -4,096 | Preload lists without what `index.html` loaded |
