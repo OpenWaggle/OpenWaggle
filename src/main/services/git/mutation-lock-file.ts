@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { isSameProcessRunning, ownProcessStart } from './process-start'
+import { isSameProcessRunning, ownProcessStart } from './process-start.ts'
 
 /*
  * The repository's mutation lock between processes. Each OpenWaggle installation and profile has
