@@ -1,4 +1,5 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
+import { isGitlinkSection } from '@shared/utils/gitlink-section'
 
 export type FileChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed'
 
@@ -61,17 +62,13 @@ export function modeOnlyChangeNote(file: GitFileDiff) {
   return from === undefined || to === undefined ? 'Mode changed' : `Mode ${from} → ${to}`
 }
 
-/** The mode Git gives a submodule's entry (a gitlink), on its index or mode lines. */
-const GITLINK_MODE_LINE =
-  /^(?:index [0-9a-f]+\.\.[0-9a-f]+|(?:new|deleted) file mode|old mode|new mode) 160000$/m
-
 /**
- * A change of a submodule's commit (a gitlink), as its patch's index or mode line says. Git
- * writes it as "-Subproject commit <old>" and "+Subproject commit <new>", which are no lines of
- * a file, so it has no line counts.
+ * A change of a submodule (a gitlink): its commit moved, or its checkout holds edits
+ * (`isGitlinkSection`). Its "Subproject commit" lines are no lines of a file, so it has no line
+ * counts.
  */
 export function isSubmoduleChange(file: GitFileDiff) {
-  return file.omitted === undefined && GITLINK_MODE_LINE.test(file.diff)
+  return file.omitted === undefined && isGitlinkSection(file.diff)
 }
 
 /** What a file without lines to show says instead, where a binary file says "Binary". */

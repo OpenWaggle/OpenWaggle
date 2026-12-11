@@ -71,6 +71,14 @@ const SUBMODULE = {
   diff: 'diff --git a/lib b/lib\nindex 16a15d7..b1d8b02 160000\n--- a/lib\n+++ b/lib\n@@ -1 +1 @@\n-Subproject commit 16a15d7245fda576d4799698f8cbe3e21c3bdffe\n+Subproject commit b1d8b02958fbb3de078fd24e8d7f7a81c7429dff\n',
 } satisfies GitFileDiff
 
+/** A submodule whose commit stayed and whose checkout holds edits: Git writes no index line. */
+const DIRTY_SUBMODULE = {
+  path: 'tools',
+  additions: 1,
+  deletions: 1,
+  diff: 'diff --git a/tools b/tools\n--- a/tools\n+++ b/tools\n@@ -1 +1 @@\n-Subproject commit 16a15d7245fda576d4799698f8cbe3e21c3bdffe\n+Subproject commit 16a15d7245fda576d4799698f8cbe3e21c3bdffe-dirty\n',
+} satisfies GitFileDiff
+
 const BINARY = {
   path: 'bin.dat',
   additions: 0,
@@ -185,11 +193,11 @@ describe('the counts in a Changes card header', () => {
    * are no lines of a file. Its card has no counts and says "Submodule", as a binary card says
    * "Binary".
    */
-  it('shows none for a submodule, and says Submodule', async () => {
-    const view = renderCards([SUBMODULE, BOTH])
+  it('shows none for a submodule, moved or holding edits, and says Submodule', async () => {
+    const view = renderCards([SUBMODULE, DIRTY_SUBMODULE, BOTH])
 
-    await waitFor(() => expect(headersByTitle(view.container).size).toBe(2))
-    expect(countsByTitle(view.container)).toEqual({ lib: '', 'both.txt': '+1 -1' })
-    expect(screen.getByText('Submodule')).toBeInTheDocument()
+    await waitFor(() => expect(headersByTitle(view.container).size).toBe(3))
+    expect(countsByTitle(view.container)).toEqual({ lib: '', tools: '', 'both.txt': '+1 -1' })
+    expect(screen.getAllByText('Submodule')).toHaveLength(2)
   })
 })
