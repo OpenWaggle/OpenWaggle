@@ -34,13 +34,15 @@ describe('registerGitHandlers status', () => {
           .with('-c core.quotePath=false status --porcelain=v1 -z', () =>
             cb(null, ' M src/main/index.ts\n?? docs/new.md\n', ''),
           )
-          .with('-c core.quotePath=false diff --no-relative --raw --numstat -z HEAD', () =>
-            cb(null, '10\t2\tsrc/main/index.ts\n', ''),
+          .with(
+            '-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z HEAD',
+            () => cb(null, '10\t2\tsrc/main/index.ts\n', ''),
           )
-          .with('-c core.quotePath=false diff --no-relative --cached --raw --numstat -z', () =>
-            cb(null, '', ''),
+          .with(
+            '-c core.quotePath=false diff --no-relative --cached --raw --abbrev=7 --numstat -z',
+            () => cb(null, '', ''),
           )
-          .with('-c core.quotePath=false diff --no-relative --raw --numstat -z', () =>
+          .with('-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z', () =>
             cb(null, '10\t2\tsrc/main/index.ts\n', ''),
           )
           .with('rev-list --left-right --count HEAD...@{upstream}', () => cb(null, '3\t1\n', ''))
@@ -82,13 +84,15 @@ describe('registerGitHandlers status', () => {
             // `RM` is what git emits for a rename that was then modified; `MM` never carries a rename.
             cb(null, 'RM old.txt -> new.txt\n', ''),
           )
-          .with('-c core.quotePath=false diff --no-relative --raw --numstat -z HEAD', () =>
-            cb(null, '1\t0\told.txt => new.txt\n', ''),
+          .with(
+            '-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z HEAD',
+            () => cb(null, '1\t0\told.txt => new.txt\n', ''),
           )
-          .with('-c core.quotePath=false diff --no-relative --cached --raw --numstat -z', () =>
-            cb(null, '1\t0\told.txt => new.txt\n', ''),
+          .with(
+            '-c core.quotePath=false diff --no-relative --cached --raw --abbrev=7 --numstat -z',
+            () => cb(null, '1\t0\told.txt => new.txt\n', ''),
           )
-          .with('-c core.quotePath=false diff --no-relative --raw --numstat -z', () =>
+          .with('-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z', () =>
             cb(null, '', ''),
           )
           .with('rev-list --left-right --count HEAD...@{upstream}', () => cb(null, '0\t0\n', ''))

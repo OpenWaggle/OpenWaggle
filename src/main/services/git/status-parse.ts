@@ -176,9 +176,6 @@ function parseNullDelimitedPorcelainRecord(record: string, renamedFrom: string) 
   return buildPorcelainEntry(x, y, rawPath, renamedFrom || null)
 }
 
-/** A numstat's options: `--raw` gives each path's modes, so a submodule's side counts no lines. */
-export const NUMSTAT_OPTIONS = ['--raw', '--numstat', '-z'] as const
-
 function parseNullDelimitedNumstat(stdout: string) {
   const result = new Map<string, LineStats>()
   const gitlinks = new Map<string, { readonly old: boolean; readonly new: boolean }>()

@@ -202,7 +202,7 @@ describe('registerGitHandlers working-tree actions', () => {
           .with('-c core.quotePath=false status --porcelain=v1 -z', () =>
             callback(null, ' M modified.txt\n', ''),
           )
-          .with('-c core.quotePath=false diff --raw --numstat -z HEAD', () =>
+          .with('-c core.quotePath=false diff --raw --abbrev=7 --numstat -z HEAD', () =>
             callback(null, '1\t0\tmodified.txt\n', ''),
           )
           .with('rev-list --left-right --count HEAD...@{upstream}', () =>
@@ -256,7 +256,7 @@ describe('registerGitHandlers working-tree actions', () => {
             }
             callback(null, '', '')
           })
-          .with('-c core.quotePath=false diff --raw --numstat -z HEAD', () =>
+          .with('-c core.quotePath=false diff --raw --abbrev=7 --numstat -z HEAD', () =>
             callback(null, '', ''),
           )
           .with('rev-list --left-right --count HEAD...@{upstream}', () =>
@@ -299,7 +299,7 @@ describe('registerGitHandlers working-tree actions', () => {
             statusCallCount += 1
             callback(null, '', '')
           })
-          .with('-c core.quotePath=false diff --raw --numstat -z HEAD', () =>
+          .with('-c core.quotePath=false diff --raw --abbrev=7 --numstat -z HEAD', () =>
             callback(null, '', ''),
           )
           .with('rev-list --left-right --count HEAD...@{upstream}', () =>

@@ -20,10 +20,11 @@ import {
   DIFF_TOO_LARGE_MESSAGE,
   GIT_RAW_PATHS,
   NUMSTAT_GIT_MAX_BUFFER,
+  NUMSTAT_OPTIONS,
   SCRATCH_INDEX_CONFIG,
   UNTRACKED_NUMSTAT_OPTIONS,
 } from './status-constants'
-import { NUMSTAT_OPTIONS, parseNumstat, withSubmoduleCounts } from './status-parse'
+import { parseNumstat, withSubmoduleCounts } from './status-parse'
 import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'
 import {
   englishGitMessages,

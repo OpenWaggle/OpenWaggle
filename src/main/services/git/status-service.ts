@@ -15,14 +15,9 @@ import {
   DIFF_TOO_LARGE_MESSAGE,
   GIT_PARSE_INT_RADIX,
   GIT_RAW_PATHS,
-} from './status-constants'
-import {
-  buildChangedFiles,
-  type LineStats,
   NUMSTAT_OPTIONS,
-  parsePorcelain,
-  parseUnifiedDiff,
-} from './status-parse'
+} from './status-constants'
+import { buildChangedFiles, type LineStats, parsePorcelain, parseUnifiedDiff } from './status-parse'
 import {
   numstatRead,
   resolveNumstat,
