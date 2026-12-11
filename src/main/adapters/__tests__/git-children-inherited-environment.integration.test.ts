@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stageAllGitChanges } from '../../services/git/working-tree-service'
+import { runGit } from '../git/run-git'
 import { streamGitOutput } from '../git/stream-git'
 import {
   deleteSessionTurnCheckpointRefs,
@@ -94,6 +96,57 @@ describe('Git children under a GIT_DIR inherited from another repository', () =>
         'old.txt',
         'src/e.txt',
       ])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+})
+
+/*
+ * A variable that is set to nothing still reaches a child, and Git reads it as set. The app took
+ * it for not set and passed its whole environment on.
+ */
+describe('Git children under a Git variable that is set to nothing', () => {
+  let temporaryRoot = ''
+  let repository = ''
+
+  beforeEach(async () => {
+    ;({ temporaryRoot, repository } = await createHandoffRepository())
+  })
+
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await fs.rm(temporaryRoot, { recursive: true, force: true })
+  })
+
+  // Git stops with "fatal: not a git repository: ''".
+  it(
+    'run in their repository under an empty GIT_DIR',
+    async () => {
+      vi.stubEnv('GIT_DIR', '')
+
+      const listed = await runGit(repository, ['ls-files'])
+
+      expect(listed).toMatchObject({ code: 0, stdout: 'old.txt\nsrc/e.txt\n' })
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Git reads an index with no name: every file is deleted and new at once, and writing that
+  // index leaves its lock file, `.lock`, in the folder.
+  it(
+    'read and write the repository’s own index under an empty GIT_INDEX_FILE',
+    async () => {
+      await fs.writeFile(path.join(repository, 'src', 'e.txt'), 'edited\n')
+      vi.stubEnv('GIT_INDEX_FILE', '')
+
+      const before = await runGit(repository, ['status', '--porcelain'])
+      const staged = await stageAllGitChanges(repository)
+      vi.unstubAllEnvs()
+
+      expect(before.stdout).toBe(' M src/e.txt\n')
+      expect(staged).toMatchObject({ ok: true })
+      await expect(git(repository, ['status', '--porcelain'])).resolves.toBe('M  src/e.txt')
+      await expect(fs.readdir(repository)).resolves.not.toContain('.lock')
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

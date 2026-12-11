@@ -72,8 +72,22 @@ describe('the environment of a child Git command', () => {
   })
 
   it('lets a command inherit the environment as it is when nothing of the list is set', () => {
-    for (const variable of INHERITED_GIT_COMMAND_VARIABLES) vi.stubEnv(variable, '')
+    for (const variable of INHERITED_GIT_COMMAND_VARIABLES) vi.stubEnv(variable, undefined)
 
     expect(gitChildEnvironment()).toBeUndefined()
   })
+
+  // Git reads a variable that is set to nothing as set: GIT_DIR= names a repository with no name.
+  it.each(INHERITED_GIT_COMMAND_VARIABLES)(
+    'leaves out %s when it is set to nothing',
+    (variable) => {
+      for (const other of INHERITED_GIT_COMMAND_VARIABLES) vi.stubEnv(other, undefined)
+      vi.stubEnv(variable, '')
+
+      const environment = gitChildEnvironment()
+
+      expect(environment).toBeDefined()
+      expect(environment).not.toHaveProperty(variable)
+    },
+  )
 })

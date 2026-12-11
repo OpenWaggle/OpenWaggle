@@ -1,4 +1,4 @@
-import { getEnvWithOverrides, readEnvironmentVariables } from '../../env'
+import { environmentVariablesSet, getEnvWithOverrides } from '../../env'
 
 /**
  * What Git sets in the environment of a hook, or of a command it runs for another repository, and
@@ -44,10 +44,14 @@ export const INHERITED_GIT_COMMAND_VARIABLES = [
  * The environment of a child Git command, so the folder it runs in decides its repository: the
  * current one without {@link INHERITED_GIT_COMMAND_VARIABLES}, plus `overrides`. Undefined when the child
  * can inherit the current environment as it is.
+ *
+ * A variable that is set to nothing is left out like any other. Git reads it as set: an empty
+ * GIT_DIR is a repository with no name, which stops every command, and an empty GIT_INDEX_FILE
+ * is an index that is not there, so every tracked file reads as deleted.
  */
 export function gitChildEnvironment(overrides?: Readonly<Record<string, string>>) {
-  const inherited = readEnvironmentVariables(INHERITED_GIT_COMMAND_VARIABLES)
-  if (!overrides && Object.keys(inherited).length === 0) return undefined
+  const inherited = environmentVariablesSet(INHERITED_GIT_COMMAND_VARIABLES)
+  if (!overrides && inherited.length === 0) return undefined
   const environment: Record<string, string | undefined> = getEnvWithOverrides({})
   for (const name of INHERITED_GIT_COMMAND_VARIABLES) delete environment[name]
   return { ...environment, ...overrides }
