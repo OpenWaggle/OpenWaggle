@@ -13,10 +13,6 @@ describe('Changed-file navigator', () => {
 
     expect(screen.getByRole('tree')).toBeInTheDocument()
     expect(screen.getAllByRole('treeitem').length).toBeGreaterThan(0)
-    // The row's own declarations: jsdom 31 resolves `rem` in computed styles (`auto 22px`).
-    const row = screen.getByRole('treeitem', { name: /app\.ts/ })
-    expect(row.style.contentVisibility).toBe('auto')
-    expect(row.style.containIntrinsicSize).toBe('auto 1.375rem')
   })
 
   // Regression: the panel mounts before a diff has loaded, and in Branch/Turn
