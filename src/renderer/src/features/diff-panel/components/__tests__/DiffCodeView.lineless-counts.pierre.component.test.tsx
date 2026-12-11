@@ -18,6 +18,8 @@ vi.mock('@pierre/diffs/react', async (importOriginal) => {
 })
 
 const VIEW_OPTIONS = { syntaxTheme: 'github-dark', diffView: 'unified', wrapLines: false } as const
+const ADDITIONS_COLOR = 'var(--color-diff-add-mark)'
+const DELETIONS_COLOR = 'var(--color-diff-remove-text)'
 const REVIEW = {
   comments: [],
   activeCommentLocation: null,
@@ -55,6 +57,13 @@ const REMOVED_LINE = {
   diff: 'diff --git a/trimmed.txt b/trimmed.txt\n--- a/trimmed.txt\n+++ b/trimmed.txt\n@@ -1,2 +1 @@\n t1\n-t2\n',
 } satisfies GitFileDiff
 
+const BOTH = {
+  path: 'both.txt',
+  additions: 1,
+  deletions: 1,
+  diff: 'diff --git a/both.txt b/both.txt\n--- a/both.txt\n+++ b/both.txt\n@@ -1,2 +1,2 @@\n b1\n-b2\n+b3\n',
+} satisfies GitFileDiff
+
 const BINARY = {
   path: 'bin.dat',
   additions: 0,
@@ -63,19 +72,53 @@ const BINARY = {
   diff: 'diff --git a/bin.dat b/bin.dat\nindex 1a2b3c4..5d6e7f8 100644\nBinary files a/bin.dat and b/bin.dat differ\n',
 } satisfies GitFileDiff
 
-/** The counts a card's header shows, by its title. */
-function shownCounts(container: HTMLElement) {
-  const counts = new Map<string, string>()
+/** A card's header, by its title. */
+function headersByTitle(container: HTMLElement) {
+  const headers = new Map<string, Element>()
   for (const card of container.querySelectorAll('diffs-container')) {
     const header = card.shadowRoot?.querySelector('[data-diffs-header]')
-    const title = header?.querySelector('[data-title]')?.textContent ?? ''
-    const shown = [
-      ...(header?.querySelectorAll<HTMLElement>('[data-deletions-count], [data-additions-count]') ??
-        []),
-    ].filter((count) => !count.hidden)
-    counts.set(title, shown.map((count) => count.textContent).join(' '))
+    if (header) headers.set(header.querySelector('[data-title]')?.textContent ?? '', header)
   }
+  return headers
+}
+
+/**
+ * The counts a header shows, in the order its flex row lays them out: by CSS order, then by
+ * position, as a browser does. Pierre writes them deletions first.
+ */
+function shownCounts(header: Element) {
+  const counts = [
+    ...header.querySelectorAll<HTMLElement>('[data-deletions-count], [data-additions-count]'),
+  ]
   return counts
+    .map((count, position) => ({ count, position, order: Number(count.style.order || '0') }))
+    .filter(({ count }) => !count.hidden)
+    .sort((left, right) => left.order - right.order || left.position - right.position)
+    .map(({ count }) => count)
+}
+
+function countsByTitle(container: HTMLElement) {
+  return Object.fromEntries(
+    [...headersByTitle(container)].map(([title, header]) => [
+      title,
+      shownCounts(header)
+        .map((count) => count.textContent)
+        .join(' '),
+    ]),
+  )
+}
+
+function renderCards(files: readonly GitFileDiff[], diffView: 'unified' | 'split' = 'unified') {
+  return render(
+    <DiffCodeView
+      files={files}
+      isLoading={false}
+      loadError={null}
+      onRetryLoad={vi.fn()}
+      viewOptions={{ ...VIEW_OPTIONS, diffView }}
+      review={REVIEW}
+    />,
+  )
 }
 
 describe('the counts in a Changes card header', () => {
@@ -85,19 +128,10 @@ describe('the counts in a Changes card header', () => {
    * counts from its hunks, so a card without hunks gets both zeros.
    */
   it('shows none for a file without added or removed lines, and keeps them for the rest', async () => {
-    const view = render(
-      <DiffCodeView
-        files={[MODE_ONLY, PURE_RENAME, EDITED, REMOVED_LINE, BINARY]}
-        isLoading={false}
-        loadError={null}
-        onRetryLoad={vi.fn()}
-        viewOptions={VIEW_OPTIONS}
-        review={REVIEW}
-      />,
-    )
+    const view = renderCards([MODE_ONLY, PURE_RENAME, EDITED, REMOVED_LINE, BINARY])
 
-    await waitFor(() => expect(shownCounts(view.container).size).toBe(5))
-    expect(Object.fromEntries(shownCounts(view.container))).toEqual({
+    await waitFor(() => expect(headersByTitle(view.container).size).toBe(5))
+    expect(countsByTitle(view.container)).toEqual({
       'mode.sh': '',
       'pure new.txt': '',
       'edited.txt': '+1',
@@ -107,4 +141,35 @@ describe('the counts in a Changes card header', () => {
     // A binary card keeps its note.
     expect(screen.getByText('Binary')).toBeInTheDocument()
   })
+
+  /*
+   * Pierre writes a card's counts "-d +a", where the navigator, the Turn picker and the commit
+   * dialog write "+a -d". The card's sticky header orders them by CSS in its flex row, in each
+   * layout, and colours them as the navigator does. This also catches a Pierre update that
+   * renames the count attributes: the card would then show no counts here.
+   */
+  it.each(['unified', 'split'] as const)(
+    'reads "+a -d" in the navigator\'s colours in the %s layout',
+    async (diffView) => {
+      const view = renderCards([BOTH, MODE_ONLY, BINARY], diffView)
+
+      await waitFor(() => expect(headersByTitle(view.container).size).toBe(3))
+      const header = headersByTitle(view.container).get('both.txt')
+      expect(header).toHaveAttribute('data-sticky')
+      const counts = header ? shownCounts(header) : []
+      expect(counts.map((count) => count.textContent)).toEqual(['+1', '-1'])
+      expect(counts.map((count) => count.style.color)).toEqual([ADDITIONS_COLOR, DELETIONS_COLOR])
+      // Only their style changes: Pierre's nodes keep their places.
+      expect(
+        [...(header?.querySelector('[data-metadata]')?.children ?? [])].map(
+          (child) =>
+            ['data-deletions-count', 'data-additions-count'].find((name) =>
+              child.hasAttribute(name),
+            ) ?? child.tagName.toLowerCase(),
+        ),
+      ).toEqual(['data-deletions-count', 'data-additions-count', 'slot'])
+      expect(countsByTitle(view.container)).toMatchObject({ 'mode.sh': '', 'bin.dat': '' })
+      expect(screen.getByText('Binary')).toBeInTheDocument()
+    },
+  )
 })
