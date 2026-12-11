@@ -154,3 +154,39 @@ it('shows a worktree removed before its measurement as of unknown size', async (
   expect(await row.findByText('Size unknown')).toBeInTheDocument()
   expect(row.queryByText('Measuring…')).not.toBeInTheDocument()
 })
+
+/*
+ * Review C, round 5 of #610: the answer for a worktree Git no longer lists was kept an hour, and
+ * its row stayed, "Size unknown", counted as unreadable. The answer now reads the list again,
+ * which drops the row, and is stale at once.
+ */
+it('drops the row of a worktree removed before its measurement', async () => {
+  const gone = entry({ path: '/wt/gone' })
+  const kept = entry({ path: '/wt/kept' })
+  api.getWorktreeInventory
+    .mockResolvedValueOnce(inventory([gone, kept]))
+    .mockResolvedValue(inventory([kept]))
+  api.measureWorktree.mockImplementation(async (_projectPath, path) =>
+    path === gone.path ? { path, registered: false } : { path, reclaimableBytes: 1, measuredAt: 1 },
+  )
+  const view = renderWithQueryClient(<WorktreesSection />)
+  await rowTitled('gone')
+
+  await waitFor(() => expect(screen.queryByText('gone')).not.toBeInTheDocument())
+  expect(await rowTitled('kept')).toBeTruthy()
+  expect(api.getWorktreeInventory).toHaveBeenCalledTimes(2)
+
+  // Kept for no time: a worktree made again at that path is measured anew.
+  api.getWorktreeInventory.mockResolvedValue(inventory([gone, kept]))
+  api.measureWorktree.mockImplementation(async (_projectPath, path) => ({
+    path,
+    reclaimableBytes: 1,
+    measuredAt: 2,
+  }))
+  await view.client.invalidateQueries({ queryKey: ['worktree-inventory'] })
+  const again = await rowTitled('gone')
+  await waitFor(() =>
+    expect(api.measureWorktree.mock.calls.filter(([, path]) => path === gone.path)).toHaveLength(2),
+  )
+  await waitFor(() => expect(again.queryByText('Size unknown')).not.toBeInTheDocument())
+})

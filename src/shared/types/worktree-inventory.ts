@@ -136,7 +136,9 @@ export interface WorktreeReclaimableSpace {
 
 /**
  * `worktrees:measure` for a worktree Git no longer lists: removed before its measurement started
- * or while it waited behind others. Settings > Worktrees drops it, as the row is going.
+ * or while it waited behind others. Settings > Worktrees reads its list again on this answer,
+ * which drops the row, and keeps the answer for no time. Until the list is back the row says
+ * "Size unknown".
  */
 export interface WorktreeNoLongerRegistered {
   readonly path: string
