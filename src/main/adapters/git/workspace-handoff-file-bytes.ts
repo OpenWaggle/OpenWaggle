@@ -1,4 +1,4 @@
-import { readlink } from 'node:fs/promises'
+import { lstat, readFile, readlink } from 'node:fs/promises'
 import path from 'node:path'
 import { runGit } from './run-git'
 import { writeBlobs } from './workspace-handoff-byte-files'
@@ -34,10 +34,15 @@ function carriesBytes(change: TreeChange) {
   return writesRegularFile(change) && !change.path.includes('\n')
 }
 
-/** The object of a symbolic link's text, kept in the repository. */
+/**
+ * The object of a symbolic link's text, kept in the repository. In a checkout that makes no
+ * links the text is what the file that stands for the link holds.
+ */
 async function keepLinkText(workingPath: string, top: string, name: string) {
+  const file = path.join(top, name)
+  const isLink = (await lstat(file)).isSymbolicLink()
   const kept = await runGit(workingPath, ['hash-object', '-w', '--stdin'], {
-    input: await readlink(path.join(top, name)),
+    input: isLink ? await readlink(file) : await readFile(file, 'utf8'),
   })
   if (kept.code !== 0) throw new Error(`Keeping a link's text failed: ${kept.stderr.trim()}`)
   return kept.stdout.trim()

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { finished } from 'node:stream/promises'
 import { runGit } from './run-git'
 import { streamGit } from './stream-git'
+import { makesLinks } from './workspace-handoff-disk-entries'
 import { checkoutTop, hashFiles, regularFilesOf, treeChanges } from './workspace-handoff-tree-files'
 
 /*
@@ -141,7 +142,10 @@ async function writeThroughScratch(workingPath: string, files: readonly ByteSour
     await copyFile(file.copyOf, scratch)
     return scratch
   }
-  const write = async (file: ByteSource) => {
+  // A checkout that makes no links holds one as a plain file with the link's text.
+  const links = files.some((file) => file.kind === 'link') && (await makesLinks(workingPath))
+  const write = async (given: ByteSource) => {
+    const file: ByteSource = given.kind === 'link' && !links ? { ...given, kind: 'plain' } : given
     const destination = path.join(top, file.path)
     if (file.kind === 'link' && 'blob' in file) {
       await writeLink(top, folder, file.blob, destination)

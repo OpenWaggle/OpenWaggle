@@ -92,9 +92,9 @@ export async function planHiddenEdits(input: Snapshot & { readonly checkedOutAt?
     const written = checkedOut(edit)
     if (found === null || found === undefined) return written === undefined ? 'checkout' : 'nothing'
     if (found === 'other') return 'other'
-    if (isMode(found.mode, edit.newMode) && found.raw === edit.newObject) return 'bytes'
+    if (isMode(found, edit.newMode) && found.raw === edit.newObject) return 'bytes'
     const asWritten =
-      written !== undefined && isMode(found.mode, written.mode) && found.stored === written.object
+      written !== undefined && isMode(found, written.mode) && found.stored === written.object
     return asWritten ? 'checkout' : 'other'
   }
   return edits.map((edit, index) => {

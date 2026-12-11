@@ -27,6 +27,12 @@ export interface DiskEntry {
   readonly raw: string
   /** The object Git stores for it: its bytes through the checkout's filters, or a link's text. */
   readonly stored: string
+  /**
+   * A regular file in a checkout that makes no symbolic links (`core.symlinks` off): Git writes
+   * a link there as a file that holds the link's text, and reads such a file as the link
+   * wherever its index names one.
+   */
+  readonly mayStandForLink: boolean
 }
 
 /** The object a symbolic link's text is, in the hash the object `like` is in. */
@@ -38,15 +44,21 @@ export function linkObject(text: string, like: string) {
     .digest('hex')
 }
 
-/** Whether `mode`, read from disk, is the mode `wanted` that a tree names. */
-export function isMode(mode: string | null, wanted: string) {
-  return mode === null ? wanted !== SYMLINK_MODE : mode === wanted
+/** Whether what is on disk is, as Git reads it, of the mode `wanted` that a tree names. */
+export function isMode(found: Pick<DiskEntry, 'mode' | 'mayStandForLink'>, wanted: string) {
+  if (wanted === SYMLINK_MODE) return found.mode === SYMLINK_MODE || found.mayStandForLink
+  return found.mode === null || found.mode === wanted
 }
 
-/** Whether the checkout reads a file's executable bit from disk (`core.fileMode`). */
-async function tracksModes(workingPath: string) {
-  const setting = await runGit(workingPath, ['config', '--type=bool', '--get', 'core.fileMode'])
-  return !(setting.code === 0 && setting.stdout.trim() === 'false')
+/** Whether a setting of the checkout that is on unless it says otherwise is on. */
+async function isOn(workingPath: string, setting: string) {
+  const read = await runGit(workingPath, ['config', '--type=bool', '--get', setting])
+  return !(read.code === 0 && read.stdout.trim() === 'false')
+}
+
+/** Whether the checkout makes symbolic links (`core.symlinks`), or files that stand for them. */
+export function makesLinks(workingPath: string) {
+  return isOn(workingPath, 'core.symlinks')
 }
 
 /** One file whose name `hash-object --stdin-paths` cannot take: named as an argument instead. */
@@ -74,7 +86,12 @@ async function hashEach(top: string, names: readonly string[], raw: boolean) {
  */
 export async function diskEntries(workingPath: string, paths: readonly string[], like: string) {
   if (paths.length === 0) return []
-  const [top, modes] = await Promise.all([checkoutTop(workingPath), tracksModes(workingPath)])
+  const [top, modes, links] = await Promise.all([
+    checkoutTop(workingPath),
+    // Whether the checkout reads a file's executable bit from disk.
+    isOn(workingPath, 'core.fileMode'),
+    makesLinks(workingPath),
+  ])
   const stats = await Promise.all(
     paths.map((name) => lstat(path.join(top, name)).catch(() => null)),
   )
@@ -86,7 +103,12 @@ export async function diskEntries(workingPath: string, paths: readonly string[],
       if (!found) return null
       if (found.isSymbolicLink()) {
         const object = linkObject(await readlink(path.join(top, name)), like)
-        return { mode: SYMLINK_MODE, raw: object, stored: object } satisfies DiskEntry
+        return {
+          mode: SYMLINK_MODE,
+          raw: object,
+          stored: object,
+          mayStandForLink: false,
+        } satisfies DiskEntry
       }
       if (!found.isFile()) return 'other'
       const executable = (found.mode & EXECUTABLE_BY_OWNER) !== 0
@@ -94,6 +116,7 @@ export async function diskEntries(workingPath: string, paths: readonly string[],
         mode: modes ? (executable ? EXECUTABLE_MODE : PLAIN_MODE) : null,
         raw: raw.get(name) ?? '',
         stored: stored.get(name) ?? '',
+        mayStandForLink: !links,
       }
       return entry
     }),

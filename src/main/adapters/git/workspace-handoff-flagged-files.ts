@@ -1,6 +1,6 @@
 import { diskEntries, isMode } from './workspace-handoff-disk-entries'
 import type { IndexFlags } from './workspace-handoff-index-flags'
-import { filesAndLinksOf, PLAIN_MODE, SYMLINK_MODE } from './workspace-handoff-tree-files'
+import { filesAndLinksOf, PLAIN_MODE } from './workspace-handoff-tree-files'
 
 /*
  * The files of a checkout that Git is told not to look at (assume-unchanged, skip-worktree) and
@@ -41,9 +41,11 @@ export async function editedFlaggedFiles(input: {
     const entry = stored.get(name)
     const found = onDisk[index]
     if (entry === undefined || found === null || found === undefined || found === 'other') return []
-    if (isMode(found.mode, entry.mode) && found.stored === entry.object) return []
-    // A checkout that does not track modes holds a file under the mode Git stores for it.
-    const mode = found.mode ?? (entry.mode === SYMLINK_MODE ? PLAIN_MODE : entry.mode)
+    const sameKind = isMode(found, entry.mode)
+    if (sameKind && found.stored === entry.object) return []
+    // Other bytes under the mode Git stores, which is the one Git reads where it does not take
+    // modes or links from disk. Otherwise the kind the disk shows.
+    const mode = sameKind ? entry.mode : (found.mode ?? PLAIN_MODE)
     const edited: EditedFlaggedFile = { path: name, mode }
     return [edited]
   })
