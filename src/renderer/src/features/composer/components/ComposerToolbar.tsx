@@ -41,58 +41,67 @@ export function ComposerToolbar({
 }: ComposerToolbarProps) {
   const editing = editStatus !== undefined && editStatus !== null
   return (
-    <div
-      // It wraps for "Select model", which does not shrink (`globals.css`).
-      data-composer-toolbar=""
-      data-testid="composer-toolbar"
-      // One row at every size with a mouse, the model's name truncating first. A coarse pointer
-      // leaves room between the controls for touch-sized hit areas, so in a small chat they wrap to
-      // a second row. So does a queued message's edit bar where it has no room.
-      className={cn(
-        '@container/composer-toolbar flex items-center gap-2 px-4 py-2 @max-xl/composer-toolbar:px-3 pointer-coarse:gap-3 chat-short:py-1',
-        editing
-          ? 'min-h-11 flex-wrap'
-          : 'h-11 flex-nowrap chat-small:pointer-coarse:h-auto chat-small:pointer-coarse:flex-wrap',
-      )}
-    >
-      <div className="flex shrink-0 items-center gap-1.5 pointer-coarse:gap-3">
-        <ComposerAttachButton
-          fileInputRef={fileInputRef}
-          {...(disabled === undefined ? {} : { disabled })}
-        />
-        {accessControl}
-      </div>
-      {editStatus ?? (
-        <div
-          data-testid="composer-toolbar-actions"
-          className="ml-auto flex min-w-0 items-center gap-2 @max-xl/composer-toolbar:gap-1.5 pointer-coarse:gap-3"
-        >
-          <ComposerModelPicker />
-          <ThinkingLevelMenu />
-          <ContextMeter />
-        </div>
-      )}
+    // The toolbar's width, as a container the toolbar itself can query: a container query never
+    // matches the element that is the container.
+    <div className="@container/composer-row">
       <div
+        // It wraps for "Select model", which does not shrink (`globals.css`).
+        data-composer-toolbar=""
+        data-testid="composer-toolbar"
+        // One row with a mouse, the model's name truncating first, down to 18rem. Below that the
+        // controls do not fit even with the name cut short: at 800 x 600 and 125% with the sidebar
+        // open the toolbar is 298px, and the thinking level lay over the model picker and the mic,
+        // taking their clicks. There the send controls take a second row. A coarse pointer leaves
+        // room between the controls for touch-sized hit areas, so in a small chat they wrap too. So
+        // does a queued message's edit bar where it has no room.
         className={cn(
-          'flex shrink-0 flex-nowrap items-center gap-2 @max-xl/composer-toolbar:gap-1.5 pointer-coarse:gap-3 chat-small:pointer-coarse:ml-auto',
-          editing && 'ml-auto',
+          '@container/composer-toolbar flex items-center gap-2 px-4 py-2 @max-xl/composer-toolbar:px-3 pointer-coarse:gap-3 chat-short:py-1',
+          editing
+            ? 'min-h-11 flex-wrap'
+            : 'h-11 flex-nowrap @max-[18rem]/composer-row:h-auto @max-[18rem]/composer-row:flex-wrap chat-small:pointer-coarse:h-auto chat-small:pointer-coarse:flex-wrap',
         )}
-        data-testid="composer-toolbar-primary-actions"
       >
-        <ComposerVoiceButton
-          mode={voiceMode}
-          onToggleVoice={onToggleVoice}
-          {...(disabled === undefined ? {} : { disabled })}
-        />
-        <ComposerSendControls
-          isLoading={submission.isLoading}
-          {...(submission.finishing === undefined ? {} : { finishing: submission.finishing })}
-          canSend={submission.canSend}
-          {...(submission.sendTitle === undefined ? {} : { sendTitle: submission.sendTitle })}
-          {...(submission.savesEdit === undefined ? {} : { savesEdit: submission.savesEdit })}
-          onSend={submission.onSend}
-          onCancel={submission.onCancel}
-        />
+        <div className="flex shrink-0 items-center gap-1.5 pointer-coarse:gap-3">
+          <ComposerAttachButton
+            fileInputRef={fileInputRef}
+            {...(disabled === undefined ? {} : { disabled })}
+          />
+          {accessControl}
+        </div>
+        {editStatus ?? (
+          <div
+            data-testid="composer-toolbar-actions"
+            className="ml-auto flex min-w-0 items-center gap-2 @max-xl/composer-toolbar:gap-1.5 pointer-coarse:gap-3"
+          >
+            <ComposerModelPicker />
+            <ThinkingLevelMenu />
+            <ContextMeter />
+          </div>
+        )}
+        <div
+          className={cn(
+            'flex shrink-0 flex-nowrap items-center gap-2 @max-xl/composer-toolbar:gap-1.5 pointer-coarse:gap-3 chat-small:pointer-coarse:ml-auto',
+            editing
+              ? 'ml-auto'
+              : '@max-[18rem]/composer-row:basis-full @max-[18rem]/composer-row:justify-end',
+          )}
+          data-testid="composer-toolbar-primary-actions"
+        >
+          <ComposerVoiceButton
+            mode={voiceMode}
+            onToggleVoice={onToggleVoice}
+            {...(disabled === undefined ? {} : { disabled })}
+          />
+          <ComposerSendControls
+            isLoading={submission.isLoading}
+            {...(submission.finishing === undefined ? {} : { finishing: submission.finishing })}
+            canSend={submission.canSend}
+            {...(submission.sendTitle === undefined ? {} : { sendTitle: submission.sendTitle })}
+            {...(submission.savesEdit === undefined ? {} : { savesEdit: submission.savesEdit })}
+            onSend={submission.onSend}
+            onCancel={submission.onCancel}
+          />
+        </div>
       </div>
     </div>
   )

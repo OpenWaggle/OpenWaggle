@@ -444,8 +444,9 @@ The rest of the chat:
   composer when no notice is left (`useFocusAfterDismiss`).
 - In a short chat the composer's text grows to 16% of the chat before it scrolls, and a
   queued-message edit takes the toolbar's first row.
-- The toolbar is one row with a mouse and wraps with touch in a small chat, and the slash menu's
-  column shrinks first (`chat-small:shrink-1000`).
+- The toolbar is one row with a mouse down to 18rem, where the send controls take a second row, and
+  wraps with touch in a small chat. The slash menu's column shrinks first
+  (`chat-small:shrink-1000`).
 - Under 20rem Open diff and Return to app are their icons, and with no model "Select model" stays
   whole while the thinking level goes (`data-model-none`).
 - With touch every chat `button` gets a 40px `::after` (`globals.css`), divided by the scale of a
@@ -892,5 +893,4 @@ monitors in the main window. Not before version 1 has real use.
 Problems found while building the pop-out, left for changes of their own.
 
 - A provider catalog read before Pi's model registry settles shows stale models in both windows.
-- The main window's composer toolbar overlaps itself at 800 × 600 at 125% with a mouse.
 - Settings > Archived items closes a pop-out even when the Host skipped its Session.
