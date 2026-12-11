@@ -50,14 +50,22 @@ function changeStatus(diff: string) {
   return 'modified'
 }
 
+/*
+ * A patch's lines start and end only at LF, as Git ends them: a multiline ^ and $ also match at a
+ * CR, U+2028 and U+2029, which a file's name may hold.
+ */
+const HUNK_LINE = /(?<=^|\n)@@ /u
+const OLD_MODE_LINE = /(?<=^|\n)old mode (\d+)(?=\n|$)/u
+const NEW_MODE_LINE = /(?<=^|\n)new mode (\d+)(?=\n|$)/u
+
 /**
  * What a change of file mode alone says: "Mode 100644 → 100755" from the patch's mode lines, or
  * "Mode changed" without them. Null for any other file, which its lines or its note describe.
  */
 export function modeOnlyChangeNote(file: GitFileDiff) {
-  if (file.omitted !== undefined || /^@@ /m.test(file.diff)) return null
-  const from = /^old mode (\d+)$/m.exec(file.diff)?.[1]
-  const to = /^new mode (\d+)$/m.exec(file.diff)?.[1]
+  if (file.omitted !== undefined || HUNK_LINE.test(file.diff)) return null
+  const from = OLD_MODE_LINE.exec(file.diff)?.[1]
+  const to = NEW_MODE_LINE.exec(file.diff)?.[1]
   if (from === undefined && to === undefined) return null
   return from === undefined || to === undefined ? 'Mode changed' : `Mode ${from} → ${to}`
 }

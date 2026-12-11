@@ -227,9 +227,12 @@ export function plainPatchText(patch: string) {
  * file's lines are counted.
  */
 
-/** The mode Git gives a submodule's entry (a gitlink), on its index or mode lines. */
+/**
+ * The mode Git gives a submodule's entry (a gitlink), on its index or mode lines, which start and
+ * end only at LF, as Git ends lines: a name may hold a CR, U+2028 or U+2029.
+ */
 const GITLINK_MODE_LINE =
-  /^(?:index [0-9a-f]+\.\.[0-9a-f]+|(?:new|deleted) file mode|old mode|new mode) 160000$/m
+  /(?<=^|\n)(?:index [0-9a-f]+\.\.[0-9a-f]+|(?:new|deleted) file mode|old mode|new mode) 160000(?=\n|$)/u
 
 /** A line Git writes for a submodule: its commit, "-dirty" when its checkout holds edits. */
 const SUBPROJECT_LINE = /^[-+]Subproject commit [0-9a-f]{40,64}(?:-dirty)?$/u
