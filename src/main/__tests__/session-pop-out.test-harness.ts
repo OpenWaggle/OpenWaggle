@@ -21,7 +21,6 @@ import { fakeDesktopWindow } from './desktop-window.test-harness'
 
 interface ShellMocks {
   readonly openPopOutWindow: Mock<(request: PopOutWindowRequest) => DesktopWindow>
-  readonly close: Mock<(window: DesktopWindow) => void>
   readonly destroy: Mock<(window: DesktopWindow) => void>
   readonly holdClose: Mock<(window: DesktopWindow, hold: () => 'hold' | 'close') => () => void>
   readonly focus: Mock<(window: DesktopWindow) => void>
@@ -33,7 +32,6 @@ interface ShellMocks {
 
 const shell: ShellMocks = vi.hoisted(() => ({
   openPopOutWindow: vi.fn<(request: PopOutWindowRequest) => DesktopWindow>(),
-  close: vi.fn<(window: DesktopWindow) => void>(),
   destroy: vi.fn<(window: DesktopWindow) => void>(),
   holdClose: vi.fn<(window: DesktopWindow, hold: () => 'hold' | 'close') => () => void>(),
   focus: vi.fn<(window: DesktopWindow) => void>(),
@@ -53,7 +51,6 @@ export const logged = loggerMock
 vi.mock('../desktop-shell/desktop-windows', () => ({
   desktopWindows: {
     openPopOutWindow: shell.openPopOutWindow,
-    close: shell.close,
     destroy: shell.destroy,
     holdClose: shell.holdClose,
     focus: shell.focus,
@@ -265,7 +262,6 @@ beforeEach(async () => {
     harness.fakes.push(window)
     return window.window
   })
-  shell.close.mockReset().mockImplementation((window) => void fakeOf(window).requestClose())
   shell.destroy.mockReset().mockImplementation((window) => fakeOf(window).close())
   shell.holdClose.mockReset().mockImplementation((window, hold) => fakeOf(window).holdClose(hold))
   harness.main = fakeDesktopWindow()

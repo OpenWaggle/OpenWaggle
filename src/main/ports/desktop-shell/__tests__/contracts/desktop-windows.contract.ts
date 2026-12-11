@@ -29,6 +29,8 @@ export interface DesktopWindowsContractHarness {
   readonly isAlwaysOnTop: (window: DesktopWindow) => boolean
   /** The arguments the window's page is started with, which its preload reads. */
   readonly rendererArguments: (window: DesktopWindow) => readonly string[]
+  /** Something asks the window to close: its close button, a shortcut, the app quitting. */
+  readonly requestClose: (window: DesktopWindow) => void
   /** The window's page finished loading, as the shell reports it. */
   readonly finishLoading: (window: DesktopWindow) => void
   /** The system session is ending: Windows logs off, restarts or shuts down. */
@@ -127,17 +129,11 @@ export const desktopWindowsContract = definePortContract<DesktopWindowsContractH
       expect(() => subject.focus(window)).toThrow(expect.objectContaining(AUTOMATION_BLOCKED))
     },
 
-    'closes a window and its page': async ({ subject, openWindow }) => {
-      const window = openWindow()
-
-      subject.close(window)
-
-      expect(window.isDestroyed()).toBe(true)
-      expect(window.webContents.isDestroyed()).toBe(true)
-      expect(subject.fromSurface(window.webContents)).toBeNull()
-    },
-
-    'keeps a held window open until it is destroyed': async ({ subject, openWindow }) => {
+    'keeps a held window open until it is destroyed': async ({
+      subject,
+      openWindow,
+      requestClose,
+    }) => {
       const window = openWindow()
       const asked: string[] = []
       subject.holdClose(window, () => {
@@ -145,7 +141,7 @@ export const desktopWindowsContract = definePortContract<DesktopWindowsContractH
         return 'hold'
       })
 
-      subject.close(window)
+      requestClose(window)
 
       expect(asked).toEqual(['asked'])
       expect(window.isDestroyed()).toBe(false)
@@ -160,22 +156,24 @@ export const desktopWindowsContract = definePortContract<DesktopWindowsContractH
     'closes a window whose hold lets it close, or that no longer holds': async ({
       subject,
       openWindow,
+      requestClose,
     }) => {
       const letGo = openWindow()
       subject.holdClose(letGo, () => 'close')
-      subject.close(letGo)
+      requestClose(letGo)
       expect(letGo.isDestroyed()).toBe(true)
 
       const released = openWindow()
       const stopHolding = subject.holdClose(released, () => 'hold')
       stopHolding()
-      subject.close(released)
+      requestClose(released)
       expect(released.isDestroyed()).toBe(true)
     },
 
     'holds no close once the system session ends': async ({
       subject,
       openWindow,
+      requestClose,
       endSystemSession,
     }) => {
       const window = openWindow()
@@ -186,7 +184,7 @@ export const desktopWindowsContract = definePortContract<DesktopWindowsContractH
       })
 
       endSystemSession(window)
-      subject.close(window)
+      requestClose(window)
 
       expect(asked).toEqual([])
       expect(window.isDestroyed()).toBe(true)
@@ -196,6 +194,7 @@ export const desktopWindowsContract = definePortContract<DesktopWindowsContractH
     'holds closes again once a session end the user may cancel has passed': async ({
       subject,
       openWindow,
+      requestClose,
       askToEndSystemSession,
     }) => {
       vi.useFakeTimers()
@@ -209,7 +208,7 @@ export const desktopWindowsContract = definePortContract<DesktopWindowsContractH
 
         askToEndSystemSession(window)
         vi.advanceTimersByTime(60_000)
-        subject.close(window)
+        requestClose(window)
 
         expect(asked).toEqual(['asked'])
         expect(window.isDestroyed()).toBe(false)
@@ -221,13 +220,14 @@ export const desktopWindowsContract = definePortContract<DesktopWindowsContractH
     'lets the closes of an ending session through while it ends': async ({
       subject,
       openWindow,
+      requestClose,
       askToEndSystemSession,
     }) => {
       const window = openWindow()
       subject.holdClose(window, () => 'hold')
 
       askToEndSystemSession(window)
-      subject.close(window)
+      requestClose(window)
 
       expect(window.isDestroyed()).toBe(true)
     },
@@ -291,7 +291,6 @@ export const desktopWindowsContract = definePortContract<DesktopWindowsContractH
 
       expect(subject.boundsOf(window)).toBeNull()
       expect(() => subject.destroy(window)).not.toThrow()
-      expect(() => subject.close(window)).not.toThrow()
       expect(() => stop()).not.toThrow()
     },
   },

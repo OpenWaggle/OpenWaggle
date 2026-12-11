@@ -88,8 +88,6 @@ export interface DesktopWindowsShape {
    * `window.api.getWindowRole()`. It shows and takes focus once ready (hidden under automation).
    */
   readonly openPopOutWindow: (request: PopOutWindowRequest) => DesktopWindow
-  /** Asks a window to close, as its close button does; a hold (`holdClose`) can keep it open. */
-  readonly close: (window: DesktopWindow) => void
   /** Closes a window at once: no hold is asked and no page can keep it open. */
   readonly destroy: (window: DesktopWindow) => void
   /**

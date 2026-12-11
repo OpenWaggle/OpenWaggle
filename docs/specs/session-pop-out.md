@@ -132,7 +132,7 @@ whose frame guard throws is destroyed.
 - Its title is the Session title. `PopOutHeader` sets `document.title`, so Mission Control and the
   taskbar can name the window and a rename follows.
 
-The port closes a window in two more ways, and its contract cases cover both. `destroy(window)`
+The port closes a window in two ways, and its contract cases cover both. `destroy(window)`
 closes at once and runs no `close` listener. `holdClose(window, onCloseRequested)` answers each
 close the window is asked for with `hold` or `close`, through `preventDefault` on its `close` event.
 After a close the main process holds no pop-out `BrowserWindow` or `webContents`.

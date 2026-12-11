@@ -39,6 +39,7 @@ runContract(desktopWindowsContract, async () => {
     isAlwaysOnTop: (window) => fakeWindow(window).isAlwaysOnTop(),
     rendererArguments: (window) =>
       fakeWindow(window).options.webPreferences?.additionalArguments ?? [],
+    requestClose: (window) => windowPolicy.electronWindowOf(window)?.close(),
     finishLoading: (window) => fakeWindow(window).finishLoading(),
     endSystemSession: (window) => fakeWindow(window).emit('session-end'),
     askToEndSystemSession: (window) => fakeWindow(window).emit('query-session-end'),

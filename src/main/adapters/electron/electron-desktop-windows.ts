@@ -39,7 +39,6 @@ export const electronDesktopWindows: DesktopWindowsShape = {
   installWindowShortcuts: installElectronWindowShortcuts,
   openMainWindow: (request) => createMainWindow(request),
   openPopOutWindow: (request) => createPopOutWindow(request),
-  close: (window) => electronWindowOf(window)?.close(),
   destroy: (window) => electronWindowOf(window)?.destroy(),
   holdClose: (window, onCloseRequested) => {
     const electronWindow = requireWindow(window)
