@@ -7,16 +7,20 @@ import {
 } from '@shared/schemas/worktree-inventory'
 import type { GitWorktreeMutationResult } from '@shared/types/git'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
-import type { WorktreeReclaimableSpace } from '@shared/types/worktree-inventory'
+import type {
+  WorktreeNoLongerRegistered,
+  WorktreeReclaimableSpace,
+} from '@shared/types/worktree-inventory'
 import * as Effect from 'effect/Effect'
+import * as Result from 'effect/Result'
 import { AutomaticWorktreeRemovalLogStore } from '../ports/automatic-worktree-removal-log'
 import { GitWorktreeService } from '../ports/git-worktree-service'
 import { WorktreeSpaceService } from '../ports/worktree-space-service'
 import { removeHostUiWorktree } from './host-ui-worktree-operation'
 import { createCanonicalizer, gatherWorktreeUsageFacts, usageOfWorktree } from './worktree-usage'
 
-/** The registered linked worktree at `worktreePath`; main checkouts and other folders fail. */
-function requireLinkedWorktree(projectPath: string, worktreePath: string) {
+/** The registered linked worktree at `worktreePath`, or null; a main checkout is none. */
+function findLinkedWorktree(projectPath: string, worktreePath: string) {
   return Effect.gen(function* () {
     const gitWorktrees = yield* GitWorktreeService
     const listed = yield* gitWorktrees.list(projectPath)
@@ -28,19 +32,37 @@ function requireLinkedWorktree(projectPath: string, worktreePath: string) {
         return { worktree, canonicalPath: target }
       }
     }
+    return null
+  })
+}
+
+/** The registered linked worktree at `worktreePath`; main checkouts and other folders fail. */
+function requireLinkedWorktree(projectPath: string, worktreePath: string) {
+  return Effect.gen(function* () {
+    const found = yield* findLinkedWorktree(projectPath, worktreePath)
+    if (found !== null) return found
     return yield* Effect.fail(new Error('This worktree is no longer registered.'))
   })
 }
 
-/** `worktrees:measure`: Reclaimable space of one registered linked worktree. */
+/**
+ * `worktrees:measure`: Reclaimable space of one registered linked worktree. One Git no longer
+ * lists, removed before its measurement or while it waited, is an answer and not a failure.
+ */
 export function measureWorktreeOperation(rawProjectPath: unknown, rawWorktreePath: unknown) {
   return Effect.gen(function* () {
     const projectPath = decodeUnknownOrThrow(worktreePathSchema, rawProjectPath)
     const worktreePath = decodeUnknownOrThrow(worktreePathSchema, rawWorktreePath)
-    const { worktree } = yield* requireLinkedWorktree(projectPath, worktreePath)
+    const gone = { path: worktreePath, registered: false } satisfies WorktreeNoLongerRegistered
+    const found = yield* findLinkedWorktree(projectPath, worktreePath)
+    if (found === null) return gone
     const space = yield* WorktreeSpaceService
-    const measurement = yield* space.measure(worktree.path)
-    return { path: worktreePath, ...measurement } satisfies WorktreeReclaimableSpace
+    const measured = yield* Effect.result(space.measure(found.worktree.path))
+    if (Result.isSuccess(measured)) {
+      return { path: worktreePath, ...measured.success } satisfies WorktreeReclaimableSpace
+    }
+    if ((yield* findLinkedWorktree(projectPath, worktreePath)) === null) return gone
+    return yield* Effect.fail(measured.failure)
   })
 }
 

@@ -1,5 +1,5 @@
 import { RepositoryPath } from '@shared/types/brand'
-import type { WorktreeInventoryEntry } from '@shared/types/worktree-inventory'
+import type { WorktreeInventoryEntry, WorktreeMeasurement } from '@shared/types/worktree-inventory'
 import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 
@@ -53,19 +53,26 @@ function spaceQueryOptions(entry: MeasuredWorktree) {
   })
 }
 
-/** Reclaimable space by worktree path: a number, `undefined` while measuring, null on failure. */
+/**
+ * Reclaimable space by worktree path: a number, `undefined` while measuring, null on failure or
+ * for a worktree removed before its measurement (its row is going).
+ */
 export type WorktreeSpaceByPath = ReadonlyMap<string, number | null | undefined>
+
+function spaceOf(result: {
+  readonly isError: boolean
+  readonly data: WorktreeMeasurement | undefined
+}) {
+  if (result.isError) return null
+  if (result.data === undefined) return undefined
+  return 'reclaimableBytes' in result.data ? result.data.reclaimableBytes : null
+}
 
 export function useWorktreeSpace(entries: readonly WorktreeInventoryEntry[]) {
   return useQueries({
     queries: entries.map(spaceQueryOptions),
     combine: (results) =>
-      new Map(
-        results.map((result, index) => [
-          entries[index]?.path ?? '',
-          result.isError ? null : result.data?.reclaimableBytes,
-        ]),
-      ),
+      new Map(results.map((result, index) => [entries[index]?.path ?? '', spaceOf(result)])),
   })
 }
 

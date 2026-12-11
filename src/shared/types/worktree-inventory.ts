@@ -134,6 +134,17 @@ export interface WorktreeReclaimableSpace {
   readonly measuredAt: number
 }
 
+/**
+ * `worktrees:measure` for a worktree Git no longer lists: removed before its measurement started
+ * or while it waited behind others. Settings > Worktrees drops it, as the row is going.
+ */
+export interface WorktreeNoLongerRegistered {
+  readonly path: string
+  readonly registered: false
+}
+
+export type WorktreeMeasurement = WorktreeReclaimableSpace | WorktreeNoLongerRegistered
+
 /** `worktrees:archive-and-remove`: archive every Session working in it, then remove it. */
 export type WorktreeArchiveAndRemovePayload = SchemaType<
   typeof worktreeArchiveAndRemovePayloadSchema

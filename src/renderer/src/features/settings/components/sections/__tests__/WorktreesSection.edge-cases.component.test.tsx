@@ -142,3 +142,15 @@ it('archives the Sessions of a worktree with changes, and keeps the worktree', a
     }),
   )
 })
+
+// QA round 19 of #610: a worktree removed before its measurement is an answer, not "Measuring…".
+it('shows a worktree removed before its measurement as of unknown size', async () => {
+  api.getWorktreeInventory.mockResolvedValue(inventory([entry({ path: '/wt/gone' })]))
+  api.measureWorktree.mockResolvedValue({ path: '/wt/gone', registered: false })
+  renderWithQueryClient(<WorktreesSection />)
+
+  const row = await rowTitled('gone')
+
+  expect(await row.findByText('Size unknown')).toBeInTheDocument()
+  expect(row.queryByText('Measuring…')).not.toBeInTheDocument()
+})
