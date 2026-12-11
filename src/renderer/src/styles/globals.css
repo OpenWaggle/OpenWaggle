@@ -154,6 +154,47 @@
   --focus-shadow: none;
 }
 
+/*
+ * The chat surface's own size classes (`docs/specs/session-pop-out.md`, "The chat surface at small
+ * sizes"): `ChatPanel` marks `[data-chat-panel-main]` `data-chat-narrow` or `data-chat-short` when
+ * it is under `CHAT_SURFACE_COMPACT_REM` (30rem) wide or tall, measured before each paint. A rule
+ * keyed on them applies wherever the chat is that small, a pop-out, a narrow main-window column or
+ * a phone, and never reads the window or the interface scale. Not container queries: Chromium left
+ * the transcript, a container of its own inside the chat's, on a stale result after a resize.
+ * They carry fitting rules only. Touch rules key on the input: 40px hit areas and the room between
+ * them on a coarse pointer (Tailwind's `pointer-coarse:`), and actions that show only on hover on a
+ * device that cannot hover (`hover-none:`), at any size.
+ */
+@custom-variant chat-short (&:where([data-chat-short] *));
+@custom-variant chat-small (&:where([data-chat-narrow] *, [data-chat-short] *));
+@custom-variant hover-none (@media (hover: none));
+/*
+ * Touch sizes in CSS pixels, as a touch target is measured, at any interface scale: a rem size that
+ * made 40px at 100% made 34px at the 85% minimum. Each keeps its rem size where that is larger, so
+ * 100% and up look as before. Used with `pointer-coarse:`.
+ */
+@utility min-h-touch {
+  min-height: max(2.5rem, 40px);
+}
+@utility min-w-touch {
+  min-width: max(2.5rem, 40px);
+}
+@utility h-touch {
+  height: max(2.5rem, 40px);
+}
+@utility size-touch {
+  width: max(2.5rem, 40px);
+  height: max(2.5rem, 40px);
+}
+/* A bar that holds a 40px area and 2px on either side of it. */
+@utility min-h-touch-bar {
+  min-height: max(2.75rem, 44px);
+}
+/* Under a small button (1.75rem) on a box's clipping edge: the half of its 40px area past it. */
+@utility pb-touch-edge {
+  padding-bottom: max(0.375rem, calc(20px - 0.875rem));
+}
+
 @layer base {
   * {
     box-sizing: border-box;
@@ -205,6 +246,217 @@
     user-select: none;
   }
 
+  /*
+   * A share of the chat's height below is a share of `--chat-block-size`, which
+   * `useObservedChatSurfaceSize` sets on `[data-chat-panel-main]` as it measures the chat, before
+   * the chat paints, and of the window's height until then. The chat is not a size container: that
+   * made every layout pass in it about 1.8 times as long while a reply streamed.
+   */
+
+  /*
+   * The slash menu and the command palette's lists: 100 spacing units (25rem; 50rem in the debug
+   * theme). In a short chat the slash menu takes at most 40% of the chat's height, so the composer
+   * and the menu stay inside it.
+   */
+  [data-command-list] {
+    max-height: calc(var(--spacing) * 100);
+  }
+
+  /*
+   * A question's choices offered as a list: at most 40% of the chat's height and 16rem, scrolling
+   * on their own, in every chat. Six long choices filled a 420px chat beside a right panel and
+   * left the transcript no room.
+   */
+  [data-choice-list] {
+    max-height: min(16rem, calc(var(--chat-block-size, 100svh) * 0.4));
+    overflow-y: auto;
+  }
+
+  /* An agent notice's message: six lines, and at most a fifth of a short chat (below). */
+  [data-notification-message] {
+    max-height: 7.5rem;
+  }
+
+  /*
+   * The agent notices float over the transcript, 17 spacing units down and 4 in (8 from 40rem), and
+   * scroll inside a stack that ends where the transcript does, in every chat. The stack reaches
+   * 1rem past its cards on every side, room for each card's dismiss button, which overhangs its
+   * top-right corner, and its shadow inside the scrolling box; the cards sit where they did before
+   * the stack scrolled, at most 90 units wide. A short chat starts the stack at the transcript's
+   * top. The corner room is the top and right sides, where the dismiss button is.
+   *
+   * Where the transcript is small the stack starts higher, down to 0.5rem below its top, so its
+   * card keeps the transcript's last 4.5rem. At 17 units down, 4px of a card showed in a transcript
+   * held at its 4.5rem under opened docked cards (the main window at 800 x 600, a phone). A
+   * percentage of the transcript's height, not a container query, which Chromium left stale on the
+   * transcript after a resize. With touch the least is the dismiss button's 40px area, 20px less
+   * its 0.375rem overhang, as in a short chat.
+   */
+  [data-notification-stack] {
+    --notification-stack-room: 1rem;
+    --notification-stack-corner-room: var(--notification-stack-room);
+    --notification-stack-least-top: 0.5rem;
+    --notification-stack-top: clamp(
+      var(--notification-stack-least-top),
+      100% - var(--spacing) * 18,
+      var(--spacing) * 17
+    );
+    --notification-stack-inset: calc(var(--spacing) * 4);
+    top: calc(var(--notification-stack-top) - var(--notification-stack-corner-room));
+    right: calc(var(--notification-stack-inset) - var(--notification-stack-corner-room));
+    left: calc(var(--notification-stack-inset) - var(--notification-stack-room));
+    max-width: calc(
+      var(--spacing) * 90 + var(--notification-stack-room) + var(--notification-stack-corner-room)
+    );
+    max-height: calc(100% - var(--notification-stack-top) + var(--notification-stack-corner-room));
+    padding: var(--notification-stack-corner-room) var(--notification-stack-corner-room)
+      var(--notification-stack-room) var(--notification-stack-room);
+    overflow-y: auto;
+
+    @variant sm {
+      --notification-stack-inset: calc(var(--spacing) * 8);
+    }
+
+    /*
+     * With touch the corner keeps room for the dismiss button's 40px hit area: the button is
+     * 1.5rem and overhangs the card's corner by 0.375rem, so the area reaches 20px less 0.375rem
+     * past the corner (it was cut to 35px, and the stack scrolled sideways). In every chat: below
+     * 100% a roomy chat's 1rem is less than that too.
+     */
+    @media (pointer: coarse) {
+      --notification-stack-corner-room: max(var(--notification-stack-room), calc(20px - 0.375rem));
+      --notification-stack-least-top: calc(20px - 0.375rem);
+    }
+  }
+
+  [data-chat-short] {
+    [data-command-list] {
+      max-height: min(calc(var(--spacing) * 100), calc(var(--chat-block-size, 100svh) * 0.4));
+    }
+
+    /*
+     * Half the room around the cards, which still holds a card's dismiss button, so one clamped
+     * notice fits the smallest transcript, 178px at 125% with touch. The corner room is the
+     * transcript's `--notice-corner-room` (below), which with touch is the dismiss button's, as in
+     * every chat (above).
+     */
+    [data-notification-stack] {
+      --notification-stack-room: 0.5rem;
+      --notification-stack-corner-room: var(--notice-corner-room);
+      --notification-stack-top: var(--notification-stack-corner-room);
+    }
+
+    [data-notification-message] {
+      max-height: min(7.5rem, calc(var(--chat-block-size, 100svh) * 0.2));
+    }
+
+    /*
+     * The transcript's heights for a shown notice while a card is open in the dock: its 4.5rem, its
+     * title and one line, or its title (`noticeRoom` picks one, `[data-dock-notice]` below). The
+     * front card starts under the corner room, which the stack takes from here (above): then its
+     * border, its compact padding (0.625rem), its title's line (1rem), the gap (0.125rem) and its
+     * message's first line (1.25rem). With touch the title's height holds the dismiss button's 40px
+     * area too, centred 0.375rem under the card's top.
+     */
+    [data-chat-transcript-area] {
+      --notice-corner-room: 0.5rem;
+      --notice-room-full: calc(var(--spacing) * 18);
+      --notice-room-line: calc(var(--notice-corner-room) + 1px + 3rem);
+      --notice-room-title: calc(var(--notice-corner-room) + 1px + 1.625rem);
+
+      @media (pointer: coarse) {
+        --notice-corner-room: max(0.5rem, calc(20px - 0.375rem));
+        --notice-room-title: max(
+          calc(var(--notice-corner-room) + 1px + 1.625rem),
+          calc(var(--notice-corner-room) + 0.375rem + 20px)
+        );
+      }
+    }
+
+    /*
+     * The composer's text grows to a sixth of a short chat, then scrolls (AutoResizePlugin): two
+     * lines in the smallest pop-out, which still leaves the docked cards a line while a queued
+     * message is edited.
+     */
+    [data-lexical-editor] {
+      max-height: calc(var(--chat-block-size, 100svh) * 0.16);
+    }
+  }
+
+  /*
+   * Touch-sized hit areas with a coarse pointer: every button of the chat's own surfaces keeps its
+   * look and gets a transparent `::after` at least 40 CSS pixels square, centred on it (a touch
+   * target is measured in CSS pixels, at any interface scale). `position: relative` sits in this
+   * base layer, so a button a utility positions keeps its own. Menus, popovers and dialogs are left
+   * out: an area reaching into the next row would take its clicks, so a menu's rows are 40px tall
+   * instead (below). So is the text of a message, its paragraphs, list items, table cells, headings
+   * and quotes, where an inline file mention is a target inside a sentence; a code block's Copy
+   * button keeps its area. The pop-out header's own buttons get the same area. Window-sized dialogs
+   * keep their own sizes.
+   */
+  @media (pointer: coarse) {
+    [data-chat-panel-main]
+      :where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']) {
+      min-height: 40px;
+    }
+
+    [data-chat-panel-main]
+      :where(button, [role='button']):not(
+        :where(
+            [role='menu'],
+            [popover],
+            dialog,
+            [role='dialog'],
+            .prose :where(p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote)
+          )
+          *
+      ),
+    [data-pop-out-header] > :where(button) {
+      position: relative;
+    }
+
+    [data-chat-panel-main]
+      :where(button, [role='button']):not(
+        :where(
+            [role='menu'],
+            [popover],
+            dialog,
+            [role='dialog'],
+            .prose :where(p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote)
+          )
+          *
+      )::after,
+    [data-pop-out-header] > :where(button)::after {
+      /* Divided by the scale a notice behind the front one is drawn at, so it is 40px on screen. */
+      --hit-area: calc(40px / var(--hit-area-scale, 1));
+      position: absolute;
+      top: min(0px, calc((100% - var(--hit-area)) / 2));
+      right: min(0px, calc((100% - var(--hit-area)) / 2));
+      bottom: min(0px, calc((100% - var(--hit-area)) / 2));
+      left: min(0px, calc((100% - var(--hit-area)) / 2));
+      content: "";
+    }
+
+    /*
+     * The pop-out's header is window chrome outside the chat, a 48px bar that holds a 40px area:
+     * its own buttons get the same, kept out of the window's drag region like the buttons
+     * themselves.
+     */
+    [data-pop-out-header] > :where(button)::after {
+      -webkit-app-region: no-drag;
+    }
+  }
+
+  /* A toast: 28rem wide at most, and inside a window narrower than that (a 420px pop-out at 125%). */
+  [data-toast] {
+    max-width: min(28rem, calc(100vw - 2.5rem));
+  }
+
+  /* A Session pop-out's startup frame has no sidebar (startup-interface-scale.ts marks it). */
+  html[data-window='pop-out'] [data-startup-sidebar] {
+    display: none;
+  }
+
   /* Drag region for titlebar */
   .drag-region {
     -webkit-app-region: drag;
@@ -222,6 +474,11 @@
   }
 
   ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* Unstyled, the corner between two scrollbars is a white square on the dark theme. */
+  ::-webkit-scrollbar-corner {
     background: transparent;
   }
 
@@ -376,6 +633,8 @@
 
   /* Markdown prose */
   .prose {
+    /* A word longer than the line (a path, inline code, a hash) breaks instead of widening the page. */
+    overflow-wrap: break-word;
     color: var(--color-text-primary);
     font-family: var(--font-document);
     font-size: var(--font-document-size);
@@ -411,12 +670,18 @@
     overflow-x: auto;
     margin: 0.75em 0;
   }
+  /*
+   * A code block's code is the size its block sets, the Code text setting (`.syntax-typography`),
+   * not inline code's 0.875em: that drew a message's code blocks at 10.5px against the 12px the
+   * setting gives a tool's output, at every interface scale.
+   */
   .prose pre code {
     background: none;
     padding: 0;
     border: none;
     border-radius: 0;
     color: inherit;
+    font-size: inherit;
   }
   .prose .markdown-code-block {
     margin-block: 0.85em;
@@ -547,11 +812,18 @@
     margin: 0.75em 0;
   }
 
-  /* Tables */
+  /* Tables: a wide one scrolls inside its box (ScrollingMarkdownTable), not the transcript. */
+  .prose .markdown-table-scroll {
+    overflow-x: auto;
+    margin: 0.75em 0;
+  }
   .prose table {
     border-collapse: collapse;
     margin: 0.75em 0;
     width: 100%;
+  }
+  .prose .markdown-table-scroll > table {
+    margin: 0;
   }
   .prose th,
   .prose td {
@@ -656,6 +928,165 @@
   scroll-behavior: auto;
   animation: none;
   transition-duration: 0.01ms;
+}
+
+/*
+ * The rows a small chat's dock pins as it scrolls. The queue is the dock's last card, on the
+ * composer, and the cards that ask the user something are above it: a folded line stays in view
+ * next to the card that is open, and the opened card's heading and decisions stay clear of it. A
+ * notice arriving or leaving resizes the dock from its top, and these rows, Hide among them, stay
+ * where they are: pinned from the dock's top, the queue opened at its first message had its line
+ * 32px lower until the notice left. In the utilities layer, so it outranks the rows' `top-0` and
+ * `bottom-0` and the line's `py-1`.
+ */
+@layer utilities {
+  /*
+   * A dock that scrolls keeps its scroll bar's room whether it overflows or not: the bar came as a
+   * notice took the transcript's room, and narrowed the dock under the pinned rows, Hide 4px to
+   * the left.
+   *
+   * It does not anchor its scroll either. Its column is reversed, so its content keeps its place
+   * from the dock's end as a notice resizes it from the top. Chromium's anchoring kept a node's
+   * distance from the top instead: on a 320px phone page at 125% with touch, a notice coming back
+   * scrolled the dock to its top end, and the request's question went under its decisions.
+   */
+  :is([data-chat-narrow], [data-chat-short]) [data-chat-dock] {
+    scrollbar-gutter: stable;
+    overflow-anchor: none;
+  }
+
+  /*
+   * A short chat with a docked card the user opened gives that card the transcript's 4.5rem: its
+   * row of decisions (`data-docked-actions`), or the opened queue's pinned line
+   * (`data-docked-card="line"`), is there only while it is open. At 125% with touch the queue's
+   * rows, 120px each, had 38px between its line and the transcript's 4.5rem (the layout check). Not
+   * while the keyboard is in the transcript: Shift+Tab from the card's first control went on to the
+   * transcript's last controls with no room to show them. Nor while a notice shows, which floats
+   * over the transcript and had no room left at all: the transcript keeps its 4.5rem, and the
+   * opened card's body scrolls between its pinned rows, which stay where they are.
+   *
+   * Keyed on the transcript's area, before the rules below, which win where a notice shows. Every
+   * `:has()` rule names the element it styles: Chromium recalculates what a `:has()` rule can style
+   * at each DOM change under its subject, and a variant on `*` made that the whole chat, as each
+   * token of a reply came in.
+   */
+  [data-chat-short]:has([data-chat-dock] :is([data-docked-actions], [data-docked-card="line"])):not(
+      :has([data-chat-transcript-area] :is(:focus-visible, [data-notification-stack]))
+    )
+    [data-chat-transcript-area] {
+    min-height: 0;
+  }
+
+  /*
+   * A notice shown while a card is open gives the transcript back to the dock in a short chat, as
+   * `noticeRoom` decides: down to its title and one line, and last to its title, so the opened
+   * card's heading, question and decisions stay whole. Not while the keyboard is in the transcript,
+   * which keeps its 4.5rem then. The rest of the notice scrolls in its stack.
+   */
+  [data-chat-short]:has([data-chat-dock][data-dock-notice="line"]):not(
+      :has([data-chat-transcript-area] :focus-visible)
+    )
+    [data-chat-transcript-area] {
+    min-height: var(--notice-room-line);
+  }
+
+  [data-chat-short]:has([data-chat-dock][data-dock-notice="title"]):not(
+      :has([data-chat-transcript-area] :focus-visible)
+    )
+    [data-chat-transcript-area] {
+    min-height: var(--notice-room-title);
+  }
+
+  /*
+   * With no model chosen the composer's toolbar wraps where "Select model", which does not shrink,
+   * does not fit its row: it showed "Sel…" at 420px and 125%, and nothing on a phone page.
+   */
+  [data-composer-toolbar]:has([data-model-none]) {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: calc(var(--spacing) * 11);
+  }
+
+  /*
+   * While a card is open, a request or question folded to its line is pinned next to it and drops
+   * its padding: its 2.5rem row, or its touch-sized button, holds its buttons. Over a card opened
+   * below it, the queue or an extension's card, it pins at the dock's top, and that card's pinned
+   * heading pins under it, below its bottom border. Under a card opened above it, a branch summary,
+   * it pins at the dock's bottom, above the queue's line where that pins too, and that card's
+   * decisions pin above it. With none open it scrolls with the other lines and keeps its padding:
+   * resting on the composer a line kept its buttons' 40px touch areas off the composer's edge only
+   * by its padding (the layout check), and it rests on the queue's shell the same way. Where the
+   * two lines overflow the dock, the dock starts at the request's (`FoldedRequestLine`): pinned,
+   * it covered the queue's toggle for good at 125% in the smallest pop-out with touch.
+   */
+  :is([data-chat-narrow], [data-chat-short]) [data-chat-dock] {
+    --docked-request-line: 2.5rem;
+
+    @media (pointer: coarse) {
+      --docked-request-line: max(2.5rem, 40px);
+    }
+
+    &:has(:is([data-docked-actions="pinned"], [data-docked-card="line"])) [data-request-folded] {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding-block: 0;
+    }
+
+    :has([data-docked-actions="pinned"]) ~ [data-request-folded] {
+      top: auto;
+      bottom: var(--docked-line-below, 0px);
+    }
+
+    [data-request-folded] ~ * [data-docked-header] {
+      top: calc(var(--docked-request-line) + 1px);
+    }
+
+    /*
+     * The queue folded under an opened card stays at the dock's bottom, on the composer
+     * (`ComposerDock`'s `pinnedAtBottom`), and the opened card's decisions pin above it, at the
+     * queue's height, which `useRoomToPinLine` measures and sets only while the queue pins. The
+     * queue keeps its padding: dropped only while pinned, it changed the dock's height as the pin
+     * came and went.
+     */
+    [data-docked-actions] {
+      bottom: var(--docked-line-below, 0px);
+    }
+
+    :has(~ [data-request-folded]) [data-docked-actions] {
+      bottom: calc(var(--docked-line-below, 0px) + var(--docked-request-line));
+    }
+  }
+
+  /*
+   * A request's or question's pinned decisions take the card's end, its bottom padding and border,
+   * so they sit at the dock's end whether the dock scrolls or not. Pinned at the dock's bottom edge
+   * while the card scrolled, they were 5px lower than where the card ends, and moved by that as a
+   * notice left and the card then fitted. They span the card, so their ground and border reach its
+   * sides. With touch that end is at least the room under a 2rem button's 40px area: added to the
+   * end instead, it took 7.5px more of the dock at 125%, and Details had 27px of its 30px in the
+   * smallest pop-out (the layout check).
+   */
+  [data-request-ribbon]:has([data-docked-actions="pinned"]) {
+    --request-end: calc(var(--spacing) * 2.5);
+    padding-bottom: 0;
+    border-bottom-width: 0;
+
+    &:has([data-docked-fold-toggle]) {
+      --request-end: calc(var(--spacing) * 1);
+    }
+
+    [data-docked-actions="pinned"] {
+      margin-inline: calc(var(--spacing) * -4);
+      padding-inline: calc(var(--spacing) * 4);
+      padding-bottom: var(--request-end);
+      border-bottom: 1px solid color-mix(in oklab, var(--color-border) 60%, transparent);
+
+      @media (pointer: coarse) {
+        padding-bottom: max(var(--request-end), calc(20px - 1rem));
+      }
+    }
+  }
 }
 
 .syntax-typography {
@@ -921,6 +1352,25 @@
       transition: none;
     }
   }
+}
+
+/* Lengths the transcript keeps for a notice, computed to pixels so `noticeRoom` can read them. */
+@property --notice-room-full {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --notice-room-line {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --notice-room-title {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 /* Lengths, so the prompt rail's edge fade can animate with its scroll position. */

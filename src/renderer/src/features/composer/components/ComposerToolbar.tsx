@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
+import { cn } from '@/shared/lib/cn'
 import { ComposerAttachButton } from './ComposerAttachButton'
 import { ComposerModelPicker } from './ComposerModelPicker'
 import { type ComposerRunFinishing, ComposerSendControls } from './ComposerSendControls'
@@ -22,6 +23,11 @@ interface ComposerToolbarProps {
   readonly onToggleVoice: () => void
   readonly voiceMode: 'idle' | 'recording' | 'transcribing'
   readonly fileInputRef: RefObject<HTMLInputElement | null>
+  /**
+   * A queued-message edit's bar, in a short chat: it takes the place of the model, thinking and
+   * context controls until the edit ends, so the toolbar stays one row.
+   */
+  readonly editStatus?: ReactNode
 }
 
 export function ComposerToolbar({
@@ -31,29 +37,46 @@ export function ComposerToolbar({
   onToggleVoice,
   voiceMode,
   fileInputRef,
+  editStatus,
 }: ComposerToolbarProps) {
+  const editing = editStatus !== undefined && editStatus !== null
   return (
     <div
+      // It wraps for "Select model", which does not shrink (`globals.css`).
+      data-composer-toolbar=""
       data-testid="composer-toolbar"
-      className="@container/composer-toolbar flex h-11 flex-nowrap items-center gap-2 px-4 py-2 @max-xl/composer-toolbar:px-3"
+      // One row at every size with a mouse, the model's name truncating first. A coarse pointer
+      // leaves room between the controls for touch-sized hit areas, so in a small chat they wrap to
+      // a second row. So does a queued message's edit bar where it has no room.
+      className={cn(
+        '@container/composer-toolbar flex items-center gap-2 px-4 py-2 @max-xl/composer-toolbar:px-3 pointer-coarse:gap-3 chat-short:py-1',
+        editing
+          ? 'min-h-11 flex-wrap'
+          : 'h-11 flex-nowrap chat-small:pointer-coarse:h-auto chat-small:pointer-coarse:flex-wrap',
+      )}
     >
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5 pointer-coarse:gap-3">
         <ComposerAttachButton
           fileInputRef={fileInputRef}
           {...(disabled === undefined ? {} : { disabled })}
         />
         {accessControl}
       </div>
+      {editStatus ?? (
+        <div
+          data-testid="composer-toolbar-actions"
+          className="ml-auto flex min-w-0 items-center gap-2 @max-xl/composer-toolbar:gap-1.5 pointer-coarse:gap-3"
+        >
+          <ComposerModelPicker />
+          <ThinkingLevelMenu />
+          <ContextMeter />
+        </div>
+      )}
       <div
-        data-testid="composer-toolbar-actions"
-        className="ml-auto flex min-w-0 items-center gap-2 @max-xl/composer-toolbar:gap-1.5"
-      >
-        <ComposerModelPicker />
-        <ThinkingLevelMenu />
-        <ContextMeter />
-      </div>
-      <div
-        className="flex shrink-0 flex-nowrap items-center gap-2 @max-xl/composer-toolbar:gap-1.5"
+        className={cn(
+          'flex shrink-0 flex-nowrap items-center gap-2 @max-xl/composer-toolbar:gap-1.5 pointer-coarse:gap-3 chat-small:pointer-coarse:ml-auto',
+          editing && 'ml-auto',
+        )}
         data-testid="composer-toolbar-primary-actions"
       >
         <ComposerVoiceButton

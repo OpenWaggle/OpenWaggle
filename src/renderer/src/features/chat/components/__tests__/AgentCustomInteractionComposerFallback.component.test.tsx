@@ -116,6 +116,10 @@ describe('AgentInteractionCard layout', () => {
       />,
     )
 
-    expect(screen.getByRole('combobox').parentElement).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
+    // The select fills a field that may shrink, in a one-column grid that may shrink.
+    const select = screen.getByRole('combobox')
+    expect(select).toHaveClass('w-full')
+    expect(select.parentElement).toHaveClass('min-w-0')
+    expect(select.parentElement?.parentElement).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
   })
 })

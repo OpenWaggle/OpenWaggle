@@ -39,7 +39,11 @@ export function ScrollToBottomButton({
         tabIndex={visible ? undefined : -1}
         className={cn(
           visible ? 'pointer-events-auto' : 'pointer-events-none',
-          'inline-flex items-center gap-1.5 rounded-full border border-button-border px-2.5 py-1.5',
+          // One line: placed at `left-1/2`, the pill may only be half the transcript wide, and in a
+          // 330px chat at 125% it wrapped to two lines over the transcript (the layout check). On
+          // one line it is its place's narrowest width too, so its place is as wide as it and the
+          // translate centres it in any chat (measured down to a 260px chat).
+          'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-button-border px-2.5 py-1.5',
           'bg-bg-secondary text-xs text-text-secondary shadow-sm',
           'transition-colors hover:border-accent/40 hover:bg-bg-hover hover:text-text-primary',
           'active:border-accent/70 active:bg-[color-mix(in_oklab,var(--color-bg-secondary)_88%,var(--color-accent)_12%)] active:text-text-primary',

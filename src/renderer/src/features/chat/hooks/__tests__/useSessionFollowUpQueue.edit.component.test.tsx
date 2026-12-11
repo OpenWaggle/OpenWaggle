@@ -1,3 +1,4 @@
+import { decodeFollowUpEditHoldReference } from '@shared/schemas/session-control'
 import { act, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
@@ -230,15 +231,27 @@ describe('useSessionFollowUpQueue Follow-up edits', () => {
     expect(result.current.resumeEdit('missing')).toBeNull()
   })
 
+  // Callers adopt the whole edit `resumeEdit` returns; the main process decodes the argument
+  // exactly, and refused every adoption while it carried the edit's other fields.
   it('binds a re-adopted edit to this window, and reports a hold that is gone', async () => {
     apiMocks.querySessionControl.mockResolvedValue(queue(HELD))
     const { result } = renderHookWithQueryClient(() => useSessionFollowUpQueue(SESSION_ID))
     await waitFor(() => expect(result.current.snapshot.items).toHaveLength(1))
-    const edit = { followUpId: 'follow-up-1', holdId: 'hold-1' }
-    apiMocks.adoptFollowUpEdit.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    const edit = result.current.resumeEdit('follow-up-1')
+    if (edit === null) throw new Error('The held edit did not resume.')
+    // The main process's own decode (`session-control-handler.ts`), which throws on any other field.
+    const adopted = [true, false]
+    apiMocks.adoptFollowUpEdit.mockImplementation(async (hold: unknown) => {
+      decodeFollowUpEditHoldReference(hold)
+      return adopted.shift()
+    })
 
     await expect(result.current.adoptEdit(edit)).resolves.toBe(true)
-    expect(apiMocks.adoptFollowUpEdit).toHaveBeenCalledWith({ sessionId: SESSION_ID, ...edit })
+    expect(apiMocks.adoptFollowUpEdit).toHaveBeenCalledWith({
+      sessionId: SESSION_ID,
+      followUpId: 'follow-up-1',
+      holdId: 'hold-1',
+    })
     const reads = apiMocks.querySessionControl.mock.calls.length
     await expect(result.current.adoptEdit(edit)).resolves.toBe(false)
     // A lost hold refreshes the queue so the item shows as no longer held.

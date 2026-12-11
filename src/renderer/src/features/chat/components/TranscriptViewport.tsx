@@ -109,8 +109,12 @@ export function TranscriptViewport({
         role="log"
         aria-label="Chat messages"
         aria-busy={isLoading}
+        // `scroll-pb-12`: a control the keyboard focuses lands clear of where Scroll to bottom
+        // floats (`bottom-3`, about 2.5rem with the pill), since focusing it above the end shows
+        // the pill. In the main window at 800 x 600 and 125%, Shift+Tab from an opened card put
+        // focus in the transcript under the pill (the layout check).
         className={cn(
-          'flex flex-1 flex-col overflow-y-auto chat-scroll [overflow-anchor:none]',
+          'flex flex-1 scroll-pb-12 flex-col overflow-y-auto chat-scroll [overflow-anchor:none]',
           showScrollbar && 'is-scrolling',
         )}
         {...session.scrollerHandlers}

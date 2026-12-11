@@ -1,6 +1,7 @@
 import { AlertTriangle, Paperclip, Pencil } from 'lucide-react'
 import type { SessionFollowUpQueueItem } from '@/features/chat/hooks'
 import { cn } from '@/shared/lib/cn'
+import { DOCKED_ROW_ATTRIBUTE } from '@/shared/lib/dock-room'
 import { QueuedMessageReorderHandle } from './QueuedMessageReorderHandle'
 import { QueuedMessageRowControls } from './QueuedMessageRowControls'
 import { QueuedMessageText } from './QueuedMessageText'
@@ -120,10 +121,15 @@ export function QueuedMessageRow({
 
   return (
     <li
+      {...{ [DOCKED_ROW_ATTRIBUTE]: '' }}
       data-qa="queued-message-row"
       data-follow-up-id={item.id}
       className={cn(
-        'relative flex gap-2 rounded-lg px-2.5 py-2',
+        // With a coarse pointer the controls are whole 40px targets (QueuedMessageRowControls). They
+        // go to a line of their own once the message has less than 7.5rem beside them: a narrow chat,
+        // or a main window whose docked Summary leaves the composer narrow, where a message that
+        // needs the user showed its warning a word to a line.
+        'relative flex flex-wrap gap-2 rounded-lg px-2.5 py-2 pointer-coarse:px-1 pointer-coarse:py-1',
         expanded ? 'items-start' : 'items-center',
         DRAG_FEEDBACK_CLASS,
         attention ? 'border border-warning/20 bg-warning/5' : 'bg-bg/50',
@@ -145,7 +151,7 @@ export function QueuedMessageRow({
           onDragEnd={actions.onDragEnd}
         />
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-30 flex-1 flex-col gap-1">
         {item.text ? (
           <QueuedMessageText
             text={item.text}

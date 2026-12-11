@@ -27,6 +27,7 @@ const OVERRIDDEN = [
  */
 export function installLayout(options: { readonly rowLeft?: number } = {}) {
   const heights = new Map<string, number>()
+  let clientHeight = CLIENT_HEIGHT
   let rawScrollTop = 0
   let scrollPending = false
   /** What is left of the smooth scroll the page asked for, in pixels. */
@@ -41,7 +42,7 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
   const endSpaceHeight = () => Number.parseFloat(endSpace()?.style.height ?? '') || 0
   const scrollHeight = () =>
     rowElements().reduce((sum, element) => sum + rowHeight(element), 0) + endSpaceHeight()
-  const maxScrollTop = () => Math.max(0, scrollHeight() - CLIENT_HEIGHT)
+  const maxScrollTop = () => Math.max(0, scrollHeight() - clientHeight)
   const scrollTop = () => {
     const clamped = Math.min(Math.max(0, rawScrollTop), maxScrollTop())
     if (clamped !== rawScrollTop) {
@@ -83,7 +84,7 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
   })
   define('clientHeight', {
     get(this: HTMLElement) {
-      return this === scroller() ? CLIENT_HEIGHT : 0
+      return this === scroller() ? clientHeight : 0
     },
   })
   define('offsetHeight', {
@@ -128,6 +129,16 @@ export function installLayout(options: { readonly rowLeft?: number } = {}) {
 
   return {
     setHeight: (key: string, height: number) => heights.set(key, height),
+    /** The scroller's height, which the chat around it can change; a taller one clamps. */
+    setClientHeight: (height: number) => {
+      clientHeight = height
+      scrollTop()
+    },
+    /** Focus moving to `target`, and the browser's scroll by `delta` to show it. */
+    focusScroll: (target: Element, delta: number) => {
+      target.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      browserScroll(delta)
+    },
     rowTop,
     mode: () => scroller()?.getAttribute('data-transcript-mode'),
     distanceToBottom: () => maxScrollTop() - scrollTop(),

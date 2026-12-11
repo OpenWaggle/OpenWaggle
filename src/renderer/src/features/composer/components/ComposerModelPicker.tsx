@@ -57,6 +57,7 @@ export function ComposerModelPicker() {
   return (
     <>
       <ModelSelector
+        className="min-w-0"
         value={composerModel.model}
         onChange={selectModel}
         settings={settings}

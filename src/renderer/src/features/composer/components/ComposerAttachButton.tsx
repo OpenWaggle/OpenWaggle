@@ -65,6 +65,7 @@ export function ComposerAttachButton({
   return (
     <Popover
       className="w-72 p-1"
+      focusChecked={false}
       onOpenChange={setOpen}
       open={open && !disabled}
       placement="top-start"

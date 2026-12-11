@@ -1,4 +1,5 @@
 import { measureSentTurn, SentTurnHold, type TranscriptRowIndex } from './transcript-sent-turn'
+import { SCROLL_ECHO_TOLERANCE_PX, ScrollEchoes } from './transcript-scroll-echoes'
 import type { ViewportGeometry } from './transcript-viewport-geometry'
 
 /**
@@ -23,7 +24,6 @@ import type { ViewportGeometry } from './transcript-viewport-geometry'
 export const NEAR_BOTTOM_PX = 64
 /** Where a sent message prefers to settle, below the transcript's top fade. */
 export const NEW_TURN_TOP_OFFSET_PX = 24
-const SCROLL_ECHO_TOLERANCE_PX = 1
 const ANCHOR_TOLERANCE_PX = 0.5
 
 export type ViewportMode =
@@ -40,7 +40,7 @@ export class TranscriptViewportController {
   private currentMode: ViewportMode = { kind: 'following' }
   /** The sent turn whose reply space is reserved; it outlives `new-turn` mode (ADR 0036). */
   private readonly sent = new SentTurnHold()
-  private expectedScrollTop: number | null = null
+  private readonly echoes = new ScrollEchoes(() => this.geometry.getClientHeight())
   private lastObservedScrollTop = 0
   /** Whether the view rested exactly at the end after the last layout or scroll. */
   private restingAtEnd = true
@@ -144,7 +144,7 @@ export class TranscriptViewportController {
 
   /** The view moved by a scroll that is neither the reader's nor a write of this: a glide's step. */
   acceptScroll() {
-    this.expectedScrollTop = null
+    this.echoes.forget()
     this.lastObservedScrollTop = this.geometry.getScrollTop()
   }
 
@@ -174,21 +174,21 @@ export class TranscriptViewportController {
     this.captureReadingPosition()
   }
 
+  /** Focus moved into the transcript, and a scroll to show it is the reader's. */
+  readerFocused() {
+    this.echoes.focused()
+  }
+
   /**
-   * A scroll event. Echoes of the controller's own writes are ignored; anything else is the reader
-   * moving, which either rejoins the live end or becomes the new reading position.
+   * A scroll event. The viewport's own echoes are ignored (`ScrollEchoes`); anything else is the
+   * reader moving, which either rejoins the live end or becomes the new reading position.
    */
   handleScroll() {
     const scrollTop = this.geometry.getScrollTop()
     const previous = this.lastObservedScrollTop
     this.lastObservedScrollTop = scrollTop
-    if (
-      this.expectedScrollTop !== null &&
-      Math.abs(scrollTop - this.expectedScrollTop) <= SCROLL_ECHO_TOLERANCE_PX
-    ) {
-      return
-    }
-    this.expectedScrollTop = null
+    if (this.echoes.isEcho(scrollTop)) return
+    if (this.currentMode.kind === 'following' && this.echoes.isClamp()) return
     this.holding = false
     /*
      * Resting exactly at the end always rejoins it (following, or the held turn whose reserved
@@ -222,6 +222,7 @@ export class TranscriptViewportController {
     }
     this.applyMode()
     this.restingAtEnd = this.distanceToBottom() <= SCROLL_ECHO_TOLERANCE_PX
+    this.echoes.laidOut()
   }
 
   private applyMode() {
@@ -327,7 +328,7 @@ export class TranscriptViewportController {
     const target = Math.min(Math.max(0, scrollTop), this.maxScrollTop())
     if (Math.abs(this.geometry.getScrollTop() - target) <= ANCHOR_TOLERANCE_PX) return
     this.geometry.setScrollTop(target)
-    this.expectedScrollTop = this.geometry.getScrollTop()
-    this.lastObservedScrollTop = this.expectedScrollTop
+    this.lastObservedScrollTop = this.geometry.getScrollTop()
+    this.echoes.wrote(this.lastObservedScrollTop)
   }
 }

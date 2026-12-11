@@ -177,3 +177,34 @@ export function setRuntimeAppearancePreferences(preferences: AppearancePreferenc
   applyAppearancePreferences(preferences)
   cacheAppearancePreferences(preferences)
 }
+
+/** The browser's root font size, before the interface scale. */
+const DEFAULT_ROOT_FONT_PX = 16
+
+/*
+ * The scale is read here, beside where it is applied: this module is a chunk of its own that both
+ * windows already load, so its readers cost no extra request (`docs/specs/session-pop-out.md`,
+ * "Performance").
+ */
+
+/** The root element's font size in px, which the interface scale sets. */
+export function rootFontPx() {
+  const size = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+  return Number.isFinite(size) && size > 0 ? size : DEFAULT_ROOT_FONT_PX
+}
+
+/**
+ * How much bigger than at 100% the interface draws what is sized in `rem`: 1.25 at 125%. A width
+ * written in px for the 100% layout is that many times wider on screen.
+ */
+export function interfaceScaleFactor() {
+  return rootFontPx() / DEFAULT_ROOT_FONT_PX
+}
+
+/** Calls `callback` when the interface scale changes, which sets the root element's font size. */
+export function observeInterfaceScale(callback: () => void) {
+  if (typeof MutationObserver === 'undefined') return () => {}
+  const observer = new MutationObserver(callback)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+  return () => observer.disconnect()
+}

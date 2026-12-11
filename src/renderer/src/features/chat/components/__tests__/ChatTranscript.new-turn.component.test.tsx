@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const apiMock = vi.hoisted(() => ({
@@ -74,6 +74,14 @@ describe('ChatTranscript sent turn', () => {
     }
     return { view, sent, commit }
   }
+
+  // Focus the keyboard moved into the transcript landed under Scroll to bottom, which shows once
+  // the view leaves the end (the main window at 800 x 600 and 125%).
+  it('pads the end of its scroll with scroll-pb-12, for focus clear of Scroll to bottom (the layout check measures it)', () => {
+    sendTurn()
+
+    expect(screen.getByRole('log', { name: 'Chat messages' })).toHaveClass('scroll-pb-12')
+  })
 
   it('pins the sent message near the top while its reply streams', () => {
     const { sent, commit } = sendTurn()

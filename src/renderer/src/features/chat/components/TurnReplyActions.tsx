@@ -88,8 +88,10 @@ export function TurnReplyActions({ message, actions, latest, running }: TurnRepl
       data-turn-reply-actions={message.id}
       className={cn(
         // Pulled up to the turn it closes, out of the transcript's row gap.
-        '-mt-4 flex items-center gap-1.5 transition-opacity',
-        !latest && 'opacity-0 group-hover/turn-reply:opacity-100 focus-within:opacity-100',
+        '-mt-4 flex items-center gap-1.5 transition-opacity pointer-coarse:mt-0 pointer-coarse:gap-6',
+        // An earlier turn's actions show on hover or focus, and always on a device that cannot hover.
+        !latest &&
+          'opacity-0 group-hover/turn-reply:opacity-100 focus-within:opacity-100 hover-none:opacity-100',
       )}
     >
       {onBranchFromMessage ? (

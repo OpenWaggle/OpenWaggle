@@ -75,6 +75,8 @@ function CancelRunButton({ onCancel }: CancelRunButtonProps) {
       type="button"
       onClick={onCancel}
       className="flex size-8 items-center justify-center rounded-full border border-error/35 bg-error/10 text-error transition-colors hover:bg-error/18"
+      // Named, not only titled: a tooltip is the name of last resort.
+      aria-label="Cancel the Run"
       title="Cancel"
     >
       <Square className="size-3.5" />
@@ -98,6 +100,7 @@ function SendMessageButton({
   onSend,
 }: SendMessageButtonProps) {
   const Icon = savesEdit ? Check : ArrowUp
+  const title = sendTitle ?? (isLoading ? 'Add message' : 'Send message')
   return (
     <Button
       variant="unstyled"
@@ -108,7 +111,8 @@ function SendMessageButton({
         'flex size-8 items-center justify-center rounded-full transition-colors',
         getSendButtonTone(isLoading, canSend),
       )}
-      title={sendTitle ?? (isLoading ? 'Add message' : 'Send message')}
+      aria-label={title}
+      title={title}
     >
       <Icon className={cn('size-4', canSend ? getSendIconTone(isLoading) : 'text-text-muted')} />
     </Button>

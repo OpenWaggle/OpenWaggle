@@ -1,11 +1,10 @@
 import type { UIMessage } from '@shared/types/chat-ui'
-import { Check, Copy, FileDown, FileText, GitBranch, GitFork, Image, Waypoints } from 'lucide-react'
+import { Check, Copy, GitBranch, GitFork, Waypoints } from 'lucide-react'
 import { Children, cloneElement, isValidElement, type ReactNode, useEffect } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import { remarkSessionLinks } from '@/features/chat/lib/remark-session-links'
-import { ATTACHMENT_TEXT_PREFIX } from '@/features/chat/lib/useAgentChat.utils'
 import { SessionMessageImages, useSessionMessageImageResources } from '@/features/session-summary'
 import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard'
 import { releaseMessageImagePreviewUrls } from '@/shared/lib/attachment-preview-urls'
@@ -19,6 +18,13 @@ import { renderTextWithMentions } from './MentionText'
 import { OptimisticMessageImages } from './OptimisticMessageImages'
 import { ScheduledMessageFrame } from './ScheduledMessageProvenance'
 import { SteerDeliveryStatus } from './SteerDeliveryStatus'
+import {
+  isAttachmentText,
+  isLegacyImageInputText,
+  parseAttachmentName,
+  UserMessageAttachmentChips,
+  visibleAttachmentParts,
+} from './UserMessageAttachments'
 import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 
 /**
@@ -69,90 +75,6 @@ const userMarkdownComponents: Components = createSyntaxMarkdownComponents({
   li: UserMarkdownListItem,
   img: NonFetchingMarkdownImage,
 })
-
-function isAttachmentText(content: string) {
-  return content.startsWith(ATTACHMENT_TEXT_PREFIX)
-}
-
-function isLegacyImageInputText(content: string) {
-  return /^\[Image input: [^\]]+\]$/u.test(content.trim())
-}
-
-function parseAttachmentName(content: string) {
-  const afterPrefix = content.slice(ATTACHMENT_TEXT_PREFIX.length)
-  // Name is the first line after the prefix
-  const newlineIndex = afterPrefix.indexOf('\n')
-  return newlineIndex >= 0 ? afterPrefix.slice(0, newlineIndex) : afterPrefix
-}
-
-function getAttachmentIcon(name: string) {
-  const lower = name.toLowerCase()
-  if (
-    lower.endsWith('.png') ||
-    lower.endsWith('.jpg') ||
-    lower.endsWith('.jpeg') ||
-    lower.endsWith('.gif') ||
-    lower.endsWith('.webp') ||
-    lower.endsWith('.svg')
-  ) {
-    return Image
-  }
-  if (lower.endsWith('.pdf')) {
-    return FileDown
-  }
-  return FileText
-}
-
-function AttachmentIcon({ name }: { readonly name: string }) {
-  const icon = getAttachmentIcon(name)
-  if (icon === Image) {
-    return <Image className="size-3.5 shrink-0 text-text-tertiary" />
-  }
-  if (icon === FileDown) {
-    return <FileDown className="size-3.5 shrink-0 text-text-tertiary" />
-  }
-  return <FileText className="size-3.5 shrink-0 text-text-tertiary" />
-}
-
-function AttachmentChip({ name }: { readonly name: string }) {
-  return (
-    <div
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-md border border-border',
-        'bg-bg-tertiary px-2 py-1 text-xs text-text-secondary',
-      )}
-    >
-      <AttachmentIcon name={name} />
-      <span className="truncate max-w-50">{name}</span>
-    </div>
-  )
-}
-
-function visibleAttachmentParts(
-  textParts: readonly Extract<UIMessage['parts'][number], { type: 'text' }>[],
-  capturedImages: readonly { readonly title: string; readonly attachmentIndex: number | null }[],
-) {
-  const attachmentParts = textParts.filter((part) => isAttachmentText(part.content))
-  const capturedImageSlots = new Set(
-    capturedImages.flatMap(({ attachmentIndex }) =>
-      typeof attachmentIndex === 'number' ? [attachmentIndex] : [],
-    ),
-  )
-  const capturedImageCountByName = new Map<string, number>()
-  for (const image of capturedImages) {
-    if (typeof image.attachmentIndex === 'number') continue
-    capturedImageCountByName.set(image.title, (capturedImageCountByName.get(image.title) ?? 0) + 1)
-  }
-
-  return attachmentParts.filter((part, index) => {
-    if (capturedImageSlots.has(index)) return false
-    const name = parseAttachmentName(part.content)
-    const capturedCount = capturedImageCountByName.get(name) ?? 0
-    if (capturedCount === 0) return true
-    capturedImageCountByName.set(name, capturedCount - 1)
-    return false
-  })
-}
 
 function WaggleInvocationChip({ message }: { readonly message: UIMessage }) {
   const invocation = message.metadata?.waggleInvocation
@@ -246,7 +168,8 @@ export function UserMessageBubble({
 
   return (
     <ScheduledMessageFrame message={message}>
-      <div className="group/user-msg flex justify-end w-full">
+      {/* A device that cannot hover always shows the actions under the bubble: room for them. */}
+      <div className="group/user-msg flex justify-end w-full hover-none:pb-8">
         <div
           className={cn(
             'relative min-w-0 max-w-full rounded-2xl rounded-br-xs border px-3.5 py-2.5',
@@ -260,16 +183,7 @@ export function UserMessageBubble({
         >
           <SessionMessageImages messageId={messageNodeId} attachmentNames={attachmentNames} />
           {capturedImages.length === 0 ? <OptimisticMessageImages message={message} /> : null}
-          {attachmentParts.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5 first:mt-0">
-              {attachmentParts.map((p, i) => (
-                <AttachmentChip
-                  key={`${message.id}-attachment-${String(i)}`}
-                  name={parseAttachmentName(p.content)}
-                />
-              ))}
-            </div>
-          )}
+          <UserMessageAttachmentChips messageId={message.id} parts={attachmentParts} />
           {message.metadata?.waggleInvocation ? (
             <div className="flex min-w-0 items-start gap-2" data-waggle-invocation-line="true">
               <WaggleInvocationChip message={message} />
@@ -279,7 +193,8 @@ export function UserMessageBubble({
             <UserMessageContent message={message} contentParts={contentParts} />
           )}
           {steerDelivery ? <SteerDeliveryStatus delivery={steerDelivery} /> : null}
-          <div className="absolute -bottom-7 right-0 flex items-center gap-2 opacity-0 group-hover/user-msg:opacity-100 transition-opacity">
+          {/* Always shown without hover; spaced for touch, 4px in to clear the sidebar resize rail. */}
+          <div className="absolute -bottom-7 right-0 flex items-center gap-2 opacity-0 group-hover/user-msg:opacity-100 focus-within:opacity-100 pointer-coarse:right-1 pointer-coarse:gap-7 hover-none:opacity-100 transition-opacity">
             {onBranchFromMessage && !isSteerPreview ? (
               <Button
                 variant="unstyled"

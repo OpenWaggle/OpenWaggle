@@ -60,6 +60,22 @@ describe("the composer's per-Session MCP switch", () => {
     )
   })
 
+  // The + menu opened on this switch, its last item, and in a short window the menu scrolled to its
+  // end, past Attach files.
+  it('leaves focus on the first entry of the menu while the switch is on', async () => {
+    getSessionMcpEnabled.mockResolvedValue(true)
+    openMenu()
+
+    const toggle = await screen.findByRole('menuitemcheckbox', { name: /Use MCP servers/ })
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'))
+    // Opened again, with the switch known on from the start, as the app has it after a first look.
+    const trigger = screen.getByRole('button', { name: 'Add to message' })
+    fireEvent.click(trigger)
+    fireEvent.click(trigger)
+
+    expect(screen.getByRole('menuitem', { name: /Attach files/ })).toHaveFocus()
+  })
+
   it('is on by default and switches a Session off', async () => {
     getSessionMcpEnabled.mockResolvedValue(true)
     setSessionMcpEnabled.mockResolvedValue(false)

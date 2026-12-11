@@ -17,6 +17,7 @@ import {
   agentLoopInteractionTitle,
   toExtensionInteractionView,
 } from '../lib/agent-loop-interaction-view'
+import { useHeldAnswer } from '../hooks/useHeldAnswer'
 import { AgentInteractionControls } from './AgentInteractionControls'
 import { useChatDisplayText } from './ChatDisplayPathContext'
 
@@ -125,6 +126,30 @@ function InteractionSummary({ interaction }: { readonly interaction: AgentLoopIn
   )
 }
 
+/**
+ * A question's controls in the card, with the answer they hold. Only a kind with controls holds
+ * one: the composer's fallback shows custom interactions, which have none.
+ */
+function HeldAnswerControls({
+  interaction,
+  busy,
+  submit,
+}: {
+  readonly interaction: AgentLoopInteraction
+  readonly busy: boolean
+  readonly submit: (response: AgentLoopInteractionResponse) => void
+}) {
+  const answer = useHeldAnswer()
+  return (
+    <AgentInteractionControls
+      answer={answer}
+      busy={busy}
+      interaction={interaction}
+      submit={submit}
+    />
+  )
+}
+
 export function AgentInteractionCard({
   interaction,
   busy,
@@ -149,11 +174,13 @@ export function AgentInteractionCard({
         submit={submit}
       />
       <InteractionSummary interaction={interaction} />
-      <AgentInteractionControls
-        interaction={interaction}
-        busy={busy}
-        submit={(response) => submit(interaction, response)}
-      />
+      {interaction.kind === 'custom' || interaction.kind === 'notify' ? null : (
+        <HeldAnswerControls
+          busy={busy}
+          interaction={interaction}
+          submit={(response) => submit(interaction, response)}
+        />
+      )}
     </section>
   )
 }
