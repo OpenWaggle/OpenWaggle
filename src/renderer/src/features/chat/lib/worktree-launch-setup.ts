@@ -2,20 +2,28 @@ import type { WorkspacePreparation } from '@shared/types/workspace-preparation'
 
 /**
  * Where the Workspace setup of a launch that stopped at it stands now, from the setup's own state:
- * it waits to be checked, it runs, it ran, the person chose "Continue anyway" (skipped), or the
- * person checked it and sending again runs it (or skips one kept off). Null for a setup that
- * failed, or whose state is not known: the launch card then says what the launch reported.
+ * it waits to be checked, it runs, it ran, the person chose "Continue anyway" (skipped), the
+ * person turned it on and sending again runs it (checked), or the person kept every setup command
+ * off and sending again goes on without it (kept-off), as the Host's `runsSetupOnSend` decides.
+ * Null for a setup that failed, or whose state is not known: the launch card then says what the
+ * launch reported.
  */
-export type LaunchSetupState = 'waiting' | 'running' | 'ran' | 'skipped' | 'checked'
+export type LaunchSetupState = 'waiting' | 'running' | 'ran' | 'skipped' | 'checked' | 'kept-off'
 
 export function launchSetupState(preparation: WorkspacePreparation | null | undefined) {
   if (!preparation) return null
-  const awaitsReview = preparation.snapshot.definitions.some(
-    ({ definition, review }) => definition.phase === 'setup' && review === 'required',
+  const reviews = new Set(
+    preparation.snapshot.definitions
+      .filter(({ definition }) => definition.phase === 'setup')
+      .map(({ review }) => review),
   )
+  // Checked: a setup command turned on runs on the next send; with every one kept off, none does.
+  const keptOff = reviews.has('disabled') && !reviews.has('enabled')
+  const settled = keptOff ? ('kept-off' as const) : ('checked' as const)
+  const unsettled = reviews.has('required') ? ('waiting' as const) : settled
   const state: LaunchSetupState | null = {
-    idle: awaitsReview ? ('waiting' as const) : ('checked' as const),
-    'review-required': awaitsReview ? ('waiting' as const) : ('checked' as const),
+    idle: unsettled,
+    'review-required': unsettled,
     running: 'running' as const,
     succeeded: 'ran' as const,
     skipped: 'skipped' as const,
@@ -50,6 +58,11 @@ export const LAUNCH_SETUP_VIEW = {
     heading: 'Worktree setup is accepted',
     step: { label: 'Project setup skipped', state: 'complete' },
     message: `Workspace setup was skipped. ${RETRY}`,
+  },
+  'kept-off': {
+    heading: 'Worktree setup is accepted',
+    step: { label: 'Project setup kept off', state: 'complete' },
+    message: 'Workspace setup is kept off. Retry to start the task without it.',
   },
   checked: {
     heading: 'Worktree setup is accepted',

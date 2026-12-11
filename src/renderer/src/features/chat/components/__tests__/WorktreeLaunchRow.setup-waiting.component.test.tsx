@@ -15,7 +15,7 @@ import { useChatStore } from '../../state'
 const mocks = vi.hoisted(() => {
   const state: {
     setupStatus: PreparationStatus
-    review: 'required' | 'enabled'
+    review: 'required' | 'enabled' | 'disabled'
     hasSetup: boolean
   } = { setupStatus: 'review-required', review: 'required', hasSetup: true }
   return state
@@ -195,6 +195,16 @@ describe('a launch stopped by setup the person has since settled', () => {
       'Project setup runs when you retry',
       'pending',
       'Workspace setup is checked. Retry to run it and start the task.',
+    ],
+    // QA round 19 (D19-1): "Keep it off" read as checked, "runs when you retry", and Retry skipped it.
+    [
+      'kept the setup off',
+      'review-required',
+      'disabled',
+      'Worktree setup is accepted',
+      'Project setup kept off',
+      'complete',
+      'Workspace setup is kept off. Retry to start the task without it.',
     ],
     [
       'ran the setup',
