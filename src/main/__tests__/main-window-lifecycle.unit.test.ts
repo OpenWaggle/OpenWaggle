@@ -62,10 +62,12 @@ it('opens the main window at startup with the embedded frame guard', () => {
 // `reveal` serves a second launch, a Session link and a notification click; `activate` a Dock
 // click. Both used to count every window, so any other window still open kept a closed main window
 // from coming back.
+// A reopen through `reveal` (Return to app from the pop-out among them) comes in front of other
+// apps once ready; a Dock click's system activation does that for `activate`.
 describe.each([
-  { entry: 'reveal', focusesOpenMainWindow: true },
-  { entry: 'activate', focusesOpenMainWindow: false },
-] as const)('$entry', ({ entry, focusesOpenMainWindow }) => {
+  { entry: 'reveal', focusesOpenMainWindow: true, reopens: { ...REQUEST, comesForward: true } },
+  { entry: 'activate', focusesOpenMainWindow: false, reopens: REQUEST },
+] as const)('$entry', ({ entry, focusesOpenMainWindow, reopens }) => {
   it('opens nothing before startup has opened the main window, and focuses nothing', () => {
     lifecycle[entry]()
 
@@ -94,6 +96,7 @@ describe.each([
     lifecycle[entry]()
 
     expect(shell.openMainWindow).toHaveBeenCalledTimes(2)
+    expect(shell.openMainWindow).toHaveBeenLastCalledWith(reopens)
     expect(appWindows.mainWindow()).toBe(opened[1]?.window)
     expect(appWindows.isRendererWindow(popup.window)).toBe(false)
     expect(shell.focus).not.toHaveBeenCalled()

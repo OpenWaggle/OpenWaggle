@@ -1,7 +1,7 @@
 import { isAutomationMode } from '../../desktop-automation-policy'
 import type { MainWindowRequest } from '../../ports/desktop-shell/desktop-windows'
 import { appWindowUrl, appWindowWebPreferences, installAppWindowPage } from './electron-app-window'
-import { createBrowserWindow, revealWindow } from './electron-window-policy'
+import { createBrowserWindow, focusWindow, revealWindow } from './electron-window-policy'
 
 const WIDTH = 1200
 const HEIGHT = 800
@@ -28,7 +28,8 @@ export function createMainWindow(input: MainWindowRequest) {
   mainWindow.on('ready-to-show', () => {
     input.startupMark('window-ready-to-show')
     if (isAutomationMode()) return
-    revealWindow(mainWindow)
+    if (input.comesForward === true) focusWindow(mainWindow)
+    else revealWindow(mainWindow)
     input.startupMark('window-shown')
   })
   mainWindow.webContents.once('dom-ready', () => input.startupMark('renderer-dom-ready'))

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const windowOptions = vi.hoisted(() => {
   const captured: unknown[] = []
-  return { captured }
+  const readyToShow: (() => void)[] = []
+  return { captured, readyToShow, automation: true, revealWindow: vi.fn(), focusWindow: vi.fn() }
 })
 
 vi.mock('node:os', async (importOriginal) => ({
@@ -10,7 +11,9 @@ vi.mock('node:os', async (importOriginal) => ({
   homedir: () => '/Users/fixture',
 }))
 vi.mock('electron', () => ({ app: { isPackaged: true } }))
-vi.mock('../../../desktop-automation-policy', () => ({ isAutomationMode: () => true }))
+vi.mock('../../../desktop-automation-policy', () => ({
+  isAutomationMode: () => windowOptions.automation,
+}))
 vi.mock('../../../error-reporting', () => ({ errorReportingRendererArguments: () => [] }))
 vi.mock('../../../renderer-document-trust', () => ({ isTrustedRendererDocument: () => true }))
 vi.mock('../../../renderer-protocol', () => ({
@@ -25,12 +28,15 @@ vi.mock('../../../security/web-security-policy', async (importOriginal) => ({
   installCspHeaders: vi.fn(),
 }))
 vi.mock('../electron-window-policy', () => ({
-  revealWindow: vi.fn(),
+  revealWindow: windowOptions.revealWindow,
+  focusWindow: windowOptions.focusWindow,
   createBrowserWindow: (options: unknown) => {
     windowOptions.captured.push(options)
     const session = { setPermissionCheckHandler: vi.fn(), setPermissionRequestHandler: vi.fn() }
     return {
-      on: vi.fn(),
+      on: (event: string, listener: () => void) => {
+        if (event === 'ready-to-show') windowOptions.readyToShow.push(listener)
+      },
       loadURL: vi.fn(async () => undefined),
       webContents: { once: vi.fn(), on: vi.fn(), setWindowOpenHandler: vi.fn(), session },
     }
@@ -40,6 +46,10 @@ vi.mock('../electron-window-policy', () => ({
 describe('createMainWindow', () => {
   beforeEach(() => {
     windowOptions.captured.length = 0
+    windowOptions.readyToShow.length = 0
+    windowOptions.automation = true
+    windowOptions.revealWindow.mockReset()
+    windowOptions.focusWindow.mockReset()
   })
 
   it("passes main's home directory to the preload as a renderer argument", async () => {
@@ -58,4 +68,28 @@ describe('createMainWindow', () => {
       }),
     ])
   })
+
+  // Return to app reopening a closed main window: it comes in front of the app the user is in.
+  it.each([
+    { comesForward: undefined, automation: false, reveals: 1, focuses: 0 },
+    { comesForward: true, automation: false, reveals: 0, focuses: 1 },
+    { comesForward: true, automation: true, reveals: 0, focuses: 0 },
+  ])(
+    'once ready, comesForward $comesForward under automation $automation',
+    async ({ comesForward, automation, reveals, focuses }) => {
+      windowOptions.automation = automation
+      const { createMainWindow } = await import('../electron-main-window')
+      createMainWindow({
+        appIconPath: '/icon.png',
+        startupMark: () => undefined,
+        openLink: vi.fn(),
+        ...(comesForward === undefined ? {} : { comesForward }),
+      })
+
+      for (const ready of windowOptions.readyToShow) ready()
+
+      expect(windowOptions.revealWindow).toHaveBeenCalledTimes(reveals)
+      expect(windowOptions.focusWindow).toHaveBeenCalledTimes(focuses)
+    },
+  )
 })

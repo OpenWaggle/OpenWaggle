@@ -38,6 +38,7 @@ const electronMocks = vi.hoisted(() => {
   }
 
   return {
+    app: { focus: vi.fn() },
     BaseWindow,
     BrowserWindow,
     Menu,

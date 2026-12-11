@@ -67,7 +67,7 @@ When touch is your main input, at any size:
 
 ## Return to app
 
-Press **Return to app** in the pop-out's header, or run the **Pop out session** shortcut inside it. The pop-out closes and the main window opens the session with its draft. If you closed the main window, OpenWaggle opens it again.
+Press **Return to app** in the pop-out's header, or run the **Pop out session** shortcut inside it. The pop-out closes and the main window opens the session with its draft, in front of your other apps. If you closed the main window, OpenWaggle opens it again.
 
 Opening the popped-out session in the main window does the same. Click its row in the sidebar, follow a link to it, or pick it in the command palette or the Hive panel.
 

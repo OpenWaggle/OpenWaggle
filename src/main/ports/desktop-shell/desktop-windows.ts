@@ -34,6 +34,12 @@ export interface MainWindowRequest {
    * documents. The window never follows it; the app decides where it goes.
    */
   readonly openLink: (url: string) => void
+  /**
+   * Once ready, the window comes in front of every app as a focused window does
+   * (`DesktopWindows.focus`): a reopen the user asked for, from the Session pop-out or a link.
+   * Startup only shows it.
+   */
+  readonly comesForward?: boolean
 }
 
 /** A Session pop-out (`docs/specs/session-pop-out.md`): one Session's chat in its own window. */
