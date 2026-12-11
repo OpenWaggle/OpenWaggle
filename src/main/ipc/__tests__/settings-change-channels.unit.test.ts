@@ -1,10 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { SessionId } from '@shared/types/brand'
 import type { SourceControlConfigureResult } from '@shared/types/source-control'
 import * as Effect from 'effect/Effect'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
-import type { DesktopWindow } from '../../ports/desktop-shell/desktop-windows'
+import { registerMainWindow, registerPopOutWindow } from '../../app-windows'
 import type { IpcInvocation } from '../../ports/desktop-shell/ipc-transport'
 import { required } from '../../test-support/required'
 
@@ -15,14 +16,9 @@ import { required } from '../../test-support/required'
  * Host answers it, and only an answer that it succeeded announces a write.
  */
 const fakes = vi.hoisted(() => {
-  const windows: { main: DesktopWindow | null; popOut: DesktopWindow | null } = {
-    main: null,
-    popOut: null,
-  }
   const configured: { result: SourceControlConfigureResult } = { result: { ok: true } }
   return {
     handlers: new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>(),
-    windows,
     configured,
   }
 })
@@ -37,10 +33,6 @@ vi.mock('electron', () => ({
 vi.mock('../../gui-runtime', () => ({
   runGuiEffect: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromise(effect),
   runGuiEffectExit: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromiseExit(effect),
-}))
-vi.mock('../../app-windows', () => ({
-  rendererWindows: () =>
-    [fakes.windows.main, fakes.windows.popOut].filter((window) => window !== null),
 }))
 vi.mock('../../application/gui-session-command-router', () => ({
   invokeConfiguredHostUiRaw: async () => ({ handled: true, result: fakes.configured.result }),
@@ -74,12 +66,20 @@ function invoke(channel: string, ...args: unknown[]) {
   return handler(event, ...args)
 }
 
+const POPPED_OUT = SessionId('popped-out')
+
 beforeEach(() => {
   main = fakeDesktopWindow()
   popOut = fakeDesktopWindow()
-  fakes.windows.main = main.window
-  fakes.windows.popOut = popOut.window
+  registerMainWindow(main.window)
+  registerPopOutWindow(popOut.window, POPPED_OUT)
   fakes.configured.result = { ok: true }
+})
+
+// A closed window's page is destroyed, and the registry forgets it.
+afterEach(() => {
+  main.close()
+  popOut.close()
 })
 
 describe('the channels that announce a Settings write', () => {
@@ -123,8 +123,16 @@ describe('a Settings write through a real handler', () => {
 
   it('a failing announcement never fails the write that went through', async () => {
     hostHandle('settings:update')
-    fakes.windows.popOut = popOut.window
+    // Its frame went as it was sent to, as a page's does while it navigates.
     popOut.close()
+    popOut = fakeDesktopWindow({
+      onSend: () => {
+        throw new Error('Render frame was disposed before WebFrameMain could be accessed')
+      },
+    })
+    registerPopOutWindow(popOut.window, POPPED_OUT)
+
     await expect(invoke('settings:update', { theme: 'dark' })).resolves.toEqual({ ok: true })
+    expect(popOut.sent).toEqual([['settings:changed', null]])
   })
 })

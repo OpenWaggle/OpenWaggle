@@ -1,28 +1,15 @@
 import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SessionId } from '@shared/types/brand'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
-import type { DesktopWindow } from '../../ports/desktop-shell/desktop-windows'
+import { registerMainWindow, registerPopOutWindow } from '../../app-windows'
 import type { RendererSurface } from '../../ports/desktop-shell/renderer-surfaces'
+import { announceSettingsWrite, SETTINGS_WRITING_CHANNELS } from '../settings-change-announcement'
 
 /*
  * Every channel that writes Settings tells the other renderer windows, so a theme or model changed
  * in the main window reaches the pop-out, and the other way round.
  */
-const windows = vi.hoisted(() => {
-  const open: { main: DesktopWindow | null; popOut: DesktopWindow | null } = {
-    main: null,
-    popOut: null,
-  }
-  return open
-})
-
-vi.mock('../../app-windows', () => ({
-  rendererWindows: () => [windows.main, windows.popOut].filter((window) => window !== null),
-}))
-
-const { announceSettingsWrite, SETTINGS_WRITING_CHANNELS } =
-  await import('../settings-change-announcement')
-
 const { CAPABILITY, METHOD } = OPENWAGGLE_EXTENSION_BROKER
 let main: ReturnType<typeof fakeDesktopWindow>
 let popOut: ReturnType<typeof fakeDesktopWindow>
@@ -31,9 +18,15 @@ let fromMain: { readonly sender: RendererSurface }
 beforeEach(() => {
   main = fakeDesktopWindow()
   popOut = fakeDesktopWindow()
-  windows.main = main.window
-  windows.popOut = popOut.window
+  registerMainWindow(main.window)
+  registerPopOutWindow(popOut.window, SessionId('popped-out'))
   fromMain = { sender: main.webContents }
+})
+
+// A closed window's page is destroyed, and the registry forgets it.
+afterEach(() => {
+  main.close()
+  popOut.close()
 })
 
 describe('a Settings write from one window', () => {

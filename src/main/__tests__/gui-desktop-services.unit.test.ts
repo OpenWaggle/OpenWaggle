@@ -1,6 +1,8 @@
+import { SessionId } from '@shared/types/brand'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { Context, Effect } from 'effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerPopOutWindow } from '../app-windows'
 import type * as Admission from '../desktop-native-admission'
 import { startAppGuiDesktopServices } from '../gui-desktop-services'
 import { BrowserPreviewAutomationService } from '../ports/browser-preview-automation-service'
@@ -9,10 +11,10 @@ import {
   DesktopServiceAttachmentError,
 } from '../session-host/gui-desktop-service-lifecycle'
 import type { LocalSessionHostPaths } from '../session-host/local-session-paths'
+import { fakeDesktopWindow } from './desktop-window.test-harness'
 
 const mocks = vi.hoisted(() => {
   const events: string[] = []
-  const poppedOut: { current: { readonly sessionId: string } | null } = { current: null }
   return {
     events,
     startBridge: vi.fn(),
@@ -26,7 +28,6 @@ const mocks = vi.hoisted(() => {
     quarantine: vi.fn((..._args: unknown[]) => {}),
     attachment: vi.fn<() => 'attached' | 'reconnecting' | 'stopped'>(() => 'attached'),
     registeredOwners: new Set<string>(),
-    poppedOut,
   }
 })
 vi.mock('../adapters/electron/browser-preview/browser-preview', () => ({
@@ -43,7 +44,6 @@ vi.mock('../adapters/electron/browser-preview/browser-preview-owner-registry', (
     isRegistered: (ownerKey: string) => mocks.registeredOwners.has(ownerKey),
   },
 }))
-vi.mock('../app-windows', () => ({ popOutWindow: () => mocks.poppedOut.current }))
 vi.mock('../desktop-native-admission', async () => ({
   DesktopNativeRecoveryUnavailableError: (
     await vi.importActual<typeof Admission>('../desktop-native-admission')
@@ -177,12 +177,14 @@ describe('the Browser preview owners the Host asks about', () => {
   it('counts the popped-out Session as open, and no other unregistered one', async () => {
     mocks.registeredOwners.clear()
     mocks.registeredOwners.add('registered')
-    mocks.poppedOut.current = { sessionId: 'popped-out' }
+    const popOut = fakeDesktopWindow()
+    registerPopOutWindow(popOut.window, SessionId('popped-out'))
 
     expect(await inspect('popped-out')).toEqual({ registered: true, previews: 0 })
     expect(await inspect('registered')).toEqual({ registered: true, previews: 0 })
     expect(await inspect('closed')).toEqual({ registered: false, previews: 0 })
-    mocks.poppedOut.current = null
+    // Its page is destroyed as it closes, and the registry forgets it.
+    popOut.close()
     expect(await inspect('popped-out')).toEqual({ registered: false, previews: 0 })
   })
 })

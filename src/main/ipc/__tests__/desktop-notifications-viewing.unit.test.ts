@@ -1,8 +1,8 @@
 import { SessionId } from '@shared/types/brand'
-import type { WindowRole } from '@shared/window-role-argument'
 import * as Effect from 'effect/Effect'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
+import { registerMainWindow, registerPopOutWindow } from '../../app-windows'
 import type { RendererSurface } from '../../ports/desktop-shell/renderer-surfaces'
 import { required } from '../../test-support/required'
 
@@ -10,15 +10,11 @@ import { required } from '../../test-support/required'
  * `desktop-notifications:set-viewing-session` through its handler. Only a renderer window reports,
  * checked before anything it sent is decoded.
  */
-const fakes = vi.hoisted(() => {
-  const roles = new Map<number, WindowRole>()
-  return {
-    roles,
-    listeners: new Map<string, (event: unknown, ...args: unknown[]) => void>(),
-    setWindowViewingSession: vi.fn(),
-    decoded: vi.fn(),
-  }
-})
+const fakes = vi.hoisted(() => ({
+  listeners: new Map<string, (event: unknown, ...args: unknown[]) => void>(),
+  setWindowViewingSession: vi.fn(),
+  decoded: vi.fn(),
+}))
 
 vi.mock('electron', () => ({
   ipcMain: {
@@ -30,9 +26,6 @@ vi.mock('electron', () => ({
 vi.mock('../../gui-runtime', () => ({
   runGuiEffect: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromise(effect),
   runGuiEffectExit: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromiseExit(effect),
-}))
-vi.mock('../../app-windows', () => ({
-  windowRoleOf: (surface: RendererSurface) => fakes.roles.get(surface.id) ?? null,
 }))
 vi.mock('../../desktop-notification-audience', () => ({
   setWindowViewingSession: fakes.setWindowViewingSession,
@@ -76,16 +69,28 @@ function report(sender: RendererSurface, sessionId: unknown) {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
+/** The windows a test opened; closing one destroys its page, which the registry forgets. */
+const opened: ReturnType<typeof fakeDesktopWindow>[] = []
+
+function openWindow() {
+  const fake = fakeDesktopWindow()
+  opened.push(fake)
+  return fake
+}
+
 beforeEach(() => {
-  fakes.roles.clear()
   fakes.setWindowViewingSession.mockClear()
   fakes.decoded.mockClear()
 })
 
+afterEach(() => {
+  for (const fake of opened.splice(0)) fake.close()
+})
+
 describe('a window reports the Session it shows', () => {
   it('is recorded for a renderer window, as a Session or none', async () => {
-    const main = fakeDesktopWindow()
-    fakes.roles.set(main.webContents.id, { kind: 'main' })
+    const main = openWindow()
+    registerMainWindow(main.window)
 
     await report(main.webContents, 'session-1')
     await report(main.webContents, null)
@@ -97,7 +102,8 @@ describe('a window reports the Session it shows', () => {
   })
 
   it('is ignored from a window that is not a renderer window, whatever it sent', async () => {
-    const pictureInPicture = fakeDesktopWindow()
+    registerMainWindow(openWindow().window)
+    const pictureInPicture = openWindow()
 
     await report(pictureInPicture.webContents, 'session-1')
     await report(pictureInPicture.webContents, 42)
@@ -107,8 +113,8 @@ describe('a window reports the Session it shows', () => {
   })
 
   it('is ignored when what a renderer window sent is not a Session id', async () => {
-    const popOut = fakeDesktopWindow()
-    fakes.roles.set(popOut.webContents.id, { kind: 'pop-out', sessionId: SessionId('s') })
+    const popOut = openWindow()
+    registerPopOutWindow(popOut.window, SessionId('s'))
 
     await report(popOut.webContents, 42)
     await report(popOut.webContents, 'x'.repeat(100_000))
