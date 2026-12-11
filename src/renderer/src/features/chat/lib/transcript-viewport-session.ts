@@ -1,8 +1,7 @@
 import {
-  loadReadingPositions,
-  rememberReadingPosition,
   type SavedReadingPosition,
-  saveReadingPositions,
+  storedReadingPosition,
+  storeReadingPosition,
 } from './transcript-reading-positions'
 import { navigateToRow, TranscriptGlide } from './transcript-navigation'
 import type { TranscriptRowIndex } from './transcript-sent-turn'
@@ -28,15 +27,12 @@ interface TouchPositionEvent {
 }
 const DISCLOSURE_SELECTOR = 'button, summary, [role="button"], [aria-expanded]'
 
-let sharedPositions: Map<string, SavedReadingPosition> | null = null
-function readingPositions() {
-  sharedPositions ??= loadReadingPositions()
-  return sharedPositions
-}
-
-/** The saved reading position for a Session branch, read before the viewport mounts. */
+/**
+ * The saved reading position for a Session branch, read before the viewport mounts. Read from
+ * storage, not kept per window: a Session returned from its pop-out opens where it was read there.
+ */
 export function savedReadingPosition(positionKey: string) {
-  return readingPositions().get(positionKey) ?? null
+  return storedReadingPosition(positionKey)
 }
 
 export interface TranscriptViewportView {
@@ -119,6 +115,7 @@ export class TranscriptViewportSession {
     onPointerDown: (event: { readonly target: EventTarget; readonly currentTarget: EventTarget }) =>
       this.pointerDown(event.target, event.currentTarget),
     onKeyDown: (event: { readonly key: string }) => this.keyDown(event.key),
+    onFocus: () => this.controller.readerFocused(),
     onClickCapture: (event: { readonly target: EventTarget }) => this.clickCaptured(event.target),
   }
 
@@ -324,8 +321,7 @@ export class TranscriptViewportSession {
   }
 
   private persist() {
-    rememberReadingPosition(readingPositions(), this.positionKey, this.lastPosition)
-    saveReadingPositions(readingPositions())
+    storeReadingPosition(this.positionKey, this.lastPosition)
   }
 
   private persistSoon() {

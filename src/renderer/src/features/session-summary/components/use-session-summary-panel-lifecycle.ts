@@ -4,6 +4,7 @@ import {
   isSessionSummaryPanelVisible,
   type SessionSummaryPanelState,
   useSessionSummaryUIStore,
+  withStoredChoice,
 } from '../state/session-summary-ui-store'
 import { hasSummaryContent, type SessionSummaryHubInput } from './session-summary-hub-types'
 
@@ -58,7 +59,7 @@ function resolvePanelVisibility(
       !input.rightSidebarOpen
     )
   }
-  return isSessionSummaryPanelVisible(panel, {
+  return isSessionSummaryPanelVisible(withStoredChoice(sessionId, panel), {
     available: hasSummaryContent(input),
     autoHidden: input.autoHidden,
     rightSidebarOpen: input.rightSidebarOpen,
