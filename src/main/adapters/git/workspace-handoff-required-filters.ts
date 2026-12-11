@@ -81,21 +81,22 @@ export function missingFilterSentence(missing: MissingFilterProgram, workspace: 
   return `Files in ${workspace} go through the "${missing.filter}" filter, which is marked required, and its program, ${missing.program}, is not installed or not on the PATH. Install ${missing.program}, then hand the Workspace off again.`
 }
 
-/** The filter each of `paths` is under in `workingPath`, for the paths that have one. */
-async function filtersOf(workingPath: string, paths: readonly string[]) {
-  const used = new Set<string>()
-  if (paths.length === 0) return used
+/** The filter each of `paths` is under in `workingPath`, by path, for the paths that have one. */
+export async function filterOfEach(workingPath: string, paths: readonly string[]) {
+  const filters = new Map<string, string>()
+  if (paths.length === 0) return filters
   const checked = await runGit(workingPath, ['check-attr', '-z', '--stdin', 'filter'], {
     input: `${paths.join('\0')}\0`,
   })
-  if (checked.code !== 0) return used
+  if (checked.code !== 0) return filters
   // `<path>\0<attribute>\0<value>\0` for each path.
   const fields = checked.stdout.split('\0')
   for (let index = VALUE_FIELD; index < fields.length; index += RECORD_FIELDS) {
     const value = fields[index] ?? ''
-    if (value !== 'unspecified' && value !== 'unset') used.add(value)
+    const name = fields[index - VALUE_FIELD] ?? ''
+    if (value !== 'unspecified' && value !== 'unset') filters.set(name, value)
   }
-  return used
+  return filters
 }
 
 /**
@@ -108,7 +109,7 @@ export async function assertFiltersCanWrite(
 ) {
   const missing = await missingFilterPrograms(workingPath, 'smudge')
   if (missing.length === 0) return
-  const used = await filtersOf(workingPath, await written())
+  const used = new Set((await filterOfEach(workingPath, await written())).values())
   const needed = missing.find((candidate) => used.has(candidate.filter))
   if (needed) throw new Error(missingFilterSentence(needed, 'the target Workspace'))
 }

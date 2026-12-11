@@ -1,5 +1,7 @@
 import { GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from '../../services/git/git-mutation-bounds'
 import { workspaceTrees } from './workspace-handoff-git'
+import { refreshIndexOf, writeLfsFiles } from './workspace-handoff-lfs'
+import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import {
   type CarriedSubmodule,
   isCarried,
@@ -14,6 +16,7 @@ import {
   submoduleFolder,
   submoduleGit,
 } from './workspace-handoff-submodule-state'
+import { treeChanges, writesRegularFile } from './workspace-handoff-tree-files'
 
 /** One submodule a handoff carries, and where it goes in the target. */
 export interface SubmoduleCarry {
@@ -85,9 +88,25 @@ export async function moveCheckout(
   await submoduleGit(carry.folder, ['update-index', '-q', '--refresh'], { env: OFFLINE })
   await carryGit(
     carry,
-    ['read-tree', '-m', '-u', '--no-recurse-submodules', move.from, move.to],
+    [
+      ...WITHOUT_LFS_DOWNLOADS,
+      'read-tree',
+      '-m',
+      '-u',
+      '--no-recurse-submodules',
+      move.from,
+      move.to,
+    ],
     operation,
   )
+  // Git wrote the files kept with LFS as their pointers, so that nothing was downloaded.
+  const written = (await treeChanges(carry.folder, move.from, move.to)).filter(writesRegularFile)
+  const given = await writeLfsFiles(
+    carry.folder,
+    written.map((change) => ({ path: change.path, blob: change.newObject })),
+  )
+  // `read-tree` left the index knowing these files as their pointers.
+  await refreshIndexOf(carry.folder, given)
 }
 
 /** The carried submodules of a snapshot, each with what the target has at its path now. */

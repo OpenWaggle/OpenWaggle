@@ -1,6 +1,9 @@
 import { access, mkdir, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { applyTreeDelta } from './workspace-handoff-git'
+import { writeLfsFilesOf } from './workspace-handoff-lfs'
+import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
+import { bringLfsObjects } from './workspace-handoff-lfs-objects'
 import {
   type CarryProgress,
   carryGit,
@@ -91,9 +94,11 @@ async function checkOutHead(progress: CarryProgress) {
   if (target === null) {
     await carryGit(
       carry,
-      ['read-tree', '-m', '-u', '--no-recurse-submodules', entry.head],
+      [...WITHOUT_LFS_DOWNLOADS, 'read-tree', '-m', '-u', '--no-recurse-submodules', entry.head],
       'Checking out',
     )
+    // Git wrote the files kept with LFS as their pointers, so that nothing was downloaded.
+    await writeLfsFilesOf(carry.folder, entry.head)
     if (entry.headRef?.startsWith(BRANCH_PREFIX)) {
       await carryGit(carry, ['update-ref', entry.headRef, entry.head], 'Checking out')
       await carryGit(carry, ['symbolic-ref', 'HEAD', entry.headRef], 'Checking out')
@@ -118,6 +123,12 @@ async function carrySubmodule(progress: CarryProgress) {
   const { entry, folder } = carry
   if (carry.target === null) await createSubmoduleRepository(progress)
   await fetchSeed(carry)
+  // The bytes of the submodule's LFS files, which only the source's repository may have.
+  await bringLfsObjects({
+    from: entry.gitDir,
+    into: folder,
+    trees: [entry.head, `${entry.seed.commit}^`, entry.seed.commit],
+  })
   await checkOutHead(progress)
   const patch = { projectPath: folder, workingPath: folder, from: entry.head }
   await applyTreeDelta({

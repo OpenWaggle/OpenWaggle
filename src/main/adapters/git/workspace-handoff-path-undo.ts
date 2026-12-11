@@ -3,9 +3,9 @@ import { lstat, readlink, rm, rmdir } from 'node:fs/promises'
 import path from 'node:path'
 import { runGit } from './run-git'
 import { holdsLinksAsFiles } from './workspace-handoff-symlink-files'
+import { checkOutFilesFromTree } from './workspace-handoff-lfs'
 import {
   checkoutTop,
-  checkOutFromTree,
   hashFiles,
   SYMLINK_MODE,
   type TreeChange,
@@ -145,12 +145,12 @@ export async function undoWrittenPaths(input: {
   const restored = written.filter((change) => change.status !== 'A')
   const pathsOf = (of: readonly TreeChange[]) => of.map((change) => change.path)
   // A .gitattributes first, so the files after it are written under the rules that come back.
-  await checkOutFromTree(
+  await checkOutFilesFromTree(
     input.workingPath,
     input.before,
     pathsOf(restored.filter(isAttributesFile)),
   )
-  await checkOutFromTree(
+  await checkOutFilesFromTree(
     input.workingPath,
     input.before,
     pathsOf(restored.filter((change) => !isAttributesFile(change))),

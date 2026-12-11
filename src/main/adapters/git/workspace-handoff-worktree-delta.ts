@@ -2,6 +2,7 @@ import path from 'node:path'
 import { deletionsToMakeFirst } from './workspace-handoff-case-renames'
 import { writeSnapshotBytes } from './workspace-handoff-file-bytes'
 import { applyTreeDelta } from './workspace-handoff-git'
+import { writeLfsFiles } from './workspace-handoff-lfs'
 import { holdsLinksAsFiles, splitLinkChanges, touchesLink } from './workspace-handoff-symlink-files'
 import {
   checkOutFromTree,
@@ -80,20 +81,27 @@ async function applyPatch(delta: Delta, changes: readonly TreeChange[]) {
  * when a `.gitattributes` is among the changes, every file the patch wrote is written again as a
  * checkout of `to` writes it, with the attributes that are there now.
  *
- * Last, each file written gets the bytes the snapshot `bytesOf` keeps for it, which are the ones
- * its checkout had on disk.
+ * Then each file kept with Git LFS gets its bytes from the repository's own LFS folder, and last
+ * each file written gets the bytes the snapshot `bytesOf` keeps for it, which are the ones its
+ * checkout had on disk.
  */
 export async function applyWorktreeDelta(delta: SnapshotDelta) {
   const changes = await treeChanges(delta.projectPath, delta.from, delta.to)
   if (changes.length === 0) return
   await applyPatch(delta, changes)
+  const written = changes.filter(writesRegularFile)
   if (changes.some(isAttributesFile)) {
     await checkOutFromTree(
       delta.workingPath,
       delta.to,
-      changes.filter(writesRegularFile).map((change) => change.path),
+      written.map((change) => change.path),
     )
   }
+  // Git wrote the files kept with LFS as their pointers, so that nothing was downloaded.
+  await writeLfsFiles(
+    delta.workingPath,
+    written.map((change) => ({ path: change.path, blob: change.newObject })),
+  )
   if (delta.bytesOf === undefined) return
   await writeSnapshotBytes({ ...delta, bytesOf: delta.bytesOf, changes })
 }

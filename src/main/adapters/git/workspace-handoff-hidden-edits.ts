@@ -3,12 +3,8 @@ import path from 'node:path'
 import { writeBlobs } from './workspace-handoff-byte-files'
 import { readSnapshotIndexFlags } from './workspace-handoff-index-flags'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
-import {
-  checkoutTop,
-  checkOutFromTree,
-  hashFiles,
-  treeChanges,
-} from './workspace-handoff-tree-files'
+import { checkOutFilesFromTree } from './workspace-handoff-lfs'
+import { checkoutTop, hashFiles, treeChanges } from './workspace-handoff-tree-files'
 
 /*
  * A file a person edited and marked assume-unchanged or skip-worktree reads as unchanged, so no
@@ -130,7 +126,7 @@ export async function takeBackHiddenEdits(
   const held = (await planHiddenEdits(input)).filter(
     (edit) => edit.holds === 'bytes' && written.has(edit.path),
   )
-  await checkOutFromTree(
+  await checkOutFilesFromTree(
     input.workingPath,
     input.before,
     held.map((edit) => edit.path),

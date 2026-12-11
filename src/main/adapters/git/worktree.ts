@@ -12,20 +12,11 @@ import {
 } from '../../services/git/git-mutation-bounds'
 import { runWithGitMutationLock, runWithGitMutationLocks } from '../../services/git/mutation-lock'
 import { isGitRepository, runGit } from './run-git'
+import { writeLfsFilesOf } from './workspace-handoff-lfs'
+import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
+import { runWorktreeGit, throwIfGitAborted, type WorktreeCreateOptions } from './worktree-git'
 import { createFailure, removeFailure, worktreeFailure } from './worktree-failures'
 import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
-
-function runWorktreeGit(projectPath: string, args: string[], signal?: AbortSignal) {
-  return signal ? runGit(projectPath, args, { signal }) : runGit(projectPath, args)
-}
-
-function throwIfGitAborted(signal?: AbortSignal, result?: { readonly aborted?: boolean }) {
-  signal?.throwIfAborted()
-  if (!result?.aborted) return
-  const error = new Error('Git operation was aborted.')
-  error.name = 'AbortError'
-  throw error
-}
 
 /**
  * Parse `git worktree list --porcelain -z` output into structured worktree info.
@@ -122,7 +113,7 @@ async function branchWorktreeHolder(projectPath: string, branch: string, signal?
 async function createGitWorktreeUnlocked(
   projectPath: string,
   payload: GitWorktreeCreatePayload,
-  options: { readonly signal?: AbortSignal } = {},
+  options: WorktreeCreateOptions = {},
 ) {
   throwIfGitAborted(options.signal)
   if (!(await isGitRepository(projectPath))) {
@@ -204,7 +195,11 @@ async function createGitWorktreeUnlocked(
       ? ['worktree', 'add', worktreePath, branch]
       : ['worktree', 'add', '--no-track', '-b', branch, worktreePath, baseRef]
 
-  const result = await runWorktreeGit(projectPath, addArgs, options.signal)
+  const result = await runWorktreeGit(
+    projectPath,
+    [...(options.withoutLfsDownloads ? WITHOUT_LFS_DOWNLOADS : []), ...addArgs],
+    options.signal,
+  )
   throwIfGitAborted(options.signal, result)
   if (result.code !== 0) {
     return createFailure({
@@ -217,6 +212,8 @@ async function createGitWorktreeUnlocked(
     })
   }
 
+  // Git wrote the files kept with LFS as their pointers, so that nothing was downloaded.
+  if (options.withoutLfsDownloads) await writeLfsFilesOf(worktreePath, 'HEAD')
   const value: GitWorktreeMutationResult = {
     ok: true,
     message: `Created worktree on ${branch}.`,
@@ -228,7 +225,7 @@ async function createGitWorktreeUnlocked(
 export function createGitWorktree(
   projectPath: string,
   payload: GitWorktreeCreatePayload,
-  options: { readonly signal?: AbortSignal } = {},
+  options: WorktreeCreateOptions = {},
 ) {
   // A `post-checkout` hook or an LFS filter that waits must not hold the lock forever.
   return runWithGitMutationLock(projectPath, () =>

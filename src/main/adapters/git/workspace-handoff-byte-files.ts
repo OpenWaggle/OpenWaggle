@@ -83,26 +83,50 @@ async function moveOnto(scratch: string, destination: string) {
   }
 }
 
-/** Gives each of `files`, paths from the checkout's top, the bytes of its blob and keeps its mode. */
-export async function writeBlobs(
-  workingPath: string,
-  files: readonly { readonly path: string; readonly blob: string }[],
-) {
+/** A file to write, by its path from the checkout's top: the bytes of a blob, or of another file. */
+type ByteSource =
+  | { readonly path: string; readonly blob: string }
+  | { readonly path: string; readonly copyOf: string }
+
+/** Gives each of `files` its bytes, through a new file moved onto its path, and keeps its mode. */
+async function writeThroughScratch(workingPath: string, files: readonly ByteSource[]) {
   if (files.length === 0) return
   const [top, folder] = await Promise.all([checkoutTop(workingPath), scratchFolderOf(workingPath)])
   await mkdir(folder, { recursive: true })
-  const write = async (file: (typeof files)[number]) => {
+  const fill = async (file: ByteSource) => {
+    if (!('copyOf' in file)) return blobToScratch(top, folder, file.blob)
+    const scratch = path.join(folder, randomUUID())
+    await copyFile(file.copyOf, scratch)
+    return scratch
+  }
+  const write = async (file: ByteSource) => {
     const destination = path.join(top, file.path)
-    const scratch = await blobToScratch(top, folder, file.blob)
+    const scratch = await fill(file)
     await chmod(scratch, (await stat(destination)).mode & PERMISSION_BITS)
     await moveOnto(scratch, destination)
   }
   try {
-    // One at a time: each is a Git child.
+    // One at a time: each is a Git child, or the copy of a file that can be large.
     await files.reduce((done, file) => done.then(() => write(file)), Promise.resolve())
   } finally {
     await rm(folder, { recursive: true, force: true })
   }
+}
+
+/** Gives each of `files`, paths from the checkout's top, the bytes of its blob and keeps its mode. */
+export function writeBlobs(
+  workingPath: string,
+  files: readonly { readonly path: string; readonly blob: string }[],
+) {
+  return writeThroughScratch(workingPath, files)
+}
+
+/** Gives each of `files`, paths from the checkout's top, the bytes of another file. */
+export function writeCopies(
+  workingPath: string,
+  files: readonly { readonly path: string; readonly copyOf: string }[],
+) {
+  return writeThroughScratch(workingPath, files)
 }
 
 /** The folders, from the checkout's top, a handoff's byte files can have been left in. */

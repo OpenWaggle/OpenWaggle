@@ -221,14 +221,12 @@ async function createSessionWorktree(input: {
   input.options.signal?.throwIfAborted()
   const pending = await resetSessionWorktreeSetup(SessionId(input.sessionId), input.worktreePath)
   input.options.signal?.throwIfAborted()
-  const payload = {
-    path: input.worktreePath,
-    branch,
-    baseRef,
-  }
-  const result = input.options.signal
-    ? await createGitWorktree(input.primaryPath, payload, { signal: input.options.signal })
-    : await createGitWorktree(input.primaryPath, payload)
+  const payload = { path: input.worktreePath, branch, baseRef }
+  // A handoff's target holds what its source holds, so its checkout downloads no LFS file.
+  const result = await createGitWorktree(input.primaryPath, payload, {
+    ...(input.options.signal ? { signal: input.options.signal } : {}),
+    withoutLfsDownloads: input.workspace.handoffSeedState === 'pending',
+  })
   input.options.signal?.throwIfAborted()
   if (!result.ok) {
     throw new Error(

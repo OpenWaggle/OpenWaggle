@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
 import { openWaggleCommitIdentity } from './openwaggle-commit-identity'
+import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import { runGit } from './run-git'
 import { missingFilterPrograms, missingFilterSentence } from './workspace-handoff-required-filters'
 
@@ -159,6 +160,8 @@ export async function applyTreeDelta(input: {
     await requiredGit(
       input.workingPath,
       [
+        // Writing a file kept with Git LFS never starts a download; see `writeLfsFiles`.
+        ...WITHOUT_LFS_DOWNLOADS,
         'apply',
         ...(input.cached ? ['--cached'] : []),
         '--allow-empty',

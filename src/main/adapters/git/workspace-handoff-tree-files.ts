@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { runGit } from './run-git'
 import { nulSeparatedEntries, streamGit } from './stream-git'
+import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 
 export const SYMLINK_MODE = '120000'
 const REGULAR_FILE_MODES = new Set(['100644', '100755'])
@@ -137,7 +138,8 @@ export async function treeWithout(projectPath: string, tree: string, paths: read
 
 /**
  * Writes `paths` as a checkout of `tree` writes them, over what is there. The paths are ones the
- * handoff has just written or checked, so nothing a person holds is replaced.
+ * handoff has just written or checked, so nothing a person holds is replaced. A file kept with
+ * Git LFS is written as its pointer: `checkOutFilesFromTree` gives it its bytes.
  */
 export async function checkOutFromTree(
   workingPath: string,
@@ -147,7 +149,7 @@ export async function checkOutFromTree(
   if (paths.length === 0) return
   await withIndexOf(workingPath, tree, async (env) => {
     const top = await checkoutTop(workingPath)
-    await treeGit(top, ['checkout-index', '--force', '-z', '--stdin'], {
+    await treeGit(top, [...WITHOUT_LFS_DOWNLOADS, 'checkout-index', '--force', '-z', '--stdin'], {
       env,
       input: nulList(paths),
     })

@@ -45,11 +45,12 @@ export async function handOffToNewWorktree(input: {
     workspaceId: 'workspace-config',
   })
   const target = path.join(input.temporaryRoot, 'target')
-  const created = await createGitWorktree(input.repository, {
-    path: target,
-    branch: 'ow/session-workspace-config',
-    baseRef: seed.sourceHead,
-  })
+  // As the birth of a Session's worktree creates one when a handoff waits for it.
+  const created = await createGitWorktree(
+    input.repository,
+    { path: target, branch: 'ow/session-workspace-config', baseRef: seed.sourceHead },
+    { withoutLfsDownloads: true },
+  )
   expect(created.ok).toBe(true)
   await applyWorkspaceHandoffSeed({
     projectPath,
