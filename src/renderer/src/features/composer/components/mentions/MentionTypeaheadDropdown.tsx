@@ -2,7 +2,6 @@ import type { FileSuggestion } from '@shared/types/composer'
 import { FileText, Folder } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -43,7 +42,22 @@ export function MentionTypeaheadDropdown({
     }
   }, [highlightIndex])
 
-  useClickOutside(containerRef, onClose)
+  // Typing opened the list, not a press, so a press elsewhere closes it and still acts: Send sends
+  // and a click in the editor places the caret. `useClickOutside` is for menus the user opened.
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      const target = event.target
+      if (
+        containerRef.current &&
+        target instanceof Node &&
+        !containerRef.current.contains(target)
+      ) {
+        onClose()
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [onClose])
 
   if (items.length === 0) return null
 
