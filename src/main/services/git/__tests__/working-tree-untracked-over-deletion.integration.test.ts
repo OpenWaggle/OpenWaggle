@@ -81,4 +81,29 @@ describe('a staged deletion with an untracked file at its path', () => {
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
+
+  /*
+   * Review round 5 of #610. With a binary side the tree's row is binary and counts none, as Git
+   * counts a binary path, while Status added the text side's lines: a deleted text file showed -2.
+   */
+  it.each([
+    ['a text file the index lost, now binary on disk', 'one\ntwo\n', Buffer.from([0x62, 0, 1])],
+    ['a binary file the index lost, now text on disk', Buffer.from([0x62, 0, 1]), 'x\ny\nz\n'],
+  ])(
+    'counts none for %s, in the tree and in Status',
+    async (_case, committed, onDisk) => {
+      await fs.writeFile(path.join(repository, 'a.dat'), committed)
+      await git(repository, ['add', 'a.dat'])
+      await git(repository, ['commit', '-m', 'a.dat'])
+      await git(repository, ['rm', '--cached', '--quiet', 'a.dat'])
+      await fs.writeFile(path.join(repository, 'a.dat'), onDisk)
+
+      const counted = await sides('a.dat')
+
+      expect(counted.rows).toEqual([[0, 0, 'binary']])
+      expect(counted.status).toEqual(['deleted', 0, 0])
+      expect(counted.totals).toEqual([0, 0])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
 })

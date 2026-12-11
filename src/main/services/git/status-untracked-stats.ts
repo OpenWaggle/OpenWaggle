@@ -84,6 +84,23 @@ export function successfulNumstat(result: GitExecResult) {
 }
 
 /**
+ * A path's deletion and the untracked file at it, counted as the Working tree's one row of both
+ * counts them (`mergeFileDiffsByPath`): summed, or none when a side is binary, as Git counts a
+ * path with a binary side and as a binary file counts everywhere else.
+ */
+function withBothSides(deleted: LineStats | undefined, file: LineStats) {
+  if (deleted === undefined) return file
+  if (deleted.binary === true || file.binary === true) {
+    return { additions: 0, deletions: 0, binary: true as const } satisfies LineStats
+  }
+  const both: LineStats = {
+    additions: deleted.additions + file.additions,
+    deletions: deleted.deletions + file.deletions,
+  }
+  return both
+}
+
+/**
  * Each file's counts: the numstat against the base when it ran, with the untracked counts for
  * the paths it lacks; else the staged and unstaged numstats summed.
  */
@@ -97,11 +114,7 @@ export function resolveNumstat(
     const combined = parseNumstat(numstatHeadResult.stdout)
     // A file taken out of the index but kept on disk counts its deletion and the file, as the tree does.
     for (const [path, stats] of untracked) {
-      const deleted = combined.get(path)
-      combined.set(path, {
-        additions: (deleted?.additions ?? 0) + stats.additions,
-        deletions: (deleted?.deletions ?? 0) + stats.deletions,
-      })
+      combined.set(path, withBothSides(combined.get(path), stats))
     }
     return combined
   }

@@ -30,6 +30,8 @@ export interface ParsedPorcelainEntry {
 export interface LineStats {
   readonly additions: number
   readonly deletions: number
+  /** Git counted the path as binary (`-` and `-`), so it counts none. */
+  readonly binary?: true
 }
 
 /**
@@ -224,10 +226,7 @@ function parseNullDelimitedNumstatRecord(record: string) {
 
   return {
     path: record.slice(secondTab + 1),
-    stats: {
-      additions: parseLineCount(record.slice(0, firstTab)),
-      deletions: parseLineCount(record.slice(firstTab + 1, secondTab)),
-    },
+    stats: lineStatsOf(record.slice(0, firstTab), record.slice(firstTab + 1, secondTab)),
   }
 }
 
@@ -303,11 +302,13 @@ function parseNumstatLine(line: string) {
 
   return {
     path,
-    stats: {
-      additions: parseLineCount(parts[0]),
-      deletions: parseLineCount(parts[1]),
-    },
+    stats: lineStatsOf(parts[0], parts[1]),
   }
+}
+
+function lineStatsOf(added: string | undefined, deleted: string | undefined) {
+  const stats: LineStats = { additions: parseLineCount(added), deletions: parseLineCount(deleted) }
+  return added === '-' && deleted === '-' ? { ...stats, binary: true as const } : stats
 }
 
 function parseLineCount(value: string | undefined) {
