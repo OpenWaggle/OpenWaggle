@@ -303,7 +303,7 @@ export function FileTree({ files, untracked = NO_UNTRACKED_NOTE, onFileClick }: 
                   {data.name}
                 </span>
                 {data.omitted ? <FileOmissionNote omitted={data.omitted} /> : null}
-                {data.modeNote ? <FileModeNote text={data.modeNote} /> : null}
+                {data.changeNote ? <FileModeNote text={data.changeNote} /> : null}
                 {data.stats ? <FileChangeBadges stats={data.stats} /> : null}
               </Button>
             )

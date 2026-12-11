@@ -64,6 +64,13 @@ const BOTH = {
   diff: 'diff --git a/both.txt b/both.txt\n--- a/both.txt\n+++ b/both.txt\n@@ -1,2 +1,2 @@\n b1\n-b2\n+b3\n',
 } satisfies GitFileDiff
 
+const SUBMODULE = {
+  path: 'lib',
+  additions: 1,
+  deletions: 1,
+  diff: 'diff --git a/lib b/lib\nindex 16a15d7..b1d8b02 160000\n--- a/lib\n+++ b/lib\n@@ -1 +1 @@\n-Subproject commit 16a15d7245fda576d4799698f8cbe3e21c3bdffe\n+Subproject commit b1d8b02958fbb3de078fd24e8d7f7a81c7429dff\n',
+} satisfies GitFileDiff
+
 const BINARY = {
   path: 'bin.dat',
   additions: 0,
@@ -172,4 +179,17 @@ describe('the counts in a Changes card header', () => {
       expect(screen.getByText('Binary')).toBeInTheDocument()
     },
   )
+
+  /*
+   * QA round 17: a moved submodule's card read "+1 −1", its two "Subproject commit" lines, which
+   * are no lines of a file. Its card has no counts and says "Submodule", as a binary card says
+   * "Binary".
+   */
+  it('shows none for a submodule, and says Submodule', async () => {
+    const view = renderCards([SUBMODULE, BOTH])
+
+    await waitFor(() => expect(headersByTitle(view.container).size).toBe(2))
+    expect(countsByTitle(view.container)).toEqual({ lib: '', 'both.txt': '+1 -1' })
+    expect(screen.getByText('Submodule')).toBeInTheDocument()
+  })
 })

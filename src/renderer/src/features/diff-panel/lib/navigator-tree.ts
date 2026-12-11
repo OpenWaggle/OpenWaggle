@@ -16,8 +16,11 @@ export interface NavigatorNode {
   readonly stats?: FileChangeStats
   /** Why the file is listed without content. */
   readonly omitted?: GitDiffOmission
-  /** What changed in a file whose mode alone changed, said where a binary file says "Binary". */
-  readonly modeNote?: string
+  /**
+   * What changed in a file whose mode alone changed, or "Submodule" for a submodule's commit,
+   * said where a binary file says "Binary".
+   */
+  readonly changeNote?: string
 }
 
 export interface NavigatorTree {
@@ -58,11 +61,30 @@ export function modeOnlyChangeNote(file: GitFileDiff) {
   return from === undefined || to === undefined ? 'Mode changed' : `Mode ${from} → ${to}`
 }
 
+/** The mode Git gives a submodule's entry (a gitlink), on its index or mode lines. */
+const GITLINK_MODE_LINE =
+  /^(?:index [0-9a-f]+\.\.[0-9a-f]+|(?:new|deleted) file mode|old mode|new mode) 160000$/m
+
+/**
+ * A change of a submodule's commit (a gitlink), as its patch's index or mode line says. Git
+ * writes it as "-Subproject commit <old>" and "+Subproject commit <new>", which are no lines of
+ * a file, so it has no line counts.
+ */
+export function isSubmoduleChange(file: GitFileDiff) {
+  return file.omitted === undefined && GITLINK_MODE_LINE.test(file.diff)
+}
+
+/** What a file without lines to show says instead, where a binary file says "Binary". */
+export function fileChangeNote(file: GitFileDiff) {
+  return isSubmoduleChange(file) ? 'Submodule' : modeOnlyChangeNote(file)
+}
+
 export function fileChangeStats(file: GitFileDiff) {
+  const submodule = isSubmoduleChange(file)
   return {
     status: changeStatus(file.diff),
-    additions: file.additions,
-    deletions: file.deletions,
+    additions: submodule ? 0 : file.additions,
+    deletions: submodule ? 0 : file.deletions,
   } satisfies FileChangeStats
 }
 
@@ -104,14 +126,14 @@ export function buildNavigatorTree(files: readonly GitFileDiff[]) {
       const path = isFile ? file.path : folderId(parts.slice(0, index + 1).join('/'))
 
       if (!nodes.has(path)) {
-        const modeNote = isFile ? modeOnlyChangeNote(file) : null
+        const changeNote = isFile ? fileChangeNote(file) : null
         nodes.set(path, {
           path,
           name: part,
           isFile,
           ...(isFile ? { stats: fileChangeStats(file) } : {}),
           ...(isFile && file.omitted !== undefined ? { omitted: file.omitted } : {}),
-          ...(modeNote === null ? {} : { modeNote }),
+          ...(changeNote === null ? {} : { changeNote }),
         })
       }
       addChild(parent, path)

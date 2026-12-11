@@ -46,7 +46,10 @@ export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmissio
   return <ClippedNote text={OMISSION_LABEL[omitted]} />
 }
 
-/** What changed in a file whose mode alone changed, as a binary file's note says "Binary". */
+/**
+ * What changed in a file whose mode alone changed, or "Submodule" for a submodule's commit, as a
+ * binary file's note says "Binary".
+ */
 export function FileModeNote({ text }: { readonly text: string }) {
   return <ClippedNote text={text} />
 }

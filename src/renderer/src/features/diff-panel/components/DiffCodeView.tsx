@@ -17,7 +17,7 @@ import {
 import { useProgressiveCodeViewItems } from '@/features/diff-panel/hooks/useProgressiveCodeViewItems'
 import type { ReviewAnnotationMetadata } from '@/features/diff-panel/lib/code-view-items'
 import { arrangeCardHeaderCounts } from '@/features/diff-panel/lib/card-header-counts'
-import { modeOnlyChangeNote } from '@/features/diff-panel/lib/navigator-tree'
+import { fileChangeNote } from '@/features/diff-panel/lib/navigator-tree'
 import { buildAnnotationsByPath } from '@/features/diff-panel/lib/review-annotations'
 import type { ReviewCommentWithSnippet } from '@/features/diff-panel/lib/review-comment-payload'
 import type { ReviewCommentLocation } from '@/features/diff-panel/state/review-store'
@@ -181,8 +181,8 @@ function useOmittedCardHeader(files: readonly GitFileDiff[]) {
     renderHeaderFilenameSuffix: (item: CodeViewItem<ReviewAnnotationMetadata>) => {
       if (item.type === 'diff') {
         const diffFile = fileByPath.get(item.fileDiff.name)
-        const modeNote = diffFile === undefined ? null : modeOnlyChangeNote(diffFile)
-        return modeNote === null ? null : <FileModeNote text={modeNote} />
+        const note = diffFile === undefined ? null : fileChangeNote(diffFile)
+        return note === null ? null : <FileModeNote text={note} />
       }
       const file = fileOf(item)
       return file === undefined ? null : <OmittedCardSuffix file={file} />
