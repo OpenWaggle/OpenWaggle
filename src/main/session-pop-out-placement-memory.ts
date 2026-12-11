@@ -49,7 +49,10 @@ function readPlacement(file: string) {
     return null
   }
   const decoded = safeDecodeUnknown(placementFileSchema, raw)
-  if (!decoded.success) return null
+  if (!decoded.success) {
+    logger.warn('The pop-out window place is not in a form it can use', { issues: decoded.issues })
+    return null
+  }
   const { x, y, width, height } = decoded.data
   const bounds: WindowBounds = { x, y, width, height }
   return bounds

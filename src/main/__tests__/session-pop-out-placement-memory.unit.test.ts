@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerMainWindow } from '../app-windows'
 import type { DesktopWindow, WindowBounds } from '../ports/desktop-shell/desktop-windows'
 import { fakeDesktopWindow } from './desktop-window.test-harness'
 
 interface ScreenState {
   workAreas: WindowBounds[]
-  main: DesktopWindow | null
   readonly bounds: Map<DesktopWindow, WindowBounds>
   /** Windows minimized, maximized or full screen: they have no resting place then. */
   readonly away: Set<DesktopWindow>
@@ -16,12 +16,14 @@ interface ScreenState {
 
 const screen: ScreenState = vi.hoisted(() => ({
   workAreas: [],
-  main: null,
   bounds: new Map(),
   away: new Set(),
   listeners: new Map(),
 }))
-vi.mock('../app-windows', () => ({ mainWindow: () => screen.main }))
+const warn = vi.hoisted(() => vi.fn())
+vi.mock('../logger', () => ({
+  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }),
+}))
 vi.mock('../desktop-shell/desktop-windows', () => ({
   desktopWindows: {
     boundsOf: (window: DesktopWindow) =>
@@ -44,6 +46,8 @@ const FIRST_PLACE = { x: 1440 - 420 - 24, y: 25 + 875 - 600 - 24, width: 420, he
 
 let directory = ''
 let file = ''
+/** Windows a test opened; each closes after it, which drops it from the window registry. */
+const opened: (() => void)[] = []
 
 function moveTo(window: DesktopWindow, bounds: WindowBounds) {
   screen.bounds.set(window, bounds)
@@ -57,13 +61,14 @@ beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'pop-out-placement-'))
   file = popOutPlacementFile(directory)
   screen.workAreas = [LAPTOP]
-  screen.main = null
   screen.bounds.clear()
   screen.away.clear()
   screen.listeners.clear()
 })
 
 afterEach(() => {
+  for (const close of opened.splice(0)) close()
+  warn.mockClear()
   vi.useRealTimers()
   rmSync(directory, { recursive: true, force: true })
 })
@@ -71,9 +76,10 @@ afterEach(() => {
 // The GUI process has no database; the place is a named file under userData.
 describe('the pop-out’s remembered place', () => {
   it('opens the first time at the bottom right of the main window’s display', () => {
-    const main = fakeDesktopWindow().window
-    screen.main = main
-    screen.bounds.set(main, { x: 100, y: 100, width: 1200, height: 700 })
+    const main = fakeDesktopWindow()
+    opened.push(main.close)
+    registerMainWindow(main.window)
+    screen.bounds.set(main.window, { x: 100, y: 100, width: 1200, height: 700 })
     expect(createPopOutPlacementMemory(file).openingBounds()).toEqual(FIRST_PLACE)
   })
 
@@ -148,10 +154,12 @@ describe('the pop-out’s remembered place', () => {
     expect(readdirSync(directory)).toEqual(['session-pop-out-window.json'])
   })
 
-  it('ignores a file it cannot read', () => {
-    writeFileSync(file, '{"version":1,"x":"left"}')
+  it.each([
+    ['not in the place’s form', '{"version":1,"x":"left"}'],
+    ['not JSON', 'not json'],
+  ])('ignores a file that is %s, and logs it', (_name, content) => {
+    writeFileSync(file, content)
     expect(createPopOutPlacementMemory(file).openingBounds()).toEqual(FIRST_PLACE)
-    writeFileSync(file, 'not json')
-    expect(createPopOutPlacementMemory(file).openingBounds()).toEqual(FIRST_PLACE)
+    expect(warn).toHaveBeenCalledOnce()
   })
 })

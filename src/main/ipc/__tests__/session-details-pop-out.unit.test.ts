@@ -19,6 +19,7 @@ const access = vi.hoisted(() => ({
   settle: vi.fn(),
   discard: vi.fn(),
 }))
+const warn = vi.hoisted(() => vi.fn())
 
 vi.mock('../typed-ipc', () => ({
   hostHandle: (channel: string, options: CapturedOptions = {}) => {
@@ -26,6 +27,9 @@ vi.mock('../typed-ipc', () => ({
   },
 }))
 vi.mock('../session-catalog-handler', () => ({ registerSessionCatalogHandlers: () => undefined }))
+vi.mock('../../logger', () => ({
+  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }),
+}))
 vi.mock('../../session-pop-out-access', () => ({
   expectUserRemovalOfSessionPopOut: access.expect,
   settleUserRemovalOfSessionPopOut: access.settle,
@@ -43,6 +47,7 @@ beforeEach(() => {
   access.expect.mockClear()
   access.settle.mockClear()
   access.discard.mockClear()
+  warn.mockClear()
   registerSessionDetailsHandlers()
   registerSessionsHandlers()
 })
@@ -155,7 +160,7 @@ describe('the Archived list’s removals', () => {
       'archive',
     ],
   ] as const)(
-    '%s closes no pop-out for an answer it cannot read',
+    '%s closes no pop-out for an answer it cannot read, and logs it',
     async (channel, request, kind) => {
       const options = captured.get(channel)
       options?.prepareRemoteArgs?.({}, request)
@@ -165,6 +170,10 @@ describe('the Archived list’s removals', () => {
 
       expect(access.discard).not.toHaveBeenCalled()
       expect(access.settle).toHaveBeenCalledExactlyOnceWith(SESSION, kind)
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('removal'),
+        expect.objectContaining({ channel, issues: expect.arrayContaining([expect.any(String)]) }),
+      )
     },
   )
 

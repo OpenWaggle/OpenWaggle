@@ -1,4 +1,4 @@
-import { Schema, safeDecodeUnknown } from '@shared/schema'
+import { type DecodingSchema, Schema, safeDecodeUnknown } from '@shared/schema'
 import {
   archivedItemRefSchema,
   archivedItemsChangeSchema,
@@ -6,6 +6,7 @@ import {
 } from '@shared/schemas/archived-items'
 import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
+import { createLogger } from '../logger'
 import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
 import {
   discardRemovedSessionPopOut,
@@ -13,6 +14,8 @@ import {
   settleUserRemovalOfSessionPopOut,
 } from '../session-pop-out-access'
 import type { UserRemovalKind } from '../session-pop-out-removal'
+
+const logger = createLogger('session-pop-out')
 
 /**
  * The user archived or deleted Sessions from a window: when one is popped out, its pop-out closes
@@ -76,17 +79,31 @@ const archivedAgainAnswerSchema = Schema.Struct({
 })
 const deletedArchivedAnswerSchema = Schema.Struct({ deleted: Schema.Array(Schema.String) })
 
+/** The channel's answer, or null, logged: the Host's answer no longer has the shape read here. */
+function readAnswer<A>(channel: string, schema: DecodingSchema<A>, result: unknown) {
+  const decoded = safeDecodeUnknown(schema, result)
+  if (decoded.success) return decoded.data
+  logger.warn('Could not read the answer to a removal; no pop-out closes', {
+    channel,
+    issues: decoded.issues,
+  })
+  return null
+}
+
 function archivedAgainByAnswer(result: unknown) {
-  const decoded = safeDecodeUnknown(archivedAgainAnswerSchema, result)
-  if (!decoded.success) return new Set<string>()
+  const answer = readAnswer('sessions:set-archived-items', archivedAgainAnswerSchema, result)
   return new Set(
-    decoded.data.changed.flatMap(({ ref }) => (ref.kind === 'session' ? [ref.sessionId] : [])),
+    (answer?.changed ?? []).flatMap(({ ref }) => (ref.kind === 'session' ? [ref.sessionId] : [])),
   )
 }
 
 function deletedArchivedByAnswer(result: unknown) {
-  const decoded = safeDecodeUnknown(deletedArchivedAnswerSchema, result)
-  return new Set(decoded.success ? decoded.data.deleted : [])
+  const answer = readAnswer(
+    'sessions:delete-archived-sessions',
+    deletedArchivedAnswerSchema,
+    result,
+  )
+  return new Set(answer?.deleted ?? [])
 }
 
 /**
