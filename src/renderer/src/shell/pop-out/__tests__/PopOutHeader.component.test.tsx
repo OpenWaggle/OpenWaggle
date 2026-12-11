@@ -1,74 +1,27 @@
 import { SessionId } from '@shared/types/brand'
-import type { SessionSummary } from '@shared/types/session'
-import { act, fireEvent, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useChatStore } from '@/features/chat/state'
 import { isSessionSummaryPanelShown, useSessionSummaryUIStore } from '@/features/session-summary'
 import { registerRightPanelController } from '@/shared/lib/right-panel-surfaces'
 import { setWindowSize } from '@/test-utils/fake-panel-layout'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { PopOutHeader } from '../PopOutHeader'
+import {
+  BRANCH,
+  catalogSession,
+  offerSummary,
+  SESSION,
+  showSession,
+  startPopOutHeader,
+} from './pop-out-header.test-harness'
 
-const SESSION = SessionId('popped-out')
-
-interface TitledSession {
-  readonly id: string
-  readonly title: string
-  readonly projectPath: string | null
-}
-
-interface HeaderTestState {
-  activeSession: TitledSession | null
-  sessions: SessionSummary[]
-  readonly listeners: Set<() => void>
-  readonly returnPoppedOutSession: Mock<(sessionId: string, search: string) => Promise<void>>
-  readonly updateSessionTitle: Mock<(sessionId: string, title: string) => Promise<void>>
-}
-
-const state: HeaderTestState = vi.hoisted(() => ({
-  activeSession: null,
-  sessions: [],
-  listeners: new Set<() => void>(),
-  returnPoppedOutSession: vi.fn<(sessionId: string, search: string) => Promise<void>>(),
-  updateSessionTitle: vi.fn<(sessionId: string, title: string) => Promise<void>>(),
+const bridge = vi.hoisted(() => ({ api: {} }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApiOf(bridge),
 }))
-vi.mock('@/features/chat/hooks', async () => {
-  const { useSyncExternalStore } = await import('react')
-  const subscribe = (listener: () => void) => {
-    state.listeners.add(listener)
-    return () => state.listeners.delete(listener)
-  }
-  return {
-    useChat: () => ({ activeSession: useSyncExternalStore(subscribe, () => state.activeSession) }),
-  }
-})
-vi.mock('@/features/sessions/hooks', () => ({
-  useSessions: () => ({ sessions: state.sessions, archivedSessions: [], activeSessionTree: null }),
-}))
-vi.mock('@/features/git/hooks', () => ({ useGit: () => ({ status: { branch: 'feature/pop' } }) }))
-vi.mock('@/features/session-pop-out/lib', () => ({
-  returnPoppedOutSession: state.returnPoppedOutSession,
-}))
-vi.mock('@/shared/lib/ipc', () => ({ api: { updateSessionTitle: state.updateSessionTitle } }))
 
-function catalogSession(overrides: Partial<SessionSummary> = {}) {
-  const session: SessionSummary = {
-    id: SESSION,
-    title: 'From the catalog',
-    projectPath: '/repo/openwaggle',
-    messageCount: 2,
-    createdAt: 1,
-    updatedAt: 2,
-    ...overrides,
-  }
-  return session
-}
-
-function showSession(title = 'Pop-out session') {
-  act(() => {
-    state.activeSession = { id: SESSION, title, projectPath: '/repo/openwaggle' }
-    for (const listener of state.listeners) listener()
-  })
-}
+let ipc: ReturnType<typeof startPopOutHeader>
 
 /** The interface scale sets the root font size (`appearance-preferences-runtime`). */
 function setInterfaceScale(percent: number) {
@@ -83,11 +36,7 @@ function renderHeader(path = `/sessions/${SESSION}`) {
 
 beforeEach(() => {
   document.title = 'OpenWaggle'
-  state.activeSession = null
-  state.sessions = [catalogSession()]
-  state.returnPoppedOutSession.mockReset().mockResolvedValue(undefined)
-  state.updateSessionTitle.mockReset().mockResolvedValue(undefined)
-  useSessionSummaryUIStore.setState({ panels: {} })
+  ipc = startPopOutHeader(bridge)
   setWindowSize(420, 600)
 })
 
@@ -101,7 +50,8 @@ describe('PopOutHeader', () => {
   it('titles the window with the Session title and follows a rename', async () => {
     await renderHeader('/')
     expect(document.title).toBe('From the catalog')
-    showSession('Renamed')
+    await showSession('Pop-out session')
+    act(() => useChatStore.getState().updateSessionTitle(SESSION, 'Renamed'))
     expect(document.title).toBe('Renamed')
     expect(screen.getByRole('button', { name: 'Renamed' })).toBeTruthy()
   })
@@ -109,16 +59,18 @@ describe('PopOutHeader', () => {
   it('returns the Session where the pop-out shows it', async () => {
     await renderHeader(`/sessions/${SESSION}?branch=b&node=n`)
     fireEvent.click(screen.getByRole('button', { name: 'Return to app' }))
-    expect(state.returnPoppedOutSession).toHaveBeenCalledExactlyOnceWith(
-      SESSION,
-      '?branch=b&node=n',
+    await waitFor(() =>
+      expect(ipc.returnSessionPopOut).toHaveBeenCalledExactlyOnceWith({
+        sessionId: SESSION,
+        search: '?branch=b&node=n',
+      }),
     )
   })
 })
 
 describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
   const place = () => ({
-    branch: screen.queryByText('/ feature/pop'),
+    branch: screen.queryByText(`/ ${BRANCH}`),
     project: screen.queryByText('openwaggle'),
   })
 
@@ -126,7 +78,7 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
     for (const height of [400, 600]) {
       setWindowSize(420, height)
       const view = await renderHeader()
-      showSession()
+      await showSession()
       expect(screen.getByRole('button', { name: 'Pop-out session' })).toBeTruthy()
       expect(screen.getByRole('button', { name: 'Return to app' })).toBeTruthy()
       expect(place()).toEqual({ branch: null, project: null })
@@ -139,7 +91,7 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
   it('makes Return to app its icon alone below 20rem, still named and with a tooltip', async () => {
     setWindowSize(319, 568)
     await renderHeader()
-    showSession()
+    await showSession()
     const iconOnly = screen.getByRole('button', { name: 'Return to app' })
     expect(iconOnly).toHaveAttribute('title', 'Return to app')
     expect(iconOnly.textContent).toBe('')
@@ -155,7 +107,7 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
       setInterfaceScale(scale)
       setWindowSize(420, 600)
       await renderHeader()
-      showSession()
+      await showSession()
 
       expect(screen.getByRole('button', { name: 'Return to app' }).textContent).toBe(
         'Return to app',
@@ -166,7 +118,7 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
   it('adds the branch and project from 560px, and drops them when narrowed again', async () => {
     setWindowSize(560, 600)
     await renderHeader()
-    showSession()
+    await showSession()
     expect(place().branch).toBeTruthy()
     expect(place().project).toBeTruthy()
     act(() => setWindowSize(559, 600))
@@ -176,13 +128,9 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
   it('adds the Session Summary toggle where the Summary docks, from 752px', async () => {
     setWindowSize(752, 600)
     await renderHeader()
-    showSession()
+    await showSession()
     expect(screen.queryByRole('button', { name: /Session Summary/u })).toBeNull()
-    act(() => {
-      useSessionSummaryUIStore
-        .getState()
-        .syncPanel(String(SESSION), { available: true, autoHidden: false, rightSidebarOpen: false })
-    })
+    offerSummary()
     const visible = () => {
       const panel = useSessionSummaryUIStore.getState().panels[String(SESSION)]
       return isSessionSummaryPanelShown(String(SESSION), panel)
@@ -192,11 +140,7 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
     expect(visible()).toBe(!before)
 
     // Narrower, where the Summary would float over the chat (the toggle showed at 420px).
-    act(() => {
-      useSessionSummaryUIStore
-        .getState()
-        .syncPanel(String(SESSION), { available: true, autoHidden: true, rightSidebarOpen: false })
-    })
+    offerSummary(true)
     expect(screen.queryByRole('button', { name: /Session Summary/u })).toBeNull()
   })
 
@@ -206,13 +150,11 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
     // An earlier toggle here stored a choice; this starts from none, the Summary open.
     localStorage.clear()
     setWindowSize(1200, 800)
-    useSessionSummaryUIStore
-      .getState()
-      .syncPanel(String(SESSION), { available: true, autoHidden: false, rightSidebarOpen: false })
+    offerSummary()
     localStorage.setItem(`openwaggle:session-summary:${String(SESSION)}:panel`, 'false')
 
     await renderHeader()
-    showSession()
+    await showSession()
 
     expect(screen.getByRole('button', { name: 'Open Session Summary' })).toBeTruthy()
     localStorage.clear()
@@ -221,12 +163,8 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
   it('shows everything at 1200px', async () => {
     setWindowSize(1200, 800)
     await renderHeader()
-    showSession()
-    act(() => {
-      useSessionSummaryUIStore
-        .getState()
-        .syncPanel(String(SESSION), { available: true, autoHidden: false, rightSidebarOpen: false })
-    })
+    await showSession()
+    offerSummary()
     expect(place().branch).toBeTruthy()
     expect(place().project).toBeTruthy()
     expect(screen.getByRole('button', { name: /Session Summary/u })).toBeTruthy()
@@ -237,7 +175,7 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
     setInterfaceScale(125)
     setWindowSize(560, 600)
     await renderHeader()
-    showSession()
+    await showSession()
     expect(place()).toEqual({ branch: null, project: null })
     act(() => setWindowSize(700, 600))
     expect(place().branch).toBeTruthy()
@@ -249,10 +187,8 @@ describe('PopOutHeader at each size (decisions 10, 11 and 15)', () => {
 })
 
 describe('a Hive Session in the pop-out (decision 15)', () => {
-  afterEach(() => vi.restoreAllMocks())
-
   it('keeps a Worker’s Hive line', async () => {
-    state.sessions = [
+    startPopOutHeader(bridge, [
       catalogSession({
         lineage: {
           role: 'worker',
@@ -262,14 +198,14 @@ describe('a Hive Session in the pop-out (decision 15)', () => {
           activeDirectWorkerCount: 0,
         },
       }),
-    ]
+    ])
     await renderHeader()
     expect(screen.getByText('Worker')).toBeTruthy()
     expect(screen.getByText('reviewer')).toBeTruthy()
   })
 
-  it('returns a Queen with the Hive panel open from her Running Workers', async () => {
-    state.sessions = [
+  it('opens the Hive panel from a Queen’s Running Workers', async () => {
+    startPopOutHeader(bridge, [
       catalogSession({
         lineage: {
           role: 'queen',
@@ -278,7 +214,7 @@ describe('a Hive Session in the pop-out (decision 15)', () => {
           activeDirectWorkerCount: 2,
         },
       }),
-    ]
+    ])
     const showSurface = vi.fn()
     const unregister = registerRightPanelController({
       toggleSurface: vi.fn(),

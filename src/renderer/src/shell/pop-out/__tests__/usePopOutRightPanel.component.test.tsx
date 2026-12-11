@@ -1,4 +1,5 @@
 import { SessionId } from '@shared/types/brand'
+import { act } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   closeRightPanel,
@@ -16,11 +17,12 @@ import { usePopOutRightPanel } from '../usePopOutRightPanel'
  * running-Workers link, the Summary's Hive, Scheduled and terminal items) gives the Session back to
  * the main window with what it asked for, instead of reaching no controller.
  */
-const returned = vi.hoisted(() => vi.fn())
+const ipc = vi.hoisted(() => ({
+  returnSessionPopOut: vi.fn(async (_request: object) => ({ sessionId: null })),
+}))
 
-vi.mock('@/features/session-pop-out/lib', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  returnPoppedOutSession: returned,
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi(ipc),
 }))
 
 const POPPED_OUT = SessionId('popped-out')
@@ -32,30 +34,38 @@ function Probe() {
 
 let unmount: () => void = () => undefined
 
+/** One control at a time: a Return still on its way takes a second one as the same Return. */
+async function ask(open: () => unknown) {
+  await act(async () => {
+    open()
+  })
+}
+
 beforeEach(async () => {
-  returned.mockClear()
+  ipc.returnSessionPopOut.mockClear()
   const view = await renderInMemoryRouter(<Probe />, `/sessions/${POPPED_OUT}?branch=b`)
   unmount = view.unmount
 })
 afterEach(() => unmount())
 
-it('gives the Session back with the surface, the panel or the Terminal it asked for', () => {
-  toggleRightPanelSurface('hive')
-  showRightPanelSurface('scheduled-tasks')
-  toggleRightPanel()
-  expect(toggleTerminalElsewhere()).toBe(true)
+it('gives the Session back with the surface, the panel or the Terminal it asked for', async () => {
+  await ask(() => toggleRightPanelSurface('hive'))
+  await ask(() => showRightPanelSurface('scheduled-tasks'))
+  await ask(() => toggleRightPanel())
+  await ask(() => expect(toggleTerminalElsewhere()).toBe(true))
 
-  expect(returned.mock.calls).toEqual([
-    [POPPED_OUT, '?branch=b', { kind: 'surface', surface: 'hive' }],
-    [POPPED_OUT, '?branch=b', { kind: 'surface', surface: 'scheduled-tasks' }],
-    [POPPED_OUT, '?branch=b', { kind: 'panel' }],
-    [POPPED_OUT, '?branch=b', { kind: 'terminal' }],
+  const back = (reveal: object) => [{ sessionId: POPPED_OUT, search: '?branch=b', reveal }]
+  expect(ipc.returnSessionPopOut.mock.calls).toEqual([
+    back({ kind: 'surface', surface: 'hive' }),
+    back({ kind: 'surface', surface: 'scheduled-tasks' }),
+    back({ kind: 'panel' }),
+    back({ kind: 'terminal' }),
   ])
 })
 
-it('closes nothing, and leaves the Terminal toggle to the window once it unmounts', () => {
-  closeRightPanel()
-  expect(returned).not.toHaveBeenCalled()
+it('closes nothing, and leaves the Terminal toggle to the window once it unmounts', async () => {
+  await ask(() => closeRightPanel())
+  expect(ipc.returnSessionPopOut).not.toHaveBeenCalled()
 
   unmount()
   expect(hasRightPanelController()).toBe(false)

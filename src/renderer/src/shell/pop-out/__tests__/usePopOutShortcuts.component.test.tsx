@@ -1,9 +1,14 @@
-import { SessionId } from '@shared/types/brand'
+import { MessageId, SessionId } from '@shared/types/brand'
+import type { SessionDetail } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { DEFAULT_SHORTCUT_RULES, type ShortcutRules } from '@shared/types/shortcuts'
-import { act } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useChatStore } from '@/features/chat/state'
+import { installPopOutStoreGuard } from '@/features/session-pop-out/lib'
 import { usePreferencesStore } from '@/features/settings/state'
+import { Button } from '@/shared/ui/Button'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { usePopOutShortcuts } from '../usePopOutShortcuts'
 
@@ -11,41 +16,45 @@ const mocks = vi.hoisted(() => ({
   closeSessionPopOut: vi.fn(async (_request: { sessionId: string }) => ({ sessionId: null })),
   setBrowserPreviewShortcutBindings: vi.fn(async () => undefined),
   onBrowserPreviewKeyEvent: vi.fn(() => () => {}),
-  copyToClipboard: vi.fn(),
-  returnPoppedOutSession: vi.fn(async (_sessionId: string, _search: string) => undefined),
-  handOffNewSession: vi.fn((_projectPath: string | null) => true),
-  focusPendingRequest: vi.fn(),
+  copyToClipboard: vi.fn(async (_text: string) => undefined),
+  returnSessionPopOut: vi.fn(async (_request: object) => ({ sessionId: null })),
+  openInMainWindow: vi.fn(async (_request: object) => undefined),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
-    closeSessionPopOut: mocks.closeSessionPopOut,
-    setBrowserPreviewShortcutBindings: mocks.setBrowserPreviewShortcutBindings,
-    onBrowserPreviewKeyEvent: mocks.onBrowserPreviewKeyEvent,
-    copyToClipboard: mocks.copyToClipboard,
-  },
-}))
-vi.mock('@/features/session-pop-out/lib', () => ({
-  returnPoppedOutSession: mocks.returnPoppedOutSession,
-}))
-vi.mock('@/features/chat/state', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/features/chat/state')>()),
-  handOffNewSession: mocks.handOffNewSession,
-}))
-vi.mock('@/features/chat/lib', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/features/chat/lib')>()),
-  focusPendingRequest: mocks.focusPendingRequest,
-}))
-vi.mock('@/features/sessions/hooks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/features/sessions/hooks')>()),
-  useSessionProjectPath: () => '/repo',
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi(mocks),
 }))
 
 const SESSION = SessionId('22222222-2222-4222-8222-222222222222')
 
+function sessionDetail() {
+  const detail: SessionDetail = {
+    id: SESSION,
+    title: 'Popped out',
+    projectPath: '/repo',
+    messages: [
+      {
+        id: MessageId('user-1'),
+        role: 'user',
+        parts: [{ type: 'text', text: 'Change the files' }],
+        createdAt: 1,
+      },
+    ],
+    createdAt: 1,
+    updatedAt: 2,
+  }
+  return detail
+}
+
+/** The pop-out's keyboard over its store guard, with a request waiting in its ribbon. */
 function Probe() {
+  useLayoutEffect(() => installPopOutStoreGuard(SESSION), [])
   usePopOutShortcuts(SESSION)
-  return null
+  return (
+    <div data-request-ribbon="true">
+      <Button type="button">Allow once</Button>
+    </div>
+  )
 }
 
 function press(key: string, modifiers: { shift?: boolean; alt?: boolean } = {}) {
@@ -75,6 +84,8 @@ describe('a Session pop-out’s shortcuts (docs/specs/session-pop-out.md, decisi
   beforeEach(() => {
     vi.clearAllMocks()
     useRules(DEFAULT_SHORTCUT_RULES)
+    useChatStore.setState({ activeSessionId: SESSION, draftSession: null })
+    useChatStore.getState().upsertSession(sessionDetail())
   })
   afterEach(() => {
     usePreferencesStore.setState({ settings: DEFAULT_SETTINGS })
@@ -107,21 +118,29 @@ describe('a Session pop-out’s shortcuts (docs/specs/session-pop-out.md, decisi
     ])
     await renderInMemoryRouter(<Probe />, `/sessions/${SESSION}?branch=b1`)
     press('p', { alt: true })
-    expect(mocks.returnPoppedOutSession).toHaveBeenCalledExactlyOnceWith(SESSION, '?branch=b1')
+    await waitFor(() =>
+      expect(mocks.returnSessionPopOut).toHaveBeenCalledExactlyOnceWith({
+        sessionId: SESSION,
+        search: '?branch=b1',
+      }),
+    )
   })
 
   it('opens a new session or Chat in the main window', async () => {
     await renderInMemoryRouter(<Probe />, `/sessions/${SESSION}`)
     press('n')
-    expect(mocks.handOffNewSession).toHaveBeenLastCalledWith('/repo')
     press('n', { alt: true })
-    expect(mocks.handOffNewSession).toHaveBeenLastCalledWith(null)
+    expect(mocks.openInMainWindow.mock.calls).toEqual([
+      [{ kind: 'new-session', projectPath: '/repo' }],
+      [{ kind: 'new-session', projectPath: null }],
+    ])
+    expect(useChatStore.getState().activeSessionId).toBe(SESSION)
   })
 
   it('goes to a pending request, and copies the Session link', async () => {
     await renderInMemoryRouter(<Probe />, `/sessions/${SESSION}`)
     press('a', { shift: true })
-    expect(mocks.focusPendingRequest).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Allow once' }))
     press('l', { alt: true })
     expect(mocks.copyToClipboard).toHaveBeenCalledWith(`openwaggle://sessions/${SESSION}`)
   })

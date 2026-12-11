@@ -1,45 +1,30 @@
-import { SessionId } from '@shared/types/brand'
-import type { SessionSummary } from '@shared/types/session'
-import { act, fireEvent, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
-import { useSessionSummaryUIStore } from '@/features/session-summary'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setWindowSize } from '@/test-utils/fake-panel-layout'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { PopOutHeader } from '../PopOutHeader'
+import {
+  BRANCH,
+  catalogSession,
+  offerSummary,
+  SESSION,
+  showSession,
+  startPopOutHeader,
+} from './pop-out-header.test-harness'
 
-const SESSION = SessionId('popped-out')
 const TITLE = 'Old title'
 
-interface HeaderTestState {
-  sessions: SessionSummary[]
-  readonly updateSessionTitle: Mock<(sessionId: string, title: string) => Promise<void>>
-}
+const bridge = vi.hoisted(() => ({ api: {} }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApiOf(bridge),
+}))
 
-const state: HeaderTestState = vi.hoisted(() => ({
-  sessions: [],
-  updateSessionTitle: vi.fn<(sessionId: string, title: string) => Promise<void>>(),
-}))
-vi.mock('@/features/chat/hooks', () => ({
-  useChat: () => ({
-    activeSession: { id: SESSION, title: TITLE, projectPath: '/repo/openwaggle' },
-  }),
-}))
-vi.mock('@/features/sessions/hooks', () => ({
-  useSessions: () => ({ sessions: state.sessions, archivedSessions: [], activeSessionTree: null }),
-}))
-vi.mock('@/features/git/hooks', () => ({ useGit: () => ({ status: { branch: 'feature/pop' } }) }))
-vi.mock('@/features/session-pop-out/lib', () => ({ returnPoppedOutSession: vi.fn() }))
-vi.mock('@/shared/lib/ipc', () => ({ api: { updateSessionTitle: state.updateSessionTitle } }))
+let ipc: ReturnType<typeof startPopOutHeader>
 
 /** A Queen with Running Workers, so the header has its Hive line. */
 function queenSession() {
-  const session: SessionSummary = {
-    id: SESSION,
+  return catalogSession({
     title: TITLE,
-    projectPath: '/repo/openwaggle',
-    messageCount: 2,
-    createdAt: 1,
-    updatedAt: 2,
     lineage: {
       role: 'queen',
       agentDefinitionName: 'lead',
@@ -47,8 +32,16 @@ function queenSession() {
       directWorkerCount: 3,
       activeDirectWorkerCount: 3,
     },
-  }
-  return session
+  })
+}
+
+async function renderHeader() {
+  const view = await renderInMemoryRouter(
+    <PopOutHeader sessionId={SESSION} />,
+    `/sessions/${SESSION}`,
+  )
+  await showSession(TITLE)
+  return view
 }
 
 function header() {
@@ -62,9 +55,7 @@ function titleButton() {
 }
 
 beforeEach(() => {
-  state.sessions = [queenSession()]
-  state.updateSessionTitle.mockReset().mockResolvedValue(undefined)
-  useSessionSummaryUIStore.setState({ panels: {} })
+  ipc = startPopOutHeader(bridge, [queenSession()])
 })
 
 afterEach(() => {
@@ -76,15 +67,11 @@ describe('the pop-out header is its window handle', () => {
   // app, and kept out of the drag region, it left a few small places to drag the window by.
   it('drags the window from everything in it but its controls', async () => {
     setWindowSize(1200, 800)
-    await renderInMemoryRouter(<PopOutHeader sessionId={SESSION} />, `/sessions/${SESSION}`)
-    act(() => {
-      useSessionSummaryUIStore
-        .getState()
-        .syncPanel(String(SESSION), { available: true, autoHidden: false, rightSidebarOpen: false })
-    })
+    await renderHeader()
+    offerSummary()
 
     expect(header()).toHaveClass('drag-region')
-    for (const text of [TITLE, '/ feature/pop', 'openwaggle', 'Queen', 'lead']) {
+    for (const text of [TITLE, `/ ${BRANCH}`, 'openwaggle', 'Queen', 'lead']) {
       expect(screen.getByText(text).closest('.no-drag')).toBeNull()
     }
     const outOfDrag = [...header().querySelectorAll('.no-drag')].map(
@@ -99,7 +86,7 @@ describe('the pop-out header is its window handle', () => {
 
   it('takes no rename from a double-click on the title, which drags the window', async () => {
     setWindowSize(420, 600)
-    await renderInMemoryRouter(<PopOutHeader sessionId={SESSION} />, `/sessions/${SESSION}`)
+    await renderHeader()
 
     fireEvent.doubleClick(titleButton())
 
@@ -108,7 +95,7 @@ describe('the pop-out header is its window handle', () => {
 
   it('renames from the keyboard, its field out of the drag region while it edits', async () => {
     setWindowSize(420, 600)
-    await renderInMemoryRouter(<PopOutHeader sessionId={SESSION} />, `/sessions/${SESSION}`)
+    await renderHeader()
 
     titleButton().focus()
     fireEvent.keyDown(titleButton(), { key: 'Enter' })
@@ -117,12 +104,14 @@ describe('the pop-out header is its window handle', () => {
     fireEvent.change(field, { target: { value: 'New title' } })
     fireEvent.keyDown(field, { key: 'Enter' })
 
-    expect(state.updateSessionTitle).toHaveBeenCalledExactlyOnceWith(SESSION, 'New title')
+    await waitFor(() =>
+      expect(ipc.updateSessionTitle).toHaveBeenCalledExactlyOnceWith(SESSION, 'New title'),
+    )
   })
 
   it('promises no double-click in the title hints', async () => {
     setWindowSize(420, 600)
-    await renderInMemoryRouter(<PopOutHeader sessionId={SESSION} />, `/sessions/${SESSION}`)
+    await renderHeader()
 
     expect(titleButton()).toHaveAttribute('title', TITLE)
     expect(titleButton()).toHaveAttribute('aria-description', 'Press Enter to rename')
