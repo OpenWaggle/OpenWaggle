@@ -5,7 +5,9 @@ import {
   asSender,
   fromMain,
   harness,
+  channelsSentTo,
   invoke,
+  OTHER_SESSION,
   popOut,
   readReturned,
   SESSION,
@@ -255,6 +257,52 @@ describe('returned drafts that would join past a handover’s bounds', () => {
     expect(harness.controller.state()).toEqual({ sessionId: null })
     await expect(readReturned()).resolves.toEqual(before)
     expect(harness.dependencies.releaseParkedFollowUpEditHolds).not.toHaveBeenCalled()
+  })
+
+  // A Pop out first closes the pop-out another Session is in. A refused one leaves that open.
+  it('leave the pop-out of another Session open and as it was', async () => {
+    await returnedWith({ ...handoverOf(draftAt('main', HALF_TEXT)), followUpEdit: RETURNED_EDIT })
+    const before = await readReturned()
+    const other = await popOut(OTHER_SESSION, draftsWith('typed in the other'))
+    harness.shell.openPopOutWindow.mockClear()
+    harness.dependencies.parkFollowUpEditHolds.mockClear()
+
+    await expect(openFromMain(handoverOf(draftAt('main', HALF_TEXT)))).rejects.toThrow(
+      'too large to move',
+    )
+
+    expect(other.window.isDestroyed()).toBe(false)
+    expect(channelsSentTo(other).map(([channel]) => channel)).not.toContain(
+      'session-pop-out:drafts-requested',
+    )
+    expect(harness.controller.state()).toEqual({ sessionId: OTHER_SESSION })
+    expect(harness.controller.readDrafts({ sessionId: OTHER_SESSION })).toEqual(
+      draftsWith('typed in the other'),
+    )
+    expect(harness.shell.openPopOutWindow).not.toHaveBeenCalled()
+    await expect(readReturned()).resolves.toEqual(before)
+    expect(harness.dependencies.parkFollowUpEditHolds).not.toHaveBeenCalled()
+    expect(harness.dependencies.releaseParkedFollowUpEditHolds).not.toHaveBeenCalled()
+  })
+
+  // A pop-out of the Session still closing gives its drafts back only once closed, after the
+  // check made before a close: the join is refused then, before the store changes.
+  it('refuse the drafts a closing pop-out of the Session gives back as it closes', async () => {
+    const window = await popOut(SESSION, draftsWith('given'))
+    harness.popOutDrafts = handoverOf(draftAt('main', HALF_TEXT))
+    const closing = invoke('session-pop-out:close', asSender(window), { sessionId: SESSION })
+    harness.shell.openPopOutWindow.mockClear()
+
+    await expect(openFromMain(handoverOf(draftAt('main', HALF_TEXT)))).rejects.toThrow(
+      'too large to move',
+    )
+
+    await closing
+    expect(harness.shell.openPopOutWindow).not.toHaveBeenCalled()
+    expect(harness.controller.state()).toEqual({ sessionId: null })
+    await expect(readReturned()).resolves.toEqual([
+      expect.objectContaining({ handover: handoverOf(draftAt('main', HALF_TEXT)) }),
+    ])
   })
 
   // Filed, they are the main window's: what it pops out next is all the Session's pop-out has, and

@@ -9,7 +9,11 @@ import type {
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { focusWindow } from './desktop-ui'
 import { createLogger } from './logger'
-import { createSessionPopOutDraftStore, sessionPopOutDraftChannels } from './session-pop-out-drafts'
+import {
+  createSessionPopOutDraftStore,
+  ReturnedDraftsPastBoundsError,
+  sessionPopOutDraftChannels,
+} from './session-pop-out-drafts'
 import { createMainWindowRequests } from './session-pop-out-main-window-requests'
 import { sessionRemovalChannels, strongerCloseReason } from './session-pop-out-removal'
 import {
@@ -71,6 +75,22 @@ function watchQuit() {
       stopGrace()
       quitting = false
     },
+  }
+}
+
+/**
+ * Refuses a Pop out whose drafts, joined with a return of its Session the main window has not
+ * filed, pass a handover's bounds, before another Session's pop-out closes for it. A closing
+ * pop-out of the same Session gives its drafts back only once closed, and `keepGivenUp` refuses
+ * those.
+ */
+function refuseJoinPastBounds(
+  drafts: ReturnType<typeof createSessionPopOutDraftStore>,
+  request: SessionPopOutOpenRequest,
+) {
+  if (!request.drafts) return
+  if (drafts.joinPassesBounds(request.sessionId, request.drafts, request.filedReturnId)) {
+    throw new ReturnedDraftsPastBoundsError()
   }
 }
 
@@ -148,6 +168,7 @@ export function createSessionPopOutController(dependencies: SessionPopOutDepende
       focusWindow(current.window)
       return state()
     }
+    refuseJoinPastBounds(drafts, request)
     await closePopOut(current)
     const popOut = openWithDrafts(request, dependencies, drafts)
     current = popOut

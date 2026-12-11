@@ -83,6 +83,22 @@ function holdNoLongerNamed(
   return holdId === kept?.followUpEdit?.holdId ? undefined : holdId
 }
 
+/**
+ * The drafts the main window gives up for `sessionId`, joined with the Session's waiting return
+ * unless the main window filed that (`filedReturnId` names it): what its pop-out would be given.
+ */
+function joinedGivenUp(
+  state: DraftStoreState,
+  sessionId: SessionId,
+  handover: SessionDraftHandover,
+  filedReturnId: number | undefined,
+) {
+  const waiting = state.returned.get(sessionId)
+  const unfiled = waiting !== undefined && waiting.returnId !== filedReturnId
+  const back = unfiled ? state.latest.get(sessionId) : undefined
+  return back === undefined ? handover : joinedWithReturned(handover, back)
+}
+
 /** Every return that waits, oldest first: the main window files them in this order. */
 function waitingIn(state: DraftStoreState) {
   return [...state.returned]
@@ -163,24 +179,31 @@ export function createSessionPopOutDraftStore() {
     /**
      * The main window pops a Session out with drafts of its own. Drafts that came back from an
      * earlier pop-out and that it has not filed (`filedReturnId` names another return, or none) go
-     * with them: they were lost when these replaced them. Joined past a handover's bounds, the Pop
-     * out is refused (`ReturnedDraftsPastBoundsError`) and nothing changes. Answers what puts the
+     * with them: they were lost when these replaced them. Joined past a handover's bounds, they are
+     * refused (`ReturnedDraftsPastBoundsError`) and the store does not change. The controller asks
+     * `joinPassesBounds` first, before it closes another Session's pop-out. Answers what puts the
      * store back as it was, for an open that fails, and the parked hold of the waiting return that
      * no draft names any more (`holdNoLongerNamed`).
      */
     keepGivenUp(sessionId: SessionId, handover: SessionDraftHandover, filedReturnId?: number) {
-      const waiting = returned.get(sessionId)
-      const back =
-        waiting !== undefined && waiting.returnId !== filedReturnId
-          ? latest.get(sessionId)
-          : undefined
-      const joined = back === undefined ? handover : joinedWithReturned(handover, back)
+      const joined = joinedGivenUp(state, sessionId, handover, filedReturnId)
       if (!isSendableHandover(joined)) throw new ReturnedDraftsPastBoundsError()
       const putBack = putBackAsNow(state, sessionId)
       const unnamedHoldId = holdNoLongerNamed(state, sessionId, joined)
       keep(sessionId, joined)
       return { putBack, unnamedHoldId }
     },
+
+    /**
+     * Whether `keepGivenUp` would refuse these drafts: joined with the Session's waiting return the
+     * main window has not filed, they pass a handover's bounds. A Pop out asks before it closes
+     * another Session's pop-out, so a refused one changes nothing.
+     */
+    joinPassesBounds: (
+      sessionId: SessionId,
+      handover: SessionDraftHandover,
+      filedReturnId?: number,
+    ) => !isSendableHandover(joinedGivenUp(state, sessionId, handover, filedReturnId)),
 
     /**
      * A Session pops out: drafts that came back from an earlier pop-out and that the main window
