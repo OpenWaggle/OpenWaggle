@@ -1,16 +1,21 @@
 import { Check, Circle, Hourglass, LoaderCircle, X } from 'lucide-react'
 import type { LaunchStepView } from '../lib/worktree-launch-steps'
 
+/** The icon keeps its size when a long label, such as the worktree's branch, wraps. */
+const ICON = 'size-3.5 shrink-0'
+
 function StepIcon({ state }: Pick<LaunchStepView, 'state'>) {
   if (state === 'complete') {
-    return <Check aria-hidden="true" className="size-3.5 text-success" />
+    return <Check aria-hidden="true" className={`${ICON} text-success`} />
   }
   if (state === 'active') {
-    return <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin text-progress" />
+    return <LoaderCircle aria-hidden="true" className={`${ICON} animate-spin text-progress`} />
   }
-  if (state === 'failed') return <X aria-hidden="true" className="size-3.5 text-status-error" />
-  if (state === 'waiting') return <Hourglass aria-hidden="true" className="size-3.5 text-warning" />
-  return <Circle aria-hidden="true" className="size-3.5 text-text-muted" />
+  if (state === 'failed') return <X aria-hidden="true" className={`${ICON} text-status-error`} />
+  if (state === 'waiting') {
+    return <Hourglass aria-hidden="true" className={`${ICON} text-warning`} />
+  }
+  return <Circle aria-hidden="true" className={`${ICON} text-text-muted`} />
 }
 
 /** One step of a launch card, its icon and colour by its state. */
