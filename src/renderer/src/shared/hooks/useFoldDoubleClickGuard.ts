@@ -58,19 +58,21 @@ export function useFoldDoubleClickGuard(dockRef: RefObject<HTMLElement | null>) 
     if (!view) return
     let chainOnToggle = false
     let previousClickAt = Number.NEGATIVE_INFINITY
-    // The box of the toggle the last chain began on, as it was before its card moved anything.
-    let toggleBox: DOMRect | null = null
+    // The box of the toggle the last chain began on, as it was before its card moved anything, and
+    // when that click was. Clicks held back after it do not move the time on.
+    let toggleClick: { readonly box: DOMRect; readonly at: number } | null = null
     const endChain = () => {
       chainOnToggle = false
-      toggleBox = null
+      toggleClick = null
     }
     const stop = (event: Event) => {
       event.preventDefault()
       event.stopPropagation()
     }
     const movedUnder = (event: MouseEvent) =>
-      view.performance.now() - previousClickAt <= CHAIN_GAP_MS &&
-      pointIn(toggleBox, event) &&
+      toggleClick !== null &&
+      view.performance.now() - toggleClick.at <= CHAIN_GAP_MS &&
+      pointIn(toggleClick.box, event) &&
       !isFoldToggle(dock, event.target)
     const guardPress = (event: MouseEvent) => {
       if (movedUnder(event)) stop(event)
@@ -88,7 +90,7 @@ export function useFoldDoubleClickGuard(dockRef: RefObject<HTMLElement | null>) 
       if (event.detail === FIRST_CLICK_DETAIL) {
         const toggle = foldToggleOf(dock, event.target)
         chainOnToggle = toggle !== null
-        toggleBox = toggle?.getBoundingClientRect() ?? null
+        toggleClick = toggle ? { box: toggle.getBoundingClientRect(), at: now } : null
         return
       }
       if (sincePrevious > CHAIN_GAP_MS) endChain()

@@ -397,8 +397,8 @@ Docked cards:
   at any size, and focus inside a card keeps it open (`useDockedCardFold`).
 - Opening a card focuses its first field or its title, never a decision, and a folded question keeps
   its answer (`useHeldAnswer`).
-- A fold toggle acts once in a click chain that starts on it, and for a second only a toggle takes a
-  press where it was. Blur or a second with no click ends the chain (`useFoldDoubleClickGuard`).
+- A fold toggle acts once in a click chain that starts on it, and for a second after its click only
+  a toggle takes a press where it was. Blur or a second with no click ends the chain (`useFoldDoubleClickGuard`).
 - An opened card's decisions stay pinned and opaque at the dock's bottom (`DockedCardActions`), with
   0.375rem under them for touch (`pointer-coarse:pb-touch-edge`).
 - Its heading stays pinned at the dock's top (`DockedCardHeader`): "Needs decision" and the tool for

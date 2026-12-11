@@ -200,6 +200,17 @@ describe('a slower click on what moved under the toggle', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 
+  it('reaches its control more than a second after the toggle, past clicks held back', () => {
+    const { onDismiss, dismiss, now } = clickToggleAt1s()
+    now.mockReturnValue(1_700)
+    fireEvent.click(dismiss, { detail: 1, clientX: 50, clientY: 20 })
+    now.mockReturnValue(2_100)
+
+    fireEvent.click(dismiss, { detail: 1, clientX: 50, clientY: 20 })
+
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
   it('lets a fold toggle there act again', () => {
     const { onFold, toggle, now } = clickToggleAt1s()
     now.mockReturnValue(1_700)
