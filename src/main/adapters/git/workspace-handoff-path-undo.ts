@@ -43,12 +43,15 @@ function blobId(bytes: Buffer, like: string) {
  */
 function reading(
   change: TreeChange,
-  stats: Stats | null,
+  stats: Stats | 'absent' | 'blocked' | 'unreadable',
   checkout: { readonly linksAsFiles: boolean; readonly tracksExecutable: boolean },
 ) {
   // Git removes every file a patch changes before it writes the first one, so a changed file
   // can be gone too. Putting a path back where nothing is discards nothing.
-  if (stats === null) return 'absent'
+  if (stats === 'absent') return 'absent'
+  // A file sits where a folder of the path was: putting the path back would unlink it.
+  if (stats === 'blocked') return 'blocked'
+  if (stats === 'unreadable') return 'differs'
   if (change.status === 'D' || change.path.includes('\n')) return 'differs'
   if (change.newMode === SYMLINK_MODE) {
     if (stats.isSymbolicLink()) return 'link'
@@ -65,6 +68,31 @@ async function tracksExecutableBit(workingPath: string) {
   return !(fileMode.code === 0 && fileMode.stdout.trim() === 'false')
 }
 
+/**
+ * What is at a path: its stats, nothing (`absent`), a file where one of its folders should be
+ * (`blocked`), or something that cannot be read, which is left as it is.
+ */
+async function statsOf(top: string, relativePath: string) {
+  try {
+    return await lstat(path.join(top, relativePath))
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? error.code : undefined
+    if (code === 'ENOENT') return 'absent'
+    if (code === 'ENOTDIR') return 'blocked'
+    return 'unreadable'
+  }
+}
+
+/**
+ * A path a file was in the way of, now that the undo removed its own added files: put back when
+ * nothing is there any more. The file was one of the undo's own then; a file of the person's is
+ * still there, and the path is left as it is.
+ */
+async function unblocked(top: string, changes: readonly TreeChange[]) {
+  const now = await Promise.all(changes.map((change) => statsOf(top, change.path)))
+  return changes.filter((_change, index) => now[index] === 'absent')
+}
+
 /** The changes whose path holds, on disk, exactly what the handoff wrote there. */
 async function changesStillAsWritten(workingPath: string, changes: readonly TreeChange[]) {
   const [top, linksAsFiles, tracksExecutable] = await Promise.all([
@@ -73,10 +101,9 @@ async function changesStillAsWritten(workingPath: string, changes: readonly Tree
     tracksExecutableBit(workingPath),
   ])
   const readings = await Promise.all(
-    changes.map(async (change) => {
-      const stats = await lstat(path.join(top, change.path)).catch(() => null)
-      return reading(change, stats, { linksAsFiles, tracksExecutable })
-    }),
+    changes.map(async (change) =>
+      reading(change, await statsOf(top, change.path), { linksAsFiles, tracksExecutable }),
+    ),
   )
   const read = (wanted: ReturnType<typeof reading>) =>
     changes.filter((_change, index) => readings[index] === wanted)
@@ -94,6 +121,8 @@ async function changesStillAsWritten(workingPath: string, changes: readonly Tree
     of.filter((change, index) => objects[index] === change.newObject)
   return {
     top,
+    // An added path has nothing to put back; the rest are read again once added files are gone.
+    blocked: read('blocked').filter((change) => change.status !== 'A'),
     written: [
       ...read('absent'),
       ...matching(read('filtered'), filtered),
@@ -135,14 +164,17 @@ export async function undoWrittenPaths(input: {
     (change) => change.oldMode !== GITLINK_MODE && change.newMode !== GITLINK_MODE,
   )
   if (changes.length === 0) return
-  const { top, written } = await changesStillAsWritten(input.workingPath, changes)
+  const { top, blocked, written } = await changesStillAsWritten(input.workingPath, changes)
   // The files the handoff added go first: one may sit where a folder it removed has to return.
   await Promise.all(
     written
       .filter((change) => change.status === 'A')
       .map((change) => removeWithEmptyFolders(top, change.path)),
   )
-  const restored = written.filter((change) => change.status !== 'A')
+  const restored = [
+    ...written.filter((change) => change.status !== 'A'),
+    ...(await unblocked(top, blocked)),
+  ]
   const pathsOf = (of: readonly TreeChange[]) => of.map((change) => change.path)
   // A .gitattributes first, so the files after it are written under the rules that come back.
   await checkOutFilesFromTree(
