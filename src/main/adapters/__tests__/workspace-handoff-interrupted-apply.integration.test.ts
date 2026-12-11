@@ -2,9 +2,6 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-  addSubmodule,
-  commitInSubmodule,
-  createHandoffRepository,
   everythingIn,
   git,
   gitAsTester,
@@ -12,17 +9,18 @@ import {
   statusOf,
 } from './workspace-handoff-git.test-support'
 import {
+  carried,
   CHECKED,
   CHECKOUT_MOVED,
   FLAGS_SET,
   HIDDEN_EDITS_WRITTEN,
+  RECORD,
   RECORD_WRITTEN,
+  recordIn,
+  sourceWithEveryKindOfChange,
   startApp,
   stoppedAfter,
 } from './workspace-handoff-interrupted-apply.test-support'
-
-const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
-const RECORD = 'refs/worktree/openwaggle/handoff-apply'
 
 /** The steps of the project's own apply, in order. */
 const PROJECT_STEPS = [
@@ -61,49 +59,16 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
   let temporaryRoot = ''
   let repository = ''
   let target = ''
+  let checkOutSubmoduleInTarget: () => Promise<unknown> = async () => undefined
 
-  /**
-   * The source has a staged file, an edited one, a new one, one edited and marked
-   * assume-unchanged, and a submodule with a new commit, a staged file and a new file of its own.
-   */
   beforeEach(async () => {
-    ;({ temporaryRoot, repository } = await createHandoffRepository())
-    const { folder } = await addSubmodule({ temporaryRoot, repository })
-    target = path.join(temporaryRoot, 'existing')
-    await git(repository, ['worktree', 'add', '-b', 'existing', target, 'HEAD'])
-    await fs.writeFile(path.join(repository, 'staged.txt'), 'staged\n')
-    await git(repository, ['add', 'staged.txt'])
-    await fs.writeFile(path.join(repository, 'src', 'e.txt'), 'two\n')
-    await fs.writeFile(path.join(repository, 'new.txt'), 'new\n')
-    await git(repository, ['update-index', '--assume-unchanged', 'old.txt'])
-    await fs.writeFile(path.join(repository, 'old.txt'), 'edited, and Git is not to look\n')
-    await commitInSubmodule(folder, 'two\n')
-    await fs.writeFile(path.join(folder, 'staged-in-lib.txt'), 'staged\n')
-    await git(folder, ['add', 'staged-in-lib.txt'])
-    await fs.writeFile(path.join(folder, 'new-in-lib.txt'), 'new\n')
+    ;({ temporaryRoot, repository, target, checkOutSubmoduleInTarget } =
+      await sourceWithEveryKindOfChange())
   })
 
   afterEach(async () => {
     await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
-
-  const checkOutSubmoduleInTarget = () =>
-    git(target, [...FROM_A_FOLDER, 'submodule', 'update', '--init'])
-
-  /** What the handoff brings, read the same way in the source and in the target. */
-  async function carried(checkout: string) {
-    const lib = path.join(checkout, 'lib')
-    return {
-      status: await statusOf(checkout),
-      flags: await git(checkout, ['ls-files', '-v', 'old.txt']),
-      hiddenEdit: await fs.readFile(path.join(checkout, 'old.txt'), 'utf8'),
-      submoduleCommit: await git(lib, ['rev-parse', 'HEAD']),
-      submoduleStatus: await statusOf(lib),
-    }
-  }
-
-  const recordIn = (checkout: string) =>
-    git(checkout, ['for-each-ref', '--format=%(refname)', 'refs/worktree'])
 
   /** Sends the source's handoff to the target with an app that quits after `step`. */
   async function quitAfter(step: string) {
@@ -124,7 +89,8 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
       (step) => [step, 'has no checkout of the submodule', async () => undefined] as const,
     ),
     ...[...MOVING, ...LAST_STEPS].map(
-      (step) => [step, 'has the submodule at an older commit', checkOutSubmoduleInTarget] as const,
+      (step) =>
+        [step, 'has the submodule at an older commit', () => checkOutSubmoduleInTarget()] as const,
     ),
   ]
   it.each(everyStep)(

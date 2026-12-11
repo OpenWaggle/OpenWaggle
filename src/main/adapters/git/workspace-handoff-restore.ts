@@ -1,3 +1,4 @@
+import { clearApplyMarker, writeApplyMarker } from './workspace-handoff-apply-marker'
 import { recoverInterruptedApply } from './workspace-handoff-apply-recovery'
 import { recreateFolders } from './workspace-handoff-empty-folders'
 import { readSnapshotEmptyFolders } from './workspace-handoff-manifest'
@@ -12,6 +13,7 @@ import {
   workspaceTrees,
 } from './workspace-handoff-git'
 import {
+  assertSubmodulesCanRollBack,
   planSubmoduleRollback,
   rollBackSubmodules,
   submodulesRolledBack,
@@ -87,12 +89,41 @@ async function restoreSeed(input: SeedRestore) {
   if (!isBack && !stillApplied) {
     throw new Error('Target Workspace changed after handoff apply; rollback preserved user edits.')
   }
+  if (!isBack) await assertSubmodulesCanRollBack(submodules)
+  // From its first write to its last the rollback is on record in the checkout, as an apply is:
+  // the record holds what the target was before the handoff, which is where a rollback that
+  // stops halfway has to end. Whatever opens the checkout next takes it there.
+  await writeApplyMarker({
+    projectPath: input.projectPath,
+    workingPath: input.workingPath,
+    snapshotRef: input.appliedSnapshotRef,
+    carries: submodules.finished.map((progress) => progress.carry),
+    checkout: {
+      head: targetHead,
+      ...target,
+      flags: flags?.wanted ?? null,
+      emptyFolders,
+      hiddenEdits,
+    },
+  })
   if (flags) await setIndexFlags(input.workingPath, flags.before, flags.wanted)
-  if (isBack) return takeBackEdits()
+  if (!isBack) await rollBackTrees(input, submodules)
+  await takeBackEdits()
+  // Taking a file out of a folder that held nothing before the apply took the folder with it.
+  await recreateFolders(input.workingPath, emptyFolders)
+  if (!sameTrees(await workspaceTrees(input.workingPath), target)) {
+    throw new Error('Target Workspace did not match its snapshot after handoff rollback.')
+  }
+  await clearApplyMarker(input.workingPath)
+}
 
+/** The submodules, then the project's index and its files, from the handoff's to the target's. */
+async function rollBackTrees(
+  input: SeedRestore,
+  submodules: Awaited<ReturnType<typeof planSubmoduleRollback>>,
+) {
   // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
   await rollBackSubmodules(submodules)
-
   await applyTreeDelta({
     projectPath: input.projectPath,
     workingPath: input.workingPath,
@@ -108,10 +139,4 @@ async function restoreSeed(input: SeedRestore) {
     to: input.targetSnapshotRef,
     operation: 'Workspace handoff rollback worktree patch',
   })
-  await takeBackEdits()
-  // Taking a file out of a folder that held nothing before the apply took the folder with it.
-  await recreateFolders(input.workingPath, emptyFolders)
-  if (!sameTrees(await workspaceTrees(input.workingPath), target)) {
-    throw new Error('Target Workspace did not match its snapshot after handoff rollback.')
-  }
 }

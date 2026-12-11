@@ -1,4 +1,13 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import { vi } from 'vitest'
+import {
+  addSubmodule,
+  commitInSubmodule,
+  createHandoffRepository,
+  git,
+  statusOf,
+} from './workspace-handoff-git.test-support'
 
 /*
  * A handoff apply that stops between two of its steps, as when the app quits: the step named is
@@ -30,6 +39,9 @@ function stopping<Args extends readonly unknown[], Result>(
 export const RECORD_WRITTEN = 'the record of the apply'
 export const HIDDEN_EDITS_WRITTEN = 'the edits Git does not look at'
 export const FLAGS_SET = 'the index flags'
+export const SUBMODULES_BACK = 'the submodules, back'
+export const HIDDEN_EDITS_BACK = 'the edits Git does not look at, back'
+export const EMPTY_FOLDERS_BACK = 'the empty folders, back'
 export const CHECKED = 'the check after the apply'
 export const CHECKOUT_MOVED = 'moving the checkout'
 const GIT_VERBS = ['init', 'config', 'fetch', 'cat-file', 'read-tree', 'update-ref', 'symbolic-ref']
@@ -55,7 +67,19 @@ vi.doMock('../git/workspace-handoff-hidden-edits', async (importOriginal) => {
   return {
     ...real,
     writeHiddenEdits: stopping(real.writeHiddenEdits, () => HIDDEN_EDITS_WRITTEN),
+    takeBackHiddenEdits: stopping(real.takeBackHiddenEdits, () => HIDDEN_EDITS_BACK),
   }
+})
+vi.doMock('../git/workspace-handoff-submodule-undo', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../git/workspace-handoff-submodule-undo')>()
+  return {
+    ...real,
+    undoSubmoduleCarries: stopping(real.undoSubmoduleCarries, () => SUBMODULES_BACK),
+  }
+})
+vi.doMock('../git/workspace-handoff-empty-folders', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../git/workspace-handoff-empty-folders')>()
+  return { ...real, recreateFolders: stopping(real.recreateFolders, () => EMPTY_FOLDERS_BACK) }
 })
 vi.doMock('../git/workspace-handoff-submodule-carry', async (importOriginal) => {
   const real = await importOriginal<typeof import('../git/workspace-handoff-submodule-carry')>()
@@ -109,4 +133,58 @@ export async function stoppedAfter(step: string, apply: () => Promise<unknown>) 
   )
   const how = await Promise.race([reached, ended])
   if (how !== 'stopped') throw new Error(`The apply never stopped after "${step}": ${how}`)
+}
+
+const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
+/** The ref an apply or a rollback keeps in the checkout while it runs. */
+export const RECORD = 'refs/worktree/openwaggle/handoff-apply'
+
+/**
+ * A repository and another checkout of it, `target`, which holds an empty `docs` folder. The
+ * source has a staged file, an edited one, two new ones (one in `docs`), one edited and marked
+ * assume-unchanged, and a submodule with a new commit, a staged file and a new file of its own.
+ */
+export async function sourceWithEveryKindOfChange() {
+  const { temporaryRoot, repository } = await createHandoffRepository()
+  const { folder } = await addSubmodule({ temporaryRoot, repository })
+  const target = path.join(temporaryRoot, 'existing')
+  await git(repository, ['worktree', 'add', '-b', 'existing', target, 'HEAD'])
+  await fs.mkdir(path.join(target, 'docs'))
+  await fs.writeFile(path.join(repository, 'staged.txt'), 'staged\n')
+  await git(repository, ['add', 'staged.txt'])
+  await fs.writeFile(path.join(repository, 'src', 'e.txt'), 'two\n')
+  await fs.writeFile(path.join(repository, 'new.txt'), 'new\n')
+  await fs.mkdir(path.join(repository, 'docs'))
+  await fs.writeFile(path.join(repository, 'docs', 'new.txt'), 'new\n')
+  await git(repository, ['update-index', '--assume-unchanged', 'old.txt'])
+  await fs.writeFile(path.join(repository, 'old.txt'), 'edited, and Git is not to look\n')
+  await commitInSubmodule(folder, 'two\n')
+  await fs.writeFile(path.join(folder, 'staged-in-lib.txt'), 'staged\n')
+  await git(folder, ['add', 'staged-in-lib.txt'])
+  await fs.writeFile(path.join(folder, 'new-in-lib.txt'), 'new\n')
+  return {
+    temporaryRoot,
+    repository,
+    target,
+    /** The target gets the submodule checked out, at the commit its HEAD names: an older one. */
+    checkOutSubmoduleInTarget: () =>
+      git(target, [...FROM_A_FOLDER, 'submodule', 'update', '--init']),
+  }
+}
+
+/** What the handoff brings, read the same way in the source and in the target. */
+export async function carried(checkout: string) {
+  const lib = path.join(checkout, 'lib')
+  return {
+    status: await statusOf(checkout),
+    flags: await git(checkout, ['ls-files', '-v', 'old.txt']),
+    hiddenEdit: await fs.readFile(path.join(checkout, 'old.txt'), 'utf8'),
+    submoduleCommit: await git(lib, ['rev-parse', 'HEAD']),
+    submoduleStatus: await statusOf(lib),
+  }
+}
+
+/** The record of an apply or a rollback under way in `checkout`, or nothing. */
+export function recordIn(checkout: string) {
+  return git(checkout, ['for-each-ref', '--format=%(refname)', 'refs/worktree'])
 }

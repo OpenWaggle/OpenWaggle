@@ -81,12 +81,16 @@ async function assertNothingOfItsOwn(carry: SubmoduleCarry) {
   }
 }
 
-/** Puts every carried submodule back as the target had it: removed, or at its commit and branch. */
-export async function rollBackSubmodules(rollback: SubmoduleRollback) {
+/** Throws, before the rollback writes anything, when it would delete a commit of a person's. */
+export async function assertSubmodulesCanRollBack(rollback: SubmoduleRollback) {
   await Promise.all(
     rollback.finished
       .filter((progress) => progress.created)
       .map((progress) => assertNothingOfItsOwn(progress.carry)),
   )
+}
+
+/** Puts every carried submodule back as the target had it: removed, or at its commit and branch. */
+export async function rollBackSubmodules(rollback: SubmoduleRollback) {
   await undoSubmoduleCarries(rollback.finished)
 }
