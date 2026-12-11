@@ -40,8 +40,16 @@ function changeHeader(entry: string) {
   return header
 }
 
-/** The paths that differ between two trees, read with plumbing no `diff.*` setting reaches. */
-export async function treeChanges(projectPath: string, from: string, to: string) {
+/**
+ * The paths that differ between two trees, read with plumbing no `diff.*` setting reaches. `env`
+ * is added to Git's environment, as to read a tree from another repository's objects.
+ */
+export async function treeChanges(
+  projectPath: string,
+  from: string,
+  to: string,
+  env?: Readonly<Record<string, string>>,
+) {
   const changes: TreeChange[] = []
   let header: ChangeHeader | null = null
   const entries = nulSeparatedEntries((entry) => {
@@ -60,6 +68,7 @@ export async function treeChanges(projectPath: string, from: string, to: string)
       ...['--ignore-submodules=none', from, to],
     ],
     (chunk) => entries.push(chunk),
+    env ? { env } : {},
   )
   entries.end()
   if (listed.code !== 0) {

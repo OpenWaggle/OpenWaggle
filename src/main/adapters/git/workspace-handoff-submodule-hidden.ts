@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { type EditedFlaggedFile, editedFlaggedFiles } from './workspace-handoff-flagged-files'
 import {
   assertHiddenEditsFitTarget,
@@ -23,6 +24,7 @@ import type {
 } from './workspace-handoff-submodule-carry'
 
 import { WorkspaceHandoffSubmoduleRefusal } from './workspace-handoff-submodule-refusal'
+import { submoduleGit } from './workspace-handoff-submodule-state'
 import { treeChanges } from './workspace-handoff-tree-files'
 
 /*
@@ -49,10 +51,29 @@ function within(carry: SubmoduleCarry) {
   return `${carry.entry.path}/`
 }
 
-/** The paths that differ between two commits of the submodule; null when they cannot be read. */
-async function pathsBetween(carry: SubmoduleCarry, from: string, to: string) {
-  // In the source's repository, which has the handoff's commit before the target does.
-  const changes = await treeChanges(carry.entry.gitDir, from, to).catch(() => null)
+/** A folder as one entry of a list of folders Git reads from its environment. */
+function listed(folder: string) {
+  // Git takes an entry in double quotes whole, with `\` before a quote or a backslash in it.
+  return folder.includes(path.delimiter)
+    ? `"${folder.replaceAll(/["\\]/gu, String.raw`\$&`)}"`
+    : folder
+}
+
+/**
+ * The paths that differ between the commit the target's checkout is at and the handoff's; null
+ * when they cannot be read. The target's repository has the first and the source's has the
+ * second, and neither need have both: a shallow source does not have the target's. So Git reads
+ * them in the target's repository with the source's objects beside its own, and nothing is
+ * fetched or written for it.
+ */
+async function pathsTheMoveChanges(carry: SubmoduleCarry, before: string) {
+  const objects = await submoduleGit(carry.entry.gitDir, [
+    ...['rev-parse', '--path-format=absolute', '--git-path', 'objects'],
+  ])
+  if (objects.code !== 0) return null
+  const changes = await treeChanges(carry.folder, before, carry.entry.head, {
+    GIT_ALTERNATE_OBJECT_DIRECTORIES: listed(objects.stdout.trim()),
+  }).catch(() => null)
   return changes && new Set(changes.map((change) => change.path))
 }
 
@@ -69,7 +90,7 @@ async function refuseHiddenEditTheMoveChanges(
   const { entry } = carry
   const before = carry.target?.head ?? null
   if (before === null || before === entry.head || edited.length === 0) return
-  const moved = await pathsBetween(carry, before, entry.head)
+  const moved = await pathsTheMoveChanges(carry, before)
   const inTheWay = edited.find((file) => moved === null || moved.has(file.path))
   if (inTheWay === undefined) return
   throw new WorkspaceHandoffSubmoduleRefusal('target-has-hidden-edit', entry.path, {
