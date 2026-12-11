@@ -13,13 +13,15 @@ import {
   resetSessionWorktreeSetup,
   setSessionWorktree,
 } from '../../../store/session-details'
-import { createGitWorktree } from '../../git/worktree'
 import { resolveFreshWorktreeBaseRef } from './session-branch-freshness'
 import { requireSessionProjectPath, resolveLocalWorkingPath } from './session-manager'
 import { validateWorkspaceBirthAuthority } from './session-worktree-birth-authority'
 import {
   applyPendingHandoffSeed,
+  applyPendingHandoffSeedToNewWorktree,
+  createWorktreeFor,
   fallbackWorkspace,
+  requireBirthableWorkspace,
   isWorktreeOf,
   releaseAppliedHandoffSeed,
 } from './session-worktree-birth-support'
@@ -119,19 +121,6 @@ async function recoverRecordedWorktree(input: {
   throw new Error(SESSION_WORKTREE_MISSING_MESSAGE)
 }
 
-function requireBirthableWorkspace(workspace: BoundWorkspaceResource) {
-  if (
-    workspace.lifecycleState !== 'missing' &&
-    workspace.lifecycleState !== 'failed' &&
-    workspace.lifecycleState !== 'releasing'
-  ) {
-    return
-  }
-  throw new Error(
-    `This session's Workspace is ${workspace.lifecycleState}. Repair it or hand the Session to another Workspace.`,
-  )
-}
-
 async function adoptDeterministicWorktree(input: {
   readonly session: SessionDetail
   readonly sessionId: string
@@ -222,11 +211,12 @@ async function createSessionWorktree(input: {
   const pending = await resetSessionWorktreeSetup(SessionId(input.sessionId), input.worktreePath)
   input.options.signal?.throwIfAborted()
   const payload = { path: input.worktreePath, branch, baseRef }
-  // A handoff's target holds what its source holds, so its checkout downloads no LFS file.
-  const result = await createGitWorktree(input.primaryPath, payload, {
-    ...(input.options.signal ? { signal: input.options.signal } : {}),
-    withoutLfsDownloads: input.workspace.handoffSeedState === 'pending',
-  })
+  const { result, createdBranch } = await createWorktreeFor(
+    input.workspace,
+    input.primaryPath,
+    payload,
+    input.options.signal,
+  )
   input.options.signal?.throwIfAborted()
   if (!result.ok) {
     // A refusal that is a sentence already ends with its own full stop.
@@ -235,7 +225,8 @@ async function createSessionWorktree(input: {
       `Could not create a worktree for this session (${result.code}): ${why}. Fix the repository state or switch this session to Local mode.`,
     )
   }
-  await applyPendingHandoffSeed(input.primaryPath, input.worktreePath, input.workspace)
+  const born = { primaryPath: input.primaryPath, worktreePath: input.worktreePath, branch }
+  await applyPendingHandoffSeedToNewWorktree({ ...born, createdBranch }, input.workspace)
   await setSessionWorktree(SessionId(input.sessionId), 'worktree', input.worktreePath, branch)
   await releaseAppliedHandoffSeed(input.primaryPath, input.workspace)
   input.options.onProgress?.({

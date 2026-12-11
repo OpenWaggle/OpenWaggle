@@ -31,9 +31,9 @@ function sentence(text: string) {
 }
 
 /** Removes the worktree and the branch made for it. Answers why it could not, or null. */
-async function removeNewWorktree(created: NewWorktree) {
+export async function removeNewWorktree(created: NewWorktree) {
   const { projectPath, worktreePath, branch } = created
-  // Forced: the checkout holds LFS files half written, which Git takes for changes.
+  // Forced: the checkout holds files half written, which Git takes for changes.
   const removed = await runGit(projectPath, ['worktree', 'remove', '--force', worktreePath])
   if (removed.code !== 0) return said(removed)
   if (!created.createdBranch) return null
