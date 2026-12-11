@@ -3,12 +3,17 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
   filterOfEach,
+  type FilterSettings,
+  filterSettings,
   missingFilterPrograms,
   missingFilterSentence,
 } from './workspace-handoff-required-filters'
 import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
 import { gitWithLfsFilter, ownLfsSettings } from './workspace-handoff-submodule-lfs-settings'
-import { namedSubmodule } from './workspace-handoff-submodule-refusal'
+import {
+  namedSubmodule,
+  WorkspaceHandoffSubmoduleRefusal,
+} from './workspace-handoff-submodule-refusal'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 import {
   regularFilesOf,
@@ -22,6 +27,10 @@ import {
  * middle of a carry, with its own text and after the handoff has written the project. A carry is
  * refused before that, by the sentence the project's own files get, which here names the
  * submodule and the Workspace.
+ *
+ * A filter that only the source's repository of the submodule has set up, in its own config
+ * file, is refused there too. The target's repository does not have it, so Git would write the
+ * files under it as it stores them, and say nothing.
  */
 
 /** The files a checkout from one commit to another writes, read in `repository`. */
@@ -56,50 +65,85 @@ async function filtersAt(repository: string, commit: string, paths: readonly str
   return [...filters.values()]
 }
 
-/** The required filter with no program that a file of this carry goes through, if there is one. */
-async function filterThatCannotWrite(carry: SubmoduleCarry, outsideEveryRepository: string) {
+/** The filters the files this carry writes go through, each by the attribute files it is written under. */
+async function filtersUsed(carry: SubmoduleCarry) {
   const { entry } = carry
-  // As the submodule's repository in the target reads its settings. One the carry is still to
-  // create has the settings the person keeps for every repository, and the ones of Git LFS
-  // that the source's repository keeps for itself, which the carry copies.
-  const missing =
-    carry.target === null
-      ? await missingFilterPrograms(
-          outsideEveryRepository,
-          'smudge',
-          gitWithLfsFilter(await ownLfsSettings(entry.gitDir)),
-        )
-      : await missingFilterPrograms(carry.folder, 'smudge', submoduleGit)
-  if (missing.length === 0) return null
   const [checkedOut, patched] = await Promise.all([
     filesCheckedOut(carry),
     writtenBetween(entry.gitDir, entry.head, entry.seed.commit),
   ])
-  // Each file by the attribute files it is written under.
-  const used = new Set([
+  return new Set([
     ...(await filtersAt(entry.gitDir, entry.head, checkedOut)),
     ...(await filtersAt(entry.gitDir, entry.seed.commit, patched)),
   ])
-  return missing.find((candidate) => used.has(candidate.filter)) ?? null
+}
+
+/** Whether the settings name something for Git to run on a file. */
+function runs(settings: FilterSettings | undefined) {
+  return [settings?.clean, settings?.smudge, settings?.process].some(
+    (command) => command !== undefined && command.trim() !== '',
+  )
+}
+
+/**
+ * Why a file of this carry cannot be written as the source has it, or null: a required filter
+ * with no program, or a filter the source's repository of the submodule has set up for itself
+ * alone. Without that filter the target would write the files as Git stores them, and an edited
+ * one would then not read as the source's.
+ */
+async function filterRefusal(
+  carry: SubmoduleCarry,
+  where: { readonly source: string | null; readonly outsideEveryRepository: string },
+) {
+  const { entry } = carry
+  // As the submodule's repository in the target reads its settings. One the carry is still to
+  // create has the settings the person keeps for every repository, and the ones of Git LFS
+  // that the source's repository keeps for itself, which the carry copies.
+  const created = carry.target === null
+  const git = created ? gitWithLfsFilter(await ownLfsSettings(entry.gitDir)) : submoduleGit
+  const folder = created ? where.outsideEveryRepository : carry.folder
+  const [missing, inTarget, inSource] = await Promise.all([
+    missingFilterPrograms(folder, 'smudge', git),
+    filterSettings(folder, git),
+    filterSettings(entry.gitDir, submoduleGit),
+  ])
+  const onlyInSource = [...inSource]
+    .filter(([name, settings]) => runs(settings) && !runs(inTarget.get(name)))
+    .map(([name]) => name)
+  if (missing.length === 0 && onlyInSource.length === 0) return null
+  const used = await filtersUsed(carry)
+  const withoutProgram = missing.find((candidate) => used.has(candidate.filter))
+  if (withoutProgram) {
+    return new Error(
+      missingFilterSentence(withoutProgram, namedSubmodule(entry.path, 'target', carry.workspace)),
+    )
+  }
+  const filter = onlyInSource.find((name) => used.has(name))
+  if (filter === undefined) return null
+  return new WorkspaceHandoffSubmoduleRefusal('filter-only-in-source', entry.path, {
+    source: where.source,
+    target: carry.workspace,
+    filter,
+  })
 }
 
 /**
  * Refuses, before the apply writes anything, the first carried submodule that has a file under a
- * required filter whose program is missing.
+ * required filter whose program is missing, or under a filter only the source's repository of
+ * it has set up. `source` is the folder of the source Workspace, for the sentence.
  */
-export async function assertSubmoduleFiltersCanWrite(carries: readonly SubmoduleCarry[]) {
+export async function assertSubmoduleFiltersCanWrite(
+  carries: readonly SubmoduleCarry[],
+  source: string | null,
+) {
   if (carries.length === 0) return
   // An empty folder with no repository in or above it, for Git to read the settings from.
   const scratch = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-settings-'))
   try {
-    const found = await Promise.all(carries.map((carry) => filterThatCannotWrite(carry, scratch)))
-    const index = found.findIndex((missing) => missing !== null)
-    const missing = found[index]
-    const carry = carries[index]
-    if (!missing || !carry) return
-    throw new Error(
-      missingFilterSentence(missing, namedSubmodule(carry.entry.path, 'target', carry.workspace)),
-    )
+    const where = { source, outsideEveryRepository: scratch }
+    const refusals = await Promise.all(carries.map((carry) => filterRefusal(carry, where)))
+    const refusal = refusals.find((found) => found !== null)
+    if (refusal) throw refusal
   } finally {
     await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
   }

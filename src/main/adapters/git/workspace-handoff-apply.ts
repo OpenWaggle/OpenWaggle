@@ -23,6 +23,7 @@ import {
   planIndexFlags,
   setIndexFlags,
 } from './workspace-handoff-index-flags'
+import { readSnapshotCheckout } from './workspace-handoff-manifest'
 import { assertNoHiddenEditOfItsOwn } from './workspace-handoff-own-hidden-edits'
 import { assertFiltersCanWrite } from './workspace-handoff-required-filters'
 import { carrySubmodules } from './workspace-handoff-submodule-apply'
@@ -97,7 +98,10 @@ export async function applySeed(input: SeedApply) {
   await assertFiltersCanWrite(input.workingPath, async () =>
     changes.filter(writesRegularFile).map((change) => change.path),
   )
-  await assertSubmoduleFiltersCanWrite(carries)
+  await assertSubmoduleFiltersCanWrite(
+    carries,
+    await readSnapshotCheckout(input.projectPath, input.snapshotRef),
+  )
   const emptyFolders = await emptyFoldersOnPaths(
     input.workingPath,
     changes.map((change) => change.path),

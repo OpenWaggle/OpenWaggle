@@ -23,13 +23,13 @@ export interface MissingFilterProgram {
   readonly program: string
 }
 
-type FilterSettings = Partial<Record<'required' | 'clean' | 'smudge' | 'process', string>>
+export type FilterSettings = Partial<Record<'required' | 'clean' | 'smudge' | 'process', string>>
 
 /** How Git is run where the settings are read: `runGit`, or in a submodule's folder alone. */
 type GitRunner = (cwd: string, args: string[], options?: RunGitOptions) => Promise<GitExecResult>
 
 /** The checkout's filters, by name, with the settings that decide what a required one runs. */
-async function filterSettings(workingPath: string, git: GitRunner) {
+export async function filterSettings(workingPath: string, git: GitRunner) {
   const filters = new Map<string, FilterSettings>()
   const listed = await git(workingPath, [
     'config',

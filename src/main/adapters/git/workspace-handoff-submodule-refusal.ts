@@ -14,6 +14,8 @@ export interface RefusalWorkspaces {
   /** The Workspace whose capture found a changed nested submodule, and that submodule's path. */
   /** The file of the submodule a refusal is about, from the submodule's top. */
   readonly file?: string
+  /** The filter a refusal is about, by the name its settings and the attribute files give it. */
+  readonly filter?: string
   readonly nested?: {
     readonly in: WorkspaceRole
     readonly path: string
@@ -59,6 +61,10 @@ const SENTENCES = {
   'target-has-own-hidden-edit': (submodule: string, workspaces: RefusalWorkspaces) => {
     const file = workspaces.file ?? ''
     return `Submodule ${submodule} in ${named('target', workspaces)} has changes in file ${file} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to ${file} there first.`
+  },
+  'filter-only-in-source': (submodule: string, workspaces: RefusalWorkspaces) => {
+    const filter = workspaces.filter ?? ''
+    return `Files of submodule ${submodule} go through the "${filter}" filter, which only the repository of ${submodule} in ${named('source', workspaces)} has set up (filter.${filter}.* in its own configuration), and ${named('target', workspaces)} would write those files without it. Set filter.${filter}.* for your user with "git config --global", then hand off again.`
   },
   'target-at-another-commit': (submodule: string, workspaces: RefusalWorkspaces) =>
     `Submodule ${submodule} is checked out in ${named('target', workspaces)} at a commit that the target's HEAD does not name. Check out the commit HEAD names there first.`,
