@@ -15,8 +15,9 @@ const MAX_MATERIALIZATION_TIMEOUT_MS = 60_000
 const MAX_REGISTERED_OWNERS = 64
 const MAX_PENDING_OPENS = 64
 
-interface RegisteredOwner {
-  readonly sender: WebContents
+/** A renderer page holding owners, and the one set of listeners that ends them all with it. */
+interface OwnerPage {
+  readonly ownerKeys: Set<string>
   readonly removeListeners: readonly (() => void)[]
 }
 
@@ -65,54 +66,74 @@ function attemptOwnerCleanup(action: () => void) {
  * confirm it: the manager owns the native view and the renderer owns the matching tab.
  */
 export class BrowserPreviewOwnerRegistry {
-  private readonly owners = new Map<string, RegisteredOwner>()
+  private readonly owners = new Map<string, WebContents>()
+  private readonly pages = new Map<WebContents, OwnerPage>()
   private readonly pendingByRequestId = new Map<string, PendingOpen>()
   private readonly pendingRequestByPreview = new Map<string, string>()
   private nextGeneration = 0
 
   register(ownerKey: string, sender: WebContents) {
     const existing = this.owners.get(ownerKey)
-    if (existing?.sender === sender) return
+    if (existing === sender) return
     if (existing) throw new Error('This browser-preview owner is already registered.')
     if (this.owners.size >= MAX_REGISTERED_OWNERS) {
       throw new Error('Too many browser-preview owners are registered.')
     }
     if (sender.isDestroyed()) throw new Error('Browser-preview owner has been destroyed.')
+    const page = this.pages.get(sender) ?? this.watchPage(sender)
+    page.ownerKeys.add(ownerKey)
+    this.owners.set(ownerKey, sender)
+  }
+
+  /**
+   * One set of listeners per page, whatever number of owners it holds: a main window holds every
+   * Session it keeps for a Run, tabs, or a pop-out, and four listeners each passed Node's limit of
+   * ten per event.
+   */
+  private watchPage(sender: WebContents) {
     const window = browserWindowFromWebContents(sender)
     if (!window || window.isDestroyed()) {
       throw new Error('Browser-preview owner requires a live window.')
     }
-
-    const unregister = () => this.unregister(ownerKey, sender)
+    const ownerKeys = new Set<string>()
+    const unregisterAll = () => {
+      for (const ownerKey of [...ownerKeys]) this.unregister(ownerKey, sender)
+    }
     const onNavigation = (details: Event<WebContentsDidStartNavigationEventParams>) => {
       if (
         details.isMainFrame &&
         !details.isSameDocument &&
         !isTrustedRendererDocument(details.url)
       ) {
-        unregister()
+        unregisterAll()
       }
     }
-    sender.once('destroyed', unregister)
-    sender.once('render-process-gone', unregister)
+    sender.once('destroyed', unregisterAll)
+    sender.once('render-process-gone', unregisterAll)
     sender.on('did-start-navigation', onNavigation)
-    window.once('closed', unregister)
-    this.owners.set(ownerKey, {
-      sender,
+    window.once('closed', unregisterAll)
+    const page: OwnerPage = {
+      ownerKeys,
       removeListeners: [
-        () => sender.removeListener('destroyed', unregister),
-        () => sender.removeListener('render-process-gone', unregister),
+        () => sender.removeListener('destroyed', unregisterAll),
+        () => sender.removeListener('render-process-gone', unregisterAll),
         () => sender.removeListener('did-start-navigation', onNavigation),
-        () => window.removeListener('closed', unregister),
+        () => window.removeListener('closed', unregisterAll),
       ],
-    })
+    }
+    this.pages.set(sender, page)
+    return page
   }
 
   unregister(ownerKey: string, sender: WebContents) {
-    const owner = this.owners.get(ownerKey)
-    if (!owner || owner.sender !== sender) return
+    if (this.owners.get(ownerKey) !== sender) return
     this.owners.delete(ownerKey)
-    for (const removeListener of owner.removeListeners) attemptOwnerCleanup(removeListener)
+    const page = this.pages.get(sender)
+    page?.ownerKeys.delete(ownerKey)
+    if (page?.ownerKeys.size === 0) {
+      this.pages.delete(sender)
+      for (const removeListener of page.removeListeners) attemptOwnerCleanup(removeListener)
+    }
     for (const operation of [...this.pendingByRequestId.values()]) {
       if (operation.request.ownerKey !== ownerKey || operation.sender !== sender) continue
       this.reject(
@@ -126,19 +147,18 @@ export class BrowserPreviewOwnerRegistry {
   /** A live renderer holds this owner: the Session is open, or retains previews or a Run. */
   isRegistered(ownerKey: string) {
     const owner = this.owners.get(ownerKey)
-    return owner !== undefined && !owner.sender.isDestroyed()
+    return owner !== undefined && !owner.isDestroyed()
   }
 
   assertRegistered(ownerKey: string, sender: WebContents) {
-    const owner = this.owners.get(ownerKey)
-    if (!owner || owner.sender !== sender || sender.isDestroyed()) {
+    if (this.owners.get(ownerKey) !== sender || sender.isDestroyed()) {
       throw new Error('Browser-preview owner is not registered to this renderer.')
     }
   }
 
   requestOpen(input: BrowserPreviewOpenRequestInput, options: BrowserPreviewOpenWaitOptions = {}) {
     const owner = this.owners.get(input.ownerKey)
-    if (!owner || owner.sender.isDestroyed()) {
+    if (!owner || owner.isDestroyed()) {
       return Promise.reject(
         new BrowserPreviewActionRefusedError(
           'No renderer is registered for this browser-preview owner.',
@@ -184,7 +204,7 @@ export class BrowserPreviewOwnerRegistry {
       }, materializationTimeout(options.timeoutMs))
       const operation: PendingOpen = {
         request,
-        sender: owner.sender,
+        sender: owner,
         resolve,
         reject,
         timeout,
@@ -196,7 +216,7 @@ export class BrowserPreviewOwnerRegistry {
       this.pendingRequestByPreview.set(key, request.requestId)
       options.signal?.addEventListener('abort', abort, { once: true })
       try {
-        owner.sender.send('browser-preview:open-request', request)
+        owner.send('browser-preview:open-request', request)
       } catch (cause) {
         this.reject(
           operation,

@@ -1,0 +1,119 @@
+import { SessionId } from '@shared/types/brand'
+import type { WindowRole } from '@shared/window-role-argument'
+import * as Effect from 'effect/Effect'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
+import type { RendererSurface } from '../../ports/desktop-shell/renderer-surfaces'
+import { required } from '../../test-support/required'
+
+/*
+ * `desktop-notifications:set-viewing-session` through its handler. Only a renderer window reports,
+ * checked before anything it sent is decoded.
+ */
+const fakes = vi.hoisted(() => {
+  const roles = new Map<number, WindowRole>()
+  return {
+    roles,
+    listeners: new Map<string, (event: unknown, ...args: unknown[]) => void>(),
+    setWindowViewingSession: vi.fn(),
+    decoded: vi.fn(),
+  }
+})
+
+vi.mock('electron', () => ({
+  ipcMain: {
+    handle: vi.fn(),
+    on: (channel: string, listener: (event: unknown, ...args: unknown[]) => void) =>
+      fakes.listeners.set(channel, listener),
+  },
+}))
+vi.mock('../../gui-runtime', () => ({
+  runGuiEffect: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromise(effect),
+  runGuiEffectExit: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromiseExit(effect),
+}))
+vi.mock('../../app-windows', () => ({
+  windowRoleOf: (surface: RendererSurface) => fakes.roles.get(surface.id) ?? null,
+}))
+vi.mock('../../desktop-notification-audience', () => ({
+  setWindowViewingSession: fakes.setWindowViewingSession,
+}))
+vi.mock('../../desktop-notification-presenter', () => ({
+  desktopNotificationPermissionStatus: vi.fn(),
+  requestDesktopNotificationPermission: vi.fn(),
+  sendTestDesktopNotification: vi.fn(),
+}))
+vi.mock('../../desktop-ui', () => ({ openSystemNotificationSettings: vi.fn() }))
+vi.mock('../../application/settings-operations', () => ({ getSettingsOperation: vi.fn() }))
+// Every decode the handler makes is recorded, so a test sees whether it decoded at all.
+vi.mock('@shared/schema', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@shared/schema')>()
+  return {
+    ...actual,
+    SchemaParse: {
+      ...actual.SchemaParse,
+      decodeUnknownEffect: (
+        ...schema: Parameters<typeof actual.SchemaParse.decodeUnknownEffect>
+      ) => {
+        const decode = actual.SchemaParse.decodeUnknownEffect(...schema)
+        return (input: unknown) => {
+          fakes.decoded(input)
+          return decode(input)
+        }
+      },
+    },
+  }
+})
+
+const { registerDesktopNotificationsHandlers } = await import('../desktop-notifications-handler')
+registerDesktopNotificationsHandlers()
+
+function report(sender: RendererSurface, sessionId: unknown) {
+  const listener = required(
+    fakes.listeners.get('desktop-notifications:set-viewing-session'),
+    'set-viewing-session listener',
+  )
+  listener({ sender }, sessionId)
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+beforeEach(() => {
+  fakes.roles.clear()
+  fakes.setWindowViewingSession.mockClear()
+  fakes.decoded.mockClear()
+})
+
+describe('a window reports the Session it shows', () => {
+  it('is recorded for a renderer window, as a Session or none', async () => {
+    const main = fakeDesktopWindow()
+    fakes.roles.set(main.webContents.id, { kind: 'main' })
+
+    await report(main.webContents, 'session-1')
+    await report(main.webContents, null)
+
+    expect(fakes.setWindowViewingSession.mock.calls).toEqual([
+      [main.webContents, SessionId('session-1')],
+      [main.webContents, null],
+    ])
+  })
+
+  it('is ignored from a window that is not a renderer window, whatever it sent', async () => {
+    const pictureInPicture = fakeDesktopWindow()
+
+    await report(pictureInPicture.webContents, 'session-1')
+    await report(pictureInPicture.webContents, 42)
+
+    expect(fakes.decoded).not.toHaveBeenCalled()
+    expect(fakes.setWindowViewingSession).not.toHaveBeenCalled()
+  })
+
+  it('is ignored when what a renderer window sent is not a Session id', async () => {
+    const popOut = fakeDesktopWindow()
+    fakes.roles.set(popOut.webContents.id, { kind: 'pop-out', sessionId: SessionId('s') })
+
+    await report(popOut.webContents, 42)
+    await report(popOut.webContents, 'x'.repeat(100_000))
+
+    expect(fakes.decoded).toHaveBeenCalledTimes(2)
+    expect(fakes.setWindowViewingSession).not.toHaveBeenCalled()
+  })
+})

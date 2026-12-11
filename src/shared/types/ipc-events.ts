@@ -21,6 +21,7 @@ import type {
 import type { GuiStartupStatus } from './gui-startup'
 import type { AgentPhaseEventPayload } from './phase'
 import type { SessionHostEventEnvelope, SessionRunTerminalStatus } from './session-host-event'
+import type { SessionPopOutDraftsRequest, SessionPopOutState } from './session-pop-out'
 import type { AgentTransportEvent } from './stream'
 import type { TerminalActivitySnapshot, TerminalWindowEventPayload } from './terminal'
 import type { UpdateStatus } from './updater'
@@ -152,6 +153,33 @@ export interface IpcEventChannelMap {
   }
   /** A Session link was opened; take it with `app:take-open-session-link-request` (ADR 0056). */
   'app:open-session-link-requested': {
+    payload: null
+  }
+  /** Another window popped a Session out, or one came back (`docs/specs/session-pop-out.md`). */
+  'session-pop-out:changed': {
+    payload: SessionPopOutState
+  }
+  /** The main window was asked to open a location; take it with `app:take-main-window-navigation-request`. */
+  'app:main-window-navigation-requested': {
+    payload: null
+  }
+  /**
+   * The pop-out is closing: it gives its drafts once more with `session-pop-out:sync-drafts`
+   * (`final`), or drops them when `discard` says its Session was archived or deleted, and the
+   * controller waits a bounded time for it.
+   */
+  'session-pop-out:drafts-requested': {
+    payload: SessionPopOutDraftsRequest
+  }
+  /** Drafts came back from a closed pop-out; take them with `session-pop-out:take-returned-drafts`. */
+  'session-pop-out:drafts-returned': {
+    payload: null
+  }
+  /**
+   * Another renderer window changed Settings over one of the channels that write them
+   * (`main/ipc/settings-change-announcement.ts`); this window re-reads them.
+   */
+  'settings:changed': {
     payload: null
   }
   'auth:oauth-status': {

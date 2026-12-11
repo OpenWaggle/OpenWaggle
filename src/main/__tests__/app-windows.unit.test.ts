@@ -1,3 +1,4 @@
+import { SessionId } from '@shared/types/brand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeDesktopWindow } from './desktop-window.test-harness'
 
@@ -56,5 +57,68 @@ describe('app windows', () => {
     expect(appWindows.isRendererWindow(main.window)).toBe(true)
     expect(appWindows.isRendererWindow(pictureInPicture.window)).toBe(false)
     expect(appWindows.rendererWindows()).toEqual([main.window])
+  })
+
+  it('counts the Session pop-out as a renderer window with its own role and Session', () => {
+    const main = fakeDesktopWindow()
+    const popOut = fakeDesktopWindow()
+    appWindows.registerMainWindow(main.window)
+    appWindows.registerPopOutWindow(popOut.window, SessionId('session-1'))
+
+    expect(appWindows.popOutWindow()).toEqual({
+      window: popOut.window,
+      sessionId: SessionId('session-1'),
+    })
+    expect(appWindows.rendererWindows()).toEqual([main.window, popOut.window])
+    expect(appWindows.windowRoleOf(main.webContents)).toEqual({ kind: 'main' })
+    expect(appWindows.windowRoleOf(popOut.webContents)).toEqual({
+      kind: 'pop-out',
+      sessionId: SessionId('session-1'),
+    })
+    expect(appWindows.windowRoleOf(fakeDesktopWindow().webContents)).toBeNull()
+  })
+
+  it('drops the pop-out when its page is destroyed and keeps the main window', () => {
+    const main = fakeDesktopWindow()
+    const popOut = fakeDesktopWindow()
+    appWindows.registerMainWindow(main.window)
+    appWindows.registerPopOutWindow(popOut.window, SessionId('session-1'))
+
+    popOut.close()
+
+    expect(appWindows.popOutWindow()).toBeNull()
+    expect(appWindows.rendererWindows()).toEqual([main.window])
+  })
+
+  it('keeps a pop-out that opened after the one being destroyed', () => {
+    const first = fakeDesktopWindow()
+    const second = fakeDesktopWindow()
+    appWindows.registerPopOutWindow(first.window, SessionId('session-1'))
+    appWindows.registerPopOutWindow(second.window, SessionId('session-2'))
+
+    first.close()
+
+    expect(appWindows.popOutWindow()?.sessionId).toBe(SessionId('session-2'))
+  })
+
+  // A crashed pop-out stays until its close ends; events sent to it meanwhile made Electron warn
+  // that its frame was disposed.
+  it('sends app events to no page whose renderer is gone, until it loads again', async () => {
+    const main = fakeDesktopWindow()
+    const popOut = fakeDesktopWindow()
+    appWindows.registerMainWindow(main.window)
+    appWindows.registerPopOutWindow(popOut.window, SessionId('popped-out'))
+    const { broadcastToWindows } = await import('../utils/broadcast')
+
+    popOut.crash()
+    broadcastToWindows('session-pop-out:changed', { sessionId: null })
+
+    expect(main.sent).toEqual([['session-pop-out:changed', { sessionId: null }]])
+    expect(popOut.sent).toEqual([])
+    // Still the pop-out, so its close can find and destroy it.
+    expect(appWindows.popOutWindow()?.window).toBe(popOut.window)
+
+    popOut.reload()
+    expect(appWindows.rendererWindows()).toEqual([main.window, popOut.window])
   })
 })

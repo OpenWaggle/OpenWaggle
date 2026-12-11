@@ -1,4 +1,5 @@
 import { Effect } from 'effect'
+import { popOutWindow } from './app-windows'
 import { makeGuiDesktopCleanup } from './application/gui-desktop-cleanup'
 import {
   DesktopNativeRecoveryUnavailableError,
@@ -46,8 +47,11 @@ export async function startAppGuiDesktopServices(input: {
   const executor = makeGuiDesktopServiceExecutor({
     ...services,
     deleteBrowserOwner: (ownerKey) => browserPreviewViews.closeForOwner(ownerKey),
+    // A popped-out Session is open in the app even while no window registers it as a preview
+    // owner, as when the main window has closed: Hive cleanup keeps a Worker you watch there.
     inspectBrowserOwner: (ownerKey) => ({
-      registered: browserPreviewViews.isOwnerRegistered(ownerKey),
+      registered:
+        browserPreviewViews.isOwnerRegistered(ownerKey) || popOutWindow()?.sessionId === ownerKey,
       previews: browserPreviewViews.ownedPreviewCount(ownerKey),
     }),
     acquireBrowserMutationFence: (scope) => browserPreviewViews.acquireMutationFence(scope),

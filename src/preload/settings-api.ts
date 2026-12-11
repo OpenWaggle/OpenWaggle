@@ -1,10 +1,11 @@
-import { invoke } from './electron-transport'
+import { invoke, on } from './electron-transport'
 
 /** Settings, Pi's tree preferences, and Settings > Web search keys (ADR 0077). */
 export const settingsApi = {
   getSettings: invoke('settings:get'),
   updateSettings: invoke('settings:update'),
   setEnabledModels: invoke('settings:set-enabled-models'),
+  onSettingsChanged: on('settings:changed'),
   getPiTreeFilterMode: invoke('pi-settings:get-tree-filter-mode'),
   setPiTreeFilterMode: invoke('pi-settings:set-tree-filter-mode'),
   getPiBranchSummarySkipPrompt: invoke('pi-settings:get-branch-summary-skip-prompt'),

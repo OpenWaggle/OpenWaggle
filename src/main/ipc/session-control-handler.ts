@@ -15,7 +15,7 @@ import { rendererSurfaces } from '../desktop-shell/renderer-surfaces'
 import { systemIntegration } from '../desktop-shell/system-integration'
 import { dispatchGuiSessionCommand } from '../application/gui-session-command'
 import { closedWindowFollowUpEditHoldKey } from '../domain/session-control/follow-up-edit-hold-release-key'
-import { runGuiEffect } from '../gui-runtime'
+import { isGuiRuntimeDisposed, runGuiEffect } from '../gui-runtime'
 import { createLogger } from '../logger'
 import {
   FollowUpEditHoldWindowLeases,
@@ -106,6 +106,7 @@ const windowLeases = new FollowUpEditHoldWindowLeases({
   release: releaseHold,
   watchWindow,
   onError: (message, error) => logger.warn(message, { error: String(error) }),
+  quitting: isGuiRuntimeDisposed,
 })
 
 /** Binds the Follow-up edit holds a window begins to that window (ADR 0044). */
@@ -137,6 +138,42 @@ function trackFollowUpEditHold(
   if (outcome.effect !== 'rejected' || HOLD_GONE_CODES.has(outcome.code)) {
     windowLeases.forget(command.holdId)
   }
+}
+
+/**
+ * A closing Session pop-out's Follow-up edit holds are parked here, renewed until the composer
+ * that takes the edit with the drafts adopts them; released with the pop-out's page, the edit
+ * would end before it arrived.
+ */
+export function parkFollowUpEditHolds(fromWindowId: number) {
+  windowLeases.park(fromWindowId)
+}
+
+/** The parked holds of a Session the user archived or deleted, or that is gone, end. */
+export function releaseParkedFollowUpEditHolds(sessionId: string) {
+  void windowLeases.releaseParked(sessionId)
+}
+
+/**
+ * The page a window shows now: what it returns is true while the window still shows that page,
+ * not one it has loaded since, nor once it is gone.
+ */
+export function windowPageCheck(windowId: number) {
+  const generation = windowGenerations.snapshot(windowId)
+  return () => windowGenerations.isCurrent(windowId, generation)
+}
+
+/**
+ * A main window took a Session's returned drafts: its parked holds go to that window's page, unless
+ * the page that read them is gone (`samePage`).
+ */
+export function handOverParkedFollowUpEditHolds(
+  toWindowId: number,
+  sessionId: string,
+  adoptHoldId: string | undefined,
+  samePage: () => boolean,
+) {
+  void windowLeases.handOverParked(toWindowId, sessionId, adoptHoldId, samePage)
 }
 
 export function registerSessionControlHandlers() {

@@ -1,6 +1,5 @@
-import { mainWindow, registerMainWindow } from './app-windows'
-import { desktopWindows } from './desktop-shell/desktop-windows'
-import { webSecurity } from './desktop-shell/web-security'
+import { openMainAppWindow } from './app-window-opening'
+import { mainWindow } from './app-windows'
 import { focusExistingWindow } from './desktop-ui'
 import type { MainWindowRequest } from './ports/desktop-shell/desktop-windows'
 
@@ -16,9 +15,7 @@ export function createMainWindowLifecycle(request: MainWindowRequest) {
   let openedAtStartup = false
 
   const open = () => {
-    const window = desktopWindows.openMainWindow(request)
-    registerMainWindow(window)
-    webSecurity.guardEmbeddedFrames(window.webContents)
+    openMainAppWindow(request)
   }
   const closedSinceStartup = () => openedAtStartup && mainWindow() === null
 

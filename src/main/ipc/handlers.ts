@@ -39,6 +39,12 @@ import { registerWaggleHandlers } from './waggle-handler'
 import { registerWagglePresetsHandlers } from './waggle-presets-handler'
 import { registerWorkspaceFileHandlers } from './workspace-files-handler'
 
+export {
+  handOverParkedFollowUpEditHolds,
+  parkFollowUpEditHolds,
+  releaseParkedFollowUpEditHolds,
+  windowPageCheck,
+} from './session-control-handler'
 export { cleanupTerminals } from './terminal-handler'
 
 export function registerAllIpcHandlers() {

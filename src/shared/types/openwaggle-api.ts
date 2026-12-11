@@ -9,6 +9,7 @@ import type { OpenWaggleScheduledTasksApi } from './openwaggle-api-scheduled-tas
 import type { OpenWaggleSessionCatalogApi } from './openwaggle-api-session-catalog'
 import type { OpenWaggleSessionControlApi } from './openwaggle-api-session-control'
 import type { OpenWaggleSessionResourceApi } from './openwaggle-api-session-resources'
+import type { OpenWaggleSessionPopOutApi } from './openwaggle-api-session-pop-out'
 import type { OpenWaggleStartupApi } from './openwaggle-api-startup'
 import type { OpenWaggleUpdaterApi } from './openwaggle-api-updater'
 import type { OpenWaggleWaggleApi } from './openwaggle-api-waggle'
@@ -45,6 +46,7 @@ export interface OpenWaggleApi
     OpenWaggleWaggleApi,
     OpenWaggleSessionCatalogApi,
     OpenWaggleSessionControlApi,
+    OpenWaggleSessionPopOutApi,
     OpenWaggleWorkspaceFilesApi {
   // Agent
   sendMessage: IpcInvokeMethod<'agent:send-message'>
@@ -78,6 +80,8 @@ export interface OpenWaggleApi
   getSettings: IpcInvokeMethod<'settings:get'>
   updateSettings: IpcInvokeMethod<'settings:update'>
   setEnabledModels: IpcInvokeMethod<'settings:set-enabled-models'>
+  /** Another window changed Settings; re-read them. */
+  onSettingsChanged: IpcEventMethod<'settings:changed'>
   getPiTreeFilterMode: IpcInvokeMethod<'pi-settings:get-tree-filter-mode'>
   setPiTreeFilterMode: IpcInvokeMethod<'pi-settings:set-tree-filter-mode'>
   getPiBranchSummarySkipPrompt: IpcInvokeMethod<'pi-settings:get-branch-summary-skip-prompt'>

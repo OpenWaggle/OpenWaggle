@@ -179,6 +179,29 @@ describe('hostHandle', () => {
       { path: '/worktree' },
     ])
   })
+
+  it('tells the channel when the Session Host refused or could not be asked, and still returns the error', async () => {
+    const failures: unknown[] = []
+    const followUps: unknown[] = []
+    hostHandle('sessions:archive', {
+      afterRemote: () => Effect.sync(() => void followUps.push('after')),
+      afterRemoteFailure: (sessionId) => void failures.push(sessionId),
+    })
+    const registeredHandler = required(
+      ipcMainHandleMock.mock.calls[0],
+      'ipcMainHandleMock call 0',
+    )[1]
+
+    invokeConfiguredHostUiRawMock.mockRejectedValueOnce(new Error('refused'))
+    await expect(registeredHandler({ sender: {} }, 'session-1')).rejects.toThrow('refused')
+    invokeConfiguredHostUiRawMock.mockResolvedValueOnce({ handled: false })
+    await expect(registeredHandler({ sender: {} }, 'session-2')).rejects.toThrow(
+      'needs the Session Host',
+    )
+
+    expect(failures).toEqual(['session-1', 'session-2'])
+    expect(followUps).toEqual([])
+  })
 })
 
 describe('hostHandle follow-up after the Session Host answered', () => {

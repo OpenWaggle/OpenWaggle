@@ -12,6 +12,7 @@ import type { LocalSessionHostPaths } from '../session-host/local-session-paths'
 
 const mocks = vi.hoisted(() => {
   const events: string[] = []
+  const poppedOut: { current: { readonly sessionId: string } | null } = { current: null }
   return {
     events,
     startBridge: vi.fn(),
@@ -24,16 +25,25 @@ const mocks = vi.hoisted(() => {
     beginShutdown: vi.fn(),
     quarantine: vi.fn((..._args: unknown[]) => {}),
     attachment: vi.fn<() => 'attached' | 'reconnecting' | 'stopped'>(() => 'attached'),
+    registeredOwners: new Set<string>(),
+    poppedOut,
   }
 })
 vi.mock('../adapters/electron/browser-preview/browser-preview', () => ({
   browserPreviewManager: {
     closeForOwner: vi.fn(),
     acquireMutationFence: vi.fn(),
+    listOwnedPreviews: () => [],
     beginShutdown: () => mocks.beginShutdown(),
     closeAll: () => mocks.closeBrowsers(),
   },
 }))
+vi.mock('../adapters/electron/browser-preview/browser-preview-owner-registry', () => ({
+  browserPreviewOwnerRegistry: {
+    isRegistered: (ownerKey: string) => mocks.registeredOwners.has(ownerKey),
+  },
+}))
+vi.mock('../app-windows', () => ({ popOutWindow: () => mocks.poppedOut.current }))
 vi.mock('../desktop-native-admission', async () => ({
   DesktopNativeRecoveryUnavailableError: (
     await vi.importActual<typeof Admission>('../desktop-native-admission')
@@ -150,5 +160,29 @@ describe('desktop startup ownership wiring', () => {
     expect(mocks.markClosed).not.toHaveBeenCalled()
     expect(mocks.disposeRuntime).not.toHaveBeenCalled()
     expect(mocks.closeBrowsers).not.toHaveBeenCalled()
+  })
+})
+
+// A popped-out Session is open in the app, so Hive cleanup keeps the Worker it shows even while no
+// window registers it, as when the main window has closed.
+describe('the Browser preview owners the Host asks about', () => {
+  async function inspect(ownerKey: string) {
+    await startAppGuiDesktopServices(input())
+    const services: unknown = mocks.makeExecutor.mock.calls[0]?.[0]
+    const inspectOwner: unknown = Reflect.get(Object(services), 'inspectBrowserOwner')
+    if (typeof inspectOwner !== 'function') throw new Error('No inspectBrowserOwner')
+    return inspectOwner(ownerKey)
+  }
+
+  it('counts the popped-out Session as open, and no other unregistered one', async () => {
+    mocks.registeredOwners.clear()
+    mocks.registeredOwners.add('registered')
+    mocks.poppedOut.current = { sessionId: 'popped-out' }
+
+    expect(await inspect('popped-out')).toEqual({ registered: true, previews: 0 })
+    expect(await inspect('registered')).toEqual({ registered: true, previews: 0 })
+    expect(await inspect('closed')).toEqual({ registered: false, previews: 0 })
+    mocks.poppedOut.current = null
+    expect(await inspect('popped-out')).toEqual({ registered: false, previews: 0 })
   })
 })
