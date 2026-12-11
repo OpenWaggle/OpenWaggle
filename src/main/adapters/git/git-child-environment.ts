@@ -12,6 +12,13 @@ import { environmentVariablesSet, getEnvWithOverrides } from '../../env'
  *   started in and the name it gave its reflog entries;
  * - the dates of the commit it was making. A malformed one stops every commit.
  *
+ * Also left out, though a person sets them and no Git command does: the four variables that
+ * change how every path given to Git is read (GIT_LITERAL_PATHSPECS, GIT_GLOB_PATHSPECS,
+ * GIT_NOGLOB_PATHSPECS, GIT_ICASE_PATHSPECS). This app writes its own paths, with ":/" for the
+ * whole tree and ":(exclude,literal)" for a folder to leave out, and under the first of the four
+ * those are file names: a Turn's diff was empty, and Stage all and Revert all acted on nothing.
+ * A command that needs one sets it itself.
+ *
  * Kept, because a person sets them for all their Git commands: the author and committer names and
  * emails, GIT_CONFIG_COUNT with its keys and values, GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM,
  * GIT_EXEC_PATH (a relocated Git needs it), the editors and GIT_SSH_COMMAND.
@@ -38,6 +45,10 @@ export const INHERITED_GIT_COMMAND_VARIABLES = [
   'GIT_PUSH_OPTION_COUNT',
   'GIT_AUTHOR_DATE',
   'GIT_COMMITTER_DATE',
+  'GIT_LITERAL_PATHSPECS',
+  'GIT_GLOB_PATHSPECS',
+  'GIT_NOGLOB_PATHSPECS',
+  'GIT_ICASE_PATHSPECS',
 ] as const
 
 /**

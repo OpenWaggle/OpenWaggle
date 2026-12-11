@@ -30,6 +30,11 @@ describe('the environment of a child Git command', () => {
     'GIT_PUSH_OPTION_COUNT',
     'GIT_AUTHOR_DATE',
     'GIT_COMMITTER_DATE',
+    // Set by a person, and they change how this app's own paths are read.
+    'GIT_LITERAL_PATHSPECS',
+    'GIT_GLOB_PATHSPECS',
+    'GIT_NOGLOB_PATHSPECS',
+    'GIT_ICASE_PATHSPECS',
   ])('leaves out an inherited %s', (variable) => {
     vi.stubEnv(variable, 'inherited')
 
