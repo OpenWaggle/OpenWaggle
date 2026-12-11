@@ -30,8 +30,8 @@ describe('stacked action commit path safety', () => {
         // The working-tree probe now runs before the commit phase and must be able to answer.
         // The path-yielding reads disable git's quoting, so the canned key carries that prefix.
         ['-c core.quotePath=false status --porcelain=v1 -z', ' M a.txt\n'],
-        ['-c core.quotePath=false diff --numstat -z', '1\t0\ta.txt\n'],
-        ['-c core.quotePath=false diff --cached --numstat -z', ''],
+        ['-c core.quotePath=false diff --raw --numstat -z', '1\t0\ta.txt\n'],
+        ['-c core.quotePath=false diff --cached --raw --numstat -z', ''],
         ['remote get-url origin', 'https://github.com/example/repo.git\n'],
         ['symbolic-ref --quiet --short refs/remotes/origin/HEAD', 'origin/main\n'],
         ['for-each-ref --format=%(push:remotename) refs/heads/feature/x', 'origin\n'],
