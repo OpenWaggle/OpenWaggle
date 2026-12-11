@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChatDisplayPathProvider } from '../ChatDisplayPathContext'
 import { WorktreeLaunchRow } from '../WorktreeLaunchRow'
 
@@ -77,7 +78,7 @@ describe('WorktreeLaunchRow', () => {
   })
 
   it('marks Starting task as failed when setup fails after creating the worktree', () => {
-    render(
+    renderWithQueryClient(
       <WorktreeLaunchRow
         sessionId="session-a"
         launch={{
