@@ -1,4 +1,4 @@
-import { editedFlaggedFiles } from './workspace-handoff-flagged-files'
+import { type EditedFlaggedFile, editedFlaggedFiles } from './workspace-handoff-flagged-files'
 import {
   assertHiddenEditsFitTarget,
   hiddenEditsToWrite,
@@ -15,6 +15,7 @@ import {
   setIndexFlags,
 } from './workspace-handoff-index-flags'
 import type { SubmoduleEntry } from './workspace-handoff-manifest'
+import { ownHiddenEdit } from './workspace-handoff-own-hidden-edits'
 import type {
   CarryHidden,
   CarryProgress,
@@ -61,13 +62,13 @@ async function pathsBetween(carry: SubmoduleCarry, from: string, to: string) {
  * index by its size and times alone before it writes over it, and the index has no record of
  * the edit. Where the commits cannot be compared, any such edit is refused.
  */
-async function refuseHiddenEditTheMoveChanges(carry: SubmoduleCarry, flags: IndexFlags) {
+async function refuseHiddenEditTheMoveChanges(
+  carry: SubmoduleCarry,
+  edited: readonly EditedFlaggedFile[],
+) {
   const { entry } = carry
   const before = carry.target?.head ?? null
-  if (before === null || before === entry.head) return
-  // The checkout is clean, so its index is at its HEAD.
-  const edited = await editedFlaggedFiles({ workingPath: carry.folder, tree: before, flags })
-  if (edited.length === 0) return
+  if (before === null || before === entry.head || edited.length === 0) return
   const moved = await pathsBetween(carry, before, entry.head)
   const inTheWay = edited.find((file) => moved === null || moved.has(file.path))
   if (inTheWay === undefined) return
@@ -93,7 +94,23 @@ async function readHidden(carry: SubmoduleCarry) {
   })
   assertHiddenEditsFitTarget(edits, carry.workspace, within(carry))
   const flags = await readIndexFlags(carry.folder)
-  await refuseHiddenEditTheMoveChanges(carry, flags)
+  // The checkout is clean, so its index is at its HEAD.
+  const edited =
+    target.head === null
+      ? []
+      : await editedFlaggedFiles({ workingPath: carry.folder, tree: target.head, flags })
+  await refuseHiddenEditTheMoveChanges(carry, edited)
+  // Any other edit of the target's own would show once the checkout has the source's marks.
+  const own = ownHiddenEdit(
+    edited,
+    edits.map((edit) => edit.path),
+  )
+  if (own !== undefined) {
+    throw new WorkspaceHandoffSubmoduleRefusal('target-has-own-hidden-edit', entry.path, {
+      target: carry.workspace,
+      file: own,
+    })
+  }
   const hidden: CarryHidden = { flags, edits: hiddenEditsToWrite(edits).map((edit) => edit.path) }
   return { ...carry, hidden }
 }

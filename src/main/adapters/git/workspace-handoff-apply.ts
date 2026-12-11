@@ -23,6 +23,7 @@ import {
   planIndexFlags,
   setIndexFlags,
 } from './workspace-handoff-index-flags'
+import { assertNoHiddenEditOfItsOwn } from './workspace-handoff-own-hidden-edits'
 import { assertFiltersCanWrite } from './workspace-handoff-required-filters'
 import { carrySubmodules } from './workspace-handoff-submodule-apply'
 import { assertSubmoduleFiltersCanWrite } from './workspace-handoff-submodule-filters'
@@ -85,6 +86,11 @@ export async function applySeed(input: SeedApply) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
   assertHiddenEditsFitTarget(hidden, input.workingPath)
+  await assertNoHiddenEditOfItsOwn({
+    workingPath: input.workingPath,
+    head: targetHead,
+    brought: hidden.map((edit) => edit.path),
+  })
   const carries = await carriesWithLfsObjects(await carriesWithHidden(planned))
   const hiddenEdits = hiddenEditsToWrite(hidden).map((edit) => edit.path)
   const changes = await treeChanges(input.projectPath, input.sourceHead, input.snapshotRef)

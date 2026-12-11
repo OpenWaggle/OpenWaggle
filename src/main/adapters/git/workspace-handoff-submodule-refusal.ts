@@ -56,6 +56,10 @@ const SENTENCES = {
     const file = workspaces.file ?? ''
     return `Submodule ${submodule} in ${named('target', workspaces)} has changes in file ${file} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings another commit of ${submodule} that changes that file. Commit or discard the changes to ${file} there first.`
   },
+  'target-has-own-hidden-edit': (submodule: string, workspaces: RefusalWorkspaces) => {
+    const file = workspaces.file ?? ''
+    return `Submodule ${submodule} in ${named('target', workspaces)} has changes in file ${file} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to ${file} there first.`
+  },
   'target-at-another-commit': (submodule: string, workspaces: RefusalWorkspaces) =>
     `Submodule ${submodule} is checked out in ${named('target', workspaces)} at a commit that the target's HEAD does not name. Check out the commit HEAD names there first.`,
   'target-folder-in-use': (submodule: string, workspaces: RefusalWorkspaces) =>

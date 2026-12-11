@@ -113,18 +113,18 @@ describe('a Workspace handoff that moves a submodule in which the target hides a
 
   /*
    * The new commit leaves `local.txt` alone, so the move does not write it and this refusal is
-   * not for it. The handoff still ends refused, by its check after the apply: the target's file
-   * is not marked in the source, so the submodule cannot read as the source's does.
+   * not for it. The handoff is refused all the same, and also before its first write: the
+   * target's file is not marked in the source, so the submodule could not read as the source's.
    */
   it.each(FLAGS)(
-    'leaves an edit under %s in a file the new commit does not change where it is',
+    'refuses an edit under %s in a file the new commit does not change by another sentence',
     async (flag) => {
       await git(lib, ['update-index', flag, 'local.txt'])
       await fs.writeFile(path.join(lib, 'local.txt'), OF_THE_TARGET)
       const marks = await git(lib, ['ls-files', '-v'])
 
       await expect(handOff()).rejects.toThrow(
-        'Submodule lib did not match its handoff snapshot after apply.',
+        `Submodule lib in the target Workspace (${target}) has changes in file local.txt that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to local.txt there first.`,
       )
 
       await expectTheTargetUntouched('local.txt')
