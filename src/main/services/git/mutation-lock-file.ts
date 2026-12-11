@@ -48,8 +48,8 @@ const RELEASE_RETRY_MS = 100
 
 /**
  * Why a lock file is no one's any more: no process has the number it names, or that one started
- * at another time; it names this process, which holds its own lock for the repository and so
- * left the file behind; or it names no process, for longer than a creator takes to write it.
+ * at another time; it names this process's number, whatever start it names; or it names no
+ * process, for longer than a creator takes to write it.
  */
 type LeftOver = 'its-process-ended' | 'left-by-this-process' | 'never-written'
 
@@ -62,9 +62,10 @@ async function leftOver(lock: string, text: string, own: Holder, watch: processe
     const isFresh = written !== null && Date.now() - written.mtimeMs < UNWRITTEN_GRACE_MS
     return answer(isFresh ? null : 'never-written')
   }
-  if (holder.pid === own.pid && holder.systemStart === own.systemStart) {
-    return answer('left-by-this-process')
-  }
+  // This process holds its own lock for the repository, so it left the file behind, or a process
+  // that had its number did. The start is not asked: this one may have written the file before it
+  // could read its own, and would then wait for itself.
+  if (holder.pid === own.pid) return answer('left-by-this-process')
   return answer((await processes.isStillRunning(holder, watch)) ? null : 'its-process-ended')
 }
 
