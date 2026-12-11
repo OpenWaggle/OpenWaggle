@@ -193,9 +193,14 @@ function progressOfEach(planned: readonly SubmoduleCarry[], marker: ApplyMarker)
         throw new Error(`submodule ${now.entry.path} is not in the record of that handoff.`)
       }
       if (recorded.target === null) return createdProgress({ ...now, target: null })
-      const { hidden, ...checkout } = recorded.target
+      const { hidden, lfsObjects, ...checkout } = recorded.target
       const before = { gitDir: now.target?.gitDir ?? now.moduleDir, ...checkout, dirty: false }
-      const carry = { ...now, target: before, ...(hidden ? { hidden } : {}) }
+      const carry = {
+        ...now,
+        target: before,
+        ...(hidden ? { hidden } : {}),
+        ...(lfsObjects ? { lfsObjects } : {}),
+      }
       // The flags and the edits Git is told not to look at come last in a carry and show in no
       // tree, so they are taken back first: the steps before them are then read from the trees.
       if (now.target !== null) await takeBackHidden(carry)

@@ -9,6 +9,7 @@ import {
   type SubmoduleCarry,
 } from './workspace-handoff-submodule-carry'
 import { hiddenIsBack, takeBackHidden } from './workspace-handoff-submodule-hidden'
+import { removeCopiedLfsObjects } from './workspace-handoff-submodule-lfs-objects'
 import { inspectSubmoduleCheckout, moduleGitDir } from './workspace-handoff-submodule-state'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
@@ -112,6 +113,8 @@ export async function undoSubmoduleCarries(started: readonly CarryProgress[]) {
       const touched = await undoSubmoduleCarry(progress)
       const difference = touched ? await submoduleCarryIsUndone(progress.carry) : null
       if (difference !== null) throw new Error(difference)
+      // Once the checkout is back: no file of it needs the bytes the carry copied for it.
+      if (touched) await removeCopiedLfsObjects(progress.carry)
     }
   })
 }

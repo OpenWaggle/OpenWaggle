@@ -42,6 +42,13 @@ const manifestSchema = Schema.Struct({
    * it writes into, from its top. Only the snapshot of a handoff's target has them.
    */
   emptyFolders: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * By submodule, the names of the LFS objects the handoff about to be applied copies into the
+   * repository the checkout has of it. Only the snapshot of a handoff's target has them.
+   */
+  lfsObjects: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ submodule: Schema.String, objects: Schema.Array(Schema.String) })),
+  ),
 })
 
 export type SubmoduleEntry = SchemaType<typeof submoduleEntrySchema>
@@ -61,9 +68,12 @@ export function snapshotMessage(
     readonly checkout: string
     readonly submodules: readonly SubmoduleEntry[]
     readonly emptyFolders: readonly string[]
+    readonly lfsObjects: SchemaType<typeof manifestSchema>['lfsObjects']
   },
 ) {
-  return `${subject}\n\n${JSON.stringify(manifest)}`
+  const { lfsObjects, ...always } = manifest
+  const written = lfsObjects?.length ? { ...always, lfsObjects } : always
+  return `${subject}\n\n${JSON.stringify(written)}`
 }
 
 function decodeManifest(body: string) {
@@ -108,4 +118,9 @@ export async function readSnapshotCheckout(projectPath: string, snapshot: string
 /** The empty folders a target's snapshot records for its rollback; none when it records none. */
 export async function readSnapshotEmptyFolders(projectPath: string, snapshot: string) {
   return (await readManifest(projectPath, snapshot))?.emptyFolders ?? []
+}
+
+/** The LFS objects a target's snapshot records for its rollback, by submodule; none when none. */
+export async function readSnapshotLfsObjects(projectPath: string, snapshot: string) {
+  return (await readManifest(projectPath, snapshot))?.lfsObjects ?? []
 }

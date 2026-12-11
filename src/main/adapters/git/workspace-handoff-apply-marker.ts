@@ -65,6 +65,8 @@ const markerSchema = Schema.Struct({
           hidden: Schema.optionalKey(
             Schema.Struct({ flags: flagsSchema, edits: Schema.Array(Schema.String) }),
           ),
+          /** The names of the LFS objects the apply copies into its repository. */
+          lfsObjects: Schema.optionalKey(Schema.Array(Schema.String)),
         }),
       ),
     }),
@@ -123,6 +125,7 @@ export async function writeApplyMarker(input: {
         head: carry.target.head,
         headRef: carry.target.headRef,
         ...(carry.hidden ? { hidden: carry.hidden } : {}),
+        ...(carry.lfsObjects ? { lfsObjects: carry.lfsObjects } : {}),
       },
     })),
   }

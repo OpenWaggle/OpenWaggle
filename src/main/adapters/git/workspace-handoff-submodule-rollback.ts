@@ -1,5 +1,9 @@
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
-import { readSnapshotSubmodules, type SubmoduleEntry } from './workspace-handoff-manifest'
+import {
+  readSnapshotLfsObjects,
+  readSnapshotSubmodules,
+  type SubmoduleEntry,
+} from './workspace-handoff-manifest'
 import {
   type CarryProgress,
   carryGit,
@@ -14,11 +18,16 @@ import { submoduleCarryIsUndone, undoSubmoduleCarries } from './workspace-handof
  * The carry as the apply finished it, with the checkout the target had before in place of the one
  * it has now: the target's own snapshot, taken before the apply, records it.
  */
-async function finishedCarry(carry: SubmoduleCarry, before: SubmoduleEntry | undefined) {
+async function finishedCarry(
+  carry: SubmoduleCarry,
+  before: SubmoduleEntry | undefined,
+  lfsObjects: readonly string[] | undefined,
+) {
   const progress: CarryProgress = {
     carry: before
       ? {
           ...carry,
+          ...(lfsObjects ? { lfsObjects } : {}),
           target: {
             gitDir: before.gitDir,
             head: before.head,
@@ -44,15 +53,17 @@ export async function planSubmoduleRollback(input: {
   readonly appliedSnapshotRef: string
   readonly targetSnapshotRef: string
 }) {
-  const [carries, before] = await Promise.all([
+  const [carries, before, copied] = await Promise.all([
     planSubmoduleCarries({ ...input, snapshotRef: input.appliedSnapshotRef }),
     readSnapshotSubmodules(input.projectPath, input.targetSnapshotRef),
+    readSnapshotLfsObjects(input.projectPath, input.targetSnapshotRef),
   ])
   const finished = await Promise.all(
     carries.map((carry) =>
       finishedCarry(
         carry,
         before.find((entry) => entry.path === carry.entry.path),
+        copied.find((record) => record.submodule === carry.entry.path)?.objects,
       ),
     ),
   )

@@ -4,7 +4,6 @@ import { withoutPersonHooks } from './git-child-hooks'
 import { applyTreeDelta } from './workspace-handoff-git'
 import { writeLfsFilesOf } from './workspace-handoff-lfs'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
-import { bringLfsObjects } from './workspace-handoff-lfs-objects'
 import {
   type CarryProgress,
   carryGit,
@@ -13,6 +12,7 @@ import {
   submoduleMatchesSeed,
 } from './workspace-handoff-submodule-carry'
 import { carryHidden } from './workspace-handoff-submodule-hidden'
+import { bringLfsObjectsOf } from './workspace-handoff-submodule-lfs-objects'
 import { lfsSettingArguments, ownLfsSettings } from './workspace-handoff-submodule-lfs-settings'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
@@ -136,11 +136,7 @@ async function carrySubmodule(progress: CarryProgress) {
   if (carry.target === null) await createSubmoduleRepository(progress)
   await fetchSeed(carry)
   // The bytes of the submodule's LFS files, which only the source's repository may have.
-  await bringLfsObjects({
-    from: entry.gitDir,
-    into: folder,
-    trees: [entry.head, `${entry.seed.commit}^`, entry.seed.commit],
-  })
+  await bringLfsObjectsOf(carry)
   await checkOutHead(progress)
   const patch = { projectPath: folder, workingPath: folder, from: entry.head }
   await applyTreeDelta({

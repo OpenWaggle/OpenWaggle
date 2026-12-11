@@ -71,7 +71,7 @@ export async function lfsObjectsFolder(cwd: string) {
 }
 
 /** The file that holds the bytes `pointer` names, in the folder {@link lfsObjectsFolder} answers. */
-export function lfsObjectFile(objectsFolder: string, pointer: LfsPointer) {
+export function lfsObjectFile(objectsFolder: string, pointer: Pick<LfsPointer, 'id'>) {
   const { id } = pointer
   return path.join(
     objectsFolder,

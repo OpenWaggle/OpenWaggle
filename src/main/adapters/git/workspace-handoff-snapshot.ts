@@ -1,3 +1,4 @@
+import { lfsObjectsOfIncomingHandoff } from './workspace-handoff-submodule-lfs-objects'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { runGit } from './run-git'
 import { applySeed, type SeedApply } from './workspace-handoff-apply'
@@ -117,6 +118,11 @@ async function anchorSnapshot(input: {
             (change) => change.path,
           ),
         )
+  // Nor does a tree have the bytes the handoff copies into a submodule's repository here.
+  const lfsObjects =
+    input.incoming === undefined
+      ? []
+      : await lfsObjectsOfIncomingHandoff({ ...input, incoming: input.incoming })
   const worktreeCommit = await snapshotCommits({
     workingPath: input.workingPath,
     head: input.sourceHead,
@@ -125,6 +131,7 @@ async function anchorSnapshot(input: {
       checkout: input.workingPath,
       submodules: input.submodules,
       emptyFolders,
+      lfsObjects,
     }),
     label: 'Workspace',
     withHiddenEdits: true,

@@ -39,6 +39,11 @@ export interface SubmoduleCarry {
    * where nothing has read it, and for a checkout the apply creates.
    */
   readonly hidden?: CarryHidden
+  /**
+   * The names of the LFS objects the apply copies into the repository the target already has,
+   * which did not have them; absent where there are none, and for a repository the apply creates.
+   */
+  readonly lfsObjects?: readonly string[]
 }
 
 /** The part of a submodule's checkout that its trees do not show, as it was before an apply. */

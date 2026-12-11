@@ -26,6 +26,7 @@ import {
 import { assertFiltersCanWrite } from './workspace-handoff-required-filters'
 import { carrySubmodules } from './workspace-handoff-submodule-apply'
 import { assertSubmoduleFiltersCanWrite } from './workspace-handoff-submodule-filters'
+import { carriesWithLfsObjects } from './workspace-handoff-submodule-lfs-objects'
 import {
   type CarryProgress,
   planSubmoduleCarries,
@@ -84,7 +85,7 @@ export async function applySeed(input: SeedApply) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
   assertHiddenEditsFitTarget(hidden, input.workingPath)
-  const carries = await carriesWithHidden(planned)
+  const carries = await carriesWithLfsObjects(await carriesWithHidden(planned))
   const hiddenEdits = hiddenEditsToWrite(hidden).map((edit) => edit.path)
   const changes = await treeChanges(input.projectPath, input.sourceHead, input.snapshotRef)
   await assertFiltersCanWrite(input.workingPath, async () =>

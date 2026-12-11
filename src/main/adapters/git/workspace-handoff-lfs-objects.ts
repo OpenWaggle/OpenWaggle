@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, rename, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, rename, rm, rmdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import {
   holdsLfsObject,
@@ -37,23 +37,32 @@ async function copyObject(from: string, into: string, pointer: LfsPointer) {
   }
 }
 
-/**
- * Copies, from the LFS folder of the repository at `from` into the one of the repository at
- * `into`, the bytes of every LFS file in `trees` that `into` does not have and `from` does.
- * `trees` are read in `into`. An object neither has is left out: its file stays the pointer.
- */
-export async function bringLfsObjects(input: {
+interface LfsObjectsBetween {
+  /** A repository that has the objects: a checkout's folder, or a Git directory. */
   readonly from: string
+  /** The repository that gets them. */
   readonly into: string
+  /** The trees whose LFS files are meant, read in `from`. */
   readonly trees: readonly string[]
-}) {
-  const source = await lfsObjectsFolder(input.from)
-  if ((await stat(source).catch(() => null)) === null) return
-  const target = await lfsObjectsFolder(input.into)
-  if (path.resolve(source) === path.resolve(target)) return
-  const files = await Promise.all(input.trees.map((tree) => regularFilesOf(input.into, tree)))
+}
+
+/**
+ * The LFS objects of the files in `trees` that the repository at `into` does not have and the
+ * one at `from` does, with the LFS folder of each. An object neither has is left out.
+ */
+export async function lfsObjectsToBring(input: LfsObjectsBetween) {
+  const [source, target] = await Promise.all([
+    lfsObjectsFolder(input.from),
+    lfsObjectsFolder(input.into),
+  ])
+  const none: readonly LfsPointer[] = []
+  const sameFolder = path.resolve(source) === path.resolve(target)
+  if (sameFolder || (await stat(source).catch(() => null)) === null) {
+    return { source, target, needed: none }
+  }
+  const files = await Promise.all(input.trees.map((tree) => regularFilesOf(input.from, tree)))
   const pointers = await lfsPointersAmong(
-    input.into,
+    input.from,
     files.flatMap((tree) => [...tree.values()].map((file) => file.object)),
   )
   const byId = new Map([...pointers.values()].map((pointer) => [pointer.id, pointer]))
@@ -68,9 +77,45 @@ export async function bringLfsObjects(input: {
       }),
     )
   ).filter((pointer) => pointer !== null)
+  return { source, target, needed }
+}
+
+/**
+ * Copies, from the LFS folder of the repository at `from` into the one of the repository at
+ * `into`, the bytes of every LFS file in `trees` that `into` does not have and `from` does. A
+ * file whose bytes neither has stays the pointer.
+ */
+export async function bringLfsObjects(input: LfsObjectsBetween) {
+  const { source, target, needed } = await lfsObjectsToBring(input)
   // One at a time: each is the copy of a file that can be large.
   await needed.reduce(
     (done, pointer) => done.then(() => copyObject(source, target, pointer)),
     Promise.resolve(),
   )
+}
+
+/** The name LFS keeps an object under: nothing else is ever made into a path here. */
+const OBJECT_NAME = /^[0-9a-f]{64}$/u
+
+function removeIfEmpty(folder: string) {
+  return rmdir(folder).then(
+    () => true,
+    () => false,
+  )
+}
+
+/**
+ * Removes the objects named `names` from the LFS folder of the repository at `repository`, and
+ * each folder LFS keeps them in that then holds nothing. An object that is not there is passed.
+ */
+export async function removeLfsObjects(repository: string, names: readonly string[]) {
+  const objects = await lfsObjectsFolder(repository)
+  const files = names
+    .filter((name) => OBJECT_NAME.test(name))
+    .map((name) => lfsObjectFile(objects, { id: name }))
+  await Promise.all(files.map((file) => rm(file, { force: true })))
+  // `objects/ab/cd/<name>`: the two folders above each file, the inner one first.
+  const inner = [...new Set(files.map((file) => path.dirname(file)))]
+  await Promise.all(inner.map(removeIfEmpty))
+  await Promise.all([...new Set(inner.map((folder) => path.dirname(folder)))].map(removeIfEmpty))
 }
