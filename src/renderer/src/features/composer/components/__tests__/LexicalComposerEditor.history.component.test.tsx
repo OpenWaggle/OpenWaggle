@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
   $getRoot,
@@ -10,9 +11,8 @@ import { createRef } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { insertSkillReferenceAtActiveSlash, setEditorText } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state'
+import { usePreferencesStore } from '@/features/settings/state'
 import { LexicalComposerEditor } from '../LexicalComposerEditor'
-
-vi.mock('@/features/sessions/hooks', () => ({ useProject: () => ({ projectPath: null }) }))
 
 async function renderEditor(onSubmit: (text: string) => void = vi.fn()) {
   const editorRef = createRef<LexicalEditor>()
@@ -71,6 +71,8 @@ describe('composer prompt history', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    // No project open: the editor offers no file mentions.
+    usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS, projectPath: null } })
     useComposerStore.setState(useComposerStore.getInitialState())
     for (const prompt of ['history one', 'history two', 'history three']) {
       useComposerStore.getState().pushHistory(prompt)

@@ -1,12 +1,12 @@
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
+import { usePreferencesStore } from '@/features/settings/state'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ComposerAttachButton } from '../ComposerAttachButton'
 import { Button } from '@/shared/ui/Button'
-
-vi.mock('@/features/sessions/hooks', () => ({ useProject: () => ({ projectPath: '/repo' }) }))
 
 const continueReply = vi.fn()
 
@@ -31,6 +31,7 @@ describe('a press outside the composer’s + menu', () => {
   beforeEach(() => {
     continueReply.mockReset()
     useChatStore.setState({ activeSessionId: null, activeSession: null })
+    usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS, projectPath: '/repo' } })
   })
 
   it.each([

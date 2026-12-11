@@ -1,13 +1,14 @@
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { useComposerStore } from '@/features/composer/state'
 import { usePreferencesStore } from '@/features/settings/state'
-import { CommandPalette } from '../CommandPalette'
 import { Button } from '@/shared/ui/Button'
+import { renderInMemoryRouter } from '@/test-utils/memory-router'
+import { CommandPalette } from '../CommandPalette'
 
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
@@ -16,14 +17,13 @@ vi.mock('@/shared/lib/ipc', () => ({
     listWagglePresets: vi.fn().mockResolvedValue([]),
   },
 }))
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 
 const send = vi.fn()
 
-/** The slash menu over the composer, as typing `/` opens it. */
+/** The slash menu over the composer, as typing `/` opens it, in a real router. */
 function renderPalette() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  return renderInMemoryRouter(
     <QueryClientProvider client={queryClient}>
       <CommandPalette slashSkills={[]} onSelectSkill={vi.fn()} onStartWaggle={vi.fn()} />
       <textarea aria-label="Message" defaultValue="/" />
@@ -60,7 +60,7 @@ describe('a press outside the slash command menu', () => {
     ['touch', '[TouchA]'],
   ])('with a %s, dismisses the menu and does not send', async (_input, keys) => {
     const user = userEvent.setup()
-    renderPalette()
+    await renderPalette()
 
     await user.pointer({ keys, target: screen.getByRole('button', { name: 'Send' }) })
 
@@ -70,7 +70,7 @@ describe('a press outside the slash command menu', () => {
 
   it('in the composer, dismisses the menu and leaves focus there, as Escape does', async () => {
     const user = userEvent.setup()
-    renderPalette()
+    await renderPalette()
     const composer = screen.getByRole('textbox', { name: 'Message' })
     composer.focus()
 
@@ -83,7 +83,7 @@ describe('a press outside the slash command menu', () => {
 
   it('leaves a press inside the menu alone', async () => {
     const user = userEvent.setup()
-    renderPalette()
+    await renderPalette()
 
     await user.click(screen.getByRole('menu', { name: 'Slash command menu' }))
 

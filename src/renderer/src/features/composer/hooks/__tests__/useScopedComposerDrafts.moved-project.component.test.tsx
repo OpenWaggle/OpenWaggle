@@ -21,10 +21,6 @@ import { useScopedComposerDrafts } from '../useScopedComposerDrafts'
  * an empty draft under the new key, and what was written stayed under keys no composer builds
  * again; a Session pop-out then gave back both, and the old text and image were lost.
  */
-vi.mock('@/features/sessions/hooks', () => ({
-  useProject: () => ({ projectPath: null }),
-}))
-
 const SESSION = SessionId('moved')
 const IMAGE = fromPartial<PreparedAttachment>({ id: 'image-1', kind: 'image', name: 'a.png' })
 
