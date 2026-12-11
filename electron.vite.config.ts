@@ -30,12 +30,17 @@ import { piWorkerBundlesPlugin } from './scripts/vite/pi-worker-bundles'
 import { pierreShikiOnlyPlugin } from './scripts/vite/pierre-shiki-only'
 import { sharedShikiResources } from './scripts/vite/shared-shiki-resources'
 import { startupScriptPlugin } from './scripts/vite/startup-script'
+import { initialChunkPreloads } from './scripts/vite/initial-chunk-preloads'
+import { RENDERER_CHUNK_GROUPS } from './scripts/vite/renderer-chunk-groups'
+import { tailwindPropertyFallbackPlugin } from './scripts/vite/tailwind-property-fallback'
 import { resolveBuildIdentity } from './scripts/build-identity'
 
 // Bake this build's Build identity (docs/adr/0032) into the bundles so the
 // running app and the updater know their channel without disk IO. The same
 // resolver drives electron-builder packaging and record-build-meta.
 const BUILD_IDENTITY = resolveBuildIdentity()
+// The renderer's lazy chunks list only the chunks index.html has not loaded already.
+const INITIAL_CHUNK_PRELOADS = initialChunkPreloads()
 const BUILD_DEFINE = {
   __OW_BUILD_CHANNEL__: JSON.stringify(BUILD_IDENTITY.channel),
   __OW_PRODUCT_NAME__: JSON.stringify(BUILD_IDENTITY.productName),
@@ -193,9 +198,11 @@ export default defineConfig({
       // The chunk graph the renderer budgets read (scripts/perf-gate/build-metrics.ts) and
       // scripts/check-syntax-bundle.ts checks. Not packaged (electron-builder.ts).
       manifest: true,
+      modulePreload: { resolveDependencies: INITIAL_CHUNK_PRELOADS.resolveDependencies },
       rolldownOptions: {
         // Setting rolldownOptions drops electron-vite's default renderer input.
         input: resolve('src/renderer/index.html'),
+        output: { codeSplitting: { groups: RENDERER_CHUNK_GROUPS } },
         experimental: {
           chunkOptimization: {
             // On, this pass moves every module that each importer of a lazy chunk already loaded
@@ -270,6 +277,7 @@ export default defineConfig({
         page: resolve('src/renderer/index.html'),
       }),
       isolatedTailwindSourcePlugin(),
+      INITIAL_CHUNK_PRELOADS.plugin,
       SHARED_SHIKI.plugin(),
       pierreShikiOnlyPlugin(),
       tanstackRouter({
@@ -281,6 +289,7 @@ export default defineConfig({
       react(),
       babel({ presets: [reactCompilerPreset()] }),
       tailwindcss(),
+      tailwindPropertyFallbackPlugin(),
       disablePluginTimingWarningsPlugin(),
     ],
   },

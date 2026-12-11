@@ -5,7 +5,7 @@ import { useChatPanelSections } from '@/features/chat/hooks'
 import { closeGoneSessionPopOut } from '@/features/session-pop-out/lib'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { useChatRouteEffects } from './-chat-route-effects'
-import { useChatSessionSidebarActions } from './-chat-route-views'
+import { useChatSessionSidebarActions } from './-chat-route-surface'
 
 function searchString(search: object | undefined, key: string) {
   const value: unknown = search === undefined ? undefined : Reflect.get(search, key)
