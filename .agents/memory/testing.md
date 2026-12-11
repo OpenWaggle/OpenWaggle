@@ -123,6 +123,14 @@ the second click lands while the handler closure still sees `pending`. That was 
 `Integration & Component Tests` job on PR #495 (`PiSessionContinuationSetting.component.test.tsx`);
 the mock resolving immediately does not make the re-render synchronous.
 
+A `findBy*` (or `waitFor`) that sees an element from a render nothing pressed for, such as a list
+that resolved suggestions open, can return before React runs that render's passive effects: React
+runs them in a later task, and under load the test's next press comes first. A `document` listener
+the shown element relies on belongs in `useLayoutEffect` (`usePressElsewhereCloses`): the `@` list
+stayed open in 1 of 40 runs of `Composer.mention-press` eight at a time, and 0 of 80 after. Its test
+renders with `createRoot` outside `act` and presses from a `MutationObserver` callback, which runs
+before React's next task, so it fails every time with `useEffect`.
+
 ## Reused workers in the unit and component tiers
 
 - The unit and component tiers run with `isolate: false` (`REUSED_WORKERS` in `scripts/test-support/vitest-tier-options.ts`). Under `isolate: true` each file paid again for Effect, Pi's SDK (about 4.9 s per standalone import) and jsdom: 60% of unit worker time was imports. `scripts/test-support/reused-worker-isolation.ts` must stay the first setup file: it resets Vitest's module graph and mock registry through `__vitest_worker__`/`__vitest_mocker__` (it throws if a Vitest upgrade moves them), restores env, cwd, timers, process listeners, globals, the builtins that the trusted-main egress guard patches, and jsdom's document and storage. It cannot reset state kept inside an external package, such as Pi's Bedrock client cache: a test that reads such state clears it first.
