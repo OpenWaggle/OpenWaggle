@@ -92,7 +92,28 @@ export async function writeApplyMarker(input: {
   )
 }
 
-/** The record of the apply that began in `workingPath` and did not finish, or null. */
+/** `tree <object>` and the first `parent <object>` of a commit, as `cat-file` prints it. */
+const COMMIT_TREE = /^tree (?<object>[0-9a-f]+)$/mu
+const COMMIT_FIRST_PARENT = /^parent (?<object>[0-9a-f]+)$/mu
+
+function decodeMarker(message: string) {
+  try {
+    const decoded = safeDecodeUnknown(
+      markerSchema,
+      parseJsonUnknown(message.slice(APPLY_MARKER_SUBJECT.length)),
+    )
+    return decoded.success ? decoded.data : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The record of the apply that began in `workingPath` and did not finish, or null. What its
+ * commit says by its shape is read apart from its message: the commit the checkout was at (its
+ * first parent) and the tree the checkout had (its tree). A record whose message this version
+ * cannot read, as one a later version wrote, still says those two.
+ */
 export async function readApplyMarker(workingPath: string) {
   // A folder Git cannot be run in has no record; whoever reads it next says what is wrong with it.
   const found = await runGit(workingPath, [
@@ -102,20 +123,20 @@ export async function readApplyMarker(workingPath: string) {
     APPLY_MARKER_REF,
   ]).catch(() => null)
   if (found?.code !== 0) return null
-  const commit = await requiredGit(
-    workingPath,
-    ['cat-file', 'commit', found.stdout.trim()],
-    'Reading the record of an interrupted Workspace handoff',
-  )
-  const message = commit.slice(commit.indexOf('\n\n') + '\n\n'.length)
-  const decoded = safeDecodeUnknown(
-    markerSchema,
-    parseJsonUnknown(message.slice(APPLY_MARKER_SUBJECT.length)),
-  )
-  if (!decoded.success) {
-    throw new Error('The record of an interrupted Workspace handoff cannot be read.')
+  const read = await runGit(workingPath, ['cat-file', 'commit', found.stdout.trim()])
+  const commit = read.code === 0 ? read.stdout : ''
+  const headers = commit.slice(0, Math.max(commit.indexOf('\n\n'), 0))
+  return {
+    head: COMMIT_FIRST_PARENT.exec(headers)?.groups?.object ?? null,
+    tree: COMMIT_TREE.exec(headers)?.groups?.object ?? null,
+    /** What the message holds, or null when it cannot be read. */
+    marker: decodeMarker(commit.slice(headers.length + '\n\n'.length)),
   }
-  return decoded.data
+}
+
+/** The Git command that deletes the record of `workingPath`, for a person to run. */
+export function dropRecordCommand(workingPath: string) {
+  return `git -C "${workingPath}" update-ref -d ${APPLY_MARKER_REF}`
 }
 
 /** Deletes the record: the apply finished, or the checkout is back as it was before it. */

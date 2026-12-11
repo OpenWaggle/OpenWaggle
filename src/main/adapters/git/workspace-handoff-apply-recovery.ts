@@ -1,6 +1,10 @@
 import { createLogger } from '../../logger'
 import { runGit } from './run-git'
-import { clearApplyMarker, readApplyMarker } from './workspace-handoff-apply-marker'
+import {
+  clearApplyMarker,
+  dropRecordCommand,
+  readApplyMarker,
+} from './workspace-handoff-apply-marker'
 import { undoRefusedApply } from './workspace-handoff-apply-undo'
 import { removeLeftoverByteFiles } from './workspace-handoff-byte-files'
 import { snapshotTrees, workspaceTrees } from './workspace-handoff-git'
@@ -23,25 +27,48 @@ interface Checkout {
  * that is tried again, or another one, starts from there.
  */
 
+async function dropRecord(checkout: Checkout, why: string) {
+  await clearApplyMarker(checkout.workingPath)
+  logger.warn(`Left a Workspace handoff apply that never finished: ${why}`, {
+    workingPath: checkout.workingPath,
+  })
+}
+
+/**
+ * A record whose message cannot be read, as one a later version of OpenWaggle wrote, says only
+ * the tree the checkout had. A checkout that reads as that tree again is dropped from the record
+ * and answers null; any other is refused with what the person can do, since nothing here knows
+ * what the apply wrote. Either of the two things asked for ends the refusal: a commit moves HEAD
+ * off the record, and discarding makes the checkout read as its tree.
+ */
+async function unreadableRecord(checkout: Checkout, tree: string | null) {
+  const now = await workspaceTrees(checkout.workingPath)
+  if (tree !== null && now.indexTree === tree && now.worktreeTree === tree) {
+    await dropRecord(checkout, 'its record cannot be read and the checkout is as it was')
+    return null
+  }
+  throw new Error(
+    `A handoff into the Workspace at ${checkout.workingPath} was not finished, and this version of OpenWaggle cannot read what it recorded, so it cannot put the Workspace back. Look at the Workspace with "git status", commit or discard what it holds, and hand off again. To keep the Workspace as it is, drop the record: ${dropRecordCommand(checkout.workingPath)}`,
+  )
+}
+
 /**
  * Takes back an apply that began in the checkout and never finished. The caller holds the
  * repository's mutation lock. Throws, and keeps the record, when the checkout cannot be put back:
  * the next handoff tries again, once the person has committed or discarded what is in the way.
  */
 export async function recoverInterruptedApply(checkout: Checkout) {
-  const marker = await readApplyMarker(checkout.workingPath)
-  if (marker === null) return
+  const record = await readApplyMarker(checkout.workingPath)
+  if (record === null) return
   const head = await runGit(checkout.workingPath, ['rev-parse', '--verify', '--quiet', 'HEAD'])
-  if (head.stdout.trim() !== marker.head) {
+  if (record.head !== null && head.stdout.trim() !== record.head) {
     // Someone has committed or switched branches there since: the checkout is theirs now, and
     // the trees of the commit the apply began on say nothing about what to put back.
-    await clearApplyMarker(checkout.workingPath)
-    logger.warn('Left a Workspace handoff apply that never finished: its checkout has moved on', {
-      workingPath: checkout.workingPath,
-      snapshot: marker.snapshot,
-    })
+    await dropRecord(checkout, 'its checkout has moved on')
     return
   }
+  const marker = record.marker ?? (await unreadableRecord(checkout, record.tree))
+  if (marker === null) return
   try {
     // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
     await undoSubmoduleCarries(await interruptedCarries({ ...checkout, marker }))
@@ -87,9 +114,7 @@ export async function recoverInterruptedApply(checkout: Checkout) {
  * apply that never finished is taken back before it does. With no record this is one Git child.
  */
 export async function recoverInterruptedApplyUnlocked(checkout: Checkout) {
-  // A record that cannot be read is one all the same: the read under the lock says so.
-  const found = await readApplyMarker(checkout.workingPath).catch(() => 'unreadable')
-  if (found === null) return
+  if ((await readApplyMarker(checkout.workingPath)) === null) return
   // An apply that is running holds the lock; by the time this has it, that apply's record is gone.
   await asGitMutation(checkout.workingPath, () => recoverInterruptedApply(checkout))
 }

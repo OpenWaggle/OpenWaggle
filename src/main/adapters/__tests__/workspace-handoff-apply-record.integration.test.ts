@@ -1,0 +1,138 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  createHandoffRepository,
+  everythingIn,
+  git,
+  gitAsTester,
+  REAL_GIT_TEST_TIMEOUT_MS,
+  statusOf,
+} from './workspace-handoff-git.test-support'
+import {
+  RECORD,
+  recordIn,
+  startApp,
+  stoppedAfter,
+} from './workspace-handoff-interrupted-apply.test-support'
+
+const RECORD_SUBJECT = 'openwaggle-workspace-handoff-apply'
+
+/*
+ * The record an apply keeps in its checkout while it runs is what a later handoff takes an
+ * interrupted apply back from. These are the records it cannot simply take back from.
+ */
+describe('the record of a Workspace handoff apply that never finished', () => {
+  let temporaryRoot = ''
+  let repository = ''
+  let target = ''
+
+  beforeEach(async () => {
+    ;({ temporaryRoot, repository } = await createHandoffRepository())
+    target = path.join(temporaryRoot, 'existing')
+    await git(repository, ['worktree', 'add', '-b', 'existing', target, 'HEAD'])
+    await fs.writeFile(path.join(repository, 'src', 'e.txt'), 'two\n')
+    await fs.writeFile(path.join(repository, 'new.txt'), 'new\n')
+  })
+
+  afterEach(async () => {
+    await fs.rm(temporaryRoot, { recursive: true, force: true })
+  })
+
+  /** An apply into the target that the app quit in the middle of: after its files, unless said. */
+  async function interruptedHandoff(step = 'Workspace handoff worktree patch') {
+    const app = await startApp()
+    const seed = await app.capture({
+      projectPath: repository,
+      workingPath: repository,
+      workspaceId: 'recorded',
+    })
+    const handoff = { projectPath: repository, workingPath: target, ...seed }
+    await stoppedAfter(step, () => app.apply(handoff))
+    return handoff
+  }
+
+  /** Puts another message on the record: the same commit otherwise, tree and parents. */
+  async function rewriteRecord(message: (recorded: string) => string) {
+    const commit = await git(target, ['cat-file', 'commit', RECORD])
+    const tree = /^tree (?<object>\S+)$/mu.exec(commit)?.groups?.object ?? ''
+    const parents = [...commit.matchAll(/^parent (?<object>\S+)$/gmu)].flatMap((parent) =>
+      parent.groups?.object ? ['-p', parent.groups.object] : [],
+    )
+    const recorded = commit.slice(commit.indexOf('\n\n') + '\n\n'.length + RECORD_SUBJECT.length)
+    const rewritten = await gitAsTester(target, [
+      ...['commit-tree', tree, ...parents],
+      ...['-m', `${RECORD_SUBJECT}\n\n${message(recorded)}`],
+    ])
+    await git(target, ['update-ref', RECORD, rewritten])
+  }
+
+  const asALaterVersionWroteIt = () => rewriteRecord(() => '{"version":2,"steps":[]}')
+
+  it(
+    'refuses a record it cannot read with what to do, and goes on once the person has done it',
+    async () => {
+      const handoff = await interruptedHandoff()
+      await asALaterVersionWroteIt()
+      const halfWritten = await everythingIn(target)
+
+      const app = await startApp()
+      await expect(app.apply(handoff)).rejects.toThrow(
+        `A handoff into the Workspace at ${target} was not finished, and this version of OpenWaggle cannot read what it recorded, so it cannot put the Workspace back. Look at the Workspace with "git status", commit or discard what it holds, and hand off again. To keep the Workspace as it is, drop the record: git -C "${target}" update-ref -d ${RECORD}`,
+      )
+      await expect(everythingIn(target)).resolves.toEqual(halfWritten)
+
+      // The person discards what the apply left.
+      await git(target, ['reset', '--hard', '--quiet'])
+      await git(target, ['clean', '--force', '-d', '--quiet'])
+      await app.apply(handoff)
+
+      await expect(statusOf(target)).resolves.toBe(await statusOf(repository))
+      await expect(recordIn(target)).resolves.toBe('')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'drops a record it cannot read once the person has committed in the checkout',
+    async () => {
+      const handoff = await interruptedHandoff()
+      await asALaterVersionWroteIt()
+      await git(target, ['add', '--all'])
+      await gitAsTester(target, ['commit', '-m', 'mine'])
+
+      const app = await startApp()
+      await expect(app.apply(handoff)).rejects.toThrow(
+        'Target Workspace history changed before the handoff state was applied.',
+      )
+
+      await expect(recordIn(target)).resolves.toBe('')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'lets the person drop a record it cannot read with the command the refusal gives',
+    async () => {
+      // Only the index is written: the checkout is neither as it was nor what the handoff brings.
+      await git(repository, ['add', 'new.txt'])
+      const handoff = await interruptedHandoff('Workspace handoff index patch')
+      await asALaterVersionWroteIt()
+      const app = await startApp()
+      const refusal = await app.apply(handoff).then(
+        () => '',
+        (error: unknown) => String(error),
+      )
+      const command = /drop the record: git -C "(?<folder>[^"]+)" (?<rest>.+)$/u.exec(refusal)
+
+      await git(command?.groups?.folder ?? '', (command?.groups?.rest ?? '').split(' '))
+
+      // The Workspace stays as it is, and is refused as any that is not clean.
+      await expect(recordIn(target)).resolves.toBe('')
+      await expect(app.apply(handoff)).rejects.toThrow(
+        'Target Workspace became dirty before the handoff state was applied.',
+      )
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+})
