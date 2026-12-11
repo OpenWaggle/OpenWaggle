@@ -40,10 +40,27 @@ async function scratchFolderOf(workingPath: string) {
   return path.join(gitDir.stdout.trim(), SCRATCH_FOLDER)
 }
 
+/** Why the scratch file could not be written, in the system's words; null when it could. */
+function writeFailure(closed: Promise<void>) {
+  return closed.then(
+    () => null,
+    (error: unknown) => {
+      if (!(error instanceof Error)) return String(error)
+      // A stream that was only cut off has no word of its own: Git's failure is the cause then.
+      const isCutOff = 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE'
+      return isCutOff ? null : error.message
+    },
+  )
+}
+
 /**
  * Writes the bytes of `blob`, as Git stores them, to a new file in `folder`, and answers it. Git's
  * output goes into the file as a stream, which pauses Git while the disk catches up, so a large
  * file is never held in memory whole.
+ *
+ * A file that cannot be written (a full disk) closes the stream, and Git, still writing, then
+ * fails for the closed stream with nothing to say. The file's failure is the cause, so it is
+ * read first and is what the person is told.
  */
 async function blobToScratch(top: string, folder: string, blob: string) {
   const scratch = path.join(folder, randomUUID())
@@ -52,12 +69,17 @@ async function blobToScratch(top: string, folder: string, blob: string) {
   // A failure is read where the file is closed, below; until then it must not go unheard.
   closed.catch(() => undefined)
   const read = await streamGitInto(top, ['cat-file', 'blob', blob], file)
+  // Git has ended, so nothing more is written: a file still open is closed here.
+  if (read.code !== 0) file.destroy()
+  const unwritten = await writeFailure(closed)
+  if (unwritten !== null) {
+    throw new Error(`Writing a file's bytes into the Git directory failed: ${unwritten}`)
+  }
   if (read.code !== 0) {
     throw new Error(
       `Reading a file's bytes failed: ${read.stderr.trim() || 'Git returned an error.'}`,
     )
   }
-  await closed
   return scratch
 }
 
