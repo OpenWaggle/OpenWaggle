@@ -6,6 +6,8 @@ import {
   checkoutRoot,
   indexedSubmodulePaths,
   inspectSubmoduleCheckout,
+  repositoriesNotCheckedOut,
+  repositoryGit,
   submoduleFolder,
   submoduleGit,
 } from './workspace-handoff-submodule-state'
@@ -16,9 +18,10 @@ import {
 } from './worktree-failures'
 
 /*
- * The submodules checked out in a worktree, at every depth. A nested submodule's repository
- * lives under the repository of the submodule it is in (`<worktree Git dir>/modules/A/modules/N`),
- * so removing the worktree deletes it too, with its stash, its branches and its reflog.
+ * The submodules checked out in a worktree, at every depth, and the submodule repositories under
+ * its Git directory that none of them uses. A nested submodule's repository lives under the
+ * repository of the submodule it is in (`<worktree Git dir>/modules/A/modules/N`), so removing the
+ * worktree deletes it too, with its stash, its branches and its reflog, checked out or not.
  */
 
 /**
@@ -89,35 +92,38 @@ interface CheckedOutSubmodule {
   /** Its path from the worktree's top, through the submodules it is in. */
   readonly path: string
   readonly folder: string
-  readonly checkout: { readonly dirty: boolean }
+  readonly checkout: { readonly dirty: boolean; readonly gitDir: string }
   /** Whether its repository goes with the worktree. */
   readonly ownsRepository: boolean
 }
 
 /**
- * The submodules checked out in a worktree at every depth, the deepest first. `readable` is false
- * when some checkout could not be read: its work cannot be vouched for, so removal does not force
- * Git, which then refuses a worktree with a submodule. A worktree whose index lists none answers
- * none, and Git decides on its own.
+ * The submodules checked out in a worktree at every depth, the deepest first, and the submodule
+ * repositories under its Git directory that none of them uses. `readable` is false when some
+ * checkout or repository could not be read: its work cannot be vouched for, so removal does not
+ * force Git, which then refuses a worktree with a submodule. A worktree with neither answers none,
+ * and Git decides on its own.
  */
 async function checkedOutSubmodules(worktreePath: string) {
   try {
-    const paths = await indexedSubmodulePaths(worktreePath)
-    if (paths.length === 0) return { submodules: [], readable: true }
-    const [root, gitDir] = await Promise.all([
-      checkoutRoot(worktreePath),
-      checkoutGitDir(worktreePath),
+    const [paths, gitDir] = await Promise.all([
+      indexedSubmodulePaths(worktreePath),
+      // A folder Git cannot read as a checkout has none of its own: Git decides on its own.
+      checkoutGitDir(worktreePath).catch(() => null),
     ])
-    const submodules = await submodulesAt({
-      checkout: root,
-      paths,
-      removed: [root, gitDir],
-      prefix: '',
-      depth: 1,
-    })
-    return { submodules, readable: true }
+    if (gitDir === null && paths.length === 0) {
+      return { submodules: [], notCheckedOut: [], readable: true }
+    }
+    if (gitDir === null) throw new Error('The worktree has no Git directory to read.')
+    const root = paths.length === 0 ? null : await checkoutRoot(worktreePath)
+    const submodules = root
+      ? await submodulesAt({ checkout: root, paths, removed: [root, gitDir], prefix: '', depth: 1 })
+      : []
+    const used = new Set(submodules.map((submodule) => submodule.checkout.gitDir))
+    const notCheckedOut = await repositoriesNotCheckedOut(gitDir, used)
+    return { submodules, notCheckedOut, readable: true }
   } catch {
-    return { submodules: [], readable: false }
+    return { submodules: [], notCheckedOut: [], readable: false }
   }
 }
 
@@ -130,18 +136,11 @@ const UNREADABLE_SUBMODULES =
  * stash, or a commit that a branch, a tag or only a reflog reaches. One process in the usual case;
  * a second tells a stash apart only when something was found.
  */
-async function ownCommits(submodule: CheckedOutSubmodule) {
-  const own = await submoduleGit(submodule.folder, [
-    ...['rev-list', '--all', '--reflog', '--max-count=1', '--not', '--remotes'],
-  ])
+async function ownCommits(git: (args: string[]) => Promise<{ code: number; stdout: string }>) {
+  const own = await git(['rev-list', '--all', '--reflog', '--max-count=1', '--not', '--remotes'])
   if (own.code === 0 && own.stdout.trim() === '') return null
   // A repository that cannot be read is kept, as one that holds something is.
-  const stash = await submoduleGit(submodule.folder, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    'refs/stash',
-  ])
+  const stash = await git(['rev-parse', '--verify', '--quiet', 'refs/stash'])
   return stash.code === 0 ? 'stash' : 'commits'
 }
 
@@ -149,6 +148,13 @@ function ownCommitsSentence(name: string, kind: 'stash' | 'commits') {
   return kind === 'stash'
     ? `Submodule ${name} has stashed changes. Apply or drop them, or force-remove to discard them.`
     : `Submodule ${name} has commits that are not on its remote. Push them, or force-remove to discard them.`
+}
+
+function notCheckedOutSentence(name: string, kind: 'stash' | 'commits') {
+  const held = `Submodule ${name} is no longer checked out, and its repository has`
+  return kind === 'stash'
+    ? `${held} stashed changes. Check it out to apply or drop them, or force-remove to discard them.`
+    : `${held} commits that are not on its remote. Check it out to push them, or force-remove to discard them.`
 }
 
 /**
@@ -162,8 +168,14 @@ async function submoduleWorkRefusal(walk: Awaited<ReturnType<typeof checkedOutSu
   for (const submodule of walk.submodules) {
     const name = path.posix.normalize(submodule.path)
     if (submodule.checkout.dirty) return submoduleUncommittedRefusal(name)
-    const own = submodule.ownsRepository ? await ownCommits(submodule) : null
+    const own = submodule.ownsRepository
+      ? await ownCommits((args) => submoduleGit(submodule.folder, args))
+      : null
     if (own) return worktreeFailure('dirty-worktree', ownCommitsSentence(name, own))
+  }
+  for (const repository of walk.notCheckedOut) {
+    const own = await ownCommits(repositoryGit(repository.gitDir))
+    if (own) return worktreeFailure('dirty-worktree', notCheckedOutSentence(repository.name, own))
   }
   return null
 }
@@ -194,7 +206,8 @@ export async function checkWorktreeRemoval(
   const walk = await checkedOutSubmodules(worktreePath)
   // Unread submodules are not vouched for: Git is not forced, and refuses a worktree with one.
   if (!walk.readable) return { refusal: null, force: [] }
-  if (!payload.force && walk.submodules.length === 0) return { refusal: null, force: [] }
+  const noSubmodules = walk.submodules.length === 0 && walk.notCheckedOut.length === 0
+  if (!payload.force && noSubmodules) return { refusal: null, force: [] }
   const refusal = (await uncommittedWorkRefusal(worktreePath)) ?? (await submoduleWorkRefusal(walk))
   return { refusal, force: payload.force ? ['--force', '--force'] : ['--force'] }
 }

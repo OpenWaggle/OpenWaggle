@@ -1,5 +1,6 @@
-import { realpath } from 'node:fs/promises'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { isEnoent } from '@shared/utils/node-error'
 import { runGit, type RunGitOptions } from './run-git'
 import { missingFilterPrograms, missingFilterSentence } from './workspace-handoff-required-filters'
 import { nulSeparatedEntries, streamGit } from './stream-git'
@@ -202,4 +203,74 @@ export function moduleGitDir(parentGitDir: string, name: string) {
     throw new Error(`Submodule name "${name}" does not stay inside the Git directory.`)
   }
   return path.join(parentGitDir, MODULES_FOLDER, ...segments)
+}
+
+/** Folders deeper than this under a Git directory's `modules` are not read: the worktree is kept. */
+const MAX_MODULES_FOLDER_DEPTH = 64
+
+/** A submodule repository under the worktree's Git directory that no checkout uses. */
+interface ModuleRepository {
+  /** Its Git directory. */
+  readonly gitDir: string
+  /** Its name, through the submodules it is in: `A/N` for `modules/A/modules/N`. */
+  readonly name: string
+}
+
+async function isRepository(folder: string) {
+  const [head, objects] = await Promise.all([
+    stat(path.join(folder, 'HEAD')).catch(() => null),
+    stat(path.join(folder, 'objects')).catch(() => null),
+  ])
+  return head?.isFile() === true && objects?.isDirectory() === true
+}
+
+/**
+ * Every repository under `folder`, at every depth. A submodule's name may hold slashes
+ * (`modules/libs/a`), and a nested submodule's repository is under the `modules` folder of the one
+ * it is in (`modules/A/modules/N`). A folder that cannot be listed throws.
+ */
+async function repositoriesIn(
+  folder: string,
+  prefix: string,
+  depth: number,
+): Promise<ModuleRepository[]> {
+  if (depth > MAX_MODULES_FOLDER_DEPTH) {
+    throw new Error(`Submodule repositories are nested deeper than can be checked in ${folder}.`)
+  }
+  const entries = await readdir(folder, { withFileTypes: true }).catch((error: unknown) => {
+    if (isEnoent(error)) return []
+    throw error
+  })
+  const found = await Promise.all(
+    entries
+      .filter((entry) => entry.isDirectory())
+      .map(async (entry) => {
+        const child = path.join(folder, entry.name)
+        const name = `${prefix}${entry.name}`
+        if (!(await isRepository(child))) return repositoriesIn(child, `${name}/`, depth + 1)
+        const below = await repositoriesIn(path.join(child, MODULES_FOLDER), `${name}/`, depth + 1)
+        return [...below, { gitDir: child, name }]
+      }),
+  )
+  return found.flat()
+}
+
+/**
+ * The submodule repositories under a worktree's own Git directory that no checked-out submodule
+ * uses (`used` holds their Git directories). Git keeps one there after `git submodule deinit`,
+ * after `git rm`, and in a checkout of a commit without it, and deletes it with the worktree, with
+ * its stash, branches and reflog.
+ */
+export async function repositoriesNotCheckedOut(gitDir: string, used: ReadonlySet<string>) {
+  const found = await repositoriesIn(path.join(gitDir, MODULES_FOLDER), '', 0)
+  return found.filter((repository) => !used.has(repository.gitDir))
+}
+
+/**
+ * Git in a repository no checkout uses. Its `core.worktree` may name a folder that is gone, which
+ * stops every command, so the work tree is set to the repository itself, which nothing reads.
+ */
+export function repositoryGit(gitDir: string) {
+  return (args: string[]) =>
+    runGit(gitDir, args, { env: { GIT_DIR: gitDir, GIT_WORK_TREE: gitDir } })
 }
