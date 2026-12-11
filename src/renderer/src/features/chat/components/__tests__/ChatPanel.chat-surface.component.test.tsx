@@ -147,6 +147,21 @@ describe('the size marks on the chat surface', () => {
     expect(measuredAt(LANDSCAPE_PHONE)?.style.getPropertyValue('--chat-block-size')).toBe('320px')
   })
 
+  // Past 40rem every share is at its cap: a resize there writes nothing, as each write restyles the
+  // whole chat.
+  it('writes no more than 40rem, and nothing again while a resize keeps that', () => {
+    const surface = measuredAt(ROOMY)
+    expect(surface?.style.getPropertyValue('--chat-block-size')).toBe('640px')
+    const writes = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty')
+
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(ROOMY.height + 100)
+    act(() => {
+      for (const callback of surfaceObservers) callback()
+    })
+
+    expect(writes).not.toHaveBeenCalledWith('--chat-block-size', expect.anything())
+  })
+
   it('leaves the height unwritten while the chat is not laid out', () => {
     expect(measuredAt({ width: 0, height: 0 })?.style.getPropertyValue('--chat-block-size')).toBe(
       '',

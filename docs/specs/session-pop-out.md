@@ -360,9 +360,10 @@ Size and input:
 
 - `useObservedChatSurfaceSize` measures the chat in `rem` before each paint, and `ChatPanel` marks
   `[data-chat-panel-main]` with `data-chat-narrow` or `data-chat-short` under 30rem
-  (`CHAT_SURFACE_COMPACT_REM`) for the `chat-short` and `chat-small` variants, and writes its height
-  to `--chat-block-size` for the rules that take a share of it. The chat is no size container: one
-  made each layout pass about 1.8 times as long, and Chromium left its queries stale after a resize.
+  (`CHAT_SURFACE_COMPACT_REM`) for the `chat-short` and `chat-small` variants. It writes the height,
+  up to 40rem, to `--chat-block-size` for the rules that take a share of it; the transcript does not
+  inherit it, so a resize restyles no message. The chat is no size container: one made each layout
+  pass about 1.8 times as long, and Chromium left its queries stale after a resize.
 - Hit areas and spacing sit behind `pointer-coarse:` and hover-only actions show behind
   `hover-none:`, so a small window used with a mouse keeps a mouse's density.
 - The transcript keeps three lines, 4.5rem (`min-h-18`), the docked cards give way first and the
@@ -735,8 +736,7 @@ Settled with the maintainer in a `grill-with-docs` session. Code comments cite t
 8. Closing the main window leaves the pop-out open and the run going. Return to app reopens the main
    window on that Session. A Dock click on macOS, or a second launch, opens it on the home screen
    and leaves the pop-out. The home screen on a Dock click waits for the maintainer's confirmation.
-   On Windows and Linux `onWindowAllClosed` (`src/main/index.ts`) fires only once the pop-out closes
-   too.
+   On Windows and Linux `onWindowAllClosed` (`src/main/index.ts`) fires once the pop-out closes too.
 9. In version 1 a Session pops out only when the user presses Pop out, as Zen does. The maintainer
    prefers Arc's way, where it happens by itself when the user leaves, and a later version goes that
    way.

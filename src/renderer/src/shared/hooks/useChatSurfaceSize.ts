@@ -52,15 +52,26 @@ export function chatSurfaceSizeOf(width: number, height: number, rem: number) {
  */
 const CHAT_BLOCK_SIZE_PROPERTY = '--chat-block-size'
 
-function sizeOf(element: HTMLElement) {
-  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-  return chatSurfaceSizeOf(element.clientWidth, element.clientHeight, rem)
+/**
+ * The tallest chat height any share in `globals.css` reads: the choice list's 40% reaches its
+ * 16rem cap there, and the short chat's shares apply under 30rem only. A taller chat is written as
+ * this height, so resizing it writes nothing: each write restyles the whole chat, the transcript
+ * included, which made a drag of the window's edge drop frames.
+ */
+const CHAT_BLOCK_SIZE_MAX_REM = 40
+
+function rootRem() {
+  return Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
 }
 
-function writeBlockSize(element: HTMLElement) {
+function writeBlockSize(element: HTMLElement, rem: number) {
   // Not laid out yet: the stylesheet's fallback, the window's height, stands.
   if (element.clientHeight === 0) return
-  element.style.setProperty(CHAT_BLOCK_SIZE_PROPERTY, `${element.clientHeight}px`)
+  // A rem not known yet (no stylesheet) caps nothing.
+  const cap = rem > 0 ? CHAT_BLOCK_SIZE_MAX_REM * rem : Number.POSITIVE_INFINITY
+  const value = `${String(Math.min(element.clientHeight, cap))}px`
+  if (element.style.getPropertyValue(CHAT_BLOCK_SIZE_PROPERTY) === value) return
+  element.style.setProperty(CHAT_BLOCK_SIZE_PROPERTY, value)
 }
 
 /**
@@ -68,7 +79,8 @@ function writeBlockSize(element: HTMLElement) {
  * the interface scale changes the rem. Measured before the first paint of each size, as
  * `useSessionSummarySpace` does, so neither a `chat-*` class nor a folded card shows a frame late.
  * The same measure writes the chat's height to `CHAT_BLOCK_SIZE_PROPERTY`, outside React, so a
- * resize within one size class renders nothing.
+ * resize within one size class renders nothing, and only when it changes what a share reads
+ * (`CHAT_BLOCK_SIZE_MAX_REM`).
  */
 export function useObservedChatSurfaceSize(surfaceRef: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState<ChatSurfaceSize>(ROOMY)
@@ -76,8 +88,9 @@ export function useObservedChatSurfaceSize(surfaceRef: RefObject<HTMLElement | n
     const element = surfaceRef.current
     if (!element || typeof ResizeObserver === 'undefined') return
     const measure = () => {
-      writeBlockSize(element)
-      const next = sizeOf(element)
+      const rem = rootRem()
+      writeBlockSize(element, rem)
+      const next = chatSurfaceSizeOf(element.clientWidth, element.clientHeight, rem)
       setSize((current) =>
         current.narrow === next.narrow && current.short === next.short ? current : next,
       )

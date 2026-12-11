@@ -254,6 +254,16 @@
    */
 
   /*
+   * The transcript reads no share of the chat's height, so it does not inherit the property: a
+   * write restyles the dock, the composer and the notices, not every message. A 2s drag of the
+   * window's edge with a long transcript restyled about 2,700 elements a frame and showed a third of
+   * its frames (4x CPU throttle).
+   */
+  [data-chat-transcript-container] {
+    --chat-block-size: initial;
+  }
+
+  /*
    * The slash menu and the command palette's lists: 100 spacing units (25rem; 50rem in the debug
    * theme). In a short chat the slash menu takes at most 40% of the chat's height, so the composer
    * and the menu stay inside it.

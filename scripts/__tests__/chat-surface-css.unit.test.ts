@@ -206,6 +206,13 @@ describe('the chat surface rules in globals.css', () => {
     expect(css()).toContain(
       '[data-choice-list] { max-height: min(16rem, calc(var(--chat-block-size, 100svh) * 0.4)); overflow-y: auto; }',
     )
+    // Its cap is reached at 40rem, the tallest height any share reads: the hook writes no more.
+    expect(readFileSync(SIZE_HOOK_URL, 'utf8')).toContain('const CHAT_BLOCK_SIZE_MAX_REM = 40')
+  })
+
+  // A drag of the window's edge with a long transcript restyled every message at each write.
+  it('keep the measured height from the transcript, which takes no share of it', () => {
+    expect(css()).toContain('[data-chat-transcript-container] { --chat-block-size: initial; }')
   })
 
   it('cap the command lists in spacing units', () => {
