@@ -127,17 +127,20 @@ describe('openedAfter', () => {
   })
 
   // A status widget below a request counted as a card opened below it, so the request started at
-  // its top as it does once the queue below it opens.
+  // its top as it does once the queue below it opens. An extension's interaction card, which has no
+  // heading or decisions of the dock's own, is one.
   it.each([
-    ["an extension's status widget", 'Extension status'],
-    ["the queue's unavailable notice", 'The queue is unavailable. Retry'],
-  ])('says %s below the card is no opened card', (_what, text) => {
+    ["an extension's status widget", 'Extension status', false, false],
+    ["the queue's unavailable notice", 'The queue is unavailable. Retry', false, false],
+    ["an extension's interaction card", 'Choose where to deploy', true, true],
+  ])('says whether %s below the card is an opened card', (_what, text, cardPart, opened) => {
     const { scroller, card } = dock()
     const box = document.createElement('section')
     box.textContent = text
+    if (cardPart) box.setAttribute('data-docked-card-part', '')
     scroller.append(box)
     place(box, { top: 70, height: LINE_HEIGHT })
 
-    expect(openedAfter(card, scroller)).toBe(false)
+    expect(openedAfter(card, scroller)).toBe(opened)
   })
 })

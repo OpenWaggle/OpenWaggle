@@ -164,7 +164,10 @@ export function AgentInteractionCard({
   readonly submit: SubmitInteractionResponse
 }) {
   return (
-    <section className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-accent/25 bg-accent/5 p-3">
+    <section
+      className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-accent/25 bg-accent/5 p-3"
+      data-docked-card-part=""
+    >
       <InteractionHeader interaction={interaction} />
       <InteractionExtensionSurfaces
         busy={busy}

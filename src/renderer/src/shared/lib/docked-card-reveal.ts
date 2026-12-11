@@ -22,11 +22,12 @@ export const DOCKED_FOLDED_ATTRIBUTE = 'data-docked-folded'
 const FOLDED_CARD_SELECTOR = `[data-docked-card="collapsed"], [data-request-folded], [${DOCKED_FOLDED_ATTRIBUTE}]`
 
 /**
- * What an opened docked card has: its heading, its decisions, or the opened queue's line. What else
- * the dock holds has none: an extension's status widget, the queue's unavailable notice, an
- * announcer.
+ * What an opened docked card has: its heading, its decisions, the opened queue's line, or the card
+ * part mark of a card with neither, as an extension's interaction card (`AgentInteractionCard`, in
+ * `AgentCustomInteractionComposerFallback`). What else the dock holds has none: an extension's
+ * status widget, the queue's unavailable notice, an announcer.
  */
-const OPENED_CARD_PART_SELECTOR = `[${DOCKED_HEADER_ATTRIBUTE}], [${DOCKED_ACTIONS_ATTRIBUTE}], [data-docked-card="line"]`
+const OPENED_CARD_PART_SELECTOR = `[${DOCKED_HEADER_ATTRIBUTE}], [${DOCKED_ACTIONS_ATTRIBUTE}], [data-docked-card="line"], [data-docked-card-part]`
 
 /** Whether `element` is an opened card in the dock: a `contents` wrapper by its children. */
 function opensInDock(element: Element): boolean {
