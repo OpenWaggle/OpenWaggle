@@ -11,15 +11,15 @@ export const WORKSPACE_SETUP_PROBLEM = 'Workspace setup'
 export const WORKSPACE_SETUP_WHERE = 'Open Workspace setup in Project Actions or Session Summary'
 
 /**
- * The labels of Workspace setup's buttons. The section's buttons and the sentence a blocked run
- * shows read them from here, so the sentence names each button as it is labelled.
+ * The labels of Workspace setup's buttons (PreparationSnapshotDetails), for the sentence a blocked
+ * run shows. The buttons keep their own literals: read from here, the section's chunk crossed the
+ * initial renderer budget. WorkspaceSetupSection.blocked-run-message holds the two together.
  */
-export const WORKSPACE_SETUP_BUTTONS = {
+const WORKSPACE_SETUP_BUTTONS = {
   check: 'Check the setup',
   continueAnyway: 'Continue anyway',
   retry: 'Retry setup',
   run: 'Run setup',
-  stop: 'Stop setup',
 } as const
 
 function choose(...labels: readonly string[]) {
