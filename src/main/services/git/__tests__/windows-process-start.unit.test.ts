@@ -19,6 +19,7 @@ const helper = vi.hoisted(() => {
     prints: string
     complains: string
     fails: boolean
+    started: number
   } = {
     command: '',
     arguments: [],
@@ -27,6 +28,7 @@ const helper = vi.hoisted(() => {
     prints: '',
     complains: '',
     fails: false,
+    started: 0,
   }
   return state
 })
@@ -39,7 +41,7 @@ vi.mock('node:child_process', async (importOriginal) => {
     options: unknown,
     done: (error: Error | null, stdout: string, stderr: string) => void,
   ) => {
-    Object.assign(helper, { command, arguments: args, options })
+    Object.assign(helper, { command, arguments: args, options, started: helper.started + 1 })
     const stdin = {
       on: () => stdin,
       end: (input: string) => {
@@ -55,6 +57,9 @@ vi.mock('node:child_process', async (importOriginal) => {
 })
 
 const ESCAPE = String.fromCharCode(0x1b)
+const NOON = Date.UTC(2026, 11, 11, 12)
+const MINUTE_MS = 60_000
+const ALMOST_A_MINUTE_MS = 59_000
 
 /** As the reader takes it from the helper's standard output. */
 const read = (stdout: string) => windowsProcessStart(windowsPowerShellHelperOutput(stdout))
@@ -150,6 +155,35 @@ describe('when a Windows process started', () => {
       Object.assign(helper, { prints: '134094062412345678\r\n', fails: true })
 
       await expect(readProcessStart(4127)).resolves.toBeNull()
+    })
+
+    /*
+     * This process's own start is read once and kept. A reading that found none was kept too, so
+     * one PowerShell that did not answer in time left every lock of this process without a start
+     * for as long as it ran.
+     */
+    it('asks again for this process’s own start a minute after a reading that found none', async () => {
+      onWindows()
+      vi.resetModules()
+      const fresh = await import('../process-start')
+      const clock = vi.spyOn(Date, 'now')
+      clock.mockReturnValue(NOON)
+      helper.fails = true
+      await expect(fresh.ownProcessRecord()).resolves.toEqual({ pid: process.pid })
+      Object.assign(helper, { prints: '134094062412345678\r\n', fails: false, started: 0 })
+
+      // Not at every mutation: where the helper never answers, each asking takes its whole limit.
+      clock.mockReturnValue(NOON + ALMOST_A_MINUTE_MS)
+      await expect(fresh.ownProcessRecord()).resolves.toEqual({ pid: process.pid })
+      expect(helper.started).toBe(0)
+
+      clock.mockReturnValue(NOON + MINUTE_MS)
+      const record = { pid: process.pid, systemStart: 'windows:134094062412345678' }
+      await expect(fresh.ownProcessRecord()).resolves.toEqual(record)
+      // And an answer is kept: the helper is not started for it again.
+      clock.mockReturnValue(NOON + MINUTE_MS + MINUTE_MS)
+      await expect(fresh.ownProcessRecord()).resolves.toEqual(record)
+      expect(helper.started).toBe(1)
     })
 
     // A start that cannot be read proves nothing either way.

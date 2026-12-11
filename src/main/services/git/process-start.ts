@@ -157,11 +157,25 @@ export function readProcessStart(pid: number) {
 }
 
 let own: Promise<string | null> | undefined
+/** When a reading of this process's start that found none is made again; 0 while none is due. */
+let askAgainAt = 0
+/** Asking can take the whole of its limit where the system does not answer: not at every mutation. */
+const NO_START_STANDS_MS = 60_000
 
-/** When this process started, read once. */
+/**
+ * When this process started. An answer is kept for as long as the process runs. A reading that
+ * found none is kept for a minute and then made again: the system may have been too busy to
+ * answer once, and a record without a start is judged by its number alone.
+ */
 export function ownProcessStart() {
-  own ??= readProcessStart(process.pid)
-  return own
+  if (own !== undefined && (askAgainAt === 0 || Date.now() < askAgainAt)) return own
+  askAgainAt = 0
+  const reading = readProcessStart(process.pid).catch(() => null)
+  own = reading
+  void reading.then((start) => {
+    if (start === null && own === reading) askAgainAt = Date.now() + NO_START_STANDS_MS
+  })
+  return reading
 }
 
 /** What a process writes down of itself, for another to find out later whether it still runs. */
