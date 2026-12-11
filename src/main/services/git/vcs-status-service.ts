@@ -15,7 +15,7 @@ import { resolveDefaultRef } from './default-ref'
 import { missingSessionFolderSentence } from './missing-session-folder'
 import { runGit } from './shared'
 import { GIT_PARSE_INT_RADIX, GIT_RAW_PATHS } from './status-constants'
-import { buildChangedFiles, parseNumstat, parsePorcelain } from './status-parse'
+import { buildChangedFiles, NUMSTAT_OPTIONS, parseNumstat, parsePorcelain } from './status-parse'
 import { resolveLocalPushStatus } from './vcs-local-push-destination'
 import { parseAheadBehind, toWorkingTree } from './vcs-status-parse'
 import { localSourceControlState, resolveOpenChangeRequest } from './vcs-status-source-control'
@@ -82,8 +82,8 @@ export { resolvePrimaryRemoteUrl } from './primary-remote'
 async function resolveWorkingTree(projectPath: string) {
   const [porcelainResult, worktreeNumstat, cachedNumstat] = await Promise.all([
     runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z']),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--numstat', '-z']),
-    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--cached', '--numstat', '-z']),
+    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', ...NUMSTAT_OPTIONS]),
+    runGit(projectPath, [...GIT_RAW_PATHS, 'diff', '--cached', ...NUMSTAT_OPTIONS]),
   ])
   const failed = [porcelainResult, worktreeNumstat, cachedNumstat].find(
     (result) => result.code !== 0,

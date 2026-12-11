@@ -208,7 +208,8 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
     ])
   })
 
-  // Git wrote a moved submodule as a log with no `diff --git` line, so it had no row.
+  // Git wrote a moved submodule as a log with no `diff --git` line, so it had no row. Its two
+  // "Subproject commit" lines are no lines of a file, so it counts none (review round 3, A-P2b).
   it('lists a submodule whose commit moved under diff.submodule=log', async () => {
     const identity = ['-c', 'user.name=OpenWaggle Test', '-c', 'user.email=test@openwaggle.local']
     const rows = await branchRows(
@@ -223,6 +224,6 @@ describe("the Branch diff's paths", { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
       },
     )
 
-    expect(rows).toEqual([['lib', 1, 1]])
+    expect(rows).toEqual([['lib', 0, 0]])
   })
 })

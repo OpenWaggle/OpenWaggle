@@ -1,5 +1,5 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
-import { isGitlinkSection } from '@shared/utils/gitlink-section'
+import { isGitlinkSection } from '@shared/utils/git-patch-paths'
 
 export type FileChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed'
 

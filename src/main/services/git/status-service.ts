@@ -17,7 +17,13 @@ import {
   GIT_PARSE_INT_RADIX,
   GIT_RAW_PATHS,
 } from './status-constants'
-import { buildChangedFiles, type LineStats, parsePorcelain, parseUnifiedDiff } from './status-parse'
+import {
+  buildChangedFiles,
+  type LineStats,
+  NUMSTAT_OPTIONS,
+  parsePorcelain,
+  parseUnifiedDiff,
+} from './status-parse'
 import { resolveNumstat, resolveUntrackedStatus, successfulNumstat } from './status-untracked-stats'
 import { baseRevision, getWorkingTreeDiff } from './working-tree-diff'
 
@@ -193,9 +199,9 @@ async function loadGitStatusCommandResults(projectPath: string) {
   ] = await Promise.all([
     runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z']),
-    runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD'], { env: englishGitMessages() }),
-    runGit(projectPath, [...numstat, '--cached', '--numstat', '-z']),
-    runGit(projectPath, [...numstat, '--numstat', '-z'], { env: englishGitMessages() }),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, 'HEAD'], { env: englishGitMessages() }),
+    runGit(projectPath, [...numstat, '--cached', ...NUMSTAT_OPTIONS]),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS], { env: englishGitMessages() }),
     runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}']),
   ])
   const counted = await numstatAgainstBase(projectPath, numstat, numstatHeadResult)
@@ -224,7 +230,7 @@ async function numstatAgainstBase(
   if (numstatHeadResult.code === 0) return { base: 'HEAD', numstatHeadResult }
   const base = await baseRevision(projectPath)
   if (base === null || base === 'HEAD') return { base: 'HEAD', numstatHeadResult }
-  const counted = await runGit(projectPath, [...numstat, '--numstat', '-z', base], {
+  const counted = await runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, base], {
     env: englishGitMessages(),
   })
   return { base, numstatHeadResult: counted }
@@ -253,8 +259,8 @@ async function numstatsWithoutFailedFilter(
   if (filtered === null) return first
   const { pathspecs } = filtered
   const [numstatHeadResult, unstagedNumstatResult] = await Promise.all([
-    runGit(projectPath, [...numstat, '--numstat', '-z', base, ...pathspecs]),
-    runGit(projectPath, [...numstat, '--numstat', '-z', ...pathspecs]),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, base, ...pathspecs]),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, ...pathspecs]),
   ])
   return { numstatHeadResult, unstagedNumstatResult }
 }

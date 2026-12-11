@@ -1,6 +1,11 @@
 import { match } from '@diegogbrisa/ts-match'
 import type { GitChangedFile, GitFileDiff, GitFileStatus } from '@shared/types/git'
-import { countHunkLines, sectionPath } from '@shared/utils/git-patch-paths'
+import {
+  countHunkLines,
+  isGitlinkSection,
+  readRawNumstatRecord,
+  sectionPath,
+} from '@shared/utils/git-patch-paths'
 import { isBinarySection, patchSections } from '@shared/utils/turn-diff-parse'
 import { stripSurroundingQuotes } from './shared'
 import {
@@ -170,12 +175,22 @@ function parseNullDelimitedPorcelainRecord(record: string, renamedFrom: string) 
   return buildPorcelainEntry(x, y, rawPath, renamedFrom || null)
 }
 
+/** A numstat's options: `--raw` gives each path's modes, so a submodule's row counts 0 0. */
+export const NUMSTAT_OPTIONS = ['--raw', '--numstat', '-z'] as const
+
 function parseNullDelimitedNumstat(stdout: string) {
   const result = new Map<string, LineStats>()
+  const gitlinks = new Set<string>()
   const records = stdout.split('\0')
 
   let index = 0
   while (index < records.length) {
+    if (records[index]?.startsWith(':')) {
+      const raw = readRawNumstatRecord(records, index)
+      if (raw.gitlink) gitlinks.add(raw.gitlink)
+      index = raw.next
+      continue
+    }
     const record = records[index] ?? ''
     index += 1
     if (!record) continue
@@ -195,8 +210,11 @@ function parseNullDelimitedNumstat(stdout: string) {
     if (target) result.set(target, parsed.stats)
   }
 
+  for (const path of gitlinks) if (result.has(path)) result.set(path, NO_LINE_STATS)
   return result
 }
+
+const NO_LINE_STATS: LineStats = { additions: 0, deletions: 0 }
 
 function parseNullDelimitedNumstatRecord(record: string) {
   const firstTab = record.indexOf('\t')
@@ -313,7 +331,7 @@ function parseUnifiedDiffChunk(chunk: string) {
   const filePath = sectionPath(lines) ?? (lines[0] ?? '').trim()
   if (!filePath) return null
 
-  const stats = countHunkLines(lines.slice(1))
+  const stats = isGitlinkSection(chunk) ? NO_LINE_STATS : countHunkLines(lines.slice(1))
   return {
     path: filePath,
     diff: `diff --git ${chunk}`,
@@ -323,21 +341,9 @@ function parseUnifiedDiffChunk(chunk: string) {
   }
 }
 
-/** `-Subproject commit <sha>` then `+Subproject commit <sha>-dirty`: the commit did not change. */
-const DIRTY_ONLY_SUBMODULE =
-  /(?<=^|\n)-Subproject commit ([0-9a-f]+)\n\+Subproject commit \1-dirty(?=\n|$)/u
-/**
- * A header's `index <old>..<new>` line: every changed file has one, a dirty-only submodule none.
- * Both patterns start a line only after LF, as Git does, so a hunk line or a U+2028 path cannot.
- */
-const INDEX_HEADER_LINE = /(?<=^|\n)index /u
-
-/**
- * A submodule whose commit did not change, only its content, is +1 -1 in the patch (the `-dirty`
- * line) but 0 0 in `git diff --numstat`, which Status counts. Its row counts as Status does.
- */
+/** A submodule's row counts no lines, as Status does (`isGitlinkSection`). */
 export function withSubmoduleCounts(row: GitFileDiff) {
-  if (INDEX_HEADER_LINE.test(row.diff) || !DIRTY_ONLY_SUBMODULE.test(row.diff)) return row
+  if (row.omitted !== undefined || !isGitlinkSection(row.diff)) return row
   const counted: GitFileDiff = { ...row, additions: 0, deletions: 0 }
   return counted
 }

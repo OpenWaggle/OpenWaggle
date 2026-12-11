@@ -1,6 +1,12 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
-import { countHunkLines, isBareHeader, plainPatchText, sectionPath } from './git-patch-paths'
+import {
+  countHunkLines,
+  isBareHeader,
+  isGitlinkSection,
+  plainPatchText,
+  sectionPath,
+} from './git-patch-paths'
 
 /**
  * Where a section starts: "diff --git " at the start of a line. Git ends lines only at LF, and a
@@ -105,6 +111,8 @@ function summarizeChunk(chunk: string) {
   const path = sectionPath(lines)
   if (!path) return null
 
+  // A submodule's "Subproject commit" lines are no lines of a file, as Status counts it.
+  if (isGitlinkSection(chunk)) return { path, additions: 0, deletions: 0 }
   return { path, ...countHunkLines(lines) }
 }
 

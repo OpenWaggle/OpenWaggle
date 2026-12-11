@@ -17,7 +17,7 @@ import {
 } from './bounded-diff-parse'
 import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
-import { parseNumstat, withSubmoduleCounts } from './status-parse'
+import { NUMSTAT_OPTIONS, parseNumstat, withSubmoduleCounts } from './status-parse'
 import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'
 import {
   englishGitMessages,
@@ -98,8 +98,7 @@ async function diffTracked(
   const counted = await runGit(root, [
     ...GIT_RAW_PATHS,
     'diff',
-    '--numstat',
-    '-z',
+    ...NUMSTAT_OPTIONS,
     '--find-renames',
     base,
     ...pathspecs,
@@ -160,7 +159,7 @@ async function untrackedLineCounts(root: string, paths: readonly string[]) {
     withIntentToAddIndex(root, files, (env) =>
       runGit(
         root,
-        [...GIT_RAW_PATHS, ...SCRATCH_INDEX_CONFIG, 'diff', '--numstat', '-z', '--no-renames'],
+        [...GIT_RAW_PATHS, ...SCRATCH_INDEX_CONFIG, 'diff', ...NUMSTAT_OPTIONS, '--no-renames'],
         { env },
       ),
     )
