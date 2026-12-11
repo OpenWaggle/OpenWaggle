@@ -1,7 +1,17 @@
-import { resolveRepositoryRoot, untrackedFilesHidden } from './repository-root'
+import { englishGitMessages, resolveRepositoryRoot, untrackedFilesHidden } from './repository-root'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { type LineStats, type ParsedPorcelainEntry, parseNumstat } from './status-parse'
+import { NUMSTAT_GIT_MAX_BUFFER } from './status-constants'
 import { countAllUntrackedLines, listUntrackedFiles } from './untracked-files'
+
+/**
+ * A tracked numstat's run options: `--raw` prints about 2.5 times porcelain's output, so it has its
+ * own limit; with English messages where its failure is read.
+ */
+export function numstatRead(readsFailure: boolean) {
+  const limit = { maxBuffer: NUMSTAT_GIT_MAX_BUFFER }
+  return readsFailure ? { ...limit, env: englishGitMessages() } : limit
+}
 
 function expandUntrackedDirectories(
   porcelain: readonly ParsedPorcelainEntry[],

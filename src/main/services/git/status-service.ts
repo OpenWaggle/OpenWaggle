@@ -4,7 +4,6 @@ import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
 import {
-  englishGitMessages,
   resolveRepositoryRoot,
   submoduleDiffConfig,
   trackedFilesOfFailedFilter,
@@ -24,7 +23,12 @@ import {
   parsePorcelain,
   parseUnifiedDiff,
 } from './status-parse'
-import { resolveNumstat, resolveUntrackedStatus, successfulNumstat } from './status-untracked-stats'
+import {
+  numstatRead,
+  resolveNumstat,
+  resolveUntrackedStatus,
+  successfulNumstat,
+} from './status-untracked-stats'
 import { baseRevision, getWorkingTreeDiff } from './working-tree-diff'
 
 const NOT_A_REPOSITORY_MESSAGE = 'Selected folder is not a Git repository.'
@@ -199,9 +203,9 @@ async function loadGitStatusCommandResults(projectPath: string) {
   ] = await Promise.all([
     runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z']),
-    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, 'HEAD'], { env: englishGitMessages() }),
-    runGit(projectPath, [...numstat, '--cached', ...NUMSTAT_OPTIONS]),
-    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS], { env: englishGitMessages() }),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, 'HEAD'], numstatRead(true)),
+    runGit(projectPath, [...numstat, '--cached', ...NUMSTAT_OPTIONS], numstatRead(false)),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS], numstatRead(true)),
     runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}']),
   ])
   const counted = await numstatAgainstBase(projectPath, numstat, numstatHeadResult)
@@ -230,9 +234,11 @@ async function numstatAgainstBase(
   if (numstatHeadResult.code === 0) return { base: 'HEAD', numstatHeadResult }
   const base = await baseRevision(projectPath)
   if (base === null || base === 'HEAD') return { base: 'HEAD', numstatHeadResult }
-  const counted = await runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, base], {
-    env: englishGitMessages(),
-  })
+  const counted = await runGit(
+    projectPath,
+    [...numstat, ...NUMSTAT_OPTIONS, base],
+    numstatRead(true),
+  )
   return { base, numstatHeadResult: counted }
 }
 
@@ -259,8 +265,8 @@ async function numstatsWithoutFailedFilter(
   if (filtered === null) return first
   const { pathspecs } = filtered
   const [numstatHeadResult, unstagedNumstatResult] = await Promise.all([
-    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, base, ...pathspecs]),
-    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, ...pathspecs]),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, base, ...pathspecs], numstatRead(false)),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, ...pathspecs], numstatRead(false)),
   ])
   return { numstatHeadResult, unstagedNumstatResult }
 }

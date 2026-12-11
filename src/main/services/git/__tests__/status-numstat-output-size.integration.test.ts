@@ -2,7 +2,8 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { getGitStatus } from '../status-service'
-import { createRepositoryWithWorktree } from './commit.test-harness'
+import { getLocalVcsStatus } from '../vcs-status-service'
+import { createRepositoryWithWorktree, git } from './commit.test-harness'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 120_000
 const FOLDER_NAME_LENGTH = 200
@@ -45,6 +46,33 @@ describe('Status for a change whose raw numstat passes 5 MiB', () => {
   afterEach(async () => {
     await rm(repository, { recursive: true, force: true })
   })
+
+  it(
+    'counts every edited tracked file',
+    async () => {
+      await writeFiles(repository, 'a\n')
+      await git(repository, ['add', '--all'])
+      await git(repository, ['commit', '--quiet', '-m', 'Many files'])
+      await writeFiles(repository, 'b\n')
+
+      const [status, vcs] = await Promise.all([
+        getGitStatus(repository),
+        getLocalVcsStatus(repository, { resolvePushDestination: false }),
+      ])
+
+      expect([status.changedFiles.length, status.additions, status.deletions]).toEqual([
+        FILE_COUNT,
+        FILE_COUNT,
+        FILE_COUNT,
+      ])
+      if (!vcs.ok) throw new Error(vcs.message)
+      expect([vcs.status.workingTree.insertions, vcs.status.workingTree.deletions]).toEqual([
+        FILE_COUNT,
+        FILE_COUNT,
+      ])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
 
   it(
     'counts every untracked file',

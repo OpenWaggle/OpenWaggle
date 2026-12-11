@@ -1,4 +1,19 @@
+import { DEFAULT_GIT_MAX_BUFFER } from '../../adapters/git/run-git'
+
 export { DIFF_GIT_MAX_BUFFER } from '../../adapters/git/run-git'
+
+/**
+ * How many times porcelain's output a tracked numstat may print. Its `--raw` writes each path twice
+ * with its modes and hashes, 2L + 39 bytes for a path of L bytes (Git's 7-digit hashes, one-digit
+ * counts), against porcelain's L + 4 under the default limit. Four times holds as many files as
+ * porcelain for every path of 12 bytes or more (2L + 39 <= 4(L + 4)); OpenWaggle's own paths average
+ * 62 bytes, 0.1% of them under 12. 2.5 times held only from 58 bytes up, twice the diff limit
+ * (3.2 times) from 22.
+ */
+const NUMSTAT_OUTPUT_FACTOR = 4
+
+/** The output a tracked numstat (`NUMSTAT_OPTIONS`, with `--raw`) may print: 20 MiB. */
+export const NUMSTAT_GIT_MAX_BUFFER = NUMSTAT_OUTPUT_FACTOR * DEFAULT_GIT_MAX_BUFFER
 
 export const DIFF_TOO_LARGE_MESSAGE =
   'This diff is too large to display. Commit or stage part of the change, or exclude generated files.'

@@ -19,6 +19,7 @@ import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import {
   DIFF_TOO_LARGE_MESSAGE,
   GIT_RAW_PATHS,
+  NUMSTAT_GIT_MAX_BUFFER,
   SCRATCH_INDEX_CONFIG,
   UNTRACKED_NUMSTAT_OPTIONS,
 } from './status-constants'
@@ -100,14 +101,11 @@ async function diffTracked(
   // A file whose type changed is two sections of one path: one row, as the panel keys cards by path.
   const rows = mergeFileDiffsByPath(parser.end())
   if (!rows.some((row) => row.omitted === 'binary')) return { ok: true, rows } as const
-  const counted = await runGit(root, [
-    ...GIT_RAW_PATHS,
-    'diff',
-    ...NUMSTAT_OPTIONS,
-    '--find-renames',
-    base,
-    ...pathspecs,
-  ])
+  const counted = await runGit(
+    root,
+    [...GIT_RAW_PATHS, 'diff', ...NUMSTAT_OPTIONS, '--find-renames', base, ...pathspecs],
+    { maxBuffer: NUMSTAT_GIT_MAX_BUFFER },
+  )
   const counts = counted.code === 0 ? parseNumstat(counted.stdout) : new Map()
   return { ok: true, rows: withThresholdCounts(rows, counts) } as const
 }
