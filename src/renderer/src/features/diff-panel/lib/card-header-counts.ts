@@ -29,7 +29,7 @@ function uncountedSidesByPath(key: string) {
   return new Map(
     entries.map((entry) => {
       const end = entry.indexOf(SIDES_END)
-      return [entry.slice(end + 1), entry.slice(0, end)] as const
+      return [entry.slice(end + 1), new Set(entry.slice(0, end))] as const
     }),
   )
 }
@@ -72,11 +72,11 @@ export function cardHeaderCountsArranger(uncountedKey: string) {
     const lineless = item.fileDiff.hunks.every(
       (hunk) => hunk.additionLines === 0 && hunk.deletionLines === 0,
     )
-    const rowUncounted = uncountedSides.get(item.fileDiff.name) ?? ''
+    const rowUncounted = uncountedSides.get(item.fileDiff.name)
     const header = card.shadowRoot?.querySelector('[data-diffs-header]')
     for (const kind of ['additions', 'deletions'] as const) {
       for (const count of header?.querySelectorAll<HTMLElement>(`[data-${kind}-count]`) ?? []) {
-        count.hidden = lineless || rowUncounted.includes(SIDE_MARK[kind])
+        count.hidden = lineless || rowUncounted?.has(SIDE_MARK[kind]) === true
         count.style.order = COUNT_ORDER[kind]
         count.style.color = COUNT_COLOR[kind]
       }
