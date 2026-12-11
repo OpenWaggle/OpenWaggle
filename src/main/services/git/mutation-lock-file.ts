@@ -34,11 +34,22 @@ interface Holder {
 }
 
 /**
- * The repository's lock stayed with another running process for as long as a mutation may wait.
+ * The repository's lock stayed with another running process for as long as a mutation may wait,
+ * or until the Session Host began to stop. The mutation did not start, so nothing was changed.
  * Its message is the sentence the person reads; a caller answers it as its ordinary refusal.
  */
 export class GitMutationLockBusyError extends Error {
   override readonly name = 'GitMutationLockBusyError'
+}
+
+/** What the mutation that asks for the lock tells the wait for it. */
+export interface GitMutationLockWaitSignals {
+  /**
+   * Whether the Session Host is draining or stopping. A wait gives up then: the Host stops only
+   * once its mutations have ended, and one that waits for another process would hold it for the
+   * whole of its limit.
+   */
+  readonly isHostStopping?: () => boolean
 }
 
 function errorCode(error: unknown) {
@@ -161,10 +172,16 @@ async function tryToTake(
 /**
  * Takes the lock of the repository whose common Git directory is `gitDir`, and answers how to
  * give it back. A lock another running process holds is waited for, `waitLimitMs` at most; then
- * this throws a `GitMutationLockBusyError`, whose sentence names that process. A folder that is no Git directory, or one this
- * process cannot write, has no lock to take: nothing can change that repository either.
+ * this throws a `GitMutationLockBusyError`, whose sentence names that process. It throws one at
+ * once when the Session Host begins to stop while it waits. A folder that is no Git directory,
+ * or one this process cannot write, has no lock to take: nothing can change that repository
+ * either.
  */
-export async function acquireGitMutationFileLock(gitDir: string, waitLimitMs: number) {
+export async function acquireGitMutationFileLock(
+  gitDir: string,
+  waitLimitMs: number,
+  signals: GitMutationLockWaitSignals = {},
+) {
   const isGitDirectory = await fs.access(path.join(gitDir, HEAD_FILE)).then(
     () => true,
     () => false,
@@ -178,9 +195,15 @@ export async function acquireGitMutationFileLock(gitDir: string, waitLimitMs: nu
   const watch: Watch = { running: null }
   let taken = await tryToTake(lock, own, watch)
   while (typeof taken === 'string') {
+    const holder = String(parseHolder(taken)?.pid ?? 'unknown')
+    if (signals.isHostStopping?.()) {
+      throw new GitMutationLockBusyError(
+        `The Session Host was stopping, so this did not go on waiting for another OpenWaggle process (number ${holder}) that is changing the Git repository at ${gitDir}. Nothing was changed. Try again.`,
+      )
+    }
     if (Date.now() >= deadline) {
       throw new GitMutationLockBusyError(
-        `Another OpenWaggle process (number ${String(parseHolder(taken)?.pid ?? 'unknown')}) is changing the Git repository at ${gitDir} and did not finish within ${duration(waitLimitMs)}. Try again when it has finished. If no other OpenWaggle is running, delete ${lock} and try again.`,
+        `Another OpenWaggle process (number ${holder}) is changing the Git repository at ${gitDir} and did not finish within ${duration(waitLimitMs)}. Try again when it has finished. If no other OpenWaggle is running, delete ${lock} and try again.`,
       )
     }
     await sleep(POLL_MS)

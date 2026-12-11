@@ -68,6 +68,14 @@ export function installGitDrainProbe(probe: () => boolean) {
 }
 
 /**
+ * Whether the Host is draining or stopping, for a mutation that has not started its Git yet: one
+ * that waits for another process's lock gives up then instead of holding the Host for its wait.
+ */
+export function isGitHostDraining() {
+  return hostIsDraining()
+}
+
+/**
  * The bound a Git child started inside a mutation gets: the shorter of its own timeout and the
  * mutation's limit, and the signal that stops it when the Host drains. Undefined outside one.
  */

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
+import { isGitHostDraining } from './git-mutation-bounds'
 import { acquireGitMutationFileLock, GitMutationLockBusyError } from './mutation-lock-file'
 
 const mutationLocks = new Map<string, Promise<void>>()
@@ -76,7 +77,9 @@ async function acquireLockKey(
   }
   if (acrossProcesses === null) return async () => releaseHere()
   try {
-    const releaseFile = await acquireGitMutationFileLock(key, acrossProcesses.waitLimitMs)
+    const releaseFile = await acquireGitMutationFileLock(key, acrossProcesses.waitLimitMs, {
+      isHostStopping: isGitHostDraining,
+    })
     const release: Release = async () => {
       await releaseFile().finally(releaseHere)
     }
