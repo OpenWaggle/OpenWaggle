@@ -1,3 +1,4 @@
+import { editedFlaggedFiles } from './workspace-handoff-flagged-files'
 import {
   assertHiddenEditsFitTarget,
   hiddenEditsToWrite,
@@ -19,6 +20,9 @@ import type {
   CarryProgress,
   SubmoduleCarry,
 } from './workspace-handoff-submodule-carry'
+
+import { WorkspaceHandoffSubmoduleRefusal } from './workspace-handoff-submodule-refusal'
+import { treeChanges } from './workspace-handoff-tree-files'
 
 /*
  * What a submodule's own index holds that none of its trees show: the flags of single files
@@ -44,6 +48,35 @@ function within(carry: SubmoduleCarry) {
   return `${carry.entry.path}/`
 }
 
+/** The paths that differ between two commits of the submodule; null when they cannot be read. */
+async function pathsBetween(carry: SubmoduleCarry, from: string, to: string) {
+  // In the source's repository, which has the handoff's commit before the target does.
+  const changes = await treeChanges(carry.entry.gitDir, from, to).catch(() => null)
+  return changes && new Set(changes.map((change) => change.path))
+}
+
+/**
+ * Refuses a checkout the handoff moves to another commit when a file that commit changes holds
+ * an edit of the target's own that Git is told not to look at. Git compares such a file with its
+ * index by its size and times alone before it writes over it, and the index has no record of
+ * the edit. Where the commits cannot be compared, any such edit is refused.
+ */
+async function refuseHiddenEditTheMoveChanges(carry: SubmoduleCarry, flags: IndexFlags) {
+  const { entry } = carry
+  const before = carry.target?.head ?? null
+  if (before === null || before === entry.head) return
+  // The checkout is clean, so its index is at its HEAD.
+  const edited = await editedFlaggedFiles({ workingPath: carry.folder, tree: before, flags })
+  if (edited.length === 0) return
+  const moved = await pathsBetween(carry, before, entry.head)
+  const inTheWay = edited.find((file) => moved === null || moved.has(file.path))
+  if (inTheWay === undefined) return
+  throw new WorkspaceHandoffSubmoduleRefusal('target-has-hidden-edit', entry.path, {
+    target: carry.workspace,
+    file: inTheWay.path,
+  })
+}
+
 /**
  * Reads what the target's checkout of one submodule holds that no tree shows, and refuses a file
  * there that would lose an edit of its own or is not on disk. This is before the apply's first
@@ -59,10 +92,9 @@ async function readHidden(carry: SubmoduleCarry) {
     ...(target.head !== null && target.head !== entry.head ? { checkedOutAt: target.head } : {}),
   })
   assertHiddenEditsFitTarget(edits, carry.workspace, within(carry))
-  const hidden: CarryHidden = {
-    flags: await readIndexFlags(carry.folder),
-    edits: hiddenEditsToWrite(edits).map((edit) => edit.path),
-  }
+  const flags = await readIndexFlags(carry.folder)
+  await refuseHiddenEditTheMoveChanges(carry, flags)
+  const hidden: CarryHidden = { flags, edits: hiddenEditsToWrite(edits).map((edit) => edit.path) }
   return { ...carry, hidden }
 }
 
