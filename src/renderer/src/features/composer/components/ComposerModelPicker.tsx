@@ -3,6 +3,7 @@ import { useChatStore } from '@/features/chat/state'
 import { ModelSelector } from '@/features/providers/components'
 import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state'
+import { useCatalogRereadOnFocus } from '../hooks/useCatalogRereadOnFocus'
 import { useComposerModel } from '../hooks/useComposerModel'
 import { useComposerProjectPath } from '../hooks/useComposerProjectPath'
 import { useRoutedModelName } from '../hooks/useRoutedModelName'
@@ -35,6 +36,7 @@ export function ComposerModelPicker() {
   const activeSessionId = useChatStore((s) => s.activeSessionId)
   const providerModels = useProviderStore((s) => s.providerModels)
   const composerModel = useComposerModel()
+  useCatalogRereadOnFocus(composerModel.model)
   // Also locked while a draft's first message creates its Session.
   const settingsLock = useSessionSettingsLock(activeSessionId)
 

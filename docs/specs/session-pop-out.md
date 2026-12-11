@@ -893,9 +893,3 @@ Besides the systems under "Status":
 A separate ADR that amends ADR 0030, 0031 and 0043: move Browser preview ownership and its native
 views between windows, make every persisted shell store safe for two writers, and keep app-wide
 monitors in the main window. Not before version 1 has real use.
-
-## Follow-ups
-
-Problems found while building the pop-out, left for changes of their own.
-
-- A provider catalog read before Pi's model registry settles shows stale models in both windows.
