@@ -1,14 +1,12 @@
 import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import * as SqlClient from 'effect/sql/SqlClient'
-import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
-import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { organizeSession } from '../../application/session-organization-service'
 import { startProcessHolding } from '../../services/git/__tests__/mutation-lock-other-process.test-support'
-import { GitSessionWorkspaceHandoffServiceLive } from '../git-session-workspace-handoff-service'
-import { makeSessionControlTestLayer } from './sqlite-session-control-test-layer'
+import {
+  handOffIntoExistingWorkspace,
+  SOURCE_WORKSPACE,
+} from './session-workspace-handoff-existing.test-support'
 import {
   createHandoffRepository,
   git,
@@ -16,10 +14,6 @@ import {
   REAL_GIT_TEST_TIMEOUT_MS,
   statusOf,
 } from './workspace-handoff-git.test-support'
-
-const SESSION = 'session-moving'
-const SOURCE_WORKSPACE = 'workspace-source'
-const TARGET_WORKSPACE = 'workspace-existing'
 
 const seen = vi.hoisted(() => {
   const state: {
@@ -101,78 +95,7 @@ describe('a handoff into an existing Workspace that is refused before it writes'
     await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
 
-  /** A Session that ran in the repository's own checkout, and the person's other checkout. */
-  function insertSessionAndWorkspaces(sql: SqlClient.SqlClient) {
-    return Effect.gen(function* () {
-      yield* sql`INSERT INTO sessions (id, project_path) VALUES (${SESSION}, ${repository})`
-      yield* sql`
-        INSERT INTO workspace_resources (
-          id, project_path, kind, working_path, lifecycle_state,
-          worktree_branch, worktree_start_from_origin, created_at, updated_at
-        ) VALUES
-          (${SOURCE_WORKSPACE}, ${repository}, ${'local'}, ${repository}, ${'ready'},
-           ${null}, ${0}, ${1000}, ${1000}),
-          (${TARGET_WORKSPACE}, ${repository}, ${'managed-worktree'}, ${target}, ${'ready'},
-           ${'existing'}, ${0}, ${1000}, ${1000})
-      `
-      yield* sql`
-        INSERT INTO session_workspace_bindings (session_id, workspace_id, bound_at)
-        VALUES (${SESSION}, ${SOURCE_WORKSPACE}, ${1000})
-      `
-      yield* sql`
-        INSERT INTO session_runs (id, session_id, status, created_at, updated_at)
-        VALUES (${'run-moving'}, ${SESSION}, ${'completed'}, ${1000}, ${1000})
-      `
-      yield* sql`
-        INSERT INTO session_control_states (
-          session_id, state_revision, active_run_id, queue_state, queue_revision, updated_at
-        ) VALUES (${SESSION}, ${0}, ${null}, ${'running'}, ${0}, ${1000})
-      `
-      // Only a node's existence is read, by the handoff's "does this Session have history" query.
-      yield* sql.unsafe(`CREATE TABLE IF NOT EXISTS session_nodes (
-        id TEXT PRIMARY KEY,
-        session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE
-      )`)
-    })
-  }
-
-  /** Hands the Session off into the other checkout, and reads what the Host then records. */
-  function handOff() {
-    const layer = makeSessionControlTestLayer(
-      path.join(temporaryRoot, 'moving.sqlite'),
-      undefined,
-      GitSessionWorkspaceHandoffServiceLive,
-    )
-    const request = {
-      contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-      requestId: 'moving-request',
-      idempotencyKey: 'moving-key',
-      command: {
-        operation: 'handoff',
-        sessionId: SESSION,
-        workspace: { mode: 'existing', workspaceId: TARGET_WORKSPACE },
-      },
-    } as const
-    return Effect.runPromise(
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient
-        yield* insertSessionAndWorkspaces(sql)
-        const { outcome } = yield* organizeSession({ callerId: 'local-user', request })
-        const workspaces = yield* sql<{
-          readonly lifecycle_state: string
-          readonly handoff_seed_state: string
-          readonly handoff_seed_ref: string | null
-        }>`
-          SELECT lifecycle_state, handoff_seed_state, handoff_seed_ref
-          FROM workspace_resources WHERE id = ${TARGET_WORKSPACE}
-        `
-        const bound = yield* sql<{ readonly workspace_id: string }>`
-          SELECT workspace_id FROM session_workspace_bindings WHERE session_id = ${SESSION}
-        `
-        return { outcome, targetWorkspace: workspaces[0], boundTo: bound[0]?.workspace_id }
-      }).pipe(Effect.provide(layer)),
-    )
-  }
+  const handOff = () => handOffIntoExistingWorkspace({ temporaryRoot, repository, target })
 
   /** The target Workspace as the Host keeps one nothing happened to. */
   const UNTOUCHED = { lifecycle_state: 'ready', handoff_seed_state: 'none', handoff_seed_ref: null }

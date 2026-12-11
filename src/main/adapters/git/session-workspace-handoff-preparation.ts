@@ -28,27 +28,36 @@ export function preparedWorkspaceId(input: {
 }
 
 /**
- * A refused handoff as the Session Host reports it. A submodule that cannot be carried gets a
- * code of its own instead of the caller's, and the sentence that names it goes to the log: a
- * rejected outcome carries a code and no text.
+ * A refused handoff as the Session Host reports it. A submodule that cannot be carried, and a
+ * repository another OpenWaggle process kept, get a code of their own instead of the caller's.
+ * The sentence goes to the client in the rejected outcome, and every refusal leaves a warning in
+ * the Host's log, so it can be found afterwards without the client.
  */
 export function handoffPreparationError(
   code: SessionWorkspaceHandoffPreparationError['code'],
   cause: unknown,
 ) {
-  // Nothing failed: another OpenWaggle process has the repository, and the handoff did not start.
-  if (cause instanceof GitMutationLockBusyError) {
-    return new SessionWorkspaceHandoffPreparationError({ code: 'workspace_repository_busy', cause })
+  if (cause instanceof WorkspaceHandoffSubmoduleRefusal) {
+    logger.warn('Workspace handoff refused for a submodule', {
+      submodule: cause.submodule,
+      reason: cause.reason,
+      message: cause.message,
+    })
+    return new SessionWorkspaceHandoffPreparationError({
+      code: 'workspace_submodule_refused',
+      cause,
+    })
   }
-  if (!(cause instanceof WorkspaceHandoffSubmoduleRefusal)) {
-    return new SessionWorkspaceHandoffPreparationError({ code, cause })
-  }
-  logger.warn('Workspace handoff refused for a submodule', {
-    submodule: cause.submodule,
-    reason: cause.reason,
-    message: cause.message,
+  const refused = new SessionWorkspaceHandoffPreparationError({
+    // Nothing failed: another OpenWaggle process has the repository, and the handoff did not start.
+    code: cause instanceof GitMutationLockBusyError ? 'workspace_repository_busy' : code,
+    cause,
   })
-  return new SessionWorkspaceHandoffPreparationError({ code: 'workspace_submodule_refused', cause })
+  logger.warn('Workspace handoff refused', {
+    code: refused.code,
+    message: cause instanceof Error ? cause.message : String(cause),
+  })
+  return refused
 }
 
 /**
