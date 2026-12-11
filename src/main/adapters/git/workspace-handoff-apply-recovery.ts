@@ -4,6 +4,7 @@ import {
   clearApplyMarker,
   dropRecordCommand,
   readApplyMarker,
+  writerMayBeRunning,
 } from './workspace-handoff-apply-marker'
 import { undoRefusedApply } from './workspace-handoff-apply-undo'
 import { removeLeftoverByteFiles } from './workspace-handoff-byte-files'
@@ -69,6 +70,11 @@ export async function recoverInterruptedApply(checkout: Checkout) {
   }
   const marker = record.marker ?? (await unreadableRecord(checkout, record.tree))
   if (marker === null) return
+  if (writerMayBeRunning(marker.writer)) {
+    throw new Error(
+      `Another OpenWaggle process (number ${String(marker.writer?.pid)}) is writing a handoff into the Workspace at ${checkout.workingPath}. Hand off again when it has finished. If the OpenWaggle that began it has stopped and its number went to another program, the handoff is taken back once that program ends.`,
+    )
+  }
   try {
     // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
     await undoSubmoduleCarries(await interruptedCarries({ ...checkout, marker }))

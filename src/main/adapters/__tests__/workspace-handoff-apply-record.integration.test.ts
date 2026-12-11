@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -132,6 +133,72 @@ describe('the record of a Workspace handoff apply that never finished', () => {
       await expect(app.apply(handoff)).rejects.toThrow(
         'Target Workspace became dirty before the handoff state was applied.',
       )
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /** Puts another writer on the record, as another OpenWaggle process would have written it. */
+  const writtenBy = (writer: { readonly pid: number; readonly started: number }) =>
+    rewriteRecord((recorded) => JSON.stringify({ ...Object(JSON.parse(recorded)), writer }))
+
+  it(
+    'names the process that writes it, and when that process started',
+    async () => {
+      const startedBy = Date.now()
+      await interruptedHandoff()
+      let writer: unknown
+      await rewriteRecord((recorded) => {
+        writer = Reflect.get(Object(JSON.parse(recorded)), 'writer')
+        return recorded
+      })
+
+      expect(writer).toEqual({ pid: process.pid, started: expect.any(Number) })
+      expect(Reflect.get(Object(writer), 'started')).toBeLessThanOrEqual(startedBy)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // An installed OpenWaggle and one run from a checkout each have a Session Host of their own.
+  it(
+    'does not take back an apply another OpenWaggle process is still writing',
+    async () => {
+      const handoff = await interruptedHandoff()
+      // The process that started this one is running, and is not this one.
+      await writtenBy({ pid: process.ppid, started: Date.now() })
+      const halfWritten = await everythingIn(target)
+
+      const app = await startApp()
+      await expect(app.apply(handoff)).rejects.toThrow(
+        `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into the Workspace at ${target}. Hand off again when it has finished.`,
+      )
+
+      await expect(everythingIn(target)).resolves.toEqual(halfWritten)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it.each([
+    [
+      'has ended',
+      () => ({ pid: spawnSync(process.execPath, ['--version']).pid, started: Date.now() }),
+    ],
+    ['started before the machine did', () => ({ pid: process.ppid, started: 1 })],
+  ])(
+    'takes back an apply whose process %s',
+    async (_why, writer) => {
+      const before = await everythingIn(target)
+      const handoff = await interruptedHandoff()
+      await writtenBy(writer())
+
+      const app = await startApp()
+      await app.capture({
+        projectPath: repository,
+        workingPath: target,
+        workspaceId: 'after-another-process',
+        incoming: handoff.snapshotRef,
+      })
+
+      await expect(everythingIn(target)).resolves.toEqual(before)
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

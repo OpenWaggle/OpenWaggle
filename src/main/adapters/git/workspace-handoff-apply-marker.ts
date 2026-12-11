@@ -1,3 +1,4 @@
+import { uptime } from 'node:os'
 import { parseJsonUnknown, safeDecodeUnknown, Schema, type SchemaType } from '@shared/schema'
 import { runGit } from './run-git'
 import { requiredGit, snapshotCommit, ZERO_OBJECT_ID } from './workspace-handoff-git'
@@ -25,6 +26,12 @@ const flagsSchema = Schema.Struct({
 })
 
 const markerSchema = Schema.Struct({
+  /**
+   * The process that wrote the record: its number, and when it started in milliseconds since
+   * 1970. Each OpenWaggle installation and profile has a Session Host of its own (ADR 0030), so
+   * two of them can hand off in one repository at once, and neither holds the other's lock.
+   */
+  writer: Schema.optionalKey(Schema.Struct({ pid: Schema.Number, started: Schema.Number })),
   /** The commit the checkout was at. */
   head: Schema.String,
   /** The handoff's snapshot commit. */
@@ -54,6 +61,35 @@ const markerSchema = Schema.Struct({
 
 export type ApplyMarker = SchemaType<typeof markerSchema>
 
+const MILLISECONDS_PER_SECOND = 1000
+/** A clock that was set, or a start read a moment late, moves a time by less than this. */
+const CLOCK_SLACK_MS = 60_000
+const PROCESS_STARTED = Date.now() - Math.round(process.uptime() * MILLISECONDS_PER_SECOND)
+
+function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    // The process is there and belongs to someone else.
+    return error instanceof Error && 'code' in error && error.code === 'EPERM'
+  }
+}
+
+/**
+ * Whether the apply that wrote a record may still be running, in another OpenWaggle process.
+ * This process holds the repository's mutation lock, so an apply of its own is not. A process
+ * that started before the machine did is gone, whoever has its number now. Otherwise the number
+ * decides: a program that got the number of an OpenWaggle that stopped keeps the record waiting
+ * until it ends.
+ */
+export function writerMayBeRunning(writer: ApplyMarker['writer']) {
+  if (writer === undefined || writer.pid === process.pid) return false
+  const machineStarted = Date.now() - Math.round(uptime() * MILLISECONDS_PER_SECOND)
+  if (writer.started < machineStarted - CLOCK_SLACK_MS) return false
+  return isRunning(writer.pid)
+}
+
 /**
  * Records that an apply of `snapshotRef` begins in `workingPath`: what the checkout is now, and
  * which submodules the apply carries into it. One at a time.
@@ -63,11 +99,12 @@ export async function writeApplyMarker(input: {
   readonly workingPath: string
   readonly snapshotRef: string
   readonly carries: readonly SubmoduleCarry[]
-  readonly checkout: Omit<ApplyMarker, 'snapshot' | 'submodules'>
+  readonly checkout: Omit<ApplyMarker, 'snapshot' | 'submodules' | 'writer'>
 }) {
   const { workingPath } = input
   const marker: ApplyMarker = {
     ...input.checkout,
+    writer: { pid: process.pid, started: PROCESS_STARTED },
     snapshot: await requiredGit(
       input.projectPath,
       ['rev-parse', `${input.snapshotRef}^{commit}`],
