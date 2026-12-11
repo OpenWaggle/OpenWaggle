@@ -400,7 +400,8 @@ Docked cards:
 - Opening a card focuses its first field or its title, never a decision, and a folded question keeps
   its answer (`useHeldAnswer`).
 - A fold toggle acts once in a click chain that starts on it, and for a second after its click only
-  a toggle takes a press where it was. Blur or a second with no click ends the chain (`useFoldDoubleClickGuard`).
+  a toggle takes a press where it was. A click held back there starts a chain of its own. Blur or a
+  second with no click ends a chain (`useFoldDoubleClickGuard`).
 - An opened card's decisions stay pinned and opaque at the dock's bottom (`DockedCardActions`), with
   0.375rem under them for touch (`pointer-coarse:pb-touch-edge`).
 - Its heading stays pinned at the dock's top (`DockedCardHeader`): "Needs decision" and the tool for
@@ -552,8 +553,7 @@ Worker link in a popped-out Queen opens in the main window.
 - The sidebar row: `popOut` on `SidebarSessionActions`, the hover icon
   (`features/sidebar/components/SessionRowPopOutButton.tsx`) and the row menu's item
   (`SessionPopOutMenuItem` in `SessionItemContextMenu`). The popped-out row shows Return to app.
-- The header button, `features/session-pop-out/components/PopOutSessionButton.tsx`, enabled with a
-  Session open.
+- The header's `features/session-pop-out/components/PopOutSessionButton.tsx`, with a Session open.
 - The command palette's "Pop out session", in
   `features/command-palette/lib/global-command-pop-out-items.tsx`.
 - `session.popOut` in the shortcut catalog, with no default keys (decision 16), handled in the main

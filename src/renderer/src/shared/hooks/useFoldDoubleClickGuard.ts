@@ -47,7 +47,9 @@ function pointIn(box: DOMRect | null, event: MouseEvent): box is DOMRect {
  * A second click slower than the system's double-click time starts a chain of its own, so within
  * `CHAIN_GAP_MS` of a toggle's click a press or click inside the box the toggle had, on anything
  * but a fold toggle, reaches nothing either: a question opened above an opened queue put a choice
- * where its Answer line's toggle was, and a click 700 ms after Answer checked that choice.
+ * where its Answer line's toggle was, and a click 700 ms after Answer checked that choice. Held back,
+ * such a click still starts its own chain, whose later clicks reach their controls once the second
+ * has passed.
  */
 export function useFoldDoubleClickGuard(dockRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -85,6 +87,9 @@ export function useFoldDoubleClickGuard(dockRef: RefObject<HTMLElement | null>) 
       previousClickAt = now
       if (moved) {
         stop(event)
+        // A held-back first click starts a chain that did not begin on a toggle, and the system
+        // counts its later clicks on from it. The toggle's box and time still hold.
+        if (event.detail === FIRST_CLICK_DETAIL) chainOnToggle = false
         return
       }
       if (event.detail === FIRST_CLICK_DETAIL) {

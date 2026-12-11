@@ -200,15 +200,47 @@ describe('a slower click on what moved under the toggle', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 
+  // The held-back click starts a chain the system goes on counting: 400 ms later its click is the
+  // second of that chain, which did not begin on a toggle.
   it('reaches its control more than a second after the toggle, past clicks held back', () => {
     const { onDismiss, dismiss, now } = clickToggleAt1s()
     now.mockReturnValue(1_700)
     fireEvent.click(dismiss, { detail: 1, clientX: 50, clientY: 20 })
     now.mockReturnValue(2_100)
 
-    fireEvent.click(dismiss, { detail: 1, clientX: 50, clientY: 20 })
+    fireEvent.click(dismiss, { detail: 2, clientX: 50, clientY: 20 })
 
     expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it("holds back the held-back click's next one while the toggle's second lasts", () => {
+    const { onDismiss, dismiss, now } = clickToggleAt1s()
+    now.mockReturnValue(1_700)
+    fireEvent.click(dismiss, { detail: 1, clientX: 50, clientY: 20 })
+    now.mockReturnValue(1_900)
+
+    fireEvent.click(dismiss, { detail: 2, clientX: 50, clientY: 20 })
+
+    expect(onDismiss).not.toHaveBeenCalled()
+  })
+
+  it('lets every later click of the chain a held-back click started reach its control', () => {
+    const { onDismiss, dismiss, now } = clickToggleAt1s()
+    now.mockReturnValue(1_700)
+    fireEvent.click(dismiss, { detail: 1, clientX: 50, clientY: 20 })
+
+    // When each later click of that chain comes, and its click count.
+    const later: readonly (readonly [number, number])[] = [
+      [2_100, 2],
+      [2_500, 3],
+      [2_900, 4],
+    ]
+    for (const [at, detail] of later) {
+      now.mockReturnValue(at)
+      fireEvent.click(dismiss, { detail, clientX: 50, clientY: 20 })
+    }
+
+    expect(onDismiss).toHaveBeenCalledTimes(3)
   })
 
   it('lets a fold toggle there act again', () => {
