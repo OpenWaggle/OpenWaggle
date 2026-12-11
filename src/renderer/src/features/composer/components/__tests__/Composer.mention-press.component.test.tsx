@@ -1,6 +1,7 @@
 import type { FileSuggestion } from '@shared/types/composer'
 import { SupportedModelId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import {
   $getRoot,
@@ -11,7 +12,8 @@ import {
 } from 'lexical'
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { usePreferencesStore } from '@/features/settings/state'
-import { renderWithQueryClient } from '@/test-utils/query-test-utils'
+import { createRendererQueryClient } from '@/queries/query-client'
+import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { useComposerStore } from '../../state/composer-store'
 import { Composer } from '../Composer'
 
@@ -38,8 +40,6 @@ vi.mock('@/shared/lib/ipc', async () => ({
     suggestFiles: vi.fn().mockResolvedValue([FILE]),
   }),
 }))
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
-
 function input() {
   return screen.getByRole('textbox', { name: 'Message input' })
 }
@@ -77,8 +77,11 @@ function press(target: HTMLElement) {
 
 async function renderWithMentionList() {
   const onSend = vi.fn()
-  renderWithQueryClient(
-    <Composer onSend={onSend} onEnqueue={vi.fn()} onCancel={vi.fn()} isLoading={false} />,
+  // In a real router, as in the app: the composer's slash commands navigate.
+  await renderInMemoryRouter(
+    <QueryClientProvider client={createRendererQueryClient()}>
+      <Composer onSend={onSend} onEnqueue={vi.fn()} onCancel={vi.fn()} isLoading={false} />
+    </QueryClientProvider>,
   )
   await waitFor(() => expect(getNearestEditorFromDOMNode(input())).not.toBeNull())
   typeAtEnd('Look at @ap')
