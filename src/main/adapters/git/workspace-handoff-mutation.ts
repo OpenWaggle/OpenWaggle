@@ -1,3 +1,4 @@
+import { access } from 'node:fs/promises'
 import {
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
   gitMutationChildBound,
@@ -5,6 +6,7 @@ import {
   runBoundedGitMutation,
 } from '../../services/git/git-mutation-bounds'
 import { runWithGitMutationLock } from '../../services/git/mutation-lock'
+import { runGit } from './run-git'
 import { STOPPED } from './workspace-handoff-submodule-carry'
 
 /**
@@ -16,24 +18,62 @@ import { STOPPED } from './workspace-handoff-submodule-carry'
  * The lock is not one a holder can take again: nothing called from `mutate` may take it.
  */
 export function asGitMutation<Result>(workingPath: string, mutate: () => Promise<Result>) {
-  return runWithGitMutationLock(workingPath, async () => {
-    // A caller that already runs under a mutation's limit keeps its own.
-    if (gitMutationChildBound(undefined) !== undefined) return mutate()
-    const { value, stopped } = await runBoundedGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
-      mutate().then(
-        (result) => ({ result, failure: null }),
-        (error: unknown) => ({
-          result: null,
-          failure: error instanceof Error ? error : new Error(String(error)),
-        }),
-      ),
+  return runWithGitMutationLock(workingPath, () =>
+    namingIndexLock(workingPath, () => bounded(mutate)),
+  )
+}
+
+/**
+ * Git writes a checkout's index under a lock file and refuses while one is there. A Git child
+ * that was killed while it held the lock leaves it for good, and then every handoff into that
+ * checkout fails on it. Whether it is there is read from the folder, not from Git's sentence,
+ * which is in the person's language. The file is named and left: a Git of the person's own may
+ * be running, and only they can know.
+ */
+async function namingIndexLock<Result>(workingPath: string, mutate: () => Promise<Result>) {
+  try {
+    return await mutate()
+  } catch (failure) {
+    const located = await runGit(workingPath, [
+      'rev-parse',
+      '--path-format=absolute',
+      '--git-path',
+      'index.lock',
+    ]).catch(() => null)
+    const lock = located?.code === 0 ? located.stdout.trim() : ''
+    const held =
+      lock !== '' &&
+      (await access(lock).then(
+        () => true,
+        () => false,
+      ))
+    // A refusal of a class of its own is read by its class: it stays what it is.
+    if (!held || !(failure instanceof Error) || failure.name !== 'Error') throw failure
+    throw new Error(
+      `${failure.message}\nGit's lock file ${lock} is in the way: a Git command is running in that checkout, or one was stopped while it held the lock. Once no Git runs there, delete that file and hand off again.`,
+      { cause: failure },
     )
-    if (value.failure === null) return value.result
-    if (stopped === null) throw value.failure
-    const why =
-      stopped === 'limit'
-        ? STOPPED
-        : gitMutationStopMessage(stopped, GIT_LOCAL_MUTATION_CHILD_LIMIT_MS)
-    throw new Error(`${value.failure.message}\n${why}`, { cause: value.failure })
-  })
+  }
+}
+
+/** With each Git child stopped at the limit of a local mutation, and a refusal that says so. */
+async function bounded<Result>(mutate: () => Promise<Result>) {
+  // A caller that already runs under a mutation's limit keeps its own.
+  if (gitMutationChildBound(undefined) !== undefined) return mutate()
+  const { value, stopped } = await runBoundedGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+    mutate().then(
+      (result) => ({ result, failure: null }),
+      (error: unknown) => ({
+        result: null,
+        failure: error instanceof Error ? error : new Error(String(error)),
+      }),
+    ),
+  )
+  if (value.failure === null) return value.result
+  if (stopped === null) throw value.failure
+  const why =
+    stopped === 'limit'
+      ? STOPPED
+      : gitMutationStopMessage(stopped, GIT_LOCAL_MUTATION_CHILD_LIMIT_MS)
+  throw new Error(`${value.failure.message}\n${why}`, { cause: value.failure })
 }

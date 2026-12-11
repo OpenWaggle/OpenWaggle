@@ -135,4 +135,40 @@ describe('the record of a Workspace handoff apply that never finished', () => {
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
+
+  // Git leaves `index.lock` behind when it is killed while it writes the index.
+  it(
+    'names the lock file a stopped Git left, leaves it, and applies once the person deleted it',
+    async () => {
+      await git(repository, ['add', 'new.txt'])
+      const lock = await git(target, [
+        'rev-parse',
+        '--path-format=absolute',
+        '--git-path',
+        'index.lock',
+      ])
+      await fs.writeFile(lock, '')
+      const app = await startApp()
+      const handoff = {
+        projectPath: repository,
+        workingPath: target,
+        ...(await app.capture({
+          projectPath: repository,
+          workingPath: repository,
+          workspaceId: 'locked',
+        })),
+      }
+
+      await expect(app.apply(handoff)).rejects.toThrow(
+        `Git's lock file ${lock} is in the way: a Git command is running in that checkout, or one was stopped while it held the lock. Once no Git runs there, delete that file and hand off again.`,
+      )
+      await expect(fs.readFile(lock, 'utf8')).resolves.toBe('')
+      await expect(recordIn(target)).resolves.toBe('')
+
+      await fs.rm(lock)
+      await app.apply(handoff)
+      await expect(statusOf(target)).resolves.toBe(await statusOf(repository))
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
 })
