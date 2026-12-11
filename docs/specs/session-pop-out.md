@@ -174,9 +174,9 @@ project, Session, workspace and branch), so the controller carries them and a wi
 - The giving window marks the attachments (`markAttachmentsSubmitted`), so its store neither
   releases their previews nor discards their copies on the Session Host
   (`composer-attachment-lifecycle.ts`).
-- Every argument has a schema. A Session's drafts together hold at most
-  `SESSION_INPUT_LIMITS.persistedTextBytes` of text, 256 attachments and one largest image of
-  preview bytes (`SESSION_DRAFT_HANDOVER_LIMITS`).
+- Every argument has a schema, which caps a Session's drafts at 256 and a draft's attachments at 64.
+  Together they hold at most `SESSION_INPUT_LIMITS.persistedTextBytes` of text, 256 attachments and
+  one largest image of preview bytes: the totals (`SESSION_DRAFT_HANDOVER_LIMITS`).
 
 The flows:
 
@@ -548,10 +548,10 @@ Worker link in a popped-out Queen opens in the main window.
 
 ### Entry points and shortcuts
 
-- `usePopOutSession` (`features/session-pop-out/hooks/usePopOutSession.ts`) pops a Session out from
-  the main window, or says "Could not pop out this session." Drafts too large to move, on their
-  own (checked before it asks) or with a waiting return (which it then files), get "This session's
-  drafts are too large to move together. Send or shorten a draft, then pop out again."
+- `usePopOutSession` (`features/session-pop-out/hooks/`) pops a Session out. Drafts past the totals
+  on their own (checked before it asks), or past any bound with a waiting return (then filed), get
+  "This session's drafts are too large to move together. Send or shorten a draft, then pop out
+  again." Past only a cap on their own, they get "Could not pop out this session."
 - The sidebar row: `popOut` on `SidebarSessionActions`, the hover icon
   (`features/sidebar/components/SessionRowPopOutButton.tsx`) and the row menu's item
   (`SessionPopOutMenuItem` in `SessionItemContextMenu`). The popped-out row shows Return to app.
