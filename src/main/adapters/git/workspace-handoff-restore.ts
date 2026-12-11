@@ -1,4 +1,6 @@
 import { recoverInterruptedApply } from './workspace-handoff-apply-recovery'
+import { recreateFolders } from './workspace-handoff-empty-folders'
+import { readSnapshotEmptyFolders } from './workspace-handoff-manifest'
 import { asGitMutation } from './workspace-handoff-mutation'
 import { planHiddenEdits, takeBackHiddenEdits } from './workspace-handoff-hidden-edits'
 import { indexFlagsInPlace, planIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
@@ -60,14 +62,16 @@ async function restoreSeed(input: SeedRestore) {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed after the handoff state was applied.')
   }
-  const [current, applied, target, submodules, flags, hiddenEdits] = await Promise.all([
-    workspaceTrees(input.workingPath),
-    snapshotTrees(input.projectPath, input.appliedSnapshotRef, 'applied handoff'),
-    snapshotTrees(input.projectPath, input.targetSnapshotRef, 'target rollback'),
-    planSubmoduleRollback(input),
-    planIndexFlags({ ...input, snapshotRef: input.targetSnapshotRef }),
-    hiddenEditsOfHandoff(input),
-  ])
+  const [current, applied, target, submodules, flags, hiddenEdits, emptyFolders] =
+    await Promise.all([
+      workspaceTrees(input.workingPath),
+      snapshotTrees(input.projectPath, input.appliedSnapshotRef, 'applied handoff'),
+      snapshotTrees(input.projectPath, input.targetSnapshotRef, 'target rollback'),
+      planSubmoduleRollback(input),
+      planIndexFlags({ ...input, snapshotRef: input.targetSnapshotRef }),
+      hiddenEditsOfHandoff(input),
+      readSnapshotEmptyFolders(input.projectPath, input.targetSnapshotRef),
+    ])
   // No tree shows an edit Git is told not to look at, so the ones the handoff wrote go back by
   // name, where they still hold its bytes, as the target's own snapshot has the files.
   const takeBackEdits = () =>
@@ -105,6 +109,8 @@ async function restoreSeed(input: SeedRestore) {
     operation: 'Workspace handoff rollback worktree patch',
   })
   await takeBackEdits()
+  // Taking a file out of a folder that held nothing before the apply took the folder with it.
+  await recreateFolders(input.workingPath, emptyFolders)
   if (!sameTrees(await workspaceTrees(input.workingPath), target)) {
     throw new Error('Target Workspace did not match its snapshot after handoff rollback.')
   }

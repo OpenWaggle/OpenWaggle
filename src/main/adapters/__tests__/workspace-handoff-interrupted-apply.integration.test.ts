@@ -140,7 +140,7 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
         projectPath: repository,
         workingPath: target,
         workspaceId: `after-${String(everyStep.findIndex(([name]) => name === step))}`,
-        role: 'target',
+        incoming: handoff.snapshotRef,
       })
       await expect(everythingIn(target)).resolves.toEqual(before)
       await expect(recordIn(target)).resolves.toBe('')
@@ -186,11 +186,16 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
     'is taken back by a rollback, which then finds the target already as it was',
     async () => {
       const first = await startApp()
+      const source = await first.capture({
+        projectPath: repository,
+        workingPath: repository,
+        workspaceId: 'interrupted',
+      })
       const targetSeed = await first.capture({
         projectPath: repository,
         workingPath: target,
         workspaceId: 'interrupted-target',
-        role: 'target',
+        incoming: source.snapshotRef,
       })
       const before = await everythingIn(target)
       const handoff = await quitAfter('submodule lib handoff worktree patch')

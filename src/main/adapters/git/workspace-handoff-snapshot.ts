@@ -1,6 +1,7 @@
 import { runGit } from './run-git'
 import { applySeed, type SeedApply } from './workspace-handoff-apply'
 import { recoverInterruptedApplyUnlocked } from './workspace-handoff-apply-recovery'
+import { emptyFoldersOnPaths } from './workspace-handoff-empty-folders'
 import { snapshotCommits } from './workspace-handoff-file-bytes'
 import {
   requiredGit,
@@ -19,8 +20,8 @@ import {
   releaseRecordedSubmoduleSeeds,
   releaseSubmoduleSeeds,
 } from './workspace-handoff-submodule-capture'
-import type { WorkspaceRole } from './workspace-handoff-submodule-refusal'
 import { submoduleLinks } from './workspace-handoff-submodule-state'
+import { treeChanges } from './workspace-handoff-tree-files'
 
 export interface WorkspaceHandoffSeed {
   readonly sourceHead: string
@@ -52,8 +53,11 @@ export async function captureWorkspaceHandoffSeed(input: {
   readonly projectPath: string
   readonly workingPath: string
   readonly workspaceId: string
-  /** The part this Workspace has in the handoff, for a refusal's sentence; the source unless said. */
-  readonly role?: WorkspaceRole
+  /**
+   * The snapshot that is about to be applied here, when this Workspace is a handoff's target and
+   * is captured so that the handoff can be rolled back.
+   */
+  readonly incoming?: string
 }) {
   // The checkout is read here: an apply into it that never finished is taken back first.
   await recoverInterruptedApplyUnlocked(input)
@@ -68,7 +72,7 @@ export async function captureWorkspaceHandoffSeed(input: {
   const submodules = await captureSubmoduleSeeds({
     workingPath: input.workingPath,
     workspaceId: input.workspaceId,
-    role: input.role ?? 'source',
+    role: input.incoming === undefined ? 'source' : 'target',
     // By tree, so trees that are equal, as HEAD's and a clean index's are, are listed once.
     links: await submoduleLinks(input.workingPath, {
       head: await requiredGit(
@@ -96,7 +100,19 @@ async function anchorSnapshot(input: {
   readonly sourceHead: string
   readonly trees: Trees
   readonly submodules: readonly SubmoduleEntry[]
+  readonly incoming?: string
 }) {
+  // Git knows no folder that holds nothing, so no tree of this snapshot has the ones the
+  // incoming handoff will write into. The rollback makes again the ones its patches remove.
+  const emptyFolders =
+    input.incoming === undefined
+      ? []
+      : await emptyFoldersOnPaths(
+          input.workingPath,
+          (await treeChanges(input.projectPath, `${input.incoming}^^`, input.incoming)).map(
+            (change) => change.path,
+          ),
+        )
   const worktreeCommit = await snapshotCommits({
     workingPath: input.workingPath,
     head: input.sourceHead,
@@ -104,6 +120,7 @@ async function anchorSnapshot(input: {
     message: snapshotMessage(SNAPSHOT_WORKTREE_SUBJECT, {
       checkout: input.workingPath,
       submodules: input.submodules,
+      emptyFolders,
     }),
     label: 'Workspace',
     withHiddenEdits: true,

@@ -37,6 +37,11 @@ const manifestSchema = Schema.Struct({
   /** The folder of the captured checkout, as its Workspace names it. Absent before it was kept. */
   checkout: Schema.optionalKey(Schema.String),
   submodules: Schema.Array(submoduleEntrySchema),
+  /**
+   * The folders of the checkout that held nothing and that the handoff about to be applied into
+   * it writes into, from its top. Only the snapshot of a handoff's target has them.
+   */
+  emptyFolders: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 
 export type SubmoduleEntry = SchemaType<typeof submoduleEntrySchema>
@@ -52,7 +57,11 @@ export function isCarried(entry: SubmoduleEntry): entry is CarriedSubmodule {
 /** A snapshot commit's message: its subject, then the manifest. */
 export function snapshotMessage(
   subject: string,
-  manifest: { readonly checkout: string; readonly submodules: readonly SubmoduleEntry[] },
+  manifest: {
+    readonly checkout: string
+    readonly submodules: readonly SubmoduleEntry[]
+    readonly emptyFolders: readonly string[]
+  },
 ) {
   return `${subject}\n\n${JSON.stringify(manifest)}`
 }
@@ -94,4 +103,9 @@ export async function readSnapshotSubmodules(projectPath: string, snapshot: stri
 export async function readSnapshotCheckout(projectPath: string, snapshot: string) {
   const manifest = await readManifest(projectPath, snapshot).catch(() => null)
   return manifest?.checkout ?? null
+}
+
+/** The empty folders a target's snapshot records for its rollback; none when it records none. */
+export async function readSnapshotEmptyFolders(projectPath: string, snapshot: string) {
+  return (await readManifest(projectPath, snapshot))?.emptyFolders ?? []
 }
