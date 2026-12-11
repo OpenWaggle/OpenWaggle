@@ -217,6 +217,22 @@ describe('popping out again before the returned drafts are filed', () => {
 
     await expect(readReturned()).resolves.toEqual(before)
   })
+
+  // Given back under a new return, they no longer matched the one the main window had read, and
+  // its take of that return let none of them go.
+  it('leaves the same return waiting when a pop-out with no drafts of its own does not open', async () => {
+    await returnedFrom('came back')
+    const before = await readReturned()
+    harness.shell.openPopOutWindow.mockImplementationOnce(() => {
+      throw new Error('No window')
+    })
+
+    await expect(
+      invoke('session-pop-out:open', fromMain(), { sessionId: SESSION }),
+    ).rejects.toThrow()
+
+    await expect(readReturned()).resolves.toEqual(before)
+  })
 })
 
 describe('a draft sync from a window being destroyed', () => {

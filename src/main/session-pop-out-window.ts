@@ -138,13 +138,11 @@ export function openWithDrafts(
 ) {
   const putBack = request.drafts
     ? drafts.keepGivenUp(request.sessionId, request.drafts, request.filedReturnId)
-    : null
-  if (!request.drafts) drafts.claim(request.sessionId, request.filedReturnId)
+    : drafts.claim(request.sessionId, request.filedReturnId)
   try {
     return openPopOut(request, dependencies)
   } catch (error) {
-    if (putBack) putBack()
-    else drafts.markReturned(request.sessionId)
+    putBack()
     throw error
   }
 }

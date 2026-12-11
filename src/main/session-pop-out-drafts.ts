@@ -111,6 +111,17 @@ export function createSessionPopOutDraftStore() {
     })
   }
 
+  /** What puts `sessionId`'s drafts back as they are now, for an open that fails. */
+  function putBackAsNow(sessionId: SessionId) {
+    const before = { latest: latest.get(sessionId), returned: returned.get(sessionId) }
+    return () => {
+      if (before.latest === undefined) latest.delete(sessionId)
+      else latest.set(sessionId, before.latest)
+      if (before.returned === undefined) returned.delete(sessionId)
+      else returned.set(sessionId, before.returned)
+    }
+  }
+
   return {
     keep,
 
@@ -121,30 +132,29 @@ export function createSessionPopOutDraftStore() {
      * was, for an open that fails.
      */
     keepGivenUp(sessionId: SessionId, handover: SessionDraftHandover, filedReturnId?: number) {
-      const before = { latest: latest.get(sessionId), returned: returned.get(sessionId) }
+      const putBack = putBackAsNow(sessionId)
+      const waiting = returned.get(sessionId)
       const back =
-        before.returned !== undefined && before.returned.returnId !== filedReturnId
-          ? before.latest
+        waiting !== undefined && waiting.returnId !== filedReturnId
+          ? latest.get(sessionId)
           : undefined
       keep(sessionId, back === undefined ? handover : joinedWithReturned(handover, back))
-      return () => {
-        if (before.latest === undefined) latest.delete(sessionId)
-        else latest.set(sessionId, before.latest)
-        if (before.returned === undefined) returned.delete(sessionId)
-        else returned.set(sessionId, before.returned)
-      }
+      return putBack
     },
 
     /**
      * A Session pops out: drafts that came back from an earlier pop-out and that the main window
      * has not taken yet go with it again. Not the return the main window says it filed
-     * (`filedReturnId`): it has those drafts, or sent them.
+     * (`filedReturnId`): it has those drafts, or sent them. Answers what puts them back as they
+     * were, the same return, for an open that fails.
      */
     claim(sessionId: SessionId, filedReturnId?: number) {
+      const putBack = putBackAsNow(sessionId)
       const filed =
         filedReturnId !== undefined && returned.get(sessionId)?.returnId === filedReturnId
       returned.delete(sessionId)
       if (filed) latest.delete(sessionId)
+      return putBack
     },
 
     read(sessionId: SessionId) {
