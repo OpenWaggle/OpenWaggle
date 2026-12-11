@@ -896,6 +896,5 @@ Problems found while building the pop-out, left for changes of their own.
 - A provider catalog read before Pi's model registry settles shows stale models in both windows.
 - Arriving replies log "ResizeObserver loop completed with undelivered notifications".
 - A click outside an open menu closes it and also acts on what is under the pointer.
-- The Files editor's language and encoding menus never show, because the toolbar clips them.
 - The main window's composer toolbar overlaps itself at 800 × 600 at 125% with a mouse.
 - Settings > Archived items closes a pop-out even when the Host skipped its Session.
