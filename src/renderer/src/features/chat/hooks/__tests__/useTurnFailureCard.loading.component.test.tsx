@@ -5,7 +5,11 @@ import type { UIMessage } from '@shared/types/chat-ui'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/shared/lib/ipc', () => ({ api: { getHomeDirectory: () => '/Users/qa' } }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    getHomeDirectory: () => '/Users/qa',
+  }),
+}))
 
 /*
  * The card's code (the Host's redaction, the stored dismissals) loads the first time a window
@@ -88,6 +92,35 @@ describe('the card before its code has loaded', () => {
 
     await vi.waitFor(() => expect(result.current.error).toBeDefined())
     expect(result.current.error?.message).not.toMatch(/sk-livesecret/)
+    warn.mockRestore()
+  })
+
+  // Its Dismiss waited for the code, which never came: the card stayed and the button did nothing.
+  it("hides a Run error's card at its Dismiss when the code does not load", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.resetModules()
+    vi.doMock('../../lib/durable-turn-failure', () => {
+      throw new Error('Failed to fetch dynamically imported module')
+    })
+    const { useTurnFailureCard } = await import('../useTurnFailureCard')
+    const live = new Error('Provider is temporarily unavailable')
+    const { result } = renderHook(() => useTurnFailureCard(SESSION_ID, live, [], {}, true))
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled())
+
+    act(() => result.current.dismiss())
+
+    expect(result.current.error).toBe(live)
+    expect(result.current.dismissedError).toBe(live.message)
+    // The Dismiss asked for the code again, which did not load either.
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(2))
+
+    // Another view of a failure loads the code later: the card stays dismissed.
+    vi.doUnmock('../../lib/durable-turn-failure')
+    const restored = renderHook(() =>
+      useTurnFailureCard(SESSION_ID, undefined, [failedReply], {}, true),
+    )
+    await vi.waitFor(() => expect(restored.result.current.error).toBeDefined())
+    expect(result.current.dismissedError).toBe(live.message)
     warn.mockRestore()
   })
 })

@@ -2,7 +2,7 @@ import type { SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import { classifyErrorMessage } from '@shared/types/errors'
 import type { WaggleMessageMetadata } from '@shared/types/waggle'
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import type * as TurnFailureCardModule from '../lib/durable-turn-failure'
@@ -80,8 +80,11 @@ export function useTurnFailureCard(
     liveError || endsInError ? subscribeLoading : subscribeNothing,
     cardCodeSnapshot,
   )
+  // A Run error dismissed here, which stays dismissed when the code does not load to store it.
+  const [dismissedHere, setDismissedHere] = useState<Error | null>(null)
+  const liveDismissedHere = liveError !== undefined && dismissedHere === liveError
   if (cardCode) {
-    return (
+    const card =
       cardCode.cardFor(
         sessionId,
         liveError,
@@ -90,15 +93,20 @@ export function useTurnFailureCard(
         classifyErrorMessage,
         api,
       ) ?? NO_CARD
-    )
+    return liveDismissedHere && card.error === liveError
+      ? { ...card, dismissedError: liveError.message }
+      : card
   }
-  // A Run error this window received shows at once, as before; its Dismiss waits for the code.
+  // A Run error this window received shows at once, as before; its Dismiss hides it at once and
+  // is stored once the code loads.
   return liveError
     ? {
         error: liveError,
-        dismissedError: null,
-        dismiss: () =>
-          void loadCardCode().then((loaded) => loaded?.dismissLiveError(sessionId, liveError)),
+        dismissedError: liveDismissedHere ? liveError.message : null,
+        dismiss: () => {
+          setDismissedHere(liveError)
+          void loadCardCode().then((loaded) => loaded?.dismissLiveError(sessionId, liveError))
+        },
       }
     : NO_CARD
 }
