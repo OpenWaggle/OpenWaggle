@@ -35,7 +35,7 @@ describe('a Workspace handoff between checkouts of which one does not read modes
 
   describe('into a target with core.fileMode off', () => {
     const noModes = () =>
-      `The target Workspace (${target}) does not read a file's executable bit from disk (core.fileMode is off there), so Git knows a file as executable there only where its index says so.`
+      `The target Workspace (the worktree of branch existing) does not read a file's executable bit from disk (core.fileMode is off there), so Git knows a file as executable there only where its index says so.`
     const stage =
       'Stage the file in the source with "git add", or turn core.fileMode on in the target, then hand off again.'
 

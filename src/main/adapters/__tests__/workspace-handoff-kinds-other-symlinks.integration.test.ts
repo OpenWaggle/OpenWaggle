@@ -34,7 +34,7 @@ describe('a Workspace handoff between checkouts of which one makes no symbolic l
 
   describe('into a target with core.symlinks off', () => {
     const noLinks = () =>
-      `The target Workspace (${target}) makes no symbolic links (core.symlinks is off there), so Git reads a link there only where its index names one.`
+      `The target Workspace (the worktree of branch existing) makes no symbolic links (core.symlinks is off there), so Git reads a link there only where its index names one.`
     const stage =
       'Stage the file in the source with "git add", or turn core.symlinks on in the target, then hand off again.'
 
