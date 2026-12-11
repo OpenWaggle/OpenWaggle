@@ -53,10 +53,21 @@ export function adoptAttachmentPreview(attachmentId: string, bytes: Uint8Array, 
   keepPreview(attachmentId, new Blob([new Uint8Array(bytes)], { type: mimeType }))
 }
 
+/**
+ * Preview URLs a message released. The optimistic message keeps its image part after the URL is
+ * revoked, and a Session shown again before the Host's images load would draw it once more.
+ */
+const releasedMessagePreviewUrls = new Set<string>()
+
 export function releaseMessageImagePreviewUrls(message: Pick<UIMessage, 'parts'>) {
   for (const part of message.parts) {
     if (part.type === 'image' && part.source.value.startsWith('blob:')) {
+      releasedMessagePreviewUrls.add(part.source.value)
       URL.revokeObjectURL(part.source.value)
     }
   }
+}
+
+export function isMessagePreviewUrlReleased(url: string) {
+  return releasedMessagePreviewUrls.has(url)
 }

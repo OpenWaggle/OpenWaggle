@@ -891,7 +891,6 @@ monitors in the main window. Not before version 1 has real use.
 
 Problems found while building the pop-out, left for changes of their own.
 
-- After a Session switch, a sent image's revoked `blob:` preview is broken until the Host's loads.
 - A failed turn's error card and Retry are lost on a Session switch, reload, pop-out or return.
 - In the composer, the second Up repeats the recalled prompt instead of going back further.
 - Edit on a queued message leaves focus on the Edit button, so typing goes nowhere.
