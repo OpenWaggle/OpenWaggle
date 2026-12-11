@@ -18,10 +18,11 @@ export type UpdateRestartChoice = 'when-idle' | 'now' | 'cancel'
  */
 export type UpdateRestartState = 'installable' | 'pending' | 'none'
 
-export interface UpdateRestartDependencies {
+/** `Asker`: who pressed Restart to update, passed to `chooseRestart` so it can ask there. */
+export interface UpdateRestartDependencies<Asker = void> {
   /** Active agent runs and compactions across every Session the Session Host owns. */
   readonly countActiveRuns: () => Promise<number>
-  readonly chooseRestart: (activeRuns: number) => Promise<UpdateRestartChoice>
+  readonly chooseRestart: (activeRuns: number, askedBy: Asker) => Promise<UpdateRestartChoice>
   /** Stops active runs and compactions through normal cancellation, recording them as interrupted. */
   readonly interruptActiveRuns: () => Promise<void>
   readonly updateState: () => UpdateRestartState
@@ -34,7 +35,9 @@ export interface UpdateRestartDependencies {
   readonly logError: (message: string, error: unknown) => void
 }
 
-export function createUpdateRestartController(dependencies: UpdateRestartDependencies) {
+export function createUpdateRestartController<Asker = void>(
+  dependencies: UpdateRestartDependencies<Asker>,
+) {
   let waitGeneration = 0
   let waiting = false
   let choosing = false
@@ -125,7 +128,7 @@ export function createUpdateRestartController(dependencies: UpdateRestartDepende
   }
 
   /** The Restart to update action. */
-  const requestRestart = async () => {
+  const requestRestart = async (askedBy: Asker) => {
     if (waiting || choosing || restarting || dependencies.updateState() !== 'installable') return
     const activeRuns = await dependencies.countActiveRuns()
     if (activeRuns === 0) {
@@ -133,7 +136,7 @@ export function createUpdateRestartController(dependencies: UpdateRestartDepende
       return
     }
     choosing = true
-    const choice = await dependencies.chooseRestart(activeRuns).finally(() => {
+    const choice = await dependencies.chooseRestart(activeRuns, askedBy).finally(() => {
       choosing = false
     })
     if (choice === 'cancel') return

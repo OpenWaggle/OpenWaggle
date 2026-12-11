@@ -37,9 +37,12 @@ const { closeDeletedSessionPopOut, installSessionPopOutAccess } =
   await import('../../session-pop-out-access')
 const { sessionRemovalChannels } = await import('../../session-pop-out-removal')
 const { registerSessionDetailsHandlers } = await import('../session-details-handler')
+const { registerSessionsHandlers } = await import('../sessions-handler')
 registerSessionDetailsHandlers()
+registerSessionsHandlers()
 
 const POPPED_OUT = SessionId('popped-out')
+const DESKTOP_UNAVAILABLE = 'An attached OpenWaggle desktop is required for this operation.'
 const closed: { sessionId: SessionId; reason: PopOutCloseReason }[] = []
 const released: SessionId[] = []
 
@@ -88,13 +91,23 @@ describe('the user removes the popped-out Session from a window', () => {
     },
   )
 
-  it('keeps the drafts of a Session deleted elsewhere once a refused delete settled', async () => {
-    fakes.host.mockRejectedValueOnce(new Error('Host refused'))
+  // Regression: a delete confirmed after a long native dialog failed with this error, and the
+  // pop-out must still be open, with its drafts, as a Session not popped out keeps its row.
+  it.each([
+    ['sessions:delete', POPPED_OUT],
+    ['sessions:archive', POPPED_OUT],
+    ['sessions:delete-archived-sessions', [POPPED_OUT]],
+    [
+      'sessions:set-archived-items',
+      { archived: true, items: [{ ref: { kind: 'session', sessionId: POPPED_OUT } }] },
+    ],
+  ])('%s refused by the Host leaves the pop-out open with its drafts', async (channel, request) => {
+    fakes.host.mockRejectedValueOnce(new Error(DESKTOP_UNAVAILABLE))
 
-    await expect(invoke('sessions:delete', POPPED_OUT)).rejects.toThrow('Host refused')
+    await expect(invoke(channel, request)).rejects.toThrow(DESKTOP_UNAVAILABLE)
     expect(closed).toEqual([])
+    expect(released).toEqual([])
 
-    // Later, deleted by something else (a Hive cleanup): its drafts go to New session.
     closeDeletedSessionPopOut(POPPED_OUT)
     await vi.waitFor(() =>
       expect(closed).toEqual([{ sessionId: POPPED_OUT, reason: 'session-gone' }]),

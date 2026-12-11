@@ -231,6 +231,10 @@ The flows:
    - While the user's delete runs, every Session the Host deletes counts as the user's, so a deleted
      Queen's popped-out Worker is discarded. A mark lasts until 5 s after the Host answers
      (`USER_REMOVAL_EVENT_GRACE_MS`), and at most 60 s (`USER_REMOVAL_MARK_MS`).
+   - The confirm before a delete opens on the window that asked, the pop-out included
+     (`dialog:confirm`), as a sheet on macOS. A confirm with no window ran a modal loop on macOS
+     that held the main process, so the Session Host's 15 s desktop lease lapsed and a delete
+     confirmed after it failed.
 
 **Channels.** Each channel checks its caller's window role (`windowRoleOf`) before it decodes its
 argument, and refuses any other caller (`ipc/session-pop-out-handler.ts`). The main process wrote
