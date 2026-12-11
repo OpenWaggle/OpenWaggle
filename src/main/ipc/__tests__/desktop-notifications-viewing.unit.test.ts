@@ -3,18 +3,22 @@ import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
 import { registerMainWindow, registerPopOutWindow } from '../../app-windows'
+import type { DesktopWindow } from '../../ports/desktop-shell/desktop-windows'
 import type { RendererSurface } from '../../ports/desktop-shell/renderer-surfaces'
 import { required } from '../../test-support/required'
 
 /*
- * `desktop-notifications:set-viewing-session` through its handler. Only a renderer window reports,
- * checked before anything it sent is decoded.
+ * `desktop-notifications:set-viewing-session` through its handler, into the real notification
+ * audience. Only a renderer window reports, checked before anything it sent is decoded.
  */
-const fakes = vi.hoisted(() => ({
-  listeners: new Map<string, (event: unknown, ...args: unknown[]) => void>(),
-  setWindowViewingSession: vi.fn(),
-  decoded: vi.fn(),
-}))
+const fakes = vi.hoisted(() => {
+  const focus: { window: DesktopWindow | null } = { window: null }
+  return {
+    listeners: new Map<string, (event: unknown, ...args: unknown[]) => void>(),
+    decoded: vi.fn(),
+    focus,
+  }
+})
 
 vi.mock('electron', () => ({
   ipcMain: {
@@ -27,15 +31,17 @@ vi.mock('../../gui-runtime', () => ({
   runGuiEffect: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromise(effect),
   runGuiEffectExit: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromiseExit(effect),
 }))
-vi.mock('../../desktop-notification-audience', () => ({
-  setWindowViewingSession: fakes.setWindowViewingSession,
-}))
 vi.mock('../../desktop-notification-presenter', () => ({
   desktopNotificationPermissionStatus: vi.fn(),
   requestDesktopNotificationPermission: vi.fn(),
   sendTestDesktopNotification: vi.fn(),
 }))
-vi.mock('../../desktop-ui', () => ({ openSystemNotificationSettings: vi.fn() }))
+// The window with keyboard focus, which only Electron knows.
+vi.mock('../../desktop-ui', () => ({
+  openSystemNotificationSettings: vi.fn(),
+  getFocusedBrowserWindow: () => fakes.focus.window,
+  getFocusedRendererWindow: () => fakes.focus.window,
+}))
 vi.mock('../../application/settings-operations', () => ({ getSettingsOperation: vi.fn() }))
 // Every decode the handler makes is recorded, so a test sees whether it decoded at all.
 vi.mock('@shared/schema', async (importOriginal) => {
@@ -58,6 +64,7 @@ vi.mock('@shared/schema', async (importOriginal) => {
 })
 
 const { registerDesktopNotificationsHandlers } = await import('../desktop-notifications-handler')
+const { desktopNotificationAudience } = await import('../../desktop-notification-audience')
 registerDesktopNotificationsHandlers()
 
 function report(sender: RendererSurface, sessionId: unknown) {
@@ -78,9 +85,15 @@ function openWindow() {
   return fake
 }
 
+/** The Session a notification's focus rule sees in `fake`, with that window focused. */
+function viewingIn(fake: ReturnType<typeof fakeDesktopWindow>) {
+  fakes.focus.window = fake.window
+  return desktopNotificationAudience().viewingSessionId
+}
+
 beforeEach(() => {
-  fakes.setWindowViewingSession.mockClear()
   fakes.decoded.mockClear()
+  fakes.focus.window = null
 })
 
 afterEach(() => {
@@ -93,23 +106,22 @@ describe('a window reports the Session it shows', () => {
     registerMainWindow(main.window)
 
     await report(main.webContents, 'session-1')
-    await report(main.webContents, null)
+    expect(viewingIn(main)).toBe(SessionId('session-1'))
 
-    expect(fakes.setWindowViewingSession.mock.calls).toEqual([
-      [main.webContents, SessionId('session-1')],
-      [main.webContents, null],
-    ])
+    await report(main.webContents, null)
+    expect(viewingIn(main)).toBeNull()
   })
 
   it('is ignored from a window that is not a renderer window, whatever it sent', async () => {
-    registerMainWindow(openWindow().window)
+    const main = openWindow()
+    registerMainWindow(main.window)
     const pictureInPicture = openWindow()
 
     await report(pictureInPicture.webContents, 'session-1')
     await report(pictureInPicture.webContents, 42)
 
     expect(fakes.decoded).not.toHaveBeenCalled()
-    expect(fakes.setWindowViewingSession).not.toHaveBeenCalled()
+    expect(viewingIn(main)).toBeNull()
   })
 
   it('is ignored when what a renderer window sent is not a Session id', async () => {
@@ -120,6 +132,6 @@ describe('a window reports the Session it shows', () => {
     await report(popOut.webContents, 'x'.repeat(100_000))
 
     expect(fakes.decoded).toHaveBeenCalledTimes(2)
-    expect(fakes.setWindowViewingSession).not.toHaveBeenCalled()
+    expect(viewingIn(popOut)).toBeNull()
   })
 })
