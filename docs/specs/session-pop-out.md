@@ -317,18 +317,18 @@ remembered panel (`router-location.ts`), and the input rewrite (`withoutPageQuer
 query that TanStack's hash history appends.
 
 **The header** is `PopOutHeader` (decision 15), with `HeaderSessionTitle`, `HeaderSessionIdentity`
-and the traffic-light inset Settings uses. Its widths are in `rem`, so they grow with the interface
-scale. The title and Return to app show at every width. The branch and project show from
-35rem (`POP_OUT_HEADER_PLACE_REM`), which is 560px at 100% and 700px at 125%. The Session Summary
-toggle shows only where the Summary docks (`use-session-summary-space.ts`), from 752px at 100% and
-about 835px at 125%. Return to app keeps its words from 20rem (`POP_OUT_RETURN_LABEL_REM`), so in
-every pop-out, and is its icon on a narrower phone page.
+and, on macOS, the traffic-light inset Settings uses. Its widths are in `rem`, growing with the
+interface scale. The title and Return to app show at every width; the branch and project from 35rem
+(`POP_OUT_HEADER_PLACE_REM`), 560px at 100% and 700px at 125%. The Session Summary toggle shows
+where the Summary docks (`use-session-summary-space.ts`), from 752px at 100% and about 835px at
+125%. Return to app keeps its words from 20rem (`POP_OUT_RETURN_LABEL_REM`); on a phone, its icon.
 
-**The header is the window's handle.** All of it drags the window except Return to app, the Summary
-toggle, Running Workers and the title's field while it renames (`windowHandle`). Out of the drag
-region, a truncated title filled nearly all of a 420px header. A drag region takes no pointer
-events, so the title renames from the keyboard alone (Tab, then Enter or F2), and its hints name no
-double-click. The main window's header is unchanged. With touch only its buttons keep 40px areas.
+**On macOS the header is the window's handle.** All of it drags the window except Return to app,
+the Summary toggle, Running Workers and the title's field while it renames (`windowHandle`). Out of
+the drag region, a truncated title filled nearly all of a 420px header. A drag region takes no
+pointer events, so the title renames from the keyboard (Tab, then Enter or F2), and its hints name
+no double-click. On Windows and Linux (`usesAppleShortcuts`) the title bar drags the window and the
+header is the main window's: no inset, a double-click renames. Buttons keep 40px areas with touch.
 
 ### Content at 420px
 

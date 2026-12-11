@@ -13,6 +13,14 @@ import {
 } from './pop-out-header.test-harness'
 
 const TITLE = 'Old title'
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Electron/42.0.0'
+const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Electron/42.0.0'
+const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Electron/42.0.0'
+
+/** The operating system the window runs on, as its user agent names it. */
+function onPlatform(userAgent: string) {
+  vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+}
 
 const bridge = vi.hoisted(() => ({ api: {} }))
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -60,9 +68,20 @@ beforeEach(() => {
 
 afterEach(() => {
   setWindowSize(1024, 768)
+  vi.restoreAllMocks()
 })
 
-describe('the pop-out header is its window handle', () => {
+describe('the pop-out header is its window handle on macOS', () => {
+  beforeEach(() => {
+    onPlatform(MAC)
+  })
+
+  it('keeps room on its left for the traffic lights', async () => {
+    await renderHeader()
+
+    expect(header()).toHaveClass('pl-20')
+  })
+
   // At 420px a truncated title filled nearly all the bar between the traffic lights and Return to
   // app, and kept out of the drag region, it left a few small places to drag the window by.
   it('drags the window from everything in it but its controls', async () => {
@@ -115,5 +134,35 @@ describe('the pop-out header is its window handle', () => {
 
     expect(titleButton()).toHaveAttribute('title', TITLE)
     expect(titleButton()).toHaveAttribute('aria-description', 'Press Enter to rename')
+  })
+})
+
+// The window's own title bar drags it there, so the header is the main window's.
+describe.each([
+  ['Windows', WINDOWS],
+  ['Linux', LINUX],
+])('the pop-out header on %s', (_platform, userAgent) => {
+  beforeEach(() => {
+    onPlatform(userAgent)
+  })
+
+  it('keeps no room for traffic lights, and its title and Hive line out of the drag region', async () => {
+    setWindowSize(1200, 800)
+    await renderHeader()
+
+    expect(header()).not.toHaveClass('pl-20')
+    for (const text of [TITLE, 'Queen']) {
+      expect(screen.getByText(text).closest('.no-drag')).not.toBeNull()
+    }
+  })
+
+  it('renames from a double-click on the title, as the main window does', async () => {
+    setWindowSize(420, 600)
+    await renderHeader()
+
+    expect(titleButton()).toHaveAttribute('title', `${TITLE}\nDouble-click to rename`)
+    fireEvent.doubleClick(titleButton())
+
+    expect(screen.getByRole('textbox')).toHaveValue(TITLE)
   })
 })

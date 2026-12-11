@@ -9,6 +9,7 @@ import { isSessionSummaryPanelShown, useSessionSummaryUIStore } from '@/features
 import { useSessions } from '@/features/sessions/hooks'
 import { useWindowWidthAtLeast } from '@/shared/hooks/useWindowWidthAtLeast'
 import { cn } from '@/shared/lib/cn'
+import { usesAppleShortcuts } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
 import { activeSessionRunningWorkerCount } from '../active-session-running-workers'
 import { SessionSummaryButton } from '../HeaderControls'
@@ -89,14 +90,16 @@ function PopOutSummaryToggle({ sessionId }: { readonly sessionId: SessionId }) {
  * The pop-out's header (`docs/specs/session-pop-out.md`, decision 15). It adapts to the window:
  * the title and Return to app always; the branch and project from about 560px; the Session Summary
  * toggle where the Summary docks. A Queen or Worker keeps its Hive line, whose Running Workers
- * return the Session with the Hive panel open. The left inset is room for the traffic lights, which
- * do not scale with the interface.
+ * return the Session with the Hive panel open.
  *
- * The header is the window's handle: all of it drags the window but its controls (Return to app,
- * the Summary toggle, Running Workers, and the title's field while renaming). In the smallest
- * pop-out a truncated title filled nearly all the bar between the traffic lights and Return to
- * app, and kept out of the drag region, it left the window a few small places to drag it by. The
- * title renames from the keyboard here (`windowHandle`).
+ * On macOS, the window's only title bar, it is the window's handle: room on its left for the
+ * traffic lights, which do not scale with the interface, and all of it drags the window but its
+ * controls (Return to app, the Summary toggle, Running Workers, and the title's field while
+ * renaming). In the smallest pop-out a truncated title filled nearly all the bar between the
+ * traffic lights and Return to app, and kept out of the drag region, it left the window a few small
+ * places to drag it by. The title renames from the keyboard there (`windowHandle`). On Windows and
+ * Linux the window's own title bar drags it, and the header is the main window's: its title
+ * renames on a double-click.
  */
 export function PopOutHeader({ sessionId }: { readonly sessionId: SessionId }) {
   const title = usePopOutTitle(sessionId)
@@ -108,13 +111,15 @@ export function PopOutHeader({ sessionId }: { readonly sessionId: SessionId }) {
   const branchName = useGit().status?.branch ?? null
   const projectPath = useChat().activeSession?.projectPath ?? null
   const identity = usePopOutSessionIdentity(sessionId)
+  const windowHandle = usesAppleShortcuts()
   return (
     <header
       data-qa="pop-out-header"
       // With touch its buttons get the chat's 40px hit areas (`globals.css`).
       data-pop-out-header=""
       className={cn(
-        'drag-region flex shrink-0 items-center gap-2 border-b border-border bg-bg pr-3 pl-20',
+        'drag-region flex shrink-0 items-center gap-2 border-b border-border bg-bg pr-3',
+        windowHandle ? 'pl-20' : 'pl-3',
         identity ? 'h-14' : 'h-12',
       )}
     >
@@ -124,14 +129,22 @@ export function PopOutHeader({ sessionId }: { readonly sessionId: SessionId }) {
             key={String(sessionId)}
             sessionId={sessionId}
             title={title}
-            windowHandle
+            windowHandle={windowHandle}
           />
           {showsPlace ? (
-            <HeaderSessionPlace branchName={branchName} projectPath={projectPath} windowHandle />
+            <HeaderSessionPlace
+              branchName={branchName}
+              projectPath={projectPath}
+              windowHandle={windowHandle}
+            />
           ) : null}
         </div>
         {identity ? (
-          <HeaderSessionIdentity sessionIdentity={identity} indented={false} windowHandle />
+          <HeaderSessionIdentity
+            sessionIdentity={identity}
+            indented={false}
+            windowHandle={windowHandle}
+          />
         ) : null}
       </div>
       <PopOutSummaryToggle sessionId={sessionId} />

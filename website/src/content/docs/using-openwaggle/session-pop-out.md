@@ -39,7 +39,7 @@ The header shows what fits:
 
 Those widths are for the default **Interface scale** of 100%. A larger scale needs a wider window. At 125% the branch and project show from about 700 pixels and the Session Summary from about 835.
 
-To move the pop-out, drag any part of its header except its buttons. The title drags the window too, so a double-click on it doesn't rename the session as it does in the main window. To rename the session from the pop-out, press Tab until the title is focused, press Enter, type the new title and press Enter again.
+On macOS, to move the pop-out, drag any part of its header except its buttons. The title drags the window too, so a double-click on it doesn't rename the session as it does in the main window. To rename the session from the pop-out, press Tab until the title is focused, press Enter, type the new title and press Enter again. On Windows and Linux, drag the pop-out by its title bar, and double-click the title to rename the session, as in the main window.
 
 The pop-out opens 420 pixels wide and 600 high. It can't get smaller than 420 by 400. You can maximize it, but it has no full-screen mode. It reopens at the size and place where you last left it, made no larger than that screen. A maximized or minimized pop-out reopens at the size it had before. The first time, it opens in the bottom right corner of the screen that holds the main window. If the top of the saved place, where you drag the window from, is no longer on any screen, as after you unplug one, it opens in that corner instead.
 
