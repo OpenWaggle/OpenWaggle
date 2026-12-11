@@ -40,3 +40,11 @@ export const SCRATCH_INDEX_CONFIG = [
   '-c',
   'index.sparse=false',
 ] as const
+
+/**
+ * The options of a numstat of untracked files only, which no submodule can be (a nested repository
+ * is left out of the files added for it): no `--raw`, which writes each path again with its modes
+ * and hashes, about 2.5 times the output, past the 5 MiB a Git read is allowed at a few thousand
+ * long paths.
+ */
+export const UNTRACKED_NUMSTAT_OPTIONS = ['--numstat', '-z'] as const

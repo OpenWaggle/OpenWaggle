@@ -16,7 +16,12 @@ import {
   WORKING_TREE_DIFF_HEADER_BUDGET,
 } from './bounded-diff-parse'
 import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
-import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
+import {
+  DIFF_TOO_LARGE_MESSAGE,
+  GIT_RAW_PATHS,
+  SCRATCH_INDEX_CONFIG,
+  UNTRACKED_NUMSTAT_OPTIONS,
+} from './status-constants'
 import { NUMSTAT_OPTIONS, parseNumstat, withSubmoduleCounts } from './status-parse'
 import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'
 import {
@@ -159,7 +164,13 @@ async function untrackedLineCounts(root: string, paths: readonly string[]) {
     withIntentToAddIndex(root, files, (env) =>
       runGit(
         root,
-        [...GIT_RAW_PATHS, ...SCRATCH_INDEX_CONFIG, 'diff', ...NUMSTAT_OPTIONS, '--no-renames'],
+        [
+          ...GIT_RAW_PATHS,
+          ...SCRATCH_INDEX_CONFIG,
+          'diff',
+          ...UNTRACKED_NUMSTAT_OPTIONS,
+          '--no-renames',
+        ],
         { env },
       ),
     )
