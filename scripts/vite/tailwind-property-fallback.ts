@@ -47,13 +47,17 @@ export function withoutPropertyFallback(css: string) {
   return css.slice(0, start) + css.slice(end)
 }
 
+/** A properties layer's block, however it is spaced. */
+const PROPERTIES_LAYER = /@layer\s+properties\s*\{/u
+
 /**
- * Whether a built stylesheet still has the fallback layer, which `withoutPropertyFallback` left
- * because Tailwind's output no longer has the shape it drops (`check-syntax-bundle.ts`).
+ * Whether a built stylesheet has a properties layer (`check-syntax-bundle.ts`): the fallback, which
+ * `withoutPropertyFallback` left because Tailwind's output no longer has the shape it drops, or
+ * any other, which nothing in the renderer declares. Found on its own terms, not by the plugin's
+ * matcher, so a change in Tailwind's output that the matcher misses still fails the build.
  */
-export function keepsPropertyFallback(css: string) {
-  const start = css.indexOf(FALLBACK_LAYER)
-  return start !== -1 && testsOldBrowsers(css, start)
+export function hasPropertiesLayer(css: string) {
+  return PROPERTIES_LAYER.test(css)
 }
 
 /** Drops the fallback layer from the renderer's built stylesheets. */

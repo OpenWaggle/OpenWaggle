@@ -18,7 +18,7 @@ import {
   lazySurfaceChunkFiles,
   parseRendererManifest,
 } from './renderer-chunk-graph'
-import { keepsPropertyFallback } from './vite/tailwind-property-fallback'
+import { hasPropertiesLayer } from './vite/tailwind-property-fallback'
 
 const RENDERER_DIRECTORY = path.resolve('out/renderer')
 const ASSETS_DIRECTORY = path.join(RENDERER_DIRECTORY, 'assets')
@@ -76,16 +76,16 @@ async function assertSharedShikiResources(assets: readonly string[]) {
   }
 }
 
-/** No built stylesheet keeps the fallback layer: Tailwind's output changed under the plugin. */
+/** No built stylesheet has a properties layer: Tailwind's output changed under the plugin. */
 async function assertNoPropertyFallback(assets: readonly string[]) {
   const stylesheets = assets.filter((asset) => asset.endsWith('.css'))
   const sources = await Promise.all(
     stylesheets.map((asset) => fs.readFile(path.join(ASSETS_DIRECTORY, asset), 'utf8')),
   )
-  const kept = stylesheets.filter((_, index) => keepsPropertyFallback(sources[index] ?? ''))
+  const kept = stylesheets.filter((_, index) => hasPropertiesLayer(sources[index] ?? ''))
   if (kept.length > 0) {
     throw new Error(
-      `Tailwind's @property fallback layer is still in ${kept.join(', ')}: scripts/vite/tailwind-property-fallback.ts no longer drops it.`,
+      `A properties layer, Tailwind's @property fallback, is still in ${kept.join(', ')}: scripts/vite/tailwind-property-fallback.ts no longer drops it.`,
     )
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keepsPropertyFallback, withoutPropertyFallback } from '../vite/tailwind-property-fallback'
+import { hasPropertiesLayer, withoutPropertyFallback } from '../vite/tailwind-property-fallback'
 
 // Tailwind 4's minified output, shortened to two properties.
 const FALLBACK =
@@ -28,20 +28,22 @@ describe('withoutPropertyFallback', () => {
   })
 })
 
-// The renderer build fails on a stylesheet that keeps the layer: the plugin no longer drops it.
-describe('keepsPropertyFallback', () => {
-  it('finds the layer the plugin did not drop', () => {
-    expect(
-      keepsPropertyFallback(`${BEFORE}${FALLBACK.replace(/\}$/u, '.other{color:red}}')}`),
-    ).toBe(true)
+// The renderer build fails on a stylesheet that has a properties layer: the plugin no longer drops
+// Tailwind's fallback, in whatever shape it now has.
+describe('hasPropertiesLayer', () => {
+  it.each([
+    ['the fallback the plugin did not drop', FALLBACK.replace(/\}$/u, '.other{color:red}}')],
+    [
+      'a layer the plugin does not match',
+      '@layer properties{@supports (display:grid){a{--tw-x:0}}}',
+    ],
+    ['a layer spaced as unminified output is', '@layer  properties {\n  * { --tw-x: 0; }\n}'],
+  ])('finds %s', (_what, layer) => {
+    expect(hasPropertiesLayer(`${BEFORE}${layer}${AFTER}`)).toBe(true)
   })
 
-  it('finds none once the plugin dropped it, or where there was none', () => {
-    expect(keepsPropertyFallback(withoutPropertyFallback(`${BEFORE}${FALLBACK}${AFTER}`))).toBe(
-      false,
-    )
-    expect(keepsPropertyFallback('@layer properties{@supports (display:grid){a{--tw-x:0}}}')).toBe(
-      false,
-    )
+  it('finds none once the plugin dropped it, nor in a layer order statement', () => {
+    expect(hasPropertiesLayer(withoutPropertyFallback(`${BEFORE}${FALLBACK}${AFTER}`))).toBe(false)
+    expect(hasPropertiesLayer('@layer properties,theme,base,components,utilities;')).toBe(false)
   })
 })
