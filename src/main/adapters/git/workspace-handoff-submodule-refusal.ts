@@ -52,6 +52,10 @@ const SENTENCES = {
     const file = workspaces.nested?.file ?? ''
     return `Submodule ${submodule} in ${named(workspaces.nested?.in ?? 'source', workspaces)} has a submodule of its own, ${nested}, where file ${file} has changes that Git is told not to look at (assume-unchanged or skip-worktree). A handoff carries submodules one level deep: commit or discard the changes to ${file} in ${nested} there first.`
   },
+  'nested-submodule-folder-in-use': (submodule: string, workspaces: RefusalWorkspaces) => {
+    const nested = workspaces.nested?.path ?? ''
+    return `Submodule ${submodule} in ${named(workspaces.nested?.in ?? 'source', workspaces)} has a submodule of its own, ${nested}, that is not checked out, and its folder holds files. Git lists none of them, so a handoff would leave them behind: move them away, or check ${nested} out, there first.`
+  },
   'target-has-edits': (submodule: string, workspaces: RefusalWorkspaces) =>
     `Submodule ${submodule} has uncommitted changes of its own in ${named('target', workspaces)}. Commit or discard them there first.`,
   'target-has-hidden-edit': (submodule: string, workspaces: RefusalWorkspaces) => {

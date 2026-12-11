@@ -109,6 +109,27 @@ async function filesOf(projectPath: string, tree: string, modes: ReadonlySet<str
   return files
 }
 
+/** `<mode> <object> <stage>\t<path>`, one entry of `ls-files --stage` that is in no conflict. */
+const INDEX_ENTRY = /^(?<mode>\d{6}) (?<object>[0-9a-f]+) 0\t(?<path>[\s\S]+)$/u
+
+/** What the checkout's index holds at each path that is in no conflict: its mode and object. */
+export async function indexEntries(workingPath: string) {
+  const held = new Map<string, { readonly mode: string; readonly object: string }>()
+  const entries = nulSeparatedEntries((entry) => {
+    const groups = INDEX_ENTRY.exec(entry)?.groups
+    if (!groups?.mode || !groups.object || !groups.path) return
+    held.set(groups.path, { mode: groups.mode, object: groups.object })
+  })
+  const listed = await streamGit(workingPath, ['ls-files', '--stage', '-z'], (chunk) =>
+    entries.push(chunk),
+  )
+  entries.end()
+  if (listed.code !== 0) {
+    throw new Error(`Reading a checkout's index failed: ${listed.stderr.trim()}`)
+  }
+  return held
+}
+
 /** Whether `change` leaves a regular file behind: a file a checkout writes through its filters. */
 export function writesRegularFile(change: TreeChange) {
   return change.status !== 'D' && REGULAR_FILE_MODES.has(change.newMode)

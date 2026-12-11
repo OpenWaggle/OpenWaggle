@@ -1,7 +1,6 @@
 import { runGit } from './run-git'
-import { nulSeparatedEntries, streamGit } from './stream-git'
 import { refreshIndexOf, writeLfsFiles } from './workspace-handoff-lfs'
-import { regularFilesOf } from './workspace-handoff-tree-files'
+import { indexEntries, regularFilesOf } from './workspace-handoff-tree-files'
 
 /*
  * A handoff has Git write a file kept with LFS as its pointer and then gives the file its bytes
@@ -40,25 +39,6 @@ async function filesOfEach(workingPath: string, trees: readonly string[]) {
   return listings.filter((files) => files !== null)
 }
 
-const INDEX_ENTRY = /^\d+ (?<object>[0-9a-f]+) 0\t(?<path>.+)$/su
-
-/** What the checkout's index holds at each path that is not in a conflict. */
-async function indexedObjects(workingPath: string) {
-  const objects = new Map<string, string>()
-  const entries = nulSeparatedEntries((entry) => {
-    const groups = INDEX_ENTRY.exec(entry)?.groups
-    if (groups?.object && groups.path) objects.set(groups.path, groups.object)
-  })
-  const listed = await streamGit(workingPath, ['ls-files', '--stage', '-z'], (chunk) =>
-    entries.push(chunk),
-  )
-  entries.end()
-  if (listed.code !== 0) {
-    throw new Error(`Reading a checkout's index failed: ${listed.stderr.trim()}`)
-  }
-  return objects
-}
-
 /**
  * Gives the files an interrupted step of a handoff left as LFS pointers their bytes, from the
  * repository's own `lfs` folder, and has the index read them again. A file is written only when
@@ -78,9 +58,9 @@ export async function finishLfsFilesLeftAsPointers(step: InterruptedLfsStep) {
   if (given.length === 0) return
   // Only where the index holds the pointer the file had: reading any other file again there
   // would stage it.
-  const indexed = await indexedObjects(step.workingPath)
+  const indexed = await indexEntries(step.workingPath)
   await refreshIndexOf(
     step.workingPath,
-    given.filter((file) => indexed.get(file.path) === file.blob).map((file) => file.path),
+    given.filter((file) => indexed.get(file.path)?.object === file.blob).map((file) => file.path),
   )
 }

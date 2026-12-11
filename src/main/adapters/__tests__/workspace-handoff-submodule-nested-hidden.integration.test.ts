@@ -4,14 +4,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { captureExistingWorkspaceSeeds } from '../git/session-workspace-handoff-preparation'
 import { captureWorkspaceHandoffSeed } from '../git/workspace-handoff-snapshot'
 import {
-  addSubmodule,
-  createHandoffRepository,
   git,
-  gitAsTester,
   openWaggleRefs,
   REAL_GIT_TEST_TIMEOUT_MS,
   statusOf,
 } from './workspace-handoff-git.test-support'
+import { repositoryWithNestedSubmodules } from './workspace-handoff-submodule-nested.test-support'
 
 const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
 const FLAGS = ['--assume-unchanged', '--skip-worktree']
@@ -31,29 +29,9 @@ describe('a Workspace handoff of a submodule whose own submodule has an edit Git
   let repository = ''
   let folder = ''
 
-  /** A repository at `<temporaryRoot>/<name>-origin` with one committed file, `<name>.txt`. */
-  async function origin(name: string) {
-    const created = path.join(temporaryRoot, `${name}-origin`)
-    await git(temporaryRoot, ['init', '-b', 'main', created])
-    await fs.writeFile(path.join(created, `${name}.txt`), 'one\n')
-    await git(created, ['add', '.'])
-    await gitAsTester(created, ['commit', '-m', 'one'])
-    return created
-  }
-
   /** `lib` has a submodule of its own, `deep`, which has one too, `deeper`. All are checked out. */
   beforeEach(async () => {
-    ;({ temporaryRoot, repository } = await createHandoffRepository())
-    ;({ folder } = await addSubmodule({ temporaryRoot, repository }))
-    const deeper = await origin('deeper')
-    const deep = await origin('deep')
-    await git(deep, [...FROM_A_FOLDER, 'submodule', 'add', deeper, 'deeper'])
-    await gitAsTester(deep, ['commit', '-m', 'add deeper'])
-    await git(folder, [...FROM_A_FOLDER, 'submodule', 'add', deep, 'deep'])
-    await git(folder, [...FROM_A_FOLDER, 'submodule', 'update', '--init', '--recursive'])
-    await gitAsTester(folder, ['commit', '-m', 'add deep'])
-    await git(folder, ['push', '--quiet', 'origin', 'HEAD:refs/heads/with-deep'])
-    await git(repository, ['commit', '--all', '-m', 'move lib'])
+    ;({ temporaryRoot, repository, folder } = await repositoryWithNestedSubmodules())
   })
 
   afterEach(async () => {

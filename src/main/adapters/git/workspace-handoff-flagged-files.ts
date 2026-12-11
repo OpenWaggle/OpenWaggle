@@ -1,6 +1,6 @@
 import { diskEntries, isMode } from './workspace-handoff-disk-entries'
-import type { IndexFlags } from './workspace-handoff-index-flags'
-import { filesAndLinksOf, PLAIN_MODE } from './workspace-handoff-tree-files'
+import { type IndexFlags, readIndexFlags } from './workspace-handoff-index-flags'
+import { filesAndLinksOf, indexEntries, PLAIN_MODE } from './workspace-handoff-tree-files'
 
 /*
  * The files of a checkout that Git is told not to look at (assume-unchanged, skip-worktree) and
@@ -12,6 +12,39 @@ import { filesAndLinksOf, PLAIN_MODE } from './workspace-handoff-tree-files'
 export interface EditedFlaggedFile {
   readonly path: string
   readonly mode: string
+}
+
+interface StoredFile {
+  readonly mode: string
+  readonly object: string
+}
+
+/** The ones of `names` that are on disk and are not what Git stores for them in `stored`. */
+async function editedAmong(
+  workingPath: string,
+  names: readonly string[],
+  stored: ReadonlyMap<string, StoredFile>,
+  /** Any object of the repository. */
+  like: string,
+) {
+  if (names.length === 0) return []
+  const onDisk = await diskEntries(workingPath, names, like)
+  return names.flatMap((name, index) => {
+    const entry = stored.get(name)
+    const found = onDisk[index]
+    if (entry === undefined || found === null || found === undefined || found === 'other') return []
+    const sameKind = isMode(found, entry.mode)
+    if (sameKind && found.stored === entry.object) return []
+    // Other bytes under the mode Git stores, which is the one Git reads where it does not take
+    // modes or links from disk. Otherwise the kind the disk shows.
+    const mode = sameKind ? entry.mode : (found.mode ?? PLAIN_MODE)
+    const edited: EditedFlaggedFile = { path: name, mode }
+    return [edited]
+  })
+}
+
+function flagged(flags: IndexFlags) {
+  return [...new Set([...flags.assumeUnchanged, ...flags.skipWorktree])]
 }
 
 /**
@@ -29,24 +62,19 @@ export async function editedFlaggedFiles(input: {
   readonly patched?: ReadonlySet<string>
 }) {
   const { workingPath } = input
-  const names = [...new Set([...input.flags.assumeUnchanged, ...input.flags.skipWorktree])].filter(
-    (name) => !input.patched?.has(name),
-  )
+  const names = flagged(input.flags).filter((name) => !input.patched?.has(name))
   if (names.length === 0) return []
-  const [stored, onDisk] = await Promise.all([
-    filesAndLinksOf(workingPath, input.tree),
-    diskEntries(workingPath, names, input.tree),
-  ])
-  return names.flatMap((name, index) => {
-    const entry = stored.get(name)
-    const found = onDisk[index]
-    if (entry === undefined || found === null || found === undefined || found === 'other') return []
-    const sameKind = isMode(found, entry.mode)
-    if (sameKind && found.stored === entry.object) return []
-    // Other bytes under the mode Git stores, which is the one Git reads where it does not take
-    // modes or links from disk. Otherwise the kind the disk shows.
-    const mode = sameKind ? entry.mode : (found.mode ?? PLAIN_MODE)
-    const edited: EditedFlaggedFile = { path: name, mode }
-    return [edited]
-  })
+  return editedAmong(workingPath, names, await filesAndLinksOf(workingPath, input.tree), input.tree)
+}
+
+/**
+ * The same against the checkout's index itself, for a checkout no tree of its index is at hand
+ * for: one whose index need not be at its commit, as a staged change leaves it.
+ */
+export async function editedFlaggedFilesOfIndex(workingPath: string) {
+  const names = flagged(await readIndexFlags(workingPath))
+  if (names.length === 0) return []
+  const stored = await indexEntries(workingPath)
+  const like = stored.get(names[0] ?? '')?.object ?? ''
+  return editedAmong(workingPath, names, stored, like)
 }
