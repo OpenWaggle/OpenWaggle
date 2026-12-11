@@ -51,7 +51,7 @@ async function keepLinkText(workingPath: string, top: string, name: string) {
 
 /** How a refusal names a file of the captured checkout: from the top of the Workspace it is in. */
 export interface NamedCheckout {
-  /** "the source Workspace (/its/folder)". */
+  /** "the source Workspace (the current checkout)", from `namedWorkspace`. */
   readonly workspace: string
   /** The checkout's folder from the Workspace's top, ending in `/`: empty for the project's own. */
   readonly within: string

@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -126,7 +127,7 @@ describe('a Workspace handoff of a submodule with index flags and edits Git does
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
       ).rejects.toThrow(
-        `File lib/config.txt has changes in the target Workspace (${target}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings other changes to it. Commit or discard the ones there first.`,
+        `File lib/config.txt has changes in the target Workspace (${workspaceFolderName(target)}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings other changes to it. Commit or discard the ones there first.`,
       )
 
       expect(await submoduleIn(target)).toEqual(before)
@@ -150,7 +151,7 @@ describe('a Workspace handoff of a submodule with index flags and edits Git does
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
       ).rejects.toThrow(
-        `File lib/local.txt is not on disk in the target Workspace (${target}), and the handoff brings changes to it that Git is told not to look at (assume-unchanged or skip-worktree). Check the file out there first.`,
+        `File lib/local.txt is not on disk in the target Workspace (${workspaceFolderName(target)}), and the handoff brings changes to it that Git is told not to look at (assume-unchanged or skip-worktree). Check the file out there first.`,
       )
 
       await expect(fileOf(target, 'old.txt')).resolves.toBe(untouched)
@@ -243,7 +244,9 @@ describe('a Workspace handoff of a submodule with index flags and edits Git does
 
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
-      ).rejects.toThrow(`File lib/config.txt has changes in the target Workspace (${target})`)
+      ).rejects.toThrow(
+        `File lib/config.txt has changes in the target Workspace (${workspaceFolderName(target)})`,
+      )
 
       expect(await submoduleIn(target)).toEqual(before)
       await expect(git(target, ['for-each-ref', 'refs/worktree'])).resolves.toBe('')

@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -15,7 +16,7 @@ const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
 const FLAGS = ['--assume-unchanged', '--skip-worktree']
 
 function refusal(input: { role: string; workspace: string; nested: string; file: string }) {
-  return `Submodule lib in the ${input.role} Workspace (${input.workspace}) has a submodule of its own, ${input.nested}, where file ${input.file} has changes that Git is told not to look at (assume-unchanged or skip-worktree). A handoff carries submodules one level deep: commit or discard the changes to ${input.file} in ${input.nested} there first.`
+  return `Submodule lib in the ${input.role} Workspace (${workspaceFolderName(input.workspace)}) has a submodule of its own, ${input.nested}, where file ${input.file} has changes that Git is told not to look at (assume-unchanged or skip-worktree). A handoff carries submodules one level deep: commit or discard the changes to ${input.file} in ${input.nested} there first.`
 }
 
 /*

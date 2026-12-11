@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -174,7 +175,7 @@ describe('a Workspace handoff of an edit Git is told not to look at', () => {
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
       ).rejects.toThrow(
-        `File local.txt has changes in the target Workspace (${target}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings other changes to it. Commit or discard the ones there first.`,
+        `File local.txt has changes in the target Workspace (${workspaceFolderName(target)}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings other changes to it. Commit or discard the ones there first.`,
       )
 
       await expect(fs.readFile(inTarget('local.txt'), 'utf8')).resolves.toBe('the target’s own\n')
@@ -196,7 +197,7 @@ describe('a Workspace handoff of an edit Git is told not to look at', () => {
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
       ).rejects.toThrow(
-        `File sparse.txt is not on disk in the target Workspace (${target}), and the handoff brings changes to it that Git is told not to look at (assume-unchanged or skip-worktree). Check the file out there first.`,
+        `File sparse.txt is not on disk in the target Workspace (${workspaceFolderName(target)}), and the handoff brings changes to it that Git is told not to look at (assume-unchanged or skip-worktree). Check the file out there first.`,
       )
 
       await expect(everythingIn(target)).resolves.toEqual(untouched)

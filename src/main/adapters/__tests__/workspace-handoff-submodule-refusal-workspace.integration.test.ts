@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { captureExistingWorkspaceSeeds } from '../git/session-workspace-handoff-preparation'
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import {
   applyWorkspaceHandoffSeed,
   captureWorkspaceHandoffSeed,
@@ -21,6 +22,10 @@ const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
  * A handoff reads two checkouts of one project, and both are captured. A refusal that said
  * "Submodule lib has a submodule of its own, lib/deep, with changes" did not say in which of the
  * two. Every sentence now names the Workspace by its part in the handoff and by its folder.
+ *
+ * QA round 17: the folder was its path, which the app shortens to "." in a sentence for the open
+ * project or a managed worktree, so it read "(.)". It is now named as the app names it: the
+ * current checkout, or the worktree of its branch.
  */
 describe('the Workspace a submodule refusal names', () => {
   let temporaryRoot = ''
@@ -73,9 +78,24 @@ describe('the Workspace a submodule refusal names', () => {
         cause: { submodule: 'lib', reason: 'nested-submodule-changed' },
       })
       expect(Reflect.get(Object(Reflect.get(Object(refusal), 'cause')), 'message')).toBe(
-        `Submodule lib in the target Workspace (${target}) has a submodule of its own, lib/deep, with changes or at another commit. A handoff carries submodules one level deep: commit or discard the changes in lib/deep there first.`,
+        `Submodule lib in the target Workspace (the worktree of branch existing) has a submodule of its own, lib/deep, with changes or at another commit. A handoff carries submodules one level deep: commit or discard the changes in lib/deep there first.`,
       )
       await expect(openWaggleRefs(repository)).resolves.toBe('')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it(
+    "names the project's own folder the current checkout, and a worktree without a branch by its folder",
+    async () => {
+      const detached = path.join(temporaryRoot, 'detached-folder')
+      await git(repository, ['worktree', 'add', '--detach', detached, 'HEAD'])
+
+      expect(workspaceFolderName(repository)).toBe('the current checkout')
+      expect(workspaceFolderName(detached)).toBe('the worktree in folder detached-folder')
+      expect(workspaceFolderName(path.join(temporaryRoot, 'gone'))).toBe(
+        'the worktree in folder gone',
+      )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
@@ -97,7 +117,7 @@ describe('the Workspace a submodule refusal names', () => {
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...seed }),
       ).rejects.toThrow(
-        `Submodule lib was removed in the source Workspace (${source}) and is checked out in the target Workspace (${target}). Remove it in the target first, or hand off to a new worktree.`,
+        `Submodule lib was removed in the source Workspace (the worktree of branch source) and is checked out in the target Workspace (the worktree of branch existing). Remove it in the target first, or hand off to a new worktree.`,
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,

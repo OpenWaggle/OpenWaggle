@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,7 +26,7 @@ import {
 const LONG_AGO = new Date('2020-01-01T00:00:00Z')
 const RECORD_REFS = ['for-each-ref', '--format=%(refname)', 'refs/worktree']
 const withoutGitLfs = (role: string, workspace: string) =>
-  `Files in submodule lib of the ${role} Workspace (${workspace}) go through the "lfs" filter, which is marked required, and its program, git-lfs, is not installed or not on the PATH. Install git-lfs, then hand the Workspace off again.`
+  `Files in submodule lib of the ${role} Workspace (${workspaceFolderName(workspace)}) go through the "lfs" filter, which is marked required, and its program, git-lfs, is not installed or not on the PATH. Install git-lfs, then hand the Workspace off again.`
 
 /*
  * A submodule whose files are kept with Git LFS, on a machine whose PATH has no `git-lfs`. Git

@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 /*
  * What a handoff cannot carry safely it refuses, before it writes anything, with a sentence that
  * names the submodule, the Workspace it is about with its folder, and what to do. A handoff
@@ -24,12 +26,45 @@ export interface RefusalWorkspaces {
   }
 }
 
-/** "the source Workspace (/its/folder)": the folder tells two checkouts of one project apart. */
-export function namedWorkspace(role: WorkspaceRole, folder: string | null | undefined) {
-  return folder ? `the ${role} Workspace (${folder})` : `the ${role} Workspace`
+/** The ref a checkout's HEAD file names, or null for a detached or unreadable HEAD. */
+function branchInHeadFile(gitDir: string) {
+  const head = fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8').trim()
+  return head.startsWith(BRANCH_REF) ? head.slice(BRANCH_REF.length) : null
 }
 
-/** "submodule lib of the target Workspace (/its/folder)". */
+const BRANCH_REF = 'ref: refs/heads/'
+const GIT_DIR_LINE = 'gitdir: '
+
+/**
+ * A Workspace folder as the person knows it. The app shows the project's own checkout as "the
+ * current checkout" and a worktree by its branch, and it shortens any path of the open project or
+ * of a managed worktree in a sentence to "." for display, so a folder named by its path read
+ * "(.)". Its main checkout keeps its repository in `.git`; a worktree's `.git` is a file that
+ * points at its own Git folder, whose HEAD names the branch. A folder that cannot be read is named
+ * by its last segment.
+ */
+export function workspaceFolderName(folder: string) {
+  try {
+    const dotGit = path.join(folder, '.git')
+    if (fs.statSync(dotGit).isDirectory()) return 'the current checkout'
+    const pointer = fs.readFileSync(dotGit, 'utf8').trim()
+    if (pointer.startsWith(GIT_DIR_LINE)) {
+      const gitDir = path.resolve(folder, pointer.slice(GIT_DIR_LINE.length))
+      const branch = branchInHeadFile(gitDir)
+      if (branch) return `the worktree of branch ${branch}`
+    }
+  } catch {
+    // Named by its folder below.
+  }
+  return `the worktree in folder ${path.basename(folder)}`
+}
+
+/** "the source Workspace (the current checkout)": tells two checkouts of one project apart. */
+export function namedWorkspace(role: WorkspaceRole, folder: string | null | undefined) {
+  return folder ? `the ${role} Workspace (${workspaceFolderName(folder)})` : `the ${role} Workspace`
+}
+
+/** "submodule lib of the target Workspace (the worktree of branch ow/work)". */
 export function namedSubmodule(
   submodulePath: string,
   role: WorkspaceRole,

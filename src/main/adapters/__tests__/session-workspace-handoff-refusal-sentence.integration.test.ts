@@ -138,7 +138,7 @@ describe('a refused Workspace handoff', () => {
         code: 'workspace_submodule_refused',
         kind: 'conflict',
         message:
-          'Submodule lib has a submodule of its own, lib/deep, with changes or at another commit. A handoff carries submodules one level deep: commit or discard the changes in lib/deep first.',
+          'Submodule lib in the source Workspace (the current checkout) has a submodule of its own, lib/deep, with changes or at another commit. A handoff carries submodules one level deep: commit or discard the changes in lib/deep there first.',
       }
       expect(first.outcome).toMatchObject(refusal)
       expect(replay).toMatchObject({ replayed: true, outcome: refusal })
@@ -163,7 +163,7 @@ describe('a refused Workspace handoff', () => {
         effect: 'rejected',
         code: 'workspace_submodule_refused',
         message:
-          'Submodule lib has uncommitted changes of its own in the target Workspace. Commit or discard them there first.',
+          'Submodule lib has uncommitted changes of its own in the target Workspace (the worktree of branch existing). Commit or discard them there first.',
       }
       expect(first.outcome).toMatchObject(refusal)
       expect(replay).toMatchObject({ replayed: true, outcome: refusal })

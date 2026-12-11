@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -158,7 +159,7 @@ describe('a Workspace handoff of a link or a mode changed where Git is told not 
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
       ).rejects.toThrow(
-        `File current has changes in the target Workspace (${target}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings other changes to it. Commit or discard the ones there first.`,
+        `File current has changes in the target Workspace (${workspaceFolderName(target)}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings other changes to it. Commit or discard the ones there first.`,
       )
 
       expect(await kinds(target)).toEqual(before)
@@ -182,7 +183,7 @@ describe('a Workspace handoff of a link or a mode changed where Git is told not 
         await fs.writeFile(path.join(repository, 'old.txt'), 'edited\n')
 
         await expect(capture(repository, 'kinds-source')).rejects.toThrow(
-          `File "odd\\nname.txt" in the source Workspace (${repository}) has changes that Git is told not to look at (assume-unchanged or skip-worktree), and its name holds a line break, which a handoff cannot carry. Rename the file, or commit or discard its changes, then hand off again.`,
+          `File "odd\\nname.txt" in the source Workspace (the current checkout) has changes that Git is told not to look at (assume-unchanged or skip-worktree), and its name holds a line break, which a handoff cannot carry. Rename the file, or commit or discard its changes, then hand off again.`,
         )
 
         await expect(openWaggleRefs(repository)).resolves.toBe('')
