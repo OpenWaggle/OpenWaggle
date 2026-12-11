@@ -166,10 +166,11 @@ project, Session, workspace and branch), so the controller carries them and a wi
 - The main process keeps the latest drafts per Session (`session-pop-out-drafts.ts`), only from the
   current pop-out for its own Session, and marks them returned when the pop-out closes.
 - The main window reads returned drafts, files them, then names what it filed (`{sessionId,
-  returnId}`), and only then are they let go. An open request names a return not yet acknowledged
-  (`filedReturnId`), and the drafts it gives up join an unfiled return's. A failed filing is tried
-  again after 1, 5 and 20 s (`RETURNED_DRAFTS_RETRY_DELAYS_MS`), and a late one joins what was typed
-  since (`joinDrafts`).
+  returnId}`), and only then are they let go. An open request names a return not yet acknowledged,
+  or whose text it filed (`filedReturnId`), and the drafts it gives up join an unfiled return's,
+  which waits apart instead when joined they would pass a handover's bounds. A failed filing is
+  tried again after 1, 5 and 20 s (`RETURNED_DRAFTS_RETRY_DELAYS_MS`), and a late one joins what
+  was typed since (`joinDrafts`).
 - The giving window marks the attachments (`markAttachmentsSubmitted`), so its store neither
   releases their previews nor discards their copies on the Session Host
   (`composer-attachment-lifecycle.ts`).
@@ -265,7 +266,7 @@ location the main window would have to read back:
 
 | Request | Sent for | The main window |
 | --- | --- | --- |
-| `open-session {sessionId, search, draftText?, reveal?}` | Return, a click the pop-out cannot show, a link to another Session, a fork or clone made in the pop-out | Opens it, keeping a panel the query names (`navigateKeepingRequestedPanel`) |
+| `open-session {sessionId, search, draftText?, reveal?, draftBranchSourceNodeId?}` | Return, a click the pop-out cannot show, a link to another Session, a fork or clone made in the pop-out | Opens it, keeping a panel the query names (`navigateKeepingRequestedPanel`) |
 | `new-session {projectPath}` | A new session or Chat, or a project picked in the pop-out | Starts it as the sidebar does (`openProjectInDraft`), so it alone writes the saved open project |
 | `location {href}` | Anything else, such as Settings | Navigates there |
 
@@ -515,8 +516,8 @@ travels with the drafts.
   (`handOverParked`), and its composer adopts it (`useAdoptHandedOverQueuedMessageEdit`). A failed
   adoption keeps the edited text as the draft (`keepEditAsDraft`) and lets the hold go.
 - A parked hold always ends. The user's archive or delete and the Host's delete release it
-  (`releaseParked`), and one parked 10 minutes with no taker ends (`PARKED_HOLD_DEADLINE_MS`), so
-  its queue delivers.
+  (`releaseParked`), as an open does the hold of a returned edit the main window's own replaced.
+  One parked 10 minutes with no taker ends (`PARKED_HOLD_DEADLINE_MS`), so its queue delivers.
 - The adopt channel has no role check, like every `session-control:` channel. Any app window can
   already begin, save and cancel edits, and the Host decides whether a hold is live.
 
@@ -585,8 +586,7 @@ and `StartupSkeleton` alike. The query is presentation only.
 Under `OPENWAGGLE_AUTOMATION=1` the pop-out is created hidden and never revealed or focused. A
 script on the DevTools protocol finds it as a second page and tells the pages apart by URL
 (`window=pop-out`) or `api.getWindowRole()`, never by title. Electron lists the newest window first,
-so the website capture scripts skip a page whose URL has `window=pop-out` and take the oldest other
-page.
+so the website capture scripts skip a `window=pop-out` page and take the oldest other page.
 
 ### Performance
 
