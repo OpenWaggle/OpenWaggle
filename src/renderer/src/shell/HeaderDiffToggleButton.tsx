@@ -1,7 +1,7 @@
 import type { GitStatusSummary } from '@shared/types/git'
 import { FileDiff } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
-import { diffCountsText, shownDiffCounts } from '@/shared/lib/diff-counts'
+import { shownDiffCounts } from '@/shared/lib/diff-counts'
 import { Button } from '@/shared/ui/Button'
 
 interface DiffToggleButtonProps {
@@ -20,38 +20,13 @@ function diffStatusText(error: string | null, isLoading: boolean) {
 }
 
 /**
- * The working tree's counts by the one rule for counts: a side without lines is left out, and a
- * tree without added or removed lines (clean, or changed only in a submodule, a mode or a binary
- * file) shows none, where it read "+0 -0".
+ * The one rule for counts: a side without lines is left out, and a tree without added or removed
+ * lines (clean, or changed only in a submodule, a mode or a binary file) shows none, where it
+ * read "+0 -0".
  */
-function StatusCounts({ status }: { readonly status: GitStatusSummary }) {
-  const counts = shownDiffCounts(status.additions, status.deletions)
-  if (counts.additions === null && counts.deletions === null) {
-    return (
-      <span className="text-sm font-medium text-text-tertiary @max-[720px]/header:hidden">
-        Changes
-      </span>
-    )
-  }
-  return (
-    <>
-      {counts.additions === null ? null : (
-        <span className="text-sm font-medium text-success @max-[720px]/header:hidden">
-          {counts.additions}
-        </span>
-      )}
-      {counts.deletions === null ? null : (
-        <span className="text-sm font-medium text-error @max-[720px]/header:hidden">
-          {counts.deletions}
-        </span>
-      )}
-    </>
-  )
-}
-
-function statusTitle(status: GitStatusSummary | null) {
-  const counts = status ? diffCountsText(status.additions, status.deletions) : ''
-  return counts ? `Changes: ${counts}` : 'Changes'
+function statusCounts(status: GitStatusSummary | null) {
+  const shown = shownDiffCounts(status?.additions ?? 0, status?.deletions ?? 0)
+  return { shown, counts: [shown.additions, shown.deletions].filter(Boolean).join(' ') }
 }
 
 export function DiffToggleButton({
@@ -65,6 +40,7 @@ export function DiffToggleButton({
 }: DiffToggleButtonProps) {
   const disabled = !projectPath || !isChatRoute
   const gitStatusState = isLoading ? 'loading' : error ? 'error' : status ? 'ready' : 'unavailable'
+  const { shown, counts } = statusCounts(status)
 
   return (
     <Button
@@ -79,15 +55,23 @@ export function DiffToggleButton({
         disabled && 'pointer-events-none opacity-30',
         open && 'opacity-100',
       )}
-      title={statusTitle(status)}
+      title={counts ? `Changes: ${counts}` : 'Changes'}
       data-git-status-state={gitStatusState}
     >
       <FileDiff aria-hidden="true" className="hidden size-3.5 @max-[720px]/header:block" />
-      {status ? (
-        <StatusCounts status={status} />
-      ) : (
+      {shown.additions ? (
+        <span className="text-sm font-medium text-success @max-[720px]/header:hidden">
+          {shown.additions}
+        </span>
+      ) : null}
+      {shown.deletions ? (
+        <span className="text-sm font-medium text-error @max-[720px]/header:hidden">
+          {shown.deletions}
+        </span>
+      ) : null}
+      {counts ? null : (
         <span className="text-sm font-medium text-text-tertiary @max-[720px]/header:hidden">
-          {diffStatusText(error, isLoading)}
+          {status ? 'Changes' : diffStatusText(error, isLoading)}
         </span>
       )}
     </Button>
