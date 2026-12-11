@@ -9,11 +9,12 @@ import { isGitRepository, runGit } from './run-git'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import {
   asWorktreeMutation,
+  checkedOutElsewhere,
+  isSamePath,
   runWorktreeGit,
   throwIfGitAborted,
   type WorktreeCreateOptions,
 } from './worktree-git'
-import { checkedOutElsewhere, isSamePath } from './worktree-branch-holder'
 import { createFailure, removeFailure, worktreeFailure } from './worktree-failures'
 import { giveNewWorktreeLfsBytes } from './worktree-lfs-bytes'
 import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
