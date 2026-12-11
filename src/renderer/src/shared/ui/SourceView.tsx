@@ -58,7 +58,7 @@ function SourceViewChrome({
         variant="ghost"
         size="xs"
         className={cn(
-          'absolute right-2 top-2 z-20 bg-bg/90 opacity-0 shadow-sm transition-opacity focus:opacity-100 group-hover/source-view:opacity-100',
+          'absolute right-2 top-2 z-20 bg-bg/90 opacity-0 shadow-sm transition-opacity focus:opacity-100 group-hover/source-view:opacity-100 hover-none:opacity-100',
           loading && 'invisible pointer-events-none',
         )}
         aria-label="Copy complete source"
