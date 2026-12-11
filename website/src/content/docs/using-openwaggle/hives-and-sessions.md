@@ -57,6 +57,8 @@ The panel is a table with three columns. **Session** is the title, **Workspace**
 - Archived workers are hidden and counted on their parent. Turn on **Show archived** to see them.
 - With the keyboard, the arrow keys move through the tree and open or close a parent, and Enter opens a session.
 
+A Queen or a worker can pop out into its own small window from the **...** menu of its row in the panel. The row's **State** column then reads **Popped out**. Cleanup does not archive a worker while you watch it in the pop-out. Clicking the running workers in a popped-out Queen's header returns the Queen to the main window with this panel open. Clicking a worker's row there opens the worker in the main window and leaves the Queen popped out. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
+
 The sidebar lists only top-level sessions, not workers. To keep a worker there, choose **Pin session** from its row's ⋯ menu or right-click menu, which are the same menus as in the sidebar. A pinned worker shows its project and **Spawned by** its parent. **Unpin session** sends it back to the panel. The sidebar's status filters and search still find workers, listed flat with their parent named.
 
 ### Who acts next
@@ -263,6 +265,7 @@ Sessions created by the older MCP task feature keep their parent and worker link
 
 ## Related pages
 
+- [Pop out a session](/docs/using-openwaggle/session-pop-out) moves a Queen or a worker into its own small window above other apps.
 - [Hive actions and states](/docs/reference/hive) lists every action, the queue rules, delegation states and limits.
 - [Hive CLI](/docs/developer-workflow/hive-cli) lists every `openwaggle hive` command, its output and its exit codes.
 - [Agent definitions](/docs/extending/agent-definitions) explains reusable roles and how they restrict a worker.
