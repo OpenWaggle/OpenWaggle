@@ -114,8 +114,8 @@ export class PromptRail {
 
   /** Follows the transcript's scroll and size until the returned function is called. */
   connect() {
-    const { scroller, content } = this.transcript
-    if (!scroller || !content) return undefined
+    const { scroller, rows } = this.transcript
+    if (!scroller || !rows) return undefined
     scroller.addEventListener('scroll', this.schedule, { passive: true })
     const observer = new ResizeObserver(() => {
       // A zoom resizes the markers with everything else.
@@ -123,7 +123,8 @@ export class PromptRail {
       this.schedule()
     })
     observer.observe(scroller)
-    observer.observe(content)
+    // Not the content column: the viewport resizes its end space while this observer is pending.
+    observer.observe(rows)
     this.schedule()
     return () => {
       scroller.removeEventListener('scroll', this.schedule)

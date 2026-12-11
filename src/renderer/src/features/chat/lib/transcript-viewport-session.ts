@@ -61,6 +61,8 @@ export class TranscriptViewportSession {
   readonly savedPosition: SavedReadingPosition
   scroller: HTMLElement | null = null
   content: HTMLElement | null = null
+  /** Everything in the content column but the end space: what its ResizeObservers watch. */
+  rows: HTMLElement | null = null
   endSpace: HTMLElement | null = null
   /** `navigated`: a row the reader asked for, shown without ending a held sent turn. */
   private pendingRestore: {
@@ -98,7 +100,7 @@ export class TranscriptViewportSession {
     )
   }
 
-  attach(part: 'scroller' | 'content' | 'endSpace', element: HTMLElement | null) {
+  attach(part: 'scroller' | 'content' | 'rows' | 'endSpace', element: HTMLElement | null) {
     this[part] = element
   }
 

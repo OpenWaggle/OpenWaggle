@@ -62,6 +62,8 @@ export interface PromptRailView {
 export interface PromptRailTranscript {
   readonly scroller: HTMLElement | null
   readonly content: HTMLElement | null
+  /** The content column without its end space, which the viewport resizes as it lays out. */
+  readonly rows: HTMLElement | null
   navigateTo(key: string, smooth: boolean): void
   wheel(deltaY: number): void
 }
