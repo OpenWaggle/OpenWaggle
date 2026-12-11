@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 type Filing = (returned: readonly ReturnedSessionDrafts[]) => Promise<{
   readonly filed: readonly ReturnedSessionDrafts[]
   readonly unfiled: readonly ReturnedSessionDrafts[]
+  readonly textFiled: readonly ReturnedSessionDrafts[]
 }>
 
 const handover = vi.hoisted(() => ({ fileReturnedSessionDrafts: vi.fn<Filing>() }))
@@ -69,7 +70,7 @@ function mainProcess(initial: readonly ReturnedSessionDrafts[]) {
   }
 }
 
-const fileAll: Filing = async (each) => ({ filed: each, unfiled: [] })
+const fileAll: Filing = async (each) => ({ filed: each, unfiled: [], textFiled: [] })
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -105,6 +106,7 @@ describe('receiving returned drafts', () => {
     handover.fileReturnedSessionDrafts.mockImplementationOnce(async (each) => ({
       filed: each.slice(0, 1),
       unfiled: each.slice(1),
+      textFiled: [],
     }))
 
     await receiveReturnedSessionDrafts()
@@ -153,5 +155,40 @@ describe('receiving returned drafts', () => {
       filed: [{ sessionId: 'a', returnId: 1 }],
     })
     expect(main.waiting()).toEqual([])
+  })
+
+  // Its Follow-up edit did not open after its text was filed: a Pop out meanwhile says the text is
+  // here, so the pop-out is not given it again, until a later try files the rest.
+  it('names a return whose filing failed past its text, until it is filed', async () => {
+    const main = mainProcess([returned('a', 1, 'a')])
+    handover.fileReturnedSessionDrafts.mockImplementationOnce(async (each) => ({
+      filed: [],
+      unfiled: each,
+      textFiled: each,
+    }))
+
+    await receiveReturnedSessionDrafts()
+    expect(unnamedFiledReturnOf(SessionId('a'))).toBe(1)
+    expect(unnamedFiledReturnOf(SessionId('b'))).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(RETURNED_DRAFTS_RETRY_DELAYS_MS[0])
+    expect(main.waiting()).toEqual([])
+    expect(unnamedFiledReturnOf(SessionId('a'))).toBeUndefined()
+  })
+
+  // The Pop out that named it took it: nothing waits for this window any more.
+  it('forgets a return filed past its text once it no longer waits', async () => {
+    mainProcess([returned('a', 1, 'a')])
+    handover.fileReturnedSessionDrafts.mockImplementationOnce(async (each) => ({
+      filed: [],
+      unfiled: each,
+      textFiled: each,
+    }))
+    await receiveReturnedSessionDrafts()
+    mainProcess([])
+
+    await vi.advanceTimersByTimeAsync(RETURNED_DRAFTS_RETRY_DELAYS_MS[0])
+
+    expect(unnamedFiledReturnOf(SessionId('a'))).toBeUndefined()
   })
 })

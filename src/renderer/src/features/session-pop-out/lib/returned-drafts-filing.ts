@@ -57,7 +57,8 @@ function fileReturn(each: ReturnedSessionDrafts, projectPath: string | null | un
  * Files the drafts closed pop-outs gave back. A Session this window does not know yet, as before a
  * cold start's catalog loads, is looked up first, so its drafts go under the project it is in now,
  * not the one the pop-out filed them under before a "Move to project…". Answers the ones it filed,
- * for the main process to let go, and the ones it could not, to try again.
+ * for the main process to let go, and the ones it could not, to try again, of which `textFiled`
+ * failed past their text: a Pop out of their Session must not be given that text again.
  */
 export async function fileReturnedSessionDrafts(returned: readonly ReturnedSessionDrafts[]) {
   const unknown = returned
@@ -87,5 +88,5 @@ export async function fileReturnedSessionDrafts(returned: readonly ReturnedSessi
       unfiled.push(each)
     }
   }
-  return { filed, unfiled }
+  return { filed, unfiled, textFiled: unfiled.filter((each) => returnFiledHere(each.returnId)) }
 }

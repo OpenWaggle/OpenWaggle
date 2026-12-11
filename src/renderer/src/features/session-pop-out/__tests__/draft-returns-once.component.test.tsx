@@ -66,11 +66,16 @@ describe('filing what a pop-out gave back', () => {
       throw new Error('edit store busy')
     })
 
-    await expect(fileReturnedSessionDrafts([withEdit])).resolves.toMatchObject({
+    // Failed past its text, which a Pop out of the Session then says is here.
+    await expect(fileReturnedSessionDrafts([withEdit])).resolves.toEqual({
+      filed: [],
       unfiled: [withEdit],
+      textFiled: [withEdit],
     })
-    await expect(fileReturnedSessionDrafts([withEdit])).resolves.toMatchObject({
+    await expect(fileReturnedSessionDrafts([withEdit])).resolves.toEqual({
       filed: [withEdit],
+      unfiled: [],
+      textFiled: [],
     })
 
     expect(heldText()).toBe('returned')

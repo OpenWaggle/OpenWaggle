@@ -15,6 +15,8 @@ export const RETURNED_DRAFTS_RETRY_DELAYS_MS = [1000, 5000, 20_000] as const
 let receiving: Promise<void> = Promise.resolve()
 /** Returns this page filed that the main process has not let go of yet, by return. */
 const filedHere = new Map<number, Pick<ReturnedSessionDrafts, 'sessionId' | 'returnId'>>()
+/** Returns that still wait, whose filing here failed past their text, by Session. */
+let textFiledHere = new Map<SessionId, number>()
 let failedTakes = 0
 let retry: ReturnType<typeof setTimeout> | null = null
 
@@ -27,9 +29,13 @@ async function takeAndFile() {
   const named = [...filedHere.values()]
   const waiting = await api.takeReturnedSessionDrafts({ filed: named })
   for (const each of named) filedHere.delete(each.returnId)
-  if (waiting.length === 0) return
+  if (waiting.length === 0) {
+    textFiledHere.clear()
+    return
+  }
   const { fileReturnedSessionDrafts } = await import('./returned-drafts-filing')
-  const { filed, unfiled } = await fileReturnedSessionDrafts(waiting)
+  const { filed, unfiled, textFiled } = await fileReturnedSessionDrafts(waiting)
+  textFiledHere = new Map(textFiled.map((each) => [each.sessionId, each.returnId]))
   for (const { sessionId, returnId } of filed) filedHere.set(returnId, { sessionId, returnId })
   if (filedHere.size > 0) {
     const filedNow = [...filedHere.values()]
@@ -40,12 +46,13 @@ async function takeAndFile() {
 }
 
 /**
- * The Session's return this page filed and has not named filed yet, for a Pop out to say so: the
- * main process then does not give those drafts to the pop-out again.
+ * The Session's return this page filed and has not named filed yet, or whose filing failed past
+ * its text, for a Pop out to say so: the main process then does not give that text to the pop-out
+ * again, where it would show twice.
  */
 export function unnamedFiledReturnOf(sessionId: SessionId) {
   for (const each of filedHere.values()) if (each.sessionId === sessionId) return each.returnId
-  return undefined
+  return textFiledHere.get(sessionId)
 }
 
 /**
