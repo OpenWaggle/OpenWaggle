@@ -14,7 +14,7 @@ The row above the message box has two controls. The left one picks the workspace
 
 Both are editable until you send the first message, and read-only after that. To work somewhere else, start another session. An agent or the CLI can still move a session with `handoff`. New sessions start with the default from **Settings > Worktrees**, which is **Current checkout** unless you change it.
 
-A handoff takes the session's uncommitted changes to the other workspace, staged and unstaged edits and new files included. Files that an ignore rule matches stay where they are, so a `.env` file or a `node_modules` folder is never copied to another checkout without you asking. If OpenWaggle quits while a handoff is writing the other workspace, the next handoff that opens that workspace first puts it back as it was. A file you changed there in the meantime is kept, and the handoff tells you to commit or discard it first.
+A handoff takes the session's uncommitted changes to the other workspace, staged and unstaged edits and new files included. An edit in a file you marked with `git update-index --assume-unchanged` or `--skip-worktree` comes along too, and the file keeps its mark. Files that an ignore rule matches stay where they are, so a `.env` file or a `node_modules` folder is never copied to another checkout without you asking. If OpenWaggle quits while a handoff is writing the other workspace, the next handoff that opens that workspace first puts it back as it was. A file you changed there in the meantime is kept, and the handoff tells you to commit or discard it first.
 
 Your checkout and a worktree are two folders on two branches, backed by one repository:
 

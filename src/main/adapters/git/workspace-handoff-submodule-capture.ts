@@ -50,6 +50,8 @@ async function captureSubmoduleSeed(input: {
     trees,
     message: SNAPSHOT_WORKTREE_SUBJECT,
     label: 'submodule',
+    // A submodule's own index flags are not carried, so its files stay as a checkout writes them.
+    withHiddenEdits: false,
   })
   // Its own name per capture: two captures of one Workspace never share or replace a ref.
   const ref = `refs/openwaggle/workspace-handoffs/${workspaceId}-${randomUUID()}`

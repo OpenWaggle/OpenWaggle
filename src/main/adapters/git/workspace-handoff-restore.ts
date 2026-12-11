@@ -1,5 +1,6 @@
 import { recoverInterruptedApply } from './workspace-handoff-apply-recovery'
 import { asGitMutation } from './workspace-handoff-mutation'
+import { planHiddenEdits, takeBackHiddenEdits } from './workspace-handoff-hidden-edits'
 import { indexFlagsInPlace, planIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
 import {
   applyTreeDelta,
@@ -33,6 +34,21 @@ export async function restoreWorkspaceHandoffSeed(input: SeedRestore) {
   await asGitMutation(input.workingPath, () => restoreSeed(input))
 }
 
+/**
+ * The files that hold the bytes of a hidden edit the handoff brought, and did not hold them
+ * before it: the target's own snapshot keeps an edit the target already had.
+ */
+async function hiddenEditsOfHandoff(input: SeedRestore) {
+  const [brought, own] = await Promise.all([
+    planHiddenEdits({ ...input, snapshotRef: input.appliedSnapshotRef }),
+    planHiddenEdits({ ...input, snapshotRef: input.targetSnapshotRef }),
+  ])
+  const ownBytes = new Map(own.map((edit) => [edit.path, edit.bytes]))
+  return brought
+    .filter((edit) => edit.holds === 'bytes' && ownBytes.get(edit.path) !== edit.bytes)
+    .map((edit) => edit.path)
+}
+
 async function restoreSeed(input: SeedRestore) {
   // An apply that never finished is taken back first; the target may then already be back.
   await recoverInterruptedApply(input)
@@ -44,21 +60,31 @@ async function restoreSeed(input: SeedRestore) {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed after the handoff state was applied.')
   }
-  const [current, applied, target, submodules, flags] = await Promise.all([
+  const [current, applied, target, submodules, flags, hiddenEdits] = await Promise.all([
     workspaceTrees(input.workingPath),
     snapshotTrees(input.projectPath, input.appliedSnapshotRef, 'applied handoff'),
     snapshotTrees(input.projectPath, input.targetSnapshotRef, 'target rollback'),
     planSubmoduleRollback(input),
     planIndexFlags({ ...input, snapshotRef: input.targetSnapshotRef }),
+    hiddenEditsOfHandoff(input),
   ])
+  // No tree shows an edit Git is told not to look at, so the ones the handoff wrote go back by
+  // name, where they still hold its bytes, as the target's own snapshot has the files.
+  const takeBackEdits = () =>
+    takeBackHiddenEdits({
+      ...input,
+      snapshotRef: input.appliedSnapshotRef,
+      before: input.targetSnapshotRef,
+      written: hiddenEdits,
+    })
   const isBack = sameTrees(current, target) && (await submodulesRolledBack(submodules))
-  if (isBack && indexFlagsInPlace(flags)) return
+  if (isBack && indexFlagsInPlace(flags) && hiddenEdits.length === 0) return
   const stillApplied = sameTrees(current, applied) && (await submodulesStillApplied(submodules))
   if (!isBack && !stillApplied) {
     throw new Error('Target Workspace changed after handoff apply; rollback preserved user edits.')
   }
   if (flags) await setIndexFlags(input.workingPath, flags.before, flags.wanted)
-  if (isBack) return
+  if (isBack) return takeBackEdits()
 
   // Submodules first: the project's patches can only remove a submodule's folder once it is empty.
   await rollBackSubmodules(submodules)
@@ -78,6 +104,7 @@ async function restoreSeed(input: SeedRestore) {
     to: input.targetSnapshotRef,
     operation: 'Workspace handoff rollback worktree patch',
   })
+  await takeBackEdits()
   if (!sameTrees(await workspaceTrees(input.workingPath), target)) {
     throw new Error('Target Workspace did not match its snapshot after handoff rollback.')
   }

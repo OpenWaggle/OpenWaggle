@@ -54,6 +54,7 @@ export async function recoverInterruptedApply(checkout: Checkout) {
       snapshotRef: marker.snapshot,
       before: { indexTree: marker.indexTree, worktreeTree: marker.worktreeTree },
       emptyFolders: marker.emptyFolders,
+      hiddenEdits: marker.hiddenEdits,
       flagsBefore: marker.flags,
       applied: {
         // `git apply --cached` writes the index whole or not at all.

@@ -64,6 +64,29 @@ export async function treeChanges(projectPath: string, from: string, to: string)
   return changes
 }
 
+/** `<mode> blob <object>\t<path>`, one file of `ls-tree`. */
+const TREE_FILE = /^(?<mode>\d{6}) blob (?<object>[0-9a-f]+)\t(?<path>[\s\S]+)$/u
+
+/** The regular files of `tree`, each with its mode and its object, by path. */
+export async function regularFilesOf(projectPath: string, tree: string) {
+  const files = new Map<string, { readonly mode: string; readonly object: string }>()
+  const entries = nulSeparatedEntries((entry) => {
+    const groups = TREE_FILE.exec(entry)?.groups
+    if (!groups?.mode || !groups.object || !groups.path) return
+    if (REGULAR_FILE_MODES.has(groups.mode)) {
+      files.set(groups.path, { mode: groups.mode, object: groups.object })
+    }
+  })
+  const listed = await streamGit(projectPath, ['ls-tree', '-r', '-z', tree], (chunk) =>
+    entries.push(chunk),
+  )
+  entries.end()
+  if (listed.code !== 0) {
+    throw new Error(`Listing the files of a snapshot failed: ${listed.stderr.trim()}`)
+  }
+  return files
+}
+
 /** Whether `change` leaves a regular file behind: a file a checkout writes through its filters. */
 export function writesRegularFile(change: TreeChange) {
   return change.status !== 'D' && REGULAR_FILE_MODES.has(change.newMode)

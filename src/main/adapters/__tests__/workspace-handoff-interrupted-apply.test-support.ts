@@ -28,6 +28,7 @@ function stopping<Args extends readonly unknown[], Result>(
 }
 
 export const RECORD_WRITTEN = 'the record of the apply'
+export const HIDDEN_EDITS_WRITTEN = 'the edits Git does not look at'
 export const FLAGS_SET = 'the index flags'
 export const CHECKED = 'the check after the apply'
 export const CHECKOUT_MOVED = 'moving the checkout'
@@ -47,6 +48,13 @@ vi.doMock('../git/workspace-handoff-worktree-delta', async (importOriginal) => {
   return {
     ...real,
     applyWorktreeDelta: stopping(real.applyWorktreeDelta, (input) => input.operation),
+  }
+})
+vi.doMock('../git/workspace-handoff-hidden-edits', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../git/workspace-handoff-hidden-edits')>()
+  return {
+    ...real,
+    writeHiddenEdits: stopping(real.writeHiddenEdits, () => HIDDEN_EDITS_WRITTEN),
   }
 })
 vi.doMock('../git/workspace-handoff-submodule-carry', async (importOriginal) => {

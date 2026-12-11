@@ -65,10 +65,14 @@ describe('the index flags of a Workspace handoff', () => {
       await expect(marks(target)).resolves.toBe(FLAGGED)
       await expect(statusOf(target)).resolves.toBe('A draft.txt')
       await expect(git(target, ['diff', '--name-only'])).resolves.toBe('draft.txt')
-      // The edit Git was told not to look at stays where it was made; the file Git was told not
-      // to keep stays as the target's checkout has it.
-      await expect(fs.readFile(path.join(target, 'local.txt'), 'utf8')).resolves.toBe('shared\n')
-      await expect(fs.readFile(at('local.txt'), 'utf8')).resolves.toBe('my own setting\n')
+      // The edit Git was told not to look at comes along; the file Git was told not to keep
+      // stays as the target's checkout has it.
+      await expect(fs.readFile(path.join(target, 'local.txt'), 'utf8')).resolves.toBe(
+        'my own setting\n',
+      )
+      await expect(fs.readFile(path.join(target, 'sparse.txt'), 'utf8')).resolves.toBe(
+        'not on this disk\n',
+      )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

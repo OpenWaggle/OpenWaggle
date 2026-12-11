@@ -1,6 +1,7 @@
 import { clearApplyMarker } from './workspace-handoff-apply-marker'
 import { recreateFolders } from './workspace-handoff-empty-folders'
 import { applyTreeDelta, workspaceTrees } from './workspace-handoff-git'
+import { takeBackHiddenEdits } from './workspace-handoff-hidden-edits'
 import { type IndexFlags, readIndexFlags, setIndexFlags } from './workspace-handoff-index-flags'
 import { undoWrittenPaths } from './workspace-handoff-path-undo'
 import type { CarryProgress } from './workspace-handoff-submodule-carry'
@@ -16,6 +17,8 @@ interface RefusedApply {
   readonly before: { readonly indexTree: string; readonly worktreeTree: string }
   /** The folders the apply was to write into that held nothing before it, from the top. */
   readonly emptyFolders: readonly string[]
+  /** The files the apply set out to give the bytes of an edit Git is told not to look at. */
+  readonly hiddenEdits: readonly string[]
   /** The target's index flags before the apply; null when the handoff sets none. */
   readonly flagsBefore: IndexFlags | null
   /** Which of the handoff's two patches `git apply` wrote whole, and whether it reached the flags. */
@@ -60,6 +63,13 @@ export async function undoRefusedApply(refused: RefusedApply) {
       written: refused.snapshotRef,
     })
   }
+  await takeBackHiddenEdits({
+    projectPath: refused.projectPath,
+    workingPath: refused.workingPath,
+    snapshotRef: refused.snapshotRef,
+    before: refused.before.worktreeTree,
+    written: refused.hiddenEdits,
+  })
   // Taking a file out of a folder that held nothing before the apply took the folder with it.
   await recreateFolders(refused.workingPath, refused.emptyFolders)
   if (refused.applied.index) {

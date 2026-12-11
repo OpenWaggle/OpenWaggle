@@ -1,6 +1,7 @@
 import { parseJsonUnknown, safeDecodeUnknown, Schema, type SchemaType } from '@shared/schema'
 import { runGit } from './run-git'
 import { requiredGit, snapshotCommit, ZERO_OBJECT_ID } from './workspace-handoff-git'
+import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
 
 /*
  * The record of a handoff apply that is under way in a checkout. It is written before the apply's
@@ -35,6 +36,8 @@ const markerSchema = Schema.Struct({
   flags: Schema.NullOr(flagsSchema),
   /** The folders the apply writes into that held nothing before it. */
   emptyFolders: Schema.Array(Schema.String),
+  /** The files the apply gives bytes that no tree holds: edits Git is told not to look at. */
+  hiddenEdits: Schema.Array(Schema.String),
   /** Each submodule the handoff carries, with the checkout the target had of it, or null. */
   submodules: Schema.Array(
     Schema.Struct({
@@ -51,8 +54,30 @@ const markerSchema = Schema.Struct({
 
 export type ApplyMarker = SchemaType<typeof markerSchema>
 
-/** Records that an apply begins in `workingPath`. One at a time. */
-export async function writeApplyMarker(workingPath: string, marker: ApplyMarker) {
+/**
+ * Records that an apply of `snapshotRef` begins in `workingPath`: what the checkout is now, and
+ * which submodules the apply carries into it. One at a time.
+ */
+export async function writeApplyMarker(input: {
+  readonly projectPath: string
+  readonly workingPath: string
+  readonly snapshotRef: string
+  readonly carries: readonly SubmoduleCarry[]
+  readonly checkout: Omit<ApplyMarker, 'snapshot' | 'submodules'>
+}) {
+  const { workingPath } = input
+  const marker: ApplyMarker = {
+    ...input.checkout,
+    snapshot: await requiredGit(
+      input.projectPath,
+      ['rev-parse', `${input.snapshotRef}^{commit}`],
+      'Reading handoff snapshot',
+    ),
+    submodules: input.carries.map((carry) => ({
+      path: carry.entry.path,
+      target: carry.target && { head: carry.target.head, headRef: carry.target.headRef },
+    })),
+  }
   const commit = await snapshotCommit({
     workingPath,
     tree: marker.worktreeTree,

@@ -15,6 +15,7 @@ import {
   CHECKED,
   CHECKOUT_MOVED,
   FLAGS_SET,
+  HIDDEN_EDITS_WRITTEN,
   RECORD_WRITTEN,
   startApp,
   stoppedAfter,
@@ -28,6 +29,7 @@ const PROJECT_STEPS = [
   RECORD_WRITTEN,
   'Workspace handoff index patch',
   'Workspace handoff worktree patch',
+  HIDDEN_EDITS_WRITTEN,
 ]
 /** The steps that follow the submodule's, to the last thing before the record is deleted. */
 const LAST_STEPS = [
@@ -61,8 +63,8 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
   let target = ''
 
   /**
-   * The source has a staged file, an edited one, a new one, one marked assume-unchanged, and a
-   * submodule with a new commit, a staged file and a new file of its own.
+   * The source has a staged file, an edited one, a new one, one edited and marked
+   * assume-unchanged, and a submodule with a new commit, a staged file and a new file of its own.
    */
   beforeEach(async () => {
     ;({ temporaryRoot, repository } = await createHandoffRepository())
@@ -74,6 +76,7 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
     await fs.writeFile(path.join(repository, 'src', 'e.txt'), 'two\n')
     await fs.writeFile(path.join(repository, 'new.txt'), 'new\n')
     await git(repository, ['update-index', '--assume-unchanged', 'old.txt'])
+    await fs.writeFile(path.join(repository, 'old.txt'), 'edited, and Git is not to look\n')
     await commitInSubmodule(folder, 'two\n')
     await fs.writeFile(path.join(folder, 'staged-in-lib.txt'), 'staged\n')
     await git(folder, ['add', 'staged-in-lib.txt'])
@@ -93,6 +96,7 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
     return {
       status: await statusOf(checkout),
       flags: await git(checkout, ['ls-files', '-v', 'old.txt']),
+      hiddenEdit: await fs.readFile(path.join(checkout, 'old.txt'), 'utf8'),
       submoduleCommit: await git(lib, ['rev-parse', 'HEAD']),
       submoduleStatus: await statusOf(lib),
     }

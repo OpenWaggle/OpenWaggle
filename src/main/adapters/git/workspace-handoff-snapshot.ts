@@ -18,6 +18,13 @@ import {
   ZERO_OBJECT_ID,
 } from './workspace-handoff-git'
 import {
+  assertHiddenEditsFitTarget,
+  hiddenEditsInPlace,
+  hiddenEditsToWrite,
+  planHiddenEdits,
+  writeHiddenEdits,
+} from './workspace-handoff-hidden-edits'
+import {
   indexFlagsInPlace,
   indexFlagsSet,
   planIndexFlags,
@@ -127,6 +134,7 @@ async function anchorSnapshot(input: {
       submodules: input.submodules,
     }),
     label: 'Workspace',
+    withHiddenEdits: true,
   })
   const snapshotRef = handoffRef(input.workspaceId)
   const anchored = await runGit(input.projectPath, [
@@ -186,16 +194,21 @@ async function applySeed(input: SeedApply) {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed before the handoff state was applied.')
   }
-  const [before, headTree, seed, carries, flags] = await Promise.all([
+  const [before, headTree, seed, carries, flags, hidden] = await Promise.all([
     workspaceTrees(input.workingPath),
     requiredGit(input.workingPath, ['rev-parse', `${targetHead}^{tree}`], 'Reading target tree'),
     snapshotTrees(input.projectPath, input.snapshotRef, 'handoff'),
     planSubmoduleCarries(input),
     planIndexFlags(input),
+    planHiddenEdits(input),
   ])
-  // Edits inside a submodule and the index's flags change no tree of the project, so they are
-  // compared too.
-  const inPlace = sameTrees(before, seed) && indexFlagsInPlace(flags)
+  // Edits inside a submodule, the index's flags and the edits Git is told not to look at change
+  // no tree of the project, so they are compared too.
+  const inPlace = [
+    sameTrees(before, seed),
+    indexFlagsInPlace(flags),
+    hiddenEditsInPlace(hidden),
+  ].every(Boolean)
   if (inPlace && (await submodulesCarried(carries))) return
   // Before the first write, and before the plain "dirty": a refusal names the submodule it is about.
   await assertSubmodulesFitTarget({
@@ -206,6 +219,8 @@ async function applySeed(input: SeedApply) {
   if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
+  assertHiddenEditsFitTarget(hidden, input.workingPath)
+  const hiddenEdits = hiddenEditsToWrite(hidden).map((edit) => edit.path)
   const changes = await treeChanges(input.projectPath, input.sourceHead, input.snapshotRef)
   await assertFiltersCanWrite(input.workingPath, async () =>
     changes.filter(writesRegularFile).map((change) => change.path),
@@ -220,20 +235,16 @@ async function applySeed(input: SeedApply) {
   const submodules: CarryProgress[] = []
   try {
     // Before the first write, and gone after the last: found later, it is of an apply cut short.
-    await writeApplyMarker(input.workingPath, {
-      head: targetHead,
-      snapshot: await requiredGit(
-        input.projectPath,
-        ['rev-parse', `${input.snapshotRef}^{commit}`],
-        'Reading handoff snapshot',
-      ),
-      ...before,
-      flags: flags?.before ?? null,
-      emptyFolders,
-      submodules: carries.map((carry) => ({
-        path: carry.entry.path,
-        target: carry.target && { head: carry.target.head, headRef: carry.target.headRef },
-      })),
+    await writeApplyMarker({
+      ...input,
+      carries,
+      checkout: {
+        head: targetHead,
+        ...before,
+        flags: flags?.before ?? null,
+        emptyFolders,
+        hiddenEdits,
+      },
     })
     await applyTreeDelta({
       projectPath: input.projectPath,
@@ -253,6 +264,7 @@ async function applySeed(input: SeedApply) {
       operation: 'Workspace handoff worktree patch',
     })
     applied.worktree = true
+    await writeHiddenEdits(input.workingPath, hidden)
     await carrySubmodules(carries, submodules)
     if (flags) {
       applied.flags = true
@@ -271,6 +283,7 @@ async function applySeed(input: SeedApply) {
       before,
       flagsBefore: flags?.before ?? null,
       emptyFolders,
+      hiddenEdits,
       applied,
       submodules,
     })
