@@ -167,10 +167,10 @@ project, Session, workspace and branch), so the controller carries them and a wi
   current pop-out for its own Session, and marks them returned when the pop-out closes.
 - The main window reads returned drafts, files them, then names what it filed (`{sessionId,
   returnId}`), and only then are they let go. An open request names a return not yet acknowledged,
-  or whose text it filed (`filedReturnId`), and the drafts it gives up join an unfiled return's,
-  which waits apart instead when joined they would pass a handover's bounds. A failed filing is
-  tried again after 1, 5 and 20 s (`RETURNED_DRAFTS_RETRY_DELAYS_MS`), and a late one joins what
-  was typed since (`joinDrafts`).
+  or whose text it filed (`filedReturnId`), and the drafts it gives up join an unfiled return's.
+  Joined past a handover's bounds, the open is refused and the return waits to be filed, so a
+  Session has one return waiting at most. A failed filing is tried again after 1, 5 and 20 s
+  (`RETURNED_DRAFTS_RETRY_DELAYS_MS`), and a late one joins what was typed since (`joinDrafts`).
 - The giving window marks the attachments (`markAttachmentsSubmitted`), so its store neither
   releases their previews nor discards their copies on the Session Host
   (`composer-attachment-lifecycle.ts`).
