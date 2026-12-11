@@ -44,3 +44,21 @@ describe('a file whose name holds a line separator', () => {
     expect(fileChangeNote(file)).toBeNull()
   })
 })
+
+/*
+ * Review round 3 of #610 (A-P3c). A file that replaced a submodule is one row whose patch holds
+ * both modes (typeChangePatch). It read as a submodule, so the file's lines counted none.
+ */
+describe('a file that replaced a submodule', () => {
+  it('is the file’s change, with its counts', () => {
+    const file = {
+      path: 'lib',
+      additions: 3,
+      deletions: 0,
+      diff: 'diff --git a/lib b/lib\nold mode 160000\nnew mode 100644\nindex 689b99a..4cb29ea\n--- a/lib\n+++ b/lib\n@@ -1 +1,3 @@\n-Subproject commit 689b99a746eff7ad75320fbd28201c4d5db8f56a\n+one\n+two\n+three\n',
+    } satisfies GitFileDiff
+
+    expect(fileChangeNote(file)).toBeNull()
+    expect(fileChangeStats(file)).toMatchObject({ additions: 3, deletions: 0 })
+  })
+})

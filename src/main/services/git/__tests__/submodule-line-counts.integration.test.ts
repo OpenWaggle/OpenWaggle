@@ -96,4 +96,32 @@ describe('the line counts of a submodule’s change', () => {
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
+
+  /*
+   * Review round 3 of #610 (A-P3c). A submodule replaced by a file is a type change with a side of
+   * each. It was read as a submodule, so the file's own lines counted none; it counts them now, and
+   * not the submodule side's "Subproject commit" line, which Git's numstat counts as a deletion.
+   */
+  it(
+    'counts the file’s own lines when a file replaced the submodule',
+    async () => {
+      await git(repository, ['rm', '--quiet', '--cached', 'lib'])
+      await fs.rm(lib, { recursive: true, force: true })
+      await fs.writeFile(lib, 'one\ntwo\nthree\n')
+      await git(repository, ['add', 'lib'])
+
+      const [status, diff] = await Promise.all([getGitStatus(repository), getGitDiff(repository)])
+
+      if (!diff.ok) throw new Error(diff.message)
+      expect(status.changedFiles.find((file) => file.path === 'lib')).toMatchObject({
+        additions: 3,
+        deletions: 0,
+      })
+      expect(diff.files.find((file) => file.path === 'lib')).toMatchObject({
+        additions: 3,
+        deletions: 0,
+      })
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
 })

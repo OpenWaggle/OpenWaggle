@@ -5,6 +5,7 @@ import {
   isGitlinkSection,
   readRawNumstatRecord,
   sectionPath,
+  withoutGitlinkLines,
 } from '@shared/utils/git-patch-paths'
 import { isBinarySection, patchSections } from '@shared/utils/turn-diff-parse'
 import { stripSurroundingQuotes } from './shared'
@@ -175,19 +176,19 @@ function parseNullDelimitedPorcelainRecord(record: string, renamedFrom: string) 
   return buildPorcelainEntry(x, y, rawPath, renamedFrom || null)
 }
 
-/** A numstat's options: `--raw` gives each path's modes, so a submodule's row counts 0 0. */
+/** A numstat's options: `--raw` gives each path's modes, so a submodule's side counts no lines. */
 export const NUMSTAT_OPTIONS = ['--raw', '--numstat', '-z'] as const
 
 function parseNullDelimitedNumstat(stdout: string) {
   const result = new Map<string, LineStats>()
-  const gitlinks = new Set<string>()
+  const gitlinks = new Map<string, { readonly old: boolean; readonly new: boolean }>()
   const records = stdout.split('\0')
 
   let index = 0
   while (index < records.length) {
     if (records[index]?.startsWith(':')) {
       const raw = readRawNumstatRecord(records, index)
-      if (raw.gitlink) gitlinks.add(raw.gitlink)
+      if (raw.gitlinkSides.old || raw.gitlinkSides.new) gitlinks.set(raw.path, raw.gitlinkSides)
       index = raw.next
       continue
     }
@@ -210,7 +211,10 @@ function parseNullDelimitedNumstat(stdout: string) {
     if (target) result.set(target, parsed.stats)
   }
 
-  for (const path of gitlinks) if (result.has(path)) result.set(path, NO_LINE_STATS)
+  for (const [path, sides] of gitlinks) {
+    const stats = result.get(path)
+    if (stats) result.set(path, withoutGitlinkLines(stats, sides))
+  }
   return result
 }
 

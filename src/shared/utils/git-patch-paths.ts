@@ -227,12 +227,16 @@ export function plainPatchText(patch: string) {
  * file's lines are counted.
  */
 
+/** The mode Git gives a submodule's entry (a gitlink). */
+const GITLINK_MODE = '160000'
+
 /**
- * The mode Git gives a submodule's entry (a gitlink), on its index or mode lines, which start and
- * end only at LF, as Git ends lines: a name may hold a CR, U+2028 or U+2029.
+ * A header line that gives a mode: an index line both sides' (when they share it), the others
+ * one side's. Lines start and end only at LF, as Git ends them: a name may hold a CR, U+2028 or
+ * U+2029.
  */
-const GITLINK_MODE_LINE =
-  /(?<=^|\n)(?:index [0-9a-f]+\.\.[0-9a-f]+|(?:new|deleted) file mode|old mode|new mode) 160000(?=\n|$)/u
+const MODE_LINE =
+  /(?<=^|\n)(?:index [0-9a-f]+\.\.[0-9a-f]+|new file mode|deleted file mode|old mode|new mode) (\d+)(?=\n|$)/gu
 
 /** A line Git writes for a submodule: its commit, "-dirty" when its checkout holds edits. */
 const SUBPROJECT_LINE = /^[-+]Subproject commit [0-9a-f]{40,64}(?:-dirty)?$/u
@@ -244,17 +248,19 @@ const INDEX_LINE = /(?<=^|\n)index [0-9a-f]+\.\.[0-9a-f]+/u
 const HUNK_START = /(?<=^|\n)@@/u
 
 /**
- * Whether a section, with or without its `diff --git ` line, is a submodule's change: an index or
- * mode line gives the gitlink mode, or, for a submodule whose commit stayed and whose checkout
+ * Whether a section, with or without its `diff --git ` line, is a submodule's change: its index or
+ * mode lines give the gitlink mode to every side it has, or, for a submodule whose commit stayed and whose checkout
  * holds edits (Git writes no index line then), every line its hunks hold is a "Subproject commit"
  * line. A file whose lines read like that has an index line, with its own mode.
  */
 export function isGitlinkSection(section: string) {
-  if (GITLINK_MODE_LINE.test(section)) return true
-  // A file has an index line, which gives its mode; only a dirty-only submodule has none.
-  if (INDEX_LINE.test(section)) return false
   const hunk = HUNK_START.exec(section)
-  if (hunk === null) return false
+  const header = hunk === null ? section : section.slice(0, hunk.index)
+  // A type change between a submodule and a file has a side of each: it is the file's change.
+  const modes = [...header.matchAll(MODE_LINE)].map((line) => line[1])
+  if (modes.length > 0) return modes.every((mode) => mode === GITLINK_MODE)
+  // A file has an index line, which gives its mode; only a dirty-only submodule has none.
+  if (INDEX_LINE.test(section) || hunk === null) return false
   const lines = section
     .slice(hunk.index)
     .split('\n')
@@ -262,28 +268,36 @@ export function isGitlinkSection(section: string) {
   return lines.length > 0 && lines.every((line) => SUBPROJECT_LINE.test(line))
 }
 
-const GITLINK_MODE = '160000'
 /** A rename's or a copy's raw record names two paths, its source and its destination. */
 const RENAME_PATHS = 2
-const NO_ENTRY_MODE = '000000'
 /** A raw record's fields: two modes, two object ids, then the status. */
-const RAW_STATUS_FIELD = 4
-
-/** Whether a raw record's two modes are a submodule's on every side it has. */
-function isGitlinkRecord(record: string) {
-  const [from, to] = record.slice(1).split(' ')
-  const sides = [from, to].filter((mode) => mode !== NO_ENTRY_MODE)
-  return sides.length > 0 && sides.every((mode) => mode === GITLINK_MODE)
-}
 
 /**
  * Reads the raw record of a `--raw -z` diff at `index` (`:<modes> <ids> <status>`, then its path,
- * or two for a rename or a copy): the path when it is a submodule's, and where the next starts.
+ * or two for a rename or a copy): its path, which of its sides are a submodule's, and where the
+ * next record starts.
  */
 export function readRawNumstatRecord(records: readonly string[], index: number) {
   const record = records[index] ?? ''
-  const status = record.slice(1).split(' ')[RAW_STATUS_FIELD] ?? ''
+  const [from, to, , , status = ''] = record.slice(1).split(' ')
   const paths = status.startsWith('R') || status.startsWith('C') ? RENAME_PATHS : 1
-  const path = records[index + paths] ?? ''
-  return { gitlink: isGitlinkRecord(record) ? path : null, next: index + 1 + paths }
+  return {
+    path: records[index + paths] ?? '',
+    gitlinkSides: { old: from === GITLINK_MODE, new: to === GITLINK_MODE },
+    next: index + 1 + paths,
+  }
+}
+
+/**
+ * A numstat's counts without the one "Subproject commit" line Git counts for each side that is a
+ * submodule's: none for a moved or added submodule, the file's own for a type change.
+ */
+export function withoutGitlinkLines(
+  stats: { readonly additions: number; readonly deletions: number },
+  gitlinkSides: { readonly old: boolean; readonly new: boolean },
+) {
+  return {
+    additions: gitlinkSides.new ? Math.max(0, stats.additions - 1) : stats.additions,
+    deletions: gitlinkSides.old ? Math.max(0, stats.deletions - 1) : stats.deletions,
+  }
 }

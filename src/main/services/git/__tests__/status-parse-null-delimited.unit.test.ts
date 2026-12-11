@@ -93,8 +93,8 @@ describe('NUL-delimited Git status parsing', () => {
   /*
    * Review round 3 of #610 (A-P2b): `--raw` comes first, a record of modes and then the path, or
    * two for a rename. A gitlink (mode 160000 on every side it has) counts 0 0, where Git's numstat
-   * counts its two "Subproject commit" lines; a type change from a submodule to a file keeps its
-   * counts, and a rename before them does not shift which path is which.
+   * counts its two "Subproject commit" lines; a type change between a submodule and a file counts
+   * the file side's lines (A-P3c), and a rename before them does not shift which path is which.
    */
   it('counts no lines for a submodule from the raw records, and reads the rest as before', () => {
     const raw = [
@@ -102,15 +102,22 @@ describe('NUL-delimited Git status parsing', () => {
       ':160000 160000 8499695 0000000 M\0lib\0',
       ':000000 160000 0000000 1234567 A\0vendor/dep\0',
       ':160000 100644 8499695 1234567 T\0was-a-submodule\0',
+      ':100644 160000 1234567 8499695 T\0now-a-submodule\0',
     ].join('')
     const counts =
-      '1\t0\t\0f\0g\0' + '1\t1\tlib\0' + '1\t0\tvendor/dep\0' + '3\t1\twas-a-submodule\0'
+      '1\t0\t\0f\0g\0' +
+      '1\t1\tlib\0' +
+      '1\t0\tvendor/dep\0' +
+      '3\t1\twas-a-submodule\0' +
+      '1\t2\tnow-a-submodule\0'
 
     expect(Object.fromEntries(parseNumstat(raw + counts))).toEqual({
       g: { additions: 1, deletions: 0 },
       lib: { additions: 0, deletions: 0 },
       'vendor/dep': { additions: 0, deletions: 0 },
-      'was-a-submodule': { additions: 3, deletions: 1 },
+      // A type change counts the file side's lines, not the submodule side's one line.
+      'was-a-submodule': { additions: 3, deletions: 0 },
+      'now-a-submodule': { additions: 0, deletions: 2 },
     })
   })
 })

@@ -263,14 +263,23 @@ function typeChangePatch(first: GitFileDiff, second: GitFileDiff) {
   return `${lines.join('\n')}\n`
 }
 
+/**
+ * A section's counts in a merged row: none for a submodule's side of a type change, whose
+ * "Subproject commit" line is no line of a file.
+ */
+function sideCounts(file: GitFileDiff) {
+  return isGitlinkSection(file.diff) ? { additions: 0, deletions: 0 } : file
+}
+
 function mergeFileDiff(first: GitFileDiff, second: GitFileDiff) {
   const omitted = mergedOmission(sectionOmission(first), sectionOmission(second))
+  const [before, after] = [sideCounts(first), sideCounts(second)]
   if (omitted === undefined) {
     const merged: GitFileDiff = {
       path: first.path,
       diff: typeChangePatch(first, second) ?? joinPatches(first.diff, second.diff),
-      additions: first.additions + second.additions,
-      deletions: first.deletions + second.deletions,
+      additions: before.additions + after.additions,
+      deletions: before.deletions + after.deletions,
     }
     return merged
   }
@@ -278,8 +287,8 @@ function mergeFileDiff(first: GitFileDiff, second: GitFileDiff) {
   const merged: GitFileDiff = {
     path: first.path,
     diff: joinPatches(headerOf(first), headerOf(second)),
-    additions: binary ? 0 : first.additions + second.additions,
-    deletions: binary ? 0 : first.deletions + second.deletions,
+    additions: binary ? 0 : before.additions + after.additions,
+    deletions: binary ? 0 : before.deletions + after.deletions,
     omitted,
   }
   return merged
