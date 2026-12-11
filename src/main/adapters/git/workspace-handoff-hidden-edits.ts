@@ -1,10 +1,16 @@
-import { lstat } from 'node:fs/promises'
-import path from 'node:path'
-import { writeBlobs } from './workspace-handoff-byte-files'
+import { type FileKind, writeBlobs } from './workspace-handoff-byte-files'
+import { diskEntries, isMode } from './workspace-handoff-disk-entries'
 import { readSnapshotIndexFlags } from './workspace-handoff-index-flags'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { checkOutFilesFromTree } from './workspace-handoff-lfs'
-import { checkoutTop, hashFiles, regularFilesOf, treeChanges } from './workspace-handoff-tree-files'
+import {
+  checkoutTop,
+  EXECUTABLE_MODE,
+  filesAndLinksOf,
+  PLAIN_MODE,
+  SYMLINK_MODE,
+  treeChanges,
+} from './workspace-handoff-tree-files'
 
 /*
  * A file a person edited and marked assume-unchanged or skip-worktree reads as unchanged, so no
@@ -15,11 +21,19 @@ import { checkoutTop, hashFiles, regularFilesOf, treeChanges } from './workspace
  * reads, in the source and in the target alike.
  */
 
+const KIND_OF_MODE: ReadonlyMap<string, FileKind> = new Map([
+  [PLAIN_MODE, 'plain'],
+  [EXECUTABLE_MODE, 'executable'],
+  [SYMLINK_MODE, 'link'],
+])
+
 /** One hidden edit a snapshot keeps, and what the checkout holds at its path. */
 interface HiddenEdit {
   readonly path: string
-  /** The object of the bytes the source had on disk. */
+  /** The object of the bytes the source had on disk; for a symbolic link, of its text. */
   readonly bytes: string
+  /** What the source had there, as a tree names it: a plain or executable file, or a link. */
+  readonly mode: string
   /**
    * `bytes`: those bytes. `checkout`: what a checkout writes there. `nothing`: no file, as a
    * sparse checkout leaves it. `other`: anything else, which is an edit of the checkout's own.
@@ -53,33 +67,41 @@ export async function planHiddenEdits(input: Snapshot & { readonly checkedOutAt?
   ])
   // A flagged file the patch writes gets its bytes with the other files the patch writes.
   const written = new Set(patched.map((change) => change.path))
+  // Modified, or retyped: a file where a link was, or a link where a file was.
   const edits = kept.filter(
-    (change) => change.status === 'M' && flagged.has(change.path) && !written.has(change.path),
+    (change) =>
+      (change.status === 'M' || change.status === 'T') &&
+      flagged.has(change.path) &&
+      !written.has(change.path),
   )
   if (edits.length === 0) return []
-  const top = await checkoutTop(input.workingPath)
-  const stats = await Promise.all(
-    edits.map((edit) => lstat(path.join(top, edit.path)).catch(() => null)),
-  )
-  const files = edits.filter((_edit, index) => stats[index]?.isFile()).map((edit) => edit.path)
-  const [asItIs, asGitStoresIt, there] = await Promise.all([
-    hashFiles(input.workingPath, files, { raw: true }),
-    hashFiles(input.workingPath, files, { raw: false }),
-    input.checkedOutAt === undefined ? null : regularFilesOf(top, input.checkedOutAt),
+  const [onDisk, there] = await Promise.all([
+    diskEntries(
+      input.workingPath,
+      edits.map((edit) => edit.path),
+      edits[0]?.newObject ?? '',
+    ),
+    input.checkedOutAt === undefined
+      ? null
+      : filesAndLinksOf(await checkoutTop(input.workingPath), input.checkedOutAt),
   ])
   const checkedOut = (edit: (typeof edits)[number]) =>
-    there === null ? edit.oldObject : there.get(edit.path)?.object
+    there === null ? { mode: edit.oldMode, object: edit.oldObject } : there.get(edit.path)
   const holds = (edit: (typeof edits)[number], index: number) => {
-    if (stats[index] === null) return checkedOut(edit) === undefined ? 'checkout' : 'nothing'
-    const file = files.indexOf(edit.path)
-    if (file < 0) return 'other'
-    if (asItIs[file] === edit.newObject) return 'bytes'
-    return asGitStoresIt[file] === checkedOut(edit) ? 'checkout' : 'other'
+    const found = onDisk[index]
+    const written = checkedOut(edit)
+    if (found === null || found === undefined) return written === undefined ? 'checkout' : 'nothing'
+    if (found === 'other') return 'other'
+    if (isMode(found.mode, edit.newMode) && found.raw === edit.newObject) return 'bytes'
+    const asWritten =
+      written !== undefined && isMode(found.mode, written.mode) && found.stored === written.object
+    return asWritten ? 'checkout' : 'other'
   }
   return edits.map((edit, index) => {
     const planned: HiddenEdit = {
       path: edit.path,
       bytes: edit.newObject,
+      mode: edit.newMode,
       holds: holds(edit, index),
     }
     return planned
@@ -125,7 +147,11 @@ export function assertHiddenEditsFitTarget(
 export async function writeHiddenEdits(workingPath: string, edits: readonly HiddenEdit[]) {
   await writeBlobs(
     workingPath,
-    hiddenEditsToWrite(edits).map((edit) => ({ path: edit.path, blob: edit.bytes })),
+    hiddenEditsToWrite(edits).map((edit) => ({
+      path: edit.path,
+      blob: edit.bytes,
+      kind: KIND_OF_MODE.get(edit.mode) ?? 'plain',
+    })),
   )
 }
 

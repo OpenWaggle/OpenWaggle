@@ -6,7 +6,10 @@ import { nulSeparatedEntries, streamGit } from './stream-git'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 
 export const SYMLINK_MODE = '120000'
-const REGULAR_FILE_MODES = new Set(['100644', '100755'])
+export const EXECUTABLE_MODE = '100755'
+export const PLAIN_MODE = '100644'
+const REGULAR_FILE_MODES = new Set([PLAIN_MODE, EXECUTABLE_MODE])
+const FILE_AND_LINK_MODES = new Set([...REGULAR_FILE_MODES, SYMLINK_MODE])
 /** `:<old mode> <new mode> <old object> <new object> <status>`, one changed path of `diff-tree`. */
 const RAW_CHANGE =
   /^:(?<oldMode>\d{6}) (?<newMode>\d{6}) (?<oldObject>[0-9a-f]+) (?<newObject>[0-9a-f]+) (?<status>[A-Z])/u
@@ -69,12 +72,21 @@ export async function treeChanges(projectPath: string, from: string, to: string)
 const TREE_FILE = /^(?<mode>\d{6}) blob (?<object>[0-9a-f]+)\t(?<path>[\s\S]+)$/u
 
 /** The regular files of `tree`, each with its mode and its object, by path. */
-export async function regularFilesOf(projectPath: string, tree: string) {
+export function regularFilesOf(projectPath: string, tree: string) {
+  return filesOf(projectPath, tree, REGULAR_FILE_MODES)
+}
+
+/** The regular files and the symbolic links of `tree`, each with its mode and object, by path. */
+export function filesAndLinksOf(projectPath: string, tree: string) {
+  return filesOf(projectPath, tree, FILE_AND_LINK_MODES)
+}
+
+async function filesOf(projectPath: string, tree: string, modes: ReadonlySet<string>) {
   const files = new Map<string, { readonly mode: string; readonly object: string }>()
   const entries = nulSeparatedEntries((entry) => {
     const groups = TREE_FILE.exec(entry)?.groups
     if (!groups?.mode || !groups.object || !groups.path) return
-    if (REGULAR_FILE_MODES.has(groups.mode)) {
+    if (modes.has(groups.mode)) {
       files.set(groups.path, { mode: groups.mode, object: groups.object })
     }
   })

@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto'
 import { access, readdir, readlink } from 'node:fs/promises'
 import path from 'node:path'
 import type { ApplyMarker } from './workspace-handoff-apply-marker'
 import { removeLeftoverByteFiles } from './workspace-handoff-byte-files'
+import { linkObject } from './workspace-handoff-disk-entries'
 import { workspaceTrees } from './workspace-handoff-git'
 import {
   type CarryProgress,
@@ -19,7 +19,6 @@ import { hashFiles } from './workspace-handoff-tree-files'
  * read from the submodule itself instead, against what the target had before, which is recorded.
  */
 
-const SHA256_HEX_LENGTH = 64
 const GIT_FILE = '.git'
 
 function exists(target: string) {
@@ -27,15 +26,6 @@ function exists(target: string) {
     () => true,
     () => false,
   )
-}
-
-/** The object a symbolic link's text is, in the hash `like` is in. */
-function linkObject(text: string, like: string) {
-  const bytes = Buffer.from(text)
-  return createHash(like.length === SHA256_HEX_LENGTH ? 'sha256' : 'sha1')
-    .update(`blob ${String(bytes.length)}\0`)
-    .update(bytes)
-    .digest('hex')
 }
 
 /** Every object the handoff could have written at each path: the commit's, and its snapshot's. */

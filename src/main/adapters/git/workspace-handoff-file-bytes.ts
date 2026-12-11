@@ -1,13 +1,16 @@
-import { lstat } from 'node:fs/promises'
+import { readlink } from 'node:fs/promises'
 import path from 'node:path'
 import { runGit } from './run-git'
 import { writeBlobs } from './workspace-handoff-byte-files'
+import { diskEntries, isMode } from './workspace-handoff-disk-entries'
 import { SNAPSHOT_INDEX_SUBJECT, snapshotCommit, type Trees } from './workspace-handoff-git'
 import { type IndexFlags, indexFlagsRecord, readIndexFlags } from './workspace-handoff-index-flags'
 import {
   checkoutTop,
+  filesAndLinksOf,
   hashFiles,
-  regularFilesOf,
+  PLAIN_MODE,
+  SYMLINK_MODE,
   type TreeChange,
   treeChanges,
   treeWith,
@@ -33,11 +36,21 @@ function carriesBytes(change: TreeChange) {
   return writesRegularFile(change) && !change.path.includes('\n')
 }
 
+/** The object of a symbolic link's text, kept in the repository. */
+async function keepLinkText(workingPath: string, top: string, name: string) {
+  const kept = await runGit(workingPath, ['hash-object', '-w', '--stdin'], {
+    input: await readlink(path.join(top, name)),
+  })
+  if (kept.code !== 0) throw new Error(`Keeping a link's text failed: ${kept.stderr.trim()}`)
+  return kept.stdout.trim()
+}
+
 /**
- * The files Git is told not to look at (assume-unchanged, skip-worktree) that are on disk and do
- * not hold what a checkout of `tree` writes, each as an entry of its bytes. The patch does not
+ * The files Git is told not to look at (assume-unchanged, skip-worktree) that are on disk and are
+ * not what a checkout of `tree` writes, each as an entry of what the disk holds: other bytes,
+ * another mode, a symbolic link where a file was or the other way round. The patch does not
  * write them: `patched` are the files it does write, whose bytes are kept already. A file that is
- * not on disk, as a sparse checkout leaves it, has no bytes to keep.
+ * not on disk, as a sparse checkout leaves it, has nothing to keep.
  */
 async function hiddenEdits(input: {
   readonly workingPath: string
@@ -45,29 +58,51 @@ async function hiddenEdits(input: {
   readonly flags: IndexFlags
   readonly patched: ReadonlySet<string>
 }) {
+  const { workingPath } = input
   const names = [...new Set([...input.flags.assumeUnchanged, ...input.flags.skipWorktree])].filter(
-    (name) => !input.patched.has(name) && !name.includes('\n'),
+    (name) => !input.patched.has(name),
   )
   if (names.length === 0) return []
-  const top = await checkoutTop(input.workingPath)
-  const stats = await Promise.all(
-    names.map((name) => lstat(path.join(top, name)).catch(() => null)),
-  )
-  const onDisk = names.filter((_name, index) => stats[index]?.isFile())
-  if (onDisk.length === 0) return []
-  const [stored, asGitStoresIt] = await Promise.all([
-    regularFilesOf(input.workingPath, input.tree),
-    hashFiles(input.workingPath, onDisk, { raw: false }),
+  const [stored, onDisk] = await Promise.all([
+    filesAndLinksOf(workingPath, input.tree),
+    diskEntries(workingPath, names, input.tree),
   ])
-  const edited = onDisk.filter((name, index) => {
+  const edited = names.flatMap((name, index) => {
     const entry = stored.get(name)
-    return entry !== undefined && entry.object !== asGitStoresIt[index]
+    const found = onDisk[index]
+    if (entry === undefined || found === null || found === undefined || found === 'other') return []
+    if (isMode(found.mode, entry.mode) && found.stored === entry.object) return []
+    // A checkout that does not track modes holds a file under the mode Git stores for it.
+    const mode = found.mode ?? (entry.mode === SYMLINK_MODE ? PLAIN_MODE : entry.mode)
+    return [{ path: name, mode }]
   })
-  const bytes = await hashFiles(input.workingPath, edited, { raw: true, write: true })
-  return edited.flatMap((name, index) => {
-    const entry = stored.get(name)
-    const object = bytes[index]
-    return entry && object ? [{ mode: entry.mode, object, path: name }] : []
+  const unnameable = edited.find((edit) => edit.path.includes('\n'))
+  if (unnameable) {
+    throw new Error(
+      `File ${JSON.stringify(unnameable.path)} in ${workingPath} has changes that Git is told not to look at (assume-unchanged or skip-worktree), and its name holds a line break, which a handoff cannot carry. Rename the file, or commit or discard its changes, then hand off again.`,
+    )
+  }
+  const top = await checkoutTop(workingPath)
+  const files = edited.filter((edit) => edit.mode !== SYMLINK_MODE)
+  const [bytes, texts] = await Promise.all([
+    hashFiles(
+      workingPath,
+      files.map((edit) => edit.path),
+      { raw: true, write: true },
+    ),
+    Promise.all(
+      edited
+        .filter((edit) => edit.mode === SYMLINK_MODE)
+        .map(async (edit) => [edit.path, await keepLinkText(workingPath, top, edit.path)] as const),
+    ),
+  ])
+  const objects = new Map([
+    ...files.map((edit, index) => [edit.path, bytes[index]] as const),
+    ...texts,
+  ])
+  return edited.flatMap((edit) => {
+    const object = objects.get(edit.path)
+    return object ? [{ mode: edit.mode, object, path: edit.path }] : []
   })
 }
 
