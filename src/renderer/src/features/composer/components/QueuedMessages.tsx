@@ -181,8 +181,9 @@ export function QueuedMessages({ sessionId, onSteer, isStreaming, onToast }: Que
     onAdopt: (followUpId) => void controls.sendAsMe(followUpId),
     onEdit: (followUpId) => {
       // In a short chat the edit gets the room: the queue folds to its line, leaving focus to the
-      // edit, which puts it in the composer. A taller chat has room for both.
-      if (short) fold.fold({ focus: false })
+      // edit, which puts it in the composer. A taller chat has room for both, and the user did
+      // not hide the queue, so it opens again when the chat grows.
+      if (short) fold.yieldRoom()
       void queuedEdit.begin(followUpId)
     },
     onMove: arrangement.onMove,

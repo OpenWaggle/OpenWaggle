@@ -88,6 +88,11 @@ export interface DockedCardFold {
   readonly open: () => void
   /** Folds the card. `focus: false` leaves focus where it is, for a fold not asked for. */
   readonly fold: (options?: { readonly focus?: boolean }) => void
+  /**
+   * Folds the card for something else's room, not by the user's choice: it then follows the
+   * chat's size, folded in a short chat, as when another card opens. Focus stays where it is.
+   */
+  readonly yieldRoom: () => void
   /** For the card's `onFocus`: focus entering an untouched card keeps it open at any size. */
   readonly keepOpen: () => void
 }
@@ -150,6 +155,10 @@ export function useDockedCardFold(
     fold: (options) => {
       focusAfter.current = options?.focus === false ? null : 'fold'
       setState({ key: resetKey, choice: 'folded' })
+      docked.folded()
+    },
+    yieldRoom: () => {
+      setState({ key: resetKey, choice: 'yielded' })
       docked.folded()
     },
     keepOpen: () => {

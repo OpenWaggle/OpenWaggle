@@ -122,15 +122,18 @@ describe('the queue in a short chat', () => {
     expect(screen.queryByRole('list', { name: 'Queued messages' })).toBeNull()
   })
 
-  // The edit gets the room of a short chat.
-  it('folds to its line when a message is opened for editing', () => {
-    render(dockFor(SESSION_A))
+  // The edit gets the room of a short chat. The user did not hide the queue, so a taller chat
+  // shows it whole again, as after another card opened.
+  it('folds to its line when a message is opened for editing, and follows the chat size', () => {
+    const { rerender } = render(dockFor(SESSION_A))
     fireEvent.click(screen.getByRole('button', { name: 'Show queued messages' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit queued message: first message' }))
 
     expect(screen.queryByRole('list', { name: 'Queued messages' })).toBeNull()
     expect(queueMock.beginEdit).toHaveBeenCalled()
+    rerender(dockFor(SESSION_A, false))
+    expect(screen.getByRole('list', { name: 'Queued messages' })).toBeTruthy()
   })
 
   // Edit folded the queue in a taller chat too, once the toggle had been used.
