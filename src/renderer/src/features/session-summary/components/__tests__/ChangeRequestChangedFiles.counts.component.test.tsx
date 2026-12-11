@@ -19,6 +19,7 @@ const DETAILS = {
     { path: 'src/panel.tsx', additions: 4, deletions: 1 },
     { path: 'assets/logo.png', additions: 0, deletions: 0 },
     { path: 'scripts/run.sh', additions: 0, deletions: 0 },
+    { path: 'src/new.ts', additions: 3, deletions: 0 },
   ],
   checks: [],
   reviewDecision: 'approved',
@@ -45,9 +46,25 @@ describe('the change request’s changed files', () => {
     )
 
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-      'src/panel.tsx+4-1',
+      'src/panel.tsx+4 -1',
       'assets/logo.png',
       'scripts/run.sh',
+      'src/new.ts+3',
     ])
+  })
+
+  // QA round 17: one rule for a zero side, the navigator's. The totals read "+4 -1" only when
+  // both sides have lines.
+  it('leaves out a side without lines, in a row and in the totals', () => {
+    render(
+      <ChangeRequestChangedFiles
+        details={{ ...DETAILS, additions: 7, deletions: 0 }}
+        currentRef="feature/panel"
+        onOpenDiff={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('+7').parentElement?.textContent).toBe('+7')
+    expect(screen.getByText('src/new.ts').parentElement?.textContent).toBe('src/new.ts+3')
   })
 })

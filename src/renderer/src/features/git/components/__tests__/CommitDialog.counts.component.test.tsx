@@ -50,4 +50,28 @@ describe('the counts in the commit dialog', () => {
     expect(screen.getByText('src/gone.ts').nextElementSibling).toHaveTextContent(/^-2$/)
     expect(screen.getByText(/files selected/)).toHaveTextContent('3/3 files selected • +5 -3')
   })
+
+  // QA round 17: one rule for a zero side, the navigator's, for the total too.
+  it('leaves out a side without lines from the total', () => {
+    render(
+      <CommitDialog
+        projectPath="/repo"
+        status={{
+          ...STATUS,
+          additions: 2,
+          deletions: 0,
+          filesChanged: 1,
+          changedFiles: [changed('src/added.ts', 2, 0)],
+        }}
+        statusError={null}
+        isRefreshing={false}
+        isCommitting={false}
+        onRefresh={vi.fn()}
+        onCommit={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/files selected/)).toHaveTextContent(/^1\/1 files selected • \+2$/)
+  })
 })

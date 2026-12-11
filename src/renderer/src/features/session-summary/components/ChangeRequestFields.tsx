@@ -2,6 +2,7 @@ import type { GitStatusSummary } from '@shared/types/git'
 import { useId } from 'react'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { Textarea } from '@/shared/ui/Textarea'
+import { DiffCounts } from '@/shared/ui/DiffCounts'
 
 const DESCRIPTION_ROWS = 6
 
@@ -77,10 +78,11 @@ export function ChangeRequestFields({ model }: { readonly model: ChangeRequestFi
           label={
             <span className="flex w-full items-center justify-between gap-3">
               <span>Commit and push local changes</span>
-              <span className="text-xs">
-                <span className="text-success">+{model.gitStatus.additions}</span>{' '}
-                <span className="text-error">-{model.gitStatus.deletions}</span>
-              </span>
+              <DiffCounts
+                className="text-xs"
+                additions={model.gitStatus.additions}
+                deletions={model.gitStatus.deletions}
+              />
             </span>
           }
         />

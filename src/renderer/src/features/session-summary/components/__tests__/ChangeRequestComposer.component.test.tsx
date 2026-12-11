@@ -265,7 +265,7 @@ describe('ChangeRequestComposer', () => {
     const options = runStackedGitAction.mock.calls[0]?.[1]
     expect(options.changeRequestBody).toContain(`- ${SESSION.title}`)
     expect(options.changeRequestBody).not.toContain('changed files')
-    expect(options.changeRequestBody).not.toContain('+30 -0')
+    expect(options.changeRequestBody).not.toContain('+30')
   })
 
   it('describes the working changes it includes with their counts as the app writes them', async () => {
@@ -277,8 +277,9 @@ describe('ChangeRequestComposer', () => {
 
     await waitFor(() => expect(runStackedGitAction).toHaveBeenCalledOnce())
     const options = runStackedGitAction.mock.calls[0]?.[1]
-    // "+a -d", as the Changes panel, the chat card and the commit dialog write counts.
-    expect(options.changeRequestBody).toContain('- 1 changed files\n- +30 -0')
+    // "+a -d" with a zero side left out, as the Changes panel's navigator writes counts.
+    expect(options.changeRequestBody).toContain('- 1 changed files\n- +30')
+    expect(options.changeRequestBody).not.toContain('-0')
   })
 
   it('does not create a second branch when the default ref is unknown', async () => {

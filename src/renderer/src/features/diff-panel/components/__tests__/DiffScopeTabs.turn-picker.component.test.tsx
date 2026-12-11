@@ -36,4 +36,26 @@ describe('turn picker', () => {
       'Turn 2',
     ])
   })
+
+  // QA round 17: "(+5 -0)" where the navigator writes "+5". One rule: a side without lines is
+  // left out.
+  it('leaves out a side without lines', () => {
+    render(
+      <DiffScopeTabs
+        selection={{ kind: 'turn', turnId: 'turn-1', filePath: null, revealRequestId: 0 }}
+        baseRefControl={BASE_REF_CONTROL}
+        turns={[
+          { turnId: 'turn-1', turnIndex: 0, createdAt: 1, insertions: 5, deletions: 0 },
+          { turnId: 'turn-2', turnIndex: 1, createdAt: 2, insertions: 0, deletions: 2 },
+        ]}
+        onSelectScope={vi.fn()}
+        onSelectTurn={vi.fn()}
+      />,
+    )
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Turn 1 (+5)',
+      'Turn 2 (-2)',
+    ])
+  })
 })

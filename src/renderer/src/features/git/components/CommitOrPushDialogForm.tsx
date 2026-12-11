@@ -9,6 +9,7 @@ import type {
   CommitOrPushDialogController,
   CommitOrPushOperation,
 } from './commit-or-push-dialog-types'
+import { DiffCounts } from '@/shared/ui/DiffCounts'
 
 function changedFileLabel(count: number, kind: 'staged' | 'unstaged') {
   return `${String(count)} ${kind} ${count === 1 ? 'file' : 'files'}`
@@ -22,8 +23,11 @@ function ChangeStats(props: {
   return (
     <span className="flex items-center gap-1.5 text-xs text-text-tertiary">
       <span>{props.label}</span>
-      <span className="ml-auto text-success">+{props.additions}</span>
-      <span className="text-error">-{props.deletions}</span>
+      <DiffCounts
+        className="ml-auto flex gap-1.5"
+        additions={props.additions}
+        deletions={props.deletions}
+      />
     </span>
   )
 }

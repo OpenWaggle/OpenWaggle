@@ -1,4 +1,5 @@
 import { cn } from '@/shared/lib/cn'
+import { shownDiffCounts } from '@/shared/lib/diff-counts'
 
 const DIFF_STAT_COMPACT_THRESHOLD = 1000
 const DIFF_STAT_COMPACT_MILLION = 1_000_000
@@ -45,6 +46,7 @@ export function DiffStatLabel({
   className,
   layout = 'aligned',
 }: DiffStatLabelProps) {
+  const shown = shownDiffCounts(additions, deletions, formatCompactDiffCount)
   return (
     <span
       className={cn(
@@ -55,11 +57,13 @@ export function DiffStatLabel({
       )}
     >
       <span className="sr-only">{describeDiffStat({ additions, deletions })}</span>
+      {/* A side with no lines is left out, as the Changes panel's navigator does; an empty
+          cell keeps the counts of tree rows in their columns. */}
       <span aria-hidden="true" className="font-mono text-success">
-        +{formatCompactDiffCount(additions)}
+        {shown.additions}
       </span>
       <span aria-hidden="true" className="font-mono text-error-text">
-        -{formatCompactDiffCount(deletions)}
+        {shown.deletions}
       </span>
     </span>
   )

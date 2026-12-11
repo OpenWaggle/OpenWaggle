@@ -1,6 +1,7 @@
 import type { ChangeRequestPreflightPayload, GitStatusSummary, VcsStatus } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import type { GitRunStackedActionOptions } from '@shared/types/vcs'
+import { diffCountsText } from '@/shared/lib/diff-counts'
 
 interface ChangeRequestActionInput {
   readonly session: SessionDetail
@@ -18,7 +19,8 @@ function generatedDescription(session: SessionDetail, status: GitStatusSummary |
   const lines = ['## Summary', '', `- ${session.title}`]
   if (status && status.filesChanged > 0) {
     lines.push('', '## Changes', '', `- ${String(status.filesChanged)} changed files`)
-    lines.push(`- +${String(status.additions)} -${String(status.deletions)}`)
+    const counts = diffCountsText(status.additions, status.deletions)
+    if (counts) lines.push(`- ${counts}`)
   }
   return lines.join('\n')
 }

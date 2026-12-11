@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { Textarea } from '@/shared/ui/Textarea'
+import { diffCountsText } from '@/shared/lib/diff-counts'
 
 const ROWS = 3
 const COMMIT_MESSAGE_ID = 'commit-message'
@@ -82,7 +83,12 @@ function CommitStatusSummary({
     <div className="flex items-center justify-between rounded-md border border-border bg-bg px-3 py-2">
       <div className="text-sm text-text-secondary">
         {status
-          ? `${selectedCount}/${status.filesChanged} files selected • +${status.additions} -${status.deletions}`
+          ? [
+              `${selectedCount}/${status.filesChanged} files selected`,
+              diffCountsText(status.additions, status.deletions),
+            ]
+              .filter(Boolean)
+              .join(' • ')
           : 'Git status unavailable'}
       </div>
       <Button
@@ -167,9 +173,7 @@ function ChangedFilesSelector({
                   {file.path}
                 </span>
                 <span className="shrink-0 text-xs text-text-tertiary">
-                  {file.additions > 0 ? `+${file.additions}` : ''}
-                  {file.additions > 0 && file.deletions > 0 ? ' ' : ''}
-                  {file.deletions > 0 ? `-${file.deletions}` : ''}
+                  {diffCountsText(file.additions, file.deletions)}
                 </span>
               </>
             }

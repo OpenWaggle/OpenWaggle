@@ -53,4 +53,31 @@ describe('a binary file in the changed-files card', () => {
       '9 additions, 1 deletion',
     )
   })
+
+  // QA round 17: the card's rows and header wrote "+1 -0" where the navigator writes "+1".
+  it('leaves out a side without lines, in a row and in the header', async () => {
+    mockListTurnDiffFiles.mockResolvedValue({
+      'turn-1': [
+        { path: 'src/new.ts', additions: 9, deletions: 0 },
+        { path: 'src/gone.ts', additions: 0, deletions: 2 },
+      ],
+    })
+    render(
+      <ChangedFilesCard
+        sessionId={SessionId('session-1')}
+        turn={{ ...TURN, insertions: 9, deletions: 0 }}
+        isLatestTurn
+        anchorMessageId="anchor-1"
+        onOpenTurnDiff={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByTitle('src/new.ts')).toHaveTextContent(
+      /^new\.ts9 additions, 0 deletions\+9$/,
+    )
+    expect(screen.getByTitle('src/gone.ts')).toHaveTextContent(
+      /^gone\.ts0 additions, 2 deletions-2$/,
+    )
+    expect(screen.getByRole('button', { name: /2 changed files/ })).not.toHaveTextContent('-0')
+  })
 })
