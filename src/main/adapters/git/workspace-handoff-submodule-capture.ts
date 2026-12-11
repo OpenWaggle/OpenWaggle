@@ -62,7 +62,10 @@ async function captureSubmoduleSeed(input: {
     trees,
     message: SNAPSHOT_WORKTREE_SUBJECT,
     label: 'submodule',
-    withHiddenEdits: true,
+    named: {
+      workspace: namedWorkspace(input.workspace.role, input.workspace.folder),
+      within: `${input.submodulePath}/`,
+    },
   })
   // Its own name per capture: two captures of one Workspace never share or replace a ref.
   const ref = `refs/openwaggle/workspace-handoffs/${workspaceId}-${randomUUID()}`

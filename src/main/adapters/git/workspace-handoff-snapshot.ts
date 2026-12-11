@@ -134,7 +134,13 @@ async function anchorSnapshot(input: {
       lfsObjects,
     }),
     label: 'Workspace',
-    withHiddenEdits: true,
+    named: {
+      workspace: namedWorkspace(
+        input.incoming === undefined ? 'source' : 'target',
+        input.workingPath,
+      ),
+      within: '',
+    },
   })
   const snapshotRef = handoffRef(input.workspaceId)
   const anchored = await runGit(input.projectPath, [

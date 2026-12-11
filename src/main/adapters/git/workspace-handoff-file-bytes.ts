@@ -48,6 +48,14 @@ async function keepLinkText(workingPath: string, top: string, name: string) {
   return kept.stdout.trim()
 }
 
+/** How a refusal names a file of the captured checkout: from the top of the Workspace it is in. */
+export interface NamedCheckout {
+  /** "the source Workspace (/its/folder)". */
+  readonly workspace: string
+  /** The checkout's folder from the Workspace's top, ending in `/`: empty for the project's own. */
+  readonly within: string
+}
+
 /**
  * The files Git is told not to look at that hold an edit ({@link editedFlaggedFiles}), each as an
  * entry of what the disk holds, kept in the repository. The patch does not write them: `patched`
@@ -58,14 +66,15 @@ async function hiddenEdits(input: {
   readonly tree: string
   readonly flags: IndexFlags
   readonly patched: ReadonlySet<string>
+  readonly named: NamedCheckout
 }) {
-  const { workingPath } = input
+  const { workingPath, named } = input
   const edited = await editedFlaggedFiles(input)
   if (edited.length === 0) return []
   const unnameable = edited.find((edit) => edit.path.includes('\n'))
   if (unnameable) {
     throw new Error(
-      `File ${JSON.stringify(unnameable.path)} in ${workingPath} has changes that Git is told not to look at (assume-unchanged or skip-worktree), and its name holds a line break, which a handoff cannot carry. Rename the file, or commit or discard its changes, then hand off again.`,
+      `File ${JSON.stringify(`${named.within}${unnameable.path}`)} in ${named.workspace} has changes that Git is told not to look at (assume-unchanged or skip-worktree), and its name holds a line break, which a handoff cannot carry. Rename the file, or commit or discard its changes, then hand off again.`,
     )
   }
   const top = await checkoutTop(workingPath)
@@ -99,7 +108,7 @@ async function hiddenEdits(input: {
 async function sourceBytesTree(
   workingPath: string,
   trees: { readonly head: string; readonly worktreeTree: string },
-  flags: IndexFlags | null,
+  hiddenOf: { readonly flags: IndexFlags; readonly named: NamedCheckout },
 ) {
   const changes = await treeChanges(workingPath, trees.head, trees.worktreeTree)
   const changed = changes.filter(carriesBytes)
@@ -113,15 +122,12 @@ async function sourceBytesTree(
     if (!object || object === change.newObject) return []
     return [{ mode: change.newMode, object, path: change.path }]
   })
-  const hidden =
-    flags === null
-      ? []
-      : await hiddenEdits({
-          workingPath,
-          tree: trees.worktreeTree,
-          flags,
-          patched: new Set(changes.map((change) => change.path)),
-        })
+  const hidden = await hiddenEdits({
+    workingPath,
+    tree: trees.worktreeTree,
+    ...hiddenOf,
+    patched: new Set(changes.map((change) => change.path)),
+  })
   const entries = [...kept, ...hidden]
   return entries.length === 0
     ? trees.worktreeTree
@@ -139,8 +145,8 @@ export async function snapshotCommits(input: {
   readonly trees: Trees
   readonly message: string
   readonly label: string
-  /** Keep the bytes of the files Git is told not to look at: the apply carries their flags too. */
-  readonly withHiddenEdits: boolean
+  /** How the refusal of a file Git is told not to look at names it. */
+  readonly named: NamedCheckout
 }) {
   const { workingPath } = input
   const [flags, index] = await Promise.all([
@@ -158,7 +164,7 @@ export async function snapshotCommits(input: {
     tree: await sourceBytesTree(
       workingPath,
       { head: input.head, worktreeTree: input.trees.worktreeTree },
-      input.withHiddenEdits ? flags : null,
+      { flags, named: input.named },
     ),
     parents: [index],
     message: `${SNAPSHOT_FILES_SUBJECT}\n\n${indexFlagsRecord(flags)}`,

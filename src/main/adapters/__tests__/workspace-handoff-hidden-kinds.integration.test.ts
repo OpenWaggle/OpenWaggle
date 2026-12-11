@@ -182,7 +182,7 @@ describe('a Workspace handoff of a link or a mode changed where Git is told not 
         await fs.writeFile(path.join(repository, 'old.txt'), 'edited\n')
 
         await expect(capture(repository, 'kinds-source')).rejects.toThrow(
-          `File "odd\\nname.txt" in ${repository} has changes that Git is told not to look at (assume-unchanged or skip-worktree), and its name holds a line break, which a handoff cannot carry. Rename the file, or commit or discard its changes, then hand off again.`,
+          `File "odd\\nname.txt" in the source Workspace (${repository}) has changes that Git is told not to look at (assume-unchanged or skip-worktree), and its name holds a line break, which a handoff cannot carry. Rename the file, or commit or discard its changes, then hand off again.`,
         )
 
         await expect(openWaggleRefs(repository)).resolves.toBe('')
