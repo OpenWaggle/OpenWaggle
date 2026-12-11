@@ -228,7 +228,9 @@ async function againstTheFile({ lock, own, watch, report }: Taking) {
 /** Removes the lock file where it still says `content`, or says why it could not. */
 async function removeOwn(lock: string, content: string) {
   // Only this process's own: a lock that was taken over is the other process's to give back.
-  const held = await fs.readFile(lock, 'utf8').catch(() => null)
+  const held = await fs.readFile(lock, 'utf8').catch(failureOf)
+  // A file that is there and cannot be read may still be this process's: not removed, not done.
+  if (typeof held !== 'string') return held.code === 'ENOENT' ? null : held
   return held === content ? fs.rm(lock, { force: true }).then(() => null, failureOf) : null
 }
 
