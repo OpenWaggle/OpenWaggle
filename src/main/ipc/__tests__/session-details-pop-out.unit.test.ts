@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 /*
  * Decision 20: the user's archive or delete from a window closes the Session's pop-out and drops
  * its drafts. The Session is marked before the Host is asked, since the Host's `deleted` event may
- * close the pop-out before the channel's answer does.
+ * close the pop-out before the channel's answer does. The handlers reach the pop-out's controller
+ * through the real access port; only the IPC registration is captured.
  */
 interface CapturedOptions {
   readonly prepareRemoteArgs?: (event: unknown, ...args: unknown[]) => readonly unknown[]
@@ -14,28 +15,19 @@ interface CapturedOptions {
 }
 
 const captured = vi.hoisted(() => new Map<string, CapturedOptions>())
-const access = vi.hoisted(() => ({
+const access = {
   expect: vi.fn(),
   settle: vi.fn(),
-  discard: vi.fn(),
-}))
-const warn = vi.hoisted(() => vi.fn())
+  discard: vi.fn(async () => undefined),
+}
 
 vi.mock('../typed-ipc', () => ({
   hostHandle: (channel: string, options: CapturedOptions = {}) => {
     captured.set(channel, options)
   },
 }))
-vi.mock('../session-catalog-handler', () => ({ registerSessionCatalogHandlers: () => undefined }))
-vi.mock('../../logger', () => ({
-  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }),
-}))
-vi.mock('../../session-pop-out-access', () => ({
-  expectUserRemovalOfSessionPopOut: access.expect,
-  settleUserRemovalOfSessionPopOut: access.settle,
-  discardRemovedSessionPopOut: access.discard,
-}))
 
+const { installSessionPopOutAccess } = await import('../../session-pop-out-access')
 const { registerSessionDetailsHandlers } = await import('../session-details-handler')
 const { registerSessionsHandlers } = await import('../sessions-handler')
 
@@ -47,7 +39,15 @@ beforeEach(() => {
   access.expect.mockClear()
   access.settle.mockClear()
   access.discard.mockClear()
-  warn.mockClear()
+  // The pop-out's controller, as `index.ts` installs it once it is built.
+  installSessionPopOutAccess({
+    expectUserRemoval: access.expect,
+    settleUserRemoval: access.settle,
+    discardSession: access.discard,
+    sessionDeleted: async () => undefined,
+    focusSession: () => false,
+    quitCancelled: () => undefined,
+  })
   registerSessionDetailsHandlers()
   registerSessionsHandlers()
 })
@@ -162,6 +162,8 @@ describe('the Archived list’s removals', () => {
   ] as const)(
     '%s closes no pop-out for an answer it cannot read, and logs it',
     async (channel, request, kind) => {
+      // The real logger, read where it writes.
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
       const options = captured.get(channel)
       options?.prepareRemoteArgs?.({}, request)
 
@@ -174,6 +176,7 @@ describe('the Archived list’s removals', () => {
         expect.stringContaining('removal'),
         expect.objectContaining({ channel, issues: expect.arrayContaining([expect.any(String)]) }),
       )
+      warn.mockRestore()
     },
   )
 
