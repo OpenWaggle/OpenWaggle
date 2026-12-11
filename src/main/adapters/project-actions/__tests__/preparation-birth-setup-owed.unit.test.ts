@@ -91,7 +91,7 @@ describe.skipIf(!recordsBirthTime)('setup owed after a run records a worktree bi
   it('stays owed after setup fails, so the next agent run gates on it again', async () => {
     const { workspace, storage, deps } = await recordedByProjectActionRun(1)
     const engine = new ManagedWorkspacePreparation(deps)
-    await expect(engine.requireSetup(workspace)).rejects.toThrow('Workspace setup is failed')
+    await expect(engine.requireSetup(workspace)).rejects.toThrow('Workspace setup failed.')
     expect(storage.get(workspace.workspaceId)).toMatchObject({
       runBirthSetupOwed: true,
       setup: { status: 'failed' },

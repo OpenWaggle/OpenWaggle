@@ -219,7 +219,9 @@ describe('Workspace preparation lifecycle', () => {
     if (!state) throw new Error('missing state')
     const adopted = await test.engine.adopt(workspace, state.revision)
     expect(adopted.setup.status).toBe('idle')
-    await expect(test.engine.requireSetup(workspace)).rejects.toThrow('review-required')
+    await expect(test.engine.requireSetup(workspace)).rejects.toThrow(
+      'Workspace setup needs you to check it before it runs.',
+    )
     expect(test.execute).toHaveBeenCalledTimes(1)
   })
   it('blocks after failure until retry or an explicit Continue anyway, without publishing exports', async () => {

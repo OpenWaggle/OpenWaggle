@@ -34,6 +34,7 @@ import {
   preparationProjection,
   requirePreparationRevision,
 } from './workspace-preparation-model'
+import { workspaceSetupBlockedMessage } from '@shared/domain/workspace-setup-messages'
 
 export class ManagedWorkspacePreparation {
   private readonly running = new Set<Promise<WorkspacePreparation>>()
@@ -287,9 +288,7 @@ export class ManagedWorkspacePreparation {
       state = await this.run(workspace, 'setup')
     }
     if (state.setup.status !== 'succeeded' && state.setup.status !== 'skipped') {
-      throw new Error(
-        `Workspace setup is ${state.setup.status}. Open Workspace setup in Project Actions or Session Summary to retry, review, or Continue anyway.`,
-      )
+      throw new Error(workspaceSetupBlockedMessage(state.setup.status))
     }
   }
   async environment(workspaceId: string) {
