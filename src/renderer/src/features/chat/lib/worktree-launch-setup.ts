@@ -4,23 +4,38 @@ import type { WorkspacePreparation } from '@shared/types/workspace-preparation'
  * Where the Workspace setup of a launch that stopped at it stands now, from the setup's own state:
  * it waits to be checked, it runs, it ran, the person chose "Continue anyway" (skipped), the
  * person turned it on and sending again runs it (checked), or the person kept every setup command
- * off and sending again goes on without it (kept-off), as the Host's `runsSetupOnSend` decides.
- * Null for a setup that failed, or whose state is not known: the launch card then says what the
- * launch reported.
+ * off and sending again goes on without it (kept-off), or the setup has no command left, as after
+ * the person deleted the Setup action, and sending again goes on without one (none). Null for a
+ * setup that failed, or whose state is not known: the launch card then says what the launch
+ * reported.
  */
-export type LaunchSetupState = 'waiting' | 'running' | 'ran' | 'skipped' | 'checked' | 'kept-off'
+export type LaunchSetupState =
+  | 'waiting'
+  | 'running'
+  | 'ran'
+  | 'skipped'
+  | 'checked'
+  | 'kept-off'
+  | 'none'
+
+/**
+ * Where a setup that has not run settles on the next send, as the Host decides: it waits while a
+ * command needs checking (`runsSetupOnSend`), then runs only when its setup command is turned on,
+ * and otherwise is marked skipped, kept off or absent (`ManagedWorkspacePreparation.run`).
+ */
+function unsettledState(preparation: WorkspacePreparation) {
+  const setup = preparation.snapshot.definitions.filter(
+    ({ definition }) => definition.phase === 'setup',
+  )
+  if (setup.some(({ review }) => review === 'required')) return 'waiting' as const
+  const [first] = setup
+  if (!first) return 'none' as const
+  return first.review === 'enabled' ? ('checked' as const) : ('kept-off' as const)
+}
 
 export function launchSetupState(preparation: WorkspacePreparation | null | undefined) {
   if (!preparation) return null
-  const reviews = new Set(
-    preparation.snapshot.definitions
-      .filter(({ definition }) => definition.phase === 'setup')
-      .map(({ review }) => review),
-  )
-  // Checked: a setup command turned on runs on the next send; with every one kept off, none does.
-  const keptOff = reviews.has('disabled') && !reviews.has('enabled')
-  const settled = keptOff ? ('kept-off' as const) : ('checked' as const)
-  const unsettled = reviews.has('required') ? ('waiting' as const) : settled
+  const unsettled = unsettledState(preparation)
   const state: LaunchSetupState | null = {
     idle: unsettled,
     'review-required': unsettled,
@@ -58,6 +73,11 @@ export const LAUNCH_SETUP_VIEW = {
     heading: 'Worktree setup is accepted',
     step: { label: 'Project setup skipped', state: 'complete' },
     message: `Workspace setup was skipped. ${RETRY}`,
+  },
+  none: {
+    heading: 'Worktree setup is accepted',
+    step: { label: 'No project setup to run', state: 'complete' },
+    message: 'This Workspace has no setup to run. Retry to start the task.',
   },
   'kept-off': {
     heading: 'Worktree setup is accepted',

@@ -206,6 +206,16 @@ describe('a launch stopped by setup the person has since settled', () => {
       'complete',
       'Workspace setup is kept off. Retry to start the task without it.',
     ],
+    // Review C, round 5: with no setup command left the card said setup runs, and Retry skipped it.
+    [
+      'deleted the Setup action and took the new snapshot',
+      'review-required',
+      null,
+      'Worktree setup is accepted',
+      'No project setup to run',
+      'complete',
+      'This Workspace has no setup to run. Retry to start the task.',
+    ],
     [
       'ran the setup',
       'succeeded',
@@ -228,7 +238,9 @@ describe('a launch stopped by setup the person has since settled', () => {
     'says so when the person %s, and offers Retry',
     async (_name, status, review, heading, step, stepShown, sentence) => {
       mocks.setupStatus = status
-      mocks.review = review
+      // No review: the snapshot holds no setup command.
+      mocks.hasSetup = review !== null
+      mocks.review = review ?? 'enabled'
       renderWithQueryClient(
         <WorktreeLaunchRow sessionId={SESSION} launch={stoppedAtSetup('review-required')} />,
       )
