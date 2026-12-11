@@ -118,7 +118,8 @@ describe(
         ['edit.txt', 1, 1, undefined],
         ['empty', 1, 0, undefined],
         ['gone.txt', 0, 1, undefined],
-        ['lib', 1, 1, undefined],
+        // A submodule's "Subproject commit" lines are no lines of a file.
+        ['lib', 0, 0, undefined],
         ['link', 1, 1, undefined],
         ['mode.sh', 0, 0, undefined],
         ['new.txt', 1, 0, undefined],

@@ -283,7 +283,10 @@ describe("a turn's changed files", () => {
     ])
   })
 
-  // Git wrote a moved submodule as a log with no `diff --git` line, so it had no row.
+  /*
+   * Git wrote a moved submodule as a log with no `diff --git` line, so it had no row. Its row
+   * counts no lines: its "Subproject commit" lines are no lines of a file (A-P2b).
+   */
   it('list a submodule whose commit moved under diff.submodule=log', async () => {
     const repo = await createRepository()
     const library = path.join(repo, 'lib')
@@ -304,7 +307,7 @@ describe("a turn's changed files", () => {
     const diff = await turnDiffForTests(repo, null, snapshot, [])
 
     expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => [row.path, row.additions])).toEqual([
-      ['lib', 1],
+      ['lib', 0],
     ])
   })
 })
