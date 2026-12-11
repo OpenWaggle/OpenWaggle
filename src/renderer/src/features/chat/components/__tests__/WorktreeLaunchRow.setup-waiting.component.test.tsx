@@ -8,14 +8,16 @@ import type {
 } from '@shared/types/workspace-preparation'
 import { screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRendererQueryClient } from '@/queries/query-client'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { useChatStore } from '../../state'
 
 const mocks = vi.hoisted(() => {
-  const state: { setupStatus: PreparationStatus; review: 'required' | 'enabled' } = {
-    setupStatus: 'review-required',
-    review: 'required',
-  }
+  const state: {
+    setupStatus: PreparationStatus
+    review: 'required' | 'enabled'
+    hasSetup: boolean
+  } = { setupStatus: 'review-required', review: 'required', hasSetup: true }
   return state
 })
 
@@ -41,18 +43,16 @@ function preparation() {
     snapshot: {
       profile: { id: 'default', name: 'Default' },
       capturedAt: 1,
-      definitions: [
-        {
-          source: 'local',
-          review: mocks.review,
-          definition: {
-            id: 'setup',
-            profileId: 'default',
-            phase: 'setup',
-            invocation: { type: 'command', command: 'pnpm install', directory: '.' },
-          },
+      definitions: (mocks.hasSetup ? [0] : []).map(() => ({
+        source: 'local',
+        review: mocks.review,
+        definition: {
+          id: 'setup',
+          profileId: 'default',
+          phase: 'setup',
+          invocation: { type: 'command', command: 'pnpm install', directory: '.' },
         },
-      ],
+      })),
     },
     setup: execution(mocks.setupStatus),
     cleanup: execution('idle'),
@@ -110,6 +110,7 @@ function stepState(label: string) {
 
 beforeEach(() => {
   mocks.review = 'required'
+  mocks.hasSetup = true
   useChatStore.setState({
     activeSessionId: SessionId(SESSION),
     activeSession: {
@@ -248,5 +249,34 @@ describe('a launch stopped by setup the person has since settled', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Worktree setup failed')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
+  })
+})
+
+/*
+ * Review round 4 of #610 (A-P2). Every launch that failed once its worktree was made read as
+ * stopped by setup, and the setup's state replaced the Host's sentence. In a project with no
+ * Setup action (setup always skipped), a worktree that failed its saved-preparation check read
+ * "Worktree setup is accepted... Retry to start the task" in grey, and never said why.
+ */
+describe('a launch that failed after its worktree was made, for another reason', () => {
+  it('keeps the Host’s heading and sentence when the setup did not block it', () => {
+    mocks.setupStatus = 'skipped'
+    mocks.hasSetup = false
+    const reason =
+      'This worktree no longer matches its saved preparation: /w/a is missing. Move it back.'
+    const launch: WorktreeLaunchSnapshot = {
+      ...stoppedAtSetup('skipped'),
+      stage: 'worktree-created',
+      errorMessage: reason,
+    }
+    // The setup's state is known from the start, as once Session Summary has read it.
+    const client = createRendererQueryClient()
+    client.setQueryData(['native-actions', '/repo', SESSION, 'preparation'], preparation())
+    renderWithQueryClient(<WorktreeLaunchRow sessionId={SESSION} launch={launch} />, client)
+
+    expect(screen.getByRole('region', { name: 'Worktree setup failed' })).toBeInTheDocument()
+    expect(screen.getByText(reason)).toHaveClass('text-status-error')
+    expect(screen.queryByText('Worktree setup is accepted')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Retry to start the task/u)).not.toBeInTheDocument()
   })
 })

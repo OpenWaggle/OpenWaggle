@@ -43,3 +43,11 @@ export function workspaceSetupBlockedMessage(status: PreparationExecution['statu
   }
   return `${WORKSPACE_SETUP_PROBLEM} has not run. ${choose(run)}`
 }
+
+/**
+ * Whether a run's error is one of the sentences above: its worktree's Workspace setup blocked it.
+ * Every one names where the person settles it, which the error classifier matches too.
+ */
+export function isWorkspaceSetupBlockedMessage(message: string) {
+  return message.includes(WORKSPACE_SETUP_WHERE)
+}
