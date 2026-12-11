@@ -2,16 +2,32 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   runWithGitMutationLock,
   runWithGitNetworkLock,
   withGitMutationLock,
 } from '../mutation-lock'
 
+/**
+ * A folder of the test's own, which is no repository: these cases are about the order of one
+ * process's own operations, and the repository this suite runs in has a lock file other
+ * processes take.
+ */
+const ownFolders: string[] = []
+async function ownFolder() {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-mutation-order-'))
+  ownFolders.push(folder)
+  return folder
+}
+
 describe('withGitMutationLock', () => {
+  afterEach(async () => {
+    await Promise.all(ownFolders.splice(0).map((folder) => fs.rm(folder, { recursive: true })))
+  })
+
   it('does not make a local mutation wait for a stalled background network operation', async () => {
-    const workingPath = process.cwd()
+    const workingPath = await ownFolder()
     const events: string[] = []
     let releaseNetwork: (() => void) | undefined
     const networkGate = new Promise<void>((resolve) => {
@@ -49,7 +65,7 @@ describe('withGitMutationLock', () => {
     const started = new Promise<void>((resolve) => {
       firstStarted = resolve
     })
-    const workingPath = process.cwd()
+    const workingPath = await ownFolder()
 
     const first = Effect.runPromise(
       withGitMutationLock(
@@ -80,7 +96,7 @@ describe('withGitMutationLock', () => {
   })
 
   it('releases the working-path lock when a mutation fails', async () => {
-    const workingPath = process.cwd()
+    const workingPath = await ownFolder()
     await expect(
       Effect.runPromise(
         withGitMutationLock(workingPath, Effect.fail(new Error('mutation failed'))),

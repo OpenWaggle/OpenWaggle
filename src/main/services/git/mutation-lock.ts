@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
+import { GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from './git-mutation-bounds'
+import { acquireGitMutationFileLock } from './mutation-lock-file'
 
 const mutationLocks = new Map<string, Promise<void>>()
 const networkLocks = new Map<string, Promise<void>>()
@@ -51,7 +53,22 @@ export async function resolveGitMutationScope(workingPath: string) {
   return (await pathExists(gitEntry)) ? canonicalGitDirectory(gitEntry) : checkoutPath
 }
 
-async function acquireLockKey(locks: Map<string, Promise<void>>, key: string) {
+type Release = () => Promise<void>
+
+/** How long a mutation waits for another process's; then it is refused. */
+interface AcrossProcesses {
+  readonly waitLimitMs: number
+}
+
+/**
+ * Takes this process's lock for `key`, and then, for a mutation, the repository's lock file, so
+ * the mutation is alone among the processes too. They are given back in the reverse order.
+ */
+async function acquireLockKey(
+  locks: Map<string, Promise<void>>,
+  key: string,
+  acrossProcesses: AcrossProcesses | null,
+) {
   const previous = locks.get(key) ?? Promise.resolve()
   let releaseLock: (() => void) | undefined
   const next = new Promise<void>((resolve) => {
@@ -59,42 +76,81 @@ async function acquireLockKey(locks: Map<string, Promise<void>>, key: string) {
   })
   locks.set(key, next)
   await previous
-  return () => {
+  const releaseHere = () => {
     releaseLock?.()
     if (locks.get(key) === next) locks.delete(key)
   }
+  if (acrossProcesses === null) return async () => releaseHere()
+  try {
+    const releaseFile = await acquireGitMutationFileLock(key, acrossProcesses.waitLimitMs)
+    const release: Release = async () => {
+      await releaseFile().finally(releaseHere)
+    }
+    return release
+  } catch (error) {
+    releaseHere()
+    throw error
+  }
 }
 
-async function acquireLocks(locks: Map<string, Promise<void>>, workingPaths: readonly string[]) {
+async function releaseAll(releases: readonly Release[]) {
+  for (const release of releases.toReversed()) await release()
+}
+
+async function acquireLocks(
+  locks: Map<string, Promise<void>>,
+  workingPaths: readonly string[],
+  acrossProcesses: AcrossProcesses | null,
+) {
   const canonicalPaths = await Promise.all(workingPaths.map(resolveGitMutationScope))
   const keys = [...new Set(canonicalPaths)].sort()
-  const releases: (() => void)[] = []
+  const releases: Release[] = []
 
   try {
     for (const key of keys) {
-      releases.push(await acquireLockKey(locks, key))
+      releases.push(await acquireLockKey(locks, key, acrossProcesses))
     }
   } catch (error) {
-    for (const release of releases.reverse()) release()
+    await releaseAll(releases)
     throw error
   }
 
-  return () => {
-    for (const release of releases.reverse()) release()
-  }
+  return () => releaseAll(releases)
 }
 
-async function acquireMutationLock(workingPath: string) {
-  return acquireLocks(mutationLocks, [workingPath])
+/** What a caller may say about a mutation's lock. */
+export interface GitMutationLockOptions {
+  /**
+   * How long to wait for a mutation another OpenWaggle process runs in the repository; the limit
+   * of one child of a local mutation unless said. Mutations of this process are waited for as
+   * long as they take.
+   */
+  readonly waitLimitMs?: number
 }
 
-/** Serialize promise-based mutations of the same checkout. */
-export async function runWithGitMutationLock<T>(workingPath: string, operation: () => Promise<T>) {
-  const release = await acquireMutationLock(workingPath)
+async function acquireMutationLock(
+  workingPaths: readonly string[],
+  options: GitMutationLockOptions,
+) {
+  return acquireLocks(mutationLocks, workingPaths, {
+    waitLimitMs: options.waitLimitMs ?? GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+  })
+}
+
+/**
+ * Serialize promise-based mutations of the same repository, in this process and among the
+ * OpenWaggle processes that have it open.
+ */
+export async function runWithGitMutationLock<T>(
+  workingPath: string,
+  operation: () => Promise<T>,
+  options: GitMutationLockOptions = {},
+) {
+  const release = await acquireMutationLock([workingPath], options)
   try {
     return await operation()
   } finally {
-    release()
+    await release()
   }
 }
 
@@ -103,11 +159,11 @@ export async function runWithGitMutationLocks<T>(
   workingPaths: readonly string[],
   operation: () => Promise<T>,
 ) {
-  const release = await acquireLocks(mutationLocks, workingPaths)
+  const release = await acquireMutationLock(workingPaths, {})
   try {
     return await operation()
   } finally {
-    release()
+    await release()
   }
 }
 
@@ -120,19 +176,19 @@ export async function runWithGitMutationLocks<T>(
  * ordered while local work remains responsive.
  */
 export async function runWithGitNetworkLock<T>(workingPath: string, operation: () => Promise<T>) {
-  const release = await acquireLocks(networkLocks, [workingPath])
+  const release = await acquireLocks(networkLocks, [workingPath], null)
   try {
     return await operation()
   } finally {
-    release()
+    await release()
   }
 }
 
 /** Serialize Effect-based mutations of the same checkout. */
 export function withGitMutationLock<A, E, R>(workingPath: string, effect: Effect.Effect<A, E, R>) {
   return Effect.acquireUseRelease(
-    Effect.promise(() => acquireMutationLock(workingPath)),
+    Effect.promise(() => acquireMutationLock([workingPath], {})),
     () => effect,
-    (release) => Effect.sync(release),
+    (release) => Effect.promise(release),
   )
 }
