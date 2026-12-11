@@ -95,8 +95,14 @@ export function resolveNumstat(
 ) {
   if (numstatHeadResult.code === 0) {
     const combined = parseNumstat(numstatHeadResult.stdout)
-    // A file taken out of the index but kept on disk keeps the counts of its deletion, as the tree does.
-    for (const [path, stats] of untracked) if (!combined.has(path)) combined.set(path, stats)
+    // A file taken out of the index but kept on disk counts its deletion and the file, as the tree does.
+    for (const [path, stats] of untracked) {
+      const deleted = combined.get(path)
+      combined.set(path, {
+        additions: (deleted?.additions ?? 0) + stats.additions,
+        deletions: (deleted?.deletions ?? 0) + stats.deletions,
+      })
+    }
     return combined
   }
   const merged = new Map(staged)

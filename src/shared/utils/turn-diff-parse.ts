@@ -247,7 +247,10 @@ function typeChangePatch(first: GitFileDiff, second: GitFileDiff) {
     before.objectId === undefined || after.objectId === undefined
       ? []
       : [`index ${before.objectId}..${after.objectId}`]
-  const header = [before.diffLine, `old mode ${before.mode}`, `new mode ${after.mode}`, ...ids]
+  // A file taken out of the index and kept on disk is a deletion and a new file of one mode.
+  const modes =
+    before.mode === after.mode ? [] : [`old mode ${before.mode}`, `new mode ${after.mode}`]
+  const header = [before.diffLine, ...modes, ...ids]
   if (before.count + after.count === 0) return `${header.join('\n')}\n`
   // `concat`, not `push(...lines)`: V8 throws past about 120,000 call arguments, a file's lines.
   const bare = isBareHeader(before.diffLine.slice('diff --git '.length))

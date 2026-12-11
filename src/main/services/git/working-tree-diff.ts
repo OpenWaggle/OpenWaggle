@@ -292,16 +292,15 @@ export async function getWorkingTreeDiff(projectPath: string) {
   const tracked = await readTrackedRows(root, base, submodules, budget)
   if (!tracked.ok) return failure('unknown', tracked.message || FAILED_TO_LOAD_DIFF_MESSAGE)
   const untracked = listing?.paths ?? []
-  const trackedPaths = new Set(tracked.rows.map((row) => row.path))
-  // A file taken out of the index but kept on disk is both: Status shows its deletion.
-  const untrackedRows = (await readUntrackedRows(root, untracked, budget)).filter(
-    (row) => !trackedPaths.has(row.path),
-  )
+  const untrackedRows = await readUntrackedRows(root, untracked, budget)
   if (budget.overflowed) return failure('diff-too-large', DIFF_TOO_LARGE_MESSAGE)
   const notListed = (listing?.total ?? 0) - untracked.length
   const result: GitDiffResult = {
     ok: true,
-    files: [...tracked.rows.map(withSubmoduleCounts), ...untrackedRows].sort(byPath),
+    // A path that is a staged deletion and an untracked file (`git rm --cached`) is one row of both.
+    files: [
+      ...mergeFileDiffsByPath([...tracked.rows.map(withSubmoduleCounts), ...untrackedRows]),
+    ].sort(byPath),
     ...(notListed > 0 ? { untrackedNotListed: notListed } : {}),
     ...(listing === null ? { untrackedUnavailable: true } : {}),
   }
