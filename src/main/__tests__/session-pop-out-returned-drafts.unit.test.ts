@@ -147,6 +147,12 @@ describe('taking returned drafts', () => {
  * replaced the returned ones, which were lost.
  */
 describe('popping out again before the returned drafts are filed', () => {
+  async function returnedOnBranch() {
+    const window = await popOut(SESSION, draftsWith('given'))
+    harness.popOutDrafts = { ...draftsWith('came back'), draftBranchSourceNodeId: 'node-back' }
+    await invoke('session-pop-out:close', asSender(window), { sessionId: SESSION })
+  }
+
   function openFromMain(drafts: SessionDraftHandover, filedReturnId?: number) {
     return invoke('session-pop-out:open', fromMain(), {
       sessionId: SESSION,
@@ -160,10 +166,33 @@ describe('popping out again before the returned drafts are filed', () => {
 
     await openFromMain(draftsWith('typed in the main window'))
 
-    expect(harness.controller.readDrafts({ sessionId: SESSION })?.drafts).toEqual([
-      expect.objectContaining({ input: 'typed in the main window\n\ncame back' }),
-    ])
+    expect(harness.controller.readDrafts({ sessionId: SESSION })).toEqual(
+      draftsWith('typed in the main window\n\ncame back'),
+    )
     await expect(readReturned()).resolves.toEqual([])
+  })
+
+  // A pop-out on a draft branch ("Branch from message") gives back the message it starts from: the
+  // main window opens that branch, and a composer keys the branch's draft by it.
+  it('keeps the draft branch the returned drafts were written on', async () => {
+    await returnedOnBranch()
+
+    await openFromMain(draftsWith('typed in the main window'))
+
+    expect(harness.controller.readDrafts({ sessionId: SESSION })).toEqual({
+      ...draftsWith('typed in the main window\n\ncame back'),
+      draftBranchSourceNodeId: 'node-back',
+    })
+  })
+
+  it('keeps the main window’s draft branch over the returned one', async () => {
+    await returnedOnBranch()
+
+    await openFromMain({ ...draftsWith('typed'), draftBranchSourceNodeId: 'node-main' })
+
+    expect(harness.controller.readDrafts({ sessionId: SESSION })?.draftBranchSourceNodeId).toBe(
+      'node-main',
+    )
   })
 
   it('takes only the main window’s drafts once it has filed that return', async () => {

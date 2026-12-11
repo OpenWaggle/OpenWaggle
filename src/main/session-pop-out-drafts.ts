@@ -22,8 +22,8 @@ function joinedText(first: string, second: string) {
 /**
  * The drafts the main window gives up, joined with drafts that came back from an earlier pop-out
  * that it has not filed, the way it would have filed them (`receiveSessionDrafts`, `joinDrafts`):
- * at one place its own text first, then the returned. Its Follow-up edit, if it has one, is the one
- * kept.
+ * at one place its own text first, then the returned. Its Follow-up edit and draft branch, if it
+ * has them, are the ones kept.
  */
 function joinedWithReturned(given: SessionDraftHandover, back: SessionDraftHandover) {
   const backByPlace = new Map(back.drafts.map((draft) => [placeOf(draft), draft]))
@@ -41,11 +41,13 @@ function joinedWithReturned(given: SessionDraftHandover, back: SessionDraftHando
     return joined
   })
   const followUpEdit = given.followUpEdit ?? back.followUpEdit
+  const draftBranchSourceNodeId = given.draftBranchSourceNodeId ?? back.draftBranchSourceNodeId
   const handover: SessionDraftHandover = {
     drafts: [...drafts, ...backByPlace.values()],
     editedPending: given.editedPending || back.editedPending,
     ...(followUpEdit === undefined ? {} : { followUpEdit }),
     previews: given.previews,
+    ...(draftBranchSourceNodeId === undefined ? {} : { draftBranchSourceNodeId }),
   }
   return handover
 }
