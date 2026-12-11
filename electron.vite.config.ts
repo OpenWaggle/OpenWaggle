@@ -40,7 +40,8 @@ import { resolveBuildIdentity } from './scripts/build-identity'
 // resolver drives electron-builder packaging and record-build-meta.
 const BUILD_IDENTITY = resolveBuildIdentity()
 // The renderer's lazy chunks list only the chunks index.html has not loaded already.
-const INITIAL_CHUNK_PRELOADS = initialChunkPreloads()
+const RENDERER_PAGE = resolve('src/renderer/index.html')
+const INITIAL_CHUNK_PRELOADS = initialChunkPreloads(RENDERER_PAGE)
 const BUILD_DEFINE = {
   __OW_BUILD_CHANNEL__: JSON.stringify(BUILD_IDENTITY.channel),
   __OW_PRODUCT_NAME__: JSON.stringify(BUILD_IDENTITY.productName),
@@ -201,7 +202,7 @@ export default defineConfig({
       modulePreload: { resolveDependencies: INITIAL_CHUNK_PRELOADS.resolveDependencies },
       rolldownOptions: {
         // Setting rolldownOptions drops electron-vite's default renderer input.
-        input: resolve('src/renderer/index.html'),
+        input: RENDERER_PAGE,
         output: { codeSplitting: { groups: RENDERER_CHUNK_GROUPS } },
         experimental: {
           chunkOptimization: {

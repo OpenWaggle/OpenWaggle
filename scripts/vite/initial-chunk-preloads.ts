@@ -4,17 +4,27 @@ import type { Plugin } from 'vite'
 interface BundleFile {
   readonly type: 'chunk' | 'asset'
   readonly isEntry?: boolean
+  readonly facadeModuleId?: string | null
   readonly imports?: readonly string[]
 }
 
 /**
- * Every chunk the page's entries import statically, the entries included: what `index.html` has
- * loaded and evaluated before any of the renderer's code can call `import()`.
+ * Every chunk the page's entry imports statically, the entry included: what `index.html` has
+ * loaded and evaluated before any of the renderer's code can call `import()`. `page` is the HTML
+ * input. Other entry chunks are not loaded by the page: the Shiki grammars, themes and engines that
+ * `shared-shiki-resources.ts` emits are entries too, and load only when a highlighter imports them.
  */
-export function initialChunkFiles(bundle: Readonly<Record<string, BundleFile>>) {
+export function initialChunkFiles(bundle: Readonly<Record<string, BundleFile>>, page: string) {
   const pending = Object.entries(bundle).flatMap(([file, output]) =>
-    output.type === 'chunk' && output.isEntry === true ? [file] : [],
+    output.type === 'chunk' && output.isEntry === true && output.facadeModuleId === page
+      ? [file]
+      : [],
   )
+  if (pending.length === 0) {
+    throw new Error(
+      `No entry chunk is built from ${page}; update scripts/vite/initial-chunk-preloads.ts.`,
+    )
+  }
   const initial = new Set<string>()
   for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
     if (initial.has(file)) continue
@@ -48,7 +58,7 @@ export function preloadDependencies(
  * The plugin reads the bundle before Vite writes the lists (`generateBundle`, ordered first), and
  * `resolveDependencies` goes in `build.modulePreload`.
  */
-export function initialChunkPreloads() {
+export function initialChunkPreloads(page: string) {
   let initial: ReadonlySet<string> = new Set()
   const plugin = {
     name: 'openwaggle:initial-chunk-preloads',
@@ -56,7 +66,7 @@ export function initialChunkPreloads() {
     generateBundle: {
       order: 'pre',
       handler(_options, bundle) {
-        initial = initialChunkFiles(bundle)
+        initial = initialChunkFiles(bundle, page)
       },
     },
   } satisfies Plugin
