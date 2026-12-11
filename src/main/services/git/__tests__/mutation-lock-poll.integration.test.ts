@@ -4,24 +4,40 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GitMutationLockBusyError, acquireGitMutationFileLock } from '../mutation-lock-file'
+import { ownProcessStart } from '../process-start'
 import { startProcessHolding } from './mutation-lock-other-process.test-support'
 
 const TEST_TIMEOUT_MS = 60_000
 const WAIT_MS = 2400
 const TAKE_OVER_LIMIT_MS = 30_000
+/** The system is asked again a second after the first time; a look comes every 50 ms. */
+const WELL_BEFORE_THE_NEXT_ASKING_MS = 750
+
+type ChildProcesses = typeof import('node:child_process')
+type FileSystem = typeof import('node:fs/promises')
 
 /** How often the system was asked when a lock's holder started. */
 const asked = vi.hoisted(() => ({ times: 0 }))
 
-vi.mock('../process-start', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../process-start')>()
-  return {
-    ...real,
-    isSameProcessRunning: (writer: Parameters<typeof real.isSameProcessRunning>[0]) => {
-      asked.times += 1
-      return real.isSameProcessRunning(writer)
-    },
+// macOS is asked by starting `ps`.
+vi.mock('node:child_process', async (importOriginal) => {
+  const real = await importOriginal<ChildProcesses & { readonly default: ChildProcesses }>()
+  const execFile = (...call: Parameters<ChildProcesses['execFile']>) => {
+    if (call[0] === '/bin/ps') asked.times += 1
+    return real.execFile(...call)
   }
+  return { ...real, execFile, default: { ...real.default, execFile } }
+})
+
+// Linux is asked by reading the process's own file.
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<FileSystem & { readonly default: FileSystem }>()
+  const readFile = (...call: Parameters<FileSystem['readFile']>) => {
+    const [file] = call
+    if (typeof file === 'string' && /^\/proc\/\d+\/stat$/u.test(file)) asked.times += 1
+    return real.readFile(...call)
+  }
+  return { ...real, readFile, default: { ...real.default, readFile } }
 })
 
 /*
@@ -38,6 +54,8 @@ describe('a wait for the Git mutation lock of another process', () => {
     root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-lock-poll-')))
     spawnSync('git', ['init', '--quiet', '-b', 'main', path.join(root, 'repository')])
     gitDir = path.join(root, 'repository', '.git')
+    // This process's own start is read once, the first time anything asks: not counted here.
+    await ownProcessStart()
     asked.times = 0
   })
 
@@ -76,13 +94,14 @@ describe('a wait for the Git mutation lock of another process', () => {
       const waiting = acquireGitMutationFileLock(gitDir, TAKE_OVER_LIMIT_MS)
       await vi.waitFor(() => expect(asked.times).toBe(1))
       // The next asking is a second away, and the holder ends before it.
+      const askedAt = Date.now()
       await other.kill()
 
       const release = await waiting
-      const askedBeforeItWasTaken = asked.times
+      const tookMs = Date.now() - askedAt
       await release()
 
-      expect(askedBeforeItWasTaken).toBe(1)
+      expect(tookMs).toBeLessThan(WELL_BEFORE_THE_NEXT_ASKING_MS)
     },
     TEST_TIMEOUT_MS,
   )

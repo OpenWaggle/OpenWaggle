@@ -1,11 +1,27 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
+import { createLogger } from '../../logger'
 import { isGitHostDraining } from './git-mutation-bounds'
-import { acquireGitMutationFileLock, GitMutationLockBusyError } from './mutation-lock-file'
+import {
+  acquireGitMutationFileLock,
+  GitMutationLockBusyError,
+  type GitMutationLockEvent,
+} from './mutation-lock-file'
+
+const logger = createLogger('git-mutation-lock')
 
 const mutationLocks = new Map<string, Promise<void>>()
 const networkLocks = new Map<string, Promise<void>>()
+
+/** What the lock between processes did that no refusal tells the person: for the Host's log. */
+function logLockEvent(event: GitMutationLockEvent) {
+  if (event.kind === 'taken-over') {
+    logger.warn('Took over a Git mutation lock that its process left behind', { ...event })
+    return
+  }
+  logger.warn('Ran a Git mutation without the lock between OpenWaggle processes', { ...event })
+}
 
 async function pathExists(candidate: string) {
   return fs.access(candidate).then(
@@ -79,6 +95,7 @@ async function acquireLockKey(
   try {
     const releaseFile = await acquireGitMutationFileLock(key, acrossProcesses.waitLimitMs, {
       isHostStopping: isGitHostDraining,
+      report: logLockEvent,
     })
     const release: Release = async () => {
       await releaseFile().finally(releaseHere)

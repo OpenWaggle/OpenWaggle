@@ -83,6 +83,36 @@ export function ownProcessStart() {
   return own
 }
 
+/** What a process writes down of itself, for another to find out later whether it still runs. */
+export interface ProcessRecord {
+  readonly pid: number
+  /** The system's word on when it started; absent where the system cannot be asked. */
+  readonly systemStart?: string
+}
+
+/** The record in `text`, as JSON, or null for text that holds none. */
+export function parseProcessRecord(text: string) {
+  try {
+    const value: unknown = JSON.parse(text)
+    if (typeof value !== 'object' || value === null) return null
+    const pid: unknown = Reflect.get(value, 'pid')
+    const systemStart: unknown = Reflect.get(value, 'systemStart')
+    if (typeof pid !== 'number') return null
+    const record: ProcessRecord = typeof systemStart === 'string' ? { pid, systemStart } : { pid }
+    return record
+  } catch {
+    return null
+  }
+}
+
+/** This process's record of itself. */
+export async function ownProcessRecord() {
+  const systemStart = await ownProcessStart()
+  const record: ProcessRecord =
+    systemStart === null ? { pid: process.pid } : { pid: process.pid, systemStart }
+  return record
+}
+
 /** Which reader wrote a start: one reader's answer says nothing about another's. */
 function readerOf(start: string) {
   return start.startsWith(LINUX_START) ? 'linux' : 'ps'
@@ -105,14 +135,42 @@ export function isProcessThere(pid: number) {
  * a start this system reads another way: an OpenWaggle that read it with `ps` on Linux wrote a
  * time, and the count this one reads cannot be held against it.
  */
-export async function isSameProcessRunning(writer: {
-  readonly pid: number
-  readonly systemStart?: string
-}) {
+export async function isSameProcessRunning(writer: ProcessRecord) {
   if (!isProcessThere(writer.pid)) return false
   if (writer.systemStart === undefined) return true
   const now = await readProcessStart(writer.pid)
   // A start that cannot be read proves nothing: the process is taken to be running.
   if (now === null || readerOf(now) !== readerOf(writer.systemStart)) return true
   return now === writer.systemStart
+}
+
+/**
+ * How long the system's word on a process's start stands for one that asks again and again.
+ * Asking starts `ps` where there is no cheaper way, and a wait for a lock asks every 50 ms: twenty
+ * a second, for as long as a commit's hooks run in the other process.
+ */
+const START_STANDS_MS = 1000
+
+/** What one wait last learnt from the system about the process it waits for. */
+export interface RunningWatch {
+  /** The process that was found running, and when. */
+  found: { readonly writer: ProcessRecord; readonly at: number } | null
+}
+
+/**
+ * `isSameProcessRunning` for a caller that asks about one process again and again. The system is
+ * asked when the process started once per `START_STANDS_MS`, and whenever the record is another.
+ * In between, a process with the writer's number is the writer: the number goes to another
+ * program only after the writer has ended, and the next asking finds that out.
+ */
+export async function isStillRunning(writer: ProcessRecord, watch: RunningWatch) {
+  const { found } = watch
+  const isSameWriter =
+    found?.writer.pid === writer.pid && found.writer.systemStart === writer.systemStart
+  if (found && isSameWriter && Date.now() - found.at < START_STANDS_MS) {
+    return isProcessThere(writer.pid)
+  }
+  const isRunning = await isSameProcessRunning(writer)
+  watch.found = isRunning ? { writer, at: Date.now() } : null
+  return isRunning
 }
