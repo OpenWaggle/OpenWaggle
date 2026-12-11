@@ -18,7 +18,8 @@ export interface EditedFlaggedFile {
  * The flagged files that are on disk and are not what a checkout of `tree` writes: other bytes,
  * another mode, a symbolic link where a file was or the other way round. `patched` are files a
  * handoff's patch writes already, which are left out. A file that is not on disk, as a sparse
- * checkout leaves it, is none.
+ * checkout leaves it, is none. Nor is a path that holds a folder now, or whose folder is a file:
+ * what a person put there is new to Git, so it is in the snapshot's trees as any new file is.
  */
 export async function editedFlaggedFiles(input: {
   readonly workingPath: string
