@@ -22,6 +22,18 @@ function blockEnd(css: string, start: number) {
   return -1
 }
 
+/** Where the `@supports` block of a properties layer at `start` begins. */
+function supportsStartOf(start: number) {
+  return start + FALLBACK_LAYER.length - '@supports '.length
+}
+
+/** Whether the properties layer at `start` tests for the old browsers the fallback is for. */
+function testsOldBrowsers(css: string, start: number) {
+  const supportsStart = supportsStartOf(start)
+  const condition = css.slice(supportsStart, css.indexOf('{', supportsStart))
+  return FALLBACK_BROWSER_TESTS.every((test) => condition.includes(test))
+}
+
 /**
  * The stylesheet without Tailwind's `@property` fallback layer. Anything else, or a layer that
  * holds more than that one `@supports` block, stays as it is.
@@ -30,11 +42,18 @@ export function withoutPropertyFallback(css: string) {
   const start = css.indexOf(FALLBACK_LAYER)
   if (start === -1) return css
   const end = blockEnd(css, start)
-  const supportsStart = start + FALLBACK_LAYER.length - '@supports '.length
-  if (end === -1 || blockEnd(css, supportsStart) !== end - 1) return css
-  const condition = css.slice(supportsStart, css.indexOf('{', supportsStart))
-  if (!FALLBACK_BROWSER_TESTS.every((test) => condition.includes(test))) return css
+  if (end === -1 || blockEnd(css, supportsStartOf(start)) !== end - 1) return css
+  if (!testsOldBrowsers(css, start)) return css
   return css.slice(0, start) + css.slice(end)
+}
+
+/**
+ * Whether a built stylesheet still has the fallback layer, which `withoutPropertyFallback` left
+ * because Tailwind's output no longer has the shape it drops (`check-syntax-bundle.ts`).
+ */
+export function keepsPropertyFallback(css: string) {
+  const start = css.indexOf(FALLBACK_LAYER)
+  return start !== -1 && testsOldBrowsers(css, start)
 }
 
 /** Drops the fallback layer from the renderer's built stylesheets. */

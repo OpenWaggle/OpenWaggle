@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { withoutPropertyFallback } from '../vite/tailwind-property-fallback'
+import { keepsPropertyFallback, withoutPropertyFallback } from '../vite/tailwind-property-fallback'
 
 // Tailwind 4's minified output, shortened to two properties.
 const FALLBACK =
@@ -25,5 +25,23 @@ describe('withoutPropertyFallback', () => {
 
   it('leaves a stylesheet without the layer as it is', () => {
     expect(withoutPropertyFallback(AFTER)).toBe(AFTER)
+  })
+})
+
+// The renderer build fails on a stylesheet that keeps the layer: the plugin no longer drops it.
+describe('keepsPropertyFallback', () => {
+  it('finds the layer the plugin did not drop', () => {
+    expect(
+      keepsPropertyFallback(`${BEFORE}${FALLBACK.replace(/\}$/u, '.other{color:red}}')}`),
+    ).toBe(true)
+  })
+
+  it('finds none once the plugin dropped it, or where there was none', () => {
+    expect(keepsPropertyFallback(withoutPropertyFallback(`${BEFORE}${FALLBACK}${AFTER}`))).toBe(
+      false,
+    )
+    expect(keepsPropertyFallback('@layer properties{@supports (display:grid){a{--tw-x:0}}}')).toBe(
+      false,
+    )
   })
 })
