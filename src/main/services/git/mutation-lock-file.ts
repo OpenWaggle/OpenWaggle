@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { isSameProcessRunning, ownProcessStart } from './process-start.ts'
+import { isProcessThere, isSameProcessRunning, ownProcessStart } from './process-start.ts'
 
 /*
  * The repository's mutation lock between processes. Each OpenWaggle installation and profile has
@@ -17,6 +17,12 @@ import { isSameProcessRunning, ownProcessStart } from './process-start.ts'
 const LOCK_FILE = 'openwaggle-mutation.lock'
 const HEAD_FILE = 'HEAD'
 const POLL_MS = 50
+/**
+ * How long the system's word on a holder's start stands while the lock file says the same. The
+ * file is looked at every `POLL_MS`, and asking for the start starts `ps` where there is no
+ * cheaper way: twenty a second, for as long as a commit's hooks run in the other process.
+ */
+const START_STANDS_MS = 1000
 /** A file its creator has not written yet is empty for a moment; one that stays so is left over. */
 const UNWRITTEN_GRACE_MS = 10_000
 const MINUTE_MS = 60_000
@@ -58,18 +64,34 @@ export function gitMutationLockFile(gitDir: string) {
   return path.join(gitDir, LOCK_FILE)
 }
 
+/** What one wait for the lock last learnt from the system about the process that holds it. */
+interface Watch {
+  /** The lock file's text whose process was found running, and when. */
+  running: { readonly text: string; readonly at: number } | null
+}
+
 /**
  * Whether the process a lock file names still holds it. A lock of this process is one it left
  * behind: the caller holds this process's own lock for the repository, so nothing else here does.
+ *
+ * The system is asked when the holder started once per `START_STANDS_MS` and whenever the file
+ * says something else. In between, a process with the holder's number is the holder: the number
+ * goes to another program only after the holder has ended, and the next asking finds that out.
  */
-async function isHeld(lock: string, text: string, own: Holder) {
+async function isHeld(lock: string, text: string, own: Holder, watch: Watch) {
   const holder = parseHolder(text)
   if (holder === null) {
     const written = await fs.stat(lock).catch(() => null)
     return written !== null && Date.now() - written.mtimeMs < UNWRITTEN_GRACE_MS
   }
   if (holder.pid === own.pid && holder.systemStart === own.systemStart) return false
-  return isSameProcessRunning(holder)
+  const { running } = watch
+  if (running?.text === text && Date.now() - running.at < START_STANDS_MS) {
+    return isProcessThere(holder.pid)
+  }
+  const isRunning = await isSameProcessRunning(holder)
+  watch.running = isRunning ? { text, at: Date.now() } : null
+  return isRunning
 }
 
 /**
@@ -110,7 +132,11 @@ function sleep(ms: number) {
 const notLocked = () => Promise.resolve()
 
 /** One try at the lock: how to give it back, or what the file of the process that has it says. */
-async function tryToTake(lock: string, own: Holder): Promise<(() => Promise<void>) | string> {
+async function tryToTake(
+  lock: string,
+  own: Holder,
+  watch: Watch,
+): Promise<(() => Promise<void>) | string> {
   const content = JSON.stringify(own)
   const created = await fs.writeFile(lock, content, { flag: 'wx' }).then(
     () => 'created' as const,
@@ -127,9 +153,9 @@ async function tryToTake(lock: string, own: Holder): Promise<(() => Promise<void
   }
   const text = await fs.readFile(lock, 'utf8').catch(() => null)
   // Gone again between the two: its holder gave it back.
-  if (text === null) return tryToTake(lock, own)
-  if (await isHeld(lock, text, own)) return text
-  return (await removeLeftOver(lock, text)) ? tryToTake(lock, own) : text
+  if (text === null) return tryToTake(lock, own, watch)
+  if (await isHeld(lock, text, own, watch)) return text
+  return (await removeLeftOver(lock, text)) ? tryToTake(lock, own, watch) : text
 }
 
 /**
@@ -149,7 +175,8 @@ export async function acquireGitMutationFileLock(gitDir: string, waitLimitMs: nu
   const own: Holder =
     systemStart === null ? { pid: process.pid } : { pid: process.pid, systemStart }
   const deadline = Date.now() + waitLimitMs
-  let taken = await tryToTake(lock, own)
+  const watch: Watch = { running: null }
+  let taken = await tryToTake(lock, own, watch)
   while (typeof taken === 'string') {
     if (Date.now() >= deadline) {
       throw new GitMutationLockBusyError(
@@ -157,7 +184,7 @@ export async function acquireGitMutationFileLock(gitDir: string, waitLimitMs: nu
       )
     }
     await sleep(POLL_MS)
-    taken = await tryToTake(lock, own)
+    taken = await tryToTake(lock, own, watch)
   }
   return taken
 }

@@ -88,6 +88,17 @@ function readerOf(start: string) {
   return start.startsWith(LINUX_START) ? 'linux' : 'ps'
 }
 
+/** Whether any process has the number `pid` now, by a signal that is not sent. */
+export function isProcessThere(pid: number) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    // The process is there and belongs to someone else.
+    return error instanceof Error && 'code' in error && error.code === 'EPERM'
+  }
+}
+
 /**
  * Whether the process that wrote down `pid` and `systemStart` is still running. Without a start,
  * as an older version or Windows writes it, any process with that number counts. So it does for
@@ -98,12 +109,7 @@ export async function isSameProcessRunning(writer: {
   readonly pid: number
   readonly systemStart?: string
 }) {
-  try {
-    process.kill(writer.pid, 0)
-  } catch (error) {
-    // The process is there and belongs to someone else.
-    if (!(error instanceof Error && 'code' in error && error.code === 'EPERM')) return false
-  }
+  if (!isProcessThere(writer.pid)) return false
   if (writer.systemStart === undefined) return true
   const now = await readProcessStart(writer.pid)
   // A start that cannot be read proves nothing: the process is taken to be running.
