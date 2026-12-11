@@ -3,6 +3,7 @@ import type { SessionDetail } from '@shared/types/session'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
+import { useTerminalStore } from '@/features/terminal'
 import { revealWhenSessionOpens } from '../../session-open-reveal'
 import { useSessionOpenReveal } from '../useSessionOpenReveal'
 
@@ -10,10 +11,6 @@ import { useSessionOpenReveal } from '../useSessionOpenReveal'
  * What the pop-out could not show opens here once this window shows the Session and has read it.
  * Before then the Right panel and the Terminal would open for another owner.
  */
-const terminal = vi.hoisted(() => ({ panelOpen: false, toggleTerminal: vi.fn() }))
-
-vi.mock('@/features/terminal', () => ({ useTerminalCommands: () => terminal }))
-
 function loaded(id: string) {
   const detail: SessionDetail = {
     id: SessionId(id),
@@ -24,6 +21,12 @@ function loaded(id: string) {
     updatedAt: 1,
   }
   return detail
+}
+
+/** The Terminal of the Session `asked`, as the real Terminal store holds it. */
+function askedTerminal() {
+  const group = useTerminalStore.getState().groups.asked
+  return { open: group?.panelOpen ?? false, tabs: group?.tabs.length ?? 0 }
 }
 
 const showSurface = vi.fn()
@@ -40,8 +43,7 @@ function renderReveal(sessionKey: string | null, panelOpen = false) {
 beforeEach(() => {
   showSurface.mockClear()
   togglePanel.mockClear()
-  terminal.toggleTerminal.mockClear()
-  terminal.panelOpen = false
+  useTerminalStore.setState({ groups: {} })
   useChatStore.setState(useChatStore.getInitialState(), true)
 })
 
@@ -64,12 +66,11 @@ it('opens the Right panel or the Terminal only when they are closed', () => {
 
   revealWhenSessionOpens('asked', { kind: 'terminal' })
   renderReveal('asked').unmount()
-  expect(terminal.toggleTerminal).toHaveBeenCalledOnce()
+  expect(askedTerminal()).toEqual({ open: true, tabs: 1 })
 
-  terminal.panelOpen = true
   revealWhenSessionOpens('asked', { kind: 'terminal' })
   renderReveal('asked').unmount()
-  expect(terminal.toggleTerminal).toHaveBeenCalledOnce()
+  expect(askedTerminal()).toEqual({ open: true, tabs: 1 })
 
   revealWhenSessionOpens('asked', { kind: 'panel' })
   renderReveal('asked').unmount()
