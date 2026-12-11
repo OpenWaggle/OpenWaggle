@@ -870,7 +870,7 @@ notice, or a taller window, gives the card its room ("What gives way" has the or
 - On Wayland the pop-out is an ordinary window, and the code does not detect Wayland.
 - On Windows the pop-out stays on the desktop where it opened.
 - The pop-out receives every Session's events, as any window does.
-- The pop-out's shared chunks add thirteen chat-ready requests.
+- The pop-out's shared chunks add eight chat-ready requests.
 
 ## Not yet verified
 

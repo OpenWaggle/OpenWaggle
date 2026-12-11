@@ -47,7 +47,7 @@ A hidden spike on macOS with Electron 45.4.1 measured a pop-out in a production 
 
 ## Consequences
 
-- A pop-out costs a second renderer, about 139 MB idle in the spike, and about 290 ms from a click to a painted transcript. The main window's first load grew a little, and a module shared by the first load and a lazy chunk becomes a chunk of its own, so version 1 raised several performance budgets, among them the renderer's chat-ready requests. Every new module the pop-out and the main window share can cost a request.
+- A pop-out costs a second renderer, about 139 MB idle in the spike, and about 290 ms from a click to a painted transcript. The main window's first load grew a little, so version 1 raised the performance budgets of the main bundle's startup bytes and modules, the preload, the renderer's first load, its chat surface and its assets. A module shared by the first load and a lazy chunk becomes a chunk of its own: the chat-ready requests still fell, since three build changes in the same release cut more than the pop-out's shared chunks add, but every new module the pop-out and the main window share can cost a request.
 - Windows and Linux stacking comes from Electron's API notes and has not been run by anyone. The maintainer's machine runs macOS only, and the nightly canary builds and starts the app on all three systems without checking window stacking.
 - A new command or panel shortcut must say what it does in the pop-out. A command with nothing to do there has no rule, so its key reaches the focused field.
 - A new persisted renderer store must pass the pop-out's `localStorage` allowlist test, which fails on any key outside its list, or go through `mainWindowStorage()`.
