@@ -163,13 +163,13 @@ project, Session, workspace and branch), so the controller carries them and a wi
   (`POP_OUT_DRAFT_SYNC_DELAY_MS`) and on `pagehide`, which is how its close button keeps the draft
   (decision 6). A refused sync, or typing before a read has worked, shows one toast: "This draft
   could not be saved outside this window. Copy what you need before you close it."
-- The main process keeps the latest drafts per Session (`src/main/session-pop-out-drafts.ts`), only
-  from the current pop-out for its own Session, and marks them returned when the pop-out closes.
+- The main process keeps the latest drafts per Session (`session-pop-out-drafts.ts`), only from the
+  current pop-out for its own Session, and marks them returned when the pop-out closes.
 - The main window reads returned drafts, files them, then names what it filed (`{sessionId,
-  returnId}`), and only then does the main process let them go. An open request names a return not
-  yet acknowledged (`filedReturnId`), and the drafts it gives up join those of a return it has not
-  filed. A failed filing is tried again after 1, 5 and 20 s (`RETURNED_DRAFTS_RETRY_DELAYS_MS`), and
-  a late filing joins what was typed since (`joinDrafts`).
+  returnId}`), and only then are they let go. An open request names a return not yet acknowledged
+  (`filedReturnId`), and the drafts it gives up join an unfiled return's. A failed filing is tried
+  again after 1, 5 and 20 s (`RETURNED_DRAFTS_RETRY_DELAYS_MS`), and a late one joins what was typed
+  since (`joinDrafts`).
 - The giving window marks the attachments (`markAttachmentsSubmitted`), so its store neither
   releases their previews nor discards their copies on the Session Host
   (`composer-attachment-lifecycle.ts`).
@@ -387,7 +387,8 @@ Docked cards:
   (`ScrollEchoes`). A request shows as its line, with its tool, headline (`FoldedRequestLabel`) and
   **Review** alone, after Hide, which holds for that request, or while the queue is open. Review is
   as wide as its words in a small chat, its chevron alone in a line under 12rem, still named Review
-  (`@container/docked-line`), and Hide 5rem at least, over Review's place.
+  (`@container/docked-line`), and Hide 5rem at least, over Review's place. The branch summary folds
+  as it summarizes or waits for custom instructions too, with Summarize on its line only as it asks.
 - The queue's line leads with "The first message needs you" when that pauses it, shortens to "Needs
   you" (`NeedsYouName`), then shows Resume as its icon (`useNeedsYouFit`). "Queued" shortens to
   2.25rem, then wraps away, and its count stays whole (`QueueCountName`).
@@ -423,8 +424,7 @@ Docked cards:
 What gives way:
 
 - In a short chat an opened card comes before the transcript's minimum (a `:has()` rule on
-  `[data-chat-transcript-area]`), unless keyboard focus is in the transcript (`:focus-visible`) or
-  a notice shows.
+  `[data-chat-transcript-area]`), unless keyboard focus is in it (`:focus-visible`) or a notice shows.
 - With a notice showing and the dock short of the card's pinned rows and one row of its body, things
   give way in this order (`noticeRoom` in `shared/lib/dock-room.ts`, `useNoticeRoom`,
   `data-dock-notice`):

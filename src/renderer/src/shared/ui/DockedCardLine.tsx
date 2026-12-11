@@ -28,7 +28,10 @@ export interface DockedFoldToggleProps {
   readonly showLabel: string
   readonly hideLabel: string
   readonly onToggle: () => void
-  /** The chevron alone: the line's toggle beside a primary action, and the card's in its place. */
+  /**
+   * The chevron alone: the line's toggle beside a primary action, and the card's in its place. A
+   * line's toggle given it keeps it with no primary action, as the branch summary's does.
+   */
   readonly iconOnly?: boolean
 }
 
@@ -147,7 +150,7 @@ export function DockedCardLine({
         {label}
       </span>
       {primary}
-      <DockedFoldToggle {...toggle} iconOnly={primary !== undefined} />
+      <DockedFoldToggle {...toggle} iconOnly={toggle.iconOnly ?? primary !== undefined} />
     </div>
   )
 }
