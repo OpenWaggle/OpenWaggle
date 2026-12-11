@@ -167,8 +167,9 @@ project, Session, workspace and branch), so the controller carries them and a wi
   from the current pop-out for its own Session, and marks them returned when the pop-out closes.
 - The main window reads returned drafts, files them, then names what it filed (`{sessionId,
   returnId}`), and only then does the main process let them go. An open request names a return not
-  yet acknowledged (`filedReturnId`). A failed filing is tried again after 1, 5 and 20 s
-  (`RETURNED_DRAFTS_RETRY_DELAYS_MS`), and a late filing joins what was typed since (`joinDrafts`).
+  yet acknowledged (`filedReturnId`), and the drafts it gives up join those of a return it has not
+  filed. A failed filing is tried again after 1, 5 and 20 s (`RETURNED_DRAFTS_RETRY_DELAYS_MS`), and
+  a late filing joins what was typed since (`joinDrafts`).
 - The giving window marks the attachments (`markAttachmentsSubmitted`), so its store neither
   releases their previews nor discards their copies on the Session Host
   (`composer-attachment-lifecycle.ts`).

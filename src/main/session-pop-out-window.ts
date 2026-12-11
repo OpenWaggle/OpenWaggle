@@ -127,21 +127,23 @@ function openPopOut(request: SessionPopOutOpenRequest, dependencies: SessionPopO
 }
 
 /**
- * Files the drafts the main window gave up, or claims those that came back earlier, and opens the
- * window. A failed open puts them back as they were: the main window keeps its own copy, and a
- * later pop-out must not read this one.
+ * Files the drafts the main window gave up, with any that came back earlier and it has not filed,
+ * or claims those that came back earlier, and opens the window. A failed open puts them back as
+ * they were: the main window keeps its own copy, and a later pop-out must not read this one.
  */
 export function openWithDrafts(
   request: SessionPopOutOpenRequest,
   dependencies: SessionPopOutDependencies,
   drafts: ReturnType<typeof createSessionPopOutDraftStore>,
 ) {
-  if (request.drafts) drafts.keep(request.sessionId, request.drafts)
-  else drafts.claim(request.sessionId, request.filedReturnId)
+  const putBack = request.drafts
+    ? drafts.keepGivenUp(request.sessionId, request.drafts, request.filedReturnId)
+    : null
+  if (!request.drafts) drafts.claim(request.sessionId, request.filedReturnId)
   try {
     return openPopOut(request, dependencies)
   } catch (error) {
-    if (request.drafts) drafts.forget(request.sessionId)
+    if (putBack) putBack()
     else drafts.markReturned(request.sessionId)
     throw error
   }

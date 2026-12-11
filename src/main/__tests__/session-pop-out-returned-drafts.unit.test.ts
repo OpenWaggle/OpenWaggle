@@ -141,6 +141,55 @@ describe('taking returned drafts', () => {
   })
 })
 
+/*
+ * The main window pops the Session out again with drafts of its own before it has filed the ones
+ * the last pop-out gave back (a take that failed waits 1, 5 and 20 s to try again). Its drafts
+ * replaced the returned ones, which were lost.
+ */
+describe('popping out again before the returned drafts are filed', () => {
+  function openFromMain(drafts: SessionDraftHandover, filedReturnId?: number) {
+    return invoke('session-pop-out:open', fromMain(), {
+      sessionId: SESSION,
+      drafts,
+      ...(filedReturnId === undefined ? {} : { filedReturnId }),
+    })
+  }
+
+  it('joins them with the main window’s own drafts, its own text first', async () => {
+    await returnedFrom('came back')
+
+    await openFromMain(draftsWith('typed in the main window'))
+
+    expect(harness.controller.readDrafts({ sessionId: SESSION })?.drafts).toEqual([
+      expect.objectContaining({ input: 'typed in the main window\n\ncame back' }),
+    ])
+    await expect(readReturned()).resolves.toEqual([])
+  })
+
+  it('takes only the main window’s drafts once it has filed that return', async () => {
+    await returnedFrom('came back')
+    const [waiting] = await readReturned()
+
+    await openFromMain(draftsWith('came back, filed'), Reflect.get(Object(waiting), 'returnId'))
+
+    expect(harness.controller.readDrafts({ sessionId: SESSION })).toEqual(
+      draftsWith('came back, filed'),
+    )
+  })
+
+  it('leaves them waiting, as they were, when the pop-out does not open', async () => {
+    await returnedFrom('came back')
+    const before = await readReturned()
+    harness.shell.openPopOutWindow.mockImplementationOnce(() => {
+      throw new Error('No window')
+    })
+
+    await expect(openFromMain(draftsWith('typed in the main window'))).rejects.toThrow()
+
+    await expect(readReturned()).resolves.toEqual(before)
+  })
+})
+
 describe('a draft sync from a window being destroyed', () => {
   it('is matched by the page id kept at open, not read from the destroyed window', async () => {
     const window = await popOut(SESSION, draftsWith('given'))

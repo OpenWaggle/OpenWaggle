@@ -2,11 +2,72 @@ import { previewsWithinLimit } from '@shared/session-draft-handover-limits'
 import type { SessionId } from '@shared/types/brand'
 import type {
   ReturnedSessionDrafts,
+  SessionDraft,
   SessionDraftHandover,
   SessionPopOutDraftSync,
   SessionPopOutSessionRequest,
   SessionPopOutTakeReturnedDrafts,
 } from '@shared/types/session-pop-out'
+
+/** Where in its Session a draft was written, and the project it was filed under. */
+function placeOf(draft: SessionDraft) {
+  return JSON.stringify([draft.position, draft.projectPath])
+}
+
+function joinedText(first: string, second: string) {
+  if (!first || !second) return first || second
+  return `${first}\n\n${second}`
+}
+
+/**
+ * The drafts the main window gives up, joined with drafts that came back from an earlier pop-out
+ * that it has not filed, the way it would have filed them (`receiveSessionDrafts`, `joinDrafts`):
+ * at one place its own text first, then the returned. Its Follow-up edit, if it has one, is the one
+ * kept.
+ */
+function joinedWithReturned(given: SessionDraftHandover, back: SessionDraftHandover) {
+  const backByPlace = new Map(back.drafts.map((draft) => [placeOf(draft), draft]))
+  const drafts = given.drafts.map((held) => {
+    const returned = backByPlace.get(placeOf(held))
+    if (returned === undefined) return held
+    backByPlace.delete(placeOf(held))
+    const attachments = [...held.attachments, ...returned.attachments]
+    const joined: SessionDraft = {
+      ...held,
+      input: joinedText(held.input, returned.input),
+      attachments: [...new Map(attachments.map((each) => [each.id, each])).values()],
+      wagglePreset: returned.wagglePreset ?? held.wagglePreset,
+    }
+    return joined
+  })
+  const followUpEdit = given.followUpEdit ?? back.followUpEdit
+  const handover: SessionDraftHandover = {
+    drafts: [...drafts, ...backByPlace.values()],
+    editedPending: given.editedPending || back.editedPending,
+    ...(followUpEdit === undefined ? {} : { followUpEdit }),
+    previews: given.previews,
+  }
+  return handover
+}
+
+/**
+ * The previews still named by a draft, newest bytes first, within the bytes one handover may
+ * carry (`SESSION_DRAFT_HANDOVER_LIMITS`): syncs that each fit do not add up past them.
+ */
+function keptPreviews(previous: SessionDraftHandover | undefined, next: SessionDraftHandover) {
+  const named = new Set(
+    next.drafts.flatMap((draft) => draft.attachments.map((attachment) => attachment.id)),
+  )
+  const previews = new Map(
+    [...(previous?.previews ?? []), ...next.previews].map((preview) => [
+      preview.attachmentId,
+      preview,
+    ]),
+  )
+  return previewsWithinLimit(
+    [...previews.values()].filter((preview) => named.has(preview.attachmentId)),
+  )
+}
 
 /**
  * The composer drafts of popped-out Sessions, kept by the Session pop-out's controller
@@ -34,38 +95,42 @@ export function createSessionPopOutDraftStore() {
   >()
   let lastReturnId = 0
 
-  /**
-   * The previews still named by a draft, newest bytes first, within the bytes one handover may
-   * carry (`SESSION_DRAFT_HANDOVER_LIMITS`): syncs that each fit do not add up past them.
-   */
-  function keptPreviews(previous: SessionDraftHandover | undefined, next: SessionDraftHandover) {
-    const named = new Set(
-      next.drafts.flatMap((draft) => draft.attachments.map((attachment) => attachment.id)),
-    )
-    const previews = new Map(
-      [...(previous?.previews ?? []), ...next.previews].map((preview) => [
-        preview.attachmentId,
-        preview,
-      ]),
-    )
-    return previewsWithinLimit(
-      [...previews.values()].filter((preview) => named.has(preview.attachmentId)),
-    )
+  /** The latest drafts of a Session that is popped out, or about to be. */
+  function keep(sessionId: SessionId, handover: SessionDraftHandover) {
+    returned.delete(sessionId)
+    // Nothing unsent: nothing waits for the main window either.
+    if (handover.drafts.length === 0 && handover.followUpEdit === undefined) {
+      latest.delete(sessionId)
+      return
+    }
+    latest.set(sessionId, {
+      ...handover,
+      previews: keptPreviews(latest.get(sessionId), handover),
+    })
   }
 
   return {
-    /** The latest drafts of a Session that is popped out, or about to be. */
-    keep(sessionId: SessionId, handover: SessionDraftHandover) {
-      returned.delete(sessionId)
-      // Nothing unsent: nothing waits for the main window either.
-      if (handover.drafts.length === 0 && handover.followUpEdit === undefined) {
-        latest.delete(sessionId)
-        return
+    keep,
+
+    /**
+     * The main window pops a Session out with drafts of its own. Drafts that came back from an
+     * earlier pop-out and that it has not filed (`filedReturnId` names another return, or none) go
+     * with them: they were lost when these replaced them. Answers what puts the store back as it
+     * was, for an open that fails.
+     */
+    keepGivenUp(sessionId: SessionId, handover: SessionDraftHandover, filedReturnId?: number) {
+      const before = { latest: latest.get(sessionId), returned: returned.get(sessionId) }
+      const back =
+        before.returned !== undefined && before.returned.returnId !== filedReturnId
+          ? before.latest
+          : undefined
+      keep(sessionId, back === undefined ? handover : joinedWithReturned(handover, back))
+      return () => {
+        if (before.latest === undefined) latest.delete(sessionId)
+        else latest.set(sessionId, before.latest)
+        if (before.returned === undefined) returned.delete(sessionId)
+        else returned.set(sessionId, before.returned)
       }
-      latest.set(sessionId, {
-        ...handover,
-        previews: keptPreviews(latest.get(sessionId), handover),
-      })
     },
 
     /**
