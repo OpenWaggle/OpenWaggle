@@ -129,7 +129,10 @@ export async function moveCheckout(
     written.map((change) => ({ path: change.path, blob: change.newObject })),
   )
   // `read-tree` left the index knowing these files as their pointers.
-  await refreshIndexOf(carry.folder, given)
+  await refreshIndexOf(
+    carry.folder,
+    given.map((file) => file.path),
+  )
 }
 
 /** The carried submodules of a snapshot, each with what the target has at its path now. */

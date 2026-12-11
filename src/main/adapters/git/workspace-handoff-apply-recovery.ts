@@ -8,6 +8,7 @@ import {
 } from './workspace-handoff-apply-marker'
 import { undoRefusedApply } from './workspace-handoff-apply-undo'
 import { removeLeftoverByteFiles } from './workspace-handoff-byte-files'
+import { finishLfsFilesLeftAsPointers } from './workspace-handoff-lfs-recovery'
 import { snapshotTrees, workspaceTrees } from './workspace-handoff-git'
 import { asGitMutation } from './workspace-handoff-mutation'
 import { interruptedCarries } from './workspace-handoff-submodule-recovery'
@@ -85,6 +86,12 @@ export async function recoverInterruptedApply(checkout: Checkout) {
     await undoSubmoduleCarries(await interruptedCarries({ ...checkout, marker }))
     // Before the files are read: a file of ours left among them is not the person's.
     await removeLeftoverByteFiles({ ...checkout, snapshotRef: marker.snapshot })
+    // And a file Git wrote as its LFS pointer gets its bytes: the trees read it as whole already.
+    await finishLfsFilesLeftAsPointers({
+      workingPath: checkout.workingPath,
+      trees: [marker.indexTree, marker.worktreeTree, `${marker.snapshot}^`, marker.snapshot],
+      hiddenEdits: marker.hiddenEdits,
+    })
     // Read after them: a submodule's commit is part of the tree of the project's files.
     const [now, snapshot] = await Promise.all([
       workspaceTrees(checkout.workingPath),

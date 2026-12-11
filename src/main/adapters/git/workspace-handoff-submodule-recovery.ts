@@ -5,6 +5,7 @@ import type { ApplyMarker } from './workspace-handoff-apply-marker'
 import { removeLeftoverByteFiles } from './workspace-handoff-byte-files'
 import { linkObject } from './workspace-handoff-disk-entries'
 import { workspaceTrees } from './workspace-handoff-git'
+import { finishLfsFilesLeftAsPointers } from './workspace-handoff-lfs-recovery'
 import {
   type CarryProgress,
   planSubmoduleCarries,
@@ -29,12 +30,18 @@ function exists(target: string) {
   )
 }
 
+/** The trees a carry writes a submodule's files from: the commit's, and its snapshot's two. */
+function treesOfCarry(carry: SubmoduleCarry) {
+  const { head, seed } = carry.entry
+  return [head, `${seed.commit}^`, seed.commit]
+}
+
 /** Every object the handoff could have written at each path: the commit's, and its snapshot's. */
 async function objectsTheHandoffBrought(carry: SubmoduleCarry) {
-  const { head, seed } = carry.entry
+  const { seed } = carry.entry
   const objects = new Map<string, Set<string>>()
   const listings = await Promise.all(
-    [head, `${seed.commit}^`, seed.commit, `${seed.commit}^2`].map((tree) =>
+    [...treesOfCarry(carry), `${seed.commit}^2`].map((tree) =>
       submoduleGit(carry.folder, ['ls-tree', '-r', '-z', tree]),
     ),
   )
@@ -203,7 +210,15 @@ function progressOfEach(planned: readonly SubmoduleCarry[], marker: ApplyMarker)
       }
       // The flags and the edits Git is told not to look at come last in a carry and show in no
       // tree, so they are taken back first: the steps before them are then read from the trees.
-      if (now.target !== null) await takeBackHidden(carry)
+      if (now.target !== null) {
+        await takeBackHidden(carry)
+        // A step cut short between Git's pointer and the file's bytes is finished before it is read.
+        await finishLfsFilesLeftAsPointers({
+          workingPath: now.folder,
+          trees: [...(before.head ? [before.head] : []), ...treesOfCarry(now)],
+          hiddenEdits: hidden?.edits ?? [],
+        })
+      }
       const progress: CarryProgress = await existingProgress(
         carry,
         before,

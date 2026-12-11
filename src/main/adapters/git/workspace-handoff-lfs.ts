@@ -147,7 +147,7 @@ interface WrittenFile {
  * Gives the files among `written` that are kept with LFS their bytes, from the repository's own
  * `lfs` folder. A file is written only when the checkout runs the LFS filter for it, it holds
  * exactly the pointer Git stores, and the folder has every byte the pointer names. Answers the
- * paths written.
+ * files written, each with the pointer it held.
  */
 export async function writeLfsFiles(workingPath: string, written: readonly WrittenFile[]) {
   const named = written.filter((file) => !file.path.includes('\n'))
@@ -172,7 +172,9 @@ export async function writeLfsFiles(workingPath: string, written: readonly Writt
         const pointer = pointers.get(file.blob)
         if (pointer === undefined || filters.get(file.path) !== LFS_FILTER) return null
         const onDisk = await lstat(path.join(top, file.path)).catch(() => null)
-        if (!onDisk?.isFile() || !(await holdsLfsObject(objects, pointer))) return null
+        // A file too long to be a pointer has its bytes, and is not read to see that.
+        if (!onDisk?.isFile() || onDisk.size >= POINTER_MAX_BYTES) return null
+        if (!(await holdsLfsObject(objects, pointer))) return null
         return { path: file.path, stored: file.blob, copyOf: lfsObjectFile(objects, pointer) }
       }),
     )
@@ -184,7 +186,7 @@ export async function writeLfsFiles(workingPath: string, written: readonly Writt
   )
   const given = candidates.filter((file, index) => asStored[index] === file.stored)
   await writeCopies(workingPath, given)
-  return given.map((file) => file.path)
+  return given.map((file) => ({ path: file.path, blob: file.stored }))
 }
 
 /**
@@ -237,5 +239,8 @@ export async function writeLfsFilesOf(workingPath: string, tree: string) {
     workingPath,
     [...files].map(([name, file]) => ({ path: name, blob: file.object })),
   )
-  await refreshIndexOf(workingPath, given)
+  await refreshIndexOf(
+    workingPath,
+    given.map((file) => file.path),
+  )
 }
