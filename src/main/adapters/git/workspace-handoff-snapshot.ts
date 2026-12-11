@@ -1,14 +1,8 @@
 import { runGit } from './run-git'
-import { clearApplyMarker, writeApplyMarker } from './workspace-handoff-apply-marker'
-import {
-  recoverInterruptedApply,
-  recoverInterruptedApplyUnlocked,
-} from './workspace-handoff-apply-recovery'
-import { refusalAfterUndo } from './workspace-handoff-apply-undo'
-import { emptyFoldersOnPaths } from './workspace-handoff-empty-folders'
+import { applySeed, type SeedApply } from './workspace-handoff-apply'
+import { recoverInterruptedApplyUnlocked } from './workspace-handoff-apply-recovery'
 import { snapshotCommits } from './workspace-handoff-file-bytes'
 import {
-  applyTreeDelta,
   requiredGit,
   sameTrees,
   SNAPSHOT_WORKTREE_SUBJECT,
@@ -17,38 +11,16 @@ import {
   workspaceTrees,
   ZERO_OBJECT_ID,
 } from './workspace-handoff-git'
-import {
-  assertHiddenEditsFitTarget,
-  hiddenEditsInPlace,
-  hiddenEditsToWrite,
-  planHiddenEdits,
-  writeHiddenEdits,
-} from './workspace-handoff-hidden-edits'
-import {
-  indexFlagsInPlace,
-  indexFlagsSet,
-  planIndexFlags,
-  setIndexFlags,
-} from './workspace-handoff-index-flags'
 import { snapshotMessage, type SubmoduleEntry } from './workspace-handoff-manifest'
 import { asGitMutation } from './workspace-handoff-mutation'
-import { assertFiltersCanWrite } from './workspace-handoff-required-filters'
-import { carrySubmodules } from './workspace-handoff-submodule-apply'
-import {
-  type CarryProgress,
-  planSubmoduleCarries,
-  submodulesCarried,
-} from './workspace-handoff-submodule-carry'
+import { planSubmoduleCarries, submodulesCarried } from './workspace-handoff-submodule-carry'
 import {
   captureSubmoduleSeeds,
   releaseRecordedSubmoduleSeeds,
   releaseSubmoduleSeeds,
 } from './workspace-handoff-submodule-capture'
-import { assertSubmodulesFitTarget } from './workspace-handoff-submodule-guard'
 import type { WorkspaceRole } from './workspace-handoff-submodule-refusal'
 import { submoduleLinks } from './workspace-handoff-submodule-state'
-import { treeChanges, writesRegularFile } from './workspace-handoff-tree-files'
-import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
 export interface WorkspaceHandoffSeed {
   readonly sourceHead: string
@@ -169,125 +141,12 @@ export async function assertWorkspaceMatchesHandoffSeed(input: {
   }
 }
 
-interface SeedApply {
-  readonly projectPath: string
-  readonly workingPath: string
-  readonly sourceHead: string
-  readonly snapshotRef: string
-}
-
 /**
  * Brings a checkout at the snapshot's HEAD to the snapshot, or refuses and leaves it as it was.
  * The apply and the undo of a refused one run as one Git mutation of the repository.
  */
 export async function applyWorkspaceHandoffSeed(input: SeedApply) {
   await asGitMutation(input.workingPath, () => applySeed(input))
-}
-
-async function applySeed(input: SeedApply) {
-  await recoverInterruptedApply(input)
-  const targetHead = await requiredGit(
-    input.workingPath,
-    ['rev-parse', '--verify', 'HEAD'],
-    'Resolving target Workspace HEAD',
-  )
-  if (targetHead !== input.sourceHead) {
-    throw new Error('Target Workspace history changed before the handoff state was applied.')
-  }
-  const [before, headTree, seed, carries, flags, hidden] = await Promise.all([
-    workspaceTrees(input.workingPath),
-    requiredGit(input.workingPath, ['rev-parse', `${targetHead}^{tree}`], 'Reading target tree'),
-    snapshotTrees(input.projectPath, input.snapshotRef, 'handoff'),
-    planSubmoduleCarries(input),
-    planIndexFlags(input),
-    planHiddenEdits(input),
-  ])
-  // Edits inside a submodule, the index's flags and the edits Git is told not to look at change
-  // no tree of the project, so they are compared too.
-  const inPlace = [
-    sameTrees(before, seed),
-    indexFlagsInPlace(flags),
-    hiddenEditsInPlace(hidden),
-  ].every(Boolean)
-  if (inPlace && (await submodulesCarried(carries))) return
-  // Before the first write, and before the plain "dirty": a refusal names the submodule it is about.
-  await assertSubmodulesFitTarget({
-    ...input,
-    trees: { head: headTree, index: seed.indexTree, worktree: seed.worktreeTree },
-    carries,
-  })
-  if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
-    throw new Error('Target Workspace became dirty before the handoff state was applied.')
-  }
-  assertHiddenEditsFitTarget(hidden, input.workingPath)
-  const hiddenEdits = hiddenEditsToWrite(hidden).map((edit) => edit.path)
-  const changes = await treeChanges(input.projectPath, input.sourceHead, input.snapshotRef)
-  await assertFiltersCanWrite(input.workingPath, async () =>
-    changes.filter(writesRegularFile).map((change) => change.path),
-  )
-  const emptyFolders = await emptyFoldersOnPaths(
-    input.workingPath,
-    changes.map((change) => change.path),
-  )
-
-  // A refusal from here on leaves the target as it was: what was applied is taken back first.
-  const applied = { index: false, worktree: false, flags: false }
-  const submodules: CarryProgress[] = []
-  try {
-    // Before the first write, and gone after the last: found later, it is of an apply cut short.
-    await writeApplyMarker({
-      ...input,
-      carries,
-      checkout: {
-        head: targetHead,
-        ...before,
-        flags: flags?.before ?? null,
-        emptyFolders,
-        hiddenEdits,
-      },
-    })
-    await applyTreeDelta({
-      projectPath: input.projectPath,
-      workingPath: input.workingPath,
-      from: input.sourceHead,
-      to: `${input.snapshotRef}^`,
-      cached: true,
-      operation: 'Workspace handoff index patch',
-    })
-    applied.index = true
-    await applyWorktreeDelta({
-      projectPath: input.projectPath,
-      workingPath: input.workingPath,
-      from: input.sourceHead,
-      to: input.snapshotRef,
-      bytesOf: input.snapshotRef,
-      operation: 'Workspace handoff worktree patch',
-    })
-    applied.worktree = true
-    await writeHiddenEdits(input.workingPath, hidden)
-    await carrySubmodules(carries, submodules)
-    if (flags) {
-      applied.flags = true
-      await setIndexFlags(input.workingPath, flags.before, flags.wanted)
-    }
-    const carried = sameTrees(await workspaceTrees(input.workingPath), seed)
-    if (!carried || !(await indexFlagsSet(input.workingPath, flags))) {
-      throw new Error('Target Workspace did not match the handoff snapshot after apply.')
-    }
-    await clearApplyMarker(input.workingPath)
-  } catch (refusal) {
-    throw await refusalAfterUndo(refusal, {
-      projectPath: input.projectPath,
-      workingPath: input.workingPath,
-      snapshotRef: input.snapshotRef,
-      before,
-      flagsBefore: flags?.before ?? null,
-      emptyFolders,
-      hiddenEdits,
-      applied,
-      submodules,
-    })
-  }
 }
 
 /** Deletes a snapshot's ref, and first the refs of the submodule snapshots it records. */
