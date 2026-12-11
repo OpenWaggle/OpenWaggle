@@ -25,6 +25,8 @@ const ALLOWED_KEYS = [
   'openwaggle:transcript-reading-positions:v2',
   // Merged with what storage holds before each write (`composer-history.ts`).
   'openwaggle:prompt-history',
+  // Merged with what storage holds before each write (`turn-failure-dismissal-store.ts`).
+  'openwaggle:dismissed-turn-failures:v1',
   // The appearance the startup frame paints with; both windows write the same Settings value.
   'openwaggle.last-appearance-preferences.v1',
 ]

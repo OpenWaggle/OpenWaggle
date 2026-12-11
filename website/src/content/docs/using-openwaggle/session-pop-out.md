@@ -128,7 +128,7 @@ On Wayland the window cannot stay on top, so it works like any other window ther
 - The pop-out holds a chat only. Diffs, files, the terminal, the Browser preview and the Hive panel are in the main window.
 - A Browser preview that a run opens for the popped-out session appears in the main window, and shows when the session comes back. With the main window closed, that call fails.
 - No menu bar item opens or closes the pop-out.
-- When a turn fails, its error card and **Retry** show only in the window that was showing the session at that moment.
+- When a run fails before any reply is saved, its error card shows only in the window that was showing the session at that moment. A failed reply's card comes back wherever the session is shown, and **Dismiss** closes it in both windows.
 
 ## Related pages
 

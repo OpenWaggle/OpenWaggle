@@ -1,4 +1,9 @@
-import { type AgentErrorInfo, classifyErrorMessage } from '@shared/types/errors'
+import {
+  type AgentErrorInfo,
+  classifyErrorMessage,
+  isAgentErrorCode,
+  makeErrorInfo,
+} from '@shared/types/errors'
 import {
   AlertCircle,
   Bug,
@@ -52,6 +57,11 @@ interface ChatErrorDisplayProps {
 }
 
 function resolveErrorInfo(error: Error, sessionId: string | null) {
+  // A card rebuilt from a failed reply carries the code its full raw text classifies as, which a
+  // cut detail could lose (`durable-turn-failure.ts`).
+  if (typeof error.cause === 'string' && isAgentErrorCode(error.cause)) {
+    return makeErrorInfo(error.cause, error.message)
+  }
   if (sessionId) {
     const stored = getLastAgentErrorInfo(sessionId)
     if (stored) return stored
@@ -83,7 +93,7 @@ function ChatErrorActions({
   onReport,
 }: ChatErrorActionsProps) {
   return (
-    <div className="flex gap-2 mt-2">
+    <div className="flex flex-wrap gap-2 mt-2">
       {isAuthError && onOpenSettings && (
         <Button variant="accent" onClick={onOpenSettings}>
           <Settings className="size-3" />

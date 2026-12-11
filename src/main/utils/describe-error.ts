@@ -1,6 +1,6 @@
 import os from 'node:os'
 import * as Cause from 'effect/Cause'
-import { redactSensitiveText } from './redact'
+import { userFacingErrorText } from '@shared/utils/user-facing-error'
 
 const MAX_CAUSE_DEPTH = 6
 
@@ -86,8 +86,6 @@ export function errorCauseChain(error: unknown) {
   return chain
 }
 
-const MAX_USER_FACING_DETAIL_LENGTH = 600
-
 /**
  * Error detail that is safe to publish beyond the Host log: to the renderer, the CLI, and
  * feedback reports.
@@ -96,9 +94,5 @@ const MAX_USER_FACING_DETAIL_LENGTH = 600
  * unredacted cause stays in the Host log only.
  */
 export function userFacingErrorDetail(detail: string) {
-  const home = os.homedir()
-  const redacted = redactSensitiveText(home ? detail.split(home).join('~') : detail)
-  return redacted.length > MAX_USER_FACING_DETAIL_LENGTH
-    ? `${redacted.slice(0, MAX_USER_FACING_DETAIL_LENGTH)}…`
-    : redacted
+  return userFacingErrorText(detail, os.homedir())
 }

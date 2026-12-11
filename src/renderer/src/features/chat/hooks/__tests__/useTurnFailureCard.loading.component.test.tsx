@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+
+import { SessionId } from '@shared/types/brand'
+import type { UIMessage } from '@shared/types/chat-ui'
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/shared/lib/ipc', () => ({ api: { getHomeDirectory: () => '/Users/qa' } }))
+
+/*
+ * The card's code (the Host's redaction, the stored dismissals) loads the first time a window
+ * shows a failure. Until it has, a restored failure must show no card rather than the raw provider
+ * text, and a Run error this window received must still show at once, as it did before.
+ */
+
+const SESSION_ID = SessionId('session-failed')
+const RAW = '503 Service Unavailable from /Users/qa/work/app: x-api-key: sk-livesecretkey1234567890'
+
+const failedReply = {
+  id: 'assistant-1',
+  role: 'assistant',
+  parts: [{ type: 'text', content: 'Partial' }],
+  createdAt: new Date(2),
+  metadata: { error: RAW },
+} satisfies UIMessage
+
+/** A copy of the hook whose code has not loaded yet, as in a window that has shown no failure. */
+async function freshHook() {
+  vi.resetModules()
+  const { useTurnFailureCard } = await import('../useTurnFailureCard')
+  return useTurnFailureCard
+}
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+describe('the card before its code has loaded', () => {
+  it('shows a restored failure only once redacted, never the raw text first', async () => {
+    const useTurnFailureCard = await freshHook()
+
+    const { result } = renderHook(() =>
+      useTurnFailureCard(SESSION_ID, undefined, [failedReply], {}, true),
+    )
+
+    expect(result.current.error).toBeUndefined()
+    await vi.waitFor(() => expect(result.current.error).toBeDefined())
+    expect(result.current.error?.message).toContain('~/work/app')
+    expect(result.current.error?.message).not.toMatch(/sk-livesecret|\/Users\/qa/)
+  })
+
+  it('shows a Run error this window received on the first render, and its Dismiss lands', async () => {
+    const useTurnFailureCard = await freshHook()
+    const live = new Error('Provider is temporarily unavailable')
+
+    const { result } = renderHook(() => useTurnFailureCard(SESSION_ID, live, [], {}, true))
+
+    expect(result.current.error).toBe(live)
+    await act(async () => {
+      result.current.dismiss()
+      await vi.waitFor(() => expect(result.current.dismissedError).toBe(live.message))
+    })
+  })
+})
