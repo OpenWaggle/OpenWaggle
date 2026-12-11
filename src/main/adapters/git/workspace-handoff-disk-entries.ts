@@ -70,6 +70,11 @@ export function makesLinks(workingPath: string) {
   return isOn(workingPath, 'core.symlinks')
 }
 
+/** Whether the checkout reads a file's executable bit from disk (`core.fileMode`). */
+export function readsModes(workingPath: string) {
+  return isOn(workingPath, 'core.fileMode')
+}
+
 /** One file whose name `hash-object --stdin-paths` cannot take: named as an argument instead. */
 async function hashByName(top: string, name: string, raw: boolean) {
   const hashed = await runGit(top, ['hash-object', ...(raw ? ['--no-filters'] : []), '--', name])
@@ -97,8 +102,7 @@ export async function diskEntries(workingPath: string, paths: readonly string[],
   if (paths.length === 0) return []
   const [top, modes, links] = await Promise.all([
     checkoutTop(workingPath),
-    // Whether the checkout reads a file's executable bit from disk.
-    isOn(workingPath, 'core.fileMode'),
+    readsModes(workingPath),
     makesLinks(workingPath),
   ])
   const stats = await Promise.all(

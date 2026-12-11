@@ -23,6 +23,7 @@ import {
   planIndexFlags,
   setIndexFlags,
 } from './workspace-handoff-index-flags'
+import { assertKindsFitTarget } from './workspace-handoff-kinds-fit-target'
 import { readSnapshotCheckout } from './workspace-handoff-manifest'
 import { assertNoHiddenEditOfItsOwn } from './workspace-handoff-own-hidden-edits'
 import { assertFiltersCanWrite } from './workspace-handoff-required-filters'
@@ -87,6 +88,7 @@ export async function applySeed(input: SeedApply) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
   assertHiddenEditsFitTarget(hidden, input.workingPath)
+  await assertKindsFitTarget({ ...input, hidden })
   await assertNoHiddenEditOfItsOwn({
     workingPath: input.workingPath,
     head: targetHead,
