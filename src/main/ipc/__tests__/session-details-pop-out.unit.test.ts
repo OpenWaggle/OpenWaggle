@@ -1,3 +1,7 @@
+import type {
+  ArchivedItemsChangeResult,
+  ArchivedSessionsDeletionResult,
+} from '@shared/types/archived-items'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -89,7 +93,13 @@ describe('the Archived list’s removals', () => {
       [OTHER, 'delete'],
     ])
 
-    const answer = { deleted: [SESSION, OTHER], skipped: [], missing: [], failed: [] }
+    const answer = {
+      deleted: [SESSION, OTHER],
+      skipped: [],
+      missing: [],
+      failed: [],
+      keptChatFolders: [],
+    } satisfies ArchivedSessionsDeletionResult
     const after = options?.afterRemote?.(answer, [SESSION, OTHER])
     if (after) await Effect.runPromise(after)
     expect(access.discard.mock.calls).toEqual([
@@ -107,7 +117,13 @@ describe('the Archived list’s removals', () => {
       'sessions:delete-archived-sessions',
       'delete',
       [SESSION, OTHER],
-      { deleted: [SESSION], skipped: [OTHER], missing: [], failed: [], keptChatFolders: [] },
+      {
+        deleted: [SESSION],
+        skipped: [OTHER],
+        missing: [],
+        failed: [],
+        keptChatFolders: [],
+      } satisfies ArchivedSessionsDeletionResult,
     ],
     [
       'Delete, failed',
@@ -119,7 +135,8 @@ describe('the Archived list’s removals', () => {
         skipped: [],
         missing: [],
         failed: [{ sessionId: OTHER, message: 'x' }],
-      },
+        keptChatFolders: [],
+      } satisfies ArchivedSessionsDeletionResult,
     ],
     [
       'Archive again',
@@ -136,7 +153,7 @@ describe('the Archived list’s removals', () => {
         changed: [{ ref: { kind: 'session', sessionId: SESSION }, archivedAt: null }],
         skipped: [{ kind: 'session', sessionId: OTHER }],
         failed: [],
-      },
+      } satisfies ArchivedItemsChangeResult,
     ],
   ])(
     '%s closes only the pop-outs of Sessions the Host removed, and unmarks the rest',
