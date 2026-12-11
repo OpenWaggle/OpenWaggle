@@ -170,3 +170,9 @@ No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: tr
 
 - `chat-hive.test-harness.ts` (December 2026): `startPayload(session, text)` keys idempotency on the text, so a second start with the same text replays the first and runs nothing; give each start its own text. `chatHive.asHost(effect, agent)` runs a Host effect (a Scheduled task firing) with the scripted executor. A scripted Run writes no `session_nodes`; insert rows with `kind` `user_message`/`assistant_message` and `content_json` `{parts:[{type:'text',text}]}` when a test needs a transcript.
 - A scripted model backend for hidden Hive QA must pick its reply from the newest user message only. A Worker's report wakes the Queen with a new user message; a backend that searched back for the person's last prompt ("spawn a Worker") spawned again on every report, and the Hive grew by a Worker every 300 ms until the backend was stopped. Cap scripted spawns as well.
+
+## CI's Node integration step and Git version (PR #610, December 2026)
+
+- CI's "Integration tests of the main process on Node.js" step is `bun run test:node-runtime:integration:raw`; the Bun integration tier does not cover it. A module a plain-Node child script loads in a test must import relative `.ts` files by name and no path alias.
+- CI's ubuntu runner had Git 2.56.1 while this Mac had 2.53.0: Git 2.56 stops `git add` over a `.gitmodules` that sets `update = !command`. A Git-facing change can be run against a newer Git built in a scratch folder (not installed) before pushing.
+
