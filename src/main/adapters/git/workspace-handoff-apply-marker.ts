@@ -1,5 +1,6 @@
 import { uptime } from 'node:os'
 import { parseJsonUnknown, safeDecodeUnknown, Schema, type SchemaType } from '@shared/schema'
+import { isSameProcessRunning, ownProcessStart } from '../../services/git/process-start'
 import { runGit } from './run-git'
 import { requiredGit, snapshotCommit, ZERO_OBJECT_ID } from './workspace-handoff-git'
 import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
@@ -31,7 +32,14 @@ const markerSchema = Schema.Struct({
    * 1970. Each OpenWaggle installation and profile has a Session Host of its own (ADR 0030), so
    * two of them can hand off in one repository at once, and neither holds the other's lock.
    */
-  writer: Schema.optionalKey(Schema.Struct({ pid: Schema.Number, started: Schema.Number })),
+  writer: Schema.optionalKey(
+    Schema.Struct({
+      pid: Schema.Number,
+      started: Schema.Number,
+      /** When the system says the process started: with `pid`, one process and no other. */
+      systemStart: Schema.optionalKey(Schema.String),
+    }),
+  ),
   /** The commit the checkout was at. */
   head: Schema.String,
   /** The handoff's snapshot commit. */
@@ -70,28 +78,18 @@ const MILLISECONDS_PER_SECOND = 1000
 const CLOCK_SLACK_MS = 60_000
 const PROCESS_STARTED = Date.now() - Math.round(process.uptime() * MILLISECONDS_PER_SECOND)
 
-function isRunning(pid: number) {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    // The process is there and belongs to someone else.
-    return error instanceof Error && 'code' in error && error.code === 'EPERM'
-  }
-}
-
 /**
  * Whether the apply that wrote a record may still be running, in another OpenWaggle process.
  * This process holds the repository's mutation lock, so an apply of its own is not. A process
- * that started before the machine did is gone, whoever has its number now. Otherwise the number
- * decides: a program that got the number of an OpenWaggle that stopped keeps the record waiting
- * until it ends.
+ * that started before the machine did is gone, whoever has its number now. Otherwise the process
+ * with that number decides, and only while it is the one that started when the writer says it
+ * did: a program that got the number of an OpenWaggle that stopped is not it.
  */
-export function writerMayBeRunning(writer: ApplyMarker['writer']) {
+export async function writerMayBeRunning(writer: ApplyMarker['writer']) {
   if (writer === undefined || writer.pid === process.pid) return false
   const machineStarted = Date.now() - Math.round(uptime() * MILLISECONDS_PER_SECOND)
   if (writer.started < machineStarted - CLOCK_SLACK_MS) return false
-  return isRunning(writer.pid)
+  return isSameProcessRunning(writer)
 }
 
 /**
@@ -106,9 +104,14 @@ export async function writeApplyMarker(input: {
   readonly checkout: Omit<ApplyMarker, 'snapshot' | 'submodules' | 'writer'>
 }) {
   const { workingPath } = input
+  const systemStart = await ownProcessStart()
   const marker: ApplyMarker = {
     ...input.checkout,
-    writer: { pid: process.pid, started: PROCESS_STARTED },
+    writer: {
+      pid: process.pid,
+      started: PROCESS_STARTED,
+      ...(systemStart === null ? {} : { systemStart }),
+    },
     snapshot: await requiredGit(
       input.projectPath,
       ['rev-parse', `${input.snapshotRef}^{commit}`],

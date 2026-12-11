@@ -138,8 +138,18 @@ describe('the record of a Workspace handoff apply that never finished', () => {
   )
 
   /** Puts another writer on the record, as another OpenWaggle process would have written it. */
-  const writtenBy = (writer: { readonly pid: number; readonly started: number }) =>
-    rewriteRecord((recorded) => JSON.stringify({ ...Object(JSON.parse(recorded)), writer }))
+  const writtenBy = (writer: {
+    readonly pid: number
+    readonly started: number
+    readonly systemStart?: string
+  }) => rewriteRecord((recorded) => JSON.stringify({ ...Object(JSON.parse(recorded)), writer }))
+
+  /** When the system says a process started, asked as the handoff asks: in UTC, in English. */
+  const systemStartOf = (pid: number) =>
+    spawnSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], {
+      encoding: 'utf8',
+      env: { LC_ALL: 'C', TZ: 'UTC' },
+    }).stdout.trim()
 
   it(
     'names the process that writes it, and when that process started',
@@ -152,7 +162,12 @@ describe('the record of a Workspace handoff apply that never finished', () => {
         return recorded
       })
 
-      expect(writer).toEqual({ pid: process.pid, started: expect.any(Number) })
+      expect(systemStartOf(process.pid)).toMatch(/^\w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d \d{4}$/u)
+      expect(writer).toEqual({
+        pid: process.pid,
+        started: expect.any(Number),
+        systemStart: systemStartOf(process.pid),
+      })
       expect(Reflect.get(Object(writer), 'started')).toBeLessThanOrEqual(startedBy)
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -164,15 +179,38 @@ describe('the record of a Workspace handoff apply that never finished', () => {
     async () => {
       const handoff = await interruptedHandoff()
       // The process that started this one is running, and is not this one.
-      await writtenBy({ pid: process.ppid, started: Date.now() })
+      await writtenBy({
+        pid: process.ppid,
+        started: Date.now(),
+        systemStart: systemStartOf(process.ppid),
+      })
       const halfWritten = await everythingIn(target)
 
       const app = await startApp()
-      await expect(app.apply(handoff)).rejects.toThrow(
-        `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into the Workspace at ${target}. Hand off again when it has finished.`,
+      const refusal = await app.apply(handoff).then(
+        () => '',
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
       )
 
+      expect(refusal).toBe(
+        `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into the Workspace at ${target}. Hand off again when it has finished.`,
+      )
       await expect(everythingIn(target)).resolves.toEqual(halfWritten)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // As an older version wrote it, or one on a system that cannot be asked when a process started.
+  it(
+    'goes by the number alone for a record without a start time, and says what that means',
+    async () => {
+      const handoff = await interruptedHandoff()
+      await writtenBy({ pid: process.ppid, started: Date.now() })
+
+      const app = await startApp()
+      await expect(app.apply(handoff)).rejects.toThrow(
+        `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into the Workspace at ${target}. Hand off again when it has finished. If the OpenWaggle that began it has stopped and its number went to another program, the handoff is taken back once that program ends.`,
+      )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
@@ -183,6 +221,15 @@ describe('the record of a Workspace handoff apply that never finished', () => {
       () => ({ pid: spawnSync(process.execPath, ['--version']).pid, started: Date.now() }),
     ],
     ['started before the machine did', () => ({ pid: process.ppid, started: 1 })],
+    [
+      // A running process has the number, and it started at another time than the writer did.
+      'has ended and whose number another program has now',
+      () => ({
+        pid: process.ppid,
+        started: Date.now(),
+        systemStart: 'Thu Jan  1 00:00:01 2026',
+      }),
+    ],
   ])(
     'takes back an apply whose process %s',
     async (_why, writer) => {

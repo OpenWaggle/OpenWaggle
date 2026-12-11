@@ -70,9 +70,14 @@ export async function recoverInterruptedApply(checkout: Checkout) {
   }
   const marker = record.marker ?? (await unreadableRecord(checkout, record.tree))
   if (marker === null) return
-  if (writerMayBeRunning(marker.writer)) {
+  if (await writerMayBeRunning(marker.writer)) {
+    // Without the start time, any program that has the number now keeps the record waiting.
+    const reused =
+      marker.writer?.systemStart === undefined
+        ? ' If the OpenWaggle that began it has stopped and its number went to another program, the handoff is taken back once that program ends.'
+        : ''
     throw new Error(
-      `Another OpenWaggle process (number ${String(marker.writer?.pid)}) is writing a handoff into the Workspace at ${checkout.workingPath}. Hand off again when it has finished. If the OpenWaggle that began it has stopped and its number went to another program, the handoff is taken back once that program ends.`,
+      `Another OpenWaggle process (number ${String(marker.writer?.pid)}) is writing a handoff into the Workspace at ${checkout.workingPath}. Hand off again when it has finished.${reused}`,
     )
   }
   try {
