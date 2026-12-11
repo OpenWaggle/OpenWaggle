@@ -12,11 +12,12 @@ import {
 } from './session-pop-out.test-harness'
 
 /*
- * A Session pops out, comes back, and pops out again before the main window has filed what came
- * back, then comes back once more and is filed. The controller runs with the real Follow-up edit
- * leases, over a Host that knows which holds are live. The main window is the renderer's contract:
- * it files a return's text once (`filedReturnIds`), joined after its own, and names the returns it
- * filed; its Pop out names one it filed and has not named (`filedReturnId`).
+ * A Session pops out, comes back, and pops out again before the main window filed what came back,
+ * then comes back once more and is filed, over the real Follow-up edit leases and a Host that knows
+ * which holds are live. The main window keeps the renderer's contract: it files a return's text
+ * once (`filedReturnIds`) after its own, names what it filed, and a Pop out names one filed but not
+ * named (`filedReturnId`). A returned edit it files replaces one it has open, whose hold stays live
+ * until a composer with no edit adopts it (`useAdoptHeldQueuedMessageEdit`).
  */
 
 const holdOf = (holdId: string) => ({
@@ -83,10 +84,18 @@ function world() {
   const main: Composer & { filed: Set<number>; unnamed: number[]; textFiled: number | undefined } =
     { pieces: [], edit: undefined, filed: new Set(), unnamed: [], textFiled: undefined }
   let popOut: (Composer & { readonly id: number }) | null = null
+  /** Edits a filed return's edit took the place of: live, and shown by no composer yet. */
+  const replaced: string[] = []
 
   async function adopt(windowId: number, holdId: string | undefined) {
     if (holdId === undefined) return undefined
     return (await leases.adopt(windowId, holdOf(holdId), () => true)) ? holdId : undefined
+  }
+
+  /** A composer with no edit open adopts a replaced edit's hold, which its window then renews. */
+  async function adoptReplaced(composer: Composer, windowId: number) {
+    if (composer.edit !== undefined) return
+    composer.edit = await adopt(windowId, replaced.shift())
   }
 
   /** The user begins a Follow-up edit in a window: the Host holds it, and that page renews it. */
@@ -97,11 +106,12 @@ function world() {
   }
 
   /** The user saves the edit: the Host ends the hold, and no window renews it. */
-  function saveEdit(composer: Composer) {
+  async function saveEdit(composer: Composer, windowId: number) {
     if (composer.edit === undefined) return
     live.delete(composer.edit)
     leases.forget(composer.edit)
     composer.edit = undefined
+    await adoptReplaced(composer, windowId)
   }
 
   /** Pop out from the main window, which gives up everything it holds for the Session. */
@@ -121,6 +131,7 @@ function world() {
     const id = popOutFakes().at(-1)?.webContents.id ?? -1
     const read = harness.controller.readDrafts({ sessionId: SESSION })
     popOut = { id, pieces: piecesOf(read), edit: await adopt(id, read?.followUpEdit?.holdId) }
+    await adoptReplaced(popOut, id)
     return popOut
   }
 
@@ -155,13 +166,18 @@ function world() {
         main.textFiled = returnId
         continue
       }
-      if (handover.followUpEdit !== undefined) main.edit = handover.followUpEdit.holdId
+      const returnedEdit = handover.followUpEdit?.holdId
+      if (returnedEdit !== undefined && main.edit !== undefined && main.edit !== returnedEdit) {
+        replaced.push(main.edit)
+      }
+      if (returnedEdit !== undefined) main.edit = returnedEdit
       filedNow.push(returnId)
     }
     if (filing === 'whole, its naming lost') main.unnamed = filedNow
     if (filing === 'whole' && filedNow.length > 0) await take(filedNow)
     // Its composer adopts the edit the drafts name, as it mounts.
     main.edit = await adopt(mainId, main.edit)
+    await adoptReplaced(main, mainId)
   }
 
   /** What the Host still holds, what was released, and what a renewal now renews. */
@@ -169,10 +185,13 @@ function world() {
     renewed.length = 0
     await leases.renewAll()
     const releasedTwice = released.length - new Set(released).size
-    return { live: [...live], renewed: [...renewed], releasedTwice }
+    return { live: [...live].sort(), renewed: [...renewed].sort(), releasedTwice }
   }
 
-  return { main, popOutFromMain, closePopOut, file, beginEdit, saveEdit, holdsLeft }
+  const kept = (...shown: (string | undefined)[]) =>
+    [...shown.filter((holdId) => holdId !== undefined), ...replaced].sort()
+
+  return { main, mainId, popOutFromMain, closePopOut, file, beginEdit, saveEdit, holdsLeft, kept }
 }
 
 let test: ReturnType<typeof world>
@@ -232,6 +251,19 @@ const AGAIN: readonly (readonly [string, () => Promise<void>, string | undefined
       test.main.pieces.push(NEARLY_ALL_TEXT)
       await expect(test.popOutFromMain()).rejects.toThrow('too large to move')
       await test.file()
+      // Filed, the returned text is joined to the draft, which is sent whole.
+      test.main.pieces = []
+    },
+    'hold-pop-out',
+    ['three'],
+  ],
+  [
+    'after a Pop out with an edit refused for a draft too large to join, then filing and shortening',
+    async () => {
+      test.main.pieces.push(NEARLY_ALL_TEXT)
+      test.beginEdit(test.main, test.mainId, 'hold-main')
+      await expect(test.popOutFromMain()).rejects.toThrow('too large to move')
+      await test.file()
       test.main.pieces = test.main.pieces.filter((piece) => piece !== NEARLY_ALL_TEXT)
     },
     'hold-pop-out',
@@ -258,13 +290,13 @@ describe.each([
       await before()
       const second = await test.popOutFromMain()
       expect(second.edit).toBe(shownEdit)
-      // Every hold still live is the one its composer shows, and only that page renews it.
-      const shown = second.edit === undefined ? [] : [second.edit]
+      // Each live hold is one a composer shows or a filed edit replaced, renewed by one page.
+      const shown = test.kept(second.edit)
       const showing = { live: shown, renewed: shown, releasedTwice: 0 }
       await expect(test.holdsLeft()).resolves.toEqual(showing)
       second.pieces.push('three')
       // The user saves the edit it adopted, or keeps one open, begun here if it adopted none.
-      if (!editOpen) test.saveEdit(second)
+      if (!editOpen) await test.saveEdit(second, second.id)
       if (editOpen && second.edit === undefined) test.beginEdit(second, second.id, 'hold-second')
       const openEdit = second.edit
       await test.closePopOut()
@@ -273,16 +305,17 @@ describe.each([
 
       expect(test.main.pieces).toEqual(text)
       // The main window shows the edit left open. No other hold is live on the Host, renewed by a
-      // window or parked, and none ended twice.
+      // window or parked, but one a filed edit replaced, and none ended twice.
       expect(test.main.edit).toBe(openEdit)
-      const holds = openEdit === undefined ? [] : [openEdit]
+      const holds = test.kept(openEdit)
       await expect(test.holdsLeft()).resolves.toEqual({
         live: holds,
         renewed: holds,
         releasedTwice: 0,
       })
-      // The main window sends what it holds and pops the Session out again: nothing comes back.
-      test.saveEdit(test.main)
+      // The main window saves every edit it shows and sends its draft, then pops the Session out
+      // again: nothing comes back.
+      while (test.main.edit !== undefined) await test.saveEdit(test.main, test.mainId)
       test.main.pieces = []
       await expect(test.popOutFromMain()).resolves.toEqual(
         expect.objectContaining({ pieces: [], edit: undefined }),
