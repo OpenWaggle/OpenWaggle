@@ -3,16 +3,35 @@ import type { GitFileDiff } from '@shared/types/git'
 import { isSubmoduleChange } from './navigator-tree'
 
 const KEY_SEPARATOR = '\0'
+/** Ends an entry's sides; the sides are only `+` and `-`, so a path may hold it. */
+const SIDES_END = ':'
+const SIDE_MARK = { additions: '+', deletions: '-' } as const
 
 /**
- * The paths of the rows that are a submodule's change, as one string: the card options it goes
- * into change only when these do, not with every refresh of the files.
+ * Each row's sides that count no lines (`+` additions, `-` deletions), with its path, as one
+ * string: the card options it goes into change only when these do, not with every refresh of the
+ * files. A submodule's change counts none on either side (`isSubmoduleChange`).
  */
-export function submodulePathsKey(files: readonly GitFileDiff[]) {
+export function uncountedSidesKey(files: readonly GitFileDiff[]) {
   return files
-    .filter(isSubmoduleChange)
-    .map((file) => file.path)
+    .flatMap((file) => {
+      const submodule = isSubmoduleChange(file)
+      const additions = submodule || file.additions === 0 ? SIDE_MARK.additions : ''
+      const deletions = submodule || file.deletions === 0 ? SIDE_MARK.deletions : ''
+      const sides = `${additions}${deletions}`
+      return sides === '' ? [] : [`${sides}${SIDES_END}${file.path}`]
+    })
     .join(KEY_SEPARATOR)
+}
+
+function uncountedSidesByPath(key: string) {
+  const entries = key === '' ? [] : key.split(KEY_SEPARATOR)
+  return new Map(
+    entries.map((entry) => {
+      const end = entry.indexOf(SIDES_END)
+      return [entry.slice(end + 1), entry.slice(0, end)] as const
+    }),
+  )
 }
 
 /** Where each of Pierre's header counts goes, before anything in the metadata slot. */
@@ -25,21 +44,23 @@ const COUNT_COLOR = {
 } as const
 
 /**
- * Give the counts in a diff card's header the navigator's form: "+a -d", in its colours, and none
- * for a card without an added or removed line (a mode-only change or a pure rename), where Pierre
- * draws both zeros (QA round 16), or for a submodule's commit, whose two "Subproject commit"
- * lines Pierre counts (QA round 17).
+ * Give the counts in a diff card's header the navigator's form: "+a -d", in its colours, and only
+ * the sides its row counts. A card without an added or removed line (a mode-only change or a pure
+ * rename) shows none, where Pierre draws both zeros (QA round 16); a submodule's commit none,
+ * where Pierre counts its two "Subproject commit" lines (QA round 17); and a type change between
+ * a submodule and a file only the file's lines, where Pierre counts the submodule side's line,
+ * which the card still draws ("+3", not "+3 -1").
  *
  * Pierre draws the counts deletions first from the card's hunks, inside the card's shadow root,
  * in a flex row ([data-metadata]). It has no option for their order, and its `unsafeCSS` would
  * move every card onto the library's custom-styles layout path, so the spans are styled after
  * each render of the card: Pierre calls this after it mounts or updates one, with the item it
- * drew. Only the CSS order and colour change, so no node moves and the header keeps its height.
- * The same header is the sticky one, in the split and unified layouts alike. `submoduleKey` names
- * the rows that are a submodule's change ({@link submodulePathsKey}), as the card's note reads them.
+ * drew. Only the CSS order, colour and `hidden` change, so no node moves, no text changes and the
+ * header keeps its height. The same header is the sticky one, in the split and unified layouts
+ * alike. `uncountedKey` names each row's sides that count no lines ({@link uncountedSidesKey}).
  */
-export function cardHeaderCountsArranger(submoduleKey: string) {
-  const submodulePaths = new Set(submoduleKey === '' ? [] : submoduleKey.split(KEY_SEPARATOR))
+export function cardHeaderCountsArranger(uncountedKey: string) {
+  const uncountedSides = uncountedSidesByPath(uncountedKey)
   return function arrangeCardHeaderCounts<LAnnotation>(
     card: HTMLElement,
     _instance: unknown,
@@ -47,15 +68,15 @@ export function cardHeaderCountsArranger(submoduleKey: string) {
     { item }: { readonly item: CodeViewItem<LAnnotation> },
   ) {
     if (item.type !== 'diff') return
-    // A submodule's "Subproject commit" lines are no lines of a file: its card has no counts
-    // either. Its row says so (`isSubmoduleChange`); Pierre gives a dirty-only one no mode.
-    const lineless =
-      submodulePaths.has(item.fileDiff.name) ||
-      item.fileDiff.hunks.every((hunk) => hunk.additionLines === 0 && hunk.deletionLines === 0)
+    // Pierre gives a dirty-only submodule no mode; its row has no counts either way.
+    const lineless = item.fileDiff.hunks.every(
+      (hunk) => hunk.additionLines === 0 && hunk.deletionLines === 0,
+    )
+    const rowUncounted = uncountedSides.get(item.fileDiff.name) ?? ''
     const header = card.shadowRoot?.querySelector('[data-diffs-header]')
     for (const kind of ['additions', 'deletions'] as const) {
       for (const count of header?.querySelectorAll<HTMLElement>(`[data-${kind}-count]`) ?? []) {
-        count.hidden = lineless
+        count.hidden = lineless || rowUncounted.includes(SIDE_MARK[kind])
         count.style.order = COUNT_ORDER[kind]
         count.style.color = COUNT_COLOR[kind]
       }

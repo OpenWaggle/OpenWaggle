@@ -79,6 +79,22 @@ const DIRTY_SUBMODULE = {
   diff: 'diff --git a/tools b/tools\n--- a/tools\n+++ b/tools\n@@ -1 +1 @@\n-Subproject commit 16a15d7245fda576d4799698f8cbe3e21c3bdffe\n+Subproject commit 16a15d7245fda576d4799698f8cbe3e21c3bdffe-dirty\n',
 } satisfies GitFileDiff
 
+/** A file that replaced a submodule: one row of both sections (typeChangePatch), +3 as Status counts it. */
+const SUBMODULE_TO_FILE = {
+  path: 'vendor',
+  additions: 3,
+  deletions: 0,
+  diff: 'diff --git a/vendor b/vendor\nold mode 160000\nnew mode 100644\nindex 689b99a..4cb29ea\n--- a/vendor\n+++ b/vendor\n@@ -1 +1,3 @@\n-Subproject commit 689b99a746eff7ad75320fbd28201c4d5db8f56a\n+one\n+two\n+three\n',
+} satisfies GitFileDiff
+
+/** A submodule that replaced a file of two lines: -2. */
+const FILE_TO_SUBMODULE = {
+  path: 'plugins',
+  additions: 0,
+  deletions: 2,
+  diff: 'diff --git a/plugins b/plugins\nold mode 100644\nnew mode 160000\nindex 4cb29ea..689b99a\n--- a/plugins\n+++ b/plugins\n@@ -1,2 +1 @@\n-first\n-second\n+Subproject commit 689b99a746eff7ad75320fbd28201c4d5db8f56a\n',
+} satisfies GitFileDiff
+
 const BINARY = {
   path: 'bin.dat',
   additions: 0,
@@ -110,6 +126,15 @@ function shownCounts(header: Element) {
     .filter(({ count }) => !count.hidden)
     .sort((left, right) => left.order - right.order || left.position - right.position)
     .map(({ count }) => count)
+}
+
+const SUBPROJECT_LINE = /Subproject commit 689b99a7/gu
+
+/** What the cards draw, headers and lines, inside their shadow roots. */
+function cardsText(container: HTMLElement) {
+  return [...container.querySelectorAll('diffs-container')]
+    .map((card) => card.shadowRoot?.textContent ?? '')
+    .join('\n')
 }
 
 function countsByTitle(container: HTMLElement) {
@@ -200,4 +225,26 @@ describe('the counts in a Changes card header', () => {
     expect(countsByTitle(view.container)).toEqual({ lib: '', tools: '', 'both.txt': '+1 -1' })
     expect(screen.getAllByText('Submodule')).toHaveLength(2)
   })
+
+  /*
+   * Review round 3 of #610. A type change between a submodule and a file counts the file's lines
+   * only, but Pierre counted the submodule side's "Subproject commit" line too, so the card read
+   * "+3 -1" beside a row that reads "+3". The card still draws that line, which says what was there.
+   */
+  it.each(['unified', 'split'] as const)(
+    'shows only the file’s counts for a type change with a submodule in the %s layout',
+    async (diffView) => {
+      const view = renderCards([SUBMODULE_TO_FILE, FILE_TO_SUBMODULE, BOTH], diffView)
+
+      await waitFor(() => expect(headersByTitle(view.container).size).toBe(3))
+      expect(countsByTitle(view.container)).toEqual({
+        vendor: '+3',
+        plugins: '-2',
+        'both.txt': '+1 -1',
+      })
+      // Each card still draws its "Subproject commit" line.
+      await waitFor(() => expect(cardsText(view.container).match(SUBPROJECT_LINE)).toHaveLength(2))
+      expect(screen.queryByText('Submodule')).not.toBeInTheDocument()
+    },
+  )
 })

@@ -18,7 +18,7 @@ import { useProgressiveCodeViewItems } from '@/features/diff-panel/hooks/useProg
 import type { ReviewAnnotationMetadata } from '@/features/diff-panel/lib/code-view-items'
 import {
   cardHeaderCountsArranger,
-  submodulePathsKey,
+  uncountedSidesKey,
 } from '@/features/diff-panel/lib/card-header-counts'
 import { fileChangeNote } from '@/features/diff-panel/lib/navigator-tree'
 import { buildAnnotationsByPath } from '@/features/diff-panel/lib/review-annotations'
@@ -260,7 +260,7 @@ export function DiffCodeView({
     review.onSetActiveComment,
   )
   usePreparedDiffFileNavigation(viewerRef, fileNavigation, preparedPaths)
-  const submoduleKey = submodulePathsKey(shownFiles)
+  const uncountedKey = uncountedSidesKey(shownFiles)
 
   const options = useMemo(
     () => ({
@@ -270,9 +270,9 @@ export function DiffCodeView({
       stickyHeaders: true,
       enableLineSelection: true,
       layout: CODE_VIEW_LAYOUT,
-      onPostRender: cardHeaderCountsArranger(submoduleKey),
+      onPostRender: cardHeaderCountsArranger(uncountedKey),
     }),
-    [viewOptions.syntaxTheme, viewOptions.diffView, viewOptions.wrapLines, submoduleKey],
+    [viewOptions.syntaxTheme, viewOptions.diffView, viewOptions.wrapLines, uncountedKey],
   )
   const renderAnnotation = useDiffAnnotationRenderer(review, patchByPath)
   const omittedCardHeader = useOmittedCardHeader(shownFiles)
