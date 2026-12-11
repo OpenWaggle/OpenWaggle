@@ -4,7 +4,7 @@ import { resolveWorkspaceWorktreePath } from '../../../services/git/session-work
 import type { BoundWorkspaceResource } from '../../../store/session-details'
 import { runGit } from '../../git/run-git'
 import { createGitWorktree } from '../../git/worktree'
-import { applyHandoffToNewWorktree, hasBranch } from '../../git/worktree-handoff-birth'
+import { applyHandoffToNewWorktree } from '../../git/worktree-handoff-birth'
 import {
   applyWorkspaceHandoffSeed,
   releaseWorkspaceHandoffSeed,
@@ -72,25 +72,25 @@ export async function applyPendingHandoffSeed(
 
 /**
  * Makes the worktree a Session is born in. With a handoff waiting for it, the checkout downloads
- * no LFS file (the target holds what its source holds), and whether the branch was there is read
- * first: afterwards it is there either way, and a refused handoff removes only a branch the birth
- * made.
+ * no LFS file (the target holds what its source holds). Whether the add made the branch is read
+ * under the mutation lock, as the add decides it: a refused handoff removes only a branch the
+ * birth made, and one that appeared while the birth waited for the lock is not.
  */
-export function createWorktreeFor(
+export async function createWorktreeFor(
   workspace: BoundWorkspaceResource,
   primaryPath: string,
   payload: GitWorktreeCreatePayload,
   signal?: AbortSignal,
 ) {
-  const seeded = workspace.handoffSeedState === 'pending'
-  const hadBranch = seeded ? hasBranch(primaryPath, payload.branch) : Promise.resolve(true)
-  return hadBranch.then(async (had) => ({
-    createdBranch: !had,
-    result: await createGitWorktree(primaryPath, payload, {
-      ...(signal ? { signal } : {}),
-      withoutLfsDownloads: seeded,
-    }),
-  }))
+  let createdBranch = false
+  const result = await createGitWorktree(primaryPath, payload, {
+    ...(signal ? { signal } : {}),
+    withoutLfsDownloads: workspace.handoffSeedState === 'pending',
+    onBranch: (created) => {
+      createdBranch = created
+    },
+  })
+  return { createdBranch, result }
 }
 
 /**

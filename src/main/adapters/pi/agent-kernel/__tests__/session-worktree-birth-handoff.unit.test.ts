@@ -4,11 +4,17 @@ import type { BoundWorkspaceResource } from '../../../../store/session-details'
 import { session } from './session-worktree-birth-test-helpers'
 
 const mocks = vi.hoisted(() => ({
-  createGitWorktree: vi.fn<() => Promise<GitWorktreeMutationResult>>(),
+  createGitWorktree:
+    vi.fn<
+      (
+        projectPath: string,
+        payload: object,
+        options: { readonly onBranch?: (created: boolean) => void },
+      ) => Promise<GitWorktreeMutationResult>
+    >(),
   getBoundWorkspaceResource: vi.fn<() => Promise<BoundWorkspaceResource | null>>(),
   setSessionWorktree: vi.fn(async () => {}),
   applyHandoffToNewWorktree: vi.fn(async (_born: object) => {}),
-  hasBranch: vi.fn(async () => false),
   releaseWorkspaceHandoffSeed: vi.fn(async () => {}),
 }))
 
@@ -40,7 +46,6 @@ vi.mock('../../../git/workspace-handoff-snapshot', () => ({
 }))
 vi.mock('../../../git/worktree-handoff-birth', () => ({
   applyHandoffToNewWorktree: mocks.applyHandoffToNewWorktree,
-  hasBranch: mocks.hasBranch,
 }))
 
 const { ensureSessionWorktreeProjectPath } = await import('../session-worktree-birth')
@@ -71,11 +76,13 @@ const born = {
 
 describe('the birth of a worktree a handoff waits for', () => {
   beforeEach(() => {
-    mocks.createGitWorktree.mockReset().mockResolvedValue({ ok: true, message: 'ok', path: '/wt' })
+    mocks.createGitWorktree.mockReset().mockImplementation(async (_project, _payload, options) => {
+      options.onBranch?.(true)
+      return { ok: true, message: 'ok', path: '/wt' }
+    })
     mocks.getBoundWorkspaceResource.mockReset().mockResolvedValue(seeded)
     mocks.setSessionWorktree.mockReset().mockResolvedValue(undefined)
     mocks.applyHandoffToNewWorktree.mockReset().mockResolvedValue(undefined)
-    mocks.hasBranch.mockReset().mockResolvedValue(false)
     mocks.releaseWorkspaceHandoffSeed.mockReset().mockResolvedValue(undefined)
   })
 
@@ -88,15 +95,15 @@ describe('the birth of a worktree a handoff waits for', () => {
     )
   })
 
-  // Read before `git worktree add`: afterwards the branch is there either way.
-  it('says that a branch was there before the birth', async () => {
-    mocks.hasBranch.mockResolvedValue(true)
+  // The add says, under the mutation lock, whether it made the branch or checked out one there.
+  it('says that a branch was there when the add checked it out', async () => {
+    mocks.createGitWorktree.mockImplementation(async (_project, _payload, options) => {
+      options.onBranch?.(false)
+      return { ok: true, message: 'ok', path: '/wt' }
+    })
 
     await ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' }))
 
-    expect(mocks.hasBranch.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.createGitWorktree.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
-    )
     expect(mocks.applyHandoffToNewWorktree).toHaveBeenCalledWith({ ...born, createdBranch: false })
   })
 
@@ -113,7 +120,7 @@ describe('the birth of a worktree a handoff waits for', () => {
     expect(mocks.releaseWorkspaceHandoffSeed).not.toHaveBeenCalled()
   })
 
-  it('reads no branch for a birth with no handoff waiting', async () => {
+  it('applies no handoff, and downloads LFS files, for a birth with no handoff waiting', async () => {
     mocks.getBoundWorkspaceResource.mockResolvedValue({
       ...seeded,
       handoffSeedRef: null,
@@ -123,7 +130,11 @@ describe('the birth of a worktree a handoff waits for', () => {
 
     await ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' }))
 
-    expect(mocks.hasBranch).not.toHaveBeenCalled()
+    expect(mocks.createGitWorktree).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Object),
+      expect.objectContaining({ withoutLfsDownloads: false }),
+    )
     expect(mocks.applyHandoffToNewWorktree).not.toHaveBeenCalled()
     expect(mocks.setSessionWorktree).toHaveBeenCalledOnce()
   })

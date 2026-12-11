@@ -116,7 +116,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
       '/repo',
       expect.objectContaining({ baseRef: 'main', branch: 'ow/session-sess-abcdef12' }),
       // No handoff waits for this worktree, so its checkout downloads its LFS files as Git does.
-      { withoutLfsDownloads: false },
+      { withoutLfsDownloads: false, onBranch: expect.any(Function) },
     )
     expect(setSessionWorktreeMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -137,6 +137,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
     expect(createGitWorktreeMock).toHaveBeenCalledWith('/repo', expect.anything(), {
       signal: controller.signal,
       withoutLfsDownloads: false,
+      onBranch: expect.any(Function),
     })
   })
 
@@ -233,7 +234,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
     expect(createGitWorktreeMock).toHaveBeenCalledWith(
       '/repo',
       { path: '/managed/workspace-shared', branch: 'ow/session-workspace-shared', baseRef: 'main' },
-      { withoutLfsDownloads: false },
+      { withoutLfsDownloads: false, onBranch: expect.any(Function) },
     )
   })
 
@@ -258,6 +259,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
     // The handoff's target holds what its source holds: its checkout downloads no LFS file.
     expect(createGitWorktreeMock).toHaveBeenCalledWith('/repo', expect.anything(), {
       withoutLfsDownloads: true,
+      onBranch: expect.any(Function),
     })
     expect(applyWorkspaceHandoffSeedMock).toHaveBeenCalledWith({
       projectPath: '/repo',

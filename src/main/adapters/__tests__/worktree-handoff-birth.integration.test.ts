@@ -3,7 +3,8 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { captureWorkspaceHandoffSeed } from '../git/workspace-handoff-snapshot'
 import { createGitWorktree } from '../git/worktree'
-import { applyHandoffToNewWorktree, hasBranch } from '../git/worktree-handoff-birth'
+import { runGit } from '../git/run-git'
+import { applyHandoffToNewWorktree } from '../git/worktree-handoff-birth'
 import {
   addSubmodule,
   createHandoffRepository,
@@ -51,13 +52,22 @@ describe('a worktree born for a Workspace handoff whose apply is refused', () =>
     })
   }
 
+  const hasBranch = async (projectPath: string, branch: string) =>
+    (await runGit(projectPath, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]))
+      .code === 0
+
   /** As the birth makes the worktree; answers what it hands the apply. */
   async function born(seed: Awaited<ReturnType<typeof captureSource>>) {
-    const createdBranch = !(await hasBranch(repository, BRANCH))
+    let createdBranch = false
     const created = await createGitWorktree(
       repository,
       { path: target, branch: BRANCH, baseRef: seed.sourceHead },
-      { withoutLfsDownloads: true },
+      {
+        withoutLfsDownloads: true,
+        onBranch: (made) => {
+          createdBranch = made
+        },
+      },
     )
     expect(created.ok).toBe(true)
     return {

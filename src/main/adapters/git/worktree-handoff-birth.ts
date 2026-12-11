@@ -32,17 +32,6 @@ export interface NewWorktreeForHandoff {
   readonly snapshotRef: string
 }
 
-/** Whether the repository has the branch, read before a birth that may make it. */
-export async function hasBranch(projectPath: string, branch: string) {
-  const found = await runGit(projectPath, [
-    'show-ref',
-    '--verify',
-    '--quiet',
-    `refs/heads/${branch}`,
-  ])
-  return found.code === 0
-}
-
 async function commitOf(worktreePath: string) {
   const head = await runGit(worktreePath, ['rev-parse', '--verify', '--quiet', 'HEAD'])
   return head.code === 0 ? head.stdout.trim() : null

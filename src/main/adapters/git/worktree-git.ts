@@ -17,6 +17,12 @@ export interface WorktreeCreateOptions {
    * Workspace handoff asks for this, so its target holds what the source holds.
    */
   readonly withoutLfsDownloads?: boolean
+  /**
+   * Told, under the mutation lock and just before `git worktree add`, whether the add makes the
+   * branch (`true`) or checks out one that is there. Read before the lock, a branch made in
+   * between was taken for the birth's own, and a refused handoff deleted it.
+   */
+  readonly onBranch?: (created: boolean) => void
 }
 
 export function runWorktreeGit(projectPath: string, args: string[], signal?: AbortSignal) {

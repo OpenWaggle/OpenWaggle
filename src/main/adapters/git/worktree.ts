@@ -1,4 +1,3 @@
-import { realpath } from 'node:fs/promises'
 import type {
   GitWorktreeCreatePayload,
   GitWorktreeInfo,
@@ -14,6 +13,7 @@ import {
   throwIfGitAborted,
   type WorktreeCreateOptions,
 } from './worktree-git'
+import { checkedOutElsewhere, isSamePath } from './worktree-branch-holder'
 import { createFailure, removeFailure, worktreeFailure } from './worktree-failures'
 import { giveNewWorktreeLfsBytes } from './worktree-lfs-bytes'
 import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
@@ -78,38 +78,6 @@ export async function listGitWorktrees(projectPath: string) {
   return value
 }
 
-/**
- * The worktree path that currently has `branch` checked out, or null when nothing does.
- *
- * Parses `git worktree list --porcelain`, whose records are `worktree <path>` followed by
- * `branch refs/heads/<name>` for attached worktrees (detached ones report `detached` instead).
- */
-/** Whether two paths name the same tree, resolving symlinks; falls back to a plain compare. */
-async function isSamePath(left: string, right: string) {
-  if (left === right) return true
-  try {
-    return (await realpath(left)) === (await realpath(right))
-  } catch {
-    return false
-  }
-}
-
-async function branchWorktreeHolder(projectPath: string, branch: string, signal?: AbortSignal) {
-  const result = await runWorktreeGit(projectPath, ['worktree', 'list', '--porcelain'], signal)
-  throwIfGitAborted(signal, result)
-  if (result.code !== 0) return null
-
-  let currentPath: string | null = null
-  for (const line of result.stdout.split('\n')) {
-    if (line.startsWith('worktree ')) {
-      currentPath = line.slice('worktree '.length).trim()
-      continue
-    }
-    if (line === `branch refs/heads/${branch}`) return currentPath
-  }
-  return null
-}
-
 async function createGitWorktreeUnlocked(
   projectPath: string,
   payload: GitWorktreeCreatePayload,
@@ -169,19 +137,8 @@ async function createGitWorktreeUnlocked(
    * the other session's commits. Check explicitly and fail with a code that says what happened.
    */
   if (branchExists.code === 0) {
-    const holder = await branchWorktreeHolder(projectPath, branch, options.signal)
-    /*
-     * Compared through realpath. `git worktree list` prints the canonical path, so a requested path
-     * that traverses a symlink - a temporary directory under /var on macOS, for example - never
-     * matched, and the caller was told the branch was checked out in the very path it had asked for
-     * instead of getting `worktree-exists`. The two codes are semantically distinct on purpose.
-     */
-    if (holder !== null && !(await isSamePath(holder, worktreePath))) {
-      return worktreeFailure(
-        'branch-checked-out-elsewhere',
-        `Branch "${branch}" is already checked out in ${holder}.`,
-      )
-    }
+    const elsewhere = await checkedOutElsewhere(projectPath, branch, worktreePath, options.signal)
+    if (elsewhere) return elsewhere
   }
 
   /*
@@ -190,6 +147,7 @@ async function createGitWorktreeUnlocked(
    * the push (the names differ) and push.default=upstream sends it to main. The branch gets its
    * own upstream, `<remote>/<branch>`, from its first push instead (issue #353).
    */
+  options.onBranch?.(branchExists.code !== 0)
   const addArgs =
     branchExists.code === 0
       ? ['worktree', 'add', worktreePath, branch]
