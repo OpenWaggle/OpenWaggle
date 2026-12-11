@@ -277,10 +277,7 @@ export function FileTree({ files, untracked = NO_UNTRACKED_NOTE, onFileClick }: 
                   insetInline: 0,
                   top: `${String(index * rowHeight)}px`,
                   paddingLeft: `${String(item.getItemMeta().level * INDENT_PX + ROW_PADDING_PX)}px`,
-                  // Chromium can skip layout and paint for navigator rows outside the scrollport.
-                  // Keep the intrinsic height equal to h-5.5 so scrolling does not jump as rows enter view.
-                  contentVisibility: 'auto',
-                  containIntrinsicSize: `auto ${String(ROW_HEIGHT_REM)}rem`,
+                  // No `content-visibility: auto`: Chromium skipped painting a new row for a frame.
                 }}
                 className={cn(
                   'flex h-5.5 w-full items-center gap-1.5 pr-1.5 text-left outline-none',
