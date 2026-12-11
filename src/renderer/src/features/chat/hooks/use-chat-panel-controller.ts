@@ -216,7 +216,9 @@ export function useChatPanelSections() {
     extensionProjectPaths,
     handleOpenProject,
     handleSelectProjectPath: selectProjectPath,
-    handleSendText: (content) => sendStarterPrompt({ content, model, handleSendText, showToast }),
+    // The transcript sends text only from a failed turn's Retry.
+    handleSendText: (content) =>
+      sendStarterPrompt({ content, model, handleSendText: sendWorkflow.retryText, showToast }),
     openSettings,
     handleDismissInterruptedRun,
     handleBranchFromMessage,
