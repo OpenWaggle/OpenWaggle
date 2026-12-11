@@ -38,8 +38,12 @@ vi.mock('../../desktop-shell/system-integration', () => ({
   systemIntegration: { onResume: vi.fn() },
 }))
 
-const { registerSessionControlHandlers, windowPageCheck } =
-  await import('../session-control-handler')
+const {
+  parkFollowUpEditHolds,
+  registerSessionControlHandlers,
+  releaseParkedFollowUpEditHolds,
+  windowPageCheck,
+} = await import('../session-control-handler')
 registerSessionControlHandlers()
 
 const HOLD = { sessionId: 'session-1', followUpId: 'follow-up-1', holdId: 'hold-1' }
@@ -119,6 +123,28 @@ describe('a window adopts a handed-over Follow-up edit hold', () => {
     contents.emit('destroyed')
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(fakes.dispatch).toHaveBeenCalledTimes(1)
+  })
+
+  // A closed pop-out's two edits are parked; one gave way to the main window's own as the Session
+  // popped out again, and only that one ends.
+  it('ends one parked hold by itself, the Session’s others still parked', async () => {
+    const contents = page(15)
+    const other = { ...HOLD, followUpId: 'follow-up-2', holdId: 'hold-2' }
+    await adopt(contents, HOLD)
+    await adopt(contents, other)
+    parkFollowUpEditHolds(contents.id)
+    fakes.dispatch.mockClear()
+
+    releaseParkedFollowUpEditHolds(HOLD.sessionId, other.holdId)
+
+    await vi.waitFor(() => expect(fakes.dispatch).toHaveBeenCalledOnce())
+    const released = JSON.stringify(fakes.dispatch.mock.calls[0])
+    expect([released.includes('queue-edit-cancel'), released.includes(HOLD.holdId)]).toEqual([
+      true,
+      false,
+    ])
+    releaseParkedFollowUpEditHolds(HOLD.sessionId)
+    await vi.waitFor(() => expect(fakes.dispatch).toHaveBeenCalledTimes(2))
   })
 
   it('answers false when the Host no longer has the hold', async () => {

@@ -32,8 +32,11 @@ export interface SessionPopOutDependencies {
    * page while its drafts wait for a main window that may be closed or still loading.
    */
   readonly parkFollowUpEditHolds: (fromSurfaceId: number) => void
-  /** Releases the parked holds of a Session the user archived or deleted, or that is gone. */
-  readonly releaseParkedFollowUpEditHolds: (sessionId: SessionId) => void
+  /**
+   * Releases the parked holds of a Session the user archived or deleted, or that is gone, or only
+   * `holdId`, which no draft names any more.
+   */
+  readonly releaseParkedFollowUpEditHolds: (sessionId: SessionId, holdId?: string) => void
   /**
    * The main window took a Session's returned drafts: its parked holds go to that window's page,
    * the one its drafts name to be adopted there, any other released. All are released when
@@ -129,22 +132,29 @@ function openPopOut(request: SessionPopOutOpenRequest, dependencies: SessionPopO
 /**
  * Files the drafts the main window gave up, with any that came back earlier and it has not filed,
  * or claims those that came back earlier, and opens the window. A failed open puts them back as
- * they were: the main window keeps its own copy, and a later pop-out must not read this one.
+ * they were: the main window keeps its own copy, and a later pop-out must not read this one. Once
+ * it opens, the parked hold of a returned Follow-up edit that gave way to the main window's own
+ * ends: no composer would adopt it, and its queue would wait for the parked deadline.
  */
 export function openWithDrafts(
   request: SessionPopOutOpenRequest,
   dependencies: SessionPopOutDependencies,
   drafts: ReturnType<typeof createSessionPopOutDraftStore>,
 ) {
-  const putBack = request.drafts
+  const { putBack, unnamedHoldId } = request.drafts
     ? drafts.keepGivenUp(request.sessionId, request.drafts, request.filedReturnId)
     : drafts.claim(request.sessionId, request.filedReturnId)
+  let popOut: PopOut
   try {
-    return openPopOut(request, dependencies)
+    popOut = openPopOut(request, dependencies)
   } catch (error) {
     putBack()
     throw error
   }
+  if (unnamedHoldId !== undefined) {
+    dependencies.releaseParkedFollowUpEditHolds(request.sessionId, unnamedHoldId)
+  }
+  return popOut
 }
 
 /**

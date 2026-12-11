@@ -90,7 +90,7 @@ interface SessionPopOutHarness {
   dependencies: SessionPopOutDependencies & {
     readonly revealMainWindow: Mock<() => void>
     readonly parkFollowUpEditHolds: Mock<(from: number) => void>
-    readonly releaseParkedFollowUpEditHolds: Mock<(sessionId: string) => void>
+    readonly releaseParkedFollowUpEditHolds: Mock<(sessionId: string, holdId?: string) => void>
     readonly handOverParkedFollowUpEditHolds: Mock<
       (
         to: number,
@@ -151,7 +151,7 @@ export const harness: SessionPopOutHarness = {
     appIconPath: '',
     openLink: vi.fn(),
     parkFollowUpEditHolds: vi.fn<(from: number) => void>(),
-    releaseParkedFollowUpEditHolds: vi.fn<(sessionId: string) => void>(),
+    releaseParkedFollowUpEditHolds: vi.fn<(sessionId: string, holdId?: string) => void>(),
     handOverParkedFollowUpEditHolds: handOverMock(),
     windowPageCheck: testPageCheck(),
     placement: testPlacement(),
@@ -272,7 +272,7 @@ beforeEach(async () => {
     appIconPath: '/app/icon.png',
     openLink: vi.fn(),
     parkFollowUpEditHolds: vi.fn<(from: number) => void>(),
-    releaseParkedFollowUpEditHolds: vi.fn<(sessionId: string) => void>(),
+    releaseParkedFollowUpEditHolds: vi.fn<(sessionId: string, holdId?: string) => void>(),
     handOverParkedFollowUpEditHolds: handOverMock(),
     windowPageCheck: testPageCheck(),
     placement: testPlacement(),

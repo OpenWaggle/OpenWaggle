@@ -176,3 +176,47 @@ describe('popping out again before the returned drafts are filed', () => {
     await expect(readReturned()).resolves.toEqual(before)
   })
 })
+
+/*
+ * The main window pops the Session out again with a Follow-up edit of its own while the returned
+ * drafts hold another. Its own is kept, and the composer keeps one edit a Session, so no composer
+ * would adopt the returned edit's parked hold: its queue would wait for the parked deadline.
+ */
+describe('a returned Follow-up edit the main window’s own replaces', () => {
+  const MAIN_EDIT = { ...RETURNED_EDIT, followUpId: 'follow-up-2', holdId: 'hold-main' }
+  const returnedEditing = () =>
+    returnedWith({ ...draftsWith('came back'), followUpEdit: RETURNED_EDIT })
+
+  it('ends its parked hold once the pop-out opens', async () => {
+    await returnedEditing()
+
+    await openFromMain({ ...draftsWith('typed'), followUpEdit: MAIN_EDIT })
+
+    expect(harness.controller.readDrafts({ sessionId: SESSION })?.followUpEdit).toEqual(MAIN_EDIT)
+    expect(harness.dependencies.releaseParkedFollowUpEditHolds).toHaveBeenCalledExactlyOnceWith(
+      SESSION,
+      'hold-back',
+    )
+  })
+
+  it('keeps its parked hold when the pop-out does not open, as its drafts wait again', async () => {
+    await returnedEditing()
+    harness.shell.openPopOutWindow.mockImplementationOnce(() => {
+      throw new Error('No window')
+    })
+
+    await expect(
+      openFromMain({ ...draftsWith('typed'), followUpEdit: MAIN_EDIT }),
+    ).rejects.toThrow()
+
+    expect(harness.dependencies.releaseParkedFollowUpEditHolds).not.toHaveBeenCalled()
+  })
+
+  it('keeps its parked hold when the main window has no edit, for the pop-out to adopt', async () => {
+    await returnedEditing()
+
+    await openFromMain(draftsWith('typed'))
+
+    expect(harness.dependencies.releaseParkedFollowUpEditHolds).not.toHaveBeenCalled()
+  })
+})

@@ -149,9 +149,12 @@ export function parkFollowUpEditHolds(fromWindowId: number) {
   windowLeases.park(fromWindowId)
 }
 
-/** The parked holds of a Session the user archived or deleted, or that is gone, end. */
-export function releaseParkedFollowUpEditHolds(sessionId: string) {
-  void windowLeases.releaseParked(sessionId)
+/**
+ * The parked holds of a Session the user archived or deleted, or that is gone, end; or only
+ * `holdId`, which no draft names any more.
+ */
+export function releaseParkedFollowUpEditHolds(sessionId: string, holdId?: string) {
+  void windowLeases.releaseParked(sessionId, holdId)
 }
 
 /**

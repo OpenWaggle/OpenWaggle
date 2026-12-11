@@ -106,18 +106,23 @@ export class FollowUpEditHoldWindowLeases {
     if (holds.length > 0) this.ensureTimer()
   }
 
-  /** Takes a Session's parked holds out of the parked set. */
-  private unpark(sessionId: string) {
+  /** Takes a Session's parked holds, or only `holdId`, out of the parked set. */
+  private unpark(sessionId: string, holdId?: string) {
     const holds = [...this.parked.values()]
       .map((parked) => parked.hold)
-      .filter((hold) => hold.sessionId === sessionId)
+      .filter(
+        (hold) => hold.sessionId === sessionId && (holdId === undefined || hold.holdId === holdId),
+      )
     for (const hold of holds) this.parked.delete(hold.holdId)
     return holds
   }
 
-  /** Releases the parked holds of a Session whose drafts went with it, or that is gone. */
-  releaseParked(sessionId: string) {
-    const holds = this.unpark(sessionId)
+  /**
+   * Releases the parked holds of a Session whose drafts went with it, or that is gone; or only
+   * `holdId`, which no draft names any more.
+   */
+  releaseParked(sessionId: string, holdId?: string) {
+    const holds = this.unpark(sessionId, holdId)
     this.stopTimerWhenIdle()
     return this.releaseAll(holds, 'A parked Follow-up edit could not be released')
   }

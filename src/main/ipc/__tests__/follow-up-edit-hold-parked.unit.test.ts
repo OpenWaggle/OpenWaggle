@@ -71,6 +71,19 @@ describe('a parked Follow-up edit hold', () => {
     expect(dependencies.release).toHaveBeenLastCalledWith(OTHER)
   })
 
+  // A returned Follow-up edit gave way to the main window's own as the Session popped out again:
+  // its hold alone ends, and the Session's other parked holds wait for their drafts.
+  it('is released by itself when no draft names it any more', async () => {
+    const { leases, dependencies } = parked([NAMED, UNNAMED, OTHER])
+
+    await leases.releaseParked('s1', 'unnamed')
+
+    expect(dependencies.release).toHaveBeenCalledExactlyOnceWith(UNNAMED)
+    await leases.handOverParked(MAIN_PAGE, 's1', 'named', alwaysSamePage)
+    expect(leases.heldBy(MAIN_PAGE)).toEqual([NAMED])
+    expect(dependencies.release).toHaveBeenCalledOnce()
+  })
+
   // The window reloaded before the naming was handled. Its page has no draft to adopt the hold, so
   // the hold is released instead of tied to that page.
   it('is released when the page that read the drafts is gone', async () => {

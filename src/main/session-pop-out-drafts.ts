@@ -129,7 +129,8 @@ export function createSessionPopOutDraftStore() {
      * The main window pops a Session out with drafts of its own. Drafts that came back from an
      * earlier pop-out and that it has not filed (`filedReturnId` names another return, or none) go
      * with them: they were lost when these replaced them. Answers what puts the store back as it
-     * was, for an open that fails.
+     * was, for an open that fails, and the parked hold of a returned Follow-up edit that gave way
+     * to the main window's own, which no draft names any more.
      */
     keepGivenUp(sessionId: SessionId, handover: SessionDraftHandover, filedReturnId?: number) {
       const putBack = putBackAsNow(sessionId)
@@ -138,8 +139,11 @@ export function createSessionPopOutDraftStore() {
         waiting !== undefined && waiting.returnId !== filedReturnId
           ? latest.get(sessionId)
           : undefined
-      keep(sessionId, back === undefined ? handover : joinedWithReturned(handover, back))
-      return putBack
+      const joined = back === undefined ? handover : joinedWithReturned(handover, back)
+      keep(sessionId, joined)
+      const backHoldId = back?.followUpEdit?.holdId
+      const unnamedHoldId = backHoldId === joined.followUpEdit?.holdId ? undefined : backHoldId
+      return { putBack, unnamedHoldId }
     },
 
     /**
@@ -154,7 +158,7 @@ export function createSessionPopOutDraftStore() {
         filedReturnId !== undefined && returned.get(sessionId)?.returnId === filedReturnId
       returned.delete(sessionId)
       if (filed) latest.delete(sessionId)
-      return putBack
+      return { putBack, unnamedHoldId: undefined }
     },
 
     read(sessionId: SessionId) {
