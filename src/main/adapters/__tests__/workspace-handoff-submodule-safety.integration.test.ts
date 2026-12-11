@@ -37,12 +37,16 @@ describe('what a Workspace handoff that carries a submodule does not run or down
   })
 
   /*
-   * Nothing the person configured for the submodule runs: not `submodule.<name>.update` (in
-   * `.gitmodules` or in the repository's configuration), and not a `post-checkout` hook of the
-   * submodule's repository in the target. Its origin is copied as text and never fetched from.
+   * Nothing the person configured for the submodule runs: not `submodule.<name>.update` in the
+   * repository's configuration, and not a `post-checkout` hook of the submodule's repository in
+   * the target. Its origin is copied as text and never fetched from.
+   *
+   * The command is set where Git takes one. Git allows none in `.gitmodules`, and Git 2.56 stops
+   * `git add` over one there (`fatal: invalid value for 'submodule.lib.update'`), which is the
+   * person's own Git refusing the repository, before any handoff.
    */
   it(
-    'runs no command from .gitmodules, the submodule configuration or a post-checkout hook',
+    'runs no command from the submodule configuration or a post-checkout hook',
     async () => {
       const target = path.join(temporaryRoot, 'existing')
       await git(repository, ['worktree', 'add', '-b', 'existing', target, 'HEAD'])
@@ -50,7 +54,6 @@ describe('what a Workspace handoff that carries a submodule does not run or down
       await git(target, ['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init'])
       const ran = path.join(temporaryRoot, 'ran')
       const command = `!touch ${ran}`
-      await git(repository, ['config', '--file', '.gitmodules', 'submodule.lib.update', command])
       await git(repository, ['config', 'submodule.lib.update', command])
       const hooks = path.join(
         await git(path.join(target, 'lib'), ['rev-parse', '--absolute-git-dir']),
