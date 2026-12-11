@@ -848,8 +848,8 @@ notice, or a taller window, gives the card its room ("What gives way" has the or
 - The 568 × 320 phone page at 110% and 125%: rows and folded lines do not fit between the pinned
   rows, and some decisions are out of view.
 - The chat alone at 320 × 520 with the docked cards: the notice's Show more or Dismiss is cut.
-- As on `main`: the composer toolbar overlaps itself at 800 × 600 at 125%, the docked Session
-  Summary covers dock controls at 1200 × 800, and two menus reach past a 320 × 520 frame.
+- As on `main`: the docked Session Summary covers dock controls at 1200 × 800, and two menus reach
+  past a 320 × 520 frame.
 - Keys typed after the Pop out hand-over go to the home screen's New session draft.
 - A returned draft is lost if the main window reloads or crashes after filing it.
 - Unsent drafts are lost at quit (decision 17).
