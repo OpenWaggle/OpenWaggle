@@ -27,7 +27,12 @@ function shownTreePosition(search: object) {
 }
 
 /** The drafts this window gives up are too large to move on their own. */
-class DraftsPastHandoverBoundsError extends Error {}
+class DraftsPastHandoverBoundsError extends Error {
+  constructor() {
+    super('The drafts this window gives up are too large to move on their own.')
+    this.name = 'DraftsPastHandoverBoundsError'
+  }
+}
 
 /**
  * Pops the Session out with the drafts this window gives up. A Session that already is only has

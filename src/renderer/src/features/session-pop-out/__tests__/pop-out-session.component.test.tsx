@@ -4,7 +4,7 @@ import type { SessionId } from '@shared/types/brand'
 import type { SessionDraftHandover } from '@shared/types/session-pop-out'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { useComposerStore } from '@/features/composer/state'
 import { useUIStore } from '@/shell/ui-store'
@@ -58,6 +58,10 @@ async function renderMainWindow(initialPath: string) {
     shell: (outlet) => <MainWindowShell outlet={outlet} />,
   })
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 beforeEach(() => {
   buttonSession = null
@@ -226,11 +230,18 @@ describe('Pop out from the main window', () => {
     const view = await renderMainWindow(`/sessions/${POPPED_OUT}`)
     await screen.findByLabelText(`Composer for ${POPPED_OUT}`)
     await waitFor(() => expect(mocks.takeReturnedSessionDrafts).toHaveBeenCalledOnce())
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     fireEvent.click(screen.getByRole('button', { name: 'Pop out' }))
 
     await waitFor(() => expect(useUIStore.getState().toastData?.message).toBe(TOO_LARGE))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    // Its log says what happened, as the join's refusal's does.
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'DraftsPastHandoverBoundsError: The drafts this window gives up are too large to move on their own.',
+      ),
+    )
     expect(mocks.openSessionPopOut).not.toHaveBeenCalled()
     expect(mocks.takeReturnedSessionDrafts).toHaveBeenCalledOnce()
     expect(useComposerStore.getState().scopedDrafts[draftKey]?.input).toBe(input)
