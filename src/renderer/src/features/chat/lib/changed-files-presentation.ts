@@ -141,9 +141,8 @@ function compareByName(a: { name: string }, b: { name: string }) {
   return a.name.localeCompare(b.name, undefined, SORT_LOCALE_OPTIONS)
 }
 
-/** A file's line counts; none for a binary file, so no total counts it as lines. */
+/** A file's line counts; a binary file's are +0 -0, as `TurnDiffFileSummary.binary` says. */
 function statOf(file: TurnDiffFileSummary) {
-  if (file.binary === true) return null
   if (typeof file.additions !== 'number' || typeof file.deletions !== 'number') return null
   return { additions: file.additions, deletions: file.deletions }
 }

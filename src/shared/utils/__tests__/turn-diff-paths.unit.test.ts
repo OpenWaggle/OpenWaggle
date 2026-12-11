@@ -153,4 +153,18 @@ describe("a Turn section's path", () => {
       { path: 'new.txt', additions: 1, deletions: 0 },
     ])
   })
+
+  /*
+   * Review round 3 of #610 (A-P3d). Text before a patch's first "diff --git " line, such as a
+   * commit message a stored patch may carry, is no section. Read as one, "note note" passed for a
+   * header written without prefixes and gave a file named note a row of its own.
+   */
+  it('gives the text before the first section no row, even a line shaped like a bare header', () => {
+    const diff = `note note\n\n${PLAIN_TURN_DIFF}`
+    const expected = counted(parseTurnDiffFilesFromUnifiedDiff(PLAIN_TURN_DIFF))
+
+    expect(expected.length).toBeGreaterThan(0)
+    expect(counted(parseTurnDiffFilesFromUnifiedDiff(diff))).toEqual(expected)
+    expect(counted(splitUnifiedDiffIntoFileDiffs(diff))).toEqual(expected)
+  })
 })
