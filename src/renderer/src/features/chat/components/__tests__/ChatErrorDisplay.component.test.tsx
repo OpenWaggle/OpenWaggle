@@ -73,7 +73,7 @@ describe('ChatErrorDisplay', () => {
 
     expect(screen.getByText(message)).toBeInTheDocument()
     expect(message).toBe(
-      'Workspace setup needs you to check it before it runs. Open Workspace setup in Project Actions or Session Summary and choose Check the setup, or Continue anyway.',
+      'Workspace setup needs you to check it before it runs. Open Workspace setup in Project Actions or Session Summary and choose "Check the setup" or "Continue anyway".',
     )
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()

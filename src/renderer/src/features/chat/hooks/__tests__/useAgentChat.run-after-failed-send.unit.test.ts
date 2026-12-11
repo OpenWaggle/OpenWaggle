@@ -16,7 +16,7 @@ import {
 const SESSION_ID = SessionId('session-1')
 const MODEL = SupportedModelId('openrouter/anthropic/claude-haiku-4.5')
 const SETUP_ERROR =
-  'Workspace setup needs you to check it before it runs. Open Workspace setup in Project Actions or Session Summary and choose Check the setup, or Continue anyway.'
+  'Workspace setup needs you to check it before it runs. Open Workspace setup in Project Actions or Session Summary and choose "Check the setup" or "Continue anyway".'
 
 describe('a Run after a send that failed', () => {
   installUseAgentChatTestLifecycle()

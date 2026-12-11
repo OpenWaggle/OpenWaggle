@@ -1,3 +1,4 @@
+import { WORKSPACE_SETUP_BUTTONS } from '@shared/domain/workspace-setup-messages'
 import type {
   PreparationExecution,
   PreparationOperation,
@@ -14,12 +15,12 @@ import { SetupCommand } from './SetupCommand'
 export type Mutation = ReturnType<typeof useWorkspacePreparation>['mutation']
 type Change = Exclude<PreparationOperation, { type: 'preparation' }>
 const SETUP_BUTTON_LABELS: Record<PreparationExecution['status'], string> = {
-  idle: 'Run setup',
+  idle: WORKSPACE_SETUP_BUTTONS.run,
   running: 'Setting up…',
-  succeeded: 'Run setup',
-  failed: 'Retry setup',
-  skipped: 'Run setup',
-  'review-required': 'Run setup',
+  succeeded: WORKSPACE_SETUP_BUTTONS.run,
+  failed: WORKSPACE_SETUP_BUTTONS.retry,
+  skipped: WORKSPACE_SETUP_BUTTONS.run,
+  'review-required': WORKSPACE_SETUP_BUTTONS.run,
 }
 export function PreparationSnapshotDetails({
   projectPath,
@@ -89,12 +90,12 @@ export function PreparationSnapshotDetails({
             disabled={mutation.isPending}
             onClick={() => apply({ type: 'stop-setup', attemptId })}
           >
-            Stop setup
+            {WORKSPACE_SETUP_BUTTONS.stop}
           </Button>
         ) : null}
         {reviewable ? (
           <Button disabled={busy} onClick={() => openReview(false)}>
-            Check the setup
+            {WORKSPACE_SETUP_BUTTONS.check}
           </Button>
         ) : null}
         <Button
@@ -112,7 +113,7 @@ export function PreparationSnapshotDetails({
               apply({ type: 'skip-preparation', phase: 'setup', expectedRevision: state.revision })
             }
           >
-            Continue anyway
+            {WORKSPACE_SETUP_BUTTONS.continueAnyway}
           </Button>
         ) : null}
       </div>
