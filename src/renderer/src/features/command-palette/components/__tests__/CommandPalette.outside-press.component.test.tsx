@@ -10,12 +10,12 @@ import { Button } from '@/shared/ui/Button'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { CommandPalette } from '../CommandPalette'
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     listExtensionCommands: vi.fn().mockResolvedValue([]),
     listExtensionContributions: vi.fn().mockResolvedValue({ projectPaths: [], entries: [] }),
     listWagglePresets: vi.fn().mockResolvedValue([]),
-  },
+  }),
 }))
 
 const send = vi.fn()
@@ -38,6 +38,8 @@ function dismissedToken() {
   return useComposerStore.getState().dismissedSlashToken
 }
 
+// Typing `/` opens the menu, not a press, so a press elsewhere is not meant for it: it closes the
+// menu and acts, as it does with the `@` list.
 describe('a press outside the slash command menu', () => {
   beforeEach(() => {
     send.mockReset()
@@ -58,27 +60,25 @@ describe('a press outside the slash command menu', () => {
   it.each([
     ['mouse', '[MouseLeft]'],
     ['touch', '[TouchA]'],
-  ])('with a %s, dismisses the menu and does not send', async (_input, keys) => {
+  ])('with a %s on Send, dismisses the menu and sends', async (_input, keys) => {
     const user = userEvent.setup()
     await renderPalette()
 
     await user.pointer({ keys, target: screen.getByRole('button', { name: 'Send' }) })
 
     expect(dismissedToken()).toBe('test:0:')
-    expect(send).not.toHaveBeenCalled()
+    expect(send).toHaveBeenCalledTimes(1)
   })
 
-  it('in the composer, dismisses the menu and leaves focus there, as Escape does', async () => {
+  it('in the editor, dismisses the menu and leaves the press to the editor', async () => {
     const user = userEvent.setup()
     await renderPalette()
     const composer = screen.getByRole('textbox', { name: 'Message' })
-    composer.focus()
 
-    await user.click(screen.getByRole('button', { name: 'Send' }))
+    await user.click(composer)
 
     expect(dismissedToken()).toBe('test:0:')
     expect(composer).toHaveFocus()
-    expect(send).not.toHaveBeenCalled()
   })
 
   it('leaves a press inside the menu alone', async () => {

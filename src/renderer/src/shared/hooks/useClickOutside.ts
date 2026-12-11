@@ -122,8 +122,8 @@ function listen() {
  *
  * For a menu or popover the user opened. A selection's toolbar (the transcript's, the terminal's)
  * is not one and does not use this: a press elsewhere is how a selection ends, so that press has to
- * reach the page. Nor is the composer's `@` list, which typing opens: a press on Send or in the
- * editor closes it and still acts.
+ * reach the page. Nor is a list that typing opens, the composer's `@` list and slash menu: a press
+ * on Send or in the editor closes it and still acts (`usePressElsewhereCloses`).
  */
 export function useClickOutside(
   ref: RefObject<HTMLElement | null>,

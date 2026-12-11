@@ -2,7 +2,7 @@ import type { SkillDiscoveryItem } from '@shared/types/standards'
 import type { WagglePreset } from '@shared/types/waggle'
 import { useEffect, useRef } from 'react'
 import { useComposerStore } from '@/features/composer/state'
-import { useClickOutside } from '@/shared/hooks/useClickOutside'
+import { usePressElsewhereCloses } from '@/shared/hooks/usePressElsewhereCloses'
 import { useUIStore } from '@/shell/ui-store'
 import { useCommandPaletteItems } from '../hooks/useCommandPaletteItems'
 import { useCommandPaletteKeyboard } from '../hooks/useCommandPaletteKeyboard'
@@ -57,7 +57,7 @@ export function CommandPalette({
     listRef,
     onClose: dismiss,
   })
-  useClickOutside(containerRef, dismiss)
+  usePressElsewhereCloses(containerRef, dismiss)
 
   useEffect(() => {
     if (highlightIndex >= items.length) setHighlightIndex(0)
