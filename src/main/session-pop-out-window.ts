@@ -134,9 +134,9 @@ function openPopOut(request: SessionPopOutOpenRequest, dependencies: SessionPopO
  * or claims those that came back earlier, and opens the window. Refused before anything changes
  * when the two joined would pass a handover's bounds (`ReturnedDraftsPastBoundsError`). A failed
  * open puts them back as they were: the main window keeps its own copy, and a later pop-out must
- * not read this one. Once it opens, the parked hold of a returned Follow-up edit that gave way to
- * the main window's own ends: no composer would adopt it, and its queue would wait for the parked
- * deadline.
+ * not read this one. Once it opens, the parked hold of a returned Follow-up edit that no draft names
+ * any more ends: one the main window's own edit replaced, or one of a return it filed past its
+ * text. No composer would adopt it, and its queue would wait for the parked deadline.
  */
 export function openWithDrafts(
   request: SessionPopOutOpenRequest,

@@ -141,6 +141,64 @@ describe('taking returned drafts', () => {
   })
 })
 
+/*
+ * The main window filed a return's text and its Pop out names that return (`filedReturnId`): a
+ * filing that failed past its text, or a naming that did not go through. The returned Follow-up
+ * edit's hold stays parked, and only the main window's drafts can name it now.
+ */
+describe('popping out again after filing a returned edit’s text', () => {
+  async function filedReturnId() {
+    await returnedFrom('came back', 'hold-back')
+    const [waiting] = await readReturned()
+    return Reflect.get(Object(waiting), 'returnId')
+  }
+
+  it('ends its parked hold once a pop-out with no drafts opens', async () => {
+    const returnId = await filedReturnId()
+
+    await invoke('session-pop-out:open', fromMain(), {
+      sessionId: SESSION,
+      filedReturnId: returnId,
+    })
+
+    expect(harness.controller.readDrafts({ sessionId: SESSION })).toBeNull()
+    expect(harness.dependencies.releaseParkedFollowUpEditHolds).toHaveBeenCalledExactlyOnceWith(
+      SESSION,
+      'hold-back',
+    )
+  })
+
+  it.each([
+    ['ends it when the main window’s drafts name none', undefined, 1],
+    ['keeps it when they name it, for the pop-out to adopt', 'hold-back', 0],
+  ])('%s', async (_what, holdId, released) => {
+    const returnId = await filedReturnId()
+
+    await invoke('session-pop-out:open', fromMain(), {
+      sessionId: SESSION,
+      drafts: draftsWith('came back, filed', holdId),
+      filedReturnId: returnId,
+    })
+
+    expect(harness.dependencies.releaseParkedFollowUpEditHolds).toHaveBeenCalledTimes(released)
+  })
+
+  it('keeps it, with the return, when the pop-out does not open', async () => {
+    const returnId = await filedReturnId()
+    const before = await readReturned()
+    harness.shell.openPopOutWindow.mockImplementationOnce(() => {
+      throw new Error('No window')
+    })
+
+    await expect(
+      invoke('session-pop-out:open', fromMain(), { sessionId: SESSION, filedReturnId: returnId }),
+    ).rejects.toThrow()
+
+    expect(harness.dependencies.releaseParkedFollowUpEditHolds).not.toHaveBeenCalled()
+    await expect(readReturned()).resolves.toEqual(before)
+  })
+})
+
 describe('a draft sync from a window being destroyed', () => {
   it('is matched by the page id kept at open, not read from the destroyed window', async () => {
     const window = await popOut(SESSION, draftsWith('given'))

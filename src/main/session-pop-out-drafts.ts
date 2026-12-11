@@ -67,6 +67,22 @@ function putBackAsNow(state: DraftStoreState, sessionId: SessionId) {
   }
 }
 
+/**
+ * The parked hold of the Session's waiting return that the drafts going to its pop-out (`kept`) do
+ * not name: a returned Follow-up edit the main window's own replaced, or the edit of a return the
+ * main window filed past its text. No composer would adopt it, and its queue would wait for the
+ * parked deadline.
+ */
+function holdNoLongerNamed(
+  state: DraftStoreState,
+  sessionId: SessionId,
+  kept: SessionDraftHandover | undefined,
+) {
+  if (!state.returned.has(sessionId)) return undefined
+  const holdId = state.latest.get(sessionId)?.followUpEdit?.holdId
+  return holdId === kept?.followUpEdit?.holdId ? undefined : holdId
+}
+
 /** Every return that waits, oldest first: the main window files them in this order. */
 function waitingIn(state: DraftStoreState) {
   return [...state.returned]
@@ -149,8 +165,8 @@ export function createSessionPopOutDraftStore() {
      * earlier pop-out and that it has not filed (`filedReturnId` names another return, or none) go
      * with them: they were lost when these replaced them. Joined past a handover's bounds, the Pop
      * out is refused (`ReturnedDraftsPastBoundsError`) and nothing changes. Answers what puts the
-     * store back as it was, for an open that fails, and the parked hold of a returned Follow-up
-     * edit that gave way to the main window's own, which no draft names any more.
+     * store back as it was, for an open that fails, and the parked hold of the waiting return that
+     * no draft names any more (`holdNoLongerNamed`).
      */
     keepGivenUp(sessionId: SessionId, handover: SessionDraftHandover, filedReturnId?: number) {
       const waiting = returned.get(sessionId)
@@ -161,25 +177,26 @@ export function createSessionPopOutDraftStore() {
       const joined = back === undefined ? handover : joinedWithReturned(handover, back)
       if (!isSendableHandover(joined)) throw new ReturnedDraftsPastBoundsError()
       const putBack = putBackAsNow(state, sessionId)
+      const unnamedHoldId = holdNoLongerNamed(state, sessionId, joined)
       keep(sessionId, joined)
-      const backHoldId = back?.followUpEdit?.holdId
-      const unnamedHoldId = backHoldId === joined.followUpEdit?.holdId ? undefined : backHoldId
       return { putBack, unnamedHoldId }
     },
 
     /**
      * A Session pops out: drafts that came back from an earlier pop-out and that the main window
      * has not taken yet go with it again. Not the return the main window says it filed
-     * (`filedReturnId`): it has those drafts, or sent them. Answers what puts them back as they
-     * were, the same return, for an open that fails.
+     * (`filedReturnId`): it has those drafts, or sent them, and its Follow-up edit's parked hold,
+     * which nothing adopts, is answered to end. Answers what puts them back as they were, the same
+     * return, for an open that fails.
      */
     claim(sessionId: SessionId, filedReturnId?: number) {
       const putBack = putBackAsNow(state, sessionId)
       const filed =
         filedReturnId !== undefined && returned.get(sessionId)?.returnId === filedReturnId
+      const unnamedHoldId = filed ? holdNoLongerNamed(state, sessionId, undefined) : undefined
       returned.delete(sessionId)
       if (filed) latest.delete(sessionId)
-      return { putBack, unnamedHoldId: undefined }
+      return { putBack, unnamedHoldId }
     },
 
     read(sessionId: SessionId) {

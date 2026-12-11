@@ -517,8 +517,8 @@ travels with the drafts.
   (`handOverParked`), and its composer adopts it (`useAdoptHandedOverQueuedMessageEdit`). A failed
   adoption keeps the edited text as the draft (`keepEditAsDraft`) and lets the hold go.
 - A parked hold always ends. The user's archive or delete and the Host's delete release it
-  (`releaseParked`), as an open does the hold of a returned edit the main window's own replaced.
-  One parked 10 minutes with no taker ends (`PARKED_HOLD_DEADLINE_MS`), so its queue delivers.
+  (`releaseParked`), as an open does the hold of a returned edit no draft it carries names. One
+  parked 10 minutes with no taker ends (`PARKED_HOLD_DEADLINE_MS`), so its queue delivers.
 - The adopt channel has no role check, like every `session-control:` channel. Any app window can
   already begin, save and cancel edits, and the Host decides whether a hold is live.
 
