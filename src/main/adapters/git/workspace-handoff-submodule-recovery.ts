@@ -9,7 +9,8 @@ import {
   planSubmoduleCarries,
   type SubmoduleCarry,
 } from './workspace-handoff-submodule-carry'
-import { submoduleGit } from './workspace-handoff-submodule-state'
+import { takeBackHidden } from './workspace-handoff-submodule-hidden'
+import { inspectSubmoduleCheckout, submoduleGit } from './workspace-handoff-submodule-state'
 import { hashFiles } from './workspace-handoff-tree-files'
 
 /*
@@ -42,7 +43,7 @@ async function objectsTheHandoffBrought(carry: SubmoduleCarry) {
   const { head, seed } = carry.entry
   const objects = new Map<string, Set<string>>()
   const listings = await Promise.all(
-    [head, `${seed.commit}^`, seed.commit].map((tree) =>
+    [head, `${seed.commit}^`, seed.commit, `${seed.commit}^2`].map((tree) =>
       submoduleGit(carry.folder, ['ls-tree', '-r', '-z', tree]),
     ),
   )
@@ -89,18 +90,19 @@ async function assertOnlyWhatTheHandoffBrought(carry: SubmoduleCarry) {
   const brought = await objectsTheHandoffBrought(carry)
   const plain = files.filter((file) => !file.link)
   const links = files.filter((file) => file.link)
-  const [hashed, texts] = await Promise.all([
-    plain.length === 0
-      ? []
-      : hashFiles(
-          carry.folder,
-          plain.map((file) => file.name),
-          { raw: false },
-        ),
+  const names = plain.map((file) => file.name)
+  // As Git stores each file, and as it is: the handoff keeps a file's own bytes where they differ.
+  const [hashed, asItIs, texts] = await Promise.all([
+    names.length === 0 ? [] : hashFiles(carry.folder, names, { raw: false }),
+    names.length === 0 ? [] : hashFiles(carry.folder, names, { raw: true }),
     Promise.all(links.map((file) => readlink(path.join(carry.folder, file.name)))),
   ])
+  const isBrought = (file: { readonly name: string }, index: number) => {
+    const objects = brought.get(file.name)
+    return objects?.has(hashed[index] ?? '') === true || objects?.has(asItIs[index] ?? '') === true
+  }
   const foreign =
-    plain.some((file, index) => !brought.get(file.name)?.has(hashed[index] ?? '')) ||
+    plain.some((file, index) => !isBrought(file, index)) ||
     links.some(
       (file, index) =>
         !brought.get(file.name)?.has(linkObject(texts[index] ?? '', carry.entry.seed.commit)),
@@ -124,7 +126,14 @@ async function createdProgress(carry: SubmoduleCarry) {
   ])
   const created = entries.length > 0 || repository
   if (created) await assertOnlyWhatTheHandoffBrought(carry)
-  return { carry, created, moved: false, index: false, worktree: false } satisfies CarryProgress
+  return {
+    carry,
+    created,
+    moved: false,
+    index: false,
+    worktree: false,
+    hidden: false,
+  } satisfies CarryProgress
 }
 
 async function treeOf(folder: string, revision: string) {
@@ -145,7 +154,7 @@ async function existingProgress(
 ) {
   const untouched = now?.head === before.head && now.headRef === before.headRef && !now.dirty
   if (now === null || untouched) {
-    return { carry, created: false, moved: false, index: false, worktree: false }
+    return { carry, created: false, moved: false, index: false, worktree: false, hidden: false }
   }
   const { entry, folder } = carry
   const [trees, seedIndexTree, seedWorktreeTree] = await Promise.all([
@@ -159,6 +168,7 @@ async function existingProgress(
     moved: before.head !== entry.head,
     index: trees.indexTree === seedIndexTree,
     worktree: trees.worktreeTree === seedWorktreeTree,
+    hidden: false,
   } satisfies CarryProgress
 }
 
@@ -185,15 +195,16 @@ export async function interruptedCarries(input: {
         throw new Error(`submodule ${now.entry.path} is not in the record of that handoff.`)
       }
       if (recorded.target === null) return createdProgress({ ...now, target: null })
-      const before = {
-        gitDir: now.target?.gitDir ?? now.moduleDir,
-        ...recorded.target,
-        dirty: false,
-      }
+      const { hidden, ...checkout } = recorded.target
+      const before = { gitDir: now.target?.gitDir ?? now.moduleDir, ...checkout, dirty: false }
+      const carry = { ...now, target: before, ...(hidden ? { hidden } : {}) }
+      // The flags and the edits Git is told not to look at come last in a carry and show in no
+      // tree, so they are taken back first: the steps before them are then read from the trees.
+      if (now.target !== null) await takeBackHidden(carry)
       const progress: CarryProgress = await existingProgress(
-        { ...now, target: before },
+        carry,
         before,
-        now.target,
+        await inspectSubmoduleCheckout(now.folder),
       )
       return progress
     }),

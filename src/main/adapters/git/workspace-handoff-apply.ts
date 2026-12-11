@@ -30,6 +30,7 @@ import {
   submodulesCarried,
 } from './workspace-handoff-submodule-carry'
 import { assertSubmodulesFitTarget } from './workspace-handoff-submodule-guard'
+import { carriesWithHidden } from './workspace-handoff-submodule-hidden'
 import { treeChanges, writesRegularFile } from './workspace-handoff-tree-files'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
@@ -55,7 +56,7 @@ export async function applySeed(input: SeedApply) {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed before the handoff state was applied.')
   }
-  const [before, headTree, seed, carries, flags, hidden] = await Promise.all([
+  const [before, headTree, seed, planned, flags, hidden] = await Promise.all([
     workspaceTrees(input.workingPath),
     requiredGit(input.workingPath, ['rev-parse', `${targetHead}^{tree}`], 'Reading target tree'),
     snapshotTrees(input.projectPath, input.snapshotRef, 'handoff'),
@@ -70,17 +71,18 @@ export async function applySeed(input: SeedApply) {
     indexFlagsInPlace(flags),
     hiddenEditsInPlace(hidden),
   ].every(Boolean)
-  if (inPlace && (await submodulesCarried(carries))) return
+  if (inPlace && (await submodulesCarried(planned))) return
   // Before the first write, and before the plain "dirty": a refusal names the submodule it is about.
   await assertSubmodulesFitTarget({
     ...input,
     trees: { head: headTree, index: seed.indexTree, worktree: seed.worktreeTree },
-    carries,
+    carries: planned,
   })
   if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
     throw new Error('Target Workspace became dirty before the handoff state was applied.')
   }
   assertHiddenEditsFitTarget(hidden, input.workingPath)
+  const carries = await carriesWithHidden(planned)
   const hiddenEdits = hiddenEditsToWrite(hidden).map((edit) => edit.path)
   const changes = await treeChanges(input.projectPath, input.sourceHead, input.snapshotRef)
   await assertFiltersCanWrite(input.workingPath, async () =>

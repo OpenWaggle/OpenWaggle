@@ -7,6 +7,7 @@ import {
   moveCheckout,
   type SubmoduleCarry,
 } from './workspace-handoff-submodule-carry'
+import { hiddenIsBack, takeBackHidden } from './workspace-handoff-submodule-hidden'
 import { inspectSubmoduleCheckout, moduleGitDir } from './workspace-handoff-submodule-state'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
@@ -39,6 +40,7 @@ async function restoreExistingSubmodule(progress: CarryProgress, before: { head:
   const { carry } = progress
   const { entry, folder } = carry
   const patch = { projectPath: folder, workingPath: folder, to: entry.head }
+  if (progress.hidden) await takeBackHidden(carry)
   if (progress.worktree) {
     await applyWorktreeDelta({
       ...patch,
@@ -81,7 +83,8 @@ export async function submoduleCarryIsUndone(carry: SubmoduleCarry) {
   const back =
     checkout?.head === carry.target.head &&
     checkout.headRef === carry.target.headRef &&
-    !checkout.dirty
+    !checkout.dirty &&
+    (await hiddenIsBack(carry))
   return back ? null : `submodule ${carry.entry.path} still differs from the one it had.`
 }
 

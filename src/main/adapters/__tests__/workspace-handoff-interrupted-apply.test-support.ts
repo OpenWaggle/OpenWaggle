@@ -44,6 +44,15 @@ export const SUBMODULES_BACK = 'the submodules, back'
 export const HIDDEN_EDITS_BACK = 'the edits Git does not look at, back'
 export const EMPTY_FOLDERS_BACK = 'the empty folders, back'
 export const CHECKED = 'the check after the apply'
+/** The same steps inside the submodule `lib`, which has an index and files of its own. */
+export const HIDDEN_EDITS_WRITTEN_IN_SUBMODULE = `${HIDDEN_EDITS_WRITTEN}, in lib`
+export const HIDDEN_EDITS_BACK_IN_SUBMODULE = `${HIDDEN_EDITS_BACK}, in lib`
+export const FLAGS_SET_IN_SUBMODULE = `${FLAGS_SET}, in lib`
+
+/** A step's name, by the checkout it is taken in: the project's, or the submodule's. */
+function stepIn(workingPath: string, step: string) {
+  return path.basename(workingPath) === 'lib' ? `${step}, in lib` : step
+}
 export const CHECKOUT_MOVED = 'moving the checkout'
 const GIT_VERBS = ['init', 'config', 'fetch', 'cat-file', 'read-tree', 'update-ref', 'symbolic-ref']
 
@@ -77,8 +86,12 @@ vi.doMock('../git/workspace-handoff-hidden-edits', async (importOriginal) => {
   const real = await importOriginal<typeof import('../git/workspace-handoff-hidden-edits')>()
   return {
     ...real,
-    writeHiddenEdits: stopping(real.writeHiddenEdits, () => HIDDEN_EDITS_WRITTEN),
-    takeBackHiddenEdits: stopping(real.takeBackHiddenEdits, () => HIDDEN_EDITS_BACK),
+    writeHiddenEdits: stopping(real.writeHiddenEdits, (workingPath) =>
+      stepIn(workingPath, HIDDEN_EDITS_WRITTEN),
+    ),
+    takeBackHiddenEdits: stopping(real.takeBackHiddenEdits, (input) =>
+      stepIn(input.workingPath, HIDDEN_EDITS_BACK),
+    ),
   }
 })
 vi.doMock('../git/workspace-handoff-submodule-undo', async (importOriginal) => {
@@ -109,7 +122,7 @@ vi.doMock('../git/workspace-handoff-index-flags', async (importOriginal) => {
   const real = await importOriginal<typeof import('../git/workspace-handoff-index-flags')>()
   return {
     ...real,
-    setIndexFlags: stopping(real.setIndexFlags, () => FLAGS_SET),
+    setIndexFlags: stopping(real.setIndexFlags, (workingPath) => stepIn(workingPath, FLAGS_SET)),
     // The last thing the apply reads before it deletes its record.
     indexFlagsSet: stopping(real.indexFlagsSet, () => CHECKED),
   }

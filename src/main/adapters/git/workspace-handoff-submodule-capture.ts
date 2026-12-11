@@ -10,6 +10,7 @@ import {
   type SubmoduleEntry,
 } from './workspace-handoff-manifest'
 import { type CapturedWorkspace, refuseNestedChanges } from './workspace-handoff-submodule-guard'
+import { hasFilesGitDoesNotLookAt } from './workspace-handoff-submodule-hidden'
 import { namedWorkspace, type WorkspaceRole } from './workspace-handoff-submodule-refusal'
 import {
   checkoutGitDir,
@@ -50,8 +51,7 @@ async function captureSubmoduleSeed(input: {
     trees,
     message: SNAPSHOT_WORKTREE_SUBJECT,
     label: 'submodule',
-    // A submodule's own index flags are not carried, so its files stay as a checkout writes them.
-    withHiddenEdits: false,
+    withHiddenEdits: true,
   })
   // Its own name per capture: two captures of one Workspace never share or replace a ref.
   const ref = `refs/openwaggle/workspace-handoffs/${workspaceId}-${randomUUID()}`
@@ -92,7 +92,11 @@ async function captureSubmodule(input: {
     folder,
     gitDir: checkout.gitDir,
   })
-  const carried = submoduleMoved(input.links, input.submodulePath) || checkout.dirty
+  // A file Git is told not to look at can hold an edit that `git status` does not show.
+  const carried =
+    submoduleMoved(input.links, input.submodulePath) ||
+    checkout.dirty ||
+    (await hasFilesGitDoesNotLookAt(folder))
   const entry: SubmoduleEntry = {
     path: input.submodulePath,
     gitDir: checkout.gitDir,

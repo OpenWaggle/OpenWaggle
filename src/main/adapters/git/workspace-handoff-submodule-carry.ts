@@ -1,5 +1,7 @@
 import { GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from '../../services/git/git-mutation-bounds'
 import { workspaceTrees } from './workspace-handoff-git'
+import { hiddenEditsInPlace, planHiddenEdits } from './workspace-handoff-hidden-edits'
+import { type IndexFlags, indexFlagsInPlace, planIndexFlags } from './workspace-handoff-index-flags'
 import { refreshIndexOf, writeLfsFiles } from './workspace-handoff-lfs'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import {
@@ -31,6 +33,19 @@ export interface SubmoduleCarry {
   readonly parentGitDir: string
   /** Where a checkout the apply creates keeps its repository: under the target's `modules`. */
   readonly moduleDir: string
+  /**
+   * What the target's checkout holds that no tree shows, read before the apply writes; absent
+   * where nothing has read it, and for a checkout the apply creates.
+   */
+  readonly hidden?: CarryHidden
+}
+
+/** The part of a submodule's checkout that its trees do not show, as it was before an apply. */
+export interface CarryHidden {
+  /** The index flags the checkout had. */
+  readonly flags: IndexFlags
+  /** The files the apply gives the bytes of an edit Git is told not to look at. */
+  readonly edits: readonly string[]
 }
 
 /** How far the apply of one carry got, which is what its undo takes back. */
@@ -44,6 +59,8 @@ export interface CarryProgress {
   index: boolean
   /** The submodule's own worktree patch was written whole. */
   worktree: boolean
+  /** The apply reached the edits Git is told not to look at and the index flags. */
+  hidden: boolean
 }
 
 /**
@@ -163,7 +180,11 @@ export async function submoduleMatchesSeed(folder: string, entry: CarriedSubmodu
   ])
   if (seedIndexTree === null || seedWorktreeTree === null) return false
   const current = await workspaceTrees(folder)
-  return current.indexTree === seedIndexTree && current.worktreeTree === seedWorktreeTree
+  if (current.indexTree !== seedIndexTree || current.worktreeTree !== seedWorktreeTree) return false
+  // The index's flags and the edits Git is told not to look at change none of these trees.
+  const snapshot = { projectPath: folder, workingPath: folder, snapshotRef: entry.seed.commit }
+  const [flags, hidden] = await Promise.all([planIndexFlags(snapshot), planHiddenEdits(snapshot)])
+  return indexFlagsInPlace(flags) && hiddenEditsInPlace(hidden)
 }
 
 /** Whether every carried submodule is already in the target as its snapshot holds it. */

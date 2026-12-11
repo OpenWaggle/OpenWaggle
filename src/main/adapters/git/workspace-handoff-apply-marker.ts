@@ -53,6 +53,10 @@ const markerSchema = Schema.Struct({
         Schema.Struct({
           head: Schema.NullOr(Schema.String),
           headRef: Schema.NullOr(Schema.String),
+          /** Its index flags, and the files the apply gives an edit Git does not look at. */
+          hidden: Schema.optionalKey(
+            Schema.Struct({ flags: flagsSchema, edits: Schema.Array(Schema.String) }),
+          ),
         }),
       ),
     }),
@@ -112,7 +116,11 @@ export async function writeApplyMarker(input: {
     ),
     submodules: input.carries.map((carry) => ({
       path: carry.entry.path,
-      target: carry.target && { head: carry.target.head, headRef: carry.target.headRef },
+      target: carry.target && {
+        head: carry.target.head,
+        headRef: carry.target.headRef,
+        ...(carry.hidden ? { hidden: carry.hidden } : {}),
+      },
     })),
   }
   const commit = await snapshotCommit({

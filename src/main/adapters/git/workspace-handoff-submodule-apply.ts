@@ -11,6 +11,7 @@ import {
   type SubmoduleCarry,
   submoduleMatchesSeed,
 } from './workspace-handoff-submodule-carry'
+import { carryHidden } from './workspace-handoff-submodule-hidden'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
@@ -145,6 +146,7 @@ async function carrySubmodule(progress: CarryProgress) {
     operation: `submodule ${entry.path} handoff worktree patch`,
   })
   progress.worktree = true
+  await carryHidden(progress)
   if (!(await submoduleMatchesSeed(folder, entry))) {
     throw new Error(`Submodule ${entry.path} did not match its handoff snapshot after apply.`)
   }
@@ -169,6 +171,7 @@ export async function carrySubmodules(
       moved: false,
       index: false,
       worktree: false,
+      hidden: false,
     }
     started.push(progress)
     await carrySubmodule(progress)
