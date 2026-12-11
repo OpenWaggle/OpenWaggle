@@ -20,10 +20,6 @@ const screen: ScreenState = vi.hoisted(() => ({
   away: new Set(),
   listeners: new Map(),
 }))
-const warn = vi.hoisted(() => vi.fn())
-vi.mock('../logger', () => ({
-  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }),
-}))
 vi.mock('../desktop-shell/desktop-windows', () => ({
   desktopWindows: {
     boundsOf: (window: DesktopWindow) =>
@@ -68,7 +64,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const close of opened.splice(0)) close()
-  warn.mockClear()
+  vi.restoreAllMocks()
   vi.useRealTimers()
   rmSync(directory, { recursive: true, force: true })
 })
@@ -158,6 +154,8 @@ describe('the pop-out’s remembered place', () => {
     ['not in the place’s form', '{"version":1,"x":"left"}'],
     ['not JSON', 'not json'],
   ])('ignores a file that is %s, and logs it', (_name, content) => {
+    // The real logger, read where it writes.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     writeFileSync(file, content)
     expect(createPopOutPlacementMemory(file).openingBounds()).toEqual(FIRST_PLACE)
     expect(warn).toHaveBeenCalledOnce()
