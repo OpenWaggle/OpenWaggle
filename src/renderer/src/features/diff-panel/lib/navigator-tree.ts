@@ -18,8 +18,9 @@ export interface NavigatorNode {
   /** Why the file is listed without content. */
   readonly omitted?: GitDiffOmission
   /**
-   * What changed in a file whose mode alone changed, or "Submodule" for a submodule's commit,
-   * said where a binary file says "Binary".
+   * What changed in a file whose mode alone changed, or "Submodule" for a submodule's change: its
+   * commit moved, or its checkout only holds edits, a section with no mode line
+   * (`isSubmoduleChange`). Said where a binary file says "Binary".
    */
   readonly changeNote?: string
 }

@@ -119,7 +119,10 @@ export interface TurnDiffTreeFileNode {
   kind: 'file'
   name: string
   path: string
-  /** Null for a binary file, which has no lines to count. */
+  /**
+   * Null only for a summary whose counts are not numbers. A binary file counts +0 -0, as
+   * `statOf` reads it, and `binary` says so in place of the counts.
+   */
   stat: TurnDiffStat | null
   /** Said in place of the counts, as the Changes panel says it. */
   binary: boolean
