@@ -1,0 +1,131 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { windowsPowerShellHelperOutput } from '../../../windows-powershell-helper'
+import { isSameProcessRunning, readProcessStart, windowsProcessStart } from '../process-start'
+
+type ChildProcesses = typeof import('node:child_process')
+
+/** The one helper the reader starts: what it was started with, and what it prints. */
+const helper = vi.hoisted(() => {
+  const state: {
+    command: string
+    arguments: readonly string[]
+    options: unknown
+    input: string
+    prints: string
+    fails: boolean
+  } = { command: '', arguments: [], options: null, input: '', prints: '', fails: false }
+  return state
+})
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const real = await importOriginal<ChildProcesses & { readonly default: ChildProcesses }>()
+  const execFile = (
+    command: string,
+    args: readonly string[],
+    options: unknown,
+    done: (error: Error | null, stdout: string) => void,
+  ) => {
+    Object.assign(helper, { command, arguments: args, options })
+    const stdin = {
+      on: () => stdin,
+      end: (input: string) => {
+        helper.input = input
+        queueMicrotask(() => done(helper.fails ? new Error('timed out') : null, helper.prints))
+      },
+    }
+    return { stdin }
+  }
+  return { ...real, execFile, default: { ...real.default, execFile } }
+})
+
+const ESCAPE = String.fromCharCode(0x1b)
+
+/** As the reader takes it from the helper's standard output. */
+const read = (stdout: string) => windowsProcessStart(windowsPowerShellHelperOutput(stdout))
+
+/*
+ * Windows is asked when a process started through Windows PowerShell 5.1, which prints the
+ * creation time the kernel keeps with the process as a count. What is read from its output is
+ * tested here on every system; that the helper starts, and that its count stays the same for a
+ * process, is tested on Windows by `process-start.integration.test.ts` (the Windows Native
+ * Helpers lane).
+ */
+describe('when a Windows process started', () => {
+  it('is the count the helper prints', () => {
+    expect(read('134094062412345678\r\n')).toBe('windows:134094062412345678')
+  })
+
+  it('is read past the terminal mode sequences a PowerShell host writes around its output', () => {
+    expect(read(`${ESCAPE}[?1h134094062412345678\r\n${ESCAPE}[?1l`)).toBe(
+      'windows:134094062412345678',
+    )
+  })
+
+  it.each([
+    ['nothing, as for a process that does not run', ''],
+    ['an error’s text', 'Get-Process : Cannot find a process with the process identifier 4.\r\n'],
+    ['a time in the machine’s own format', '11/12/2026 09:14:02\r\n'],
+    ['two counts', '134094062412345678\r\n134094062412345679\r\n'],
+  ])('is unknown when the helper prints %s', (_what, stdout) => {
+    expect(read(stdout)).toBeNull()
+  })
+
+  describe('asked of Windows', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+      Object.assign(helper, { prints: '', fails: false })
+    })
+
+    const onWindows = () => vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+
+    it('starts Windows PowerShell with nothing on its command line but switches', async () => {
+      onWindows()
+      helper.prints = '134094062412345678\r\n'
+
+      await expect(readProcessStart(4127)).resolves.toBe('windows:134094062412345678')
+
+      expect(helper.command).toMatch(/\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe$/u)
+      expect(helper.arguments).toEqual([
+        ...['-NoLogo', '-NoProfile', '-NonInteractive'],
+        ...['-Command', '-'],
+      ])
+      expect(helper.options).toMatchObject({ timeout: 10_000, windowsHide: true })
+    })
+
+    it('hands the process number over on standard input, as data in one line', async () => {
+      onWindows()
+
+      await readProcessStart(4127)
+
+      expect(helper.input.endsWith('\'{"processId":4127}\'\n')).toBe(true)
+      expect(helper.input.trimEnd().split('\n')).toHaveLength(1)
+      expect(helper.input).toContain('$found.StartTime.ToFileTimeUtc()')
+    })
+
+    it('is unknown when the helper does not answer in time', async () => {
+      onWindows()
+      Object.assign(helper, { prints: '134094062412345678\r\n', fails: true })
+
+      await expect(readProcessStart(4127)).resolves.toBeNull()
+    })
+
+    // A start that cannot be read proves nothing either way.
+    it('takes a running process for the writer when its start cannot be read', async () => {
+      onWindows()
+      helper.fails = true
+
+      await expect(
+        isSameProcessRunning({ pid: process.pid, systemStart: 'windows:134094062412345678' }),
+      ).resolves.toBe(true)
+    })
+
+    it('tells a running process from an earlier one that had its number', async () => {
+      onWindows()
+      helper.prints = '134094062412345679\r\n'
+
+      await expect(
+        isSameProcessRunning({ pid: process.pid, systemStart: 'windows:134094062412345678' }),
+      ).resolves.toBe(false)
+    })
+  })
+})

@@ -14,6 +14,13 @@ import path from 'node:path'
  * process and its lock was taken over while it ran. Linux is asked for what does not move: how
  * many clock ticks after the machine started the process did, and which start of the machine
  * that was. macOS keeps the time itself with the process, so `ps` is right there.
+ *
+ * Windows has neither `ps` nor `/proc`, hands a number to another program soon after its process
+ * ended, and lets Node ask no more than whether a number is in use. Without a start, a lock a
+ * crashed OpenWaggle left was judged by its number alone, and every mutation waited its whole
+ * limit for whatever program had that number. Windows PowerShell 5.1 is on every supported
+ * Windows and reads the time the kernel keeps with the process: the moment it was created, which
+ * no later change of the clock moves.
  */
 
 const PS = '/bin/ps'
@@ -23,6 +30,7 @@ const READ_LIMIT_MS = 5000
 
 const LINUX_PROC = '/proc'
 const LINUX_START = 'linux:'
+const WINDOWS_START = 'windows:'
 /** Field 22 of `/proc/<pid>/stat`, `starttime`, counted among the fields after the name. */
 const START_TICKS_AFTER_NAME = 19
 
@@ -64,15 +72,61 @@ function readStartWithPs(pid: number) {
   })
 }
 
+/** A cold PowerShell takes a second or two to start; one that takes this long is given up on. */
+const WINDOWS_READ_LIMIT_MS = 10_000
+
+/**
+ * Prints the process's creation time as a count of 100-nanosecond steps since 1601 in UTC, which
+ * reads the same in every culture and time zone. Prints nothing when no such process runs or it
+ * may not be asked about.
+ */
+const WINDOWS_SCRIPT = [
+  'param([string]$RequestJson)',
+  '$request = ConvertFrom-Json $RequestJson',
+  '$found = Get-Process -Id $request.processId -ErrorAction Stop',
+  '$found.StartTime.ToFileTimeUtc()',
+].join('\n')
+
+/** The start in what the Windows helper printed, `printed`, or null when that is no count. */
+export function windowsProcessStart(printed: string) {
+  return /^\d+$/u.test(printed) ? `${WINDOWS_START}${printed}` : null
+}
+
+/**
+ * Asks Windows PowerShell, started as the Session Host's other helpers are: with nothing on its
+ * command line for a behaviour shield to judge (`windows-powershell-helper.ts`). Those modules
+ * are loaded here, on Windows and on first use, so a child script of the tests that imports this
+ * file on another system needs none of what they import.
+ */
+async function readWindowsProcessStart(pid: number) {
+  const [{ getWindowsSecurityChildEnv }, helper] = await Promise.all([
+    import('../../env.ts'),
+    import('../../windows-powershell-helper.ts'),
+  ])
+  const env = getWindowsSecurityChildEnv()
+  return new Promise<string | null>((resolve) => {
+    const child = execFile(
+      helper.windowsPowerShellExecutable(env.SystemRoot),
+      [...helper.WINDOWS_POWERSHELL_HELPER_ARGUMENTS],
+      { env, timeout: WINDOWS_READ_LIMIT_MS, windowsHide: true },
+      (error, stdout) => {
+        resolve(error ? null : windowsProcessStart(helper.windowsPowerShellHelperOutput(stdout)))
+      },
+    )
+    // A helper that could not start, or ended early, answers through the callback above.
+    child.stdin?.on('error', () => undefined)
+    child.stdin?.end(helper.windowsPowerShellHelperInput(WINDOWS_SCRIPT, { processId: pid }))
+  })
+}
+
 /**
  * When the process numbered `pid` started, or null when no such process runs or the system
- * cannot be asked. Two answers are compared as text, and only with each other. Windows has no
- * `ps`: there the answer is always null, and callers go by the number alone.
+ * cannot be asked: callers then go by the number alone. Two answers are compared as text, and
+ * only with each other.
  */
 export function readProcessStart(pid: number) {
-  if (process.platform === 'win32') return Promise.resolve(null)
   if (process.platform === 'linux') return readLinuxProcessStart(pid)
-  return readStartWithPs(pid)
+  return process.platform === 'win32' ? readWindowsProcessStart(pid) : readStartWithPs(pid)
 }
 
 let own: Promise<string | null> | undefined
@@ -115,7 +169,8 @@ export async function ownProcessRecord() {
 
 /** Which reader wrote a start: one reader's answer says nothing about another's. */
 function readerOf(start: string) {
-  return start.startsWith(LINUX_START) ? 'linux' : 'ps'
+  if (start.startsWith(LINUX_START)) return 'linux'
+  return start.startsWith(WINDOWS_START) ? 'windows' : 'ps'
 }
 
 /** Whether any process has the number `pid` now, by a signal that is not sent. */
@@ -131,7 +186,7 @@ export function isProcessThere(pid: number) {
 
 /**
  * Whether the process that wrote down `pid` and `systemStart` is still running. Without a start,
- * as an older version or Windows writes it, any process with that number counts. So it does for
+ * as an older version writes it, any process with that number counts. So it does for
  * a start this system reads another way: an OpenWaggle that read it with `ps` on Linux wrote a
  * time, and the count this one reads cannot be held against it.
  */
@@ -147,9 +202,10 @@ export async function isSameProcessRunning(writer: ProcessRecord) {
 /**
  * How long the system's word on a process's start stands for one that asks again and again.
  * Asking starts `ps` where there is no cheaper way, and a wait for a lock asks every 50 ms: twenty
- * a second, for as long as a commit's hooks run in the other process.
+ * a second, for as long as a commit's hooks run in the other process. On Windows it starts
+ * PowerShell, which costs far more, so the word stands longer there.
  */
-const START_STANDS_MS = 1000
+const START_STANDS_MS = process.platform === 'win32' ? 5000 : 1000
 
 /** What one wait last learnt from the system about the process it waits for. */
 export interface RunningWatch {
