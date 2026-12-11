@@ -8,6 +8,12 @@ import {
 import { runWithGitMutationLock } from '../../services/git/mutation-lock'
 import { runGit } from './run-git'
 import { STOPPED } from './workspace-handoff-submodule-carry'
+import {
+  checkoutRoot,
+  gitlinksOf,
+  submoduleFolder,
+  submoduleGit,
+} from './workspace-handoff-submodule-state'
 
 /**
  * Runs what a handoff writes into a checkout as every other Git mutation of the repository runs
@@ -34,26 +40,49 @@ async function namingIndexLock<Result>(workingPath: string, mutate: () => Promis
   try {
     return await mutate()
   } catch (failure) {
-    const located = await runGit(workingPath, [
-      'rev-parse',
-      '--path-format=absolute',
-      '--git-path',
-      'index.lock',
-    ]).catch(() => null)
-    const lock = located?.code === 0 ? located.stdout.trim() : ''
-    const held =
-      lock !== '' &&
-      (await access(lock).then(
-        () => true,
-        () => false,
-      ))
     // A refusal of a class of its own is read by its class: it stays what it is.
-    if (!held || !(failure instanceof Error) || failure.name !== 'Error') throw failure
-    throw new Error(
-      `${failure.message}\nGit's lock file ${lock} is in the way: a Git command is running in that checkout, or one was stopped while it held the lock. Once no Git runs there, delete that file and hand off again.`,
-      { cause: failure },
+    if (!(failure instanceof Error) || failure.name !== 'Error') throw failure
+    const held = await heldIndexLocks(workingPath).catch(() => [])
+    if (held.length === 0) throw failure
+    const lines = held.map(
+      (lock) =>
+        `Git's lock file ${lock} is in the way: a Git command is running in that checkout, or one was stopped while it held the lock. Once no Git runs there, delete that file and hand off again.`,
     )
+    throw new Error([failure.message, ...lines].join('\n'), { cause: failure })
   }
+}
+
+const INDEX_LOCK = ['rev-parse', '--path-format=absolute', '--git-path', 'index.lock']
+
+function exists(file: string) {
+  return access(file).then(
+    () => true,
+    () => false,
+  )
+}
+
+/**
+ * The index lock files that are on disk for a checkout: its own, and the one of each submodule
+ * checked out in it, which has an index and a lock in its own Git directory.
+ */
+async function heldIndexLocks(workingPath: string) {
+  const [own, root, links] = await Promise.all([
+    runGit(workingPath, INDEX_LOCK),
+    checkoutRoot(workingPath),
+    gitlinksOf(workingPath, 'HEAD').catch(() => new Map<string, string>()),
+  ])
+  const inSubmodules = await Promise.all(
+    [...links.keys()].map(async (submodulePath) => {
+      const folder = submoduleFolder(root, submodulePath)
+      const located = await submoduleGit(folder, INDEX_LOCK).catch(() => null)
+      return located?.code === 0 ? located.stdout.trim() : ''
+    }),
+  )
+  const candidates = [own.code === 0 ? own.stdout.trim() : '', ...inSubmodules].filter(
+    (lock) => lock !== '',
+  )
+  const held = await Promise.all(candidates.map(exists))
+  return candidates.filter((_lock, index) => held[index])
 }
 
 /** With each Git child stopped at the limit of a local mutation, and a refusal that says so. */
