@@ -10,7 +10,7 @@ import {
   getNearestEditorFromDOMNode,
   SKIP_SCROLL_INTO_VIEW_TAG,
 } from 'lexical'
-import { beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { usePreferencesStore } from '@/features/settings/state'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
@@ -89,9 +89,27 @@ async function renderWithMentionList() {
   return { onSend }
 }
 
+/**
+ * What jsdom lacks and the editor and the list call, as this file found them: a reused worker keeps
+ * jsdom's prototypes for the files it runs next, so they are put back after.
+ */
+const jsdomAsFound: [object, string, PropertyDescriptor | undefined][] = []
+
+function setForThisFile(prototype: object, key: string, value: unknown) {
+  jsdomAsFound.push([prototype, key, Object.getOwnPropertyDescriptor(prototype, key)])
+  Object.defineProperty(prototype, key, { configurable: true, writable: true, value })
+}
+
 beforeAll(() => {
-  Range.prototype.getBoundingClientRect = () => new DOMRect()
-  Element.prototype.scrollIntoView = () => undefined
+  setForThisFile(Range.prototype, 'getBoundingClientRect', () => new DOMRect())
+  setForThisFile(Element.prototype, 'scrollIntoView', () => undefined)
+})
+
+afterAll(() => {
+  for (const [prototype, key, descriptor] of jsdomAsFound.splice(0)) {
+    if (descriptor) Object.defineProperty(prototype, key, descriptor)
+    else Reflect.deleteProperty(prototype, key)
+  }
 })
 
 beforeEach(() => {

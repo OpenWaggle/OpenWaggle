@@ -39,9 +39,15 @@ function renderList(height: { current: number }) {
   let scrollTop = 0
   const list = HTMLFieldSetElement.prototype
   vi.spyOn(list, 'clientHeight', 'get').mockImplementation(() => height.current)
-  vi.spyOn(list, 'scrollTop', 'get').mockImplementation(() => scrollTop)
-  vi.spyOn(list, 'scrollTop', 'set').mockImplementation((value: number) => {
-    scrollTop = value
+  // Defined once and deleted after each test. jsdom's `scrollTop` is `Element.prototype`'s: spied
+  // on as a getter and a setter here, it left a spent spy on this prototype for the files a reused
+  // worker runs next, where it hid their spy on `Element.prototype`.
+  Object.defineProperty(list, 'scrollTop', {
+    configurable: true,
+    get: () => scrollTop,
+    set: (value: number) => {
+      scrollTop = value
+    },
   })
   vi.spyOn(list, 'getBoundingClientRect').mockImplementation(
     () => new DOMRect(0, 0, 200, height.current),
@@ -63,6 +69,7 @@ function renderList(height: { current: number }) {
 }
 
 afterEach(() => {
+  Reflect.deleteProperty(HTMLFieldSetElement.prototype, 'scrollTop')
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   forgetResizeObservers()
