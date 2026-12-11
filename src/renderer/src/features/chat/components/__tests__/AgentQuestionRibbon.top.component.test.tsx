@@ -9,6 +9,7 @@ import {
   resizeObservedTo,
 } from '@/test-utils/delivering-resize-observer'
 import { AgentInteractionComposerPrompt } from '../AgentInteractionComposerPrompt'
+import { nextFrame } from '@/test-utils/next-frame'
 
 /*
  * In a 320 x 568 pop-out an opened question showed "Waiting for you" and then its last choices; its
@@ -68,8 +69,6 @@ function renderInDock(size: { readonly narrow: boolean; readonly short: boolean 
   place(field, 40, 40, scrolled)
   return { dock, field, scrolled }
 }
-
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 /** The dock resizes to `height`, and the frame after that passes. */
 async function dockResizesTo(height: number) {

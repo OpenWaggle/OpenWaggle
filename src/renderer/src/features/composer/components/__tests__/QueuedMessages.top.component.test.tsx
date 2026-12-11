@@ -12,6 +12,7 @@ import { queueItem, snapshotOf } from '../../hooks/__tests__/queued-message-edit
 import { useComposerStore } from '../../state/composer-store'
 import { useQueuedMessageEditStore } from '../../state/queued-message-edit-store'
 import { QueuedMessages } from '../QueuedMessages'
+import { nextFrame } from '@/test-utils/next-frame'
 
 /*
  * In a 320 x 568 pop-out with touch the opened queue showed its heading and its last messages. The
@@ -81,8 +82,6 @@ function renderInDock(requestAbove: boolean) {
     },
   }
 }
-
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 beforeEach(() => {
   useComposerStore.setState(useComposerStore.getInitialState())

@@ -21,7 +21,8 @@ import {
 } from '@/test-utils/delivering-resize-observer'
 import { ChatPanelContent } from '../ChatPanel'
 import { createSections } from './ChatPanel.test-utils'
-import { nextFrame, queued, REQUEST } from './request-and-queue-dock.test-support'
+import { queued, REQUEST } from './request-and-queue-dock.test-support'
+import { nextFrame } from '@/test-utils/next-frame'
 
 /*
  * A request arrives opened in every chat, a short one too: its heading, question and decisions show

@@ -8,6 +8,7 @@ import {
   deliveringResizeObserver,
   forgetResizeObservers,
 } from '@/test-utils/delivering-resize-observer'
+import { nextFrame } from '@/test-utils/next-frame'
 
 /** The pinned rows of an opened request, each this many pixels high in the dock below. */
 const ROW_HEIGHT = 60
@@ -42,8 +43,6 @@ function chatIn(notice: boolean, short: boolean) {
     </ChatSurfaceSizeContext>
   )
 }
-
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 /**
  * Lays the chat out as the smallest pop-out at 100% with touch: 222px for the transcript and the

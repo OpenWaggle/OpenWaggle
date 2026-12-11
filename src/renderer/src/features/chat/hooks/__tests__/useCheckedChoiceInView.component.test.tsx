@@ -7,6 +7,7 @@ import {
   resizeObservedTo,
 } from '@/test-utils/delivering-resize-observer'
 import { useCheckedChoiceInView } from '../useCheckedChoiceInView'
+import { nextFrame } from '@/test-utils/next-frame'
 
 /*
  * In a 420 x 400 pop-out at 125% a question's list of choices is 136px, and the checked choice was
@@ -60,8 +61,6 @@ function renderList(height: { current: number }) {
     },
   }
 }
-
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 afterEach(() => {
   vi.restoreAllMocks()

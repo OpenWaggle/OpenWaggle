@@ -7,13 +7,8 @@ import {
   forgetResizeObservers,
   resizeObservedTo,
 } from '@/test-utils/delivering-resize-observer'
-import {
-  layOutDock,
-  nextFrame,
-  place,
-  queued,
-  renderShortDock,
-} from './request-and-queue-dock.test-support'
+import { layOutDock, place, queued, renderShortDock } from './request-and-queue-dock.test-support'
+import { nextFrame } from '@/test-utils/next-frame'
 
 const queueMock = vi.hoisted(() => {
   const mock: { snapshot: SessionFollowUpQueueSnapshot } = {

@@ -92,9 +92,6 @@ function shortDock(short: boolean, interaction: AgentLoopInteraction) {
   )
 }
 
-export const nextFrame = () =>
-  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-
 /** The dock `dockHeight` px high, each pinned row and the queue `rowHeight` px, at 16px a rem. */
 export function layOutDock(dockHeight: number, rowHeight: number) {
   document.documentElement.style.fontSize = '16px'

@@ -3,13 +3,8 @@ import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useComposerStore, useQueuedMessageEditStore } from '@/features/composer/state'
-import {
-  nextFrame,
-  place,
-  queued,
-  renderShortDock,
-  SESSION,
-} from './request-and-queue-dock.test-support'
+import { place, queued, renderShortDock, SESSION } from './request-and-queue-dock.test-support'
+import { nextFrame } from '@/test-utils/next-frame'
 
 const queueMock = vi.hoisted(() => {
   const mock: { snapshot: SessionFollowUpQueueSnapshot } = {
