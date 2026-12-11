@@ -35,6 +35,8 @@ vi.mock('../retained-workspace-preparation', () => ({
 const { listWorktreeInventory } = await import('../worktree-inventory')
 
 const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
+const IN_SUBMODULE =
+  'Submodule lib has uncommitted changes. Commit and push them, or force-remove to discard them.'
 
 /*
  * Settings > Worktrees did not look inside submodules. A worktree whose only uncommitted or
@@ -156,6 +158,50 @@ describe('Settings > Worktrees and the work in a submodule', () => {
         uncommittedChangeCount: 0,
         group: 'decide',
         attention: expect.arrayContaining([{ kind: 'submodule-work', message: refusal }]),
+      })
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /*
+   * QA round 17: in the default Git config the project's status lists a submodule with changes
+   * inside it as one changed entry, so the row read "1 uncommitted change" and its Discard &
+   * remove did not say the submodule's repository goes too. The row now names the submodule.
+   */
+  it(
+    'names the submodule whose files changed, in the default Git config',
+    async () => {
+      const worktree = await worktreeWithSubmodule('default-config')
+      await fs.writeFile(path.join(worktree, 'lib', 'lib.txt'), 'edited\n')
+
+      const entry = (await inventory([worktree])).entries.find((listed) => listed.path === worktree)
+
+      expect(await removalRefusal(worktree)).toBe(IN_SUBMODULE)
+      expect(entry).toMatchObject({
+        uncommittedChangeCount: 0,
+        group: 'decide',
+        attention: [{ kind: 'submodule-work', message: IN_SUBMODULE }],
+      })
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'names the submodule beside the changes of the worktree itself',
+    async () => {
+      const worktree = await worktreeWithSubmodule('both')
+      await fs.writeFile(path.join(worktree, 'lib', 'lib.txt'), 'edited\n')
+      await fs.writeFile(path.join(worktree, 'own.txt'), 'mine\n')
+
+      const entry = (await inventory([worktree])).entries.find((listed) => listed.path === worktree)
+
+      expect(entry).toMatchObject({
+        uncommittedChangeCount: 1,
+        group: 'decide',
+        attention: [
+          { kind: 'uncommitted-changes', count: 1 },
+          { kind: 'submodule-work', message: IN_SUBMODULE },
+        ],
       })
     },
     REAL_GIT_TEST_TIMEOUT_MS,

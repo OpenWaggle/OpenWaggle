@@ -2,6 +2,7 @@ import { readdir, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import type { GitWorktreeMutationFailure } from '@shared/types/git'
 import { runGit } from './run-git'
+import { changeOnlyInsideSubmodule, porcelainV2Entries } from './status-v2-entries'
 
 export function worktreeFailure(code: GitWorktreeMutationFailure['code'], message: string) {
   const failure: GitWorktreeMutationFailure = { ok: false, code, message }
@@ -116,22 +117,6 @@ export function submoduleUncommittedRefusal(name: string) {
   )
 }
 
-/** The fields of a porcelain v2 changed entry before its path. */
-const CHANGED_ENTRY_FIELDS = 8
-
-/**
- * The submodule a porcelain v2 status entry names when its only change is inside that submodule:
- * modified or untracked files there, with nothing staged and the commit the project records
- * unchanged. Null for any change of the worktree's own, a moved submodule included.
- */
-function changeOnlyInsideSubmodule(entry: string) {
-  if (!entry.startsWith('1 ')) return null
-  const fields = entry.split(' ')
-  const [, state, submodule] = fields
-  if (state !== '.M' || submodule?.[0] !== 'S' || submodule[1] !== '.') return null
-  return fields.slice(CHANGED_ENTRY_FIELDS).join(' ')
-}
-
 /**
  * The refusal for what a status reports: the worktree's own changes when it has any, otherwise
  * the first submodule that holds work, named, so the sentence says where the work is.
@@ -157,7 +142,7 @@ export async function uncommittedWorkRefusal(worktreePath: string) {
   if (status.code !== 0) {
     return worktreeFailure('unknown', status.stderr || 'Worktree check failed.')
   }
-  const entries = status.stdout.split('\0').filter((entry) => entry !== '')
+  const entries = porcelainV2Entries(status.stdout)
   if (entries.length === 0) return null
   return statusRefusal(entries)
 }

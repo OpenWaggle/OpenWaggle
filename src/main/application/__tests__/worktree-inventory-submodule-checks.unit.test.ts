@@ -48,10 +48,12 @@ vi.mock('../../services/git/session-worktree-path', () => ({
 const { listWorktreeInventory } = await import('../worktree-inventory')
 
 const CLEAN = Array.from({ length: 10 }, (_, index) => `/managed/clean-${String(index)}`)
-const SPECIAL = ['/managed/dirty', '/managed/unknown', '/managed/running', '/managed/terminal']
+const SPECIAL = ['/managed/unknown', '/managed/running', '/managed/terminal']
+/** Checked too: a submodule's work is named beside the worktree's own changes. */
+const READABLE = [...CLEAN, '/managed/dirty']
 const UNCOMMITTED: Record<string, number | null> = { '/managed/dirty': 3, '/managed/unknown': null }
 
-/** The list over ten clean worktrees and four the check must leave alone. */
+/** The list over ten clean worktrees, one with changes, and three the check must leave alone. */
 async function inventoryCountingChecks() {
   const checked: string[] = []
   let inFlight = 0
@@ -66,7 +68,7 @@ async function inventoryCountingChecks() {
       fromPartial({
         listManagedWorktreeRemovalCandidates: () =>
           Effect.succeed(
-            [...CLEAN, ...SPECIAL].map((workingPath) => ({
+            [...READABLE, ...SPECIAL].map((workingPath) => ({
               id: workingPath,
               projectPath: '/project',
               workingPath,
@@ -81,7 +83,7 @@ async function inventoryCountingChecks() {
           Effect.succeed({
             worktrees: [
               { path: '/project', isMain: true, branch: 'main', head: 'abc' },
-              ...[...CLEAN, ...SPECIAL].map((worktreePath) => ({
+              ...[...READABLE, ...SPECIAL].map((worktreePath) => ({
                 path: worktreePath,
                 isMain: false,
                 branch: 'work',
@@ -115,17 +117,17 @@ async function inventoryCountingChecks() {
 
 /*
  * The list asks removal's submodule check, which runs Git in every submodule of a worktree. Its
- * cost stays bounded: two worktrees at a time, and only for worktrees it could change.
+ * cost stays bounded: two worktrees at a time, and only for worktrees Git can read and nothing uses.
  */
 describe('the submodule check of Settings > Worktrees', () => {
   it('checks two worktrees at a time', async () => {
     const { checked, mostInFlight } = await inventoryCountingChecks()
 
-    expect(checked.toSorted()).toEqual(CLEAN.toSorted())
+    expect(checked.toSorted()).toEqual(READABLE.toSorted())
     expect(mostInFlight).toBe(2)
   })
 
-  it('leaves alone a worktree with changes, one Git cannot read, and one in use', async () => {
+  it('leaves alone a worktree Git cannot read, and one in use', async () => {
     const { checked, inventory } = await inventoryCountingChecks()
 
     for (const worktreePath of SPECIAL) expect(checked).not.toContain(worktreePath)

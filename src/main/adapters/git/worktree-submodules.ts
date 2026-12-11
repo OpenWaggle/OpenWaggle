@@ -122,13 +122,18 @@ export async function checkWorktreeRemoval(
 }
 
 /**
- * What Remove would refuse a worktree with for its submodules, from the same check, or null. The
- * Settings > Worktrees list asks it, so it never calls a worktree safe that Remove then refuses.
+ * What Remove would refuse a worktree with for its submodules' work, from the same check, or
+ * null: uncommitted work inside one, read in the submodule whatever the project's ignore settings
+ * say, or commits only its repository holds. The Settings > Worktrees list asks it, so it never
+ * calls a worktree safe that Remove then refuses, and it names the submodule even when the
+ * project has changes of its own, which removal reports first.
  */
 export function submoduleRemovalRefusal(worktreePath: string) {
-  return checkWorktreeRemoval(worktreePath, { path: worktreePath }).then(
-    (checked) => checked.refusal?.message ?? null,
-    // A worktree whose submodules cannot be read is kept, as removal keeps it.
-    () => 'Its submodules could not be checked, so removing it could lose their work.',
-  )
+  return checkedOutSubmodules(worktreePath)
+    .then(submoduleWorkRefusal)
+    .then(
+      (refusal) => refusal?.message ?? null,
+      // A worktree whose submodules cannot be read is kept, as removal keeps it.
+      () => 'Its submodules could not be checked, so removing it could lose their work.',
+    )
 }

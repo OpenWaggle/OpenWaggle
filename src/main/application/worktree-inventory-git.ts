@@ -35,16 +35,17 @@ export function readGitState(worktreePath: string) {
 
 /**
  * Why Remove would refuse the worktree for its submodules, from the check removal runs, so the
- * list never calls a worktree safe that Remove then refuses. Asked only when the counts show no
- * uncommitted change, which already needs a decision, and when nothing runs in it: the check's
- * `git status` may refresh an index a Run or a terminal is writing.
+ * list never calls a worktree safe that Remove then refuses, and names the submodule whose work
+ * it is, beside the worktree's own changes when it has some. Asked only when Git could read the
+ * worktree and nothing runs in it: the check's `git status` in each submodule may refresh an
+ * index a Run or a terminal is writing. A worktree without a submodule costs one `git ls-files`.
  */
 export function readSubmoduleRefusal(
   worktreePath: string,
   facts: Pick<WorktreeFacts, 'sessions' | 'blockers' | 'uncommittedChangeCount'>,
   permits: Semaphore.Semaphore,
 ) {
-  if (facts.uncommittedChangeCount !== 0 || worktreeInUse(facts)) return Effect.succeed(null)
+  if (facts.uncommittedChangeCount === null || worktreeInUse(facts)) return Effect.succeed(null)
   return GitWorktreeService.pipe(
     Effect.flatMap((gitWorktrees) =>
       permits.withPermits(1)(gitWorktrees.checkSubmoduleRemoval(worktreePath)),
