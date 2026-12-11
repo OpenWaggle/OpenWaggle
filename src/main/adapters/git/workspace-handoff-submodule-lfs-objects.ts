@@ -3,6 +3,7 @@ import {
   lfsObjectsToBring,
   removeLfsObjects,
 } from './workspace-handoff-lfs-objects'
+import { lfsObjectsStillNamed } from './workspace-handoff-lfs-named'
 import { planSubmoduleCarries, type SubmoduleCarry } from './workspace-handoff-submodule-carry'
 
 /*
@@ -13,7 +14,7 @@ import { planSubmoduleCarries, type SubmoduleCarry } from './workspace-handoff-s
  * So the names of the objects a carry copies into a repository the target has are read before
  * the first write and recorded: with the apply's own record, for a refusal and for an apply the
  * app quit in, and in the target's snapshot, for a rollback. Taking the handoff back removes the
- * objects by those names, and no other.
+ * objects by those names, and no other, and keeps one the repository still names.
  */
 
 /** The trees whose LFS files a carry writes: the commit's, the snapshot's index and its files. */
@@ -48,10 +49,19 @@ export function carriesWithLfsObjects(carries: readonly SubmoduleCarry[]) {
   return Promise.all(carries.map(withLfsObjects))
 }
 
-/** Removes the LFS objects a carry copied into a repository the target already had. */
+/**
+ * Removes the LFS objects a carry copied into a repository the target already had, but for the
+ * ones something there still names ({@link lfsObjectsStillNamed}): a stash, a commit, a staged
+ * file. Where that cannot be read, none is removed.
+ */
 export async function removeCopiedLfsObjects(carry: SubmoduleCarry) {
   if (carry.target === null || carry.lfsObjects === undefined) return
-  await removeLfsObjects(carry.folder, carry.lfsObjects)
+  const named = await lfsObjectsStillNamed(carry.folder, carry.lfsObjects).catch(() => null)
+  if (named === null) return
+  await removeLfsObjects(
+    carry.folder,
+    carry.lfsObjects.filter((name) => !named.has(name)),
+  )
 }
 
 /**
