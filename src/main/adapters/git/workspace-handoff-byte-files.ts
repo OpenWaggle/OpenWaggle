@@ -4,7 +4,7 @@ import { chmod, copyFile, lstat, mkdir, readdir, rename, rm, stat, symlink } fro
 import path from 'node:path'
 import { finished } from 'node:stream/promises'
 import { runGit } from './run-git'
-import { streamGit } from './stream-git'
+import { streamGitInto } from './stream-git'
 import { makesLinks } from './workspace-handoff-disk-entries'
 import { checkoutTop, hashFiles, regularFilesOf, treeChanges } from './workspace-handoff-tree-files'
 
@@ -40,23 +40,24 @@ async function scratchFolderOf(workingPath: string) {
   return path.join(gitDir.stdout.trim(), SCRATCH_FOLDER)
 }
 
-/** Writes the bytes of `blob`, as Git stores them, to a new file in `folder`, and answers it. */
+/**
+ * Writes the bytes of `blob`, as Git stores them, to a new file in `folder`, and answers it. Git's
+ * output goes into the file as a stream, which pauses Git while the disk catches up, so a large
+ * file is never held in memory whole.
+ */
 async function blobToScratch(top: string, folder: string, blob: string) {
   const scratch = path.join(folder, randomUUID())
   const file = createWriteStream(scratch, { flags: 'wx' })
   const closed = finished(file)
   // A failure is read where the file is closed, below; until then it must not go unheard.
   closed.catch(() => undefined)
-  const read = await streamGit(top, ['cat-file', 'blob', blob], (chunk) => {
-    file.write(chunk)
-  })
-  file.end()
-  await closed
+  const read = await streamGitInto(top, ['cat-file', 'blob', blob], file)
   if (read.code !== 0) {
     throw new Error(
       `Reading a file's bytes failed: ${read.stderr.trim() || 'Git returned an error.'}`,
     )
   }
+  await closed
   return scratch
 }
 

@@ -1,4 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process'
+import type { Readable, Writable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { StringDecoder } from 'node:string_decoder'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
 import { noteGitMutationChildStopped } from '../../services/git/git-mutation-bounds'
@@ -33,11 +35,40 @@ function writeInput(child: ChildProcess, input: string | undefined) {
  * hands its standard output to `onStdout` as it arrives instead of buffering it, for output with no
  * useful fixed bound, such as a diff the caller cuts per file. The answer's `stdout` is empty.
  */
-export async function streamGit(
+export function streamGit(
   projectPath: string,
   args: readonly string[],
   onStdout: (chunk: Buffer) => void,
   options: RunGitOptions = {},
+) {
+  return runStreaming(projectPath, args, (stdout) => stdout.on('data', onStdout), options)
+}
+
+/**
+ * Runs Git as `streamGit` does, with its standard output going into `into`, whose backpressure
+ * pauses Git while it catches up, as a file on a slower disk: a function handed every piece
+ * cannot. `into` is ended when the output ends; its failure stops the output, and is the caller's
+ * to read from the stream.
+ */
+export function streamGitInto(
+  projectPath: string,
+  args: readonly string[],
+  into: Writable,
+  options: RunGitOptions = {},
+) {
+  return runStreaming(
+    projectPath,
+    args,
+    (stdout) => void pipeline(stdout, into).catch(() => undefined),
+    options,
+  )
+}
+
+async function runStreaming(
+  projectPath: string,
+  args: readonly string[],
+  attach: (stdout: Readable) => void,
+  options: RunGitOptions,
 ) {
   // Hooks, filters and credential helpers run with the user's PATH.
   await desktopShellEnvironmentReady()
@@ -49,7 +80,7 @@ export async function streamGit(
     stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
   })
   const supervision = superviseGitChild(supervisedChild(child), limits)
-  child.stdout?.on('data', onStdout)
+  if (child.stdout) attach(child.stdout)
   const stderr = collectStderr(child)
   writeInput(child, options.input)
   const outcome = await new Promise<{ readonly code: number | null; readonly error?: Error }>(
