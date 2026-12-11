@@ -10,6 +10,7 @@ import { errorCode } from '@shared/utils/node-error'
 import type { UncheckedFields } from '@shared/types/unchecked-fields'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
 import { gitChildEnvironment } from './git-child-environment'
+import { gitChildHookOptions } from './git-child-hooks'
 import { type GitChildStop, type SupervisedChild, superviseGitChild } from './git-process-tree'
 import {
   gitMutationChildBound,
@@ -216,7 +217,7 @@ export async function runGit(projectPath: string, args: string[], options: RunGi
   const limits = childLimits(options)
   const env = gitChildEnvironment(options.env)
   const execOptions: GitExecOptions = { cwd: projectPath, maxBuffer, ...(env ? { env } : {}) }
-  const started = startGit(args, execOptions, options.input)
+  const started = startGit([...gitChildHookOptions(), ...args], execOptions, options.input)
   // A stopped child ends with every process it started, such as a hook and its children.
   const supervision = superviseGitChild(started.child, limits)
   try {

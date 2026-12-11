@@ -2,6 +2,7 @@ import { snapshotCommits } from './workspace-handoff-file-bytes'
 import { randomUUID } from 'node:crypto'
 import { access } from 'node:fs/promises'
 import { createLogger } from '../../logger'
+import { withoutPersonHooks } from './git-child-hooks'
 import { SNAPSHOT_WORKTREE_SUBJECT, workspaceTrees, ZERO_OBJECT_ID } from './workspace-handoff-git'
 import { runGit } from './run-git'
 import {
@@ -141,16 +142,20 @@ export async function captureSubmoduleSeeds(input: {
     checkoutRoot(input.workingPath),
     checkoutGitDir(input.workingPath),
   ])
-  const captured = await Promise.allSettled(
-    paths.map((submodulePath) =>
-      captureSubmodule({
-        root,
-        parentGitDir,
-        submodulePath,
-        links: input.links,
-        workspaceId: input.workspaceId,
-        workspace: { role: input.role, folder: input.workingPath },
-      }),
+  // A submodule's snapshot and the ref that keeps it are the app's own, in the submodule's
+  // repository: the person's hooks are for the person's changes, and none runs for these.
+  const captured = await withoutPersonHooks(parentGitDir, () =>
+    Promise.allSettled(
+      paths.map((submodulePath) =>
+        captureSubmodule({
+          root,
+          parentGitDir,
+          submodulePath,
+          links: input.links,
+          workspaceId: input.workspaceId,
+          workspace: { role: input.role, folder: input.workingPath },
+        }),
+      ),
     ),
   )
   const entries = captured.flatMap((result) =>
@@ -173,7 +178,9 @@ export async function releaseSubmoduleSeeds(entries: readonly SubmoduleEntry[]) 
         () => false,
       )
       if (!present) return
-      const released = await submoduleGit(entry.gitDir, ['update-ref', '-d', entry.seed.ref])
+      const released = await withoutPersonHooks(entry.gitDir, () =>
+        submoduleGit(entry.gitDir, ['update-ref', '-d', entry.seed.ref]),
+      )
       if (released.code === 0) return
       logger.warn('Could not release a submodule handoff snapshot', {
         submodule: entry.path,

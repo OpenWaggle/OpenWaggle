@@ -56,81 +56,90 @@ function stepIn(workingPath: string, step: string) {
 export const CHECKOUT_MOVED = 'moving the checkout'
 const GIT_VERBS = ['init', 'config', 'fetch', 'cat-file', 'read-tree', 'update-ref', 'symbolic-ref']
 
-vi.doMock('../git/workspace-handoff-apply-marker', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../git/workspace-handoff-apply-marker')>()
-  return { ...real, writeApplyMarker: stopping(real.writeApplyMarker, () => RECORD_WRITTEN) }
-})
-vi.doMock('../git/workspace-handoff-git', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../git/workspace-handoff-git')>()
-  // Named as the apply names it: "Workspace handoff index patch".
-  return { ...real, applyTreeDelta: stopping(real.applyTreeDelta, (input) => input.operation) }
-})
-vi.doMock('../git/workspace-handoff-worktree-delta', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../git/workspace-handoff-worktree-delta')>()
-  return {
-    ...real,
-    applyWorktreeDelta: stopping(real.applyWorktreeDelta, (input) => input.operation),
-  }
-})
-vi.doMock('../git/stream-git', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../git/stream-git')>()
-  return {
-    ...real,
-    // Git has written a file's bytes to a new file, which is not yet moved onto its path.
-    streamGit: stopping(real.streamGit, (_cwd, args) =>
-      args[0] === 'cat-file' && args[1] === 'blob' ? BYTES_OUT_OF_GIT : '',
-    ),
-  }
-})
-vi.doMock('../git/workspace-handoff-hidden-edits', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../git/workspace-handoff-hidden-edits')>()
-  return {
-    ...real,
-    writeHiddenEdits: stopping(real.writeHiddenEdits, (workingPath) =>
-      stepIn(workingPath, HIDDEN_EDITS_WRITTEN),
-    ),
-    takeBackHiddenEdits: stopping(real.takeBackHiddenEdits, (input) =>
-      stepIn(input.workingPath, HIDDEN_EDITS_BACK),
-    ),
-  }
-})
-vi.doMock('../git/workspace-handoff-submodule-undo', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../git/workspace-handoff-submodule-undo')>()
-  return {
-    ...real,
-    undoSubmoduleCarries: stopping(real.undoSubmoduleCarries, () => SUBMODULES_BACK),
-  }
-})
-vi.doMock('../git/workspace-handoff-empty-folders', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../git/workspace-handoff-empty-folders')>()
-  return { ...real, recreateFolders: stopping(real.recreateFolders, () => EMPTY_FOLDERS_BACK) }
-})
-vi.doMock('../git/workspace-handoff-submodule-carry', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../git/workspace-handoff-submodule-carry')>()
-  return {
-    ...real,
-    // "Checking out: read-tree": what the carry says it does, and the Git command it runs for it.
-    carryGit: stopping(
-      real.carryGit,
-      (_carry, args, operation) =>
-        `${operation}: ${args.find((argument) => GIT_VERBS.includes(argument)) ?? ''}`,
-    ),
-    moveCheckout: stopping(real.moveCheckout, () => CHECKOUT_MOVED),
-  }
-})
-vi.doMock('../git/workspace-handoff-index-flags', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../git/workspace-handoff-index-flags')>()
-  return {
-    ...real,
-    setIndexFlags: stopping(real.setIndexFlags, (workingPath) => stepIn(workingPath, FLAGS_SET)),
-    // The last thing the apply reads before it deletes its record.
-    indexFlagsSet: stopping(real.indexFlagsSet, () => CHECKED),
-  }
-})
+/**
+ * Wraps each step of the modules that are loaded next. A wrapped module keeps the code it was
+ * made from, and with it everything that code holds in memory, so the steps are wrapped again
+ * for each app that starts: its wrapped modules are then loaded anew like the rest.
+ */
+function wrapSteps() {
+  vi.doMock('../git/workspace-handoff-apply-marker', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../git/workspace-handoff-apply-marker')>()
+    return { ...real, writeApplyMarker: stopping(real.writeApplyMarker, () => RECORD_WRITTEN) }
+  })
+  vi.doMock('../git/workspace-handoff-git', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../git/workspace-handoff-git')>()
+    // Named as the apply names it: "Workspace handoff index patch".
+    return { ...real, applyTreeDelta: stopping(real.applyTreeDelta, (input) => input.operation) }
+  })
+  vi.doMock('../git/workspace-handoff-worktree-delta', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../git/workspace-handoff-worktree-delta')>()
+    return {
+      ...real,
+      applyWorktreeDelta: stopping(real.applyWorktreeDelta, (input) => input.operation),
+    }
+  })
+  vi.doMock('../git/stream-git', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../git/stream-git')>()
+    return {
+      ...real,
+      // Git has written a file's bytes to a new file, which is not yet moved onto its path.
+      streamGit: stopping(real.streamGit, (_cwd, args) =>
+        args[0] === 'cat-file' && args[1] === 'blob' ? BYTES_OUT_OF_GIT : '',
+      ),
+    }
+  })
+  vi.doMock('../git/workspace-handoff-hidden-edits', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../git/workspace-handoff-hidden-edits')>()
+    return {
+      ...real,
+      writeHiddenEdits: stopping(real.writeHiddenEdits, (workingPath) =>
+        stepIn(workingPath, HIDDEN_EDITS_WRITTEN),
+      ),
+      takeBackHiddenEdits: stopping(real.takeBackHiddenEdits, (input) =>
+        stepIn(input.workingPath, HIDDEN_EDITS_BACK),
+      ),
+    }
+  })
+  vi.doMock('../git/workspace-handoff-submodule-undo', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../git/workspace-handoff-submodule-undo')>()
+    return {
+      ...real,
+      undoSubmoduleCarries: stopping(real.undoSubmoduleCarries, () => SUBMODULES_BACK),
+    }
+  })
+  vi.doMock('../git/workspace-handoff-empty-folders', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../git/workspace-handoff-empty-folders')>()
+    return { ...real, recreateFolders: stopping(real.recreateFolders, () => EMPTY_FOLDERS_BACK) }
+  })
+  vi.doMock('../git/workspace-handoff-submodule-carry', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../git/workspace-handoff-submodule-carry')>()
+    return {
+      ...real,
+      // "Checking out: read-tree": what the carry says it does, and the Git command it runs for it.
+      carryGit: stopping(
+        real.carryGit,
+        (_carry, args, operation) =>
+          `${operation}: ${args.find((argument) => GIT_VERBS.includes(argument)) ?? ''}`,
+      ),
+      moveCheckout: stopping(real.moveCheckout, () => CHECKOUT_MOVED),
+    }
+  })
+  vi.doMock('../git/workspace-handoff-index-flags', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../git/workspace-handoff-index-flags')>()
+    return {
+      ...real,
+      setIndexFlags: stopping(real.setIndexFlags, (workingPath) => stepIn(workingPath, FLAGS_SET)),
+      // The last thing the apply reads before it deletes its record.
+      indexFlagsSet: stopping(real.indexFlagsSet, () => CHECKED),
+    }
+  })
+}
+wrapSteps()
 
 /** The handoff's code as an app that has just started has it. */
 export async function startApp() {
   vi.resetModules()
+  wrapSteps()
   crash.after = null
   const [snapshot, restore, birth] = await Promise.all([
     import('../git/workspace-handoff-snapshot'),

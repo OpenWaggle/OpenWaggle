@@ -3,6 +3,7 @@ import { StringDecoder } from 'node:string_decoder'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
 import { noteGitMutationChildStopped } from '../../services/git/git-mutation-bounds'
 import { gitChildEnvironment } from './git-child-environment'
+import { gitChildHookOptions } from './git-child-hooks'
 import { superviseGitChild } from './git-process-tree'
 import { childLimits, type GitExecResult, type RunGitOptions, supervisedChild } from './run-git'
 
@@ -42,7 +43,7 @@ export async function streamGit(
   await desktopShellEnvironmentReady()
   const limits = childLimits(options)
   const env = gitChildEnvironment(options.env)
-  const child = spawn('git', args, {
+  const child = spawn('git', [...gitChildHookOptions(), ...args], {
     cwd: projectPath,
     ...(env ? { env } : {}),
     stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
@@ -92,7 +93,7 @@ export async function streamGitOutput(
   await desktopShellEnvironmentReady()
   return new Promise<number>((resolve) => {
     const env = gitChildEnvironment()
-    const child = spawn('git', args, {
+    const child = spawn('git', [...gitChildHookOptions(), ...args], {
       cwd,
       ...(env ? { env } : {}),
       stdio: ['ignore', 'pipe', 'ignore'],

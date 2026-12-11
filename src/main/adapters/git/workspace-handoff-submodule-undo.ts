@@ -1,5 +1,6 @@
 import { access, readdir, rm, rmdir } from 'node:fs/promises'
 import path from 'node:path'
+import { withoutPersonHooks } from './git-child-hooks'
 import { applyTreeDelta } from './workspace-handoff-git'
 import {
   type CarryProgress,
@@ -103,9 +104,14 @@ async function undoSubmoduleCarry(progress: CarryProgress) {
 
 /** Takes back every carry that was begun, the last one first, and throws when one is not back. */
 export async function undoSubmoduleCarries(started: readonly CarryProgress[]) {
-  for (const progress of started.toReversed()) {
-    const touched = await undoSubmoduleCarry(progress)
-    const difference = touched ? await submoduleCarryIsUndone(progress.carry) : null
-    if (difference !== null) throw new Error(difference)
-  }
+  const [first] = started
+  if (first === undefined) return
+  // Taking a carry back is as much the app's own work as the carry: no hook of the person runs.
+  await withoutPersonHooks(first.carry.parentGitDir, async () => {
+    for (const progress of started.toReversed()) {
+      const touched = await undoSubmoduleCarry(progress)
+      const difference = touched ? await submoduleCarryIsUndone(progress.carry) : null
+      if (difference !== null) throw new Error(difference)
+    }
+  })
 }

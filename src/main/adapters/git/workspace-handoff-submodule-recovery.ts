@@ -1,5 +1,6 @@
 import { access, readdir, readlink } from 'node:fs/promises'
 import path from 'node:path'
+import { withoutPersonHooks } from './git-child-hooks'
 import type { ApplyMarker } from './workspace-handoff-apply-marker'
 import { removeLeftoverByteFiles } from './workspace-handoff-byte-files'
 import { linkObject } from './workspace-handoff-disk-entries'
@@ -172,6 +173,13 @@ export async function interruptedCarries(input: {
   readonly marker: ApplyMarker
 }) {
   const planned = await planSubmoduleCarries({ ...input, snapshotRef: input.marker.snapshot })
+  const [first] = planned
+  if (first === undefined) return []
+  // What is taken back here is the app's own work in each submodule: no hook of the person runs.
+  return withoutPersonHooks(first.parentGitDir, () => progressOfEach(planned, input.marker))
+}
+
+function progressOfEach(planned: readonly SubmoduleCarry[], marker: ApplyMarker) {
   return Promise.all(
     planned.map(async (now) => {
       // A byte write that never finished in the submodule left its file there, not in the project.
@@ -180,7 +188,7 @@ export async function interruptedCarries(input: {
         workingPath: now.folder,
         snapshotRef: now.entry.seed.commit,
       }).catch(() => undefined)
-      const recorded = input.marker.submodules.find((entry) => entry.path === now.entry.path)
+      const recorded = marker.submodules.find((entry) => entry.path === now.entry.path)
       if (recorded === undefined) {
         throw new Error(`submodule ${now.entry.path} is not in the record of that handoff.`)
       }

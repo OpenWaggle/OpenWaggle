@@ -1,5 +1,6 @@
 import { access, mkdir, readdir } from 'node:fs/promises'
 import path from 'node:path'
+import { withoutPersonHooks } from './git-child-hooks'
 import { applyTreeDelta } from './workspace-handoff-git'
 import { writeLfsFilesOf } from './workspace-handoff-lfs'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
@@ -158,22 +159,28 @@ async function carrySubmodule(progress: CarryProgress) {
  *
  * The apply this is part of runs as a Git mutation (`asGitMutation`), so every Git child
  * of a carry is stopped at a local mutation's limit, the patches and the comparisons too: a
- * filter that waits while `git apply` writes a file (an LFS download) ends as a refusal.
+ * filter that waits while `git apply` writes a file (an LFS download) ends as a refusal. None of
+ * them runs a hook (`withoutPersonHooks`).
  */
 export async function carrySubmodules(
   carries: readonly SubmoduleCarry[],
   started: CarryProgress[],
 ) {
-  for (const carry of carries) {
-    const progress: CarryProgress = {
-      carry,
-      created: false,
-      moved: false,
-      index: false,
-      worktree: false,
-      hidden: false,
+  const [first] = carries
+  if (first === undefined) return
+  // The person's hooks are for the person's changes, not for what a carry writes in a submodule.
+  await withoutPersonHooks(first.parentGitDir, async () => {
+    for (const carry of carries) {
+      const progress: CarryProgress = {
+        carry,
+        created: false,
+        moved: false,
+        index: false,
+        worktree: false,
+        hidden: false,
+      }
+      started.push(progress)
+      await carrySubmodule(progress)
     }
-    started.push(progress)
-    await carrySubmodule(progress)
-  }
+  })
 }
