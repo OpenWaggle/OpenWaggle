@@ -126,6 +126,22 @@ describe('taking returned drafts', () => {
     )
   })
 
+  // A Session's one waiting return goes to its pop-out as it pops out again, whose composer adopts
+  // the edit's parked hold as it mounts: a naming of that return, late from the main window, takes
+  // nothing and hands none of the Session's parked holds over.
+  it('hands nothing over for a return a pop-out took since it was read', async () => {
+    await returnedFrom('came back', 'hold-back')
+    const read = await readReturned()
+    await popOut(SESSION)
+
+    await invoke('session-pop-out:take-returned-drafts', fromMain(), { filed: idsOf(read) })
+
+    expect(harness.dependencies.handOverParkedFollowUpEditHolds).not.toHaveBeenCalled()
+    expect(harness.controller.readDrafts({ sessionId: SESSION })).toEqual(
+      draftsWith('came back', 'hold-back'),
+    )
+  })
+
   it('refuses a take that names more than it bounds, or a malformed one', async () => {
     await expect(
       invoke('session-pop-out:take-returned-drafts', fromMain(), {
