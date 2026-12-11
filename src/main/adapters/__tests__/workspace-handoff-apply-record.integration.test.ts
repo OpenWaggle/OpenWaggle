@@ -128,7 +128,7 @@ describe('the record of a Workspace handoff apply that never finished', () => {
 
       await git(command?.groups?.folder ?? '', (command?.groups?.rest ?? '').split(' '))
 
-      // The Workspace stays as it is, and is refused as any that is not clean.
+      // The Workspace stays as it is, and is refused like every Workspace that is not clean.
       await expect(recordIn(target)).resolves.toBe('')
       await expect(app.apply(handoff)).rejects.toThrow(
         'Target Workspace became dirty before the handoff state was applied.',
