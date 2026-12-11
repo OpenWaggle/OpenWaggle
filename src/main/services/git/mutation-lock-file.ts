@@ -37,8 +37,14 @@ const SHOWN_TEXT_LENGTH = 200
 const PASSING = new Set(['EMFILE', 'ENFILE', 'EBUSY', 'EAGAIN', 'EINTR'])
 const MAYBE_PASSING = new Set(['EPERM', 'EACCES'])
 
+const worked = () => true
+const failed = () => false
+
 /** A file its creator has not written yet is empty for a moment; one that stays so is left over. */
 const UNWRITTEN_GRACE_MS = 10_000
+/** How often, and how far apart, a lock file that cannot be removed is tried for at a release. */
+const RELEASE_TRIES = 5
+const RELEASE_RETRY_MS = 100
 
 /**
  * Why a lock file is no one's any more: no process has the number it names, or that one started
@@ -73,10 +79,7 @@ async function removeLeftOver(lock: string, judged: string) {
   const now = await fs.readFile(lock, 'utf8').catch(() => null)
   if (now !== judged) return answer('changed')
   const aside = `${lock}.${randomUUID()}`
-  const moved = await fs.rename(lock, aside).then(
-    () => true,
-    () => false,
-  )
+  const moved = await fs.rename(lock, aside).then(worked, failed)
   if (!moved) {
     const still = await fs.readFile(lock, 'utf8').catch(() => null)
     return answer(still === judged ? 'stuck' : 'changed')
@@ -104,8 +107,8 @@ interface Failure {
 
 /**
  * What a caller is told that the person is not, for the log: a lock file its process left behind
- * was taken away (`holder` is null for a file that named no process), or the file cannot be made
- * here, so the mutation runs without it.
+ * was taken away (`holder` is null for a file that named no process); the file cannot be made
+ * here, so the mutation runs without it; or the mutation is done and its file could not be removed.
  */
 export type GitMutationLockEvent =
   | {
@@ -115,7 +118,7 @@ export type GitMutationLockEvent =
       readonly holder: Holder | null
       readonly text: string
     }
-  | ({ readonly kind: 'not-locked'; readonly lock: string } & Failure)
+  | ({ readonly kind: 'not-locked' | 'not-released'; readonly lock: string } & Failure)
 
 /** What the mutation that asks for the lock tells the wait for it, and hears from it. */
 export interface GitMutationLockWaitSignals {
@@ -182,10 +185,7 @@ async function createLock(lock: string, content: string) {
 /** Whether a file can be made in the lock's folder at all, under a name no one else uses. */
 async function canWriteBeside(lock: string) {
   const probe = `${lock}.${randomUUID()}`
-  const made = await fs.writeFile(probe, '', { flag: 'wx' }).then(
-    () => true,
-    () => false,
-  )
+  const made = await fs.writeFile(probe, '', { flag: 'wx' }).then(worked, failed)
   if (made) await fs.rm(probe, { force: true }).catch(() => undefined)
   return made
 }
@@ -218,33 +218,40 @@ async function againstTheFile({ lock, own, watch, report }: Taking) {
   const outcome = await removeLeftOver(lock, text)
   if (outcome === 'stuck') return attempt({ kind: 'held', text })
   if (outcome === 'removed') {
-    const shown = text.slice(0, SHOWN_TEXT_LENGTH)
-    report({
-      kind: 'taken-over',
-      lock,
-      why,
-      holder: processes.parseProcessRecord(text),
-      text: shown,
-    })
+    const holder = processes.parseProcessRecord(text)
+    report({ kind: 'taken-over', lock, why, holder, text: text.slice(0, SHOWN_TEXT_LENGTH) })
   }
   return attempt({ kind: 'again' })
 }
 
-async function tryToTake(taking: Taking) {
-  const { lock, own } = taking
-  const content = JSON.stringify(own)
-  const failure = await createLock(lock, content)
-  if (failure === null) {
-    return attempt({
-      kind: 'taken',
-      release: async () => {
-        // Only this process's own: a lock that was taken over is the other process's to give back.
-        const held = await fs.readFile(lock, 'utf8').catch(() => null)
-        if (held === content) await fs.rm(lock, { force: true })
-      },
-    })
+/** Removes the lock file where it still says `content`, or says why it could not. */
+async function removeOwn(lock: string, content: string) {
+  // Only this process's own: a lock that was taken over is the other process's to give back.
+  const held = await fs.readFile(lock, 'utf8').catch(() => null)
+  return held === content ? fs.rm(lock, { force: true }).then(() => null, failureOf) : null
+}
+
+/**
+ * Gives the lock back. The mutation is done by now and its outcome must not turn on this, so it
+ * never throws: a file that cannot be removed (one a scanner has open on Windows) is tried for
+ * a few times, then left and reported. This process takes its own file over at its next mutation.
+ */
+async function giveBack({ lock, report }: Taking, content: string) {
+  let failure = await removeOwn(lock, content)
+  let triesLeft = RELEASE_TRIES - 1
+  while (failure !== null && triesLeft > 0) {
+    triesLeft -= 1
+    await sleep(RELEASE_RETRY_MS)
+    failure = await removeOwn(lock, content)
   }
-  return failure.code === 'EEXIST' ? againstTheFile(taking) : afterFailure(lock, failure)
+  if (failure !== null) report({ kind: 'not-released', lock, ...failure })
+}
+
+async function tryToTake(taking: Taking) {
+  const content = JSON.stringify(taking.own)
+  const failure = await createLock(taking.lock, content)
+  if (failure === null) return attempt({ kind: 'taken', release: () => giveBack(taking, content) })
+  return failure.code === 'EEXIST' ? againstTheFile(taking) : afterFailure(taking.lock, failure)
 }
 
 /** The sentence of a mutation that stops trying for the lock, after `attempt`. */
@@ -289,20 +296,13 @@ export async function acquireGitMutationFileLock(
   waitLimitMs: number,
   signals: GitMutationLockWaitSignals = {},
 ) {
-  const isGitDirectory = await fs.access(path.join(gitDir, HEAD_FILE)).then(
-    () => true,
-    () => false,
-  )
+  const isGitDirectory = await fs.access(path.join(gitDir, HEAD_FILE)).then(worked, failed)
   if (!isGitDirectory) return notLocked
   const lock = gitMutationLockFile(gitDir)
   const own = await processes.ownProcessRecord()
   const deadline = Date.now() + waitLimitMs
-  const taking: Taking = {
-    lock,
-    own,
-    watch: { found: null },
-    report: (event) => signals.report?.(event),
-  }
+  const report = (event: GitMutationLockEvent) => signals.report?.(event)
+  const taking: Taking = { lock, own, watch: { found: null }, report }
   let last = await tryToTake(taking)
   let triedAtOnce = 0
   while (last.kind !== 'taken' && last.kind !== 'not-locked') {

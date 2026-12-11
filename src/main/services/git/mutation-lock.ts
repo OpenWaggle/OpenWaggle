@@ -20,6 +20,10 @@ function logLockEvent(event: GitMutationLockEvent) {
     logger.warn('Took over a Git mutation lock that its process left behind', { ...event })
     return
   }
+  if (event.kind === 'not-released') {
+    logger.warn('Left a Git mutation lock file that could not be removed', { ...event })
+    return
+  }
   logger.warn('Ran a Git mutation without the lock between OpenWaggle processes', { ...event })
 }
 
