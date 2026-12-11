@@ -5,19 +5,19 @@ import { Option } from 'effect'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import {
+  SessionWorkspaceHandoffPreparationError,
   SessionWorkspaceHandoffService,
   type SessionWorkspaceHandoffServiceShape,
 } from '../ports/session-workspace-handoff-service'
-import { handoffPreparationError } from './git/session-workspace-handoff-preparation'
+import {
+  applyToExistingWorkspace,
+  handoffPreparationError,
+} from './git/session-workspace-handoff-preparation'
 import {
   prepareExistingWorkspaceTransfer,
   prepareNewWorkspaceTransfer,
 } from './git-session-workspace-handoff-transfers'
-import {
-  applyWorkspaceHandoffSeed,
-  assertWorkspaceMatchesHandoffSeed,
-  releaseWorkspaceHandoffSeed,
-} from './git/workspace-handoff-snapshot'
+import { releaseWorkspaceHandoffSeed } from './git/workspace-handoff-snapshot'
 import { restoreWorkspaceHandoffSeed } from './git/workspace-handoff-restore'
 
 interface SourceWorkspaceRow {
@@ -248,20 +248,11 @@ export const GitSessionWorkspaceHandoffServiceLive = Layer.effect(
         prepared.transfer !== 'deferred-existing'
           ? Effect.void
           : Effect.tryPromise({
-              try: () =>
-                assertWorkspaceMatchesHandoffSeed({
-                  projectPath: prepared.projectPath,
-                  workingPath: prepared.sourceWorkingPath,
-                  snapshotRef: prepared.snapshotRef,
-                }).then(() =>
-                  applyWorkspaceHandoffSeed({
-                    projectPath: prepared.projectPath,
-                    workingPath: prepared.workingPath,
-                    sourceHead: prepared.sourceHead,
-                    snapshotRef: prepared.snapshotRef,
-                  }),
-                ),
-              catch: (cause) => handoffPreparationError('workspace_target_transfer_failed', cause),
+              try: () => applyToExistingWorkspace(prepared),
+              catch: (cause) =>
+                cause instanceof SessionWorkspaceHandoffPreparationError
+                  ? cause
+                  : handoffPreparationError('workspace_target_transfer_failed', cause),
             }),
       rollback: (prepared) =>
         prepared.transfer !== 'deferred-existing'

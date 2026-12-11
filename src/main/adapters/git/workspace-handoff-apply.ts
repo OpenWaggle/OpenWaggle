@@ -2,6 +2,7 @@ import { namedWorkspace } from './workspace-handoff-submodule-refusal'
 import { clearApplyMarker, writeApplyMarker } from './workspace-handoff-apply-marker'
 import { recoverInterruptedApply } from './workspace-handoff-apply-recovery'
 import { refusalAfterUndo } from './workspace-handoff-apply-undo'
+import { beforeFirstWrite } from './workspace-handoff-mutation'
 import { emptyFoldersOnPaths } from './workspace-handoff-empty-folders'
 import {
   applyTreeDelta,
@@ -49,11 +50,10 @@ export interface SeedApply {
 }
 
 /**
- * Brings a checkout at the snapshot's HEAD to the snapshot, or refuses and leaves it as it was.
- * The caller holds the repository's mutation lock.
+ * What an apply reads and checks before it writes: null for a checkout that already holds the
+ * snapshot, a refusal for one that cannot take it, else what the writes need. Nothing is written.
  */
-export async function applySeed(input: SeedApply) {
-  await recoverInterruptedApply(input)
+async function readApply(input: SeedApply) {
   const targetHead = await requiredGit(
     input.workingPath,
     ['rev-parse', '--verify', 'HEAD'],
@@ -77,7 +77,7 @@ export async function applySeed(input: SeedApply) {
     indexFlagsInPlace(flags),
     hiddenEditsInPlace(hidden),
   ].every(Boolean)
-  if (inPlace && (await submodulesCarried(planned))) return
+  if (inPlace && (await submodulesCarried(planned))) return null
   // Before the first write, and before the plain "dirty": a refusal names the submodule it is about.
   await assertSubmodulesFitTarget({
     ...input,
@@ -108,6 +108,18 @@ export async function applySeed(input: SeedApply) {
     input.workingPath,
     changes.map((change) => change.path),
   )
+  return { targetHead, before, seed, flags, hidden, carries, hiddenEdits, emptyFolders }
+}
+
+/**
+ * Brings a checkout at the snapshot's HEAD to the snapshot, or refuses and leaves it as it was.
+ * The caller holds the repository's mutation lock.
+ */
+export async function applySeed(input: SeedApply) {
+  await recoverInterruptedApply(input)
+  const read = await beforeFirstWrite(() => readApply(input))
+  if (read === null) return
+  const { targetHead, before, seed, flags, hidden, carries, hiddenEdits, emptyFolders } = read
 
   // A refusal from here on leaves the target as it was: what was applied is taken back first.
   const applied = { index: false, worktree: false, flags: false }

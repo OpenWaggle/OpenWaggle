@@ -40,6 +40,10 @@ function handoffRefusalMessage(error: SessionWorkspaceHandoffPreparationError) {
   return `${message.slice(0, HANDOFF_REFUSAL_MESSAGE_MAX_LENGTH - 1)}…`
 }
 
+function leftTargetUntouched(error: Error) {
+  return error instanceof SessionWorkspaceHandoffPreparationError && error.targetUntouched === true
+}
+
 function classifyPreparationFailure(error: Error) {
   if (!(error instanceof SessionWorkspaceHandoffPreparationError)) {
     return { kind: 'failed', error } as const
@@ -82,18 +86,22 @@ function executeExistingWorkspaceHandoff(input: {
 
     const applied = yield* handoff.apply(input.preparedHandoff).pipe(Effect.result)
     if (applied._tag === 'Failure') {
-      const rollback = yield* handoff.rollback(input.preparedHandoff).pipe(Effect.result)
+      // An apply that refused before its first write left the target as it was. Rolling that
+      // back changes nothing, and waits again for a repository another process is changing.
+      const targetRestored =
+        leftTargetUntouched(applied.failure) ||
+        (yield* handoff.rollback(input.preparedHandoff).pipe(Effect.result))._tag === 'Success'
       const refused = classifyPreparationFailure(applied.failure)
       const response = yield* repository.abortExistingHandoff({
         ...input,
         handoff: admission.handoff,
-        targetRestored: rollback._tag === 'Success',
+        targetRestored,
         ...(refused.kind === 'rejected' ? { rejectionCode: refused.code } : {}),
         ...(refused.kind === 'rejected' && refused.message
           ? { rejectionMessage: refused.message }
           : {}),
       })
-      if (rollback._tag === 'Success') yield* handoff.complete(input.preparedHandoff, false)
+      if (targetRestored) yield* handoff.complete(input.preparedHandoff, false)
       return response
     }
 

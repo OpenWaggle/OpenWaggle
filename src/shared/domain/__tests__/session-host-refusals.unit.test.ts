@@ -169,6 +169,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'thinking_level_requires_idle_session',
     'wake_check_changed',
     'workspace_base_ref_mismatch',
+    'workspace_repository_busy',
     'workspace_submodule_refused',
     'workspace_unavailable',
   ],

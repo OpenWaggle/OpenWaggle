@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto'
 import { SessionWorkspaceHandoffPreparationError } from '../../ports/session-workspace-handoff-service'
 import { createLogger } from '../../logger'
+import { GitMutationLockBusyError } from '../../services/git/mutation-lock-file'
 import { runGit } from './run-git'
+import { beforeFirstWrite, leftCheckoutUntouched } from './workspace-handoff-mutation'
 import { WorkspaceHandoffSubmoduleRefusal } from './workspace-handoff-submodule-refusal'
 import {
+  applyWorkspaceHandoffSeed,
+  assertWorkspaceMatchesHandoffSeed,
   captureWorkspaceHandoffSeed,
   releaseWorkspaceHandoffSeed,
 } from './workspace-handoff-snapshot'
@@ -32,6 +36,10 @@ export function handoffPreparationError(
   code: SessionWorkspaceHandoffPreparationError['code'],
   cause: unknown,
 ) {
+  // Nothing failed: another OpenWaggle process has the repository, and the handoff did not start.
+  if (cause instanceof GitMutationLockBusyError) {
+    return new SessionWorkspaceHandoffPreparationError({ code: 'workspace_repository_busy', cause })
+  }
   if (!(cause instanceof WorkspaceHandoffSubmoduleRefusal)) {
     return new SessionWorkspaceHandoffPreparationError({ code, cause })
   }
@@ -41,6 +49,41 @@ export function handoffPreparationError(
     message: cause.message,
   })
   return new SessionWorkspaceHandoffPreparationError({ code: 'workspace_submodule_refused', cause })
+}
+
+/**
+ * Checks that the source still holds what was captured, then writes it into the target. A refusal
+ * says whether the target was left as it was, which a caller needs to know before it rolls back.
+ */
+export async function applyToExistingWorkspace(input: {
+  readonly projectPath: string
+  readonly workingPath: string
+  readonly sourceWorkingPath: string
+  readonly sourceHead: string
+  readonly snapshotRef: string
+}) {
+  try {
+    await beforeFirstWrite(() =>
+      assertWorkspaceMatchesHandoffSeed({
+        projectPath: input.projectPath,
+        workingPath: input.sourceWorkingPath,
+        snapshotRef: input.snapshotRef,
+      }),
+    )
+    await applyWorkspaceHandoffSeed({
+      projectPath: input.projectPath,
+      workingPath: input.workingPath,
+      sourceHead: input.sourceHead,
+      snapshotRef: input.snapshotRef,
+    })
+  } catch (cause) {
+    const refused = handoffPreparationError('workspace_target_transfer_failed', cause)
+    throw new SessionWorkspaceHandoffPreparationError({
+      code: refused.code,
+      cause,
+      targetUntouched: leftCheckoutUntouched(cause),
+    })
+  }
 }
 
 async function assertRequestedBaseRef(

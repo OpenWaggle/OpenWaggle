@@ -7,6 +7,7 @@ import {
   runBoundedGitMutation,
 } from '../../services/git/git-mutation-bounds'
 import { runWithGitMutationLock } from '../../services/git/mutation-lock'
+import { GitMutationLockBusyError } from '../../services/git/mutation-lock-file'
 import { runGit } from './run-git'
 import { STOPPED } from './workspace-handoff-submodule-carry'
 import {
@@ -31,6 +32,32 @@ export function asGitMutation<Result>(workingPath: string, mutate: () => Promise
     () => namingIndexLock(workingPath, () => bounded(mutate)),
     { waitLimitMs: GIT_HANDOFF_WAIT_LIMIT_MS },
   )
+}
+
+const refusedBeforeAWrite = new WeakSet<Error>()
+
+/**
+ * Runs what a handoff reads and checks before its first write into a checkout. A refusal thrown
+ * from here is remembered as one that left the checkout as it was.
+ */
+export async function beforeFirstWrite<Result>(read: () => Promise<Result>) {
+  try {
+    return await read()
+  } catch (refusal) {
+    if (refusal instanceof Error) refusedBeforeAWrite.add(refusal)
+    throw refusal
+  }
+}
+
+/**
+ * Whether a handoff's refusal left the checkout it was to write as it was: it was thrown before
+ * the first write, or the repository's lock was never taken. A sentence added to a refusal on
+ * its way out keeps the refusal as its cause.
+ */
+export function leftCheckoutUntouched(refusal: unknown): boolean {
+  if (!(refusal instanceof Error)) return false
+  if (refusal instanceof GitMutationLockBusyError || refusedBeforeAWrite.has(refusal)) return true
+  return leftCheckoutUntouched(refusal.cause)
 }
 
 /**
