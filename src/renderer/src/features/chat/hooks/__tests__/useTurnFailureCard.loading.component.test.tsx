@@ -61,4 +61,33 @@ describe('the card before its code has loaded', () => {
       await vi.waitFor(() => expect(result.current.dismissedError).toBe(live.message))
     })
   })
+
+  // A chunk that failed to load was never asked for again, so no restored failure showed a card.
+  it('logs a failed load and loads again for the next view of a failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.resetModules()
+    vi.doMock('../../lib/durable-turn-failure', () => {
+      throw new Error('Failed to fetch dynamically imported module')
+    })
+    const { useTurnFailureCard } = await import('../useTurnFailureCard')
+    const first = renderHook(() =>
+      useTurnFailureCard(SESSION_ID, undefined, [failedReply], {}, true),
+    )
+    await vi.waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('The error card code did not load'),
+      ),
+    )
+    expect(first.result.current.error).toBeUndefined()
+    first.unmount()
+
+    vi.doUnmock('../../lib/durable-turn-failure')
+    const { result } = renderHook(() =>
+      useTurnFailureCard(SESSION_ID, undefined, [failedReply], {}, true),
+    )
+
+    await vi.waitFor(() => expect(result.current.error).toBeDefined())
+    expect(result.current.error?.message).not.toMatch(/sk-livesecret/)
+    warn.mockRestore()
+  })
 })

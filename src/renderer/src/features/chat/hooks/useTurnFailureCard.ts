@@ -4,10 +4,13 @@ import { classifyErrorMessage } from '@shared/types/errors'
 import type { WaggleMessageMetadata } from '@shared/types/waggle'
 import { useSyncExternalStore } from 'react'
 import { api } from '@/shared/lib/ipc'
+import { createRendererLogger } from '@/shared/lib/logger'
 import type * as TurnFailureCardModule from '../lib/durable-turn-failure'
 import type { TurnFailureCard } from '../lib/durable-turn-failure'
 
 type TurnFailureCardCode = typeof TurnFailureCardModule
+
+const logger = createRendererLogger('turn-failure-card')
 
 /*
  * The card's code (`durable-turn-failure.ts`: the Host's redaction, the stored dismissals) loads
@@ -17,7 +20,7 @@ type TurnFailureCardCode = typeof TurnFailureCardModule
  * shows in its place.
  */
 let code: TurnFailureCardCode | undefined
-let loading: Promise<TurnFailureCardCode> | undefined
+let loading: Promise<TurnFailureCardCode | undefined> | undefined
 
 const listeners = new Set<() => void>()
 
@@ -26,12 +29,23 @@ function notify() {
 }
 
 function loadCardCode() {
-  loading ??= import('../lib/durable-turn-failure').then((loaded) => {
-    code = loaded
-    loaded.subscribeToTurnFailureCards(notify)
-    notify()
-    return loaded
-  })
+  loading ??= import('../lib/durable-turn-failure').then(
+    (loaded) => {
+      code = loaded
+      loaded.subscribeToTurnFailureCards(notify)
+      notify()
+      return loaded
+    },
+    (error: unknown) => {
+      // A chunk that did not load (an update replaced the build's files) shows no card, and the
+      // next view of a failure asks for it again.
+      loading = undefined
+      logger.warn('The error card code did not load', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+      return undefined
+    },
+  )
   return loading
 }
 
@@ -84,7 +98,7 @@ export function useTurnFailureCard(
         error: liveError,
         dismissedError: null,
         dismiss: () =>
-          void loadCardCode().then((loaded) => loaded.dismissLiveError(sessionId, liveError)),
+          void loadCardCode().then((loaded) => loaded?.dismissLiveError(sessionId, liveError)),
       }
     : NO_CARD
 }
