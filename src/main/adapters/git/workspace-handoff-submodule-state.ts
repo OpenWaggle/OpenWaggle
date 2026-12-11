@@ -130,7 +130,7 @@ export interface SubmoduleCheckout {
 
 /**
  * The checkout in a submodule's folder, or null when the folder holds none. `named` is how a
- * refusal names the submodule: "submodule lib of the target Workspace (/its/folder)".
+ * refusal names the submodule: "submodule lib of the target Workspace (the worktree of branch ow/work)".
  */
 export async function inspectSubmoduleCheckout(folder: string, named?: string) {
   const located = await submoduleGit(folder, ['rev-parse', '--absolute-git-dir']).catch(() => null)

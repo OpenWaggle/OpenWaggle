@@ -125,7 +125,7 @@ describe('a Workspace handoff that moves a submodule in which the target hides a
       const marks = await git(lib, ['ls-files', '-v'])
 
       await expect(handOff()).rejects.toThrow(
-        `Submodule lib in the target Workspace (${target}) has changes in file local.txt that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to local.txt there first.`,
+        `Submodule lib in the target Workspace (${workspaceFolderName(target)}) has changes in file local.txt that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to local.txt there first.`,
       )
 
       await expectTheTargetUntouched('local.txt')

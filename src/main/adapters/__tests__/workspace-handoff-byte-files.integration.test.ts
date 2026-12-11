@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -131,7 +132,7 @@ describe('the files a Workspace handoff writes bytes through', () => {
 
       const again = await startApp()
       await expect(again.apply(handoff)).rejects.toThrow(
-        `A handoff into the Workspace at ${target} was not finished, and the Workspace could not be put back as it was before that handoff: its files still differ from the ones it had. Commit or discard what the Workspace holds now, then hand off again.`,
+        `A handoff into ${workspaceFolderName(target)} was not finished, and the Workspace could not be put back as it was before that handoff: its files still differ from the ones it had. Commit or discard what the Workspace holds now, then hand off again.`,
       )
 
       await expect(fs.readFile(theirs, 'utf8')).resolves.toBe('not ours\n')

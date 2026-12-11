@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -74,7 +75,7 @@ describe('a Workspace handoff into a submodule whose own attribute file names a 
   }
 
   function refusal() {
-    return `Files in submodule lib of the target Workspace (${target}) go through the "gone" filter, which is marked required, and its program, ${PROGRAM}, is not installed or not on the PATH. Install ${PROGRAM}, then hand the Workspace off again.`
+    return `Files in submodule lib of the target Workspace (${workspaceFolderName(target)}) go through the "gone" filter, which is marked required, and its program, ${PROGRAM}, is not installed or not on the PATH. Install ${PROGRAM}, then hand the Workspace off again.`
   }
 
   async function expectTheTargetUntouched() {

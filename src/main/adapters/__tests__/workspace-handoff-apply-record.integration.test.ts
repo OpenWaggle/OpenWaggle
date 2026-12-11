@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -79,7 +80,7 @@ describe('the record of a Workspace handoff apply that never finished', () => {
 
       const app = await startApp()
       await expect(app.apply(handoff)).rejects.toThrow(
-        `A handoff into the Workspace at ${target} was not finished, and this version of OpenWaggle cannot read what it recorded, so it cannot put the Workspace back. Look at the Workspace with "git status", commit or discard what it holds, and hand off again. To keep the Workspace as it is, drop the record: git -C "${target}" update-ref -d ${RECORD}`,
+        `A handoff into ${workspaceFolderName(target)} was not finished, and this version of OpenWaggle cannot read what it recorded, so it cannot put the Workspace back. Look at the Workspace with "git status", commit or discard what it holds, and hand off again. To keep the Workspace as it is, drop the record: git -C "${target}" update-ref -d ${RECORD}`,
       )
       await expect(everythingIn(target)).resolves.toEqual(halfWritten)
 
@@ -193,7 +194,7 @@ describe('the record of a Workspace handoff apply that never finished', () => {
       )
 
       expect(refusal).toBe(
-        `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into the Workspace at ${target}. Hand off again when it has finished.`,
+        `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into ${workspaceFolderName(target)}. Hand off again when it has finished.`,
       )
       await expect(everythingIn(target)).resolves.toEqual(halfWritten)
     },
@@ -209,7 +210,7 @@ describe('the record of a Workspace handoff apply that never finished', () => {
 
       const app = await startApp()
       await expect(app.apply(handoff)).rejects.toThrow(
-        `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into the Workspace at ${target}. Hand off again when it has finished. If the OpenWaggle that began it has stopped and its number went to another program, the handoff is taken back once that program ends.`,
+        `Another OpenWaggle process (number ${String(process.ppid)}) is writing a handoff into ${workspaceFolderName(target)}. Hand off again when it has finished. If the OpenWaggle that began it has stopped and its number went to another program, the handoff is taken back once that program ends.`,
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,

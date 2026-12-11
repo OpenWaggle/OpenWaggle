@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -88,7 +89,7 @@ describe('a Workspace handoff that moves a submodule whose source does not have 
 
       await expect(handOff()).rejects.toMatchObject({
         reason: 'target-has-hidden-edit',
-        message: `Submodule lib in the target Workspace (${target}) has changes in file config.txt that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings another commit of lib that changes that file. Commit or discard the changes to config.txt there first.`,
+        message: `Submodule lib in the target Workspace (${workspaceFolderName(target)}) has changes in file config.txt that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings another commit of lib that changes that file. Commit or discard the changes to config.txt there first.`,
       })
 
       await expectTheTargetUntouched('config.txt')
@@ -103,7 +104,7 @@ describe('a Workspace handoff that moves a submodule whose source does not have 
 
       await expect(handOff()).rejects.toMatchObject({
         reason: 'target-has-own-hidden-edit',
-        message: `Submodule lib in the target Workspace (${target}) has changes in file local.txt that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to local.txt there first.`,
+        message: `Submodule lib in the target Workspace (${workspaceFolderName(target)}) has changes in file local.txt that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to local.txt there first.`,
       })
 
       await expectTheTargetUntouched('local.txt')

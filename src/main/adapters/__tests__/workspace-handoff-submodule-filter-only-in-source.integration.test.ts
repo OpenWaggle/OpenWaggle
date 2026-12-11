@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -91,7 +92,7 @@ describe('a Workspace handoff of a submodule whose filter only the source has se
   }
 
   function refusal(target: string) {
-    return `Files of submodule lib go through the "sec" filter, which only the repository of lib in the source Workspace (${repository}) has set up (filter.sec.* in its own configuration), and the target Workspace (${target}) would write those files without it. Set filter.sec.* for your user with "git config --global", then hand off again.`
+    return `Files of submodule lib go through the "sec" filter, which only the repository of lib in the source Workspace (the current checkout) has set up (filter.sec.* in its own configuration), and the target Workspace (${workspaceFolderName(target)}) would write those files without it. Set filter.sec.* for your user with "git config --global", then hand off again.`
   }
 
   // A change in `lib` has the handoff check the submodule out in the new worktree, every file.

@@ -10,14 +10,14 @@ vi.mock('../../logger', () => ({ createLogger: () => log }))
 
 const { captureWorkspaceHandoffSeed } = await import('../git/workspace-handoff-snapshot')
 
-function changed(workspace: string, nested: string) {
-  return `Submodule lib in the source Workspace (${workspace}) has a submodule of its own, ${nested}, with changes or at another commit. A handoff carries submodules one level deep: commit or discard the changes in ${nested} there first.`
+function changed(nested: string) {
+  return `Submodule lib in the source Workspace (the current checkout) has a submodule of its own, ${nested}, with changes or at another commit. A handoff carries submodules one level deep: commit or discard the changes in ${nested} there first.`
 }
-function hidden(workspace: string, nested: string, file: string) {
-  return `Submodule lib in the source Workspace (${workspace}) has a submodule of its own, ${nested}, where file ${file} has changes that Git is told not to look at (assume-unchanged or skip-worktree). A handoff carries submodules one level deep: commit or discard the changes to ${file} in ${nested} there first.`
+function hidden(nested: string, file: string) {
+  return `Submodule lib in the source Workspace (the current checkout) has a submodule of its own, ${nested}, where file ${file} has changes that Git is told not to look at (assume-unchanged or skip-worktree). A handoff carries submodules one level deep: commit or discard the changes to ${file} in ${nested} there first.`
 }
-function inUse(workspace: string, nested: string) {
-  return `Submodule lib in the source Workspace (${workspace}) has a submodule of its own, ${nested}, that is not checked out, and its folder holds files. Git lists none of them, so a handoff would leave them behind: move them away, or check ${nested} out, there first.`
+function inUse(nested: string) {
+  return `Submodule lib in the source Workspace (the current checkout) has a submodule of its own, ${nested}, that is not checked out, and its folder holds files. Git lists none of them, so a handoff would leave them behind: move them away, or check ${nested} out, there first.`
 }
 
 /*
@@ -62,7 +62,7 @@ describe('a Workspace handoff over nested submodules whose index or folder is no
 
       await expect(capture()).rejects.toMatchObject({
         reason: 'nested-submodule-changed',
-        message: changed(repository, 'lib/deep'),
+        message: changed('lib/deep'),
       })
 
       await expect(openWaggleRefs(repository)).resolves.toBe('')
@@ -81,7 +81,7 @@ describe('a Workspace handoff over nested submodules whose index or folder is no
 
       await expect(capture()).rejects.toMatchObject({
         reason: 'nested-submodule-hidden-edit',
-        message: hidden(repository, 'lib/deep', 'deep.txt'),
+        message: hidden('lib/deep', 'deep.txt'),
       })
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -113,7 +113,7 @@ describe('a Workspace handoff over nested submodules whose index or folder is no
         name: 'WorkspaceHandoffSubmoduleRefusal',
         submodule: 'lib',
         reason: 'nested-submodule-folder-in-use',
-        message: inUse(repository, 'lib/deep'),
+        message: inUse('lib/deep'),
       })
 
       await expect(openWaggleRefs(repository)).resolves.toBe('')
@@ -130,7 +130,7 @@ describe('a Workspace handoff over nested submodules whose index or folder is no
       await git(deep, ['submodule', 'deinit', '--force', 'deeper'])
       await fs.writeFile(path.join(deep, 'deeper', 'notes.txt'), 'of the person\n')
 
-      await expect(capture()).rejects.toThrow(inUse(repository, 'lib/deep/deeper'))
+      await expect(capture()).rejects.toThrow(inUse('lib/deep/deeper'))
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

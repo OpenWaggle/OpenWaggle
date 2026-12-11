@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -82,7 +83,7 @@ describe('a file Git is told not to look at whose name holds a line break', () =
       await editUnderTheFlag(path.join(repository, 'lib'))
 
       await expect(captureSource()).rejects.toThrow(
-        refusal(`lib/${ODD_NAME}`, `the source Workspace (${repository})`),
+        refusal(`lib/${ODD_NAME}`, `the source Workspace (the current checkout)`),
       )
 
       await expect(openWaggleRefs(repository)).resolves.toBe('')
@@ -97,7 +98,7 @@ describe('a file Git is told not to look at whose name holds a line break', () =
       await editUnderTheFlag(path.join(target, 'lib'))
 
       await expect(captureTarget()).rejects.toThrow(
-        refusal(`lib/${ODD_NAME}`, `the target Workspace (${target})`),
+        refusal(`lib/${ODD_NAME}`, `the target Workspace (${workspaceFolderName(target)})`),
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -109,7 +110,7 @@ describe('a file Git is told not to look at whose name holds a line break', () =
       await editUnderTheFlag(target)
 
       await expect(captureTarget()).rejects.toThrow(
-        refusal(ODD_NAME, `the target Workspace (${target})`),
+        refusal(ODD_NAME, `the target Workspace (${workspaceFolderName(target)})`),
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,

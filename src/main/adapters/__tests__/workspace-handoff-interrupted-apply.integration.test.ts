@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -182,7 +183,7 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
   )
 
   const notPutBack = (why: string) =>
-    `A handoff into the Workspace at ${target} was not finished, and the Workspace could not be put back as it was before that handoff: ${why} Commit or discard what the Workspace holds now, then hand off again.`
+    `A handoff into ${workspaceFolderName(target)} was not finished, and the Workspace could not be put back as it was before that handoff: ${why} Commit or discard what the Workspace holds now, then hand off again.`
 
   // Only a path that still holds what the handoff wrote is put back.
   it(

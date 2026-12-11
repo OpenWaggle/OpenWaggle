@@ -1,3 +1,4 @@
+import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -69,11 +70,11 @@ describe('a Workspace handoff into a target that hides an edit of its own', () =
   }
 
   function projectRefusal(file: string) {
-    return `File ${file} has changes in the target Workspace (${target}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard them there first.`
+    return `File ${file} has changes in the target Workspace (${workspaceFolderName(target)}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard them there first.`
   }
 
   function submoduleRefusal(file: string) {
-    return `Submodule lib in the target Workspace (${target}) has changes in file ${file} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to ${file} there first.`
+    return `Submodule lib in the target Workspace (${workspaceFolderName(target)}) has changes in file ${file} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to ${file} there first.`
   }
 
   it.each(FLAGS)(
