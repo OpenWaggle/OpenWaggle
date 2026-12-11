@@ -7,6 +7,7 @@ import { createRendererQueryClient } from '@/queries/query-client'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { useUIStore } from '@/shell/ui-store'
+import { matchOpenDialogsAsModal } from '@/test-utils/modal-dialog'
 import { useSessionSummaryUIStore } from '../../state/session-summary-ui-store'
 import {
   commitOrPushDialog,
@@ -186,6 +187,7 @@ describe('SessionSummaryHub', () => {
   })
 
   it('leaves native image-dialog Escape uncancelled while the transient Summary stays open', () => {
+    matchOpenDialogsAsModal()
     renderHub({ autoHidden: true }, true)
     fireEvent.click(screen.getByText('Session Summary toggle'))
     const closeImage = vi.fn()

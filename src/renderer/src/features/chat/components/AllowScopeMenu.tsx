@@ -2,6 +2,7 @@ import type { AgentAuthorizationScopeKey } from '@shared/types/agent-authorizati
 import type { AgentLoopInteractionResponse } from '@shared/types/agent-loop-interaction'
 import { ChevronDown } from 'lucide-react'
 import { type FocusEvent, type KeyboardEvent, useRef, useState } from 'react'
+import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useTopLayerPopover } from '@/shared/hooks/useTopLayerPopover'
 import { Button } from '@/shared/ui/Button'
 import { allowScopeChoices } from '../lib/agent-authorization-ribbon-model'
@@ -38,6 +39,9 @@ export function AllowScopeMenu({
     placement: 'top-end',
     maxWidth: CHOICES_MAX_WIDTH,
   })
+  // A press outside the choices only closes them, as for every menu: on "Allow once" beside them it
+  // also allowed the request.
+  useClickOutside(containerRef, () => setOpen(false), open)
 
   // Escape closes the menu and stops there, so the section handler does not also return the caret on
   // the same keystroke. Without this the menu stayed mounted, floating over the transcript with
@@ -51,7 +55,7 @@ export function AllowScopeMenu({
   }
 
   // Handlers sit on the controls rather than a wrapping div so the menu closes whenever focus
-  // genuinely leaves it, including a click elsewhere on the page.
+  // genuinely leaves it, as Tab out of it does.
   function closeOnBlur(event: FocusEvent<HTMLButtonElement>) {
     if (containerRef.current?.contains(event.relatedTarget)) return
     setOpen(false)

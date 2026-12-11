@@ -2,6 +2,7 @@ import type { FileSuggestion } from '@shared/types/composer'
 import { FileText, Folder } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -42,20 +43,7 @@ export function MentionTypeaheadDropdown({
     }
   }, [highlightIndex])
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target
-      if (
-        containerRef.current &&
-        target instanceof Node &&
-        !containerRef.current.contains(target)
-      ) {
-        onClose()
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [onClose])
+  useClickOutside(containerRef, onClose)
 
   if (items.length === 0) return null
 

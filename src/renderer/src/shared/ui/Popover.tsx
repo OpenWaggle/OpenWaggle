@@ -131,24 +131,39 @@ function usePopoverPanelPlacement(input: {
   useKeepPanelInsideWindow({ enabled: !escapeClipping && open, panelRef, anchorRef: containerRef })
 }
 
-/** An open dialog panel takes focus on its first control and gives it back as it closes. */
+const FOCUSABLE = 'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/**
+ * An open dialog panel takes focus on its first control and gives it back to what opened it as it
+ * closes, by Escape or by a press outside, as a menu does (`useMenuKeyboard`). Only when the panel
+ * still held focus: a close after focus moved elsewhere leaves it there.
+ */
 function useDialogPanelFocus(
   open: boolean,
   isDialog: boolean,
   dialogPanelRef: RefObject<HTMLDialogElement | null>,
+  containerRef: RefObject<HTMLDivElement | null>,
 ) {
   useEffect(() => {
-    if (!open || !isDialog) return
+    const panel = dialogPanelRef.current
+    if (!open || !isDialog || !panel) return
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    // A dialog shown in the top layer (`escapeClipping`) has already taken focus: Chromium focuses
+    // its first control as it shows. What opened it is then the trigger, the container's control
+    // outside the panel.
     const restoreFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const firstFocusable = dialogPanelRef.current?.querySelector<HTMLElement>(
-      'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )
-    firstFocusable?.focus()
+      active && panel.contains(active)
+        ? ([...(containerRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find(
+            (control) => !panel.contains(control),
+          ) ?? null)
+        : active
+    panel.querySelector<HTMLElement>(FOCUSABLE)?.focus()
     return () => {
-      if (restoreFocus?.isConnected) restoreFocus.focus()
+      const focused = document.activeElement
+      const panelHeldFocus = !focused || focused === document.body || panel.contains(focused)
+      if (panelHeldFocus && restoreFocus?.isConnected) restoreFocus.focus()
     }
-  }, [dialogPanelRef, isDialog, open])
+  }, [containerRef, dialogPanelRef, isDialog, open])
 }
 
 export function Popover({
@@ -209,7 +224,7 @@ export function Popover({
 
   useEscapeHotkey(close, { enabled: isOpen })
 
-  useDialogPanelFocus(isOpen, isDialog, dialogPanelRef)
+  useDialogPanelFocus(isOpen, isDialog, dialogPanelRef, containerRef)
 
   /*
    * `no-drag`: Chromium passes `-webkit-app-region` down to descendants, top-layer ones included,

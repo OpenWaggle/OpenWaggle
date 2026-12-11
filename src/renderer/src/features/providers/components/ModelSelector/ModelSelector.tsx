@@ -2,7 +2,8 @@ import { SupportedModelId } from '@shared/types/brand'
 import type { ProviderInfo } from '@shared/types/llm'
 import type { Settings } from '@shared/types/settings'
 import type { ResolvedProviderRestriction } from '@shared/utils/provider-restriction'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
 import { cn } from '@/shared/lib/cn'
 import { formatContextWindow } from '@/shared/lib/format-tokens'
@@ -140,23 +141,12 @@ export function ModelSelector({
     setIsOpen(false)
   }
 
-  // Outside-click handler
-  useEffect(() => {
-    if (!isOpen) return
-
-    function onMouseDown(event: MouseEvent) {
-      if (!(event.target instanceof Node)) return
-      if (ref.current?.contains(event.target)) return
-      if (dropdownRef.current?.contains(event.target)) return
-      forgetListFocus()
-      setIsOpen(false)
-    }
-
-    document.addEventListener('mousedown', onMouseDown)
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown)
-    }
-  }, [isOpen, forgetListFocus])
+  // A press outside only closes the list, and leaves focus where Escape leaves it: on the trigger.
+  function closeFromOutside() {
+    closeList()
+    triggerRef.current?.focus()
+  }
+  useClickOutside(ref, closeFromOutside, isOpen && !disabled)
 
   function selectModel(model: FlatModel) {
     onChange(model.id)
