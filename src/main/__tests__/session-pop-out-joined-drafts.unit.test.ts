@@ -1,3 +1,4 @@
+import { SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import type { SessionDraft, SessionDraftHandover } from '@shared/types/session-pop-out'
 import { describe, expect, it } from 'vitest'
 import {
@@ -8,6 +9,7 @@ import {
   popOut,
   readReturned,
   SESSION,
+  takeReturned,
 } from './session-pop-out.test-harness'
 
 function draftsWith(input: string) {
@@ -57,6 +59,8 @@ function draftAt(position: string, input: string, attachments: SessionDraft['att
   }
   return draft
 }
+
+const handoverOf = (...drafts: SessionDraft[]) => ({ drafts, editedPending: false, previews: [] })
 
 function openFromMain(drafts: SessionDraftHandover, filedReturnId?: number) {
   return invoke('session-pop-out:open', fromMain(), {
@@ -218,5 +222,92 @@ describe('a returned Follow-up edit the main window’s own replaces', () => {
     await openFromMain(draftsWith('typed'))
 
     expect(harness.dependencies.releaseParkedFollowUpEditHolds).not.toHaveBeenCalled()
+  })
+})
+
+/*
+ * Joined, the main window's drafts and the returned ones can be past a handover's bounds, which the
+ * pop-out's page would refuse to read and to sync back. The returned drafts wait apart instead, as
+ * the same return, for the main window to file as it would have.
+ */
+describe('returned drafts that would join past a handover’s bounds', () => {
+  const HALF_TEXT = 'x'.repeat(SESSION_INPUT_LIMITS.persistedTextBytes / 2 + 1)
+  /** Past half of one draft's attachments, each with its own id. */
+  const images = (prefix: string) =>
+    Array.from({ length: 33 }, (_, index) => ({ ...IMAGE, id: `${prefix}-${String(index)}` }))
+
+  it.each([
+    ['too much text at one place', draftAt('main', HALF_TEXT), draftAt('main', HALF_TEXT)],
+    [
+      'too many attachments in one draft',
+      draftAt('main', 'typed', images('main')),
+      draftAt('main', 'came back', images('back')),
+    ],
+  ])('wait apart with %s', async (_what, given, back) => {
+    await returnedWith(handoverOf(back))
+    const before = await readReturned()
+
+    await openFromMain(handoverOf(given))
+
+    expect(harness.controller.readDrafts({ sessionId: SESSION })).toEqual(handoverOf(given))
+    await expect(readReturned()).resolves.toEqual(before)
+    await takeReturned()
+    await expect(readReturned()).resolves.toEqual([])
+  })
+
+  it('wait as they were when the pop-out does not open', async () => {
+    await returnedWith(handoverOf(draftAt('main', HALF_TEXT)))
+    const before = await readReturned()
+    harness.shell.openPopOutWindow.mockImplementationOnce(() => {
+      throw new Error('No window')
+    })
+
+    await expect(openFromMain(handoverOf(draftAt('main', HALF_TEXT)))).rejects.toThrow()
+
+    await expect(readReturned()).resolves.toEqual(before)
+  })
+
+  // Nothing of the pop-out's own waits, but the return set apart does, with its edit's parked hold.
+  it('still wait when the pop-out closes with nothing of its own', async () => {
+    await returnedWith({ ...handoverOf(draftAt('main', HALF_TEXT)), followUpEdit: RETURNED_EDIT })
+    const window = await popOut(SESSION, handoverOf(draftAt('main', HALF_TEXT)))
+    harness.popOutDrafts = handoverOf()
+
+    await invoke('session-pop-out:close', asSender(window), { sessionId: SESSION })
+
+    expect(harness.dependencies.releaseParkedFollowUpEditHolds).not.toHaveBeenCalled()
+    await expect(readReturned()).resolves.toHaveLength(1)
+  })
+
+  it('wait before the drafts the pop-out gives back as it closes again', async () => {
+    await returnedWith(handoverOf(draftAt('main', HALF_TEXT)))
+    const [apart] = await readReturned()
+    const window = await popOut(SESSION, handoverOf(draftAt('main', HALF_TEXT)))
+    harness.popOutDrafts = handoverOf(draftAt('main', 'sent from the pop-out'))
+
+    await invoke('session-pop-out:close', asSender(window), { sessionId: SESSION })
+
+    const waiting = await readReturned()
+    expect(waiting).toEqual([apart, expect.objectContaining({ sessionId: SESSION })])
+    expect(Reflect.get(Object(waiting[1]), 'handover')).toEqual(
+      handoverOf(draftAt('main', 'sent from the pop-out')),
+    )
+  })
+
+  it('go with the Session when the user deletes it, and to New session when it is gone', async () => {
+    await returnedWith(handoverOf(draftAt('main', HALF_TEXT)))
+    await openFromMain(handoverOf(draftAt('main', HALF_TEXT)))
+    await harness.controller.sessionDeleted(SESSION)
+    const carried = { sessionId: SESSION, sessionRemoved: true }
+    await expect(takeReturned()).resolves.toEqual([
+      { ...carried, handover: handoverOf(draftAt('main', HALF_TEXT)) },
+      { ...carried, handover: handoverOf(draftAt('main', HALF_TEXT)) },
+    ])
+
+    await returnedWith(handoverOf(draftAt('main', HALF_TEXT)))
+    await openFromMain(handoverOf(draftAt('main', HALF_TEXT)))
+    await harness.controller.discardSession(SESSION, 'delete')
+
+    await expect(readReturned()).resolves.toEqual([])
   })
 })

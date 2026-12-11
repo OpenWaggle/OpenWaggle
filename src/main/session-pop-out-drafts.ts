@@ -2,55 +2,12 @@ import { previewsWithinLimit } from '@shared/session-draft-handover-limits'
 import type { SessionId } from '@shared/types/brand'
 import type {
   ReturnedSessionDrafts,
-  SessionDraft,
   SessionDraftHandover,
   SessionPopOutDraftSync,
   SessionPopOutSessionRequest,
   SessionPopOutTakeReturnedDrafts,
 } from '@shared/types/session-pop-out'
-
-/** Where in its Session a draft was written, and the project it was filed under. */
-function placeOf(draft: SessionDraft) {
-  return JSON.stringify([draft.position, draft.projectPath])
-}
-
-function joinedText(first: string, second: string) {
-  if (!first || !second) return first || second
-  return `${first}\n\n${second}`
-}
-
-/**
- * The drafts the main window gives up, joined with drafts that came back from an earlier pop-out
- * that it has not filed, the way it would have filed them (`receiveSessionDrafts`, `joinDrafts`):
- * at one place its own text first, then the returned. Its Follow-up edit and draft branch, if it
- * has them, are the ones kept.
- */
-function joinedWithReturned(given: SessionDraftHandover, back: SessionDraftHandover) {
-  const backByPlace = new Map(back.drafts.map((draft) => [placeOf(draft), draft]))
-  const drafts = given.drafts.map((held) => {
-    const returned = backByPlace.get(placeOf(held))
-    if (returned === undefined) return held
-    backByPlace.delete(placeOf(held))
-    const attachments = [...held.attachments, ...returned.attachments]
-    const joined: SessionDraft = {
-      ...held,
-      input: joinedText(held.input, returned.input),
-      attachments: [...new Map(attachments.map((each) => [each.id, each])).values()],
-      wagglePreset: returned.wagglePreset ?? held.wagglePreset,
-    }
-    return joined
-  })
-  const followUpEdit = given.followUpEdit ?? back.followUpEdit
-  const draftBranchSourceNodeId = given.draftBranchSourceNodeId ?? back.draftBranchSourceNodeId
-  const handover: SessionDraftHandover = {
-    drafts: [...drafts, ...backByPlace.values()],
-    editedPending: given.editedPending || back.editedPending,
-    ...(followUpEdit === undefined ? {} : { followUpEdit }),
-    previews: given.previews,
-    ...(draftBranchSourceNodeId === undefined ? {} : { draftBranchSourceNodeId }),
-  }
-  return handover
-}
+import { isSendableHandover, joinedWithReturned } from './session-pop-out-draft-join'
 
 /**
  * The previews still named by a draft, newest bytes first, within the bytes one handover may
@@ -71,6 +28,104 @@ function keptPreviews(previous: SessionDraftHandover | undefined, next: SessionD
   )
 }
 
+/** A return that waits for the main window; `sessionRemoved` for a Session deleted elsewhere. */
+interface WaitingReturn {
+  readonly returnId: number
+  readonly sessionRemoved: boolean
+}
+
+/**
+ * A return set apart from its Session's drafts: joined with the drafts the main window gave up as
+ * the Session popped out again, they would have gone past a handover's bounds.
+ */
+interface ApartReturn extends WaitingReturn {
+  readonly sessionId: SessionId
+  readonly handover: SessionDraftHandover
+}
+
+interface DraftStoreState {
+  /** The latest drafts of each popped-out or returned Session. */
+  readonly latest: Map<SessionId, SessionDraftHandover>
+  /** The Sessions whose `latest` drafts were returned. */
+  readonly returned: Map<SessionId, WaitingReturn>
+  /** Returns set apart, by return. */
+  readonly apart: Map<number, ApartReturn>
+}
+
+function apartOf(state: DraftStoreState, sessionId: SessionId) {
+  return [...state.apart.values()].filter((each) => each.sessionId === sessionId)
+}
+
+/** What puts `sessionId`'s drafts back as they are now, for an open that fails. */
+function putBackAsNow(state: DraftStoreState, sessionId: SessionId) {
+  const before = {
+    latest: state.latest.get(sessionId),
+    returned: state.returned.get(sessionId),
+    apart: apartOf(state, sessionId),
+  }
+  return () => {
+    if (before.latest === undefined) state.latest.delete(sessionId)
+    else state.latest.set(sessionId, before.latest)
+    if (before.returned === undefined) state.returned.delete(sessionId)
+    else state.returned.set(sessionId, before.returned)
+    for (const each of apartOf(state, sessionId)) state.apart.delete(each.returnId)
+    for (const each of before.apart) state.apart.set(each.returnId, each)
+  }
+}
+
+/** Every return that waits, oldest first: the main window files them in this order. */
+function waitingIn(state: DraftStoreState) {
+  const returnedNow = [...state.returned].flatMap(([sessionId, waiting]) => {
+    const handover = state.latest.get(sessionId)
+    return handover === undefined ? [] : [{ ...waiting, sessionId, handover }]
+  })
+  return [...state.apart.values(), ...returnedNow]
+    .sort((first, second) => first.returnId - second.returnId)
+    .map(({ sessionId, returnId, handover, sessionRemoved }) => {
+      const each: ReturnedSessionDrafts = {
+        sessionId,
+        returnId,
+        handover,
+        ...(sessionRemoved ? { sessionRemoved } : {}),
+      }
+      return each
+    })
+}
+
+/**
+ * Lets go of the returns the main window `filed`, the same return of each Session only, and
+ * answers what still waits. `taken` names, once each Session has nothing left waiting, the newest
+ * return it let go and the Follow-up edit hold its drafts name, which the window that filed them
+ * last adopts (the composer keeps one edit a Session); its other parked holds then end.
+ */
+function takeFrom(state: DraftStoreState, filed: SessionPopOutTakeReturnedDrafts['filed']) {
+  const newest = new Map<
+    SessionId,
+    { readonly returnId: number; readonly adoptHoldId: string | undefined }
+  >()
+  const letGo = (sessionId: SessionId, returnId: number, handover?: SessionDraftHandover) => {
+    if (returnId < (newest.get(sessionId)?.returnId ?? 0)) return
+    newest.set(sessionId, { returnId, adoptHoldId: handover?.followUpEdit?.holdId })
+  }
+  for (const { sessionId, returnId } of filed) {
+    if (state.returned.get(sessionId)?.returnId === returnId) {
+      letGo(sessionId, returnId, state.latest.get(sessionId))
+      state.returned.delete(sessionId)
+      state.latest.delete(sessionId)
+    }
+    const apart = state.apart.get(returnId)
+    if (apart?.sessionId === sessionId) {
+      letGo(sessionId, returnId, apart.handover)
+      state.apart.delete(returnId)
+    }
+  }
+  const waiting = waitingIn(state)
+  const taken = [...newest]
+    .filter(([sessionId]) => !waiting.some((each) => each.sessionId === sessionId))
+    .map(([sessionId, each]) => ({ sessionId, ...each }))
+  return { waiting, taken }
+}
+
 /**
  * The composer drafts of popped-out Sessions, kept by the Session pop-out's controller
  * (`docs/specs/session-pop-out.md`, "Popping out, returning and closing"). Drafts live in each
@@ -86,15 +141,8 @@ function keptPreviews(previous: SessionDraftHandover | undefined, next: SessionD
  * and the ones still in a draft are kept from earlier syncs.
  */
 export function createSessionPopOutDraftStore() {
-  const latest = new Map<SessionId, SessionDraftHandover>()
-  /**
-   * Returned Sessions: which return, and `sessionRemoved` for one deleted elsewhere, whose text
-   * goes to New session.
-   */
-  const returned = new Map<
-    SessionId,
-    { readonly returnId: number; readonly sessionRemoved: boolean }
-  >()
+  const state: DraftStoreState = { latest: new Map(), returned: new Map(), apart: new Map() }
+  const { latest, returned } = state
   let lastReturnId = 0
 
   /** The latest drafts of a Session that is popped out, or about to be. */
@@ -111,35 +159,30 @@ export function createSessionPopOutDraftStore() {
     })
   }
 
-  /** What puts `sessionId`'s drafts back as they are now, for an open that fails. */
-  function putBackAsNow(sessionId: SessionId) {
-    const before = { latest: latest.get(sessionId), returned: returned.get(sessionId) }
-    return () => {
-      if (before.latest === undefined) latest.delete(sessionId)
-      else latest.set(sessionId, before.latest)
-      if (before.returned === undefined) returned.delete(sessionId)
-      else returned.set(sessionId, before.returned)
-    }
-  }
-
   return {
     keep,
 
     /**
      * The main window pops a Session out with drafts of its own. Drafts that came back from an
      * earlier pop-out and that it has not filed (`filedReturnId` names another return, or none) go
-     * with them: they were lost when these replaced them. Answers what puts the store back as it
-     * was, for an open that fails, and the parked hold of a returned Follow-up edit that gave way
-     * to the main window's own, which no draft names any more.
+     * with them: they were lost when these replaced them. Joined past a handover's bounds, they
+     * wait apart instead, the same return. Answers what puts the store back as it was, for an open
+     * that fails, and the parked hold of a returned Follow-up edit that gave way to the main
+     * window's own, which no draft names any more.
      */
     keepGivenUp(sessionId: SessionId, handover: SessionDraftHandover, filedReturnId?: number) {
-      const putBack = putBackAsNow(sessionId)
+      const putBack = putBackAsNow(state, sessionId)
       const waiting = returned.get(sessionId)
       const back =
         waiting !== undefined && waiting.returnId !== filedReturnId
           ? latest.get(sessionId)
           : undefined
       const joined = back === undefined ? handover : joinedWithReturned(handover, back)
+      if (waiting !== undefined && back !== undefined && !isSendableHandover(joined)) {
+        state.apart.set(waiting.returnId, { ...waiting, sessionId, handover: back })
+        keep(sessionId, handover)
+        return { putBack, unnamedHoldId: undefined }
+      }
       keep(sessionId, joined)
       const backHoldId = back?.followUpEdit?.holdId
       const unnamedHoldId = backHoldId === joined.followUpEdit?.holdId ? undefined : backHoldId
@@ -153,7 +196,7 @@ export function createSessionPopOutDraftStore() {
      * were, the same return, for an open that fails.
      */
     claim(sessionId: SessionId, filedReturnId?: number) {
-      const putBack = putBackAsNow(sessionId)
+      const putBack = putBackAsNow(state, sessionId)
       const filed =
         filedReturnId !== undefined && returned.get(sessionId)?.returnId === filedReturnId
       returned.delete(sessionId)
@@ -167,10 +210,14 @@ export function createSessionPopOutDraftStore() {
 
     /**
      * The pop-out closed: its Session's drafts wait for the main window, which carries them to New
-     * session when `sessionRemoved`.
+     * session when `sessionRemoved`, as it does those set apart. True when any of them wait.
      */
     markReturned(sessionId: SessionId, sessionRemoved = false) {
-      if (!latest.has(sessionId)) return false
+      const apart = apartOf(state, sessionId)
+      if (sessionRemoved) {
+        for (const each of apart) state.apart.set(each.returnId, { ...each, sessionRemoved })
+      }
+      if (!latest.has(sessionId)) return apart.length > 0
       lastReturnId += 1
       returned.set(sessionId, { returnId: lastReturnId, sessionRemoved })
       return true
@@ -180,42 +227,11 @@ export function createSessionPopOutDraftStore() {
     forget(sessionId: SessionId) {
       latest.delete(sessionId)
       returned.delete(sessionId)
+      for (const each of apartOf(state, sessionId)) state.apart.delete(each.returnId)
     },
 
-    /**
-     * Lets go of the returns the main window `filed`, the same return of each Session only, and
-     * answers what still waits. `taken` names each Session let go and the Follow-up edit hold its
-     * drafts name, for the window that took them to adopt.
-     */
-    takeReturned(filed: SessionPopOutTakeReturnedDrafts['filed']) {
-      const taken: {
-        readonly sessionId: SessionId
-        readonly returnId: number
-        readonly adoptHoldId: string | undefined
-      }[] = []
-      for (const each of filed) {
-        if (returned.get(each.sessionId)?.returnId !== each.returnId) continue
-        taken.push({
-          sessionId: each.sessionId,
-          returnId: each.returnId,
-          adoptHoldId: latest.get(each.sessionId)?.followUpEdit?.holdId,
-        })
-        returned.delete(each.sessionId)
-        latest.delete(each.sessionId)
-      }
-      const waiting = [...returned].flatMap(([sessionId, { returnId, sessionRemoved }]) => {
-        const handover = latest.get(sessionId)
-        if (handover === undefined) return []
-        const each: ReturnedSessionDrafts = {
-          sessionId,
-          returnId,
-          handover,
-          ...(sessionRemoved ? { sessionRemoved } : {}),
-        }
-        return [each]
-      })
-      return { waiting, taken }
-    },
+    /** Lets go of the returns the main window `filed`, and answers what still waits (`takeFrom`). */
+    takeReturned: (filed: SessionPopOutTakeReturnedDrafts['filed']) => takeFrom(state, filed),
   }
 }
 
