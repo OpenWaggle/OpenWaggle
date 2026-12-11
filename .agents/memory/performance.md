@@ -97,3 +97,9 @@ Moving a feature into a lazy chunk saves chat-surface bytes only with the prompt
 ## Calling a typed function in the main process over the inspector (November 2026)
 
 The perf scripts reach the Electron main process through its Node inspector (`scripts/perf/lib/main-inspector.ts`). Code sent there is a typed function, not a source string: `CdpClient.call(fn, ...args)` sends `Runtime.callFunctionOn` with `fn.toString()` and the arguments as `{ value }` data, the way Playwright's `evaluate(fn, arg)` does. `callFunctionOn` needs an `objectId` or an `executionContextId`, and the Node inspector gives the context id only in the `Runtime.executionContextCreated` event that `Runtime.enable` sends before it answers. The client enables Runtime once, keeps the first context id, and disables Runtime again at once, so the measured process does not stream its console calls over the socket. A function sent this way is called by itself: it may use only its parameters and the main process's globals (`process.mainModule` through `Reflect.get`, since the typed field is deprecated), never a helper from its module (`main-process-ipc.ts`, `perf-gate/ab-main-process.ts`).
+
+## Startup budgets and the one-chunk main bundle (PR #610)
+
+- The main bundle is one chunk, so a dynamic import or `lazyModule` of app code does not lower `main.startup.*.bytes` or `main.startup.modules`; only less code does. PR #610's Workspace handoff work raised those budgets three 16-module steps (to 5,104 modules and 9,895,936 bytes).
+- A small presentational component in the renderer's initial graph can cross a `renderer.initial.bytes` quantum on its own: inlining it into its one caller saved one (318 B over), and a label constant moved into a shared module cost 30 B over another.
+

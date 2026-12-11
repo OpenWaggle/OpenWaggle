@@ -27,7 +27,7 @@ Load when planning or building any of those, or when a change touches what moves
 - The rule for what moves: anything acting on the computer where the work lives runs in the Host;
   anything acting on the client's window or desktop stays. The audit of the 179 GUI-main handlers
   (68 move, 14 split, 87 stay, 10 deferred to stage 2) is attached to issue #597's work. Git moves
-  as one unit because its mutation lock is per process. Agents keep driving the app's visible
+  as one unit because its mutation lock is per process. (Since PR #610 the lock also holds across processes, through `openwaggle-mutation.lock`.) Agents keep driving the app's visible
   tab when the app is connected locally and use the Host's headless browser otherwise.
 - PR 1 is built on `ow/remote-access-host-owns-machine-work` in eight packages (A foundation with
   Session protocol revision 35, B terminals, C git, D workspace files, E sign-in and keys, F
