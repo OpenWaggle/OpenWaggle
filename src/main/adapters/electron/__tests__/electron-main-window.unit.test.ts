@@ -92,4 +92,21 @@ describe('createMainWindow', () => {
       expect(windowOptions.focusWindow).toHaveBeenCalledTimes(focuses)
     },
   )
+
+  it('comes forward on its first showing only', async () => {
+    windowOptions.automation = false
+    const { createMainWindow } = await import('../electron-main-window')
+    createMainWindow({
+      appIconPath: '/icon.png',
+      startupMark: () => undefined,
+      openLink: vi.fn(),
+      comesForward: true,
+    })
+
+    for (const ready of windowOptions.readyToShow) ready()
+    for (const ready of windowOptions.readyToShow) ready()
+
+    expect(windowOptions.focusWindow).toHaveBeenCalledOnce()
+    expect(windowOptions.revealWindow).toHaveBeenCalledOnce()
+  })
 })

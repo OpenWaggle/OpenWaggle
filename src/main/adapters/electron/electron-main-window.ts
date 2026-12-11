@@ -25,11 +25,14 @@ export function createMainWindow(input: MainWindowRequest) {
   })
   installAppWindowPage(mainWindow, { openLink: input.openLink })
 
+  // Only the window's first showing comes in front of the app the user is in, as the pop-out's.
+  let comesForward = input.comesForward === true
   mainWindow.on('ready-to-show', () => {
     input.startupMark('window-ready-to-show')
     if (isAutomationMode()) return
-    if (input.comesForward === true) focusWindow(mainWindow)
+    if (comesForward) focusWindow(mainWindow)
     else revealWindow(mainWindow)
+    comesForward = false
     input.startupMark('window-shown')
   })
   mainWindow.webContents.once('dom-ready', () => input.startupMark('renderer-dom-ready'))
