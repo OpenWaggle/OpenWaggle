@@ -618,12 +618,12 @@ Budgets against `performance/perf-budgets.json` on `main`, each changed by
 
 | Budget | Main | Now | Step | Why |
 | --- | --- | --- | --- | --- |
-| `main.startup.<mode>.bytes`, five modes (`gui`, `session-host`, `hive`, `run`, `mcp`) | 9,764,864 | 9,830,400 | +65,536 | The pop-out's main code in the one main bundle (measured 9,783,709) |
+| `main.startup.<mode>.bytes`, five modes (`gui`, `session-host`, `hive`, `run`, `mcp`) | 9,764,864 | 9,830,400 | +65,536 | The pop-out's main code in the one main bundle (measured 9,785,044) |
 | `main.startup.modules` | 5,056 | 5,072 | +16 | The pop-out's 19 main modules, two from its fixes and one split out of `typed-ipc.ts` |
 | `preload.bytes` | 25,088 | 26,368 | +1,280 | The pop-out's preload API, 14 typed calls |
 | `renderer.initial.entry.bytes` | 245,760 | 241,664 | -4,096 | Preload lists without what `index.html` loaded |
 | `renderer.initial.bytes` | 1,777,664 | 1,794,048 | +16,384 | Guards, navigation requests, returned drafts, the Pop out items, the panel fit. The icons chunk and the preload lists cut 16,510 |
-| `renderer.chat-surface.bytes` | 790,528 | 835,584 | +45,056 | The chat at small sizes and the docked cards (measured 834,117) |
+| `renderer.chat-surface.bytes` | 790,528 | 835,584 | +45,056 | The chat at small sizes and the docked cards (measured 834,296) |
 | `renderer.assets.files` | 580 | 564 | -16 | One chunk for 34 icons, then the pop-out's chunks and the shared chunks |
 | `renderer.assets.bytes` | 17,825,792 | 17,891,328 | +65,536 | The pop-out's code and the stylesheet's new rules |
 | `renderer.chat-ready.requests` and `.chunks` | 161 and 155 | 136 and 130 | -25 | One chunk for 34 icons, then the eight shared chunks |
