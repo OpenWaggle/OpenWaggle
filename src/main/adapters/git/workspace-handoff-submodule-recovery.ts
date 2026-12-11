@@ -109,8 +109,9 @@ async function assertOnlyWhatTheHandoffBrought(carry: SubmoduleCarry) {
   if (!(await exists(carry.moduleDir))) return
   const { seed } = carry.entry
   const fetched = await submoduleGit(carry.moduleDir, ['cat-file', '-e', `${seed.commit}^{commit}`])
+  // With the reflogs: a commit a person made and stepped back from is reached by nothing else.
   const own = await submoduleGit(carry.moduleDir, [
-    ...['rev-list', '--all', '--max-count=1'],
+    ...['rev-list', '--all', '--reflog', '--max-count=1'],
     ...(fetched.code === 0 ? ['--not', seed.commit, '--remotes'] : []),
   ])
   if (own.code !== 0 || own.stdout.trim() !== '') throw kept
