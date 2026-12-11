@@ -25,9 +25,9 @@ import {
  */
 
 /**
- * Submodules read at once in one checkout. Reading one runs up to three Git processes, and the
- * Settings > Worktrees list reads several worktrees, so a repository with many submodules must
- * not start a process for every one of them at once.
+ * Submodules read at once in a worktree, at every depth together. Reading one runs up to three Git
+ * processes, and the Settings > Worktrees list reads several worktrees, so a repository with many
+ * submodules must not start a process for every one of them at once.
  */
 const SUBMODULE_READ_CONCURRENCY = 4
 
@@ -52,40 +52,57 @@ interface WalkLevel {
   readonly depth: number
 }
 
-/** A submodule and those below it, the deepest first, so the innermost one is named. */
-async function submoduleAndBelow(level: WalkLevel, submodulePath: string) {
+/**
+ * A submodule, when it is checked out, and the level of the submodules in its own index, if any.
+ * A checkout whose index cannot be read throws: what it holds would go unchecked.
+ */
+async function readSubmodule(level: WalkLevel, submodulePath: string) {
   const folder = submoduleFolder(level.checkout, submodulePath)
   const checkout = await inspectSubmoduleCheckout(folder)
-  if (checkout === null) return []
+  if (checkout === null) return null
   const name = path.posix.normalize(`${level.prefix}${submodulePath}`)
-  const submodule = {
+  const submodule: CheckedOutSubmodule = {
     path: name,
     folder,
     checkout,
     // Its repository is deleted with the worktree unless it is kept somewhere else.
     ownsRepository: level.removed.some((outer) => isBelow(checkout.gitDir, outer)),
   }
-  // A checkout whose index cannot be read throws: what it holds would go unchecked.
   const nested = await indexedSubmodulePaths(folder, { required: true })
-  if (nested.length === 0) return [submodule]
+  if (nested.length === 0) return { submodule, below: null }
   if (level.depth >= MAX_SUBMODULE_DEPTH) {
     throw new Error(`Submodule ${name} has submodules nested deeper than can be checked.`)
   }
-  const below = await submodulesAt({
+  const below: WalkLevel = {
     ...level,
     checkout: folder,
     paths: nested,
     prefix: `${name}/`,
     depth: level.depth + 1,
-  })
-  return [...below, submodule]
+  }
+  return { submodule, below }
 }
 
-async function submodulesAt(level: WalkLevel): Promise<CheckedOutSubmodule[]> {
-  const found = await mapWithConcurrency(level.paths, SUBMODULE_READ_CONCURRENCY, (submodulePath) =>
-    submoduleAndBelow(level, submodulePath),
-  )
-  return found.flat()
+/**
+ * The submodules checked out under `top` at every depth, the deepest first, so the innermost one
+ * is named. It reads one depth at a time, every checkout's submodules there under one limit, so
+ * nested submodules do not multiply the processes running at once.
+ */
+async function submodulesAt(top: WalkLevel) {
+  const depths: CheckedOutSubmodule[][] = []
+  let levels: readonly WalkLevel[] = [top]
+  while (levels.length > 0) {
+    const reads = levels.flatMap((level) =>
+      level.paths.map((submodulePath) => ({ level, submodulePath })),
+    )
+    const found = await mapWithConcurrency(reads, SUBMODULE_READ_CONCURRENCY, (read) =>
+      readSubmodule(read.level, read.submodulePath),
+    )
+    const checkedOut = found.filter((entry) => entry !== null)
+    depths.push(checkedOut.map((entry) => entry.submodule))
+    levels = checkedOut.flatMap((entry) => (entry.below ? [entry.below] : []))
+  }
+  return depths.reverse().flat()
 }
 
 interface CheckedOutSubmodule {
