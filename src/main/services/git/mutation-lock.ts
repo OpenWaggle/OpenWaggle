@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from './git-mutation-bounds'
-import { acquireGitMutationFileLock } from './mutation-lock-file'
+import { acquireGitMutationFileLock, GitMutationLockBusyError } from './mutation-lock-file'
 
 const mutationLocks = new Map<string, Promise<void>>()
 const networkLocks = new Map<string, Promise<void>>()
@@ -184,11 +184,44 @@ export async function runWithGitNetworkLock<T>(workingPath: string, operation: (
   }
 }
 
-/** Serialize Effect-based mutations of the same checkout. */
-export function withGitMutationLock<A, E, R>(workingPath: string, effect: Effect.Effect<A, E, R>) {
+/** What an Effect-based mutation says about its lock. */
+export interface GitMutationLockUse<Refusal> {
+  /**
+   * The mutation's ordinary refusal, for when another OpenWaggle process kept the repository's
+   * lock for as long as this one may wait. `sentence` names that process and is what the person
+   * reads.
+   */
+  readonly refused: (sentence: string) => Refusal
+}
+
+/** The refusal of a mutation that answers `{ ok: false, code, message }`, as most do. */
+export function refusedGitMutation(sentence: string) {
+  return { ok: false, code: 'unknown', message: sentence } as const
+}
+
+/** The lock's own refusal as a value; anything else that went wrong is still thrown. */
+function busyOrThrow(error: unknown) {
+  if (error instanceof GitMutationLockBusyError) return error
+  throw error
+}
+
+/**
+ * Serialize Effect-based mutations of the same checkout. A lock another process keeps past the
+ * wait is answered as the mutation's own refusal, never as a failure or a defect: the client that
+ * asked shows it as it shows any other.
+ */
+export function withGitMutationLock<A, E, R, Refusal>(
+  workingPath: string,
+  effect: Effect.Effect<A, E, R>,
+  use: GitMutationLockUse<Refusal>,
+) {
   return Effect.acquireUseRelease(
-    Effect.promise(() => acquireMutationLock([workingPath], {})),
-    () => effect,
-    (release) => Effect.promise(release),
+    Effect.promise(() => acquireMutationLock([workingPath], {}).catch(busyOrThrow)),
+    (taken) => {
+      if (!(taken instanceof GitMutationLockBusyError)) return effect
+      const refused: Effect.Effect<A | Refusal, E, R> = Effect.succeed(use.refused(taken.message))
+      return refused
+    },
+    (taken) => (taken instanceof GitMutationLockBusyError ? Effect.void : Effect.promise(taken)),
   )
 }

@@ -16,7 +16,7 @@ import {
   installGitDrainProbe,
   runBoundedGitMutation,
 } from '../services/git/git-mutation-bounds'
-import { withGitMutationLock } from '../services/git/mutation-lock'
+import { refusedGitMutation, withGitMutationLock } from '../services/git/mutation-lock'
 import { planDefaultBranchAction } from '../services/git/stacked-action-default-branch-gate'
 import { runConfirmedStackedGitAction } from '../services/git/stacked-action-run'
 import { invalidateVcsStatus } from '../services/git/vcs-status-cache'
@@ -84,6 +84,7 @@ export function commitGitOperation(projectPath: string, payload: GitCommitPayloa
       })
       return recorded.commitOutput ? { ...result, commitOutput: recorded.commitOutput } : result
     }),
+    { refused: refusedGitMutation },
   ).pipe(Effect.uninterruptible)
 }
 
@@ -151,5 +152,12 @@ export function runConfirmedStackedGitActionOperation(input: {
       )
       return { kind: 'ran', result } satisfies GitStackedActionRunConfirmedResult
     }),
+    {
+      refused: (sentence) =>
+        ({
+          kind: 'ran',
+          result: { ...notOwnedStackedAction, message: sentence },
+        }) satisfies GitStackedActionRunConfirmedResult,
+    },
   ).pipe(Effect.uninterruptible)
 }

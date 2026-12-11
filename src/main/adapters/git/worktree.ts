@@ -11,6 +11,7 @@ import {
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
 } from '../../services/git/git-mutation-bounds'
 import { runWithGitMutationLock, runWithGitMutationLocks } from '../../services/git/mutation-lock'
+import { GitMutationLockBusyError } from '../../services/git/mutation-lock-file'
 import { isGitRepository, runGit } from './run-git'
 import { writeLfsFilesOf } from './workspace-handoff-lfs'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
@@ -222,6 +223,12 @@ async function createGitWorktreeUnlocked(
   return value
 }
 
+/** A lock another OpenWaggle process kept is a refusal like any other, with its sentence. */
+function refusedByLock(error: unknown) {
+  if (error instanceof GitMutationLockBusyError) return worktreeFailure('unknown', error.message)
+  throw error
+}
+
 export function createGitWorktree(
   projectPath: string,
   payload: GitWorktreeCreatePayload,
@@ -232,7 +239,7 @@ export function createGitWorktree(
     boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
       createGitWorktreeUnlocked(projectPath, payload, options),
     ),
-  ) satisfies Promise<GitWorktreeMutationResult>
+  ).catch(refusedByLock)
 }
 
 async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktreeRemovePayload) {
@@ -273,7 +280,7 @@ export function removeGitWorktree(projectPath: string, payload: GitWorktreeRemov
     boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
       removeGitWorktreeUnlocked(projectPath, payload),
     ),
-  )
+  ).catch(refusedByLock)
 }
 
 export async function validateGitWorktreeRemoval(

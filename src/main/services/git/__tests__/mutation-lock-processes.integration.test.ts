@@ -1,12 +1,12 @@
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
+import { type ChildProcess, spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { GIT_SCRIPT } from '../../../test-support/script-fixtures'
-import { runWithGitMutationLock, withGitMutationLock } from '../mutation-lock'
+import { refusedGitMutation, runWithGitMutationLock, withGitMutationLock } from '../mutation-lock'
 import { gitMutationLockFile } from '../mutation-lock-file'
+import { startProcessHolding } from './mutation-lock-other-process.test-support'
 
 const TEST_TIMEOUT_MS = 60_000
 const LONG_ENOUGH_TO_SEE_A_WAIT_MS = 400
@@ -58,36 +58,10 @@ describe('the Git mutation lock between two processes', () => {
     await fs.rm(root, { recursive: true, force: true })
   })
 
-  /**
-   * Starts another OpenWaggle process, as far as the lock goes: it takes the repository's lock
-   * with the product's own code and holds it until it is told to give it back, or is killed.
-   */
   async function anotherProcessHolding() {
-    const child = spawn(process.execPath, [GIT_SCRIPT.mutationLockHolder, gitDir], {
-      stdio: ['pipe', 'pipe', 'inherit'],
-    })
-    children.push(child)
-    const said = (word: string) =>
-      new Promise<void>((resolve, reject) => {
-        child.stdout.on('data', (chunk: Buffer) => {
-          if (chunk.toString().includes(word)) resolve()
-        })
-        child.once('exit', () => reject(new Error(`The other process ended before "${word}".`)))
-      })
-    await said('held')
-    return {
-      pid: child.pid ?? 0,
-      giveBack: async () => {
-        const released = said('released')
-        child.stdin.write('release\n')
-        await released
-      },
-      kill: () =>
-        new Promise<void>((resolve) => {
-          child.once('exit', () => resolve())
-          child.kill('SIGKILL')
-        }),
-    }
+    const other = await startProcessHolding(gitDir)
+    children.push(other.child)
+    return other
   }
 
   const holderIn = async () => JSON.parse(await fs.readFile(lock, 'utf8'))
@@ -137,6 +111,7 @@ describe('the Git mutation lock between two processes', () => {
         withGitMutationLock(
           worktree,
           Effect.sync(() => events.push('mutation')),
+          { refused: refusedGitMutation },
         ),
       )
       await sleep(LONG_ENOUGH_TO_SEE_A_WAIT_MS)

@@ -27,6 +27,14 @@ interface Holder {
   readonly systemStart?: string
 }
 
+/**
+ * The repository's lock stayed with another running process for as long as a mutation may wait.
+ * Its message is the sentence the person reads; a caller answers it as its ordinary refusal.
+ */
+export class GitMutationLockBusyError extends Error {
+  override readonly name = 'GitMutationLockBusyError'
+}
+
 function errorCode(error: unknown) {
   return error instanceof Error && 'code' in error ? error.code : undefined
 }
@@ -127,7 +135,7 @@ async function tryToTake(lock: string, own: Holder): Promise<(() => Promise<void
 /**
  * Takes the lock of the repository whose common Git directory is `gitDir`, and answers how to
  * give it back. A lock another running process holds is waited for, `waitLimitMs` at most; then
- * this throws a sentence that names that process. A folder that is no Git directory, or one this
+ * this throws a `GitMutationLockBusyError`, whose sentence names that process. A folder that is no Git directory, or one this
  * process cannot write, has no lock to take: nothing can change that repository either.
  */
 export async function acquireGitMutationFileLock(gitDir: string, waitLimitMs: number) {
@@ -144,7 +152,7 @@ export async function acquireGitMutationFileLock(gitDir: string, waitLimitMs: nu
   let taken = await tryToTake(lock, own)
   while (typeof taken === 'string') {
     if (Date.now() >= deadline) {
-      throw new Error(
+      throw new GitMutationLockBusyError(
         `Another OpenWaggle process (number ${String(parseHolder(taken)?.pid ?? 'unknown')}) is changing the Git repository at ${gitDir} and did not finish within ${duration(waitLimitMs)}. Try again when it has finished. If no other OpenWaggle is running, delete ${lock} and try again.`,
       )
     }

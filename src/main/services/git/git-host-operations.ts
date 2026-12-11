@@ -20,7 +20,7 @@ import {
   boundGitRead,
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
 } from './git-mutation-bounds'
-import { withGitMutationLock } from './mutation-lock'
+import { refusedGitMutation, withGitMutationLock } from './mutation-lock'
 import { joinPendingGitRead, type PendingGitRead } from './pending-read'
 import { getGitBranchDiff, getGitDiff, getGitStatus } from './status-service'
 import { invalidateVcsStatus, readLocalVcsStatus, readRemoteVcsStatus } from './vcs-status-cache'
@@ -103,6 +103,7 @@ function mutateBranch<TPayload>(
       }
       return result
     }),
+    { refused: refusedGitMutation },
   ).pipe(Effect.uninterruptible)
 }
 
@@ -127,6 +128,7 @@ export function stageAll(projectPath: string) {
       invalidateVcsStatus(projectPath)
       return result
     }),
+    { refused: refusedGitMutation },
   ).pipe(Effect.uninterruptible)
 }
 

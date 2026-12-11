@@ -8,7 +8,7 @@ import type {
   VcsChangeRequestDetails,
 } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
-import { withGitMutationLock } from '../git/mutation-lock'
+import { refusedGitMutation, withGitMutationLock } from '../git/mutation-lock'
 import {
   type BoundRequest,
   isFailure,
@@ -131,5 +131,6 @@ export function mergeConfirmedSessionChangeRequest(
       const verified = verifiedDetails(bound, merged)
       return verified satisfies MergeChangeRequestResult
     }),
+    { refused: refusedGitMutation },
   ).pipe(Effect.uninterruptible)
 }
