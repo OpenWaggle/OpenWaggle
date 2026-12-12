@@ -1,4 +1,4 @@
-import { access, readdir, realpath, stat } from 'node:fs/promises'
+import { access, lstat, readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { isEnoent } from '@shared/utils/node-error'
 import { runGit, type RunGitOptions } from './run-git'
@@ -11,11 +11,6 @@ const GITLINK_ENTRY_PREFIX = '160000 commit '
 const GITLINK_MODE = '160000 '
 const MODULES_FOLDER = 'modules'
 
-/**
- * Runs Git in a submodule's folder and nowhere else. Git looks for a repository in the folders
- * above the one it runs in, so in a submodule folder that is not checked out it would act on the
- * project around it: the ceiling stops it there, and the command fails instead.
- */
 /** Whether anything is at `target` on disk. */
 export function exists(target: string) {
   return access(target).then(
@@ -24,6 +19,11 @@ export function exists(target: string) {
   )
 }
 
+/**
+ * Runs Git in a submodule's folder and nowhere else. Git looks for a repository in the folders
+ * above the one it runs in, so in a submodule folder that is not checked out it would act on the
+ * project around it: the ceiling stops it there, and the command fails instead.
+ */
 export function submoduleGit(folder: string, args: string[], options: RunGitOptions = {}) {
   return runGit(folder, args, {
     ...options,
@@ -224,18 +224,27 @@ interface ModuleRepository {
   readonly name: string
 }
 
+/**
+ * Whether `folder` is a repository: a `HEAD` and an `objects` folder. `HEAD` may be a symbolic
+ * link, as `core.preferSymlinkRefs` writes it, and one whose branch is only in `packed-refs` leads
+ * nowhere, so the link itself is read.
+ */
 async function isRepository(folder: string) {
   const [head, objects] = await Promise.all([
-    stat(path.join(folder, 'HEAD')).catch(() => null),
+    lstat(path.join(folder, 'HEAD')).catch(() => null),
     stat(path.join(folder, 'objects')).catch(() => null),
   ])
-  return head?.isFile() === true && objects?.isDirectory() === true
+  const headIsThere = head?.isFile() === true || head?.isSymbolicLink() === true
+  return headIsThere && objects?.isDirectory() === true
 }
 
 /**
  * Every repository under `folder`, at every depth. A submodule's name may hold slashes
  * (`modules/libs/a`), and a nested submodule's repository is under the `modules` folder of the one
- * it is in (`modules/A/modules/N`). A folder that cannot be listed throws.
+ * it is in (`modules/A/modules/N`). Outside the repositories it holds only folders, as Git makes
+ * it: anything else, such as a file, a link or a folder with a `HEAD` and no `objects`, is not
+ * known to be safe to delete, and throws, as a folder that cannot be listed does. Empty folders
+ * hold nothing.
  */
 async function repositoriesIn(
   folder: string,
@@ -250,16 +259,17 @@ async function repositoriesIn(
     throw error
   })
   const found = await Promise.all(
-    entries
-      .filter((entry) => entry.isDirectory())
-      .map(async (entry) => {
-        const child = path.join(folder, entry.name)
-        const name = `${prefix}${entry.name}`
-        if (!(await isRepository(child))) return repositoriesIn(child, `${name}/`, depth + 1)
-        const below = await repositoriesIn(path.join(child, MODULES_FOLDER), `${name}/`, depth + 1)
-        // The outer one first: checking it out brings back those inside it.
-        return [{ gitDir: child, name }, ...below]
-      }),
+    entries.map(async (entry) => {
+      const child = path.join(folder, entry.name)
+      const name = `${prefix}${entry.name}`
+      if (!entry.isDirectory()) {
+        throw new Error(`${child} is in a modules folder and is no submodule repository.`)
+      }
+      if (!(await isRepository(child))) return repositoriesIn(child, `${name}/`, depth + 1)
+      const below = await repositoriesIn(path.join(child, MODULES_FOLDER), `${name}/`, depth + 1)
+      // The outer one first: checking it out brings back those inside it.
+      return [{ gitDir: child, name }, ...below]
+    }),
   )
   return found.flat()
 }
