@@ -92,13 +92,13 @@ describe('removing a worktree whose submodules have submodules of their own', ()
       work: 'an unpushed local branch in a nested submodule',
       checkout: ['lib', 'deep'],
       make: (checkout: string) => commitOnBranch(checkout, 'deep.txt'),
-      sentence: 'Submodule lib/deep has commits that are not on its remote.',
+      sentence: "Submodule lib/deep has commits that are not on its remote's branches",
     },
     {
       work: 'a commit only the first-level submodule’s reflog reaches',
       checkout: ['lib'],
       make: (checkout: string) => commitOnlyInReflog(checkout, 'lib.txt'),
-      sentence: 'Submodule lib has commits that are not on its remote.',
+      sentence: "Submodule lib has commits that are not on its remote's branches",
     },
   ])(
     'keeps it, by name, while it holds $work',

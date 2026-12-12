@@ -24,7 +24,7 @@ vi.mock('@/shared/lib/ipc', () => ({ api: mocks.api }))
 import { WorktreesSection } from '../WorktreesSection'
 
 const REFUSAL =
-  'Submodule lib has commits that are not on its remote. Push them, or force-remove to discard them.'
+  "Submodule lib has commits that are not on its remote's branches, some possibly only in its reflog. Push the ones you want to keep, or force-remove to discard them."
 
 let api = createWorktreeApiMocks()
 

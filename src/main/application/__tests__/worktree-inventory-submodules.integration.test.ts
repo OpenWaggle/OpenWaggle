@@ -128,7 +128,7 @@ describe('Settings > Worktrees and the work in a submodule', () => {
 
       const refusal = await removalRefusal(worktree)
       expect(refusal).toBe(
-        'Submodule lib has commits that are not on its remote. Push them, or force-remove to discard them.',
+        "Submodule lib has commits that are not on its remote's branches, some possibly only in its reflog. Push the ones you want to keep, or force-remove to discard them.",
       )
       expect(entry).toMatchObject({
         uncommittedChangeCount: 0,

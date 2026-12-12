@@ -12,7 +12,7 @@ import {
   REAL_GIT_TEST_TIMEOUT_MS,
 } from './workspace-handoff-git.test-support'
 
-const UNPUSHED = 'Submodule lib has commits that are not on its remote.'
+const UNPUSHED = "Submodule lib has commits that are not on its remote's branches"
 const UNCOMMITTED = 'Worktree has uncommitted changes.'
 const IN_SUBMODULE = 'Submodule lib has uncommitted changes.'
 

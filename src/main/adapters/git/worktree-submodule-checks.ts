@@ -5,6 +5,7 @@ import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { nulSeparatedEntries, streamGit } from './stream-git'
 import { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
 import { submoduleGit } from './workspace-handoff-submodule-state'
+import { ownRepositoryRefusal } from './worktree-submodule-own-commits'
 import { submoduleUncommittedRefusal, worktreeFailure } from './worktree-failures'
 
 /*
@@ -72,40 +73,6 @@ export async function readSubmoduleIndex(folder: string) {
   entries.end()
   if (listed.code !== 0) throw new Error(`Listing the submodules failed: ${listed.stderr.trim()}`)
   return { submodulePaths, marked, trackedFolders: [...folders] }
-}
-
-/**
- * What of its own the submodule's repository holds that no remote-tracking ref has, or null: a
- * stash, or a commit that a branch, a tag or only a reflog reaches. One process in the usual case;
- * a second tells a stash apart only when something was found.
- */
-async function ownCommits(folder: string) {
-  const git = (args: string[]) => submoduleGit(folder, args)
-  const own = await git(['rev-list', '--all', '--reflog', '--max-count=1', '--not', '--remotes'])
-  if (own.code === 0 && own.stdout.trim() === '') return null
-  // A repository that cannot be read is kept, as one that holds something is.
-  const stash = await git(['rev-parse', '--verify', '--quiet', 'refs/stash'])
-  return stash.code === 0 ? 'stash' : 'commits'
-}
-
-function ownCommitsSentence(name: string, kind: 'stash' | 'commits') {
-  return kind === 'stash'
-    ? `Submodule ${name} has stashed changes. Apply or drop them, or force-remove to discard them.`
-    : `Submodule ${name} has commits that are not on its remote. Push them, or force-remove to discard them.`
-}
-
-/**
- * Whether a repository has worktrees of its own (`git worktree add` in the submodule): Git keeps
- * each one's index, HEAD and submodule repositories under the repository's `worktrees` folder,
- * which is deleted with it, and nothing else reads them. A stale entry counts too. A folder that
- * cannot be read throws.
- */
-async function hasWorktreesOfItsOwn(gitDir: string) {
-  const entries = await readdir(path.join(gitDir, 'worktrees')).catch((error: unknown) => {
-    if (isEnoent(error)) return []
-    throw error
-  })
-  return entries.length > 0
 }
 
 /**
@@ -263,13 +230,5 @@ export async function checkedOutSubmoduleRefusal(submodule: CheckedOutSubmodule)
   const tracked = await trackedRepository(submodule.folder, submodule.trackedFolders)
   if (tracked !== null) return trackedRepositoryRefusal(`${name}/${tracked}`)
   if (!submodule.ownsRepository) return null
-  const own = await ownCommits(submodule.folder)
-  if (own) return worktreeFailure('dirty-worktree', ownCommitsSentence(name, own))
-  if (await hasWorktreesOfItsOwn(submodule.checkout.gitDir)) {
-    return worktreeFailure(
-      'dirty-worktree',
-      `Submodule ${name} has worktrees of its own. Remove them, or force-remove to discard them.`,
-    )
-  }
-  return null
+  return ownRepositoryRefusal(name, submodule.folder, submodule.checkout.gitDir)
 }
