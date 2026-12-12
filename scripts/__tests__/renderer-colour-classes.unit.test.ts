@@ -48,15 +48,37 @@ function withoutComments(source: string) {
   return source.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/(^|[^:'"`])\/\/.*$/gmu, '$1')
 }
 
-/** Each whole word of a string literal, without its variants (`hover:`) or an opacity. */
+/** A class without its variants (after the last `:` outside brackets), `!` or an opacity. */
+function utilityOf(word: string) {
+  let depth = 0
+  let start = 0
+  for (let index = 0; index < word.length; index += 1) {
+    const character = word[index]
+    if (character === '[') depth += 1
+    if (character === ']') depth -= 1
+    if (character === ':' && depth === 0) start = index + 1
+  }
+  return word
+    .slice(start)
+    .replace(/^!|!$/gu, '')
+    .replace(/\/[\d.]+$/u, '')
+}
+
+/**
+ * Each whole word of a string literal, as a class without its variants. A template literal's
+ * expressions are read too, without their quotes, so `${failed ? 'text-x' : ''}` gives `text-x`.
+ */
 function literalWords(source: string) {
   const literals = withoutComments(source).matchAll(
     /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/gu,
   )
-  return [...literals]
-    .flatMap((literal) => literal[0].slice(1, -1).split(/\s+|\$\{[^}]*\}/u))
-    .filter((word) => !/[[\]()]/u.test(word))
-    .map((word) => (word.split(':').at(-1) ?? '').replace(/^!/u, '').replace(/\/[\d.]+$/u, ''))
+  return [...literals].flatMap((literal) =>
+    literal[0]
+      .slice(1, -1)
+      .replace(/\$\{|\}|['"`]/gu, ' ')
+      .split(/\s+/u)
+      .map(utilityOf),
+  )
 }
 
 /** The colour classes the renderer's source names, each with the files that name it. */
@@ -94,5 +116,13 @@ describe('the colour classes of the renderer', () => {
     expect(literalWords("cn('px-2', isMissing && 'hover:text-status-error/50')")).toContain(
       'text-status-error',
     )
+    // Review C, round 7: a class in a template literal's expression, and one after a bracketed
+    // variant, were thrown away.
+    expect(literalWords("`flex ${failed ? 'text-status-error' : 'text-text-muted'}`")).toContain(
+      'text-status-error',
+    )
+    expect(
+      literalWords("'data-[state=open]:outline-status-error group-has-[>a]:ring-status-error'"),
+    ).toEqual(expect.arrayContaining(['outline-status-error', 'ring-status-error']))
   })
 })
