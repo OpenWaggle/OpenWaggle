@@ -148,6 +148,11 @@ describe('Transcript edit and fork points', () => {
     ])
     expect(follows(card, bar)).toBe(true)
     expect(within(bar).getByText(/d ago$/).tagName).toBe('TIME')
+    expect(
+      within(bar)
+        .getByText(/d ago$/)
+        .closest('.opacity-0'),
+    ).toBeNull()
     await userEvent.click(within(bar).getByRole('button', { name: 'Copy response' }))
     expect(ipc.copyToClipboard).toHaveBeenCalledWith('assistant text')
   })
@@ -200,6 +205,25 @@ describe('Transcript edit and fork points', () => {
 
     expect(actions.onBranchFromMessage).toHaveBeenCalledWith('assistant-1')
     expect(actions.onForkFromResponse).toHaveBeenCalledWith('assistant-1')
+  })
+
+  it("keeps an earlier reply's time visible while its actions wait for hover", async () => {
+    const { container } = await renderInMemoryRouter(
+      <ChatRowRenderer
+        row={messageRow('assistant', { replyActions: 'reply' })}
+        context={context()}
+      />,
+    )
+
+    const bar = replyBar(container)
+    expect(
+      within(bar).getByRole('button', { name: 'Copy response' }).closest('.opacity-0'),
+    ).not.toBeNull()
+    expect(
+      within(bar)
+        .getByText(/d ago$/)
+        .closest('.opacity-0'),
+    ).toBeNull()
   })
 
   it.each([

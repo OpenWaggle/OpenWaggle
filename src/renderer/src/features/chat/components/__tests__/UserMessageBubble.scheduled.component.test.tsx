@@ -47,6 +47,8 @@ describe('UserMessageBubble Scheduled task provenance', () => {
     expect(line?.querySelector('time')).toHaveAttribute('dateTime', CREATED_AT.toISOString())
     expect(line?.querySelector('svg.lucide-heart-pulse')).toBeTruthy()
     expect(screen.getByText('Check the overnight CI runs')).toBeInTheDocument()
+    // The provenance line carries the send time, so the bubble does not repeat it.
+    expect(container.querySelectorAll('time')).toHaveLength(1)
   })
 
   it('marks a Launch schedule delivery with its calendar icon', () => {

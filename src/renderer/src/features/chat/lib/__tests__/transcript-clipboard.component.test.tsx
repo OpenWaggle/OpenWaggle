@@ -116,4 +116,19 @@ describe('rangeClipboardContent', () => {
 
     expect(rangeClipboardContent(rangeOver(container, 'alph')).text).toBe('alph')
   })
+
+  it("leaves out a message's time between a prompt and its reply", () => {
+    const { container } = render(
+      <div>
+        <p>Add a loading state.</p>
+        <time dateTime="2025-06-03T09:12:40.000Z">5m ago</time>
+        <p>Done.</p>
+      </div>,
+    )
+
+    const copied = rangeClipboardContent(rangeOver(container, 'Add', 'Done.'))
+
+    expect(copied.text).not.toContain('5m ago')
+    expect(copied.text).toContain('Done.')
+  })
 })

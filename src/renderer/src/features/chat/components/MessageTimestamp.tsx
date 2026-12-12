@@ -10,7 +10,8 @@ export function MessageTimestamp({ createdAt }: { readonly createdAt: Date | und
   if (createdAt === undefined || !Number.isFinite(createdAt.getTime())) return null
   return (
     <time
-      className="shrink-0 whitespace-nowrap text-xs tabular-nums text-text-muted"
+      // Not selectable: a pasted age is stale, so a copied conversation leaves it out.
+      className="shrink-0 select-none whitespace-nowrap text-xs tabular-nums text-text-muted"
       dateTime={createdAt.toISOString()}
       title={createdAt.toLocaleString()}
       data-message-timestamp="true"

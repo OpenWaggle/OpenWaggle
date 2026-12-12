@@ -67,7 +67,10 @@ export function UserMessageActions({
           {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
         </Button>
       </div>
-      {sent ? <MessageTimestamp createdAt={message.createdAt} /> : null}
+      {/* A Scheduled task's prompt already shows its send time in the provenance line above. */}
+      {sent && !message.metadata?.scheduledTask ? (
+        <MessageTimestamp createdAt={message.createdAt} />
+      ) : null}
     </div>
   )
 }

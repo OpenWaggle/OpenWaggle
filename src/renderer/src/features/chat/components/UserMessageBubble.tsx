@@ -168,8 +168,8 @@ export function UserMessageBubble({
 
   return (
     <ScheduledMessageFrame message={message}>
-      {/* A device that cannot hover always shows the actions under the bubble: room for them. */}
-      <div className="group/user-msg flex justify-end w-full hover-none:pb-8">
+      {/* Room under the bubble for its always-visible time and the actions beside it. */}
+      <div className="group/user-msg flex justify-end w-full pb-8">
         <div
           className={cn(
             'relative min-w-0 max-w-full rounded-2xl rounded-br-xs border px-3.5 py-2.5',
