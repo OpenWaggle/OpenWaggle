@@ -14,6 +14,7 @@ function renderBubble(metadata: UIMessage['metadata']) {
     id: 'optimistic-steer-1',
     role: 'user',
     parts: [{ type: 'text', content: 'Continue with the implementation' }],
+    createdAt: new Date(),
     ...(metadata ? { metadata } : {}),
   }
   const { container } = render(
@@ -35,6 +36,8 @@ it('marks a steered preview that is waiting for compaction to finish', () => {
   expect(bubble).toHaveClass('border-dashed', 'bg-transparent')
   expect(screen.queryByTitle('Edit from here')).not.toBeInTheDocument()
   expect(screen.queryByTitle('Fork from here')).not.toBeInTheDocument()
+  // Not sent yet, so it has no send time.
+  expect(document.querySelector('[data-message-timestamp]')).not.toBeInTheDocument()
 })
 
 it('shows a steer the agent has not read yet as queued', () => {

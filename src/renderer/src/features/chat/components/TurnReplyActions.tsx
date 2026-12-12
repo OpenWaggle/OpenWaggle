@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/Button'
 import { TRANSCRIPT_SELECTION_HOST } from '../lib/transcript-selection-host'
 import { loadTranscriptSelectionChunk } from './transcript-selection-chunk-loader'
 import { useChatDisplayMarkdownFormatter } from './ChatDisplayPathContext'
+import { MessageTimestamp } from './MessageTimestamp'
 
 interface TurnReplyActionHandlers {
   readonly onBranchFromMessage?: (messageId: string) => void
@@ -16,7 +17,7 @@ interface TurnReplyActionHandlers {
 interface TurnReplyActionsProps {
   readonly message: UIMessage
   readonly actions: TurnReplyActionHandlers
-  /** The latest reply keeps its actions in view; earlier ones show them on hover. */
+  /** The latest reply keeps its actions in view; earlier ones show them on hover. Its time always shows. */
   readonly latest: boolean
   /**
    * While the Session runs it takes no branch or copy, so only the copies stay; the bar keeps
@@ -86,44 +87,49 @@ export function TurnReplyActions({ message, actions, latest, running }: TurnRepl
   return (
     <div
       data-turn-reply-actions={message.id}
-      className={cn(
-        // Pulled up to the turn it closes, out of the transcript's row gap.
-        '-mt-4 flex items-center gap-1.5 transition-opacity pointer-coarse:mt-0 pointer-coarse:gap-6',
-        // An earlier turn's actions show on hover or focus, and always on a device that cannot hover.
-        !latest &&
-          'opacity-0 group-hover/turn-reply:opacity-100 focus-within:opacity-100 hover-none:opacity-100',
-      )}
+      // Pulled up to the turn it closes, out of the transcript's row gap.
+      className="-mt-4 flex items-center gap-2 pointer-coarse:mt-0 pointer-coarse:gap-6"
     >
-      {onBranchFromMessage ? (
-        <ActionButton label="Continue from here" onClick={() => onBranchFromMessage(message.id)}>
-          <GitBranch className="size-3.5" />
-        </ActionButton>
-      ) : null}
-      {onForkFromResponse ? (
-        <ActionButton
-          label="Fork from this response"
-          onClick={() => onForkFromResponse(message.id)}
-        >
-          <GitFork className="size-3.5" />
-        </ActionButton>
-      ) : null}
-      {text ? (
-        <>
-          <ActionButton label="Copy response" onClick={() => copy(text)}>
-            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      <MessageTimestamp createdAt={message.createdAt} />
+      <div
+        className={cn(
+          'flex items-center gap-1.5 transition-opacity pointer-coarse:gap-6',
+          // An earlier turn's actions show on hover or focus, and always on a device that cannot hover.
+          !latest &&
+            'opacity-0 group-hover/turn-reply:opacity-100 focus-within:opacity-100 hover-none:opacity-100',
+        )}
+      >
+        {onBranchFromMessage ? (
+          <ActionButton label="Continue from here" onClick={() => onBranchFromMessage(message.id)}>
+            <GitBranch className="size-3.5" />
           </ActionButton>
+        ) : null}
+        {onForkFromResponse ? (
           <ActionButton
-            label="Copy response as text"
-            onClick={() => void copyReplyAsText(formatDisplayMarkdown(text), textCopy.copy)}
+            label="Fork from this response"
+            onClick={() => onForkFromResponse(message.id)}
           >
-            {textCopy.copied ? (
-              <Check className="size-3.5" />
-            ) : (
-              <ClipboardType className="size-3.5" />
-            )}
+            <GitFork className="size-3.5" />
           </ActionButton>
-        </>
-      ) : null}
+        ) : null}
+        {text ? (
+          <>
+            <ActionButton label="Copy response" onClick={() => copy(text)}>
+              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            </ActionButton>
+            <ActionButton
+              label="Copy response as text"
+              onClick={() => void copyReplyAsText(formatDisplayMarkdown(text), textCopy.copy)}
+            >
+              {textCopy.copied ? (
+                <Check className="size-3.5" />
+              ) : (
+                <ClipboardType className="size-3.5" />
+              )}
+            </ActionButton>
+          </>
+        ) : null}
+      </div>
     </div>
   )
 }

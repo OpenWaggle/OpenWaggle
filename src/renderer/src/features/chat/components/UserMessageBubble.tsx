@@ -1,5 +1,5 @@
 import type { UIMessage } from '@shared/types/chat-ui'
-import { Check, Copy, GitBranch, GitFork, Waypoints } from 'lucide-react'
+import { Waypoints } from 'lucide-react'
 import { Children, cloneElement, isValidElement, type ReactNode, useEffect } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
@@ -12,12 +12,12 @@ import { cn } from '@/shared/lib/cn'
 import { NonFetchingMarkdownImage } from '@/shared/lib/markdown-link-components'
 import { safeMarkdownRehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
 import { createSyntaxMarkdownComponents } from '@/shared/lib/syntax/markdown-components'
-import { Button } from '@/shared/ui/Button'
 import { useChatDisplayTextFormatter } from './ChatDisplayPathContext'
 import { renderTextWithMentions } from './MentionText'
 import { OptimisticMessageImages } from './OptimisticMessageImages'
 import { ScheduledMessageFrame } from './ScheduledMessageProvenance'
 import { SteerDeliveryStatus } from './SteerDeliveryStatus'
+import { UserMessageActions } from './UserMessageActions'
 import {
   isAttachmentText,
   isLegacyImageInputText,
@@ -193,45 +193,14 @@ export function UserMessageBubble({
             <UserMessageContent message={message} contentParts={contentParts} />
           )}
           {steerDelivery ? <SteerDeliveryStatus delivery={steerDelivery} /> : null}
-          {/* Always shown without hover; spaced for touch, 4px in to clear the sidebar resize rail. */}
-          <div className="absolute -bottom-7 right-0 flex items-center gap-2 opacity-0 group-hover/user-msg:opacity-100 focus-within:opacity-100 pointer-coarse:right-1 pointer-coarse:gap-7 hover-none:opacity-100 transition-opacity">
-            {onBranchFromMessage && !isSteerPreview ? (
-              <Button
-                variant="unstyled"
-                type="button"
-                title="Edit from here"
-                aria-label="Edit from here"
-                onClick={() => onBranchFromMessage(message.id)}
-                className="flex items-center gap-1 text-xs text-text-muted hover:text-text-secondary cursor-pointer"
-              >
-                <GitBranch className="size-3" />
-              </Button>
-            ) : null}
-
-            {onForkFromMessage && !isSteerPreview ? (
-              <Button
-                variant="unstyled"
-                type="button"
-                title="Fork from here"
-                aria-label="Fork from here"
-                onClick={() => onForkFromMessage(message.id)}
-                className="flex cursor-pointer items-center gap-1 text-xs text-text-muted hover:text-text-secondary"
-              >
-                <GitFork className="size-3" />
-              </Button>
-            ) : null}
-
-            <Button
-              variant="unstyled"
-              type="button"
-              title="Copy message"
-              aria-label="Copy message"
-              onClick={handleCopy}
-              className="flex items-center gap-1 text-xs text-text-muted hover:text-text-secondary cursor-pointer"
-            >
-              {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-            </Button>
-          </div>
+          <UserMessageActions
+            message={message}
+            sent={!isSteerPreview}
+            copied={copied}
+            onCopy={handleCopy}
+            {...(onBranchFromMessage === undefined ? {} : { onBranchFromMessage })}
+            {...(onForkFromMessage === undefined ? {} : { onForkFromMessage })}
+          />
         </div>
       </div>
     </ScheduledMessageFrame>

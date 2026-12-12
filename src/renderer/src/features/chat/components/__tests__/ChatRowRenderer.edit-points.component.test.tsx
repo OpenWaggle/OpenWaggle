@@ -147,6 +147,7 @@ describe('Transcript edit and fork points', () => {
       'Copy response as text',
     ])
     expect(follows(card, bar)).toBe(true)
+    expect(within(bar).getByText(/d ago$/).tagName).toBe('TIME')
     await userEvent.click(within(bar).getByRole('button', { name: 'Copy response' }))
     expect(ipc.copyToClipboard).toHaveBeenCalledWith('assistant text')
   })
