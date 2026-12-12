@@ -1,6 +1,8 @@
 import { lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { isEnoent } from '@shared/utils/node-error'
+import { nulSeparatedEntries, streamGit } from './stream-git'
+import { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 import { submoduleUncommittedRefusal, worktreeFailure } from './worktree-failures'
 
@@ -18,6 +20,44 @@ export interface CheckedOutSubmodule {
   readonly checkout: { readonly dirty: boolean; readonly gitDir: string }
   /** Whether its repository goes with the worktree. */
   readonly ownsRepository: boolean
+  /**
+   * Whether files in its index are marked skip-worktree or assume-unchanged: `unnamed` when one of
+   * them has a name that is not UTF-8, which cannot be read back to compare it.
+   */
+  readonly marked: 'none' | 'some' | 'unnamed'
+}
+
+/** The mark `git ls-files -v` puts before a path: lowercase for assume-unchanged, `S` for skip. */
+const MARKED = /^[a-zS]$/u
+/** The mode of an index entry that names a submodule's commit. */
+const GITLINK_MODE = '160000 '
+/** A name that is not valid UTF-8 was read with this in place of its bytes. */
+const UNREADABLE_NAME = '\uFFFD'
+/** What `git ls-files -v` puts between an entry's mark and the rest of it. */
+const MARK_LENGTH = 'H '.length
+
+/**
+ * The submodule paths in a checkout's index, and whether any file there is marked (`marked`),
+ * which `git status` does not look at. One process. An index that cannot be read throws: what the
+ * checkout holds would go unchecked.
+ */
+export async function readSubmoduleIndex(folder: string) {
+  const submodulePaths: string[] = []
+  let marked: CheckedOutSubmodule['marked'] = 'none'
+  const entries = nulSeparatedEntries((entry) => {
+    if (MARKED.test(entry.charAt(0)) && marked !== 'unnamed') {
+      marked = entry.includes(UNREADABLE_NAME) ? 'unnamed' : 'some'
+    }
+    if (entry.startsWith(GITLINK_MODE, MARK_LENGTH)) {
+      submodulePaths.push(entry.slice(entry.indexOf('\t') + 1))
+    }
+  })
+  const listed = await streamGit(folder, ['ls-files', '--stage', '-v', '-z'], (chunk) =>
+    entries.push(chunk),
+  )
+  entries.end()
+  if (listed.code !== 0) throw new Error(`Listing the submodules failed: ${listed.stderr.trim()}`)
+  return { submodulePaths, marked }
 }
 
 /**
@@ -93,14 +133,28 @@ export function ignoredRepositoryRefusal(name: string) {
   )
 }
 
+/** Whether a marked file of the submodule is on disk and is not what its index holds. */
+async function hasMarkedEdits(submodule: CheckedOutSubmodule) {
+  if (submodule.marked === 'none') return false
+  if (submodule.marked === 'unnamed') return true
+  return (await editedFlaggedFilesOfIndex(submodule.folder)).length > 0
+}
+
 /**
- * Why a checked-out submodule keeps the worktree, or null: uncommitted work in it, an ignored
- * folder in it that holds a repository, or, in a repository deleted with the worktree, commits
+ * Why a checked-out submodule keeps the worktree, or null: uncommitted work in it, a file marked
+ * skip-worktree or assume-unchanged that is on disk and is not what its index holds (one a sparse
+ * checkout left off the disk holds nothing), an ignored folder in it that holds a repository, or, in a repository deleted with the worktree, commits
  * only it holds or worktrees of its own. Throws when something cannot be read.
  */
 export async function checkedOutSubmoduleRefusal(submodule: CheckedOutSubmodule) {
   const name = path.posix.normalize(submodule.path)
   if (submodule.checkout.dirty) return submoduleUncommittedRefusal(name)
+  if (await hasMarkedEdits(submodule)) {
+    return worktreeFailure(
+      'dirty-worktree',
+      `Submodule ${name} has changes in files Git is told not to look at (skip-worktree or assume-unchanged). Clear the mark and commit them, or force-remove to discard them.`,
+    )
+  }
   const ignored = await ignoredRepository(submodule.folder)
   if (ignored !== null) return ignoredRepositoryRefusal(`${name}/${ignored}`)
   if (!submodule.ownsRepository) return null

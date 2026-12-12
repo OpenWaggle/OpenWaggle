@@ -17,6 +17,7 @@ import {
   checkedOutSubmoduleRefusal,
   ignoredRepository,
   ignoredRepositoryRefusal,
+  readSubmoduleIndex,
 } from './worktree-submodule-checks'
 
 /*
@@ -64,14 +65,16 @@ async function readSubmodule(level: WalkLevel, submodulePath: string) {
   const checkout = await inspectSubmoduleCheckout(folder)
   if (checkout === null) return null
   const name = path.posix.normalize(`${level.prefix}${submodulePath}`)
+  const index = await readSubmoduleIndex(folder)
   const submodule: CheckedOutSubmodule = {
     path: name,
     folder,
     checkout,
     // Its repository is deleted with the worktree unless it is kept somewhere else.
     ownsRepository: level.removed.some((outer) => isBelow(checkout.gitDir, outer)),
+    marked: index.marked,
   }
-  const nested = await indexedSubmodulePaths(folder, { required: true })
+  const nested = index.submodulePaths
   if (nested.length === 0) return { submodule, below: null }
   if (level.depth >= MAX_SUBMODULE_DEPTH) {
     throw new Error(`Submodule ${name} has submodules nested deeper than can be checked.`)

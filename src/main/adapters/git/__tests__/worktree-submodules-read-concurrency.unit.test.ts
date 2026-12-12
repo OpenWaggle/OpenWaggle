@@ -24,13 +24,28 @@ const reads = vi.hoisted(() => {
 })
 const { worktree: WORKTREE, perLevel: PER_LEVEL, levels: LEVELS } = reads
 
-vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../workspace-handoff-submodule-state')>()
+const names = vi.hoisted(() =>
+  Array.from({ length: reads.perLevel }, (_, index) => `s${String(index)}`),
+)
+
+vi.mock('../worktree-submodule-checks', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../worktree-submodule-checks')>()
   const { default: path } = await import('node:path')
-  const names = Array.from({ length: reads.perLevel }, (_, index) => `s${String(index)}`)
   // Every checkout holds `perLevel` submodules, down to `levels` levels below the worktree.
   const depthOf = (folder: string) =>
     path.relative(reads.worktree, folder).split(path.sep).filter(Boolean).length
+  return {
+    ...original,
+    readSubmoduleIndex: (folder: string) =>
+      reads.counted({
+        submodulePaths: depthOf(folder) < reads.levels ? names : [],
+        marked: 'none' as const,
+      }),
+  }
+})
+
+vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../workspace-handoff-submodule-state')>()
   return {
     ...original,
     checkoutRoot: () => Promise.resolve(reads.worktree),
@@ -38,10 +53,7 @@ vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
     repositoriesNotCheckedOut: () => Promise.resolve([]),
     // No ignored folders, and no commits of their own: only the walk's reads are counted.
     submoduleGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
-    indexedSubmodulePaths: (folder: string) =>
-      folder === reads.worktree
-        ? Promise.resolve(names)
-        : reads.counted(depthOf(folder) < reads.levels ? names : []),
+    indexedSubmodulePaths: () => Promise.resolve(names),
     inspectSubmoduleCheckout: (folder: string) => {
       reads.inspected.push(folder)
       // Kept elsewhere, so no repository of its own is read.
