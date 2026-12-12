@@ -87,12 +87,17 @@ export async function submodulesRolledBack(rollback: SubmoduleRollback) {
 
 /**
  * A repository the apply created is deleted by the rollback, so it must hold nothing but what the
- * handoff brought: the snapshot's commits and what the source knew of `origin`.
+ * handoff brought: the snapshot's commits and what the source knew of `origin`. Its reflogs are
+ * read too, as before an interrupted apply is taken back: a commit a person made there and
+ * stepped back from is reached by nothing else.
  */
 async function assertNothingOfItsOwn(carry: SubmoduleCarry) {
   const own = await carryGit(
     carry,
-    ['rev-list', '--all', '--max-count=1', '--not', carry.entry.seed.commit, '--remotes'],
+    [
+      ...['rev-list', '--all', '--reflog', '--max-count=1'],
+      ...['--not', carry.entry.seed.commit, '--remotes'],
+    ],
     'Reading the commits of',
   )
   if (own !== '') {

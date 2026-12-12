@@ -165,4 +165,31 @@ describe('the rollback of a Workspace handoff that carried a submodule', () => {
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
+
+  // The checkout is as the handoff left it, and the commit can still be had back from the reflog.
+  it(
+    'keeps a submodule the handoff checked out when only a reflog there holds a commit of its own',
+    async () => {
+      await changeSourceSubmodule()
+      const rollBack = await handOff()
+      const lib = path.join(target, 'lib')
+      const applied = await projectState(target)
+      await gitAsTester(lib, ['commit', '--allow-empty', '-m', 'mine'])
+      const own = await git(lib, ['rev-parse', 'HEAD'])
+      await git(lib, ['reset', '--soft', '--quiet', 'HEAD~1'])
+      // Git's own notes of the commit and the step back (`ORIG_HEAD`) are files of the Git directory.
+      const kept = await everythingInTarget()
+      expect(kept.state).toEqual(applied)
+      await expect(git(lib, ['for-each-ref', '--contains', own])).resolves.toBe('')
+      await expect(git(lib, ['reflog', '--format=%H'])).resolves.toContain(own)
+
+      await expect(rollBack()).rejects.toThrow(
+        `Submodule lib has commits of its own in the target Workspace (${workspaceFolderName(target)}); rollback kept it.`,
+      )
+
+      await expect(everythingInTarget()).resolves.toEqual(kept)
+      await expect(git(lib, ['log', '-1', '--format=%s', own])).resolves.toBe('mine')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
 })
