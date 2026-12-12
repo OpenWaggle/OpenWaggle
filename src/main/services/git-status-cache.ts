@@ -67,7 +67,8 @@ export function getOrLoadCachedGitStatus(
   const pending = Promise.resolve()
     .then(load)
     .then((result) => {
-      if (pendingStatusReads.get(projectPath)?.pending === pending) {
+      // An unavailable answer is shared but not kept: a retry runs Git again, as after a refusal.
+      if (pendingStatusReads.get(projectPath)?.pending === pending && !('unavailable' in result)) {
         setCachedGitStatus(projectPath, result, token)
       }
       return result
