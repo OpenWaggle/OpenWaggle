@@ -8,6 +8,7 @@ const IDLE_PHASE = { current: null, completed: [], totalElapsedMs: 0 }
 function rowsFor(input: {
   readonly firstSendPending?: boolean
   readonly isLoading?: boolean
+  readonly isFinishing?: boolean
   readonly error?: Error
   readonly worktreeLaunch?: WorktreeLaunchSnapshot | null
   readonly withAssistant?: boolean
@@ -27,6 +28,7 @@ function rowsFor(input: {
         : []),
     ],
     isLoading: input.isLoading ?? false,
+    ...(input.isFinishing === undefined ? {} : { isFinishing: input.isFinishing }),
     error: input.error,
     lastUserMessage: 'Build it',
     dismissedError: null,
@@ -123,6 +125,14 @@ describe('buildChatRows after a failed launch', () => {
 
     expect(types(rows)).toContain('worktree-launch')
     expect(types(rows)).not.toContain('error')
+  })
+
+  // Review C, round 7: hiding the error from the status rows also let "Finishing" in under the card.
+  it('says nothing of finishing under the failed card while the Run settles', () => {
+    const rows = rowsFor({ isFinishing: true, error: sentence, worktreeLaunch: failed })
+
+    expect(types(rows)).not.toContain('error')
+    expect(phaseLabels(rows)).toEqual([])
   })
 
   it('keeps the error card while the launch runs or after it finished', () => {

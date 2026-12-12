@@ -117,6 +117,11 @@ function movedToProjectDivider(params: BuildChatRowsParams) {
     : { index, row: movedToProjectRow(params.sessionId, params.movedFromChat) }
 }
 
+function withoutErrorRow(rows: ChatRow[], from: number) {
+  const index = rows.findIndex((row, rowIndex) => rowIndex >= from && row.type === 'error')
+  if (index >= 0) rows.splice(index, 1)
+}
+
 export function buildChatRows(params: BuildChatRowsParams) {
   const rows: ChatRow[] = []
   const compactionRows = createCompactionStatusRows(
@@ -188,12 +193,11 @@ export function buildChatRows(params: BuildChatRowsParams) {
 
   appendLaunchRows()
   rows.push(...cards.withoutMessages)
-  appendStatusRows(rows, {
-    ...params,
-    // A failed launch's card says why, with Retry, Work locally and Cancel: no second card.
-    error: params.worktreeLaunch?.status === 'failed' ? undefined : params.error,
-    awaitingFirstRun: isAwaitingFirstRun(params, launchRows),
-  })
+  const statusFrom = rows.length
+  appendStatusRows(rows, { ...params, awaitingFirstRun: isAwaitingFirstRun(params, launchRows) })
+  // A failed launch's card says why, with Retry, Work locally and Cancel: no second card. Only the
+  // error row goes; the error still keeps "Finishing" and "Starting session" from showing.
+  if (params.worktreeLaunch?.status === 'failed') withoutErrorRow(rows, statusFrom)
   appendInterruptedRunRow(rows, params)
   // After results nest into their calls: a message of hidden Worker waits leaves no row.
   // A failed Waggle response keeps its row, so its turn can still show the failure.
