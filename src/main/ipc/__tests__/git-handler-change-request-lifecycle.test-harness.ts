@@ -18,6 +18,7 @@ type TestMock = Mock<(...args: unknown[]) => unknown>
 
 interface LifecycleMocks {
   readonly verifySessionWorkingPath: TestMock
+  readonly sessionFolderMissingSentence: TestMock
   readonly resolveSourceControlProvider: TestMock
   readonly runGit: TestMock
   readonly listChangeRequests: TestMock
@@ -35,6 +36,7 @@ interface LifecycleMocks {
 
 const hoistedLifecycleMocks: LifecycleMocks = vi.hoisted(() => ({
   verifySessionWorkingPath: vi.fn(),
+  sessionFolderMissingSentence: vi.fn(),
   resolveSourceControlProvider: vi.fn(),
   runGit: vi.fn(),
   listChangeRequests: vi.fn(),
@@ -93,6 +95,8 @@ vi.mock('../../ports/session-resource-repository', () => ({
 vi.mock('../../services/git/session-working-path', () => ({
   verifySessionWorkingPath: (...args: unknown[]) =>
     Effect.succeed(hoistedLifecycleMocks.verifySessionWorkingPath(...args)),
+  sessionFolderMissingSentence: (...args: unknown[]) =>
+    Effect.succeed(hoistedLifecycleMocks.sessionFolderMissingSentence(...args)),
 }))
 
 vi.mock('../../services/source-control/change-request-provider', () => ({
@@ -191,6 +195,7 @@ export function resetLifecycleHandlers() {
   hoistedLifecycleMocks.registrationKinds.clear()
   hoistedLifecycleMocks.showMessageBox.mockReset().mockResolvedValue({ response: 0 })
   hoistedLifecycleMocks.verifySessionWorkingPath.mockReset().mockReturnValue(true)
+  hoistedLifecycleMocks.sessionFolderMissingSentence.mockReset().mockReturnValue(null)
   hoistedLifecycleMocks.runGit.mockReset().mockResolvedValue({
     code: 0,
     stdout: 'feat\n',
