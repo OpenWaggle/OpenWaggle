@@ -47,6 +47,23 @@ export interface SeedApply {
   readonly workingPath: string
   readonly sourceHead: string
   readonly snapshotRef: string
+  /** A snapshot of the checkout taken when the handoff began, for an existing Workspace. */
+  readonly targetAtStart?: string
+}
+
+/**
+ * Why a checkout with changes of its own cannot take the snapshot: it had them when the handoff
+ * began (QA round 20), or they came since. A new worktree has no snapshot from the start.
+ */
+async function dirtyTargetSentence(input: SeedApply, headTree: string) {
+  if (input.targetAtStart) {
+    const atStart = await snapshotTrees(input.projectPath, input.targetAtStart, 'target')
+    if (atStart.indexTree !== headTree || atStart.worktreeTree !== headTree) {
+      const target = namedWorkspace('target', input.workingPath)
+      return `${target.charAt(0).toUpperCase()}${target.slice(1)} has changes of its own. Commit or discard them there first.`
+    }
+  }
+  return 'Target Workspace became dirty before the handoff state was applied.'
 }
 
 /**
@@ -85,7 +102,7 @@ async function readApply(input: SeedApply) {
     carries: planned,
   })
   if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
-    throw new Error('Target Workspace became dirty before the handoff state was applied.')
+    throw new Error(await dirtyTargetSentence(input, headTree))
   }
   assertHiddenEditsFitTarget(hidden, input.workingPath)
   await assertKindsFitTarget({ ...input, hidden })

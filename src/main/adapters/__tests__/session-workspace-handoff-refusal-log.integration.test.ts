@@ -85,7 +85,8 @@ describe('the Session Host’s log of a refused Workspace handoff', () => {
           message: 'Workspace handoff refused',
           data: {
             code: 'workspace_target_transfer_failed',
-            message: 'Target Workspace became dirty before the handoff state was applied.',
+            message:
+              'The target Workspace (the worktree of branch existing) has changes of its own. Commit or discard them there first.',
           },
         },
       ])

@@ -70,6 +70,8 @@ export async function applyToExistingWorkspace(input: {
   readonly sourceWorkingPath: string
   readonly sourceHead: string
   readonly snapshotRef: string
+  /** The target as it was when the handoff was admitted. */
+  readonly targetSnapshotRef: string
 }) {
   try {
     await beforeFirstWrite(() =>
@@ -84,6 +86,7 @@ export async function applyToExistingWorkspace(input: {
       workingPath: input.workingPath,
       sourceHead: input.sourceHead,
       snapshotRef: input.snapshotRef,
+      targetAtStart: input.targetSnapshotRef,
     })
   } catch (cause) {
     const refused = handoffPreparationError('workspace_target_transfer_failed', cause)

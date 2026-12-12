@@ -135,11 +135,32 @@ describe('a handoff into an existing Workspace that is refused before it writes'
       expect(outcome).toMatchObject({
         effect: 'rejected',
         code: 'workspace_target_transfer_failed',
-        message: 'Target Workspace became dirty before the handoff state was applied.',
+        message:
+          'The target Workspace (the worktree of branch existing) has changes of its own. Commit or discard them there first.',
       })
       expect(seen.rollbacks).toBe(0)
       expect(targetWorkspace).toEqual(UNTOUCHED)
       await expect(statusOf(target)).resolves.toBe('M src/e.txt')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // QA round 20: "became dirty" is kept for a target that was clean when the handoff began.
+  it(
+    'says the target became dirty when its changes came after the handoff was admitted',
+    async () => {
+      seen.beforeTheSourceIsReadAgain = () =>
+        fs.writeFile(path.join(target, 'src', 'e.txt'), 'theirs\n')
+
+      const { outcome, targetWorkspace } = await handOff()
+
+      expect(outcome).toMatchObject({
+        effect: 'rejected',
+        code: 'workspace_target_transfer_failed',
+        message: 'Target Workspace became dirty before the handoff state was applied.',
+      })
+      expect(seen.rollbacks).toBe(0)
+      expect(targetWorkspace).toEqual(UNTOUCHED)
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

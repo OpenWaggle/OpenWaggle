@@ -171,6 +171,7 @@ describe('a refused Workspace handoff', () => {
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // QA round 20: a target with changes from the start was said to have "become dirty".
   it(
     'says that an existing Workspace with changes of its own cannot take the transfer',
     async () => {
@@ -186,7 +187,8 @@ describe('a refused Workspace handoff', () => {
       expect(first.outcome).toMatchObject({
         effect: 'rejected',
         code: 'workspace_target_transfer_failed',
-        message: 'Target Workspace became dirty before the handoff state was applied.',
+        message:
+          'The target Workspace (the worktree of branch existing) has changes of its own. Commit or discard them there first.',
       })
     },
     REAL_GIT_TEST_TIMEOUT_MS,
