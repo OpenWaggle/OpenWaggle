@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { queryKeys } from '@/queries/query-keys'
 import { draftStorageKey } from '../../lib/workspace-draft-journal'
 import {
+  compareWorkspaceDocumentWithDisk,
   reloadWorkspaceDocument,
   restoreWorkspaceDraftOverDisk,
 } from '../workspace-document-recovery-actions'
@@ -30,8 +31,27 @@ describe('workspace document recovery actions', () => {
     readWorkspaceFile.mockReset()
   })
 
+  // Review C, round 8: narrowing on `message` took any read carrying one for a gone folder.
+  it('compares with a disk read that also carries a message', async () => {
+    readWorkspaceFile.mockResolvedValueOnce({
+      ...fromPartial<WorkspaceTextFileReadResult>({ previewKind: 'text', content: 'disk' }),
+      message: 'A field this window does not know yet.',
+    })
+    const setConflictDiskContent = vi.fn()
+    const context = fromPartial<WorkspaceSaveQueueContext>({
+      projectPath: '/project',
+      file: { path: 'src/file.ts' },
+      setConflictDiskContent,
+    })
+
+    await compareWorkspaceDocumentWithDisk(context)
+
+    expect(setConflictDiskContent).toHaveBeenCalledWith('disk')
+  })
+
   it('uses the saved fidelity in the editor state and workspace-file cache after restoring a draft', async () => {
     const disk = fromPartial<WorkspaceTextFileReadResult>({
+      previewKind: 'text',
       path: 'src/file.ts',
       basename: 'file.ts',
       content: 'disk',
@@ -99,6 +119,7 @@ describe('workspace document recovery actions', () => {
 
   it('preserves edits made while a conflicted draft is being restored', async () => {
     const disk = fromPartial<WorkspaceTextFileReadResult>({
+      previewKind: 'text',
       path: 'src/file.ts',
       basename: 'file.ts',
       content: 'disk',
@@ -174,6 +195,7 @@ describe('workspace document recovery actions', () => {
   it('preserves edits made while disk content is loading', async () => {
     const diskRead = Promise.withResolvers<WorkspaceTextFileReadResult>()
     const disk = fromPartial<WorkspaceTextFileReadResult>({
+      previewKind: 'text',
       path: 'src/file.ts',
       basename: 'file.ts',
       content: 'disk',

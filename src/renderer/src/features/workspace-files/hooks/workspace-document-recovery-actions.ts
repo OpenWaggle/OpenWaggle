@@ -16,8 +16,8 @@ const POST_RESTORE_NEXT_VERSION_OFFSET = 2
 /** The open file as it is on disk; a Session folder that is gone fails with the Host's sentence. */
 async function readDisk(context: WorkspaceSaveQueueContext) {
   const disk = await api.readWorkspaceFile(context.projectPath, context.file.path)
-  // A file read has no `message`; only the answer for a gone folder does.
-  if ('message' in disk) throw new Error(disk.message)
+  // Every file read carries `previewKind`; the answer for a gone folder does not.
+  if (!('previewKind' in disk)) throw new Error(disk.message)
   return disk
 }
 

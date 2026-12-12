@@ -23,6 +23,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 
 function createDiskFile() {
   return fromPartial<WorkspaceTextFileReadResult>({
+    previewKind: 'text',
     path: 'src/file.ts',
     basename: 'file.ts',
     content: 'disk',

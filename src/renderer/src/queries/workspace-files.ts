@@ -47,8 +47,8 @@ export function workspaceFileQueryOptions(projectPath: string | null, relativePa
       if (!projectPath || !relativePath) throw new Error('A project file is required.')
       const file = await api.readWorkspaceFile(projectPath, relativePath)
       // The file pane says why it shows nothing: the Session's folder no longer exists.
-      // A file read has no `message`; only the answer for a gone folder does.
-      if ('message' in file) throw new Error(file.message)
+      // Every file read carries `previewKind`; the answer for a gone folder does not.
+      if (!('previewKind' in file)) throw new Error(file.message)
       return file
     },
   })
