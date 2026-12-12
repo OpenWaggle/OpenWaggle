@@ -291,7 +291,8 @@ export async function acquireGitMutationFileLock(
 ) {
   const lock = gitMutationLockFile(gitDir)
   const report = (event: GitMutationLockEvent) => signals.report?.(event)
-  const noHead = await fs.access(path.join(gitDir, HEAD_FILE)).then(done, failureOf)
+  // lstat: a HEAD that is a link (core.preferSymlinkRefs) to a branch with no commit leads nowhere.
+  const noHead = await fs.lstat(path.join(gitDir, HEAD_FILE)).then(done, failureOf)
   if (noHead !== null) {
     report({ kind: 'not-locked', lock, ...noHead })
     return notLocked
