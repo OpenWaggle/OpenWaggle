@@ -39,3 +39,50 @@ export function buildComposerDraftContextKey(input: ComposerDraftContextInput) {
 export function buildPendingSessionDraftContextKey(sessionId: SessionId) {
   return `session:${String(sessionId)}:pending`
 }
+
+/** Where a draft sits in its Session, so another window can file it under its own key. */
+export interface SessionDraftPlace {
+  /** `pending`, `stash`, or the key's tail: `main`, `branch:<id>`, `node:<id>`, `draft:<id>`. */
+  readonly position: string
+  /** The project the key names; `null` for none (a Chat). */
+  readonly projectPath: string | null
+}
+
+const NO_PROJECT = 'no-project'
+const PROJECT_PREFIX = 'project:'
+
+/**
+ * The place of `contextKey` in `sessionId`, or `null` for a key of anything else. `stashKey` is the
+ * Session's Follow-up edit stash (`queuedMessageEditStashKey`).
+ */
+export function sessionDraftPlace(contextKey: string, sessionId: SessionId, stashKey: string) {
+  if (contextKey === buildPendingSessionDraftContextKey(sessionId)) {
+    const place: SessionDraftPlace = { position: 'pending', projectPath: null }
+    return place
+  }
+  if (contextKey === stashKey) {
+    const place: SessionDraftPlace = { position: 'stash', projectPath: null }
+    return place
+  }
+  const marker = `:session:${String(sessionId)}:`
+  const index = contextKey.indexOf(marker)
+  if (!contextKey.startsWith(PROJECT_PREFIX) || index < 0) return null
+  const project = contextKey.slice(PROJECT_PREFIX.length, index)
+  const place: SessionDraftPlace = {
+    position: contextKey.slice(index + marker.length),
+    projectPath: project === NO_PROJECT ? null : project,
+  }
+  return place
+}
+
+/** The key a draft at `place` has in this window, in the project this window knows. */
+export function sessionDraftContextKey(
+  sessionId: SessionId,
+  place: SessionDraftPlace,
+  stashKey: string,
+) {
+  if (place.position === 'pending') return buildPendingSessionDraftContextKey(sessionId)
+  if (place.position === 'stash') return stashKey
+  const projectKey = `${PROJECT_PREFIX}${normalizeProjectPath(place.projectPath)}`
+  return `${projectKey}:session:${String(sessionId)}:${place.position}`
+}

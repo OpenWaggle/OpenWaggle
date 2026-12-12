@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sessionIdOfPath } from '../useDesktopNotificationViewing'
+import { sessionIdOfPath } from '../session-route-path'
 
 describe('sessionIdOfPath', () => {
   it('reads the Session a route shows, and nothing for other pages', () => {

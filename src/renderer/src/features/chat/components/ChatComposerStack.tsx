@@ -8,11 +8,9 @@ import type { ExtensionContributionRegistryView } from '@shared/types/extensions
 import { useSessionFollowUpQueue } from '@/features/chat/hooks/useSessionFollowUpQueue'
 import { useBranchSummaryStore } from '@/features/chat/state/branch-summary-store'
 import { useIsFinishingRunStoppable } from '@/features/chat/state/run-finishing-store'
-import { BranchSummaryPrompt, Composer, QueuedMessages } from '@/features/composer/components'
+import { Composer } from '@/features/composer/components'
 import { useScopedComposerDrafts } from '@/features/composer/hooks'
-import { ExtensionAgentLoopStatusWidgets } from '@/features/extensions'
 import { WaggleCollaborationStatus as WaggleCollaborationStatusBanner } from '@/features/waggle/components'
-import { projectName } from '@/shared/lib/format'
 import { composerSendFailureDisposition } from '../hooks/composer-send-failure'
 import { useComposerSendGate } from '../hooks/useComposerSendGate'
 import { usePiSessionContinuationGate } from '../hooks/usePiSessionContinuationGate'
@@ -20,10 +18,8 @@ import { CHAT_CONTENT_FRAME_CLASS } from '../lib/chat-content-layout'
 import { getTimelineCompactionStatus, isCompactionRunning } from '../lib/compaction-lifecycle'
 import type { ChatComposerSectionState } from '../model'
 import { withInlineVisualizationContext } from '../state/inline-visualization-state'
-import { AgentCustomInteractionComposerFallback } from './AgentCustomInteractionComposerFallback'
-import { AgentInteractionComposerPrompt } from './AgentInteractionComposerPrompt'
 import { ChatComposerCommandPalette } from './ChatComposerCommandPalette'
-import { ChatComposerExtensionDialogs } from './ChatComposerExtensionDialogs'
+import { ChatComposerDock } from './ChatComposerDock'
 import { ComposerSessionSetupDock } from './ComposerSessionSetupDock'
 import { PiSessionContinuationPrompt } from './PiSessionContinuationPrompt'
 import { SessionAuthorizationModeMenu } from './SessionAuthorizationModeMenu'
@@ -46,12 +42,6 @@ const EMPTY_EXTENSION_PROJECT_PATHS: readonly string[] = []
 
 function noOp() {}
 
-function runStatusTone(status: ChatComposerSectionState['status']) {
-  if (status === 'streaming' || status === 'submitted') return 'running' as const
-  if (status === 'compacting' || status === 'retrying') return 'running' as const
-  return 'neutral' as const
-}
-
 /** A finishing Run offers Stop while its agent still works on, such as an extension's check. */
 function useComposerRunFinishing(
   status: ChatComposerSectionState['status'],
@@ -73,12 +63,6 @@ function canSteerQueuedMessages(section: ChatComposerSectionState) {
     section.status !== 'finishing' &&
     !isStandaloneManualCompaction
   )
-}
-
-/** Last path segment, so a project-scoped approval names somewhere the user recognises. */
-function projectDisplayName(projectPath: string | null) {
-  if (!projectPath) return null
-  return projectName(projectPath)
 }
 
 function branchSummaryComposerMode(
@@ -197,17 +181,7 @@ export function ChatComposerStack({
   onRespondAgentInteraction,
   ...sessionTree
 }: ChatComposerStackProps) {
-  const {
-    activeSessionId,
-    isLoading,
-    onSendWithWaggle,
-    onSteer,
-    onToast,
-    onSkipBranchSummary,
-    onSummarizeBranch,
-    onStartCustomBranchSummary,
-    onCancelBranchSummary,
-  } = section
+  const { activeSessionId, isLoading, onSendWithWaggle, onToast } = section
   const draftContextReady = useScopedComposerDrafts(activeSessionId)
   const { strip, guardedSend, sendBlockedReason } = useComposerSendGate({
     activeSessionId,
@@ -228,50 +202,23 @@ export function ChatComposerStack({
     <>
       <ComposerOverlays section={section} {...sessionTree} />
 
-      <div className={`${CHAT_CONTENT_FRAME_CLASS} pb-5`} data-chat-composer-form="true">
-        <QueuedMessages
-          sessionId={activeSessionId}
-          onSteer={onSteer}
-          isStreaming={canSteerQueuedMessages(section)}
-          onToast={onToast}
-        />
-        <BranchSummaryPrompt
-          onNoSummary={onSkipBranchSummary}
-          onSummarize={onSummarizeBranch}
-          onCustomSummary={onStartCustomBranchSummary}
-          onCancel={onCancelBranchSummary}
-        />
-        <AgentInteractionComposerPrompt
-          interactions={agentInteractions}
-          onRespond={onRespondAgentInteraction}
-          projectName={projectDisplayName(section.session?.projectPath ?? null)}
-        />
-        <AgentCustomInteractionComposerFallback
-          extensionProjectPaths={extensionProjectPaths}
-          extensionRegistry={extensionRegistry}
-          interactions={agentInteractions}
-          onRespond={onRespondAgentInteraction}
-        />
-        <ChatComposerExtensionDialogs
+      {/* The docked cards scroll between the transcript's 4.5rem and a composer that is always
+          whole (`docs/specs/session-pop-out.md`, "The chat surface at small sizes"). In a roomy
+          chat too: an opened question over an opened queue left the transcript 49px at 560 x 700
+          and 110% with touch. */}
+      <div
+        className={`${CHAT_CONTENT_FRAME_CLASS} flex min-h-0 flex-col pb-5 chat-short:pb-1`}
+        data-chat-composer-form="true"
+      >
+        <ChatComposerDock
           agentInteractions={agentInteractions}
+          canSteer={canSteerQueuedMessages(section)}
           extensionProjectPaths={extensionProjectPaths}
           extensionRegistry={extensionRegistry}
-          onRespond={onRespondAgentInteraction}
+          onRespondAgentInteraction={onRespondAgentInteraction}
+          section={section}
         />
-        <div className="contents" data-extension-run-status-host="true">
-          <ExtensionAgentLoopStatusWidgets
-            input={{
-              surface: 'status',
-              status: {
-                label: 'Run status',
-                tone: runStatusTone(section.status),
-              },
-            }}
-            projectPaths={extensionProjectPaths}
-            registry={extensionRegistry}
-          />
-        </div>
-        <div>
+        <div className="shrink-0">
           <ComposerSessionSetupDock section={section} strip={strip} />
           <Composer
             accessControl={

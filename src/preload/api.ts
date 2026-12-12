@@ -7,6 +7,7 @@ import { invoke, on, send } from './electron-transport'
 import { scheduledTasksApi } from './scheduled-tasks-api'
 import { sessionCreationApi } from './session-creation-api'
 import { sessionDataApi } from './session-data-api'
+import { sessionPopOutApi } from './session-pop-out-api'
 import { settingsApi } from './settings-api'
 import { startupApi } from './startup-api'
 import { worktreesApi } from './worktrees-api'
@@ -45,6 +46,7 @@ export const api: OpenWaggleApi = {
   onWorktreeLaunch: on('agent:worktree-launch'),
 
   ...settingsApi,
+  ...sessionPopOutApi,
   getMcpConfiguration: invoke('mcp:get-configuration'),
   setMcpServerEnabled: invoke('mcp:set-server-enabled'),
   setMcpServerExposure: invoke('mcp:set-server-exposure'),

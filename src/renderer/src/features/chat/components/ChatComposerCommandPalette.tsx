@@ -16,7 +16,10 @@ interface ChatComposerCommandPaletteProps {
 export function ChatComposerCommandPalette(props: ChatComposerCommandPaletteProps) {
   if (!props.open) return null
   return (
-    <div className="mx-auto w-full max-w-180 px-5 pb-2">
+    // In a small chat the transcript keeps 4.5rem, so the menu gives way instead and its list
+    // scrolls. It gives way before the composer's frame, which may not shrink past its composer:
+    // that frame shrinks only for its docked cards.
+    <div className="mx-auto w-full max-w-180 px-5 pb-2 chat-small:flex chat-small:min-h-0 chat-small:shrink-1000 chat-small:flex-col">
       <CommandPalette
         slashSkills={props.slashSkills}
         onSelectSkill={props.onSelectSkill}

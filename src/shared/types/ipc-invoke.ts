@@ -10,6 +10,7 @@ import type { IpcMcpInvokeChannelMap } from './ipc-invoke-mcp'
 import type { IpcPinnedSessionInvokeChannelMap } from './ipc-invoke-pins'
 import type { IpcProjectActionInvokeChannelMap } from './ipc-invoke-project-actions'
 import type { IpcScheduledTasksInvokeChannelMap } from './ipc-invoke-scheduled-tasks'
+import type { IpcSessionPopOutInvokeChannelMap } from './ipc-invoke-session-pop-out'
 import type { IpcWebSearchInvokeChannelMap } from './ipc-invoke-web-search'
 import type { IpcWorktreesInvokeChannelMap } from './ipc-invoke-worktrees'
 
@@ -26,4 +27,5 @@ export type IpcInvokeChannelMap = IpcCoreInvokeChannelMap &
   IpcWorktreesInvokeChannelMap &
   IpcDesktopNotificationsInvokeChannelMap &
   IpcWebSearchInvokeChannelMap &
+  IpcSessionPopOutInvokeChannelMap &
   IpcConfigInvokeChannelMap

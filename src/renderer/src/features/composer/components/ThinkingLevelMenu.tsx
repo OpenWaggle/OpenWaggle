@@ -1,7 +1,7 @@
 import { THINKING_LEVEL_LABELS } from '@shared/constants/thinking-level-labels'
 import type { ThinkingLevel } from '@shared/types/settings'
 import { Check, ChevronDown, Ellipsis } from 'lucide-react'
-import { useId } from 'react'
+import { type AriaAttributes, useId } from 'react'
 import { useSessionThinkingLevel } from '@/features/chat/hooks'
 import { useChatStore } from '@/features/chat/state'
 import { useComposerStore } from '@/features/composer/state/composer-store'
@@ -56,7 +56,7 @@ export function ThinkingLevelMenu() {
     })
   }
 
-  return (
+  const menu = (
     <Popover
       open={thinkingMenuOpen && canOpenThinkingMenu}
       onOpenChange={(open) => openMenu(open && canOpenThinkingMenu ? 'thinking' : null)}
@@ -96,6 +96,9 @@ export function ThinkingLevelMenu() {
       />
     </Popover>
   )
+  // With no model it has nothing to set: in a toolbar under 36rem it gives way to "Select model",
+  // which then shows whole.
+  return hasSelectedModel ? menu : <div className="@max-xl/composer-toolbar:hidden">{menu}</div>
 }
 
 interface ThinkingLevelTriggerProps {
@@ -118,12 +121,17 @@ function ThinkingLevelTrigger({
   onToggle,
 }: ThinkingLevelTriggerProps) {
   const reasonId = useId()
+  // Set here: Popover adds both to its trigger element, which is this component, not the button.
+  const menuState: Pick<AriaAttributes, 'aria-haspopup' | 'aria-expanded'> = {
+    'aria-haspopup': 'menu',
+    'aria-expanded': open && canOpen,
+  }
   return (
     <>
       <Button
         aria-label={`Thinking level: ${label}`}
         variant="unstyled"
-        type="button"
+        {...menuState}
         onClick={() => {
           if (canOpen) onToggle(!open)
         }}
@@ -176,7 +184,8 @@ function ThinkingLevelOptions({
       aria-checked={effectiveThinkingLevel === level}
       className={cn(
         DENSE_MENU_ITEM_CLASS,
-        'min-h-8 justify-between py-1 text-xs',
+        // 40px rows with touch, as every chat menu has them: this utility outranks that base rule.
+        'min-h-8 justify-between py-1 text-xs pointer-coarse:min-h-touch',
         effectiveThinkingLevel === level ? 'bg-bg-active text-text-primary' : 'text-text-secondary',
       )}
     >

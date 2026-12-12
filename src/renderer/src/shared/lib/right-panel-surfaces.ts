@@ -50,6 +50,12 @@ export interface RightPanelController {
   /** Shows the Right panel on its remembered surface, or closes it when open. */
   readonly togglePanel: () => void
   readonly closePanel: () => void
+  /**
+   * A window with no Terminal of its own, the Session pop-out, takes the Terminal toggle here and
+   * gives its Session back with the Terminal open. The main window leaves it out and toggles its
+   * own (`useTerminalCommands`).
+   */
+  readonly toggleTerminal?: () => void
 }
 
 let controller: RightPanelController | null = null
@@ -81,4 +87,12 @@ export function toggleRightPanel() {
 
 export function closeRightPanel() {
   controller?.closePanel()
+}
+
+/** Hands the Terminal toggle to a window with no Terminal of its own; false when this one has. */
+export function toggleTerminalElsewhere() {
+  const toggleTerminal = controller?.toggleTerminal
+  if (toggleTerminal === undefined) return false
+  toggleTerminal()
+  return true
 }

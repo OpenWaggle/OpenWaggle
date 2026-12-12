@@ -16,6 +16,7 @@ function setup() {
     persistActiveRuns: vi.fn(async () => undefined),
     cleanupTerminals: vi.fn<() => Promise<void>>(async () => undefined),
     disposeRuntime: vi.fn(async () => undefined),
+    quitCancelled: vi.fn(),
   }
   registerAppQuitCleanup(input)
   const handler = mocks.on.mock.calls[0]?.[1]
@@ -57,6 +58,8 @@ describe('app quit cleanup ownership', () => {
     await vi.waitFor(() => expect(mocks.showErrorBox).toHaveBeenCalledOnce())
     expect(mocks.quit).not.toHaveBeenCalled()
     expect(subject.input.disposeRuntime).not.toHaveBeenCalled()
+    // The quit is over, so a Session pop-out holds its close again.
+    expect(subject.input.quitCancelled).toHaveBeenCalledOnce()
     subject.quit()
     await vi.waitFor(() => expect(mocks.quit).toHaveBeenCalledOnce())
     expect(subject.input.cleanupTerminals).toHaveBeenCalledTimes(2)
@@ -70,6 +73,7 @@ describe('app quit cleanup ownership', () => {
     expect(subject.input.cleanupTerminals).toHaveBeenCalledOnce()
     expect(subject.input.disposeRuntime).toHaveBeenCalledOnce()
     expect(mocks.showErrorBox).not.toHaveBeenCalled()
+    expect(subject.input.quitCancelled).not.toHaveBeenCalled()
   })
 
   it('can retry after hidden automation blocks the shutdown error dialog', async () => {

@@ -232,6 +232,14 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     group: 'Navigation',
     scope: 'global',
   },
+  {
+    command: 'session.popOut',
+    label: 'Pop out session',
+    description:
+      'Move the open session into a small window above other apps, or return it to the app',
+    group: 'Navigation',
+    scope: 'global',
+  },
 ]
 
 export function shortcutWhenForScope(scope: ShortcutDefinition['scope']) {

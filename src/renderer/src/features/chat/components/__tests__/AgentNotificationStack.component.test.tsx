@@ -3,6 +3,7 @@ import { SessionId } from '@shared/types/brand'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useCallback } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ChatSurfaceSizeContext } from '@/shared/hooks/useChatSurfaceSize'
 import type { AgentInteractionEvent } from '../../lib/types-chat-row'
 import { useAgentLoopEventStore } from '../../state/agent-loop-event-store'
 import { AgentNotificationStack } from '../AgentNotificationStack'
@@ -72,6 +73,15 @@ describe('AgentNotificationStack', () => {
     const stack = screen.getByLabelText('Agent notifications')
     expect(within(stack).getByText('Notification')).toBeInTheDocument()
     expect(within(stack).getByText('Ponytail loaded: full')).toBeInTheDocument()
+  })
+
+  // In a 400px high Session pop-out a long notice covered the composer until it was dismissed.
+  it('scrolls a long message inside its card', () => {
+    render(<AgentNotificationStack events={[notice({ id: 'n1', level: 'warning' })]} />)
+
+    const message = within(screen.getByLabelText('Agent notifications')).getByText('n1')
+    expect(message).toHaveAttribute('data-notification-message')
+    expect(message).toHaveClass('overflow-y-auto')
   })
 
   it('lets an informational notice go after five seconds of focused time', () => {
@@ -263,13 +273,69 @@ describe('AgentNotificationStack', () => {
     render(<AgentNotificationStack events={[notice({ id: 'n1', level: 'info' })]} />)
 
     const stack = screen.getByLabelText('Agent notifications')
-    fireEvent.mouseEnter(stack)
+    fireEvent.pointerEnter(stack, { pointerType: 'mouse' })
 
     act(() => {
       vi.advanceTimersByTime(6000)
     })
 
     expect(within(stack).getByText('Notification')).toBeInTheDocument()
+  })
+
+  // A narrow chat shows the newest notice, and how many wait behind it.
+  it('shows one notice in a narrow chat, and how many more wait', () => {
+    render(
+      <ChatSurfaceSizeContext value={{ narrow: true, short: false }}>
+        <AgentNotificationStack
+          events={[
+            notice({ id: 'e1', level: 'error', timestamp: 3 }),
+            notice({ id: 'e2', level: 'error', timestamp: 2 }),
+            notice({ id: 'e3', level: 'error', timestamp: 1 }),
+          ]}
+        />
+      </ChatSurfaceSizeContext>,
+    )
+
+    const stack = screen.getByLabelText('Agent notifications')
+    expect(within(stack).getByText(/^e1$/)).toBeInTheDocument()
+    expect(within(stack).queryByText(/^e2$/)).not.toBeInTheDocument()
+    expect(within(stack).getByRole('button', { name: '2 more behind' })).toBeInTheDocument()
+  })
+
+  // A touch enters the stack just before its tap, which expanded it, and the tap on "N more behind"
+  // then folded it back.
+  it('opens on a tap of "N more behind"', () => {
+    render(
+      <ChatSurfaceSizeContext value={{ narrow: true, short: false }}>
+        <AgentNotificationStack
+          events={[
+            notice({ id: 'e1', level: 'error', timestamp: 2 }),
+            notice({ id: 'e2', level: 'error', timestamp: 1 }),
+          ]}
+        />
+      </ChatSurfaceSizeContext>,
+    )
+    const stack = screen.getByLabelText('Agent notifications')
+
+    fireEvent.pointerEnter(stack, { pointerType: 'touch' })
+    fireEvent.click(within(stack).getByRole('button', { name: '1 more behind' }))
+
+    expect(within(stack).getByText(/^e2$/)).toBeInTheDocument()
+  })
+
+  it('opens while a mouse is over it', () => {
+    render(
+      <AgentNotificationStack
+        events={[1, 2, 3, 4].map((n) =>
+          notice({ id: `e${String(n)}`, level: 'error', timestamp: 5 - n }),
+        )}
+      />,
+    )
+    const stack = screen.getByLabelText('Agent notifications')
+
+    fireEvent.pointerEnter(stack, { pointerType: 'mouse' })
+
+    expect(within(stack).getByText(/^e4$/)).toBeInTheDocument()
   })
 
   it('renders nothing when there are no notifications', () => {

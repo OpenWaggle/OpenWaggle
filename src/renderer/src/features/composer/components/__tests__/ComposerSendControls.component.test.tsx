@@ -45,4 +45,13 @@ describe('ComposerSendControls', () => {
     expect(screen.getByTitle('Cancel')).toBeInTheDocument()
     expect(screen.queryByText('Finishing…')).toBeNull()
   })
+
+  // Icon buttons named by their tooltip alone read as unnamed to a tool that reads the label or the
+  // text.
+  it('names Send and Cancel with a label as well as a tooltip', () => {
+    render(<ComposerSendControls isLoading canSend onSend={vi.fn()} onCancel={vi.fn()} />)
+
+    expect(screen.getByTitle('Add message')).toHaveAttribute('aria-label', 'Add message')
+    expect(screen.getByTitle('Cancel')).toHaveAttribute('aria-label', 'Cancel the Run')
+  })
 })

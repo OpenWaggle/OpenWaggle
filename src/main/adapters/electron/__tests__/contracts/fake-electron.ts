@@ -53,6 +53,11 @@ export function fakeElectron() {
   }
   const fetched: string[] = []
   const netState = { fetched }
+  const workArea = { x: 0, y: 25, width: 1440, height: 875 }
+  const screenState = {
+    displays: [{ id: 1, workArea }],
+    primaryId: 1,
+  }
 
   function ownerAndOptions(first: unknown, second: unknown) {
     return first instanceof FakeBrowserWindow
@@ -82,6 +87,12 @@ export function fakeElectron() {
     Menu: FakeMenu,
     Notification: FakeNotification,
     webContents: { fromId: webContentsFromId },
+    screen: {
+      getPrimaryDisplay: () =>
+        screenState.displays.find((display) => display.id === screenState.primaryId) ??
+        screenState.displays[0],
+      getAllDisplays: () => [...screenState.displays],
+    },
     nativeImage: {
       createFromBuffer: (buffer: Buffer) => new FakeNativeImage(buffer),
       createFromBitmap: (buffer: Buffer) =>
@@ -206,6 +217,8 @@ export function fakeElectron() {
     protocolState,
     ipcState,
     netState,
+    /** The displays, each with its work area, and which one is primary. */
+    screenState,
     lastPopup,
     notifications: FakeNotification,
     menus: FakeMenu,

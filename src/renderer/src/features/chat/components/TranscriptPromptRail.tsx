@@ -108,9 +108,10 @@ export function TranscriptPromptRail(input: PromptRailInput) {
   if (!shown || items.length < host.minPrompts) return null
   const activeKey = active === null ? undefined : items[active.index]
   return (
+    // A coarse pointer has no room for touch-sized markers: the transcript scrolls instead.
     <nav
       aria-label="User messages"
-      className="prompt-rail absolute top-1/2 left-3 z-20 flex -translate-y-1/2 flex-col"
+      className="prompt-rail absolute top-1/2 left-3 z-20 flex -translate-y-1/2 flex-col pointer-coarse:hidden"
     >
       <PromptRailMarkers id={id} count={items.length} rail={rail} />
       {active !== null && activeKey !== undefined ? (

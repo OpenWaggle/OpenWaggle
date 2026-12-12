@@ -23,6 +23,12 @@ import { chatRoutePanelRequestKey, useRoutePanelClaim } from './-right-sidebar-c
 import { isExtensionRightSidebarPanel, resolveChatRightSidebarPanel } from './-right-sidebar-panel'
 import type { ChatExtensionSidePanelTarget } from './-route-search'
 
+// The Session pop-out takes the Session route's panel navigation from here, not from the actions
+// module: reaching this module too keeps the welcome route, the Session route and the pop-out on
+// one chunk of route code, where a pop-out that reached only part of it split it in two (one more
+// request before every chat is ready).
+export { useChatSessionSidebarActions } from './-chat-route-surface-actions'
+
 // The route's right sidebar (diff, files, Hive, Session tree, resources, change requests,
 // extension panels) renders only while it is open, so its panels load on first open instead of
 // with the chat (renderer-load B8).

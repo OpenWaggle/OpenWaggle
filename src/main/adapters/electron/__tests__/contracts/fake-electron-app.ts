@@ -28,6 +28,8 @@ export class FakeApp extends EventEmitter {
   dockIcon: string | null = null
   appUserModelId: string | null = null
   readonly defaultProtocolClients: string[] = []
+  /** Each `app.focus()` call's options, in order. */
+  readonly appFocusCalls: ({ readonly steal: boolean } | undefined)[] = []
   readonly loginItems = new Map<string, boolean>()
   readonly dock = { setIcon: (icon: string) => void (this.dockIcon = icon) }
   readonly commandLine = {
@@ -100,6 +102,9 @@ export class FakeApp extends EventEmitter {
   setBadgeCount(count: number) {
     this.badgeCount = count
     return true
+  }
+  focus(options?: { readonly steal: boolean }) {
+    this.appFocusCalls.push(options)
   }
   setActivationPolicy(policy: string) {
     this.activationPolicy = policy

@@ -1,6 +1,7 @@
 import type { SessionBranchId } from '@shared/types/brand'
 import { useNavigate } from '@tanstack/react-router'
 import { useChat } from '@/features/chat/hooks/useChat'
+import { draftSessionAllowed, handOffNewSession } from '../state/session-selection-guard'
 import { useComposerModel } from '@/features/composer/hooks'
 import { useGit } from '@/features/git/hooks'
 import { useProject, useSessionNav } from '@/features/sessions/hooks'
@@ -50,8 +51,15 @@ export function useChatPanelEnvironment() {
     refreshGitBranches: git.refreshBranches,
   })
 
+  // A Session pop-out starts no new session: the project picked there opens one in the main
+  // window, and this window's composer and saved open project stay as they are.
   async function handleOpenProject() {
     try {
+      if (!draftSessionAllowed()) {
+        const path = await project.selectFolder()
+        if (path) handOffNewSession(path)
+        return
+      }
       await sessionNav.handleOpenProject()
       void navigate({ to: '/' })
     } catch (error) {
@@ -61,6 +69,7 @@ export function useChatPanelEnvironment() {
 
   async function handleSelectProjectPath(path: string) {
     try {
+      if (handOffNewSession(path)) return
       await sessionNav.handleSelectProjectPath(path)
       void navigate({ to: '/' })
     } catch (error) {

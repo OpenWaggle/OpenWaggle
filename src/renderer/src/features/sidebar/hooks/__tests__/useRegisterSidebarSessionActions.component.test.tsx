@@ -8,7 +8,14 @@ import {
 import { useRegisterSidebarSessionActions } from '../useRegisterSidebarSessionActions'
 
 function handlers() {
-  return { select: vi.fn(), delete: vi.fn(), archive: vi.fn(), clone: vi.fn(), togglePin: vi.fn() }
+  return {
+    select: vi.fn(),
+    delete: vi.fn(),
+    archive: vi.fn(),
+    clone: vi.fn(),
+    togglePin: vi.fn(),
+    popOut: vi.fn(),
+  }
 }
 
 afterEach(() => vi.restoreAllMocks())

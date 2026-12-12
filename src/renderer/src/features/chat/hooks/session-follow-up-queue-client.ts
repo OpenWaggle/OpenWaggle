@@ -59,12 +59,18 @@ export function mutateMayStartRun(sessionId: SessionId, command: SessionControlM
 
 /**
  * Binds a Follow-up edit hold this user holds to this window, so it renews the hold and releases
- * it when the window closes; `false` when the Host no longer has the hold.
+ * it when the window closes; `false` when the Host no longer has the hold. The channel takes the
+ * three names and nothing else, so a whole edit from `resumeEdit` is cut down to them here (its
+ * `queueRevision` made the main process refuse every adoption).
  */
 export function adoptHeldEdit(hold: {
   readonly sessionId: string
   readonly followUpId: string
   readonly holdId: string
 }) {
-  return api.adoptFollowUpEdit(hold)
+  return api.adoptFollowUpEdit({
+    sessionId: hold.sessionId,
+    followUpId: hold.followUpId,
+    holdId: hold.holdId,
+  })
 }

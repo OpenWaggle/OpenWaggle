@@ -2,6 +2,8 @@ import type { FileSuggestion } from '@shared/types/composer'
 import { FileText, Folder } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
+import { usePressElsewhereCloses } from '@/shared/hooks/usePressElsewhereCloses'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
@@ -25,6 +27,14 @@ export function MentionTypeaheadDropdown({
   onClose,
 }: MentionTypeaheadDropdownProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  // The list hangs from the caret, so near a narrow window's right edge it moves left.
+  const noAnchorElement = useRef<Element>(null)
+  useKeepPanelInsideWindow({
+    enabled: items.length > 0,
+    panelRef: containerRef,
+    anchorRef: noAnchorElement,
+    anchorPoint: position,
+  })
 
   useEffect(() => {
     const highlighted = containerRef.current?.children[highlightIndex]
@@ -33,20 +43,7 @@ export function MentionTypeaheadDropdown({
     }
   }, [highlightIndex])
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target
-      if (
-        containerRef.current &&
-        target instanceof Node &&
-        !containerRef.current.contains(target)
-      ) {
-        onClose()
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [onClose])
+  usePressElsewhereCloses(containerRef, onClose)
 
   if (items.length === 0) return null
 

@@ -122,6 +122,17 @@ describe('composer slash extension contributions', () => {
     })
   })
 
+  // In a small chat the menu did not give way, and pushed the composer out.
+  it('is a column that may shrink in a small chat, its list scrolling', () => {
+    renderPalette()
+
+    expect(screen.getByRole('menu', { name: 'Slash command menu' })).toHaveClass(
+      'chat-small:flex',
+      'chat-small:min-h-0',
+      'chat-small:flex-col',
+    )
+  })
+
   it('keeps filtering in the composer instead of rendering a second search input', () => {
     renderPalette()
     expect(screen.queryByPlaceholderText('Search')).not.toBeInTheDocument()

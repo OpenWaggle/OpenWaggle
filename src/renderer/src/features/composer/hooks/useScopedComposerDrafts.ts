@@ -9,6 +9,7 @@ import {
   buildPendingSessionDraftContextKey,
 } from '../lib/composer-draft-context'
 import { setEditorDraft } from '../lib/lexical-utils'
+import { carryDraftsToMovedProject } from './moved-session-drafts'
 
 type SessionStoreState = ReturnType<typeof useSessionStore.getState>
 type ActiveWorkspace = SessionStoreState['activeWorkspace']
@@ -58,6 +59,9 @@ export function useScopedComposerDrafts(activeSessionId: SessionId | null) {
     // Lexical batches edits. Commit them through SyncPlugin before taking the draft
     // snapshot or changing its owner, otherwise hydration can overwrite a pending edit.
     previous.lexicalEditor?.read(() => undefined)
+    // The Session moved to another project: what is written moves with it, still shown.
+    const previousKey = previous.activeDraftContextKey
+    if (carryDraftsToMovedProject(activeSessionId, previousKey, contextKey)) return
     const store = useComposerStore.getState()
 
     const pendingIsActive = store.activeDraftContextKey === pendingContextKey
@@ -96,7 +100,7 @@ export function useScopedComposerDrafts(activeSessionId: SessionId | null) {
       currentDraftOverride(),
     )
     syncEditorDraft(appliedDraft)
-  }, [contextKey, pendingContextKey])
+  }, [activeSessionId, contextKey, pendingContextKey])
 
   useEffect(() => {
     return () => {

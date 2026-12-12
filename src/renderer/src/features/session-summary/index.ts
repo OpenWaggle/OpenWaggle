@@ -22,6 +22,7 @@ export {
 } from './model/session-summary-layout'
 export type { SessionSummaryPanelState } from './state/session-summary-ui-store'
 export {
+  isSessionSummaryPanelShown,
   isSessionSummaryPanelVisible,
   useSessionSummaryUIStore,
 } from './state/session-summary-ui-store'

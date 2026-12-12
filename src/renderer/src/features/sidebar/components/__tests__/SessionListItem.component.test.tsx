@@ -41,6 +41,7 @@ const NOOP_ACTIONS = {
   clone: vi.fn(),
   markUnread: vi.fn(),
   togglePin: vi.fn(),
+  popOut: vi.fn(),
 }
 
 function renderSessionItem(options?: {
@@ -54,6 +55,7 @@ function renderSessionItem(options?: {
     onMarkUnread: vi.fn(),
     onSelect: vi.fn(),
     onTogglePin: vi.fn(),
+    onPopOut: vi.fn(),
   }
 
   render(
@@ -67,6 +69,7 @@ function renderSessionItem(options?: {
         clone: callbacks.onClone,
         markUnread: callbacks.onMarkUnread,
         togglePin: callbacks.onTogglePin,
+        popOut: callbacks.onPopOut,
       }}
     />,
   )

@@ -57,8 +57,13 @@ async function launchApp(profile: ScratchProfile, projectPath: string) {
   })
   const page = await closingOnFailure(app, async () => {
     const firstWindow = await app.firstWindow()
+    // The main window, the first one the app opened: with a Session pop-out open, the first window
+    // Electron lists may be the pop-out.
     await app.evaluate(async ({ BrowserWindow }, { width, height }) => {
-      BrowserWindow.getAllWindows()[0]?.setBounds({ width, height })
+      BrowserWindow.getAllWindows()
+        .filter((window) => !window.webContents.getURL().includes('window=pop-out'))
+        .toSorted((first, second) => first.id - second.id)[0]
+        ?.setBounds({ width, height })
     }, WINDOW_SIZE)
     await expect(firstWindow.getByRole('button', { name: 'New session' }).first()).toBeVisible()
     const runtime = await firstWindow.evaluate(() => ({

@@ -8,7 +8,8 @@ import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 import { useWorkspaceFileEditing } from '../hooks/useWorkspaceFileEditing'
 import { WorkspaceFileEditorContent } from './WorkspaceFileEditorContent'
-import { WorkspaceFileEditorToolbar, workspaceEncodingLabel } from './WorkspaceFileEditorToolbar'
+import { workspaceEncodingLabel } from './WorkspaceEncodingMenu'
+import { WorkspaceFileEditorToolbar } from './WorkspaceFileEditorToolbar'
 
 export function WorkspaceFileEditor({
   projectPath,

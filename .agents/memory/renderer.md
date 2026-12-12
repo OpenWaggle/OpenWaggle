@@ -1,8 +1,8 @@
 # Renderer
 
 Renderer behaviour outside the transcript: composer drafts and attachments, sidebar rows
-and Git indicators, the Session Summary, focus and accessibility, shortcuts and menus, the
-React Compiler, renderer startup, and Electron QA routing tips.
+and Git indicators, the Session Summary, focus and accessibility, shortcuts, the React Compiler,
+renderer startup, and Electron QA routing tips. Menus and popovers are in `menus-and-popovers.md`.
 Load when touching `src/renderer/src/` (composer, sidebar, session-summary, shell, settings UI).
 
 ## Renderer And Session Memory
@@ -122,10 +122,6 @@ Showing no Session supersedes the reads in flight and drops their flights (`show
 Focus stays where the user was on a switch. `RightSidebarLayout` skips its open-focus when `focusScopeKey` changed in the same commit, and a panel that arrives with its Session (`usePanelAutoFocusAllowed`, `RightSidebarAutoFocusContext`) does not take focus on mount; the Session Tree's first-row focus honours it.
 
 `useDiffPanelDiffs` remembers the last diff each scope (working path, scope kind, base ref) settled on, 16 kept (`diff-panel-diffs-state.ts`), and derives the shown state from its key during render, so a remount or a switch back paints it at once and a switch to an unseen scope shows its own spinner, never the previous scope's files. A same-scope refresh keeps the diff mounted (workspace-files-and-syntax memory), and a failed read forgets the scope's entry. What still shows ~300 ms on a Changes remount is the code view's own readiness (`useDiffCodeViewReady`), not data. The route sidebar's Suspense fallback names the panel it loads ("Loading Session Tree…"), not "Loading diff…". Rail order, pins, New acknowledgements and Session memory persist in `openwaggle:right-panel-rail:v1`; the first extension listing is acknowledged silently so panels installed before the rail are not all "New".
-
-## The menu role and its keyboard model are one decision
-
-`role="menu"` with `role="menuitemradio"` children tells a screen reader to use arrow keys. Declaring it on a panel of plain buttons produces a menu that is operable by Tab and Enter but announces a model that does not exist, which is worse than announcing nothing. `useMenuKeyboard` in `src/renderer/src/shared/hooks/` holds the model and `Popover` switches it on with the role, so the two cannot be declared separately. Items are found in the DOM rather than registered by each call site, because a menu's items are arbitrary children.
 
 ## Update status lives in the sidebar footer, not a toast
 

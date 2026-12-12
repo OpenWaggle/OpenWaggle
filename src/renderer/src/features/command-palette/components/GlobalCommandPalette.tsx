@@ -20,6 +20,7 @@ import { TextInput } from '@/shared/ui/TextInput'
 import { useCommandListHighlight } from '../hooks/useCommandListHighlight'
 import { useGlobalCommandActions } from '../hooks/useGlobalCommandActions'
 import { useGlobalExtensionActions } from '../hooks/useGlobalExtensionActions'
+import { usePopOutCommandItems } from '../hooks/usePopOutCommandItems'
 import { nextEnabledCommandIndex } from '../lib/command-palette-navigation'
 import {
   createExtensionCommandItems,
@@ -108,6 +109,7 @@ export function GlobalCommandPalette({
   const extensionActions = useGlobalExtensionActions({ projectPath, sessionId })
   const projectActionItems = useProjectActionItems(settings.shortcutRules, close)
   const runningTerminalCounts = useRunningTerminalCounts()
+  const popOutItems = usePopOutCommandItems(viewedSessionId, settings, actions.finish)
   const [query, setQuery] = useState('')
   const { data: extensionContributions = null } = useQuery(
     extensionContributionsQueryOptions(projectPath ? [projectPath] : [], { sessionId }),
@@ -150,6 +152,7 @@ export function GlobalCommandPalette({
       },
       { chat },
     ),
+    ...popOutItems,
     ...panelItems,
     ...projectActionItems,
     ...createRecentProjectItems(settings, sessions, actions),

@@ -7,6 +7,7 @@ import { useGit } from '@/features/git/hooks'
 import { terminalOwnerContext, useTerminalCommands } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { toggleTerminalElsewhere } from '@/shared/lib/right-panel-surfaces'
 import { useUIStore } from '@/shell/ui-store'
 import { useSessionResourceCatalog } from '../hooks/useSessionResources'
 import {
@@ -60,6 +61,13 @@ function useSessionChangeRequestAccess(input: SessionSummaryHubInput, enabled: b
     onOpenInspector: input.onOpenChangeRequest ?? (() => {}),
   })
   return { changeRequestOpener, sourceControlTerminal: sessionTerminal(session) }
+}
+
+/** The Session pop-out has no Terminal: its controller gives the Session back with one open. */
+function summaryTerminalToggle(toggleTerminal: () => void) {
+  return () => {
+    if (!toggleTerminalElsewhere()) toggleTerminal()
+  }
 }
 
 /** The loaded branch list, only while it belongs to the repository on screen. */
@@ -157,7 +165,7 @@ function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisi
       onOpenDiff: input.onOpenDiff,
       onCreateChangeRequest: () => setComposerOpen(true),
       ...changeRequestAccess,
-      onToggleTerminal: toggleTerminal,
+      onToggleTerminal: summaryTerminalToggle(toggleTerminal),
       onRefreshBranches: () => void git.refreshBranches(git.repositoryPath),
       onRefreshVcsStatus: () => void combined.refresh(),
       onRecheckSourceControl: recheckSourceControl,

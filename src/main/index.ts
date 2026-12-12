@@ -56,6 +56,7 @@ import { forwardSessionLinksFromBackgroundProcess } from './session-link-forward
 import { sessionLinkHost } from './session-link-host'
 import { installSessionLinkProtocol } from './session-link-protocol'
 import { requestOpenSessionLink } from './session-link-requests'
+import { sessionPopOutQuitCancelled } from './session-pop-out-access'
 import { createStartupMark } from './startup-timing'
 import { startTopLevelCli, type TopLevelCliLaunch } from './top-level-cli-entry'
 
@@ -125,10 +126,11 @@ async function registerIpcHandlersOnce(startup: GuiStartupCoordinator) {
     return
   }
 
-  const [ipcHandlersModule, agentHandlerModule, startupHandlerModule] = await Promise.all([
+  const [ipcHandlersModule, agentHandlerModule, startupHandlerModule, popOut] = await Promise.all([
     importIpcHandlersModule(),
     importAgentHandlerModule(),
     import('./ipc/startup-handler'),
+    import('./session-pop-out-startup'),
   ])
 
   ipcHandlersRegistered = true
@@ -138,6 +140,15 @@ async function registerIpcHandlersOnce(startup: GuiStartupCoordinator) {
   startupHandlerModule.registerStartupHandlers(startup)
   // Registered before the backend is ready; they wait at the backend gate until it is.
   ipcHandlersModule.registerAllIpcHandlers()
+  popOut.startSessionPopOut({
+    revealMainWindow: mainWindowLifecycle.reveal,
+    appIconPath,
+    openLink,
+    parkFollowUpEditHolds: ipcHandlersModule.parkFollowUpEditHolds,
+    releaseParkedFollowUpEditHolds: ipcHandlersModule.releaseParkedFollowUpEditHolds,
+    handOverParkedFollowUpEditHolds: ipcHandlersModule.handOverParkedFollowUpEditHolds,
+    windowPageCheck: ipcHandlersModule.windowPageCheck,
+  })
 }
 
 async function persistActiveRunsBeforeQuit() {
@@ -251,6 +262,7 @@ function registerAppLifecycle() {
 
   registerAppQuitCleanup({
     disposeAutoUpdater: disposeGuiAutoUpdater,
+    quitCancelled: sessionPopOutQuitCancelled,
     persistActiveRuns: persistActiveRunsBeforeQuit,
     cleanupTerminals: async () => {
       const cleanupDesktopServices = guiDesktopServicesCleanup()

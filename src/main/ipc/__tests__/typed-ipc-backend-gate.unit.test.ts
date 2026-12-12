@@ -61,6 +61,20 @@ describe('requests the backend gate holds while startup runs (A-F2)', () => {
     await expect(result).resolves.toEqual({ ok: true })
   })
 
+  // A Session route waits for it, and only the main process knows it.
+  it('answers which Session is popped out before the backend is ready', async () => {
+    typedHandle('session-pop-out:get-state', () => Effect.succeed({ sessionId: null }))
+    const registeredHandler = required(
+      ipcMainHandleMock.mock.calls[0],
+      'ipcMainHandleMock call 0',
+    )[1]
+
+    await expect(registeredHandler({ sender: new FakeSender() })).resolves.toEqual({
+      sessionId: null,
+    })
+    releaseGuiBackendGate()
+  })
+
   it('drops a held request whose window reloaded or closed before the backend was ready', async () => {
     const handler = vi.fn(() => Effect.succeed(okResult()))
     typedHandle('settings:update', handler)

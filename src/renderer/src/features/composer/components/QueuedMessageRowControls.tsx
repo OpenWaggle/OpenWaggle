@@ -34,7 +34,10 @@ export function QueuedMessageRowControls({
   const dismissUnavailable = edit.phase !== null && edit.phase !== 'editing'
 
   return (
-    <div className="flex items-center gap-1">
+    // A coarse pointer makes each control a whole touch target, 40px, rather than widening the gaps.
+    // They wrap where they do not fit side by side: Steer, Send as me, Edit and Dismiss are 269px
+    // with touch, wider than a paused row on a 320px phone page, which clipped Dismiss.
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-1 pointer-coarse:gap-2">
       {/* The Host refuses to promote a message while it is being edited. */}
       {isStreaming && !held ? (
         <Button
@@ -43,7 +46,7 @@ export function QueuedMessageRowControls({
           onClick={() => actions.onSteer(item.id)}
           disabled={attention}
           title={attention ? 'Send this message as you before steering it.' : undefined}
-          className="flex items-center gap-1 rounded-md bg-accent/8 px-2 py-1"
+          className="flex items-center gap-1 rounded-md bg-accent/8 px-2 py-1 pointer-coarse:min-h-touch"
         >
           <ArrowUp className="size-3 text-accent" />
           <span className="text-xs font-semibold text-accent">Steer</span>
@@ -63,10 +66,11 @@ export function QueuedMessageRowControls({
               ? 'Send this message now under your own access. It keeps showing who queued it.'
               : 'Send this message in its turn under your own access. It keeps showing who queued it.'
           }
-          className="flex items-center gap-1 rounded-md bg-accent/8 px-2 py-1 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className="flex items-center gap-1 rounded-md bg-accent/8 px-2 py-1 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:min-h-touch"
         >
           <Send className="size-3 text-accent" />
-          <span className="text-xs font-semibold text-accent">Send as me</span>
+          {/* One line: it wrapped to "Send / as me" on a 320px phone page with touch. */}
+          <span className="text-xs font-semibold whitespace-nowrap text-accent">Send as me</span>
         </Button>
       ) : null}
       {item.editable ? (
@@ -80,7 +84,7 @@ export function QueuedMessageRowControls({
           aria-disabled={editUnavailable}
           aria-label={`Edit queued message: ${label}`}
           title={held ? 'This message is being edited' : 'Edit'}
-          className="justify-center aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className="justify-center aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:size-touch"
         >
           <Pencil className="size-3" />
         </Button>
@@ -92,7 +96,9 @@ export function QueuedMessageRowControls({
           if (!dismissUnavailable) actions.onDismiss(item.id)
         }}
         aria-disabled={dismissUnavailable}
-        className="rounded-md px-1.5 py-1 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        // Named for its message, as Edit is: its tooltip alone was its name.
+        aria-label={`Dismiss queued message: ${label}`}
+        className="rounded-md px-1.5 py-1 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:flex pointer-coarse:size-touch pointer-coarse:items-center pointer-coarse:justify-center"
         title="Dismiss"
       >
         <Trash2 className="size-3 text-text-muted hover:text-text-primary" />

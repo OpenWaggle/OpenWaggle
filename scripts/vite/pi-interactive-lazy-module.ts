@@ -1,6 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from 'vite'
+import { comparablePath } from './comparable-path'
 import {
   PI_INTERACTIVE_MODULE_FILE_NAME,
   PI_INTERACTIVE_PEER_PACKAGES,
@@ -43,11 +44,6 @@ export function piDistDirectory() {
     path.resolve('node_modules/@earendil-works/pi-coding-agent/package.json'),
   )
   return path.join(path.dirname(manifest), 'dist')
-}
-
-/** An absolute path as text that is the same on every OS, as Vite writes a module id. */
-export function comparablePath(file: string) {
-  return path.posix.normalize(file.replaceAll('\\', '/'))
 }
 
 /**

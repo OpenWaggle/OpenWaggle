@@ -3,6 +3,7 @@ import { SessionId } from '@shared/types/brand'
 import { IDLE_ROW_COLOR_VAR } from '@shared/types/session-status'
 import { Bot, ChessQueen, Pickaxe } from 'lucide-react'
 import { useState } from 'react'
+import { useIsSessionPoppedOut } from '@/features/session-pop-out'
 import { useSessionStore } from '@/features/sessions/state'
 import { SessionItemContextMenu } from '@/features/sidebar/components'
 import { usePinnedSessionsStore } from '@/features/sidebar/state'
@@ -217,6 +218,9 @@ export function HiveWorkspaceCell({ view }: { readonly view: HiveRowView }) {
 }
 
 export function HiveStateCell({ view }: { readonly view: HiveRowView }) {
+  // A Worker has no sidebar row, so this is where the main window says it is in its own window
+  // (`docs/specs/session-pop-out.md`).
+  const poppedOut = useIsSessionPoppedOut(view.sessionId)
   return (
     <span
       className={cn(
@@ -225,6 +229,12 @@ export function HiveStateCell({ view }: { readonly view: HiveRowView }) {
       )}
       title={view.state.hint}
     >
+      {poppedOut ? (
+        <span data-qa="hive-row-popped-out" className="font-semibold text-accent">
+          Popped out
+        </span>
+      ) : null}
+      {poppedOut && view.state.label !== '' ? ' · ' : null}
       {view.state.label}
     </span>
   )

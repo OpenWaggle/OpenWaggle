@@ -17,6 +17,24 @@ interface RightSidebarSheetProps {
 const FOCUSABLE_SELECTOR =
   '[data-right-sidebar-focus-target="true"], button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
+/**
+ * Another overlay owns the key: a modal dialog above the sheet, or (for Escape) a menu, a popover
+ * or a dialog inside it, which closes itself first, one layer for each press: a menu through
+ * `useEscapeHotkey`, a dialog through its native cancel.
+ */
+function yieldsKeyToOverlay(aside: HTMLElement, event: KeyboardEvent) {
+  const topLayerDialog = Array.from(
+    document.querySelectorAll<HTMLDialogElement>('dialog[open]'),
+  ).find((dialog) => dialog !== aside && !aside.contains(dialog))
+  if (topLayerDialog) return true
+  if (event.key !== 'Escape' || !(event.target instanceof Element)) return false
+  const nearestDialog = event.target.closest('dialog')
+  return (
+    event.target.closest('[popover]') !== null ||
+    (nearestDialog !== null && nearestDialog !== aside)
+  )
+}
+
 export function RightSidebarSheet({
   children,
   open,
@@ -44,10 +62,7 @@ export function RightSidebarSheet({
     fallbackFocusIdRef.current = summaryPanel ? `${summaryPanel.id}-toggle` : null
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      const topLayerDialog = Array.from(
-        document.querySelectorAll<HTMLDialogElement>('dialog[open]'),
-      ).find((dialog) => dialog !== aside && !aside.contains(dialog))
-      if (topLayerDialog) return
+      if (yieldsKeyToOverlay(aside, event)) return
       if (event.key === 'Escape') {
         event.preventDefault()
         onOpenChangeRef.current(false)

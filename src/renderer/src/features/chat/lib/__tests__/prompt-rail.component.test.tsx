@@ -177,6 +177,29 @@ describe('PromptRail', () => {
       expect(world.lit()).toEqual([0, 1])
     })
 
+    // Regression: it watched the content column, whose end space the viewport resizes in its own
+    // ResizeObserver callback, so Chromium logged "ResizeObserver loop" as replies arrived.
+    it('watches the scroller and the rows, not the end space below them', () => {
+      frames()
+      const watched: Element[] = []
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe(target: Element) {
+            watched.push(target)
+          }
+          disconnect() {}
+        },
+      )
+      const world = railWorld({ prompts: 2 })
+
+      world.rail.connect()
+
+      expect(watched).toEqual([world.scroller, world.transcript.rows])
+      // The scroller holds it too, but a scroll viewport's box does not follow what it scrolls.
+      expect(world.transcript.rows.contains(world.endSpace)).toBe(false)
+    })
+
     it('stops when disconnected', () => {
       const frame = frames()
       const world = railWorld({ prompts: 6 })

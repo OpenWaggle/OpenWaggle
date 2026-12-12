@@ -16,6 +16,11 @@ interface ChatRouteEffectsParams {
   readonly diffOpen: boolean
   readonly nodeId: string | null
   readonly sessionId: string | null
+  /**
+   * What happens when the routed Session is gone; the main window goes home. A stable function:
+   * the Session pop-out closes instead, and must not send the main window anywhere.
+   */
+  readonly onRouteSessionMissing?: () => void
 }
 
 function sessionIdFromRoute(sessionId: string) {
@@ -40,6 +45,7 @@ interface StoreFollowsRouteInput {
   readonly hasActiveSession: boolean
   readonly hasDraftSession: boolean
   readonly navigate: ReturnType<typeof useNavigate>
+  readonly onRouteSessionMissing: (() => void) | undefined
   readonly routeSessionId: SessionId | null
   readonly routeSessionMissing: boolean
 }
@@ -51,6 +57,7 @@ function useStoreFollowsRoute({
   hasActiveSession,
   hasDraftSession,
   navigate,
+  onRouteSessionMissing,
   routeSessionId,
   routeSessionMissing,
 }: StoreFollowsRouteInput) {
@@ -91,7 +98,8 @@ function useStoreFollowsRoute({
 
     if (routeSessionMissing) {
       setActiveSession(null)
-      void navigate({ to: '/', replace: true })
+      if (onRouteSessionMissing) onRouteSessionMissing()
+      else void navigate({ to: '/', replace: true })
       return
     }
 
@@ -111,6 +119,7 @@ function useStoreFollowsRoute({
     hasActiveSession,
     hasDraftSession,
     navigate,
+    onRouteSessionMissing,
     routeSessionId,
     routeSessionMissing,
     routerStatus,
@@ -123,6 +132,7 @@ export function useChatRouteEffects({
   diffOpen,
   nodeId,
   sessionId,
+  onRouteSessionMissing,
 }: ChatRouteEffectsParams) {
   const navigate = useNavigate()
   const routeSessionId = sessionId ? sessionIdFromRoute(sessionId) : null
@@ -149,6 +159,7 @@ export function useChatRouteEffects({
     hasActiveSession,
     hasDraftSession,
     navigate,
+    onRouteSessionMissing,
     routeSessionId,
     routeSessionMissing,
   })

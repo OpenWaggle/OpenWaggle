@@ -5,11 +5,21 @@ import {
   $isRangeSelection,
   COMMAND_PRIORITY_NORMAL,
   KEY_DOWN_COMMAND,
+  type PointType,
 } from 'lexical'
 import { useEffect, useEffectEvent } from 'react'
 import { useComposerStore } from '@/features/composer/state/composer-store'
 import { hasEnabledEscapeHandler } from '@/shared/hooks/useEscapeHotkey'
+import { isRecalledHistoryEntry } from '../../lib/history-recall'
 import { setEditorText } from '../../lib/lexical-utils'
+
+function $isCaretAtEnd(anchor: PointType) {
+  const lastDescendant = $getRoot().getLastDescendant()
+  if (!lastDescendant) return true
+  return (
+    anchor.getNode() === lastDescendant && anchor.offset === lastDescendant.getTextContentSize()
+  )
+}
 
 interface KeyboardPluginProps {
   onSubmit: (text: string) => void
@@ -42,13 +52,18 @@ export function KeyboardPlugin({ onSubmit, onEscape }: KeyboardPluginProps) {
           return true
         }
 
-        // ArrowUp at position 0 → recall previous prompt
+        // ArrowUp at position 0, or at the end of a recalled prompt nobody has touched, where the
+        // recall left the caret → recall the previous prompt. A moved caret or an edit leaves
+        // the arrows to the caret, as in any text field.
         if (event.key === 'ArrowUp') {
           const shouldNavigate = editor.getEditorState().read(() => {
             const selection = $getSelection()
             if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false
             const anchor = selection.anchor
-            return anchor.offset === 0 && anchor.getNode() === $getRoot().getFirstDescendant()
+            if (anchor.offset === 0 && anchor.getNode() === $getRoot().getFirstDescendant()) {
+              return true
+            }
+            return $isCaretAtEnd(anchor) && isRecalledHistoryEntry($getRoot().getTextContent())
           })
 
           if (shouldNavigate) {
@@ -62,18 +77,13 @@ export function KeyboardPlugin({ onSubmit, onEscape }: KeyboardPluginProps) {
           }
         }
 
-        // ArrowDown at end → recall next prompt (or draft)
+        // ArrowDown at the end → recall next prompt (or draft). A recall leaves the caret there.
         if (event.key === 'ArrowDown') {
           const shouldNavigate = editor.getEditorState().read(() => {
             const selection = $getSelection()
-            if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false
-            const anchor = selection.anchor
-            const lastDescendant = $getRoot().getLastDescendant()
-            if (!lastDescendant) return true
-            return (
-              anchor.getNode() === lastDescendant &&
-              anchor.offset === lastDescendant.getTextContentSize()
-            )
+            return $isRangeSelection(selection) && selection.isCollapsed()
+              ? $isCaretAtEnd(selection.anchor)
+              : false
           })
 
           if (shouldNavigate) {

@@ -51,6 +51,10 @@ So you can close the app while the agent works, and the run goes on. When you re
 
 Browser previews are the exception. They belong to the desktop app and close with it. Terminal tabs run in the Session Host too, but they close when you quit the app. If the app closes without quitting, for example because it crashed, its terminals keep running for 10 minutes, so an app you reopen in that time shows them again with their scrollback.
 
+## The main window and the pop-out
+
+The desktop app has one main window. It shows a session in one place at a time. If you pop a session out, its chat moves into a small window that floats above other apps, the session reads **Popped out** in the sidebar, and the main window no longer shows it until you return it. Only one session is popped out at a time. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
+
 ## Pi underneath
 
 Most of what the agent can do comes from Pi:

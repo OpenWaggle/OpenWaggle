@@ -1,5 +1,5 @@
-import path from 'node:path'
 import type { Plugin } from 'vite'
+import { comparablePath } from './comparable-path'
 
 /**
  * A file of the package a lazy module is built from that the main bundle keeps, and that the lazy
@@ -20,11 +20,6 @@ export interface MainLazyModuleStandIn {
 interface LoaderStandIns {
   readonly replaces?: { readonly loader: string }
   readonly standIns?: readonly MainLazyModuleStandIn[]
-}
-
-/** An absolute path as text that is the same on every OS: forward slashes, no doubled separator. */
-function comparablePath(file: string) {
-  return path.posix.normalize(file.replaceAll('\\', '/'))
 }
 
 /**

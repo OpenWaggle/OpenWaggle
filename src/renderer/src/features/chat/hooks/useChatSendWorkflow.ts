@@ -230,6 +230,21 @@ export function useChatSendWorkflow(params: ChatSendWorkflowParams) {
         throw error
       }
     },
+    /**
+     * A failed turn's Retry sends its text again as a plain message, with none of the composer's
+     * commands or draft branch. It is held near the top like a composer send (ADR 0036): without
+     * it, the transcript kept the reader's place at the error row the Retry press landed in.
+     */
+    retryText: async (content: string) => {
+      const pendingSend = pendingSendAfter(params.messages)
+      params.beginPendingSend(pendingSend)
+      try {
+        await params.handleSend({ text: content, attachments: [] })
+      } catch (error) {
+        params.clearPendingSend(pendingSend)
+        throw error
+      }
+    },
     cancelRun: () => {
       if (params.activeSessionId && params.waggleStatus !== 'idle') {
         api.cancelWaggle(params.activeSessionId)

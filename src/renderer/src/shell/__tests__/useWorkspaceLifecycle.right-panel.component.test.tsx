@@ -7,12 +7,11 @@ import { usePreferencesStore } from '@/features/settings'
 import { registerRightPanelController } from '@/shared/lib/right-panel-surfaces'
 import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import {
-  dispatchInAct,
   getWorkspaceLifecycleMocks,
   loadUseWorkspaceLifecycle,
   resetWorkspaceLifecycleMocks,
-  runWorkspaceHotkey,
 } from './useWorkspaceLifecycle.test-harness'
+import { dispatchInAct, runWorkspaceHotkey } from './workspace-hotkeys.test-harness'
 
 const lifecycleMocks = getWorkspaceLifecycleMocks()
 const NOTES = extensionRightPanelSurfaceId({ extensionId: 'acme.notes', sidePanelId: 'notes' })

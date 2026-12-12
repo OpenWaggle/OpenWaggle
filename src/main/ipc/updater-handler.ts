@@ -3,7 +3,6 @@ import { SessionId } from '@shared/types/brand'
 import { isUpdateChannel } from '@shared/types/update-channel'
 import type { UpdateStatus } from '@shared/types/updater'
 import * as Effect from 'effect/Effect'
-import { mainWindow } from '../app-windows'
 import {
   dispatchGuiSessionCommand,
   GuiSessionCommandNotAttachedError,
@@ -11,9 +10,10 @@ import {
 import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { interruptSessionRunThrough } from '../application/session-run-interruption-command'
 import { appLifecycle } from '../desktop-shell/app-lifecycle'
-import { getFocusedRendererWindow, showMessageBox } from '../desktop-ui'
+import { browserWindowFromWebContents, showMessageBox } from '../desktop-ui'
 import { runGuiEffect } from '../gui-runtime'
 import { createLogger } from '../logger'
+import type { DesktopWindow } from '../ports/desktop-shell/desktop-windows'
 import { createUpdateRestartController, type UpdateRestartChoice } from '../update-restart'
 import { getUpdateStatus, setUpdateWaitingForRuns } from '../update-status'
 import { lazyModule } from '../utils/lazy-module'
@@ -72,10 +72,13 @@ async function interruptActiveRuns() {
   )
 }
 
-async function chooseRestart(activeRuns: number) {
+/**
+ * Asks on the window whose Restart to update was pressed: on macOS a sheet, which leaves the main
+ * process running while it waits (`dialog:confirm` in `project-handler.ts`).
+ */
+async function chooseRestart(activeRuns: number, askedBy: DesktopWindow | null) {
   const runs = activeRuns === 1 ? '1 agent run is' : `${activeRuns} agent runs are`
-  const owner = getFocusedRendererWindow() ?? mainWindow()
-  const { response } = await showMessageBox(owner, {
+  const { response } = await showMessageBox(askedBy, {
     type: 'question',
     buttons: ['Restart when idle', 'Restart now', 'Cancel'],
     defaultId: 0,
@@ -87,7 +90,7 @@ async function chooseRestart(activeRuns: number) {
   return RESTART_CHOICES[response] ?? 'cancel'
 }
 
-const updateRestart = createUpdateRestartController({
+const updateRestart = createUpdateRestartController<DesktopWindow | null>({
   // One Session with both a run and a compaction counts once.
   countActiveRuns: async () =>
     new Set((await listActiveActivities()).map((activity) => activity.sessionId)).size,
@@ -112,7 +115,9 @@ export function registerUpdaterHandlers() {
     }),
   )
 
-  typedHandle('updater:install', () => Effect.promise(() => updateRestart.requestRestart()))
+  typedHandle('updater:install', (event) =>
+    Effect.promise(() => updateRestart.requestRestart(browserWindowFromWebContents(event.sender))),
+  )
 
   typedHandle('updater:install-now', () => Effect.promise(() => updateRestart.restartNow()))
 

@@ -29,15 +29,17 @@ export function ToastOverlay() {
       className={cn(
         /*
          * Opaque on purpose. The tints were 8% alpha with no blur, so the panel header under the
-         * toast read through it. Each tint now mixes into an opaque ground.
+         * toast read through it. Each tint now mixes into an opaque ground. Its width is capped in
+         * globals.css (`[data-toast]`): 28rem, and inside a narrow window.
          */
-        'pointer-events-auto fixed right-5 top-16 z-[9999] flex max-w-md items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm text-text-secondary shadow-xl',
+        'pointer-events-auto fixed right-5 top-16 z-[9999] flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm text-text-secondary shadow-xl',
         isSuccess &&
           'border-success/40 bg-[color-mix(in_oklab,var(--color-bg-tertiary)_90%,var(--color-success)_10%)]',
         isError &&
           'border-error/40 bg-[color-mix(in_oklab,var(--color-bg-tertiary)_90%,var(--color-error)_10%)] text-error-text',
         !isSuccess && !isError && 'border-border-light bg-bg-tertiary',
       )}
+      data-toast=""
     >
       <span className="min-w-0 break-words">{displayMessage}</span>
       {toastData.action && (

@@ -31,6 +31,7 @@ const {
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
+  useRouter: () => ({ state: { location: { pathname: routerState.pathname, search: {} } } }),
   useRouterState: (options: {
     readonly select: (state: { readonly location: { readonly pathname: string } }) => string
   }) => options.select({ location: { pathname: routerState.pathname } }),

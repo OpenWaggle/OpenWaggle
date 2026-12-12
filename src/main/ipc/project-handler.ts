@@ -55,10 +55,14 @@ export function registerProjectHandlers() {
 
   hostHandle('authorization-grants:revoke')
 
-  typedHandle('dialog:confirm', (_event, message: string, detail?: string) =>
+  // On the window that asked: on macOS a sheet, which leaves the main process running, where a
+  // confirm with no window runs a modal loop that holds it until answered, and the Session
+  // Host's desktop lease lapses meanwhile. On Windows and Linux it is modal to that window only.
+  typedHandle('dialog:confirm', (event, message: string, detail?: string) =>
     Effect.gen(function* () {
+      const ownerWindow = browserWindowFromWebContents(event.sender)
       const result = yield* Effect.promise(() =>
-        showMessageBox(null, {
+        showMessageBox(ownerWindow, {
           type: 'warning',
           buttons: ['Cancel', 'Confirm'],
           defaultId: 0,

@@ -1,5 +1,5 @@
 import type { ComponentPropsWithoutRef } from 'react'
-import type { Components } from 'react-markdown'
+import type { Components, ExtraProps } from 'react-markdown'
 import { isAllowedMarkdownUrl } from './markdown-safety'
 
 export function SafeMarkdownLink({ href, children }: ComponentPropsWithoutRef<'a'>) {
@@ -23,6 +23,23 @@ export function NonFetchingMarkdownImage({ alt }: ComponentPropsWithoutRef<'img'
   )
 }
 
+/**
+ * A table wider than its column scrolls inside its own box, so the transcript never scrolls
+ * sideways (a 420px pop-out, a narrow main window). The table keeps its own attributes, among
+ * them the Markdown lines a Transcript quote cites.
+ */
+export function ScrollingMarkdownTable({
+  node: _node,
+  ...table
+}: ComponentPropsWithoutRef<'table'> & ExtraProps) {
+  return (
+    <div className="markdown-table-scroll">
+      <table {...table} />
+    </div>
+  )
+}
+
 export const safeMarkdownComponents: Components = {
   a: SafeMarkdownLink,
+  table: ScrollingMarkdownTable,
 }

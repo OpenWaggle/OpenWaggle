@@ -5,20 +5,15 @@ import type {
   BrowserPreviewOpenRequestCancellation,
   BrowserPreviewOpenRequestInput,
 } from '@shared/types/browser-preview-owner'
-import type { Event, WebContents, WebContentsDidStartNavigationEventParams } from 'electron'
+import type { WebContents } from 'electron'
 import { browserWindowFromWebContents } from '../electron-window-policy'
+import { type OwnerPage, watchOwnerPage } from './browser-preview-owner-page'
 import { BrowserPreviewActionRefusedError } from '../../../ports/browser-preview-automation-service'
-import { isTrustedRendererDocument } from '../../../renderer-document-trust'
 
 const DEFAULT_MATERIALIZATION_TIMEOUT_MS = 15_000
 const MAX_MATERIALIZATION_TIMEOUT_MS = 60_000
 const MAX_REGISTERED_OWNERS = 64
 const MAX_PENDING_OPENS = 64
-
-interface RegisteredOwner {
-  readonly sender: WebContents
-  readonly removeListeners: readonly (() => void)[]
-}
 
 interface PendingOpen {
   readonly request: BrowserPreviewOpenRequest
@@ -51,68 +46,54 @@ function errorFromUnknown(cause: unknown, fallback: string) {
   return cause instanceof Error ? cause : new Error(fallback)
 }
 
-function attemptOwnerCleanup(action: () => void) {
-  try {
-    action()
-  } catch {
-    // Continue releasing pending requests after an Electron listener race.
-  }
-}
-
 /**
  * Binds durable workspace-session keys to trusted renderer processes and coordinates
  * main-to-renderer preview materialization. An open succeeds only after both sides
  * confirm it: the manager owns the native view and the renderer owns the matching tab.
  */
 export class BrowserPreviewOwnerRegistry {
-  private readonly owners = new Map<string, RegisteredOwner>()
+  private readonly owners = new Map<string, WebContents>()
+  private readonly pages = new Map<WebContents, OwnerPage>()
   private readonly pendingByRequestId = new Map<string, PendingOpen>()
   private readonly pendingRequestByPreview = new Map<string, string>()
   private nextGeneration = 0
 
   register(ownerKey: string, sender: WebContents) {
     const existing = this.owners.get(ownerKey)
-    if (existing?.sender === sender) return
+    if (existing === sender) {
+      this.pages.get(sender)?.claim(ownerKey)
+      return
+    }
     if (existing) throw new Error('This browser-preview owner is already registered.')
     if (this.owners.size >= MAX_REGISTERED_OWNERS) {
       throw new Error('Too many browser-preview owners are registered.')
     }
     if (sender.isDestroyed()) throw new Error('Browser-preview owner has been destroyed.')
+    const page = this.pages.get(sender) ?? this.watchPage(sender)
+    page.ownerKeys.add(ownerKey)
+    page.claim(ownerKey)
+    this.owners.set(ownerKey, sender)
+  }
+
+  private watchPage(sender: WebContents) {
     const window = browserWindowFromWebContents(sender)
     if (!window || window.isDestroyed()) {
       throw new Error('Browser-preview owner requires a live window.')
     }
-
-    const unregister = () => this.unregister(ownerKey, sender)
-    const onNavigation = (details: Event<WebContentsDidStartNavigationEventParams>) => {
-      if (
-        details.isMainFrame &&
-        !details.isSameDocument &&
-        !isTrustedRendererDocument(details.url)
-      ) {
-        unregister()
-      }
-    }
-    sender.once('destroyed', unregister)
-    sender.once('render-process-gone', unregister)
-    sender.on('did-start-navigation', onNavigation)
-    window.once('closed', unregister)
-    this.owners.set(ownerKey, {
-      sender,
-      removeListeners: [
-        () => sender.removeListener('destroyed', unregister),
-        () => sender.removeListener('render-process-gone', unregister),
-        () => sender.removeListener('did-start-navigation', onNavigation),
-        () => window.removeListener('closed', unregister),
-      ],
-    })
+    const page = watchOwnerPage(sender, window, (ownerKey) => this.unregister(ownerKey, sender))
+    this.pages.set(sender, page)
+    return page
   }
 
   unregister(ownerKey: string, sender: WebContents) {
-    const owner = this.owners.get(ownerKey)
-    if (!owner || owner.sender !== sender) return
+    if (this.owners.get(ownerKey) !== sender) return
     this.owners.delete(ownerKey)
-    for (const removeListener of owner.removeListeners) attemptOwnerCleanup(removeListener)
+    const page = this.pages.get(sender)
+    page?.ownerKeys.delete(ownerKey)
+    if (page?.ownerKeys.size === 0) {
+      this.pages.delete(sender)
+      page.dispose()
+    }
     for (const operation of [...this.pendingByRequestId.values()]) {
       if (operation.request.ownerKey !== ownerKey || operation.sender !== sender) continue
       this.reject(
@@ -126,19 +107,18 @@ export class BrowserPreviewOwnerRegistry {
   /** A live renderer holds this owner: the Session is open, or retains previews or a Run. */
   isRegistered(ownerKey: string) {
     const owner = this.owners.get(ownerKey)
-    return owner !== undefined && !owner.sender.isDestroyed()
+    return owner !== undefined && !owner.isDestroyed()
   }
 
   assertRegistered(ownerKey: string, sender: WebContents) {
-    const owner = this.owners.get(ownerKey)
-    if (!owner || owner.sender !== sender || sender.isDestroyed()) {
+    if (this.owners.get(ownerKey) !== sender || sender.isDestroyed()) {
       throw new Error('Browser-preview owner is not registered to this renderer.')
     }
   }
 
   requestOpen(input: BrowserPreviewOpenRequestInput, options: BrowserPreviewOpenWaitOptions = {}) {
     const owner = this.owners.get(input.ownerKey)
-    if (!owner || owner.sender.isDestroyed()) {
+    if (!owner || owner.isDestroyed()) {
       return Promise.reject(
         new BrowserPreviewActionRefusedError(
           'No renderer is registered for this browser-preview owner.',
@@ -184,7 +164,7 @@ export class BrowserPreviewOwnerRegistry {
       }, materializationTimeout(options.timeoutMs))
       const operation: PendingOpen = {
         request,
-        sender: owner.sender,
+        sender: owner,
         resolve,
         reject,
         timeout,
@@ -196,7 +176,7 @@ export class BrowserPreviewOwnerRegistry {
       this.pendingRequestByPreview.set(key, request.requestId)
       options.signal?.addEventListener('abort', abort, { once: true })
       try {
-        owner.sender.send('browser-preview:open-request', request)
+        owner.send('browser-preview:open-request', request)
       } catch (cause) {
         this.reject(
           operation,

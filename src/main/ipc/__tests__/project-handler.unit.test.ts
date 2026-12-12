@@ -4,20 +4,25 @@ import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { typedHandleMock, showOpenDialogMock, fromWebContentsMock, invokeHostMock } = vi.hoisted(
-  () => ({
-    typedHandleMock: vi.fn(),
-    showOpenDialogMock: vi.fn(),
-    fromWebContentsMock: vi.fn(),
-    invokeHostMock: vi.fn(),
-  }),
-)
+const {
+  typedHandleMock,
+  showOpenDialogMock,
+  showMessageBoxMock,
+  fromWebContentsMock,
+  invokeHostMock,
+} = vi.hoisted(() => ({
+  typedHandleMock: vi.fn(),
+  showOpenDialogMock: vi.fn(),
+  showMessageBoxMock: vi.fn(),
+  fromWebContentsMock: vi.fn(),
+  invokeHostMock: vi.fn(),
+}))
 
 vi.mock('../../desktop-shell/desktop-windows', () => ({
   desktopWindows: { fromSurface: fromWebContentsMock },
 }))
 vi.mock('../../desktop-shell/dialogs', () => ({
-  desktopDialogs: { showOpenDialog: showOpenDialogMock },
+  desktopDialogs: { showOpenDialog: showOpenDialogMock, showMessageBox: showMessageBoxMock },
 }))
 
 vi.mock('../typed-ipc', async () => {
@@ -41,8 +46,11 @@ vi.mock('../../application/gui-session-command-router', () => ({
   invokeConfiguredHostUi: invokeHostMock,
 }))
 
-import { dispatch } from '../../application/__tests__/host-ui-config-dispatch.test-support'
+import { SessionId } from '@shared/types/brand'
 import type { HostUiRevision35Channel } from '@shared/types/host-ui-machine-channels/revision-35'
+import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
+import { dispatch } from '../../application/__tests__/host-ui-config-dispatch.test-support'
+import { registerMainWindow, registerPopOutWindow } from '../../app-windows'
 import { requestOpenProject } from '../../open-project-requests'
 import { requestOpenSessionLink } from '../../session-link-requests'
 import { registerProjectHandlers } from '../project-handler'
@@ -77,6 +85,7 @@ describe('registerProjectHandlers', () => {
   beforeEach(() => {
     typedHandleMock.mockReset()
     showOpenDialogMock.mockReset()
+    showMessageBoxMock.mockReset()
     fromWebContentsMock.mockReset()
     invokeHostMock.mockReset().mockImplementation(answerFromHost)
   })
@@ -223,5 +232,42 @@ describe('registerProjectHandlers', () => {
     const result = await handler?.({ sender })
 
     expect(result).toBeNull()
+  })
+
+  // A confirm with no window runs a modal loop on macOS that holds the main process until it is
+  // answered, and the Session Host's desktop lease lapsed under it: a delete confirmed after 15 s
+  // failed. On its window it is a sheet, which does not hold the process.
+  it.each([
+    { asker: 'the main window', owner: 'main' },
+    { asker: 'the pop-out', owner: 'pop-out' },
+    { asker: 'a page with no window', owner: null },
+  ] as const)('asks on the window of $asker', async ({ owner }) => {
+    const main = fakeDesktopWindow()
+    const popOut = fakeDesktopWindow()
+    const windowless = fakeDesktopWindow()
+    registerMainWindow(main.window)
+    registerPopOutWindow(popOut.window, SessionId('session-1'))
+    fromWebContentsMock.mockImplementation(
+      (surface: unknown) =>
+        [main.window, popOut.window].find((window) => window.webContents === surface) ?? null,
+    )
+    showMessageBoxMock.mockResolvedValue({ response: 1, checkboxChecked: false })
+    registerProjectHandlers()
+    const asking = owner === 'main' ? main : owner === 'pop-out' ? popOut : windowless
+
+    const confirmed = await getRegisteredHandler('dialog:confirm')?.(
+      { sender: asking.window.webContents },
+      'Delete this session?',
+      'This cannot be undone.',
+    )
+
+    expect(confirmed).toBe(true)
+    expect(showMessageBoxMock).toHaveBeenCalledWith(
+      owner === null ? null : asking.window,
+      expect.objectContaining({
+        message: 'Delete this session?',
+        detail: 'This cannot be undone.',
+      }),
+    )
   })
 })

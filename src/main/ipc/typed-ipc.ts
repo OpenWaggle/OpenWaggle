@@ -25,7 +25,12 @@ import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
 import { requestGuiMachine } from '../session-host/gui-machine-client'
 import { GuiMachineConnectionUnavailableError } from '../session-host/gui-machine-request'
 import { GatedSenderGoneError, rememberGatedSender } from './gated-ipc-sender'
+import {
+  GUI_BACKEND_GATE_EXEMPT_CHANNELS,
+  GUI_BACKEND_GATE_EXEMPT_SEND_CHANNELS,
+} from './gui-backend-gate-exemptions'
 import { GuiSessionHostNotAttachedError } from './gui-session-host-not-attached-error'
+import { announceSettingsWrite } from './settings-change-announcement'
 import * as Result from 'effect/Result'
 
 const logger = createLogger('ipc')
@@ -132,23 +137,6 @@ export function toIpcError(channel: IpcInvokeChannel, error: unknown) {
 }
 
 /**
- * Channels the window answers before its backend is ready: its startup state, Retry, and the
- * logs the Host error screen opens. Every other request waits at the backend gate (A-F2).
- */
-export const GUI_BACKEND_GATE_EXEMPT_CHANNELS: ReadonlySet<IpcInvokeChannel> = new Set([
-  'app:get-startup-status',
-  'app:retry-startup',
-  'app:open-logs-dir',
-  'app:get-logs-path',
-])
-
-/** Messages the window handles itself, with nothing of the backend: they never wait for it. */
-const GUI_BACKEND_GATE_EXEMPT_SEND_CHANNELS: ReadonlySet<IpcSendChannel> = new Set([
-  'clipboard:write-text',
-  'clipboard:write-rich-text',
-])
-
-/**
  * Type-safe wrapper around the IPC transport's `handle`.
  * Internal — all public handlers should use the Effect-based `typedHandle`.
  */
@@ -160,7 +148,9 @@ function rawHandle<C extends IpcInvokeChannel>(channel: C, handler: IpcHandler<C
       await waitForGuiBackend()
       if (!senderStillThere()) throw new GatedSenderGoneError(channel)
     }
-    return handler(event, ...args)
+    const result = await handler(event, ...args)
+    announceSettingsWrite(channel, event, result)
+    return result
   })
 }
 
@@ -228,6 +218,8 @@ export function hostHandle<C extends HostBackedGuiChannel>(
     ) => EffectType<void, unknown, GuiServices>
     /** Sees the Session Host's refusal before the renderer gets it. */
     readonly onRemoteFailure?: (error: unknown) => void
+    /** Runs when the call did not reach the Session Host or it refused it; the error still returns. */
+    readonly afterRemoteFailure?: (...args: IpcInvokeArgs<C>) => void
   } = {},
 ) {
   if (!HOST_BACKED_GUI_CHANNELS.some((candidate) => candidate === channel)) {
@@ -237,9 +229,13 @@ export function hostHandle<C extends HostBackedGuiChannel>(
     const remoteArgs = (await options.prepareRemoteArgs?.(event, ...args)) ?? args
     const remote = await invokeConfiguredHostUiRaw(channel, remoteArgs).catch((error: unknown) => {
       options.onRemoteFailure?.(error)
+      options.afterRemoteFailure?.(...args)
       throw error
     })
-    if (!remote.handled) throw new GuiSessionHostNotAttachedError(channel)
+    if (!remote.handled) {
+      options.afterRemoteFailure?.(...args)
+      throw new GuiSessionHostNotAttachedError(channel)
+    }
     if (options.afterRemote) {
       await runGuiEffect(options.afterRemote(remote.result, ...args)).catch((error: unknown) => {
         logger.warn('Host-backed IPC follow-up failed', {

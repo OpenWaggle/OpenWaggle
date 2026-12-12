@@ -1,6 +1,7 @@
 import { TERMINAL } from '@shared/constants/resource-limits'
 import { isAllowedTerminalEnvironmentName } from '@shared/utils/terminal-environment'
 import { createJSONStorage, type StateStorage } from 'zustand/middleware'
+import { mainWindowStorage } from '@/shared/lib/main-window-storage'
 import type { TerminalGroupState, TerminalPaneState, TerminalTabState } from './terminal-store'
 
 export const TERMINAL_STORAGE_KEY = 'openwaggle:terminal-layout:v1'
@@ -10,19 +11,9 @@ export const MIN_PANEL_HEIGHT = 120
 export const MAX_PANEL_HEIGHT = 720
 const textEncoder = new TextEncoder()
 
-/** Memory-backed storage so the store is safe to construct without a DOM (tests). */
+/** The main window's `localStorage`; a Session pop-out never writes it (`mainWindowStorage`). */
 export function resolveTerminalStorage() {
-  if (typeof window !== 'undefined') return window.localStorage
-  const memory = new Map<string, string>()
-  return {
-    getItem: (key) => memory.get(key) ?? null,
-    setItem: (key, value) => {
-      memory.set(key, value)
-    },
-    removeItem: (key) => {
-      memory.delete(key)
-    },
-  } satisfies StateStorage
+  return mainWindowStorage()
 }
 
 /** Defer and coalesce writes so bursty terminal layout changes cost one write. */

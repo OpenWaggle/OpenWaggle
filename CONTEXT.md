@@ -1625,6 +1625,12 @@ _Avoid_: custom instructions, system prompt, memory, persona
 The agent's built-in ability to search the web and read web pages.
 _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 
+### Session pop-out
+
+**Session pop-out**:
+A small window, kept above other apps, that shows the chat of one Session while that Session is out of the main window.
+_Avoid_: picture-in-picture (that is the **Browser preview**'s separate window), mini-player (the **Browser preview** floating inside the main window), Session window (a **Transcript window** and a **Session discovery window** are not windows on screen), thread window, detached session
+
 ## Relationships
 
 - An **Environment** is served by exactly one **Session Host**, and a client may be connected to several **Environments** at once.
@@ -1692,6 +1698,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - A **Run interruption** or terminal run failure causes a **Follow-up queue pause** instead of starting another run.
 - A paused **Follow-up queue** requires **Follow-up queue resumption** before automatic delivery continues.
 - **Session Control** is the authority for each **Follow-up queue**, and the GUI, CLI, MCP server, and internal agents observe and mutate that same queue.
+- In every window the **Follow-up queue** shows last above the composer, with nothing between them: an Authorization request, a question, a branch summary, and an extension's request or status show above the queue.
 - A restored **Follow-up queue** retains its pending messages after reload, restart, or crash but begins in **Follow-up queue pause**.
 - A **Steering message**, **Steering promotion**, **Run replacement**, and **Run interruption** require an **Expected run identity** that still matches the active run.
 - A targeted Follow-up queue mutation addresses a stable **Follow-up identity** rather than a queue position.
@@ -2313,6 +2320,9 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - A **Title model** the scope disallows falls back to Automatic rather than failing, because Automatic already follows the Session's own provider and a title is cosmetic. When the Session's own model is the refused one, Automatic would follow it, so an allowed explicit **Title model** writes the title, or none is written.
 - An existing Session's model counts as named: once its project refuses that provider, the Session's next Run, manual compaction or summarizing tree navigation fails with the provider and a prompt to pick another model, and switching the Session to a refused provider's model is refused for every caller. A Run already in flight finishes on its model, and a fork, whose model is derived, is still allowed.
 - Narrowing a scope never refuses a launch through a stored default: the default is derived, so it resolves again inside the scope, and the composer moves its own selection inside the scope when the project opens or the catalog loads.
+- A Session shows in one place at a time: the main window or its **Session pop-out**, never both. Returning it to the main window closes the **Session pop-out**.
+- At most one **Session pop-out** exists. Popping out a second Session closes the first one's pop-out, and the main window does not open that first Session.
+- A popped-out Session keeps its sidebar row, which reads **Popped out**; a click on that row returns the Session.
 
 ## Example dialogue
 
@@ -2641,6 +2651,7 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 - "green CI" was used to mean both the three enforced merge checks and the whole pipeline including Electron E2E. Resolved: there is one **CI gate** (ADR 0033 removed the merge queue and the Electron E2E suite); it runs on PRs and on the push to `main`, and passing it merges a PR directly.
 - "usage" alone is ambiguous between the anonymous telemetry feature and token/cost aggregates. Resolved: the telemetry feature is **Usage statistics** (see ADRs 0044–0046); the token and cost aggregates surface is the **Usage & Cost view**. Copy never shortens either to bare "usage".
 - "chat" was used for the message box of any Session, in the **Add selection to chat** and **Add image to chat** labels. Resolved: a **Chat** is a Session that belongs to no project, and a Session in a project is a session; those two labels keep their wording as UI labels only.
+- "picture-in-picture" was the model for moving a Session's chat into a small window above other apps, as Arc and Zen do with video, but it already names the **Browser preview**'s separate window. Resolved: the Session's window is a **Session pop-out**, with **Pop out** and **Return to app** as its labels; picture-in-picture stays the **Browser preview**'s.
 
 ### Terminals
 

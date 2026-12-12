@@ -19,7 +19,7 @@ The Summary appears once a session has something to show. For an ordinary sessio
 
 It opens by itself unless you hid it for that session. OpenWaggle remembers, for each session, whether you left the Summary open and which of its sections you expanded. When it opens by itself, the conversation and message box move left or get narrower so they never sit under it. They move back when you hide it.
 
-In a narrow window, where the chat area is less than 752 pixels wide (about 1,110 pixels of window with the sidebar open), the Summary does not open by itself. Opening it there is temporary, and it floats over the conversation. Press `Escape` or click outside it to dismiss it, and your choice for wide windows stays as it was. Resizing the window does not clear your message draft, its command chips, or interactive visualizations.
+In a narrow window, where the chat area is less than 752 pixels wide at the default **Interface scale** (about 1,110 pixels of window with the sidebar open), or wider at a larger scale, the Summary does not open by itself. Opening it there is temporary, and it floats over the conversation. Press `Escape` or click outside it to dismiss it, and your choice for wide windows stays as it was. Resizing the window does not clear your message draft, its command chips, or interactive visualizations.
 
 A few things take the Summary's place:
 

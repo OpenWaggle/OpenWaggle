@@ -3,6 +3,7 @@ import { WagglePresetId } from '@shared/types/brand'
 import type { SessionFollowUpAttachmentDescriptor } from '@shared/types/session-control-queue'
 import type { WaggleInvocation, WagglePreset } from '@shared/types/waggle'
 import type { SessionFollowUpQueueItem } from '@/features/chat/hooks'
+import { focusComposerInput } from '../lib/focus-composer-input'
 import { setEditorDraft } from '../lib/lexical-utils'
 import { useComposerStore } from '../state/composer-store'
 import type { ComposerScopedDraft } from '../state/composer-store-types'
@@ -123,7 +124,11 @@ export function clearStashedDraft(sessionId: string) {
 /** Puts focus back in the input when `contextKey` is the visible draft. */
 export function focusVisibleEditor(contextKey: string) {
   const state = useComposerStore.getState()
-  if (state.activeDraftContextKey === contextKey) state.lexicalEditor?.focus()
+  if (state.activeDraftContextKey !== contextKey || !state.lexicalEditor) return
+  focusComposerInput(
+    state.lexicalEditor,
+    () => useComposerStore.getState().activeDraftContextKey === contextKey,
+  )
 }
 
 /** The composer's visible draft, when it belongs to `sessionId` (not one it is switching from). */

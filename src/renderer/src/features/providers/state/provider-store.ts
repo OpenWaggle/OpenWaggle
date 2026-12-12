@@ -122,7 +122,7 @@ function dedupeProviderModels(
   return deduped
 }
 
-function normalizeProviderGroups(providerModels: readonly ProviderInfo[]) {
+export function normalizeProviderGroups(providerModels: readonly ProviderInfo[]) {
   return providerModels.map((group) => ({
     ...group,
     models: dedupeProviderModels(group.provider, group.models),

@@ -1,25 +1,11 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { mainWindowStorage } from '@/shared/lib/main-window-storage'
 
 interface ChangedFilesCardState {
   /** Persisted per session+turn (ADR 0034); absent = apply the auto-expand rule. */
   readonly expandedByCardKey: Record<string, boolean>
   readonly setExpanded: (cardKey: string, expanded: boolean) => void
-}
-
-/** Memory-backed storage so the store is safe to construct without a DOM (tests). */
-function resolveStorage() {
-  if (typeof window !== 'undefined') return window.localStorage
-  const memory = new Map<string, string>()
-  return {
-    getItem: (key) => memory.get(key) ?? null,
-    setItem: (key, value) => {
-      memory.set(key, value)
-    },
-    removeItem: (key) => {
-      memory.delete(key)
-    },
-  } satisfies StateStorage
 }
 
 export function changedFilesCardKey(sessionId: string | null, turnId: string) {
@@ -35,6 +21,6 @@ export const useChangedFilesCardStore = create<ChangedFilesCardState>()(
           expandedByCardKey: { ...state.expandedByCardKey, [cardKey]: expanded },
         })),
     }),
-    { name: 'openwaggle:changed-files-card:v1', storage: createJSONStorage(resolveStorage) },
+    { name: 'openwaggle:changed-files-card:v1', storage: createJSONStorage(mainWindowStorage) },
   ),
 )

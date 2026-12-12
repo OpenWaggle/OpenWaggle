@@ -184,6 +184,7 @@ describe('Header', () => {
 
     expect(screen.getByText('Session title')).toBeInTheDocument()
     expect(screen.getByText('Queen')).toBeInTheDocument()
+    expect(screen.getByTitle('Queen Session: coordinates this Hive')).toHaveTextContent('Queen')
     expect(screen.getByText('release-lead')).toBeInTheDocument()
     expect(screen.getByText('/ feat/actual-checkout')).toBeInTheDocument()
     expect(screen.getByText('openwaggle')).toBeInTheDocument()

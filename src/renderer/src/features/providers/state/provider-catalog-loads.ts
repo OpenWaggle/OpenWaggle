@@ -18,8 +18,17 @@ export function holdsCatalog(
 /** Settles when the newest catalog load does, whether it stored a list or failed. */
 let newestCatalogLoad: Promise<void> = Promise.resolve()
 
+/** Counts catalog loads started, so a background re-read can tell that a load replaced it. */
+let catalogLoadsStarted = 0
+
+/** How many catalog loads have started. */
+export function catalogLoadsStartedCount() {
+  return catalogLoadsStarted
+}
+
 /** Marks a catalog load as the newest one. Call the returned function once it settles. */
 export function startCatalogLoad() {
+  catalogLoadsStarted += 1
   let settle = () => {}
   newestCatalogLoad = new Promise((resolve) => {
     settle = resolve

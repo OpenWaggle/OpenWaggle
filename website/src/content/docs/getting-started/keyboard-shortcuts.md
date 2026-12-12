@@ -30,6 +30,7 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 | **Toggle preview** | `Cmd+Shift+J` | `Ctrl+Shift+J` | Anywhere |
 | **Go to pending request** | `Cmd+Shift+A` | `Ctrl+Shift+A` | Anywhere |
 | **Copy session link** | `Cmd+Option+L` | `Ctrl+Alt+L` | Anywhere |
+| **Pop out session** | Unassigned | Unassigned | Anywhere |
 | **New terminal** | `Cmd+N` | `Ctrl+N` | In a terminal |
 | **Split terminal side by side** | `Cmd+D` | `Ctrl+D` | In a terminal |
 | **Split terminal vertically** | `Cmd+Shift+D` | `Ctrl+Shift+D` | In a terminal |
@@ -47,6 +48,8 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 **Go to pending request** moves focus to a request waiting for you, without moving your cursor in the message box. It never answers the request. Press `Escape` to go back to your message.
 
 **Copy session link** copies a link to the session you have open. Some Linux desktops lock the screen on `Ctrl+Alt+L`. If yours does, choose another key.
+
+**Pop out session** moves the session you have open into a small window that stays above other apps. Press it in that window to return the session to the app. In that window, **Close right panel** closes the window, **New session** and **New chat** start one in the app's main window, and **Go to pending request** and **Copy session link** work as they do in the app. The other shortcuts do nothing there. Closing the window keeps your draft, and the [session pop-out guide](/docs/using-openwaggle/session-pop-out) says what else happens.
 
 **Command palette**, **Go to file** and **New session** must always keep at least one shortcut.
 
@@ -85,8 +88,8 @@ These keys cannot be changed. If you give another command `Cmd/Ctrl+F` or `Cmd/C
 | --- | --- | --- | --- |
 | `Enter` | `Enter` | Sends the message | Message box |
 | `Shift+Enter` | `Shift+Enter` | Starts a new line | Message box |
-| `ArrowUp` | `ArrowUp` | Recalls your previous message | Message box, cursor at the start |
-| `ArrowDown` | `ArrowDown` | Recalls your next message | Message box, cursor at the end |
+| `ArrowUp` | `ArrowUp` | Recalls your previous message | Message box, cursor at the start, or at the end of a recalled message you have not edited |
+| `ArrowDown` | `ArrowDown` | Recalls your next message, back to your draft | Message box, cursor at the end |
 | `Escape` | `Escape` | Stops editing a queued message | Message box, while editing a queued message |
 | `Cmd+F` | `Ctrl+F` | Filters projects and sessions | Outside Settings |
 | `Escape` | `Escape` | Clears the filter | Sidebar filter field |
