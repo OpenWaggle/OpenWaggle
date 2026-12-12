@@ -103,7 +103,7 @@ export interface IpcWorkspaceFileInvokeChannelMap {
   }
   'workspace-files:watch': {
     args: [projectPath: string]
-    return: string
+    return: string | FolderMissingAnswer
   }
   'workspace-files:unwatch': {
     args: [projectPath: string]

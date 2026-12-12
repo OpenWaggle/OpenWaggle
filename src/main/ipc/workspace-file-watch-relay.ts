@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { safeDecodeUnknown, Schema } from '@shared/schema'
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
+import { isFolderMissingAnswer } from '@shared/utils/folder-missing'
 import { mergeWorkspaceFilesChanged } from '@shared/utils/workspace-files-changed'
 import { createLogger } from '../logger'
 import type { RendererSurface } from '../ports/desktop-shell/renderer-surfaces'
@@ -124,10 +125,12 @@ function relayChange(streamId: string, event: WorkspaceFilesChangedEvent) {
   if (earlyEvents.size > MAX_EARLY_STREAMS && !oldest.done) earlyEvents.delete(oldest.value)
 }
 
+/** Opens the folder's Host stream; answers the Host's answer for a folder that is gone instead. */
 async function subscribe(folder: WatchedFolder) {
   const answer = await requestGuiMachine('workspace-files:watch', folder.laneKey, [
     folder.requestedPath,
   ])
+  if (isFolderMissingAnswer(answer)) return answer
   const decoded = safeDecodeUnknown(watchAnswerSchema, answer)
   if (!decoded.success) {
     throw new Error(`The Session Host answered a folder watch oddly: ${decoded.issues.join('; ')}`)
@@ -135,6 +138,7 @@ async function subscribe(folder: WatchedFolder) {
   folder.streamId = decoded.data.streamId
   folder.workingPath = decoded.data.workingPath
   foldersByStream.set(decoded.data.streamId, folder)
+  return null
 }
 
 function unsubscribe(folder: WatchedFolder) {
@@ -172,7 +176,11 @@ function removeWindow(folder: WatchedFolder, surfaceId: number) {
 export function watchWorkspaceFolder(surface: RendererSurface, requestedPath: string) {
   const folder = folderFor(requestedPath)
   return serialized(folder, async () => {
-    if (folder.streamId === null) await subscribe(folder)
+    if (folder.streamId === null) {
+      // Nothing to watch, and no window joins the folder: the next watch asks the Host again.
+      const missing = await subscribe(folder)
+      if (missing) return missing
+    }
     // The window closed while the Host started the watch: its `destroyed` already fired.
     if (surface.isDestroyed()) {
       pruneClosedWindows(folder)

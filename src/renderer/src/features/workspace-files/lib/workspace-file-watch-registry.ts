@@ -1,3 +1,4 @@
+import { isFolderMissingAnswer } from '@shared/utils/folder-missing'
 import { api } from '@/shared/lib/ipc'
 
 interface WatchEntry {
@@ -17,7 +18,16 @@ const entries = new Map<string, WatchEntry>()
 export function retainWorkspaceFileWatch(root: string, onChange: () => void) {
   let entry = entries.get(root)
   if (!entry) {
-    const created: WatchEntry = { holders: 0, canonical: api.watchWorkspaceFiles(root) }
+    const created: WatchEntry = {
+      holders: 0,
+      canonical: api.watchWorkspaceFiles(root).then((answer) => {
+        if (!isFolderMissingAnswer(answer)) return answer
+        // A folder that is gone has nothing to watch, and the Files panel says so from its own
+        // listing, so no error here. The next view to show it asks again.
+        if (entries.get(root) === created) entries.delete(root)
+        return root
+      }),
+    }
     // A folder that cannot be watched is asked for again by the next view to show it.
     created.canonical.catch(() => {
       if (entries.get(root) === created) entries.delete(root)

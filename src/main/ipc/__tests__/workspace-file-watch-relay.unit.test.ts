@@ -9,6 +9,8 @@ interface FakeMachineConnection {
   streams: number
   /** How many of the next watches the Host refuses. */
   refuseWatches: number
+  /** How many of the next watches the Host answers with a folder that is gone. */
+  goneWatches: number
   beforeAnswer: (() => void) | null
   onStream: ((streamId: string, event: unknown) => void) | null
   onReconnected: (() => void) | null
@@ -18,6 +20,7 @@ const machine = vi.hoisted<FakeMachineConnection>(() => ({
   requests: [],
   streams: 0,
   refuseWatches: 0,
+  goneWatches: 0,
   beforeAnswer: null,
   onStream: null,
   onReconnected: null,
@@ -30,6 +33,10 @@ vi.mock('../../session-host/gui-machine-client', () => ({
     if (machine.refuseWatches > 0) {
       machine.refuseWatches -= 1
       throw new Error('The folder cannot be watched.')
+    }
+    if (machine.goneWatches > 0) {
+      machine.goneWatches -= 1
+      return { type: 'folder-missing', message: "This Session's worktree folder no longer exists." }
     }
     machine.streams += 1
     machine.beforeAnswer?.()
@@ -93,6 +100,7 @@ function requests(channel: string) {
 beforeEach(() => {
   machine.requests.length = 0
   machine.refuseWatches = 0
+  machine.goneWatches = 0
   machine.beforeAnswer = null
 })
 
@@ -116,6 +124,21 @@ describe('the window half of the Files panel watcher', () => {
     expect(requests('workspace-files:unwatch')).toEqual([])
     await unwatchWorkspaceFolder(2, '/project')
     expect(requests('workspace-files:unwatch')).toEqual([[`stream-${String(machine.streams)}`]])
+  })
+
+  // QA round 21: a worktree removed outside OpenWaggle made each watch a refusal the window logged.
+  it('passes on a folder that is gone, holding no stream, and asks the Host again next time', async () => {
+    const page = window(30)
+    machine.goneWatches = 1
+    await expect(watchWorkspaceFolder(page.surface, '/gone')).resolves.toEqual({
+      type: 'folder-missing',
+      message: "This Session's worktree folder no longer exists.",
+    })
+    expect(page.destroyedListeners()).toBe(0)
+
+    await expect(watchWorkspaceFolder(page.surface, '/gone')).resolves.toBe('/real/gone')
+    expect(requests('workspace-files:watch')).toEqual([['/gone'], ['/gone']])
+    await unwatchWorkspaceFolder(page.surface.id, '/gone')
   })
 
   it('leaves no destroyed listener on a window that watched and stopped 20 times (#592)', async () => {
