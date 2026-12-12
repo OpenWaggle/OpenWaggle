@@ -6,6 +6,8 @@ status: accepted
 
 Date: 2026-12-07
 
+Amended 2026-12-11: the Git mutation lock also holds across processes, through a lock file in the repository's common Git directory, because two Session Hosts can have one repository open (ADR 0030). That the lock was per process is why git moved as one unit, and stays below as history.
+
 The Session Host is the Electron binary started with `session-host-internal`, and it owns Sessions, Runs, queues and persistence (ADR 0030). The desktop app's main process still does the work that touches the computer: about 179 IPC handlers for git, workspace files, terminals, Browser preview, provider sign-in and attachments run there, and the Host reaches PTYs and browser WebContents through a reverse bridge. That split cannot serve a client on another computer, because those handlers act on whichever machine the window is on. It also cannot run on a server, because the Host needs Electron. Issue #451 asks for a Host on an always-on machine, and remote access (ADR 0080) needs the same thing. We decided to make the Host a plain server program that owns machine work, and to do it before `1.0.0`.
 
 ## Decision

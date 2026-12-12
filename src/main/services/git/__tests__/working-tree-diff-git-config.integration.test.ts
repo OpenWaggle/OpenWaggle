@@ -142,6 +142,21 @@ describe(
       },
     )
 
+    /*
+     * Git ends lines only at LF; a multiline `^index ` also matched after the U+2028 in this
+     * path's `diff --git` line, so the dirty-only submodule kept the `-dirty` line's +1 -1.
+     */
+    it('counts a dirty-only submodule whose path holds U+2028 before "index " as Status does', async () => {
+      const submodule = 'sub\u2028index x'
+      const repository = await createRepositoryWithSubmodule(submodule)
+      await writeFile(path.join(repository, submodule, 'lib.txt'), 'lib changed\n')
+
+      const counts = await treeAndStatusCounts(repository)
+
+      expect(counts.tree).toEqual([`${submodule} +0 -0`])
+      expect(counts.status).toEqual(counts.tree)
+    })
+
     it('counts lines as the tree does with diff.relative and a project opened at a subfolder', async () => {
       const { repository } = await createRepositoryWithWorktree()
       await mkdir(path.join(repository, 'sub'))

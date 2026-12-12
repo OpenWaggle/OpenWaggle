@@ -99,9 +99,11 @@ vi.mock('../../services/source-control/change-request-provider', () => ({
   resolveSourceControlProvider: hoistedLifecycleMocks.resolveSourceControlProvider,
 }))
 
-vi.mock('../../services/git/mutation-lock', () => ({
-  withGitMutationLock: (_path: string, effect: unknown) => effect,
-}))
+vi.mock('../../services/git/mutation-lock', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../services/git/mutation-lock')>()
+  // No lock is taken: the mutation runs as it is. What a caller says of its lock stays real.
+  return { ...original, withGitMutationLock: (_path: string, effect: unknown) => effect }
+})
 
 vi.mock('../../adapters/git/run-git', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../adapters/git/run-git')>()

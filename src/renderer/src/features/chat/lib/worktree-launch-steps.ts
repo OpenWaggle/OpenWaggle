@@ -1,6 +1,9 @@
+import { isWorkspaceSetupBlockedMessage } from '@shared/domain/workspace-setup-messages'
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
+import { LAUNCH_SETUP_VIEW, type LaunchSetupState } from './worktree-launch-setup'
 
-export type LaunchStepState = 'pending' | 'active' | 'complete' | 'failed'
+/** `waiting`: the launch stopped at a step that waits for the person, such as setup to check. */
+export type LaunchStepState = 'pending' | 'active' | 'complete' | 'failed' | 'waiting'
 
 export interface LaunchStepView {
   readonly key: string
@@ -9,6 +12,21 @@ export interface LaunchStepView {
 }
 
 const FINAL_STEP_LABEL = 'Starting task'
+const SETUP_STAGE = 'running-setup'
+
+/**
+ * Whether a launch stopped because the worktree's Workspace setup blocked it, so the setup's own
+ * state can say where it stands. A launch that failed at the same stage for another reason, such
+ * as a worktree that no longer matches its saved preparation, keeps the Host's own sentence.
+ */
+export function launchStoppedAtSetup(launch: WorktreeLaunchSnapshot) {
+  return (
+    launch.status === 'failed' &&
+    !isLocalLaunch(launch) &&
+    (launch.stage === 'worktree-created' || launch.stage === SETUP_STAGE) &&
+    isWorkspaceSetupBlockedMessage(launch.errorMessage ?? '')
+  )
+}
 
 export function isLocalLaunch(launch: WorktreeLaunchSnapshot) {
   return launch.environment === 'local'
@@ -26,18 +44,37 @@ function openStepState(launch: WorktreeLaunchSnapshot) {
  *
  * Returns null for a snapshot without labelled steps (an older Host, or recovery state persisted
  * by an older renderer); the caller keeps the original two-stage presentation for those.
+ *
+ * `setup`: where the setup of a launch that stopped at it stands now (`launchSetupState`). Nothing
+ * failed, so the setup step says so, whatever the Host reported for it, and "Starting task" has
+ * not started.
  */
-export function launchStepViews(launch: WorktreeLaunchSnapshot) {
+export function launchStepViews(
+  launch: WorktreeLaunchSnapshot,
+  setup: LaunchSetupState | null = null,
+) {
   const steps = launch.steps ?? []
-  if (steps.length === 0) return null
+  if (steps.length === 0 && setup === null) return null
+  const setupStep = setup === null ? null : LAUNCH_SETUP_VIEW[setup].step
   const views: LaunchStepView[] = steps.map((step) => ({
     key: `${step.stage}:${String(step.startedAt)}`,
-    label: step.label,
-    state: step.completedAt === undefined ? openStepState(launch) : 'complete',
+    ...(setupStep && step.stage === SETUP_STAGE
+      ? setupStep
+      : {
+          label: step.label,
+          state: step.completedAt === undefined ? openStepState(launch) : ('complete' as const),
+        }),
   }))
+  if (setupStep && !steps.some((step) => step.stage === SETUP_STAGE)) {
+    views.push({ key: SETUP_STAGE, ...setupStep })
+  }
   const anyOpen = steps.some((step) => step.completedAt === undefined)
   const finalState: LaunchStepState =
-    launch.status === 'complete' ? 'complete' : anyOpen ? 'pending' : openStepState(launch)
+    launch.status === 'complete'
+      ? 'complete'
+      : anyOpen || setup !== null
+        ? 'pending'
+        : openStepState(launch)
   return [
     ...views,
     { key: 'starting-task', label: FINAL_STEP_LABEL, state: finalState },

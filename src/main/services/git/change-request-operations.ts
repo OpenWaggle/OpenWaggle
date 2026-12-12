@@ -15,8 +15,12 @@ import {
 } from '../source-control/change-request-provider'
 import { listGitBranches } from './branch-list'
 import { planChangeRequestFetch } from './change-request-refs'
-import { boundGitMutation, GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from './git-mutation-bounds'
-import { withGitMutationLock } from './mutation-lock'
+import {
+  boundGitMutation,
+  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+  GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
+} from './git-mutation-bounds'
+import { refusedGitMutation, withGitMutationLock } from './mutation-lock'
 import { runGit } from './shared'
 import { invalidateVcsStatus } from './vcs-status-cache'
 
@@ -172,5 +176,6 @@ export function checkoutChangeRequest(
       }
       return checkout
     }),
+    { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
   ).pipe(Effect.uninterruptible)
 }

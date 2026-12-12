@@ -109,7 +109,12 @@ export function ChangedFilesTree({
         ) : null}
         <File className="size-3.5 shrink-0 text-text-tertiary" />
         <span className="truncate font-mono text-xs text-text-secondary">{node.name}</span>
-        <TreeStat stat={node.stat} />
+        {node.binary ? (
+          // In place of the counts, styled as the Changes panel's note for a binary file.
+          <span className="ml-auto shrink-0 text-xs text-text-tertiary">Binary</span>
+        ) : (
+          <TreeStat stat={node.stat} />
+        )}
       </TreeRow>
     )
   }

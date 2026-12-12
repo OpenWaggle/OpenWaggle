@@ -5,7 +5,12 @@ import { nulSeparatedEntries, streamGit } from '../../adapters/git/stream-git'
 import { createLogger } from '../../logger'
 import { runGit } from './shared'
 import { EXCLUSION_LIMIT, englishGitMessages, filesOfFailedFilter } from './repository-root'
-import { GIT_LITERAL_PATHS, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
+import {
+  GIT_LITERAL_PATHS,
+  GIT_RAW_PATHS,
+  SCRATCH_INDEX_CONFIG,
+  UNTRACKED_NUMSTAT_OPTIONS,
+} from './status-constants'
 import { parseNumstat } from './status-parse'
 
 /**
@@ -249,8 +254,7 @@ async function seededNumstat(root: string, index: string, exclusions: readonly s
       '-c',
       'diff.autoRefreshIndex=false',
       'diff',
-      '--numstat',
-      '-z',
+      ...UNTRACKED_NUMSTAT_OPTIONS,
       '--no-renames',
       '--no-relative',
       '--diff-filter=A',

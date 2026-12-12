@@ -11,12 +11,14 @@ import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { commitFailure, commitGitReportingTreeChange } from '../services/git/commit'
 import {
   GIT_COMMIT_CHILD_LIMIT_MS,
+  GIT_COMMIT_WAIT_LIMIT_MS,
+  GIT_STACKED_ACTION_WAIT_LIMIT_MS,
   type GitMutationStop,
   gitMutationStopMessage,
   installGitDrainProbe,
   runBoundedGitMutation,
 } from '../services/git/git-mutation-bounds'
-import { withGitMutationLock } from '../services/git/mutation-lock'
+import { refusedGitMutation, withGitMutationLock } from '../services/git/mutation-lock'
 import { planDefaultBranchAction } from '../services/git/stacked-action-default-branch-gate'
 import { runConfirmedStackedGitAction } from '../services/git/stacked-action-run'
 import { invalidateVcsStatus } from '../services/git/vcs-status-cache'
@@ -84,6 +86,7 @@ export function commitGitOperation(projectPath: string, payload: GitCommitPayloa
       })
       return recorded.commitOutput ? { ...result, commitOutput: recorded.commitOutput } : result
     }),
+    { refused: refusedGitMutation, waitLimitMs: GIT_COMMIT_WAIT_LIMIT_MS },
   ).pipe(Effect.uninterruptible)
 }
 
@@ -151,5 +154,13 @@ export function runConfirmedStackedGitActionOperation(input: {
       )
       return { kind: 'ran', result } satisfies GitStackedActionRunConfirmedResult
     }),
+    {
+      waitLimitMs: GIT_STACKED_ACTION_WAIT_LIMIT_MS,
+      refused: (sentence) =>
+        ({
+          kind: 'ran',
+          result: { ...notOwnedStackedAction, message: sentence },
+        }) satisfies GitStackedActionRunConfirmedResult,
+    },
   ).pipe(Effect.uninterruptible)
 }

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import path from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
 import { runBoundedGitMutation } from '../git-mutation-bounds'
 import { streamGit } from '../../../adapters/git/stream-git'
 import { createRepositoryWithWorktree } from './commit.test-harness'
@@ -25,6 +26,20 @@ describe.skipIf(process.platform === 'win32')(
 
       expect(result.code).toBe(0)
       expect(Buffer.concat(chunks).toString('utf8')).toBe('Initial commit\n')
+    })
+
+    // A hook in a linked worktree gets that worktree's GIT_DIR, which won over the folder.
+    it('reads the repository of its folder under a GIT_DIR inherited from a Git hook', async () => {
+      const { repository, worktree } = await createRepositoryWithWorktree()
+      const chunks: Buffer[] = []
+      vi.stubEnv('GIT_DIR', path.join(repository, '.git', 'worktrees', path.basename(worktree)))
+
+      const result = await streamGit(repository, ['branch', '--show-current'], (chunk) =>
+        chunks.push(chunk),
+      ).finally(() => vi.unstubAllEnvs())
+
+      expect(result.code).toBe(0)
+      expect(Buffer.concat(chunks).toString('utf8')).toBe('main\n')
     })
 
     it('is stopped at the child limit, with what it started', async () => {

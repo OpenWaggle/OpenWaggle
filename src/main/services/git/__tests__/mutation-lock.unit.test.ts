@@ -1,17 +1,43 @@
+import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../git-mutation-bounds'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  refusedGitMutation,
   runWithGitMutationLock,
   runWithGitNetworkLock,
   withGitMutationLock,
 } from '../mutation-lock'
 
+/** As a local mutation waits for another OpenWaggle process. */
+const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
+
+/**
+ * A folder of the test's own, which is no repository: these cases are about the order of one
+ * process's own operations, and the repository this suite runs in has a lock file other
+ * processes take.
+ */
+const ownFolders: string[] = []
+async function ownFolder() {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-mutation-order-'))
+  ownFolders.push(folder)
+  return folder
+}
+
+/** The lock as a mutation that answers `{ ok, code, message }` takes it. */
+function locked<A, E>(workingPath: string, effect: Effect.Effect<A, E>) {
+  return withGitMutationLock(workingPath, effect, { ...LOCK_WAIT, refused: refusedGitMutation })
+}
+
 describe('withGitMutationLock', () => {
+  afterEach(async () => {
+    await Promise.all(ownFolders.splice(0).map((folder) => fs.rm(folder, { recursive: true })))
+  })
+
   it('does not make a local mutation wait for a stalled background network operation', async () => {
-    const workingPath = process.cwd()
+    const workingPath = await ownFolder()
     const events: string[] = []
     let releaseNetwork: (() => void) | undefined
     const networkGate = new Promise<void>((resolve) => {
@@ -29,9 +55,13 @@ describe('withGitMutationLock', () => {
       events.push('network:end')
     })
     await networkStarted
-    await runWithGitMutationLock(workingPath, async () => {
-      events.push('mutation')
-    })
+    await runWithGitMutationLock(
+      workingPath,
+      async () => {
+        events.push('mutation')
+      },
+      LOCK_WAIT,
+    )
 
     expect(events).toEqual(['network:start', 'mutation'])
     releaseNetwork?.()
@@ -49,10 +79,10 @@ describe('withGitMutationLock', () => {
     const started = new Promise<void>((resolve) => {
       firstStarted = resolve
     })
-    const workingPath = process.cwd()
+    const workingPath = await ownFolder()
 
     const first = Effect.runPromise(
-      withGitMutationLock(
+      locked(
         workingPath,
         Effect.promise(async () => {
           events.push('first:start')
@@ -64,7 +94,7 @@ describe('withGitMutationLock', () => {
     )
     await started
     const second = Effect.runPromise(
-      withGitMutationLock(
+      locked(
         workingPath,
         Effect.sync(() => {
           events.push('second')
@@ -80,16 +110,14 @@ describe('withGitMutationLock', () => {
   })
 
   it('releases the working-path lock when a mutation fails', async () => {
-    const workingPath = process.cwd()
+    const workingPath = await ownFolder()
     await expect(
-      Effect.runPromise(
-        withGitMutationLock(workingPath, Effect.fail(new Error('mutation failed'))),
-      ),
+      Effect.runPromise(locked(workingPath, Effect.fail(new Error('mutation failed')))),
     ).rejects.toThrow('mutation failed')
 
-    await expect(
-      Effect.runPromise(withGitMutationLock(workingPath, Effect.succeed('recovered'))),
-    ).resolves.toBe('recovered')
+    await expect(Effect.runPromise(locked(workingPath, Effect.succeed('recovered')))).resolves.toBe(
+      'recovered',
+    )
   })
 
   it('serializes different opened folders inside the same checkout', async () => {
@@ -107,7 +135,7 @@ describe('withGitMutationLock', () => {
 
     try {
       const first = Effect.runPromise(
-        withGitMutationLock(
+        locked(
           firstFolder,
           Effect.promise(async () => {
             events.push('first:start')
@@ -118,7 +146,7 @@ describe('withGitMutationLock', () => {
       )
       await vi.waitFor(() => expect(events).toEqual(['first:start']))
       const second = Effect.runPromise(
-        withGitMutationLock(
+        locked(
           secondFolder,
           Effect.sync(() => events.push('second')),
         ),
@@ -151,7 +179,7 @@ describe('withGitMutationLock', () => {
 
     try {
       const first = Effect.runPromise(
-        withGitMutationLock(
+        locked(
           repository,
           Effect.promise(async () => {
             events.push('repository:start')
@@ -162,7 +190,7 @@ describe('withGitMutationLock', () => {
       )
       await vi.waitFor(() => expect(events).toEqual(['repository:start']))
       const second = Effect.runPromise(
-        withGitMutationLock(
+        locked(
           linked,
           Effect.sync(() => events.push('linked')),
         ),

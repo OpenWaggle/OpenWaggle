@@ -117,8 +117,8 @@ describe('vcs-status-service', () => {
       remote: gitResult(0, 'upstream\n'),
       'symbolic-ref --quiet --short refs/remotes/upstream/HEAD': gitResult(0, 'upstream/develop\n'),
       '-c core.quotePath=false status --porcelain=v1 -z': gitResult(0, ''),
-      '-c core.quotePath=false diff --numstat -z': gitResult(0, ''),
-      '-c core.quotePath=false diff --cached --numstat -z': gitResult(0, ''),
+      '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z': gitResult(0, ''),
+      '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z': gitResult(0, ''),
     })
 
     const result = await getLocalVcsStatus('/repo')
@@ -136,8 +136,11 @@ describe('vcs-status-service', () => {
         'remote get-url origin': gitResult(0, 'git@github.com:o/r.git\n'),
         'symbolic-ref --quiet --short refs/remotes/origin/HEAD': gitResult(0, 'origin/main\n'),
         '-c core.quotePath=false status --porcelain=v1 -z': gitResult(0, ' M src/a.ts\n'),
-        '-c core.quotePath=false diff --numstat -z': gitResult(0, '2\t1\tsrc/a.ts\n'),
-        '-c core.quotePath=false diff --cached --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z': gitResult(
+          0,
+          '2\t1\tsrc/a.ts\n',
+        ),
+        '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z': gitResult(0, ''),
       })
 
       const result = await getLocalVcsStatus('/repo')
@@ -171,8 +174,8 @@ describe('vcs-status-service', () => {
         remote: gitResult(0, 'origin\n'),
         // Deliberately unrouted: the local symref does not exist here.
         '-c core.quotePath=false status --porcelain=v1 -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --numstat -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --cached --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z': gitResult(0, ''),
       })
 
       const result = await getLocalVcsStatus('/repo')
@@ -186,8 +189,8 @@ describe('vcs-status-service', () => {
         'symbolic-ref --quiet --short HEAD': gitResult(1, '', '', { executionFailed: true }),
         'remote get-url origin': gitResult(0, 'git@github.com:o/r.git\n'),
         '-c core.quotePath=false status --porcelain=v1 -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --numstat -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --cached --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z': gitResult(0, ''),
       })
 
       await expect(getLocalVcsStatus('/repo')).resolves.toEqual({
@@ -202,8 +205,8 @@ describe('vcs-status-service', () => {
         'symbolic-ref --quiet --short HEAD': gitResult(1),
         'remote get-url origin': gitResult(0, 'git@github.com:o/r.git\n'),
         '-c core.quotePath=false status --porcelain=v1 -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --numstat -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --cached --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z': gitResult(0, ''),
       })
 
       await expect(getLocalVcsStatus('/repo')).resolves.toMatchObject({
@@ -221,8 +224,8 @@ describe('vcs-status-service', () => {
           '',
           'fatal: index file corrupt',
         ),
-        '-c core.quotePath=false diff --numstat -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --cached --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z': gitResult(0, ''),
       })
 
       await expect(getLocalVcsStatus('/repo')).resolves.toEqual({
@@ -238,8 +241,8 @@ describe('vcs-status-service', () => {
         'remote get-url origin': gitResult(2, '', "error: No such remote 'origin'"),
         remote: gitResult(1, '', 'spawn git EAGAIN'),
         '-c core.quotePath=false status --porcelain=v1 -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --numstat -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --cached --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z': gitResult(0, ''),
       })
 
       await expect(getLocalVcsStatus('/repo')).resolves.toEqual({
@@ -260,8 +263,8 @@ describe('vcs-status-service', () => {
         ),
         'remote get-url origin': gitResult(0, 'git@github.com:o/r.git\n'),
         '-c core.quotePath=false status --porcelain=v1 -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --numstat -z': gitResult(0, ''),
-        '-c core.quotePath=false diff --cached --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z': gitResult(0, ''),
+        '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z': gitResult(0, ''),
       })
 
       /*

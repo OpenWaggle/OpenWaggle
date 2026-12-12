@@ -162,6 +162,7 @@ async function invokeRemove(payload: unknown) {
           list: () => EffectModule.succeed({ worktrees: [] }),
           countUnpublishedCommits: () => EffectModule.succeed(null),
           countUncommittedChanges: () => EffectModule.succeed(null),
+          checkSubmoduleRemoval: () => EffectModule.succeed(null),
           applicationCheckout: () => EffectModule.succeed(null),
         }),
         Layer.succeed(

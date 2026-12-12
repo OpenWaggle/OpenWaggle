@@ -113,9 +113,15 @@ describe('diff loading returns typed results', () => {
       '-c',
       'core.quotePath=false',
       'diff',
+      // The options every diff whose patch is read passes (PINNED_DIFF_OPTIONS).
       '--patch',
-      '--find-renames',
+      '--no-color',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+      '--submodule=short',
+      '--no-relative',
       '--no-ext-diff',
+      '--find-renames',
       'origin/main...HEAD',
     ])
   })

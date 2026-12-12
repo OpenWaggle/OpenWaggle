@@ -50,7 +50,16 @@ export class SessionWorkspaceHandoffPreparationError extends Data.TaggedError(
     | 'workspace_snapshot_failed'
     | 'workspace_base_ref_mismatch'
     | 'workspace_target_transfer_failed'
+    /** A submodule the handoff cannot carry safely; the cause's message names it and says why. */
+    | 'workspace_submodule_refused'
+    /** Another OpenWaggle process kept the repository's mutation lock; the cause's message names it. */
+    | 'workspace_repository_busy'
   readonly cause: unknown
+  /**
+   * Set by `apply` when it refused before its first write: the target Workspace is as it was, so
+   * there is nothing to roll back.
+   */
+  readonly targetUntouched?: boolean
 }> {}
 
 export interface SessionWorkspaceHandoffServiceShape {

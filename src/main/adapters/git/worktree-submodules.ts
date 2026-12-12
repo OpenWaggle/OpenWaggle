@@ -1,0 +1,264 @@
+import path from 'node:path'
+import type { GitWorktreeRemovePayload } from '@shared/types/git'
+import { mapWithConcurrency } from '../../utils/map-with-concurrency'
+import {
+  checkoutGitDir,
+  checkoutRoot,
+  indexedSubmodulePaths,
+  inspectSubmoduleCheckout,
+  type ModulesRoot,
+  repositoriesNotCheckedOut,
+  submoduleFolder,
+  submoduleGit,
+} from './workspace-handoff-submodule-state'
+import {
+  submoduleUncommittedRefusal,
+  uncommittedWorkRefusal,
+  worktreeFailure,
+} from './worktree-failures'
+
+/*
+ * The submodules checked out in a worktree, at every depth, and the submodule repositories that go
+ * with it and none of them uses. A nested submodule's repository lives under the repository of the
+ * submodule it is in (`<worktree Git dir>/modules/A/modules/N`, or `A/.git/modules/N` for a
+ * submodule whose repository is inside its folder), so removing the worktree deletes it too, with
+ * its stash, its branches and its reflog, checked out or not.
+ */
+
+/**
+ * Submodules read at once in a worktree, at every depth together. Reading one runs up to three Git
+ * processes, and the Settings > Worktrees list reads several worktrees, so a repository with many
+ * submodules must not start a process for every one of them at once.
+ */
+const SUBMODULE_READ_CONCURRENCY = 4
+
+/** Deeper than this the walk stops, and the worktree is treated as one it could not read. */
+const MAX_SUBMODULE_DEPTH = 16
+
+/** Whether `inner` is a folder below `outer`. */
+function isBelow(inner: string, outer: string) {
+  const relative = path.relative(outer, inner)
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+}
+
+interface WalkLevel {
+  /** The top folder of the checkout whose submodules are read. */
+  readonly checkout: string
+  /** The submodules' paths in its index. */
+  readonly paths: readonly string[]
+  /** What goes with the worktree: its folder and its own Git directory. */
+  readonly removed: readonly string[]
+  /** The checkout's path from the worktree's top, ending in `/`, or empty for the worktree. */
+  readonly prefix: string
+  readonly depth: number
+}
+
+/**
+ * A submodule, when it is checked out, and the level of the submodules in its own index, if any.
+ * A checkout whose index cannot be read throws: what it holds would go unchecked.
+ */
+async function readSubmodule(level: WalkLevel, submodulePath: string) {
+  const folder = submoduleFolder(level.checkout, submodulePath)
+  const checkout = await inspectSubmoduleCheckout(folder)
+  if (checkout === null) return null
+  const name = path.posix.normalize(`${level.prefix}${submodulePath}`)
+  const submodule: CheckedOutSubmodule = {
+    path: name,
+    folder,
+    checkout,
+    // Its repository is deleted with the worktree unless it is kept somewhere else.
+    ownsRepository: level.removed.some((outer) => isBelow(checkout.gitDir, outer)),
+  }
+  const nested = await indexedSubmodulePaths(folder, { required: true })
+  if (nested.length === 0) return { submodule, below: null }
+  if (level.depth >= MAX_SUBMODULE_DEPTH) {
+    throw new Error(`Submodule ${name} has submodules nested deeper than can be checked.`)
+  }
+  const below: WalkLevel = {
+    ...level,
+    checkout: folder,
+    paths: nested,
+    prefix: `${name}/`,
+    depth: level.depth + 1,
+  }
+  return { submodule, below }
+}
+
+/**
+ * The submodules checked out under `top` at every depth, the deepest first, so the innermost one
+ * is named. It reads one depth at a time, every checkout's submodules there under one limit, so
+ * nested submodules do not multiply the processes running at once.
+ */
+async function submodulesAt(top: WalkLevel) {
+  const depths: CheckedOutSubmodule[][] = []
+  let levels: readonly WalkLevel[] = [top]
+  while (levels.length > 0) {
+    const reads = levels.flatMap((level) =>
+      level.paths.map((submodulePath) => ({ level, submodulePath })),
+    )
+    const found = await mapWithConcurrency(reads, SUBMODULE_READ_CONCURRENCY, (read) =>
+      readSubmodule(read.level, read.submodulePath),
+    )
+    const checkedOut = found.filter((entry) => entry !== null)
+    depths.push(checkedOut.map((entry) => entry.submodule))
+    levels = checkedOut.flatMap((entry) => (entry.below ? [entry.below] : []))
+  }
+  return depths.reverse().flat()
+}
+
+interface CheckedOutSubmodule {
+  /** Its path from the worktree's top, through the submodules it is in. */
+  readonly path: string
+  readonly folder: string
+  readonly checkout: { readonly dirty: boolean; readonly gitDir: string }
+  /** Whether its repository goes with the worktree. */
+  readonly ownsRepository: boolean
+}
+
+/**
+ * The `modules` folders removing the worktree deletes: its own Git directory's, and those of the
+ * checked-out submodules whose repositories go with it and are not already in it, such as one
+ * kept inside its own folder (`A/.git`).
+ */
+function modulesRoots(gitDir: string, submodules: readonly CheckedOutSubmodule[]) {
+  const modules = path.join(gitDir, 'modules')
+  const roots: ModulesRoot[] = [{ gitDir, prefix: '' }]
+  for (const submodule of submodules) {
+    if (!submodule.ownsRepository || isBelow(submodule.checkout.gitDir, modules)) continue
+    roots.push({ gitDir: submodule.checkout.gitDir, prefix: `${submodule.path}/` })
+  }
+  return roots
+}
+
+/**
+ * The submodules checked out in a worktree at every depth, the deepest first, and the submodule
+ * repositories that go with it and none of them uses (`modulesRoots`). `readable` is false when some
+ * checkout or repository could not be read: its work cannot be vouched for, so removal does not
+ * force Git, which then refuses a worktree with a submodule. A worktree with neither answers none,
+ * and Git decides on its own.
+ */
+async function checkedOutSubmodules(worktreePath: string) {
+  try {
+    const [paths, gitDir] = await Promise.all([
+      indexedSubmodulePaths(worktreePath),
+      // A folder Git cannot read as a checkout has none of its own: Git decides on its own.
+      checkoutGitDir(worktreePath).catch(() => null),
+    ])
+    if (gitDir === null && paths.length === 0) {
+      return { submodules: [], notCheckedOut: [], readable: true }
+    }
+    if (gitDir === null) throw new Error('The worktree has no Git directory to read.')
+    const root = paths.length === 0 ? null : await checkoutRoot(worktreePath)
+    const submodules = root
+      ? await submodulesAt({ checkout: root, paths, removed: [root, gitDir], prefix: '', depth: 1 })
+      : []
+    const used = new Set(submodules.map((submodule) => submodule.checkout.gitDir))
+    const notCheckedOut = await repositoriesNotCheckedOut(modulesRoots(gitDir, submodules), used)
+    return { submodules, notCheckedOut, readable: true }
+  } catch {
+    return { submodules: [], notCheckedOut: [], readable: false }
+  }
+}
+
+/** Why a worktree whose submodules could not all be read is kept. */
+const UNREADABLE_SUBMODULES =
+  'Its submodules could not be checked, so removing it could lose their work.'
+
+/**
+ * What of its own the submodule's repository holds that no remote-tracking ref has, or null: a
+ * stash, or a commit that a branch, a tag or only a reflog reaches. One process in the usual case;
+ * a second tells a stash apart only when something was found.
+ */
+async function ownCommits(folder: string) {
+  const git = (args: string[]) => submoduleGit(folder, args)
+  const own = await git(['rev-list', '--all', '--reflog', '--max-count=1', '--not', '--remotes'])
+  if (own.code === 0 && own.stdout.trim() === '') return null
+  // A repository that cannot be read is kept, as one that holds something is.
+  const stash = await git(['rev-parse', '--verify', '--quiet', 'refs/stash'])
+  return stash.code === 0 ? 'stash' : 'commits'
+}
+
+function ownCommitsSentence(name: string, kind: 'stash' | 'commits') {
+  return kind === 'stash'
+    ? `Submodule ${name} has stashed changes. Apply or drop them, or force-remove to discard them.`
+    : `Submodule ${name} has commits that are not on its remote. Push them, or force-remove to discard them.`
+}
+
+/**
+ * Why a submodule repository no checkout uses keeps the worktree. Its folder may still hold edits
+ * that nothing reads, such as after a checkout of a commit without it, so its work is not vouched
+ * for, whatever its commits: as Git, removal keeps it unless the person forces it.
+ */
+function notCheckedOutSentence(name: string) {
+  return `Submodule ${name} is no longer checked out. Check it out, or force-remove to discard it.`
+}
+
+/**
+ * Why a worktree's submodules keep it, or null. `git worktree remove` refuses every worktree that
+ * has a submodule checked out or a submodule repository, whatever is in it, so removal checks
+ * them here and then forces Git: uncommitted work inside a checked-out one, commits that only its
+ * repository holds, which is deleted with the worktree, and any submodule repository no checkout
+ * uses. Git is forced only when every repository it deletes is a checked-out one found clean.
+ */
+async function submoduleWorkRefusal(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
+  if (!walk.readable) return worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
+  for (const submodule of walk.submodules) {
+    const name = path.posix.normalize(submodule.path)
+    if (submodule.checkout.dirty) return submoduleUncommittedRefusal(name)
+    const own = submodule.ownsRepository ? await ownCommits(submodule.folder) : null
+    if (own) return worktreeFailure('dirty-worktree', ownCommitsSentence(name, own))
+  }
+  const [notCheckedOut] = walk.notCheckedOut
+  return notCheckedOut
+    ? worktreeFailure('dirty-worktree', notCheckedOutSentence(notCheckedOut.name))
+    : null
+}
+
+/** Why a worktree is kept: uncommitted work in it, or what its submodules hold. Null when nothing. */
+export async function keptWorkRefusal(worktreePath: string) {
+  return (
+    (await uncommittedWorkRefusal(worktreePath)) ??
+    (await submoduleWorkRefusal(await checkedOutSubmodules(worktreePath)))
+  )
+}
+
+/**
+ * What `git worktree remove` is told for a removal, or why the worktree is kept.
+ *
+ * Git has no flag that ignores a lock but keeps changes, and it refuses every worktree with a
+ * submodule checked out unless forced. So for a lock-only force, and for a worktree with a
+ * submodule, the changes are checked here, under the mutation lock and just before the forced
+ * remove. An explicit force gives the flag twice, which Git requires for a locked worktree, such
+ * as one locked during Cleanup. A worktree with a submodule gets it once: enough for the
+ * submodules, and a lock still refuses it.
+ */
+export async function checkWorktreeRemoval(
+  worktreePath: string,
+  payload: GitWorktreeRemovePayload,
+) {
+  if (payload.force && !payload.lockOnly) return { refusal: null, force: ['--force', '--force'] }
+  const walk = await checkedOutSubmodules(worktreePath)
+  // Unread submodules are not vouched for: Git is not forced, and refuses a worktree with one.
+  if (!walk.readable) return { refusal: null, force: [] }
+  const noSubmodules = walk.submodules.length === 0 && walk.notCheckedOut.length === 0
+  if (!payload.force && noSubmodules) return { refusal: null, force: [] }
+  const refusal = (await uncommittedWorkRefusal(worktreePath)) ?? (await submoduleWorkRefusal(walk))
+  return { refusal, force: payload.force ? ['--force', '--force'] : ['--force'] }
+}
+
+/**
+ * What Remove would refuse a worktree with for its submodules' work, from the same check, or
+ * null: uncommitted work inside one, read in the submodule whatever the project's ignore settings
+ * say, or commits only its repository holds. The Settings > Worktrees list asks it, so it never
+ * calls a worktree safe that Remove then refuses, and it names the submodule even when the
+ * project has changes of its own, which removal reports first.
+ */
+export function submoduleRemovalRefusal(worktreePath: string) {
+  return checkedOutSubmodules(worktreePath)
+    .then(submoduleWorkRefusal)
+    .then(
+      (refusal) => refusal?.message ?? null,
+      // A worktree whose submodules cannot be read is kept, as removal keeps it.
+      () => UNREADABLE_SUBMODULES,
+    )
+}

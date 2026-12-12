@@ -137,6 +137,28 @@ function applyHandoff(
   })
 }
 
+/**
+ * A handoff the repository refuses: for the preparation's reason, with the sentence it wrote,
+ * or because the Session is busy or its Workspace is not ready.
+ */
+function handoffRejection(
+  input: Parameters<SessionOrganizationRepositoryShape['execute']>[0],
+  sessionId: string,
+  session: { readonly active_run_id: string | null },
+) {
+  const code =
+    input.preparationRejectionCode ??
+    (session.active_run_id ? 'session_not_idle' : 'workspace_unavailable')
+  const message = input.preparationRejectionCode ? input.preparationRejectionMessage : undefined
+  return {
+    operation: 'handoff',
+    effect: 'rejected',
+    sessionId,
+    ...sessionHostRefusal(code),
+    ...(message ? { message } : {}),
+  } satisfies SessionControlMutationOutcome
+}
+
 /** One journaled organization mutation; nests as a savepoint inside a caller's transaction. */
 export function executeOrganization(
   sql: SqlClient.SqlClient,
@@ -173,15 +195,7 @@ export function executeOrganization(
             : undefined
         const outcome = session
           ? command.operation === 'handoff'
-            ? (handoffOutcome ?? {
-                operation: command.operation,
-                effect: 'rejected',
-                sessionId: command.sessionId,
-                ...sessionHostRefusal(
-                  input.preparationRejectionCode ??
-                    (session.active_run_id ? 'session_not_idle' : 'workspace_unavailable'),
-                ),
-              })
+            ? (handoffOutcome ?? handoffRejection(input, command.sessionId, session))
             : organizationOutcome(command)
           : ({
               operation: command.operation,

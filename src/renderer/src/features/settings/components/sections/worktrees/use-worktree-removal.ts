@@ -25,6 +25,8 @@ export interface WorktreeRemovalRequest {
    */
   readonly discardsChanges?: boolean
   readonly ignoresLock?: boolean
+  /** What a submodule holds that the removal discards, as Remove refuses it without force. */
+  readonly submoduleWork?: string
   /** Archive every Session working in it first (Archive & remove). */
   readonly archiveSessions?: boolean
   /** The Sessions the confirmation named, which are all Archive & remove may archive. */

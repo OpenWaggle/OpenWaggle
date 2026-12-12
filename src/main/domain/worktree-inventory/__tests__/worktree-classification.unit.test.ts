@@ -27,6 +27,7 @@ function facts(overrides: Partial<WorktreeFacts> = {}) {
     blockers: [],
     uncommittedChangeCount: 0,
     unpublishedCommitCount: 0,
+    submoduleRefusal: null,
     cleanupFailed: false,
     ...overrides,
   }

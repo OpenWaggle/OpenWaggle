@@ -5,12 +5,15 @@ const STATUS_GLYPH: Record<FileChangeStatus, string> = {
   added: 'A',
   modified: 'M',
   deleted: 'D',
+  renamed: 'R',
 }
 
 const STATUS_CLASS: Record<FileChangeStatus, string> = {
   added: 'text-diff-add-mark',
   modified: 'text-accent',
   deleted: 'text-diff-remove-text',
+  // As the commit dialog colours a rename.
+  renamed: 'text-accent',
 }
 
 export function FileChangeBadges({ stats }: { readonly stats: FileChangeStats }) {

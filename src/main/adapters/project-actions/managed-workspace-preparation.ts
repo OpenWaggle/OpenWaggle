@@ -17,7 +17,7 @@ import { completeRunWorktreeBirth } from './preparation-birth-recovery'
 import { executeWorkspacePreparation } from './preparation-execution'
 import type { StoredWorkspacePreparation } from './preparation-persistence'
 import { recoverPreparationAfterHostLoss } from './preparation-recovery'
-import { commitReviewedSnapshot } from './preparation-review-commit'
+import { commitReviewedSnapshot, runsSetupOnSend } from './preparation-review-commit'
 import {
   completePreparationBirth,
   freshPreparationState,
@@ -34,6 +34,7 @@ import {
   preparationProjection,
   requirePreparationRevision,
 } from './workspace-preparation-model'
+import { workspaceSetupBlockedMessage } from '@shared/domain/workspace-setup-messages'
 
 export class ManagedWorkspacePreparation {
   private readonly running = new Set<Promise<WorkspacePreparation>>()
@@ -283,13 +284,11 @@ export class ManagedWorkspacePreparation {
   async requireSetup(workspace: ActionRunWorkspace) {
     let state = await this.read(workspace)
     if (!state) return
-    if (state.setup.status === 'idle' || state.setup.status === 'running') {
+    if (runsSetupOnSend(state)) {
       state = await this.run(workspace, 'setup')
     }
     if (state.setup.status !== 'succeeded' && state.setup.status !== 'skipped') {
-      throw new Error(
-        `Workspace setup is ${state.setup.status}. Open Workspace setup in Project Actions or Session Summary to retry, review, or Continue anyway.`,
-      )
+      throw new Error(workspaceSetupBlockedMessage(state.setup.status))
     }
   }
   async environment(workspaceId: string) {

@@ -32,6 +32,7 @@ export const AGENT_ERROR_CODES: ReadonlySet<string> = new Set([
   'runtime-package-manager-unavailable',
   'pi-session-file-deleted',
   'worktree-preparation-mismatch',
+  'workspace-setup-blocked',
   'unknown',
 ])
 

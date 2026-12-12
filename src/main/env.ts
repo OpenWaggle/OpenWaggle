@@ -273,6 +273,14 @@ export function readEnvironmentVariables<N extends string>(names: readonly N[]) 
 }
 
 /**
+ * Which of `names` the environment holds, one set to nothing included: a child process inherits
+ * that one too, and a program can read a variable that is set and empty unlike one that is not.
+ */
+export function environmentVariablesSet<N extends string>(names: readonly N[]) {
+  return names.filter((name) => process.env[name] !== undefined)
+}
+
+/**
  * The current environment plus explicit overrides, for child git invocations that need extra
  * variables (e.g. `GIT_INDEX_FILE`) while still inheriting PATH/HOME. Only `env.ts` reads it.
  */

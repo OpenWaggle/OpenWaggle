@@ -1,7 +1,17 @@
-import { resolveRepositoryRoot, untrackedFilesHidden } from './repository-root'
+import { englishGitMessages, resolveRepositoryRoot, untrackedFilesHidden } from './repository-root'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { type LineStats, type ParsedPorcelainEntry, parseNumstat } from './status-parse'
+import { NUMSTAT_GIT_MAX_BUFFER } from './status-constants'
 import { countAllUntrackedLines, listUntrackedFiles } from './untracked-files'
+
+/**
+ * A tracked numstat's run options: `--raw` prints about 2.5 times porcelain's output, so it has its
+ * own limit; with English messages where its failure is read.
+ */
+export function numstatRead(readsFailure: boolean) {
+  const limit = { maxBuffer: NUMSTAT_GIT_MAX_BUFFER }
+  return readsFailure ? { ...limit, env: englishGitMessages() } : limit
+}
 
 function expandUntrackedDirectories(
   porcelain: readonly ParsedPorcelainEntry[],
@@ -74,6 +84,23 @@ export function successfulNumstat(result: GitExecResult) {
 }
 
 /**
+ * A path's deletion and the untracked file at it, counted as the Working tree's one row of both
+ * counts them (`mergeFileDiffsByPath`): summed, or none when a side is binary, as Git counts a
+ * path with a binary side and as a binary file counts everywhere else.
+ */
+function withBothSides(deleted: LineStats | undefined, file: LineStats) {
+  if (deleted === undefined) return file
+  if (deleted.binary === true || file.binary === true) {
+    return { additions: 0, deletions: 0, binary: true as const } satisfies LineStats
+  }
+  const both: LineStats = {
+    additions: deleted.additions + file.additions,
+    deletions: deleted.deletions + file.deletions,
+  }
+  return both
+}
+
+/**
  * Each file's counts: the numstat against the base when it ran, with the untracked counts for
  * the paths it lacks; else the staged and unstaged numstats summed.
  */
@@ -85,8 +112,10 @@ export function resolveNumstat(
 ) {
   if (numstatHeadResult.code === 0) {
     const combined = parseNumstat(numstatHeadResult.stdout)
-    // A file taken out of the index but kept on disk keeps the counts of its deletion, as the tree does.
-    for (const [path, stats] of untracked) if (!combined.has(path)) combined.set(path, stats)
+    // A file taken out of the index but kept on disk counts its deletion and the file, as the tree does.
+    for (const [path, stats] of untracked) {
+      combined.set(path, withBothSides(combined.get(path), stats))
+    }
     return combined
   }
   const merged = new Map(staged)

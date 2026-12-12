@@ -24,19 +24,11 @@ import { isLocalSessionHostUnavailable } from './session-host/local-session-host
 import { refreshLocalSessionHostEndpoint } from './session-host/local-session-paths'
 import { validateSessionsCliCombinations } from './sessions-cli-option-combinations'
 import { sessionsCliResponseText, writeSessionsCliError } from './sessions-cli-output'
-import {
-  formatStatusReport,
-  type HostProbe,
-  mapWithConcurrency,
-  type StatusReport,
-} from './status-cli-report'
+import { formatStatusReport, type HostProbe, type StatusReport } from './status-cli-report'
+import { mapWithConcurrency } from './utils/map-with-concurrency'
 
-export {
-  formatDuration,
-  formatStatusReport,
-  type HostProbe,
-  mapWithConcurrency,
-} from './status-cli-report'
+export { formatDuration, formatStatusReport, type HostProbe } from './status-cli-report'
+export { mapWithConcurrency } from './utils/map-with-concurrency'
 export const STATUS_CLI_USAGE = `OpenWaggle status
 
 Show whether the background Session Host is running and which Runs are active.

@@ -92,6 +92,21 @@ describe('a file whose type changed', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () 
     expect(diff.files.find((file) => file.path === 'bin.dat')?.omitted).toBe('binary')
   })
 
+  it('is modified in Status, staged or not, as the panel draws it', async () => {
+    const repository = await repositoryWithTypeChanges()
+    await git(repository, ['add', 'link.txt'])
+
+    const status = await getGitStatus(repository)
+
+    expect(
+      status.changedFiles.map((file) => [file.path, file.status, file.staged, file.unstaged]),
+    ).toEqual([
+      ['bin.dat', 'modified', false, true],
+      ['link.txt', 'modified', true, false],
+      ['sym.txt', 'modified', false, true],
+    ])
+  })
+
   it('is one row once the type change is staged', async () => {
     const repository = await repositoryWithTypeChanges()
     await git(repository, ['add', '--all'])

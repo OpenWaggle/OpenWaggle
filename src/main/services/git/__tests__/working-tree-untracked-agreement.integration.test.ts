@@ -173,8 +173,9 @@ describe(
 
       const row = diff.files.find((file) => file.path === 'kept.txt')
       expect(row?.omitted).toBeUndefined()
-      expect(row?.diff).toContain('\ndeleted file mode ')
-      // Status names the row as the tree shows it: the deletion a commit would record.
+      // One row holds both sides Git lists, the staged deletion and the untracked file.
+      expect(row?.diff).toContain('\n-kept\n+kept\n')
+      // Status names the row by the staged deletion.
       const status = await getGitStatus(repository)
       expect(status.changedFiles.find((file) => file.path === 'kept.txt')?.status).toBe('deleted')
     })

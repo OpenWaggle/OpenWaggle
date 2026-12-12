@@ -1,6 +1,7 @@
 import type { ChangeRequestCheckStatus, VcsChangeRequestDetails } from '@shared/types/git'
 import { CheckCircle2, CircleDot, XCircle } from 'lucide-react'
 import { Button } from '@/shared/ui/Button'
+import { DiffCounts } from '@/shared/ui/DiffCounts'
 
 const CHECK_TONE: Record<ChangeRequestCheckStatus, string> = {
   passed: 'text-success',
@@ -114,8 +115,11 @@ export function ChangeRequestChangedFiles({
         </Button>
       </div>
       <p className="mb-2 text-xs text-text-tertiary">
-        <span className="text-success">+{requestMetric(details.additions, '0')}</span>{' '}
-        <span className="text-error">-{requestMetric(details.deletions, '0')}</span>
+        <DiffCounts
+          additions={details.additions ?? 0}
+          deletions={details.deletions ?? 0}
+          format={(count) => count.toLocaleString()}
+        />
       </p>
       {details.files.length > 0 ? (
         <ul className="max-h-40 space-y-1 overflow-y-auto overscroll-contain">
@@ -124,8 +128,13 @@ export function ChangeRequestChangedFiles({
               <span className="min-w-0 flex-1 truncate font-mono text-text-secondary">
                 {file.path}
               </span>
-              <span className="shrink-0 text-success">+{file.additions}</span>
-              <span className="shrink-0 text-error">-{file.deletions}</span>
+              {/* A binary, mode-only or renamed file without line changes has no counts, and a
+                  zero side is left out, as in the Changes panel's navigator. */}
+              <DiffCounts
+                className="shrink-0"
+                additions={file.additions}
+                deletions={file.deletions}
+              />
             </li>
           ))}
         </ul>

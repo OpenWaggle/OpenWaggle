@@ -222,7 +222,8 @@ export function abortExistingHandoff(sql: SqlClient.SqlClient, input: AbortInput
           operation: 'handoff',
           effect: 'rejected',
           sessionId: input.request.command.sessionId,
-          ...sessionHostRefusal('workspace_target_transfer_failed'),
+          ...sessionHostRefusal(input.rejectionCode ?? 'workspace_target_transfer_failed'),
+          ...(input.rejectionMessage ? { message: input.rejectionMessage } : {}),
         } satisfies SessionControlMutationOutcome
         yield* sql`
           UPDATE session_operations

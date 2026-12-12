@@ -35,8 +35,18 @@ export interface GitWorktreeServiceShape {
   readonly list: (projectPath: string) => Effect.Effect<GitWorktreeListResult>
   /** Commits on a worktree's HEAD that no remote-tracking ref has; null when unknown. */
   readonly countUnpublishedCommits: (worktreePath: string) => Effect.Effect<number | null>
-  /** Changed, staged and untracked entries (ignored files excluded); null when unknown. */
+  /**
+   * Changed, staged and untracked entries of the worktree's own (ignored files, and a submodule
+   * whose only change is inside it, excluded); null when unknown.
+   */
   readonly countUncommittedChanges: (worktreePath: string) => Effect.Effect<number | null>
+  /**
+   * Why removing the worktree without force would refuse it for its submodules' work, from the
+   * check removal itself runs, naming the submodule; null when it would not. Only a worktree with
+   * a submodule checked out is ever refused here: one without is left to Git, whose refusals the
+   * counts above show.
+   */
+  readonly checkSubmoduleRemoval: (worktreePath: string) => Effect.Effect<string | null>
   /** The checkout the running app was started from (a development build), or null. */
   readonly applicationCheckout: () => Effect.Effect<string | null>
 }

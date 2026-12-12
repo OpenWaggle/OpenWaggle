@@ -1,5 +1,12 @@
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
+import {
+  countHunkLines,
+  isBareHeader,
+  isGitlinkSection,
+  plainPatchText,
+  sectionPath,
+} from './git-patch-paths'
 
 /**
  * Where a section starts: "diff --git " at the start of a line. Git ends lines only at LF, and a
@@ -7,6 +14,14 @@ import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
  * keeps the LF that ends its last line, as with the multiline pattern.
  */
 const SECTION_START = /(?<=^|\n)diff --git /u
+
+/**
+ * A patch's sections, each without its `diff --git `. What comes before the first is no section,
+ * and is dropped: read as one, a line of it could pass for a header written without prefixes.
+ */
+export function patchSections(patch: string) {
+  return patch.split(SECTION_START).slice(1)
+}
 
 /**
  * Parse a unified diff into per-file additions/deletions summaries, one per path, sorted by path.
@@ -17,17 +32,17 @@ const SECTION_START = /(?<=^|\n)diff --git /u
  * headers, so it needs no git invocation and no diff library.
  */
 export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
-  const normalized = diff.replace(/\r\n/g, '\n').trim()
+  const normalized = plainPatchText(diff)
   if (normalized.length === 0) return []
 
-  const chunks = normalized.split(SECTION_START).filter((chunk) => chunk.trim().length > 0)
+  const chunks = patchSections(normalized).filter((chunk) => chunk.trim().length > 0)
 
   const byPath = new Map<string, TurnDiffFileSummary>()
   const binaryPaths = new Set<string>()
   for (const chunk of chunks) {
     const summary = summarizeChunk(chunk)
     if (!summary) continue
-    if (BINARY_SECTION.test(beforeFirstHunk(chunk))) binaryPaths.add(summary.path)
+    if (isBinarySection(chunk)) binaryPaths.add(summary.path)
     const known = byPath.get(summary.path)
     byPath.set(
       summary.path,
@@ -43,7 +58,9 @@ export function parseTurnDiffFilesFromUnifiedDiff(diff: string) {
 
   // `--numstat` counts a path with a binary side as binary (`- -`), whatever its text side added.
   const counted = [...byPath.values()].map((summary) =>
-    binaryPaths.has(summary.path) ? { path: summary.path, additions: 0, deletions: 0 } : summary,
+    binaryPaths.has(summary.path)
+      ? { path: summary.path, additions: 0, deletions: 0, binary: true as const }
+      : summary,
   )
   const sorted: TurnDiffFileSummary[] = counted.toSorted((left, right) =>
     left.path.localeCompare(right.path),
@@ -64,11 +81,11 @@ export function sumDeletions(files: readonly TurnDiffFileSummary[]) {
  * diff block + counts), so a Turn diff can render in the file-oriented panel.
  */
 export function splitUnifiedDiffIntoFileDiffs(diff: string) {
-  const normalized = diff.replace(/\r\n/g, '\n').trim()
+  const normalized = plainPatchText(diff)
   const files: GitFileDiff[] = []
   if (normalized.length === 0) return files
 
-  const chunks = normalized.split(SECTION_START).filter((chunk) => chunk.trim().length > 0)
+  const chunks = patchSections(normalized).filter((chunk) => chunk.trim().length > 0)
   for (const chunk of chunks) {
     const summary = summarizeChunk(chunk)
     if (summary) {
@@ -77,6 +94,8 @@ export function splitUnifiedDiffIntoFileDiffs(diff: string) {
         diff: `diff --git ${chunk.replace(/\n+$/, '')}\n`,
         additions: summary.additions,
         deletions: summary.deletions,
+        // As the Working tree marks it, so its card says "Binary"; stored Turns need no migration.
+        ...(isBinarySection(chunk) ? { omitted: 'binary' as const } : {}),
       })
     }
   }
@@ -89,34 +108,12 @@ export function splitUnifiedDiffIntoFileDiffs(diff: string) {
 
 function summarizeChunk(chunk: string) {
   const lines = chunk.split('\n')
-  const path = resolveChunkPath(lines)
+  const path = sectionPath(lines)
   if (!path) return null
 
-  let additions = 0
-  let deletions = 0
-  for (const line of lines) {
-    if (line.startsWith('+') && !line.startsWith('+++')) additions += 1
-    if (line.startsWith('-') && !line.startsWith('---')) deletions += 1
-  }
-  return { path, additions, deletions }
-}
-
-/**
- * A section's path: from its file lines, else from its `diff --git` header. Git ends a file line
- * with a tab when the name has a space (`+++ b/my file\t`), which is not the name's: a name that
- * really ends in a tab is C-quoted (`+++ "b/x\t"`) and never matches these patterns.
- */
-function resolveChunkPath(lines: readonly string[]) {
-  // `s`: each line is split at LF, and `.` alone stops at a CR, U+2028 or U+2029, which a name may hold.
-  for (const line of lines) {
-    const added = /^\+\+\+ b\/(.+?)\t?$/su.exec(line)
-    if (added?.[1] && added[1] !== '/dev/null') return added[1]
-    const removed = /^--- a\/(.+?)\t?$/su.exec(line)
-    if (removed?.[1] && removed[1] !== '/dev/null') return removed[1]
-  }
-  const header = lines[0] ?? ''
-  const headerMatch = / b\/(.+)$/su.exec(header)
-  return headerMatch?.[1] ?? null
+  // A submodule's "Subproject commit" lines are no lines of a file, as Status counts it.
+  if (isGitlinkSection(chunk)) return { path, additions: 0, deletions: 0 }
+  return { path, ...countHunkLines(lines) }
 }
 
 // At the start of a line, as Git ends lines: only after LF, not after a CR, U+2028 or U+2029.
@@ -127,6 +124,11 @@ const HUNK_START = /(?<=^|\n)@@/u
  * U+2029, which a line of content or a name may hold.
  */
 const BINARY_SECTION = /(?:^|\n)(?:Binary files [^\n]+ differ|GIT binary patch)(?=\n|$)/u
+
+/** Whether Git printed a section as binary: its binary line, before any hunk, in place of lines. */
+export function isBinarySection(section: string) {
+  return BINARY_SECTION.test(beforeFirstHunk(section))
+}
 
 /** One patch after another, each starting on its own line. */
 function joinPatches(first: string, second: string) {
@@ -150,9 +152,9 @@ function mergedOmission(first: GitDiffOmission | undefined, second: GitDiffOmiss
 }
 
 /**
- * Why a section has no lines: its row's reason, or `binary` for a section Git printed as binary,
- * which the Branch diff and a Turn do not mark. A binary section is so never taken as an empty
- * file's side of a type change.
+ * Why a section has no lines: its row's reason, or `binary` for a section Git printed as binary
+ * that reaches the merge unmarked (the Branch parser and the Turn split mark theirs when they read
+ * them). A binary section is so never taken as an empty file's side of a type change.
  */
 function sectionOmission(file: GitFileDiff) {
   return file.omitted ?? (BINARY_SECTION.test(headerOf(file)) ? 'binary' : undefined)
@@ -212,6 +214,19 @@ function wholeFileSide(diff: string, sign: '-' | '+') {
   return side
 }
 
+/**
+ * The file line of a side Git wrote none for (an empty file's), from the other side's: its marker
+ * swapped and, in a prefixed patch, b/ for a/ or a/ for b/. A bare patch's line names the path as
+ * it is (`isBareHeader`).
+ */
+function otherSideFileLine(line: string, sign: '-' | '+', bare: boolean) {
+  const [marker, other] = sign === '+' ? ['+++ ', '--- '] : ['--- ', '+++ ']
+  if (bare) return line.startsWith(marker) ? `${other}${line.slice(marker.length)}` : line
+  return sign === '+'
+    ? line.replace(/^\+\+\+ ("?)b\//u, '--- $1a/')
+    : line.replace(/^--- ("?)a\//u, '+++ $1b/')
+}
+
 /** A hunk header's range for `count` lines from the first. */
 function hunkRange(count: number) {
   if (count === 0) return '0,0'
@@ -232,13 +247,17 @@ function typeChangePatch(first: GitFileDiff, second: GitFileDiff) {
     before.objectId === undefined || after.objectId === undefined
       ? []
       : [`index ${before.objectId}..${after.objectId}`]
-  const header = [before.diffLine, `old mode ${before.mode}`, `new mode ${after.mode}`, ...ids]
+  // A file taken out of the index and kept on disk is a deletion and a new file of one mode.
+  const modes =
+    before.mode === after.mode ? [] : [`old mode ${before.mode}`, `new mode ${after.mode}`]
+  const header = [before.diffLine, ...modes, ...ids]
   if (before.count + after.count === 0) return `${header.join('\n')}\n`
   // `concat`, not `push(...lines)`: V8 throws past about 120,000 call arguments, a file's lines.
+  const bare = isBareHeader(before.diffLine.slice('diff --git '.length))
   const lines = header.concat(
     [
-      before.fileLine ?? (after.fileLine ?? '').replace(/^\+\+\+ ("?)b\//u, '--- $1a/'),
-      after.fileLine ?? (before.fileLine ?? '').replace(/^--- ("?)a\//u, '+++ $1b/'),
+      before.fileLine ?? otherSideFileLine(after.fileLine ?? '', '+', bare),
+      after.fileLine ?? otherSideFileLine(before.fileLine ?? '', '-', bare),
       `@@ -${hunkRange(before.count)} +${hunkRange(after.count)} @@`,
     ],
     before.lines,
@@ -247,14 +266,23 @@ function typeChangePatch(first: GitFileDiff, second: GitFileDiff) {
   return `${lines.join('\n')}\n`
 }
 
+/**
+ * A section's counts in a merged row: none for a submodule's side of a type change, whose
+ * "Subproject commit" line is no line of a file.
+ */
+function sideCounts(file: GitFileDiff) {
+  return isGitlinkSection(file.diff) ? { additions: 0, deletions: 0 } : file
+}
+
 function mergeFileDiff(first: GitFileDiff, second: GitFileDiff) {
   const omitted = mergedOmission(sectionOmission(first), sectionOmission(second))
+  const [before, after] = [sideCounts(first), sideCounts(second)]
   if (omitted === undefined) {
     const merged: GitFileDiff = {
       path: first.path,
       diff: typeChangePatch(first, second) ?? joinPatches(first.diff, second.diff),
-      additions: first.additions + second.additions,
-      deletions: first.deletions + second.deletions,
+      additions: before.additions + after.additions,
+      deletions: before.deletions + after.deletions,
     }
     return merged
   }
@@ -262,8 +290,8 @@ function mergeFileDiff(first: GitFileDiff, second: GitFileDiff) {
   const merged: GitFileDiff = {
     path: first.path,
     diff: joinPatches(headerOf(first), headerOf(second)),
-    additions: binary ? 0 : first.additions + second.additions,
-    deletions: binary ? 0 : first.deletions + second.deletions,
+    additions: binary ? 0 : before.additions + after.additions,
+    deletions: binary ? 0 : before.deletions + after.deletions,
     omitted,
   }
   return merged

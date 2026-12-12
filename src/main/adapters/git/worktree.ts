@@ -1,4 +1,3 @@
-import { realpath } from 'node:fs/promises'
 import type {
   GitWorktreeCreatePayload,
   GitWorktreeInfo,
@@ -6,39 +5,18 @@ import type {
   GitWorktreeMutationResult,
   GitWorktreeRemovePayload,
 } from '@shared/types/git'
-import {
-  boundGitMutation,
-  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
-} from '../../services/git/git-mutation-bounds'
-import { runWithGitMutationLock, runWithGitMutationLocks } from '../../services/git/mutation-lock'
 import { isGitRepository, runGit } from './run-git'
-import { classifyRemoveError, uncommittedWorkRefusal, worktreeFailure } from './worktree-failures'
-
-function runWorktreeGit(projectPath: string, args: string[], signal?: AbortSignal) {
-  return signal ? runGit(projectPath, args, { signal }) : runGit(projectPath, args)
-}
-
-function throwIfGitAborted(signal?: AbortSignal, result?: { readonly aborted?: boolean }) {
-  signal?.throwIfAborted()
-  if (!result?.aborted) return
-  const error = new Error('Git operation was aborted.')
-  error.name = 'AbortError'
-  throw error
-}
-
-function classifyCreateError(stderr: string) {
-  const lower = stderr.toLowerCase()
-  if (lower.includes('is not a valid ref') || lower.includes('invalid reference')) {
-    return worktreeFailure('base-ref-not-found', stderr.trim() || 'Base ref not found.')
-  }
-  if (lower.includes('already exists')) {
-    if (lower.includes('branch')) {
-      return worktreeFailure('branch-exists', stderr.trim() || 'Worktree branch already exists.')
-    }
-    return worktreeFailure('worktree-exists', stderr.trim() || 'Worktree path already exists.')
-  }
-  return worktreeFailure('unknown', stderr.trim() || 'Failed to create worktree.')
-}
+import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
+import {
+  asWorktreeMutation,
+  checkedOutElsewhere,
+  runWorktreeGit,
+  throwIfGitAborted,
+  type WorktreeCreateOptions,
+} from './worktree-git'
+import { createFailure, isSameFolder, removeFailure, worktreeFailure } from './worktree-failures'
+import { giveNewWorktreeLfsBytes } from './worktree-lfs-bytes'
+import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
 
 /**
  * Parse `git worktree list --porcelain -z` output into structured worktree info.
@@ -100,42 +78,10 @@ export async function listGitWorktrees(projectPath: string) {
   return value
 }
 
-/**
- * The worktree path that currently has `branch` checked out, or null when nothing does.
- *
- * Parses `git worktree list --porcelain`, whose records are `worktree <path>` followed by
- * `branch refs/heads/<name>` for attached worktrees (detached ones report `detached` instead).
- */
-/** Whether two paths name the same tree, resolving symlinks; falls back to a plain compare. */
-async function isSamePath(left: string, right: string) {
-  if (left === right) return true
-  try {
-    return (await realpath(left)) === (await realpath(right))
-  } catch {
-    return false
-  }
-}
-
-async function branchWorktreeHolder(projectPath: string, branch: string, signal?: AbortSignal) {
-  const result = await runWorktreeGit(projectPath, ['worktree', 'list', '--porcelain'], signal)
-  throwIfGitAborted(signal, result)
-  if (result.code !== 0) return null
-
-  let currentPath: string | null = null
-  for (const line of result.stdout.split('\n')) {
-    if (line.startsWith('worktree ')) {
-      currentPath = line.slice('worktree '.length).trim()
-      continue
-    }
-    if (line === `branch refs/heads/${branch}`) return currentPath
-  }
-  return null
-}
-
 async function createGitWorktreeUnlocked(
   projectPath: string,
   payload: GitWorktreeCreatePayload,
-  options: { readonly signal?: AbortSignal } = {},
+  options: WorktreeCreateOptions = {},
 ) {
   throwIfGitAborted(options.signal)
   if (!(await isGitRepository(projectPath))) {
@@ -191,19 +137,8 @@ async function createGitWorktreeUnlocked(
    * the other session's commits. Check explicitly and fail with a code that says what happened.
    */
   if (branchExists.code === 0) {
-    const holder = await branchWorktreeHolder(projectPath, branch, options.signal)
-    /*
-     * Compared through realpath. `git worktree list` prints the canonical path, so a requested path
-     * that traverses a symlink - a temporary directory under /var on macOS, for example - never
-     * matched, and the caller was told the branch was checked out in the very path it had asked for
-     * instead of getting `worktree-exists`. The two codes are semantically distinct on purpose.
-     */
-    if (holder !== null && !(await isSamePath(holder, worktreePath))) {
-      return worktreeFailure(
-        'branch-checked-out-elsewhere',
-        `Branch "${branch}" is already checked out in ${holder}.`,
-      )
-    }
+    const elsewhere = await checkedOutElsewhere(projectPath, branch, worktreePath, options.signal)
+    if (elsewhere) return elsewhere
   }
 
   /*
@@ -212,15 +147,39 @@ async function createGitWorktreeUnlocked(
    * the push (the names differ) and push.default=upstream sends it to main. The branch gets its
    * own upstream, `<remote>/<branch>`, from its first push instead (issue #353).
    */
+  options.onBranch?.(branchExists.code !== 0)
   const addArgs =
     branchExists.code === 0
       ? ['worktree', 'add', worktreePath, branch]
       : ['worktree', 'add', '--no-track', '-b', branch, worktreePath, baseRef]
 
-  const result = await runWorktreeGit(projectPath, addArgs, options.signal)
+  const result = await runWorktreeGit(
+    projectPath,
+    [...(options.withoutLfsDownloads ? WITHOUT_LFS_DOWNLOADS : []), ...addArgs],
+    options.signal,
+  )
   throwIfGitAborted(options.signal, result)
-  if (result.code !== 0) return classifyCreateError(result.stderr)
+  if (result.code !== 0) {
+    return createFailure({
+      projectPath,
+      worktreePath,
+      branch,
+      baseRef,
+      createsBranch: branchExists.code !== 0,
+      failed: result,
+    })
+  }
 
+  // Git wrote the files kept with LFS as their pointers, so that nothing was downloaded.
+  const withoutBytes = options.withoutLfsDownloads
+    ? await giveNewWorktreeLfsBytes({
+        projectPath,
+        worktreePath,
+        branch,
+        createdBranch: branchExists.code !== 0,
+      })
+    : null
+  if (withoutBytes) return withoutBytes
   const value: GitWorktreeMutationResult = {
     ok: true,
     message: `Created worktree on ${branch}.`,
@@ -232,14 +191,12 @@ async function createGitWorktreeUnlocked(
 export function createGitWorktree(
   projectPath: string,
   payload: GitWorktreeCreatePayload,
-  options: { readonly signal?: AbortSignal } = {},
+  options: WorktreeCreateOptions = {},
 ) {
   // A `post-checkout` hook or an LFS filter that waits must not hold the lock forever.
-  return runWithGitMutationLock(projectPath, () =>
-    boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
-      createGitWorktreeUnlocked(projectPath, payload, options),
-    ),
-  ) satisfies Promise<GitWorktreeMutationResult>
+  return asWorktreeMutation([projectPath], () =>
+    createGitWorktreeUnlocked(projectPath, payload, options),
+  )
 }
 
 async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktreeRemovePayload) {
@@ -250,22 +207,20 @@ async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktr
   const worktreePath = payload.path.trim()
   if (!worktreePath) return worktreeFailure('not-found', 'A worktree path is required.')
 
-  /*
-   * Git has no flag that ignores a lock but keeps changes, so a lock-only force checks them
-   * here, under the mutation lock and just before the forced remove.
-   */
-  if (payload.force && payload.lockOnly) {
-    const refusal = await uncommittedWorkRefusal(worktreePath)
-    if (refusal) return refusal
-  }
-  // Rely on git's native refusal for dirty worktrees; only force on explicit request.
-  const args = ['worktree', 'remove', worktreePath]
-  // Git requires the flag twice for a locked worktree. This path is only used after an
-  // explicit force request; one flag is insufficient for a lock created during Cleanup.
-  if (payload.force) args.push('--force', '--force')
+  const checked = await checkWorktreeRemoval(worktreePath, payload)
+  if (checked.refusal) return checked.refusal
+  // Otherwise rely on git's native refusal for dirty worktrees; only force on explicit request.
+  const args = ['worktree', 'remove', worktreePath, ...checked.force]
 
   const result = await runGit(projectPath, args)
-  if (result.code !== 0) return classifyRemoveError(result.stderr)
+  if (result.code !== 0) {
+    return removeFailure({
+      projectPath,
+      worktreePath,
+      forced: checked.force.length > 0,
+      failed: result,
+    })
+  }
 
   const value: GitWorktreeMutationResult = {
     ok: true,
@@ -278,11 +233,7 @@ async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktr
 export function removeGitWorktree(projectPath: string, payload: GitWorktreeRemovePayload) {
   const worktreePath = payload.path.trim()
   const mutationPaths = worktreePath ? [projectPath, worktreePath] : [projectPath]
-  return runWithGitMutationLocks(mutationPaths, () =>
-    boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
-      removeGitWorktreeUnlocked(projectPath, payload),
-    ),
-  )
+  return asWorktreeMutation(mutationPaths, () => removeGitWorktreeUnlocked(projectPath, payload))
 }
 
 export async function validateGitWorktreeRemoval(
@@ -297,7 +248,7 @@ export async function validateGitWorktreeRemoval(
   const listed = await listGitWorktrees(projectPath)
   let registered: GitWorktreeInfo | undefined
   for (const worktree of listed.worktrees) {
-    if (await isSamePath(worktree.path, worktreePath)) {
+    if (await isSameFolder(worktree.path, worktreePath)) {
       registered = worktree
       break
     }
@@ -315,7 +266,7 @@ export async function validateGitWorktreeRemoval(
     return result
   }
   // A lock-only force still keeps uncommitted work: it is checked here, before and after cleanup.
-  const result: GitWorktreeMutationResult = (await uncommittedWorkRefusal(worktreePath)) ?? {
+  const result: GitWorktreeMutationResult = (await keptWorkRefusal(worktreePath)) ?? {
     ok: true,
     message: 'Worktree can be removed.',
     path: worktreePath,

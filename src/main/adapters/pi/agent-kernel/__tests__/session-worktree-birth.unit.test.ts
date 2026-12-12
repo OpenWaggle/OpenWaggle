@@ -115,6 +115,8 @@ describe('ensureSessionWorktreeProjectPath', () => {
     expect(createGitWorktreeMock).toHaveBeenCalledWith(
       '/repo',
       expect.objectContaining({ baseRef: 'main', branch: 'ow/session-sess-abcdef12' }),
+      // No handoff waits for this worktree, so its checkout downloads its LFS files as Git does.
+      { withoutLfsDownloads: false, onBranch: expect.any(Function) },
     )
     expect(setSessionWorktreeMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -134,6 +136,8 @@ describe('ensureSessionWorktreeProjectPath', () => {
 
     expect(createGitWorktreeMock).toHaveBeenCalledWith('/repo', expect.anything(), {
       signal: controller.signal,
+      withoutLfsDownloads: false,
+      onBranch: expect.any(Function),
     })
   })
 
@@ -176,6 +180,21 @@ describe('ensureSessionWorktreeProjectPath', () => {
     expect(setSessionWorktreeMock).not.toHaveBeenCalled()
   })
 
+  it('says why the worktree could not be created, as one sentence after the other', async () => {
+    createGitWorktreeMock.mockResolvedValue({
+      ok: false,
+      code: 'unknown',
+      message:
+        'The files kept with Git LFS could not be given their content in the new worktree: ENOSPC: no space left on device. The worktree was removed again.',
+    })
+    await expect(
+      ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' })),
+    ).rejects.toThrow(
+      'Could not create a worktree for this session (unknown): The files kept with Git LFS could not be given their content in the new worktree: ENOSPC: no space left on device. The worktree was removed again. Fix the repository state or switch this session to Local mode.',
+    )
+    expect(setSessionWorktreeMock).not.toHaveBeenCalled()
+  })
+
   it('throws when no base branch is resolvable (detached HEAD)', async () => {
     resolveFreshWorktreeBaseRefMock.mockResolvedValue(null)
     await expect(
@@ -212,11 +231,11 @@ describe('ensureSessionWorktreeProjectPath', () => {
     expect(first).toBe('/managed/workspace-shared')
     expect(second).toBe(first)
     expect(createGitWorktreeMock).toHaveBeenCalledOnce()
-    expect(createGitWorktreeMock).toHaveBeenCalledWith('/repo', {
-      path: '/managed/workspace-shared',
-      branch: 'ow/session-workspace-shared',
-      baseRef: 'main',
-    })
+    expect(createGitWorktreeMock).toHaveBeenCalledWith(
+      '/repo',
+      { path: '/managed/workspace-shared', branch: 'ow/session-workspace-shared', baseRef: 'main' },
+      { withoutLfsDownloads: false, onBranch: expect.any(Function) },
+    )
   })
 
   it('applies a durable handoff seed before publishing the Workspace as ready', async () => {
@@ -237,6 +256,11 @@ describe('ensureSessionWorktreeProjectPath', () => {
 
     await ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' }))
 
+    // The handoff's target holds what its source holds: its checkout downloads no LFS file.
+    expect(createGitWorktreeMock).toHaveBeenCalledWith('/repo', expect.anything(), {
+      withoutLfsDownloads: true,
+      onBranch: expect.any(Function),
+    })
     expect(applyWorkspaceHandoffSeedMock).toHaveBeenCalledWith({
       projectPath: '/repo',
       workingPath: '/managed/workspace-seeded',

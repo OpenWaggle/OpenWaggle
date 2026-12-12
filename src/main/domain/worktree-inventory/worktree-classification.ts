@@ -16,6 +16,8 @@ export interface WorktreeFacts {
   readonly blockers: readonly WorktreeRemovalBlocker[]
   readonly uncommittedChangeCount: number | null
   readonly unpublishedCommitCount: number | null
+  /** Why removal would refuse it for work in a submodule, as Remove says it; null when it would not. */
+  readonly submoduleRefusal: string | null
   readonly cleanupFailed: boolean
 }
 
@@ -28,7 +30,7 @@ function openSessions(facts: WorktreeFacts) {
  * In use: something other than open, idle Sessions stops removal, such as a Run, a terminal, a
  * Project Action, the open project or the running app.
  */
-function inUse(facts: WorktreeFacts) {
+export function worktreeInUse(facts: Pick<WorktreeFacts, 'sessions' | 'blockers'>) {
   return (
     facts.sessions.some((session) => session.running) ||
     facts.blockers.some((blocker) => blocker.kind !== 'session')
@@ -63,6 +65,9 @@ export function worktreeAttention(facts: WorktreeFacts) {
   if (facts.unpublishedCommitCount !== null && facts.unpublishedCommitCount > 0) {
     attention.push({ kind: 'unpublished-commits', count: facts.unpublishedCommitCount })
   }
+  if (facts.submoduleRefusal !== null) {
+    attention.push({ kind: 'submodule-work', message: facts.submoduleRefusal })
+  }
   if (facts.locked) attention.push({ kind: 'locked' })
   /*
    * Removing it deletes its ignored files too, which nothing here can bring back. One in the
@@ -79,7 +84,7 @@ export function worktreeAttention(facts: WorktreeFacts) {
  */
 export function classifyWorktree(facts: WorktreeFacts) {
   const attention = worktreeAttention(facts)
-  if (inUse(facts) || openSessions(facts).length > 0) {
+  if (worktreeInUse(facts) || openSessions(facts).length > 0) {
     return { group: 'in-use', attention } satisfies {
       readonly group: WorktreeInventoryGroup
       readonly attention: readonly WorktreeAttention[]

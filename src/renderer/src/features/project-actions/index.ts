@@ -16,6 +16,7 @@ export { useActionRuns } from './hooks/useNativeActions'
 export { useProjectActionMutations, useProjectActions } from './hooks/useProjectActions'
 export { useRunProjectAction } from './hooks/useRunProjectAction'
 export { useWorkspaceActivityAvailable } from './hooks/useWorkspaceActivityAvailable'
+export { useWorkspacePreparation } from './hooks/useWorkspacePreparation'
 export { actionRunLabel } from './lib/native-action-display'
 export {
   selectDraftWorkspacePreparation,

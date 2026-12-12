@@ -1,5 +1,6 @@
 import { TERMINAL } from '@shared/constants/resource-limits'
 import type { TerminalPortPreview } from '@shared/types/terminal'
+import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 
 export const COMMON_DEV_PORTS: readonly number[] = Object.freeze([
   3000, 3001, 3333, 4173, 4200, 4321, 5000, 5173, 5174, 5175, 5500, 8000, 8080, 8081, 8888, 9000,
@@ -92,26 +93,6 @@ function uniqueCandidates(candidates: readonly TerminalPortCandidate[]) {
     seen.add(key)
     return true
   })
-}
-
-async function mapWithConcurrency<Input, Output>(
-  values: readonly Input[],
-  concurrency: number,
-  task: (value: Input) => Promise<Output>,
-) {
-  const output: Output[] = []
-  let nextIndex = 0
-  const worker = async () => {
-    while (nextIndex < values.length) {
-      const index = nextIndex
-      nextIndex += 1
-      const value = values[index]
-      if (value !== undefined) output[index] = await task(value)
-    }
-  }
-  const workerCount = Math.min(concurrency, values.length)
-  await Promise.all(Array.from({ length: workerCount }, worker))
-  return output
 }
 
 /** Cached, bounded HTTP(S) classifier shared by every terminal in one process scan. */

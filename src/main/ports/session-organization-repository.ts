@@ -61,6 +61,8 @@ export interface SessionOrganizationRepositoryShape {
     readonly request: SessionOrganizationRequest
     readonly preparedHandoff?: PreparedWorkspaceHandoff
     readonly preparationRejectionCode?: SessionHostRefusalCode
+    /** The sentence that says why the preparation refused the handoff, for the person. */
+    readonly preparationRejectionMessage?: string
   }) => Effect.Effect<SessionControlMutationResponse, SessionControlRepositoryError>
   readonly admitExistingHandoff: (input: {
     readonly callerId: string
@@ -85,6 +87,10 @@ export interface SessionOrganizationRepositoryShape {
     readonly preparedHandoff: Extract<PreparedWorkspaceHandoff, { transfer: 'deferred-existing' }>
     readonly handoff: AdmittedExistingWorkspaceHandoff
     readonly targetRestored: boolean
+    /** Why the transfer was refused, when the handoff service named a reason of its own. */
+    readonly rejectionCode?: SessionHostRefusalCode
+    /** The sentence that says why, for the person, when the handoff service wrote one. */
+    readonly rejectionMessage?: string
   }) => Effect.Effect<SessionControlMutationResponse, SessionControlRepositoryError>
   readonly completeHandoffCleanup: (input: {
     readonly callerId: string

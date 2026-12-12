@@ -1,0 +1,219 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  createHandoffRepository,
+  git,
+  handOffToNewWorktree,
+  REAL_GIT_TEST_TIMEOUT_MS,
+} from './workspace-handoff-git.test-support'
+
+const EXECUTABLE_MODE = 0o755
+const OWNER_EXECUTE = 0o100
+
+/*
+ * `git apply` reads the handoff patch as the files' real bytes under Git's a/ and b/. A person's
+ * Git configuration can change what `git diff` writes: these cases set it in the repository.
+ */
+describe("a Workspace handoff under a person's Git configuration", () => {
+  let temporaryRoot = ''
+  let repository = ''
+  const at = (...names: string[]) => path.join(repository, ...names)
+
+  beforeEach(async () => {
+    ;({ temporaryRoot, repository } = await createHandoffRepository())
+  })
+
+  afterEach(async () => {
+    await fs.rm(temporaryRoot, { recursive: true, force: true })
+  })
+
+  const handOff = (projectPath = repository) =>
+    handOffToNewWorktree({ temporaryRoot, repository, projectPath })
+
+  // `git apply` strips Git's a/ and b/; diff.noprefix dropped them ("e.txt: No such file").
+  it(
+    'carries an edit in a subfolder, a new file and a rename under diff.noprefix',
+    async () => {
+      await git(repository, ['config', 'diff.noprefix', 'true'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+      await fs.writeFile(at('new.txt'), 'new\n')
+      await git(repository, ['mv', 'old.txt', 'renamed.txt'])
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+      await expect(fs.readFile(path.join(target, 'new.txt'), 'utf8')).resolves.toBe('new\n')
+      await expect(fs.readFile(path.join(target, 'renamed.txt'), 'utf8')).resolves.toBe('moved\n')
+      await expect(fs.access(path.join(target, 'old.txt'))).rejects.toThrow()
+      await expect(git(target, ['status', '--porcelain'])).resolves.toBe(
+        ['R  old.txt -> renamed.txt', ' M src/e.txt', '?? new.txt'].join('\n'),
+      )
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // A text conversion wrote its converted lines (-ONE +TWO) into the patch, which did not apply.
+  it(
+    'carries the real content of a file a textconv driver converts',
+    async () => {
+      await fs.writeFile(path.join(repository, '.git', 'info', 'attributes'), '*.txt diff=upper\n')
+      await git(repository, ['config', 'diff.upper.textconv', 'tr a-z A-Z <'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // An external diff command wrote the patch instead of Git (here nothing): the handoff failed.
+  it(
+    'carries an edit when diff.external names a command',
+    async () => {
+      await git(repository, ['config', 'diff.external', 'true'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Windows has no executable bit to carry.
+  it.skipIf(process.platform === 'win32')(
+    'carries a binary file and a mode change',
+    async () => {
+      await fs.writeFile(at('data.bin'), Buffer.from([0, 1, 2, 255]))
+      await fs.writeFile(at('run.sh'), 'echo run\n')
+      await git(repository, ['add', '.'])
+      await git(repository, ['commit', '-m', 'binary and script'])
+      await fs.writeFile(at('data.bin'), Buffer.from([0, 9, 2, 255, 7]))
+      await fs.chmod(at('run.sh'), EXECUTABLE_MODE)
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'data.bin'))).resolves.toEqual(
+        Buffer.from([0, 9, 2, 255, 7]),
+      )
+      const { mode } = await fs.stat(path.join(target, 'run.sh'))
+      expect(mode & OWNER_EXECUTE).toBe(OWNER_EXECUTE)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Colored, the patch had no line git apply reads, so it applied nothing (color.ui=always is fine).
+  it(
+    'carries an edit under color.diff=always',
+    async () => {
+      await git(repository, ['config', 'color.diff', 'always'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // A project opened at src/ diffed only src/, relative to it: the apply looked for e.txt at the root.
+  it(
+    'carries the whole repository under diff.relative for a project opened at a subfolder',
+    async () => {
+      await git(repository, ['config', 'diff.relative', 'true'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+      await fs.writeFile(at('old.txt'), 'edited\n')
+
+      const target = await handOff(at('src'))
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+      await expect(fs.readFile(path.join(target, 'old.txt'), 'utf8')).resolves.toBe('edited\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Without context lines git apply refuses a hunk inside a file, so the handoff failed.
+  it(
+    'carries an edit inside a file under diff.context=0',
+    async () => {
+      await fs.writeFile(at('src', 'e.txt'), 'one\ntwo\nthree\n')
+      await git(repository, ['commit', '--all', '-m', 'three lines'])
+      await git(repository, ['config', 'diff.context', '0'])
+      await fs.writeFile(at('src', 'e.txt'), 'one\nTWO\nthree\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe(
+        'one\nTWO\nthree\n',
+      )
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // The check after apply read the target's files over HEAD, where an ignored file is left out.
+  it(
+    'carries a staged file that core.excludesFile ignores',
+    async () => {
+      const ignoreRules = path.join(temporaryRoot, 'ignore')
+      await fs.writeFile(ignoreRules, 'private.txt\n')
+      await git(repository, ['config', 'core.excludesFile', ignoreRules])
+      await fs.writeFile(at('private.txt'), 'private\n')
+      await git(repository, ['add', '--force', 'private.txt'])
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'private.txt'), 'utf8')).resolves.toBe('private\n')
+      await expect(git(target, ['status', '--porcelain'])).resolves.toBe('A  private.txt')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // The snapshot's commits were written as the person, who under user.useConfigOnly may be no one.
+  it(
+    'carries an edit for a person with no Git identity',
+    async () => {
+      await git(repository, ['config', '--unset', 'user.name'])
+      await git(repository, ['config', '--unset', 'user.email'])
+      await git(repository, ['config', 'user.useConfigOnly', 'true'])
+      await fs.writeFile(at('src', 'e.txt'), 'two\n')
+
+      const target = await handOff()
+
+      await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('two\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /** Adds a submodule at lib and commits it. */
+  async function commitSubmodule() {
+    const library = path.join(temporaryRoot, 'library')
+    const identity = ['-c', 'user.name=OpenWaggle Test', '-c', 'user.email=test@openwaggle.local']
+    await git(temporaryRoot, ['init', '-b', 'main', library])
+    await git(library, [...identity, 'commit', '--allow-empty', '-m', 'one'])
+    await git(repository, ['-c', 'protocol.file.allow=always', 'submodule', 'add', library, 'lib'])
+    await git(repository, ['commit', '-m', 'add the submodule'])
+  }
+
+  // Each setting kept the gitlink's section out of the patch, so lib stayed in the target's index.
+  it.each([
+    // The submodule's change was not listed at all.
+    ['diff.ignoreSubmodules', 'all'],
+    // The patch was a log line ("Submodule lib ... (submodule deleted)"), which git apply skips.
+    ['diff.submodule', 'log'],
+  ])(
+    'removes a submodule under %s=%s',
+    async (setting, value) => {
+      await commitSubmodule()
+      await git(repository, ['rm', 'lib'])
+      await git(repository, ['config', setting, value])
+
+      const target = await handOff()
+
+      await expect(git(target, ['ls-files', 'lib'])).resolves.toBe('')
+      await expect(fs.access(path.join(target, 'lib'))).rejects.toThrow()
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+})

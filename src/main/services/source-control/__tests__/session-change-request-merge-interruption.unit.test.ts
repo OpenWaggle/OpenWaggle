@@ -1,9 +1,13 @@
+import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../../git/git-mutation-bounds'
 import { SessionId } from '@shared/types/brand'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
 import { raceHostUiRequestWithSignal } from '../../../application/host-ui-request-cancellation'
 import { runWithGitMutationLock } from '../../git/mutation-lock'
+
+/** As a local mutation waits for another OpenWaggle process. */
+const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
 
 const URL = 'https://github.com/example/repo/pull/7'
 
@@ -70,9 +74,13 @@ describe('a confirmed change request merge when the desktop app goes away', () =
     connection.abort(new Error('The desktop app closed its connection.'))
 
     const order: string[] = []
-    const next = runWithGitMutationLock('/tmp/repo-merge', async () => {
-      order.push('next mutation')
-    })
+    const next = runWithGitMutationLock(
+      '/tmp/repo-merge',
+      async () => {
+        order.push('next mutation')
+      },
+      LOCK_WAIT,
+    )
     await new Promise((resolve) => setTimeout(resolve, 20))
     order.push('merge answered')
     merge.answer.resolve({ ok: true, changeRequest })

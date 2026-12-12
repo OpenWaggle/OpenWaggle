@@ -40,6 +40,11 @@ export type WorktreeAttention =
   | { readonly kind: 'uncommitted-changes'; readonly count: number }
   /** Commits on its HEAD that no remote has. The branch is kept either way. */
   | { readonly kind: 'unpublished-commits'; readonly count: number }
+  /**
+   * A checked-out submodule holds work that removing the worktree would lose: uncommitted changes,
+   * or commits that only its repository has. `message` is the sentence Remove refuses it with.
+   */
+  | { readonly kind: 'submodule-work'; readonly message: string }
   | { readonly kind: 'cleanup-failed' }
   | { readonly kind: 'locked' }
   /** Git could not report its changes or commits, so nothing can be promised about it. */
@@ -56,6 +61,7 @@ export type AutomaticWorktreeRemovalKeptReason =
   | 'in-use'
   | 'uncommitted-changes'
   | 'unpublished-commits'
+  | 'submodule-work'
   | 'cleanup-failed'
   | 'locked'
   | 'unknown-state'
@@ -127,6 +133,19 @@ export interface WorktreeReclaimableSpace {
   readonly reclaimableBytes: number
   readonly measuredAt: number
 }
+
+/**
+ * `worktrees:measure` for a worktree Git no longer lists: removed before its measurement started
+ * or while it waited behind others. Settings > Worktrees reads its list again on this answer,
+ * which drops the row, and keeps the answer for no time. Until the list is back the row says
+ * "Size unknown".
+ */
+export interface WorktreeNoLongerRegistered {
+  readonly path: string
+  readonly registered: false
+}
+
+export type WorktreeMeasurement = WorktreeReclaimableSpace | WorktreeNoLongerRegistered
 
 /** `worktrees:archive-and-remove`: archive every Session working in it, then remove it. */
 export type WorktreeArchiveAndRemovePayload = SchemaType<
