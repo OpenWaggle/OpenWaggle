@@ -24,6 +24,11 @@ export interface TreeChange {
   readonly newObject: string
 }
 
+/** Whether a change is to a `.gitattributes` file, which decides how Git writes the others. */
+export function isAttributesFile(change: TreeChange) {
+  return path.posix.basename(change.path) === '.gitattributes'
+}
+
 type ChangeHeader = Omit<TreeChange, 'path'>
 
 function changeHeader(entry: string) {

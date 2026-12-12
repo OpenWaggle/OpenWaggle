@@ -7,7 +7,7 @@ import { indexedSubmodulePaths } from './workspace-handoff-submodule-state'
 import { type TreeChange, treeChanges } from './workspace-handoff-tree-files'
 import { worktreeFailure } from './worktree-failures'
 import { asWorktreeMutation } from './worktree-git'
-import { removeNewWorktree } from './worktree-lfs-bytes'
+import { removeNewWorktree, sentence } from './worktree-lfs-bytes'
 
 /*
  * A Session's worktree that is born with a handoff waiting for it is made first, and the handoff
@@ -35,12 +35,6 @@ export interface NewWorktreeForHandoff {
 async function commitOf(worktreePath: string) {
   const head = await runGit(worktreePath, ['rev-parse', '--verify', '--quiet', 'HEAD'])
   return head.code === 0 ? head.stdout.trim() : null
-}
-
-/** `text` as a sentence of its own. */
-function sentence(text: string) {
-  const trimmed = text.trim()
-  return /[.!?]$/u.test(trimmed) ? trimmed : `${trimmed}.`
 }
 
 const STATUS_PREFIX_LENGTH = 'XY '.length

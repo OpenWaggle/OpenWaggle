@@ -1,4 +1,4 @@
-import { access, mkdir, readdir } from 'node:fs/promises'
+import { mkdir, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { withoutPersonHooks } from './git-child-hooks'
 import { applyTreeDelta } from './workspace-handoff-git'
@@ -15,16 +15,10 @@ import { carryHidden } from './workspace-handoff-submodule-hidden'
 import { bringLfsObjectsOf } from './workspace-handoff-submodule-lfs-objects'
 import { lfsSettingArguments, ownLfsSettings } from './workspace-handoff-submodule-lfs-settings'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
+import { exists } from './workspace-handoff-submodule-state'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
 
 const BRANCH_PREFIX = 'refs/heads/'
-
-function exists(target: string) {
-  return access(target).then(
-    () => true,
-    () => false,
-  )
-}
 
 /**
  * Creates the submodule's repository under the target's `modules` and connects its folder to it.

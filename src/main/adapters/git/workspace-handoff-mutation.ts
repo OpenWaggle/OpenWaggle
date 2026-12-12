@@ -1,4 +1,3 @@
-import { access } from 'node:fs/promises'
 import {
   GIT_HANDOFF_WAIT_LIMIT_MS,
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
@@ -12,6 +11,7 @@ import { runGit } from './run-git'
 import { STOPPED } from './workspace-handoff-submodule-carry'
 import {
   checkoutRoot,
+  exists,
   gitlinksOf,
   submoduleFolder,
   submoduleGit,
@@ -84,13 +84,6 @@ async function namingIndexLock<Result>(workingPath: string, mutate: () => Promis
 }
 
 const INDEX_LOCK = ['rev-parse', '--path-format=absolute', '--git-path', 'index.lock']
-
-function exists(file: string) {
-  return access(file).then(
-    () => true,
-    () => false,
-  )
-}
 
 /**
  * The index lock files that are on disk for a checkout: its own, and the one of each submodule

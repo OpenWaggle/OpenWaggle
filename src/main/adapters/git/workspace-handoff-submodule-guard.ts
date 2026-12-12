@@ -1,4 +1,4 @@
-import { access, readdir } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { createLogger } from '../../logger'
 import { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
 import { readSnapshotCheckout } from './workspace-handoff-manifest'
@@ -10,6 +10,7 @@ import {
 } from './workspace-handoff-submodule-refusal'
 import {
   checkoutRoot,
+  exists,
   indexedSubmodulePaths,
   inspectSubmoduleCheckout,
   submoduleFolder,
@@ -25,13 +26,6 @@ const logger = createLogger('workspace-handoff-submodules')
 export interface CapturedWorkspace {
   readonly role: WorkspaceRole
   readonly folder: string
-}
-
-function exists(target: string) {
-  return access(target).then(
-    () => true,
-    () => false,
-  )
 }
 
 function linkedPaths(links: SubmoduleLinks) {

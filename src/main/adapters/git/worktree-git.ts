@@ -1,4 +1,3 @@
-import { realpath } from 'node:fs/promises'
 import type { GitWorktreeMutationResult } from '@shared/types/git'
 import {
   boundGitMutation,
@@ -8,7 +7,7 @@ import {
 import { runWithGitMutationLocks } from '../../services/git/mutation-lock'
 import { GitMutationLockBusyError } from '../../services/git/mutation-lock-file'
 import { runGit } from './run-git'
-import { worktreeFailure } from './worktree-failures'
+import { isSameFolder, worktreeFailure } from './worktree-failures'
 
 export interface WorktreeCreateOptions {
   readonly signal?: AbortSignal
@@ -58,16 +57,6 @@ export function asWorktreeMutation(
   })
 }
 
-/** Whether two paths name the same tree, resolving symlinks; falls back to a plain compare. */
-export async function isSamePath(left: string, right: string) {
-  if (left === right) return true
-  try {
-    return (await realpath(left)) === (await realpath(right))
-  } catch {
-    return false
-  }
-}
-
 /**
  * The worktree path that currently has `branch` checked out, or null when nothing does.
  *
@@ -104,7 +93,7 @@ export async function checkedOutElsewhere(
    * matched, and the caller was told the branch was checked out in the very path it had asked for
    * instead of getting `worktree-exists`. The two codes are semantically distinct on purpose.
    */
-  if (holder === null || (await isSamePath(holder, worktreePath))) return null
+  if (holder === null || (await isSameFolder(holder, worktreePath))) return null
   return worktreeFailure(
     'branch-checked-out-elsewhere',
     `Branch "${branch}" is already checked out in ${holder}.`,

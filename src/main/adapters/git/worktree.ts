@@ -10,12 +10,11 @@ import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import {
   asWorktreeMutation,
   checkedOutElsewhere,
-  isSamePath,
   runWorktreeGit,
   throwIfGitAborted,
   type WorktreeCreateOptions,
 } from './worktree-git'
-import { createFailure, removeFailure, worktreeFailure } from './worktree-failures'
+import { createFailure, isSameFolder, removeFailure, worktreeFailure } from './worktree-failures'
 import { giveNewWorktreeLfsBytes } from './worktree-lfs-bytes'
 import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
 
@@ -249,7 +248,7 @@ export async function validateGitWorktreeRemoval(
   const listed = await listGitWorktrees(projectPath)
   let registered: GitWorktreeInfo | undefined
   for (const worktree of listed.worktrees) {
-    if (await isSamePath(worktree.path, worktreePath)) {
+    if (await isSameFolder(worktree.path, worktreePath)) {
       registered = worktree
       break
     }

@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto'
-import { lstat, readlink, rm, rmdir } from 'node:fs/promises'
+import { lstat, readlink } from 'node:fs/promises'
 import path from 'node:path'
 import { runGit } from './run-git'
-import { holdsLinksAsFiles } from './workspace-handoff-symlink-files'
+import { holdsLinksAsFiles, removeWithEmptyFolders } from './workspace-handoff-symlink-files'
 import { checkOutFilesFromTree } from './workspace-handoff-lfs'
 import {
   checkoutTop,
   hashFiles,
+  isAttributesFile,
   SYMLINK_MODE,
   type TreeChange,
   treeChanges,
@@ -25,7 +26,6 @@ const GITLINK_MODE = '160000'
 const EXECUTABLE_MODE = '100755'
 const OWNER_EXECUTE_BIT = 0o100
 const SHA256_HEX_LENGTH = 64
-const ATTRIBUTES_FILE = '.gitattributes'
 
 type Stats = Awaited<ReturnType<typeof lstat>>
 
@@ -130,24 +130,6 @@ async function changesStillAsWritten(workingPath: string, changes: readonly Tree
       ...matching(read('link'), links),
     ],
   }
-}
-
-/** Removes a file and the folders it leaves empty, as `git apply` does. */
-async function removeWithEmptyFolders(top: string, relativePath: string) {
-  await rm(path.join(top, relativePath), { force: true })
-  let folder = path.dirname(relativePath)
-  while (folder !== '.' && folder !== path.sep) {
-    const removed = await rmdir(path.join(top, folder)).then(
-      () => true,
-      () => false,
-    )
-    if (!removed) return
-    folder = path.dirname(folder)
-  }
-}
-
-function isAttributesFile(change: TreeChange) {
-  return path.posix.basename(change.path) === ATTRIBUTES_FILE
 }
 
 /**

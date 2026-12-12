@@ -168,7 +168,8 @@ export async function planSubmoduleCarries(input: {
   )
 }
 
-async function treeOf(folder: string, revision: string) {
+/** The tree of `revision` in the repository at `folder`, or null when it has no such commit. */
+export async function treeOf(folder: string, revision: string) {
   const tree = await submoduleGit(folder, [
     'rev-parse',
     '--verify',

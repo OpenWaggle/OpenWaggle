@@ -1,4 +1,4 @@
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { access, readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { isEnoent } from '@shared/utils/node-error'
 import { runGit, type RunGitOptions } from './run-git'
@@ -16,6 +16,14 @@ const MODULES_FOLDER = 'modules'
  * above the one it runs in, so in a submodule folder that is not checked out it would act on the
  * project around it: the ceiling stops it there, and the command fails instead.
  */
+/** Whether anything is at `target` on disk. */
+export function exists(target: string) {
+  return access(target).then(
+    () => true,
+    () => false,
+  )
+}
+
 export function submoduleGit(folder: string, args: string[], options: RunGitOptions = {}) {
   return runGit(folder, args, {
     ...options,

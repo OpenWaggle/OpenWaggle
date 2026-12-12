@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { deletionsToMakeFirst } from './workspace-handoff-case-renames'
 import { writeSnapshotBytes } from './workspace-handoff-file-bytes'
 import { applyTreeDelta } from './workspace-handoff-git'
@@ -6,13 +5,12 @@ import { writeLfsFiles } from './workspace-handoff-lfs'
 import { holdsLinksAsFiles, splitLinkChanges, touchesLink } from './workspace-handoff-symlink-files'
 import {
   checkOutFromTree,
+  isAttributesFile,
   type TreeChange,
   treeChanges,
   treeWithout,
   writesRegularFile,
 } from './workspace-handoff-tree-files'
-
-const ATTRIBUTES_FILE = '.gitattributes'
 
 interface Delta {
   readonly projectPath: string
@@ -25,10 +23,6 @@ interface Delta {
 /** A delta whose `to` is the files of the snapshot `bytesOf`, when it is one's. */
 interface SnapshotDelta extends Delta {
   readonly bytesOf?: string
-}
-
-function isAttributesFile(change: TreeChange) {
-  return path.posix.basename(change.path) === ATTRIBUTES_FILE
 }
 
 /**

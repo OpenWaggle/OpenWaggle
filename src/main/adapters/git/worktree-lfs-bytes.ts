@@ -25,7 +25,7 @@ function said(result: { readonly stderr: string }) {
 }
 
 /** `text` as a sentence of its own. */
-function sentence(text: string) {
+export function sentence(text: string) {
   const trimmed = text.trim()
   return /[.!?]$/u.test(trimmed) ? trimmed : `${trimmed}.`
 }

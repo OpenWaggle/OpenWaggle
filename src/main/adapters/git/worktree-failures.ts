@@ -21,7 +21,7 @@ const GIT_FATAL_EXIT_CODE = 128
 const WORKTREE_FIELD = 'worktree '
 
 /** Whether two paths name the same folder, through any symbolic link. */
-async function isSameFolder(left: string, right: string) {
+export async function isSameFolder(left: string, right: string) {
   if (left === right) return true
   try {
     return (await realpath(left)) === (await realpath(right))

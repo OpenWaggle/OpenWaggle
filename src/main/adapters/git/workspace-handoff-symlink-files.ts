@@ -79,7 +79,7 @@ async function assertLinksAtBase(input: {
 }
 
 /** Removes a file and the folders it leaves empty, as `git apply` does. */
-async function removeWithEmptyFolders(workingPath: string, relativePath: string) {
+export async function removeWithEmptyFolders(workingPath: string, relativePath: string) {
   await rm(path.join(workingPath, relativePath), { force: true })
   let folder = path.dirname(relativePath)
   while (folder !== '.' && folder !== path.sep) {

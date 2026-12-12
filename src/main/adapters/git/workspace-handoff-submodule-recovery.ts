@@ -1,4 +1,4 @@
-import { access, readdir, readlink } from 'node:fs/promises'
+import { readdir, readlink } from 'node:fs/promises'
 import path from 'node:path'
 import { withoutPersonHooks } from './git-child-hooks'
 import type { ApplyMarker } from './workspace-handoff-apply-marker'
@@ -10,9 +10,10 @@ import {
   type CarryProgress,
   planSubmoduleCarries,
   type SubmoduleCarry,
+  treeOf,
 } from './workspace-handoff-submodule-carry'
 import { takeBackHidden } from './workspace-handoff-submodule-hidden'
-import { inspectSubmoduleCheckout, submoduleGit } from './workspace-handoff-submodule-state'
+import { exists, inspectSubmoduleCheckout, submoduleGit } from './workspace-handoff-submodule-state'
 import { hashFiles } from './workspace-handoff-tree-files'
 
 /*
@@ -22,13 +23,6 @@ import { hashFiles } from './workspace-handoff-tree-files'
  */
 
 const GIT_FILE = '.git'
-
-function exists(target: string) {
-  return access(target).then(
-    () => true,
-    () => false,
-  )
-}
 
 /** The trees a carry writes a submodule's files from: the commit's, and its snapshot's two. */
 function treesOfCarry(carry: SubmoduleCarry) {
@@ -133,16 +127,6 @@ async function createdProgress(carry: SubmoduleCarry) {
     worktree: false,
     hidden: false,
   } satisfies CarryProgress
-}
-
-async function treeOf(folder: string, revision: string) {
-  const tree = await submoduleGit(folder, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    `${revision}^{tree}`,
-  ])
-  return tree.code === 0 ? tree.stdout.trim() : null
 }
 
 /** Which whole steps the apply took in a checkout the target already had. */
