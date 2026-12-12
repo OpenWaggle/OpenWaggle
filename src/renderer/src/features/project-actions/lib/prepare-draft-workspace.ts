@@ -10,6 +10,8 @@ export async function validateDraftWorkspacePreparation(
     scope: { projectPath },
     operation: { type: 'catalog' },
   })
+  // The project folder is gone: the Host's sentence says so, as the other catalog reads show it.
+  if (result.type === 'folder-missing') throw new Error(result.message)
   if (result.type !== 'catalog') {
     throw new Error('Could not load this project’s Preparation profiles.')
   }
