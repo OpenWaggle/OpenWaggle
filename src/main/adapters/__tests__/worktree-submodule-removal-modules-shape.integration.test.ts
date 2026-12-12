@@ -78,4 +78,31 @@ describe('removing a worktree whose modules folder holds more than checked-out r
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
+
+  // Review round 7 of #610 (A-P2, K6): Git refuses a worktree for its `modules` folder alone.
+  it.each([
+    ['empty', []],
+    ['holding only empty folders', ['libs/a']],
+  ])(
+    'removes it when the modules folder of a removed submodule is %s',
+    async (_shape, folders) => {
+      fixture = await worktreeWithSubmodules('A')
+      const { repository, worktree } = fixture
+      const modules = path.join(await gitDirOf(worktree), 'modules')
+      await git(worktree, ['submodule', 'deinit', '--quiet', '--force', 'A'])
+      await fs.rm(path.join(modules, 'A'), { recursive: true, force: true })
+      await git(worktree, ['rm', '--quiet', '--force', 'A'])
+      await gitAsTester(worktree, ['commit', '--quiet', '-m', 'drop A'])
+      for (const folder of folders) await fs.mkdir(path.join(modules, folder), { recursive: true })
+      await expect(exists(modules)).resolves.toBe(true)
+      await expect(git(worktree, ['status', '--porcelain'])).resolves.toBe('')
+      await expect(submoduleRemovalRefusal(worktree)).resolves.toBeNull()
+
+      const result = await removeGitWorktree(repository, { path: worktree })
+
+      expect(result, result.message).toMatchObject({ ok: true })
+      await expect(exists(worktree)).resolves.toBe(false)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
 })

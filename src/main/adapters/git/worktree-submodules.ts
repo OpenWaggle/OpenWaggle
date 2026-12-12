@@ -135,11 +135,21 @@ function modulesRoots(gitDir: string, submodules: readonly CheckedOutSubmodule[]
   return roots
 }
 
-const NONE = { submodules: [], held: [], notCheckedOut: [], trackedFolders: [] } as const
+const NONE = {
+  submodules: [],
+  held: [],
+  notCheckedOut: [],
+  trackedFolders: [],
+  modulesFolder: false,
+} as const
 
-/** Whether removing the worktree would delete a submodule's checkout, folder or repository. */
+/**
+ * Whether removing the worktree would delete a submodule's checkout, folder or repository, or a
+ * `modules` folder, which Git refuses a worktree for even when it holds no repository.
+ */
 function hasSubmodules(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
-  return walk.submodules.length > 0 || walk.held.length > 0 || walk.notCheckedOut.length > 0
+  const { submodules, held, notCheckedOut } = walk
+  return submodules.length > 0 || held.length > 0 || notCheckedOut.length > 0 || walk.modulesFolder
 }
 
 /**
@@ -171,7 +181,11 @@ async function checkedOutSubmodules(worktreePath: string) {
     const used = new Set(submodules.map((submodule) => submodule.checkout.gitDir))
     const notCheckedOut = await repositoriesNotCheckedOut(modulesRoots(gitDir, submodules), used)
     const { trackedFolders } = index
-    return { submodules, held, notCheckedOut, trackedFolders, readable: true }
+    const modulesFolder = await lstat(path.join(gitDir, 'modules')).then(
+      () => true,
+      () => false,
+    )
+    return { submodules, held, notCheckedOut, trackedFolders, modulesFolder, readable: true }
   } catch {
     return { ...NONE, readable: false }
   }
