@@ -10,6 +10,7 @@ import {
   createRepositoryWithWorktree,
   git,
 } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const recorded = vi.hoisted(() => {
   const commands: (readonly string[])[] = []
@@ -74,7 +75,7 @@ async function treeWithUntrackedFiles() {
 async function listedPaths(repository: string) {
   const diff = await getGitDiff(repository)
   if (!diff.ok) throw new Error(diff.message)
-  const status = await getGitStatus(repository)
+  const status = await getGitStatus(repository).then(repositoryStatus)
   return {
     tree: diff.files.map((file) => file.path),
     status: status.changedFiles.map((file) => file.path).sort(),

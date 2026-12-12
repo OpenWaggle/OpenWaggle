@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { getGitStatus } from '../status-service'
 import { getLocalVcsStatus } from '../vcs-status-service'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 120_000
 const FOLDER_NAME_LENGTH = 200
@@ -56,7 +57,7 @@ describe('Status for a change whose raw numstat passes 5 MiB', () => {
       await writeFiles(repository, 'b\n')
 
       const [status, vcs] = await Promise.all([
-        getGitStatus(repository),
+        getGitStatus(repository).then(repositoryStatus),
         getLocalVcsStatus(repository, { resolvePushDestination: false }),
       ])
 
@@ -79,7 +80,7 @@ describe('Status for a change whose raw numstat passes 5 MiB', () => {
     async () => {
       await writeFiles(repository, 'a\n')
 
-      const status = await getGitStatus(repository)
+      const status = await getGitStatus(repository).then(repositoryStatus)
 
       expect([status.changedFiles.length, status.additions]).toEqual([FILE_COUNT, FILE_COUNT])
     },

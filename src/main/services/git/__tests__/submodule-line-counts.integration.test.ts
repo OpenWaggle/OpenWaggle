@@ -11,6 +11,7 @@ import {
 } from '../../../adapters/__tests__/workspace-handoff-git.test-support'
 import { getGitBranchDiff, getGitDiff, getGitStatus } from '../status-service'
 import { getLocalVcsStatus } from '../vcs-status-service'
+import { repositoryStatus } from './repository-status.test-support'
 
 /*
  * Review round 3 of #610 (A-P2b). A submodule's change is written as "-Subproject commit <old>"
@@ -37,7 +38,7 @@ describe('the line counts of a submodule’s change', () => {
   /** Every count of the Working tree for `lib` and for the project's own edit, src/e.txt. */
   async function workingTreeCounts() {
     const [status, diff, vcs, turn] = await Promise.all([
-      getGitStatus(repository),
+      getGitStatus(repository).then(repositoryStatus),
       getGitDiff(repository),
       getLocalVcsStatus(repository, { resolvePushDestination: false }),
       git(repository, ['diff', 'HEAD']).then(parseTurnDiffFilesFromUnifiedDiff),
@@ -110,7 +111,10 @@ describe('the line counts of a submodule’s change', () => {
       await fs.writeFile(lib, 'one\ntwo\nthree\n')
       await git(repository, ['add', 'lib'])
 
-      const [status, diff] = await Promise.all([getGitStatus(repository), getGitDiff(repository)])
+      const [status, diff] = await Promise.all([
+        getGitStatus(repository).then(repositoryStatus),
+        getGitDiff(repository),
+      ])
 
       if (!diff.ok) throw new Error(diff.message)
       expect(status.changedFiles.find((file) => file.path === 'lib')).toMatchObject({

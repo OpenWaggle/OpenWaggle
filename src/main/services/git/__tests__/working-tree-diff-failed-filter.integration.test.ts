@@ -10,6 +10,7 @@ import {
   treeAgreeingWithStatus,
   writePast,
 } from './failed-filter.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 /** The paths a retry leaves out at most, and one more. */
@@ -67,7 +68,7 @@ describe(
       await writeFile(path.join(repository, 'notes.txt'), 'note\n')
 
       const diff = await getGitDiff(repository)
-      const status = await getGitStatus(repository)
+      const status = await getGitStatus(repository).then(repositoryStatus)
 
       if (!diff.ok) throw new Error(diff.message)
       expect(
@@ -100,7 +101,7 @@ describe(
       await appendFile(path.join(project, 'other.txt'), 'two\n')
 
       const diff = await getGitDiff(project)
-      const status = await getGitStatus(project)
+      const status = await getGitStatus(project).then(repositoryStatus)
 
       if (!diff.ok) throw new Error(diff.message)
       expect(counts(diff.files)).toEqual([

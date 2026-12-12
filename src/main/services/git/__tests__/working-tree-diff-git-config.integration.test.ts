@@ -7,13 +7,14 @@ import {
   createRepositoryWithWorktree,
   git,
 } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 
 async function rowsAndStatus(repository: string) {
   const result = await getGitDiff(repository)
   if (!result.ok) throw new Error(`The diff failed: ${result.message}`)
-  const status = await getGitStatus(repository)
+  const status = await getGitStatus(repository).then(repositoryStatus)
   return {
     rows: result.files,
     paths: result.files.map((file) => file.path),
@@ -166,7 +167,7 @@ describe(
       await git(repository, ['config', 'diff.relative', 'true'])
       await writeFile(path.join(repository, 'sub', 'a.txt'), 'one\ntwo\n')
 
-      const status = await getGitStatus(path.join(repository, 'sub'))
+      const status = await getGitStatus(path.join(repository, 'sub')).then(repositoryStatus)
 
       expect(status.changedFiles.map((file) => [file.path, file.additions])).toEqual([
         ['sub/a.txt', 1],
@@ -179,7 +180,7 @@ describe(
 async function treeAndStatusCounts(repository: string) {
   const result = await getGitDiff(repository)
   if (!result.ok) throw new Error(`The diff failed: ${result.message}`)
-  const status = await getGitStatus(repository)
+  const status = await getGitStatus(repository).then(repositoryStatus)
   const counts = (files: readonly { path: string; additions: number; deletions: number }[]) =>
     files.map((file) => `${file.path} +${String(file.additions)} -${String(file.deletions)}`).sort()
   return { tree: counts(result.files), status: counts(status.changedFiles) }

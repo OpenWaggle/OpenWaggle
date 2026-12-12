@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const { commitGit } = await import('../commit')
 const { getGitStatus } = await import('../status-service')
@@ -12,7 +13,7 @@ describe('commitGit staged-only mode', () => {
     await mkdir(path.join(worktree, 'new'), { recursive: true })
     await writeFile(path.join(worktree, 'new', 'notes.txt'), 'first\nsecond\n')
 
-    const status = await getGitStatus(worktree)
+    const status = await getGitStatus(worktree).then(repositoryStatus)
 
     expect(status.unstagedChanges).toEqual({ filesChanged: 1, additions: 2, deletions: 0 })
     expect(status.changedFiles).toEqual([
@@ -34,7 +35,7 @@ describe('commitGit staged-only mode', () => {
     await writeFile(path.join(worktree, 'notes.txt'), 'root should remain untracked\n')
     await writeFile(path.join(openedDirectory, 'notes.txt'), 'nested one\nnested two\n')
 
-    const status = await getGitStatus(openedDirectory)
+    const status = await getGitStatus(openedDirectory).then(repositoryStatus)
 
     expect(status.changedFiles).toEqual(
       expect.arrayContaining([
@@ -71,7 +72,7 @@ describe('commitGit staged-only mode', () => {
     await git(worktree, ['add', 'partial.txt'])
     await writeFile(filePath, 'base\nstaged\nunstaged\n')
 
-    const beforeCommit = await getGitStatus(worktree)
+    const beforeCommit = await getGitStatus(worktree).then(repositoryStatus)
     expect(beforeCommit.stagedChanges).toEqual({ filesChanged: 1, additions: 1, deletions: 0 })
     expect(beforeCommit.unstagedChanges).toEqual({ filesChanged: 1, additions: 1, deletions: 0 })
 

@@ -1,4 +1,5 @@
 import type { RepositoryPath, SessionId, WorkingPath } from './brand'
+import type { GitStatusRead } from './git-status-read'
 import type {
   ChangeRequestCheckoutResult,
   ChangeRequestListResult,
@@ -19,7 +20,6 @@ import type {
   GitRunStackedActionResult,
   GitStackedActionPlan,
   GitStackedActionRunConfirmedResult,
-  GitStatusSummary,
   GitWorkingTreeMutationResult,
   GitWorktreeCreatePayload,
   GitWorktreeListResult,
@@ -64,7 +64,7 @@ export type ChangeRequestAdoption = 'checkout' | 'fetch'
 export interface IpcGitInvokeChannelMap {
   'git:status': {
     args: [workingPath: WorkingPath]
-    return: GitStatusSummary
+    return: GitStatusRead
   }
   'git:commit': {
     args: [workingPath: WorkingPath, payload: GitCommitPayload]

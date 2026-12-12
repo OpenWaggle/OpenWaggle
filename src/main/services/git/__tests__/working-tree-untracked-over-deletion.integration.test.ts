@@ -8,6 +8,7 @@ import {
   REAL_GIT_TEST_TIMEOUT_MS,
 } from '../../../adapters/__tests__/workspace-handoff-git.test-support'
 import { getGitDiff, getGitStatus } from '../status-service'
+import { repositoryStatus } from './repository-status.test-support'
 
 /*
  * QA round 19 of #610. A path that is a staged deletion and an untracked file at once (after
@@ -29,7 +30,10 @@ describe('a staged deletion with an untracked file at its path', () => {
 
   /** The row of `name` in the Working tree and in Status, with Status's totals. */
   async function sides(name: string) {
-    const [diff, status] = await Promise.all([getGitDiff(repository), getGitStatus(repository)])
+    const [diff, status] = await Promise.all([
+      getGitDiff(repository),
+      getGitStatus(repository).then(repositoryStatus),
+    ])
     if (!diff.ok) throw new Error(diff.message)
     const rows = diff.files.filter((file) => file.path === name)
     const entry = status.changedFiles.find((file) => file.path === name)

@@ -1,11 +1,11 @@
-import type { GitStatusSummary } from '@shared/types/git'
+import type { GitStatusRead } from '@shared/types/git-status-read'
 import { isSameWorkingTree } from '@shared/utils/worktree'
 
-const statusCache = new Map<string, { result: GitStatusSummary; timestamp: number }>()
+const statusCache = new Map<string, { result: GitStatusRead; timestamp: number }>()
 const pendingStatusReads = new Map<
   string,
   {
-    readonly pending: Promise<GitStatusSummary>
+    readonly pending: Promise<GitStatusRead>
     readonly token: GitStatusCacheToken
     readonly startedAt: number
   }
@@ -49,7 +49,7 @@ function sameCacheToken(left: GitStatusCacheToken, right: GitStatusCacheToken) {
 export function getOrLoadCachedGitStatus(
   projectPath: string,
   ttlMs: number,
-  load: () => Promise<GitStatusSummary>,
+  load: () => Promise<GitStatusRead>,
 ) {
   const cached = getCachedGitStatus(projectPath, ttlMs)
   if (cached !== null) return Promise.resolve(cached)
@@ -83,7 +83,7 @@ export function getOrLoadCachedGitStatus(
 
 export function setCachedGitStatus(
   projectPath: string,
-  result: GitStatusSummary,
+  result: GitStatusRead,
   token: GitStatusCacheToken,
 ) {
   const currentToken = getGitStatusCacheToken(projectPath)

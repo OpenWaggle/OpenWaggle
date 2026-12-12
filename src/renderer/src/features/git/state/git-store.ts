@@ -119,7 +119,13 @@ export const useGitStore = create<GitState>((set, get) => ({
     try {
       const status = await api.getGitStatus(workingPath)
       if (isStaleStatusRequest(workingPath, requestId)) return
-      patchWorkingTree(set, workingPath, { status, isLoading: false, error: null })
+      patchWorkingTree(
+        set,
+        workingPath,
+        'unavailable' in status
+          ? { status: null, isLoading: false, error: status.message }
+          : { status, isLoading: false, error: null },
+      )
     } catch (err) {
       if (isStaleStatusRequest(workingPath, requestId)) return
       patchWorkingTree(set, workingPath, {

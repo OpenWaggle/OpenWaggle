@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
 import { git } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 let repository: string | null = null
@@ -35,7 +36,7 @@ describe('before the first commit', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () =>
     await symlink('x.txt', path.join(repository, 'y.txt'))
 
     const diff = await getGitDiff(repository)
-    const status = await getGitStatus(repository)
+    const status = await getGitStatus(repository).then(repositoryStatus)
 
     if (!diff.ok) throw new Error(diff.message)
     expect(counts(diff.files)).toEqual(['x.txt +2 -0', 'y.txt +1 -0'])

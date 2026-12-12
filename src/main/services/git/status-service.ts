@@ -1,8 +1,10 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
+import type { GitStatusUnavailable } from '@shared/types/git-status-read'
 import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
+import { missingSessionFolderSentence } from './missing-session-folder'
 import {
   resolveRepositoryRoot,
   submoduleDiffConfig,
@@ -30,7 +32,7 @@ const NOT_A_REPOSITORY_MESSAGE = 'Selected folder is not a Git repository.'
 const STATUS_READ_FAILED_MESSAGE = 'Could not read the working tree.'
 
 export async function getGitStatus(projectPath: string) {
-  await assertGitRepository(projectPath)
+  if (!(await isGitRepository(projectPath))) return statusUnavailable(projectPath)
   const results = await loadGitStatusCommandResults(projectPath)
   /*
    * A failed read is not a clean tree.
@@ -172,10 +174,13 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
   return value
 }
 
-async function assertGitRepository(projectPath: string) {
-  if (!(await isGitRepository(projectPath))) {
-    throw new Error(NOT_A_REPOSITORY_MESSAGE)
-  }
+async function statusUnavailable(projectPath: string) {
+  const missing = await missingSessionFolderSentence(projectPath)
+  const answer: GitStatusUnavailable =
+    missing === null
+      ? { unavailable: 'not-git-repo', message: NOT_A_REPOSITORY_MESSAGE }
+      : { unavailable: 'folder-missing', message: missing }
+  return answer
 }
 
 /** Under `status.showUntrackedFiles=no` the numstats leave out what `git status` hides. */
