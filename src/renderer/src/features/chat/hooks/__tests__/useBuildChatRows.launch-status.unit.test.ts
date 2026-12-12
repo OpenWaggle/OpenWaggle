@@ -1,6 +1,7 @@
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import { SessionBranchId, SessionId, SupportedModelId } from '@shared/types/brand'
 import { describe, expect, it } from 'vitest'
+import { interruptedFirstSendLaunch } from '../../state/background-run-launch-model'
 import { buildChatRows, createUserMessage } from './useBuildChatRows.test-utils'
 
 const IDLE_PHASE = { current: null, completed: [], totalElapsedMs: 0 }
@@ -133,6 +134,24 @@ describe('buildChatRows after a failed launch', () => {
 
     expect(types(rows)).not.toContain('error')
     expect(phaseLabels(rows)).toEqual([])
+  })
+
+  // Review C, round 7: the renderer fails a launch itself, with a generic sentence, when a first
+  // Run ends with nothing stored. The Run's own error is then the only statement of the cause.
+  it("keeps the Run's error under a launch the renderer marked interrupted", () => {
+    const interrupted = interruptedFirstSendLaunch({
+      status: 'complete',
+      stage: 'starting-task',
+      startedAt: 1,
+      updatedAt: 2,
+      details: ['Starting the task'],
+      environment: 'local',
+    })
+    const cause = new Error('Authentication failed for "anthropic".')
+    const rows = rowsFor({ error: cause, worktreeLaunch: interrupted })
+
+    expect(types(rows)).toEqual(expect.arrayContaining(['worktree-launch', 'error']))
+    expect(rows.find((row) => row.type === 'error')).toMatchObject({ error: cause })
   })
 
   it('keeps the error card while the launch runs or after it finished', () => {

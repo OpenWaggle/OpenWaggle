@@ -195,9 +195,14 @@ export function buildChatRows(params: BuildChatRowsParams) {
   rows.push(...cards.withoutMessages)
   const statusFrom = rows.length
   appendStatusRows(rows, { ...params, awaitingFirstRun: isAwaitingFirstRun(params, launchRows) })
-  // A failed launch's card says why, with Retry, Work locally and Cancel: no second card. Only the
-  // error row goes; the error still keeps "Finishing" and "Starting session" from showing.
-  if (params.worktreeLaunch?.status === 'failed') withoutErrorRow(rows, statusFrom)
+  // A failed launch's card says why, with Retry, Work locally and Cancel: no second card for the
+  // same failure. Only the error row goes; the error still keeps "Finishing" and "Starting session"
+  // from showing. A launch the renderer marked interrupted says nothing of the cause, so the Run's
+  // own error, such as a failed sign-in, stays under it.
+  const launch = params.worktreeLaunch
+  if (launch?.status === 'failed' && launch.errorMessage === params.error?.message) {
+    withoutErrorRow(rows, statusFrom)
+  }
   appendInterruptedRunRow(rows, params)
   // After results nest into their calls: a message of hidden Worker waits leaves no row.
   // A failed Waggle response keeps its row, so its turn can still show the failure.
