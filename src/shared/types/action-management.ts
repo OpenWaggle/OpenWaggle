@@ -1,3 +1,4 @@
+import type { SESSION_FOLDER_MISSING_CODE } from '../domain/session-worktree-messages'
 import type { ActionCatalog, ActionCatalogEdit, ProjectTaskDiscovery } from './action-definitions'
 import type { ActionOutputSnapshot, ActionRun } from './action-runs'
 import type { PreparationOperation, WorkspacePreparation } from './workspace-preparation'
@@ -49,6 +50,8 @@ export type ActionManagementResult =
       }[]
     }
   | { readonly type: 'catalog'; readonly catalog: ActionCatalog }
+  /** A catalog or discovery read in a Session folder that no longer exists, with the Host's sentence. */
+  | { readonly type: typeof SESSION_FOLDER_MISSING_CODE; readonly message: string }
   | { readonly type: 'discovery'; readonly discovery: ProjectTaskDiscovery }
   | { readonly type: 'runs'; readonly runs: readonly ActionRun[] }
   | { readonly type: 'worktree-usage'; readonly worktrees: readonly WorktreeUsage[] }

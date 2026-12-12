@@ -1,4 +1,5 @@
 import { match } from '@diegogbrisa/ts-match'
+import { SESSION_FOLDER_MISSING_CODE } from '@shared/domain/session-worktree-messages'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { actionManagementRequestSchema } from '@shared/schemas/action-management'
 import type { ActionManagementScope } from '@shared/types/action-management'
@@ -8,6 +9,10 @@ import { ActionCatalogService } from '../ports/action-catalog-service'
 import { ActionRunService, type ActionRunWorkspace } from '../ports/action-run-service'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import { WorkspaceProjectAuthorization } from '../ports/workspace-project-authorization'
+import {
+  isMissingPathError,
+  missingSessionFolderSentence,
+} from '../services/git/missing-session-folder'
 import { validateRequiredProjectPath } from '../utils/project-path-validation'
 import { listRetainedPreparation } from './retained-workspace-preparation'
 import { manageWorkspacePreparation } from './workspace-preparation-management'
@@ -38,6 +43,24 @@ export function resolveActionManagementWorkspace(scope: ActionManagementScope) {
       ...(scope.sessionId ? { sessionId: scope.sessionId } : {}),
     }
   })
+}
+
+/**
+ * A read in a Session folder that is gone, such as a worktree removed outside OpenWaggle, answers
+ * with the Host's sentence: refused, each poll of it was an error the window logged.
+ */
+function answerFolderMissing<A>(workspacePath: string, read: Effect.Effect<A, Error>) {
+  return read.pipe(
+    Effect.catch((error) =>
+      Effect.gen(function* () {
+        const missing = isMissingPathError(error)
+          ? yield* Effect.promise(() => missingSessionFolderSentence(workspacePath))
+          : null
+        if (missing === null) return yield* Effect.fail(error)
+        return { type: SESSION_FOLDER_MISSING_CODE, message: missing } as const
+      }),
+    ),
+  )
 }
 
 export function manageProjectActions(rawRequest: unknown) {
@@ -79,14 +102,17 @@ export function manageProjectActions(rawRequest: unknown) {
         ),
       )
       .with({ type: 'catalog' }, () =>
-        catalog
-          .read({
-            ...workspace,
-            workspacePath: workspace.workspacePath.startsWith('pending://')
-              ? workspace.projectPath
-              : workspace.workspacePath,
-          })
-          .pipe(Effect.map((catalog) => ({ type: 'catalog', catalog }) as const)),
+        answerFolderMissing(
+          workspace.workspacePath,
+          catalog
+            .read({
+              ...workspace,
+              workspacePath: workspace.workspacePath.startsWith('pending://')
+                ? workspace.projectPath
+                : workspace.workspacePath,
+            })
+            .pipe(Effect.map((catalog) => ({ type: 'catalog', catalog }) as const)),
+        ),
       )
       .with({ type: 'edit' }, ({ revision, edit }) =>
         catalog
@@ -103,13 +129,16 @@ export function manageProjectActions(rawRequest: unknown) {
           .pipe(Effect.map((catalog) => ({ type: 'catalog', catalog }) as const)),
       )
       .with({ type: 'discover' }, () =>
-        catalog
-          .discover(
-            workspace.workspacePath.startsWith('pending://')
-              ? workspace.projectPath
-              : workspace.workspacePath,
-          )
-          .pipe(Effect.map((discovery) => ({ type: 'discovery', discovery }) as const)),
+        answerFolderMissing(
+          workspace.workspacePath,
+          catalog
+            .discover(
+              workspace.workspacePath.startsWith('pending://')
+                ? workspace.projectPath
+                : workspace.workspacePath,
+            )
+            .pipe(Effect.map((discovery) => ({ type: 'discovery', discovery }) as const)),
+        ),
       )
       .with({ type: 'runs' }, () =>
         (workspace.workspaceId ? runs.list(workspace.workspaceId) : Effect.succeed([])).pipe(

@@ -17,6 +17,7 @@ async function thenReadRuns<T>(operation: Promise<T>) {
 /** Restarts a run with the action's current definition, replacing that exact run. */
 export async function restartActionRun(scope: ActionManagementScope, run: ActionRun) {
   const catalog = await api.manageProjectActions({ scope, operation: { type: 'catalog' } })
+  if (catalog.type === 'folder-missing') throw new Error(catalog.message)
   if (catalog.type !== 'catalog') throw new Error('Could not load the current action.')
   const current = catalog.catalog.actions.find(({ definition }) => definition.id === run.action.id)
   if (!current) throw new Error('This action is no longer available.')
