@@ -1,5 +1,3 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
 import {
@@ -13,6 +11,7 @@ import {
   type GitMutationLockEvent,
   removeOwnLockFile,
 } from './mutation-lock-file'
+import { resolveGitMutationScope } from './mutation-lock-scope'
 
 const logger = createLogger('git-mutation-lock')
 
@@ -82,52 +81,6 @@ function noteLockEvent(key: string, event: GitMutationLockEvent) {
   tryForLeftLockLater(key, event, GIT_LEFT_LOCK_RETRIES)
 }
 
-async function pathExists(candidate: string) {
-  return fs.access(candidate).then(
-    () => true,
-    () => false,
-  )
-}
-
-async function canonicalGitDirectory(gitEntry: string) {
-  const entryStats = await fs.lstat(gitEntry).catch(() => null)
-  if (entryStats?.isDirectory()) {
-    return fs.realpath(gitEntry).catch(() => path.resolve(gitEntry))
-  }
-  if (!entryStats?.isFile()) return path.resolve(gitEntry)
-
-  const pointer = await fs.readFile(gitEntry, 'utf8').catch(() => '')
-  const gitDirValue = /^gitdir:\s*(.+)$/imu.exec(pointer)?.[1]?.trim()
-  if (!gitDirValue) return path.resolve(gitEntry)
-  const gitDir = path.resolve(path.dirname(gitEntry), gitDirValue)
-  const commonDirValue = await fs
-    .readFile(path.join(gitDir, 'commondir'), 'utf8')
-    .then((value) => value.trim())
-    .catch(() => '')
-  const commonDir = commonDirValue ? path.resolve(gitDir, commonDirValue) : gitDir
-  return fs.realpath(commonDir).catch(() => commonDir)
-}
-
-/** Resolve path aliases and opened subdirectories to one checkout without merging linked worktrees. */
-export async function resolveGitWorktreeScope(workingPath: string) {
-  const resolvedWorkingPath = await fs.realpath(workingPath).catch(() => path.resolve(workingPath))
-  let candidate = resolvedWorkingPath
-  while (true) {
-    const gitEntry = path.join(candidate, '.git')
-    if (await pathExists(gitEntry)) return candidate
-    const parent = path.dirname(candidate)
-    if (parent === candidate) return resolvedWorkingPath
-    candidate = parent
-  }
-}
-
-/** Resolve every linked worktree in one repository to its common Git directory. */
-export async function resolveGitMutationScope(workingPath: string) {
-  const checkoutPath = await resolveGitWorktreeScope(workingPath)
-  const gitEntry = path.join(checkoutPath, '.git')
-  return (await pathExists(gitEntry)) ? canonicalGitDirectory(gitEntry) : checkoutPath
-}
-
 type Release = () => Promise<void>
 
 /**
@@ -175,13 +128,18 @@ async function acquireLocks(
   workingPaths: readonly string[],
   acrossProcesses: GitMutationLockWait | null,
 ) {
-  const canonicalPaths = await Promise.all(workingPaths.map(resolveGitMutationScope))
-  const keys = [...new Set(canonicalPaths)].sort()
+  const scopes = await Promise.all(
+    workingPaths.map((workingPath) => resolveGitMutationScope(workingPath, acrossProcesses)),
+  )
+  const keys = [...new Set(scopes.map((scope) => scope.key))].sort()
+  // Only a repository has a lock file between processes.
+  const repositories = new Set(scopes.filter((scope) => scope.isRepository).map(({ key }) => key))
   const releases: Release[] = []
 
   try {
     for (const key of keys) {
-      releases.push(await acquireLockKey(locks, key, acrossProcesses))
+      const acrossThese = repositories.has(key) ? acrossProcesses : null
+      releases.push(await acquireLockKey(locks, key, acrossThese))
     }
   } catch (error) {
     await releaseAll(releases)

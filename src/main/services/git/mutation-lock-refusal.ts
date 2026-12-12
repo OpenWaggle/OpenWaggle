@@ -50,3 +50,23 @@ export function gitMutationLockRefusal(input: {
   }
   return `The lock that keeps other OpenWaggle processes out of the Git repository at ${gitDir} could not be made: ${stop.reason}. ${tried} Nothing was changed. Try again.`
 }
+
+/**
+ * The sentence of a mutation in a linked worktree whose `file`, which names its Git directory,
+ * could not be read: `at-once` for a reason that does not pass, else when the tries ended.
+ */
+export function unreadGitPointerRefusal(input: {
+  readonly file: string
+  readonly reason: string
+  readonly stopped: 'at-once' | 'host-stopping' | 'at-limit'
+  readonly waitLimitMs: number
+}) {
+  const { file, reason, stopped, waitLimitMs } = input
+  const after = {
+    'at-once': '',
+    'host-stopping':
+      ' The Session Host was stopping, so this did not go on trying to read it. Try again.',
+    'at-limit': ` It was tried for ${duration(waitLimitMs)}. Try again.`,
+  }[stopped]
+  return `${file} says where this checkout's Git repository is, and could not be read: ${reason}. Nothing was changed.${after}`
+}

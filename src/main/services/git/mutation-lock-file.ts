@@ -33,7 +33,7 @@ const SHOWN_TEXT_LENGTH = 200
  * second set is either a folder that cannot be written or, on Windows, the name of a file being
  * deleted, which passes: a file of another name made beside the lock tells which.
  */
-const PASSING = new Set(['EMFILE', 'ENFILE', 'EBUSY', 'EAGAIN', 'EINTR'])
+export const PASSING_FAILURES = new Set(['EMFILE', 'ENFILE', 'EBUSY', 'EAGAIN', 'EINTR'])
 const MAYBE_PASSING = new Set(['EPERM', 'EACCES'])
 
 const worked = () => true
@@ -156,7 +156,7 @@ type Stuck = Exclude<GitMutationLockStop['kind'], 'held'>
 
 const attempt = (made: Attempt) => made
 
-function failureOf(error: unknown) {
+export function failureOf(error: unknown) {
   const code = error instanceof Error && 'code' in error ? String(error.code) : 'unknown'
   const failure: Failure = { code, reason: error instanceof Error ? error.message : String(error) }
   return failure
@@ -190,7 +190,7 @@ async function canWriteBeside(lock: string) {
 
 /** What a failure to make the lock file, or to take away this process's own, means for the mutation. */
 async function afterFailure(lock: string, failure: Failure, what: Stuck) {
-  if (PASSING.has(failure.code)) return attempt({ kind: 'blocked', what, ...failure })
+  if (PASSING_FAILURES.has(failure.code)) return attempt({ kind: 'blocked', what, ...failure })
   if (MAYBE_PASSING.has(failure.code) && (await canWriteBeside(lock))) {
     return attempt({ kind: 'blocked', what, ...failure })
   }
@@ -280,20 +280,24 @@ function stopOf(last: Attempt) {
  * made at all, the mutation runs without it and the caller is told, for its log: a folder that
  * is read-only, where Git cannot change the repository either, and a full disk, where a person
  * needs Revert all and a worktree's removal to work. A lock file this process left that cannot
- * be taken away is judged in the same two ways. A folder that is no Git directory has no lock
- * to take.
+ * be taken away is judged in the same two ways. A folder without a `HEAD` is no Git directory:
+ * no file is made there, and the caller is told that too, because the folder a checkout names as
+ * its repository should be one.
  */
 export async function acquireGitMutationFileLock(
   gitDir: string,
   waitLimitMs: number,
   signals: GitMutationLockWaitSignals = {},
 ) {
-  const isGitDirectory = await fs.access(path.join(gitDir, HEAD_FILE)).then(worked, failed)
-  if (!isGitDirectory) return notLocked
   const lock = gitMutationLockFile(gitDir)
+  const report = (event: GitMutationLockEvent) => signals.report?.(event)
+  const noHead = await fs.access(path.join(gitDir, HEAD_FILE)).then(done, failureOf)
+  if (noHead !== null) {
+    report({ kind: 'not-locked', lock, ...noHead })
+    return notLocked
+  }
   const own = await processes.ownProcessRecord()
   const deadline = Date.now() + waitLimitMs
-  const report = (event: GitMutationLockEvent) => signals.report?.(event)
   const taking: Taking = { lock, own, watch: { found: null }, report }
   let last = await tryToTake(taking)
   let triedAtOnce = 0
