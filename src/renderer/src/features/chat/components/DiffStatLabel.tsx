@@ -1,5 +1,4 @@
 import { cn } from '@/shared/lib/cn'
-import { shownDiffCounts } from '@/shared/lib/diff-counts'
 
 const DIFF_STAT_COMPACT_THRESHOLD = 1000
 const DIFF_STAT_COMPACT_MILLION = 1_000_000
@@ -46,7 +45,6 @@ export function DiffStatLabel({
   className,
   layout = 'aligned',
 }: DiffStatLabelProps) {
-  const shown = shownDiffCounts(additions, deletions, formatCompactDiffCount)
   return (
     <span
       className={cn(
@@ -57,13 +55,15 @@ export function DiffStatLabel({
       )}
     >
       <span className="sr-only">{describeDiffStat({ additions, deletions })}</span>
-      {/* A side with no lines is left out, as the Changes panel's navigator does; an empty
-          cell keeps the counts of tree rows in their columns. */}
+      {/* A side with no lines is left out, by the rule of `shownDiffCounts`, written out here so
+          the chat surface does not share `diff-counts.ts` with the lazy diff surfaces, which gave
+          it a chunk of its own before a chat is ready. An empty cell keeps the counts of tree
+          rows in their columns. */}
       <span aria-hidden="true" className="font-mono text-success">
-        {shown.additions}
+        {additions > 0 ? `+${formatCompactDiffCount(additions)}` : null}
       </span>
       <span aria-hidden="true" className="font-mono text-error-text">
-        {shown.deletions}
+        {deletions > 0 ? `-${formatCompactDiffCount(deletions)}` : null}
       </span>
     </span>
   )

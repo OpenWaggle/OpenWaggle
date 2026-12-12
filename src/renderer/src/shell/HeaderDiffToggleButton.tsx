@@ -1,7 +1,6 @@
 import type { GitStatusSummary } from '@shared/types/git'
 import { FileDiff } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
-import { shownDiffCounts } from '@/shared/lib/diff-counts'
 import { Button } from '@/shared/ui/Button'
 
 interface DiffToggleButtonProps {
@@ -20,12 +19,20 @@ function diffStatusText(error: string | null, isLoading: boolean) {
 }
 
 /**
- * The one rule for counts: a side without lines is left out, and a tree without added or removed
- * lines shows none, where it read "+0 -0": clean, or changed only in a mode, a binary file or a
- * submodule, whose "Subproject commit" lines Status counts as none (status-parse).
+ * The one rule for counts (`shownDiffCounts`): a side without lines is left out, and a tree
+ * without added or removed lines shows none, where it read "+0 -0": clean, or changed only in a
+ * mode, a binary file or a submodule, whose "Subproject commit" lines Status counts as none
+ * (status-parse). It is written out here because the header loads with the page and the lazy
+ * surfaces share `diff-counts.ts`: imported here too, it was a chunk of its own, one more request
+ * before a chat is ready.
  */
 function statusCounts(status: GitStatusSummary | null) {
-  const shown = shownDiffCounts(status?.additions ?? 0, status?.deletions ?? 0)
+  const additions = status?.additions ?? 0
+  const deletions = status?.deletions ?? 0
+  const shown = {
+    additions: additions > 0 ? `+${additions}` : null,
+    deletions: deletions > 0 ? `-${deletions}` : null,
+  }
   return { shown, counts: [shown.additions, shown.deletions].filter(Boolean).join(' ') }
 }
 
