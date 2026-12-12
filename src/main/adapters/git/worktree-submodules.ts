@@ -1,3 +1,4 @@
+import { lstat } from 'node:fs/promises'
 import path from 'node:path'
 import type { GitWorktreeRemovePayload } from '@shared/types/git'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
@@ -206,6 +207,18 @@ export async function keptWorkRefusal(worktreePath: string) {
   )
 }
 
+/** Whether Git has locked the worktree (`git worktree lock`), which it records in its Git directory. */
+function isLocked(worktreePath: string) {
+  return checkoutGitDir(worktreePath).then(
+    (gitDir) =>
+      lstat(path.join(gitDir, 'locked')).then(
+        () => true,
+        () => false,
+      ),
+    () => false,
+  )
+}
+
 /**
  * What `git worktree remove` is told for a removal, or why the worktree is kept.
  *
@@ -214,7 +227,8 @@ export async function keptWorkRefusal(worktreePath: string) {
  * submodule, the changes are checked here, under the mutation lock and just before the forced
  * remove. An explicit force gives the flag twice, which Git requires for a locked worktree, such
  * as one locked during Cleanup. A worktree with a submodule gets it once: enough for the
- * submodules, and a lock still refuses it.
+ * submodules, and a lock still refuses it. A lock-only force gives it twice only for a worktree
+ * Git has locked: for any other it is a removal like one not forced.
  */
 export async function checkWorktreeRemoval(
   worktreePath: string,
@@ -224,11 +238,12 @@ export async function checkWorktreeRemoval(
   const walk = await checkedOutSubmodules(worktreePath)
   // Unread submodules are not vouched for: Git is not forced, and refuses a worktree with one.
   if (!walk.readable) return { refusal: null, force: [] }
+  const pastLock = payload.force === true && (await isLocked(worktreePath))
   const noSubmodules = walk.submodules.length === 0 && walk.notCheckedOut.length === 0
-  if (!payload.force && noSubmodules) return { refusal: null, force: [] }
+  if (!pastLock && noSubmodules) return { refusal: null, force: [] }
   const refusal =
     (await uncommittedWorkRefusal(worktreePath)) ?? (await submoduleWorkRefusal(worktreePath, walk))
-  return { refusal, force: payload.force ? ['--force', '--force'] : ['--force'] }
+  return { refusal, force: pastLock ? ['--force', '--force'] : ['--force'] }
 }
 
 /**
