@@ -1,6 +1,7 @@
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import { ChevronRight, Laptop, RotateCcw, Split, X } from 'lucide-react'
 import { useState } from 'react'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { useLaunchSetupState } from '../hooks/useLaunchSetupState'
 import type { WorkspaceSetupState } from '@/features/project-actions'
@@ -121,11 +122,17 @@ function useLaunchRecoveryAction() {
     setError(null)
     void action()
       .catch((actionError: unknown) => {
-        setError(actionError instanceof Error ? actionError.message : String(actionError))
+        // The Host's reason, without Electron's "Error invoking remote method" words before it.
+        setError(ipcErrorMessage(actionError))
       })
       .finally(() => setPending(false))
   }
   return { pending, error, run }
+}
+
+/** A refused Retry that restored the launch with the same sentence says nothing new. */
+function newActionError(error: string | null, launch: WorktreeLaunchSnapshot) {
+  return error === null || error === launch.errorMessage ? '' : error
 }
 
 function LaunchRecoveryActions({
@@ -227,7 +234,7 @@ function LaunchProgressCard({
   // Where the setup stands replaces the sentence the launch stopped with, once it is out of date.
   const message = (setup && LAUNCH_SETUP_VIEW[setup].message) ?? launch.errorMessage ?? ''
   const displayErrorMessage = useChatDisplayText(message)
-  const displayActionError = useChatDisplayText(recovery.error ?? '')
+  const displayActionError = useChatDisplayText(newActionError(recovery.error, launch))
   const progressAnnouncement = setup
     ? `${heading}: ${displayErrorMessage}`
     : steps
