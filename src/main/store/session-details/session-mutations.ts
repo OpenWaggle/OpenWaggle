@@ -141,9 +141,10 @@ export async function clearSessionWorktree(id: SessionId) {
 }
 
 /**
- * Forgets managed worktrees that were planned, never made, and are bound to no Session. A
- * pending Workspace is recorded in one transaction with its Session's binding and deleted with
- * it, so one without a binding was left by a Session deletion from before that deleted it too.
+ * Forgets managed worktrees that are still pending (planned, and not recorded as made) and are
+ * bound to no Session. A pending Workspace is recorded in one transaction with its Session's
+ * binding and deleted with it, so one without a binding was left by a Session deletion from
+ * before that deleted it too.
  * Answers the handoff snapshots they were to start from, for the caller to release.
  */
 export async function forgetUnboundPendingWorktrees() {

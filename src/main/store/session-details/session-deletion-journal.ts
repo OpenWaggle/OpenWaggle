@@ -115,8 +115,9 @@ function assertSessionArchived(sql: SqlClient.SqlClient, id: SessionId) {
 /**
  * Journals a Session's deletion; see `journaledPiSessionFile` for a discovered Pi file.
  * `transcriptFile` stands in for a Pi file the Session never recorded, for cleanup to find. A
- * managed worktree that is still pending was planned and never made, so the journal names no
- * worktree for the cleanup to remove.
+ * managed worktree that is still pending has no folder the Host recorded as made, so the journal
+ * names no worktree for the cleanup to remove (`deleteWorkspaceOfDeletedSession` says what is
+ * left when a first send had made one).
  */
 export async function prepareSessionDeletion(
   id: SessionId,

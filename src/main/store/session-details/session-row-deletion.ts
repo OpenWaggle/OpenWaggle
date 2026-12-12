@@ -120,9 +120,14 @@ function unusedHandoffSeeds(rows: readonly DeletedWorkspaceRow[]) {
 
 /**
  * Deletes the Workspace a deleted Session was bound to when no other Session is bound to it and
- * nothing of it is left to find: the opened checkout's row, or a managed worktree that was
- * planned and never made. Answers the snapshots to release. Run it in the transaction that
- * deletes the Session's row. Other managed Workspaces stay until their folder is removed.
+ * the Host has nothing of it to remove: the opened checkout's row, or a managed worktree that is
+ * still pending. Answers the snapshots to release. Run it in the transaction that deletes the
+ * Session's row. Other managed Workspaces stay until their folder is removed.
+ *
+ * A pending worktree was planned and may never have been made, but not certainly: a first send
+ * that stopped between `git worktree add` and `setSessionWorktree` leaves the folder and its
+ * branch with the row still pending. That folder then stays as a worktree no Session is bound
+ * to, which Settings > Worktrees lists and removes.
  */
 export function deleteWorkspaceOfDeletedSession(sql: SqlClient.SqlClient, workspaceId: string) {
   return Effect.map(
