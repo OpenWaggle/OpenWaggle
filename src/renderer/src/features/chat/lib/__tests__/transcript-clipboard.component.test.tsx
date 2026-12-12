@@ -121,7 +121,9 @@ describe('rangeClipboardContent', () => {
     const { container } = render(
       <div>
         <p>Add a loading state.</p>
-        <time dateTime="2025-06-03T09:12:40.000Z">5m ago</time>
+        <time dateTime="2025-06-03T09:12:40.000Z" data-copy-skip="">
+          5m ago
+        </time>
         <p>Done.</p>
       </div>,
     )

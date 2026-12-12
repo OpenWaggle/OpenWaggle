@@ -38,10 +38,9 @@ const KEPT_TAGS: ReadonlySet<string> = new Set([
   'CODE',
   'BR',
 ])
-/** Chrome and embedded content a copy leaves out; TIME is a message's age, stale once pasted. */
+/** Chrome and embedded content a copy leaves out. */
 const SKIPPED_TAGS: ReadonlySet<string> = new Set([
   'BUTTON',
-  'TIME',
   'SVG',
   'SCRIPT',
   'STYLE',

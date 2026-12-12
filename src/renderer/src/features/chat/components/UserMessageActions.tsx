@@ -29,8 +29,9 @@ export function UserMessageActions({
   onForkFromMessage,
 }: UserMessageActionsProps) {
   return (
+    // Spaced for touch, 4px in to clear the sidebar resize rail.
     <div className="absolute -bottom-7 right-0 flex items-center gap-2 pointer-coarse:right-1 pointer-coarse:gap-7">
-      {/* Always shown without hover; spaced for touch, 4px in to clear the sidebar resize rail. */}
+      {/* The actions fade in on hover, and always show on a device that cannot hover. */}
       <div className="flex items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/user-msg:opacity-100 hover-none:opacity-100 pointer-coarse:gap-7">
         {onBranchFromMessage && sent ? (
           <Button
