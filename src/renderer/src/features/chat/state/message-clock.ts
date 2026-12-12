@@ -1,0 +1,41 @@
+import { TIME_UNIT } from '@shared/constants/time'
+import { useSyncExternalStore } from 'react'
+
+/**
+ * One clock every message time in the transcript reads, so their ages move on together: a single
+ * interval while any time is mounted, not one per message. Only the chat surface imports it; the
+ * shared `useNow` is also imported by lazy Settings chunks, which made it a chunk of its own on the
+ * chat-ready path (performance memory: shared lazy imports).
+ */
+const listeners = new Set<() => void>()
+let now = Date.now()
+let timer: ReturnType<typeof setInterval> | null = null
+
+function tick() {
+  now = Date.now()
+  for (const listener of listeners) listener()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  if (timer === null) {
+    // The clock stopped while no time was mounted: catch up before the first tick.
+    now = Date.now()
+    timer = setInterval(tick, TIME_UNIT.THIRTY_SECONDS_MS)
+  }
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size > 0 || timer === null) return
+    clearInterval(timer)
+    timer = null
+  }
+}
+
+function currentTime() {
+  return now
+}
+
+/** The current time, re-read every 30 seconds while any message time is mounted. */
+export function useMessageClock() {
+  return useSyncExternalStore(subscribe, currentTime)
+}

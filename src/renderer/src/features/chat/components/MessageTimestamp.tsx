@@ -1,4 +1,4 @@
-import { useNow } from '@/shared/hooks/useNow'
+import { useMessageClock } from '../state/message-clock'
 import { formatRelativeTime } from '@/shared/lib/format'
 
 /**
@@ -6,7 +6,7 @@ import { formatRelativeTime } from '@/shared/lib/format'
  * It sits in the action row under a prompt or a reply and stays visible when the actions fade.
  */
 export function MessageTimestamp({ createdAt }: { readonly createdAt: Date | undefined }) {
-  const now = useNow()
+  const now = useMessageClock()
   if (createdAt === undefined || !Number.isFinite(createdAt.getTime())) return null
   return (
     <time
