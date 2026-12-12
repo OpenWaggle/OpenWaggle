@@ -3,19 +3,23 @@
  * (`<drive:>/<dirs>/.openwaggle/worktrees/<project>/<session>`) without knowing the root, in one
  * pass. It matches exactly what these two expressions matched, as JavaScript runs them:
  *
- *   prefix: (?:[a-z]:)?(?:[\\/]N+)*[\\/]\.openwaggle[\\/]worktrees[\\/]P+[\\/]N+[\\/]+
- *   root:   (?:[a-z]:)?(?:[\\/]N+)*[\\/]\.openwaggle[\\/]worktrees[\\/]P+[\\/]N+(?=$|[\s"'`<>|)\]},:;!?])
+ *   prefix: (?:[a-z]:|(?<=^|B)~)?(?:[\\/]N+)*[\\/]\.openwaggle[\\/]worktrees[\\/]P+[\\/]N+[\\/]+
+ *   root:   (?:[a-z]:|(?<=^|B)~)?(?:[\\/]N+)*[\\/]\.openwaggle[\\/]worktrees[\\/]P+[\\/]N+(?=$|[\s"'`<>|)\]},:;!?])
  *
- * with the flags `giu`, N = [^\\/\s"'`<>|] and P = [^\\/\r\n"'`<>|]. The repeated directory
- * group made them quadratic: every slash of a long text without spaces, such as base64, began a
- * scan to the end of that text. Here each `/.openwaggle/worktrees/` is found once and the path
- * around it is walked from there. `display-path-worktree.unit.test.ts` compares the two.
+ * with the flags `giu`, N = [^\\/\s"'`<>|], P = [^\\/\r\n"'`<>|] and B = [\s"'`<>|]. A `~` at the
+ * start of a word is the home folder, which the Host writes in place of it (QA round 20). The
+ * repeated directory group made them quadratic: every slash of a long text without spaces, such
+ * as base64, began a scan to the end of that text. Here each `/.openwaggle/worktrees/` is found
+ * once and the path around it is walked from there. `display-path-worktree.unit.test.ts`
+ * compares the two.
  */
 
 const WORKTREE_ANCHOR = /[\\/]\.openwaggle[\\/]worktrees[\\/]/giu
 const DRIVE_LETTER = /^[a-z]$/iu
 /** A drive is a letter and a colon (`c:`). */
 const DRIVE_LENGTH = 2
+/** The home folder is `~`. */
+const HOME_LENGTH = 1
 /** Characters a directory or Session name cannot hold, besides the separators. */
 const NAME_BREAK = /[\s"'`<>|]/u
 /** Characters a project name cannot hold, besides the separators: it may hold spaces. */
@@ -121,7 +125,13 @@ function pathStart(text: string, anchorStart: number, from: number) {
     start - DRIVE_LENGTH >= from &&
     text[start - 1] === ':' &&
     DRIVE_LETTER.test(text[start - DRIVE_LENGTH] ?? '')
-  return hasDrive ? start - DRIVE_LENGTH : start
+  if (hasDrive) return start - DRIVE_LENGTH
+  const before = text[start - HOME_LENGTH - 1]
+  const hasHome =
+    start - HOME_LENGTH >= from &&
+    text[start - 1] === '~' &&
+    (before === undefined || NAME_BREAK.test(before))
+  return hasHome ? start - HOME_LENGTH : start
 }
 
 /** The [start, end) ranges the old expression replaced, left to right. */
