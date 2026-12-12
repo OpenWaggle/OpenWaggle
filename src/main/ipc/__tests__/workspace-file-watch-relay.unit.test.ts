@@ -286,4 +286,54 @@ describe('the window half of the Files panel watcher', () => {
     expect(page.destroyedListeners()).toBe(1)
     await unwatchWorkspaceFolder(page.surface.id, '/project/gone')
   })
+
+  /*
+   * PR #610 round 8 review B, note 3: a folder that was gone at a reconnect kept its windows and
+   * got no stream, so a worktree made again at the same path was not watched until its view
+   * watched again or the Host reconnected once more.
+   */
+  it('asks again for a folder that was gone at a reconnect, and watches it once it is back', async () => {
+    vi.useFakeTimers()
+    const page = window(31)
+    await watchWorkspaceFolder(page.surface, '/project/remade')
+    const readAgain = { workingPath: '/real/project/remade', paths: [], overflow: true }
+    machine.goneWatches = 5
+
+    machine.onReconnected?.()
+    await vi.advanceTimersByTimeAsync(0)
+    // The window is told at once, and its listing says that the folder is gone.
+    expect(page.sent).toEqual([readAgain])
+    expect(requests('workspace-files:watch')).toHaveLength(2)
+
+    // After 250 ms, 1 s and 4 s it asks every 5 s: twice more gone, then the folder is back.
+    await vi.advanceTimersByTimeAsync(250 + 1_000 + 4_000 + 5_000)
+    expect(requests('workspace-files:watch')).toHaveLength(6)
+    expect(page.sent).toEqual([readAgain])
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(requests('workspace-files:watch')).toHaveLength(7)
+    expect(page.sent).toEqual([readAgain, readAgain])
+    hostChange(`stream-${String(machine.streams)}`, 'fresh.ts')
+    expect(page.sent.at(-1)?.paths).toEqual(['fresh.ts'])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(requests('workspace-files:watch')).toHaveLength(7)
+    await unwatchWorkspaceFolder(page.surface.id, '/project/remade')
+  })
+
+  it('stops asking for a gone folder once its last window stops watching, without holding that up', async () => {
+    vi.useFakeTimers()
+    const page = window(32)
+    await watchWorkspaceFolder(page.surface, '/project/stays-gone')
+    machine.goneWatches = 50
+
+    machine.onReconnected?.()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(requests('workspace-files:watch')).toHaveLength(3)
+    // No timer runs here: the unwatch does not wait for the next time the Host is asked.
+    await unwatchWorkspaceFolder(page.surface.id, '/project/stays-gone')
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(requests('workspace-files:watch')).toHaveLength(3)
+    expect(page.destroyedListeners()).toBe(0)
+  })
 })
