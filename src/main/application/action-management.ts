@@ -1,7 +1,11 @@
 import { match } from '@diegogbrisa/ts-match'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { actionManagementRequestSchema } from '@shared/schemas/action-management'
-import type { ActionManagementScope } from '@shared/types/action-management'
+import type {
+  ActionManagementOperation,
+  ActionManagementResult,
+  ActionManagementScope,
+} from '@shared/types/action-management'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { ActionCatalogService } from '../ports/action-catalog-service'
@@ -14,6 +18,23 @@ import { listRetainedPreparation } from './retained-workspace-preparation'
 import { manageWorkspacePreparation } from './workspace-preparation-management'
 import { listWorktreeUsage, previewWorktreeRemoval } from './worktree-usage'
 
+const NO_WORKSPACE = 'This Session has no active Workspace.'
+/** What a window reads again by itself: when a Session changes, and when it gets the focus. */
+const REPEATED_READS: ReadonlySet<string> = new Set(['catalog', 'discover', 'runs', 'preparation'])
+
+/**
+ * The answer for a Session that has no Workspace: it was deleted, or never bound to one. A read
+ * the window repeats is answered with the sentence, because each one refused was an error in the
+ * Host's log. What a person asks for is refused as before.
+ */
+function withoutWorkspace(operation: ActionManagementOperation) {
+  const answer: Effect.Effect<ActionManagementResult, Error> = REPEATED_READS.has(operation.type)
+    ? Effect.succeed({ type: 'no-workspace', message: NO_WORKSPACE })
+    : Effect.fail(new Error(NO_WORKSPACE))
+  return answer
+}
+
+/** The Workspace a request is about, or null when the Session it names has none. */
 export function resolveActionManagementWorkspace(scope: ActionManagementScope) {
   return Effect.gen(function* () {
     const authorization = yield* WorkspaceProjectAuthorization
@@ -25,7 +46,7 @@ export function resolveActionManagementWorkspace(scope: ActionManagementScope) {
     const workspace = yield* scope.sessionId
       ? repository.getBound(SessionId(scope.sessionId))
       : repository.getById(scope.workspaceId ?? '')
-    if (!workspace) return yield* Effect.fail(new Error('This Session has no active Workspace.'))
+    if (!workspace) return null
     const root = yield* validateRequiredProjectPath(workspace.projectPath)
     if (root !== projectPath) {
       return yield* Effect.fail(new Error('This Session belongs to a different project.'))
@@ -45,6 +66,7 @@ export function manageProjectActions(rawRequest: unknown) {
   return Effect.gen(function* () {
     const request = decodeUnknownOrThrow(actionManagementRequestSchema, rawRequest)
     const workspace = yield* resolveActionManagementWorkspace(request.scope)
+    if (workspace === null) return yield* withoutWorkspace(request.operation)
     const catalog = yield* ActionCatalogService
     const runs = yield* ActionRunService
     const requireWorkspace = () => {

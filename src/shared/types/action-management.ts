@@ -58,3 +58,8 @@ export type ActionManagementResult =
   | ({ readonly type: 'worktree-removal-preview' } & WorktreeRemovalPreview)
   | { readonly type: 'run'; readonly run: ActionRun }
   | { readonly type: 'output'; readonly output: ActionOutputSnapshot }
+  /**
+   * A catalog, discovery, runs or preparation read for a Session that has no Workspace: it was
+   * deleted, or never bound to one. The Host's sentence comes with it.
+   */
+  | { readonly type: 'no-workspace'; readonly message: string }

@@ -69,6 +69,7 @@ export function nativeActionCatalogOptions(scope: ActionManagementScope | null) 
     queryFn: async () => {
       if (!scope) throw new Error('Open a project to manage actions.')
       const result = await api.manageProjectActions({ scope, operation: { type: 'catalog' } })
+      if (result.type === 'no-workspace') throw new Error(result.message)
       if (result.type === 'folder-missing') throw new Error(result.message)
       if (result.type !== 'catalog') throw new Error('Unexpected action catalog response.')
       return result.catalog
@@ -92,6 +93,7 @@ export function useActionRuns(scope: ActionManagementScope | null) {
       queryFn: async () => {
         if (!scope) return []
         const result = await api.manageProjectActions({ scope, operation: { type: 'runs' } })
+        if (result.type === 'no-workspace') throw new Error(result.message)
         if (result.type !== 'runs') throw new Error('Unexpected action run response.')
         return result.runs
       },
@@ -109,6 +111,7 @@ export function useActionDiscovery(scope: ActionManagementScope | null, enabled 
       queryFn: async () => {
         if (!scope) throw new Error('Open a project to discover tasks.')
         const result = await api.manageProjectActions({ scope, operation: { type: 'discover' } })
+        if (result.type === 'no-workspace') throw new Error(result.message)
         if (result.type === 'folder-missing') throw new Error(result.message)
         if (result.type !== 'discovery') throw new Error('Unexpected task discovery response.')
         return result.discovery

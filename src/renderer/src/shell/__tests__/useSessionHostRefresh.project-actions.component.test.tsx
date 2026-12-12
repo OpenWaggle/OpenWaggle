@@ -48,6 +48,15 @@ function stateChanged(sessionId: SessionId) {
   } satisfies SessionHostEventEnvelope
 }
 
+function deleted(sessionId: SessionId) {
+  sequence += 1
+  return {
+    cursor: { hostInstanceId: 'host', sequence },
+    timestamp: 1,
+    payload: { kind: 'session-list-changed', sessionId: String(sessionId), change: 'deleted' },
+  } satisfies SessionHostEventEnvelope
+}
+
 /** The Project Actions queries a window with the active Session's project open keeps mounted. */
 const MOUNTED_KEYS = [
   ['native-actions', '/active-project', String(ACTIVE), 'catalog'],
@@ -178,5 +187,37 @@ describe('useSessionHostRefresh: Project Actions reads on Session changes', () =
     })
 
     expect(readKinds()).toEqual([])
+  })
+
+  /*
+   * QA round 21 (D21-3): a deleted Session has no Workspace. Its mounted queries were read once
+   * more before the view left it, and the Host refused and logged each one.
+   */
+  it("does not read a deleted Session's own queries again, only its project's", async () => {
+    const receive = renderRefresh()
+    await act(async () => {})
+    manageProjectActions.mockClear()
+
+    await act(async () => {
+      receive(deleted(ACTIVE))
+    })
+
+    expect(readKinds()).toEqual(['/active-project:shortcut-presentation'])
+  })
+
+  it('does not read them either when the window had not loaded the deleted Session', async () => {
+    useSessionStore.setState({ sessions: [], archivedSessions: [], hiveSessions: [] })
+    const receive = renderRefresh()
+    await act(async () => {})
+    manageProjectActions.mockClear()
+
+    await act(async () => {
+      receive(deleted(ACTIVE))
+    })
+
+    expect(readKinds().sort()).toEqual([
+      '/active-project:shortcut-presentation',
+      '/another-project:catalog',
+    ])
   })
 })
