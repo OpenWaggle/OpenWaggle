@@ -46,6 +46,7 @@ const operationMocks = vi.hoisted(() => ({
   readOnlySessionFile: vi.fn<() => string | undefined>(() => undefined),
   existingSessionFile: vi.fn<() => string | undefined>(() => '/repo/session.jsonl'),
   unsearchableFolder: vi.fn<() => string | undefined>(() => undefined),
+  folderMissing: vi.fn(() => false),
 }))
 
 vi.mock('../pi-session-search', () => ({
@@ -74,6 +75,7 @@ vi.mock('../session-manager', () => ({
     isPersisted: () => false,
   }),
   resolveSessionWorkingPath: () => '/repo',
+  sessionWorkingFolderMissing: operationMocks.folderMissing,
   findExistingPiSessionFile: operationMocks.existingSessionFile,
 }))
 
@@ -164,6 +166,13 @@ describe('Pi session operations', () => {
       sessionSnapshot: { activeNodeId: 'node-2', nodes: [] },
     })
     expect(operationMocks.withReadOnlyPiSession).toHaveBeenCalledTimes(1)
+  })
+
+  // QA round 20: a worktree removed outside OpenWaggle made every context read a logged refusal.
+  it('answers unknown context usage, opening nothing, for a Session whose folder is gone', async () => {
+    operationMocks.folderMissing.mockReturnValueOnce(true)
+    await expect(getPiContextUsage(input())).resolves.toBeNull()
+    expect(operationMocks.withReadOnlyPiSession).not.toHaveBeenCalled()
   })
 
   it('takes no snapshot of a Session with a transcript whose Pi file cannot be found', async () => {

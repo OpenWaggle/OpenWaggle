@@ -32,6 +32,7 @@ import {
   createReadOnlySessionManagerForSession,
   findExistingPiSessionFile,
   resolveSessionWorkingPath,
+  sessionWorkingFolderMissing,
 } from './session-manager'
 import { projectPiSessionSnapshot } from './session-projection'
 import { createPiSessionRuntime, withPiSession, withReadOnlyPiSession } from './session-runtime'
@@ -66,6 +67,9 @@ async function readPiSession<T>(
 export async function getPiContextUsage(
   input: AgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
 ) {
+  // Unknown, as for a model it cannot run: opening a Session whose worktree was removed outside
+  // OpenWaggle refused each read, and the window logged every refusal (QA round 20).
+  if (sessionWorkingFolderMissing(input.session)) return null
   return readPiSession(input, (session) =>
     toContextUsageSnapshot(session.getContextUsage(), summarizePiSessionUsage(session)),
   )
