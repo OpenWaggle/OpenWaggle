@@ -105,4 +105,21 @@ describe('removing a worktree whose modules folder holds more than checked-out r
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
+
+  // Review round 7 of #610 (A, limits): Finder's view settings are no one's work.
+  it(
+    'removes it when its modules folder also holds a file an operating system leaves',
+    async () => {
+      fixture = await worktreeWithSubmodules('A')
+      const { repository, worktree } = fixture
+      await fs.writeFile(path.join(await gitDirOf(worktree), 'modules', '.DS_Store'), 'view')
+      await expect(submoduleRemovalRefusal(worktree)).resolves.toBeNull()
+
+      const result = await removeGitWorktree(repository, { path: worktree })
+
+      expect(result, result.message).toMatchObject({ ok: true })
+      await expect(exists(worktree)).resolves.toBe(false)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
 })

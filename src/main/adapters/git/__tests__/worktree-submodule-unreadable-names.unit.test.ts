@@ -31,7 +31,7 @@ vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>()
-  const folder = (name: string) => ({ name, isDirectory: () => true })
+  const folder = (name: string) => ({ name, isDirectory: () => true, isFile: () => false })
   return {
     ...original,
     // The modules folder lists `listings.modules`; any folder below it is empty.

@@ -4,6 +4,7 @@ import { isEnoent } from '@shared/utils/node-error'
 import { runGit, type RunGitOptions } from './run-git'
 import { missingFilterPrograms, missingFilterSentence } from './workspace-handoff-required-filters'
 import { nulSeparatedEntries, streamGit } from './stream-git'
+import { isOsLitter } from './os-litter'
 import { readableName } from './unreadable-name'
 
 /** The mode of a tree entry that names a submodule's commit. */
@@ -245,7 +246,7 @@ async function isRepository(folder: string) {
  * it is in (`modules/A/modules/N`). Outside the repositories it holds only folders, as Git makes
  * it: anything else, such as a file, a link or a folder with a `HEAD` and no `objects`, is not
  * known to be safe to delete, and throws, as a folder that cannot be listed does. Empty folders
- * hold nothing.
+ * hold nothing, and neither does a file an operating system leaves there (`isOsLitter`).
  */
 async function repositoriesIn(
   folder: string,
@@ -261,6 +262,7 @@ async function repositoriesIn(
   })
   const found = await Promise.all(
     entries.map(async (entry) => {
+      if (isOsLitter(entry)) return []
       const child = path.join(folder, entry.name)
       const name = `${prefix}${readableName(entry.name, 'Modules entry')}`
       if (!entry.isDirectory()) {

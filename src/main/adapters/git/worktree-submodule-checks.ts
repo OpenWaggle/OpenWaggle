@@ -4,6 +4,7 @@ import { errorCode, isEnoent } from '@shared/utils/node-error'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { nulSeparatedEntries, streamGit } from './stream-git'
 import { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
+import { isOsLitter } from './os-litter'
 import { readableName, UNREADABLE_NAME } from './unreadable-name'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 import { ownRepositoryRefusal } from './worktree-submodule-own-commits'
@@ -146,11 +147,13 @@ export function trackedRepositoryRefusal(name: string) {
  * Whether a submodule's folder with no checkout Git can read holds anything. Git makes it empty
  * for a submodule that is not checked out; a file put there, or a repository Git cannot open, is
  * listed by nothing, and Git deletes it with the worktree. A folder that is not there holds
- * nothing; one that cannot be read, or a file in its place, is taken to hold something.
+ * nothing, and neither does a file an operating system leaves in it (`isOsLitter`); one that
+ * cannot be read, or a file in its place, is taken to hold something.
  */
 export async function folderHoldsSomething(folder: string) {
   try {
-    return (await readdir(folder)).length > 0
+    const entries = await readdir(folder, { withFileTypes: true })
+    return entries.some((entry) => !isOsLitter(entry))
   } catch (error) {
     return !isEnoent(error)
   }

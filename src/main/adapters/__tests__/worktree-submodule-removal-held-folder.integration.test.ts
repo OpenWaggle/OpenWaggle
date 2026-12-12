@@ -71,4 +71,22 @@ describe('removing a worktree whose submodule that is not checked out has files 
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
+
+  // Review round 7 of #610 (A, limits): what Finder or Explorer leave there is no one's work.
+  it(
+    'removes it when the folder holds only files an operating system leaves',
+    async () => {
+      fixture = await worktreeWithOnlyB()
+      const { repository, worktree } = fixture
+      await fs.writeFile(path.join(worktree, 'A', '.DS_Store'), 'view settings')
+      await fs.writeFile(path.join(worktree, 'A', 'Thumbs.db'), 'thumbnails')
+      await expect(git(worktree, ['status', '--porcelain'])).resolves.toBe('')
+
+      const result = await removeGitWorktree(repository, { path: worktree })
+
+      expect(result, result.message).toMatchObject({ ok: true })
+      await expect(exists(worktree)).resolves.toBe(false)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
 })
