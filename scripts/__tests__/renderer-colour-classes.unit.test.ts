@@ -66,23 +66,89 @@ function utilityOf(word: string) {
   return word
     .slice(start)
     .replace(/^!|!$/gu, '')
-    .replace(/\/[\d.]+$/u, '')
+    .replace(/\/(?:[\d.]+|\[[^\]]*\]|\([^)]*\))$/u, '')
 }
 
-/**
- * Each whole word of a string literal, as a class without its variants. A template literal's
- * expressions are read too, without their quotes, so `${failed ? 'text-x' : ''}` gives `text-x`.
- */
+interface Scan {
+  readonly source: string
+  index: number
+  readonly contents: string[]
+}
+
+/** The next character, or two for an escape, consumed. */
+function escapedOrNext(scan: Scan) {
+  const length = scan.source.charAt(scan.index) === '\\' ? 2 : 1
+  const text = scan.source.slice(scan.index, scan.index + length)
+  scan.index += length
+  return text
+}
+
+function quoted(scan: Scan, quote: string) {
+  scan.index += 1
+  let text = ''
+  while (
+    scan.index < scan.source.length &&
+    ![quote, '\n'].includes(scan.source.charAt(scan.index))
+  ) {
+    text += escapedOrNext(scan)
+  }
+  scan.index += 1
+  scan.contents.push(text)
+}
+
+/** The template's own text; each expression is read as code, so its strings are literals too. */
+function template(scan: Scan) {
+  scan.index += 1
+  let text = ''
+  while (scan.index < scan.source.length && scan.source.charAt(scan.index) !== '`') {
+    if (!scan.source.startsWith('${', scan.index)) {
+      text += escapedOrNext(scan)
+      continue
+    }
+    scan.index += 2
+    code(scan)
+    scan.index += 1
+    text += ' '
+  }
+  scan.index += 1
+  scan.contents.push(text)
+}
+
+/** Code up to the `}` that closes the expression it is in, or the end. */
+function code(scan: Scan) {
+  let depth = 0
+  while (scan.index < scan.source.length) {
+    const character = scan.source.charAt(scan.index)
+    if (character === "'" || character === '"') {
+      quoted(scan, character)
+      continue
+    }
+    if (character === '`') {
+      template(scan)
+      continue
+    }
+    if (character === '}' && depth === 0) return
+    if (character === '{') depth += 1
+    if (character === '}') depth -= 1
+    scan.index += 1
+  }
+}
+
+/** A source's string literals in order, template literals nested in `${}` included. */
+function stringLiterals(source: string) {
+  const scan: Scan = { source, index: 0, contents: [] }
+  // A `}` with no `{` before it (from a regular expression, say) ends no expression here.
+  while (scan.index < source.length) {
+    code(scan)
+    scan.index += 1
+  }
+  return scan.contents
+}
+
+/** Each whole word of a string literal, as a class without its variants. */
 function literalWords(source: string) {
-  const literals = withoutComments(source).matchAll(
-    /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/gu,
-  )
-  return [...literals].flatMap((literal) =>
-    literal[0]
-      .slice(1, -1)
-      .replace(/\$\{|\}|['"`]/gu, ' ')
-      .split(/\s+/u)
-      .map(utilityOf),
+  return stringLiterals(withoutComments(source)).flatMap((text) =>
+    text.split(/\s+/u).map(utilityOf),
   )
 }
 
@@ -133,5 +199,13 @@ describe('the colour classes of the renderer', () => {
     expect(
       literalWords("'data-[state=open]:outline-status-error group-has-[>a]:ring-status-error'"),
     ).toEqual(expect.arrayContaining(['outline-status-error', 'ring-status-error']))
+    // Review C, round 8: a template literal inside an expression, and a bracketed or variable
+    // opacity, hid the class.
+    expect(literalWords("`flex ${open ? `p-1 text-status-error ${size}` : ''} gap-2`")).toEqual(
+      expect.arrayContaining(['text-status-error', 'gap-2']),
+    )
+    expect(literalWords("'text-status-error/[0.5] hover:bg-status-error/(--fade)'")).toEqual(
+      expect.arrayContaining(['text-status-error', 'bg-status-error']),
+    )
   })
 })
