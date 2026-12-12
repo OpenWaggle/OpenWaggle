@@ -100,3 +100,35 @@ describe('buildChatRows first-send status', () => {
     expect(phaseLabels(rowsFor({}))).toEqual([])
   })
 })
+
+/*
+ * QA round 20: a first send whose worktree could not be made showed the launch card, with the
+ * Host's sentence and Retry, Work locally and Cancel, and under it a generic "Something went
+ * wrong" card for the same failure.
+ */
+describe('buildChatRows after a failed launch', () => {
+  const failed: WorktreeLaunchSnapshot = {
+    status: 'failed',
+    stage: 'checking-out-files',
+    startedAt: 1,
+    updatedAt: 2,
+    details: [],
+    errorMessage: 'Could not create a worktree for this session: no room.',
+  }
+  const sentence = new Error('Could not create a worktree for this session: no room.')
+  const types = (rows: ReturnType<typeof rowsFor>) => rows.map((row) => row.type)
+
+  it('says the failure once, on the launch card', () => {
+    const rows = rowsFor({ firstSendPending: true, error: sentence, worktreeLaunch: failed })
+
+    expect(types(rows)).toContain('worktree-launch')
+    expect(types(rows)).not.toContain('error')
+  })
+
+  it('keeps the error card while the launch runs or after it finished', () => {
+    for (const status of ['running', 'complete'] as const) {
+      const rows = rowsFor({ error: sentence, worktreeLaunch: { ...failed, status } })
+      expect(types(rows)).toContain('error')
+    }
+  })
+})

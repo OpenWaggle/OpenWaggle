@@ -188,7 +188,12 @@ export function buildChatRows(params: BuildChatRowsParams) {
 
   appendLaunchRows()
   rows.push(...cards.withoutMessages)
-  appendStatusRows(rows, { ...params, awaitingFirstRun: isAwaitingFirstRun(params, launchRows) })
+  appendStatusRows(rows, {
+    ...params,
+    // A failed launch's card says why, with Retry, Work locally and Cancel: no second card.
+    error: params.worktreeLaunch?.status === 'failed' ? undefined : params.error,
+    awaitingFirstRun: isAwaitingFirstRun(params, launchRows),
+  })
   appendInterruptedRunRow(rows, params)
   // After results nest into their calls: a message of hidden Worker waits leaves no row.
   // A failed Waggle response keeps its row, so its turn can still show the failure.
