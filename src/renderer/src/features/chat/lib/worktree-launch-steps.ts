@@ -1,6 +1,7 @@
 import { isWorkspaceSetupBlockedMessage } from '@shared/domain/workspace-setup-messages'
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
-import { LAUNCH_SETUP_VIEW, type LaunchSetupState } from './worktree-launch-setup'
+import type { WorkspaceSetupState } from '@/features/project-actions'
+import { LAUNCH_SETUP_VIEW } from './worktree-launch-setup'
 
 /** `waiting`: the launch stopped at a step that waits for the person, such as setup to check. */
 export type LaunchStepState = 'pending' | 'active' | 'complete' | 'failed' | 'waiting'
@@ -45,13 +46,13 @@ function openStepState(launch: WorktreeLaunchSnapshot) {
  * Returns null for a snapshot without labelled steps (an older Host, or recovery state persisted
  * by an older renderer); the caller keeps the original two-stage presentation for those.
  *
- * `setup`: where the setup of a launch that stopped at it stands now (`launchSetupState`). Nothing
+ * `setup`: where the setup of a launch that stopped at it stands now (`workspaceSetupState`). Nothing
  * failed, so the setup step says so, whatever the Host reported for it, and "Starting task" has
  * not started.
  */
 export function launchStepViews(
   launch: WorktreeLaunchSnapshot,
-  setup: LaunchSetupState | null = null,
+  setup: WorkspaceSetupState | null = null,
 ) {
   const steps = launch.steps ?? []
   if (steps.length === 0 && setup === null) return null

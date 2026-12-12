@@ -7,11 +7,32 @@ import { useEffect, useEffectEvent } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
 import type { useWorkspacePreparation } from '../hooks/useWorkspacePreparation'
+import { workspaceSetupState } from '../lib/workspace-setup-state'
 import { useActionPanelStore } from '../state/action-panel-store'
 import { ProfileUpdateDisclosure } from './ProfileUpdateDisclosure'
 import { SetupCommand } from './SetupCommand'
 
 export type Mutation = ReturnType<typeof useWorkspacePreparation>['mutation']
+
+/*
+ * A setup the person decided on stays review-required at the Host, with its review sentence,
+ * until the next send settles it. What it will do then is read as the launch card reads it
+ * (`workspaceSetupState`), so both say the same (QA round 20).
+ */
+const DECIDED_SETUP_LINES = {
+  'kept-off': 'Setup: kept off, it will be skipped',
+  checked: 'Setup: checked, it runs when the task starts',
+  none: 'Setup: none to run',
+} as const
+
+/** The line for a review-required setup the person already decided on, or null. */
+function decidedSetupLine(state: WorkspacePreparation) {
+  if (state.setup.status !== 'review-required') return null
+  const settled = workspaceSetupState(state)
+  return settled === 'kept-off' || settled === 'checked' || settled === 'none'
+    ? DECIDED_SETUP_LINES[settled]
+    : null
+}
 type Change = Exclude<PreparationOperation, { type: 'preparation' }>
 const SETUP_BUTTON_LABELS: Record<PreparationExecution['status'], string> = {
   idle: 'Run setup',
@@ -39,7 +60,9 @@ export function PreparationSnapshotDetails({
   const reviewable = state.snapshot.definitions.find(
     (entry) => entry.definition.phase === 'setup' && entry.review !== 'enabled',
   )
-  const blocked = state.setup.status === 'failed' || state.setup.status === 'review-required'
+  const decided = decidedSetupLine(state)
+  const blocked =
+    state.setup.status === 'failed' || (state.setup.status === 'review-required' && !decided)
   // Only a change that still needs review opens the panel by itself; after "Keep it off" the
   // entry is disabled, not required, so declining never reopens it.
   const automaticReview =
@@ -81,8 +104,10 @@ export function PreparationSnapshotDetails({
   return (
     <>
       <SetupCommand command={command} />
-      <p className="text-xs text-text-tertiary">Setup: {state.setup.status.replaceAll('-', ' ')}</p>
-      <PreparationOutput execution={state.setup} />
+      <p className="text-xs text-text-tertiary">
+        {decided ?? `Setup: ${state.setup.status.replaceAll('-', ' ')}`}
+      </p>
+      <PreparationOutput execution={decided ? { ...state.setup, error: null } : state.setup} />
       <div className="flex flex-wrap gap-2">
         {state.setup.status === 'running' && attemptId ? (
           <Button

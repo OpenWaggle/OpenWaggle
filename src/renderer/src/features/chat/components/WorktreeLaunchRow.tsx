@@ -3,7 +3,8 @@ import { ChevronRight, Laptop, RotateCcw, Split, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { useLaunchSetupState } from '../hooks/useLaunchSetupState'
-import { LAUNCH_SETUP_VIEW, type LaunchSetupState } from '../lib/worktree-launch-setup'
+import type { WorkspaceSetupState } from '@/features/project-actions'
+import { LAUNCH_SETUP_VIEW } from '../lib/worktree-launch-setup'
 import { cancelFirstSend, retryFirstSend } from '../lib/worktree-launch-recovery'
 import {
   isLocalLaunch,
@@ -104,7 +105,7 @@ function worktreeProgressAnnouncement(
   return 'Preparing workspace'
 }
 
-function launchHeading(launch: WorktreeLaunchSnapshot, setup: LaunchSetupState | null) {
+function launchHeading(launch: WorktreeLaunchSnapshot, setup: WorkspaceSetupState | null) {
   if (setup) return LAUNCH_SETUP_VIEW[setup].heading
   if (isLocalLaunch(launch)) {
     return launch.status === 'failed' ? 'Session setup failed' : 'Starting session'
@@ -217,7 +218,7 @@ function LaunchProgressCard({
   sessionId,
   launch,
   setup = null,
-}: LaunchCardProps & { readonly setup?: LaunchSetupState | null }) {
+}: LaunchCardProps & { readonly setup?: WorkspaceSetupState | null }) {
   const [showDetails, setShowDetails] = useState(false)
   const recovery = useLaunchRecoveryAction()
   const worktreeCreated = launch.stage === 'worktree-created' || launch.stage === 'starting-task'

@@ -68,7 +68,9 @@ export function execution(
 
 export function snapshot(
   setup: PreparationDefinition | null,
-  overrides: Partial<WorkspacePreparation> & { readonly review?: 'enabled' | 'required' } = {},
+  overrides: Partial<WorkspacePreparation> & {
+    readonly review?: 'enabled' | 'disabled' | 'required'
+  } = {},
 ) {
   const { review = 'enabled', ...rest } = overrides
   const state: WorkspacePreparation = {
