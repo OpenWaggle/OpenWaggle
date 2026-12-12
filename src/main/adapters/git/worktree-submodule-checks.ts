@@ -1,6 +1,7 @@
 import { lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
-import { isEnoent } from '@shared/utils/node-error'
+import { errorCode, isEnoent } from '@shared/utils/node-error'
+import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { nulSeparatedEntries, streamGit } from './stream-git'
 import { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
 import { submoduleGit } from './workspace-handoff-submodule-state'
@@ -25,6 +26,8 @@ export interface CheckedOutSubmodule {
    * them has a name that is not UTF-8, which cannot be read back to compare it.
    */
   readonly marked: 'none' | 'some' | 'unnamed'
+  /** The folders its index tracks files in, at every depth, from its top (`trackedFolders`). */
+  readonly trackedFolders: readonly string[]
 }
 
 /** The mark `git ls-files -v` puts before a path: lowercase for assume-unchanged, `S` for skip. */
@@ -36,28 +39,39 @@ const UNREADABLE_NAME = '\uFFFD'
 /** What `git ls-files -v` puts between an entry's mark and the rest of it. */
 const MARK_LENGTH = 'H '.length
 
+/** Adds the folders `entryPath` is in to `folders`, from the deepest up to one already there. */
+function addFoldersOf(entryPath: string, folders: Set<string>) {
+  let folder = path.posix.dirname(entryPath)
+  while (folder !== '.' && !folders.has(folder)) {
+    folders.add(folder)
+    folder = path.posix.dirname(folder)
+  }
+}
+
 /**
- * The submodule paths in a checkout's index, and whether any file there is marked (`marked`),
- * which `git status` does not look at. One process. An index that cannot be read throws: what the
- * checkout holds would go unchecked.
+ * The submodule paths in a checkout's index, whether any file there is marked (`marked`), which
+ * `git status` does not look at, and the folders it tracks files in (`trackedFolders`), a
+ * submodule's own folder not among them. One process. An index that cannot be read throws: what
+ * the checkout holds would go unchecked.
  */
 export async function readSubmoduleIndex(folder: string) {
   const submodulePaths: string[] = []
+  const folders = new Set<string>()
   let marked: CheckedOutSubmodule['marked'] = 'none'
   const entries = nulSeparatedEntries((entry) => {
     if (MARKED.test(entry.charAt(0)) && marked !== 'unnamed') {
       marked = entry.includes(UNREADABLE_NAME) ? 'unnamed' : 'some'
     }
-    if (entry.startsWith(GITLINK_MODE, MARK_LENGTH)) {
-      submodulePaths.push(entry.slice(entry.indexOf('\t') + 1))
-    }
+    const entryPath = entry.slice(entry.indexOf('\t') + 1)
+    addFoldersOf(entryPath, folders)
+    if (entry.startsWith(GITLINK_MODE, MARK_LENGTH)) submodulePaths.push(entryPath)
   })
   const listed = await streamGit(folder, ['ls-files', '--stage', '-v', '-z'], (chunk) =>
     entries.push(chunk),
   )
   entries.end()
   if (listed.code !== 0) throw new Error(`Listing the submodules failed: ${listed.stderr.trim()}`)
-  return { submodulePaths, marked }
+  return { submodulePaths, marked, trackedFolders: [...folders] }
 }
 
 /**
@@ -123,6 +137,37 @@ export async function ignoredRepository(folder: string) {
     ),
   )
   return ignored.find((_name, index) => held[index]) ?? null
+}
+
+/** Folders whose `.git` is looked for at once in a checkout: a large index tracks thousands. */
+const TRACKED_FOLDER_LOOKS = 16
+
+/**
+ * The first of `trackedFolders` of a checkout that holds a `.git`, a folder or a file, as its path
+ * from the checkout; null when there is none. A repository left where the checkout now tracks
+ * files, such as a submodule the project turned into plain files, reads clean in `git status`,
+ * which lists the tracked files and nothing of the repository, and Git deletes it with the
+ * worktree. A `.git` that cannot be looked for throws.
+ */
+export async function trackedRepository(folder: string, trackedFolders: readonly string[]) {
+  const held = await mapWithConcurrency(trackedFolders, TRACKED_FOLDER_LOOKS, (name) =>
+    lstat(path.join(folder, ...name.split('/'), '.git')).then(
+      () => true,
+      (error: unknown) => {
+        if (isEnoent(error) || errorCode(error) === 'ENOTDIR') return false
+        throw error
+      },
+    ),
+  )
+  return trackedFolders.find((_name, index) => held[index]) ?? null
+}
+
+/** Why a folder that holds a repository keeps the worktree; `name` is from its top. */
+export function trackedRepositoryRefusal(name: string) {
+  return worktreeFailure(
+    'dirty-worktree',
+    `Folder ${name} holds a Git repository of its own. Move it out of the worktree, or force-remove to discard it.`,
+  )
 }
 
 /**
@@ -194,7 +239,7 @@ async function hasMarkedEdits(submodule: CheckedOutSubmodule) {
  * Why a checked-out submodule keeps the worktree, or null: uncommitted work in it, an operation
  * such as a rebase it is in the middle of, a file marked
  * skip-worktree or assume-unchanged that is on disk and is not what its index holds (one a sparse
- * checkout left off the disk holds nothing), an ignored folder in it that holds a repository, or, in a repository deleted with the worktree, commits
+ * checkout left off the disk holds nothing), an ignored or tracked folder in it that holds a repository, or, in a repository deleted with the worktree, commits
  * only it holds or worktrees of its own. Throws when something cannot be read.
  */
 export async function checkedOutSubmoduleRefusal(submodule: CheckedOutSubmodule) {
@@ -215,6 +260,8 @@ export async function checkedOutSubmoduleRefusal(submodule: CheckedOutSubmodule)
   }
   const ignored = await ignoredRepository(submodule.folder)
   if (ignored !== null) return ignoredRepositoryRefusal(`${name}/${ignored}`)
+  const tracked = await trackedRepository(submodule.folder, submodule.trackedFolders)
+  if (tracked !== null) return trackedRepositoryRefusal(`${name}/${tracked}`)
   if (!submodule.ownsRepository) return null
   const own = await ownCommits(submodule.folder)
   if (own) return worktreeFailure('dirty-worktree', ownCommitsSentence(name, own))

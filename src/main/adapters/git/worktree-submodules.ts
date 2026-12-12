@@ -5,7 +5,6 @@ import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import {
   checkoutGitDir,
   checkoutRoot,
-  indexedSubmodulePaths,
   inspectSubmoduleCheckout,
   type ModulesRoot,
   repositoriesNotCheckedOut,
@@ -20,6 +19,8 @@ import {
   ignoredRepository,
   ignoredRepositoryRefusal,
   readSubmoduleIndex,
+  trackedRepository,
+  trackedRepositoryRefusal,
 } from './worktree-submodule-checks'
 
 /*
@@ -78,6 +79,7 @@ async function readSubmodule(level: WalkLevel, submodulePath: string) {
     // Its repository is deleted with the worktree unless it is kept somewhere else.
     ownsRepository: level.removed.some((outer) => isBelow(checkout.gitDir, outer)),
     marked: index.marked,
+    trackedFolders: index.trackedFolders,
   }
   const nested = index.submodulePaths
   if (nested.length === 0) return { kind: 'checked-out' as const, submodule, below: null }
@@ -133,7 +135,7 @@ function modulesRoots(gitDir: string, submodules: readonly CheckedOutSubmodule[]
   return roots
 }
 
-const NONE = { submodules: [], held: [], notCheckedOut: [] } as const
+const NONE = { submodules: [], held: [], notCheckedOut: [], trackedFolders: [] } as const
 
 /** Whether removing the worktree would delete a submodule's checkout, folder or repository. */
 function hasSubmodules(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
@@ -150,25 +152,26 @@ function hasSubmodules(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
  */
 async function checkedOutSubmodules(worktreePath: string) {
   try {
-    const [listed, gitDir] = await Promise.all([
-      indexedSubmodulePaths(worktreePath, { required: true }).catch(() => null),
+    const [index, gitDir] = await Promise.all([
+      readSubmoduleIndex(worktreePath).catch(() => null),
       checkoutGitDir(worktreePath).catch(() => null),
     ])
     // A folder Git cannot read as a checkout has none of its own: Git decides on its own.
-    if (gitDir === null && (listed === null || listed.length === 0)) {
+    if (gitDir === null && (index === null || index.submodulePaths.length === 0)) {
       return { ...NONE, readable: true }
     }
     if (gitDir === null) throw new Error('The worktree has no Git directory to read.')
     // An index that cannot be read may name submodules: what they hold is not vouched for.
-    if (listed === null) throw new Error("The worktree's index could not be read.")
-    const paths = listed
+    if (index === null) throw new Error("The worktree's index could not be read.")
+    const paths = index.submodulePaths
     const root = paths.length === 0 ? null : await checkoutRoot(worktreePath)
     const { submodules, held } = root
       ? await submodulesAt({ checkout: root, paths, removed: [root, gitDir], prefix: '', depth: 1 })
       : NONE
     const used = new Set(submodules.map((submodule) => submodule.checkout.gitDir))
     const notCheckedOut = await repositoriesNotCheckedOut(modulesRoots(gitDir, submodules), used)
-    return { submodules, held, notCheckedOut, readable: true }
+    const { trackedFolders } = index
+    return { submodules, held, notCheckedOut, trackedFolders, readable: true }
   } catch {
     return { ...NONE, readable: false }
   }
@@ -214,9 +217,12 @@ async function submoduleWorkRefusal(
   if (notCheckedOut) {
     return worktreeFailure('dirty-worktree', notCheckedOutSentence(notCheckedOut.name))
   }
-  // Git refuses a worktree with a submodule whatever else it holds, so a repository the worktree
-  // ignores was safe from it too. Without a submodule, Git deletes it with the ignored files.
-  // Last, so a submodule left in an ignored folder is named as one no longer checked out.
+  // Git refuses a worktree with a submodule whatever else it holds, so a repository in a folder
+  // the worktree tracks or ignores was safe from it too. Without a submodule, Git deletes it.
+  // Last, so a submodule left in such a folder is named as one no longer checked out.
+  const tracked = await trackedRepository(worktreePath, walk.trackedFolders).catch(() => undefined)
+  if (tracked === undefined) return unreadable()
+  if (tracked !== null) return trackedRepositoryRefusal(tracked)
   const ignored = await ignoredRepository(worktreePath).catch(() => undefined)
   if (ignored === undefined) return unreadable()
   return ignored === null ? null : ignoredRepositoryRefusal(ignored)

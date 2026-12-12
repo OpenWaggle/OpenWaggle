@@ -40,6 +40,7 @@ vi.mock('../worktree-submodule-checks', async (importOriginal) => {
       reads.counted({
         submodulePaths: depthOf(folder) < reads.levels ? names : [],
         marked: 'none' as const,
+        trackedFolders: [],
       }),
   }
 })
@@ -53,7 +54,6 @@ vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
     repositoriesNotCheckedOut: () => Promise.resolve([]),
     // No ignored folders, and no commits of their own: only the walk's reads are counted.
     submoduleGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
-    indexedSubmodulePaths: () => Promise.resolve(names),
     inspectSubmoduleCheckout: (folder: string) => {
       reads.inspected.push(folder)
       // Kept elsewhere, so no repository of its own is read.
