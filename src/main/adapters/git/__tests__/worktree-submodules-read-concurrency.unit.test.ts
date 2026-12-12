@@ -36,6 +36,8 @@ vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
     checkoutRoot: () => Promise.resolve(reads.worktree),
     checkoutGitDir: () => Promise.resolve('/repository/.git/worktrees/wt'),
     repositoriesNotCheckedOut: () => Promise.resolve([]),
+    // No ignored folders, and no commits of their own: only the walk's reads are counted.
+    submoduleGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
     indexedSubmodulePaths: (folder: string) =>
       folder === reads.worktree
         ? Promise.resolve(names)
