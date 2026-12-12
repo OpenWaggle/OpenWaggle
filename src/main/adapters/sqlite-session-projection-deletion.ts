@@ -251,9 +251,15 @@ function recoverPendingDeletions(input: DeletionDependencies) {
     /*
      * A deletion from before the fix left its pending Workspace row, and the Host refuses to
      * remove a worktree whose Workspace is not ready: with the row gone, the deletion that is
-     * still journaled finds no folder and ends.
+     * still journaled finds no folder and ends. A failure here is logged, and recovery goes on.
      */
-    await input.store.forgetUnboundPendingWorktrees()
+    try {
+      await input.store.forgetUnboundPendingWorktrees()
+    } catch (error) {
+      logger.warn('Could not forget the planned worktrees that no Session is bound to.', {
+        error: String(error),
+      })
+    }
     for (const id of await input.store.listPendingSessionDeletions()) {
       try {
         await deleteSessionDurably(input, id, true, {})
