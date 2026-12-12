@@ -13,7 +13,7 @@ import {
   assertSessionHasNoWorkers,
   assertSessionWorktreeNotChanging,
 } from './session-deletion-preflight'
-import { deleteSessionRow } from './session-row-deletion'
+import { deleteSessionRow, deleteWorkspaceOfDeletedSession } from './session-row-deletion'
 
 export type SessionDeletionPhase =
   | 'prepared'
@@ -203,19 +203,10 @@ export async function commitSessionDeletion(id: SessionId) {
           `
           yield* deleteSessionRow(sql, id)
           const workspaceId = bindings[EMPTY_INDEX]?.workspace_id
-          if (workspaceId) {
-            // A pending managed worktree was planned and never made: no folder is left to find.
-            yield* sql`
-              DELETE FROM workspace_resources
-              WHERE id = ${workspaceId}
-                AND (kind = ${'local'}
-                  OR (kind = ${'managed-worktree'} AND lifecycle_state = ${'pending'}))
-                AND NOT EXISTS (
-                  SELECT 1 FROM session_workspace_bindings WHERE workspace_id = ${workspaceId}
-                )
-            `
-          }
           // Other managed Workspaces remain discoverable until filesystem cleanup succeeds.
+          const unusedHandoffSeeds = workspaceId
+            ? yield* deleteWorkspaceOfDeletedSession(sql, workspaceId)
+            : []
           yield* sql`
             UPDATE session_deletion_operations
             SET phase = ${'durable-delete-complete'}, updated_at = ${Date.now()}
@@ -224,7 +215,7 @@ export async function commitSessionDeletion(id: SessionId) {
           const rows = yield* readDeletion(sql, id)
           const row = rows[EMPTY_INDEX]
           if (!row) throw new Error(`Session deletion journal disappeared for ${id}.`)
-          return deletionRecord(row, true)
+          return { ...deletionRecord(row, true), unusedHandoffSeeds }
         }),
       )
     }),

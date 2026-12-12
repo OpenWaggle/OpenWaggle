@@ -3,6 +3,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionDeletionRecord } from '../../store/session-details/session-deletion-journal'
+import type { UnusedHandoffSeed } from '../../store/session-details/session-row-deletion'
 import { createSessionProjectionDeletionMethods } from '../sqlite-session-projection-deletion'
 
 const logged = vi.hoisted(() => {
@@ -41,15 +42,18 @@ const finished: SessionDeletionRecord = {
  */
 describe('recovering pending Session deletions when the Host starts', () => {
   const store = {
-    forgetUnboundPendingWorktrees: vi.fn(async () => undefined),
+    forgetUnboundPendingWorktrees: vi.fn<() => Promise<UnusedHandoffSeed[]>>(async () => []),
     listPendingSessionDeletions: vi.fn(async () => [PENDING]),
     getSessionDetail: vi.fn(async () => null),
     getSessionDeletion: vi.fn(async () => finished),
     abandonSessionDeletion: vi.fn(async () => undefined),
   }
+  const releaseHandoffSeeds = vi.fn(async () => undefined)
   const recover = () =>
     Effect.runPromise(
-      createSessionProjectionDeletionMethods(fromPartial({ store })).recoverPendingDeletions(),
+      createSessionProjectionDeletionMethods(
+        fromPartial({ store, releaseHandoffSeeds }),
+      ).recoverPendingDeletions(),
     )
 
   beforeEach(() => {
@@ -78,5 +82,19 @@ describe('recovering pending Session deletions when the Host starts', () => {
     expect(store.forgetUnboundPendingWorktrees).toHaveBeenCalledOnce()
     expect(store.abandonSessionDeletion).toHaveBeenCalledWith(PENDING)
     expect(logged.lines).toEqual([])
+  })
+
+  // Note 1 of the same review: a forgotten planned worktree's handoff snapshot is released.
+  it('hands the snapshots of the forgotten planned worktrees over to be released', async () => {
+    const seed = {
+      projectPath: '/project',
+      snapshotRef: 'refs/openwaggle/workspace-handoffs/workspace-left',
+    }
+    store.forgetUnboundPendingWorktrees.mockResolvedValueOnce([seed])
+
+    await recover()
+
+    expect(releaseHandoffSeeds).toHaveBeenCalledExactlyOnceWith([seed])
+    expect(store.abandonSessionDeletion).toHaveBeenCalledWith(PENDING)
   })
 })

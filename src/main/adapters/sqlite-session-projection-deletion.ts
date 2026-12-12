@@ -31,6 +31,7 @@ import {
   removeSessionFiles,
 } from '../store/session-details/file-deletion'
 import type { SessionDeletionRecord } from '../store/session-details/session-deletion-journal'
+import type { UnusedHandoffSeed } from '../store/session-details/session-row-deletion'
 import type { CheckpointRefSnapshot } from './git/turn-checkpoint-refs'
 import type { removeGitWorktree } from './git/worktree'
 import {
@@ -67,6 +68,8 @@ interface DeletionDependencies {
     recovering: boolean,
   ) => ReturnType<typeof removeGitWorktree>
   readonly store: SessionDeletionStore
+  /** Releases the snapshots that deleted planned worktrees were to start from. Never rejects. */
+  readonly releaseHandoffSeeds: (seeds: readonly UnusedHandoffSeed[]) => Promise<void>
   readonly pruneSessionWorktree: typeof pruneSessionWorktree
   readonly deleteCheckpointRefs: (
     projectPath: string,
@@ -196,7 +199,9 @@ async function deleteSessionDurably(
     return NOTHING_KEPT
   }
   if (deletion.phase === 'prepared') {
-    deletion = await commitPreparedSessionDeletion(input, deletion, id)
+    const committed = await commitPreparedSessionDeletion(input, deletion, id)
+    await input.releaseHandoffSeeds(committed.unusedHandoffSeeds)
+    deletion = committed
   }
   if (deletion.phase === 'durable-delete-complete') {
     const removedRefs = deletion.projectPath
@@ -254,7 +259,7 @@ function recoverPendingDeletions(input: DeletionDependencies) {
      * still journaled finds no folder and ends. A failure here is logged, and recovery goes on.
      */
     try {
-      await input.store.forgetUnboundPendingWorktrees()
+      await input.releaseHandoffSeeds(await input.store.forgetUnboundPendingWorktrees())
     } catch (error) {
       logger.warn('Could not forget the planned worktrees that no Session is bound to.', {
         error: String(error),

@@ -4,21 +4,18 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import * as SqlClient from 'effect/sql/SqlClient'
-import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NoopActionRunServiceLayer } from '../../application/__tests__/action-run-service-test-layer'
-import { NoopWorkspacePreparationLayer } from '../../application/__tests__/workspace-preparation-test-layer'
-import {
-  SessionProjectionRepository,
-  type SessionProjectionRepositoryShape,
-} from '../../ports/session-projection-repository'
-import { SessionTranscriptFiles } from '../../ports/session-transcript-files'
 import { createSession } from '../../store/session-details'
 import { runStoreEffect } from '../../store/store-runtime'
-import { resolveLifecycleWorkspace } from '../sqlite-session-lifecycle-support'
-import { SqliteSessionProjectionRepositoryLive } from '../sqlite-session-projection-repository'
-import { SqliteSessionWorkspaceResourceRepositoryLive } from '../sqlite-session-workspace-resource-repository'
+import {
+  ALL_GONE as GONE,
+  deleteSession,
+  recoverPendingDeletions as recover,
+  deletionRows as rowsOf,
+  sessionInWorktree as bound,
+  type WorktreeLifecycle,
+} from './session-deletion-worktree.test-support'
 
 const execFileAsync = promisify(execFile)
 const TEST_TIMEOUT_MS = 60_000
@@ -70,8 +67,6 @@ vi.mock('../git/worktree', async (importOriginal) => {
   return { ...real, removeGitWorktree, validateGitWorktreeRemoval }
 })
 
-type LifecycleState = 'pending' | 'ready' | 'materializing' | 'releasing'
-
 /*
  * A Session whose New worktree was picked and never made: nothing was sent, so no folder and no
  * branch exist, only a pending Workspace row. Deleting it journaled the planned folder as its
@@ -106,85 +101,8 @@ describe('deleting a Session whose worktree is not an ordinary one', () => {
     ])
   }
 
-  /** A Session bound to a managed worktree's Workspace in `lifecycle`, as the Host records one. */
-  async function sessionInWorktree(name: string, lifecycle: LifecycleState) {
-    const session = await createSession({ projectPath: project, piSessionId: name })
-    const workspaceId = `workspace-${name}`
-    const workingPath = path.join(state.userDataDir, 'worktrees', workspaceId)
-    await runStoreEffect(
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient
-        yield* sql.withTransaction(
-          Effect.gen(function* () {
-            yield* resolveLifecycleWorkspace(
-              sql,
-              {
-                mode: 'provisioned',
-                workspace: {
-                  id: workspaceId,
-                  projectPath: project,
-                  kind: 'managed-worktree',
-                  workingPath,
-                  lifecycleState: 'pending',
-                  worktreeBranch: `ow/${name}`,
-                },
-              },
-              undefined,
-              Date.now(),
-            )
-            yield* sql`UPDATE workspace_resources SET lifecycle_state = ${lifecycle}
-              WHERE id = ${workspaceId}`
-            yield* sql`INSERT INTO session_workspace_bindings (session_id, workspace_id, bound_at)
-              VALUES (${session.id}, ${workspaceId}, ${Date.now()})`
-            yield* sql`UPDATE sessions SET environment_mode = ${'worktree'} WHERE id = ${session.id}`
-          }),
-        )
-      }),
-    )
-    return { sessionId: session.id, workspaceId, workingPath }
-  }
-
-  /** The Host's own repository: its store, its worktree prune and its removal admission. */
-  function withRepository<A, E>(
-    use: (repository: SessionProjectionRepositoryShape) => Effect.Effect<A, E>,
-  ) {
-    return runStoreEffect(
-      Effect.gen(function* () {
-        return yield* use(yield* SessionProjectionRepository)
-      }).pipe(
-        Effect.provide(SqliteSessionProjectionRepositoryLive),
-        Effect.provide(NoopActionRunServiceLayer),
-        Effect.provide(NoopWorkspacePreparationLayer),
-        Effect.provide(SqliteSessionWorkspaceResourceRepositoryLive),
-        Effect.provideService(
-          SessionTranscriptFiles,
-          SessionTranscriptFiles.of({ listTranscriptFiles: () => Effect.succeed([]) }),
-        ),
-      ),
-    )
-  }
-
-  const deleteSession = (id: SessionId) => withRepository((repository) => repository.delete(id))
-
-  async function rowsOf(sessionId: string, workspaceId: string) {
-    return runStoreEffect(
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient
-        const rows = yield* sql`
-          SELECT
-            (SELECT COUNT(*) FROM sessions WHERE id = ${sessionId}) AS session,
-            (SELECT COUNT(*) FROM session_workspace_bindings
-             WHERE session_id = ${sessionId}) AS binding,
-            (SELECT COUNT(*) FROM workspace_resources WHERE id = ${workspaceId}) AS workspace,
-            (SELECT COUNT(*) FROM session_deletion_operations
-             WHERE session_id = ${sessionId}) AS journal
-        `
-        return rows[0]
-      }),
-    )
-  }
-
-  const GONE = { session: 0, binding: 0, workspace: 0, journal: 0 }
+  const sessionInWorktree = (name: string, lifecycle: WorktreeLifecycle) =>
+    bound({ project, root: state.userDataDir, name, lifecycle })
 
   it.each([
     ['a repository with commits', true],
@@ -279,9 +197,6 @@ describe('deleting a Session whose worktree is not an ordinary one', () => {
       )
       return left
     }
-
-    const recover = () =>
-      withRepository((repository) => repository.recoverPendingDeletions?.() ?? Effect.void)
 
     it(
       'is forgotten when the Host starts, and its deletion ends',

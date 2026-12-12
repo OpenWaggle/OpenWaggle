@@ -9,6 +9,8 @@ import type { SessionWorkspaceResourceRepositoryShape } from '../ports/session-w
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import type { WorkspacePreparationServiceShape } from '../ports/workspace-preparation-service'
 import { WorkspacePreparationService } from '../ports/workspace-preparation-service'
+import type { UnusedHandoffSeed } from '../store/session-details/session-row-deletion'
+import { releaseWorkspaceHandoffSeed } from './git/workspace-handoff-snapshot'
 import { removeGitWorktree, validateGitWorktreeRemoval } from './git/worktree'
 /**
  * SQLite adapter for the SessionProjectionRepository port.
@@ -22,6 +24,7 @@ import { removeGitWorktree, validateGitWorktreeRemoval } from './git/worktree'
 import { Effect, Layer } from 'effect'
 import { sessionTreeReferencesWorktreeVisualization } from '../application/worktree-visualization-retention'
 import { SessionProjectionRepositoryError } from '../errors'
+import { createLogger } from '../logger'
 import {
   SessionProjectionRepository,
   type SessionProjectionRepositoryShape,
@@ -55,6 +58,8 @@ type RepoOperation =
   | 'pinSession'
   | 'unpinSession'
   | 'movePinnedSession'
+
+const logger = createLogger('sqlite-session-projection')
 
 function repoOp<A>(operation: RepoOperation, thunk: () => Promise<A>) {
   return Effect.tryPromise({
@@ -99,6 +104,27 @@ function createPreparedWorktreeRemover({
 }
 
 /**
+ * Releases the handoff snapshots that deleted planned worktrees were to start from, as a handoff
+ * that is called off releases its own: their rows were all that named them. It never rejects. The
+ * rows are deleted by then, so a snapshot that cannot be released is logged and left in the
+ * repository, where it is a ref under `refs/openwaggle/workspace-handoffs/` that nothing reads.
+ */
+async function releaseUnusedHandoffSeeds(seeds: readonly UnusedHandoffSeed[]) {
+  await Promise.all(
+    seeds.map(async (seed) => {
+      try {
+        await releaseWorkspaceHandoffSeed(seed.projectPath, seed.snapshotRef)
+      } catch (error) {
+        logger.warn(
+          'Could not release the handoff snapshot of a planned worktree that was deleted',
+          { projectPath: seed.projectPath, snapshotRef: seed.snapshotRef, error: String(error) },
+        )
+      }
+    }),
+  )
+}
+
+/**
  * Moves a deleted Chat's folder to the Trash through the OsShell port (ADR 0064), as a workspace
  * entry is. Loaded on use: its binding reaches Electron, which this module never needs.
  */
@@ -126,6 +152,7 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
     const deletion = {
       store,
       removeWorktree: createPreparedWorktreeRemover({ actions, preparation, workspaces }),
+      releaseHandoffSeeds: releaseUnusedHandoffSeeds,
       pruneSessionWorktree,
       deleteCheckpointRefs: deleteSessionTurnCheckpointRefs,
       restoreCheckpointRefs: restoreSessionTurnCheckpointRefs,

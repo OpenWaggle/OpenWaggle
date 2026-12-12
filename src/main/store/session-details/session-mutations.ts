@@ -7,7 +7,7 @@ import type { WorkspaceKind } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
 import { runStoreEffect } from '../store-runtime'
 import { EMPTY_INDEX } from './constants'
-import { deleteSessionRow } from './session-row-deletion'
+import { deleteSessionRow, deleteUnboundPlannedWorktrees } from './session-row-deletion'
 import type { UpdateSessionRuntimeInput } from './types'
 
 export interface SessionWorktreeRefRow {
@@ -144,19 +144,13 @@ export async function clearSessionWorktree(id: SessionId) {
  * Forgets managed worktrees that were planned, never made, and are bound to no Session. A
  * pending Workspace is recorded in one transaction with its Session's binding and deleted with
  * it, so one without a binding was left by a Session deletion from before that deleted it too.
+ * Answers the handoff snapshots they were to start from, for the caller to release.
  */
 export async function forgetUnboundPendingWorktrees() {
-  await runStoreEffect(
+  return runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
-      yield* sql`
-        DELETE FROM workspace_resources
-        WHERE kind = ${'managed-worktree'} AND lifecycle_state = ${'pending'}
-          AND NOT EXISTS (
-            SELECT 1 FROM session_workspace_bindings
-            WHERE workspace_id = workspace_resources.id
-          )
-      `
+      return yield* deleteUnboundPlannedWorktrees(sql)
     }),
   )
 }
