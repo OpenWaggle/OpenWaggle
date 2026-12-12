@@ -1,14 +1,13 @@
 import type { AgentSendReport } from '@shared/types/agent'
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import { SessionId, WagglePresetId } from '@shared/types/brand'
-import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import type { WagglePreset } from '@shared/types/waggle'
 import { useChatStore } from '@/features/chat/state/chat-store'
 import { setEditorDraft } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state'
 import { useWaggleStore } from '@/features/waggle/state'
 import { api } from '@/shared/lib/ipc'
-import { sessionHandoffRefusalMessage } from '@/shared/lib/session-handoff-refusal'
+import { requestSessionHandoff } from '@/shared/lib/session-handoff'
 import { useBackgroundRunStore } from '../state/background-run-store'
 import { useOptimisticUserMessageStore } from '../state/optimistic-user-message-store'
 
@@ -72,21 +71,9 @@ export async function retryFirstSend(sessionIdValue: string, workLocally = false
 
   if (workLocally) {
     await api.cancelAgent(sessionId)
-    const requestId = crypto.randomUUID()
-    const response = await api.mutateSessionControl({
-      contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-      requestId,
-      idempotencyKey: requestId,
-      command: {
-        operation: 'handoff',
-        sessionId,
-        workspace: { mode: 'local' },
-      },
-    })
-    if (response.outcome.effect === 'rejected') {
-      throw new Error(
-        `Could not move this Session to the current checkout: ${sessionHandoffRefusalMessage(response.outcome)}`,
-      )
+    const refusal = await requestSessionHandoff(sessionId, { mode: 'local' })
+    if (refusal !== null) {
+      throw new Error(`Could not move this Session to the current checkout: ${refusal}`)
     }
   }
 

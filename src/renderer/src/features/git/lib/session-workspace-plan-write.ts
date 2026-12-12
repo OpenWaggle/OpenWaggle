@@ -1,9 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { WorkspaceKind } from '@shared/types/git'
-import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import type { WorktreePlanOverride } from '@/features/git/state/worktree-plan-store'
-import { api } from '@/shared/lib/ipc'
-import { sessionHandoffRefusalMessage } from '@/shared/lib/session-handoff-refusal'
+import { requestSessionHandoff } from '@/shared/lib/session-handoff'
 
 export interface SessionWorkspacePlan {
   readonly workspaceKind: WorkspaceKind
@@ -21,27 +19,17 @@ export class SessionWorkspacePlanRefusal extends Error {
  * or a new worktree. Rejects with a `SessionWorkspacePlanRefusal` when the Host refuses it.
  */
 export async function writeSessionWorkspacePlan(sessionId: SessionId, plan: SessionWorkspacePlan) {
-  const requestId = crypto.randomUUID()
-  const response = await api.mutateSessionControl({
-    contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-    requestId,
-    idempotencyKey: requestId,
-    command: {
-      operation: 'handoff',
-      sessionId,
-      workspace:
-        plan.workspaceKind === 'local'
-          ? { mode: 'local' }
-          : {
-              mode: 'new-worktree',
-              ...(plan.baseRef ? { baseRef: plan.baseRef } : {}),
-              ...(plan.startFromOrigin ? { startFromOrigin: true } : {}),
-            },
-    },
-  })
-  if (response.outcome.effect === 'rejected') {
-    throw new SessionWorkspacePlanRefusal(sessionHandoffRefusalMessage(response.outcome))
-  }
+  const refusal = await requestSessionHandoff(
+    sessionId,
+    plan.workspaceKind === 'local'
+      ? { mode: 'local' }
+      : {
+          mode: 'new-worktree',
+          ...(plan.baseRef ? { baseRef: plan.baseRef } : {}),
+          ...(plan.startFromOrigin ? { startFromOrigin: true } : {}),
+        },
+  )
+  if (refusal !== null) throw new SessionWorkspacePlanRefusal(refusal)
 }
 
 /** The newest pick on each plan key, so only the newest one's refusal puts the row back. */
