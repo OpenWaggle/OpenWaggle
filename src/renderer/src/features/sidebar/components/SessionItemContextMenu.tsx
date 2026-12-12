@@ -26,6 +26,7 @@ import type { SidebarSessionActions } from '../model'
 import { ChatDeleteDialog } from './ChatDeleteDialog'
 import { ChatMoveDialog, MoveToProjectItem, useChatMove } from './SessionChatMoveMenu'
 import { SessionMenuButton } from './SessionMenuButton'
+import { SessionPopOutMenuItem } from './SessionRowPopOutButton'
 
 interface SessionItemContextMenuProps {
   readonly open: boolean
@@ -231,6 +232,12 @@ export function SessionItemContextMenu({
           icon={Link}
           label="Copy session link"
           onClick={() => closeAfter(() => copySessionLink(String(sessionId)))}
+        />
+        <SessionPopOutMenuItem
+          sessionId={sessionId}
+          archived={archived}
+          actions={actions}
+          closeAfter={closeAfter}
         />
         {archived && restore ? (
           <SessionMenuButton icon={RotateCcw} label="Unarchive session" onClick={restore} />

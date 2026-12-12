@@ -33,10 +33,12 @@ export function WelcomeScreen({
     void onSelectProjectPath?.(path)
   }
 
+  // `items-center-safe`: centred while it fits, from its top once it is taller than the chat (the
+  // heard-from question in a short window), so its overflow is all below, where scrolling reaches.
   return (
     <section
       aria-label="Welcome"
-      className="mx-auto flex min-h-full w-full max-w-180 flex-1 items-center justify-center px-5 py-10"
+      className="mx-auto flex min-h-full w-full max-w-180 flex-1 items-center-safe justify-center px-5 py-10"
     >
       <div className="flex flex-col items-center text-center">
         <img src={openwaggleMark} alt="OpenWaggle logo" className="size-20 object-contain" />

@@ -3,19 +3,33 @@ import type {
   AgentLoopNotifyLevel,
 } from '@shared/types/agent-loop-interaction'
 import type { AgentTransportInteractionRequestEvent } from '@shared/types/stream'
-import { CircleAlert, Info, TriangleAlert, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { cn } from '@/shared/lib/cn'
-import { Button } from '@/shared/ui/Button'
+import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react'
+import { useFocusAfterDismiss } from '../hooks/useFocusAfterDismiss'
+import { useShownNotices } from '../hooks/useShownNotices'
 import { notificationLifetimeMs, orderNotifications } from '../lib/notification-stack-model'
 import type { AgentInteractionEvent } from '../lib/types-chat-row'
+import { NotificationCard, type VisibleNotification } from './AgentNotificationCard'
+import { MoreNoticesRow, NextNoticeButton } from './AgentNotificationStackButtons'
 import { useChatDisplayText } from './ChatDisplayPathContext'
 import { PoliteAnnouncer } from './PoliteAnnouncer'
 
-const MAX_VISIBLE_NOTIFICATIONS = 3
-const DISMISS_ICON_STROKE_WIDTH = 2.25
 const PEEK_STEP_PX = 12
 const SCALE_STEP = 0.1
+
+/**
+ * A notice behind the front one peeks out below it, smaller. Its scale is given to its buttons'
+ * touch areas too (`--hit-area-scale`, `globals.css`), so they stay 40px on screen: at 0.9 the
+ * second notice's Dismiss had 36px (the layout check).
+ */
+function peekStyle(index: number) {
+  const scale = String(1 - index * SCALE_STEP)
+  const style: CSSProperties & { readonly '--hit-area-scale': string } = {
+    transform: `translateY(${String(index * PEEK_STEP_PX)}px) scale(${scale})`,
+    marginTop: `-${String(index * PEEK_STEP_PX)}px`,
+    '--hit-area-scale': scale,
+  }
+  return style
+}
 
 type NotifyRequestEvent = AgentTransportInteractionRequestEvent & {
   readonly interaction: AgentLoopNotifyInteraction
@@ -23,13 +37,6 @@ type NotifyRequestEvent = AgentTransportInteractionRequestEvent & {
 
 function isNotifyRequest(event: AgentInteractionEvent): event is NotifyRequestEvent {
   return event.type === 'agent_interaction_request' && event.interaction.kind === 'notify'
-}
-
-interface VisibleNotification {
-  readonly id: string
-  readonly level: AgentLoopNotifyLevel
-  readonly message: string
-  readonly timestamp: number
 }
 
 function toVisibleNotifications(
@@ -53,32 +60,6 @@ function toVisibleNotifications(
   }
 
   return orderNotifications([...byId.values()])
-}
-
-function notificationTone(level: AgentLoopNotifyLevel) {
-  if (level === 'error') return { icon: 'text-error', border: 'border-error/40 bg-error/12' }
-  if (level === 'warning') {
-    return { icon: 'text-warning', border: 'border-warning/30 bg-warning/10' }
-  }
-  return { icon: 'text-info', border: 'border-border/60 bg-bg-secondary/92' }
-}
-
-function NotificationIcon({
-  level,
-  className,
-}: {
-  readonly level: AgentLoopNotifyLevel
-  readonly className: string
-}) {
-  if (level === 'error') return <CircleAlert className={className} />
-  if (level === 'warning') return <TriangleAlert className={className} />
-  return <Info className={className} />
-}
-
-function notificationLabel(level: AgentLoopNotifyLevel) {
-  if (level === 'error') return 'Error notification'
-  if (level === 'warning') return 'Warning notification'
-  return 'Notification'
 }
 
 /**
@@ -164,54 +145,6 @@ function NotificationDismissClock({
   return null
 }
 
-function NotificationCard({
-  notification,
-  onDismiss,
-}: {
-  readonly notification: VisibleNotification
-  readonly onDismiss: (id: string) => void
-}) {
-  const tone = notificationTone(notification.level)
-  const displayMessage = useChatDisplayText(notification.message)
-
-  return (
-    <div
-      className={cn(
-        'pointer-events-auto relative w-full select-none overflow-visible rounded-lg border px-3.5 py-3 text-sm text-text-primary shadow-xl shadow-bg/25 backdrop-blur-sm',
-        tone.border,
-      )}
-      data-notification-level={notification.level}
-    >
-      <div className="absolute -top-1.5 -right-1.5 z-20">
-        <Button
-          aria-label={`Dismiss ${notificationLabel(notification.level).toLowerCase()}`}
-          className="size-6 rounded-full border border-border/60 bg-bg-secondary/92 backdrop-blur-sm"
-          onClick={() => onDismiss(notification.id)}
-          size="icon-xs"
-          variant="ghost"
-        >
-          <X className="size-3" strokeWidth={DISMISS_ICON_STROKE_WIDTH} />
-        </Button>
-      </div>
-
-      <div className="flex min-w-0 gap-2">
-        <NotificationIcon
-          level={notification.level}
-          className={cn('mt-0.5 size-4 shrink-0', tone.icon)}
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pr-4">
-          <p className="text-xs font-medium tracking-widest text-text-muted uppercase">
-            {notificationLabel(notification.level)}
-          </p>
-          <p className="min-w-0 text-xs leading-5 text-text-secondary wrap-anywhere">
-            {displayMessage}
-          </p>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /**
  * The corner notification stack.
  *
@@ -249,8 +182,18 @@ export function AgentNotificationStack({
     [onDismiss],
   )
 
-  const visible = expanded ? notifications : notifications.slice(0, MAX_VISIBLE_NOTIFICATIONS)
-  const overflowCount = Math.max(0, notifications.length - MAX_VISIBLE_NOTIFICATIONS)
+  const { small, opened, visible, overflowCount, showNext, nextButtonRef, holdFront } =
+    useShownNotices(notifications, expanded)
+  // A Dismiss from the keyboard hands focus on.
+  const stackRef = useFocusAfterDismiss(notifications)
+  // In a small chat it ends the card's last row, beside Show more.
+  const nextNotice = (
+    <NextNoticeButton
+      buttonRef={nextButtonRef}
+      count={overflowCount}
+      onClick={(event) => showNext(event.currentTarget)}
+    />
+  )
   const latestDisplayMessage = useChatDisplayText(notifications[0]?.message ?? '')
 
   return (
@@ -276,52 +219,51 @@ export function AgentNotificationStack({
 
       {notifications.length === 0 ? null : (
         <output
+          ref={stackRef}
           aria-label="Agent notifications"
-          className="pointer-events-none absolute top-17 right-4 left-4 z-40 ml-auto flex max-w-90 flex-col gap-3 sm:right-8 sm:left-8"
+          // Its place, width and scrolling are in `globals.css` (`[data-notification-stack]`).
+          className="pointer-events-none absolute z-40 ml-auto flex flex-col gap-3"
+          data-notification-stack=""
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setHovering(false)
+            holdFront.onBlur(event)
           }}
-          onFocus={() => setHovering(true)}
-          onMouseEnter={() => {
-            setExpanded(true)
+          onFocus={(event) => {
+            setHovering(true)
+            holdFront.onFocus(event)
+          }}
+          // A mouse opens the stack by hovering. A touch's pointer enters too, just before its tap,
+          // so only a mouse expands it: a tap on "N more behind" would otherwise close it again.
+          onPointerEnter={(event) => {
+            if (event.pointerType === 'mouse') setExpanded(true)
             setHovering(true)
           }}
-          onMouseLeave={() => {
-            setExpanded(false)
+          onPointerLeave={(event) => {
+            if (event.pointerType === 'mouse') setExpanded(false)
             setHovering(false)
           }}
+          onPointerDown={holdFront.onPointerDown}
         >
           {visible.map((notification, index) => (
             <div
               className="origin-top transition-transform duration-200"
               key={notification.id}
-              style={
-                expanded || index === 0
-                  ? undefined
-                  : {
-                      transform: `translateY(${String(index * PEEK_STEP_PX)}px) scale(${String(1 - index * SCALE_STEP)})`,
-                      marginTop: `-${String(index * PEEK_STEP_PX)}px`,
-                    }
-              }
+              style={opened || index === 0 ? undefined : peekStyle(index)}
             >
-              <NotificationCard notification={notification} onDismiss={dismiss} />
+              <NotificationCard
+                compact={small}
+                footer={small && overflowCount > 0 ? nextNotice : null}
+                notification={notification}
+                onDismiss={dismiss}
+              />
             </div>
           ))}
-          {overflowCount > 0 ? (
-            // A button, not inert text: with four or more notices a keyboard-only user could see
-            // that more existed and had no way to reach them except dismissing the front ones one
-            // at a time. Errors persist, so errors are exactly what queues up here.
-            <div className="pointer-events-auto pr-1 text-right">
-              <Button
-                aria-expanded={expanded}
-                className="h-auto px-1 py-0 text-xs text-text-muted"
-                onClick={() => setExpanded((current) => !current)}
-                size="xs"
-                variant="ghost"
-              >
-                {expanded ? 'Show fewer notices' : `${String(overflowCount)} more behind`}
-              </Button>
-            </div>
+          {overflowCount > 0 && !small ? (
+            <MoreNoticesRow
+              count={overflowCount}
+              expanded={expanded}
+              onToggle={() => setExpanded((current) => !current)}
+            />
           ) : null}
         </output>
       )}

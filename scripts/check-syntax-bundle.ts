@@ -1,8 +1,9 @@
 /**
  * The renderer build's shape: no legacy editor assets, no deferred code-rendering asset in what
  * `index.html` loads at boot, exactly one syntax worker, focused editor and editor worker, a
- * chunk for every chat surface source, and every Shiki grammar and theme built once, under
- * `assets/shiki/` (scripts/vite/shared-shiki-resources.ts). Its sizes (the entry, the initial graph, the chat surface,
+ * chunk for every chat surface source, every Shiki grammar and theme built once, under
+ * `assets/shiki/` (scripts/vite/shared-shiki-resources.ts), and no stylesheet with Tailwind's
+ * `@property` fallback layer (scripts/vite/tailwind-property-fallback.ts). Its sizes (the entry, the initial graph, the chat surface,
  * the workers) are budgets in performance/perf-budgets.json, which the `perf-budgets` step checks
  * (scripts/perf-gate/build-metrics.ts); this prints them for reference and fails on none.
  */
@@ -17,6 +18,7 @@ import {
   lazySurfaceChunkFiles,
   parseRendererManifest,
 } from './renderer-chunk-graph'
+import { hasPropertiesLayer } from './vite/tailwind-property-fallback'
 
 const RENDERER_DIRECTORY = path.resolve('out/renderer')
 const ASSETS_DIRECTORY = path.join(RENDERER_DIRECTORY, 'assets')
@@ -74,6 +76,20 @@ async function assertSharedShikiResources(assets: readonly string[]) {
   }
 }
 
+/** No built stylesheet has a properties layer: Tailwind's output changed under the plugin. */
+async function assertNoPropertyFallback(assets: readonly string[]) {
+  const stylesheets = assets.filter((asset) => asset.endsWith('.css'))
+  const sources = await Promise.all(
+    stylesheets.map((asset) => fs.readFile(path.join(ASSETS_DIRECTORY, asset), 'utf8')),
+  )
+  const kept = stylesheets.filter((_, index) => hasPropertiesLayer(sources[index] ?? ''))
+  if (kept.length > 0) {
+    throw new Error(
+      `A properties layer, Tailwind's @property fallback, is still in ${kept.join(', ')}: scripts/vite/tailwind-property-fallback.ts no longer drops it.`,
+    )
+  }
+}
+
 async function main() {
   const assets = await fs.readdir(ASSETS_DIRECTORY)
   const legacyAssets = assets.filter((asset) => /monaco|ts\.worker/iu.test(asset))
@@ -81,6 +97,7 @@ async function main() {
     throw new Error(`Legacy editor assets found: ${legacyAssets.join(', ')}`)
   }
   await assertSharedShikiResources(assets)
+  await assertNoPropertyFallback(assets)
   const initial = initialRendererScripts(
     await fs.readFile(path.join(RENDERER_DIRECTORY, 'index.html'), 'utf8'),
   )

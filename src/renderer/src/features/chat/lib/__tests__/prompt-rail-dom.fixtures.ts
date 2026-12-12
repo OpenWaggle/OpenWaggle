@@ -33,6 +33,10 @@ export function railWorld(options: WorldOptions) {
   const state = { scrollTop: 0, gutter: 48 }
   const scroller = document.createElement('div')
   const content = document.createElement('div')
+  // The column holds the rows and, after them, the end space the viewport sizes.
+  const rows = document.createElement('div')
+  const endSpace = document.createElement('div')
+  content.append(rows, endSpace)
   const list = document.createElement('div')
   list.id = 'rail'
   scroller.append(content)
@@ -54,7 +58,7 @@ export function railWorld(options: WorldOptions) {
     row.setAttribute(ROW_KEY_ATTRIBUTE, key)
     row.setAttribute('data-chat-content-frame', 'transcript-row')
     place(row, () => new DOMRect(state.gutter, top - state.scrollTop, 720, height))
-    content.append(row)
+    rows.append(row)
     return row
   }
   const bubbles = keys.slice(options.unmounted ?? 0).map((key, index) => {
@@ -92,6 +96,7 @@ export function railWorld(options: WorldOptions) {
   const transcript = {
     scroller,
     content,
+    rows,
     navigateTo: vi.fn<(key: string, smooth: boolean) => void>(),
     wheel: vi.fn<(deltaY: number) => void>(),
   }
@@ -108,6 +113,7 @@ export function railWorld(options: WorldOptions) {
     list,
     scroller,
     content,
+    endSpace,
     view,
     transcript,
     keys,

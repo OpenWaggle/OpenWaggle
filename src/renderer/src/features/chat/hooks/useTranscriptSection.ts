@@ -8,7 +8,6 @@ import type { AgentTransportCustomEvent } from '@shared/types/stream'
 import type { TurnCheckpointSummary } from '@shared/types/turn-diff'
 import type { WaggleCollaborationStatus } from '@shared/types/waggle'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
-import { useState } from 'react'
 import type { useStreamingPhase } from '@/features/chat/hooks/useStreamingPhase'
 import { useWaggleMetadataLookup } from '@/features/chat/hooks/useWaggleMetadataLookup'
 import { useBackgroundRunStore } from '@/features/chat/state/background-run-store'
@@ -33,6 +32,7 @@ import type { PendingSend } from '../model'
 import type { AgentCompactionStatus } from './useAgentChat.types'
 import { useChatRows } from './useChatRows'
 import { useReplacedTranscriptRefresh } from './useReplacedTranscriptRefresh'
+import { useTurnFailureCard } from './useTurnFailureCard'
 
 /**
  * A selected Session is loading until its detail arrived and, when it has messages, until they
@@ -112,6 +112,16 @@ function movedFromChatOf(session: SessionDetail | null, sessionId: SessionId | n
   return moved ? { movedFromChat: moved } : {}
 }
 
+/** The shown path ends the Session's latest turn, loaded and with no Run working on it. */
+function showsSettledTurn(
+  state: ReturnType<typeof resolveTranscriptState>,
+  loading: boolean,
+  draftBranchSourceNodeId: string | null,
+) {
+  // A branch drafted from an older reply ends at that reply, not at the latest turn.
+  return state === 'ready' && !loading && draftBranchSourceNodeId === null
+}
+
 function isTranscriptLoading(flags: {
   readonly isLoading: boolean
   readonly isFinishing: boolean
@@ -151,7 +161,6 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     compactionStatus,
   } = params
 
-  const [dismissedError, setDismissedError] = useState<string | null>(null)
   const activeWorkspace = useSessionStore((state) => state.activeWorkspace)
   const worktreeLaunch = useBackgroundRunStore((state) =>
     activeSessionId ? (state.worktreeLaunchBySessionId.get(activeSessionId) ?? null) : null,
@@ -205,6 +214,14 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
   )
   const toggleTurnFold = useTurnFoldStore((state) => state.toggleTurnFold)
   const displayedSelection = displayedWorkspaceSelection(activeWorkspace, activeSessionId)
+  const transcriptState = resolveTranscriptState(activeSessionId, activeSession, transcriptMessages)
+  const failureCard = useTurnFailureCard(
+    activeSessionId,
+    error,
+    transcriptMessages,
+    waggleMetadataLookup,
+    showsSettledTurn(transcriptState, transcriptLoading, draftBranchSourceNodeId),
+  )
 
   const lastUserMessage = isHiveWakeRunError(error)
     ? null
@@ -222,9 +239,9 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     agentLoopAnchorMessageIds: persistedAgentLoopEvents.anchorMessageIdByEventKey,
     isLoading: transcriptLoading,
     isFinishing,
-    error,
+    error: failureCard.error,
     lastUserMessage,
-    dismissedError,
+    dismissedError: failureCard.dismissedError,
     sessionId: activeSessionId,
     model,
     waggleMetadataLookup,
@@ -254,7 +271,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
   })()
 
   return {
-    transcriptState: resolveTranscriptState(activeSessionId, activeSession, transcriptMessages),
+    transcriptState,
     sessionCreatedAt: activeSession?.createdAt ?? null,
     remoteHistory: remoteTranscriptHistory({
       workspace: activeWorkspace,
@@ -278,7 +295,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     onSelectProjectPath: handleSelectProjectPath,
     onRetryText: handleSendText,
     onOpenSettings: openSettings,
-    onDismissError: setDismissedError,
+    onDismissError: failureCard.dismiss,
     onDismissInterruptedRun: handleDismissInterruptedRun,
     onBranchFromMessage: handleBranchFromMessage,
     ...transcriptForkActions(activeSession, handleForkFromMessage, handleForkFromResponse),

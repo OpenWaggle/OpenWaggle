@@ -9,6 +9,7 @@ import {
   reconcileDesktopNotifications,
 } from '../desktop-notification-presenter'
 import { createLogger } from '../logger'
+import { closeDeletedSessionPopOut } from '../session-pop-out-access'
 import { broadcastToWindows } from '../utils/broadcast'
 import { startEventLoopStallMonitor } from '../utils/event-loop-stall-monitor'
 import {
@@ -201,8 +202,17 @@ export function relaySessionHostEvent(
   if (delivery.payload.kind === 'session-state-changed') {
     relaySettlement(delivery.payload, options)
   }
-  presentDesktopNotificationEvent(delivery.payload)
+  relayToDesktopApp(delivery.payload)
   broadcastToWindows('session-host:event', delivery)
+}
+
+/** What the desktop app itself does with an event: notifications, and pop-outs of deleted Sessions. */
+function relayToDesktopApp(payload: SessionHostEventPayload) {
+  // A Session deleted anywhere closes its pop-out (decision 20).
+  if (payload.kind === 'session-list-changed' && payload.change === 'deleted') {
+    closeDeletedSessionPopOut(SessionId(payload.sessionId))
+  }
+  presentDesktopNotificationEvent(payload)
 }
 
 export function startSessionHostRendererBridge(runtime: LocalSessionHostRuntime) {

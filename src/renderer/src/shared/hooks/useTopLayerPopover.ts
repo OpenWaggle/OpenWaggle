@@ -5,12 +5,24 @@ export type PopoverPlacement = 'top-start' | 'top-end' | 'bottom-start' | 'botto
 const VIEWPORT_INSET_PX = 8
 const VIEWPORT_TOTAL_INSET_PX = 16
 const TRIGGER_GAP_PX = 4
+/**
+ * With a coarse pointer the panel keeps 12px from its trigger's row, so its choices and the
+ * controls beside the trigger, with their 40px hit areas, stay 8px apart.
+ */
+const COARSE_TRIGGER_GAP_PX = 12
+
+function triggerGap() {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+    ? COARSE_TRIGGER_GAP_PX
+    : TRIGGER_GAP_PX
+}
 
 function placePanel(panel: HTMLElement, trigger: HTMLElement, placement: PopoverPlacement) {
   const anchor = trigger.getBoundingClientRect()
   const bounds = panel.getBoundingClientRect()
-  const below = anchor.bottom + TRIGGER_GAP_PX
-  const above = anchor.top - bounds.height - TRIGGER_GAP_PX
+  const gap = triggerGap()
+  const below = anchor.bottom + gap
+  const above = anchor.top - bounds.height - gap
   const maximumTop = Math.max(
     VIEWPORT_INSET_PX,
     window.innerHeight - bounds.height - VIEWPORT_INSET_PX,
@@ -25,14 +37,18 @@ function placePanel(panel: HTMLElement, trigger: HTMLElement, placement: Popover
   panel.style.left = `${String(Math.max(VIEWPORT_INSET_PX, Math.min(left, window.innerWidth - bounds.width - VIEWPORT_INSET_PX)))}px`
 }
 
-/** Native popovers escape clipping without moving DOM ownership away from the trigger. */
+/**
+ * Native popovers escape clipping without moving DOM ownership away from the trigger. The panel is
+ * at most the window's width less its inset, or `maxWidth` when that is less.
+ */
 export function useTopLayerPopover(input: {
   readonly enabled: boolean
   readonly containerRef: RefObject<HTMLElement | null>
   readonly panelRef: RefObject<HTMLElement | null>
   readonly placement: PopoverPlacement
+  readonly maxWidth?: string
 }) {
-  const { enabled, containerRef, panelRef, placement } = input
+  const { enabled, containerRef, panelRef, placement, maxWidth } = input
   useLayoutEffect(() => {
     const container = containerRef.current
     const panel = panelRef.current
@@ -42,7 +58,7 @@ export function useTopLayerPopover(input: {
       inset: 'auto',
       margin: '0',
       maxHeight: `calc(100vh - ${String(VIEWPORT_TOTAL_INSET_PX)}px)`,
-      maxWidth: `calc(100vw - ${String(VIEWPORT_TOTAL_INSET_PX)}px)`,
+      maxWidth: `min(${maxWidth ?? '100vw'}, calc(100vw - ${String(VIEWPORT_TOTAL_INSET_PX)}px))`,
       overflowY: 'auto',
     })
     // jsdom has no top layer. Real Electron supports the native popover API.
@@ -52,8 +68,16 @@ export function useTopLayerPopover(input: {
     const reposition = () => placePanel(panel, container, placement)
     reposition()
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reposition)
-    observer?.observe(container)
     observer?.observe(panel)
+    // The trigger moves when anything around it changes size: a queued message arriving above a
+    // docked card grows the card's ancestors, not the card.
+    for (
+      let box: Element | null = container;
+      box && box !== document.body;
+      box = box.parentElement
+    ) {
+      observer?.observe(box)
+    }
     window.addEventListener('resize', reposition)
     document.addEventListener('scroll', reposition, true)
     return () => {
@@ -64,5 +88,5 @@ export function useTopLayerPopover(input: {
         panel.hidePopover()
       }
     }
-  }, [containerRef, enabled, panelRef, placement])
+  }, [containerRef, enabled, maxWidth, panelRef, placement])
 }

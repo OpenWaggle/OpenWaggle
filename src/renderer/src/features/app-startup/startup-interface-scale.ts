@@ -1,6 +1,8 @@
 /**
  * Applies the cached interface scale before the first paint, so the startup frame in index.html
- * has the shell's geometry. The build makes this module one classic script
+ * has the shell's geometry, and marks a Session pop-out's page (`?window=pop-out`), whose frame has
+ * no sidebar (`docs/specs/session-pop-out.md`, "Startup frame"). The mark is presentation only: the
+ * window's role comes from the preload. The build makes this module one classic script
  * (`startupScriptPlugin`, scripts/vite/startup-script.ts) that index.html loads with a blocking
  * `<script src>` in its head, before the body is parsed. appearance-preferences-runtime.ts owns the
  * cache and restores the rest of the appearance once the renderer runs.
@@ -29,6 +31,13 @@ function cachedInterfaceScale() {
     return undefined
   }
   return scale === DEFAULT_APPEARANCE_PREFERENCES.typography.interfaceScale ? undefined : scale
+}
+
+/** The pop-out's page loads with this query; the stylesheet hides the frame's sidebar for it. */
+const POP_OUT_WINDOW = 'pop-out'
+
+if (new URLSearchParams(location.search).get('window') === POP_OUT_WINDOW) {
+  document.documentElement.dataset.window = POP_OUT_WINDOW
 }
 
 try {

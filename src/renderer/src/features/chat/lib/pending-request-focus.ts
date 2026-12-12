@@ -57,7 +57,11 @@ export function restoreFocusBeforeRequest() {
     target.focus()
     return
   }
+  focusComposerInput()
+}
 
+/** Puts the caret in the composer's input, where the user can keep typing. */
+export function focusComposerInput() {
   const composer = document.querySelector(COMPOSER_INPUT_SELECTOR)
   if (composer instanceof HTMLElement) composer.focus()
 }

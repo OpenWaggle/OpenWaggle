@@ -18,7 +18,9 @@ const ipc = vi.hoisted(() => ({
   getProviderModels: vi.fn<() => Promise<ProviderInfo[]>>(),
   getAuthAccountInfos: vi.fn(),
   updateSettings: vi.fn(),
+  getProjectPreferences: vi.fn(async () => null),
   oauthListeners: new Set<(status: OAuthFlowStatus) => void>(),
+  settingsChanged: new Set<() => void>(),
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({
@@ -28,9 +30,14 @@ vi.mock('@/shared/lib/ipc', () => ({
     getProviderModels: ipc.getProviderModels,
     getAuthAccountInfos: ipc.getAuthAccountInfos,
     updateSettings: ipc.updateSettings,
+    getProjectPreferences: ipc.getProjectPreferences,
     onOAuthStatus: (listener: (status: OAuthFlowStatus) => void) => {
       ipc.oauthListeners.add(listener)
       return () => ipc.oauthListeners.delete(listener)
+    },
+    onSettingsChanged: (listener: () => void) => {
+      ipc.settingsChanged.add(listener)
+      return () => ipc.settingsChanged.delete(listener)
     },
   },
 }))
@@ -243,6 +250,42 @@ describe('useSettingsSetup', () => {
       type: 'in-progress',
       provider: 'openai-codex',
     })
+  })
+})
+
+describe('Settings another window changed', () => {
+  // Both windows hear a change; each keeps its own open project.
+  it('takes what the other window wrote and keeps this window’s open project', async () => {
+    ipc.getSettings.mockResolvedValue({ ...SAVED_SETTINGS, projectPath: '/main-window' })
+    const { unmount } = renderHook(() => useSettingsSetup())
+    await waitFor(() => expect(usePreferencesStore.getState().isLoaded).toBe(true))
+    // The pop-out opened its Session's project, which only this window shows.
+    act(() =>
+      usePreferencesStore.setState((state) => ({
+        settings: { ...state.settings, projectPath: '/pop-out' },
+      })),
+    )
+    ipc.getSettings.mockResolvedValue({
+      ...SAVED_SETTINGS,
+      projectPath: '/main-window',
+      selectedModel: RETIRED_MODEL,
+    })
+    ipc.getProjectPreferences.mockClear()
+
+    await act(async () => {
+      for (const listener of ipc.settingsChanged) listener()
+    })
+
+    await waitFor(() =>
+      expect(usePreferencesStore.getState().settings).toMatchObject({
+        selectedModel: RETIRED_MODEL,
+        projectPath: '/pop-out',
+      }),
+    )
+    expect(ipc.getProjectPreferences).toHaveBeenCalledWith('/pop-out')
+
+    unmount()
+    expect(ipc.settingsChanged.size).toBe(0)
   })
 })
 

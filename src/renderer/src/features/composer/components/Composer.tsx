@@ -18,7 +18,7 @@ import { ComposerHeader } from './ComposerHeader'
 import { ComposerHiddenFileInput } from './ComposerHiddenFileInput'
 import { ComposerModeControls } from './ComposerModeControls'
 import type { ComposerRunFinishing } from './ComposerSendControls'
-import { QueuedMessageEditNotices } from './QueuedMessageEditBar'
+import { useQueuedMessageEditBars } from './QueuedMessageEditBar'
 
 interface ComposerProps {
   readonly sessionId?: string | null
@@ -148,6 +148,8 @@ export function Composer({
     sendAfterInsert: editHere ? submit : null,
   })
 
+  const editBars = useQueuedMessageEditBars(queuedEdit)
+
   useEffect(() => {
     const activeElement = document.activeElement
     if (!isLoading && (activeElement === null || activeElement === document.body)) {
@@ -169,7 +171,7 @@ export function Composer({
         editorRef={editorRef}
         fileAttachment={attachments.fileAttachment}
       >
-        <QueuedMessageEditNotices mode={queuedEdit} />
+        {editBars.aboveText}
         <ComposerHeader
           attachments={attachments}
           voiceError={voice.error}
@@ -187,6 +189,7 @@ export function Composer({
         <ComposerModeControls
           disabled={disabled}
           accessControl={accessControl}
+          editStatus={editBars.inToolbar}
           fileInputRef={fileInputRef}
           voice={voice}
           submission={{

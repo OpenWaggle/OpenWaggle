@@ -57,7 +57,8 @@ function ViewTurnDiffButton({
       title="View turn diff"
       aria-label="View turn diff"
       onClick={() => onViewTurnDiff(messageId)}
-      className="opacity-0 group-hover/assistant-msg:opacity-100 transition-opacity text-text-muted hover:text-text-secondary"
+      // Shown on hover or keyboard focus; always on a device that cannot hover.
+      className="opacity-0 group-hover/assistant-msg:opacity-100 focus-visible:opacity-100 hover-none:opacity-100 transition-opacity text-text-muted hover:text-text-secondary"
     >
       <GitCompare className="size-3.5" />
     </Button>

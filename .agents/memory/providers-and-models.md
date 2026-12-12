@@ -64,6 +64,18 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
 - `createAgentSessionServices` awaits `modelRuntime.refresh()`, but the fire-and-forget refresh that `registerProvider` and `registerNativeProvider` start can claim a later availability sequence (each refresh awaits a `models.json` read first). The awaited pass then applies nothing, and the snapshot still lacks a provider that Pi did not mark configured early: a native extension provider whose key comes from `auth.apiKey.resolve`, with no stored credential. Read at once, the catalog listed the provider as signed out without its models, and the composer refused the send with "<Model> needs a sign-in to <provider>". Built-in providers are not affected; the QA faux provider (`OPENWAGGLE_AUTOMATION_PI_EXTENSIONS`) was, about 1 launch in 10 to 40.
 - Every OpenWaggle services build goes through `createSettledAgentSessionServices` (`pi-settled-session-services.ts`): it wraps `modelRuntime.refresh` before Pi sees the runtime, and after `createAgentSessionServices` returns it waits for every refresh still running, and for those they start, up to `PI_PROVIDER_AVAILABILITY_SETTLE_TIMEOUT_MS` (3 s). The wait is usually 0 ms (p95 0.14 ms, max 0.75 ms over 100 builds). A build that ran out of time logs a warning and reports `availabilitySettled: false`: the catalog then shows the slow provider signed out, and `ProviderServiceLive`'s cache does not keep it, so the next read builds again.
 - The window's catalog is reloaded only when a setting, sign-in or extension changes, so a send (`sessionModelSendError`) reads the catalog again before refusing a model, and so do compacting, a branch switch from the sidebar or the tree, and a branch summary (`sessionModelActionableAfterReload`). A tree selection made while that read runs drops the earlier one. That read waits for the newest catalog load to settle (`newestCatalogLoadSettled`, `provider-catalog-loads.ts`), not only its own: a load returns early once a newer one (a recovery or resync reload) replaces it, and the check then read the catalog it was meant to replace and refused a model once.
+- A window also reads its catalog again on focus while it needs to (`useCatalogRereadOnFocus` in
+  `ComposerModelPicker`, `rereadProviderCatalog`): its last load failed, or the composer's model is
+  missing from its catalog or unavailable, as after a sign-in in the other window or the `pi` CLI.
+  A window whose catalog runs its model never reads (a read that misses the Host's 10 s cache builds
+  a Pi runtime; read on every focus, a Run streaming in the other window showed gaps over 200 ms
+  (up to 540 ms) in 3 of 10 one-minute runs, none in 10 without). The re-read shares one read in flight, skips before the
+  first load settles and while a load runs, gives way to a load started meanwhile
+  (`catalogLoadsStartedCount`), and writes the store only when the read differs from the held list
+  (JSON compare, 0.1 ms on 555 models) or replaces a failed load; a failed re-read keeps the list.
+  `pi-provider-catalog-availability.unit.test.ts` checks the catalog of a keyless provider an
+  extension registers, end to end; it does not catch removing the wait (0 of 15 runs), the gated
+  test does.
 - `pi-settled-session-services.unit.test.ts` holds the race in order with gates (the extension's provider refresh held, then the awaited pass's key lookup held until the newer pass has started); removing the wait fails it every time. To count the race without the gates, build the catalog 40 times in 6 parallel processes with an inline extension that registers such a provider and read `getProviderAuthStatus` right after each build.
 
 ## Filed under "Access Modes And Authorization Memory"

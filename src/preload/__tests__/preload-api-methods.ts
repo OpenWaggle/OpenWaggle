@@ -12,6 +12,7 @@ import { PRELOAD_SETTINGS_METHODS } from './preload-settings-methods'
 import { PRELOAD_MCP_METHODS } from './preload-mcp-methods'
 import { PRELOAD_SESSION_CREATION_METHODS } from './preload-session-creation-methods'
 import { PRELOAD_SESSION_DATA_METHODS } from './preload-session-data-methods'
+import { PRELOAD_SESSION_POP_OUT_METHODS } from './preload-session-pop-out-methods'
 import { PRELOAD_SOURCE_CONTROL_METHODS } from './preload-source-control-methods'
 import { PRELOAD_APP_LIFECYCLE_METHODS } from './preload-startup-methods'
 import { PRELOAD_UPDATE_METHODS } from './preload-update-methods'
@@ -26,6 +27,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   // Includes the Scheduled task methods.
   ...PRELOAD_APP_LIFECYCLE_METHODS,
   ...PRELOAD_SESSION_DATA_METHODS,
+  ...PRELOAD_SESSION_POP_OUT_METHODS,
   'getCliShimStatus',
   'installCliShim',
   'removeCliShim',

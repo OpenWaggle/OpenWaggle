@@ -62,7 +62,7 @@ export function QueuedMessageReorderHandle({
             onDragStart(event)
           }}
           onDragEnd={onDragEnd}
-          className="flex h-5 w-3.5 cursor-grab items-center justify-center rounded text-text-tertiary hover:text-text-secondary active:cursor-grabbing"
+          className="flex h-5 w-3.5 cursor-grab items-center justify-center rounded text-text-tertiary hover:text-text-secondary active:cursor-grabbing pointer-coarse:size-touch"
         >
           <GripVertical className="size-3" />
         </Button>

@@ -86,6 +86,19 @@ describe('Session Summary and native floating preview coexistence', () => {
     expect(useWorkspacePanelStore.getState().groups['session-1']?.browserTabs).toHaveLength(1)
   })
 
+  // Placed by the store alone, the preview made room for a Summary the user had closed in the other
+  // window, for a frame on the Session's return.
+  it('places the preview by the Summary choice stored in either window', () => {
+    openFloating()
+    const summary = useSessionSummaryUIStore.getState()
+    summary.syncPanel('session-1', { available: true, autoHidden: false, rightSidebarOpen: false })
+    localStorage.setItem('openwaggle:session-summary:session-1:panel', 'false')
+
+    render(<WorkspaceBrowserFloatingPreview />)
+
+    expect(screen.getByTestId('floating-preview')).toHaveAttribute('data-suspended', 'false')
+  })
+
   it.each([
     { sessionId: 'session-1', ownerKey: 'session-1', foreignScope: 'session-2' },
     { sessionId: null, ownerKey: 'draft:/repo', foreignScope: 'draft:/other-repo' },

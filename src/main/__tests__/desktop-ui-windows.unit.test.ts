@@ -5,7 +5,11 @@ const shell = vi.hoisted(() => {
   return Object.assign(state, { focus: vi.fn() })
 })
 vi.mock('electron', () => ({}))
-vi.mock('../env', () => ({ env: {}, getSafeChildEnv: () => ({}) }))
+const fakeEnv = vi.hoisted(() => {
+  const env: { OPENWAGGLE_AUTOMATION?: string } = {}
+  return env
+})
+vi.mock('../env', () => ({ env: fakeEnv, getSafeChildEnv: () => ({}) }))
 vi.mock('../desktop-shell/desktop-windows', () => ({
   desktopWindows: { focused: () => shell.focused, focus: shell.focus },
 }))
@@ -22,6 +26,7 @@ describe('the desktop UI and the main window', () => {
   beforeEach(() => {
     shell.focused = null
     shell.focus.mockReset()
+    delete fakeEnv.OPENWAGGLE_AUTOMATION
   })
 
   it('focuses the main window, and no other window once it has closed', () => {
@@ -34,6 +39,16 @@ describe('the desktop UI and the main window', () => {
     main.close()
     focusExistingWindow()
     expect(shell.focus).toHaveBeenCalledOnce()
+  })
+
+  // Return to app and the pop-out's links reach the main window here; a hidden run shows nothing.
+  it('asks the shell to focus nothing under automation', () => {
+    registerMainWindow(fakeDesktopWindow().window)
+    fakeEnv.OPENWAGGLE_AUTOMATION = '1'
+
+    focusExistingWindow()
+
+    expect(shell.focus).not.toHaveBeenCalled()
   })
 
   it('reports a focused window as a renderer window only when it is one', () => {

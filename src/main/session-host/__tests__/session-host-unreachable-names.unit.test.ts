@@ -66,6 +66,8 @@ const HEALED_BY_SOMETHING_ELSE: Readonly<Record<string, string>> = {
   DesktopNativeQuarantinedError: 'desktop tools stay paused until the person recovers them',
   DesktopNativeRecoveryError: 'the Host refused a recovery the person asked for',
   DesktopServiceAttachmentError: 'desktop services failed to attach while the window started',
+  SessionPopOutCallerError:
+    'a window called a pop-out channel it may not use, before any Host call',
 }
 
 /*

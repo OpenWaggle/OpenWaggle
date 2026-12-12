@@ -36,6 +36,7 @@ export type GuiServices =
   typeof GuiLayer extends Layer.Layer<infer R, infer _E, infer _RIn> ? R : never
 
 let currentRuntime = ManagedRuntime.make(GuiLayer)
+let runtimeDisposed = false
 
 /** Builds the window's layers during startup, so a failure stops the attempt that a Retry repeats. */
 export async function initializeGuiRuntime() {
@@ -52,10 +53,21 @@ export function runGuiEffectExit<A, E>(effect: EffectType<A, E, GuiServices>) {
 }
 
 export async function disposeGuiRuntime() {
+  runtimeDisposed = true
   await currentRuntime.dispose()
+}
+
+/**
+ * The app is quitting and its runtime is gone, or going: work that only tidies up for a next run of
+ * this process, as releasing a closed window's Follow-up edit holds, is skipped. The Host lets
+ * those leases expire.
+ */
+export function isGuiRuntimeDisposed() {
+  return runtimeDisposed
 }
 
 export async function resetGuiRuntimeForTests() {
   await currentRuntime.dispose()
   currentRuntime = ManagedRuntime.make(GuiLayer)
+  runtimeDisposed = false
 }

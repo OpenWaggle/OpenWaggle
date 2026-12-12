@@ -100,6 +100,39 @@ describe('ComposerToolbar', () => {
     })
   })
 
+  // With no model chosen and a mouse at 125%, the button read "Sel…" at 420 x 400 and nothing at
+  // 320 x 568.
+  it('keeps "Select model" whole with no model chosen, the thinking level giving way in a narrow toolbar (the layout check measures it)', () => {
+    useProviderStore.setState({ providerModels: [] })
+    usePreferencesStore.setState({
+      settings: { ...DEFAULT_SETTINGS, selectedModel: SupportedModelId(''), enabledModels: [] },
+    })
+    renderToolbar()
+
+    const trigger = screen.getByRole('button', { name: 'Select model' })
+    expect(trigger).toHaveAttribute('data-model-none')
+    expect(trigger).toHaveClass('shrink-0')
+    expect(trigger).not.toHaveClass('min-w-0')
+    expect(screen.getByText('Select model')).toHaveClass('shrink-0', 'whitespace-nowrap')
+    expect(screen.getByText('Select model')).not.toHaveClass('truncate')
+    expect(trigger.querySelector('svg')).toHaveClass('@max-xs/composer-toolbar:hidden')
+    expect(
+      screen.getByRole('button', { name: /^Thinking level/ }).closest('div.relative')
+        ?.parentElement,
+    ).toHaveClass('@max-xl/composer-toolbar:hidden')
+    expect(screen.getByTestId('composer-toolbar')).toHaveAttribute('data-composer-toolbar')
+  })
+
+  it('keeps the thinking level at every width while a model is chosen', () => {
+    renderToolbar()
+
+    expect(
+      screen.getByRole('button', { name: /^Thinking level/ }).closest('div.relative')
+        ?.parentElement,
+    ).not.toHaveClass('@max-xl/composer-toolbar:hidden')
+    expect(screen.getByRole('button', { name: /gpt|GPT/ })).not.toHaveAttribute('data-model-none')
+  })
+
   it('renders thinking level label', () => {
     renderToolbar()
     expect(screen.getByTitle('Select thinking level')).toBeInTheDocument()

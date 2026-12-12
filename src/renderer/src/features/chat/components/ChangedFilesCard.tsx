@@ -64,7 +64,7 @@ function CollapsedPreview({
             type="button"
             onClick={() => onOpenTurnDiff(anchorMessageId, file.path)}
             title={file.path}
-            className="inline-flex max-w-48 items-center rounded-md border border-border bg-bg/45 px-1.5 py-1 font-mono text-xs text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
+            className="inline-flex max-w-48 items-center rounded-md border border-border bg-bg/45 px-1.5 py-1 font-mono text-xs text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary pointer-coarse:min-h-touch"
           >
             <span className="truncate">{changedFileName(file.path)}</span>
           </Button>
@@ -73,7 +73,7 @@ function CollapsedPreview({
           variant="unstyled"
           type="button"
           onClick={onExpand}
-          className="rounded-md px-1.5 py-1 text-xs font-medium text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
+          className="rounded-md px-1.5 py-1 text-xs font-medium text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary pointer-coarse:min-h-touch"
         >
           Show all {String(files.length)} files
         </Button>
@@ -139,7 +139,7 @@ export function ChangedFilesCard({
           onClick={() => setExpanded(cardKey, !expanded)}
           aria-expanded={expanded}
           aria-controls={`${cardKey}-body`}
-          className="group flex min-w-0 flex-1 items-center rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-bg-hover"
+          className="group flex min-w-0 flex-1 items-center rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-bg-hover pointer-coarse:min-h-touch"
         >
           <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
             <ChevronRight
@@ -171,11 +171,14 @@ export function ChangedFilesCard({
           size="xs"
           type="button"
           onClick={() => onOpenTurnDiff(anchorMessageId, files[0]?.path)}
-          className="shrink-0"
+          // Below 20rem the button is its icon alone, so the counts beside it keep their room; its
+          // name and tooltip still say what it does.
+          className="shrink-0 pointer-coarse:min-h-touch @max-xs/changed-files:pointer-coarse:min-w-touch"
           aria-label="Open diff"
+          title="Open diff"
         >
           <FileDiff className="size-3" />
-          Open diff
+          <span className="@max-xs/changed-files:sr-only">Open diff</span>
         </Button>
       </div>
 

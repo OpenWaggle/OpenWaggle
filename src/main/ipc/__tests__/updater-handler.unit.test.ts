@@ -10,7 +10,7 @@ const mockListActiveRuns = vi.fn<() => unknown[]>(() => [])
 const mockHostChannels: string[] = []
 const mockShowMessageBoxOptions: { readonly message?: string }[] = []
 const mockShowMessageBoxOwners: unknown[] = []
-const focusedRenderer: { window: DesktopWindow | null } = { window: null }
+const senderWindows = new Map<unknown, DesktopWindow>()
 const mockShowMessageBox = vi.fn(() => Promise.resolve({ response: 2 }))
 const mockInterruptSessionRun = vi.fn((_sessionId: string) => Effect.void)
 const handlers = new Map<string, (...args: unknown[]) => unknown>()
@@ -54,7 +54,7 @@ vi.mock('../../application/host-ui-agent-operation', () => ({
   listHostUiActiveActivities: () => Effect.succeed([]),
 }))
 vi.mock('../../desktop-ui', () => ({
-  getFocusedRendererWindow: () => focusedRenderer.window,
+  browserWindowFromWebContents: (surface: unknown) => senderWindows.get(surface) ?? null,
   showMessageBox: (owner: unknown, options: { readonly message?: string }) => {
     mockShowMessageBoxOwners.push(owner)
     mockShowMessageBoxOptions.push(options)
@@ -129,7 +129,7 @@ describe('updater-handler', () => {
       mockListActiveRuns.mockReturnValue([])
       mockShowMessageBox.mockClear()
       mockInterruptSessionRun.mockClear()
-      focusedRenderer.window = null
+      senderWindows.clear()
     })
 
     it('installs without asking when no agent run is active', async () => {
@@ -216,22 +216,23 @@ describe('updater-handler', () => {
       }
     })
 
-    // The dialog used to belong to whichever window Electron listed first, such as a Browser
-    // preview picture-in-picture viewer.
+    // On the window that pressed it: a sheet on macOS, which does not hold the main process.
+    // Before, the focused window or else the main window; and earlier still whichever window
+    // Electron listed first, such as a Browser preview picture-in-picture viewer.
     it.each([
-      { focused: 'a renderer window', owner: 'that window', rendererFocused: true },
-      { focused: 'no renderer window', owner: 'the main window', rendererFocused: false },
-    ])('gives the dialog to $owner when $focused has focus', async ({ rendererFocused }) => {
-      const main = fakeDesktopWindow()
-      const focused = fakeDesktopWindow()
-      registerMainWindow(main.window)
-      focusedRenderer.window = rendererFocused ? focused.window : null
+      { asker: 'a window', hasWindow: true },
+      { asker: 'a page with no window', hasWindow: false },
+    ])('asks on the window of $asker, not the main window', async ({ hasWindow }) => {
+      const asking = fakeDesktopWindow()
+      registerMainWindow(fakeDesktopWindow().window)
+      const sender = asking.window.webContents
+      if (hasWindow) senderWindows.set(sender, asking.window)
       mockListActiveRuns.mockReturnValue([{ activity: 'agent-run', sessionId: 'session-1' }])
       registerUpdaterHandlers()
 
-      await handlers.get('updater:install')?.({})
+      await handlers.get('updater:install')?.({ sender })
 
-      expect(mockShowMessageBoxOwners.at(-1)).toBe(rendererFocused ? focused.window : main.window)
+      expect(mockShowMessageBoxOwners.at(-1)).toBe(hasWindow ? asking.window : null)
     })
   })
 

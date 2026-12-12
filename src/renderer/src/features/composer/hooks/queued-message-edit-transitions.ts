@@ -86,7 +86,11 @@ export function isUnchangedEdit(draft: ComposerScopedDraft, item: SessionFollowU
 }
 
 /** Ends the edit: `draft` replaces the edited content, then the stash is released. */
-function endEdit(sessionId: SessionId, open: OpenQueuedMessageEdit, draft: ComposerScopedDraft) {
+function endEdit(
+  sessionId: SessionId,
+  open: Pick<OpenQueuedMessageEdit, 'contextKey'>,
+  draft: ComposerScopedDraft,
+) {
   writeComposerDraft(open.contextKey, draft)
   clearStashedDraft(String(sessionId))
   setEdit(sessionId, null)
@@ -117,7 +121,10 @@ function mergeAttachments(
  * while after the hold is gone, so the edit's attachments come along (protected until their chips
  * leave the composer).
  */
-export function keepEditAsDraft(sessionId: SessionId, open: OpenQueuedMessageEdit) {
+export function keepEditAsDraft(
+  sessionId: SessionId,
+  open: Pick<OpenQueuedMessageEdit, 'contextKey'>,
+) {
   const edited = readComposerDraft(open.contextKey)
   const stashed = readStashedDraft(String(sessionId))
   retainHostReferencedAttachments(edited.attachments)

@@ -45,6 +45,8 @@ Load when touching `features/workspace-files`, `features/diff-panel`, `workspace
 
 Source-view syntax requests must not tokenize an entire 1 MiB file before returning its first 60 visible lines. Retain the source and a resumable Shiki grammar-state prefix in the worker, extend only through the requested end line, and return cached earlier ranges without re-tokenizing. Reapply the cache byte cap as prefixes grow, accounting for retained UTF-16 source and tokens. Real-Shiki differential tests cover multiline grammar state, LF/CRLF, empty/trailing lines, Unicode, and eviction. The Windows loading timeout implicated whole-file work, but that platform's exact failure still requires CI verification; local renderer CPU throttling does not throttle the worker.
 
+- The Files editor toolbar fits its controls by measuring them (`useWorkspaceToolbarFit`); a new control is a key in `WorkspaceFileEditorToolbar` and, if it can move, an entry in the overflow menu.
+
 ## The Session Host owns the workspace files (revision 35, ADR 0079, PR 1 package D)
 
 - 14 `workspace-files:*` channels and `composer:file-suggest` run in the Host (`host-ui-machine-channels/workspace-files.ts`, `application/host-workspace-file-operations.ts`). `list-external-editors`, `open-external`, `open-absolute-external` and `reveal-entry` stay `typedHandle` in the window until stage 2, so `FilesystemWorkspaceFileLive` stays in `GuiLayer` for them. Reads, saves and entry changes go on a connection per call (`hostHandle`, or `relayingHandle` for the reads and saves the window finishes itself); only the watcher uses the machine connection. `composer:file-suggest` authorizes its folder like every other channel: its callers pass the composer's project, a managed worktree or a Chat's folder.

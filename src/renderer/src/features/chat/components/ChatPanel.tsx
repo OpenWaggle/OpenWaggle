@@ -9,6 +9,11 @@ import {
 } from '@/features/session-summary'
 import type { SessionSummaryExtensionSidePanelTarget } from '@/features/session-summary/components'
 import { useSessionStore } from '@/features/sessions/state'
+import {
+  ChatSurfaceSizeContext,
+  chatSurfaceMarks,
+  useObservedChatSurfaceSize,
+} from '@/shared/hooks/useChatSurfaceSize'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { useSessionFloatingPreviewStatus } from '@/shell'
 import { useChatPanelSections } from '../hooks/use-chat-panel-controller'
@@ -113,6 +118,51 @@ function useHiveAvailable(activeSessionId: string | null) {
   })
 }
 
+/**
+ * The transcript and the notices that float over it. Never less than three lines of the
+ * transcript (4.5rem): the docked cards above the composer, which scroll, give way first
+ * (`docs/specs/session-pop-out.md`, "The chat surface at small sizes"). In a roomy chat the dock
+ * scrolled nowhere, and an opened question over an opened queue left the transcript 49px at
+ * 560 × 700 and 110% with touch. The one exception is a card the user opened in a short chat: its
+ * heading and decisions come before those three lines, so it is whole where the dock alone cannot
+ * hold it (the smallest pop-out at 125% with touch), unless the keyboard is in the transcript
+ * (`globals.css`) or a notice shows there, which needs those lines (it had 0 to 23px). The notices
+ * end with the transcript, so they never cover the composer.
+ */
+function ChatTranscriptArea({ sections }: { readonly sections: ChatPanelSections }) {
+  return (
+    <div
+      data-chat-transcript-area=""
+      className="relative flex min-h-18 flex-1 flex-col overflow-hidden"
+    >
+      {/* Anchored here rather than inside the composer: the composer area is reserved for
+        requests that hold the run, so the surface a user must answer is always the one
+        nearest the prompt input, and a notice that can never be answered floats clear of
+        it. */}
+      <PanelErrorBoundary name="Notifications">
+        <SessionNotificationStack
+          events={sections.agentInteractionEvents}
+          key={sections.transcript.activeSessionId ?? 'no-session'}
+          sessionId={sections.transcript.activeSessionId}
+        />
+      </PanelErrorBoundary>
+      <PanelErrorBoundary name="Chat transcript" className="flex flex-1 flex-col overflow-hidden">
+        <ChatTranscript
+          section={sections.transcript}
+          renderVisibleMessageRows={(nodeIds, rows) => (
+            <SessionMessageResourcesProvider
+              sessionId={sections.transcript.activeSessionId}
+              nodeIds={nodeIds}
+            >
+              {rows}
+            </SessionMessageResourcesProvider>
+          )}
+        />
+      </PanelErrorBoundary>
+    </div>
+  )
+}
+
 export function ChatPanelContent({
   sections,
   onOpenDiff = () => {},
@@ -137,96 +187,75 @@ export function ChatPanelContent({
   const activeMessageNodeIds = useNodeIdsForKey(nodeIdsKey(messageNodeIds(sections.transcript)))
   const activePathNodeIds = sections.transcript.activePathNodeIds ?? activeMessageNodeIds
   const { panelRef, hasSpace } = useSessionSummarySpace(rightSidebarOpen)
+  const surfaceSize = useObservedChatSurfaceSize(panelRef)
   const floatingPreviewVisible = useSessionFloatingPreviewStatus(activeSessionId)
   return (
-    <div className="flex size-full overflow-hidden">
-      <div
-        ref={panelRef}
-        className={`relative flex min-w-0 flex-1 flex-col overflow-hidden bg-bg ${SESSION_SUMMARY_DOCKED_CHAT_CLASS}`}
-        data-chat-panel-main="true"
-        data-session-summary-space={hasSpace ? 'available' : 'constrained'}
-      >
-        <ChatDisplayPathProvider
-          projectPath={sections.transcript.projectPath}
-          worktreePath={sections.transcript.worktreePath}
-          workingPath={sections.transcript.workingPath}
+    <ChatSurfaceSizeContext value={surfaceSize}>
+      <div className="flex size-full overflow-hidden">
+        <div
+          ref={panelRef}
+          className={`relative flex min-w-0 flex-1 flex-col overflow-hidden bg-bg ${SESSION_SUMMARY_DOCKED_CHAT_CLASS}`}
+          data-chat-panel-main="true"
+          {...chatSurfaceMarks(surfaceSize)}
+          data-session-summary-space={hasSpace ? 'available' : 'constrained'}
         >
-          {/* A lazy surface's chunk can fail to load (an update swapped the hashed renderer
-            chunks): its own boundary keeps the transcript and composer mounted. */}
-          <PanelErrorBoundary name="Session Summary">
-            <Suspense fallback={null}>
-              <LazySessionSummaryHub
-                key={activeSessionId ?? 'no-session-summary'}
-                input={{
-                  session: sections.composer.session,
-                  activeBranchId: sections.transcript.activeBranchId ?? null,
-                  activePathNodeIds,
-                  messageCount: summaryMessageCount,
-                  hiveAvailable,
-                  autoHidden: summaryNeedsTransientOverlay(hasSpace, floatingPreviewVisible),
-                  rightSidebarOpen,
-                  extensionRegistry: sections.extensionRegistry,
-                  extensionProjectPaths: sections.extensionProjectPaths,
-                  onOpenDiff,
-                  onOpenChangeRequest,
-                  onOpenResources,
-                  onOpenExtensionSidePanel,
-                }}
-              />
-            </Suspense>
-          </PanelErrorBoundary>
-          {/* Anchored here rather than inside the composer: the composer area is reserved for
-            requests that hold the run, so the surface a user must answer is always the one nearest
-            the prompt input, and a notice that can never be answered floats clear of it. */}
-          <PanelErrorBoundary name="Notifications">
-            <SessionNotificationStack
-              events={sections.agentInteractionEvents}
-              key={sections.transcript.activeSessionId ?? 'no-session'}
-              sessionId={sections.transcript.activeSessionId}
-            />
-          </PanelErrorBoundary>
-          <PanelErrorBoundary name="Resource viewer">
-            <Suspense fallback={null}>
-              <LazySessionResourceViewer
-                activeSessionId={activeSessionId}
-                activeBranchId={sections.transcript.activeBranchId ?? null}
-                activePathNodeIds={activePathNodeIds}
-              />
-            </Suspense>
-          </PanelErrorBoundary>
-
-          <PanelErrorBoundary
-            name="Chat transcript"
-            className="flex flex-1 flex-col overflow-hidden"
+          <ChatDisplayPathProvider
+            projectPath={sections.transcript.projectPath}
+            worktreePath={sections.transcript.worktreePath}
+            workingPath={sections.transcript.workingPath}
           >
-            <ChatTranscript
-              section={sections.transcript}
-              renderVisibleMessageRows={(nodeIds, rows) => (
-                <SessionMessageResourcesProvider
-                  sessionId={sections.transcript.activeSessionId}
-                  nodeIds={nodeIds}
-                >
-                  {rows}
-                </SessionMessageResourcesProvider>
-              )}
-            />
-          </PanelErrorBoundary>
+            {/* A lazy surface's chunk can fail to load (an update swapped the hashed renderer
+            chunks): its own boundary keeps the transcript and composer mounted. */}
+            <PanelErrorBoundary name="Session Summary">
+              <Suspense fallback={null}>
+                <LazySessionSummaryHub
+                  key={activeSessionId ?? 'no-session-summary'}
+                  input={{
+                    session: sections.composer.session,
+                    activeBranchId: sections.transcript.activeBranchId ?? null,
+                    activePathNodeIds,
+                    messageCount: summaryMessageCount,
+                    hiveAvailable,
+                    autoHidden: summaryNeedsTransientOverlay(hasSpace, floatingPreviewVisible),
+                    rightSidebarOpen,
+                    extensionRegistry: sections.extensionRegistry,
+                    extensionProjectPaths: sections.extensionProjectPaths,
+                    onOpenDiff,
+                    onOpenChangeRequest,
+                    onOpenResources,
+                    onOpenExtensionSidePanel,
+                  }}
+                />
+              </Suspense>
+            </PanelErrorBoundary>
+            <PanelErrorBoundary name="Resource viewer">
+              <Suspense fallback={null}>
+                <LazySessionResourceViewer
+                  activeSessionId={activeSessionId}
+                  activeBranchId={sections.transcript.activeBranchId ?? null}
+                  activePathNodeIds={activePathNodeIds}
+                />
+              </Suspense>
+            </PanelErrorBoundary>
 
-          <ArchivedSessionNotice />
-          <DeletedPiSessionFileNotice />
-          <PanelErrorBoundary name="Composer">
-            <ChatComposerStack
-              agentInteractions={sections.agentInteractions}
-              extensionProjectPaths={sections.extensionProjectPaths}
-              extensionRegistry={sections.extensionRegistry}
-              onRespondAgentInteraction={sections.onRespondAgentInteraction}
-              section={sections.composer}
-              {...sessionTree}
-            />
-          </PanelErrorBoundary>
-        </ChatDisplayPathProvider>
+            <ChatTranscriptArea sections={sections} />
+
+            <ArchivedSessionNotice />
+            <DeletedPiSessionFileNotice />
+            <PanelErrorBoundary name="Composer">
+              <ChatComposerStack
+                agentInteractions={sections.agentInteractions}
+                extensionProjectPaths={sections.extensionProjectPaths}
+                extensionRegistry={sections.extensionRegistry}
+                onRespondAgentInteraction={sections.onRespondAgentInteraction}
+                section={sections.composer}
+                {...sessionTree}
+              />
+            </PanelErrorBoundary>
+          </ChatDisplayPathProvider>
+        </div>
       </div>
-    </div>
+    </ChatSurfaceSizeContext>
   )
 }
 

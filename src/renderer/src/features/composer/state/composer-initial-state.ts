@@ -15,6 +15,7 @@ export function buildInitialComposerState() {
     activeDraftContextKey: null,
     scopedDrafts: {},
     editedPendingDrafts: {},
+    filedReturnIds: [],
     thinkingMenuOpen: false,
     executionMenuOpen: false,
     branchMenuOpen: false,

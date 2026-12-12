@@ -1,6 +1,7 @@
 import type { SessionSummary } from '@shared/types/session'
 import { ChessQueen, Pencil, Pickaxe } from 'lucide-react'
 import { NotificationMutedIndicator } from '@/features/desktop-notifications/components'
+import { useIsSessionPoppedOut } from '@/features/session-pop-out'
 import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { PINNED_SHORTCUT_LIMIT } from '../lib/pinned-sessions'
@@ -44,8 +45,9 @@ export function SessionRowSecondLine({
 }) {
   const showShortcut = shortcutIndex !== null && shortcutIndex < PINNED_SHORTCUT_LIMIT
   const waitingOnEdit = session.followUpEditHeldAt !== undefined
-  // The lineage glyph follows whichever of the state and the edit wait came before it.
-  const leadBeforeLineage = stateLabel !== '' || waitingOnEdit
+  const poppedOut = useIsSessionPoppedOut(session.id)
+  // The lineage glyph follows whichever of these came before it.
+  const leadBeforeLineage = poppedOut || stateLabel !== '' || waitingOnEdit
 
   return (
     <span
@@ -56,18 +58,14 @@ export function SessionRowSecondLine({
         data-qa="sidebar-row-lead"
         className="flex min-w-0 flex-auto items-center gap-1.5 overflow-hidden whitespace-nowrap"
       >
-        {stateLabel === '' ? null : (
-          <span
-            data-qa="sidebar-row-state"
-            className="shrink-0 font-bold tracking-wide"
-            style={{ color: stateColorVar }}
-          >
-            {stateLabel}
-          </span>
-        )}
+        <SessionRowStateLead
+          poppedOut={poppedOut}
+          stateLabel={stateLabel}
+          stateColorVar={stateColorVar}
+        />
         {waitingOnEdit ? (
           <>
-            {stateLabel === '' ? null : <Separator />}
+            {stateLabel === '' && !poppedOut ? null : <Separator />}
             <FollowUpEditWaitIndicator />
           </>
         ) : null}
@@ -115,6 +113,40 @@ export function SessionRowSecondLine({
         </span>
       </span>
     </span>
+  )
+}
+
+/**
+ * Where the Session is and what it is doing: "Popped out" while it shows in its own window
+ * (`docs/specs/session-pop-out.md`), then its state.
+ */
+function SessionRowStateLead({
+  poppedOut,
+  stateLabel,
+  stateColorVar,
+}: {
+  readonly poppedOut: boolean
+  readonly stateLabel: string
+  readonly stateColorVar: string
+}) {
+  return (
+    <>
+      {poppedOut ? (
+        <span data-qa="sidebar-row-popped-out" className="shrink-0 font-semibold text-accent">
+          Popped out
+        </span>
+      ) : null}
+      {poppedOut && stateLabel !== '' ? <Separator /> : null}
+      {stateLabel === '' ? null : (
+        <span
+          data-qa="sidebar-row-state"
+          className="shrink-0 font-bold tracking-wide"
+          style={{ color: stateColorVar }}
+        >
+          {stateLabel}
+        </span>
+      )}
+    </>
   )
 }
 

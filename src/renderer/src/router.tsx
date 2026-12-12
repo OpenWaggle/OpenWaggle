@@ -19,7 +19,10 @@ export const router = createRouter({
   routeTree,
   history,
   origin: ROUTER_ORIGIN,
-  rewrite: sessionSwitchRewrite(() => currentRouterLocation()),
+  rewrite: sessionSwitchRewrite(
+    () => currentRouterLocation(),
+    env.isElectron ? () => window.location.search : undefined,
+  ),
   context: {
     queryClient: rendererQueryClient,
   },
@@ -42,6 +45,7 @@ const initialRouteLoadListeners = new Set<() => void>()
  * (renderer-load B1). The returned promise settles once; repeated calls share it.
  */
 export function startInitialRouteLoad() {
+  // A Session pop-out's root guard loads its page's chunks with the launch route.
   initialRouteLoad ??= router
     .load()
     .catch((error: unknown) => {

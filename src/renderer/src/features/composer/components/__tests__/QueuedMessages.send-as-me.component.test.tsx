@@ -1,6 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import type { FollowUpQueuePauseReason } from '@shared/types/session-control-queue'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionControlRejectedError, type SessionFollowUpQueueItem } from '@/features/chat/hooks'
 import { QueuedMessages } from '../QueuedMessages'
@@ -101,6 +101,22 @@ describe('QueuedMessages "Send as me"', () => {
     )
     fireEvent.click(sendAsMe())
     expect(queueMock.adopt).toHaveBeenCalledWith('follow-up-1', 0)
+  })
+
+  // On a 320px phone page with touch it wrapped to "Send / as me" (the final hidden QA).
+  it('keeps its words on one line', () => {
+    queueNeedingAttention('profile_revoked')
+    renderQueue()
+
+    expect(within(sendAsMe()).getByText('Send as me')).toHaveClass('whitespace-nowrap')
+  })
+
+  // With Steer, Edit and Dismiss beside it, the row ran out of its card there and Dismiss was cut.
+  it('lets the row actions wrap to the end of a second line where they do not fit', () => {
+    queueNeedingAttention('profile_revoked')
+    renderQueue()
+
+    expect(sendAsMe().parentElement).toHaveClass('flex-wrap', 'justify-end')
   })
 
   it('says it sends in turn while a Run is going', () => {

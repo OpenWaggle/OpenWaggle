@@ -8,8 +8,9 @@ import { useChat } from '@/features/chat/hooks'
 import { useComposerProjectPathFrom } from '@/features/chat/state'
 import { useDiffRouteNavigation } from '@/features/diff-panel/hooks'
 import { useGit } from '@/features/git/hooks'
+import { PopOutSessionButton } from '@/features/session-pop-out'
 import {
-  isSessionSummaryPanelVisible,
+  isSessionSummaryPanelShown,
   type SessionSummaryPanelState,
   useSessionSummaryUIStore,
 } from '@/features/session-summary'
@@ -22,6 +23,7 @@ import { toggleRightPanelSurface } from '@/shared/lib/right-panel-surfaces'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { useUIStore } from '@/shell/ui-store'
 import { activeSessionRunningWorkerCount } from './active-session-running-workers'
+import { headerSessionIdentity } from './HeaderSessionIdentity'
 import {
   CommitButton,
   DiffToggleButton,
@@ -37,25 +39,6 @@ import { useRightSidebarClaim } from './RightSidebarClaim'
 const LazyCommitDialog = lazy(() =>
   import('@/features/git/components').then((module) => ({ default: module.CommitDialog })),
 )
-
-function sessionIdentity(
-  sessions: readonly SessionSummary[],
-  activeSessionId: SessionId | null,
-  running: number,
-) {
-  const lineage = sessions.find((session) => session.id === activeSessionId)?.lineage
-  if (!lineage) return undefined
-  if (lineage.role === 'independent') {
-    return lineage.agentDefinitionName
-      ? { agentDefinitionName: lineage.agentDefinitionName }
-      : undefined
-  }
-  return {
-    role: lineage.role,
-    ...(lineage.agentDefinitionName ? { agentDefinitionName: lineage.agentDefinitionName } : {}),
-    ...(running > 0 ? { runningWorkerCount: running } : {}),
-  }
-}
 
 function directCommitToast(result: GitCommitSuccess) {
   const outputFailure = result.commitOutput?.ok === false ? result.commitOutput : null
@@ -203,7 +186,7 @@ export function Header() {
     activeSessionTree,
     sessions,
   })
-  const currentSessionIdentity = sessionIdentity(
+  const currentSessionIdentity = headerSessionIdentity(
     [...(activeSessionTree ? [activeSessionTree.session] : []), ...sessions, ...archivedSessions],
     activeSessionId,
     activeSessionRunningWorkerCount({
@@ -238,6 +221,7 @@ export function Header() {
           data-qa="header-actions"
           className="flex shrink-0 items-center gap-2 @max-[720px]/header:gap-1"
         >
+          <PopOutSessionButton sessionId={activeSessionId} />
           {/* Keyed by Session, so a popover left open never shows another Session's files. */}
           <ChatFolderFilesButton key={String(activeSessionId)} />
           <TerminalButton
@@ -256,7 +240,7 @@ export function Header() {
           <FeedbackButton onOpen={openFeedbackModal} />
           {activeSessionKey && isChatRoute && sessionSummaryPanel?.available ? (
             <SessionSummaryButton
-              open={isSessionSummaryPanelVisible(sessionSummaryPanel)}
+              open={isSessionSummaryPanelShown(activeSessionKey, sessionSummaryPanel)}
               panelId={`session-summary-${activeSessionKey}`}
               suppressed={sessionSummaryPanel.rightSidebarOpen}
               onToggle={() => toggleSessionSummary(activeSessionKey)}

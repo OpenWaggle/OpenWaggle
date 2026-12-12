@@ -10,6 +10,7 @@ import {
 import { useProviderStore } from '@/features/providers/state'
 import { setRuntimeAppearancePreferences } from '@/shared/lib/appearance-preferences-runtime'
 import { api } from '@/shared/lib/ipc'
+import { isPopOutWindow } from '@/shared/lib/window-role'
 import { setRuntimeSyntaxThemeSelections } from '@/shared/lib/syntax/syntax-theme-runtime'
 import {
   persistAppearanceMotion,
@@ -68,13 +69,22 @@ async function loadSettings(
   }
 }
 
+/**
+ * Opens `path` as the project. A Session pop-out follows its Session's project in its own copy
+ * only: the main window stays the one writer of the saved open project and recent projects
+ * (`docs/specs/session-pop-out.md`, "State shared between windows").
+ */
 async function setProjectPath(path: string | null, set: PreferencesSet, get: PreferencesGet) {
   const { settings } = get()
-  const recentProjects = path
-    ? appendRecentProject(settings.recentProjects, path)
-    : settings.recentProjects
-  await api.updateSettings({ projectPath: path, recentProjects })
-  mergeSettings(set, { projectPath: path, recentProjects })
+  if (isPopOutWindow()) {
+    mergeSettings(set, { projectPath: path })
+  } else {
+    const recentProjects = path
+      ? appendRecentProject(settings.recentProjects, path)
+      : settings.recentProjects
+    await api.updateSettings({ projectPath: path, recentProjects })
+    mergeSettings(set, { projectPath: path, recentProjects })
+  }
   if (!path) {
     clearProjectPreferences()
     return

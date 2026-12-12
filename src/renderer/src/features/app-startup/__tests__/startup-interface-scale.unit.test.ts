@@ -54,4 +54,16 @@ describe('the startup interface scale', () => {
 
     expect(await runStartupScript()).toBe('')
   })
+
+  // Spec "Startup frame": the pop-out's frame has no sidebar column.
+  it('marks a Session pop-out page for its frame, and no other page', async () => {
+    window.history.replaceState(null, '', '/?window=pop-out#/sessions/s1')
+    await runStartupScript()
+    expect(document.documentElement.dataset.window).toBe('pop-out')
+
+    delete document.documentElement.dataset.window
+    window.history.replaceState(null, '', '/#/sessions/s1')
+    await runStartupScript()
+    expect(document.documentElement.dataset.window).toBeUndefined()
+  })
 })

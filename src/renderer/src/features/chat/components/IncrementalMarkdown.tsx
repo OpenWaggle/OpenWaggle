@@ -22,7 +22,11 @@ import {
   sourceLinesValue,
   sourceMapping,
 } from '@/features/chat/lib/transcript-quote-source-lines'
-import { NonFetchingMarkdownImage, SafeMarkdownLink } from '@/shared/lib/markdown-link-components'
+import {
+  NonFetchingMarkdownImage,
+  SafeMarkdownLink,
+  ScrollingMarkdownTable,
+} from '@/shared/lib/markdown-link-components'
 import { type RehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
 import { fencedCodeLanguage } from '@/shared/lib/syntax/markdown-components'
 import { useChatDisplayMarkdown, useChatDisplayMarkdownFormatter } from './ChatDisplayPathContext'
@@ -80,6 +84,7 @@ const markdownComponents: Components = {
   a: SafeMarkdownLink,
   img: NonFetchingMarkdownImage,
   pre: fencedCodeBlock(true),
+  table: ScrollingMarkdownTable,
 }
 
 /** The streaming tail's code is not highlighted: SyntaxBlock tokenizes it as it grows. */

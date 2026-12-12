@@ -23,7 +23,7 @@ export function ComposerEditorArea({
   onPaste,
 }: ComposerEditorAreaProps) {
   return (
-    <div className="relative px-4 py-4">
+    <div className="relative px-4 py-4 chat-short:py-2">
       <LexicalComposerEditor
         onSubmit={onSubmit}
         {...(onEscape === undefined ? {} : { onEscape })}

@@ -29,6 +29,11 @@ function replaceMethod(target: object, method: string, replacement: unknown) {
   })
 }
 
+function syncApiOwner(target: object) {
+  if (target === Electron.app) return 'app'
+  return target === Electron.dialog ? 'dialog' : 'shell'
+}
+
 /**
  * Fail closed before any application service can escape into native desktop UI.
  *
@@ -51,6 +56,7 @@ export function installAutomationDesktopUiBlockers() {
     [Electron.shell, 'trashItem'],
   ] as const
   const blockedSyncApis = [
+    [Electron.app, 'focus'],
     [Electron.dialog, 'showErrorBox'],
     [Electron.dialog, 'showMessageBoxSync'],
     [Electron.dialog, 'showOpenDialogSync'],
@@ -67,11 +73,7 @@ export function installAutomationDesktopUiBlockers() {
     )
   }
   for (const [target, method] of blockedSyncApis) {
-    replaceMethod(
-      target,
-      method,
-      blockedSyncMethod(`${target === Electron.dialog ? 'dialog' : 'shell'}.${method}`),
-    )
+    replaceMethod(target, method, blockedSyncMethod(`${syncApiOwner(target)}.${method}`))
   }
 
   for (const method of ['focus', 'restore', 'show', 'showInactive'] as const) {
@@ -124,10 +126,18 @@ export function revealWindow(window: BrowserWindow) {
   window.show()
 }
 
-export function focusWindow(window: BrowserWindow) {
+/**
+ * Brings `window` in front of every app: restored, shown, focused, and on macOS the app made the
+ * active one. A click in the Session pop-out, a non-activating panel there, leaves another app
+ * active, and `focus()` alone then orders the window front inside the app only. Windows and Linux
+ * activate the window `focus()` names; their `app.focus()` would focus the app's first window,
+ * which can be the pop-out.
+ */
+export function focusWindow(window: BrowserWindow, platform: NodeJS.Platform = process.platform) {
   if (isAutomationMode()) throw new AutomationDesktopUiError('BrowserWindow.focus')
   if (window.isMinimized()) window.restore()
   window.show()
+  if (platform === 'darwin') Electron.app.focus({ steal: true })
   window.focus()
 }
 

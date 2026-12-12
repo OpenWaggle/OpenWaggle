@@ -38,6 +38,11 @@ export interface ComposerState {
   activeDraftContextKey: string | null
   scopedDrafts: Readonly<Record<string, ComposerScopedDraft>>
   editedPendingDrafts: Readonly<Record<string, true>>
+  /**
+   * The returns from a Session pop-out whose text this window filed, by `returnId`, recorded in
+   * the update that filed it: a return filed again is not joined twice.
+   */
+  filedReturnIds: readonly number[]
   setActiveDraftContextKey: (contextKey: string | null) => void
   switchScopedDraftContext: (
     contextKey: string,
@@ -78,6 +83,11 @@ export interface InitialComposerState {
   activeDraftContextKey: string | null
   scopedDrafts: Readonly<Record<string, ComposerScopedDraft>>
   editedPendingDrafts: Readonly<Record<string, true>>
+  /**
+   * The returns from a Session pop-out whose text this window filed, by `returnId`, recorded in
+   * the update that filed it: a return filed again is not joined twice.
+   */
+  filedReturnIds: readonly number[]
   thinkingMenuOpen: boolean
   executionMenuOpen: boolean
   branchMenuOpen: boolean

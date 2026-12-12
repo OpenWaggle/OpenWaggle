@@ -210,6 +210,7 @@ function buildSidebarActions(
       clone: controller.handleCloneSession,
       markUnread,
       togglePin: controller.handleTogglePinnedSession,
+      popOut: controller.handlePopOutSession,
     },
     branch: {
       select: controller.handleSelectBranch,

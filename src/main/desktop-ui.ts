@@ -47,11 +47,16 @@ export function browserWindowFromWebContents(surface: RendererSurface) {
   return desktopWindows.fromSurface(surface)
 }
 
+/** Brings a window to the front; automation never touches the screen. */
+export function focusWindow(window: DesktopWindow) {
+  if (isAutomationMode()) return
+  desktopWindows.focus(window)
+}
+
 /** Brings the main window to the front; automation never touches the screen. */
 export function focusExistingWindow() {
-  if (isAutomationMode()) return
   const window = mainWindow()
-  if (window) desktopWindows.focus(window)
+  if (window) focusWindow(window)
 }
 
 export function openExternal(url: string) {

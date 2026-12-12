@@ -38,7 +38,8 @@ function TreeRow({
       type="button"
       onClick={onRowClick}
       {...(title ? { title } : {})}
-      className="group flex w-full items-center gap-1.5 rounded-lg py-1 pr-3 text-left transition-colors hover:bg-bg-hover"
+      // A touch-sized row with a coarse pointer (`docs/specs/session-pop-out.md`).
+      className="group flex w-full items-center gap-1.5 rounded-lg py-1 pr-3 text-left transition-colors hover:bg-bg-hover pointer-coarse:min-h-touch"
       // Per-depth indentation is layout math, not a fixed class.
       style={{ paddingLeft: `${TREE_BASE_INDENT_PX + depth * TREE_DEPTH_INDENT_PX}px` }}
     >
@@ -88,7 +89,7 @@ export function ChangedFilesTree({
             <TreeStat stat={node.stat} />
           </TreeRow>
           {isExpanded ? (
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col gap-0.5 pointer-coarse:gap-0">
               {node.children.map((child) => renderNode(child, depth + 1))}
             </div>
           ) : null}
@@ -118,5 +119,9 @@ export function ChangedFilesTree({
     )
   }
 
-  return <div className="flex flex-col gap-0.5">{treeNodes.map((node) => renderNode(node, 0))}</div>
+  return (
+    <div className="flex flex-col gap-0.5 pointer-coarse:gap-0">
+      {treeNodes.map((node) => renderNode(node, 0))}
+    </div>
+  )
 }

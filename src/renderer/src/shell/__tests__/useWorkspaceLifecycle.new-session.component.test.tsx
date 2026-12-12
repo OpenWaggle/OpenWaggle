@@ -5,8 +5,8 @@ import {
   getWorkspaceLifecycleMocks,
   loadUseWorkspaceLifecycle,
   resetWorkspaceLifecycleMocks,
-  runWorkspaceHotkey,
 } from './useWorkspaceLifecycle.test-harness'
+import { runWorkspaceHotkey } from './workspace-hotkeys.test-harness'
 
 const lifecycleMocks = getWorkspaceLifecycleMocks()
 const CHAT_FOLDER = '/home/me/.openwaggle/chats/2026-12-04-split-the-rent-chat0001'

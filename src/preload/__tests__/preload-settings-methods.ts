@@ -5,6 +5,7 @@ export const PRELOAD_SETTINGS_METHODS = [
   'getSettings',
   'updateSettings',
   'setEnabledModels',
+  'onSettingsChanged',
   'getPiTreeFilterMode',
   'setPiTreeFilterMode',
   'getPiBranchSummarySkipPrompt',

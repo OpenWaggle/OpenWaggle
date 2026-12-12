@@ -80,7 +80,7 @@ export function LexicalComposerEditor({
           />
         }
         placeholder={
-          <div className="pointer-events-none absolute top-4 left-4 text-sm text-text-tertiary select-none">
+          <div className="pointer-events-none absolute top-4 left-4 text-sm text-text-tertiary select-none chat-small:right-4 chat-short:top-2 chat-short:truncate">
             {placeholder}
           </div>
         }

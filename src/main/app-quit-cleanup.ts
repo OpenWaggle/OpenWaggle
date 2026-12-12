@@ -12,6 +12,8 @@ export function registerAppQuitCleanup(input: {
   readonly persistActiveRuns: () => Promise<void>
   readonly cleanupTerminals: () => Promise<void>
   readonly disposeRuntime: () => Promise<void>
+  /** The shutdown failed and the app stays open, so the quit is over. */
+  readonly quitCancelled?: () => void
 }) {
   let beforeQuitCleanupDone = false
   let beforeQuitCleanupInProgress = false
@@ -42,6 +44,7 @@ export function registerAppQuitCleanup(input: {
             return
           }
           beforeQuitCleanupInProgress = false
+          input.quitCancelled?.()
           try {
             showErrorBox(
               'OpenWaggle could not quit safely',

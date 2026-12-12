@@ -18,6 +18,7 @@ import {
   SessionRowMenuTrigger,
   SessionRowTitle,
 } from './SessionRowParts'
+import { SessionRowPopOutButton } from './SessionRowPopOutButton'
 import {
   SessionDragGripSlot,
   SessionPinButton,
@@ -279,6 +280,7 @@ export function SessionListItem({
               actions.togglePin(sessionId)
             }}
           />
+          <SessionRowPopOutButton session={session} actions={actions} />
           <SessionRowMenuTrigger session={session} onClick={menu.openUnderButton} />
         </SessionRowHoverActions>
       )}

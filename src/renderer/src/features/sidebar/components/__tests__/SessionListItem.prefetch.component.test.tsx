@@ -86,6 +86,7 @@ function renderRow(id: SessionId) {
             clone: vi.fn(),
             markUnread: vi.fn(),
             togglePin: vi.fn(),
+            popOut: vi.fn(),
           }}
         />
       </ul>

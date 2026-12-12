@@ -23,7 +23,11 @@ const GUEST_POLL_MS = 100
 /** The window's native WebContentsView children showing `url`, with their bounds in the window. */
 async function guestViewBounds(context: CaptureContext, url: string) {
   return context.app.evaluate(({ BrowserWindow, WebContentsView }, guestUrl) => {
-    const window = BrowserWindow.getAllWindows()[0]
+    // The main window, the first one the app opened: with a Session pop-out open, the first window
+    // Electron lists may be the pop-out.
+    const window = BrowserWindow.getAllWindows()
+      .filter((candidate) => !candidate.webContents.getURL().includes('window=pop-out'))
+      .toSorted((first, second) => first.id - second.id)[0]
     if (!window) return []
     return window.contentView.children.flatMap((child) =>
       child instanceof WebContentsView && child.webContents.getURL().startsWith(guestUrl)

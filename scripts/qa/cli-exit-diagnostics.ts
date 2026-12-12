@@ -1,5 +1,5 @@
 import { isMatching, match, P } from '@diegogbrisa/ts-match'
-import { redactSensitiveText } from '../../src/main/utils/redact'
+import { redactSensitiveText } from '../../src/shared/utils/redact'
 
 const CLI_DIAGNOSTIC_CHARACTER_LIMIT = 1_000
 const CLI_DIAGNOSTIC_JSON_LIMIT = 16 * 1024

@@ -6,13 +6,12 @@ import { queryKeys } from '@/queries/query-keys'
 import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import { useUIStore } from '../ui-store'
 import {
-  dispatchInAct,
   getWorkspaceLifecycleMocks,
   getWorkspaceTerminalState,
   loadUseWorkspaceLifecycle,
   resetWorkspaceLifecycleMocks,
-  runWorkspaceHotkey,
 } from './useWorkspaceLifecycle.test-harness'
+import { dispatchInAct, runWorkspaceHotkey } from './workspace-hotkeys.test-harness'
 
 const lifecycleMocks = getWorkspaceLifecycleMocks()
 

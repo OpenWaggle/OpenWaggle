@@ -3,12 +3,10 @@ import type { UIMessage } from '@shared/types/chat-ui'
 import type { SessionWorkspace } from '@shared/types/session'
 import type { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { useChatStore } from '@/features/chat/state'
-import { buildPendingSessionDraftContextKey } from '@/features/composer/lib'
-import { useComposerStore } from '@/features/composer/state'
+import { handOffSession, useChatStore } from '@/features/chat/state'
 import { api } from '@/shared/lib/ipc'
 import { sessionOperationFailureMessage } from '@/shared/lib/session-operation-failure'
-import { setComposerTextValue } from '../lib/composer-text'
+import { startSessionDraftText } from '../lib/composer-text'
 import { resolveCurrentConversationNode } from '../lib/current-conversation-node'
 import { runSessionCopyOnce } from '../lib/session-copy-in-flight'
 import {
@@ -75,15 +73,10 @@ async function activateCopiedSession(
   sessionId: SessionId,
   editorText: string,
 ) {
-  // The copy has no hydrated workspace yet, so its first draft is the Session's pending draft.
-  // A branch key written here was never read: the fork's message never reached the composer.
-  const appliedDraft = useComposerStore
-    .getState()
-    .switchScopedDraftContext(buildPendingSessionDraftContextKey(sessionId), {
-      input: editorText,
-      attachments: [],
-    })
-  setComposerTextValue(appliedDraft.input)
+  // A Session pop-out shows only its own Session: the main window opens the copy with its text,
+  // and this window's composer stays as it is (`docs/specs/session-pop-out.md`).
+  if (handOffSession(sessionId, editorText)) return
+  startSessionDraftText(sessionId, editorText)
   params.setActiveSession(sessionId)
   routeToCopiedSession(params, sessionId)
   await Promise.all([

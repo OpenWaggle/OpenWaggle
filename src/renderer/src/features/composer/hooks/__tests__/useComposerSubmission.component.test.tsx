@@ -83,6 +83,8 @@ describe('attachment total limit', () => {
 describe('useComposerSubmission Follow-up lifecycle', () => {
   beforeEach(() => {
     clearEditor.mockReset()
+    // A sent prompt joins the history storage holds, which outlives the store's reset.
+    localStorage.removeItem('openwaggle:prompt-history')
     const attachment: PreparedAttachment = {
       id: 'attachment-a',
       kind: 'text',

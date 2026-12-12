@@ -5,8 +5,8 @@ import {
   PI_INTERACTIVE_PEER_PACKAGES,
   piInteractivePeerFile,
 } from '../../src/main/adapters/pi/interactive/pi-interactive-module-file'
+import { comparablePath } from './comparable-path'
 import {
-  comparablePath,
   distFileOf,
   isPiModuleOutsideDist,
   PI_INTERACTIVE_DIST,

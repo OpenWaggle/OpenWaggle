@@ -10,6 +10,7 @@ import { pendingSentRowKey } from '../lib/optimistic-user-message'
 import type { TranscriptRemoteHistory } from '../lib/transcript-remote-history'
 import { chatRowKeys } from '../lib/transcript-row-keys'
 import { visibleMessageNodeIds } from '../lib/transcript-rows'
+import type { TranscriptViewportSession } from '../lib/transcript-viewport-session'
 import type { ChatRow } from '../lib/types-chat-row'
 import type { PendingSend } from '../model'
 import type { ChatRowRenderContext } from './ChatRowRenderContext'
@@ -109,19 +110,17 @@ export function TranscriptViewport({
         role="log"
         aria-label="Chat messages"
         aria-busy={isLoading}
+        // `scroll-pb-12`: a control the keyboard focuses lands clear of where Scroll to bottom
+        // floats (`bottom-3`, about 2.5rem with the pill), since focusing it above the end shows
+        // the pill. In the main window at 800 x 600 and 125%, Shift+Tab from an opened card put
+        // focus in the transcript under the pill (the layout check).
         className={cn(
-          'flex flex-1 flex-col overflow-y-auto chat-scroll [overflow-anchor:none]',
+          'flex flex-1 scroll-pb-12 flex-col overflow-y-auto chat-scroll [overflow-anchor:none]',
           showScrollbar && 'is-scrolling',
         )}
         {...session.scrollerHandlers}
       >
-        {/* shrink-0, or the column shrinks to the viewport and its ResizeObserver, which follows
-          streamed tokens that re-render only their bubble (B2), never sees it grow. */}
-        <div
-          ref={(element) => session.attach('content', element)}
-          data-chat-transcript-container
-          className="@container/transcript flex min-h-full shrink-0 flex-col"
-        >
+        <TranscriptColumn session={session}>
           <div aria-live="polite" className="sr-only">
             {transcriptWindow.announcement}
           </div>
@@ -145,13 +144,7 @@ export function TranscriptViewport({
             />
           ) : null}
           {trailing}
-          <div
-            ref={(element) => session.attach('endSpace', element)}
-            aria-hidden="true"
-            data-transcript-end-space
-            className="shrink-0"
-          />
-        </div>
+        </TranscriptColumn>
       </div>
 
       <TranscriptPromptRailSlot input={input} keys={keys} session={session} />
@@ -162,6 +155,38 @@ export function TranscriptViewport({
           if (transcriptWindow.hasLater) transcriptWindow.showNewest()
           session.scrollToBottom()
         }}
+      />
+    </div>
+  )
+}
+
+/** The scrolled column: the rows, then the end space the viewport sizes below them. */
+function TranscriptColumn({
+  session,
+  children,
+}: {
+  readonly session: TranscriptViewportSession
+  readonly children: ReactNode
+}) {
+  // shrink-0, here and on the rows, or the column shrinks to the viewport and the ResizeObserver on
+  // its rows, which follows streamed tokens that re-render only their bubble (B2), never sees them
+  // grow.
+  return (
+    <div
+      ref={(element) => session.attach('content', element)}
+      data-chat-transcript-container
+      className="@container/transcript flex min-h-full shrink-0 flex-col"
+    >
+      {/* Everything but the end space: the viewport writes the end space from the ResizeObserver
+        that watches these rows, and a box it watched would change in its own callback. */}
+      <div ref={(element) => session.attach('rows', element)} className="flex shrink-0 flex-col">
+        {children}
+      </div>
+      <div
+        ref={(element) => session.attach('endSpace', element)}
+        aria-hidden="true"
+        data-transcript-end-space
+        className="shrink-0"
       />
     </div>
   )

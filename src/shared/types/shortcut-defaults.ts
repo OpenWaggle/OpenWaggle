@@ -37,6 +37,8 @@ export const DEFAULT_SHORTCUT_BINDINGS = {
   'rightPanel.hive': null,
   // Codex's Copy chat deep link chord. It works in a focused terminal too, as Codex binds it.
   'session.copyLink': { key: 'L', mod: true, alt: true },
+  // Session pop-out (decision 16): no default; `Mod+Shift+P` is VS Code's command palette chord.
+  'session.popOut': null,
 } satisfies ShortcutBindings
 
 /** T3's relevant defaults in the same precedence order, followed by OpenWaggle-only commands. */

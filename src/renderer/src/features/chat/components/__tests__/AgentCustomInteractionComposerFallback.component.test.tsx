@@ -2,6 +2,7 @@ import { OPENWAGGLE_AGENT_LOOP } from '@shared/constants/agent-loop'
 import { SessionId } from '@shared/types/brand'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { openedAfter } from '@/shared/lib/docked-card-reveal'
 import { AgentCustomInteractionComposerFallback } from '../AgentCustomInteractionComposerFallback'
 import { AgentInteractionCard } from '../AgentInteractionCard'
 
@@ -58,6 +59,28 @@ describe('AgentCustomInteractionComposerFallback', () => {
     // to its widest min-content child and pushing the card past the column.
     expect(container.firstElementChild).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
     expect(container.querySelector('section')).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
+  })
+
+  // Docked beside a request or the queue, it is a card opened there: they start at their top.
+  it('counts as an opened card in the dock', () => {
+    const { container } = render(
+      <div style={{ overflowY: 'auto' }}>
+        <section data-request />
+        <AgentCustomInteractionComposerFallback
+          extensionProjectPaths={[]}
+          extensionRegistry={null}
+          interactions={[customInteraction()]}
+          onRespond={vi.fn().mockResolvedValue(undefined)}
+        />
+      </div>,
+    )
+    const scroller = container.firstElementChild
+    const request = container.querySelector<HTMLElement>('[data-request]')
+    const fallback = request?.nextElementSibling
+    if (!(scroller instanceof HTMLElement) || !request || !fallback) throw new Error('no dock')
+    vi.spyOn(fallback, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 120))
+
+    expect(openedAfter(request, scroller)).toBe(true)
   })
 })
 
@@ -116,6 +139,10 @@ describe('AgentInteractionCard layout', () => {
       />,
     )
 
-    expect(screen.getByRole('combobox').parentElement).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
+    // The select fills a field that may shrink, in a one-column grid that may shrink.
+    const select = screen.getByRole('combobox')
+    expect(select).toHaveClass('w-full')
+    expect(select.parentElement).toHaveClass('min-w-0')
+    expect(select.parentElement?.parentElement).toHaveClass('grid', 'grid-cols-1', 'min-w-0')
   })
 })

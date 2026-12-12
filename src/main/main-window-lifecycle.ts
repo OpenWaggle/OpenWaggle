@@ -1,6 +1,5 @@
-import { mainWindow, registerMainWindow } from './app-windows'
-import { desktopWindows } from './desktop-shell/desktop-windows'
-import { webSecurity } from './desktop-shell/web-security'
+import { openMainAppWindow } from './app-window-opening'
+import { mainWindow } from './app-windows'
 import { focusExistingWindow } from './desktop-ui'
 import type { MainWindowRequest } from './ports/desktop-shell/desktop-windows'
 
@@ -15,25 +14,24 @@ import type { MainWindowRequest } from './ports/desktop-shell/desktop-windows'
 export function createMainWindowLifecycle(request: MainWindowRequest) {
   let openedAtStartup = false
 
-  const open = () => {
-    const window = desktopWindows.openMainWindow(request)
-    registerMainWindow(window)
-    webSecurity.guardEmbeddedFrames(window.webContents)
+  const open = (comesForward: boolean) => {
+    openMainAppWindow(comesForward ? { ...request, comesForward } : request)
   }
   const closedSinceStartup = () => openedAtStartup && mainWindow() === null
 
   return {
     /** Startup opens the main window, once. */
     openAtStartup: () => {
-      open()
+      open(false)
       openedAtStartup = true
     },
     /**
-     * A second launch, a Session link or a notification click: focus the main window, or reopen
-     * it once it has closed.
+     * A second launch, a Session link, a notification click or the Session pop-out handing a
+     * Session back: bring the main window in front of every app, or reopen it in front once it
+     * has closed.
      */
     reveal: () => {
-      if (closedSinceStartup()) open()
+      if (closedSinceStartup()) open(true)
       else focusExistingWindow()
     },
     /**
@@ -41,7 +39,7 @@ export function createMainWindowLifecycle(request: MainWindowRequest) {
      * the system brings the app forward.
      */
     activate: () => {
-      if (closedSinceStartup()) open()
+      if (closedSinceStartup()) open(false)
     },
   }
 }

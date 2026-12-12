@@ -1,3 +1,4 @@
+import type { SessionId } from '@shared/types/brand'
 import { Context } from 'effect'
 import type { RendererSurface } from './renderer-surfaces'
 
@@ -6,6 +7,14 @@ export interface DesktopWindow {
   readonly id: number
   readonly webContents: RendererSurface
   isDestroyed(): boolean
+}
+
+/** A window's place on the screen, or a display's work area, in screen points. */
+export interface WindowBounds {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
 }
 
 /** An uncompressed BGRA bitmap, as the Windows taskbar overlay takes it. */
@@ -25,6 +34,26 @@ export interface MainWindowRequest {
    * documents. The window never follows it; the app decides where it goes.
    */
   readonly openLink: (url: string) => void
+  /**
+   * Once ready, the window comes in front of every app as a focused window does
+   * (`DesktopWindows.focus`): a reopen the user asked for, from the Session pop-out or a link.
+   * Startup only shows it.
+   */
+  readonly comesForward?: boolean
+}
+
+/** A Session pop-out (`docs/specs/session-pop-out.md`): one Session's chat in its own window. */
+export interface PopOutWindowRequest {
+  readonly sessionId: SessionId
+  /** The branch and node the main window showed, so the pop-out opens where it was. */
+  readonly branchId?: string
+  readonly nodeId?: string
+  /** The window icon on Windows and Linux. */
+  readonly appIconPath: string
+  /** As `MainWindowRequest.openLink`. */
+  readonly openLink: (url: string) => void
+  /** Where it opens (`session-pop-out-placement.ts`); the minimum size still applies. */
+  readonly bounds: WindowBounds
 }
 
 /**
@@ -53,6 +82,39 @@ export interface DesktopWindowsShape {
    * (`WebSecurityShape`) applied, and shows it once it is ready (hidden under automation).
    */
   readonly openMainWindow: (request: MainWindowRequest) => DesktopWindow
+  /**
+   * Opens a Session pop-out on the app's page, with the same web security policy, kept above
+   * other apps and on every desktop where the system allows it. Its page learns its role from
+   * `window.api.getWindowRole()`. It shows and takes focus once ready (hidden under automation).
+   */
+  readonly openPopOutWindow: (request: PopOutWindowRequest) => DesktopWindow
+  /** Closes a window at once: no hold is asked and no page can keep it open. */
+  readonly destroy: (window: DesktopWindow) => void
+  /**
+   * Asks `onCloseRequested` each time something asks `window` to close: its close button, a
+   * keyboard shortcut, `close`, or the app quitting. Answering `'hold'` keeps the window open
+   * until `destroy`; `'close'` lets it close. `destroy` never asks. Once the system session ends
+   * (Windows log off, restart or shut down, which quits with no `before-quit`) it no longer asks,
+   * and every close goes through. Returns what stops asking.
+   */
+  readonly holdClose: (
+    window: DesktopWindow,
+    onCloseRequested: () => 'hold' | 'close',
+  ) => () => void
+  /** Where `window` is now; `null` once it is destroyed. */
+  readonly boundsOf: (window: DesktopWindow) => WindowBounds | null
+  /**
+   * Where `window` rests in its normal state, the place worth remembering; `null` while it is
+   * minimized, maximized or full screen, and once it is destroyed.
+   */
+  readonly restingBoundsOf: (window: DesktopWindow) => WindowBounds | null
+  /** Calls `listener` each time the user moves or resizes `window`. Returns what stops it. */
+  readonly onBoundsChanged: (window: DesktopWindow, listener: () => void) => () => void
+  /**
+   * The work area of each display, the primary display's first: the screen less the menu bar and
+   * the Dock or taskbar.
+   */
+  readonly displayWorkAreas: () => readonly WindowBounds[]
   /**
    * The window that has keyboard focus, or `null` when the app is in the background. It can be a
    * window that shows no app page, such as a picture-in-picture viewer (`app-windows.ts`).

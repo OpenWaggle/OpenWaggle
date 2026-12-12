@@ -108,6 +108,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md`
 - `docs/adr/0080-clients-reach-environments-over-the-network-in-stages.md`
 - `docs/adr/0081-openwaggle-portal-is-a-closed-hosted-service-that-introduces-clients-to-environments.md`
+- `docs/adr/0082-a-session-pop-out-is-picture-in-picture-in-a-second-window.md`
 
 ## Testing
 

@@ -1,3 +1,4 @@
+import { SessionId } from '@shared/types/brand'
 import type { DesktopNotification } from '@shared/types/desktop-notification'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DesktopWindow } from '../ports/desktop-shell/desktop-windows'
@@ -127,6 +128,31 @@ describe('Desktop notifications and the main window', () => {
       expect.objectContaining({ pixels: expect.any(Buffer) }),
       '1 notification',
     )
+  })
+
+  // The overlay moved to the pop-out while the main window was closed, and stayed there when it
+  // reopened.
+  it('moves the Windows badge overlay with the main window, and clears the pop-out’s', () => {
+    vi.stubGlobal('process', { ...process, platform: 'win32' })
+    presenter.installDesktopNotificationPresenter({ revealWindow: vi.fn() })
+    const { main } = openWindows()
+    const popOut = fakeDesktopWindow()
+    appWindows.registerPopOutWindow(popOut.window, SessionId('popped-out'))
+    presenter.presentDesktopNotificationEvent({
+      kind: 'desktop-notification-shown',
+      notification: READY_TO_READ,
+    })
+    const badge = expect.objectContaining({ pixels: expect.any(Buffer) })
+
+    main.close()
+    expect(shell.setOverlayIcon).toHaveBeenLastCalledWith(popOut.window, badge, '1 notification')
+
+    const reopened = fakeDesktopWindow()
+    appWindows.registerMainWindow(reopened.window)
+    expect(shell.setOverlayIcon.mock.calls.slice(-2)).toEqual([
+      [popOut.window, null, ''],
+      [reopened.window, badge, '1 notification'],
+    ])
   })
 
   it('plays the test notification in the main window', () => {
