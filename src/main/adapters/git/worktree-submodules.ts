@@ -180,11 +180,6 @@ async function submoduleWorkRefusal(
   if (!walk.readable) return worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
   if (walk.submodules.length === 0 && walk.notCheckedOut.length === 0) return null
   const unreadable = () => worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
-  // Git refuses a worktree with a submodule whatever else it holds, so a repository the worktree
-  // ignores was safe from it too. Without a submodule, Git deletes it with the ignored files.
-  const ignored = await ignoredRepository(worktreePath).catch(() => undefined)
-  if (ignored === undefined) return unreadable()
-  if (ignored !== null) return ignoredRepositoryRefusal(ignored)
   const refusals = await mapWithConcurrency(walk.submodules, SUBMODULE_READ_CONCURRENCY, (one) =>
     checkedOutSubmoduleRefusal(one).catch(unreadable),
   )
@@ -192,9 +187,15 @@ async function submoduleWorkRefusal(
   const refusal = refusals.find((found) => found !== null)
   if (refusal) return refusal
   const [notCheckedOut] = walk.notCheckedOut
-  return notCheckedOut
-    ? worktreeFailure('dirty-worktree', notCheckedOutSentence(notCheckedOut.name))
-    : null
+  if (notCheckedOut) {
+    return worktreeFailure('dirty-worktree', notCheckedOutSentence(notCheckedOut.name))
+  }
+  // Git refuses a worktree with a submodule whatever else it holds, so a repository the worktree
+  // ignores was safe from it too. Without a submodule, Git deletes it with the ignored files.
+  // Last, so a submodule left in an ignored folder is named as one no longer checked out.
+  const ignored = await ignoredRepository(worktreePath).catch(() => undefined)
+  if (ignored === undefined) return unreadable()
+  return ignored === null ? null : ignoredRepositoryRefusal(ignored)
 }
 
 /** Why a worktree is kept: uncommitted work in it, or what its submodules hold. Null when nothing. */
