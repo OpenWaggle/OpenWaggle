@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useMessageClock } from '../../state/message-clock'
 import { MessageTimestamp } from '../MessageTimestamp'
 
 beforeEach(() => {
@@ -38,6 +39,21 @@ it('catches up when it mounts after the clock stopped', () => {
   render(<MessageTimestamp createdAt={new Date('2026-06-03T09:00:00Z')} />)
 
   expect(screen.getByText('3h ago')).toBeInTheDocument()
+})
+
+it('renders the current time first, not the time the clock stopped at', () => {
+  const { unmount } = render(<MessageTimestamp createdAt={new Date()} />)
+  unmount()
+  vi.setSystemTime(new Date('2026-06-03T12:00:00Z'))
+
+  const rendered: number[] = []
+  function Probe() {
+    rendered.push(useMessageClock())
+    return null
+  }
+  render(<Probe />)
+
+  expect(rendered[0]).toBe(Date.now())
 })
 
 it('is left out of a transcript copy', () => {

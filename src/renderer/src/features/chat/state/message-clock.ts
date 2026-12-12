@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react'
  * One clock every message time in the transcript reads, so their ages move on together: a single
  * interval while any time is mounted, not one per message. Only the chat surface imports it; the
  * shared `useNow` is also imported by lazy Settings chunks, which made it a chunk of its own on the
- * chat-ready path (performance memory: shared lazy imports).
+ * chat-ready path (`.agents/memory/performance.md`, "Why a renderer change adds an initial chunk").
  */
 const listeners = new Set<() => void>()
 let now = Date.now()
@@ -32,6 +32,9 @@ function subscribe(listener: () => void) {
 }
 
 function currentTime() {
+  // Stopped since the last tick: the first render after it reads the time now, not a stale one.
+  // Re-reading only once a tick old keeps repeated reads in one render equal.
+  if (timer === null && Date.now() - now >= TIME_UNIT.THIRTY_SECONDS_MS) now = Date.now()
   return now
 }
 
