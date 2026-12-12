@@ -1,69 +1,44 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { removeGitWorktree } from '../git/worktree'
+import { git, gitAsTester, REAL_GIT_TEST_TIMEOUT_MS } from './workspace-handoff-git.test-support'
 import {
-  createHandoffRepository,
-  git,
-  gitAsTester,
-  REAL_GIT_TEST_TIMEOUT_MS,
-} from './workspace-handoff-git.test-support'
+  commitIn,
+  expectRemoved,
+  UNPUSHED,
+  worktreeWithA,
+} from './worktree-submodule-removal-origin.test-support'
 import {
-  exists,
   expectKept,
-  FROM_A_FOLDER,
-  originRepository,
+  gitDirOf,
   type RemovalFixture,
 } from './worktree-submodule-removal.test-support'
 
-const UNPUSHED =
-  "Submodule A has commits that are not on its remote's branches, some possibly only in its reflog. Push the ones you want to keep, or force-remove to discard them."
-
-/** Commits an edit of `f.txt` in `folder` as the tester. */
-async function commitIn(folder: string, content: string) {
-  await fs.writeFile(path.join(folder, 'lib.txt'), content)
-  await gitAsTester(folder, ['commit', '--quiet', '--all', '-m', content.trim()])
+/** The origin rewrites branch `bot` (a bot's force push); the submodule's next fetch sees it. */
+async function rewriteBot(origin: string) {
+  await git(origin, ['switch', '--quiet', 'bot'])
+  await fs.writeFile(path.join(origin, 'lib.txt'), 'bot 2\n')
+  await gitAsTester(origin, ['commit', '--quiet', '--amend', '--all', '-m', 'bot 2'])
+  await git(origin, ['switch', '--quiet', 'main'])
 }
 
-/**
- * A project with submodule A from `origin`, committed, and a worktree of it on branch `other`.
- * `prepare` runs on the origin after the submodule is added and before the worktree checks it out.
- */
-async function worktreeWithA(input: {
-  readonly url?: (origin: string) => string
-  readonly shallow?: boolean
-  /** Commits made on the origin before the submodule is added at its tip. */
-  readonly before?: readonly string[]
-  readonly prepare?: (origin: string) => Promise<unknown>
-}) {
-  const { temporaryRoot, repository } = await createHandoffRepository()
-  const origin = await originRepository(temporaryRoot, 'A')
-  for (const content of input.before ?? []) await commitIn(origin, content)
-  const url = input.url ? input.url(origin) : origin
-  await git(repository, [...FROM_A_FOLDER, 'submodule', 'add', '--quiet', url, 'A'])
-  if (input.shallow) {
-    await git(repository, ['config', '-f', '.gitmodules', 'submodule.A.shallow', 'true'])
-    await git(repository, ['add', '.gitmodules'])
-  }
-  await git(repository, ['commit', '--quiet', '-m', 'add A'])
-  await input.prepare?.(origin)
-  const worktree = path.join(temporaryRoot, 'worktree')
-  await git(repository, ['worktree', 'add', '--quiet', '-b', 'other', worktree, 'HEAD'])
-  await git(worktree, [...FROM_A_FOLDER, 'submodule', 'update', '--quiet', '--init'])
-  const fixture: RemovalFixture = { temporaryRoot, repository, worktree }
-  return { fixture, origin, submodule: path.join(worktree, 'A') }
+async function makeBot(origin: string) {
+  await git(origin, ['switch', '--quiet', '-c', 'bot'])
+  await commitIn(origin, 'bot 1\n')
+  await git(origin, ['switch', '--quiet', 'main'])
 }
+
+/** The commits no remote-tracking branch reaches, reflogs included: the quick look's answer. */
+const unreached = (submodule: string) =>
+  git(submodule, ['rev-list', '--all', '--reflog', '--not', '--remotes'])
 
 /*
- * Review round 7 of #610 (A-P2). Removal keeps a worktree whose submodule holds commits no
- * remote-tracking branch reaches, reflogs included. That counted commits the remote sent as the
- * person's own, so clean submodules were kept for good with "Push them", which cannot be done: an
- * old tip a remote-tracking branch's reflog still names after the remote rewrote the branch, and
- * the commit a shallow submodule is pinned to below its branch's tip. Only the reflogs of HEAD,
- * the branches and the stash count now, and a shallow repository's cut commits do not.
+ * Review rounds 7 and 8 of #610 (A-P2, then A-P1). Removal keeps a worktree whose submodule holds
+ * commits no remote-tracking branch reaches, reflogs included, and takes away only what provably
+ * came from the remote: the new value of a remote-tracking reflog entry a fetch wrote. What a push
+ * from here wrote still counts, even after a fetch went past it.
  */
-describe('removing a worktree whose submodule holds commits the remote sent', () => {
+describe('removing a worktree whose submodule holds commits the remote rewrote', () => {
   let fixture: RemovalFixture | null = null
 
   afterEach(async () => {
@@ -71,89 +46,92 @@ describe('removing a worktree whose submodule holds commits the remote sent', ()
     fixture = null
   })
 
-  const removed = async (made: RemovalFixture) => {
-    const result = await removeGitWorktree(made.repository, { path: made.worktree })
-    expect(result, result.message).toMatchObject({ ok: true })
-    await expect(exists(made.worktree)).resolves.toBe(false)
-  }
-
   it(
-    'removes it when only a remote-tracking branch reflog names a commit the remote rewrote',
+    'removes it when a fetch brought the old tip of a branch the remote rewrote',
     async () => {
-      const made = await worktreeWithA({
-        prepare: async (origin) => {
-          await git(origin, ['switch', '--quiet', '-c', 'bot'])
-          await commitIn(origin, 'bot 1\n')
-          await git(origin, ['switch', '--quiet', 'main'])
-        },
-      })
+      const made = await worktreeWithA()
       fixture = made.fixture
+      await makeBot(made.origin)
       await git(made.submodule, ['fetch', '--quiet', 'origin'])
       const old = await git(made.submodule, ['rev-parse', 'origin/bot'])
-      await git(made.origin, ['switch', '--quiet', 'bot'])
-      await fs.writeFile(path.join(made.origin, 'lib.txt'), 'bot 2\n')
-      await gitAsTester(made.origin, ['commit', '--quiet', '--amend', '--all', '-m', 'bot 2'])
-      await git(made.origin, ['switch', '--quiet', 'main'])
+      await rewriteBot(made.origin)
       await git(made.submodule, ['fetch', '--quiet', 'origin'])
-      // The forced update's reflog entry still names the old tip, and nothing else reaches it.
-      const reflogs = await git(made.submodule, [
-        'rev-list',
-        '--all',
-        '--reflog',
-        '--not',
-        '--remotes',
-      ])
-      expect(reflogs).toBe(old)
-      await expect(git(made.submodule, ['branch', '-r', '--contains', old])).resolves.toBe('')
+      await expect(unreached(made.submodule)).resolves.toBe(old)
 
-      await removed(made.fixture)
+      await expectRemoved(made.fixture)
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
-  // Pinned to the origin's root, which has no parent to cut, or above it, which has.
-  it.each([
-    ['its first commit', []],
-    ['a commit with history below it', ['zero\n', 'pinned\n']],
-  ])(
-    'removes it when a shallow submodule is pinned to %s below its branch tip',
-    async (_pin, before) => {
-      const made = await worktreeWithA({
-        url: (origin) => pathToFileURL(origin).href,
-        shallow: true,
-        before,
-        prepare: async (origin) => {
-          await commitIn(origin, 'two\n')
-          await git(origin, ['config', 'uploadpack.allowReachableSHA1InWant', 'true'])
-        },
-      })
-      fixture = made.fixture
-      const { submodule } = made
-      await expect(git(submodule, ['rev-parse', '--is-shallow-repository'])).resolves.toBe('true')
-      const pinned = await git(submodule, ['rev-parse', 'HEAD'])
-      await expect(git(submodule, ['rev-parse', 'origin/main'])).resolves.not.toBe(pinned)
-      await expect(git(submodule, ['branch', '-r', '--contains', pinned])).resolves.toBe('')
-
-      await removed(made.fixture)
-    },
-    REAL_GIT_TEST_TIMEOUT_MS,
-  )
-
+  // Kept, a known limit: a clone writes the remote-tracking branches with no reflog entry.
   it(
-    'keeps it while a commit of its own sits on top of a shallow pin',
+    'keeps it when the old tip came with the clone',
     async () => {
-      const made = await worktreeWithA({
-        url: (origin) => pathToFileURL(origin).href,
-        shallow: true,
-        prepare: (origin) => git(origin, ['config', 'uploadpack.allowReachableSHA1InWant', 'true']),
-      })
+      const made = await worktreeWithA({ prepare: makeBot })
       fixture = made.fixture
-      await expect(git(made.submodule, ['rev-parse', '--is-shallow-repository'])).resolves.toBe(
-        'true',
+      const old = await git(made.submodule, ['rev-parse', 'origin/bot'])
+      await rewriteBot(made.origin)
+      await git(made.submodule, ['fetch', '--quiet', 'origin'])
+      await expect(unreached(made.submodule)).resolves.toBe(old)
+      const logged = await fs.readFile(
+        path.join(await gitDirOf(made.submodule), 'logs', 'refs', 'remotes', 'origin', 'bot'),
+        'utf8',
       )
-      await commitIn(made.submodule, 'mine\n')
-      await git(made.submodule, ['switch', '--quiet', '--detach', 'origin/main'])
-      await git(made.fixture.worktree, ['submodule', 'update', '--quiet'])
+      expect(logged.trim().split('\n')).toHaveLength(1)
+      expect(logged.startsWith(old)).toBe(true)
+
+      await expectKept(made.fixture, UNPUSHED, [made.fixture.worktree])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it.each([
+    ['the teammate rewrote it', false],
+    ['a fetch brought a teammate commit on top before they rewrote it', true],
+  ])(
+    'keeps it while a commit the person pushed is gone from the remote: %s',
+    async (_shape, builtOn) => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      const { origin, submodule } = made
+      const pinned = await git(submodule, ['rev-parse', 'HEAD'])
+      await git(submodule, ['switch', '--quiet', '-c', 'mine'])
+      await commitIn(submodule, 'mine\n')
+      const mine = await git(submodule, ['rev-parse', 'HEAD'])
+      await git(submodule, ['push', '--quiet', 'origin', 'HEAD:feature'])
+      if (builtOn) {
+        await git(origin, ['switch', '--quiet', 'feature'])
+        await commitIn(origin, 'teammate\n')
+        await git(origin, ['switch', '--quiet', 'main'])
+        await git(submodule, ['fetch', '--quiet', 'origin'])
+      }
+      await git(origin, ['switch', '--quiet', '-C', 'feature', 'main'])
+      await commitIn(origin, 'rewritten\n')
+      await git(origin, ['switch', '--quiet', 'main'])
+      await git(submodule, ['fetch', '--quiet', 'origin'])
+      await git(submodule, ['switch', '--quiet', '--detach', pinned])
+      await git(submodule, ['branch', '--quiet', '-D', 'mine'])
+      await expect(unreached(submodule)).resolves.toContain(mine)
+
+      await expectKept(made.fixture, UNPUSHED, [made.fixture.worktree])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Its reflogs are not files, so nothing is taken away: kept, as before the round 7 change.
+  it(
+    'keeps it when the repository keeps its refs in a reftable',
+    async () => {
+      const made = await worktreeWithA({ refFormat: 'reftable' })
+      fixture = made.fixture
+      await expect(git(made.submodule, ['rev-parse', '--show-ref-format'])).resolves.toBe(
+        'reftable',
+      )
+      await makeBot(made.origin)
+      await git(made.submodule, ['fetch', '--quiet', 'origin'])
+      await rewriteBot(made.origin)
+      await git(made.submodule, ['fetch', '--quiet', 'origin'])
+      await expect(unreached(made.submodule)).resolves.not.toBe('')
 
       await expectKept(made.fixture, UNPUSHED, [made.fixture.worktree])
     },
