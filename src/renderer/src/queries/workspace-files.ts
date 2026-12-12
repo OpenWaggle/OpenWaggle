@@ -43,9 +43,12 @@ export function workspaceFileQueryOptions(projectPath: string | null, relativePa
   return queryOptions({
     queryKey: queryKeys.workspaceFile(projectPath, relativePath),
     enabled: projectPath !== null && relativePath !== null,
-    queryFn: () => {
+    queryFn: async () => {
       if (!projectPath || !relativePath) throw new Error('A project file is required.')
-      return api.readWorkspaceFile(projectPath, relativePath)
+      const file = await api.readWorkspaceFile(projectPath, relativePath)
+      // The file pane says why it shows nothing: the Session's folder no longer exists.
+      if (isFolderMissingAnswer(file)) throw new Error(file.message)
+      return file
     },
   })
 }

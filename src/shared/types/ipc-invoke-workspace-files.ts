@@ -55,7 +55,7 @@ export interface IpcWorkspaceFileInvokeChannelMap {
   }
   'workspace-files:read': {
     args: [projectPath: string, path: string]
-    return: WorkspaceFileReadResult
+    return: WorkspaceFileReadResult | FolderMissingAnswer
   }
   'workspace-files:read-with-encoding': {
     args: [projectPath: string, path: string, encoding: WorkspaceTextEncoding]

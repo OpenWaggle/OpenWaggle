@@ -20,6 +20,20 @@ describe('workspace file reads in a Session folder that is gone', () => {
     expect(harness.calls).toEqual([])
   })
 
+  // A Session opened with the file pane in its address reads that file at once.
+  it('answers an open file with the Host sentence instead of refusing it', async () => {
+    await expect(call('workspace-files:read', [gone, 'README.md'])).resolves.toEqual({
+      type: 'folder-missing',
+      message: SESSION_FOLDER_MISSING_MESSAGE,
+    })
+    expect(harness.calls).toEqual([])
+  })
+
+  it('suggests no files for an @ mention instead of refusing it', async () => {
+    await expect(call('composer:file-suggest', [gone, 'read'])).resolves.toEqual([])
+    expect(harness.calls).toEqual([])
+  })
+
   it('still refuses a folder that exists and is not authorized', async () => {
     await expect(call('workspace-files:search', [tmpdir(), '', 50])).rejects.toThrow(
       /not authorized/u,

@@ -107,6 +107,23 @@ describe('WorkspaceFilePanel external open', () => {
     )
   })
 
+  // QA round 21: a Session opened with a file in its address, after its worktree was removed.
+  it("says the Session's folder is gone when the Host answers so for the open file", async () => {
+    const message = "This Session's worktree folder no longer exists."
+    mocks.readWorkspaceFile.mockResolvedValue({ type: 'folder-missing', message })
+    renderWithQueryClient(
+      <WorkspaceFilePanel
+        projectPath="/worktree-a"
+        relativePath="src/example.ts"
+        line={null}
+        onClose={vi.fn()}
+        onOpenFile={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
   it('opens the selected editor and remembers it for the primary action', async () => {
     mocks.openWorkspaceFileExternal.mockResolvedValue(undefined)
     renderWithQueryClient(

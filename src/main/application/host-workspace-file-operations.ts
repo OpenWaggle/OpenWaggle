@@ -20,7 +20,7 @@ import { WorkspaceFileService } from '../ports/workspace-file-service'
 import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { assertBoundedDocumentEditWorkload } from '../utils/workspace-document-edit-workload'
 import { toWorkspaceFileReadWire } from '../utils/workspace-file-read-wire'
-import { answerFolderMissing } from './folder-missing-answer'
+import { answerFolderMissing, whenFolderMissing } from './folder-missing-answer'
 import { authorizeHostUiWorkspaceProject } from './workspace-project-authorization'
 
 /**
@@ -157,14 +157,18 @@ export function cancelWorkspaceContentSearchOperation(
   })
 }
 
+/** An open file; a Session opened with the file pane in its address reads it at once. */
 export function readWorkspaceFileOperation(rawProjectPath: unknown, rawPath: unknown) {
-  return Effect.gen(function* () {
-    const channel = 'workspace-files:read'
-    const projectPath = yield* authorizedProject(channel, rawProjectPath)
-    const path = yield* decodeArgument(channel, workspaceNonEmptyStringSchema, rawPath)
-    const result = yield* (yield* WorkspaceFileService).readFile({ projectPath, path })
-    return toWorkspaceFileReadWire(result)
-  })
+  return answerFolderMissing(
+    rawProjectPath,
+    Effect.gen(function* () {
+      const channel = 'workspace-files:read'
+      const projectPath = yield* authorizedProject(channel, rawProjectPath)
+      const path = yield* decodeArgument(channel, workspaceNonEmptyStringSchema, rawPath)
+      const result = yield* (yield* WorkspaceFileService).readFile({ projectPath, path })
+      return toWorkspaceFileReadWire(result)
+    }),
+  )
 }
 
 export function readWorkspaceFileWithEncodingOperation(
@@ -280,15 +284,20 @@ export function trashWorkspaceEntryOperation(rawInput: unknown) {
  * project or in a Chat's folder, both workspaces the Host authorizes.
  */
 export function suggestComposerFilesOperation(rawProjectPath: unknown, rawQuery: unknown) {
-  return Effect.gen(function* () {
-    const channel = 'composer:file-suggest'
-    const query = yield* decodeArgument(channel, Schema.String, rawQuery)
-    const projectPath = yield* authorizedProject(channel, rawProjectPath)
-    const entries = yield* (yield* WorkspaceFileService).searchFiles({
-      projectPath,
-      query,
-      limit: COMPOSER.FILE_SUGGEST_LIMIT,
-    })
-    return entries.map((entry) => ({ ...entry, isDirectory: false }))
-  })
+  // A Session folder that is gone has no file to mention; the Files panel says why.
+  return whenFolderMissing(
+    rawProjectPath,
+    Effect.gen(function* () {
+      const channel = 'composer:file-suggest'
+      const query = yield* decodeArgument(channel, Schema.String, rawQuery)
+      const projectPath = yield* authorizedProject(channel, rawProjectPath)
+      const entries = yield* (yield* WorkspaceFileService).searchFiles({
+        projectPath,
+        query,
+        limit: COMPOSER.FILE_SUGGEST_LIMIT,
+      })
+      return entries.map((entry) => ({ ...entry, isDirectory: false }))
+    }),
+    () => [],
+  )
 }

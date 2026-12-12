@@ -1,5 +1,6 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { WorkspaceTextFileReadResult } from '@shared/types/workspace-files'
+import { isFolderMissingAnswer } from '@shared/utils/folder-missing'
 import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
 import { removeDraftJournal } from '../lib/workspace-draft-journal'
@@ -12,6 +13,13 @@ import {
 } from './workspace-save-queue'
 
 const POST_RESTORE_NEXT_VERSION_OFFSET = 2
+
+/** The open file as it is on disk; a Session folder that is gone fails with the Host's sentence. */
+async function readDisk(context: WorkspaceSaveQueueContext) {
+  const disk = await api.readWorkspaceFile(context.projectPath, context.file.path)
+  if (isFolderMissingAnswer(disk)) throw new Error(disk.message)
+  return disk
+}
 
 export function acceptDiskDocument(
   context: WorkspaceSaveQueueContext,
@@ -44,7 +52,7 @@ export function acceptDiskDocument(
 
 async function reloadWorkspaceDocumentNow(context: WorkspaceSaveQueueContext) {
   const contentBeforeReload = captureWorkspaceDocumentSnapshot(context)
-  const next = await api.readWorkspaceFile(context.projectPath, context.file.path)
+  const next = await readDisk(context)
   if (!('content' in next)) return
   if (captureWorkspaceDocumentSnapshot(context) !== contentBeforeReload) {
     persistPendingJournal(context)
@@ -58,7 +66,7 @@ export function reloadWorkspaceDocument(context: WorkspaceSaveQueueContext) {
 }
 
 export async function compareWorkspaceDocumentWithDisk(context: WorkspaceSaveQueueContext) {
-  const disk = await api.readWorkspaceFile(context.projectPath, context.file.path)
+  const disk = await readDisk(context)
   if ('content' in disk) context.setConflictDiskContent(disk.content)
 }
 
@@ -66,7 +74,7 @@ async function restoreWorkspaceDraftOverDiskNow(context: WorkspaceSaveQueueConte
   context.latestContent.current = draft
   context.latestSnapshot.current = null
   if (context.mounted.current) context.setContent(draft)
-  const disk = await api.readWorkspaceFile(context.projectPath, context.file.path)
+  const disk = await readDisk(context)
   if (!('content' in disk)) return
   const version = disk.documentVersion + 1
   const result = await api.applyWorkspaceDocumentEdits({
