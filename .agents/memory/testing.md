@@ -186,3 +186,4 @@ No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: tr
 - A real-Git test with thousands of long paths commits with `--quiet`: the test harness's `git()` has Node's 1 MiB buffer. Building Git 2.56.1 without cargo needs `NO_RUST=YesPlease`.
 - A Session's scratch folder is emptied when the Session is archived, so a tool built there (the Git 2.56.1 build) must be checked with `--version` before each run.
 - The Mac takes "Maintenance Sleep" during long test runs (`pmset -g log`), which looks like a 15-minute hang with no output; start long test commands under `caffeinate -is <command>`.
+- A sentence or choice built from a folder listing must sort it first: `readdir` order differs by platform (APFS sorted, ext4 not), so "the first not-checked-out submodule" was A on macOS and B on the Linux CI runner (PR #610). Sort names part by part by code units, so each one comes right before those inside it (`byNameOutermostFirst`).
