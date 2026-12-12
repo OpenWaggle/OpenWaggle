@@ -1,6 +1,5 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { WorkspaceTextFileReadResult } from '@shared/types/workspace-files'
-import { isFolderMissingAnswer } from '@shared/utils/folder-missing'
 import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
 import { removeDraftJournal } from '../lib/workspace-draft-journal'
@@ -17,7 +16,8 @@ const POST_RESTORE_NEXT_VERSION_OFFSET = 2
 /** The open file as it is on disk; a Session folder that is gone fails with the Host's sentence. */
 async function readDisk(context: WorkspaceSaveQueueContext) {
   const disk = await api.readWorkspaceFile(context.projectPath, context.file.path)
-  if (isFolderMissingAnswer(disk)) throw new Error(disk.message)
+  // A file read has no `message`; only the answer for a gone folder does.
+  if ('message' in disk) throw new Error(disk.message)
   return disk
 }
 

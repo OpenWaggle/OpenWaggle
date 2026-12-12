@@ -1,5 +1,4 @@
 import { queryOptions } from '@tanstack/react-query'
-import { isFolderMissingAnswer } from '@shared/utils/folder-missing'
 import { api } from '@/shared/lib/ipc'
 import { queryKeys } from './query-keys'
 
@@ -18,7 +17,8 @@ export function workspaceFilesQueryOptions(
       if (!projectPath) throw new Error('Select a project to search files.')
       const files = await api.searchWorkspaceFiles(projectPath, query, limit)
       // The Files panel says why it lists nothing: the Session's folder no longer exists.
-      if (isFolderMissingAnswer(files)) throw new Error(files.message)
+      // The answer for a gone folder is the only one that is not a list.
+      if (!Array.isArray(files)) throw new Error(files.message)
       return files
     },
   })
@@ -47,7 +47,8 @@ export function workspaceFileQueryOptions(projectPath: string | null, relativePa
       if (!projectPath || !relativePath) throw new Error('A project file is required.')
       const file = await api.readWorkspaceFile(projectPath, relativePath)
       // The file pane says why it shows nothing: the Session's folder no longer exists.
-      if (isFolderMissingAnswer(file)) throw new Error(file.message)
+      // A file read has no `message`; only the answer for a gone folder does.
+      if ('message' in file) throw new Error(file.message)
       return file
     },
   })
