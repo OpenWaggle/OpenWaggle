@@ -107,7 +107,13 @@ describe('giving the Git mutation lock back when its file cannot be removed', ()
       expect(warned.lines).toEqual([
         {
           message: 'Left a Git mutation lock file that could not be removed',
-          data: { kind: 'not-released', lock, code: 'EBUSY', reason: 'EBUSY: as the test says' },
+          data: {
+            kind: 'not-released',
+            lock,
+            content: expect.stringContaining(String(process.pid)),
+            code: 'EBUSY',
+            reason: 'EBUSY: as the test says',
+          },
         },
       ])
     },
@@ -187,7 +193,13 @@ describe('giving the Git mutation lock back when its file cannot be removed', ()
         expect(warned.lines).toEqual([
           {
             message: 'Left a Git mutation lock file that could not be removed',
-            data: { kind: 'not-released', lock, code: 'EBUSY', reason: 'EBUSY: as the test says' },
+            data: {
+              kind: 'not-released',
+              lock,
+              content: expect.stringContaining(String(process.pid)),
+              code: 'EBUSY',
+              reason: 'EBUSY: as the test says',
+            },
           },
         ])
       },

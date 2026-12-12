@@ -2,11 +2,16 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
-import { isGitHostDraining } from './git-mutation-bounds'
+import {
+  GIT_LEFT_LOCK_RETRIES,
+  GIT_LEFT_LOCK_RETRY_MS,
+  isGitHostDraining,
+} from './git-mutation-bounds'
 import {
   acquireGitMutationFileLock,
   GitMutationLockBusyError,
   type GitMutationLockEvent,
+  removeOwnLockFile,
 } from './mutation-lock-file'
 
 const logger = createLogger('git-mutation-lock')
@@ -14,17 +19,67 @@ const logger = createLogger('git-mutation-lock')
 const mutationLocks = new Map<string, Promise<void>>()
 const networkLocks = new Map<string, Promise<void>>()
 
-/** What the lock between processes did that no refusal tells the person: for the Host's log. */
-function logLockEvent(event: GitMutationLockEvent) {
+type LeftLockFile = Extract<GitMutationLockEvent, { readonly kind: 'not-released' }>
+
+/** The lock files a release left that are still tried for: each file, as it was left, once. */
+const leftLockFiles = new Set<string>()
+const leftLockId = (left: LeftLockFile) => `${left.lock}\n${left.content}`
+
+/**
+ * Tries again, later, for a lock file that a release could not remove. While the file is there
+ * another OpenWaggle process waits its whole limit for it at every mutation, and this process
+ * would take it away only at its next mutation in that repository, which may never come. The
+ * timer does not keep the process running.
+ */
+function tryForLeftLockLater(key: string, left: LeftLockFile, triesLeft: number) {
+  const timer = setTimeout(() => void tryForLeftLock(key, left, triesLeft), GIT_LEFT_LOCK_RETRY_MS)
+  timer.unref()
+}
+
+async function tryForLeftLock(key: string, left: LeftLockFile, triesLeft: number) {
+  // A Host that stops leaves the file: once its process has ended, any process takes it over.
+  if (isGitHostDraining()) {
+    leftLockFiles.delete(leftLockId(left))
+    return
+  }
+  // In this process's own turn for the repository: a mutation of it that runs now holds a file
+  // that says the same, and that one is not left over.
+  const release = await acquireLockKey(mutationLocks, key, null)
+  // The removal answers its failure and never throws, so the turn is always given back.
+  const failure = await removeOwnLockFile(left.lock, left.content)
+  await release()
+  if (failure !== null && triesLeft > 1) {
+    tryForLeftLockLater(key, left, triesLeft - 1)
+    return
+  }
+  leftLockFiles.delete(leftLockId(left))
+  if (failure === null) {
+    logger.info('A Git mutation lock file that a release left is gone', { lock: left.lock })
+    return
+  }
+  logger.warn('Gave up on a Git mutation lock file that cannot be removed', {
+    lock: left.lock,
+    ...failure,
+  })
+}
+
+/**
+ * What the lock between processes did that no refusal tells the person: for the Host's log. A
+ * lock file that a release left in the repository whose lock is `key` is tried for again.
+ */
+function noteLockEvent(key: string, event: GitMutationLockEvent) {
   if (event.kind === 'taken-over') {
     logger.warn('Took over a Git mutation lock that its process left behind', { ...event })
     return
   }
-  if (event.kind === 'not-released') {
-    logger.warn('Left a Git mutation lock file that could not be removed', { ...event })
+  if (event.kind === 'not-locked') {
+    logger.warn('Ran a Git mutation without the lock between OpenWaggle processes', { ...event })
     return
   }
-  logger.warn('Ran a Git mutation without the lock between OpenWaggle processes', { ...event })
+  logger.warn('Left a Git mutation lock file that could not be removed', { ...event })
+  if (leftLockFiles.has(leftLockId(event))) return
+  leftLockFiles.add(leftLockId(event))
+  tryForLeftLockLater(key, event, GIT_LEFT_LOCK_RETRIES)
 }
 
 async function pathExists(candidate: string) {
@@ -99,7 +154,7 @@ async function acquireLockKey(
   try {
     const releaseFile = await acquireGitMutationFileLock(key, acrossProcesses.waitLimitMs, {
       isHostStopping: isGitHostDraining,
-      report: logLockEvent,
+      report: (event) => noteLockEvent(key, event),
     })
     const release: Release = async () => {
       await releaseFile().finally(releaseHere)

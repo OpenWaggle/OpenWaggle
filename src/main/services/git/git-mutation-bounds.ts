@@ -45,6 +45,14 @@ export const GIT_STACKED_ACTION_WAIT_LIMIT_MS =
  */
 export const GIT_HANDOFF_WAIT_LIMIT_MS = GIT_COMMIT_CHILD_LIMIT_MS
 
+/**
+ * How often, and how far apart, a lock file that could not be removed at a mutation's release is
+ * tried for afterwards: for a minute. While the file is there, another OpenWaggle process waits
+ * for it as for a held lock.
+ */
+export const GIT_LEFT_LOCK_RETRIES = 12
+export const GIT_LEFT_LOCK_RETRY_MS = TIME_UNIT.FIVE_SECONDS_MS
+
 /** How often a running mutation looks whether the Host started draining. */
 const DRAIN_PROBE_INTERVAL_MS = SECOND_MS
 

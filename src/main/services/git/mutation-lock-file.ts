@@ -62,9 +62,8 @@ async function leftOver(lock: string, text: string, own: Holder, watch: processe
     const isFresh = written !== null && Date.now() - written.mtimeMs < UNWRITTEN_GRACE_MS
     return answer(isFresh ? null : 'never-written')
   }
-  // This process holds its own lock for the repository, so it left the file behind, or a process
-  // that had its number did. The start is not asked: this one may have written the file before it
-  // could read its own, and would then wait for itself.
+  // This process holds its own lock for the repository, so the file was left behind. The start is
+  // not asked: this process may have written the file before it could read its own.
   if (holder.pid === own.pid) return answer('left-by-this-process')
   return answer((await processes.isStillRunning(holder, watch)) ? null : 'its-process-ended')
 }
@@ -119,7 +118,8 @@ export type GitMutationLockEvent =
       readonly holder: Holder | null
       readonly text: string
     }
-  | ({ readonly kind: 'not-locked' | 'not-released'; readonly lock: string } & Failure)
+  | ({ readonly kind: 'not-locked'; readonly lock: string } & Failure)
+  | ({ readonly kind: 'not-released'; readonly lock: string; readonly content: string } & Failure)
 
 /** What the mutation that asks for the lock tells the wait for it, and hears from it. */
 export interface GitMutationLockWaitSignals {
@@ -226,7 +226,7 @@ async function againstTheFile({ lock, own, watch, report }: Taking) {
 }
 
 /** Removes the lock file where it still says `content`, or says why it could not. */
-async function removeOwn(lock: string, content: string) {
+export async function removeOwnLockFile(lock: string, content: string) {
   // Only this process's own: a lock that was taken over is the other process's to give back.
   const held = await fs.readFile(lock, 'utf8').catch(failureOf)
   // A file that is there and cannot be read may still be this process's: not removed, not done.
@@ -237,17 +237,17 @@ async function removeOwn(lock: string, content: string) {
 /**
  * Gives the lock back. The mutation is done by now and its outcome must not turn on this, so it
  * never throws: a file that cannot be removed (one a scanner has open on Windows) is tried for
- * a few times, then left and reported. This process takes its own file over at its next mutation.
+ * a few times, then left and reported with what it says, for the caller to try for later.
  */
 async function giveBack({ lock, report }: Taking, content: string) {
-  let failure = await removeOwn(lock, content)
+  let failure = await removeOwnLockFile(lock, content)
   let triesLeft = RELEASE_TRIES - 1
   while (failure !== null && triesLeft > 0) {
     triesLeft -= 1
     await sleep(RELEASE_RETRY_MS)
-    failure = await removeOwn(lock, content)
+    failure = await removeOwnLockFile(lock, content)
   }
-  if (failure !== null) report({ kind: 'not-released', lock, ...failure })
+  if (failure !== null) report({ kind: 'not-released', lock, content, ...failure })
 }
 
 async function tryToTake(taking: Taking) {
