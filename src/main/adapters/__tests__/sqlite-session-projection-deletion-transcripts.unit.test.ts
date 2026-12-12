@@ -67,6 +67,7 @@ vi.mock('../../store/session-details', () => ({
   prepareSessionCheckpointRefCleanup: vi.fn(async () => undefined),
   listSessionWorktreeRefs: vi.fn(async () => []),
   clearSessionWorktree: vi.fn(async () => undefined),
+  forgetUnboundPendingWorktrees: vi.fn(async () => undefined),
   getBoundWorkspaceResource: vi.fn(async () => null),
 }))
 vi.mock('../../store/turn-checkpoints', () => ({}))

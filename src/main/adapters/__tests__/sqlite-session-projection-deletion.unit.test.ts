@@ -106,6 +106,7 @@ vi.mock('../../store/session-details', () => ({
     },
   ]),
   clearSessionWorktree: vi.fn(async () => undefined),
+  forgetUnboundPendingWorktrees: vi.fn(async () => undefined),
   commitSessionDeletion: commitSessionDeletionMock,
   getSessionDeletion: getSessionDeletionMock,
   abandonSessionDeletion: abandonSessionDeletionMock,

@@ -140,6 +140,27 @@ export async function clearSessionWorktree(id: SessionId) {
   )
 }
 
+/**
+ * Forgets managed worktrees that were planned, never made, and are bound to no Session. A
+ * pending Workspace is recorded in one transaction with its Session's binding and deleted with
+ * it, so one without a binding was left by a Session deletion from before that deleted it too.
+ */
+export async function forgetUnboundPendingWorktrees() {
+  await runStoreEffect(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      yield* sql`
+        DELETE FROM workspace_resources
+        WHERE kind = ${'managed-worktree'} AND lifecycle_state = ${'pending'}
+          AND NOT EXISTS (
+            SELECT 1 FROM session_workspace_bindings
+            WHERE workspace_id = workspace_resources.id
+          )
+      `
+    }),
+  )
+}
+
 /** All sessions' worktree paths, for orphan detection before removal. */
 export async function listSessionWorktreeRefs() {
   return runStoreEffect(

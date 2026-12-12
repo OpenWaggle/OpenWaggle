@@ -25,6 +25,7 @@ export {
   assignProvisionalSessionTitle,
   clearSessionWorktree,
   deleteSession,
+  forgetUnboundPendingWorktrees,
   getBoundWorkspaceResource,
   listSessionWorktreeRefs,
   setSessionAuthorizationMode,

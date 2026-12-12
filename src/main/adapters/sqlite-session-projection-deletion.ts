@@ -14,6 +14,7 @@ import type {
   abandonSessionDeletion,
   clearSessionWorktree,
   commitSessionDeletion,
+  forgetUnboundPendingWorktrees,
   getBoundWorkspaceResource,
   getSessionDeletion,
   getSessionDetail,
@@ -44,6 +45,7 @@ interface SessionDeletionStore extends Pick<
   readonly abandonSessionDeletion: typeof abandonSessionDeletion
   readonly clearSessionWorktree: typeof clearSessionWorktree
   readonly commitSessionDeletion: typeof commitSessionDeletion
+  readonly forgetUnboundPendingWorktrees: typeof forgetUnboundPendingWorktrees
   readonly getBoundWorkspaceResource: typeof getBoundWorkspaceResource
   readonly getSessionDeletion: typeof getSessionDeletion
   readonly getSessionDetail: typeof getSessionDetail
@@ -246,6 +248,12 @@ async function deleteSessionDurably(
 
 function recoverPendingDeletions(input: DeletionDependencies) {
   return Effect.promise(async () => {
+    /*
+     * A deletion from before the fix left its pending Workspace row, and the Host refuses to
+     * remove a worktree whose Workspace is not ready: with the row gone, the deletion that is
+     * still journaled finds no folder and ends.
+     */
+    await input.store.forgetUnboundPendingWorktrees()
     for (const id of await input.store.listPendingSessionDeletions()) {
       try {
         await deleteSessionDurably(input, id, true, {})

@@ -255,4 +255,69 @@ describe('deleting a Session whose worktree is not an ordinary one', () => {
     },
     TEST_TIMEOUT_MS,
   )
+
+  describe('left by a deletion from before that deleted the Workspace too', () => {
+    /** What that deletion left: the journal at its cleanup, the pending row, and no Session. */
+    async function leftByAnOldDeletion() {
+      const left = await sessionInWorktree('left', 'pending')
+      await runStoreEffect(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient
+          const now = Date.now()
+          yield* sql`
+            INSERT INTO session_deletion_operations (
+              session_id, phase, project_path, worktree_project_path, worktree_path,
+              created_at, updated_at
+            ) VALUES (
+              ${left.sessionId}, ${'checkpoint-ref-cleanup-pending'}, ${project}, ${project},
+              ${left.workingPath}, ${now}, ${now}
+            )
+          `
+          yield* sql`DELETE FROM session_workspace_bindings WHERE session_id = ${left.sessionId}`
+          yield* sql`DELETE FROM sessions WHERE id = ${left.sessionId}`
+        }),
+      )
+      return left
+    }
+
+    const recover = () =>
+      withRepository((repository) => repository.recoverPendingDeletions?.() ?? Effect.void)
+
+    it(
+      'is forgotten when the Host starts, and its deletion ends',
+      async () => {
+        await createProject(true)
+        const left = await leftByAnOldDeletion()
+        await expect(rowsOf(left.sessionId, left.workspaceId)).resolves.toEqual({
+          ...GONE,
+          workspace: 1,
+          journal: 1,
+        })
+
+        await recover()
+
+        await expect(rowsOf(left.sessionId, left.workspaceId)).resolves.toEqual(GONE)
+        expect(logged.lines).toEqual([])
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'leaves a planned worktree that a Session is bound to',
+      async () => {
+        await createProject(true)
+        const waiting = await sessionInWorktree('waiting', 'pending')
+
+        await recover()
+
+        await expect(rowsOf(waiting.sessionId, waiting.workspaceId)).resolves.toEqual({
+          session: 1,
+          binding: 1,
+          workspace: 1,
+          journal: 0,
+        })
+      },
+      TEST_TIMEOUT_MS,
+    )
+  })
 })
