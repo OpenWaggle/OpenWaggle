@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { compile } from 'tailwindcss'
+import tailwindAnimate from 'tailwindcss-animate'
 import { describe, expect, it } from 'vitest'
 import { collectTailwindSourceFiles } from '../vite/isolated-tailwind-source'
 
@@ -34,10 +35,11 @@ async function compileGlobals() {
           : require.resolve(id, { paths: [base] })
       return { path: file, base: path.dirname(file), content: readFileSync(file, 'utf8') }
     },
+    // globals.css loads one plugin.
     async loadModule(id, base) {
+      if (id !== 'tailwindcss-animate') throw new Error(`globals.css loads ${id}, not known here`)
       const file = require.resolve(id, { paths: [base] })
-      const loaded: unknown = require(file)
-      return { path: file, base: path.dirname(file), module: loaded }
+      return { path: file, base: path.dirname(file), module: tailwindAnimate }
     },
   })
 }
