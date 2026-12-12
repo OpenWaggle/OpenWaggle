@@ -26,13 +26,20 @@ export interface RefusalWorkspaces {
   }
 }
 
-/** The ref a checkout's HEAD file names, or null for a detached or unreadable HEAD. */
+/**
+ * The branch a checkout's HEAD names, or null for a detached or unreadable HEAD. A HEAD that is a
+ * link to its branch, as core.preferSymlinkRefs writes it, names it by where it leads.
+ */
 function branchInHeadFile(gitDir: string) {
-  const head = fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8').trim()
+  const file = path.join(gitDir, 'HEAD')
+  const head = fs.lstatSync(file).isSymbolicLink()
+    ? `${REF_LINE}${fs.readlinkSync(file)}`
+    : fs.readFileSync(file, 'utf8').trim()
   return head.startsWith(BRANCH_REF) ? head.slice(BRANCH_REF.length) : null
 }
 
-const BRANCH_REF = 'ref: refs/heads/'
+const REF_LINE = 'ref: '
+const BRANCH_REF = `${REF_LINE}refs/heads/`
 const GIT_DIR_LINE = 'gitdir: '
 
 /**
