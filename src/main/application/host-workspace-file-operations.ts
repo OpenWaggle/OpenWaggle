@@ -20,6 +20,7 @@ import { WorkspaceFileService } from '../ports/workspace-file-service'
 import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { assertBoundedDocumentEditWorkload } from '../utils/workspace-document-edit-workload'
 import { toWorkspaceFileReadWire } from '../utils/workspace-file-read-wire'
+import { answerFolderMissing } from './folder-missing-answer'
 import { authorizeHostUiWorkspaceProject } from './workspace-project-authorization'
 
 /**
@@ -99,19 +100,27 @@ const saved = (result: WorkspaceFileWriteResult | WorkspaceDocumentApplyResult) 
   result.status === 'saved'
 const always = () => true
 
+/** The Files panel's listing; a Session folder that is gone answers with the Host's sentence. */
 export function searchWorkspaceFilesOperation(
   rawProjectPath: unknown,
   rawQuery: unknown,
   rawLimit: unknown,
 ) {
-  return Effect.gen(function* () {
-    const channel = 'workspace-files:search'
-    const projectPath = yield* authorizedProject(channel, rawProjectPath)
-    const query = yield* decodeArgument(channel, workspaceQuerySchema, rawQuery)
-    const limit = yield* decodeArgument(channel, explorerResultLimitSchema, rawLimit)
-    const results = yield* (yield* WorkspaceFileService).searchFiles({ projectPath, query, limit })
-    return [...results]
-  })
+  return answerFolderMissing(
+    rawProjectPath,
+    Effect.gen(function* () {
+      const channel = 'workspace-files:search'
+      const projectPath = yield* authorizedProject(channel, rawProjectPath)
+      const query = yield* decodeArgument(channel, workspaceQuerySchema, rawQuery)
+      const limit = yield* decodeArgument(channel, explorerResultLimitSchema, rawLimit)
+      const results = yield* (yield* WorkspaceFileService).searchFiles({
+        projectPath,
+        query,
+        limit,
+      })
+      return [...results]
+    }),
+  )
 }
 
 export function searchWorkspaceContentOperation(

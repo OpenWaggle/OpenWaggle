@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
+import { isFolderMissingAnswer } from '@shared/utils/folder-missing'
 import { api } from '@/shared/lib/ipc'
 import { queryKeys } from './query-keys'
 
@@ -13,9 +14,12 @@ export function workspaceFilesQueryOptions(
     queryKey: queryKeys.workspaceFiles(projectPath, query, limit),
     enabled: projectPath !== null,
     staleTime: FILE_INDEX_STALE_TIME_MS,
-    queryFn: () => {
+    queryFn: async () => {
       if (!projectPath) throw new Error('Select a project to search files.')
-      return api.searchWorkspaceFiles(projectPath, query, limit)
+      const files = await api.searchWorkspaceFiles(projectPath, query, limit)
+      // The Files panel says why it lists nothing: the Session's folder no longer exists.
+      if (isFolderMissingAnswer(files)) throw new Error(files.message)
+      return files
     },
   })
 }

@@ -1,3 +1,4 @@
+import type { FolderMissingAnswer } from './folder-missing'
 import type { SyntaxResourceCatalog, SyntaxThemeImportPreview } from './syntax-resources'
 import type {
   WorkspaceAbsoluteFileExternalOpenInput,
@@ -42,7 +43,7 @@ export interface IpcWorkspaceFileInvokeChannelMap {
   }
   'workspace-files:search': {
     args: [projectPath: string, query: string, limit: number]
-    return: WorkspaceFileEntry[]
+    return: WorkspaceFileEntry[] | FolderMissingAnswer
   }
   'workspace-files:search-content': {
     args: [projectPath: string, query: string, limit: number]
