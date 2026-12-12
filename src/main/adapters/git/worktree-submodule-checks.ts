@@ -133,6 +133,34 @@ export function ignoredRepositoryRefusal(name: string) {
   )
 }
 
+/**
+ * What Git keeps in a checkout's own Git directory while an operation waits for the person, and
+ * how a sentence names that operation. Its state is deleted with the worktree, and a rebase
+ * stopped at a commit or a bisect leaves `git status` clean.
+ */
+const OPERATIONS = [
+  ['rebase-merge', 'a rebase'],
+  ['rebase-apply', 'a rebase or git am'],
+  ['MERGE_HEAD', 'a merge'],
+  ['CHERRY_PICK_HEAD', 'a cherry-pick'],
+  ['REVERT_HEAD', 'a revert'],
+  ['sequencer', 'a cherry-pick or revert'],
+  ['BISECT_START', 'a bisect'],
+] as const
+
+/** The operation the checkout whose Git directory is `gitDir` is in the middle of, or null. */
+async function operationInProgress(gitDir: string) {
+  const found = await Promise.all(
+    OPERATIONS.map(([entry]) =>
+      lstat(path.join(gitDir, entry)).then(
+        () => true,
+        () => false,
+      ),
+    ),
+  )
+  return OPERATIONS.find((_operation, index) => found[index])?.[1] ?? null
+}
+
 /** Whether a marked file of the submodule is on disk and is not what its index holds. */
 async function hasMarkedEdits(submodule: CheckedOutSubmodule) {
   if (submodule.marked === 'none') return false
@@ -141,7 +169,8 @@ async function hasMarkedEdits(submodule: CheckedOutSubmodule) {
 }
 
 /**
- * Why a checked-out submodule keeps the worktree, or null: uncommitted work in it, a file marked
+ * Why a checked-out submodule keeps the worktree, or null: uncommitted work in it, an operation
+ * such as a rebase it is in the middle of, a file marked
  * skip-worktree or assume-unchanged that is on disk and is not what its index holds (one a sparse
  * checkout left off the disk holds nothing), an ignored folder in it that holds a repository, or, in a repository deleted with the worktree, commits
  * only it holds or worktrees of its own. Throws when something cannot be read.
@@ -149,6 +178,13 @@ async function hasMarkedEdits(submodule: CheckedOutSubmodule) {
 export async function checkedOutSubmoduleRefusal(submodule: CheckedOutSubmodule) {
   const name = path.posix.normalize(submodule.path)
   if (submodule.checkout.dirty) return submoduleUncommittedRefusal(name)
+  const operation = await operationInProgress(submodule.checkout.gitDir)
+  if (operation !== null) {
+    return worktreeFailure(
+      'dirty-worktree',
+      `Submodule ${name} is in the middle of ${operation}. Finish or abort it, or force-remove to discard it.`,
+    )
+  }
   if (await hasMarkedEdits(submodule)) {
     return worktreeFailure(
       'dirty-worktree',
