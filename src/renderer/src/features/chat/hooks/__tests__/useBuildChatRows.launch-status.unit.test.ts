@@ -154,6 +154,16 @@ describe('buildChatRows after a failed launch', () => {
     expect(rows.find((row) => row.type === 'error')).toMatchObject({ error: cause })
   })
 
+  // Review C, round 8: a refused Retry gives the launch a new sentence, while the chat keeps the
+  // first failure's error, which came back as a second card under the launch card.
+  it('says the failure once after a refused Retry gave the launch a new sentence', () => {
+    const retried = { ...failed, errorMessage: 'The Session Host is not running.' }
+    const rows = rowsFor({ error: sentence, worktreeLaunch: retried })
+
+    expect(types(rows)).toContain('worktree-launch')
+    expect(types(rows)).not.toContain('error')
+  })
+
   it('keeps the error card while the launch runs or after it finished', () => {
     for (const status of ['running', 'complete'] as const) {
       const rows = rowsFor({ error: sentence, worktreeLaunch: { ...failed, status } })
