@@ -94,3 +94,7 @@ both apply, and reads the setting through the real store.
 
 **1.0 cleanup:** delete the `settings_store` row with key `defaultSessionEnvironmentMode`
 (`LEGACY_DEFAULT_WORKSPACE_KIND_SETTINGS_KEY`) in a migration, then drop the constant.
+
+## Deleting a Session whose worktree was never made (PR #610)
+
+- Deleting a Session bound to a pending managed Workspace (New worktree picked, never sent) journals no worktree and deletes the Workspace row in the transaction that deletes the Session's row, unless another Session is bound to it (`session-deletion-journal.ts`). Before PR #610 the planned folder was journaled, the Host's removal admission refused a Workspace that was not `ready`, and the delete failed after the row was gone. `commitSessionDeletion` also refuses a Session that alone holds a `materializing` or `releasing` worktree, and `recoverPendingDeletions` first deletes unbound pending managed Workspaces (a pending row is written and removed with its binding in one transaction, so an unbound one is a leftover).
