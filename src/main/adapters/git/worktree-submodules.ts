@@ -9,13 +9,9 @@ import {
   type ModulesRoot,
   repositoriesNotCheckedOut,
   submoduleFolder,
-  submoduleGit,
 } from './workspace-handoff-submodule-state'
-import {
-  submoduleUncommittedRefusal,
-  uncommittedWorkRefusal,
-  worktreeFailure,
-} from './worktree-failures'
+import { uncommittedWorkRefusal, worktreeFailure } from './worktree-failures'
+import { type CheckedOutSubmodule, checkedOutSubmoduleRefusal } from './worktree-submodule-checks'
 
 /*
  * The submodules checked out in a worktree, at every depth, and the submodule repositories that go
@@ -106,15 +102,6 @@ async function submodulesAt(top: WalkLevel) {
   return depths.reverse().flat()
 }
 
-interface CheckedOutSubmodule {
-  /** Its path from the worktree's top, through the submodules it is in. */
-  readonly path: string
-  readonly folder: string
-  readonly checkout: { readonly dirty: boolean; readonly gitDir: string }
-  /** Whether its repository goes with the worktree. */
-  readonly ownsRepository: boolean
-}
-
 /**
  * The `modules` folders removing the worktree deletes: its own Git directory's, and those of the
  * checked-out submodules whose repositories go with it and are not already in it, such as one
@@ -165,26 +152,6 @@ const UNREADABLE_SUBMODULES =
   'Its submodules could not be checked, so removing it could lose their work.'
 
 /**
- * What of its own the submodule's repository holds that no remote-tracking ref has, or null: a
- * stash, or a commit that a branch, a tag or only a reflog reaches. One process in the usual case;
- * a second tells a stash apart only when something was found.
- */
-async function ownCommits(folder: string) {
-  const git = (args: string[]) => submoduleGit(folder, args)
-  const own = await git(['rev-list', '--all', '--reflog', '--max-count=1', '--not', '--remotes'])
-  if (own.code === 0 && own.stdout.trim() === '') return null
-  // A repository that cannot be read is kept, as one that holds something is.
-  const stash = await git(['rev-parse', '--verify', '--quiet', 'refs/stash'])
-  return stash.code === 0 ? 'stash' : 'commits'
-}
-
-function ownCommitsSentence(name: string, kind: 'stash' | 'commits') {
-  return kind === 'stash'
-    ? `Submodule ${name} has stashed changes. Apply or drop them, or force-remove to discard them.`
-    : `Submodule ${name} has commits that are not on its remote. Push them, or force-remove to discard them.`
-}
-
-/**
  * Why a submodule repository no checkout uses keeps the worktree. Its folder may still hold edits
  * that nothing reads, such as after a checkout of a commit without it, so its work is not vouched
  * for, whatever its commits: as Git, removal keeps it unless the person forces it.
@@ -196,17 +163,18 @@ function notCheckedOutSentence(name: string) {
 /**
  * Why a worktree's submodules keep it, or null. `git worktree remove` refuses every worktree that
  * has a submodule checked out or a submodule repository, whatever is in it, so removal checks
- * them here and then forces Git: uncommitted work inside a checked-out one, commits that only its
- * repository holds, which is deleted with the worktree, and any submodule repository no checkout
- * uses. Git is forced only when every repository it deletes is a checked-out one found clean.
+ * them here and then forces Git: what a checked-out one holds that it would delete
+ * (`checkedOutSubmoduleRefusal`), and any submodule repository no checkout uses. Git is forced
+ * only when every repository it deletes is a checked-out one found clean. What cannot be read
+ * keeps the worktree.
  */
 async function submoduleWorkRefusal(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
   if (!walk.readable) return worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
   for (const submodule of walk.submodules) {
-    const name = path.posix.normalize(submodule.path)
-    if (submodule.checkout.dirty) return submoduleUncommittedRefusal(name)
-    const own = submodule.ownsRepository ? await ownCommits(submodule.folder) : null
-    if (own) return worktreeFailure('dirty-worktree', ownCommitsSentence(name, own))
+    const refusal = await checkedOutSubmoduleRefusal(submodule).catch(() =>
+      worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES),
+    )
+    if (refusal) return refusal
   }
   const [notCheckedOut] = walk.notCheckedOut
   return notCheckedOut

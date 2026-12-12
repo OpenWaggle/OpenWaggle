@@ -1,0 +1,75 @@
+import { readdir } from 'node:fs/promises'
+import path from 'node:path'
+import { isEnoent } from '@shared/utils/node-error'
+import { submoduleGit } from './workspace-handoff-submodule-state'
+import { submoduleUncommittedRefusal, worktreeFailure } from './worktree-failures'
+
+/*
+ * What keeps a worktree in one of its checked-out submodules. Removal forces Git past its refusal
+ * of every worktree with a submodule only when each submodule has the one shape known to be safe
+ * to delete (ADR 0060): anything else these checks find keeps the worktree, named.
+ */
+
+/** A submodule checked out in a worktree, at any depth. */
+export interface CheckedOutSubmodule {
+  /** Its path from the worktree's top, through the submodules it is in. */
+  readonly path: string
+  readonly folder: string
+  readonly checkout: { readonly dirty: boolean; readonly gitDir: string }
+  /** Whether its repository goes with the worktree. */
+  readonly ownsRepository: boolean
+}
+
+/**
+ * What of its own the submodule's repository holds that no remote-tracking ref has, or null: a
+ * stash, or a commit that a branch, a tag or only a reflog reaches. One process in the usual case;
+ * a second tells a stash apart only when something was found.
+ */
+async function ownCommits(folder: string) {
+  const git = (args: string[]) => submoduleGit(folder, args)
+  const own = await git(['rev-list', '--all', '--reflog', '--max-count=1', '--not', '--remotes'])
+  if (own.code === 0 && own.stdout.trim() === '') return null
+  // A repository that cannot be read is kept, as one that holds something is.
+  const stash = await git(['rev-parse', '--verify', '--quiet', 'refs/stash'])
+  return stash.code === 0 ? 'stash' : 'commits'
+}
+
+function ownCommitsSentence(name: string, kind: 'stash' | 'commits') {
+  return kind === 'stash'
+    ? `Submodule ${name} has stashed changes. Apply or drop them, or force-remove to discard them.`
+    : `Submodule ${name} has commits that are not on its remote. Push them, or force-remove to discard them.`
+}
+
+/**
+ * Whether a repository has worktrees of its own (`git worktree add` in the submodule): Git keeps
+ * each one's index, HEAD and submodule repositories under the repository's `worktrees` folder,
+ * which is deleted with it, and nothing else reads them. A stale entry counts too. A folder that
+ * cannot be read throws.
+ */
+async function hasWorktreesOfItsOwn(gitDir: string) {
+  const entries = await readdir(path.join(gitDir, 'worktrees')).catch((error: unknown) => {
+    if (isEnoent(error)) return []
+    throw error
+  })
+  return entries.length > 0
+}
+
+/**
+ * Why a checked-out submodule keeps the worktree, or null: uncommitted work in it, or, in a
+ * repository deleted with the worktree, commits only it holds or worktrees of its own. Throws
+ * when something cannot be read.
+ */
+export async function checkedOutSubmoduleRefusal(submodule: CheckedOutSubmodule) {
+  const name = path.posix.normalize(submodule.path)
+  if (submodule.checkout.dirty) return submoduleUncommittedRefusal(name)
+  if (!submodule.ownsRepository) return null
+  const own = await ownCommits(submodule.folder)
+  if (own) return worktreeFailure('dirty-worktree', ownCommitsSentence(name, own))
+  if (await hasWorktreesOfItsOwn(submodule.checkout.gitDir)) {
+    return worktreeFailure(
+      'dirty-worktree',
+      `Submodule ${name} has worktrees of its own. Remove them, or force-remove to discard them.`,
+    )
+  }
+  return null
+}
