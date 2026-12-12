@@ -21,8 +21,13 @@ const SOURCE_PLACEHOLDER = '@source "__OPENWAGGLE_TAILWIND_SOURCE__";'
 /** The utilities that take a colour, and the name after them. */
 const COLOUR_UTILITY =
   /^(?:text|bg|border(?:-[xytblrse])?|ring|ring-offset|outline|divide|fill|stroke|decoration|placeholder|caret|accent|from|via|to|shadow)-[a-z](?:[a-z0-9-]*[a-z0-9])?$/u
-/** CSS's own `box-sizing` and `ResizeObserver` values, which read like a border class. */
-const CSS_BOX_VALUES = new Set(['border-box', 'content-box', 'padding-box'])
+/**
+ * Whole words of string literals that read like a colour class and are not one. This is the place
+ * for them: CSS's own `box-sizing` and `ResizeObserver` values here, and any word a later change
+ * writes as a string, such as a kind named 'to-existing' or 'from-worktree', or a CSS property
+ * such as 'stroke-width' or 'border-radius'.
+ */
+const NOT_COLOUR_CLASSES = new Set(['border-box', 'content-box', 'padding-box'])
 
 async function compileGlobals() {
   const css = readFileSync(GLOBALS_CSS, 'utf8').replace(SOURCE_PLACEHOLDER, '')
@@ -86,7 +91,7 @@ function colourClassesInSource() {
   const classes = new Map<string, Set<string>>()
   for (const file of collectTailwindSourceFiles(PROJECT_ROOT)) {
     for (const word of literalWords(readFileSync(file, 'utf8'))) {
-      if (!COLOUR_UTILITY.test(word) || CSS_BOX_VALUES.has(word)) continue
+      if (!COLOUR_UTILITY.test(word) || NOT_COLOUR_CLASSES.has(word)) continue
       const files = classes.get(word) ?? new Set<string>()
       files.add(path.relative(PROJECT_ROOT, file))
       classes.set(word, files)
@@ -104,7 +109,11 @@ describe('the colour classes of the renderer', () => {
       .filter(([name]) => !new RegExp(`\\.${name}(?![\\w-])`, 'u').test(built))
       .map(([name, files]) => `${name} (${[...files].join(', ')})`)
 
-    expect(missing).toEqual([])
+    expect(
+      missing,
+      'These name no colour of globals.css or Tailwind. A word that only reads like a colour ' +
+        "class, such as 'to-existing' or 'stroke-width', goes in NOT_COLOUR_CLASSES.",
+    ).toEqual([])
   })
 
   it('sees a class that names no colour', async () => {
