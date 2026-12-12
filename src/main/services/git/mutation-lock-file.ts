@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { type GitMutationLockStop, gitMutationLockRefusal } from './mutation-lock-refusal.ts'
 import * as processes from './process-start.ts'
 
 type Holder = processes.ProcessRecord
@@ -24,8 +25,6 @@ const HEAD_FILE = 'HEAD'
 const POLL_MS = 50
 /** How often a lock that was there and is gone again is tried for before the next look waits. */
 const TRIES_AT_ONCE = 3
-const MINUTE_MS = 60_000
-const SECOND_MS = 1000
 const SHOWN_TEXT_LENGTH = 200
 
 /**
@@ -39,6 +38,7 @@ const MAYBE_PASSING = new Set(['EPERM', 'EACCES'])
 
 const worked = () => true
 const failed = () => false
+const done = () => null
 
 /** A file its creator has not written yet is empty for a moment; one that stays so is left over. */
 const UNWRITTEN_GRACE_MS = 10_000
@@ -72,17 +72,17 @@ async function leftOver(lock: string, text: string, own: Holder, watch: processe
  * Takes away a lock file that was read as `judged` and found left over. The file is moved aside
  * before it is deleted, and put back when it is not that one: another process took the lock over
  * in between. Answers `removed` when this took it away, `changed` when it was another file by
- * then, and `stuck` for one that cannot be moved, which is waited for like one that is held.
+ * then, and why it could not be moved for one that is stuck.
  */
 async function removeLeftOver(lock: string, judged: string) {
-  const answer = (outcome: 'removed' | 'changed' | 'stuck') => outcome
+  const answer = (outcome: 'removed' | 'changed') => outcome
   const now = await fs.readFile(lock, 'utf8').catch(() => null)
   if (now !== judged) return answer('changed')
   const aside = `${lock}.${randomUUID()}`
-  const moved = await fs.rename(lock, aside).then(worked, failed)
-  if (!moved) {
+  const stuck = await fs.rename(lock, aside).then(done, failureOf)
+  if (stuck !== null) {
     const still = await fs.readFile(lock, 'utf8').catch(() => null)
-    return answer(still === judged ? 'stuck' : 'changed')
+    return still === judged ? stuck : answer('changed')
   }
   const taken = await fs.readFile(aside, 'utf8').catch(() => null)
   if (taken !== judged) await fs.link(aside, lock).catch(() => undefined)
@@ -137,25 +137,22 @@ export function gitMutationLockFile(gitDir: string) {
   return path.join(gitDir, LOCK_FILE)
 }
 
-function duration(ms: number) {
-  const inMinutes = ms >= MINUTE_MS
-  const count = Math.round(ms / (inMinutes ? MINUTE_MS : SECOND_MS))
-  return `${String(count)} ${inMinutes ? 'minute' : 'second'}${count === 1 ? '' : 's'}`
-}
-
 const notLocked = () => Promise.resolve()
 
 /**
  * One try at the lock. `held`: another running process has it, and its file says `text` (nothing
  * when it cannot be read). `again`: the file was there and is gone, or was taken away, so the
  * lock can be tried for at once. `blocked`: the file cannot be made for a reason that passes.
- * `not-locked`: it cannot be made here at all.
+ * `not-locked`: it cannot be made here at all. `what` says which file stopped either: the lock
+ * that could not be made, or one this process left that could not be taken away.
  */
 type Attempt =
   | { readonly kind: 'taken'; readonly release: () => Promise<void> }
   | { readonly kind: 'held'; readonly text: string }
   | { readonly kind: 'again' }
-  | ({ readonly kind: 'blocked' | 'not-locked' } & Failure)
+  | ({ readonly kind: 'blocked' | 'not-locked'; readonly what: Stuck } & Failure)
+
+type Stuck = Exclude<GitMutationLockStop['kind'], 'held'>
 
 const attempt = (made: Attempt) => made
 
@@ -191,13 +188,13 @@ async function canWriteBeside(lock: string) {
   return made
 }
 
-/** What a failure to make the lock file means for the mutation. */
-async function afterFailure(lock: string, failure: Failure) {
-  if (PASSING.has(failure.code)) return attempt({ kind: 'blocked', ...failure })
+/** What a failure to make the lock file, or to take away this process's own, means for the mutation. */
+async function afterFailure(lock: string, failure: Failure, what: Stuck) {
+  if (PASSING.has(failure.code)) return attempt({ kind: 'blocked', what, ...failure })
   if (MAYBE_PASSING.has(failure.code) && (await canWriteBeside(lock))) {
-    return attempt({ kind: 'blocked', ...failure })
+    return attempt({ kind: 'blocked', what, ...failure })
   }
-  return attempt({ kind: 'not-locked', ...failure })
+  return attempt({ kind: 'not-locked', what, ...failure })
 }
 
 interface Taking {
@@ -217,7 +214,13 @@ async function againstTheFile({ lock, own, watch, report }: Taking) {
   const why = await leftOver(lock, text, own, watch)
   if (why === null) return attempt({ kind: 'held', text })
   const outcome = await removeLeftOver(lock, text)
-  if (outcome === 'stuck') return attempt({ kind: 'held', text })
+  if (typeof outcome !== 'string') {
+    // Another process's file is waited for like one that is held. This process's own is held by
+    // no one, and waiting for it is waiting for itself: what stops its removal is judged as what
+    // stops the lock from being made is.
+    if (why !== 'left-by-this-process') return attempt({ kind: 'held', text })
+    return afterFailure(lock, outcome, 'own-not-removed')
+  }
   if (outcome === 'removed') {
     const holder = processes.parseProcessRecord(text)
     report({ kind: 'taken-over', lock, why, holder, text: text.slice(0, SHOWN_TEXT_LENGTH) })
@@ -254,31 +257,16 @@ async function tryToTake(taking: Taking) {
   const content = JSON.stringify(taking.own)
   const failure = await createLock(taking.lock, content)
   if (failure === null) return attempt({ kind: 'taken', release: () => giveBack(taking, content) })
-  return failure.code === 'EEXIST' ? againstTheFile(taking) : afterFailure(taking.lock, failure)
+  if (failure.code === 'EEXIST') return againstTheFile(taking)
+  return afterFailure(taking.lock, failure, 'not-made')
 }
 
-/** The sentence of a mutation that stops trying for the lock, after `attempt`. */
-function refusal(input: {
-  readonly attempt: Attempt
-  readonly gitDir: string
-  readonly lock: string
-  readonly hostIsStopping: boolean
-  readonly waitLimitMs: number
-}) {
-  const { attempt, gitDir, lock, hostIsStopping, waitLimitMs } = input
-  if (attempt.kind === 'blocked') {
-    const tried = hostIsStopping
-      ? 'The Session Host was stopping, so this did not go on trying to make it.'
-      : `It was tried for ${duration(waitLimitMs)}.`
-    return `The lock that keeps other OpenWaggle processes out of the Git repository at ${gitDir} could not be made: ${attempt.reason}. ${tried} Nothing was changed. Try again.`
-  }
-  const holder = String(
-    processes.parseProcessRecord(attempt.kind === 'held' ? attempt.text : '')?.pid ?? 'unknown',
-  )
-  if (hostIsStopping) {
-    return `The Session Host was stopping, so this did not go on waiting for another OpenWaggle process (number ${holder}) that is changing the Git repository at ${gitDir}. Nothing was changed. Try again.`
-  }
-  return `Another OpenWaggle process (number ${holder}) is changing the Git repository at ${gitDir} and did not finish within ${duration(waitLimitMs)}. Try again when it has finished. If no other OpenWaggle is running, delete ${lock} and try again.`
+/** What stopped a mutation that gives up, after its last try. */
+function stopOf(last: Attempt) {
+  const stop = (what: GitMutationLockStop) => what
+  if (last.kind === 'blocked') return stop({ kind: last.what, reason: last.reason })
+  const text = last.kind === 'held' ? last.text : ''
+  return stop({ kind: 'held', holder: processes.parseProcessRecord(text)?.pid ?? null })
 }
 
 /**
@@ -291,8 +279,9 @@ function refusal(input: {
  * deleted on Windows) is tried for in the same way, and refused at the limit. Where it cannot be
  * made at all, the mutation runs without it and the caller is told, for its log: a folder that
  * is read-only, where Git cannot change the repository either, and a full disk, where a person
- * needs Revert all and a worktree's removal to work. A folder that is no Git directory has no
- * lock to take.
+ * needs Revert all and a worktree's removal to work. A lock file this process left that cannot
+ * be taken away is judged in the same two ways. A folder that is no Git directory has no lock
+ * to take.
  */
 export async function acquireGitMutationFileLock(
   gitDir: string,
@@ -316,7 +305,7 @@ export async function acquireGitMutationFileLock(
       const hostIsStopping = signals.isHostStopping?.() === true
       if (hostIsStopping || Date.now() >= deadline) {
         throw new GitMutationLockBusyError(
-          refusal({ attempt: last, gitDir, lock, hostIsStopping, waitLimitMs }),
+          gitMutationLockRefusal({ stop: stopOf(last), gitDir, lock, hostIsStopping, waitLimitMs }),
         )
       }
       await sleep(POLL_MS)
