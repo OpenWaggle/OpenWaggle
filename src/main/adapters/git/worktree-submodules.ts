@@ -15,6 +15,8 @@ import { uncommittedWorkRefusal, worktreeFailure } from './worktree-failures'
 import {
   type CheckedOutSubmodule,
   checkedOutSubmoduleRefusal,
+  folderHoldsSomething,
+  heldFolderRefusal,
   ignoredRepository,
   ignoredRepositoryRefusal,
   readSubmoduleIndex,
@@ -57,14 +59,17 @@ interface WalkLevel {
 }
 
 /**
- * A submodule, when it is checked out, and the level of the submodules in its own index, if any.
- * A checkout whose index cannot be read throws: what it holds would go unchecked.
+ * A submodule, when it is checked out, and the level of the submodules in its own index, if any;
+ * or the name of one with no checkout Git can read whose folder holds something (`held`). A
+ * checkout whose index cannot be read throws: what it holds would go unchecked.
  */
 async function readSubmodule(level: WalkLevel, submodulePath: string) {
   const folder = submoduleFolder(level.checkout, submodulePath)
   const checkout = await inspectSubmoduleCheckout(folder)
-  if (checkout === null) return null
   const name = path.posix.normalize(`${level.prefix}${submodulePath}`)
+  if (checkout === null) {
+    return (await folderHoldsSomething(folder)) ? { kind: 'held' as const, name } : null
+  }
   const index = await readSubmoduleIndex(folder)
   const submodule: CheckedOutSubmodule = {
     path: name,
@@ -75,7 +80,7 @@ async function readSubmodule(level: WalkLevel, submodulePath: string) {
     marked: index.marked,
   }
   const nested = index.submodulePaths
-  if (nested.length === 0) return { submodule, below: null }
+  if (nested.length === 0) return { kind: 'checked-out' as const, submodule, below: null }
   if (level.depth >= MAX_SUBMODULE_DEPTH) {
     throw new Error(`Submodule ${name} has submodules nested deeper than can be checked.`)
   }
@@ -86,7 +91,7 @@ async function readSubmodule(level: WalkLevel, submodulePath: string) {
     prefix: `${name}/`,
     depth: level.depth + 1,
   }
-  return { submodule, below }
+  return { kind: 'checked-out' as const, submodule, below }
 }
 
 /**
@@ -96,6 +101,7 @@ async function readSubmodule(level: WalkLevel, submodulePath: string) {
  */
 async function submodulesAt(top: WalkLevel) {
   const depths: CheckedOutSubmodule[][] = []
+  const held: string[] = []
   let levels: readonly WalkLevel[] = [top]
   while (levels.length > 0) {
     const reads = levels.flatMap((level) =>
@@ -104,11 +110,12 @@ async function submodulesAt(top: WalkLevel) {
     const found = await mapWithConcurrency(reads, SUBMODULE_READ_CONCURRENCY, (read) =>
       readSubmodule(read.level, read.submodulePath),
     )
-    const checkedOut = found.filter((entry) => entry !== null)
+    const checkedOut = found.flatMap((entry) => (entry?.kind === 'checked-out' ? [entry] : []))
+    held.push(...found.flatMap((entry) => (entry?.kind === 'held' ? [entry.name] : [])))
     depths.push(checkedOut.map((entry) => entry.submodule))
     levels = checkedOut.flatMap((entry) => (entry.below ? [entry.below] : []))
   }
-  return depths.reverse().flat()
+  return { submodules: depths.reverse().flat(), held }
 }
 
 /**
@@ -126,9 +133,17 @@ function modulesRoots(gitDir: string, submodules: readonly CheckedOutSubmodule[]
   return roots
 }
 
+const NONE = { submodules: [], held: [], notCheckedOut: [] } as const
+
+/** Whether removing the worktree would delete a submodule's checkout, folder or repository. */
+function hasSubmodules(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
+  return walk.submodules.length > 0 || walk.held.length > 0 || walk.notCheckedOut.length > 0
+}
+
 /**
- * The submodules checked out in a worktree at every depth, the deepest first, and the submodule
- * repositories that go with it and none of them uses (`modulesRoots`). `readable` is false when some
+ * The submodules checked out in a worktree at every depth, the deepest first, those with no
+ * checkout Git can read whose folder holds something (`held`), and the submodule repositories
+ * that go with it and none of them uses (`modulesRoots`). `readable` is false when some
  * checkout or repository could not be read: its work cannot be vouched for, so removal does not
  * force Git, which then refuses a worktree with a submodule. A worktree with neither answers none,
  * and Git decides on its own.
@@ -141,21 +156,21 @@ async function checkedOutSubmodules(worktreePath: string) {
     ])
     // A folder Git cannot read as a checkout has none of its own: Git decides on its own.
     if (gitDir === null && (listed === null || listed.length === 0)) {
-      return { submodules: [], notCheckedOut: [], readable: true }
+      return { ...NONE, readable: true }
     }
     if (gitDir === null) throw new Error('The worktree has no Git directory to read.')
     // An index that cannot be read may name submodules: what they hold is not vouched for.
     if (listed === null) throw new Error("The worktree's index could not be read.")
     const paths = listed
     const root = paths.length === 0 ? null : await checkoutRoot(worktreePath)
-    const submodules = root
+    const { submodules, held } = root
       ? await submodulesAt({ checkout: root, paths, removed: [root, gitDir], prefix: '', depth: 1 })
-      : []
+      : NONE
     const used = new Set(submodules.map((submodule) => submodule.checkout.gitDir))
     const notCheckedOut = await repositoriesNotCheckedOut(modulesRoots(gitDir, submodules), used)
-    return { submodules, notCheckedOut, readable: true }
+    return { submodules, held, notCheckedOut, readable: true }
   } catch {
-    return { submodules: [], notCheckedOut: [], readable: false }
+    return { ...NONE, readable: false }
   }
 }
 
@@ -185,7 +200,7 @@ async function submoduleWorkRefusal(
   walk: Awaited<ReturnType<typeof checkedOutSubmodules>>,
 ) {
   if (!walk.readable) return worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
-  if (walk.submodules.length === 0 && walk.notCheckedOut.length === 0) return null
+  if (!hasSubmodules(walk)) return null
   const unreadable = () => worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
   const refusals = await mapWithConcurrency(walk.submodules, SUBMODULE_READ_CONCURRENCY, (one) =>
     checkedOutSubmoduleRefusal(one).catch(unreadable),
@@ -193,6 +208,8 @@ async function submoduleWorkRefusal(
   // The first in the walk's order, deepest first, whichever was read first.
   const refusal = refusals.find((found) => found !== null)
   if (refusal) return refusal
+  const [held] = walk.held
+  if (held !== undefined) return heldFolderRefusal(held)
   const [notCheckedOut] = walk.notCheckedOut
   if (notCheckedOut) {
     return worktreeFailure('dirty-worktree', notCheckedOutSentence(notCheckedOut.name))
@@ -245,7 +262,7 @@ export async function checkWorktreeRemoval(
   // Unread submodules are not vouched for: Git is not forced, and refuses a worktree with one.
   if (!walk.readable) return { refusal: null, force: [] }
   const pastLock = payload.force === true && (await isLocked(worktreePath))
-  const noSubmodules = walk.submodules.length === 0 && walk.notCheckedOut.length === 0
+  const noSubmodules = !hasSubmodules(walk)
   if (!pastLock && noSubmodules) return { refusal: null, force: [] }
   const refusal =
     (await uncommittedWorkRefusal(worktreePath)) ?? (await submoduleWorkRefusal(worktreePath, walk))

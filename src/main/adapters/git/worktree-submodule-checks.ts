@@ -125,6 +125,28 @@ export async function ignoredRepository(folder: string) {
   return ignored.find((_name, index) => held[index]) ?? null
 }
 
+/**
+ * Whether a submodule's folder with no checkout Git can read holds anything. Git makes it empty
+ * for a submodule that is not checked out; a file put there, or a repository Git cannot open, is
+ * listed by nothing, and Git deletes it with the worktree. A folder that is not there holds
+ * nothing; one that cannot be read, or a file in its place, is taken to hold something.
+ */
+export async function folderHoldsSomething(folder: string) {
+  try {
+    return (await readdir(folder)).length > 0
+  } catch (error) {
+    return !isEnoent(error)
+  }
+}
+
+/** Why a submodule's folder that holds something with no checkout Git can read keeps the worktree. */
+export function heldFolderRefusal(name: string) {
+  return worktreeFailure(
+    'dirty-worktree',
+    `The folder of submodule ${name} holds files, but no checkout Git can read. Move them out, or force-remove to discard them.`,
+  )
+}
+
 /** Why an ignored folder that holds a repository keeps the worktree; `name` is from its top. */
 export function ignoredRepositoryRefusal(name: string) {
   return worktreeFailure(
