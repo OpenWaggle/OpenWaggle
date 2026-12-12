@@ -132,15 +132,18 @@ function modulesRoots(gitDir: string, submodules: readonly CheckedOutSubmodule[]
  */
 async function checkedOutSubmodules(worktreePath: string) {
   try {
-    const [paths, gitDir] = await Promise.all([
-      indexedSubmodulePaths(worktreePath),
-      // A folder Git cannot read as a checkout has none of its own: Git decides on its own.
+    const [listed, gitDir] = await Promise.all([
+      indexedSubmodulePaths(worktreePath, { required: true }).catch(() => null),
       checkoutGitDir(worktreePath).catch(() => null),
     ])
-    if (gitDir === null && paths.length === 0) {
+    // A folder Git cannot read as a checkout has none of its own: Git decides on its own.
+    if (gitDir === null && (listed === null || listed.length === 0)) {
       return { submodules: [], notCheckedOut: [], readable: true }
     }
     if (gitDir === null) throw new Error('The worktree has no Git directory to read.')
+    // An index that cannot be read may name submodules: what they hold is not vouched for.
+    if (listed === null) throw new Error("The worktree's index could not be read.")
+    const paths = listed
     const root = paths.length === 0 ? null : await checkoutRoot(worktreePath)
     const submodules = root
       ? await submodulesAt({ checkout: root, paths, removed: [root, gitDir], prefix: '', depth: 1 })
