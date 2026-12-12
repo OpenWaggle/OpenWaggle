@@ -52,7 +52,7 @@ function MissingWorktreeNotice({
 }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1 py-0.5">
-      <span className="text-status-error">{reason}</span>
+      <span className="text-error-text">{reason}</span>
       <Button
         variant="unstyled"
         type="button"

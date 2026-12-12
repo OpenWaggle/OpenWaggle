@@ -297,7 +297,7 @@ describe('a launch that failed after its worktree was made, for another reason',
     renderWithQueryClient(<WorktreeLaunchRow sessionId={SESSION} launch={launch} />, client)
 
     expect(screen.getByRole('region', { name: 'Worktree setup failed' })).toBeInTheDocument()
-    expect(screen.getByText(reason)).toHaveClass('text-status-error')
+    expect(screen.getByText(reason)).toHaveClass('text-error-text')
     expect(screen.queryByText('Worktree setup is accepted')).not.toBeInTheDocument()
     expect(screen.queryByText(/Retry to start the task/u)).not.toBeInTheDocument()
   })

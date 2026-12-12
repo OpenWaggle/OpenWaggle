@@ -248,13 +248,11 @@ function LaunchProgressCard({
           <WorktreeProgressSteps launch={launch} steps={steps} worktreeCreated={worktreeCreated} />
         </div>
         {displayErrorMessage && (
-          <p className={`mt-3 text-xs ${setup ? 'text-text-secondary' : 'text-status-error'}`}>
+          <p className={`mt-3 text-xs ${setup ? 'text-text-secondary' : 'text-error-text'}`}>
             {displayErrorMessage}
           </p>
         )}
-        {displayActionError && (
-          <p className="mt-3 text-xs text-status-error">{displayActionError}</p>
-        )}
+        {displayActionError && <p className="mt-3 text-xs text-error-text">{displayActionError}</p>}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <Button
             variant="unstyled"

@@ -19,3 +19,12 @@ describe('a launch step with a label that wraps', () => {
     expect(icon).toHaveClass('size-3.5', 'shrink-0')
   })
 })
+
+// QA round 20 (D20-1): `text-status-error` is no colour of the theme, so the cross was grey.
+describe('a failed launch step', () => {
+  it('draws its cross in the error colour', () => {
+    const { container } = render(<WorktreeStep label="Creating worktree" state="failed" />)
+
+    expect(container.querySelector('svg')).toHaveClass('text-error-text')
+  })
+})

@@ -11,7 +11,7 @@ function StepIcon({ state }: Pick<LaunchStepView, 'state'>) {
   if (state === 'active') {
     return <LoaderCircle aria-hidden="true" className={`${ICON} animate-spin text-progress`} />
   }
-  if (state === 'failed') return <X aria-hidden="true" className={`${ICON} text-status-error`} />
+  if (state === 'failed') return <X aria-hidden="true" className={`${ICON} text-error-text`} />
   if (state === 'waiting') {
     return <Hourglass aria-hidden="true" className={`${ICON} text-warning`} />
   }
