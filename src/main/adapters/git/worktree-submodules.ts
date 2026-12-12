@@ -156,8 +156,8 @@ function hasSubmodules(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
  * The submodules checked out in a worktree at every depth, the deepest first, those with no
  * checkout Git can read whose folder holds something (`held`), and the submodule repositories
  * that go with it and none of them uses (`modulesRoots`). `readable` is false when some
- * checkout or repository could not be read: its work cannot be vouched for, so removal does not
- * force Git, which then refuses a worktree with a submodule. A worktree with neither answers none,
+ * checkout or repository could not be read: its work cannot be vouched for, so removal keeps the
+ * worktree (`UNREADABLE_SUBMODULES`). A worktree with neither answers none,
  * and Git decides on its own.
  */
 async function checkedOutSubmodules(worktreePath: string) {
@@ -279,8 +279,10 @@ export async function checkWorktreeRemoval(
 ) {
   if (payload.force && !payload.lockOnly) return { refusal: null, force: ['--force', '--force'] }
   const walk = await checkedOutSubmodules(worktreePath)
-  // Unread submodules are not vouched for: Git is not forced, and refuses a worktree with one.
-  if (!walk.readable) return { refusal: null, force: [] }
+  // Unread submodules are not vouched for: kept, with the sentence Settings and validate give.
+  if (!walk.readable) {
+    return { refusal: worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES), force: [] }
+  }
   const pastLock = payload.force === true && (await isLocked(worktreePath))
   const noSubmodules = !hasSubmodules(walk)
   if (!pastLock && noSubmodules) return { refusal: null, force: [] }

@@ -7,6 +7,7 @@ import { REAL_GIT_TEST_TIMEOUT_MS } from './workspace-handoff-git.test-support'
 import {
   exists,
   gitDirOf,
+  LOCK_ONLY,
   type RemovalFixture,
   worktreeWithSubmodules,
 } from './worktree-submodule-removal.test-support'
@@ -36,9 +37,12 @@ describe('removing a worktree whose index cannot be read', () => {
       await expect(submoduleRemovalRefusal(worktree)).resolves.toBe(UNREADABLE)
       const validated = await validateGitWorktreeRemoval(repository, { path: worktree })
       expect(validated.ok).toBe(false)
-      await expect(removeGitWorktree(repository, { path: worktree })).resolves.toMatchObject({
-        ok: false,
-      })
+      // Review round 7 (A-P3): Remove says so too, not Git's own sentence with code unknown.
+      for (const payload of [{}, LOCK_ONLY]) {
+        await expect(
+          removeGitWorktree(repository, { path: worktree, ...payload }),
+        ).resolves.toMatchObject({ ok: false, code: 'dirty-worktree', message: UNREADABLE })
+      }
       await expect(exists(path.join(worktree, 'A', 'lib.txt'))).resolves.toBe(true)
     },
     REAL_GIT_TEST_TIMEOUT_MS,

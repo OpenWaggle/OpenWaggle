@@ -69,7 +69,7 @@ describe('removing a worktree whose modules folder holds more than checked-out r
 
       const result = await removeGitWorktree(repository, { path: worktree })
 
-      expect(result.ok).toBe(false)
+      expect(result).toMatchObject({ ok: false, code: 'dirty-worktree', message: UNREADABLE })
       const validated = await validateGitWorktreeRemoval(repository, { path: worktree })
       expect(validated.message).toBe(UNREADABLE)
       await expect(submoduleRemovalRefusal(worktree)).resolves.toBe(UNREADABLE)
