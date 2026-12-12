@@ -59,15 +59,19 @@ export function attentionLabel(attention: WorktreeAttention) {
 
 /** Why Automatic worktree removal kept a worktree that is past its days. */
 export function keptReasonLabel(reason: AutomaticWorktreeRemovalKeptReason) {
-  return match(reason)
-    .with('in-use', () => 'it is in use')
-    .with('uncommitted-changes', () => 'it has uncommitted changes')
-    .with('unpublished-commits', () => 'it has commits that are not on a remote')
-    .with('submodule-work', () => 'a submodule holds work that removing it would lose')
-    .with('cleanup-failed', () => 'its Workspace cleanup failed')
-    .with('locked', () => 'Git has it locked')
-    .with('unknown-state', () => 'Git could not report its changes')
-    .exhaustive()
+  return (
+    match(reason)
+      .with('in-use', () => 'it is in use')
+      .with('uncommitted-changes', () => 'it has uncommitted changes')
+      .with('unpublished-commits', () => 'it has commits that are not on a remote')
+      // Kept for any refusal of the allow-list, not only work in a submodule (an ignored folder
+      // holding a repository is one). The row's attention line above gives the refusal's sentence.
+      .with('submodule-work', () => 'Remove would refuse it for the reason above')
+      .with('cleanup-failed', () => 'its Workspace cleanup failed')
+      .with('locked', () => 'Git has it locked')
+      .with('unknown-state', () => 'Git could not report its changes')
+      .exhaustive()
+  )
 }
 
 /** The folder name, which is what a person recognises a worktree by. */

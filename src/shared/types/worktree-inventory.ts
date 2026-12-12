@@ -41,8 +41,11 @@ export type WorktreeAttention =
   /** Commits on its HEAD that no remote has. The branch is kept either way. */
   | { readonly kind: 'unpublished-commits'; readonly count: number }
   /**
-   * A checked-out submodule holds work that removing the worktree would lose: uncommitted changes,
-   * or commits that only its repository has. `message` is the sentence Remove refuses it with.
+   * Remove would refuse it for what removing it would lose beyond its own changes: work in a
+   * submodule (changes, commits or a stash only its repository has, worktrees of its own, an
+   * operation in progress, edits in marked files), a submodule folder with no checkout that holds
+   * files, an ignored or tracked folder that holds a repository, or something it cannot read. The
+   * name is older than most of these. `message` is the sentence Remove refuses it with.
    */
   | { readonly kind: 'submodule-work'; readonly message: string }
   | { readonly kind: 'cleanup-failed' }

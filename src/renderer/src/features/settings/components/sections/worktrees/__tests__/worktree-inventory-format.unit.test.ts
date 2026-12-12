@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { storageTotals } from '../WorktreeStorageCard'
-import { approximateSpace } from '../worktree-inventory-format'
+import { approximateSpace, keptReasonLabel } from '../worktree-inventory-format'
 
 const MEGABYTE = 1024 * 1024
 
@@ -31,5 +31,18 @@ describe('the storage headline', () => {
       measuring: 1,
       unreadable: 1,
     })
+  })
+})
+
+/*
+ * QA round 21: a worktree kept because an ignored folder holds a repository was "kept: a submodule
+ * holds work". The allow-list refuses for more than submodule work (an ignored or tracked folder
+ * with a repository, worktrees of its own, an operation in progress, marked edits, a folder with
+ * no checkout, something it cannot read), and the row's attention line above already gives the
+ * refusal's own sentence. The note points there and claims nothing of its own.
+ */
+describe('the note on a worktree automatic removal kept for what Remove would refuse', () => {
+  it('names no cause of its own', () => {
+    expect(keptReasonLabel('submodule-work')).toBe('Remove would refuse it for the reason above')
   })
 })
