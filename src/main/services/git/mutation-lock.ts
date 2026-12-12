@@ -7,6 +7,7 @@ import {
 } from './git-mutation-bounds'
 import {
   acquireGitMutationFileLock,
+  failureOf,
   GitMutationLockBusyError,
   type GitMutationLockEvent,
   removeOwnLockFile,
@@ -35,23 +36,35 @@ function tryForLeftLockLater(key: string, left: LeftLockFile, triesLeft: number)
   timer.unref()
 }
 
-async function tryForLeftLock(key: string, left: LeftLockFile, triesLeft: number) {
+const HOST_STOPPING = 'host-stopping'
+
+/** One later try: null once the file is gone, else why it is not, or that the Host stops. */
+async function removeLeftLock(key: string, left: LeftLockFile) {
   // A Host that stops leaves the file: once its process has ended, any process takes it over.
-  if (isGitHostDraining()) {
-    leftLockFiles.delete(leftLockId(left))
-    return
-  }
+  if (isGitHostDraining()) return HOST_STOPPING
   // In this process's own turn for the repository: a mutation of it that runs now holds a file
   // that says the same, and that one is not left over.
   const release = await acquireLockKey(mutationLocks, key, null)
-  // The removal answers its failure and never throws, so the turn is always given back.
-  const failure = await removeOwnLockFile(left.lock, left.content)
-  await release()
-  if (failure !== null && triesLeft > 1) {
+  try {
+    // The turn was waited for behind such a mutation, for as long as that ran.
+    return isGitHostDraining() ? HOST_STOPPING : await removeOwnLockFile(left.lock, left.content)
+  } catch (error) {
+    // Nothing waits for this try, so what it throws is one more failed try, and the turn is
+    // given back whatever happens: every later mutation of the repository waits for it.
+    return failureOf(error)
+  } finally {
+    await release()
+  }
+}
+
+async function tryForLeftLock(key: string, left: LeftLockFile, triesLeft: number) {
+  const failure = await removeLeftLock(key, left)
+  if (failure !== null && failure !== HOST_STOPPING && triesLeft > 1) {
     tryForLeftLockLater(key, left, triesLeft - 1)
     return
   }
   leftLockFiles.delete(leftLockId(left))
+  if (failure === HOST_STOPPING) return
   if (failure === null) {
     logger.info('A Git mutation lock file that a release left is gone', { lock: left.lock })
     return

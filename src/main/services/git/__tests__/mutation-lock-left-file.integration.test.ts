@@ -25,8 +25,11 @@ vi.mock('../git-mutation-bounds', async (importOriginal) => ({
 
 type FileSystem = typeof import('node:fs/promises')
 
-/** How often removing the lock file fails next, in place of the system, and how often it was tried. */
-const system = vi.hoisted(() => ({ failures: 0, tried: 0 }))
+/**
+ * How often removing the lock file fails next, in place of the system, and how often it was
+ * tried; and how often reading it throws next, as nothing in the system does.
+ */
+const system = vi.hoisted(() => ({ failures: 0, tried: 0, throws: 0 }))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<FileSystem & { readonly default: FileSystem }>()
@@ -39,7 +42,15 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     }
     return real.rm(file, options)
   }
-  return { ...real, rm, default: { ...real.default, rm } }
+  const readFile = new Proxy(real.readFile, {
+    apply: (read, self, args: unknown[]) => {
+      const isLock = String(args[0]).endsWith('openwaggle-mutation.lock')
+      if (!isLock || system.throws === 0) return Reflect.apply(read, self, args)
+      system.throws -= 1
+      throw new Error('thrown, as the test says')
+    },
+  })
+  return { ...real, rm, readFile, default: { ...real.default, rm, readFile } }
 })
 
 const logged = vi.hoisted(() => {
@@ -81,7 +92,7 @@ describe('a Git mutation lock file that a release left', () => {
     spawnSync('git', ['init', '--quiet', '-b', 'main', repository])
     lock = gitMutationLockFile(path.join(repository, '.git'))
     logged.lines.length = 0
-    Object.assign(system, { failures: 0, tried: 0 })
+    Object.assign(system, { failures: 0, tried: 0, throws: 0 })
     isStopping = false
     installGitDrainProbe(() => isStopping)
   })
@@ -166,6 +177,49 @@ describe('a Git mutation lock file that a release left', () => {
 
       expect(during).toEqual([{ there: true, tried: TRIES_AT_A_RELEASE }])
       await expect(isThere()).resolves.toBe(false)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  // The try waited for its turn behind a mutation, and the Host began to stop meanwhile.
+  it(
+    'is not tried for when the Session Host began to stop while the try waited for its turn',
+    async () => {
+      system.failures = TRIES_AT_A_RELEASE
+      await mutate()
+
+      await mutate(async () => {
+        await sleep(RETRY_MS * 3)
+        isStopping = true
+        // This mutation's own release leaves the file again, with the same text.
+        system.failures = TRIES_AT_A_RELEASE
+      })
+      await sleep(PAST_EVERY_RETRY_MS)
+
+      expect(system.tried).toBe(TRIES_AT_A_RELEASE * 2)
+      await expect(isThere()).resolves.toBe(true)
+      expect(logged.lines).not.toContainEqual(GONE)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  // A try that kept the turn would hold every later mutation of the repository in this process.
+  it(
+    'gives its turn back, and tries again, when the removal throws',
+    async () => {
+      system.failures = TRIES_AT_A_RELEASE
+      await mutate()
+      system.throws = 1
+      await vi.waitFor(() => expect(system.throws).toBe(0))
+      const stop = new AbortController()
+      const tooLate = sleep(PAST_EVERY_RETRY_MS * 10, 'still waits', { signal: stop.signal })
+
+      const next = await Promise.race([mutate(), tooLate.catch(() => 'still waits')])
+      stop.abort()
+
+      expect(next).toBe('done')
+      await vi.waitFor(() => expect(logged.lines).toContainEqual(GONE))
+      expect(logged.lines).not.toContainEqual(GAVE_UP)
     },
     TEST_TIMEOUT_MS,
   )
