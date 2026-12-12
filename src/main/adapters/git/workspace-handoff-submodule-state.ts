@@ -264,6 +264,21 @@ async function repositoriesIn(
   return found.flat()
 }
 
+/**
+ * Orders submodule names as a tree, by their parts and each part by its code units: `A`, then
+ * `A/N` inside it, then `A-b` and `B`. Each one comes right before those inside it, and the order
+ * is the same wherever it runs, as no folder listing nor locale is.
+ */
+function byNameOutermostFirst(left: ModuleRepository, right: ModuleRepository) {
+  const leftParts = left.name.split('/')
+  const rightParts = right.name.split('/')
+  for (let index = 0; index < Math.min(leftParts.length, rightParts.length); index += 1) {
+    const [a = '', b = ''] = [leftParts[index], rightParts[index]]
+    if (a !== b) return a < b ? -1 : 1
+  }
+  return leftParts.length - rightParts.length
+}
+
 /** A Git directory whose `modules` folder goes with a worktree, and how its submodules are named. */
 export interface ModulesRoot {
   readonly gitDir: string
@@ -275,7 +290,8 @@ export interface ModulesRoot {
  * The submodule repositories in the `modules` folders of `roots` that no checked-out submodule
  * uses (`used` holds their Git directories). Git keeps one there after `git submodule deinit`,
  * after `git rm`, and after a checkout of a commit without it, which may leave its folder and its
- * edits behind, and deletes it with the worktree, with its stash, branches and reflog.
+ * edits behind, and deletes it with the worktree, with its stash, branches and reflog. By name,
+ * each one before those inside it (`byNameOutermostFirst`).
  */
 export async function repositoriesNotCheckedOut(
   roots: readonly ModulesRoot[],
@@ -285,5 +301,9 @@ export async function repositoriesNotCheckedOut(
     roots.map((root) => repositoriesIn(path.join(root.gitDir, MODULES_FOLDER), root.prefix, 0)),
   )
   const byGitDir = new Map(found.flat().map((repository) => [repository.gitDir, repository]))
-  return [...byGitDir.values()].filter((repository) => !used.has(repository.gitDir))
+  // A folder lists its entries in another order on each platform (A first on macOS, B on Linux):
+  // sorted, removal names the same one everywhere.
+  return [...byGitDir.values()]
+    .filter((repository) => !used.has(repository.gitDir))
+    .toSorted(byNameOutermostFirst)
 }
