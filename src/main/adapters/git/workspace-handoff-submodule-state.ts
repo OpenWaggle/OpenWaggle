@@ -208,7 +208,7 @@ export function moduleGitDir(parentGitDir: string, name: string) {
 /** Folders deeper than this under a Git directory's `modules` are not read: the worktree is kept. */
 const MAX_MODULES_FOLDER_DEPTH = 64
 
-/** A submodule repository under the worktree's Git directory that no checkout uses. */
+/** A submodule repository in a `modules` folder that goes with a worktree. */
 interface ModuleRepository {
   /** Its Git directory. */
   readonly gitDir: string
@@ -249,28 +249,33 @@ async function repositoriesIn(
         const name = `${prefix}${entry.name}`
         if (!(await isRepository(child))) return repositoriesIn(child, `${name}/`, depth + 1)
         const below = await repositoriesIn(path.join(child, MODULES_FOLDER), `${name}/`, depth + 1)
-        return [...below, { gitDir: child, name }]
+        // The outer one first: checking it out brings back those inside it.
+        return [{ gitDir: child, name }, ...below]
       }),
   )
   return found.flat()
 }
 
-/**
- * The submodule repositories under a worktree's own Git directory that no checked-out submodule
- * uses (`used` holds their Git directories). Git keeps one there after `git submodule deinit`,
- * after `git rm`, and in a checkout of a commit without it, and deletes it with the worktree, with
- * its stash, branches and reflog.
- */
-export async function repositoriesNotCheckedOut(gitDir: string, used: ReadonlySet<string>) {
-  const found = await repositoriesIn(path.join(gitDir, MODULES_FOLDER), '', 0)
-  return found.filter((repository) => !used.has(repository.gitDir))
+/** A Git directory whose `modules` folder goes with a worktree, and how its submodules are named. */
+export interface ModulesRoot {
+  readonly gitDir: string
+  /** The path of the submodule it belongs to, ending in `/`, or empty for the worktree. */
+  readonly prefix: string
 }
 
 /**
- * Git in a repository no checkout uses. Its `core.worktree` may name a folder that is gone, which
- * stops every command, so the work tree is set to the repository itself, which nothing reads.
+ * The submodule repositories in the `modules` folders of `roots` that no checked-out submodule
+ * uses (`used` holds their Git directories). Git keeps one there after `git submodule deinit`,
+ * after `git rm`, and after a checkout of a commit without it, which may leave its folder and its
+ * edits behind, and deletes it with the worktree, with its stash, branches and reflog.
  */
-export function repositoryGit(gitDir: string) {
-  return (args: string[]) =>
-    runGit(gitDir, args, { env: { GIT_DIR: gitDir, GIT_WORK_TREE: gitDir } })
+export async function repositoriesNotCheckedOut(
+  roots: readonly ModulesRoot[],
+  used: ReadonlySet<string>,
+) {
+  const found = await Promise.all(
+    roots.map((root) => repositoriesIn(path.join(root.gitDir, MODULES_FOLDER), root.prefix, 0)),
+  )
+  const byGitDir = new Map(found.flat().map((repository) => [repository.gitDir, repository]))
+  return [...byGitDir.values()].filter((repository) => !used.has(repository.gitDir))
 }

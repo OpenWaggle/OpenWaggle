@@ -16,10 +16,10 @@ import { repositoryWithNestedSubmodules } from './workspace-handoff-submodule-ne
 const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
 const LOCK_ONLY = { force: true, lockOnly: true }
 
-const stashed = (name: string) =>
-  `Submodule ${name} is no longer checked out, and its repository has stashed changes.`
-const unpushed = (name: string) =>
-  `Submodule ${name} is no longer checked out, and its repository has commits that are not on its remote.`
+const notCheckedOut = (name: string) =>
+  `Submodule ${name} is no longer checked out. Check it out, or force-remove to discard it.`
+const stashed = notCheckedOut
+const unpushed = notCheckedOut
 
 /*
  * Review round 4 of #610 (B-P0). Removal forces Git past its refusal of a worktree with a
@@ -27,7 +27,8 @@ const unpushed = (name: string) =>
  * also refuses for any repository under `<worktree Git dir>/modules`, which is deleted with the
  * worktree: a submodule's repository stays there after `git submodule deinit`, after `git rm`,
  * and in a checkout of a commit without it. Its stash, branches and reflog were deleted without a
- * prompt. Removal now checks every repository there, checked out or not.
+ * prompt. Removal now keeps a worktree with any repository there that no checkout uses (review
+ * round 5, A-P0: its folder may still hold edits nothing reads), as Git does unless forced.
  */
 describe('removing a worktree with a submodule repository that is no longer checked out', () => {
   let temporaryRoot = ''
@@ -163,70 +164,31 @@ describe('removing a worktree with a submodule repository that is no longer chec
     ['beside one checked out', ['B']],
     ['with none checked out', ['--all']],
   ])(
-    'removes it when the repositories of submodules not checked out hold nothing, %s',
+    'keeps it while a repository of a submodule not checked out is left, even holding nothing, %s',
     async (_name, deinit) => {
       await worktreeWithTwoSubmodules()
       await git(worktree, ['submodule', 'deinit', '--quiet', ...deinit])
 
-      await expect(submoduleRemovalRefusal(worktree)).resolves.toBeNull()
-      await expect(prune()).resolves.toMatchObject({ status: 'ready-for-deletion' })
-      await expect(exists(worktree)).resolves.toBe(false)
-    },
-    REAL_GIT_TEST_TIMEOUT_MS,
-  )
-
-  it(
-    'removes a locked one whose submodules are not checked out and hold nothing, on a lock-only force',
-    async () => {
-      await worktreeWithTwoSubmodules()
-      await git(worktree, ['submodule', 'deinit', '--quiet', '--all'])
-      await git(repository, ['worktree', 'lock', worktree])
-
+      await expect(submoduleRemovalRefusal(worktree)).resolves.toContain('is no longer checked out')
+      await expect(prune()).resolves.toMatchObject({ status: 'retained' })
+      await expect(exists(worktree)).resolves.toBe(true)
+      // The person can still discard it.
       await expect(
-        removeGitWorktree(repository, { path: worktree, ...LOCK_ONLY }),
+        removeGitWorktree(repository, { path: worktree, force: true }),
       ).resolves.toMatchObject({ ok: true })
       await expect(exists(worktree)).resolves.toBe(false)
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
-  /** Sets `core.worktree` of submodule B's repository to a folder that is not there. */
-  async function pointAtMissingFolder(held: string) {
-    const config = path.join(held, 'config')
-    const missing = path.join(temporaryRoot, 'gone', 'B')
-    await fs.appendFile(config, `[core]\n\tworktree = ${missing}\n`)
-  }
-
   it(
-    'reads a repository whose core.worktree names a folder that is gone',
+    'removes it when every submodule repository is checked out and clean',
     async () => {
       await worktreeWithTwoSubmodules()
-      const held = await repositoryOf(inWorktree('B'))
-      await git(worktree, ['submodule', 'deinit', '--quiet', 'B'])
-      await pointAtMissingFolder(held)
 
       await expect(submoduleRemovalRefusal(worktree)).resolves.toBeNull()
-      await expect(removeGitWorktree(repository, { path: worktree })).resolves.toMatchObject({
-        ok: true,
-      })
-    },
-    REAL_GIT_TEST_TIMEOUT_MS,
-  )
-
-  it(
-    'keeps it when a repository that is not checked out cannot be read',
-    async () => {
-      await worktreeWithTwoSubmodules()
-      const held = await repositoryOf(inWorktree('B'))
-      await git(worktree, ['submodule', 'deinit', '--quiet', 'B'])
-      await fs.writeFile(path.join(held, 'HEAD'), 'not a ref\n')
-
-      for (const payload of [{}, LOCK_ONLY]) {
-        const result = await removeGitWorktree(repository, { path: worktree, ...payload })
-        expect(result).toMatchObject({ ok: false, code: 'dirty-worktree' })
-        expect(result.message).toContain('Submodule B is no longer checked out')
-      }
-      await expect(exists(held)).resolves.toBe(true)
+      await expect(prune()).resolves.toMatchObject({ status: 'ready-for-deletion' })
+      await expect(exists(worktree)).resolves.toBe(false)
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

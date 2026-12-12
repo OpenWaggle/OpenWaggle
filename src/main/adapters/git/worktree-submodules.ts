@@ -6,8 +6,8 @@ import {
   checkoutRoot,
   indexedSubmodulePaths,
   inspectSubmoduleCheckout,
+  type ModulesRoot,
   repositoriesNotCheckedOut,
-  repositoryGit,
   submoduleFolder,
   submoduleGit,
 } from './workspace-handoff-submodule-state'
@@ -18,10 +18,11 @@ import {
 } from './worktree-failures'
 
 /*
- * The submodules checked out in a worktree, at every depth, and the submodule repositories under
- * its Git directory that none of them uses. A nested submodule's repository lives under the
- * repository of the submodule it is in (`<worktree Git dir>/modules/A/modules/N`), so removing the
- * worktree deletes it too, with its stash, its branches and its reflog, checked out or not.
+ * The submodules checked out in a worktree, at every depth, and the submodule repositories that go
+ * with it and none of them uses. A nested submodule's repository lives under the repository of the
+ * submodule it is in (`<worktree Git dir>/modules/A/modules/N`, or `A/.git/modules/N` for a
+ * submodule whose repository is inside its folder), so removing the worktree deletes it too, with
+ * its stash, its branches and its reflog, checked out or not.
  */
 
 /**
@@ -115,8 +116,23 @@ interface CheckedOutSubmodule {
 }
 
 /**
+ * The `modules` folders removing the worktree deletes: its own Git directory's, and those of the
+ * checked-out submodules whose repositories go with it and are not already in it, such as one
+ * kept inside its own folder (`A/.git`).
+ */
+function modulesRoots(gitDir: string, submodules: readonly CheckedOutSubmodule[]) {
+  const modules = path.join(gitDir, 'modules')
+  const roots: ModulesRoot[] = [{ gitDir, prefix: '' }]
+  for (const submodule of submodules) {
+    if (!submodule.ownsRepository || isBelow(submodule.checkout.gitDir, modules)) continue
+    roots.push({ gitDir: submodule.checkout.gitDir, prefix: `${submodule.path}/` })
+  }
+  return roots
+}
+
+/**
  * The submodules checked out in a worktree at every depth, the deepest first, and the submodule
- * repositories under its Git directory that none of them uses. `readable` is false when some
+ * repositories that go with it and none of them uses (`modulesRoots`). `readable` is false when some
  * checkout or repository could not be read: its work cannot be vouched for, so removal does not
  * force Git, which then refuses a worktree with a submodule. A worktree with neither answers none,
  * and Git decides on its own.
@@ -137,7 +153,7 @@ async function checkedOutSubmodules(worktreePath: string) {
       ? await submodulesAt({ checkout: root, paths, removed: [root, gitDir], prefix: '', depth: 1 })
       : []
     const used = new Set(submodules.map((submodule) => submodule.checkout.gitDir))
-    const notCheckedOut = await repositoriesNotCheckedOut(gitDir, used)
+    const notCheckedOut = await repositoriesNotCheckedOut(modulesRoots(gitDir, submodules), used)
     return { submodules, notCheckedOut, readable: true }
   } catch {
     return { submodules: [], notCheckedOut: [], readable: false }
@@ -153,7 +169,8 @@ const UNREADABLE_SUBMODULES =
  * stash, or a commit that a branch, a tag or only a reflog reaches. One process in the usual case;
  * a second tells a stash apart only when something was found.
  */
-async function ownCommits(git: (args: string[]) => Promise<{ code: number; stdout: string }>) {
+async function ownCommits(folder: string) {
+  const git = (args: string[]) => submoduleGit(folder, args)
   const own = await git(['rev-list', '--all', '--reflog', '--max-count=1', '--not', '--remotes'])
   if (own.code === 0 && own.stdout.trim() === '') return null
   // A repository that cannot be read is kept, as one that holds something is.
@@ -167,34 +184,34 @@ function ownCommitsSentence(name: string, kind: 'stash' | 'commits') {
     : `Submodule ${name} has commits that are not on its remote. Push them, or force-remove to discard them.`
 }
 
-function notCheckedOutSentence(name: string, kind: 'stash' | 'commits') {
-  const held = `Submodule ${name} is no longer checked out, and its repository has`
-  return kind === 'stash'
-    ? `${held} stashed changes. Check it out to apply or drop them, or force-remove to discard them.`
-    : `${held} commits that are not on its remote. Check it out to push them, or force-remove to discard them.`
+/**
+ * Why a submodule repository no checkout uses keeps the worktree. Its folder may still hold edits
+ * that nothing reads, such as after a checkout of a commit without it, so its work is not vouched
+ * for, whatever its commits: as Git, removal keeps it unless the person forces it.
+ */
+function notCheckedOutSentence(name: string) {
+  return `Submodule ${name} is no longer checked out. Check it out, or force-remove to discard it.`
 }
 
 /**
  * Why a worktree's submodules keep it, or null. `git worktree remove` refuses every worktree that
- * has a submodule checked out, whatever is in it, so removal checks them here and then forces
- * Git: uncommitted work inside one, and commits that only its repository holds, which is deleted
- * with the worktree.
+ * has a submodule checked out or a submodule repository, whatever is in it, so removal checks
+ * them here and then forces Git: uncommitted work inside a checked-out one, commits that only its
+ * repository holds, which is deleted with the worktree, and any submodule repository no checkout
+ * uses. Git is forced only when every repository it deletes is a checked-out one found clean.
  */
 async function submoduleWorkRefusal(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
   if (!walk.readable) return worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
   for (const submodule of walk.submodules) {
     const name = path.posix.normalize(submodule.path)
     if (submodule.checkout.dirty) return submoduleUncommittedRefusal(name)
-    const own = submodule.ownsRepository
-      ? await ownCommits((args) => submoduleGit(submodule.folder, args))
-      : null
+    const own = submodule.ownsRepository ? await ownCommits(submodule.folder) : null
     if (own) return worktreeFailure('dirty-worktree', ownCommitsSentence(name, own))
   }
-  for (const repository of walk.notCheckedOut) {
-    const own = await ownCommits(repositoryGit(repository.gitDir))
-    if (own) return worktreeFailure('dirty-worktree', notCheckedOutSentence(repository.name, own))
-  }
-  return null
+  const [notCheckedOut] = walk.notCheckedOut
+  return notCheckedOut
+    ? worktreeFailure('dirty-worktree', notCheckedOutSentence(notCheckedOut.name))
+    : null
 }
 
 /** Why a worktree is kept: uncommitted work in it, or what its submodules hold. Null when nothing. */
