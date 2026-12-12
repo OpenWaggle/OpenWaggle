@@ -11,7 +11,12 @@ import {
   submoduleFolder,
 } from './workspace-handoff-submodule-state'
 import { uncommittedWorkRefusal, worktreeFailure } from './worktree-failures'
-import { type CheckedOutSubmodule, checkedOutSubmoduleRefusal } from './worktree-submodule-checks'
+import {
+  type CheckedOutSubmodule,
+  checkedOutSubmoduleRefusal,
+  ignoredRepository,
+  ignoredRepositoryRefusal,
+} from './worktree-submodule-checks'
 
 /*
  * The submodules checked out in a worktree, at every depth, and the submodule repositories that go
@@ -168,14 +173,24 @@ function notCheckedOutSentence(name: string) {
  * only when every repository it deletes is a checked-out one found clean. What cannot be read
  * keeps the worktree.
  */
-async function submoduleWorkRefusal(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
+async function submoduleWorkRefusal(
+  worktreePath: string,
+  walk: Awaited<ReturnType<typeof checkedOutSubmodules>>,
+) {
   if (!walk.readable) return worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
-  for (const submodule of walk.submodules) {
-    const refusal = await checkedOutSubmoduleRefusal(submodule).catch(() =>
-      worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES),
-    )
-    if (refusal) return refusal
-  }
+  if (walk.submodules.length === 0 && walk.notCheckedOut.length === 0) return null
+  const unreadable = () => worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
+  // Git refuses a worktree with a submodule whatever else it holds, so a repository the worktree
+  // ignores was safe from it too. Without a submodule, Git deletes it with the ignored files.
+  const ignored = await ignoredRepository(worktreePath).catch(() => undefined)
+  if (ignored === undefined) return unreadable()
+  if (ignored !== null) return ignoredRepositoryRefusal(ignored)
+  const refusals = await mapWithConcurrency(walk.submodules, SUBMODULE_READ_CONCURRENCY, (one) =>
+    checkedOutSubmoduleRefusal(one).catch(unreadable),
+  )
+  // The first in the walk's order, deepest first, whichever was read first.
+  const refusal = refusals.find((found) => found !== null)
+  if (refusal) return refusal
   const [notCheckedOut] = walk.notCheckedOut
   return notCheckedOut
     ? worktreeFailure('dirty-worktree', notCheckedOutSentence(notCheckedOut.name))
@@ -186,7 +201,7 @@ async function submoduleWorkRefusal(walk: Awaited<ReturnType<typeof checkedOutSu
 export async function keptWorkRefusal(worktreePath: string) {
   return (
     (await uncommittedWorkRefusal(worktreePath)) ??
-    (await submoduleWorkRefusal(await checkedOutSubmodules(worktreePath)))
+    (await submoduleWorkRefusal(worktreePath, await checkedOutSubmodules(worktreePath)))
   )
 }
 
@@ -210,7 +225,8 @@ export async function checkWorktreeRemoval(
   if (!walk.readable) return { refusal: null, force: [] }
   const noSubmodules = walk.submodules.length === 0 && walk.notCheckedOut.length === 0
   if (!payload.force && noSubmodules) return { refusal: null, force: [] }
-  const refusal = (await uncommittedWorkRefusal(worktreePath)) ?? (await submoduleWorkRefusal(walk))
+  const refusal =
+    (await uncommittedWorkRefusal(worktreePath)) ?? (await submoduleWorkRefusal(worktreePath, walk))
   return { refusal, force: payload.force ? ['--force', '--force'] : ['--force'] }
 }
 
@@ -223,7 +239,7 @@ export async function checkWorktreeRemoval(
  */
 export function submoduleRemovalRefusal(worktreePath: string) {
   return checkedOutSubmodules(worktreePath)
-    .then(submoduleWorkRefusal)
+    .then((walk) => submoduleWorkRefusal(worktreePath, walk))
     .then(
       (refusal) => refusal?.message ?? null,
       // A worktree whose submodules cannot be read is kept, as removal keeps it.

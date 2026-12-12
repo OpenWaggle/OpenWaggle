@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises'
+import { lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { isEnoent } from '@shared/utils/node-error'
 import { submoduleGit } from './workspace-handoff-submodule-state'
@@ -55,13 +55,54 @@ async function hasWorktreesOfItsOwn(gitDir: string) {
 }
 
 /**
- * Why a checked-out submodule keeps the worktree, or null: uncommitted work in it, or, in a
- * repository deleted with the worktree, commits only it holds or worktrees of its own. Throws
- * when something cannot be read.
+ * The first folder of a checkout that its ignore rules match whole and that holds a `.git`, a
+ * folder or a file, as its path from the checkout; null when there is none. Git lists neither
+ * such a repository nor what is in its folder, and deletes both with the worktree: a submodule
+ * left behind by a checkout of a commit without it, whose folder the project ignores, keeps its
+ * own commits and edits there. A repository deeper inside an ignored folder is not looked for:
+ * ignored files are deleted (ADR 0060). Untracked folders are not listed: `git status` reports
+ * them as uncommitted work.
+ */
+export async function ignoredRepository(folder: string) {
+  // One entry per ignored folder, not its files: the list stays short, and one too long to read
+  // fails, which keeps the worktree.
+  const listed = await submoduleGit(folder, [
+    ...['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
+  ])
+  if (listed.code !== 0) throw new Error(`Listing the ignored folders failed: ${listed.stderr}`)
+  const ignored = listed.stdout
+    .split('\0')
+    .filter((entry) => entry.endsWith('/'))
+    .map((entry) => entry.slice(0, -1))
+  const held = await Promise.all(
+    ignored.map((name) =>
+      lstat(path.join(folder, ...name.split('/'), '.git')).then(
+        () => true,
+        () => false,
+      ),
+    ),
+  )
+  return ignored.find((_name, index) => held[index]) ?? null
+}
+
+/** Why an ignored folder that holds a repository keeps the worktree; `name` is from its top. */
+export function ignoredRepositoryRefusal(name: string) {
+  return worktreeFailure(
+    'dirty-worktree',
+    `Ignored folder ${name} holds a Git repository of its own. Move it out of the worktree, or force-remove to discard it.`,
+  )
+}
+
+/**
+ * Why a checked-out submodule keeps the worktree, or null: uncommitted work in it, an ignored
+ * folder in it that holds a repository, or, in a repository deleted with the worktree, commits
+ * only it holds or worktrees of its own. Throws when something cannot be read.
  */
 export async function checkedOutSubmoduleRefusal(submodule: CheckedOutSubmodule) {
   const name = path.posix.normalize(submodule.path)
   if (submodule.checkout.dirty) return submoduleUncommittedRefusal(name)
+  const ignored = await ignoredRepository(submodule.folder)
+  if (ignored !== null) return ignoredRepositoryRefusal(`${name}/${ignored}`)
   if (!submodule.ownsRepository) return null
   const own = await ownCommits(submodule.folder)
   if (own) return worktreeFailure('dirty-worktree', ownCommitsSentence(name, own))

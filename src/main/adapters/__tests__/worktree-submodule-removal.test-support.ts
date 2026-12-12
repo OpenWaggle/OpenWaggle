@@ -4,7 +4,12 @@ import { expect } from 'vitest'
 import { pruneSessionWorktree } from '../../services/git/session-worktree-prune'
 import { removeGitWorktree, validateGitWorktreeRemoval } from '../git/worktree'
 import { submoduleRemovalRefusal } from '../git/worktree-submodules'
-import { addSubmodule, createHandoffRepository, git } from './workspace-handoff-git.test-support'
+import {
+  addSubmodule,
+  createHandoffRepository,
+  git,
+  gitAsTester,
+} from './workspace-handoff-git.test-support'
 
 /** Lets the test's own setup clone a submodule from a folder. */
 export const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
@@ -26,6 +31,16 @@ export async function worktreeWithSubmodules(...names: string[]) {
   await git(worktree, [...FROM_A_FOLDER, 'submodule', 'update', '--init', '--recursive'])
   const fixture: RemovalFixture = { temporaryRoot, repository, worktree }
   return fixture
+}
+
+/** A repository at `<temporaryRoot>/<name>-origin` with `lib.txt` committed, to clone from. */
+export async function originRepository(temporaryRoot: string, name: string) {
+  const created = path.join(temporaryRoot, `${name}-origin`)
+  await git(temporaryRoot, ['init', '-b', 'main', created])
+  await fs.writeFile(path.join(created, 'lib.txt'), 'one\n')
+  await git(created, ['add', '.'])
+  await gitAsTester(created, ['commit', '-m', 'one'])
+  return created
 }
 
 /** Whether anything is at `target`, a dangling link included. */
