@@ -4,6 +4,7 @@ import { isEnoent } from '@shared/utils/node-error'
 import { runGit, type RunGitOptions } from './run-git'
 import { missingFilterPrograms, missingFilterSentence } from './workspace-handoff-required-filters'
 import { nulSeparatedEntries, streamGit } from './stream-git'
+import { readableName } from './unreadable-name'
 
 /** The mode of a tree entry that names a submodule's commit. */
 const GITLINK_ENTRY_PREFIX = '160000 commit '
@@ -261,7 +262,7 @@ async function repositoriesIn(
   const found = await Promise.all(
     entries.map(async (entry) => {
       const child = path.join(folder, entry.name)
-      const name = `${prefix}${entry.name}`
+      const name = `${prefix}${readableName(entry.name, 'Modules entry')}`
       if (!entry.isDirectory()) {
         throw new Error(`${child} is in a modules folder and is no submodule repository.`)
       }

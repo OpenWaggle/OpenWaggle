@@ -1,6 +1,7 @@
 import { parseJsonUnknown, safeDecodeUnknown, Schema, type SchemaType } from '@shared/schema'
 import { runGit } from './run-git'
 import { nulSeparatedEntries, streamGit } from './stream-git'
+import { UNREADABLE_NAME } from './unreadable-name'
 
 /*
  * What a person told Git about single files of a checkout, which no tree holds: a new file Git
@@ -25,7 +26,6 @@ export type IndexFlags = SchemaType<typeof flagsSchema>
 const ASSUMED_UNCHANGED = /^[a-z]$/u
 const SKIPPED = /^[Ss]$/u
 /** A name that is not valid UTF-8 was read with this in place of its bytes, and cannot be named. */
-const UNREADABLE_NAME = '\uFFFD'
 
 function readFailure(what: string, stderr: string) {
   return new Error(`Reading the ${what} failed: ${stderr.trim() || 'Git returned an error.'}`)

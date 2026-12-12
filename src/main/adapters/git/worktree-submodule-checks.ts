@@ -4,6 +4,7 @@ import { errorCode, isEnoent } from '@shared/utils/node-error'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { nulSeparatedEntries, streamGit } from './stream-git'
 import { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
+import { readableName, UNREADABLE_NAME } from './unreadable-name'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 import { ownRepositoryRefusal } from './worktree-submodule-own-commits'
 import { submoduleUncommittedRefusal, worktreeFailure } from './worktree-failures'
@@ -35,8 +36,6 @@ export interface CheckedOutSubmodule {
 const MARKED = /^[a-zS]$/u
 /** The mode of an index entry that names a submodule's commit. */
 const GITLINK_MODE = '160000 '
-/** A name that is not valid UTF-8 was read with this in place of its bytes. */
-const UNREADABLE_NAME = '\uFFFD'
 /** What `git ls-files -v` puts between an entry's mark and the rest of it. */
 const MARK_LENGTH = 'H '.length
 
@@ -57,6 +56,7 @@ function addFoldersOf(entryPath: string, folders: Set<string>) {
  */
 export async function readSubmoduleIndex(folder: string) {
   const submodulePaths: string[] = []
+  const unreadable: string[] = []
   const folders = new Set<string>()
   let marked: CheckedOutSubmodule['marked'] = 'none'
   const entries = nulSeparatedEntries((entry) => {
@@ -65,13 +65,17 @@ export async function readSubmoduleIndex(folder: string) {
     }
     const entryPath = entry.slice(entry.indexOf('\t') + 1)
     addFoldersOf(entryPath, folders)
-    if (entry.startsWith(GITLINK_MODE, MARK_LENGTH)) submodulePaths.push(entryPath)
+    if (!entry.startsWith(GITLINK_MODE, MARK_LENGTH)) return
+    // A submodule whose name is not UTF-8 would read as missing, its folder as empty.
+    if (entryPath.includes(UNREADABLE_NAME)) unreadable.push(entryPath)
+    submodulePaths.push(entryPath)
   })
   const listed = await streamGit(folder, ['ls-files', '--stage', '-v', '-z'], (chunk) =>
     entries.push(chunk),
   )
   entries.end()
   if (listed.code !== 0) throw new Error(`Listing the submodules failed: ${listed.stderr.trim()}`)
+  for (const name of unreadable) readableName(name, 'Submodule')
   return { submodulePaths, marked, trackedFolders: [...folders] }
 }
 
@@ -94,7 +98,7 @@ export async function ignoredRepository(folder: string) {
   const ignored = listed.stdout
     .split('\0')
     .filter((entry) => entry.endsWith('/'))
-    .map((entry) => entry.slice(0, -1))
+    .map((entry) => readableName(entry.slice(0, -1), 'Ignored folder'))
   const held = await Promise.all(
     ignored.map((name) =>
       lstat(path.join(folder, ...name.split('/'), '.git')).then(
@@ -117,6 +121,7 @@ const TRACKED_FOLDER_LOOKS = 16
  * worktree. A `.git` that cannot be looked for throws.
  */
 export async function trackedRepository(folder: string, trackedFolders: readonly string[]) {
+  for (const name of trackedFolders) readableName(name, 'Tracked folder')
   const held = await mapWithConcurrency(trackedFolders, TRACKED_FOLDER_LOOKS, (name) =>
     lstat(path.join(folder, ...name.split('/'), '.git')).then(
       () => true,
