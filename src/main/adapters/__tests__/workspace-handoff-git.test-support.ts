@@ -61,7 +61,13 @@ export async function handOffToNewWorktree(input: {
   return target
 }
 
-const TEST_IDENTITY = ['-c', 'user.name=OpenWaggle Test', '-c', 'user.email=test@openwaggle.local']
+/** `-c` options giving Git the tester's identity, which a runner's Git may not have at all. */
+export const TEST_IDENTITY = [
+  '-c',
+  'user.name=OpenWaggle Test',
+  '-c',
+  'user.email=test@openwaggle.local',
+]
 
 /** Runs Git in a submodule of the test repository, which has no identity of its own. */
 export function gitAsTester(cwd: string, args: string[]) {

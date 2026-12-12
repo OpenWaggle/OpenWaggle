@@ -37,9 +37,13 @@ describe('removing a worktree whose modules folder holds more than checked-out r
       const gitDir = await gitDirOf(submodule)
       await fs.writeFile(path.join(submodule, 'lib.txt'), 'mine\n')
       await gitAsTester(submodule, ['stash', '--quiet'])
-      await git(submodule, ['config', 'core.preferSymlinkRefs', 'true'])
       await git(submodule, ['switch', '--quiet', 'main'])
       await git(submodule, ['pack-refs', '--all'])
+      // As `core.preferSymlinkRefs` writes HEAD, made by hand: a Git that no longer honours the
+      // setting would leave a file, and the test would not be about a link.
+      await fs.rm(path.join(gitDir, 'HEAD'))
+      await fs.symlink('refs/heads/main', path.join(gitDir, 'HEAD'))
+      await expect(git(submodule, ['symbolic-ref', 'HEAD'])).resolves.toBe('refs/heads/main')
       await git(fixture.worktree, ['submodule', 'deinit', '--quiet', 'B'])
       const head = await fs.lstat(path.join(gitDir, 'HEAD'))
       expect(head.isSymbolicLink()).toBe(true)

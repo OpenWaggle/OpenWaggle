@@ -2,8 +2,9 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runGit } from '../git/run-git'
-import { git, REAL_GIT_TEST_TIMEOUT_MS } from './workspace-handoff-git.test-support'
+import { git, REAL_GIT_TEST_TIMEOUT_MS, TEST_IDENTITY } from './workspace-handoff-git.test-support'
 import {
+  exists,
   expectKept,
   gitDirOf,
   type RemovalFixture,
@@ -31,14 +32,18 @@ describe('removing a worktree whose submodule is in the middle of an operation',
     async () => {
       fixture = await worktreeWithSubmodules('A')
       const submodule = path.join(fixture.worktree, 'A')
-      // `--exec false` stops after replaying its one commit where it was, clean.
-      const stopped = await runGit(submodule, ['rebase', '--exec', 'false', '--root'])
+      // `--exec false` stops after replaying its one commit where it was, clean. Replaying writes
+      // a commit, so Git needs an identity; without one it fails before the rebase starts.
+      const stopped = await runGit(submodule, [
+        ...TEST_IDENTITY,
+        ...['rebase', '--exec', 'false', '--root'],
+      ])
       expect(stopped.code).not.toBe(0)
+      const rebasing = path.join(await gitDirOf(submodule), 'rebase-merge')
+      await expect(exists(rebasing), stopped.stderr).resolves.toBe(true)
       await expect(git(submodule, ['status', '--porcelain'])).resolves.toBe('')
 
-      await expectKept(fixture, inTheMiddleOf('A', 'a rebase'), [
-        path.join(await gitDirOf(submodule), 'rebase-merge'),
-      ])
+      await expectKept(fixture, inTheMiddleOf('A', 'a rebase'), [rebasing])
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
@@ -49,10 +54,10 @@ describe('removing a worktree whose submodule is in the middle of an operation',
       fixture = await worktreeWithSubmodules('A')
       const submodule = path.join(fixture.worktree, 'A')
       await git(submodule, ['bisect', 'start'])
+      const bisecting = path.join(await gitDirOf(submodule), 'BISECT_START')
+      await expect(exists(bisecting)).resolves.toBe(true)
 
-      await expectKept(fixture, inTheMiddleOf('A', 'a bisect'), [
-        path.join(await gitDirOf(submodule), 'BISECT_START'),
-      ])
+      await expectKept(fixture, inTheMiddleOf('A', 'a bisect'), [bisecting])
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
