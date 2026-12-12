@@ -1,4 +1,4 @@
-import { readdir, realpath } from 'node:fs/promises'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { GitWorktreeMutationFailure } from '@shared/types/git'
 import { runGit } from './run-git'
@@ -42,6 +42,23 @@ async function isRegisteredWorktree(projectPath: string, worktreePath: string) {
   return false
 }
 
+/**
+ * The nearest folder above `folder` that is there, when it is a file instead: Git cannot make
+ * the worktree's folder inside it. Null when that nearest one is a folder.
+ */
+async function fileOnTheWay(folder: string) {
+  for (
+    let above = path.dirname(folder);
+    above !== path.dirname(above);
+    above = path.dirname(above)
+  ) {
+    // Through a symbolic link, as Git makes the folders; ENOENT or ENOTDIR: look further up.
+    const found = await stat(above).catch(() => null)
+    if (found) return found.isDirectory() ? null : above
+  }
+  return null
+}
+
 /** Whether something is at `folder` that a new worktree cannot take: a file, or a folder in use. */
 async function isTaken(folder: string) {
   try {
@@ -71,6 +88,13 @@ export async function createFailure(input: {
     return worktreeFailure('base-ref-not-found', said || 'Base ref not found.')
   }
   const absolute = path.resolve(input.projectPath, input.worktreePath)
+  const blocker = await fileOnTheWay(absolute)
+  if (blocker !== null) {
+    return worktreeFailure(
+      'worktree-path-blocked',
+      `${blocker} is a file, where the worktree needs a folder.`,
+    )
+  }
   const registered = await isRegisteredWorktree(input.projectPath, input.worktreePath)
   if (registered === true || (await isTaken(absolute))) {
     return worktreeFailure('worktree-exists', said || 'Worktree path already exists.')

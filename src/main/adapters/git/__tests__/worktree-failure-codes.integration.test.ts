@@ -89,6 +89,23 @@ describe.each([
       REAL_GIT_TEST_TIMEOUT_MS,
     )
 
+    // QA round 20: with ~/.openwaggle/worktrees/<project> a plain file, the launch card said
+    // worktree-exists, since reading the new folder failed with ENOTDIR as it does for a file.
+    it(
+      'answers worktree-path-blocked, naming the file, when a folder on the way is a file',
+      async () => {
+        await fs.writeFile(beside('root'), 'not a folder\n')
+
+        const created = await create(path.join('root', 'w'), 'feat')
+
+        expect(created).toMatchObject({ ok: false, code: 'worktree-path-blocked' })
+        expect(created.ok ? '' : created.message).toBe(
+          `${beside('root')} is a file, where the worktree needs a folder.`,
+        )
+      },
+      REAL_GIT_TEST_TIMEOUT_MS,
+    )
+
     it(
       'answers worktree-exists for the path of a worktree that is already there',
       async () => {

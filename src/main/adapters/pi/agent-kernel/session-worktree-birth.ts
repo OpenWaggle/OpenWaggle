@@ -221,6 +221,12 @@ async function createSessionWorktree(input: {
   if (!result.ok) {
     // A refusal that is a sentence already ends with its own full stop.
     const why = result.message.replace(/\.$/u, '')
+    if (result.code === 'worktree-path-blocked') {
+      // The file is outside the repository: there is no repository state to fix.
+      throw new Error(
+        `Could not create a worktree for this session: ${why}. Move or rename that file, or switch this session to Local mode.`,
+      )
+    }
     throw new Error(
       `Could not create a worktree for this session (${result.code}): ${why}. Fix the repository state or switch this session to Local mode.`,
     )

@@ -180,18 +180,23 @@ describe('ensureSessionWorktreeProjectPath', () => {
     expect(setSessionWorktreeMock).not.toHaveBeenCalled()
   })
 
-  it('says why the worktree could not be created, as one sentence after the other', async () => {
-    createGitWorktreeMock.mockResolvedValue({
-      ok: false,
-      code: 'unknown',
-      message:
-        'The files kept with Git LFS could not be given their content in the new worktree: ENOSPC: no space left on device. The worktree was removed again.',
-    })
+  it.each([
+    [
+      'unknown',
+      'The files kept with Git LFS could not be given their content in the new worktree: ENOSPC: no space left on device. The worktree was removed again.',
+      'Could not create a worktree for this session (unknown): The files kept with Git LFS could not be given their content in the new worktree: ENOSPC: no space left on device. The worktree was removed again. Fix the repository state or switch this session to Local mode.',
+    ],
+    // QA round 20: a file at the worktrees folder is no repository state to fix.
+    [
+      'worktree-path-blocked',
+      '/home/me/.openwaggle/worktrees/app is a file, where the worktree needs a folder.',
+      'Could not create a worktree for this session: /home/me/.openwaggle/worktrees/app is a file, where the worktree needs a folder. Move or rename that file, or switch this session to Local mode.',
+    ],
+  ] as const)('says why the worktree could not be created (%s)', async (code, message, said) => {
+    createGitWorktreeMock.mockResolvedValue({ ok: false, code, message })
     await expect(
       ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' })),
-    ).rejects.toThrow(
-      'Could not create a worktree for this session (unknown): The files kept with Git LFS could not be given their content in the new worktree: ENOSPC: no space left on device. The worktree was removed again. Fix the repository state or switch this session to Local mode.',
-    )
+    ).rejects.toThrow(said)
     expect(setSessionWorktreeMock).not.toHaveBeenCalled()
   })
 
