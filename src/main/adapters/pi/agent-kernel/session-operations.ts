@@ -75,11 +75,17 @@ export async function getPiContextUsage(
   )
 }
 
-/** The commands the Session's Pi extensions register, which the slash menu lists. */
+/**
+ * The commands the Session's Pi extensions register, which the slash menu lists. A Session whose
+ * folder is gone loads no extensions there, so only a Run's own commands remain (QA round 21).
+ */
 export async function getPiExtensionCommands(
   input: AgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
 ) {
-  return withRunExtensionCommands(input.session.id, await readPiSession(input, piExtensionCommands))
+  const loaded = sessionWorkingFolderMissing(input.session)
+    ? []
+    : await readPiSession(input, piExtensionCommands)
+  return withRunExtensionCommands(input.session.id, loaded)
 }
 
 /**

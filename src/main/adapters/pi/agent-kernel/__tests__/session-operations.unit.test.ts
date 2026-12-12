@@ -9,6 +9,7 @@ import {
   compactPiSession,
   forkPiSession,
   getPiContextUsage,
+  getPiExtensionCommands,
   getPiSessionSnapshot,
   navigatePiSessionTree,
 } from '../session-operations'
@@ -140,6 +141,7 @@ describe('Pi session operations', () => {
     operationMocks.withOpenWagglePiSessionLifecycleContext.mockReset()
     operationMocks.withPiSession.mockReset()
     operationMocks.withReadOnlyPiSession.mockReset()
+    operationMocks.folderMissing.mockReturnValue(false)
     operationMocks.projectPiSessionSnapshot.mockReturnValue({ activeNodeId: 'node-2', nodes: [] })
     operationMocks.withPiSession.mockImplementation(
       async (_input: unknown, operation: SessionOperation) => operation(session),
@@ -168,10 +170,11 @@ describe('Pi session operations', () => {
     expect(operationMocks.withReadOnlyPiSession).toHaveBeenCalledTimes(1)
   })
 
-  // QA round 20: a worktree removed outside OpenWaggle made every context read a logged refusal.
-  it('answers unknown context usage, opening nothing, for a Session whose folder is gone', async () => {
-    operationMocks.folderMissing.mockReturnValueOnce(true)
+  // QA rounds 20 and 21: a worktree removed outside OpenWaggle made these reads logged refusals.
+  it('answers unknown context usage and no commands, opening nothing, when the folder is gone', async () => {
+    operationMocks.folderMissing.mockReturnValue(true)
     await expect(getPiContextUsage(input())).resolves.toBeNull()
+    await expect(getPiExtensionCommands(input())).resolves.toEqual([])
     expect(operationMocks.withReadOnlyPiSession).not.toHaveBeenCalled()
   })
 
