@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 
 const mocks = vi.hoisted(() => ({ manage: vi.fn() }))
-vi.mock('@/shared/lib/ipc', () => ({ api: { manageProjectActions: mocks.manage } }))
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    manageProjectActions: mocks.manage,
+  }),
+}))
 
 import { restartActionRun } from '../../lib/action-run-operations'
 import { useActionDiscovery, useActionRuns, useNativeActions } from '../useNativeActions'
