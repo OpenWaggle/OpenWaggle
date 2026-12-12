@@ -1,0 +1,96 @@
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { compile } from 'tailwindcss'
+import { describe, expect, it } from 'vitest'
+import { collectTailwindSourceFiles } from '../vite/isolated-tailwind-source'
+
+/*
+ * A colour class that names no colour of the theme compiles to nothing, and the element keeps
+ * its parent's colour with no error anywhere: QA round 20 found the launch card's failure
+ * sentence grey under `text-status-error`. This compiles globals.css with Tailwind itself and
+ * asks it for every colour class the renderer's source names.
+ */
+
+const require = createRequire(import.meta.url)
+const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..')
+const GLOBALS_CSS = path.join(PROJECT_ROOT, 'src/renderer/src/styles/globals.css')
+const SOURCE_PLACEHOLDER = '@source "__OPENWAGGLE_TAILWIND_SOURCE__";'
+
+/** The utilities that take a colour, and the name after them. */
+const COLOUR_UTILITY =
+  /^(?:text|bg|border(?:-[xytblrse])?|ring|ring-offset|outline|divide|fill|stroke|decoration|placeholder|caret|accent|from|via|to|shadow)-[a-z](?:[a-z0-9-]*[a-z0-9])?$/u
+/** CSS's own `box-sizing` and `ResizeObserver` values, which read like a border class. */
+const CSS_BOX_VALUES = new Set(['border-box', 'content-box', 'padding-box'])
+
+async function compileGlobals() {
+  const css = readFileSync(GLOBALS_CSS, 'utf8').replace(SOURCE_PLACEHOLDER, '')
+  return compile(css, {
+    base: path.dirname(GLOBALS_CSS),
+    async loadStylesheet(id, base) {
+      const file =
+        id === 'tailwindcss'
+          ? require.resolve('tailwindcss/index.css')
+          : require.resolve(id, { paths: [base] })
+      return { path: file, base: path.dirname(file), content: readFileSync(file, 'utf8') }
+    },
+    async loadModule(id, base) {
+      const file = require.resolve(id, { paths: [base] })
+      const loaded: unknown = require(file)
+      return { path: file, base: path.dirname(file), module: loaded }
+    },
+  })
+}
+
+function withoutComments(source: string) {
+  return source.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/(^|[^:'"`])\/\/.*$/gmu, '$1')
+}
+
+/** Each whole word of a string literal, without its variants (`hover:`) or an opacity. */
+function literalWords(source: string) {
+  const literals = withoutComments(source).matchAll(
+    /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/gu,
+  )
+  return [...literals]
+    .flatMap((literal) => literal[0].slice(1, -1).split(/\s+|\$\{[^}]*\}/u))
+    .filter((word) => !/[[\]()]/u.test(word))
+    .map((word) => (word.split(':').at(-1) ?? '').replace(/^!/u, '').replace(/\/[\d.]+$/u, ''))
+}
+
+/** The colour classes the renderer's source names, each with the files that name it. */
+function colourClassesInSource() {
+  const classes = new Map<string, Set<string>>()
+  for (const file of collectTailwindSourceFiles(PROJECT_ROOT)) {
+    for (const word of literalWords(readFileSync(file, 'utf8'))) {
+      if (!COLOUR_UTILITY.test(word) || CSS_BOX_VALUES.has(word)) continue
+      const files = classes.get(word) ?? new Set<string>()
+      files.add(path.relative(PROJECT_ROOT, file))
+      classes.set(word, files)
+    }
+  }
+  return classes
+}
+
+describe('the colour classes of the renderer', () => {
+  it('each name a colour that globals.css or Tailwind defines', async () => {
+    const compiler = await compileGlobals()
+    const classes = colourClassesInSource()
+    const built = compiler.build([...classes.keys()])
+    const missing = [...classes]
+      .filter(([name]) => !new RegExp(`\\.${name}(?![\\w-])`, 'u').test(built))
+      .map(([name, files]) => `${name} (${[...files].join(', ')})`)
+
+    expect(missing).toEqual([])
+  })
+
+  it('sees a class that names no colour', async () => {
+    const compiler = await compileGlobals()
+    const built = compiler.build(['text-error-text', 'text-status-error'])
+
+    expect(built).toContain('.text-error-text {')
+    expect(built).not.toContain('.text-status-error')
+    expect(literalWords("cn('px-2', isMissing && 'hover:text-status-error/50')")).toContain(
+      'text-status-error',
+    )
+  })
+})

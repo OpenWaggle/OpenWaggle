@@ -49,7 +49,7 @@ export function CliAvailabilityNotice() {
   return (
     <div
       role="alert"
-      className="rounded-lg border border-warning/40 bg-warning/5 px-5 py-3 text-xs text-warning-text"
+      className="rounded-lg border border-warning/40 bg-warning/5 px-5 py-3 text-xs text-warning"
     >
       <p className="font-medium">OpenWaggle CLI needs attention</p>
       {status?.commandPath ? (
