@@ -225,7 +225,12 @@ describe('worktree launch recovery', () => {
       waggleConfig: WAGGLE_CONFIG,
       model: MODEL,
     })
-    apiMock.sendWaggleMessage.mockRejectedValueOnce(new Error('IPC disconnected'))
+    // QA round 21: the card showed Electron's transport words in front of the Host's reason.
+    apiMock.sendWaggleMessage.mockRejectedValueOnce(
+      new Error(
+        "Error invoking remote method 'agent:send-waggle-message': LocalSessionClientProtocolError: IPC disconnected",
+      ),
+    )
 
     await expect(retryFirstSend(SESSION_ID)).rejects.toThrow('IPC disconnected')
 

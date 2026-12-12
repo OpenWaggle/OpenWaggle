@@ -5,7 +5,12 @@ import * as Effect from 'effect/Effect'
 import { classifyAgentError, makeErrorInfo } from '../../agent/error-classifier'
 import { SessionProjectionRepositoryError } from '../../errors'
 import { createLogger } from '../../logger'
-import { describeError, errorCauseChain, userFacingErrorDetail } from '../../utils/describe-error'
+import {
+  describeError,
+  describeErrorForPerson,
+  errorCauseChain,
+  userFacingErrorDetail,
+} from '../../utils/describe-error'
 import { isRunCancellation } from '../run-cancellation'
 import type { PersistedRunResourceNodes } from '../session-resource-node-mapping'
 import type { AgentRunResult } from './types'
@@ -110,9 +115,11 @@ function isSnapshotPersistenceFailure(error: unknown, reachedAgent: boolean) {
  * `terminated` still classify.
  */
 export function classifyRunFailure(error: unknown, reachedAgent: boolean) {
+  // `detail` is for the Host log; `shown`, without a plain error's "Error: " label, is for people.
   const detail = describeError(error)
+  const shown = describeErrorForPerson(error)
   if (isSnapshotPersistenceFailure(error, reachedAgent)) {
-    return { classified: makeErrorInfo('persist-failed', detail), detail }
+    return { classified: makeErrorInfo('persist-failed', shown), detail }
   }
   /*
    * Each error in the chain is classified on its own message, outermost first. A generic wrapper
@@ -124,10 +131,10 @@ export function classifyRunFailure(error: unknown, reachedAgent: boolean) {
   for (const cause of errorCauseChain(error).slice(1)) {
     const candidate = classifyAgentError(cause)
     if (candidate.code !== 'unknown') {
-      return { classified: { ...candidate, message: detail }, detail }
+      return { classified: { ...candidate, message: shown }, detail }
     }
   }
-  return { classified: { ...direct, message: detail }, detail }
+  return { classified: { ...direct, message: shown }, detail }
 }
 
 export function recoverAgentRunFailure({

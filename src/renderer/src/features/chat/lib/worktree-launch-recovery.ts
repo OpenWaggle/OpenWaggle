@@ -7,6 +7,7 @@ import { setEditorDraft } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state'
 import { useWaggleStore } from '@/features/waggle/state'
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { requestSessionHandoff } from '@/shared/lib/session-handoff'
 import { useBackgroundRunStore } from '../state/background-run-store'
 import { useOptimisticUserMessageStore } from '../state/optimistic-user-message-store'
@@ -92,11 +93,8 @@ export async function retryFirstSend(sessionIdValue: string, workLocally = false
       : await api.sendMessage(sessionId, recovery.payload, recovery.model)
   } catch (error) {
     if (recovery.waggleConfig) useWaggleStore.getState().stopCollaboration(sessionId)
-    restoreFailedLaunch(
-      sessionId,
-      previousLaunch,
-      error instanceof Error ? error.message : String(error),
-    )
+    // The Host's reason, without Electron's "Error invoking remote method" words before it.
+    restoreFailedLaunch(sessionId, previousLaunch, ipcErrorMessage(error))
     throw error
   }
 

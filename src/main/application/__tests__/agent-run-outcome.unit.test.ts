@@ -162,7 +162,7 @@ describe('recoverAgentRunFailure', () => {
         outcome: 'error',
         code: 'persist-failed',
         message:
-          'SessionProjectionRepositoryError (persistSessionSnapshot) <- Error: CHECK constraint failed: token_count >= 0',
+          'SessionProjectionRepositoryError (persistSessionSnapshot) <- CHECK constraint failed: token_count >= 0',
         transportEmitted: true,
       }),
     )
@@ -223,6 +223,25 @@ describe('recoverAgentRunFailure', () => {
     expect(loggerErrorMock).toHaveBeenCalledWith(
       'Agent run failed before terminal transport event',
       expect.objectContaining({ error: expect.stringContaining('abcdef0123456789secret') }),
+    )
+  })
+
+  // QA round 21: a failed launch's card read "Worktree setup failed: Error: Could not create…".
+  it('shows a plain error by its message alone, its causes too, and logs it as before', async () => {
+    loggerErrorMock.mockClear()
+    const error = new Error('Could not create a worktree for this session: no room.', {
+      cause: new Error('ENOSPC'),
+    })
+
+    const result = await Effect.runPromise(recoverAgentRunFailure({ ...context, error }))
+
+    expect(result).toMatchObject({
+      outcome: 'error',
+      message: 'Could not create a worktree for this session: no room. <- ENOSPC',
+    })
+    expect(loggerErrorMock).toHaveBeenCalledWith(
+      'Agent run failed before terminal transport event',
+      expect.objectContaining({ error: expect.stringContaining('Error: Could not create') }),
     )
   })
 
