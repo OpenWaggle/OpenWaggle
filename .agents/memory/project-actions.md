@@ -383,3 +383,4 @@ failures only for source and destination owners. A global history flush can bloc
 healthy project when an unrelated terminal has a persistent history-write failure.
 When removing or truncating history, discard retry and failure state inside the serialized
 mutation after earlier writes settle; an in-flight flush can otherwise recreate deleted history.
+- `project-actions:manage` answers `{ type: 'no-workspace', message }` for a `catalog`, `discover`, `runs` or `preparation` read of a Session with no Workspace, and `folder-missing` for a catalog or discover read in a gone folder; it still throws for what a person asks for. `useSessionHostRefresh` passes a batch's deleted Sessions to `isProjectActionQueryAffected`, which never re-reads a query scoped to one (the Host's `deleted` event used to cause four refused reads per deletion, PR #610).
