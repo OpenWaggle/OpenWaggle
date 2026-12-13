@@ -1,6 +1,8 @@
-import { lstat, realpath } from 'node:fs/promises'
-import { dirname, join, relative, resolve } from 'node:path'
-import { isEnoent } from '@shared/utils/node-error'
+import { lstat, readFile, realpath } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { errorCode, isEnoent } from '@shared/utils/node-error'
 import { type GitExecResult, runGit } from './run-git'
 
 const COMMON_AND_GIT_DIR = ['rev-parse', '--path-format=absolute', '--git-common-dir', '--git-dir']
@@ -103,5 +105,84 @@ async function mapIntoMainCheckout(folder: string, mainPath: string, worktreeTop
   } catch {
     // A main checkout that is gone leaves nothing to map to.
     return folder
+  }
+}
+
+/** The folder a repository keeps its refs, logs and `shallow` file in: its own, or the common one. */
+export async function commonDirectory(gitDir: string) {
+  const named = await readFile(join(gitDir, 'commondir'), 'utf8').catch((error: unknown) => {
+    if (isEnoent(error) || errorCode(error) === 'ENOTDIR') return null
+    throw error
+  })
+  return named === null ? gitDir : resolve(gitDir, named.trim())
+}
+
+/** A URL with a scheme (`https://`, `ssh://`, `file://`), and the scheme. */
+const URL_SCHEME = /^([a-z][a-z\d+.-]*):\/\//iu
+/** `host:path`, which Git reads as SSH when the colon comes before any slash. */
+const SCP_LIKE = /^[^/\\]*:/u
+/** A Windows drive, which is a path although its colon comes first. */
+const WINDOWS_DRIVE = /^[a-z]:[\\/]/iu
+/** The Git directory a `.git` file points at. */
+const GITDIR_LINE = /^gitdir: (.+)$/mu
+
+/** The common folder of the repository a folder or `.git` file is, after realpath; null if none. */
+async function repositoryOf(location: string) {
+  const real = await realpath(location).catch((error: unknown) => {
+    if (isEnoent(error) || errorCode(error) === 'ENOTDIR') return null
+    throw error
+  })
+  if (real === null) return null
+  const common = async (folder: string) => realpath(await commonDirectory(folder))
+  if (!(await lstat(real)).isFile()) return common(real)
+  // Git follows a `.git` file once, to a folder.
+  const named = GITDIR_LINE.exec(await readFile(real, 'utf8'))?.[1]
+  return named === undefined ? real : common(resolve(dirname(real), named.trim()))
+}
+
+/** The path a local location names, as Git reads it from `from`; null when it is not one. */
+function localPath(location: string, from: string) {
+  const scheme = URL_SCHEME.exec(location)?.[1]
+  if (scheme !== undefined) {
+    // `file://host/path`: Git reads the path; Node refuses a host other than localhost.
+    return scheme.toLowerCase() === 'file' ? fileURLToPath(location) : null
+  }
+  if (SCP_LIKE.test(location) && !WINDOWS_DRIVE.test(location)) return null
+  if (location === '~' || location.startsWith('~/')) {
+    return join(homedir(), location.slice(1))
+  }
+  if (location.startsWith('~')) throw new Error(`${location} names another user's home.`)
+  return resolve(from, location)
+}
+
+/**
+ * Which repository a fetch's source or a remote's URL names, read from the work folder `from` as
+ * Git reads it (it runs from the top of the checkout): `here` when it is the one whose common
+ * folder is `common` (realpath), through its work folder, a `.git` file, a linked worktree or the
+ * suffixes Git tries (`/.git`, `.git`); `elsewhere` when it is another one, or not a local path
+ * (a URL Git reaches over the network, `host:path`); `unsure` when that cannot be told, so a
+ * caller can treat it as here. A path that is not there is elsewhere only below `from` and
+ * outside its `.git`, where this repository cannot be: one through `..`, an absolute one, `~`
+ * and a `file://` URL may have named it before it moved.
+ */
+export async function gitLocationRepository(location: string, from: string, common: string) {
+  try {
+    const named = localPath(location, from)
+    if (named === null) return 'elsewhere'
+    const candidates = [named, join(named, '.git'), `${named}.git`, join(`${named}.git`, '.git')]
+    const found = await Promise.all(candidates.map(repositoryOf))
+    if (found.includes(common)) return 'here'
+    if (found.some((one) => one !== null)) return 'elsewhere'
+    const below = relative(from, named)
+    const descendant =
+      !isAbsolute(location) &&
+      !URL_SCHEME.test(location) &&
+      !location.startsWith('~') &&
+      below !== '' &&
+      !isAbsolute(below) &&
+      !['..', '.git'].includes(below.split(sep)[0] ?? '')
+    return descendant ? 'elsewhere' : 'unsure'
+  } catch {
+    return 'unsure'
   }
 }

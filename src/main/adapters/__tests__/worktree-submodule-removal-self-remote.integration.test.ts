@@ -1,9 +1,14 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { git, REAL_GIT_TEST_TIMEOUT_MS } from './workspace-handoff-git.test-support'
-import { commitIn, UNPUSHED, worktreeWithA } from './worktree-submodule-removal-origin.test-support'
+import {
+  commitIn,
+  expectRemoved,
+  UNPUSHED,
+  worktreeWithA,
+} from './worktree-submodule-removal-origin.test-support'
 import {
   expectKept,
   gitDirOf,
@@ -27,6 +32,51 @@ async function expectXKept(fixture: RemovalFixture, submodule: string, x: string
   await expect(git(submodule, ['cat-file', '-t', x])).resolves.toBe('commit')
 }
 
+/** Where a spelling's fetch runs from, and the folder the test may make links in. */
+interface Place {
+  readonly submodule: string
+  readonly root: string
+}
+
+/** A link at `root/name` to the submodule's folder, and its path. */
+async function linkTo(place: Place, name: string) {
+  const link = path.join(place.root, name)
+  await fs.symlink(place.submodule, link)
+  return link
+}
+
+/*
+ * Every way of naming the submodule's own repository a fetch can be given (short review 1 of
+ * #610, P0: `git fetch .git` was taken for a remote). Each is "here", or cannot be told apart from
+ * it, so its entry takes nothing away.
+ */
+const SPELLINGS: readonly (readonly [string, (place: Place) => Promise<string> | string])[] = [
+  ['.git, its .git file', () => '.git'],
+  ['./', () => './'],
+  ['.git/', () => '.git/'],
+  ['../A', () => '../A'],
+  ['its absolute path', ({ submodule }) => submodule],
+  ['its absolute path with a trailing slash', ({ submodule }) => `${submodule}/`],
+  ['a path through a link', (place) => linkTo(place, 'link')],
+  ['its Git directory', ({ submodule }) => gitDirOf(submodule)],
+  ['a file:// URL', ({ submodule }) => pathToFileURL(submodule).href],
+  ['a file://localhost URL', ({ submodule }) => `file://localhost${submodule}`],
+  [
+    'a file:// URL with a host, which Git ignores',
+    ({ submodule }) => `file://elsewhere${submodule}`,
+  ],
+  ['~/link', async (place) => (await linkTo(place, 'link')) && '~/link'],
+  ['a path with a space', async (place) => linkTo(place, 'my repo')],
+  [
+    'a linked worktree of its repository',
+    async ({ submodule, root }) => {
+      const side = path.join(root, 'side')
+      await git(submodule, ['worktree', 'add', '--quiet', '--detach', side])
+      return side
+    },
+  ],
+]
+
 /*
  * Review round 9 of #610 (A, N1b, N1o, N1d). A fetch from the submodule's own repository, by a
  * remote whose URL is that repository or by `git fetch .`, wrote the person's unpushed commit X to
@@ -45,6 +95,7 @@ describe('removing a worktree whose submodule fetched from its own repository', 
   it.each([
     ['.', () => '.'],
     ['a relative path', () => '../A'],
+    ['its .git file', () => '.git'],
     ['a file:// URL', (submodule: string) => pathToFileURL(submodule).href],
   ])(
     'keeps it when a remote whose URL is %s fetched X, which a reset then dropped',
@@ -102,6 +153,52 @@ describe('removing a worktree whose submodule fetched from its own repository', 
       await expect(unreached(made.submodule)).resolves.toBe(x)
 
       await expectXKept(made.fixture, made.submodule, x)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it.each(SPELLINGS)(
+    'keeps it when a fetch from %s put X on origin/main and a fetch forced it back',
+    async (_, spelling) => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      const { submodule } = made
+      const root = made.fixture.temporaryRoot
+      // `~` is the home folder, for Git and for the check alike.
+      vi.stubEnv('HOME', root)
+      try {
+        const x = await commitX(submodule)
+        const source = await spelling({ submodule, root })
+        await git(submodule, ['fetch', '--quiet', source, 'main:refs/remotes/origin/main'])
+        await git(submodule, ['reset', '--quiet', '--hard', 'HEAD~1'])
+        await git(submodule, ['fetch', '--quiet', 'origin'])
+        await expect(unreached(submodule)).resolves.toBe(x)
+
+        await expectXKept(made.fixture, submodule, x)
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // The control: a fetch from another repository, by a relative path, still takes its tip away.
+  it(
+    'removes it when a fetch from another clone by its path brought a tip the clone rewrote',
+    async () => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      const { submodule } = made
+      const up = path.join(made.fixture.temporaryRoot, 'up')
+      await git(made.fixture.temporaryRoot, ['clone', '--quiet', made.origin, up])
+      await commitIn(up, 'up 1\n')
+      const tip = await git(up, ['rev-parse', 'HEAD'])
+      const relative = path.relative(submodule, up)
+      await git(submodule, ['fetch', '--quiet', relative, 'main:refs/remotes/origin/main'])
+      await git(submodule, ['fetch', '--quiet', 'origin'])
+      await expect(unreached(submodule)).resolves.toBe(tip)
+
+      await expectRemoved(made.fixture)
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
