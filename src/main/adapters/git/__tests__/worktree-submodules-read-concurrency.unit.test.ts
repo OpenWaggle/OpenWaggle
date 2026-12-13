@@ -51,6 +51,12 @@ vi.mock('../stream-git', async (importOriginal) => {
   return { ...original, streamGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) }
 })
 
+// No worktree of the project is listed, so none is inside this one.
+vi.mock('../run-git', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../run-git')>()
+  return { ...original, runGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) }
+})
+
 vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
   const original = await importOriginal<typeof import('../workspace-handoff-submodule-state')>()
   return {

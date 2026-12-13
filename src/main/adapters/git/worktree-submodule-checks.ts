@@ -1,8 +1,9 @@
-import { lstat, readdir } from 'node:fs/promises'
+import { lstat, readdir, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { errorCode, isEnoent } from '@shared/utils/node-error'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { nulSeparatedEntries, streamGit } from './stream-git'
+import { runGit } from './run-git'
 import { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
 import { isOsLitter } from './os-litter'
 import { readableName, UNREADABLE_NAME } from './unreadable-name'
@@ -149,12 +150,44 @@ export function trackedRepositoryRefusal(name: string) {
 }
 
 /**
- * Why a repository in a folder of a worktree's own checkout keeps it, or null: a `.git` in a
- * folder its index tracks files in, or in an ignored folder. Git deletes both with a worktree
- * that has no submodule, and lists neither in `git status`; removal keeps the worktree for them
- * whether it has submodules or not (QA round 22 of #610, D22-2), stricter than Git by design.
+ * The first other worktree of the same repository whose folder is inside `folder`, as Git lists
+ * it, or null: such as a linked worktree made in an ignored `.worktrees/` folder, which holds no
+ * `.git` of its own. Git deletes it, uncommitted edits and all, with `folder`. One that is not on
+ * disk holds nothing.
+ */
+export async function nestedWorktree(folder: string) {
+  const listed = await runGit(folder, ['worktree', 'list', '--porcelain', '-z'])
+  if (listed.code !== 0) throw new Error(`Listing the worktrees failed: ${listed.stderr}`)
+  const paths = listed.stdout
+    .split('\0')
+    .flatMap((line) => (line.startsWith('worktree ') ? [line.slice('worktree '.length)] : []))
+  if (paths.length === 0) return null
+  const top = await realpath(folder)
+  const inside = await Promise.all(
+    paths.map(async (listedPath) => {
+      const real = await realpath(listedPath).catch(() => null)
+      const relative = real === null ? '' : path.relative(top, real)
+      return relative !== '' && relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative)
+    }),
+  )
+  return paths.find((_path, index) => inside[index]) ?? null
+}
+
+/**
+ * Why a repository in a folder of a worktree's own checkout keeps it, or null: a worktree of the
+ * same repository inside it (`nestedWorktree`), a `.git` in a folder its index tracks files in,
+ * or in an ignored folder. Git deletes them with a worktree that has no submodule, and lists none
+ * in `git status`; removal keeps the worktree for them whether it has submodules or not (QA round
+ * 22 of #610, D22-2, and review round 9's F4), stricter than Git by design.
  */
 async function folderRepository(folder: string, trackedFolders: readonly string[]) {
+  const nested = await nestedWorktree(folder)
+  if (nested !== null) {
+    return worktreeFailure(
+      'dirty-worktree',
+      `Worktree ${nested} is inside this one. Remove it first, or force-remove to discard it.`,
+    )
+  }
   const tracked = await trackedRepository(folder, trackedFolders)
   if (tracked !== null) return trackedRepositoryRefusal(tracked)
   const ignored = await ignoredRepository(folder)

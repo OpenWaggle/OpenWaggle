@@ -186,6 +186,34 @@ describe('a worktree without submodules whose folder holds a repository of its o
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  /*
+   * Review round 9 of #610 (A, F4). A linked worktree of the project made in the worktree's
+   * ignored `.worktrees/` folder, with an uncommitted edit, went with it: the ignored folder holds
+   * no `.git` of its own, and `git status` of the outer worktree is clean.
+   */
+  it(
+    'keeps it when a worktree of the project is inside it',
+    async () => {
+      const fixture = await worktree('outer')
+      await fs.appendFile(path.join(repository, '.git', 'info', 'exclude'), '.worktrees/\n')
+      const nested = path.join(fixture.worktree, '.worktrees', 'feature')
+      await git(fixture.worktree, ['worktree', 'add', '--quiet', '-b', 'feature', nested])
+      const edited = path.join(nested, 'lib', 'lib.txt')
+      await fs.writeFile(edited, 'uncommitted edit\n')
+      await expect(git(fixture.worktree, ['status', '--porcelain'])).resolves.toBe('')
+      await expect(git(nested, ['status', '--porcelain'])).resolves.toBe('M lib/lib.txt')
+
+      expect(await row(fixture.worktree)).toMatchObject({
+        group: 'decide',
+        automaticRemoval: { kind: 'kept' },
+      })
+      const sentence = `Worktree ${nested} is inside this one. Remove it first, or force-remove to discard it.`
+      await expectKept(fixture, sentence, [edited])
+      await expect(fs.readFile(edited, 'utf8')).resolves.toBe('uncommitted edit\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   it(
     'still removes a clean one, from Settings, Automatic removal and a prune',
     async () => {
