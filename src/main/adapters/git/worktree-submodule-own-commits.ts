@@ -155,7 +155,9 @@ async function remoteTracking(folder: string, common: string) {
     if (last !== undefined && fromHere(last.message)) {
       const folders = name.split('/').slice(0, -1)
       excluded.add(name)
-      folders.forEach((_, depth) => excluded.add(`${folders.slice(0, depth + 1).join('/')}/HEAD`))
+      for (const depth of folders.keys()) {
+        excluded.add(`${folders.slice(0, depth + 1).join('/')}/HEAD`)
+      }
     }
   })
   return {
