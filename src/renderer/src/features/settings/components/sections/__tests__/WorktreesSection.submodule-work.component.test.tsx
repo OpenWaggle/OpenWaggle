@@ -26,6 +26,9 @@ import { WorktreesSection } from '../WorktreesSection'
 const REFUSAL =
   "Submodule lib has commits that are not on its remote's branches, some possibly only in its reflog. Push the ones you want to keep, or force-remove to discard them."
 
+const CONSEQUENCE =
+  'and so is what the warning below names, with any commits only it holds. This cannot be undone.'
+
 let api = createWorktreeApiMocks()
 
 beforeEach(() => {
@@ -59,9 +62,7 @@ describe('a worktree whose submodule holds work', () => {
       name: 'Discard the changes and remove this worktree?',
     })
     expect(within(dialog).getByRole('alert')).toHaveTextContent(REFUSAL)
-    expect(dialog).toHaveTextContent(
-      'with the repositories of its submodules and any commits only they hold',
-    )
+    expect(dialog).toHaveTextContent(CONSEQUENCE)
     const confirm = within(dialog).getByRole('button', { name: 'Discard & remove' })
     await waitFor(() => expect(confirm).toBeEnabled())
     fireEvent.click(confirm)
@@ -69,5 +70,34 @@ describe('a worktree whose submodule holds work', () => {
     await waitFor(() =>
       expect(api.removeGitWorktree).toHaveBeenCalledWith(PROJECT, { path: '/wt/sub', force: true }),
     )
+  })
+
+  /*
+   * Review round 9 of #610 (A). A worktree without submodules, kept for a repository in a folder
+   * or a worktree inside it, was confirmed as losing "the repositories of its submodules".
+   */
+  it.each([
+    'Folder lib holds a Git repository of its own. Move it out of the worktree, or force-remove to discard it.',
+    'Worktree /wt/sub/.worktrees/feature is inside this one. Remove it first, or force-remove to discard it.',
+  ])('names no submodule when none keeps it: %s', async (refusal) => {
+    api.getWorktreeInventory.mockResolvedValue(
+      inventory([
+        entry({
+          path: '/wt/sub',
+          group: 'decide',
+          attention: [{ kind: 'submodule-work', message: refusal }],
+        }),
+      ]),
+    )
+    renderWithQueryClient(<WorktreesSection />)
+
+    const row = await rowTitled('sub')
+    fireEvent.click(row.getByRole('button', { name: 'Discard & remove sub…' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Discard the changes and remove this worktree?',
+    })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(refusal)
+    expect(dialog).toHaveTextContent(CONSEQUENCE)
+    expect(dialog).not.toHaveTextContent(/submodule/iu)
   })
 })

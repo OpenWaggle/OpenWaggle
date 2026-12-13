@@ -61,8 +61,9 @@ function forcedConsequence(request: WorktreeRemovalRequest) {
   if (request.ignoresLock && !request.discardsChanges) {
     return `Its folder is deleted, including ignored files such as .env and node_modules.${lock} OpenWaggle still refuses if it has uncommitted changes. The branch is kept.`
   }
+  // The warning below names what keeps it: submodules, a folder's repository or a worktree inside.
   if (request.submoduleWork) {
-    return `Its folder is deleted with any uncommitted changes, and with the repositories of its submodules and any commits only they hold, which cannot be undone.${lock} The branch and its commits are kept.`
+    return `Its folder is deleted with any uncommitted changes, and so is what the warning below names, with any commits only it holds. This cannot be undone.${lock} The branch and its commits are kept.`
   }
   return `Its folder is deleted with any uncommitted changes, which cannot be undone.${lock} The branch and its commits are kept.`
 }
