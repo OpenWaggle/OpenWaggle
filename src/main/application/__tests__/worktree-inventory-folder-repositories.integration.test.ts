@@ -17,7 +17,11 @@ import {
   prune,
   type RemovalFixture,
 } from '../../adapters/__tests__/worktree-submodule-removal.test-support'
-import { listGitWorktrees } from '../../adapters/git/worktree'
+import {
+  listGitWorktrees,
+  removeGitWorktree,
+  validateGitWorktreeRemoval,
+} from '../../adapters/git/worktree'
 import { submoduleRemovalRefusal } from '../../adapters/git/worktree-submodules'
 import {
   countUncommittedChanges,
@@ -210,6 +214,35 @@ describe('a worktree without submodules whose folder holds a repository of its o
       const sentence = `Worktree ${nested} is inside this one. Remove it first, or force-remove to discard it.`
       await expectKept(fixture, sentence, [edited])
       await expect(fs.readFile(edited, 'utf8')).resolves.toBe('uncommitted edit\n')
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /*
+   * Review round 9 of #610 (A). With uncommitted changes too, Remove named the folder's
+   * repository while validate and Settings named the changes first.
+   */
+  it(
+    'names its uncommitted changes first in Remove, validate and Settings',
+    async () => {
+      const fixture = await worktree('both')
+      await fs.appendFile(path.join(repository, '.git', 'info', 'exclude'), 'build/\n')
+      const inner = path.join(fixture.worktree, 'build')
+      await fs.mkdir(inner)
+      await fs.writeFile(path.join(inner, 'inner.txt'), 'inner\n')
+      await repositoryWithCommit(inner, 'inner.txt')
+      await fs.writeFile(path.join(fixture.worktree, 'lib', 'lib.txt'), 'edited\n')
+
+      const validated = await validateGitWorktreeRemoval(repository, { path: fixture.worktree })
+      const removed = await removeGitWorktree(repository, { path: fixture.worktree })
+      expect(validated).toMatchObject({ ok: false, code: 'dirty-worktree' })
+      expect(removed).toEqual(validated)
+      expect(removed.message).not.toContain('Ignored folder')
+      const listed = await row(fixture.worktree)
+      expect(listed?.attention.map((reason) => reason.kind)).toEqual([
+        'uncommitted-changes',
+        'submodule-work',
+      ])
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

@@ -288,7 +288,10 @@ export async function checkWorktreeRemoval(
   const noSubmodules = !hasSubmodules(walk)
   // No force: Git is asked only when no folder of the worktree holds a repository of its own.
   if (!pastLock && noSubmodules) {
-    return { refusal: await ownFolderRefusal(worktreePath, walk), force: [] }
+    const folder = await ownFolderRefusal(worktreePath, walk)
+    // Uncommitted changes named first, as validate and Settings name them.
+    const refusal = folder && ((await uncommittedWorkRefusal(worktreePath)) ?? folder)
+    return { refusal, force: [] }
   }
   const refusal =
     (await uncommittedWorkRefusal(worktreePath)) ?? (await submoduleWorkRefusal(worktreePath, walk))
