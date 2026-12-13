@@ -127,6 +127,25 @@ describe('removing a worktree whose submodule holds commits the remote rewrote',
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // Short review 2 of #610 (P3): with the look failing too, the sentence was the commits one.
+  it(
+    'keeps one whose look fails and whose remote-tracking reflogs cannot be read, saying so',
+    async () => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      const gitDir = await gitDirOf(made.submodule)
+      const logs = path.join(gitDir, 'logs', 'refs', 'remotes')
+      await fs.rm(logs, { recursive: true, force: true })
+      await fs.writeFile(logs, 'not a folder\n')
+      // A branch naming a commit that is not there: `rev-list --all` fails.
+      await fs.writeFile(path.join(gitDir, 'refs', 'heads', 'broken'), `${'1'.repeat(40)}\n`)
+      await expect(unreached(made.submodule)).rejects.toThrow()
+
+      await expectKept(made.fixture, UNREADABLE, [made.fixture.worktree])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   /*
    * Short review 2 of #610: only a remote on another machine counts (ADR 0060). A remote that is a
    * folder here, even another clone, may hold the person's own work in a folder that can go, so

@@ -235,7 +235,7 @@ async function ownCommits(folder: string, gitDir: string) {
       .catch(() => null),
   ])
   // Remotes that cannot be read are not vouched for, even with nothing found: they may be here.
-  if (tracking === null && first.code === 0 && first.stdout.trim() === '') {
+  if (tracking === null && first.stdout.trim() === '') {
     throw new Error("The remotes or the remote-tracking branches' reflogs could not be read.")
   }
   // What the look past every remote-tracking ref finds, the look past fewer finds too.
