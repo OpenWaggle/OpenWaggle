@@ -9,6 +9,10 @@ import type { SessionWorkspaceResourceRepositoryShape } from '../ports/session-w
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import type { WorkspacePreparationServiceShape } from '../ports/workspace-preparation-service'
 import { WorkspacePreparationService } from '../ports/workspace-preparation-service'
+import {
+  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+  runBoundedGitMutation,
+} from '../services/git/git-mutation-bounds'
 import type { UnusedHandoffSeed } from '../store/session-details/session-row-deletion'
 import { releaseWorkspaceHandoffSeed } from './git/workspace-handoff-snapshot'
 import { removeGitWorktree, validateGitWorktreeRemoval } from './git/worktree'
@@ -108,12 +112,18 @@ function createPreparedWorktreeRemover({
  * that is called off releases its own: their rows were all that named them. It never rejects. The
  * rows are deleted by then, so a snapshot that cannot be released is logged and left in the
  * repository, where it is a ref under `refs/openwaggle/workspace-handoffs/` that nothing reads.
+ *
+ * It takes no mutation lock, so its Git is bounded here as a local mutation's is: each child is
+ * stopped after the limit, or a grace after the Host starts draining. Unbounded, a Git that waits
+ * (a hook, a project folder that does not answer) held the deletion or the Host's recovery.
  */
 async function releaseUnusedHandoffSeeds(seeds: readonly UnusedHandoffSeed[]) {
   await Promise.all(
     seeds.map(async (seed) => {
       try {
-        await releaseWorkspaceHandoffSeed(seed.projectPath, seed.snapshotRef)
+        await runBoundedGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+          releaseWorkspaceHandoffSeed(seed.projectPath, seed.snapshotRef),
+        )
       } catch (error) {
         logger.warn(
           'Could not release the handoff snapshot of a planned worktree that was deleted',

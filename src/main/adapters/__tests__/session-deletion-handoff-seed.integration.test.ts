@@ -32,6 +32,16 @@ vi.mock('electron', () => ({
   },
 }))
 
+/** A Git child's limit in a local mutation, five minutes in the product. */
+const RELEASE_LIMIT_MS = vi.hoisted(() => 5_000)
+/** How long the hanging hook waits: well past the limit, and inside the test's time. */
+const HOOK_WAIT_SECONDS = 30
+
+vi.mock('../../services/git/git-mutation-bounds', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/git/git-mutation-bounds')>()),
+  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS: RELEASE_LIMIT_MS,
+}))
+
 const logged = vi.hoisted(() => {
   const lines: { level: string; message: string; data: unknown }[] = []
   return { lines }
@@ -107,6 +117,22 @@ describe('deleting a Session whose planned worktree waits for a handoff', () => 
     await fs.writeFile(path.join(project, '.git', `${snapshotRef}.lock`), '')
   }
 
+  /**
+   * The release's `update-ref -d` runs the project's `reference-transaction` hook, which waits
+   * here as a hook that asks for input, or a folder that does not answer, would.
+   */
+  async function makeReleaseHang() {
+    const hook = path.join(project, '.git', 'hooks', 'reference-transaction')
+    await fs.writeFile(hook, `#!/bin/sh\nsleep ${String(HOOK_WAIT_SECONDS)}\n`, { mode: 0o755 })
+  }
+
+  /** Runs `work`, and answers how long it took. */
+  async function timed(work: () => Promise<unknown>) {
+    const started = Date.now()
+    await work()
+    return Date.now() - started
+  }
+
   function notReleased(snapshotRef: string) {
     return {
       level: 'warn',
@@ -170,6 +196,22 @@ describe('deleting a Session whose planned worktree waits for a handoff', () => 
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // PR #610 round 9: the release took no mutation lock, and its Git had no limit either.
+  it(
+    'deletes the Session when the release hangs, once Git is stopped at its limit',
+    async () => {
+      const waiting = await sessionWaitingForHandoff('hanging')
+      await makeReleaseHang()
+
+      const took = await timed(() => deleteSession(waiting.sessionId))
+
+      expect(took).toBeLessThan((HOOK_WAIT_SECONDS * 1_000) / 2)
+      await expect(deletionRows(waiting.sessionId, waiting.workspaceId)).resolves.toEqual(ALL_GONE)
+      expect(logged.lines).toEqual([notReleased(waiting.snapshotRef)])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   describe('left by a deletion from before that deleted the Workspace too', () => {
     /** What that deletion left: the planned worktree's row with its snapshot, and no Session. */
     async function leftByAnOldDeletion(name: string) {
@@ -206,6 +248,21 @@ describe('deleting a Session whose planned worktree waits for a handoff', () => 
 
         await recoverPendingDeletions()
 
+        await expect(deletionRows(left.sessionId, left.workspaceId)).resolves.toEqual(ALL_GONE)
+        expect(logged.lines).toEqual([notReleased(left.snapshotRef)])
+      },
+      REAL_GIT_TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'is forgotten when the release hangs, once Git is stopped at its limit',
+      async () => {
+        const left = await leftByAnOldDeletion('left-hanging')
+        await makeReleaseHang()
+
+        const took = await timed(() => recoverPendingDeletions())
+
+        expect(took).toBeLessThan((HOOK_WAIT_SECONDS * 1_000) / 2)
         await expect(deletionRows(left.sessionId, left.workspaceId)).resolves.toEqual(ALL_GONE)
         expect(logged.lines).toEqual([notReleased(left.snapshotRef)])
       },
