@@ -56,7 +56,7 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
 
    Ask before committing or pushing anything the maintainer has not seen.
 
-2. Run a review round. Spawn a Worker with the `hive` tool, `agent: "standards-reviewer"`, `model: "anthropic/claude-sonnet-5-5"` (Haiku, `anthropic/claude-haiku-5-5`, for a short review) and `workspace: "share-parent"` so it reads this checkout. The definition carries the role, so the objective only names the change:
+2. Run a review round. Spawn a Worker with the `hive` tool, `agent: "standards-reviewer"` and `workspace: "share-parent"` so it reads this checkout. The definition carries the role, so the objective only names the change:
 
    > Review PR #N (`git diff origin/main...HEAD`) at HEAD `<full sha>`.
 
