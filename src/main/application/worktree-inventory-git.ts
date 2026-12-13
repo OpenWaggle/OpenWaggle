@@ -38,7 +38,9 @@ export function readGitState(worktreePath: string) {
  * list never calls a worktree safe that Remove then refuses, and names the submodule whose work
  * it is, beside the worktree's own changes when it has some. Asked only when Git could read the
  * worktree and nothing runs in it: the check's `git status` in each submodule may refresh an
- * index a Run or a terminal is writing. A worktree without a submodule costs one `git ls-files`.
+ * index a Run or a terminal is writing. A worktree without a submodule costs four Git processes,
+ * for its index, its Git directory, the project's worktrees and its ignored folders, and a `.git`
+ * lookup in each folder its index tracks files in.
  */
 export function readSubmoduleRefusal(
   worktreePath: string,
