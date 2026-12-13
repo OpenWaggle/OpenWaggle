@@ -23,7 +23,7 @@ const REFLOG_LINE = /^[0-9a-f]+ ([0-9a-f]+) [^\t]*\t(.*)$/u
 const SENT_BY_THE_REMOTE = /^(?:fetch|pull|clone)(?:[ :]|$)/u
 /** The new value of an entry that deleted the branch. */
 const NO_COMMIT = /^0+$/u
-/** What `git config -z --get-regexp` prints for a remote's URL: `remote.<name>.url`, newline, URL. */
+/** What `git config -z --get-regexp` gives for a remote's URL: `remote.<name>.url`, newline, URL */
 const REMOTE_URL = /^remote\.(.+)\.url\n([^]*)$/u
 
 /**
@@ -83,7 +83,7 @@ async function readRemotes(folder: string, common: string) {
   return { names, here }
 }
 
-/** The arguments a fetch or pull reflog message gives, before the `: <what it did>` it ends with. */
+/** The arguments a fetch or pull reflog message gives, before the `: <what it did>` it ends with */
 function fetchArguments(message: string) {
   const end = message.lastIndexOf(': ')
   return (end === -1 ? message : message.slice(0, end)).split(' ').slice(1)
@@ -186,11 +186,12 @@ async function remoteTracking(folder: string, common: string) {
  * A fetch from this repository itself is not a remote's, and is left out (`remoteTracking`). For a
  * real remote, such a commit was the person's when a push from here put it there and the remote
  * then rewrote it, or when the person made it in the remote (a local folder) and dropped it there;
- * the second is not told apart from a teammate's work. So the commits a push entry names (and anything but a fetch entry) are asked again with no fetched
- * history taken away (`pushed`): a pushed commit a teammate's forced push left behind, and a fetch
- * then went past, still counts. What this cannot see is a push that no remote-tracking branch
- * recorded (to a URL, or to a ref no fetch refspec maps) or whose entry has expired, when a fetch
- * later brought a commit built on it and the remote then dropped both.
+ * the second is not told apart from a teammate's work. So the commits a push entry names (and
+ * anything but a fetch entry) are asked again with no fetched history taken away (`pushed`): a
+ * pushed commit a teammate's forced push left behind, and a fetch then went past, still counts.
+ * What this cannot see is a push that no remote-tracking branch recorded (to a URL, or to a ref no
+ * fetch refspec maps) or whose entry has expired, when a fetch later brought a commit built on it
+ * and the remote then dropped both.
  *
  * `--ignore-missing` comes before `--stdin` (read where it stands): a parent past a shallow cut
  * is often not here. A ref whose commit is missing still fails, in the quick look before this.

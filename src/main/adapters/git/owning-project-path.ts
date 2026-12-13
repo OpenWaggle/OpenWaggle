@@ -108,7 +108,7 @@ async function mapIntoMainCheckout(folder: string, mainPath: string, worktreeTop
   }
 }
 
-/** The folder a repository keeps its refs, logs and `shallow` file in: its own, or the common one. */
+/** The folder a repository keeps its refs, logs and `shallow` file in: its own or the common one */
 export async function commonDirectory(gitDir: string) {
   const named = await readFile(join(gitDir, 'commondir'), 'utf8').catch((error: unknown) => {
     if (isEnoent(error) || errorCode(error) === 'ENOTDIR') return null
