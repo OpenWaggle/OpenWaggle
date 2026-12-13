@@ -147,9 +147,15 @@ async function remoteTracking(folder: string, common: string) {
       ;(SENT_BY_THE_REMOTE.test(message) ? fetched : pushed).add(value)
     }
     const last = ofRef.at(-1)
-    // With its remote's HEAD, which names the branch it points at: elsewhere a duplicate of it.
+    /*
+     * With its remote's HEAD, which names the branch it points at: elsewhere a duplicate of it.
+     * Each HEAD above the ref goes, so a remote `team/x` loses `team/x/HEAD` (and `team/HEAD`,
+     * a duplicate too), and so does one whose remote is no longer configured.
+     */
     if (last !== undefined && fromHere(last.message)) {
-      excluded.add(name).add(`${name.split('/')[0]}/HEAD`)
+      const folders = name.split('/').slice(0, -1)
+      excluded.add(name)
+      folders.forEach((_, depth) => excluded.add(`${folders.slice(0, depth + 1).join('/')}/HEAD`))
     }
   })
   return {

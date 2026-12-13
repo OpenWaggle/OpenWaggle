@@ -203,6 +203,27 @@ describe('removing a worktree whose submodule fetched from its own repository', 
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // Short review 1 of #610 (P3): for remote `team/x`, `team/HEAD` was left out, not its own HEAD.
+  it(
+    'keeps it when `git fetch .` put X on a branch of a remote whose name holds a slash',
+    async () => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      const { submodule } = made
+      await git(submodule, ['remote', 'add', 'team/x', made.origin])
+      await git(submodule, ['fetch', '--quiet', 'team/x'])
+      const head = ['refs/remotes/team/x/HEAD', 'refs/remotes/team/x/main']
+      await git(submodule, ['symbolic-ref', ...head])
+      const x = await commitX(submodule)
+      await git(submodule, ['fetch', '--quiet', '.', 'main:refs/remotes/team/x/main'])
+      await git(submodule, ['reset', '--quiet', '--hard', 'HEAD~1'])
+      await expect(git(submodule, ['rev-parse', 'team/x/HEAD'])).resolves.toBe(x)
+
+      await expectXKept(made.fixture, submodule, x)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   // N1b's shape before the ordinary fetch: origin/main still names X.
   it(
     'keeps it when `git fetch .` put X on origin/main and nothing moved it since',
