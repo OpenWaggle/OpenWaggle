@@ -68,12 +68,6 @@ OpenWaggle is an Electron desktop coding-agent UI on top of Pi.
   Run, and `steer` only for the exact active Run. See the
   [Hive guide](website/src/content/docs/using-openwaggle/hives-and-sessions.md) and
   [agent domain map](docs/agents/domain.md).
-- Pick each Session's model by its role, to save tokens: Fable (`anthropic/claude-fable-5-2`)
-  only plans and orchestrates; Opus (`anthropic/claude-opus-5-5`) implements; research uses Opus
-  or Sonnet; code reviews use Sonnet (`anthropic/claude-sonnet-5-5`), or Haiku
-  (`anthropic/claude-haiku-5-5`) for a short review, never Fable or Opus unless the maintainer
-  asks. Always pass `model` to `spawn`: a Worker without one inherits its parent's model, and an
-  Agent definition is read from the main checkout, which may lag behind the branch.
 - Whenever a product, architecture, release, or process decision is needed, run the `grill-with-docs` skill (`.agents/skills/grill-with-docs/SKILL.md`) instead of deciding unilaterally or asking an ad-hoc list of questions.
 - Do not commit, push, reset, clean, checkout, restore, or delete branches unless the maintainer explicitly approves that exact action.
 - PR workflow: `/pr` opens a draft, `/ready` gets an independent review and marks it ready, and `/babysit` runs as soon as a PR leaves draft (`.agents/skills/{pr,ready,babysit}`). Invoking one approves the commits and pushes it makes on the current branch; never merge, and never force push, except a lease push that replays your own `ow/*` PR branch onto main (see the git-guardrails skill).
