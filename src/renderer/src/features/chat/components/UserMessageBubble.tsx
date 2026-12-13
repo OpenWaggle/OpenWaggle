@@ -12,12 +12,13 @@ import { cn } from '@/shared/lib/cn'
 import { NonFetchingMarkdownImage } from '@/shared/lib/markdown-link-components'
 import { safeMarkdownRehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
 import { createSyntaxMarkdownComponents } from '@/shared/lib/syntax/markdown-components'
-import { Button } from '@/shared/ui/Button'
 import { useChatDisplayTextFormatter } from './ChatDisplayPathContext'
 import { renderTextWithMentions } from './MentionText'
 import { OptimisticMessageImages } from './OptimisticMessageImages'
 import { ScheduledMessageFrame } from './ScheduledMessageProvenance'
 import { SteerDeliveryStatus } from './SteerDeliveryStatus'
+import { MessageActionButton } from './MessageActionButton'
+import { MessageTimestamp } from './MessageTimestamp'
 import {
   isAttachmentText,
   isLegacyImageInputText,
@@ -122,6 +123,12 @@ function UserMessageContent({
   )
 }
 
+/** An unsent steer has no send time yet; a Scheduled task's prompt shows its own above it. */
+function promptSendTime(message: UIMessage) {
+  const metadata = message.metadata
+  return metadata?.steerDelivery || metadata?.scheduledTask ? undefined : message.createdAt
+}
+
 interface UserMessageBubbleProps {
   message: UIMessage
   onBranchFromMessage?: (messageId: string) => void
@@ -168,8 +175,8 @@ export function UserMessageBubble({
 
   return (
     <ScheduledMessageFrame message={message}>
-      {/* A device that cannot hover always shows the actions under the bubble: room for them. */}
-      <div className="group/user-msg flex justify-end w-full hover-none:pb-8">
+      {/* Room under the bubble for its always-visible time and the actions beside it. */}
+      <div className="group/user-msg flex justify-end w-full pb-8">
         <div
           className={cn(
             'relative min-w-0 max-w-full rounded-2xl rounded-br-xs border px-3.5 py-2.5',
@@ -193,44 +200,32 @@ export function UserMessageBubble({
             <UserMessageContent message={message} contentParts={contentParts} />
           )}
           {steerDelivery ? <SteerDeliveryStatus delivery={steerDelivery} /> : null}
-          {/* Always shown without hover; spaced for touch, 4px in to clear the sidebar resize rail. */}
-          <div className="absolute -bottom-7 right-0 flex items-center gap-2 opacity-0 group-hover/user-msg:opacity-100 focus-within:opacity-100 pointer-coarse:right-1 pointer-coarse:gap-7 hover-none:opacity-100 transition-opacity">
-            {onBranchFromMessage && !isSteerPreview ? (
-              <Button
-                variant="unstyled"
-                type="button"
-                title="Edit from here"
-                aria-label="Edit from here"
-                onClick={() => onBranchFromMessage(message.id)}
-                className="flex items-center gap-1 text-xs text-text-muted hover:text-text-secondary cursor-pointer"
-              >
-                <GitBranch className="size-3" />
-              </Button>
-            ) : null}
-
-            {onForkFromMessage && !isSteerPreview ? (
-              <Button
-                variant="unstyled"
-                type="button"
-                title="Fork from here"
-                aria-label="Fork from here"
-                onClick={() => onForkFromMessage(message.id)}
-                className="flex cursor-pointer items-center gap-1 text-xs text-text-muted hover:text-text-secondary"
-              >
-                <GitFork className="size-3" />
-              </Button>
-            ) : null}
-
-            <Button
-              variant="unstyled"
-              type="button"
-              title="Copy message"
-              aria-label="Copy message"
-              onClick={handleCopy}
-              className="flex items-center gap-1 text-xs text-text-muted hover:text-text-secondary cursor-pointer"
-            >
-              {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-            </Button>
+          {/* Spaced for touch, 4px in to clear the sidebar resize rail. The time stays at the
+              outer edge; the actions fade in on hover, and always show on a device that cannot
+              hover. Their 2px padding makes gap-1 and gap-6 the 8px and 28px between icons. */}
+          <div className="absolute -bottom-7 right-0 flex items-center gap-2 pointer-coarse:right-1 pointer-coarse:gap-7">
+            <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/user-msg:opacity-100 hover-none:opacity-100 pointer-coarse:gap-6">
+              {onBranchFromMessage && !isSteerPreview ? (
+                <MessageActionButton
+                  label="Edit from here"
+                  onClick={() => onBranchFromMessage(message.id)}
+                >
+                  <GitBranch className="size-3" />
+                </MessageActionButton>
+              ) : null}
+              {onForkFromMessage && !isSteerPreview ? (
+                <MessageActionButton
+                  label="Fork from here"
+                  onClick={() => onForkFromMessage(message.id)}
+                >
+                  <GitFork className="size-3" />
+                </MessageActionButton>
+              ) : null}
+              <MessageActionButton label="Copy message" onClick={handleCopy}>
+                {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+              </MessageActionButton>
+            </div>
+            <MessageTimestamp createdAt={promptSendTime(message)} />
           </div>
         </div>
       </div>
