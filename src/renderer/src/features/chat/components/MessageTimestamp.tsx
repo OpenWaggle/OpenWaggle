@@ -11,10 +11,9 @@ export function MessageTimestamp({ createdAt }: { readonly createdAt: Date | und
   return (
     <time
       // A pasted age is stale: not selectable, and a transcript Copy leaves it out.
-      className="shrink-0 select-none whitespace-nowrap text-xs tabular-nums text-text-muted"
+      className="shrink-0 select-none text-xs tabular-nums text-text-muted"
       dateTime={createdAt.toISOString()}
       title={createdAt.toLocaleString()}
-      data-message-timestamp="true"
       data-copy-skip=""
     >
       {formatRelativeTime(createdAt.getTime(), now)}

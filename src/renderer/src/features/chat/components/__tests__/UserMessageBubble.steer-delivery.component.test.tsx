@@ -37,7 +37,7 @@ it('marks a steered preview that is waiting for compaction to finish', () => {
   expect(screen.queryByTitle('Edit from here')).not.toBeInTheDocument()
   expect(screen.queryByTitle('Fork from here')).not.toBeInTheDocument()
   // Not sent yet, so it has no send time.
-  expect(document.querySelector('[data-message-timestamp]')).not.toBeInTheDocument()
+  expect(document.querySelector('time')).not.toBeInTheDocument()
 })
 
 it('shows a steer the agent has not read yet as queued', () => {

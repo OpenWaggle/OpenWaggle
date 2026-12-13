@@ -56,6 +56,21 @@ it('renders the current time first, not the time the clock stopped at', () => {
   expect(rendered[0]).toBe(Date.now())
 })
 
+it('catches up when the system clock moved back while it was stopped', () => {
+  const { unmount } = render(<MessageTimestamp createdAt={new Date()} />)
+  unmount()
+  vi.setSystemTime(new Date('2026-06-03T08:00:00Z'))
+
+  const rendered: number[] = []
+  function Probe() {
+    rendered.push(useMessageClock())
+    return null
+  }
+  render(<Probe />)
+
+  expect(rendered[0]).toBe(Date.now())
+})
+
 it('is left out of a transcript copy', () => {
   render(<MessageTimestamp createdAt={new Date()} />)
 

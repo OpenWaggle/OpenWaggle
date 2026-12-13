@@ -1,12 +1,11 @@
 import type { UIMessage } from '@shared/types/chat-ui'
 import { Check, ClipboardType, Copy, GitBranch, GitFork } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard'
 import { cn } from '@/shared/lib/cn'
-import { Button } from '@/shared/ui/Button'
 import { TRANSCRIPT_SELECTION_HOST } from '../lib/transcript-selection-host'
 import { loadTranscriptSelectionChunk } from './transcript-selection-chunk-loader'
 import { useChatDisplayMarkdownFormatter } from './ChatDisplayPathContext'
+import { MessageActionButton } from './MessageActionButton'
 import { MessageTimestamp } from './MessageTimestamp'
 
 interface TurnReplyActionHandlers {
@@ -31,29 +30,6 @@ function replyText(message: UIMessage) {
   return message.parts
     .flatMap((part) => (part.type === 'text' && part.content.trim() ? [part.content] : []))
     .join('\n\n')
-}
-
-function ActionButton({
-  label,
-  onClick,
-  children,
-}: {
-  readonly label: string
-  readonly onClick: () => void
-  readonly children: ReactNode
-}) {
-  return (
-    <Button
-      variant="unstyled"
-      type="button"
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-      className="flex cursor-pointer items-center rounded p-0.5 text-text-muted transition-colors hover:text-text-secondary"
-    >
-      {children}
-    </Button>
-  )
 }
 
 /**
@@ -100,24 +76,27 @@ export function TurnReplyActions({ message, actions, latest, running }: TurnRepl
         )}
       >
         {onBranchFromMessage ? (
-          <ActionButton label="Continue from here" onClick={() => onBranchFromMessage(message.id)}>
+          <MessageActionButton
+            label="Continue from here"
+            onClick={() => onBranchFromMessage(message.id)}
+          >
             <GitBranch className="size-3.5" />
-          </ActionButton>
+          </MessageActionButton>
         ) : null}
         {onForkFromResponse ? (
-          <ActionButton
+          <MessageActionButton
             label="Fork from this response"
             onClick={() => onForkFromResponse(message.id)}
           >
             <GitFork className="size-3.5" />
-          </ActionButton>
+          </MessageActionButton>
         ) : null}
         {text ? (
           <>
-            <ActionButton label="Copy response" onClick={() => copy(text)}>
+            <MessageActionButton label="Copy response" onClick={() => copy(text)}>
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-            </ActionButton>
-            <ActionButton
+            </MessageActionButton>
+            <MessageActionButton
               label="Copy response as text"
               onClick={() => void copyReplyAsText(formatDisplayMarkdown(text), textCopy.copy)}
             >
@@ -126,7 +105,7 @@ export function TurnReplyActions({ message, actions, latest, running }: TurnRepl
               ) : (
                 <ClipboardType className="size-3.5" />
               )}
-            </ActionButton>
+            </MessageActionButton>
           </>
         ) : null}
       </div>

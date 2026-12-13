@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react'
  * shared `useNow` is also imported by lazy Settings chunks, which made it a chunk of its own on the
  * chat-ready path (`.agents/memory/performance.md`, "Why a renderer change adds an initial chunk").
  */
+const TICK_MS = TIME_UNIT.THIRTY_SECONDS_MS
 const listeners = new Set<() => void>()
 let now = Date.now()
 let timer: ReturnType<typeof setInterval> | null = null
@@ -21,7 +22,7 @@ function subscribe(listener: () => void) {
   if (timer === null) {
     // The clock stopped while no time was mounted: catch up before the first tick.
     now = Date.now()
-    timer = setInterval(tick, TIME_UNIT.THIRTY_SECONDS_MS)
+    timer = setInterval(tick, TICK_MS)
   }
   return () => {
     listeners.delete(listener)
@@ -34,7 +35,7 @@ function subscribe(listener: () => void) {
 function currentTime() {
   // Stopped since the last tick: the first render after it reads the time now, not a stale one.
   // Re-reading only once a tick old keeps repeated reads in one render equal.
-  if (timer === null && Date.now() - now >= TIME_UNIT.THIRTY_SECONDS_MS) now = Date.now()
+  if (timer === null && Math.abs(Date.now() - now) >= TICK_MS) now = Date.now()
   return now
 }
 

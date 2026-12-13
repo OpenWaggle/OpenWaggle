@@ -1,5 +1,5 @@
 import type { UIMessage } from '@shared/types/chat-ui'
-import { Waypoints } from 'lucide-react'
+import { Check, Copy, GitBranch, GitFork, Waypoints } from 'lucide-react'
 import { Children, cloneElement, isValidElement, type ReactNode, useEffect } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
@@ -17,7 +17,8 @@ import { renderTextWithMentions } from './MentionText'
 import { OptimisticMessageImages } from './OptimisticMessageImages'
 import { ScheduledMessageFrame } from './ScheduledMessageProvenance'
 import { SteerDeliveryStatus } from './SteerDeliveryStatus'
-import { UserMessageActions } from './UserMessageActions'
+import { MessageActionButton } from './MessageActionButton'
+import { MessageTimestamp } from './MessageTimestamp'
 import {
   isAttachmentText,
   isLegacyImageInputText,
@@ -122,6 +123,12 @@ function UserMessageContent({
   )
 }
 
+/** An unsent steer has no send time yet; a Scheduled task's prompt shows its own above it. */
+function promptSendTime(message: UIMessage) {
+  const metadata = message.metadata
+  return metadata?.steerDelivery || metadata?.scheduledTask ? undefined : message.createdAt
+}
+
 interface UserMessageBubbleProps {
   message: UIMessage
   onBranchFromMessage?: (messageId: string) => void
@@ -193,14 +200,33 @@ export function UserMessageBubble({
             <UserMessageContent message={message} contentParts={contentParts} />
           )}
           {steerDelivery ? <SteerDeliveryStatus delivery={steerDelivery} /> : null}
-          <UserMessageActions
-            message={message}
-            sent={!isSteerPreview}
-            copied={copied}
-            onCopy={handleCopy}
-            {...(onBranchFromMessage === undefined ? {} : { onBranchFromMessage })}
-            {...(onForkFromMessage === undefined ? {} : { onForkFromMessage })}
-          />
+          {/* Spaced for touch, 4px in to clear the sidebar resize rail. The time stays at the
+              outer edge; the actions fade in on hover, and always show on a device that cannot
+              hover. Their 2px padding makes gap-1 and gap-6 the 8px and 28px between icons. */}
+          <div className="absolute -bottom-7 right-0 flex items-center gap-2 pointer-coarse:right-1 pointer-coarse:gap-7">
+            <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/user-msg:opacity-100 hover-none:opacity-100 pointer-coarse:gap-6">
+              {onBranchFromMessage && !isSteerPreview ? (
+                <MessageActionButton
+                  label="Edit from here"
+                  onClick={() => onBranchFromMessage(message.id)}
+                >
+                  <GitBranch className="size-3" />
+                </MessageActionButton>
+              ) : null}
+              {onForkFromMessage && !isSteerPreview ? (
+                <MessageActionButton
+                  label="Fork from here"
+                  onClick={() => onForkFromMessage(message.id)}
+                >
+                  <GitFork className="size-3" />
+                </MessageActionButton>
+              ) : null}
+              <MessageActionButton label="Copy message" onClick={handleCopy}>
+                {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+              </MessageActionButton>
+            </div>
+            <MessageTimestamp createdAt={promptSendTime(message)} />
+          </div>
         </div>
       </div>
     </ScheduledMessageFrame>
