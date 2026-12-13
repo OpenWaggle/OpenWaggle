@@ -1,4 +1,4 @@
-import { environmentVariablesSet, getEnvWithOverrides } from '../../env'
+import { getEnvWithOverrides } from '../../env'
 
 /**
  * What Git sets in the environment of a hook, or of a command it runs for another repository, and
@@ -52,18 +52,28 @@ export const INHERITED_GIT_COMMAND_VARIABLES = [
 ] as const
 
 /**
+ * Git's switch for a background reader (`git --no-optional-locks`): with it at 0 a command skips
+ * the sub-operations that take a lock only to save work later. In Git 2.56 only `git status`
+ * reads it: status refreshes the index in memory, then took index.lock and wrote the index back.
+ * The app polls status, so a person's `git add` failed on index.lock while a poll held it, or was
+ * undone when a poll that had read the index before the add wrote its copy after. A command's own
+ * locks (add, commit, update-index, read-tree, checkout-index, worktree add) never read it, and
+ * status's answer is the same, so every child runs with it. A call that wants the refresh written
+ * gives `GIT_OPTIONAL_LOCKS: '1'` in its overrides.
+ */
+const WITHOUT_OPTIONAL_LOCKS = { GIT_OPTIONAL_LOCKS: '0' } as const
+
+/**
  * The environment of a child Git command, so the folder it runs in decides its repository: the
- * current one without {@link INHERITED_GIT_COMMAND_VARIABLES}, plus `overrides`. Undefined when the child
- * can inherit the current environment as it is.
+ * current one without {@link INHERITED_GIT_COMMAND_VARIABLES}, without optional locks
+ * ({@link WITHOUT_OPTIONAL_LOCKS}, whatever the person set), plus `overrides`.
  *
  * A variable that is set to nothing is left out like any other. Git reads it as set: an empty
  * GIT_DIR is a repository with no name, which stops every command, and an empty GIT_INDEX_FILE
  * is an index that is not there, so every tracked file reads as deleted.
  */
 export function gitChildEnvironment(overrides?: Readonly<Record<string, string>>) {
-  const inherited = environmentVariablesSet(INHERITED_GIT_COMMAND_VARIABLES)
-  if (!overrides && inherited.length === 0) return undefined
   const environment: Record<string, string | undefined> = getEnvWithOverrides({})
   for (const name of INHERITED_GIT_COMMAND_VARIABLES) delete environment[name]
-  return { ...environment, ...overrides }
+  return { ...environment, ...WITHOUT_OPTIONAL_LOCKS, ...overrides }
 }

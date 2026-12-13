@@ -76,10 +76,23 @@ describe('the environment of a child Git command', () => {
     expect(environment).toMatchObject({ GIT_INDEX_FILE: '/its/own/index' })
   })
 
-  it('lets a command inherit the environment as it is when nothing of the list is set', () => {
+  /*
+   * A poll's `git status` read the index, took index.lock and wrote the index back: a person's
+   * `git add` meanwhile failed on index.lock, or was undone by the stale copy written after it.
+   */
+  it('runs every child without optional locks, whatever the parent environment says', () => {
     for (const variable of INHERITED_GIT_COMMAND_VARIABLES) vi.stubEnv(variable, undefined)
+    vi.stubEnv('GIT_OPTIONAL_LOCKS', undefined)
 
-    expect(gitChildEnvironment()).toBeUndefined()
+    expect(gitChildEnvironment()).toMatchObject({ GIT_OPTIONAL_LOCKS: '0' })
+
+    vi.stubEnv('GIT_OPTIONAL_LOCKS', '1')
+
+    expect(gitChildEnvironment()).toMatchObject({ GIT_OPTIONAL_LOCKS: '0' })
+    expect(gitChildEnvironment({ GIT_INDEX_FILE: '/its/own/index' })).toMatchObject({
+      GIT_OPTIONAL_LOCKS: '0',
+      GIT_INDEX_FILE: '/its/own/index',
+    })
   })
 
   // Git reads a variable that is set to nothing as set: GIT_DIR= names a repository with no name.

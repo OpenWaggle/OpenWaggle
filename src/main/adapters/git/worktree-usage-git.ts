@@ -25,13 +25,14 @@ export async function countUnpublishedCommits(worktreePath: string) {
  */
 export async function countUncommittedChanges(worktreePath: string) {
   /*
-   * `--no-optional-locks`: the page reads every worktree, including ones a Run is using, and
-   * must not take `index.lock` to refresh the index. `--untracked-files=normal` overrides a
-   * `status.showUntrackedFiles=no` setting, which would make new files look safe to delete.
+   * The page reads every worktree, including ones a Run is using; like every child it runs
+   * without optional locks (gitChildEnvironment), so it takes no `index.lock`.
+   * `--untracked-files=normal` overrides a `status.showUntrackedFiles=no` setting, which would
+   * make new files look safe to delete.
    */
   const result = await runGit(
     worktreePath,
-    ['--no-optional-locks', 'status', '--porcelain=v2', '-z', '--untracked-files=normal'],
+    ['status', '--porcelain=v2', '-z', '--untracked-files=normal'],
     { timeoutMs: STATUS_TIMEOUT_MS },
   )
   if (result.code !== 0) return null
