@@ -258,20 +258,23 @@ async function resubscribe(folder: WatchedFolder, reconnect: number) {
  * its last window stops watching, or a newer reconnect or watch takes over. The folder keeps its
  * windows meanwhile, and they are told to read again once it is back, so a worktree made again at
  * the same path is watched without its view having to ask. Each wait is outside the folder's
- * queue, so a watch or an unwatch of the folder does not wait for it.
+ * queue, so a watch or an unwatch of the folder does not wait for it. A request that fails is
+ * asked again in the same way, and only the first failure is logged.
  */
-function watchAgainWhenBack(folder: WatchedFolder, reconnect: number, attempt = 0) {
+function watchAgainWhenBack(folder: WatchedFolder, reconnect: number, attempt = 0, logged = false) {
   const wait = RESUBSCRIBE_RETRY_DELAYS_MS[attempt] ?? GONE_FOLDER_ASK_AGAIN_MS
   const timer = setTimeout(() => {
     void serialized(folder, async () => {
       if (isResumeOver(folder, reconnect)) return
       if (await subscribe(folder)) {
-        watchAgainWhenBack(folder, reconnect, attempt + 1)
+        watchAgainWhenBack(folder, reconnect, attempt + 1, logged)
         return
       }
       sendToWindows(folder, readAgain(folder))
     }).catch((error: unknown) => {
-      logger.warn('A folder watch did not resume', { error: message(error) })
+      const said = { error: message(error) }
+      if (!logged) logger.warn('A folder watch did not resume; it is asked for again', said)
+      watchAgainWhenBack(folder, reconnect, attempt + 1, true)
     })
   }, wait)
   timer.unref()
