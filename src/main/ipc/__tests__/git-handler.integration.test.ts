@@ -35,7 +35,7 @@ describe('registerGitHandlers status', () => {
             cb(null, ' M src/main/index.ts\n?? docs/new.md\n', ''),
           )
           .with(
-            '-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z HEAD',
+            '-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z HEAD --',
             () => cb(null, '10\t2\tsrc/main/index.ts\n', ''),
           )
           .with(
@@ -45,7 +45,7 @@ describe('registerGitHandlers status', () => {
           .with('-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z', () =>
             cb(null, '10\t2\tsrc/main/index.ts\n', ''),
           )
-          .with('rev-list --left-right --count HEAD...@{upstream}', () => cb(null, '3\t1\n', ''))
+          .with('rev-list --left-right --count HEAD...@{upstream} --', () => cb(null, '3\t1\n', ''))
           .otherwise(() => cb(new Error(`Unexpected git command: ${key}`), '', ''))
       },
     )
@@ -85,7 +85,7 @@ describe('registerGitHandlers status', () => {
             cb(null, 'RM old.txt -> new.txt\n', ''),
           )
           .with(
-            '-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z HEAD',
+            '-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z HEAD --',
             () => cb(null, '1\t0\told.txt => new.txt\n', ''),
           )
           .with(
@@ -95,7 +95,7 @@ describe('registerGitHandlers status', () => {
           .with('-c core.quotePath=false diff --no-relative --raw --abbrev=7 --numstat -z', () =>
             cb(null, '', ''),
           )
-          .with('rev-list --left-right --count HEAD...@{upstream}', () => cb(null, '0\t0\n', ''))
+          .with('rev-list --left-right --count HEAD...@{upstream} --', () => cb(null, '0\t0\n', ''))
           .otherwise(() => cb(new Error(`Unexpected git command: ${key}`), '', ''))
       },
     )

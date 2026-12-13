@@ -205,7 +205,7 @@ describe('registerGitHandlers working-tree actions', () => {
           .with('-c core.quotePath=false diff --raw --abbrev=7 --numstat -z HEAD', () =>
             callback(null, '1\t0\tmodified.txt\n', ''),
           )
-          .with('rev-list --left-right --count HEAD...@{upstream}', () =>
+          .with('rev-list --left-right --count HEAD...@{upstream} --', () =>
             callback(null, '0\t0\n', ''),
           )
           .with('add --all -- :/', () => callback(null, '', ''))
@@ -259,7 +259,7 @@ describe('registerGitHandlers working-tree actions', () => {
           .with('-c core.quotePath=false diff --raw --abbrev=7 --numstat -z HEAD', () =>
             callback(null, '', ''),
           )
-          .with('rev-list --left-right --count HEAD...@{upstream}', () =>
+          .with('rev-list --left-right --count HEAD...@{upstream} --', () =>
             callback(null, '0\t0\n', ''),
           )
           .with('add --all -- :/', () => callback(null, '', ''))
@@ -302,7 +302,7 @@ describe('registerGitHandlers working-tree actions', () => {
           .with('-c core.quotePath=false diff --raw --abbrev=7 --numstat -z HEAD', () =>
             callback(null, '', ''),
           )
-          .with('rev-list --left-right --count HEAD...@{upstream}', () =>
+          .with('rev-list --left-right --count HEAD...@{upstream} --', () =>
             callback(null, '0\t0\n', ''),
           )
           .with('add --all -- :/', () => callback(null, '', ''))
