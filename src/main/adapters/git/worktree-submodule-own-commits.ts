@@ -17,9 +17,10 @@ const REFLOG_LINE = /^[0-9a-f]+ ([0-9a-f]+) [^\t]*\t(.*)$/u
 /**
  * The messages Git writes on a remote-tracking branch when the remote sent its value: `fetch`
  * (also from `git remote update` and `git submodule update`), `pull`, and `clone` (on
- * `origin/HEAD`), each followed by its arguments or a colon. `update by push` is not one.
+ * `origin/HEAD`), each followed by its arguments or a colon, or alone: Git 2.48 and later log a
+ * remote's HEAD that a fetch creates as just `fetch`. `update by push` is not one.
  */
-const SENT_BY_THE_REMOTE = /^(?:fetch|pull|clone)[ :]/u
+const SENT_BY_THE_REMOTE = /^(?:fetch|pull|clone)(?:[ :]|$)/u
 /** The new value of an entry that deleted the branch. */
 const NO_COMMIT = /^0+$/u
 /** A relative path or `file:` URL fetch argument, rather than a remote's name or a refspec. */

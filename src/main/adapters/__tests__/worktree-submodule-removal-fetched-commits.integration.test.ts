@@ -63,6 +63,45 @@ describe('removing a worktree whose submodule holds commits the remote rewrote',
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  /*
+   * Review round 9 of #610 (A, R1). When a fetch creates a remote's HEAD, Git 2.48 and later log
+   * it with the bare message `fetch`, naming the branch's tip then. Missed by the fetch messages,
+   * it was asked again as a push and kept the worktree once the remote rewrote that tip.
+   */
+  it(
+    "removes it when only the bare fetch entry of a remote's HEAD names the rewritten tip",
+    async () => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      const up = path.join(made.fixture.temporaryRoot, 'up')
+      await git(made.fixture.temporaryRoot, ['clone', '--quiet', made.origin, up])
+      await commitIn(up, 'up 1\n')
+      await git(made.submodule, ['remote', 'add', 'up', up])
+      await git(made.submodule, ['config', 'remote.up.followRemoteHEAD', 'never'])
+      await git(made.submodule, ['fetch', '--quiet', 'up'])
+      const old = await git(made.submodule, ['rev-parse', 'up/main'])
+      // As Git 2.48 and later write it, whichever Git runs the test.
+      const head = ['refs/remotes/up/HEAD', 'refs/remotes/up/main']
+      await git(made.submodule, ['symbolic-ref', '-m', 'fetch', ...head])
+      await gitAsTester(up, ['commit', '--quiet', '--amend', '-m', 'up 1 amended'])
+      await git(made.submodule, ['fetch', '--quiet', 'up'])
+      await expect(unreached(made.submodule)).resolves.toBe(old)
+      const logged = await fs.readFile(
+        path.join(await gitDirOf(made.submodule), 'logs', 'refs', 'remotes', 'up', 'HEAD'),
+        'utf8',
+      )
+      expect(
+        logged
+          .trim()
+          .split('\n')
+          .map((line) => line.split('\t')[1]),
+      ).toEqual(['fetch'])
+
+      await expectRemoved(made.fixture)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   // Kept, a known limit: a clone writes the remote-tracking branches with no reflog entry.
   it(
     'keeps it when the old tip came with the clone',
