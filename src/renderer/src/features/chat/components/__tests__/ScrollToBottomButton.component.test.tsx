@@ -12,14 +12,22 @@ describe('ScrollToBottomButton', () => {
     expect(onClick).toHaveBeenCalledOnce()
   })
 
-  // The layout check: placed at `left-1/2`, the pill may only be half the transcript wide, and in a
-  // narrow chat at 125% "Scroll to bottom" wrapped to two lines over the transcript.
+  // The layout check: in a narrow chat at 125% "Scroll to bottom" wrapped to two lines over the
+  // transcript.
   it('sets whitespace-nowrap on its label, for one line (the layout check measures it)', () => {
     render(<ScrollToBottomButton visible onClick={vi.fn()} />)
 
     expect(screen.getByRole('button', { name: 'Scroll to bottom' })).toHaveClass(
       'whitespace-nowrap',
     )
+  })
+
+  // globals.css moves every conversation frame clear of a docked Session Summary; a pill centred on
+  // the whole panel instead sat off the middle of the rows and the composer.
+  it('centres on the conversation frame, which moves clear of a docked Session Summary', () => {
+    const { container } = render(<ScrollToBottomButton visible onClick={vi.fn()} />)
+
+    expect(container.firstElementChild).toHaveClass('chat-content-frame', 'justify-center')
   })
 
   it('hides with inert alone, so hiding while focused never sets aria-hidden on focus', () => {

@@ -30,10 +30,11 @@ export function formatDuration(ms: number) {
 }
 
 /**
- * Format a timestamp to a relative time string.
+ * Format a timestamp to a relative time string. Pass `now` from `useNow` so a rendered age
+ * re-renders as time passes.
  */
-export function formatRelativeTime(timestamp: number) {
-  const diff = Date.now() - timestamp
+export function formatRelativeTime(timestamp: number, now = Date.now()) {
+  const diff = now - timestamp
   const seconds = Math.floor(diff / TIME_UNIT.MILLISECONDS_PER_SECOND)
   const minutes = Math.floor(seconds / TIME_UNIT.SECONDS_PER_MINUTE)
   const hours = Math.floor(minutes / TIME_UNIT.MINUTES_PER_HOUR)

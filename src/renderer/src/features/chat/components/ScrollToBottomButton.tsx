@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { CHAT_CONTENT_FRAME_CLASS } from '../lib/chat-content-layout'
 
 interface ScrollToBottomButtonProps {
   readonly visible: boolean
@@ -22,13 +23,19 @@ export function ScrollToBottomButton({
    * `inert` alone hides it: it removes the subtree from the accessibility tree and the tab order,
    * and moves focus out. `aria-hidden` on top of it warned in the console whenever the pill hid
    * while focused, which is exactly what clicking it does (#356).
+   *
+   * The wrapper is a conversation frame, so it centres the pill on the rows and the composer: a
+   * docked Session Summary moves every frame clear of it (globals.css), and a pill centred on the
+   * whole panel sat off the conversation's middle. Only opacity and translate animate, so the pill
+   * moves with the frames instead of sliding after them.
    */
   return (
     <div
       inert={!visible}
       className={cn(
-        'pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2',
-        'transition-all duration-200 ease-out motion-reduce:transition-none',
+        CHAT_CONTENT_FRAME_CLASS,
+        'pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center',
+        'transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none',
         visible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
       )}
     >
@@ -39,10 +46,8 @@ export function ScrollToBottomButton({
         tabIndex={visible ? undefined : -1}
         className={cn(
           visible ? 'pointer-events-auto' : 'pointer-events-none',
-          // One line: placed at `left-1/2`, the pill may only be half the transcript wide, and in a
-          // 330px chat at 125% it wrapped to two lines over the transcript (the layout check). On
-          // one line it is its place's narrowest width too, so its place is as wide as it and the
-          // translate centres it in any chat (measured down to a 260px chat).
+          // One line: in a 330px chat at 125% the label wrapped to two lines over the transcript
+          // (the layout check), and it still fits on one inside the frame of a 260px chat.
           'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-button-border px-2.5 py-1.5',
           'bg-bg-secondary text-xs text-text-secondary shadow-sm',
           'transition-colors hover:border-accent/40 hover:bg-bg-hover hover:text-text-primary',
